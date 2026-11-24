@@ -7,7 +7,8 @@ import { atomically, changed, database, setting } from './captures'
 import { backupDir } from './backup'
 import { copyBook } from './books'
 import { dayKey } from './dates'
-import { AWAY, freshTable } from './start-fresh'
+import { freshTable } from './start-fresh'
+import { archiveFolders, bringBack } from './archive'
 import { dissolveSmallGroups, reviveGroups } from './groups'
 
 /**
@@ -30,8 +31,6 @@ export type Thing = { type: Kind; id: string }
 export type Was = Thing & { folder: string | null; status?: string; /** A note's group, left as it moved to another place. */ group?: string | null; order?: number | null }
 export type Folder = {
   id: string; name: string; icon: string | null; color: string | null; parent: string | null; starred: number; archived: number
-  /** Put away by Start fresh, inside “From Obsidian”, until brought back. */
-  away: number
   /** What it holds itself, by kind, out of the Bin and in sight; and how many of its things are archived. */
   pages: number; gems: number; notes: number; tasks: number; hidden: number
   /** How much and how lately things were kept in it: each keep counts 1, less as it ages (a week old: a half). */
@@ -82,7 +81,6 @@ export function folderColumns(): void {
 export function listFolders(): Folder[] {
   const db = database()
   const rows = db.prepare(`select g.id, g.name, g.icon, g.color, g.parent_id as parent, g.starred, g.archived_at is not null as archived, g.cover, g.front,
-      exists (select 1 from ${AWAY} a where a.kind = 'folder' and a.id = g.id and a.back_at is null) as away,
       coalesce(o.position, 1e12) as at, g.created_at as made from note_groups g left join note_order o on o.list = '${LIST}' and o.id = 'g:' || g.id
       where g.list = '${LIST}' order by at, made`).all() as (Omit<Folder, 'pages' | 'gems' | 'notes' | 'tasks' | 'hidden'> & { at: number; made: string })[]
   const counts = new Map<string, { pages: number; gems: number; notes: number; tasks: number; hidden: number }>()
@@ -373,10 +371,11 @@ export function registerFolders(): void {
   handle('folders:set', (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; cover?: string | null; front?: string | null }) => {
     const fields = Object.entries({
       name: patch.name?.trim() || undefined, icon: patch.icon, color: patch.color, cover: patch.cover, front: patch.front,
-      starred: patch.starred === undefined ? undefined : patch.starred ? 1 : 0,
-      archived_at: patch.archived === undefined ? undefined : patch.archived ? now() : null
+      starred: patch.starred === undefined ? undefined : patch.starred ? 1 : 0
     }).filter(([, value]) => value !== undefined)
-    if (!fields.length) return false
+    // Archived, a folder takes all it holds out of sight with it; back, all it holds comes back (archive.ts).
+    if (patch.archived !== undefined) void (patch.archived ? archiveFolders([id]) : bringBack([{ kind: 'folder', id }]))
+    if (!fields.length) return patch.archived !== undefined
     db.prepare(`update note_groups set ${fields.map(([key]) => `${key} = ?`).join(', ')} where id = ? and list = '${LIST}'`).run(...fields.map(([, value]) => value as string | number | null), id)
     changed()
     return true

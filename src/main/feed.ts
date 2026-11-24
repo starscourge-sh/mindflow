@@ -168,7 +168,7 @@ export function registerFeed(): void {
   try { db.exec('alter table feed_days add column mode text') } catch { /* there already */ }
   // A note you changed your mind on: the new one, said again in your words, and when. One a note, the latest kept.
   db.exec('create table if not exists feed_changed (id text primary key, new_id text not null, at text not null)')
-  const changedOf = db.prepare('select new_id as id, at from feed_changed where id = ? and new_id in (select id from nuggets where binned_at is null)')
+  const changedOf = db.prepare('select new_id as id, at from feed_changed where id = ? and new_id in (select id from nuggets where binned_at is null and archived_at is null)')
   ipcMain.handle('haligtree:feed:changed', (_event, id: string): { id: string; at: string } | null => (changedOf.get(String(id)) as { id: string; at: string } | undefined) ?? null)
   const modeNow = (): string => [feedTakesPages() && 'pages', feedTakesPrivate() && 'private'].filter(Boolean).join('+')
 

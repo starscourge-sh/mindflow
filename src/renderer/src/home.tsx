@@ -1,3 +1,4 @@
+import { ArchiveView } from './components/haligtree/archive-view'
 import { detailsShown, showDetails } from '@/lib/reading'
 import { deskAwayAction, useDeskAway } from '@/lib/desk-away'
 import { heroBack, heroing } from '@/lib/hero'
@@ -400,7 +401,7 @@ const STARTER_LISTS: [string, string][] = [
 ]
 async function startList(icon: string, name: string): Promise<string> {
   // Started already: that one is opened, never a second of the same name.
-  const had = (await folders.list()).find((one) => !one.parent && one.name.trim().toLowerCase() === name.toLowerCase())
+  const had = (await folders.list()).find((one) => !one.parent && !one.archived && one.name.trim().toLowerCase() === name.toLowerCase())
   if (had) return (toast(`${quoted(name, 80)} is already a folder`), had.id)
   const made = await folders.make(name)
   await folders.set(made, { icon })
@@ -519,8 +520,10 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         // Lookups are questions answered at once: Questions' Looked up list. An old link to Lookups lands here too.
         <CapturesView title="Questions" lookups keep={keep.lookups} focus={view.focus} onOpen={go}
           lead={<div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}><QuestionTabs on="looked" pick={(one) => does.setView({ id: 'questions', folder: one }, key)} /></div>} said={<QuestionsSaid on="looked" />} />
-      ) : view.id === 'inbox' || view.id === 'archived' ? (
-        <CapturesView title={SECTIONS.find((section) => section.id === view.id)!.label} keep={keep[view.id]} focus={view.focus} onOpen={go} archived={view.id === 'archived'} inbox={view.id === 'inbox'} />
+      ) : view.id === 'archived' ? (
+        <ArchiveView onOpen={go} />
+      ) : view.id === 'inbox' ? (
+        <CapturesView title={SECTIONS.find((section) => section.id === view.id)!.label} keep={keep[view.id]} focus={view.focus} onOpen={go} inbox />
       ) : view.id === 'day' ? (
         <DayView start={view.focus} onOpen={go} onScale={scale} onView={(id, focus) => does.setView({ id, focus }, key)} />
       ) : view.id === 'weekpage' ? (
@@ -1891,9 +1894,9 @@ export function Home(): React.JSX.Element {
     // the list catches up.
     const item = found.item ?? (!found.capture && !task ? peekRead<NonNullable<typeof found.item>>('article', view.focus) : undefined)
     const capture = found.capture ?? (!item && !task ? peekRead<CaptureMeta>('capture', view.focus) : undefined)
-    // A list of captures (the Inbox, Archived, a kind's own list) shows only a capture, and the Inbox a task: never
+    // A list of captures (the Inbox, a kind's own list) shows only a capture, and the Inbox a task: never
     // named by a gem or a page that has the same id (an older link's step did that: the tab named the gem over an empty Inbox).
-    if ((['inbox', 'all', 'archived', 'lookups'].includes(view.id) || kind(view) || (view.id === 'questions' && view.folder === 'looked')) && !capture && !(task && ['inbox', 'all'].includes(view.id))) return null
+    if ((['inbox', 'all', 'lookups'].includes(view.id) || kind(view) || (view.id === 'questions' && view.folder === 'looked')) && !capture && !(task && ['inbox', 'all'].includes(view.id))) return null
     if (capture) {
       const kind = CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]
       return { type: 'capture', id: capture.id, name: { title: taskName(capture.label).text || 'New note', icon: kind.icon, tint: kind.tint, private: !!capture.private, kind: kind.label } }
@@ -2344,8 +2347,7 @@ export function Home(): React.JSX.Element {
             { label: 'Make everything bigger', hint: 'Text and controls, in every window', keys: '⌘+', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:app-size', { detail: 1 })) },
             { label: 'Make everything smaller', hint: 'Text and controls, in every window', keys: '⌘−', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:app-size', { detail: -1 })) },
             { label: 'Your reader card', hint: 'Your book on a card, in Settings', cue: null, run: () => setView({ id: 'settings', focus: 'reader-card', nonce: Date.now() }) },
-            { label: 'Start fresh…', hint: 'Put everything away, then bring back only what you choose', cue: null, run: () => setView({ id: 'settings', focus: 'start-fresh', nonce: Date.now() }) },
-            { label: 'Bring back…', hint: 'What Start fresh put away, one at a time', cue: null, run: () => setView({ id: 'settings', focus: 'bring-back', nonce: Date.now() }) },
+            { label: 'Start fresh…', hint: 'Archive almost everything at once, then bring back only what you choose from Archive', cue: null, run: () => setView({ id: 'settings', focus: 'start-fresh', nonce: Date.now() }) },
             // The wrench on a sidebar heading shows only on pointing: found here too.
             { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', cue: null, run: () => setCustomizing(true) },
             { label: 'Open the “What” note', hint: 'The few things you must remember, on one pinned page', keys: '⌥⌘W', cue: null, run: openWhat },

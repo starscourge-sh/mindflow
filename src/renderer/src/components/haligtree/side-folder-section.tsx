@@ -1,3 +1,4 @@
+import { archiveFolders } from '@/lib/archive'
 import { useEffect, useRef, useState } from 'react'
 import { folderProjectItem, projects } from '@/lib/projects'
 import { ArrowRight, CalendarDays, Check, ChevronRight, CircleCheck, FileText, HelpCircle, ListTodo, MoreHorizontal, Plus, StickyNote } from 'lucide-react'
@@ -13,11 +14,11 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Unfold, Weighted } from './glide'
 import { useTreeFolds } from '@/lib/side-folds'
 import { RowMenu, copyLinkItem, openFromGrip, type RowItem } from './row-menu'
-import { Count, Tip, quietly, refuse, sayNow, toast, typing } from './ui'
+import { Count, Tip, quietly, refuse, toast, typing } from './ui'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
-import { call, haligtree, splitTags, useLive } from '@/lib/haligtree'
+import { haligtree, splitTags, useLive } from '@/lib/haligtree'
 import { EntryRow, type Entry } from './note-list'
 import { kindOf } from '../capture-kinds/capture-kind-picker'
 import { voiceOf, type Voice } from '@/lib/sources'
@@ -262,8 +263,6 @@ export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, on
     'separator',
     // As Notion's: its name and place, then opening it, then the foot. Every folder shows under Writing in the sidebar.
     copyLinkItem(`folder:${folder.id}`, folder.name),
-    // Put away by Start fresh: back at the top of Writing, everything in it with it (start-fresh.ts `bringBack`).
-    !!folder.away && { label: 'Bring back', hint: 'To the top of Writing, with all it holds', run: () => void call('fresh:back', 'folder', folder.id).then(() => (chime('unshelve'), toast(`Brought back to Writing: ${folder.name}`, () => void call('fresh:unback', 'folder', folder.id).then(() => chime('shelve'))))) },
     { label: 'Rename…', run: onRename },
     // Into another folder, found in the one folder picker (folder-picker.tsx), as things are kept in one.
     { label: 'Move to…', run: () => askFolderFor(folder) },
@@ -273,7 +272,8 @@ export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, on
     { label: 'Write from this folder', run: () => void writeFrom(folder) },
     level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id) },
     folder.parent ? { label: 'Move to the top of Writing', run: () => void folders.nest(folder.id, null).then(() => (chime('gather'), toast(`Moved “${folder.name}” to the top of Writing`, () => void folders.nest(folder.id, folder.parent).then(() => chime('undo'))))) } : null,
-    { label: folder.archived ? 'Unarchive folder' : 'Archive folder', hint: folder.archived ? undefined : 'Kept, out of sight', run: () => (chime('tuck'), sayNow(folders.set(folder.id, { archived: !folder.archived }), folder.archived ? `Unarchived ${folder.name}` : `Archived ${folder.name}: kept, out of sight`, () => void folders.set(folder.id, { archived: !!folder.archived }))) },
+    // With all it holds, out of sight everywhere but the Archive page, where it is brought back (lib/archive.ts).
+    { label: 'Archive folder', hint: 'With all it holds, only in Archive', run: () => void archiveFolders([folder.id], folder.name) },
     { label: 'Delete folder, keep what’s in it', hint: 'It moves up a level', danger: true, run: () => void folders.remove(folder.id).then((was) => was && (chime('separate'), toast(`Deleted ${folder.name}: what it held stays`, () => void folders.restore(was)))) },
     // A calendar whose event notes are kept here, its events on this folder's page (the calendar's own menu ties it too).
     cals.length > 0 && { label: tied.length ? `Notes of ${tied.map((one) => one.name).join(', ')}` : 'Keep a calendar’s notes here', icon: <CalendarDays />, items: cals.map((cal) => ({
@@ -541,7 +541,7 @@ export function FolderRows({ parent, onPlace, onOpenItem }: { parent: string | n
   }
   const many = (id: string): (() => RowItem[]) | undefined => (picked.length > 1 && picked.includes(id) ? () => [
     { label: `Delete ${num(picked.length)} folders, keep what’s in them`, hint: 'What they hold moves up a level', danger: true, run: () => removeAll(picked) },
-    { label: `Archive ${num(picked.length)} folders`, hint: 'Kept, out of sight', run: () => { const ids = picked; setPicked([]); chime('tuck'); void Promise.all(ids.map((one) => folders.set(one, { archived: true }))).then(() => toast(`Archived ${num(ids.length)} folders: kept, out of sight`, () => void Promise.all(ids.map((one) => folders.set(one, { archived: false }))).then(() => chime('undo')))) } }
+    { label: `Archive ${num(picked.length)} folders`, hint: 'With all they hold, only in Archive', run: () => { const ids = picked; setPicked([]); void archiveFolders(ids, '') } }
   ] : undefined)
   // Keys on the rows, as on every list: ⌘A picks them all, ⌫ deletes what is picked (or the row with the keys), Esc lets go.
   const keys = (event: React.KeyboardEvent): void => {

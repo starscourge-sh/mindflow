@@ -88,9 +88,9 @@ export function registerSources(): void {
   const everything = (): (SourceItem & { private: number })[] => {
     const rows = [
       ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as label, attribution, medium, fields, private, captured_at as at from captures
-        where status != 'discarded' and kind not in ('task', 'todo') and id not in (select capture_id from nuggets where capture_id is not null) and (coalesce(trim(attribution), '') != '' or coalesce(trim(medium), '') != '')`).all(),
+        where status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and id not in (select capture_id from nuggets where capture_id is not null) and (coalesce(trim(attribution), '') != '' or coalesce(trim(medium), '') != '')`).all(),
       ...db.prepare(`select case when tier = 'deck' then 'nugget' else tier end as type, id, kind, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as label, attribution, medium, fields, private, created_at as at, tier = 'deck' as deck from nuggets
-        where tier != 'card' and binned_at is null and (coalesce(trim(attribution), '') != '' or coalesce(trim(medium), '') != '')`).all()
+        where tier != 'card' and binned_at is null and archived_at is null and (coalesce(trim(attribution), '') != '' or coalesce(trim(medium), '') != '')`).all()
     ] as { type: string; id: string; kind: string; label: string; attribution: string | null; medium: string | null; fields: string | null; private: number; at: string; deck?: number }[]
     return rows.map(({ fields, ...row }) => {
       let kept: Record<string, unknown> = {}
@@ -123,8 +123,8 @@ export function registerSources(): void {
     const key = personKey(work)
     if (!key) return null
     const rows = [
-      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title from captures where status not in ('discarded', 'promoted')`).all(),
-      ...db.prepare("select tier as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title from nuggets where tier in ('nugget', 'article') and binned_at is null").all()
+      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title from captures where status not in ('discarded', 'promoted') and archived_at is null`).all(),
+      ...db.prepare("select tier as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title from nuggets where tier in ('nugget', 'article') and binned_at is null and archived_at is null").all()
     ] as { type: string; id: string; title: string | null }[]
     const hit = rows.find((one) => personKey(withoutTags(one.title ?? '')) === key)
     return hit ? { type: hit.type, id: hit.id } : null
@@ -469,9 +469,9 @@ export function registerSources(): void {
   // Every one, so the count said over them is true (it said "200" with 505 waiting); the page shows five at a time.
   ipcMain.handle('haligtree:sources:missing', () => [
     ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as label, captured_at as at from captures
-      where status != 'discarded' and kind = 'quote' and coalesce(trim(attribution), '') = '' and coalesce(trim(medium), '') = '' order by captured_at desc`).all(),
+      where status != 'discarded' and archived_at is null and kind = 'quote' and coalesce(trim(attribution), '') = '' and coalesce(trim(medium), '') = '' order by captured_at desc`).all(),
     ...db.prepare(`select tier as type, id, kind, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as label, created_at as at from nuggets
-      where tier = 'nugget' and binned_at is null and kind = 'quote' and coalesce(trim(attribution), '') = '' and coalesce(trim(medium), '') = '' order by created_at desc`).all()
+      where tier = 'nugget' and binned_at is null and archived_at is null and kind = 'quote' and coalesce(trim(attribution), '') = '' and coalesce(trim(medium), '') = '' order by created_at desc`).all()
   ] as { type: string; id: string; kind: string; label: string; at: string }[])
 
   // The source-centred map: each who and where as a dot, joined to every note from it,

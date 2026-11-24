@@ -188,8 +188,8 @@ export function registerFolderGems(): void {
     if (!folder) return null
     const gems = (db.prepare("select 'nugget' as type, id, kind, coalesce(nullif(trim(title), ''), '') as label, medium, attribution as who from nuggets where folder_id = ? and tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null order by created_at desc limit 40").all(folder.id) as FolderQuote[])
     const notes = [
-      ...(db.prepare("select 'article' as type, id, coalesce(nullif(trim(title), ''), 'Untitled') as title, body from nuggets where folder_id = ? and tier = 'article' and binned_at is null and id != ?").all(folder.id, page) as { type: string; id: string; title: string; body: string | null }[]),
-      ...(db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded'").all(folder.id) as { type: string; id: string; title: string; body: string | null }[])
+      ...(db.prepare("select 'article' as type, id, coalesce(nullif(trim(title), ''), 'Untitled') as title, body from nuggets where folder_id = ? and tier = 'article' and binned_at is null and archived_at is null and id != ?").all(folder.id, page) as { type: string; id: string; title: string; body: string | null }[]),
+      ...(db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded' and archived_at is null").all(folder.id) as { type: string; id: string; title: string; body: string | null }[])
     ]
     const highlights: FolderQuote[] = notes.flatMap((note) => linesOf(note.body).marked.map((label, at) => ({ type: note.type, id: note.id, kind: `mark-${at}`, label, medium: note.title, who: null }))).slice(0, 40)
     return { folder, gems, highlights }

@@ -77,6 +77,7 @@ import { registerSections } from './sections'
 import { registerFolders } from './folders'
 import { registerProjects } from './projects'
 import { registerStartFresh } from './start-fresh'
+import { registerArchive } from './archive'
 import { registerFolderGems } from './folder-gems'
 import { registerPeriods } from './periods'
 import { registerWrapBook } from './wrap-book'
@@ -5729,6 +5730,7 @@ app.whenReady().then(() => {
   // After Folders: its tasks move into projects once (projects.ts `moveTasksToProjects`).
   registerProjects()
   registerStartFresh()
+  registerArchive()
   registerFolderGems()
   registerNoteImports()
   registerPeriods()

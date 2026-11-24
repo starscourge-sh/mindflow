@@ -68,14 +68,15 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
   const searchable = (stamp: number): Searchable[] => {
     if (everything?.at === stamp) return everything.rows
     reads++
+    // Archived things are left out, but captures put away on their own ("Older captures") are still found (25 Nov).
     const rows = db.prepare(
       `select * from (
          select 'capture' as type, id, number, kind, status, source, attribution, ${LABEL} as label, captured_at as capturedAt,
            (${LABEL} || ' ' || words(id, body) || char(31) || coalesce(medium, '') || ' ' || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || coalesce(aliases, '')) as text
-           from captures where status not in ('discarded', 'promoted')
+           from captures where status not in ('discarded', 'promoted') and (archived_at is null or id in (select id from put_away where folder is not null))
          union all
          select tier, id, null, case when tier = 'goal' then (case when goal_at is null then 'someday' when closed_how = 'on ice' then 'iced' else 'dated' end) else kind end, 'open', '', attribution, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)), created_at,
-           (coalesce(title, '') || ' ' || ${SHOWN_WORDS} || char(31) || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || coalesce(aliases, '')) from nuggets where tier not in ('card', 'deck') and binned_at is null
+           (coalesce(title, '') || ' ' || ${SHOWN_WORDS} || char(31) || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || coalesce(aliases, '')) from nuggets where tier not in ('card', 'deck') and binned_at is null and archived_at is null
          union all
          select 'task', id, number, 'todo', status, '', null, title, created_at, (title || ' ' || coalesce(words('task:' || id, notes), '')) from tasks where status != 'dropped'
          union all
@@ -221,14 +222,14 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     db
       .prepare(
         `select ${LIST} from captures
-         where ${LABEL} like ? escape '\\' or ('${NOTE_KEY}-' || number) like ? escape '\\' or ('V-' || number) like ? escape '\\' or ('MF-' || number) like ? escape '\\' or coalesce(aliases, '') like ? escape '\\'
+         where archived_at is null and (${LABEL} like ? escape '\\' or ('${NOTE_KEY}-' || number) like ? escape '\\' or ('V-' || number) like ? escape '\\' or ('MF-' || number) like ? escape '\\' or coalesce(aliases, '') like ? escape '\\')
          order by captured_at desc limit 8`
       )
       .all(`%${like(String(query))}%`, `${like(String(query))}%`, `${like(String(query))}%`, `${like(String(query))}%`, `%${like(String(query))}%`) as Record<string, unknown>[]
 
   // What @ offers besides captures: nuggets and articles by name.
   const items = (query: unknown): Record<string, unknown>[] =>
-    db.prepare("select id, tier, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as name, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, updated_at as updatedAt, goal_at as goalAt, closed_how as closedHow from nuggets where tier not in ('card', 'deck') and (name like ? escape '\\' or coalesce(aliases, '') like ? escape '\\') and superseded_by is null order by updated_at desc limit 6")
+    db.prepare("select id, tier, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as name, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, updated_at as updatedAt, goal_at as goalAt, closed_how as closedHow from nuggets where tier not in ('card', 'deck') and (name like ? escape '\\' or coalesce(aliases, '') like ? escape '\\') and superseded_by is null and archived_at is null order by updated_at desc limit 6")
       .all(`%${like(String(query))}%`, `%${like(String(query))}%`) as Record<string, unknown>[]
 
   // A link written by name, or `@` and some letters, asked the three above one after the other, each a wait on

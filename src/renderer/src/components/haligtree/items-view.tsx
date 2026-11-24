@@ -1798,7 +1798,8 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   // Archived ones are out of sight until Display's Marked asks for them.
   // Archived ones (and what Start fresh put away) are out of sight everywhere until brought back, or until Display's
   // Marked asks for them (the owner, 24 Nov: "they do not appear anywhere until I have explicitly chosen to resurrect them").
-  const all = every.filter((one) => !!one.archivedAt === !!view.filter.flags?.includes('archived'))
+  // Archived ones live only on the Archive page (archive-view.tsx), never in a list, whatever Display says.
+  const all = every.filter((one) => !one.archivedAt)
   const folderOf = useFolderOf()
   const own = useOwnOrder(name)
   // Moving a row is choosing your own order: the list switches to it.
@@ -1825,7 +1826,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
     { key: 'kind', label: 'Kind', options: CAPTURE_TYPES.filter((type) => all.some((one) => one.kind === type.id)).map(({ id, label, icon, tint }) => ({ id, label, icon, tint })), test: (one, kind) => one.kind === kind },
     { key: 'when', label: 'Saved', options: AGES, test: (one, when) => inAge(one.createdAt, when) },
     { key: 'tested', label: 'Review', options: [{ id: 'tested', label: 'Tested' }, { id: 'not', label: 'Not tested' }, { id: 'leech', label: 'Forgotten often' }], test: (one, how) => (how === 'leech' ? one.lapses >= 4 : !!one.prompt === (how === 'tested')) },
-    { key: 'flags', label: 'Marked', options: [{ id: 'pinned', label: 'Favorites' }, { id: 'private', label: 'Private' }, { id: 'pushed', label: 'Note to self' }, { id: 'archived', label: 'Archived' }], test: (one, flag) => (flag === 'pinned' ? !!one.pinnedAt : flag === 'private' ? !!one.private : flag === 'archived' ? !!one.archivedAt : one.mode === 'pushed') },
+    { key: 'flags', label: 'Marked', options: [{ id: 'pinned', label: 'Favorites' }, { id: 'private', label: 'Private' }, { id: 'pushed', label: 'Note to self' }], test: (one, flag) => (flag === 'pinned' ? !!one.pinnedAt : flag === 'private' ? !!one.private : one.mode === 'pushed') },
     // The view before 19 Nov, for anyone who wants it: only what has no folder yet.
     { key: 'folder', label: 'Folder', options: [{ id: 'unfiled', label: 'Only ones not in a folder' }], test: (one) => !folderOf[one.id] }
   ]

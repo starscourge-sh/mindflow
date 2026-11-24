@@ -92,8 +92,8 @@ export function bookFeed(db: DatabaseSync) {
     const type = key.slice(0, key.indexOf(':'))
     const id = key.slice(key.indexOf(':') + 1)
     if (type === 'day') return db.prepare("select 'day' as type, day as id, 'day' as kind, day as title, body, null as who, day as made, null as visited, 1 as weight, null as fields from day_pages where day = ?").get(id) as Row | undefined
-    if (type === 'capture') return db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, attribution as who, captured_at as made, surfaced_at as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields from captures where id = ? and private = 0 and status != 'discarded' and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id)`).get(id) as Row | undefined
-    if (type === 'nugget' || type === 'question' || type === 'article') return db.prepare(`select ? as type, id, kind, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, body, attribution as who, created_at as made, last_visited_at as visited, surfacing_weight as weight, fields from nuggets where id = ? and private = 0 and binned_at is null and superseded_by is null`).get(type, id) as Row | undefined
+    if (type === 'capture') return db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, attribution as who, captured_at as made, surfaced_at as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields from captures where id = ? and private = 0 and status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id)`).get(id) as Row | undefined
+    if (type === 'nugget' || type === 'question' || type === 'article') return db.prepare(`select ? as type, id, kind, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, body, attribution as who, created_at as made, last_visited_at as visited, surfacing_weight as weight, fields from nuggets where id = ? and private = 0 and binned_at is null and archived_at is null and superseded_by is null`).get(type, id) as Row | undefined
     if (type === 'highlight') {
       const one = db.prepare('select * from pdf_highlights where id = ?').get(id) as { id: string; src: string; page: number; quote: string; note: string | null; created_at: string; surfacing_weight?: number | null } | undefined
       if (!one) return undefined
@@ -299,7 +299,7 @@ export function bookFeed(db: DatabaseSync) {
       if (lone) list.push(`lone:${lone.type}:${lone.id}`)
       keys = JSON.stringify(list)
     }
-    const changedOf = db.prepare('select new_id as id, at from feed_changed where id = ? and new_id in (select id from nuggets where binned_at is null)')
+    const changedOf = db.prepare('select new_id as id, at from feed_changed where id = ? and new_id in (select id from nuggets where binned_at is null and archived_at is null)')
     const glossOf = db.prepare('select body, created_at as at from glosses where item_id = ? order by created_at desc limit 1')
     const glossSpan = db.prepare('select count(*) as n, min(created_at) as first from glosses where item_id = ?')
     const reacts = new Map((db.prepare('select key, reaction from feed_reacts where day = ?').all(today) as { key: string; reaction: Reaction }[]).map((one) => [one.key, one.reaction]))

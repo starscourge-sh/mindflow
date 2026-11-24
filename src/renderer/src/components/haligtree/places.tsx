@@ -89,7 +89,7 @@ export const SECTIONS: (Place & { key: string })[] = [
   { id: 'media', emoji: '🖼️', label: 'Files', icon: Images, key: ',', tint: 'purple', group: 'Library' },
   { id: 'discarded', emoji: '🗑️', label: 'Bin', icon: Trash2, alive: TrashIcon, key: 'd', tint: 'gray' },
   // Out of sight, not let go: apart from the exits.
-  { id: 'archived', emoji: '🗄️', label: 'Archived', icon: Archive, key: 'v', tint: 'gray' },
+  { id: 'archived', emoji: '🗄️', label: 'Archive', icon: Archive, key: 'v', tint: 'gray' },
   // Every power Haligtree keeps out of sight, a card each (powers-view.tsx).
   { id: 'powers', emoji: '🧭', label: `What ${APP_NAME} can do`, icon: Compass, key: 'f', tint: 'green' }
 ]

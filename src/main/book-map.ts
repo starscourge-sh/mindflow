@@ -30,9 +30,9 @@ export function bookMap(db: DatabaseSync) {
   const map = () => {
     const rows = [
       // A note saved as a gem is on the map once, as the gem.
-      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, body, fields, captured_at as at from captures where status != 'discarded' and private = 0
+      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, body, fields, captured_at as at from captures where status != 'discarded' and private = 0 and archived_at is null
         and not (status = 'promoted' and exists (select 1 from nuggets n where n.capture_id = captures.id and n.private = 0 and n.tier not in ('card', 'deck')))`).all(),
-      ...db.prepare("select tier as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, kind, body, fields, coalesce((select captured_at from captures c where c.id = nuggets.capture_id), created_at) as at from nuggets where private = 0 and tier not in ('card', 'deck')").all()
+      ...db.prepare("select tier as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, kind, body, fields, coalesce((select captured_at from captures c where c.id = nuggets.capture_id), created_at) as at from nuggets where private = 0 and archived_at is null and tier not in ('card', 'deck')").all()
     ] as (Node & { kind: string; body: string | null; fields?: string | null; at: string })[]
     const known = new Set(rows.map((row) => row.id))
     // A PDF or a kept article linked from a note is on the map too, as a dot of its own, once.

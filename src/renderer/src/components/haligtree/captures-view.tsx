@@ -1227,8 +1227,8 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   // Every list by date, the Inbox too, the way Pages lists: Today, Previous 7 days, Previous 30 days, then each year. Any other is a choice in Display.
   // Looked up is a word list: A to Z under their letters, as a dictionary is, so 159 of them can be scanned by eye.
   const [view, setView] = useView(name, name === LOOKED_UP ? { sort: 'name', group: 'letter', filter } : { sort: 'newest', group: archived ? 'folder' : 'date', filter })
-  // Archived ones only in the Archived view, or when Display asks for them.
-  const showArchived = archived || !!view.filter.flags?.includes('archived')
+  // Archived ones only on the Archive page, never in a list, whatever Display says.
+  const showArchived = archived
   const kept = all.filter((one) => !!one.archivedAt === showArchived)
   const own = useOwnOrder(name)
   // Moving a row is choosing your own order: the list switches to it.
@@ -1281,7 +1281,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
     // Properties a kind or a tag asks for: where you are with it, and its stars.
     ...(progress.length ? [{ key: 'progress', label: 'Progress', options: progress.map((id) => ({ id, label: id })), test: (one: CaptureMeta, value: string) => (fieldOf(one.fields, 'status') ?? fieldOf(one.fields, 'state')) === value }] : []),
     ...(stars.length ? [{ key: 'rating', label: 'Rating', options: stars.map((n) => ({ id: String(n), label: '★'.repeat(n) })), test: (one: CaptureMeta, value: string) => fieldOf(one.fields, 'rating') === value }] : []),
-    { key: 'flags', label: 'Marked', options: [{ id: 'pinned', label: 'Favorites' }, { id: 'private', label: 'Private' }, ...(archived ? [] : [{ id: 'archived', label: 'Archived' }])], test: (one, flag) => (flag === 'pinned' ? !!one.pinnedAt : flag === 'archived' ? !!one.archivedAt : !!one.private) }
+    { key: 'flags', label: 'Marked', options: [{ id: 'pinned', label: 'Favorites' }, { id: 'private', label: 'Private' }], test: (one, flag) => (flag === 'pinned' ? !!one.pinnedAt : !!one.private) }
   ]
   const kindsHere = new Set(kept.map((one) => one.kind)).size
   // Words read by their headword (a "Word: meaning" title files under its word).

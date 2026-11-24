@@ -125,7 +125,7 @@ export function bookOffers(db: DatabaseSync, { keptFile, understand, named }: Of
   function rows(): Row[] {
     return db.prepare(
       `select id as key, label(title, body, named) as title, words(id, body) as text, coalesce(edited_at, captured_at) as stamp, null as "group", null as list, kind, fields
-         from captures where status not in ('discarded', 'promoted') and private = 0
+         from captures where status not in ('discarded', 'promoted') and private = 0 and archived_at is null
        union all
        select tier || ':' || id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)), words(id, body), coalesce(updated_at, created_at), group_id, tier, kind, fields
          from nuggets where tier in ('nugget', 'article', 'question') and private = 0 and binned_at is null and archived_at is null`
@@ -210,7 +210,7 @@ export function bookOffers(db: DatabaseSync, { keptFile, understand, named }: Of
     const own = all.find((row) => row.key === key)
     let folder: NoteOffers['folder'] = null
     if (own?.list && !own.group) {
-      const groups = db.prepare('select id, name from note_groups where list = ? and folder = 1').all(own.list) as { id: string; name: string }[]
+      const groups = db.prepare('select id, name from note_groups where list = ? and folder = 1 and archived_at is null').all(own.list) as { id: string; name: string }[]
       const members = new Map(groups.map((group) => [group.id, all.filter((row) => row.group === group.id).map((row) => row.key)]))
       const hit = whichFolder(book, key, members)
       if (hit) folder = { id: hit.folder, name: groups.find((group) => group.id === hit.folder)!.name }

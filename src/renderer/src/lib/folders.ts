@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { call, useLive } from '@/lib/haligtree'
 import { useKept } from '@/lib/groups'
 import { chime } from '@/lib/sound'
@@ -15,8 +16,6 @@ export type Thing = { type: FolderKind; id: string }
 export type Was = Thing & { folder: string | null; status?: string }
 export type Folder = {
   id: string; name: string; icon: string | null; color: string | null; parent: string | null; starred: number; archived: number
-  /** Put away by Start fresh, inside “From Obsidian”, until brought back (start-fresh.ts). */
-  away?: number
   pages: number; gems: number; notes: number; tasks: number; hidden: number
   /** Frecency: keeps counted, less as they age (folders.ts `listFolders`). */
   used: number
@@ -94,7 +93,11 @@ export function matchFolders(all: Folder[], typed: string, among: Folder[] = all
 }
 
 /** Every folder, drawn from the first frame from what it last said (as the sidebar's groups are). */
-export const useFolders = (): Folder[] => useKept('folders', folders.list, [] as Folder[], [])
+/** Every folder in sight: an archived one (and all inside it) lives only on the Archive page (lib/archive.ts). */
+export const useFolders = (): Folder[] => {
+  const all = useKept('folders', folders.list, [] as Folder[], [])
+  return useMemo(() => all.filter((one) => !one.archived), [all])
+}
 /** Where each page, gem or question lives: its folder's id. */
 export const useFolderOf = (): Record<string, string> => useLive(() => folders.of('nuggets'), {} as Record<string, string>, [], undefined, 'folders:of:nuggets')
 

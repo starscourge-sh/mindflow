@@ -1,7 +1,7 @@
 // Start fresh, as the person who imported Obsidian and tested for months runs it (start-fresh.ts, start-fresh.tsx): Settings ›
-// Your book, "Start fresh…" unfolds what it will do with the book's real counts; they hold to confirm; Writing is empty but
-// for "From Obsidian", the Feed, Home and Review show nothing put away, the PDFs and stats are gone, and a whole copy
-// was made first. Then they bring back one gem from the pass (B) and one folder from its right-click, and see both in Writing.
+// Your book, "Start fresh…" unfolds what it will do with the book's real counts; they hold to confirm; Writing is empty
+// (every folder archived where it was, no "From Obsidian"), the Feed, Home and Review show nothing archived, the PDFs and
+// stats are gone, and a whole copy was made first. Bringing things back from the Archive page is qa/archive-one.mjs.
 //   cp -cR <sandbox-seed.noindex/c-tip> <yours>; QA_ARGS=--sandbox QA_DATA=<yours> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/start-fresh.mjs
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -30,7 +30,7 @@ try {
   await v('pdf:highlight', 'haligtree://assets/' + 'a'.repeat(64) + '.pdf', { page: 1, quote: 'a test mark', start: 0, end: 11 })
   await v('ribbon:lay', 'haligtree://assets/' + 'a'.repeat(64) + '.pdf', { page: 3 })
   const before = {
-    folders: n("select count(*) from note_groups where list = 'folders' and parent_id is null"),
+    folders: n("select count(*) from note_groups where list = 'folders' and archived_at is null"),
     gems: n("select count(*) from nuggets where binned_at is null and superseded_by is null and archived_at is null and tier in ('nugget', 'question')"),
     pages: n("select count(*) from nuggets where binned_at is null and superseded_by is null and archived_at is null and tier = 'article'"),
     tasks: n("select count(*) from tasks where status = 'open'"),
@@ -50,7 +50,7 @@ try {
   await shot('plan')
   const hold = await button.boundingBox()
   await h.mouse.click(hold.x + hold.width / 2, hold.y + hold.height / 2); await wait(800)
-  await check('a plain click does nothing', n("select count(*) from note_groups where list = 'folders' and name = 'From Obsidian'") === 0)
+  await check('a plain click does nothing', n("select count(*) from note_groups where list = 'folders' and archived_at is not null") === 0)
   // Held as settings-books holds: 1,500 ms on the button's centre.
   await h.mouse.move(hold.x + hold.width / 2, hold.y + hold.height / 2); await h.mouse.down(); await wait(600)
   await shot('mid-hold')
@@ -58,12 +58,13 @@ try {
   let ran = false
   for (let i = 0; i < 40 && !ran; i++) (await wait(200), (ran = /Started fresh/.test(await notice())))
   await shot('after')
-  await check('held, it runs and says what it did, with “Show me”', ran && /Show me/.test(await notice()), await notice())
+  await check('held, it runs and says what it did, with “Open Archive”', ran && /Open Archive/.test(await notice()), await notice())
   const backups = join(process.env.QA_DATA, 'sandbox', 'backups')
   const copy = existsSync(backups) ? readdirSync(backups).find((one) => one.startsWith('before start fresh')) : null
   await check('a whole copy of the book was made first', !!copy && existsSync(join(backups, copy, 'haligtree.db')), copy)
   const top = await v('folders')
-  await check('Writing’s top is only “From Obsidian”', top.filter((one) => !one.parent).map((one) => one.name).join() === 'From Obsidian', top.filter((one) => !one.parent).map((one) => one.name).join())
+  await check('Writing shows no folder: each archived where it was, none moved, no “From Obsidian”',
+    top.filter((one) => !one.archived).length === 0 && !top.some((one) => one.name === 'From Obsidian') && top.length === before.folders, top.filter((one) => !one.archived).map((one) => one.name).join())
   await check('no page or gem left loose in Writing', (await v('folders:items', 'unfiled')).length === 0)
   {
     // Every page, gem and question not in the Bin ends put away, earlier wordings too; none deleted (all of them still there).
@@ -78,7 +79,7 @@ try {
   await check('highlights, ribbons, reading progress and review history at zero', n('select count(*) from pdf_highlights') + n('select count(*) from ribbons') + n('select count(*) from pdf_reading') + n('select count(*) from review_log') === 0)
   // Put away, by id (a deck is listed by its name, so its cards are checked by their own ids): none in the Feed or Home.
   const away = new Set([
-    ...(await v('fresh:away')).filter((one) => one.kind !== 'deck').map((one) => one.id),
+    ...(await v('archive:list')).things.map((one) => one.id),
     ...(() => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare("select id from fresh_away where kind in ('nugget', 'capture') and back_at is null").all().map((one) => one.id) } finally { db.close() } })()
   ])
   // Where each one shows: which page (feed or home), and the path to the field that holds it.
@@ -90,26 +91,6 @@ try {
   walk('feed', await v('feed'), '')
   walk('home', await v('home'), '')
   await check('the Feed and Home show nothing put away', found.length === 0, found.slice(0, 6).join('; '))
-  // The pass: a gem, brought back with B.
-  await h.evaluate(() => document.querySelector('[data-setting-title="Bring back"]')?.scrollIntoView({ block: 'center' })); await wait(400)
-  await h.click('[data-fresh-go]'); await wait(600)
-  const list = await v('fresh:away')
-  const gemAt = list.findIndex((one) => one.kind === 'gem')
-  for (let i = 0; i < gemAt; i++) (await h.keyboard.press('ArrowRight'), await wait(120))
-  const gem = list[gemAt]
-  await h.keyboard.press('b'); await wait(900)
-  await check('B brings the gem back: in Writing again, and the Feed may draw it', n('select count(*) from nuggets where id = ? and archived_at is null and binned_at is null', gem.id) === 1 && (await v('folders:items', 'unfiled')).some((one) => one.id === gem.id), gem.title)
-  await h.keyboard.press('Escape'); await wait(400)
-  await check('Esc stops the pass', (await h.locator('[data-fresh-pass]').count()) === 0)
-  // A folder, from its own right-click in the sidebar.
-  const folder = (await v('folders')).find((one) => one.away)
-  await c.go('articles'); await wait(900)
-  // Inside "From Obsidian" in the sidebar: unfolded first, then the folder right-clicked.
-  await h.locator('[data-folder-name="From Obsidian"]').first().click(); await wait(700)
-  await h.locator(`[data-folder-name="${folder.name}"]`).first().click({ button: 'right' }); await wait(500)
-  await h.locator('[role="menuitem"]', { hasText: 'Bring back' }).first().click({ timeout: 3000 }); await wait(900)
-  const after = (await v('folders')).find((one) => one.id === folder.id)
-  await check('the folder’s right-click “Bring back” puts it at the top of Writing, what it holds in sight', after && !after.parent && after.hidden === 0, JSON.stringify(after))
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])
 } finally {

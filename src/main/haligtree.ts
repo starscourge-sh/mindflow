@@ -1590,9 +1590,9 @@ export function registerHaligtree(): void {
     search: (query: string) => {
       const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`
       return db.prepare(`select id, title from (
-        select id, coalesce(nullif(trim(title), ''), 'Note') as title from captures where private = 0 and status != 'discarded' and (coalesce(title, '') like ? escape '\\' or coalesce(body, '') like ? escape '\\')
+        select id, coalesce(nullif(trim(title), ''), 'Note') as title from captures where private = 0 and status != 'discarded' and archived_at is null and (coalesce(title, '') like ? escape '\\' or coalesce(body, '') like ? escape '\\')
         union all
-        select id, coalesce(nullif(trim(title), ''), 'Page') from nuggets where private = 0 and binned_at is null and superseded_by is null and (coalesce(title, '') like ? escape '\\' or coalesce(body, '') like ? escape '\\')
+        select id, coalesce(nullif(trim(title), ''), 'Page') from nuggets where private = 0 and binned_at is null and archived_at is null and superseded_by is null and (coalesce(title, '') like ? escape '\\' or coalesce(body, '') like ? escape '\\')
       ) limit 20`).all(like, like, like, like) as { id: string; title: string }[]
     },
     read: (id: string) => {
@@ -2281,10 +2281,10 @@ export function registerHaligtree(): void {
   const digest = (from = ago(7)): { caught: number; kept: number; pages: number; reviewed: number; finished: number; from: string } => {
     const n = (sql: string): number => (db.prepare(sql).get(from) as { n: number }).n
     return {
-      caught: n('select count(*) n from captures where captured_at >= ?'),
-      kept: n("select count(*) n from nuggets where created_at >= ? and tier in ('nugget', 'article')"),
+      caught: n('select count(*) n from captures where captured_at >= ? and archived_at is null'),
+      kept: n("select count(*) n from nuggets where created_at >= ? and tier in ('nugget', 'article') and archived_at is null"),
       // Of those kept, how many are pages: a week of one page is said as "1 page kept", not "1 kept".
-      pages: n("select count(*) n from nuggets where created_at >= ? and tier = 'article'"),
+      pages: n("select count(*) n from nuggets where created_at >= ? and tier = 'article' and archived_at is null"),
       reviewed: n('select count(*) n from review_log where reviewed_at >= ?'),
       finished: n("select count(*) n from task_done where done_at >= ? and task_id not in (select id from tasks where status = 'dropped')"),
       from
@@ -3682,8 +3682,8 @@ export function registerHaligtree(): void {
     const months = Array.from({ length: 6 }, (_, at) => dayjs().startOf('month').subtract(5 - at, 'month'))
     const keptIn = months.map((start) => ({
       month: start.format('YYYY-MM'),
-      notes: (db.prepare("select count(*) n from captures where status != 'discarded' and captured_at >= ? and captured_at < ?").get(start.toISOString(), start.add(1, 'month').toISOString()) as { n: number }).n,
-      gems: (db.prepare("select count(*) n from nuggets where binned_at is null and superseded_by is null and tier != 'goal' and created_at >= ? and created_at < ?").get(start.toISOString(), start.add(1, 'month').toISOString()) as { n: number }).n
+      notes: (db.prepare("select count(*) n from captures where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").get(start.toISOString(), start.add(1, 'month').toISOString()) as { n: number }).n,
+      gems: (db.prepare("select count(*) n from nuggets where binned_at is null and archived_at is null and superseded_by is null and tier != 'goal' and created_at >= ? and created_at < ?").get(start.toISOString(), start.add(1, 'month').toISOString()) as { n: number }).n
     }))
     // Streaks over every day ever reviewed (not only the year shown): the run ending today (or yesterday, still unbroken), and the longest.
     const everDays = (db.prepare('select reviewed_at as at from review_log').all() as { at: string }[]).reduce((all, row) => all.add(local(row.at)), new Set<string>())
@@ -4391,13 +4391,13 @@ export function registerHaligtree(): void {
     const perDay = new Map((db.prepare("select date(reviewed_at, 'localtime') as day, count(*) n from review_log where reviewed_at >= ? and reviewed_at < ? group by day").all(since, until) as { day: string; n: number }[]).map((row) => [row.day, row.n]))
     const days = Array.from({ length: start.daysInMonth() }, (_, at) => { const day = start.add(at, 'day').format('YYYY-MM-DD'); return { day, n: perDay.get(day) ?? 0 } })
     const longest = db.prepare(`select coalesce(nullif(nullif(trim(n.title), 'Untitled'), ''), label('', n.body)) as title, g.gap from (select item_id, grade, reviewed_at, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log) g
-      join nuggets n on n.id = g.item_id where g.grade > 1 and g.gap is not null and g.reviewed_at >= ? and g.reviewed_at < ? and n.private = 0 order by g.gap desc limit 1`).get(since, until) as { title: string; gap: number } | undefined
+      join nuggets n on n.id = g.item_id where g.grade > 1 and g.gap is not null and g.reviewed_at >= ? and g.reviewed_at < ? and n.private = 0 and n.archived_at is null order by g.gap desc limit 1`).get(since, until) as { title: string; gap: number } | undefined
     // Cards made in the month counted to its end, not to this moment: a card stamped a second ahead of
     // the clock (as the sandbox lays its cards down) would otherwise come and go between two reads.
-    const newCards = (db.prepare("select count(*) n from nuggets where coalesce(prompt, '') != '' and binned_at is null and superseded_by is null and created_at >= ? and created_at < ?").get(since, start.add(1, 'month').toISOString()) as { n: number }).n
+    const newCards = (db.prepare("select count(*) n from nuggets where coalesce(prompt, '') != '' and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at < ?").get(since, start.add(1, 'month').toISOString()) as { n: number }).n
     const book = db.prepare('select r.src, coalesce(t.title, r.src) as title from pdf_reading r left join pdf_titles t on t.src = r.src where r.read_at >= ? and r.read_at < ? order by r.page desc limit 1').get(since, until) as { src: string; title: string } | undefined
     // One line you wrote that month, the longest plain sentence of a note of your own (no quote, nothing private).
-    const lines = (db.prepare("select body from captures where kind != 'quote' and private = 0 and status != 'discarded' and captured_at >= ? and captured_at < ?").all(since, until) as { body: string | null }[])
+    const lines = (db.prepare("select body from captures where kind != 'quote' and private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").all(since, until) as { body: string | null }[])
       .flatMap((row) => plain(JSON.parse(row.body ?? 'null')).split(/(?<=[.!?])\s+|\n+/)).map((one) => one.trim()).filter((one) => one.length >= 24 && one.length <= 160 && !/[#@[\]]/.test(one))
     return {
       seconds: Math.round(kept.ms / 1000), checked: seen.n, recalled: seen.recalled, newCards, days,
@@ -4414,14 +4414,14 @@ export function registerHaligtree(): void {
     // if anything was caught in it; otherwise this month so far.
     if (!from && period === 'month' && end.date() < 7) {
       const before = start.subtract(1, 'month')
-      if ((db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ?').get(before.toISOString(), start.toISOString()) as { n: number }).n) {
+      if ((db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ? and archived_at is null').get(before.toISOString(), start.toISOString()) as { n: number }).n) {
         end = start
         start = before
         finished = true
       }
     }
     const [since, until] = [start.toISOString(), end.toISOString()]
-    const rows = db.prepare(`select ${LABEL} as title, body, status, attribution, private, captured_at as at from captures where captured_at >= ? and captured_at < ?`).all(since, until) as { title: string; body: string; status: string; attribution: string | null; private: number; at: string }[]
+    const rows = db.prepare(`select ${LABEL} as title, body, status, attribution, private, captured_at as at from captures where captured_at >= ? and captured_at < ? and archived_at is null`).all(since, until) as { title: string; body: string; status: string; attribution: string | null; private: number; at: string }[]
     // Counted whole, but a private one never named: its tags and source stay out.
     const open = rows.filter((row) => !row.private)
     const top = (values: string[], limit = 5): { name: string; n: number }[] =>
@@ -4430,22 +4430,22 @@ export function registerHaligtree(): void {
     const busiestDay = top(rows.map((row) => dayKey(row.at)), 1)[0] ?? null
     const busiestMonth = period === 'year' ? top(rows.map((row) => String(dayjs(row.at).month())), 1)[0] ?? null : null
     const reviewed = db.prepare(`select coalesce(nullif(nullif(trim(n.title), 'Untitled'), ''), label('', n.body)) as title, count(*) n from review_log r join nuggets n on n.id = r.item_id
-      where r.reviewed_at >= ? and r.reviewed_at < ? and n.private = 0
+      where r.reviewed_at >= ? and r.reviewed_at < ? and n.private = 0 and n.archived_at is null
       group by r.item_id order by n desc limit 1`).get(since, until) as { title: string; n: number } | undefined
     // The books begun in it, finished or still going, each with the lines kept
     // from it: a quote whose where begins with the book's name. A book is
     // anything tagged #book, named without its tags.
-    const lines = db.prepare(`select count(*) n from captures where kind = 'quote' and private = 0 and status != 'discarded'
+    const lines = db.prepare(`select count(*) n from captures where kind = 'quote' and private = 0 and status != 'discarded' and archived_at is null
       and captured_at >= ? and captured_at < ? and lower(coalesce(medium, '')) like lower(?) || '%'`)
     const books = (db.prepare(`select ${LABEL} as title, title as own, body, attribution as by, json_extract(fields, '$.status') as state from captures
-      where body like '%#book%' and private = 0 and status != 'discarded' and coalesce(plain_tags, '') not like '%"book"%' and captured_at >= ? and captured_at < ? order by captured_at`).all(since, until) as { title: string; own: string | null; body: string | null; by: string | null; state: string | null }[])
+      where body like '%#book%' and private = 0 and status != 'discarded' and archived_at is null and coalesce(plain_tags, '') not like '%"book"%' and captured_at >= ? and captured_at < ? order by captured_at`).all(since, until) as { title: string; own: string | null; body: string | null; by: string | null; state: string | null }[])
       .filter((book) => hasTag(`${book.own ?? ''} ${book.body ?? ''}`, 'book'))
       .map((book) => ({ ...book, title: withoutTags(book.title).trim() }))
       .filter((book) => book.title && (book.state === 'Finished' || book.state === 'Reading'))
       .map((book) => ({ title: book.title, by: book.by, finished: book.state === 'Finished', lines: (lines.get(since, until, book.title) as { n: number }).n }))
     // What was caught, by kind, and the same for the span before it, for the
     // shape of it: counts only, so a private one counts here as everywhere.
-    const byKind = db.prepare('select kind, count(*) n from captures where captured_at >= ? and captured_at < ? group by kind order by n desc')
+    const byKind = db.prepare('select kind, count(*) n from captures where captured_at >= ? and captured_at < ? and archived_at is null group by kind order by n desc')
     const before = start.subtract(1, period)
     const kindsBefore = byKind.all(before.toISOString(), start.toISOString()) as { kind: string; n: number }[]
     return {
@@ -4998,10 +4998,10 @@ export function registerHaligtree(): void {
   handle('similar', (text: string) => {
     // Too short to share letters by chance: only the same words again count ("test 3" kept twice).
     if (text.trim().length < 12)
-      return db.prepare(`select id, number, ${LABEL} as title, 1 as score from captures where status != 'discarded' and lower(trim(${LABEL})) = lower(trim(?)) limit 1`).get(text) ?? null
+      return db.prepare(`select id, number, ${LABEL} as title, 1 as score from captures where status != 'discarded' and archived_at is null and lower(trim(${LABEL})) = lower(trim(?)) limit 1`).get(text) ?? null
     const mine = grams(text)
     let best: { id: string; number: number; title: string; score: number } | null = null
-    for (const row of db.prepare(`select id, number, ${LABEL} as title from captures where status != 'discarded'`).all() as { id: string; number: number; title: string }[]) {
+    for (const row of db.prepare(`select id, number, ${LABEL} as title from captures where status != 'discarded' and archived_at is null`).all() as { id: string; number: number; title: string }[]) {
       const theirs = grams(row.title)
       const shared = [...mine].filter((gram) => theirs.has(gram)).length
       const score = shared / (mine.size + theirs.size - shared || 1)
@@ -5292,9 +5292,9 @@ export function registerHaligtree(): void {
       kinds: all<{ kind: string; n: number }>('select kind, count(*) n from captures group by kind order by n desc'),
       week: one<{ n: number }>('select count(*) n from captures where captured_at >= ?', ago(7)).n,
       lastWeek: one<{ n: number }>('select count(*) n from captures where captured_at >= ? and captured_at < ?', ago(14), ago(7)).n,
-      nuggets: one<{ n: number }>("select count(*) n from nuggets where tier = 'nugget'").n,
-      articles: one<{ n: number }>("select count(*) n from nuggets where tier = 'article'").n,
-      recall: one<{ n: number }>("select count(*) n from nuggets where coalesce(prompt, '') != ''").n,
+      nuggets: one<{ n: number }>("select count(*) n from nuggets where tier = 'nugget' and archived_at is null").n,
+      articles: one<{ n: number }>("select count(*) n from nuggets where tier = 'article' and archived_at is null").n,
+      recall: one<{ n: number }>("select count(*) n from nuggets where coalesce(prompt, '') != '' and archived_at is null").n,
       days: all<{ day: string }>("select distinct date(opened_at, 'localtime') day from app_opens where opened_at >= ?", ago(84)).map((row) => row.day),
       // A year of opens, a count a day, for the month calendar's marks on Home.
       opens: all<{ day: string; n: number }>("select date(opened_at, 'localtime') day, count(*) n from app_opens where opened_at >= ? group by day", ago(400)),
@@ -5309,7 +5309,7 @@ export function registerHaligtree(): void {
       sessions: one<{ n: number; minutes: number | null }>(
         "select count(*) n, sum((julianday(ended_at) - julianday(started_at)) * 1440 - paused_ms / 60000.0) minutes from sessions where ended_at is not null and abandoned_at is null and started_at >= ?", ago(7)),
       // Private notes' tags are not counted: a tag can say as much as a title.
-      tagsWeek: (db.prepare('select title, body from captures where captured_at >= ? and private = 0').all(ago(7)) as { title: string; body: string }[])
+      tagsWeek: (db.prepare('select title, body from captures where captured_at >= ? and private = 0 and archived_at is null').all(ago(7)) as { title: string; body: string }[])
         .flatMap((row) => tagsIn(`${row.title} ${plain(JSON.parse(row.body ?? 'null'))}`))
         .reduce<Record<string, number>>((counts, tag) => ({ ...counts, [tag]: (Object.hasOwn(counts, tag) ? counts[tag] : 0) + 1 }), {}),
       retention: settings().retention,
@@ -5327,24 +5327,24 @@ export function registerHaligtree(): void {
       day: (() => {
         const since = dayjs().startOf('day').toISOString()
         return one<{ captured: number; exits: number; tasks: number; reviews: number }>(
-          `select (select count(*) from captures where captured_at >= ?) captured, (select count(*) from captures where exited_at >= ?) exits,
+          `select (select count(*) from captures where captured_at >= ? and archived_at is null) captured, (select count(*) from captures where exited_at >= ?) exits,
             (select count(*) from task_done where done_at >= ? and task_id not in (select id from tasks where status = 'dropped')) tasks, (select count(*) from review_log where reviewed_at >= ?) reviews`, since, since, since, since)
       })(),
       year: (() => {
         const since = dayjs().startOf('year').toISOString()
         return {
           ...one<{ captured: number; nuggets: number; articles: number }>(
-            `select (select count(*) from captures where captured_at >= ?) captured,
-              (select count(*) from nuggets where tier = 'nugget' and created_at >= ?) nuggets,
-              (select count(*) from nuggets where tier = 'article' and created_at >= ?) articles`, since, since, since),
+            `select (select count(*) from captures where captured_at >= ? and archived_at is null) captured,
+              (select count(*) from nuggets where tier = 'nugget' and archived_at is null and created_at >= ?) nuggets,
+              (select count(*) from nuggets where tier = 'article' and archived_at is null and created_at >= ?) articles`, since, since, since),
           month: one<{ month: string | null }>(
-            "select strftime('%m', captured_at, 'localtime') month from captures where captured_at >= ? group by month order by count(*) desc limit 1", since)?.month ?? null
+            "select strftime('%m', captured_at, 'localtime') month from captures where captured_at >= ? and archived_at is null group by month order by count(*) desc limit 1", since)?.month ?? null
         }
       })(),
       // Leeches, named: a card forgotten four times wants rewriting, not hiding.
       // Private cards never by name, and none at all in safe mode or quiet hours, as the recap.
       leeches: gate().held ? [] : all<{ title: string }>(
-        "select title from nuggets where private = 0 and (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) >= 4").map((row) => row.title),
+        "select title from nuggets where private = 0 and archived_at is null and (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) >= 4").map((row) => row.title),
       // A hint "stopped you" if you voted it up, or it stayed on screen four
       // seconds or more: the rare signal and the universal one together.
       stopped: one<{ n: number }>("select count(*) n from hint_events where shown_at >= ? and (reaction = 'up' or dwell_ms >= 4000)", ago(30)).n,

@@ -5,21 +5,22 @@ import { existsSync } from 'fs'
 import { join } from 'path'
 import type { DatabaseSync } from 'node:sqlite'
 
-import { LABEL, atomically, changed, database, setting } from './captures'
+import { atomically, changed, database, setting } from './captures'
 import { backupDir } from './backup'
 import { copyBook } from './books'
 import { dayKey } from './dates'
 import { assetsDir } from './pictures'
 import { pdfsToFind } from './find-files'
+import { subtree } from './archive'
 
 /**
  * Start fresh (22 Nov 2026): the person's book put away, nothing of theirs deleted, so they bring back only what they
  * choose. Run only when they hold its button in Settings; never at start.
  *
- * Put away (each written to fresh_away, so each comes back exactly as it was):
- *   every top-level folder goes inside one new folder "From Obsidian", and loose pages and gems into it too;
- *   every page, gem, card and deck archived (`archived_at`, which every Feed, Home, hint and Review reader leaves out);
+ * Archived (each written to fresh_away too), so it lives only on the Archive page until brought back from there (archive.ts):
+ *   every page, gem, card and deck archived (`archived_at`, which every list, Feed, Home, hint, search and Review reader leaves out);
  *   the notes filed in folders archived; the Inbox left as it is;
+ *   every folder whose things are now all archived, archived where it stands (never moved);
  *   every open task on hold (`held_at`, which Tasks leaves out) in one archived project "From before".
  * Deleted for good (test material): everything made from PDFs (highlights, ribbons, reading progress, the gems made
  * from highlights, the PDFs added with no note and their files), and every stat. A note holding a PDF is kept, and so is
@@ -29,7 +30,6 @@ import { pdfsToFind } from './find-files'
 
 export const AWAY = 'fresh_away'
 const now = (): string => new Date().toISOString()
-const TITLE = "coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body))"
 
 /** Laid down by folders.ts on every start: Writing's rows read it. */
 export const freshTable = (db: DatabaseSync): void =>
@@ -96,12 +96,11 @@ export function freshPlan(): Plan {
   const pdf = pdfPlan(db)
   const highlightGems = has(db, 'pdf_highlights') ? count(db, `select count(*) as n from nuggets where id in (${HIGHLIGHT_GEMS})`) : 0
   const away = [
-    line('folders', count(db, "select count(*) as n from note_groups where list = 'folders' and parent_id is null and id != ?", setting<{ folder?: string } | null>('startFresh', null)?.folder ?? ''), 'folder', 'folders', 'moved inside “From Obsidian”, with what they hold'),
-    line('loose', count(db, `select count(*) as n from nuggets where ${live} and folder_id is null and tier in ('article', 'nugget', 'question')`), 'page or gem in no folder', 'pages and gems in no folder', 'moved into “From Obsidian”'),
-    line('pages', count(db, `select count(*) as n from nuggets where ${live} and tier = 'article'`), 'page', 'pages', 'put away'),
-    line('gems', count(db, `select count(*) as n from nuggets where ${live} and tier in ('nugget', 'question')`), 'gem', 'gems', 'put away'),
-    line('cards', count(db, `select count(*) as n from nuggets where ${live} and tier in ('card', 'deck')`), 'card', 'cards', 'put away, decks with them'),
-    line('notes', count(db, "select count(*) as n from captures where status != 'discarded' and archived_at is null and folder_id is not null"), 'note filed in a folder', 'notes filed in folders', 'put away'),
+    line('folders', count(db, "select count(*) as n from note_groups where list = 'folders' and archived_at is null"), 'folder', 'folders', 'archived where they are, with what they hold'),
+    line('pages', count(db, `select count(*) as n from nuggets where ${live} and tier = 'article'`), 'page', 'pages', 'archived'),
+    line('gems', count(db, `select count(*) as n from nuggets where ${live} and tier in ('nugget', 'question')`), 'gem', 'gems', 'archived'),
+    line('cards', count(db, `select count(*) as n from nuggets where ${live} and tier in ('card', 'deck')`), 'card', 'cards', 'archived, decks with them'),
+    line('notes', count(db, "select count(*) as n from captures where status != 'discarded' and archived_at is null and folder_id is not null"), 'note filed in a folder', 'notes filed in folders', 'archived'),
     line('tasks', count(db, "select count(*) as n from tasks where status = 'open'"), 'open task', 'open tasks', 'moved into “From before”, on hold')
   ].filter((one) => one.n > 0)
   const gone = [
@@ -143,29 +142,17 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
   let gone = 0
   atomically(() => {
     const record = db.prepare(`insert or replace into ${AWAY} (kind, id, was, at) values (?, ?, ?, ?)`)
-    const said = setting<{ folder?: string; project?: string } | null>('startFresh', null)
-    // "From Obsidian", at the top of Writing: the one an earlier run made, or a new one.
-    let folder = said?.folder && db.prepare("select 1 from note_groups where id = ? and list = 'folders'").get(said.folder) ? said.folder : null
+    const said = setting<{ project?: string } | null>('startFresh', null)
     const place = (list: string, id: string): void => {
       const end = db.prepare('select max(position) as at from note_order where list = ?').get(list) as { at: number | null }
       db.prepare('insert or replace into note_order (list, id, position) values (?, ?, ?)').run(list, 'g:' + id, (end.at ?? -1) + 1)
-    }
-    if (!folder) {
-      folder = randomUUID()
-      db.prepare("insert into note_groups (id, list, name, parent_id, folder, starred, created_at) values (?, 'folders', 'From Obsidian', null, 1, 1, ?)").run(folder, at)
-      place('folders', folder)
-    }
-    for (const one of db.prepare("select id from note_groups where list = 'folders' and parent_id is null and id != ?").all(folder) as { id: string }[]) {
-      record.run('folder', one.id, JSON.stringify({ parent: null }), at)
-      db.prepare('update note_groups set parent_id = ? where id = ?').run(folder, one.id)
-      away++
     }
     // Deleted first, so nothing about to go is put away: the gems made from PDF highlights.
     const dropped = has(db, 'pdf_highlights') ? (db.prepare(`select id from nuggets where id in (${HIGHLIGHT_GEMS})`).all() as { id: string }[]).map((one) => one.id) : []
     for (const id of dropped) (db.prepare('delete from nuggets where id = ?').run(id), db.prepare('delete from versions where item_id = ?').run(id))
     gone += dropped.length
-    // Every page, gem, question, card and deck: archived, its pin and reminder kept for when it comes back; loose ones into
-    // the folder. Earlier wordings (superseded) too, so nothing of the old book is left in sight anywhere; the pass lists
+    // Every page, gem, question, card and deck: archived where it is, its pin and reminder kept for when it comes back.
+    // Earlier wordings (superseded) too, so nothing of the old book is left in sight anywhere; the pass lists
     // only the current ones.
     const things = db.prepare("select id, folder_id as folder, tier from nuggets where binned_at is null and archived_at is null and tier != 'goal'").all() as { id: string; folder: string | null; tier: string }[]
     const archive = (table: string): ReturnType<DatabaseSync['prepare']> =>
@@ -174,13 +161,19 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
     for (const one of things) {
       record.run('nugget', one.id, JSON.stringify({ folder: one.folder }), at)
       putNugget.run(at, one.id)
-      if (!one.folder && ['article', 'nugget', 'question'].includes(one.tier)) db.prepare('update nuggets set folder_id = ? where id = ?').run(folder, one.id)
       away++
     }
     const putNote = archive('captures')
     for (const one of db.prepare("select id from captures where status != 'discarded' and archived_at is null and folder_id is not null").all() as { id: string }[]) {
       record.run('capture', one.id, '{}', at)
       putNote.run(at, one.id)
+      away++
+    }
+    // Every folder whose things are now all archived (none in sight at any depth): archived where it stands, the same moment.
+    for (const one of db.prepare("select id from note_groups where list = 'folders' and archived_at is null").all() as { id: string }[]) {
+      if (liveInside(db, one.id)) continue
+      record.run('folder', one.id, JSON.stringify({ archived: null }), at)
+      db.prepare('update note_groups set archived_at = ? where id = ?').run(at, one.id)
       away++
     }
     // Every open task: on hold, in "From before" (archived), where it was kept for when it comes back.
@@ -205,7 +198,7 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
     }
     for (const one of STATS) wipe(one.table, one.where)
     gone += Number(db.prepare('update nuggets set state = null, due_at = null, edited_since_review = 0 where state is not null or due_at is not null').run().changes)
-    db.prepare("insert or replace into settings (key, value) values ('startFresh', ?)").run(JSON.stringify({ at, backup, folder, project }))
+    db.prepare("insert or replace into settings (key, value) values ('startFresh', ?)").run(JSON.stringify({ at, backup, project }))
   })
   // The files last, once the book no longer names them: a copy of each is in the backup folder.
   for (const src of plan.gone) for (const file of [fileOf(src), covers.get(src)]) if (file) await rm(join(store, file), { force: true }).catch(() => undefined)
@@ -213,130 +206,84 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
   return { done: true, away, gone, backup }
 }
 
-/** `contents`: everything put away inside a folder, back in it, the folder left where it stands. */
-export type Kind = 'folder' | 'contents' | 'page' | 'gem' | 'deck' | 'card' | 'note' | 'task'
-export type Away = { kind: Kind; id: string; title: string; within: string | null }
-
-/** Everything Start fresh put away and not yet brought back, by kind, for the Bring back pass. A deck is one row. */
-export function awayList(): Away[] {
-  const db = database()
-  freshTable(db)
-  const names = new Map((db.prepare("select id, name from note_groups where list = 'folders'").all() as { id: string; name: string }[]).map((one) => [one.id, one.name]))
-  const folders = db.prepare(`select 'folder' as kind, g.id, g.name as title, null as within from ${AWAY} a join note_groups g on g.id = a.id where a.kind = 'folder' and a.back_at is null order by g.name collate nocase`).all() as Away[]
-  const nuggets = db.prepare(`select case when n.tier = 'article' then 'page' when n.tier in ('card', 'deck') then 'card' else 'gem' end as kind, n.id, ${TITLE} as title, n.folder_id as within, n.deck
-    from ${AWAY} a join nuggets n on n.id = a.id where a.kind = 'nugget' and a.back_at is null and n.archived_at is not null and n.binned_at is null and n.superseded_by is null order by n.created_at desc`).all() as (Away & { deck: string | null })[]
-  const decks = new Map<string, number>()
-  for (const one of nuggets) if (one.deck) decks.set(one.deck.split('::')[0].trim(), (decks.get(one.deck.split('::')[0].trim()) ?? 0) + 1)
-  const notes = db.prepare(`select 'note' as kind, c.id, ${LABEL} as title, c.folder_id as within from ${AWAY} a join captures c on c.id = a.id where a.kind = 'capture' and a.back_at is null and c.archived_at is not null order by c.captured_at desc`).all() as Away[]
-  const tasks = db.prepare(`select 'task' as kind, t.id, t.title, null as within from ${AWAY} a join tasks t on t.id = a.id where a.kind = 'task' and a.back_at is null and t.held_at is not null and t.status = 'open' order by t.created_at desc`).all() as Away[]
-  const named = (one: Away): Away => ({ ...one, within: one.within ? names.get(one.within) ?? null : null })
-  return [
-    ...folders,
-    ...nuggets.filter((one) => one.kind === 'page').map(named),
-    ...nuggets.filter((one) => one.kind === 'gem').map(named),
-    ...[...decks].map(([name, n]) => ({ kind: 'deck' as const, id: name, title: name, within: `${n} cards` })),
-    ...nuggets.filter((one) => one.kind === 'card' && !one.deck).map(({ deck: _deck, ...one }) => one),
-    ...notes.map(named),
-    ...tasks
-  ].map((one) => ({ kind: one.kind, id: one.id, title: one.title || 'Untitled', within: one.within }))
+/** A folder still holds something in sight, at any depth: a page, gem or note not archived. */
+const liveInside = (db: DatabaseSync, id: string): boolean => {
+  const inside = subtree(db, id)
+  const marks = inside.map(() => '?').join(', ')
+  return !!db.prepare(`select 1 from nuggets where folder_id in (${marks}) and archived_at is null and binned_at is null and superseded_by is null
+    union all select 1 from captures where folder_id in (${marks}) and archived_at is null and status != 'discarded' limit 1`).get(...inside, ...inside)
 }
 
-/** Back, one thing (a folder with all it holds, a deck with all its cards): what it was before Start fresh. Gives back how many came back. */
-export function bringBack(kind: Kind, id: string): number {
-  const db = database()
-  let n = 0
-  const at = now()
-  atomically(() => {
-    const unarchive = (table: 'nuggets' | 'captures', one: string): void => {
-      const was = JSON.parse((db.prepare(`select archived_was as was from ${table} where id = ?`).get(one) as { was: string | null } | undefined)?.was ?? 'null') as { pinned_at?: string | null; remind_at?: string | null } | null
-      n += Number(db.prepare(`update ${table} set archived_at = null, archived_was = null, pinned_at = coalesce(pinned_at, ?), remind_at = coalesce(remind_at, ?) where id = ?`).run(was?.pinned_at ?? null, was?.remind_at ?? null, one).changes)
-    }
-    const nugget = (one: string): void => {
-      const row = db.prepare(`select was from ${AWAY} where kind = 'nugget' and id = ? and back_at is null`).get(one) as { was: string } | undefined
-      if (!row) return
-      const was = JSON.parse(row.was) as { folder: string | null }
-      // A loose one goes back to the top of Writing; one in a folder stays in it.
-      if (!was.folder) db.prepare('update nuggets set folder_id = null where id = ?').run(one)
-      unarchive('nuggets', one)
-      db.prepare(`update ${AWAY} set back_at = ? where kind = 'nugget' and id = ?`).run(at, one)
-    }
-    if (kind === 'folder' || kind === 'contents') {
-      // The folder to the top of Writing, and everything put away inside it, at any depth, back in sight.
-      const inside = (db.prepare("with recursive t(id) as (select ? union all select g.id from note_groups g join t on g.parent_id = t.id) select id from t").all(id) as { id: string }[]).map((one) => one.id)
-      if (kind === 'folder') db.prepare('update note_groups set parent_id = null where id = ?').run(id)
-      db.prepare(`update ${AWAY} set back_at = ? where kind = 'folder' and id in (${inside.map(() => '?').join(', ')})`).run(at, ...inside)
-      const marks = inside.map(() => '?').join(', ')
-      for (const one of db.prepare(`select id from nuggets where folder_id in (${marks}) and archived_at is not null`).all(...inside) as { id: string }[]) nugget(one.id)
-      for (const one of db.prepare(`select c.id from captures c join ${AWAY} a on a.kind = 'capture' and a.id = c.id and a.back_at is null where c.folder_id in (${marks})`).all(...inside) as { id: string }[]) {
-        unarchive('captures', one.id)
-        db.prepare(`update ${AWAY} set back_at = ? where kind = 'capture' and id = ?`).run(at, one.id)
-      }
-      n += 1
-    } else if (kind === 'deck') {
-      for (const one of db.prepare("select id from nuggets where (deck = ? or deck like ? || '::%') and archived_at is not null").all(id, id) as { id: string }[]) nugget(one.id)
-    } else if (kind === 'note') {
-      unarchive('captures', id)
-      db.prepare(`update ${AWAY} set back_at = ? where kind = 'capture' and id = ?`).run(at, id)
-    } else if (kind === 'task') {
-      const row = db.prepare(`select was from ${AWAY} where kind = 'task' and id = ? and back_at is null`).get(id) as { was: string } | undefined
-      if (row) {
-        const was = JSON.parse(row.was) as { project: string | null; group: string | null }
-        n += Number(db.prepare('update tasks set held_at = null, project_id = ?, task_group = ? where id = ?').run(was.project, was.group, id).changes)
-        db.prepare(`update ${AWAY} set back_at = ? where kind = 'task' and id = ?`).run(at, id)
-      }
-    } else nugget(id)
-  })
-  changed()
-  return n
-}
-
-/** Brought back some other way (“Unarchive” on a page or gem, a task off hold in Later): its record says so, and a loose one leaves the folder. */
+/** Brought back some other way ("Unarchive" on a page or gem, a task off hold): its record says so; a task goes back to its project. */
 export function broughtBack(table: 'nuggets' | 'captures' | 'tasks', id: string): void {
   const db = database()
   freshTable(db)
   const kind = table === 'nuggets' ? 'nugget' : table === 'captures' ? 'capture' : 'task'
   const row = db.prepare(`select was from ${AWAY} where kind = ? and id = ? and back_at is null`).get(kind, id) as { was: string } | undefined
   if (!row) return
-  const was = JSON.parse(row.was) as { folder?: string | null; project?: string | null; group?: string | null }
-  if (table === 'nuggets' && was.folder === null) db.prepare('update nuggets set folder_id = null where id = ?').run(id)
+  const was = JSON.parse(row.was) as { project?: string | null; group?: string | null }
   if (table === 'tasks') db.prepare('update tasks set project_id = ?, task_group = ? where id = ?').run(was.project ?? null, was.group ?? null, id)
   db.prepare(`update ${AWAY} set back_at = ? where kind = ? and id = ?`).run(now(), kind, id)
 }
 
-/** Put away again (Undo of a bring back): exactly the rows that one brought back. */
-export function putBackAway(kind: Kind, id: string): void {
+/**
+ * Once, for a book that ran Start fresh before it archived in place (24 Nov 2026): the folder "From Obsidian" it made
+ * is undone. Each folder in it goes back where it was (the top of Writing: Start fresh only ever moved top-level
+ * folders) and is archived if all it holds is archived; loose things it filed there go back to the top, still
+ * archived; then the empty "From Obsidian" goes. A copy of the book is made first, and every change is written to
+ * the setting 'freshRepair' so it can be undone by hand. Nothing is deleted but the empty folder's own row.
+ */
+export async function repairFresh(copy: (to: string) => Promise<void> = (to) => copyBook(join(app.getPath('userData'), 'haligtree.db'), to)): Promise<{ done: boolean; why?: string; backup?: string }> {
   const db = database()
-  const settings = setting<{ folder?: string; project?: string } | null>('startFresh', null)
-  const at = now()
+  freshTable(db)
+  const said = setting<{ at?: string; backup?: string; folder?: string; project?: string } | null>('startFresh', null)
+  const folder = said?.folder
+  if (!folder || !db.prepare("select 1 from note_groups where id = ? and list = 'folders'").get(folder)) return { done: false, why: 'nothing to repair' }
+  const dir = join(backupDir(), 'database')
+  const backup = join(dir, `haligtree-before-archive-${dayKey()}.db`)
+  try {
+    await mkdir(dir, { recursive: true })
+    await copy(backup)
+  } catch (error) {
+    return { done: false, why: `The copy failed: ${(error as Error)?.message ?? 'unknown'}` }
+  }
+  const at = said?.at ?? now()
   atomically(() => {
-    const away = (table: 'nuggets' | 'captures', one: string): void =>
-      void db.prepare(`update ${table} set archived_at = ?, archived_was = json_object('pinned_at', pinned_at, 'remind_at', remind_at), pinned_at = null, remind_at = null where id = ? and archived_at is null`).run(at, one)
-    const nugget = (one: string): void => {
-      const row = db.prepare(`select was from ${AWAY} where kind = 'nugget' and id = ?`).get(one) as { was: string } | undefined
-      if (!row) return
-      if ((JSON.parse(row.was) as { folder: string | null }).folder === null && settings?.folder) db.prepare('update nuggets set folder_id = ? where id = ? and folder_id is null').run(settings.folder, one)
-      away('nuggets', one)
-      db.prepare(`update ${AWAY} set back_at = null where kind = 'nugget' and id = ?`).run(one)
+    // Read again inside the transaction: another window could have repaired it while the copy ran.
+    if (!db.prepare('select 1 from note_groups where id = ?').get(folder)) return
+    const moved: { what: string; id: string; was: unknown }[] = []
+    // Its folders: each back to its old parent (Start fresh wrote it in fresh_away; else the top), archived once all it holds is.
+    for (const one of db.prepare('select id from note_groups where parent_id = ?').all(folder) as { id: string }[]) {
+      const record = db.prepare(`select was from ${AWAY} where kind = 'folder' and id = ?`).get(one.id) as { was: string } | undefined
+      const parent = (JSON.parse(record?.was ?? '{}') as { parent?: string | null }).parent ?? null
+      const to = parent && parent !== folder && db.prepare('select 1 from note_groups where id = ?').get(parent) ? parent : null
+      moved.push({ what: 'folder', id: one.id, was: { parent: folder } })
+      db.prepare('update note_groups set parent_id = ? where id = ?').run(to, one.id)
+      // Each folder in it, at any depth, archived where every thing it holds is.
+      for (const inner of subtree(db, one.id)) {
+        if (liveInside(db, inner)) continue
+        const before = db.prepare('select archived_at from note_groups where id = ?').get(inner) as { archived_at: string | null }
+        if (before.archived_at) continue
+        moved.push({ what: 'archived', id: inner, was: { archived_at: null } })
+        db.prepare('update note_groups set archived_at = ? where id = ?').run(at, inner)
+      }
+      db.prepare(`update ${AWAY} set was = ? where kind = 'folder' and id = ?`).run(JSON.stringify({ archived: null }), one.id)
     }
-    if (kind === 'folder' || kind === 'contents') {
-      const inside = (db.prepare("with recursive t(id) as (select ? union all select g.id from note_groups g join t on g.parent_id = t.id) select id from t").all(id) as { id: string }[]).map((one) => one.id)
-      const marks = inside.map(() => '?').join(', ')
-      if (kind === 'folder' && settings?.folder) db.prepare('update note_groups set parent_id = ? where id = ?').run(settings.folder, id)
-      db.prepare(`update ${AWAY} set back_at = null where kind = 'folder' and id in (${marks})`).run(...inside)
-      for (const one of db.prepare(`select a.id from ${AWAY} a join nuggets n on n.id = a.id where a.kind = 'nugget' and n.folder_id in (${marks})`).all(...inside) as { id: string }[]) nugget(one.id)
-      for (const one of db.prepare(`select a.id from ${AWAY} a join captures c on c.id = a.id where a.kind = 'capture' and c.folder_id in (${marks})`).all(...inside) as { id: string }[])
-        (away('captures', one.id), db.prepare(`update ${AWAY} set back_at = null where kind = 'capture' and id = ?`).run(one.id))
-    } else if (kind === 'deck') {
-      for (const one of db.prepare("select id from nuggets where (deck = ? or deck like ? || '::%')").all(id, id) as { id: string }[]) nugget(one.id)
-    } else if (kind === 'note') {
-      away('captures', id)
-      db.prepare(`update ${AWAY} set back_at = null where kind = 'capture' and id = ?`).run(id)
-    } else if (kind === 'task') {
-      db.prepare("update tasks set held_at = ?, project_id = ?, task_group = null where id = ? and status = 'open'").run(at, settings?.project ?? null, id)
-      db.prepare(`update ${AWAY} set back_at = null where kind = 'task' and id = ?`).run(id)
-    } else nugget(id)
+    // Loose things it filed there (and anything put in it since): back to the top, archived or not as they are.
+    for (const table of ['nuggets', 'captures', 'tasks'] as const)
+      for (const one of db.prepare(`select id from ${table} where folder_id = ?`).all(folder) as { id: string }[]) {
+        moved.push({ what: table, id: one.id, was: { folder } })
+        db.prepare(`update ${table} set folder_id = null where id = ?`).run(one.id)
+      }
+    // The empty "From Obsidian", gone; its row kept in the record.
+    moved.push({ what: 'from-obsidian', id: folder, was: db.prepare('select * from note_groups where id = ?').get(folder) })
+    db.prepare('delete from note_groups where id = ?').run(folder)
+    db.prepare("delete from note_order where id = ?").run('g:' + folder)
+    db.prepare("insert or replace into settings (key, value) values ('freshRepair', ?)").run(JSON.stringify({ at: now(), backup, moved }))
+    db.prepare("insert or replace into settings (key, value) values ('startFresh', ?)").run(JSON.stringify({ at: said?.at, backup: said?.backup, project: said?.project }))
   })
   changed()
+  return { done: true, backup }
 }
 
 export function registerStartFresh(): void {
@@ -345,20 +292,6 @@ export function registerStartFresh(): void {
     void ipcMain.handle(`haligtree:${channel}`, (_event, ...args) => run(...(args as never[])))
   handle('fresh:plan', () => freshPlan())
   handle('fresh:run', () => startFresh())
-  handle('fresh:away', () => awayList())
-  handle('fresh:back', (kind: Kind, id: string) => bringBack(kind, id))
-  // What a folder holds that Start fresh put away, at any depth: said on the folder's page, never an empty page.
-  handle('fresh:away-in', (id: string) => {
-    const db = database()
-    freshTable(db)
-    const inside = (db.prepare("with recursive t(id) as (select ? union all select g.id from note_groups g join t on g.parent_id = t.id) select id from t").all(String(id)) as { id: string }[]).map((one) => one.id)
-    const marks = inside.map(() => '?').join(', ')
-    const count = (sql: string): number => (db.prepare(sql).get(...inside) as { n: number }).n
-    return {
-      pages: count(`select count(*) as n from ${AWAY} a join nuggets n on n.id = a.id where a.kind = 'nugget' and a.back_at is null and n.archived_at is not null and n.tier = 'article' and n.folder_id in (${marks})`),
-      gems: count(`select count(*) as n from ${AWAY} a join nuggets n on n.id = a.id where a.kind = 'nugget' and a.back_at is null and n.archived_at is not null and n.tier != 'article' and n.folder_id in (${marks})`),
-      notes: count(`select count(*) as n from ${AWAY} a join captures c on c.id = a.id where a.kind = 'capture' and a.back_at is null and c.folder_id in (${marks})`)
-    }
-  })
-  handle('fresh:unback', (kind: Kind, id: string) => putBackAway(kind, id))
+  // A book that ran Start fresh before it archived in place: its "From Obsidian" undone, once, a copy made first.
+  void repairFresh().catch((error) => console.error('[haligtree] Start fresh repair:', error))
 }

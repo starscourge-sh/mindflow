@@ -34,6 +34,8 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - A "Maximum update depth exceeded" crash was reported once (24 Nov) and not reproduced; today's three now write once a day, the likely cause.
 - `qa/ctrl-l-stall.mjs` dark typed-* checks and one deck-count check in `qa/deck-counts.mjs`: failing on main for a while.
 
+- Probes that still treat Archived as a list of captures (`qa/gestures.mjs`, `qa/list-edges.mjs`, `qa/one-drag.mjs` around line 1823, `qa/no-flash.mjs`) may fail on the new Archive page (24 Nov); `qa/archive-one.mjs` and the updated `qa/start-fresh.mjs` have not been run yet.
+
 ## Decided recently (keep to these)
 
 - Islands are every popover's look: a small heading over each group of rows, the rows in a rounded island (the list's Sort/View popover is the model).
@@ -53,6 +55,7 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - A pill grows into its card on one spring and stops at the card's own size. The tape stays hidden until that opening has cleared it. On glass the tape sits on the card.
 - Deleting a book: any book but your last; the open one opens another first.
 - Start fresh puts things away (never deletes notes); "Bring it back" or dragging out of "On hold" returns a task.
+- One Archive (24 Nov): anything archived (a note, page, gem, card, or a folder with all it holds) lives only on the Archive page (`archive-view.tsx`, main `archive.ts`), grouped by the folder it came from, loose things under "Not in a folder", decks as their own group; out of every list, the sidebar, the Feed, Home, Review, search, hints and Wrapped. "Bring back" (row, folder heading, deck, right-click, picked rows with ⌫) returns it where it came from, with Undo and ⌘Z. Start fresh archives in place; no "From Obsidian" folder (a book that had one is repaired once at start, a copy `haligtree-before-archive-<day>.db` first, the changes kept in the setting `freshRepair`). The Settings "Bring back" pass is gone. Captures put away on their own by the Inbox's runs rest in "Older captures", a group of its own on Archive, and are still in the Feed and ⌘K search (25 Nov).
 
 ## Haligtree's own product rules
 

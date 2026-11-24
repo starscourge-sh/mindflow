@@ -64,15 +64,15 @@ export function bookMentions(db: DatabaseSync, timed: <T>(name: string, run: () 
       return wanted()
     }
   }
-  /** Every note, a few at a read; null once it is no longer wanted. */
-  const everythingInTurns = async (turn: Turn): Promise<Note[] | null> => {
+  /** Every note, a few at a read; null once it is no longer wanted. An archived one is out of sight, but for `own`, the note asked about. */
+  const everythingInTurns = async (own: string, turn: Turn): Promise<Note[] | null> => {
     const out: Note[] = []
     for (const page of [
-      db.prepare(`select rowid as at, 'capture' as type, id, ${LABEL} as title, body, private from captures where status != 'discarded' and rowid > ? order by rowid limit 30`),
-      db.prepare("select rowid as at, tier as type, id, title, body, private from nuggets where superseded_by is null and tier not in ('card', 'deck') and rowid > ? order by rowid limit 30")
+      db.prepare(`select rowid as at, 'capture' as type, id, ${LABEL} as title, body, private from captures where status != 'discarded' and (archived_at is null or id = ?2) and rowid > ?1 order by rowid limit 30`),
+      db.prepare("select rowid as at, tier as type, id, title, body, private from nuggets where superseded_by is null and tier not in ('card', 'deck') and (archived_at is null or id = ?2) and rowid > ?1 order by rowid limit 30")
     ]) {
       for (let at = 0; ;) {
-        const rows = timed('mentions: thirty notes read', () => page.all(at)) as unknown as (Note & { at: number })[]
+        const rows = timed('mentions: thirty notes read', () => page.all(at, own)) as unknown as (Note & { at: number })[]
         if (!rows.length) break
         out.push(...rows)
         at = rows[rows.length - 1].at
@@ -117,7 +117,7 @@ export function bookMentions(db: DatabaseSync, timed: <T>(name: string, run: () 
   const mentionsOf = async (id: string, turn: Turn): Promise<Mentions | null> => {
     const me = titleOf(id)
     const name = me?.title.trim() ?? ''
-    const every = await everythingInTurns(turn)
+    const every = await everythingInTurns(id, turn)
     if (!every) return null
     const all = every.filter((row) => row.body)
     const stamp = all.map((row) => `${row.id}\u0000${row.title}`).join('\u0001')
