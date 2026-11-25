@@ -203,7 +203,7 @@ try {
 
 // An everyday reader hearts three old notes in today's Feed and writes a thought on one. Over the next four weeks,
 // those come back more often than the old notes shown beside them that day and left alone, and none of them, nor any
-// other note, comes back inside its 14 days' rest. The book is grown by 400 old notes first, so a fortnight's posts
+// other note, comes back inside its rest (a week hearted, else 14 days). The book is grown by 400 old notes first, so a fortnight's posts
 // (24 a day) never use the whole book up and the rest is never broken to fill a day. A day passes by moving every dated
 // trace of the Feed (its days, hearts, thoughts, opens) one day back, then asking for the Feed again.
 s = await sandbox({ width: 1400, height: 900 })
@@ -263,8 +263,10 @@ try {
   const aloneTimes = times(alone)
   check('what was hearted comes back more than old notes left alone', mean(likedTimes) > mean(aloneTimes) && likedTimes.every((one) => one >= 1),
     `hearted ${likedTimes.join(', ')} (mean ${mean(likedTimes).toFixed(2)}), left alone ${aloneTimes.join(', ')} (mean ${mean(aloneTimes).toFixed(2)}) over ${DAYS} days`)
-  const inRest = [...shownOn].filter(([, days]) => days.some((day, at) => at && day - days[at - 1] < 14))
-  check('nothing comes back inside its 14 days’ rest, hearted or not', !inRest.length, inRest.slice(0, 3).map(([id, days]) => `${id}: days ${days.join(', ')}`).join('; '))
+  // A hearted note rests one week, any other two (since 25 Nov: "a shorter rest for liked things").
+  const restOf = (id) => (liked.includes(id) ? 7 : 14)
+  const inRest = [...shownOn].filter(([id, days]) => days.some((day, at) => at && day - days[at - 1] < restOf(id)))
+  check('nothing comes back inside its rest (a week if hearted, else 14 days)', !inRest.length, inRest.slice(0, 3).map(([id, days]) => `${id}: days ${days.join(', ')}`).join('; '))
   check('no page errors', !s.errors.length, s.errors.join(' | '))
 } finally {
   await s.close()
