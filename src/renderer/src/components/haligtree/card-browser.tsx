@@ -673,7 +673,8 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
         {!compact && gridActions}
         <Display view={view} onChange={setView} facets={facets} items={cards} count={cards.length} sorts={SORTS} groups={GROUPS} compact={compact}
           sortNote={view.group === 'source' ? 'Within each book or video, cards go in page or time order.' : undefined}
-          density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['list', 'grid', 'compact']} names={{ grid: 'Cards', compact: 'Table' }} />
+          density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['list', 'grid', 'compact']} names={{ grid: 'Cards', compact: 'Table' }}
+          sections={(shown) => shown.islands !== false} />
       </TabControls>
       {paste}
       {just && (

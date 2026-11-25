@@ -543,7 +543,7 @@ const GROUP_WORD: Record<string, string> = { date: 'date', kind: 'kind', letter:
 /** Open the Display of the page in front, from a menu line where it has no button of its own. */
 export const openDisplay = (): void => void window.dispatchEvent(new CustomEvent(DISPLAY_ASKED))
 
-export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, count, hidden = false, sortNote, items, onOpen, room }: {
+export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, sections, count, hidden = false, sortNote, items, onOpen, room }: {
   /** No button of its own: opened by F, or from a page's ⋯ (openDisplay), as a sheet from the right. */
   hidden?: boolean
   /** Told as it opens and shuts: the one-line pill grows into the box to hold the sheet. */
@@ -581,6 +581,12 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   icons?: Partial<Record<Density, React.ComponentType<{ className?: string }>>>
   /** Rows that say their folder: offered "Show folder", kept in the view (`View.folders`). */
   folders?: boolean
+  /**
+   * Whether this list draws its groups as islands, as it reads `View.islands`: given only by a list that does, so
+   * "Sections as" is offered only where it changes something (Writing, Tasks and a tag's page drew one list whichever
+   * was picked, 25 Nov).
+   */
+  sections?: (view: View) => boolean
 }): React.JSX.Element | null {
   const views = DENSITIES.filter((one) => densities.includes(one.id)).map((one) => ({ ...one, label: names[one.id] ?? one.label, icon: icons[one.id] ?? one.icon }))
   const few = count !== undefined && count < 2
@@ -682,9 +688,9 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
           </PanelRow>
         )}
         {/* Grouped, each group can be its own island: a few rows each, folding, so a long list reads as a few short ones. */}
-        {groups.length > 1 && view.group !== 'none' && (
+        {sections && groups.length > 1 && view.group !== 'none' && (
           <PanelRow label="Sections as">
-            <Pick options={[{ id: 'islands', label: 'Islands', hint: `Each ${GROUP_WORD[view.group] ?? 'group'} in a box of its own` }, { id: 'plain', label: 'One list', hint: 'Every row in one run, under its heading' }]} chosen={[islandsOn(view) ? 'islands' : 'plain']} many={false}
+            <Pick options={[{ id: 'islands', label: 'Islands', hint: `Each ${GROUP_WORD[view.group] ?? 'group'} in a box of its own` }, { id: 'plain', label: 'One list', hint: 'Every row in one run, under its heading' }]} chosen={[sections(view) ? 'islands' : 'plain']} many={false}
               onPick={(as) => (chime('tap'), onChange({ ...view, islands: as === 'islands' }))} />
           </PanelRow>
         )}

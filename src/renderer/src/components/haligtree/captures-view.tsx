@@ -1326,6 +1326,8 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
       density={density}
       onDensity={(next) => setView({ ...view, [wide && !columned ? 'wideDensity' : 'density']: next })}
       {...(columned ? COLUMNS_OR_LIST : {})}
+      // Rows only: tiles keep their plain headings, so a grid is offered no "Sections as".
+      sections={density === 'list' || density === 'compact' ? islandsOn : undefined}
     />
   )
   // Which tasks show rides on the Task chip. While tasks are not among what shows (another kind picked

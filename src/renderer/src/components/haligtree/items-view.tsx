@@ -334,7 +334,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     const held = new Set(shelf.filter((one) => under.has(one.id)).flatMap((one) => one.members))
     return all.filter((one) => held.has(one.id))
   }, [all, shelf, opened, inFolder, folderOfItem])
-  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? (onAsk && ask === 'words' ? WORDS : 'question') : tier, listed, !questionsOnly)
+  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? (onAsk && ask === 'words' ? WORDS : 'question') : tier, listed, !questionsOnly, !inFolder)
   // The list's width: beside the note, over the whole page, or a rail of pictures.
   const pane = view.pane ?? 'list'
   const [query, setQuery] = useState('')
@@ -1788,7 +1788,8 @@ const propOf = (one: Item): { status?: string; rating?: number } => {
 /** Questions › Words' Display, kept apart from Open's and Answered's. */
 const WORDS = 'question:words'
 
-export function useItemDisplay(name: string, every: Item[], withGroups = false): {
+/** `folderCue`: the list's rows say their folder (ItemsView's, off a folder's own page), so Display offers "Show folder". */
+export function useItemDisplay(name: string, every: Item[], withGroups = false, folderCue = false): {
   groups: [string, Item[]][]
   display: React.JSX.Element
   /** The orders the list can take, as Display's "Sort" offers them: the list's own right-click offers the same. */
@@ -1960,7 +1961,8 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false):
       density={density}
       onDensity={(next) => setView({ ...view, [wide && !columned ? 'wideDensity' : 'density']: next })}
       {...(columned ? COLUMNS_OR_LIST : {})}
-      folders
+      // Only where a row says its folder: on a folder's own page, in a book with no folders, in a grid of tiles, or a list that draws no cue, it hid nothing.
+      folders={folderCue && (density === 'list' || density === 'compact') && every.some((one) => !!folderOf[one.id])}
     />
   )
   const chips = <FilterChips view={view} onChange={setView} facets={facets} />
