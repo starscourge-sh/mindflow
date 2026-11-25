@@ -4437,7 +4437,7 @@ export function registerHaligtree(): void {
   const TASK = `id, number, title, status, due_at as dueAt, all_day as allDay, recurrence, origin_capture_id as captureId,
     created_at as createdAt, completed_at as completedAt, waiting_on as waitingOn, estimate, sort_order as sortOrder, repeat_until as repeatUntil,
     important, deadline_at as deadline, deadline_timed as deadlineTimed, blocker, reschedules, notify, priority, plan_for as planFor, snoozed_until as snoozedUntil, get_ready as getReady, rollovers, skips, held_at as heldAt,
-    link, link_icon as linkIcon, link_title as linkTitle, project_id as projectId, task_group as taskGroup, blocked_by as blockedBy, (select b.title from tasks b where b.id = tasks.blocked_by) as blockedByTitle, (select b.status from tasks b where b.id = tasks.blocked_by) as blockedByStatus`
+    link, link_icon as linkIcon, link_title as linkTitle, project_id as projectId, task_group as taskGroup, step_of as stepOf, blocked_by as blockedBy, (select b.title from tasks b where b.id = tasks.blocked_by) as blockedByTitle, (select b.status from tasks b where b.id = tasks.blocked_by) as blockedByStatus`
   // Where an open task came from, for grouping by note: the capture it was
   // made from, or else the first thing linked to it.
   // Named in full: read inside a lookup of another task (`tasks f`), a bare column was that task's own.
@@ -4556,6 +4556,8 @@ export function registerHaligtree(): void {
     // saved at a made-up 09:00 and drawn and alerted at that hour.
     if (patch.due && patch.allDay === undefined && !(db.prepare('select due_at from tasks where id = ?').get(id) as { due_at: string | null } | undefined)?.due_at) patch = { ...patch, allDay: 1 }
     const deadlineWas = patch.deadline !== undefined ? (db.prepare('select deadline_at from tasks where id = ?').get(id) as { deadline_at: string | null } | undefined)?.deadline_at : undefined
+    // A subtask put in the Bin leaves its task, so the Bin offers it back as a task of its own.
+    if (patch.status === 'dropped' && patch.stepOf === undefined) patch = { ...patch, stepOf: null }
     for (const [key, column] of Object.entries(TASK_COLUMNS))
       if (patch[key as keyof typeof patch] !== undefined) db.prepare(`update tasks set ${column} = ? where id = ?`).run(patch[key as keyof typeof patch] as string | number | null, id)
     // Important and priority are one thing said two ways: Urgent and High are

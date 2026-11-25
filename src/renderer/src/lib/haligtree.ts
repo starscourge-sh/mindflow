@@ -191,6 +191,8 @@ export type Task = {
   linkIcon?: string | null
   /** The linked page's own title, once asked (main/haligtree.ts task:link:fill); the site's name until then. */
   linkTitle?: string | null
+  /** The task it is a subtask of, drawn indented under it on every list. */
+  stepOf?: string | null
   /** The project it lives in (main/projects.ts), and the group inside it. */
   projectId?: string | null
   taskGroup?: string | null
@@ -289,7 +291,7 @@ export async function askTaskLinks(): Promise<void> {
 }
 
 /** What a task's save may change. */
-export type TaskPatch = Partial<{ /** The line it was made a step of: it lives there now, so the Bin never offers it back. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
+export type TaskPatch = Partial<{ /** The task it is a subtask of: drawn under it, a full row of its own. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
 
 export const haligtree = {
   /** Other names a note goes by; `setAliases` gives back the list it had, for an undo. */

@@ -725,6 +725,8 @@ const byNote = (list: Task[]): [string, Task[], string][] =>
 /** The one Tasks row's tabs: Tomorrow and This week are the top of Upcoming; routines due today are in Today too. */
 /** Every order a Tasks tab offers; a later list leaves out Scheduled, a routine Due by. */
 // "Priority" orders by priority and, among the same, the soonest day: one choice, not two near-twins.
+/** The tree lines' ink, as branches.tsx draws them: the text's own colour, faded. */
+const TREE_INK = 'color-mix(in oklab, currentColor 30%, transparent)'
 const TASK_SORTS = [{ id: 'manual', label: 'Your order' }, { id: 'priority', label: 'Priority' }, { id: 'name', label: 'Name' }, { id: 'due', label: 'Scheduled' }, { id: 'deadline', label: 'Due by' }, { id: 'added', label: 'Date added' }]
 const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'later', label: 'Later' }, { id: 'routines', label: 'Routines' }, { id: 'alltasks', label: 'All' }, { id: 'projects', label: 'Projects' }] as const
 
@@ -1026,6 +1028,20 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     for (const group of groups) group[1] = group[1].filter((task) => !(task.taskGroup && held_.get(task.taskGroup)?.push(task)))
     groups.unshift(...mine.filter((one) => held_.get(one.id)!.length).map((one): [string, Task[], string] => (groupCounts.set(one.id, held_.get(one.id)!.length), [one.name, one.folded ? [] : held_.get(one.id)!, `tgroup:${one.id}`])))
   }
+  // A subtask sits right under its task, indented, a full row of its own (as Todoist draws one): wherever both are in one part.
+  const nested = new Map<string, 'mid' | 'last'>()
+  const parents = new Set<string>()
+  for (const group of groups) {
+    const ids = new Set(group[1].map((task) => task.id))
+    const under = (task: Task): boolean => !!task.stepOf && task.stepOf !== task.id && ids.has(task.stepOf)
+    if (!group[1].some(under)) continue
+    group[1] = group[1].filter((task) => !under(task)).flatMap((task) => {
+      const kids = group[1].filter((one) => under(one) && one.stepOf === task.id)
+      if (kids.length) parents.add(task.id)
+      kids.forEach((kid, k) => nested.set(kid.id, k === kids.length - 1 ? 'last' : 'mid'))
+      return [task, ...kids]
+    })
+  }
   const foldedCount = [...tagCounts].reduce((sum, [tag, n]) => sum + (folds.includes(tag) ? n : 0), 0)
     + taskGroups.reduce((sum, one) => sum + (one.folded ? groupCounts.get(one.id) ?? 0 : 0), 0)
   const shown = groups.flatMap(([, list]) => list)
@@ -1277,22 +1293,29 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   }
   /** A row dropped among the rows: your own order from now on, with ⌘Z. */
   const moveRow = (id: string, target: string, after: boolean): void => {
-    const was = shown.map((task) => ({ id: task.id, patch: { sortOrder: task.sortOrder } }))
-    const order = shown.map((task) => task.id).filter((one) => one !== id)
+    const task = shown.find((one) => one.id === id)
+    const was = shown.map((one) => ({ id: one.id, patch: { sortOrder: one.sortOrder, ...(one.id === id ? { stepOf: one.stepOf ?? null } : {}) } }))
+    const order = shown.map((one) => one.id).filter((one) => one !== id)
     order.splice(order.indexOf(target) + (after ? 1 : 0), 0, id)
     if (view.sort !== 'manual') setView({ ...view, sort: 'manual' })
     // Within today's three: their own order, kept for the day.
     if (partOf.get(id) === THREE) setThree(order.filter((one) => threeIds.includes(one)))
+    // Let go among a task's subtasks it is one of them; among top rows, a task of its own again (as Todoist reads a drop).
+    const beside = shown.find((one) => one.id === target)
+    const next = after && beside && parents.has(beside.id) ? beside.id : nested.has(target) ? beside?.stepOf ?? null : null
+    const stepOf = next === id ? null : next
+    const also = task && (task.stepOf ?? null) !== stepOf && !shown.some((one) => one.stepOf === id) ? { id, patch: { stepOf }, save: haligtree.saveTask(id, { stepOf }) } : undefined
     chime('shift')
-    const saving = place(order)
+    const saving = place(order, also)
     // Said, as a drop in Writing is (“Moved”), with its Undo.
-    sayNow(saving, 'Moved', () => void haligtree.saveTasks(was))
+    sayNow(saving, also ? (stepOf ? 'Now a subtask' : 'Now a task of its own') : 'Moved', () => void haligtree.saveTasks(was))
   }
   /** A row rested on another's middle: it may become its step, unless it has steps of its own, repeats, or the other is done. */
   const nests = (id: string, target: string): true | { refused: string } | false => {
     const [task, parent] = [tasks.find((one) => one.id === id), tasks.find((one) => one.id === target)]
     if (!task || !parent || parent.status !== 'open') return false
-    if (task.subtasks?.length) return { refused: 'A task with steps of its own stays a task' }
+    if (tasks.some((one) => one.status === 'open' && one.stepOf === id)) return { refused: 'A task with subtasks of its own stays at the top' }
+    if (parent.stepOf) return { refused: 'A subtask holds no subtasks of its own' }
     if (task.recurrence) return { refused: 'A repeating task stays a task' }
     return true
   }
@@ -1313,16 +1336,23 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     : part === 'Overdue' ? { refused: 'Its date puts a task in “Overdue”: change the date to move it' }
     : part === 'Waiting on someone' ? { refused: 'Who it waits on puts a task there: change that to move it' }
     : { refused: `What a task is puts it in “${part}”, not where it is dropped` }
-  /** A row let go on another's middle: its step now, last among its steps, unfolded so it is seen; said with Undo, and ⌘Z. */
+  /**
+   * A row let go on another's middle: its subtask now, last under it, still a whole task (its day, priority, tags and
+   * carried count kept), drawn indented on a tree line. It was turned into a bare checkbox step, losing all of that
+   * (the user, 25 Nov: "very unlike todoist"). Said with Undo, and ⌘Z.
+   */
   const nestRow = (id: string, target: string): void => {
     const [task, parent] = [tasks.find((one) => one.id === id), tasks.find((one) => one.id === target)]
     if (!task || !parent) return
-    const steps = parent.subtasks ?? []
+    // Last among its subtasks, so it lands where the indent showed it.
+    const rest = shown.map((one) => one.id).filter((one) => one !== id)
+    const tail = [...rest].reverse().find((one) => one === target || shown.find((row) => row.id === one)?.stepOf === target) ?? target
+    const order = [...rest.slice(0, rest.indexOf(tail) + 1), id, ...rest.slice(rest.indexOf(tail) + 1)]
+    const was = shown.map((one) => ({ id: one.id, patch: { sortOrder: one.sortOrder, ...(one.id === id ? { stepOf: one.stepOf ?? null } : {}) } }))
     chime('tuck')
-    foldSteps(target, true)
     // Said at once, so a quick ⌘Z finds it; its Undo waits for the save it takes back.
-    const saved = haligtree.saveTasks([{ id: target, patch: { subtasks: [...steps, { text: task.title, done: false }] } }, { id, patch: { status: 'dropped', stepOf: target } }])
-    toast(`Now a step of ${taskName(parent.title).text}`, () => void saved.then(() => haligtree.saveTasks([{ id: target, patch: { subtasks: steps } }, { id, patch: { status: task.status, stepOf: null } }])))
+    const saved = place(rest.includes(target) ? order : [], { id, patch: { stepOf: target }, save: haligtree.saveTask(id, { stepOf: target }) })
+    toast(`Now a subtask of ${taskName(parent.title).text}`, () => void saved.then(() => haligtree.saveTasks(was)))
   }
   /** In a project, a row let go on another's middle makes a group of the two, or joins the group that one is in. */
   const groupRow = (id: string, target: string): void => {
@@ -1734,9 +1764,18 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-cursor={index === cursor || undefined}
                         data-set-aside={task.heldAt ? '' : undefined}
                         data-done-today={task.status === 'done' ? '' : undefined}
-                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''}`}
+                        data-subtask-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
+                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''}`}
                         style={fresh(task.id) > 0 ? { animationDelay: `${Math.min(fresh(task.id), 8) * 30}ms` } : undefined}
                       >
+                        {/* A subtask hangs off its task's tree line: the trunk runs down from the task's circle, a curved twig to each. */}
+                        {nested.has(task.id) && (
+                          <>
+                            <span aria-hidden className="pointer-events-none absolute -top-2 -left-[19px] h-[27px] w-[15px] rounded-bl-[5px] border-b border-l" style={{ borderColor: TREE_INK }} />
+                            {nested.get(task.id) === 'mid' && <span aria-hidden className="pointer-events-none absolute top-0 bottom-0 -left-[19px] w-px" style={{ background: TREE_INK }} />}
+                          </>
+                        )}
+                        {parents.has(task.id) && <span aria-hidden className="pointer-events-none absolute top-[31px] bottom-0 left-[8.5px] w-px" style={{ background: TREE_INK }} />}
                         {/* The circle's own column: one of the day's three wears its number under it, on every width and with a
                             task open beside the list, so it never moves into the title or leaves the row (the user, 23 Nov). */}
                         <span className="flex shrink-0 flex-col items-center gap-1">
