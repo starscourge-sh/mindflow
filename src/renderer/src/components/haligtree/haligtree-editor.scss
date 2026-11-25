@@ -126,6 +126,15 @@
   padding-bottom: 1rem;
 }
 
+// Dim every line but the current one (extensions/dim-lines.ts marks it), only
+// while you write: click away or read and the page is whole again, by a fade.
+.tiptap.ProseMirror.haligtree-editor > * {
+  transition: opacity 220ms var(--mf-ease, ease-out);
+}
+.tiptap.ProseMirror.haligtree-editor.ProseMirror-focused:has(> .is-dim-current) > :not(.is-dim-current) {
+  opacity: 0.32;
+}
+
 // So the cursor line below runs past the text column to the edges of the box
 // that holds it, not stopping short at the column's own edge, and grows no
 // horizontal scrollbar. Clipped here, at the scrolling box, rather than on the

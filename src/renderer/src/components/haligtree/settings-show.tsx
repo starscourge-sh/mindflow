@@ -715,6 +715,28 @@ export function TypewriterSample({ on }: { on: boolean }): React.JSX.Element {
   )
 }
 
+/**
+ * A page being written with the caret walking down it: on, every line but the
+ * one being written is faint; off, all of it is in full ink. Still with motion off.
+ */
+export function DimLinesSample({ on }: { on: boolean }): React.JSX.Element {
+  const [at, setAt] = useState(1)
+  const [quiet] = useState(() => still())
+  useEffect(() => {
+    if (quiet) return
+    const timer = setInterval(() => setAt((was) => (was + 1) % 4), 1100)
+    return () => clearInterval(timer)
+  }, [quiet])
+  const widths = [78, 62, 84, 54]
+  return (
+    <span data-preview="dim-lines" className="flex h-9 w-28 flex-col justify-center gap-[5px] rounded-md border bg-background px-2">
+      {widths.map((width, i) => (
+        <span key={i} className="block h-[2px] rounded-full bg-foreground/70 transition-opacity duration-300" style={{ width: `${width}%`, opacity: on && i !== at ? 0.2 : 1 }} />
+      ))}
+    </span>
+  )
+}
+
 // A desktop picture for the sticky samples: bright, so what each material does to it shows.
 const WALL = 'linear-gradient(135deg, #5b7fd4 0%, #b77fc0 45%, #f2a65e 100%)'
 const NOTE_LINES = (ink: string): React.JSX.Element => (
