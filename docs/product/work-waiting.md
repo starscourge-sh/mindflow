@@ -35,6 +35,17 @@ Split 23 Nov, so another agent can carry on. "Any agent" means a general-purpose
 - Part 4: the Feed's 7-day rest, the "More below" arrow, the article ribbon.
 - Every item in part 5 (fixes found while working), from the tag page overflow to the narrow-window bar.
 
+## 0. The 25 Nov list (35 items, "take the wheel")
+
+The owner's screenshots for it were copied to the session scratchpad (`shots25/`, named by time); the words are below in short.
+
+- **[done 25 Nov]** 2 menu second lines smaller and grey, icon on the first line · 6 the freeze was a dev hot-reload stall · 11 ⌘Z keeps the newest 50 steps after the notice goes (`qa/undo-later.mjs`) · 14 sidebar folders draw as folders, projects as checklists, icon stays on hover · 15 Calendar's side panel slides out from the left edge, pin to keep it · 17 "/" lists blocks only; Settings › “Files in the / menu” · 18 graph and drawing blocks: note-panel corners, one tool island, gliding zoom · 19 Writing help menu in two islands · 21 Feed: context line only when it adds something, bare links clickable, "Read later" last · 22 faces fade to colour; Goals rows plain like Month's Keep or drop · 23 Journal cover: "Change cover" (painting or your own picture) and "Reposition" · 24, 25 ⌘K preview fades · 26 tips and popovers fade and grow, no wipe · 27 "Sandbox" on the glass sticky's tape · 28 sticky buttons no tips · deleted Mac Calendar events leave Home on focus · 29 panel labels start at the top, quiet ↵ key · 34 reminder card in the app's popover look.
+- **[done 25 Nov] Tasks:** 1 (indent line while resting on a task), 3, 4 and 5 (project and tags on each row, Todoist style), 7, 8, 9, 10, 12 (folded "Done" part), 13 (options that did nothing hidden or fixed, app-wide), 16 (date and priority quick rows in the task menu), 21 (empty project page), 26 (the (i) on the heading), 30, 35 (a subtask is a full row).
+- **In progress:** 32 the drop's landing (frames show one frame of old offsets and a card that vanishes; fixing in sortable/carry).
+- **Not fixed:** 28 sticky guide lines that move while aligning (needs a real window drag); 33 "Maximum update depth" while typing in the box (not reproduced; windows now log where they broke to main-errors.log).
+- **Answered only:** 20 Desmos-style graphs (have: several formulas, implicit curves, sliders; missing: points, tables, inequalities, polar; "Explain this graph" would be one Writing help row, about a day); 31 shadcn code block (don't adopt; add a file name row and line numbers to ours).
+- **Leftovers:** Feed brand logos as huge heroes, tall app screenshots, tasks shown as notes; "Another picture" does nothing on a page with its own cover; Goals rows not yet one island like Month's.
+
 ## 1. Approved today: go
 
 You said "yes to all". These are the biggest; they change how the app is organised.
