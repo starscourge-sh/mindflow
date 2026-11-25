@@ -2906,11 +2906,20 @@ function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
       // them (the user, 23 Nov: the room took on the band's paper). Read again once it is let go.
       if (document.documentElement.hasAttribute('data-dragging')) return
       const rows = ids.split(' ').map((id) => list.querySelector<HTMLElement>(`[data-task-row][data-id="${CSS.escape(id)}"]`)).filter((one): one is HTMLElement => !!one)
-      const box = list.getBoundingClientRect()
+      // Where each row is laid out, never where its glide has it this frame: read from the boxes on screen, a band
+      // measured just after a drop caught the rows mid-glide and stayed there, over a heading or half a row (the user,
+      // 25 Nov, "more bugs"). The band glides to the new place with them (its own transition, below).
+      const laid = (row: HTMLElement): { top: number; bottom: number; left: number; right: number } => {
+        let top = 0
+        let left = 0
+        for (let el: HTMLElement | null = row; el && el !== list; el = el.offsetParent as HTMLElement | null) (top += el.offsetTop, left += el.offsetLeft)
+        return { top, bottom: top + row.offsetHeight, left, right: left + row.offsetWidth }
+      }
+      const box = { top: 0, left: 0 }
       // Round the rows themselves, a hair outside them, never past the list's edges (the user, 23 Nov). Three split by a
       // heading ("Overdue", then "Today") get a band each, so no heading ever sits inside one.
-      const runs: DOMRect[][] = []
-      for (const r of rows.map((one) => one.getBoundingClientRect()).sort((a, b) => a.top - b.top)) {
+      const runs: ReturnType<typeof laid>[][] = []
+      for (const r of rows.map(laid).sort((a, b) => a.top - b.top)) {
         const last = runs.at(-1)
         if (last && r.top - last.at(-1)!.bottom < 8) last.push(r)
         else runs.push([r])
@@ -2928,17 +2937,20 @@ function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
     watch.observe(list)
     const come = new MutationObserver(read)
     come.observe(list, { childList: true, subtree: true })
-    return () => (watch.disconnect(), come.disconnect())
+    // Let go of a carried row: read at once, where the rows now are laid out.
+    const dropped = new MutationObserver(read)
+    dropped.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dragging'] })
+    return () => (watch.disconnect(), come.disconnect(), dropped.disconnect())
   }, [ids])
   return (
     <>
       <div ref={own} hidden />
-      {at.map((one, n) => <div key={n} data-three-band="" aria-hidden className="pointer-events-none absolute -z-10 rounded-lg" style={one} />)}
+      {at.map((one, n) => <div key={n} data-three-band="" aria-hidden className="pointer-events-none absolute -z-10 rounded-lg transition-[top,height] duration-200 motion-reduce:transition-none" style={{ ...one, transitionTimingFunction: EASING }} />)}
       {/* Why it looks like this, said where it is: the band is today's three, and how a task gets on it. */}
       {at[0] && (
         <Tip label="Your three for today: if you finish only these, it was a good day. Drag a task onto them to swap it in; one you tick stays here, struck, until tomorrow." side="right">
           <button type="button" aria-label="About today's three" className="absolute z-10 grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground" // Inside the band's bottom-right corner: outside it the list scrolled sideways, and at its top it sat on a row's note button (the user, 24 Nov).
-            style={{ top: at[0].top + at[0].height - 26, left: at[0].left + at[0].width - 26 }}>
+            style={{ top: at[0].top + at[0].height - 26, left: at[0].left + at[0].width - 26, transition: 'top 200ms', transitionTimingFunction: EASING }}>
             <Info className="size-3.5" />
           </button>
         </Tip>
