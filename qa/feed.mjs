@@ -95,6 +95,30 @@ try {
     await h.waitForTimeout(1200)
     check('clicking a quote in the Feed opens it', await h.evaluate(() => !document.querySelector('[data-page="feed"]') || document.querySelectorAll('[data-pane]').length > 1 || !!document.querySelector('[data-note-open], .tiptap')), await h.evaluate(() => document.querySelector('[data-page]')?.getAttribute('data-page') ?? ''))
   } else check('a quote is in the Feed to try', false)
+  // "Private too": a reader who keeps half their gems private turns it on at the Feed's top; private ones come up with
+  // their lock mark, never offered as a picture or to X; turned off, they are gone again. Off by default.
+  await go('feed')
+  await h.waitForTimeout(1200)
+  const toggle = h.locator('[data-feed-private-too] [role="switch"]')
+  check('“Private too” is beside “Pages too”, off to start', (await toggle.getAttribute('aria-checked')) === 'false' && (await h.locator('[data-feed-pages] + [data-feed-private-too]').count()) === 1)
+  for (const one of gems.filter((g) => !g.private).slice(0, Math.ceil(gems.length / 2))) await v('private', 'nuggets', one.id, true)
+  await toggle.click()
+  await h.waitForTimeout(2000)
+  const locked = h.locator('[data-feed-post][data-private]')
+  const lockedCount = await locked.count()
+  check('on, private gems come up with their lock mark', lockedCount > 0 && (await locked.first().locator('[data-feed-private]').count()) === 1, lockedCount)
+  if (lockedCount) {
+    await locked.first().locator('[data-feed-words], [data-feed-quote], [data-feed-title]').first().click({ button: 'right' })
+    await h.waitForTimeout(500)
+    const lines = await h.locator('[role="menu"]').last().textContent().catch(() => '')
+    check('a private post is never offered as a picture or to X', !!lines && !/Save as image|Share to X/.test(lines), lines?.slice(0, 160))
+    await h.keyboard.press('Escape')
+  }
+  if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/feed-private-too.png` })
+  check('the choice is remembered (Settings has it too)', (await v('settings')).feedPrivate === true)
+  await toggle.click()
+  await h.waitForTimeout(2000)
+  check('off again, no private post is left', (await h.locator('[data-feed-post][data-private]').count()) === 0)
   check('no page errors', !errors.length, errors.join(' | '))
 } catch (error) {
   check('ran to the end', false, error.message)
