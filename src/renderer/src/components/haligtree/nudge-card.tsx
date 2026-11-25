@@ -40,8 +40,8 @@ const keyOf = (nudge: Nudge): string => (nudge.kind === 'review' ? 'review' : `$
 // The app's own buttons, never a coloured pill of their own (the user, 24 Nov: a blue pill and blue words read as
 // another app's notification): the main answer filled in the theme's ink, the others quiet words, each with the hand.
 const PRIMARY = 'flex h-7 shrink-0 cursor-pointer items-center rounded-md bg-primary px-3 text-control font-medium text-primary-foreground transition-colors hover:bg-primary/85 active:scale-[0.97]'
-/** Every card's sheet: the one float fill, opaque, with a ring and a lift small enough for the window's 10px margin. */
-const SHEET = 'relative overflow-hidden rounded-[14px] border bg-[var(--mf-float)] shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_6px_18px_-4px_color-mix(in_oklab,var(--mf-shadow-ink)_18%,transparent)]'
+/** Every card's sheet: the app's popover (FLOAT's corner, ring and fill), opaque, with a lift small enough for the window's 10px margin. */
+const SHEET = 'relative overflow-hidden rounded-float bg-[var(--mf-float)] ring-1 ring-foreground/10 shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_6px_18px_-4px_color-mix(in_oklab,var(--mf-shadow-ink)_18%,transparent)]'
 /** How long an answer with Undo stays up before the card goes. */
 const LINGER_SAID = 6_000
 const WORD = 'flex h-7 shrink-0 cursor-pointer items-center rounded-md px-2.5 text-control font-medium text-(--mf-muted-strong) transition-colors hover:bg-accent hover:text-foreground active:scale-[0.97]'
@@ -135,7 +135,7 @@ function Card({ nudge, onDone }: { nudge: Nudge; onDone: () => void }): React.JS
     <div {...wait} data-nudge-failed-save role="alert" className={`${SHEET} px-3.5 pt-3 pb-3`}>
       <Head icon={TriangleAlertIcon} lead="Not saved" words={nudge.text}>
         <Tip label="Got it"><button type="button" aria-label="Got it" onClick={() => act(() => Promise.resolve(), 'fold')}
-          className="-mt-0.5 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+          className="-mt-1 -mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
           <AliveIcon icon={XIcon} size={14} />
         </button></Tip>
       </Head>
@@ -150,12 +150,12 @@ function Card({ nudge, onDone }: { nudge: Nudge; onDone: () => void }): React.JS
     <div {...wait} className={`${SHEET} px-3.5 pt-3 pb-3`}>
       <Head icon={icon} lead={lead} words={words}>
         <Tip label={nudge.kind === 'review' ? 'Not today' : nudge.kind === 'sticky' ? 'Leave it hidden' : 'Got it: no more reminders about this one'}><button type="button" aria-label={nudge.kind === 'review' ? 'Not today' : 'Got it'} onClick={seen}
-          className="-mt-0.5 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+          className="-mt-1 -mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
           <AliveIcon icon={XIcon} size={14} />
         </button></Tip>
       </Head>
-      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[38px] text-[13px] leading-snug text-foreground">{failed}</p>}
-      <div className="mt-2.5 flex items-center gap-1 pl-[38px]">
+      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[26px] text-[13px] leading-snug text-foreground">{failed}</p>}
+      <div className="mt-2.5 flex items-center gap-1 pl-[26px]">
         {nudge.kind === 'task' && (
           <>
             <button type="button" data-nudge-done onClick={() => void haligtree.doneTask(nudge.id).then((was) => (chime('done'), setSaid({ words: `Done: ${taskName(nudge.title).text}`, undo: () => haligtree.undoneTask(nudge.id, was) })), refused)} className={PRIMARY}>Done</button>
@@ -203,21 +203,21 @@ function Blocked({ nudge, wait, act }: { nudge: Extract<Nudge, { kind: 'blocked'
   return (
     <div {...wait} className={`${SHEET} px-3.5 pt-3 pb-3`}>
       <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-(--mf-muted-strong)">
-          <AliveIcon icon={LockIcon} size={15} />
+        <span className="flex h-5 w-4 shrink-0 items-center justify-center text-muted-foreground">
+          <AliveIcon icon={LockIcon} size={14} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-control text-(--mf-muted-strong)">{allowed ? `Let through for ${nudge.allowMinutes} minutes` : 'Website blocked'}</span>
-          <span data-nudge-words className="line-clamp-2 text-[14.5px] leading-[19px] font-semibold">{words}</span>
+          <span className="block text-meta text-muted-foreground">{allowed ? `Let through for ${nudge.allowMinutes} minutes` : 'Website blocked'}</span>
+          <span data-nudge-words className="line-clamp-2 text-body font-semibold">{words}</span>
         </span>
         <Tip label="Got it"><button type="button" aria-label="Got it" onClick={() => act(() => Promise.resolve(), 'fold')}
-          className="-mt-0.5 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+          className="-mt-1 -mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
           <AliveIcon icon={XIcon} size={14} />
         </button></Tip>
       </div>
-      {missed && <p data-nudge-missed className="mt-2 pl-[38px] text-[13.5px] leading-[18px] font-semibold">{APP_NAME} could not open the page again. Open it in your browser.</p>}
+      {missed && <p data-nudge-missed className="mt-2 pl-[26px] text-[13.5px] leading-[18px] font-semibold">{APP_NAME} could not open the page again. Open it in your browser.</p>}
       {!allowed && (
-        <div className="mt-2.5 flex items-center gap-1 pl-[38px]">
+        <div className="mt-2.5 flex items-center gap-1 pl-[26px]">
           <button type="button" data-nudge-allow onClick={allow} className={WORD}>Allow {nudge.allowMinutes} min</button>
         </div>
       )}
@@ -225,23 +225,23 @@ function Blocked({ nudge, wait, act }: { nudge: Extract<Nudge, { kind: 'blocked'
   )
 }
 
-/** The head every card shares: its icon in a soft disc, what it is, and what it is about. `mark`: a quiet fact of its own at the end of the first line (a practice's “5 min”). */
+/** The head every card shares: its icon on the title's line, what it is, and what it is about. `mark`: a quiet fact of its own at the end of the first line (a practice's “5 min”). */
 function Head({ icon, lead, words, mark, children }: { icon: Parameters<typeof AliveIcon>[0]['icon']; lead: string; words: string; mark?: string; children?: React.ReactNode }): React.JSX.Element {
   // As a Mac notification reads: what it is about first, in the ink; why it is here under it, quiet; the icon in the
-  // theme's ink on a plain disc, never a coloured badge (the user, 24 Nov).
+  // theme's quiet ink on the title's first line, never a coloured badge (24 Nov) nor a disc (25 Nov: "feels like a separate app").
   return (
     <div className="flex items-start gap-2.5">
-      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-(--mf-muted-strong)">
-        <AliveIcon icon={icon} size={15} play />
+      <span className="flex h-5 w-4 shrink-0 items-center justify-center text-muted-foreground">
+        <AliveIcon icon={icon} size={14} play />
       </span>
       <span className="min-w-0 flex-1">
-        <span data-nudge-words className="line-clamp-2 text-[14.5px] leading-[19px] font-semibold">{words}</span>
+        <span data-nudge-words className="line-clamp-2 text-body font-semibold">{words}</span>
         {mark ? (
           <span className="mt-0.5 flex items-center gap-2">
-            <span data-nudge-lead className="min-w-0 flex-1 text-control text-(--mf-muted-strong)">{lead}</span>
+            <span data-nudge-lead className="min-w-0 flex-1 text-meta text-muted-foreground">{lead}</span>
             <LengthMark data-nudge-mark>{mark}</LengthMark>
           </span>
-        ) : <span data-nudge-lead className="mt-0.5 block text-control text-(--mf-muted-strong)">{lead}</span>}
+        ) : <span data-nudge-lead className="mt-0.5 block text-meta text-muted-foreground">{lead}</span>}
       </span>
       {children}
     </div>
@@ -269,14 +269,14 @@ function PracticeOffer({ nudge, wait, onDone, onSaid }: { nudge: Extract<Nudge, 
   return (
     <div {...wait} data-nudge-practice data-practice-offer={offer.id} role="group" aria-label={offerSaid(offer, now)} className={`${SHEET} px-3.5 pt-3 pb-3`}>
       <Head icon={ClockIcon} lead={offerLead(offer, now)} mark={OFFER_LENGTH} words={offer.name} />
-      <div className="mt-2.5 flex flex-wrap items-center gap-1 pl-[38px]">
+      <div className="mt-2.5 flex flex-wrap items-center gap-1 pl-[26px]">
         <button type="button" data-practice-start onClick={() => void startPractice(offer.id).then(onDone, refused)} className={PRIMARY}>Start</button>
         <button type="button" data-practice-skip onClick={() => answer('skip')} className={WORD}>Not tonight</button>
         <button type="button" data-practice-later onClick={() => answer('later')} className={WORD}>In 30 min</button>
       </div>
-      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[38px] text-[13px] leading-snug text-foreground">{failed}</p>}
+      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[26px] text-[13px] leading-snug text-foreground">{failed}</p>}
       {offer.suggest && (
-        <div data-practice-suggest className="mt-2.5 ml-[38px] border-t pt-2">
+        <div data-practice-suggest className="mt-2.5 ml-[26px] border-t pt-2">
           <p className="text-[13px] leading-[18px] text-foreground">{suggestSaid(offer.suggest)} Move it?</p>
           <div className="mt-1.5 flex gap-1">
             <button type="button" data-practice-move onClick={() => move(offer.suggest!.to)} className={PRIMARY}>Move to {timeSaid(offer.suggest.to)}</button>
@@ -295,10 +295,10 @@ function Said({ said, onDone }: { said: { words: string; undo: () => Promise<unk
   useEffect(() => offerUndo(said.words, said.undo, onDone), [said])
   return (
     <div {...wait} data-nudge-said role="status" className={`${SHEET} flex items-center gap-2.5 py-2.5 pr-2 pl-3.5`}>
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-(--mf-muted-strong)">
-        <AliveIcon icon={CheckIcon} size={15} play />
+      <span className="flex w-4 shrink-0 items-center justify-center text-muted-foreground">
+        <AliveIcon icon={CheckIcon} size={14} play />
       </span>
-      <span data-nudge-words className="min-w-0 flex-1 line-clamp-2 text-[13.5px] leading-[18px] font-semibold">{said.words}</span>
+      <span data-nudge-words className="min-w-0 flex-1 line-clamp-2 text-body font-semibold">{said.words}</span>
       <button type="button" data-nudge-undo onClick={() => (chime('undo'), void takeBack())} className={WORD}>Undo</button>
     </div>
   )
