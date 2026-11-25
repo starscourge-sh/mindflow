@@ -897,7 +897,7 @@ function LinkCard({ card }: { card: NonNullable<FeedPost['linkCard']> }): React.
   const icon = !iconBroken && card.icon
   const site = card.site || card.href.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]
   return (
-    <button type="button" data-feed-link={card.href} onClick={(event) => (chime('open'), followLink(card.href, event))}
+    <button type="button" data-feed-site={card.href} onClick={(event) => (chime('open'), followLink(card.href, event))}
       className="mt-1 flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg border px-2.5 py-2 text-left transition-colors hover:border-foreground/20 hover:bg-accent/40">
       <span className="flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-accent/40">
         {image ? <img src={image} alt="" decoding="async" draggable={false} onError={() => setBroken(true)} className="size-full object-cover" />

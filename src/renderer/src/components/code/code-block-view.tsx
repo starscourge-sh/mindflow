@@ -281,6 +281,19 @@ export function CodeControls({ language, code, setLanguage, lineNumbers, setLine
           event.preventDefault()
           nameFile()
         }}>
+          {/* The block's own two first, seen without scrolling past eighteen languages. */}
+          <DropdownMenuItem asChild>
+            <Button type="button" variant="ghost" data-code-line-numbers data-active-state={lineNumbers ? "on" : "off"} showTooltip={false} onClick={() => (chime("tap"), setLineNumbers(!lineNumbers))}>
+              <span className="tiptap-button-text">Line numbers</span>
+              {lineNumbers ? <CheckIcon className="tiptap-button-icon" /> : null}
+            </Button>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Button type="button" variant="ghost" data-code-name-file showTooltip={false} onClick={() => void (naming.current = true)}>
+              <span className="tiptap-button-text">{named ? "Rename the file…" : "Name the file…"}</span>
+            </Button>
+          </DropdownMenuItem>
+          <Separator orientation="horizontal" />
           {LANGUAGES.map(([value, item]) => (
             <DropdownMenuItem key={item} asChild>
               <Button
@@ -297,18 +310,6 @@ export function CodeControls({ language, code, setLanguage, lineNumbers, setLine
               </Button>
             </DropdownMenuItem>
           ))}
-          <Separator orientation="horizontal" />
-          <DropdownMenuItem asChild>
-            <Button type="button" variant="ghost" data-code-line-numbers data-active-state={lineNumbers ? "on" : "off"} showTooltip={false} onClick={() => (chime("tap"), setLineNumbers(!lineNumbers))}>
-              <span className="tiptap-button-text">Line numbers</span>
-              {lineNumbers ? <CheckIcon className="tiptap-button-icon" /> : null}
-            </Button>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Button type="button" variant="ghost" data-code-name-file showTooltip={false} onClick={() => void (naming.current = true)}>
-              <span className="tiptap-button-text">{named ? "Rename the file…" : "Name the file…"}</span>
-            </Button>
-          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 

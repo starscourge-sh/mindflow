@@ -2386,9 +2386,10 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
     padding-top: 2.75rem;
   }
 
-  // Numbered: the numbers in their own column at the code's left, staying put as a long line scrolls sideways.
+  // Numbered: the numbers in their own column at the code's left, a clear gap before the code.
   &[data-line-numbers] pre {
     display: flex;
+    column-gap: 1.25em;
   }
 
   &[data-line-numbers] pre > code {
@@ -2398,14 +2399,9 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
 
 .tiptap-code-lines {
   display: none;
-  position: sticky;
-  left: 0;
-  z-index: 1;
+  flex: none;
   flex-direction: column;
   align-items: flex-end;
-  margin: 0 0.875em 0 -1em;
-  padding: 0 0.5em 0 1em;
-  background: color-mix(in oklab, var(--foreground) 3%, var(--background));
   font-family: var(--mf-mono, "JetBrains Mono NL", monospace);
   font-size: 0.875em;
   line-height: 1.4;
