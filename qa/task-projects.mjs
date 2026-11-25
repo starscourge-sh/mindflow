@@ -2,8 +2,8 @@
 // sandbox: make a project from Tasks' "Projects" tab and name it in place, pick three tasks and carry them onto it in
 // the sidebar (⌘Z, then again), make a second project and nest the first in it by its menu's "Move to…", rename it in
 // place on its own page, group two of its tasks with ⌘G and name the group, archive it and bring it back from the
-// Projects tab. Projects nest one level: the parent page lists its sub-project as a row, and a project dropped on a
-// sub-project is refused with the reason. ⌘Z along the way. Frames go to QA_SHOTS.
+// Projects tab. Projects nest one level: the parent page lists its sub-project as a row, "Move to…" never offers a
+// sub-project, and a project holding one, put in another, is refused with the reason. ⌘Z along the way. Frames go to QA_SHOTS.
 //
 //   cp -cR <seeded sandbox> <copy>
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/task-projects.mjs
@@ -32,7 +32,12 @@ const menu = async (target, line) => {
 const named = async (name) => (await c.v('projects')).find((one) => one.name === name)
 const inProject = async (id) => (await c.v('tasks')).filter((task) => task.projectId === id).map((task) => task.id)
 // The app's one carry: pressed, moved in small steps, rested, let go.
-const carry = async (from, to, { rest = 250, before } = {}) => {
+const carry = async (from, to, { rest = 250 } = {}) => {
+  // The sidebar is taller than the window: the row carried onto is brought into sight first, as a person scrolls to it,
+  // or the pointer is let go over whatever row sits there instead.
+  await to.scrollIntoViewIfNeeded()
+  await from.scrollIntoViewIfNeeded()
+  await wait(300)
   const a = await from.boundingBox()
   const b = await to.boundingBox()
   await h.mouse.move(a.x + 40, a.y + a.height / 2)
@@ -40,7 +45,6 @@ const carry = async (from, to, { rest = 250, before } = {}) => {
   for (let i = 1; i <= 14; i++) await (h.mouse.move(a.x + 40 + (b.x + 40 - a.x - 40) * (i / 14), a.y + a.height / 2 + (b.y + b.height / 2 - a.y - a.height / 2) * (i / 14)), wait(30))
   await wait(rest)
   if (shots) await h.screenshot({ path: `${shots}/carry-${Date.now()}.png` })
-  await before?.()
   await h.mouse.up()
   await wait(600)
 }
@@ -122,13 +126,24 @@ try {
     return gap >= 0 && gap < 48 && /1 sub-project above/.test(empty.textContent ?? '')
   }))
   await shot('parent-page')
-  // A first-timer drags a new top project onto Thesis in the sidebar: refused, said plainly, nothing moves.
+  // A first-timer tries to put a project inside a sub-project: "Move to…" offers only top projects, and Work, which
+  // holds Thesis, put into another project is refused with the reason, nothing moved.
   await c.v('projects:make', 'Errands', null)
   const errands = await until(() => named('Errands'))
-  let told = ''
-  await carry(h.locator(`aside [data-project-row="${errands.id}"]`), h.locator(`aside [data-project-row="${thesis.id}"]`), { rest: 400, before: async () => (told = (await h.locator('[data-lifted]').textContent().catch(() => '')) ?? '') })
-  check('a project carried onto a sub-project is told why, before it is let go', /can’t hold projects/.test(told), told)
-  check('and stays where it was', !(await named('Errands'))?.parent)
+  const errandsRow = h.locator(`aside [data-project-row="${errands.id}"]`)
+  await errandsRow.scrollIntoViewIfNeeded()
+  await menu(errandsRow, 'Move to…')
+  check('"Move to…" for a project lists no sub-project', (await h.locator(`[data-project-picker] [data-folder-pick="${thesis.id}"]`).count()) === 0 && (await h.locator(`[data-project-picker] [data-folder-pick="${work.id}"]`).count()) === 1)
+  await h.keyboard.press('Escape')
+  await wait(250)
+  const workRow = h.locator(`aside [data-project-row="${work.id}"]`)
+  await workRow.scrollIntoViewIfNeeded()
+  await menu(workRow, 'Move to…')
+  await h.keyboard.type('Errands')
+  await wait(200)
+  await h.keyboard.press('Enter')
+  check('a project holding a sub-project, put inside another, is refused with the reason', await until(async () => /holds projects of its own/.test(await said())), await said())
+  check('and nothing moved', !(await named('Work'))?.parent && (await named('Thesis'))?.parent === work.id)
   await sub.click()
   await wait(800)
 
