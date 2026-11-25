@@ -5427,6 +5427,18 @@ export function registerHaligtree(): void {
     return dir && existsSync(dir) ? openOutside(dir) : 'Nothing is written there yet'
   })
 
+  // ⌘Z's steps held out of sight (ui.tsx `guarded`): how each thing a step would put back stands now, so a step whose
+  // things changed since it was held is dropped rather than writing an old copy over newer words. A note by when it
+  // was last edited and its state; a gem, page or card by its updated time; a task by the fields a person changes
+  // (never the app's own reminder clocks); a thought by its words.
+  const TASK_STAMP = ['title', 'notes', 'status', 'due_at', 'all_day', 'recurrence', 'priority', 'deadline_at', 'project_id', 'subtasks']
+  handle('undo:stamps', (things: { type: string; id: string }[]) => (Array.isArray(things) ? things : []).map(({ type, id }) => {
+    const row = type === 'capture' ? db.prepare('select edited_at, status, body from captures where id = ?').get(id)
+      : type === 'task' ? ((task) => task && TASK_STAMP.map((key) => task[key] ?? null))(db.prepare('select * from tasks where id = ?').get(id) as Record<string, unknown> | undefined)
+      : type === 'gloss' ? db.prepare('select body from glosses where id = ?').get(id)
+      : db.prepare('select updated_at, body, prompt, binned_at, archived_at from nuggets where id = ?').get(id)
+    return row ? createHash('sha1').update(JSON.stringify(row)).digest('base64') : null
+  }))
   handle('wordnet:define', (word: string) => defineWord(String(word ?? '')))
   handle('export:preview', () => bookCopy().preview)
   // --- export: everything as plain text and JSON, in a folder you choose

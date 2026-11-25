@@ -46,7 +46,7 @@ import { readAgain, useSameWords } from '@/lib/same-words'
 import { Apart } from '@/lib/apart'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { quoted } from '../../../../main/clip'
-import { Act, MenuRows, Empty, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, Pressed, quietly, askClearWho } from './ui'
+import { Act, MenuRows, Empty, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, Pressed, quietly, guarded, askClearWho } from './ui'
 import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
@@ -845,7 +845,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                       chime('rewind')
                       setFirst(null)
                       await reload()
-                      quietly(() => void window.api.captures.save(open.id, { body: now.body }).then(() => (chime('undo'), reload())))
+                      quietly(guarded([{ type: 'capture', id: open.id }], () => void window.api.captures.save(open.id, { body: now.body }).then(() => (chime('undo'), reload()))))
                     })}>Restore this version</Button>
                   </Tip>
                   <Tip label="Back to how it reads now">

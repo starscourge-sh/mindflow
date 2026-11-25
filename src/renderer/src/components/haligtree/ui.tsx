@@ -1243,6 +1243,18 @@ const madeMenu = (made: Made, done: () => void): RowItem[] => {
  * A change you can already see (a row moved, a tick, a panel shown): no toast
  * to read, but ⌘Z still takes it back for a little while, as a toast's Undo would.
  */
+/** A thing a step of ⌘Z would put back: a note (`capture`), a gem, page or card (`nugget`), a `task`, a thought (`gloss`). */
+type Stamped = { type: string; id: string }
+/**
+ * An Undo that puts back a whole old copy of these things (their words, a task's every field). Once it is held out
+ * of sight for ⌘Z, the step is dropped if any of them changes since: ⌘Z then says "Changed since; nothing undone"
+ * rather than writing the old copy over newer words. Undone while its notice is up, it runs as it is.
+ */
+export const guarded = (things: Stamped[], undo: () => void): (() => void) => Object.assign(() => undo(), { things })
+const thingsOf = (undo: () => void): Stamped[] | undefined => (undo as (() => void) & { things?: Stamped[] }).things
+/** How each thing stands now, as one string to compare (main/haligtree.ts `undo:stamps`). */
+const stampsOf = (things: Stamped[]): Promise<string> => call<(string | null)[]>('undo:stamps', things).then((all) => all.join('|'), () => '')
+
 export const quietly = (undo?: () => void): void => {
   if (undo) window.dispatchEvent(new CustomEvent('haligtree:undoable', { detail: { undo } }))
 }
@@ -1721,13 +1733,21 @@ export function Toaster(): React.JSX.Element | null {
   // newer one took the place of, so ⌫ twice then ⌘Z twice brings both back, newest first. No clock: like any Mac app,
   // ⌘Z still takes a step back long after its notice went (the user, 25 Nov: "why is there a time limit on undo?").
   // The newest 50 are kept.
-  const [held, setHeld] = useState<{ undo: () => void; key: number; nudge?: boolean }[]>([])
+  // A step that puts back an old copy (`guarded`) notes how its things stand as it is held, to be compared on ⌘Z.
+  const [held, setHeld] = useState<{ undo: () => void; key: number; nudge?: boolean; stamps?: Promise<string> }[]>([])
   const keep = (was: typeof held, one: (typeof held)[number]): typeof held => [...was, one].sort((a, b) => a.key - b.key).slice(-50)
+  const stamped = (one: (typeof held)[number]): (typeof held)[number] => {
+    const things = thingsOf(one.undo)
+    return things?.length ? { ...one, stamps: stampsOf(things) } : one
+  }
   /** The notice's time is up: it goes, and its Undo joins the steps ⌘Z holds, in turn. */
   const expire = (): void => {
     const gone = shownNow.current
     void setShown(null)
-    if (gone?.undo) setHeld((was) => keep(was, { undo: gone.undo!, key: gone.key }))
+    if (gone?.undo) {
+      const one = stamped({ undo: gone.undo, key: gone.key })
+      setHeld((was) => keep(was, one))
+    }
     // News that waited for this one (`news`): its turn now.
     const next = waiting.current.shift()
     if (next) window.dispatchEvent(new CustomEvent('haligtree:toast', { detail: { ...next, news: false } }))
@@ -1880,7 +1900,10 @@ export function Toaster(): React.JSX.Element | null {
   }, [])
   // A change made without a toast (quietly), or a notice's Undo a newer notice took the place of: held out of sight, for ⌘Z.
   useEffect(() => {
-    const hold = (one: { undo: () => void; key: number; nudge?: boolean }): void => setHeld((was) => keep(was, one))
+    const hold = (one: { undo: () => void; key: number; nudge?: boolean }): void => {
+      const step = stamped(one)
+      setHeld((was) => keep(was, step))
+    }
     const onHeld = (event: Event): void => {
       const { undo, at } = (event as CustomEvent<{ undo: () => void; at?: number }>).detail
       hold({ undo, key: at ?? Date.now() })
@@ -1911,6 +1934,20 @@ export function Toaster(): React.JSX.Element | null {
     if (!back && !shown?.action) return
     const undo = (): void => {
       if (!back) return
+      // A held step that would put back an old copy: dropped, and said quietly, if its things changed since.
+      const things = back === top && top.stamps ? thingsOf(top.undo) : undefined
+      if (things && top?.stamps) {
+        const step = top
+        setHeld((was) => was.filter((one) => one !== step))
+        void Promise.all([step.stamps, stampsOf(things)]).then(([was, now]) => {
+          if (was !== now) return void toast('Changed since; nothing undone', undefined, 'info')
+          chime('undo')
+          quietFor(UNDO_HUSH)
+          step.undo()
+          undone()
+        })
+        return
+      }
       chime('undo')
       quietFor(UNDO_HUSH)
       back.undo()

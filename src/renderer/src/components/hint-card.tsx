@@ -8,7 +8,7 @@ import { EASE, shift } from '@/lib/motion'
 import { shown } from './rot-cards'
 import { chime, tear } from '@/lib/sound'
 import { haligtree } from '@/lib/haligtree'
-import { Rolling, quietly, refuse, toast } from './haligtree/ui'
+import { Rolling, guarded, quietly, refuse, toast } from './haligtree/ui'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import { Input } from '@/components/ui/input'
 import { QuestionBack } from './haligtree/questions-view'
@@ -96,7 +96,7 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
     setHint({ ...hint, title: words, body })
     chime('noted')
     // The new words are on the card in front of you: no toast, but ⌘Z puts the old ones back.
-    void save({ title: words, body }).then(() => quietly(() => void save(was).then(() => setHint((now) => (now?.id === was.id ? was : now)))))
+    void save({ title: words, body }).then(() => quietly(guarded([{ type: hint.id === hint.captureId ? 'capture' : 'nugget', id: hint.id }], () => void save(was).then(() => setHint((now) => (now?.id === was.id ? was : now))))))
   }
 
   // Most opens show nothing: the rate is a setting, a tenth by default. The box's next card (or none) is picked and

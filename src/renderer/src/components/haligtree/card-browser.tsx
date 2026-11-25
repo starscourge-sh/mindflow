@@ -27,7 +27,7 @@ import { AnotherWay } from './another-way'
 import { FlipThrough, Poster, Windowed, groupTint } from './card-shelves'
 import { deckTitle, madeDeck, useMadeDecks } from './decks'
 import { NameInMenu } from './name-in-place'
-import { Empty, Tip, toast, typing } from './ui'
+import { Empty, Tip, guarded, toast, typing } from './ui'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 
@@ -261,7 +261,7 @@ function EditCard({ card, tint, onDone }: { card: BrowsedCard; tint: string; /**
     const was = { prompt: card.prompt, body, medium: card.made === 'deck' ? undefined : card.source || null }
     void haligtree.saveItem(card.id, { prompt: asked, ...(next ? { body: next } : {}), ...(card.made === 'deck' ? {} : { medium: source.trim() || null }) }).then(() => {
       chime('noted')
-      toast('Card kept', () => void haligtree.saveItem(card.id, { prompt: was.prompt, body: was.body, ...(was.medium !== undefined ? { medium: was.medium } : {}) }).then(() => chime('undo')))
+      toast('Card kept', guarded([{ type: 'nugget', id: card.id }], () => void haligtree.saveItem(card.id, { prompt: was.prompt, body: was.body, ...(was.medium !== undefined ? { medium: was.medium } : {}) }).then(() => chime('undo'))))
     })
     if (close) onDone(other)
   }
@@ -448,7 +448,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     for (const card of moving) for (const old of card.tags.filter((one) => one !== word)) keepFirst(await call<{ id: string; body: string | null }[]>('cards:retag', [card.id], old, false))
     chime('noted')
     several.clear()
-    toast(`${moving.length === 1 ? 'Moved' : `${num(moving.length)} cards moved`} to the deck ${deckTitle(word)}`, () => void call('cards:retag:undo', [...before].map(([id, body]) => ({ id, body }))).then(() => chime('undo')))
+    toast(`${moving.length === 1 ? 'Moved' : `${num(moving.length)} cards moved`} to the deck ${deckTitle(word)}`, guarded([...before.keys()].map((id) => ({ type: 'nugget', id })), () => void call('cards:retag:undo', [...before].map(([id, body]) => ({ id, body }))).then(() => chime('undo'))))
   })()
   // The menu shut from inside it, as Esc shuts it: once a new deck is named there.
   const shutMenu = (): void => void (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

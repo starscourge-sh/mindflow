@@ -36,7 +36,7 @@ import { short } from '@/lib/clock'
 import { PriorityIcon, PriorityMark, TaskInput, keptIn, markRoom, planFor, setPriority, useKept } from './task-input'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './pass'
-import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, CloseBeside, AppNamed } from './ui'
+import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
 import { Display, arrange, useView, type Facet } from './display'
 import { startGoal } from './goals-view'
 import { ThreeMark, keptThree, saveThree, takeWriteDay } from './day-list'
@@ -321,7 +321,7 @@ export function setDue(task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, 
   const was = { due: task.dueAt, plan: task.planFor, allDay: task.allDay }
   const allDay = timed ? false : !!task.allDay
   void haligtree.saveTask(task.id, { due, ...(timed ? { allDay: 0 } : {}) }).then((before) => {
-    toast(due ? `Moved to ${whenInLine(due, allDay)}` : 'No date now', () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) }))
+    toast(due ? `Moved to ${whenInLine(due, allDay)}` : 'No date now', guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
   })
 }
 
@@ -350,7 +350,7 @@ export const moveTo = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, 
   // Undone, the reschedule it counted and the reminder it reset go back too.
   return haligtree.saveTask(task.id, { due }).then((before) => {
     chime('tap')
-    toast(`Moved to ${whenInLine(due, !task.dueAt || !!task.allDay)}`, () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) }))
+    toast(`Moved to ${whenInLine(due, !task.dueAt || !!task.allDay)}`, guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
   })
 }
 

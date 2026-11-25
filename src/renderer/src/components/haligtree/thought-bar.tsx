@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
 import { useLive, haligtree, when, whenInLine, type Gloss } from '@/lib/haligtree'
-import { Kbd, Pressed, Rolling, Tip, quietly, toast } from './ui'
+import { Kbd, Pressed, Rolling, Tip, guarded, quietly, toast } from './ui'
 import { ShowMore, useShowMore } from './show-more'
 import { keepGloss, putBack, useGlossKey } from './gloss-line'
 import { PlainField, type PlainHandle } from './presets'
@@ -98,7 +98,7 @@ export function ThoughtBar({ id, clue = false, className }: {
         if (!done) return
         chime('noted')
         // The new words show in place; ⌘Z puts the old ones back.
-        quietly(() => void haligtree.editGloss(was.id, was.body))
+        quietly(guarded([{ type: 'gloss', id: was.id }], () => void haligtree.editGloss(was.id, was.body)))
       })
       return
     }
