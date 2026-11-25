@@ -411,7 +411,7 @@ export const PdfOutline = memo(function PdfOutline({ outline, hereAt, markAt = -
         onClick={() => onGo(item.page)}
         // A step under the tabs over it (13px, 500): the outline in meta size, the page you are in only in ink and weight,
         // the others in the stronger quiet ink and their page numbers in the quiet one, each 4.5:1 or more.
-        className={`flex min-w-0 items-start gap-2.5 rounded-md px-2 py-1.5 text-left text-xs leading-4 ${here ? "text-foreground" : "text-(--mf-muted-strong)"}`}>
+        className={`relative flex min-w-0 items-start gap-2.5 rounded-md px-2 py-1.5 text-left text-xs leading-4 ${here ? "text-foreground" : "text-(--mf-muted-strong)"}`}>
         <Weighted on={here} className="min-w-0 *:line-clamp-2 *:whitespace-normal *:break-words">{item.title}</Weighted>
         {kids.length > 0 && (
           <span data-outline-fold role="button" aria-label={open ? "Fold" : "Unfold"} aria-expanded={open}

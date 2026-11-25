@@ -2836,12 +2836,12 @@ html.dark-pages {
 /* An article's contents: a small ribbon on the section you were reading last time, hanging from its row's top edge in
    the reader's own satin, its foot cut in a V. It fades in once and never moves the row's words. */
 .mf-outline-ribbon {
-  align-self: flex-start;
-  flex-shrink: 0;
+  position: absolute;
+  top: 0;
+  right: 6px;
   width: 8px;
   height: 15px;
-  margin-top: -6px;
-  margin-left: 2px;
+  pointer-events: none;
   background: var(--mf-ribbon);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
   animation: mf-outline-ribbon-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
