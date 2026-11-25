@@ -453,6 +453,8 @@ const DEFAULTS = {
   iconColour: true,
   // The selection bar's buttons with their words beside their icons; off, icons only, the tooltips saying what each does.
   barWords: false,
+  // The selection bar's buttons switched off (bar-choice.tsx), by name; still in the bar's "…".
+  selectionBarHidden: [] as string[],
   // A picture in a note tips toward the pointer. Off by default: a lot for a
   // page of notes. Focus and full screen tilt anyway.
   tiltPictures: false,

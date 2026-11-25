@@ -57,6 +57,7 @@ import { SectionSearch, SectionTabs } from './section-tabs'
 import { ReaderCard, ShelfCover, sinceSaid, type Facts } from './reader-card'
 import { DeckFace } from './deck-shelf'
 import { BringBack, StartFresh } from './start-fresh'
+import { BarChoices, BarSample } from './bar-choice'
 import { CoverChoice, DimPreview, FolderStrips, InFinder, isBuiltInScenery } from './settings-looks'
 import { builtInScenery } from '@/lib/built-in-scenery'
 import { sourceOf } from '../../../../main/moment-source'
@@ -716,6 +717,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Words on the selection bar" note="The bar over words you select: off, it shows icons only, and pointing at one says what it does." keywords="selection bar toolbar labels words icons text capture gem task bubble"
             ><BarWordsSample words={!!settings.barWords} />
             <Switch checked={!!settings.barWords} onCheckedChange={(barWords) => set({ barWords })} />
+          </Setting>
+          <Setting title="What the selection bar shows" note="Switch its buttons on and off, as “Customize sidebar…” does; a right-click on the bar does the same. One switched off is still in the bar's “…”." keywords="selection bar toolbar buttons customize customise hide show bold italic link capture gem task sync card picture writing help"
+            below={<BarChoices hidden={settings.selectionBarHidden ?? []} wide />}>
+            <BarSample hidden={settings.selectionBarHidden ?? []} />
           </Setting>
           <Setting title="Postcards" note="Pictures in notes and memories in the Journal get a border and shadow, like a print on a desk." more="Videos too. A page's banner stays unframed, like every page's picture." keywords="images pictures photos border frame white memories memory">
             <PictureSample caption={null} frame={settings.postcards ? POSTCARD_BORDERS[settings.postcardBorder ?? 'auto']() : undefined} />

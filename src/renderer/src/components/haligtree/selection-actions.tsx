@@ -11,11 +11,15 @@ import { lookUpIn } from '@/components/turn-into/clicked'
 import { host, keepAsIs, once, reword, type Origin } from './reword'
 import { markKept } from '@/extensions/kept'
 import { Bookmark, Camera, Gem, Inbox, ListTodo } from '@/components/ui/icons'
-import { FileOutput, Quote, Repeat2 } from 'lucide-react'
+import { Copy, FileOutput, Quote, Repeat2, Sparkles } from 'lucide-react'
 import { turnIntoPage } from '@/lib/turn-into-page'
 import { pickedBlocks, sharePicture } from '@/lib/note-picture'
 import { shareAsCard } from '@/lib/share-card'
-import { WritingHelp } from './writing-help'
+import { WritingHelp, helpWith } from './writing-help'
+import { BarMore } from './bar-choice'
+import { useHas } from '@/lib/needs'
+import { chime } from '@/lib/sound'
+import { toast } from './ui'
 
 /** The bar's own tooltip: what a click does, its keys, and the quick way past the card. */
 function Tip({ does, keys, children }: { does: string; keys: string; children: React.ReactElement }): React.JSX.Element {
@@ -104,7 +108,7 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
             <TooltipContent>Sync with a new page<span className="block text-muted-foreground">The words stay here and live there too: edit either</span></TooltipContent>
           </Tooltip>
           </>}
-          <CopyAsImage editor={editor} />
+          <CopyAsPicture editor={editor} />
           <Tooltip delay={200}>
             <TooltipTrigger asChild>
               <button type="button" className={button} aria-label="Share as card" data-share-card-button
@@ -116,6 +120,8 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
           </Tooltip>
           {/* Apple Intelligence on this Mac, all in one place (⌃⌘W): only the keeping ones on a note locked for reading. */}
           <WritingHelp editor={editor} reading={reading} />
+          {/* What is switched off (Settings, or a right-click on the bar), still a click away. */}
+          <BarMore editor={editor} />
         </ToolbarGroup>
       </>
     )
@@ -125,21 +131,84 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
 const BUTTON = 'flex h-8 items-center gap-1.5 rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-4'
 
 /**
- * For a chat: a code block, a table or lined-up numbers keep their shape as a
- * picture, where pasted words lose it. The blocks the selection touches, whole;
- * the only thing the bar holds inside a code block.
+ * Whether the picked words sit where shape matters, as a picture keeps it and pasted words lose it: a code block, a
+ * table, or lines of numbers set out in columns (spaced or tabbed). Anywhere else a picture of one word's paragraph
+ * only puzzled ("Scaling" copied its whole paragraph), so it is not offered.
  */
-export function CopyAsImage({ editor }: { editor: Editor }): React.JSX.Element {
+export function shapeMatters(editor: Editor): boolean {
+  const { from, to } = editor.state.selection
+  let found = false
+  editor.state.doc.nodesBetween(from, to, (node) => {
+    if (found) return false
+    if (node.type.name === 'codeBlock' || node.type.name === 'table') return void (found = true)
+    if (!node.isTextblock) return true
+    // Lined up: a line with a number on it, its columns set apart by a tab or a run of spaces.
+    found = node.textContent.split('\n').some((line) => /\d/.test(line) && /\S(\t| {2,})\S/.test(line))
+    return false
+  })
+  return found
+}
+
+/**
+ * "Copy as picture": the whole block the words are in (code, a table, lined-up numbers), drawn on the note's own
+ * paper, off screen (lib/note-picture.ts). Offered only where shape matters (shapeMatters), named in words.
+ */
+export function CopyAsPicture({ editor, always = false }: { editor: Editor; always?: boolean }): React.JSX.Element | null {
+  const [fits, setFits] = useState(() => always || shapeMatters(editor))
+  useEffect(() => {
+    if (always) return
+    const read = (): void => setFits(shapeMatters(editor))
+    editor.on('selectionUpdate', read)
+    return () => void editor.off('selectionUpdate', read)
+  }, [editor, always])
+  if (!fits) return null
   return (
     <Tooltip delay={200}>
       <TooltipTrigger asChild>
-        <button type="button" className={BUTTON} aria-label="Copy the block as a picture" data-copy-image
+        <button type="button" className={BUTTON} aria-label="Copy as picture" data-copy-image data-keep-word
           onClick={() => void sharePicture(editor.view.dom, pickedBlocks(editor))}>
-          <Camera /> <span className="tiptap-button-text">Block as picture</span>
+          <Camera /> <span className="tiptap-button-text">Copy as picture</span>
         </button>
       </TooltipTrigger>
-      <TooltipContent>Copy the block as a picture<span className="block text-muted-foreground">The whole paragraph, code or table your words are in, not only the words: its shape kept, to paste in a chat</span></TooltipContent>
+      <TooltipContent>Copy as picture<span className="block text-muted-foreground">The whole block, not only the words picked, drawn on the note&apos;s own paper: its shape kept, to paste in a chat</span></TooltipContent>
     </Tooltip>
+  )
+}
+
+/**
+ * The bar over words picked in a code block: the code's own few actions, each with its word. Copy (the words as
+ * text), Copy as picture (the whole block), and Ask about this (Writing help's question, on a Mac with Apple
+ * Intelligence).
+ */
+export function CodeActions({ editor }: { editor: Editor }): React.JSX.Element {
+  const ask = useHas('ai')
+  return (
+    <ToolbarGroup>
+      <Tooltip delay={200}>
+        <TooltipTrigger asChild>
+          <button type="button" className={BUTTON} aria-label="Copy" data-code-copy data-keep-word
+            onClick={() => {
+              editor.view.focus()
+              if (document.execCommand('copy')) (chime('copy'), toast('Copied the code'))
+            }}>
+            <Copy /> <span className="tiptap-button-text">Copy</span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>Copy <ShortcutDisplay shortcuts={['⌘C']} /><span className="block text-muted-foreground">The words picked, as text</span></TooltipContent>
+      </Tooltip>
+      <CopyAsPicture editor={editor} always />
+      {ask && (
+        <Tooltip delay={200}>
+          <TooltipTrigger asChild>
+            <button type="button" className={BUTTON} aria-label="Ask about this" data-code-ask data-keep-word
+              onClick={() => helpWith('ask', editor)}>
+              <Sparkles /> <span className="tiptap-button-text">Ask about this</span>
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>Ask about this<span className="block text-muted-foreground">A question this code raises, to hold and gather clues: Apple Intelligence, on this Mac</span></TooltipContent>
+        </Tooltip>
+      )}
+    </ToolbarGroup>
   )
 }
 

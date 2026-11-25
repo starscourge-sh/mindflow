@@ -2,7 +2,7 @@ import type { HaligtreeEditorProps } from './haligtree-editor'
 import { TAGS } from '../haligtree'
 import { PropertyStrip, keepPropertyLine } from './property-strip'
 import { MarginCard } from './source-page'
-import { CopyAsImage, selectionActions } from './selection-actions'
+import { CodeActions, selectionActions } from './selection-actions'
 import type { Origin } from './reword'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
 import { NoteOffers } from './note-offers'
@@ -44,7 +44,7 @@ export function notePowers({ table, id, kind, fields, text, origin, onOpen, read
     host: window.api,
     tokens: TAGS,
     onTokenClick: (token) => token.name === 'tag' && onOpen('tag', token.value),
-    toolbar: { fixed: false, selectionExtra: selectionActions(origin, { reading }), selectionInCode: (editor) => <CopyAsImage editor={editor} /> },
+    toolbar: { fixed: false, selectionExtra: selectionActions(origin, { reading }), selectionInCode: (editor) => <CodeActions editor={editor} /> },
     readOnly: reading,
     documentId: `${table === 'captures' ? 'capture' : 'item'}-${id}`,
     writtenOn: created,
