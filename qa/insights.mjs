@@ -233,7 +233,7 @@ try {
   check('G. not on the first card', !(await h.evaluate(() => !!document.querySelector('[data-wrap-copy]'))) || count === 1)
   for (let i = 0; i < count - 1; i++) { await h.keyboard.press('ArrowRight'); await h.waitForTimeout(260) }
   await h.waitForTimeout(1100)
-  check('G. on the last card, "Copy as image" and "Save as image…"', await h.evaluate(() => !!document.querySelector('[data-wrap-copy]') && !!document.querySelector('[data-wrap-save]')), String(count))
+  check('G. on the last card, "Copy as picture" and "Save as picture…"', await h.evaluate(() => !!document.querySelector('[data-wrap-copy]') && !!document.querySelector('[data-wrap-save]')), String(count))
   check('G. the keep row\'s room never moves the card', roomBefore === (await keepBox()))
   // The keep row fades in once the card has landed: its opacity, frame by frame, from the last turn.
   await h.keyboard.press('ArrowLeft'); await h.waitForTimeout(400)

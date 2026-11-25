@@ -183,7 +183,7 @@ try {
           check(`${tag}: the pictures card shows tipped prints, never a carousel`, shown.length === 1 && shown[0].startsWith('prints') && shown[0].endsWith('drawn'), shown.join(' '))
           check(`${tag}: no word cut, over another or under the foot, on any card`, !cuts.length, cuts.join('; '))
           check(`${tag}: the bars and the close never move as cards turn`, still)
-          check(`${tag}: "Copy as image" on the last card`, await h.locator('[data-wrap-copy]').isVisible())
+          check(`${tag}: "Copy as picture" on the last card`, await h.locator('[data-wrap-copy]').isVisible())
           const box = await h.locator('[data-wrap-card]').boundingBox()
           check(`${tag}: card ${size === 'wide' ? 'wide, under 86%' : 'fills the window'}`, size === 'wide' ? box.width > box.height && box.width <= 1280 * 0.86 + 1 : box.width >= 559 && box.x === 0, JSON.stringify(box))
           await h.keyboard.press('Escape')

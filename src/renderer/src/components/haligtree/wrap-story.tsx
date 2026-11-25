@@ -22,6 +22,7 @@ import { bySite, sentAwaySince, timesSaid } from './site-block-field'
 import { dayjs, dayKey, dayName, howLong, noon, num, plural } from '../../../../main/dates'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
+import { pictureOfElement } from '@/lib/offscreen-picture'
 
 /**
  * A month or a week, wrapped: Midori journal pages, one thing each. What you
@@ -384,14 +385,14 @@ function Story({ id, seed, forced, worst, onClose, onLeave }: { id: string; seed
   const downOnDim = useRef(false)
   const pressedAt = useRef(0)
   const keep = async (save: boolean): Promise<void> => {
-    const box = shown.current?.getBoundingClientRect()
-    const png = box && (await window.api.pictureOfRect({ x: box.left, y: box.top, width: box.width, height: box.height }))
+    // Drawn off screen (lib/offscreen-picture.ts), without its own Copy and Save or the close button.
+    const png = shown.current && (await pictureOfElement(shown.current, '[data-wrap-keep], [aria-label="Close"]').catch(() => null))
     if (!png) return refuse('Could not make the picture', 'error')
     const name = `${data ? (span.period === 'month' ? data.name : `Week of ${dayjs(span.from).format('D MMMM')}`) : 'Wrapped'}, wrapped.png`
-    if (save) return void ((await window.api.savePicture(name, png)) && (chime('saved'), toast('Saved as an image')))
+    if (save) return void ((await window.api.savePicture(name, png)) && (chime('saved'), toast('Saved as a picture')))
     if (!(await window.api.copyPicture(png))) return refuse('Could not put the picture on the clipboard', 'error')
     chime('copy')
-    toast('Copied as an image: paste it anywhere')
+    toast('Copied as a picture: paste it anywhere')
   }
   // Collage is look-only inside Wrapped: never open a note, never step the story aside.
   void onLeave
@@ -466,8 +467,8 @@ function Story({ id, seed, forced, worst, onClose, onLeave }: { id: string; seed
             {/* The report card is the one to keep; the quiet card is nothing to share. */}
             {at === last && kinds[last] === 'report' && (
               <motion.div key="keep" className="flex items-center gap-2" initial={still() ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.22, delay: still() ? 0 : 0.12 } }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
-                <button type="button" data-wrap-copy onClick={() => void keep(false)} className="h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-semibold active:scale-[0.97]" style={{ background: p.ink, color: p.bg }}>Copy as image</button>
-                <button type="button" data-wrap-save onClick={() => void keep(true)} className="h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-semibold active:scale-[0.97]" style={{ boxShadow: `inset 0 0 0 1.5px ${p.ink}`, color: p.ink }}>Save as image…</button>
+                <button type="button" data-wrap-copy onClick={() => void keep(false)} className="h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-semibold active:scale-[0.97]" style={{ background: p.ink, color: p.bg }}>Copy as picture</button>
+                <button type="button" data-wrap-save onClick={() => void keep(true)} className="h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-semibold active:scale-[0.97]" style={{ boxShadow: `inset 0 0 0 1.5px ${p.ink}`, color: p.ink }}>Save as picture…</button>
               </motion.div>
             )}
           </AnimatePresence>

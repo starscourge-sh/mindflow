@@ -2,6 +2,7 @@ import { num } from '../../../main/dates'
 import type { Editor } from '@tiptap/core'
 import { step } from './sound'
 import { refuse, toast } from '@/components/haligtree/ui'
+import { drawOffscreen, inItsPlace } from './offscreen-picture'
 
 /**
  * A note, or a few of its blocks, drawn as a picture: for a code block, a
@@ -9,18 +10,15 @@ import { refuse, toast } from '@/components/haligtree/ui'
  * their alignment.
  *
  * Drawn by the page itself, not copied out of a screenshot: the blocks are
- * cloned into a frame of their own laid over the window, so every rule of the
- * editor's own styling applies (its fonts, code colours, lists, tables), the
- * window takes what it shows inside the frame (main 'picture-of-rect'), and the
- * frame goes again: on screen for two painted frames, over the blocks themselves
- * where they fit. Square, edge to edge. Being clones, they carry no caret, selection, handles or
- * spelling marks. A note taller than the window is taken a window's height at
- * a time and the pieces put together.
+ * cloned into a frame of their own, in their place in the editor's ancestry, so
+ * every rule of the editor's own styling applies (its fonts, code colours,
+ * lists, tables), on the note's own paper; the frame is measured out of sight
+ * and drawn by a hidden window (lib/offscreen-picture.ts), so nothing shows on
+ * the screen but the notice. Square, edge to edge. Being clones, they carry no
+ * caret, selection, handles or spelling marks.
  */
 
 const PAD = 32
-/** The frame, made at twice the size it is laid out at, for a sharp picture on any screen. */
-const SCALE = 2
 
 /** Each of the editor's top-level blocks the selection touches, whole; inside one code block, that block. */
 export function pickedBlocks(editor: Editor): HTMLElement[] {
@@ -45,6 +43,14 @@ function backgroundOf(element: HTMLElement): string {
     if (colour && colour !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(colour)) return colour
   }
   return getComputedStyle(document.body).backgroundColor
+}
+
+/** The note's paper (Settings › Paper: dots or squares), as its page wears it; none on plain paper. */
+function paperOf(page: HTMLElement): string {
+  const sheet = page.closest<HTMLElement>('.haligtree-editor-content')
+  if (!sheet) return ''
+  const style = getComputedStyle(sheet)
+  return style.backgroundImage && style.backgroundImage !== 'none' ? `background-image:${style.backgroundImage};background-size:${style.backgroundSize};` : ''
 }
 
 /** Marks of editing that the clones must not carry into the picture: taken out whole. */
@@ -79,35 +85,13 @@ async function drawBlocks(page: HTMLElement, blocks: HTMLElement[]): Promise<Uin
   inner.removeAttribute('data-focus-band')
   for (const block of blocks) inner.append(cleanClone(block))
 
-  let outer = inner
-  for (let at = page.parentElement; at && at !== document.body; at = at.parentElement) {
-    const shell = at.cloneNode(false) as HTMLElement
-    shell.removeAttribute('id')
-    shell.dataset.pictureShell = ''
-    shell.style.cssText = 'display:block;position:static;width:auto;height:auto;min-height:0;max-height:none;margin:0;padding:0;border:0;overflow:visible;transform:none;background:none;box-shadow:none;opacity:1;filter:none'
-    shell.append(outer)
-    outer = shell
-  }
-
   const frame = document.createElement('div')
   frame.setAttribute('aria-hidden', 'true')
   frame.dataset.pictureFrame = ''
-  // Where the blocks' own words start on screen: the frame is put so its words land on them, and the flash moves nothing.
-  const said = document.createRange()
-  said.setStartBefore(blocks[0])
-  said.setEndAfter(blocks.at(-1)!)
-  const top = Math.max(0, said.getBoundingClientRect().top - PAD)
-  // In the top layer, shown last: over every menu and bar, even one still fading out as this starts.
-  frame.popover = 'manual'
-  frame.style.cssText = `position:fixed;inset:auto;left:0;top:0;margin:0;border:0;height:auto;max-width:none;max-height:none;pointer-events:none;visibility:hidden;box-sizing:content-box;width:${column}px;padding:${PAD}px;overflow:hidden;background:${backgroundOf(page)};color:${pageStyle.color};zoom:${SCALE / devicePixelRatio}`
-  // The ancestry's own layers are the window's, not the note's: the dark frame's grain (a ::before over the whole frame,
-  // main.css data-frame-grain) laid itself over the picture's ground, a grey grain where the page's colour should be.
-  const bare = document.createElement('style')
-  bare.textContent = '[data-picture-shell]::before,[data-picture-shell]::after{content:none!important}'
-  frame.append(bare, outer)
+  // Laid out to be measured, out of sight and out of the window: it is drawn by the hidden window, never here.
+  frame.style.cssText = `position:fixed;left:-100000px;top:0;margin:0;border:0;height:auto;max-width:none;max-height:none;pointer-events:none;visibility:hidden;box-sizing:content-box;width:${column}px;padding:${PAD}px;overflow:hidden;background-color:${backgroundOf(page)};${paperOf(page)}color:${pageStyle.color}`
+  frame.append(inItsPlace(page, inner))
   document.body.append(frame)
-  frame.showPopover()
-  const pngs: Uint8Array[] = []
   try {
     await document.fonts.ready
     // The frame's padding is the only space around the blocks, even on every side: the first one's
@@ -116,42 +100,16 @@ async function drawBlocks(page: HTMLElement, blocks: HTMLElement[]): Promise<Uin
     words.selectNodeContents(inner)
     const drawn = words.getBoundingClientRect()
     const box = inner.getBoundingClientRect()
-    const zoom = SCALE / devicePixelRatio
-    inner.style.marginTop = `${-(drawn.top - box.top) / zoom}px`
-    inner.style.marginBottom = `${-(box.bottom - drawn.bottom) / zoom}px`
-    // Over the blocks themselves where it fits, so it shows as little as it can while it is taken.
+    inner.style.marginTop = `${-(drawn.top - box.top)}px`
+    inner.style.marginBottom = `${-(box.bottom - drawn.bottom)}px`
     const size = frame.getBoundingClientRect()
-    const left = Math.max(0, Math.min(page.getBoundingClientRect().left + parseFloat(pageStyle.paddingLeft) - PAD, innerWidth - size.width))
-    const slices = Math.ceil(size.height / innerHeight)
-    const y = slices > 1 ? 0 : Math.min(top, innerHeight - size.height)
-    for (let slice = 0; slice < slices; slice++) {
-      // CSS zoom scales the offsets too: they are written in the frame's own pixels.
-      frame.style.left = `${left / zoom}px`
-      frame.style.top = `${(y - slice * innerHeight) / zoom}px`
-      // Shown only once it is in place: never a frame of it at the window's corner first.
-      frame.style.visibility = 'visible'
-      // Drawn on screen before it is taken: after the next frame has been painted.
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-      const height = Math.min(innerHeight, size.height - slice * innerHeight)
-      const png = await window.api.pictureOfRect({ x: left, y: slice > 0 ? 0 : y, width: Math.min(size.width, innerWidth), height })
-      if (!png) throw new Error('the window gave back no picture')
-      pngs.push(png)
-    }
+    frame.style.position = 'absolute'
+    frame.style.left = '0'
+    frame.style.visibility = 'visible'
+    return await drawOffscreen(frame.outerHTML, Math.ceil(size.width), Math.ceil(size.height))
   } finally {
     frame.remove()
   }
-  // Put together, square: rounded corners had to be see-through, and mail (Outlook, Gmail) paints see-through white,
-  // a white corner on a dark picture. Where it lands rounds it if it wants to (a chat bubble does).
-  const pieces = await Promise.all(pngs.map((png) => createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }))))
-  const canvas = document.createElement('canvas')
-  canvas.width = pieces[0].width
-  canvas.height = pieces.reduce((sum, one) => sum + one.height, 0)
-  const ink = canvas.getContext('2d')!
-  let at = 0
-  for (const piece of pieces) (ink.drawImage(piece, 0, at), (at += piece.height), piece.close())
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
-  if (!blob) throw new Error('its pieces could not be put together')
-  return new Uint8Array(await blob.arrayBuffer())
 }
 
 /** Copy the picture, or save it to a file, and say so. */
@@ -167,19 +125,19 @@ export async function sharePicture(page: HTMLElement | null, blocks: HTMLElement
   try {
     const png = await drawBlocks(page, picked)
     if (save) {
-      if (await window.api.savePicture(`${name.replace(/[/\\:\0]/g, ' ').trim().slice(0, 80) || 'Note'}.png`, png)) (step(2), toast('Saved as an image'))
+      if (await window.api.savePicture(`${name.replace(/[/\\:\0]/g, ' ').trim().slice(0, 80) || 'Note'}.png`, png)) (step(2), toast('Saved as a picture'))
       return
     }
-    if (!(await window.api.copyPicture(png))) return refuse('Could not put the image on the clipboard', 'error')
+    if (!(await window.api.copyPicture(png))) return refuse('Could not put the picture on the clipboard', 'error')
     step(2)
     toast(blocks ? (blocks.length === 1 ? 'Copied the block as a picture' : `Copied ${num(blocks.length)} blocks as a picture`) : 'Copied the note as a picture')
   } catch (error) {
-    refuse(`Could not make the image: ${(error as Error).message}`, 'error')
+    refuse(`Could not make the picture: ${(error as Error).message}`, 'error')
   }
 }
 
 /** A note's menu lines for its picture: the whole note, copied or saved. */
 export const pictureItems = (document: string, name: string): { label: string; hint: string; can: () => boolean; run: () => void }[] => [
-  { label: 'Copy as image', hint: 'The whole note as a picture, ready to paste', can: () => !!notePage(document), run: () => void sharePicture(notePage(document), null) },
-  { label: 'Save as image…', hint: 'The whole note as a PNG file', can: () => !!notePage(document), run: () => void sharePicture(notePage(document), null, { save: true, name }) }
+  { label: 'Copy as picture', hint: 'The whole note as a picture, ready to paste', can: () => !!notePage(document), run: () => void sharePicture(notePage(document), null) },
+  { label: 'Save as picture…', hint: 'The whole note as a PNG file', can: () => !!notePage(document), run: () => void sharePicture(notePage(document), null, { save: true, name }) }
 ]

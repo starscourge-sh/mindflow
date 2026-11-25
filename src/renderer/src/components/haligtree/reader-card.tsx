@@ -15,6 +15,7 @@ import { still } from '@/lib/motion'
 import { dayMonth } from '../../../../main/dates'
 import { Tip, refuse, toast } from './ui'
 import { useTilt } from './tilt'
+import { SHARP, drawOffscreen } from '@/lib/offscreen-picture'
 import { BookBox, clothOf, inked, labelOf, type BookSize } from './book-box'
 
 /**
@@ -116,8 +117,6 @@ function stampsOf(facts: Facts): { label: ReactNode; said: string }[] {
 
 /** Room round the book in its picture, for its shadow on the table and a corner turned toward you. */
 const ROOM = 40
-/** Its picture is drawn at twice its size, sharp on any screen. */
-const SHARP = 2
 
 /**
  * The book as Settings shows it (its case, spine edge, pages, ribbon and light, its shadow under it) as a PNG on a
@@ -125,7 +124,6 @@ const SHARP = 2
  * 'picture-of-page'), so nothing flashes on screen and every word on it is whole.
  */
 async function pictureOf(book: HTMLElement): Promise<Uint8Array> {
-  await document.fonts.ready
   // Everything it draws, its 3D faces and its shadow included, measured where it is now.
   const hold = book.getBoundingClientRect()
   // Kept to half its own size round it: a turned book never reaches further, and a part drawn far wider than the book
@@ -135,22 +133,13 @@ async function pictureOf(book: HTMLElement): Promise<Uint8Array> {
   const top = Math.max(hold.top - hold.height / 2, Math.min(...all.map((box) => box.top)))
   const width = Math.min(hold.right + hold.width / 2, Math.max(...all.map((box) => box.right))) - left + ROOM * 2
   const height = Math.min(hold.bottom + hold.height / 2, Math.max(...all.map((box) => box.bottom))) - top + ROOM * 2
-  const escape = (text: string): string => text.replace(/[&<>"]/g, (one) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[one]!)
-  const attributes = (element: Element): string => [...element.attributes].map((one) => ` ${one.name}="${escape(one.value)}"`).join('')
-  // The page's own styles, as they are: linked sheets by their address, the rest written out.
-  const styles = [...document.querySelectorAll('link[rel="stylesheet"], style')].map((one) =>
-    one instanceof HTMLLinkElement ? `<link rel="stylesheet" href="${escape(one.href)}">` : `<style>${one.textContent ?? ''}</style>`).join('')
   const copy = book.cloneNode(true) as HTMLElement
   copy.style.position = 'absolute'
   copy.style.margin = '0'
   copy.style.width = `${hold.width}px`
   copy.style.left = `${hold.left - left + ROOM}px`
   copy.style.top = `${hold.top - top + ROOM}px`
-  const html = `<!doctype html><html${attributes(document.documentElement)}><head><meta charset="utf-8"><base href="${escape(document.baseURI)}">${styles}
-<style>html,body{background:transparent!important;margin:0;overflow:hidden}*,*::before,*::after{animation:none!important;transition:none!important}</style></head>
-<body${attributes(document.body)}><div style="position:relative;zoom:${SHARP};width:${width}px;height:${height}px">${copy.outerHTML}</div></body></html>`
-  const png = await window.api.pictureOfPage(html, Math.ceil(width * SHARP), Math.ceil(height * SHARP))
-  if (!png) throw new Error('the hidden window gave back no picture')
+  const png = await drawOffscreen(`<div style="position:relative;width:${width}px;height:${height}px">${copy.outerHTML}</div>`, Math.ceil(width), Math.ceil(height))
   return trimmed(png, ROOM * SHARP)
 }
 
@@ -186,14 +175,14 @@ async function shareCard(book: HTMLElement | null, save: boolean, name: string, 
   try {
     const png = await pictureOf(book)
     if (save) {
-      if (await window.api.savePicture(`${name.replace(/[/\\:\0]/g, ' ').trim().slice(0, 60) || 'Reader'} reader card.png`, png)) (chime('shutter'), toast('Saved as an image'))
+      if (await window.api.savePicture(`${name.replace(/[/\\:\0]/g, ' ').trim().slice(0, 60) || 'Reader'} reader card.png`, png)) (chime('shutter'), toast('Saved as a picture'))
       return
     }
-    if (!(await window.api.copyPicture(png))) return refuse('Could not put the image on the clipboard', 'error')
+    if (!(await window.api.copyPicture(png))) return refuse('Could not put the picture on the clipboard', 'error')
     chime('shutter')
-    toast('Copied as an image')
+    toast('Copied as a picture')
   } catch (error) {
-    refuse(`Could not make the image: ${(error as Error).message}`, 'error')
+    refuse(`Could not make the picture: ${(error as Error).message}`, 'error')
   }
 }
 
@@ -449,8 +438,8 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
   const seed = saved ?? seedOf(name)
   const { title, hues } = cardOf(seed)
   const actions: { tip: string; icon: ReactNode; data: string; run: () => void }[] = [
-    { tip: 'Copy as image', icon: <AliveIcon icon={CopyIcon} size={15} />, data: 'data-reader-copy', run: () => void shareCard(book.current, false, name, settle).finally(unsettle) },
-    { tip: 'Save as image…', icon: <AliveIcon icon={DownloadIcon} size={15} />, data: 'data-reader-save', run: () => void shareCard(book.current, true, name, settle).finally(unsettle) },
+    { tip: 'Copy as picture', icon: <AliveIcon icon={CopyIcon} size={15} />, data: 'data-reader-copy', run: () => void shareCard(book.current, false, name, settle).finally(unsettle) },
+    { tip: 'Save as picture…', icon: <AliveIcon icon={DownloadIcon} size={15} />, data: 'data-reader-save', run: () => void shareCard(book.current, true, name, settle).finally(unsettle) },
     {
       tip: 'Randomize', icon: <Shuffle className="size-[15px]" />, data: 'data-reader-randomize', run: () => {
         let next = seed

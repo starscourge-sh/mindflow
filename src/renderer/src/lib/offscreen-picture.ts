@@ -1,0 +1,88 @@
+/**
+ * The one way the app makes a picture of something it draws (a block, a whole note, a card, the reader card's book,
+ * a Wrapped page): a copy of it is written out as a page of its own, with this window's own styles, and a hidden
+ * window draws that page off screen (main 'picture-of-page') and hands back what it drew. Nothing shows on the
+ * screen while it is taken, and nothing on screen (a menu, the pointer, a tip) can get into it.
+ */
+
+/** Pictures are drawn at twice their size, sharp on any screen. */
+export const SHARP = 2
+/** The tallest piece the hidden window draws at once, in the page's own pixels (main refuses past 8000 drawn). */
+const PIECE = Math.floor(8000 / SHARP)
+
+const escape = (text: string): string => text.replace(/[&<>"]/g, (one) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[one]!)
+const attributes = (element: Element): string => [...element.attributes].map((one) => ` ${one.name}="${escape(one.value)}"`).join('')
+
+/**
+ * `inner` wrapped in empty copies of `at`'s ancestry, so every rule written for where it lives ("…wrapper .tiptap pre")
+ * and every colour set on the way down still finds it. The copies lay nothing out of their own: no size, frame,
+ * ground or layers.
+ */
+export function inItsPlace(at: HTMLElement, inner: HTMLElement): HTMLElement {
+  let outer = inner
+  for (let up = at.parentElement; up && up !== document.body; up = up.parentElement) {
+    const shell = up.cloneNode(false) as HTMLElement
+    shell.removeAttribute('id')
+    shell.dataset.pictureShell = ''
+    shell.style.cssText = `${shell.style.cssText};display:block;position:static;width:auto;height:auto;min-height:0;max-height:none;margin:0;padding:0;border:0;overflow:visible;transform:none;background:none;box-shadow:none;opacity:1;filter:none`
+    shell.append(outer)
+    outer = shell
+  }
+  return outer
+}
+
+/**
+ * `html` (a piece of this page, `width` by `height` of its own pixels) drawn off screen at twice its size, see-through
+ * where it paints nothing, as a PNG. A piece taller than the hidden window can draw is taken in pieces and put together.
+ */
+export async function drawOffscreen(html: string, width: number, height: number): Promise<Uint8Array> {
+  await document.fonts.ready
+  // The page's own styles, as they are: linked sheets by their address, the rest written out.
+  const styles = [...document.querySelectorAll('link[rel="stylesheet"], style')].map((one) =>
+    one instanceof HTMLLinkElement ? `<link rel="stylesheet" href="${escape(one.href)}">` : `<style>${one.textContent ?? ''}</style>`).join('')
+  const head = `<!doctype html><html${attributes(document.documentElement)}><head><meta charset="utf-8"><base href="${escape(document.baseURI)}">${styles}
+<style>html,body{background:transparent!important;margin:0;overflow:hidden}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}[data-picture-shell]::before,[data-picture-shell]::after{content:none!important}</style></head><body${attributes(document.body)}>`
+  const pieces: Uint8Array[] = []
+  for (let top = 0; top < height; top += PIECE) {
+    const tall = Math.min(PIECE, height - top)
+    const page = `${head}<div style="position:relative;zoom:${SHARP};width:${width}px;height:${tall}px;overflow:hidden"><div style="position:absolute;left:0;top:${-top}px;width:${width}px">${html}</div></div></body></html>`
+    const png = await window.api.pictureOfPage(page, Math.ceil(width * SHARP), Math.ceil(tall * SHARP))
+    if (!png) throw new Error('the hidden window gave back no picture')
+    pieces.push(png)
+  }
+  if (pieces.length === 1) return pieces[0]
+  const drawn = await Promise.all(pieces.map((png) => createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }))))
+  const canvas = new OffscreenCanvas(drawn[0].width, drawn.reduce((sum, one) => sum + one.height, 0))
+  const ink = canvas.getContext('2d')!
+  let at = 0
+  for (const one of drawn) (ink.drawImage(one, 0, at), (at += one.height), one.close())
+  return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())
+}
+
+/** An element on the page, drawn off screen as it is now, at its own size: a copy of it in its place, square, nothing round it; `leaveOut` names its own controls, left out of the picture. */
+export async function pictureOfElement(element: HTMLElement, leaveOut?: string): Promise<Uint8Array> {
+  const copy = element.cloneNode(true) as HTMLElement
+  if (leaveOut) for (const one of copy.querySelectorAll(leaveOut)) one.remove()
+  // Where it stands now, not mid-way through an entrance: no move, no scale, at its own size.
+  copy.style.transform = 'none'
+  copy.style.opacity = '1'
+  copy.style.margin = '0'
+  copy.style.width = `${element.offsetWidth}px`
+  copy.style.height = `${element.offsetHeight}px`
+  // Canvases are copied empty: what they hold is drawn in as a picture.
+  const from = element.querySelectorAll('canvas')
+  copy.querySelectorAll('canvas').forEach((one, n) => {
+    const image = document.createElement('img')
+    try {
+      image.src = from[n].toDataURL()
+    } catch {
+      return // A canvas holding another site's picture cannot be read: it is left out.
+    }
+    image.style.cssText = one.style.cssText
+    image.className = one.className
+    image.width = from[n].clientWidth
+    image.height = from[n].clientHeight
+    one.replaceWith(image)
+  })
+  return drawOffscreen(inItsPlace(element, copy).outerHTML, element.offsetWidth, element.offsetHeight)
+}
