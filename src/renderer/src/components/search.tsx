@@ -900,7 +900,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
               the lit row. A result reads as it does, read only; an action says what it does, alone. One frame for all, so nothing jumps as the arrows move. */}
           {shown && (
             <div data-cmdk-panel className="mf-island m-3 ml-1 flex w-1/2 min-w-0 flex-col overflow-hidden rounded-[14px] border">
-              <div className="min-h-0 flex-1 overflow-y-auto [--mf-padding:1rem_1.25rem]">
+              <div data-cmdk-scroll className="mf-more min-h-0 flex-1 overflow-y-auto [--mf-padding:1rem_1.25rem]">
                 {picking
                   ? theme && (
                     // A small page in the theme: the whole window wears it behind, this says which.
