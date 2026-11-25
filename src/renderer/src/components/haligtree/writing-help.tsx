@@ -318,7 +318,9 @@ function Rows({ rows, pick, close }: { rows: Row[]; pick: (id: Help) => void; cl
   const [lit, setLit] = useState(() => (byKeys() ? 0 : -1))
   const shown = useRef<HTMLButtonElement | null>(null)
   // The lit row in sight, where a short window lets the menu show only some of them: the menu scrolls, nothing else.
-  useEffect(() => shown.current?.scrollIntoView({ block: 'nearest' }), [lit])
+  useEffect(() => {
+    shown.current?.scrollIntoView({ block: 'nearest' })
+  }, [lit])
   useEffect(() => {
     const keys = (event: KeyboardEvent): void => {
       const combo = comboOf(event)
