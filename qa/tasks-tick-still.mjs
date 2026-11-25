@@ -26,7 +26,7 @@ const until = async (ask) => { for (let i = 0; i < 50; i++) { const got = await 
 const drawn = () => h.evaluate(() => [...document.querySelectorAll('[data-vlist] [data-task-row]')].map((row) => {
   const at = row.closest('[data-index]')
   let heading = ''
-  for (let one = at?.previousElementSibling; one && !heading; one = one.previousElementSibling) heading = one.querySelector('h2')?.firstChild?.textContent?.trim() ?? ''
+  for (let one = at?.previousElementSibling; one && !heading; one = one.previousElementSibling) { const h2 = one.querySelector('h2'); heading = h2?.getAttribute('data-row-part') ?? h2?.firstChild?.textContent?.trim() ?? '' }
   return { id: row.getAttribute('data-id'), heading }
 }))
 const twice = (rows) => [...new Set(rows.map((one) => one.id).filter((id, at, all) => all.indexOf(id) !== at))]
