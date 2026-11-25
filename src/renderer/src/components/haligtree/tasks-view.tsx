@@ -2099,7 +2099,7 @@ export function TaskLine({ task, rank = 0, going = false, room = false, frog = f
         </Tip>
         {/* A focus session running on it: its dot stands in the same place instead, and nothing in the row moves (task-time.tsx). */}
         {time.running?.taskId === task.id
-          ? <SessionDot id={task.id} time={time} className="flex h-4 items-center" />
+          ? <SessionDot id={task.id} time={time} className="relative flex h-4 items-center" />
           : rank > 0 && <ThreeMark n={rank} done={done} className="leading-4" />}
       </span>
       {/* Its own column beside the circle, so the title and the line under it start in one place. */}

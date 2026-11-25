@@ -327,7 +327,7 @@ try {
   await go('today')
   await wait(1200)
   // One of the day's three, its number in the margin, and what stands there.
-  const three = await h.evaluate(() => { const one = document.querySelector('[data-task-row] > [data-three]'); return one ? one.closest('[data-task-row]').getAttribute('data-id') : null })
+  const three = await h.evaluate(() => { const one = document.querySelector('[data-task-row] [data-three]'); return one ? one.closest('[data-task-row]').getAttribute('data-id') : null })
   const numberSel = `${row(three)} [data-three]`
 
   if (PART.includes('dot')) await part('the dot', async () => {
@@ -420,12 +420,12 @@ try {
     await see(F)
     check('switched to another task: gone from the first row at once, and on the new one alone', switched && !(await box(dot(F))) && !!onThree && dots === 1 && (await boxes(F)) === before.F, `${dots} dots`)
     await see(three)
-    check('1 on one of the day\'s three the dot stands where its number was, and nothing in that row moved', !!onThree && !(await box(numberSel)) && Math.abs(onThree.r - numberNow.r) < 0.6 && Math.abs(onThree.y + onThree.h / 2 - (numberNow.y + numberNow.h / 2)) < 2.5 && (await boxes(three)) === before.three, JSON.stringify({ onThree, numberNow }))
+    check('1 on one of the day\'s three the dot stands where its number was, and nothing in that row moved', !!onThree && !(await box(numberSel)) && Math.abs((onThree.x + onThree.w / 2) - (numberNow.x + numberNow.w / 2)) < 1 && Math.abs(onThree.y + onThree.h / 2 - (numberNow.y + numberNow.h / 2)) < 2.5 && (await boxes(three)) === before.three, JSON.stringify({ onThree, numberNow }))
     if (SHOTS) await shot('three-running-light', await around(three))
     // Ended from the row's menu: every frame until it is gone, so "at once" is seen.
     await h.evaluate((sel) => {
       window.__t1 = []
-      const look = () => { window.__t1.push([!!document.querySelector(`${sel} [data-session-dot]`), !!document.querySelector(`${sel} > [data-three]`)]); window.__t1go = requestAnimationFrame(look) }
+      const look = () => { window.__t1.push([!!document.querySelector(`${sel} [data-session-dot]`), !!document.querySelector(`${sel} [data-three]`)]); window.__t1go = requestAnimationFrame(look) }
       look()
     }, row(three))
     const ended = await menu(three, 'The session', 'End session early')
