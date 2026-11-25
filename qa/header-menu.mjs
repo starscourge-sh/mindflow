@@ -78,29 +78,12 @@ try {
     await shut(); await shut()
   } else check('Inbox: the ⋯ is there to open', false)
 
-  // "More below" on Settings, in a short window.
+  // Settings has no "More below" pill (it stays only in the sidebar and side panels): a short window, scrolled to the top.
   await c.size(900, 520)
   await go('settings')
   await wait(800)
-  // Settings' own pill, beside its scrolling column (the sidebar may show its own too, at the window's left).
-  const pill = h.locator('.mf-more ~ [data-more-below] button')
-  check('Settings: the ↓ pill shows while there is more below', (await pill.count()) === 1, `${await h.locator('[data-more-below] button').count()} pills in the window`)
-  const top0 = await h.evaluate(() => document.querySelector('[data-more-below]')?.previousElementSibling?.scrollTop ?? -1)
-  const box = await h.evaluate(() => { const s = [...document.querySelectorAll('.mf-more')].find((one) => one.scrollHeight > one.clientHeight + 8); return s ? { top: s.scrollTop, h: s.clientHeight } : null })
-  if (SHOT) await both(`${SHOT}/more-below-settings`)
-  await pill.click()
-  await wait(900)
-  const box1 = await h.evaluate(() => { const s = [...document.querySelectorAll('.mf-more')].find((one) => one.scrollHeight > one.clientHeight + 8); return s ? { top: s.scrollTop, h: s.clientHeight } : null })
-  check('Settings: pressed, it scrolls about a screenful', box && box1 && box1.top - box.top > box.h * 0.5, `${box?.top} → ${box1?.top} (box ${box?.h}px; ${top0})`)
-  await h.evaluate(() => { const s = [...document.querySelectorAll('.mf-more')].find((one) => one.scrollHeight > one.clientHeight + 8); if (s) s.scrollTop = s.scrollHeight })
-  await wait(700)
-  check('Settings: at the end the pill is gone', (await pill.count()) === 0)
-  if (SHOT) await h.screenshot({ path: `${SHOT}/more-below-end.png` })
-  // Reached by Tab like any button.
-  await h.evaluate(() => { const s = [...document.querySelectorAll('.mf-more')].find((one) => one.scrollHeight > one.clientHeight + 8); if (s) s.scrollTop = 0 })
-  await wait(700)
-  const focusable = await h.evaluate(() => { const b = document.querySelector('.mf-more ~ [data-more-below] button'); return !!b && b.tabIndex >= 0 })
-  check('Settings: the pill can be reached with Tab', focusable)
+  const beside = await h.evaluate(() => [...document.querySelectorAll('[data-more-below]')].filter((one) => !one.closest('aside, nav, [data-sidebar]') && one.getClientRects().length).length)
+  check('Settings: no ↓ pill beside its column', beside === 0, `${beside} pills outside the sidebar`)
   check('no page errors', !c.errors.some((e) => e.includes('PAGEERROR')), c.errors.filter((e) => e.includes('PAGEERROR')).join(' | '))
 } catch (error) {
   check(`ran to the end`, false, String(error?.message ?? error).split('\n')[0])
