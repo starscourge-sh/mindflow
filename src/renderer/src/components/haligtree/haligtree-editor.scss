@@ -277,6 +277,11 @@
   display: none !important;
 }
 
+// A last line that is only the note's #tags, shown once in Properties above (extensions/tags-twice.ts).
+.tiptap.ProseMirror.haligtree-editor > .mf-tags-twice {
+  display: none !important;
+}
+
 .tiptap.ProseMirror.haligtree-editor :is(h1, h2, h3, h4, h5, h6) {
   position: relative;
 }

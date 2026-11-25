@@ -239,7 +239,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
       if (!desc?.node) continue
       // The first block drawn: its place in the note, once; the rest follow it.
       index = index < 0 ? doc.resolve((desc as unknown as { posBefore: number }).posBefore).index(0) : index + 1
-      if (element.hasAttribute("data-off") || element.classList.contains("mf-fold-hidden")) continue
+      if (element.hasAttribute("data-off") || element.classList.contains("mf-fold-hidden") || element.classList.contains("mf-tags-twice")) continue
       const first = linesBefore(index) + 1
       const start = rows.length
       rowsOf(desc, rows)
