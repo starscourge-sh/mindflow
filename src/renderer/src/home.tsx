@@ -1440,6 +1440,17 @@ export function Home(): React.JSX.Element {
     return () => window.removeEventListener('pointermove', onMove, true)
   }, [peek])
   const peeking = !sidebar && peek && settings?.sidebarPeek !== false
+  // The sidebar's own button, on its own top edge (drawn there, docked or peeking): hides it, or, peeking, keeps it out.
+  const sideLabel = sidebar ? 'Hide the sidebar' : 'Keep the sidebar open'
+  const sideToggle = (
+    <Tip label={keyed(sideLabel, '⌘B')}>
+      <button type="button" data-side-toggle aria-label={sideLabel} onClick={() => (chime(sidebar ? 'fold' : 'slide'), setSidebar(!sidebar))}
+        className={`${TOOL} cursor-pointer active:scale-[0.94]`} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
+        {/* itshover draws the panel on the right; a sidebar on the left flips it. */}
+        <AliveIcon icon={LayoutSidebarRightIcon} size={16} className={right ? '' : '-scale-x-100'} />
+      </button>
+    </Tip>
+  )
   // Page previews on pointing (peek.tsx), switched off in Settings.
   useEffect(() => void document.documentElement.toggleAttribute('data-no-previews', settings?.pagePreviews === false), [settings?.pagePreviews])
   // Kept on screen while it slides back, then gone.
@@ -2340,6 +2351,21 @@ export function Home(): React.JSX.Element {
       {!sidebar && settings?.sidebarPeek !== false && (
         <div data-sidebar-edge aria-hidden className={`absolute inset-y-0 z-40 w-1.5 ${right ? 'right-0' : 'left-0'}`} onPointerEnter={() => setPeek(true)} onPointerLeave={() => setPeek(false)} />
       )}
+      {/* Hidden, a slim handle at the window's edge brings it back (and ⌘B): its middle, over the edge that peeks, so a
+          click there docks it rather than peeking. What would fly to the sidebar lands on it (lib/fly-home.ts). */}
+      <AnimatePresence>
+        {!sidebar && (
+          <motion.div key="side-handle" className={`absolute top-1/2 z-[45] -translate-y-1/2 ${right ? 'right-0' : 'left-0'}`}
+            {...keyedMotion({ opacity: 0 }, { opacity: 1 }, { duration: 0.2, ease: EASE, delay: 0.12 }, { opacity: 0, transition: { duration: 0.1 } })}>
+            <Tip label={keyed('Show the sidebar', '⌘B')} side={right ? 'left' : 'right'}>
+              <button type="button" data-side-handle data-home-away aria-label="Show the sidebar" onClick={() => (chime('slide'), setSidebar(true))}
+                className={`group/handle flex h-16 w-3.5 cursor-pointer items-center ${right ? 'justify-end pr-1' : 'justify-start pl-1'}`}>
+                <span className="h-10 w-1 rounded-full bg-foreground/20 transition-[background-color,height] duration-150 group-hover/handle:h-12 group-hover/handle:bg-foreground/45" />
+              </button>
+            </Tip>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {(sidebar || peekMounted) && (
       // Peeking, it slides out over the page and back by a CSS transition (an ease-out of its own, 200ms);
       // with Motion off or Reduce motion it only fades. Docked, the wrapper is not there at all.
@@ -2355,8 +2381,13 @@ export function Home(): React.JSX.Element {
             It stays put: only the list under the search scrolls, so nothing
             ever slides under the window's buttons. */}
         {/* In the Mac's full screen there are no traffic lights here, so the room closes up. */}
-        <div data-drag-strip="" className={`${narrow ? 'h-2' : 'h-10'} shrink-0 [:root[data-fullscreen]_&]:h-2`} style={{ WebkitAppRegion: 'drag' } as CSSProperties} />
-        <div className="flex shrink-0 items-center gap-1 px-2 pb-2">
+        {/* Its own button sits on its own top edge, at the end away from the traffic lights (on the page's side), as it
+            would on a phone: hiding the sidebar takes the button with it, and the handle at the window's edge brings it back. */}
+        <div data-drag-strip="" className={`${narrow ? 'h-2' : 'h-10'} flex shrink-0 items-center px-2 ${right ? 'justify-start' : 'justify-end'}`} style={{ WebkitAppRegion: 'drag' } as CSSProperties}>
+          {!narrow && sideToggle}
+        </div>
+        <div className={`flex shrink-0 items-center gap-1 px-2 pb-2 ${narrow ? 'flex-col' : ''}`}>
+          {narrow && sideToggle}
           {/* "Search…" sits on the pill's fill, Brutal's accent included (Faded Ink was 4.4:1 there): the strong quiet ink. */}
           <button
             type="button"
@@ -3061,19 +3092,15 @@ export function Home(): React.JSX.Element {
         // A narrow window's sidebar is a slim rail under the lights, narrower than they are: the button keeps the same
         // clear air after the green light as with no sidebar (25 Nov: it sat jammed against it).
         lead={<span data-on-frame className={`flex shrink-0 items-center gap-1 self-center ${!sidebar || right ? 'pl-[76px] [:root[data-fullscreen]_&]:pl-1' : narrow ? 'pl-5 [:root[data-fullscreen]_&]:pl-1' : 'pl-1'}`}>
-        {[
-          { icon: LayoutSidebarRightIcon, flip: !right, label: sidebar ? 'Hide the sidebar' : 'Show the sidebar', keys: '⌘B', run: () => (chime(sidebar ? 'fold' : 'slide'), setSidebar(!sidebar)) },
-          // With the sidebar away, its search field comes up here as a button.
-          ...(sidebar ? [] : [{ icon: MagnifierIcon, flip: false, label: 'Search', keys: '⌘K', run: () => setSearching('all') }])
-        ].map(({ icon, flip, label, keys, run }) => (
-          <Tip key={keys} label={keyed(label, keys)}>
-            {/* With the sidebar away, what would fly to it lands on the button that brings it back. */}
-            <button type="button" aria-label={label} onClick={run} data-home-away={keys === '⌘B' && !sidebar ? '' : undefined} className={TOOL} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
-              {/* itshover draws the panel on the right; ours is on the left. */}
-              <AliveIcon icon={icon} size={16} className={flip ? '-scale-x-100' : ''} />
+        {/* The sidebar's own button is on the sidebar's top edge (and, hidden, a handle at the window's edge brings it
+            back); with the sidebar away, its search field comes up here as a button. */}
+        {!sidebar && (
+          <Tip label={keyed('Search', '⌘K')}>
+            <button type="button" aria-label="Search" onClick={() => setSearching('all')} className={TOOL} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
+              <AliveIcon icon={MagnifierIcon} size={16} />
             </button>
           </Tip>
-        ))}
+        )}
         {/* In the sandbox, always: where you are, and the two ways out. */}
         <SandboxPill />
         {/* Cut short past half the bar, or sooner in a narrow window, so the buttons either side keep their size. */}
