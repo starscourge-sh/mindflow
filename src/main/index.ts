@@ -4938,7 +4938,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     signal?.aborted ? `Stopped before the end: bring the same ${pick ? 'folders' : 'folder'} in again to carry on. Notes already here are skipped.` : ''
   ].filter(Boolean)
   // Filed into Pages: said in place of the Inbox's line.
-  if (filed.length) report.splice(1, 0, filedSaid(filed, made.length - inbox))
+  if (filed.length) report.splice(1, 0, filedSaid(filed, made.length - inbox, made.filter(page).length))
   if (!quiet) importProgress(null)
   if (quiet) {
     if (!only) console.log(`imported ${made.length} new, ${updated} updated, ${already} already here, ${empty} empty, ${kept.length} left out, ${marked} marked private, ${pictures} pictures, ${attached} files, ${linked} links${kept.length ? ` [${kept.join(', ')}]` : ''}`)

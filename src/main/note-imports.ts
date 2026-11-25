@@ -77,16 +77,19 @@ export function importFolder(source: ImportKind): { id: string; name: string } |
  * and any lone note that stayed in the list outside them ("1 on its own"),
  * so the count adds up to what came in.
  */
-export function filedSaid(groups: { name: string; count: number }[], made: number): string {
+/** `unsorted`: how many of them are marked not yet sorted (pages and gems are; notes filed from the Inbox are not). */
+export function filedSaid(groups: { name: string; count: number }[], made: number, unsorted = made): string {
   if (!made) return ''
   const grouped = groups.reduce((sum, one) => sum + one.count, 0)
   const loose = made - grouped
   const they = made === 1 ? 'It is' : 'They are'
   const where = groups.length === 1 ? `“${groups[0].name}”` : `${groups.length.toLocaleString()} folders under “${groups[0].name.split(' › ')[0]}”, one for each of its folders`
-  if (!groups.length) return `${they} in Writing, marked not yet sorted.`
+  // Said only of the ones it is true of: every one, some ("12 of them"), or none.
+  const marked = unsorted >= made ? ', marked not yet sorted' : unsorted > 0 ? `, ${unsorted.toLocaleString()} of them marked not yet sorted` : ''
+  if (!groups.length) return `${they} in Writing${marked}.`
   // Pages in Writing and the odd quote or word in Gems: said by where they are kept, true of both.
-  if (loose <= 0) return `${they} kept in ${where}, marked not yet sorted.`
-  return `${they} marked not yet sorted: ${grouped.toLocaleString()} kept in ${where}, ${loose.toLocaleString()} in no folder.`
+  if (loose <= 0) return `${they} kept in ${where}${marked}.`
+  return `${grouped.toLocaleString()} ${grouped === 1 ? 'is' : 'are'} kept in ${where}, ${loose.toLocaleString()} in no folder${marked}.`
 }
 
 export function registerNoteImports(): void {
