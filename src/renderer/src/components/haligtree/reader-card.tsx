@@ -128,11 +128,13 @@ async function pictureOf(book: HTMLElement): Promise<Uint8Array> {
   await document.fonts.ready
   // Everything it draws, its 3D faces and its shadow included, measured where it is now.
   const hold = book.getBoundingClientRect()
+  // Kept to half its own size round it: a turned book never reaches further, and a part drawn far wider than the book
+  // (drawn but clipped) made the picture eight times too wide, the book small in its corner.
   const all = [book, ...book.querySelectorAll<HTMLElement>('*')].map((one) => one.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0)
-  const left = Math.min(...all.map((box) => box.left))
-  const top = Math.min(...all.map((box) => box.top))
-  const width = Math.max(...all.map((box) => box.right)) - left + ROOM * 2
-  const height = Math.max(...all.map((box) => box.bottom)) - top + ROOM * 2
+  const left = Math.max(hold.left - hold.width / 2, Math.min(...all.map((box) => box.left)))
+  const top = Math.max(hold.top - hold.height / 2, Math.min(...all.map((box) => box.top)))
+  const width = Math.min(hold.right + hold.width / 2, Math.max(...all.map((box) => box.right))) - left + ROOM * 2
+  const height = Math.min(hold.bottom + hold.height / 2, Math.max(...all.map((box) => box.bottom))) - top + ROOM * 2
   const escape = (text: string): string => text.replace(/[&<>"]/g, (one) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[one]!)
   const attributes = (element: Element): string => [...element.attributes].map((one) => ` ${one.name}="${escape(one.value)}"`).join('')
   // The page's own styles, as they are: linked sheets by their address, the rest written out.
@@ -149,7 +151,32 @@ async function pictureOf(book: HTMLElement): Promise<Uint8Array> {
 <body${attributes(document.body)}><div style="position:relative;zoom:${SHARP};width:${width}px;height:${height}px">${copy.outerHTML}</div></body></html>`
   const png = await window.api.pictureOfPage(html, Math.ceil(width * SHARP), Math.ceil(height * SHARP))
   if (!png) throw new Error('the hidden window gave back no picture')
-  return png
+  return trimmed(png, ROOM * SHARP)
+}
+
+/** A picture cut to what is drawn in it (anything not wholly see-through), with `room` pixels kept round it. */
+async function trimmed(png: Uint8Array, room: number): Promise<Uint8Array> {
+  const taken = await createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }))
+  const read = new OffscreenCanvas(taken.width, taken.height).getContext('2d')!
+  read.drawImage(taken, 0, 0)
+  const { data, width, height } = read.getImageData(0, 0, taken.width, taken.height)
+  let [left, top, right, bottom] = [width, height, -1, -1]
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (data[(y * width + x) * 4 + 3] < 8) continue
+    if (x < left) left = x
+    if (x > right) right = x
+    if (y < top) top = y
+    if (y > bottom) bottom = y
+  }
+  if (right < 0) return png
+  left = Math.max(0, left - room)
+  top = Math.max(0, top - room)
+  const wide = Math.min(width, right + room + 1) - left
+  const high = Math.min(height, bottom + room + 1) - top
+  const out = new OffscreenCanvas(wide, high)
+  out.getContext('2d')!.drawImage(taken, left, top, wide, high, 0, 0, wide, high)
+  taken.close()
+  return new Uint8Array(await (await out.convertToBlob({ type: 'image/png' })).arrayBuffer())
 }
 
 /** Copy the book, or save it to a file, and say so. */
