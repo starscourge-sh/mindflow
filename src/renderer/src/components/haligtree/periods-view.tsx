@@ -45,12 +45,15 @@ export type Scale = 'day' | 'week' | 'month' | 'year'
 export const SCALE_VIEW: Record<Scale, string> = { day: 'day', week: 'weekpage', month: 'monthpage', year: 'yearpage' }
 
 /** Day, Week, Month, Year: the same four on each of the pages. */
-function ScaleSwitch({ scale, onScale }: { scale: Scale; onScale?: (scale: Scale) => void }): React.JSX.Element | null {
+const SCALES: { value: Scale; label: string; key: string }[] = [{ value: 'day', label: 'Day', key: 'D' }, { value: 'week', label: 'Week', key: 'W' }, { value: 'month', label: 'Month', key: 'M' }, { value: 'year', label: 'Year', key: 'Y' }]
+function ScaleSwitch({ scale, onScale, scales, short, name, keyed }: { scale: Scale; onScale?: (scale: Scale) => void; scales: Scale[]; short: boolean; name: string; keyed: boolean }): React.JSX.Element | null {
   if (!onScale) return null
   return (
     // The app's one bar of page tabs (tab-chips.tsx), as Tasks', Questions' and Review's are: the loose chips read as a
-    // second design of the same thing beside them (the user, 23 Nov).
-    <TabChips<Scale> name="journal-scale" tabs={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }]}
+    // second design of the same thing beside them (the user, 23 Nov). The Calendar's Day, Week and Month are this same
+    // switch (calendar-view.tsx), each with its key in the tip; a narrow bar says each by its key's letter.
+    <TabChips<Scale> name={name} data={keyed ? 'cal-view' : undefined} quiet={keyed}
+      tabs={SCALES.filter((one) => scales.includes(one.value)).map((one) => ({ value: one.value, label: short ? one.key : one.label, tip: keyed ? `${one.label}  ${one.key}` : undefined }))}
       value={scale} onChange={onScale} />
   )
 }
@@ -102,22 +105,36 @@ const NOW_SAID: Record<Scale, string> = { day: 'Today', week: 'This week', month
  * spot on every page and nothing follows it. What each page adds goes in its
  * own group at the bar's far right (the Page's `actions`).
  */
-export function PeriodSteps({ scale, onScale, atNow, go }: { scale: Scale; onScale?: (scale: Scale) => void; atNow: boolean; go: (by: -1 | 1 | 0) => void }): React.JSX.Element {
-  const name = scale
+export function PeriodSteps({ scale, onScale, atNow, go, unit, scales = ['day', 'week', 'month', 'year'], short = false, calendar = false }: {
+  scale: Scale
+  onScale?: (scale: Scale) => void
+  atNow: boolean
+  go: (by: -1 | 1 | 0) => void
+  /** What one step is, when not the scale itself (the Calendar's "3 days"). */
+  unit?: string
+  /** The scales offered: the Calendar has no Year. */
+  scales?: Scale[]
+  /** A narrow bar: each tab by its key's letter, its name in the tip. */
+  short?: boolean
+  /** The Calendar's bar: it keys D, W and M and sounds each move itself; "Today" on every scale, its arrows named by the scale. */
+  calendar?: boolean
+}): React.JSX.Element {
+  const name = unit ?? scale
+  const now = calendar ? 'Today' : NOW_SAID[scale]
   return (
-    <span data-period-steps className="flex shrink-0 items-center gap-1" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
-      <ScaleSwitch scale={scale} onScale={onScale} />
+    <span data-period-steps className="flex shrink-0 items-center gap-1" style={calendar ? undefined : { marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
+      <ScaleSwitch scale={scale} onScale={onScale} scales={scales} short={short} name={calendar ? 'calendar-view' : 'journal-scale'} keyed={calendar} />
       {onScale && <span aria-hidden className="mx-1 h-4 w-px bg-border" />}
       <Tip label={`The ${name} before  ←`}>
-        <Button variant="ghost" size="icon-sm" data-period-step="before" aria-label={`The ${name} before`} onClick={() => go(-1)}><ArrowLeft className="size-3.5" /></Button>
+        <Button variant="ghost" size="icon-sm" data-period-step="before" data-cal-prev={calendar || undefined} aria-label={`The ${name} before`} onClick={() => go(-1)}><ArrowLeft className="size-3.5" /></Button>
       </Tip>
       <Tip label={`The ${name} after  →`}>
-        <Button variant="ghost" size="icon-sm" data-period-step="after" aria-label={`The ${name} after`} onClick={() => go(1)}><ArrowRight className="size-3.5" /></Button>
+        <Button variant="ghost" size="icon-sm" data-period-step="after" data-cal-next={calendar || undefined} aria-label={`The ${name} after`} onClick={() => go(1)}><ArrowRight className="size-3.5" /></Button>
       </Tip>
       {/* Always here, greyed on the present one: nothing in the bar comes or goes as you step. */}
       {/* Its key said on pointing, as the arrows' are: a lone "T" in a box beside "Today" read as a stray mark (the user, 23 Nov). */}
-      <Tip label={`${NOW_SAID[scale]}  T`}>
-        <Button variant="ghost" size="sm" data-period-now disabled={atNow} onClick={() => go(0)}>{NOW_SAID[scale]}</Button>
+      <Tip label={`${now}  T`}>
+        <Button variant="ghost" size="sm" data-period-now data-cal-today={calendar || undefined} disabled={atNow} onClick={() => go(0)}>{now}</Button>
       </Tip>
     </span>
   )

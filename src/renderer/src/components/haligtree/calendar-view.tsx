@@ -1,9 +1,8 @@
-import { memo, startTransition, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TaskSite } from './task-site'
 import { CardAt, CarriedCard, swallowRelease } from './carry'
 import { useReading, useReadsIn } from '@/lib/reads-in'
-import { motion } from 'motion/react'
 import { CalendarClock, CalendarX2, Check, ChevronDown, PanelLeft, Plus, Repeat as RepeatIcon } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
@@ -28,16 +27,19 @@ import { IslandBox, useFold } from './islands'
 import { RowMenu, type RowItem } from './row-menu'
 import { AddPopover, DraftMark, OpenPopover, addLines as addMenu, daysOf, placeKey, placeOf, stayPut, useLeaving, type Add, type Opened } from './cal-add'
 import { MonthPlan, MonthShowMenu, Passing, clickOpens } from './month-plan'
+import { PeriodSteps } from './periods-view'
 import { crossLevels, crossed, usePinchLevels, type Way } from './cal-pinch'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { DaySide, type SideAsk } from './day-side'
-import { Highlight, useFluidHover, Weighted } from './glide'
+import { Highlight, useFluidHover } from './glide'
 import { LateMenu, lateItems, lateOnes } from './late-tasks'
 import { PlanDid, PlannedTotal, useFocusOn } from './planned-did'
 import { calendarHere } from '@/lib/calendar-scope'
 import { useLayers, useEvents, events as eventsApi, zoneShort } from '@/lib/events'
 import { CalendarLayers, EventBlock, EventChip, EventLine, HOUR, ZoneHeads, ZoneHours, allDayOn, changeOne, colorFor, copyEvent, cutEvent, duplicateEvent, eventSpans, gutterOf, holding, hm, macShown, pasteEvent, span as timeSpan, useSecondZone, type Shown } from './calendar-events'
-import { completeTask } from './tasks-view'
+import { TaskLine, completeTask } from './tasks-view'
+import { useTaskTime } from './task-time'
+import { markRoom } from './task-input'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { FLOAT } from '@/lib/float'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
@@ -160,6 +162,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const held = useLive(() => call<Task[]>('tasks:held'), [] as Task[], [], undefined, 'tasks-held')
   const tasks = useMemo(() => (held.length && !unloaded(unheld) ? [...unheld, ...held] : unheld), [unheld, held])
   const taskNow = useTaskNow()
+  // The time on tasks, for the Unscheduled rows' small line, as Tasks shows it (task-time.tsx).
+  const taskTime = useTaskTime()
   const [mode, setModeRaw] = useState<Mode>(() => stored('vigil.calendar.mode', 'week', ['day', 'week', 'month'] as const))
   // The left panel never takes room from the days: it slides out over them, from the left edge or its button
   // (SlideSide; the user, 25 Nov: "glossed and hover over, not to the side").
@@ -785,6 +789,10 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
           <Button variant="outline" size="icon-sm" data-cal-left-toggle aria-label={side ? 'Put the left panel away' : 'Show the left panel'} aria-pressed={side} className="size-8 shrink-0 aria-pressed:bg-accent"
             onClick={(event) => (setSide(!side), !side && event.detail === 0 && setTimeout(() => document.querySelector<HTMLElement>('[data-cal-side] button, [data-cal-side] input')?.focus(), 30))}><PanelLeft /></Button>
         </Tip>}
+        {/* Day · Week · Month, then ← → Today: the Journal's own group (periods-view.tsx PeriodSteps), the one tab bar and
+            the one way of stepping, so going between the two pages nothing changes its look; first on the bar, where every page keeps its tabs (the user, 23 Nov). */}
+        <PeriodSteps calendar unit={unit} scale={mode} scales={['day', 'week', 'month']} short={tight} onScale={(to) => setMode(to as Mode)} atNow={onToday} go={(by) => (by === 0 ? today() : step(by))} />
+        <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
         {/* Grows into the room the controls leave, rather than pushing them onto a line of their own. */}
         <div className="@container/title mr-auto flex min-w-0 flex-1 basis-0 flex-col">
           <div className="flex min-w-0 items-center gap-2">
@@ -816,15 +824,6 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
             {!narrow && mode !== 'month' && <span className="hidden min-w-0 items-center gap-1 @[66rem]/head:inline-flex"><PlannedTotal lead tasks={tasks} from={dayKey(first)} to={dayKey(last)} span={mode === 'day' ? (first.isSame(dayjs(), 'day') ? 'today' : 'this day') : current(first) ? 'this week' : 'that week'} /></span>}
           </p>
         </div>
-        {/* ‹ | Today | ›, one control, as Todoist has it. */}
-        <div data-cal-step className="flex h-8 shrink-0 items-center rounded-md border bg-background">
-          <Tip label={`The ${unit} before (←)`}><Button variant="ghost" size="icon-sm" data-cal-prev aria-label={`The ${unit} before`} className="h-full rounded-r-none" onClick={() => step(-1)}><ChevronLeft /></Button></Tip>
-          <span aria-hidden className="h-4 w-px bg-border" />
-          <Tip label="Today (T)"><Button variant="ghost" size="sm" data-cal-today disabled={onToday} className="h-full rounded-none px-3" onClick={today}>Today</Button></Tip>
-          <span aria-hidden className="h-4 w-px bg-border" />
-          <Tip label={`The ${unit} after (→)`}><Button variant="ghost" size="icon-sm" data-cal-next aria-label={`The ${unit} after`} className="h-full rounded-l-none" onClick={() => step(1)}><ChevronRight /></Button></Tip>
-        </div>
-        <ViewPick mode={mode} onPick={setMode} short={tight} />
         {/* This view's own: what it shows (⌘K searches it), and a new event. */}
         <div className="flex shrink-0 items-center gap-2">
           {mode === 'month' ? <MonthShowMenu>{tight && panelLines}</MonthShowMenu> : <DayShowMenu on={marked} onChange={setMarked}>{tight && panelLines}</DayShowMenu>}
@@ -847,19 +846,17 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                 {looseShown.map((task) => (
                   <li key={task.id}>
                     <RowMenu items={() => taskMenu(task, { open: () => openTask(task.id, looseBox.current?.querySelector<HTMLElement>(`[data-cal-loose="${CSS.escape(task.id)}"]`) ?? null), now: taskNow })}>
-                      <Tip label={taskName(task.title).text}>
-                      <button type="button" data-cal-loose={task.id} data-open={task.id === picked || undefined}
-                        onPointerDown={(event) => { const row = event.currentTarget; start(event, (x, y) => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, x, y, to: null }), () => openTask(task.id, row)) }}
+                      {/* Tasks' own row (tasks-view.tsx TaskLine): its tick, date chip, priority, project and tags, as in Tasks
+                          and the Journal. A press anywhere but the tick lifts it to carry onto a day or an hour; a click opens it. */}
+                      <div data-cal-loose={task.id} data-open={task.id === picked || undefined} tabIndex={-1}
+                        onPointerDown={(event) => { if ((event.target as Element).closest('[data-task-tick], [data-task-site]')) return; const row = event.currentTarget; start(event, (x, y) => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, x, y, to: null }), () => openTask(task.id, row)) }}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') (event.preventDefault(), openTask(task.id, event.currentTarget))
                           if (event.key === 'Backspace' || event.key === 'Delete') (event.preventDefault(), void moveToBin([{ type: 'task', id: task.id, status: task.status }]))
                         }}
-                        className={`flex h-8 w-full touch-none items-center gap-2.5 rounded-md px-2 text-left text-body text-foreground transition-[scale] duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none ${task.id === picked ? 'bg-accent' : ''} ${carry?.kind === 'move' && carry.task.id === task.id ? 'opacity-40' : ''}`}>
-                        <span aria-hidden className="size-3 shrink-0 rounded-full border-[1.5px]" style={{ borderColor: task.priority && task.priority < 4 ? tickOf(task) : ACCENT }} />
-                        <TaskSite task={task} tip={false} />
-                        <span dir="auto" className="min-w-0 flex-1 truncate">{taskName(task.title).text}</span>
-                      </button>
-                      </Tip>
+                        className={`group relative flex w-full touch-none items-start gap-2.5 rounded-md px-2 py-1.5 text-body text-foreground ${task.id === picked ? 'bg-accent' : ''} ${carry?.kind === 'move' && carry.task.id === task.id ? 'opacity-40' : ''}`}>
+                        <TaskLine task={task} time={taskTime} room={markRoom(looseShown)} onTick={() => void completeTask(task)} onRow={(event) => event.preventDefault()} />
+                      </div>
                     </RowMenu>
                   </li>
                 ))}
@@ -1146,26 +1143,6 @@ function MiniMonth({ anchor, days, onPick }: { anchor: Dayjs; days: Dayjs[]; onP
   )
 }
 
-/** Day, Week and Month as one control, the chosen one a raised pill that slides to the next. */
-function ViewPick({ mode, onPick, short = false }: { mode: Mode; onPick: (mode: Mode) => void; /** A narrow bar: each view by its key's letter, its name in the tip. */ short?: boolean }): React.JSX.Element {
-  const pill = useId()
-  const views: [Mode, string, string][] = [['day', 'Day', 'D'], ['week', 'Week', 'W'], ['month', 'Month', 'M']]
-  return (
-    // The views not picked read on the track in every style (Brutal's is its accent, where Faded Ink was 4.4:1): the strong quiet ink.
-    <div role="radiogroup" aria-label="The view" data-cal-views className="flex h-8 shrink-0 items-center rounded-lg bg-accent/70 p-0.5">
-      {views.map(([id, label, key]) => (
-        <Tip key={id} label={`${label} (${key})`}>
-          <button type="button" role="radio" aria-checked={mode === id} data-cal-view={id} onClick={() => onPick(id)}
-            aria-label={label} className={`relative h-7 rounded-md ${short ? 'w-8' : 'px-3'} text-control outline-none focus-visible:ring-2 focus-visible:ring-ring ${mode === id ? 'text-foreground' : 'text-(--mf-muted-strong) hover:text-foreground'}`}>
-            {mode === id && <motion.span layoutId={pill} aria-hidden className="absolute inset-0 rounded-md bg-background shadow-sm" transition={byKeys() ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }} />}
-            {/* Bolder when picked in the room its bold word already takes, so the three never shift. */}
-            <Weighted on={mode === id} className="relative">{short ? key : label}</Weighted>
-          </button>
-        </Tip>
-      ))}
-    </div>
-  )
-}
 
 /**
  * Upcoming, the next seven days, at the foot of the left panel: each day's events and
