@@ -6,7 +6,7 @@ import { RowSensor } from '@/lib/own-press'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, type SortingStrategy } from '@dnd-kit/sortable'
 import { motion } from 'motion/react'
 import { EASING, spring, still } from '@/lib/motion'
-import { CarriedCard, CarryRow, HELD, Hand, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Parts, type Places, type Spot } from './carry'
+import { CarriedCard, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Parts, type Places, type Spot } from './carry'
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
 import { refuse } from './ui'
@@ -126,6 +126,58 @@ function Lifted({ shot, axis = 'y', words, refused, at }: { shot: Lift; axis?: '
   )
 }
 
+/** The card let go with a move, and where it was on the page then: it glides from there into the row's new place. */
+type Land = { shot: Lift; words: string | null; box: DOMRect }
+/** The card as it is in the hand, read just before letting go: where the landing starts. */
+const cardBox = (): DOMRect | undefined => document.querySelector<HTMLElement>('.mf-drag-picture [data-lifted]')?.getBoundingClientRect()
+
+/**
+ * The card landing after a drop (FLIP): drawn where it was let go, in the frame the new order is drawn, it glides until
+ * its words lie on the row's own words in its new place, then the row fades in under it as it fades away. Before, the
+ * card flew to a box offset from the row and vanished, and the row popped in with no glide (the owner, item 32: "the
+ * moment you let go a drag item feels janky"). Nowhere to land (the row is gone or off screen), it fades where it is.
+ */
+function Landing({ land, done }: { land: Land; done: () => void }): React.JSX.Element {
+  const card = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = card.current
+    if (!el) return done()
+    const sel = `[data-sortable-id="${CSS.escape(land.shot.id)}"]`
+    const row = (land.shot.within?.isConnected ? land.shot.within.querySelector<HTMLElement>(sel) : null) ?? document.querySelector<HTMLElement>(sel)
+    const home = row?.getBoundingClientRect()
+    const shown = !!row && !!home && home.height > 0 && home.bottom > 0 && home.top < window.innerHeight
+    const anims: Animation[] = []
+    let over = false
+    const fade = (): void => {
+      if (row) (row.style.opacity = ''), anims.push(row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: OUT }))
+      const out = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: OUT, fill: 'forwards' })
+      anims.push(out)
+      out.onfinish = () => !over && done()
+    }
+    if (!shown) return (fade(), () => void ((over = true), anims.forEach((one) => one.cancel())))
+    // Words on words: the card's title onto the row's own (its slide left out), or its middle onto the row's first line.
+    const lift = new DOMMatrixReadOnly(getComputedStyle(row).transform).m42
+    const mine = el.querySelector('.private-text')?.getBoundingClientRect() ?? el.getBoundingClientRect()
+    const theirs = row.querySelector('.private-text, [data-title]')?.getBoundingClientRect()
+    const [x, y] = theirs ? [theirs.left - mine.left, theirs.top + theirs.height / 2 - lift - (mine.top + mine.height / 2)] : [home.left + 12 - land.box.left, home.top - lift + land.shot.folded / 2 - (land.box.top + land.box.height / 2)]
+    row.style.opacity = '0'
+    const glide = el.animate([{ transform: 'none' }, { transform: `translate(${x}px, ${y}px)` }], { duration: LAND_MS, easing: OUT, fill: 'forwards' })
+    anims.push(glide)
+    glide.onfinish = () => !over && fade()
+    return () => {
+      over = true
+      anims.forEach((one) => one.cancel())
+      row.style.opacity = ''
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return createPortal(
+    <div ref={card} aria-hidden className="pointer-events-none fixed z-[80]" style={{ left: land.box.left, top: land.box.top, width: land.box.width }}>
+      <CarriedCard settled title={land.shot.title} words={land.words} icon={land.shot.icon ? <span aria-hidden className="shrink-0 [&_svg]:block [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: land.shot.icon }} /> : undefined} />
+    </div>,
+    document.body
+  )
+}
+
 type ListProps<T> = {
   items: T[]
   /**
@@ -212,6 +264,8 @@ function Rows<T>({ items, keyOf, onMove, onNest, nests, nestSays, places, parts,
   // Let go with a drop: until the next lift, rows go straight to their places. `quiet`: the card has nowhere to fly back to.
   const [snap, setSnap] = useState(false)
   const [quiet, setQuiet] = useState(false)
+  // Let go with a move: the card gliding into the row's new place.
+  const [land, setLand] = useState<Land | null>(null)
   // What letting go would do, with the tick and tap of each new place.
   const { aim, aimed, start, point } = useAim()
   const read = useRef((): void => undefined)
@@ -300,6 +354,7 @@ function Rows<T>({ items, keyOf, onMove, onNest, nests, nestSays, places, parts,
     lifting()
     setSnap(false)
     setQuiet(false)
+    setLand(null)
     start(String(active.id), null)
     carrying.current = lift
     const within = lift?.within ?? null
@@ -314,12 +369,19 @@ function Rows<T>({ items, keyOf, onMove, onNest, nests, nestSays, places, parts,
   const onDragEnd = ({ active }: DragEndEvent): void => {
     const now = aimed.current
     const id = String(active.id)
+    const lift = carrying.current
+    const box = itself ? undefined : cardBox()
     end()
-    setQuiet(!now || now.gap === null)
+    // Let go, the card never flies off on dnd-kit's own: a move lands it here (Landing), anything else lets it go at once.
+    setQuiet(true)
     if (!now) return chime('stay')
+    // Rows go straight to where the drop leaves them in the very frame the new order is drawn: a drop into another part
+    // (Today into Today's three) kept its slide and eased it away on the new layout, so for a frame every row stood a
+    // room's height off, on a heading or under it (item 32's frames).
+    if (!now.refused) setSnap(true)
+    if (lift && box && !still() && !now.refused && now.gap !== null && (now.act === 'part' || !now.act)) setLand({ shot: lift, words: now.label, box })
     const done = targets.drop(id, now)
     if (done) return void (done.said !== undefined && refuse(done.said))
-    setSnap(true)
     if (now.act === 'step') return (setHeld(keys.filter((one) => one !== id)), onNest?.(id, now.target))
     const [from, to] = [keys.indexOf(id), keys.indexOf(now.target)]
     setHeld(arrayMove(keys, from, to))
@@ -349,6 +411,7 @@ function Rows<T>({ items, keyOf, onMove, onNest, nests, nestSays, places, parts,
       <Overlay dropAnimation={still() || quiet || itself ? null : SETTLE}>
         {shot && !itself && <Lifted shot={shot} words={aim?.label ?? null} refused={!!aim?.refused} at={folded > 0.5 ? shot.top : undefined} />}
       </Overlay>
+      {land && <Landing key={land.shot.id + land.box.top} land={land} done={() => setLand(null)} />}
     </DndContext>
   )
 }
@@ -467,6 +530,8 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, row, around }: {
   // Where the room is, while the rows make way for it; let go with a move, until the new order is drawn; the row's own place, closed over.
   const [room, setRoom] = useState<Spot | null>(null)
   const landing = useRef(false)
+  // Let go with a move: the card gliding into the row's new place (Landing).
+  const [land, setLand] = useState<Land | null>(null)
   const hid = useRef<HTMLElement | null>(null)
   const incoming = blocks.map((one) => `${one.key}:${one.items.map(keyOf).join(',')}`).join('\n')
   useEffect(() => setHeld(null), [incoming])
@@ -555,6 +620,7 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, row, around }: {
     clearTimeout(settle.current)
     setSorting(true)
     lifted.current = String(active.id)
+    setLand(null)
     ticks.start('stay')
     setShot(carriedOf(String(active.id), activatorEvent))
   }
@@ -569,6 +635,8 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, row, around }: {
     const id = String(active.id)
     // A move: the rows hold where they made way until the new order is drawn (above), so nothing slides back first.
     landing.current = !no && !!drop && !stays(id, drop) && shown.some((one) => one.key === drop.block)
+    const box = cardBox()
+    if (landing.current && shot && box && !still()) setLand({ shot, words: 'Move here', box })
     mark(null, false)
     // Not a move: everything goes home now, and the pieces are pieces no more.
     if (!landing.current) clearWay(false)
@@ -592,9 +660,10 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, row, around }: {
       </SortableContext>
       {/* Where it will land: the rows make way and the room opens there, the line every list draws through it, in whichever block that is. */}
       {slot && moves && room && <RoomAt at={room} how={`${slot.block}:${slot.before ?? ''}`} />}
-      <Overlay dropAnimation={still() || refused ? null : SETTLE}>
+      <Overlay dropAnimation={still() || refused || land ? null : SETTLE}>
         {shot && <Lifted shot={shot} words={refused && refuse ? refuse.said : moves ? 'Move here' : null} refused={refused} />}
       </Overlay>
+      {land && <Landing key={land.shot.id + land.box.top} land={land} done={() => setLand(null)} />}
     </DndContext>
   )
 }

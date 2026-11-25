@@ -30,6 +30,8 @@ export const DWELL = 550
 /** How far left of where it was taken up a row is carried before it means "out of what holds it", as dragging left outdents in Notion. */
 export const OUTDENT = 40
 
+/** How long what was carried takes to glide from where it was let go into its new place. */
+export const LAND_MS = 180
 /** Emil's ease-out, the curve everything here settles on. */
 export const OUT = EASING
 export const INDENT = 0
@@ -549,9 +551,19 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, grip = 
     return () => {
       window.removeEventListener('pointermove', put, true)
       window.removeEventListener('scroll', put, true)
-      // Let go or put back, it glides from under the pointer into its place, on the box's own transition.
-      el.style.transition = ''
+      // Let go or put back, it glides from where the hand left it into its place. Measured once the new order is drawn
+      // (the drop draws it in this same commit): its translate was counted from its old place, so easing that away on
+      // the new layout started it a whole row off, a jump on the first frame after letting go.
+      const seen = pointerY - grab
+      el.style.transition = 'none'
       el.style.translate = ''
+      queueMicrotask(() => {
+        el.style.transition = ''
+        // Still in the hand (the effect is only placing it again): nothing to land.
+        if (!el.isConnected || el.parentElement?.hasAttribute('data-held') || still()) return
+        const dy = seen - el.getBoundingClientRect().top
+        if (Math.abs(dy) > 0.5) el.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: LAND_MS, easing: OUT })
+      })
     }
   }, [grab, y])
   const fade = itself ? undefined : isDragging ? 0 : faded ? 0.3 : undefined
@@ -1046,10 +1058,10 @@ export const CARD = 'rounded-lg bg-popover px-3 py-2 text-control text-foregroun
  * what letting go would do) give it a fixed width, so it never resizes as they
  * change, and cross-fade in place.
  */
-export function CarriedCard({ icon, title, strong = false, words, tint, refused = false, attrs, className }: { icon?: ReactNode; title: string; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string }): React.JSX.Element {
+export function CarriedCard({ icon, title, strong = false, words, tint, refused = false, attrs, className, settled = false }: { icon?: ReactNode; title: string; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean }): React.JSX.Element {
   return (
     <motion.div {...attrs} data-carried-card="" className={cn('relative flex max-w-[min(20rem,calc(100vw-9rem))] cursor-grabbing items-center gap-2', refused && 'flex-wrap', words !== undefined ? 'w-[min(20rem,calc(100vw-9rem))]' : 'w-fit', CARD, className)}
-      initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
+      initial={settled ? false : { opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
       {icon}
       <span className={cn('private-text min-w-0 flex-1 truncate', strong && 'font-semibold')}>{title}</span>
       {words !== undefined && (
