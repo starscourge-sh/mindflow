@@ -2269,7 +2269,7 @@ export function Home(): React.JSX.Element {
             { label: 'Start fresh…', hint: 'Put everything away, then bring back only what you choose', cue: null, run: () => setView({ id: 'settings', focus: 'start-fresh', nonce: Date.now() }) },
             { label: 'Bring back…', hint: 'What Start fresh put away, one at a time', cue: null, run: () => setView({ id: 'settings', focus: 'bring-back', nonce: Date.now() }) },
             // The wrench on a sidebar heading shows only on pointing: found here too.
-            { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', cue: null, run: () => void setTimeout(() => setCustomizing(true), 120) },
+            { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', cue: null, run: () => setCustomizing(true) },
             { label: recent && !recent.opened ? 'Hide Recent' : 'Show Recent', hint: recent && !recent.opened ? 'The list of what you made lately goes away' : 'Recent: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },
             { label: recent?.opened ? 'Hide all history' : 'Show all history', hint: recent?.opened ? 'The list of what you opened lately goes away' : 'Every note, book and page opened lately, in any tab', keys: '⌥⌘Y', cue: null, run: toggleHistory },
             { label: "Open the year's page", hint: 'Your seasons of life, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },

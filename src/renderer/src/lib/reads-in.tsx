@@ -81,7 +81,10 @@ export function useReadsIn(reading = false, apart = false, { label = '', pages =
     return () => clearTimeout(late)
   }, [shown])
   const seen = shown || ready
-  const provide = (children: ReactNode): ReactNode => <Holding.Provider value={hold}><Seen.Provider value={seen}>{children}</Seen.Provider></Holding.Provider>
+  // On show only once the page it is on is too: a page inside another (Decks inside Review, inside the window's page
+  // swap) said it was on show while the one round it was still unseen, so a field focused then took no focus.
+  const outer = useContext(Seen)
+  const provide = (children: ReactNode): ReactNode => <Holding.Provider value={hold}><Seen.Provider value={seen && outer}>{children}</Seen.Provider></Holding.Provider>
   // `counted`: its parts have had their first say, so a page still unseen now is one that is truly reading.
   return { provide, style: seen ? undefined : { visibility: 'hidden' }, counted }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { still } from '@/lib/motion'
+import { useSeen } from '@/lib/reads-in'
 
 /**
  * A name typed where the thing lives, as Finder names a new folder: the field
@@ -35,6 +36,14 @@ export function NameInPlace({ initial = '', suggested, placeholder, label, onDon
     el.select()
     if (!still()) el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' })
   }, [suggested]) // eslint-disable-line react-hooks/exhaustive-deps
+  // On a page still reading its first answers (lib/reads-in.tsx), the page is drawn but unseen, and an unseen field
+  // takes no focus: its autoFocus came to nothing and the field showed with no caret (⌘K's "New deck" opening Decks).
+  // It takes the focus the moment its page is seen.
+  const seen = useSeen()
+  useEffect(() => {
+    const el = field.current
+    if (seen && el && !settled.current && document.activeElement !== el) el.focus()
+  }, [seen])
   // Given back its focus (keepWithin): its words are not picked again, the caret goes back where it was.
   const back = useRef(false)
   const done = (words: string | null): void => {

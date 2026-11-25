@@ -218,6 +218,11 @@ try {
     await h.waitForTimeout(400)
     await h.keyboard.press('Enter')
     check('6. ⌘K "New deck" opens Decks with the name field ready in the grid', await waitFor(async () => { const f = await focused(); return f.inPlace && /deck-naming/.test(f.deck ?? '') }, 5000))
+    // A power user types the name straight away and presses Enter: the keys go to the field (they went nowhere, with no
+    // caret in it, when Decks was still unseen inside Review as the field asked for the focus), and the deck is there.
+    await h.keyboard.type('Botany')
+    await h.keyboard.press('Enter')
+    check('6. typed at once and Enter: a deck named "Botany" is in the grid', await waitFor(() => h.evaluate(() => [...document.querySelectorAll('[data-own-deck]')].some((one) => /^Botany/.test(one.textContent.trim()))), 3000))
     await esc()
     await decks()
 
