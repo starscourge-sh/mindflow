@@ -1445,6 +1445,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           <MarkdownDefault />
           <MarkdownCopy />
+          <BookFolder on={settings.bookFolder === true} turn={(bookFolder) => set({ bookFolder })} />
           <Setting title="Export everything" note="A look at the copy first, then a folder of Markdown: your folders, gems, decks and highlights, and a readme." more="Yours to read without this app. The JSON beside it is the whole book.">
             <ExportButton />
           </Setting>
@@ -2536,6 +2537,35 @@ function GiphyFavourites({ stars, live, onSave }: { stars: string[]; live: boole
       {busy ? <Orb label="Looking…" /> : (
         <Button variant="outline" size="sm" disabled={!live} onClick={load}>{list ? 'Look again' : 'Show them'}</Button>
       )}
+    </Setting>
+  )
+}
+
+type FolderStatus = CopyStatus & { refused: string | null }
+/**
+ * "Book as a folder": the open book kept as a real folder of Markdown files,
+ * ~/Documents/Haligtree/<book>/, as you write (main/book-folder.ts). Off until
+ * turned on; the row says exactly where and what it writes.
+ */
+function BookFolder({ on, turn }: { on: boolean; turn: (on: boolean) => void }): React.JSX.Element {
+  const [status, setStatus] = useState<FolderStatus | null>(null)
+  useEffect(() => {
+    const read = (): void => void window.api.haligtree<FolderStatus>('book-folder').then(setStatus).catch(() => undefined)
+    read()
+    const every = setInterval(read, 4000)
+    return () => clearInterval(every)
+  }, [])
+  const where = status?.folder?.replace(/^\/Users\/[^/]+/, '~') ?? '~/Documents/Haligtree'
+  return (
+    <Setting title="Book as a folder" note="This book, written as Markdown files in the folder below and kept up to date as you write." more="Pages at the top in their folders, then Journal by date, People, Library, Gems, Decks and Attachments; links stay links. Never a private note. The book stays the one to trust: edits made there are not read back, and a file deleted there is written again." keywords="folder markdown obsidian files file over app mirror vault documents plain text export"
+      below={
+        <p data-book-folder className={`mt-2 text-control [overflow-wrap:anywhere] ${on && (status?.failing || status?.refused) ? 'text-destructive' : 'text-foreground'}`}>
+          {where}
+          {on && status ? ` · ${status.refused ? `Not written: ${status.refused}` : status.failing ? `Not kept up to date: ${status.failing}` : status.at ? `${plural(status.count, 'file')} · updated ${ago(new Date(status.at).toISOString())}` : 'Writing it now'}` : ''}
+        </p>
+      }>
+      {on && status?.at ? <Button variant="ghost" size="sm" onClick={() => void window.api.haligtree('book-folder:show').then((why) => (why ? refuse(String(why)) : chime('open')))}>Show in Finder</Button> : null}
+      <Switch aria-label="Keep this book as a folder" checked={on} onCheckedChange={(next) => (turn(next), chime(next ? 'settled' : 'off'), next ? undefined : toast('No longer kept up to date. The files already there stay', undefined, 'info'))} />
     </Setting>
   )
 }

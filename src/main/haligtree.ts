@@ -10,7 +10,7 @@ import { createHash, randomBytes, randomUUID } from 'crypto'
 import { copyFile, cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'fs/promises'
 import { begin, end as endJob } from './jobs'
 import type { DatabaseSync } from 'node:sqlite'
-import { existsSync, readFileSync } from 'fs'
+import { existsSync, readFileSync, watch, type FSWatcher } from 'fs'
 import { basename, dirname, join } from 'path'
 import { homedir } from 'os'
 import { reviewsADay } from './review-cost'
@@ -25,7 +25,8 @@ import { advance, dateIn, leadingTag, readTask } from './task-words'
 import { linkName, linkOut, wordsLeft } from './task-links'
 import { clock, dayKey, dayMonth, dayjs, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
 import { backUpWatched, backupBase, backupDir, backupStatus, checkMarkdown, chooseFolder, why, writeMarkdown } from './backup'
-import { copyBook } from './books'
+import { copyBook, here as hereBook, nameOf as nameOfBook } from './books'
+import { folderName, keepFolder, kept as keptFolder, shelfFolder, writeBack } from './book-folder'
 import { SANDBOX, bookRoot, handedOff, readShelf, writeShelf } from './sandbox'
 import { differences, listDeleted, listSnapshots, pruneDeleted, safeFolder, saidDay, snapshotRow, snapshotRows, snapshotText } from './snapshots-read'
 import { openOutside } from './app-folder'
@@ -707,6 +708,8 @@ const DEFAULTS = {
   tempusDots: false,
   // A plain-text copy of each capture beside the backups (never a private one).
   markdownCopies: true,
+  // The book also kept as a real folder, ~/Documents/Haligtree/<book>/, as you write (book-folder.ts). Off until turned on.
+  bookFolder: false,
   // How far back the Recent panel reaches, in days.
   recentDays: 7,
   // The questions you keep in view, shown small while you capture and tidy.
@@ -5455,6 +5458,73 @@ export function registerHaligtree(): void {
     }
     return markdown(doc, nameOf, { has }).replace(/haligtree:\/\/assets\//g, assets).replace(/mindflow:\/\/assets\//g, assets)
   })
+  // --- the book as a real folder (book-folder.ts): ~/Documents/Haligtree/<book>/, kept current as you write once
+  // turned on in Settings. The same layout as the export, shaped as a folder; written a few seconds after the book
+  // stops changing, and a file deleted there written again straight away.
+  const shelf = shelfFolder(process.env, homedir(), app.getPath('appData'))
+  const bookDir = (): string | null => ('root' in shelf ? join(shelf.root, folderName(nameOfBook(hereBook()))) : null)
+  const folder = { state: keptFolder(), at: null as number | null, count: 0, failing: null as string | null, busy: false, again: false, seen: -1, quiet: null as NodeJS.Timeout | null, watcher: null as FSWatcher | null }
+  const folderOn = (): boolean => settings().bookFolder === true && !!bookDir()
+  const watchFolder = (dir: string | null): void => {
+    if (folder.watcher && (!dir || folder.state.dir === dir)) return
+    folder.watcher?.close()
+    folder.watcher = null
+    if (!dir) return
+    try {
+      // Anything gone from the folder is written back; a pass that finds nothing missing writes nothing.
+      folder.watcher = watch(dir, { recursive: true }, () => {
+        if (folder.busy || !folderOn()) return
+        void writeBack(folder.state).catch((error) => (folder.failing = why(error, 'the book folder', 'the book folder')))
+      })
+      folder.watcher.on('error', () => (folder.watcher?.close(), (folder.watcher = null)))
+    } catch {
+      // A folder that cannot be watched is still kept on every change.
+    }
+  }
+  const keepBookFolder = async (): Promise<void> => {
+    const dir = bookDir()
+    if (!dir || !folderOn()) return
+    if (folder.busy) return void (folder.again = true)
+    folder.busy = true
+    try {
+      const { files } = layoutBook(db, (body, nameOf, assets, has) => {
+        let doc = body
+        if (typeof body === 'string') {
+          try { doc = JSON.parse(body) } catch { /* Markdown, as it is. */ }
+        }
+        return markdown(doc, nameOf, { has }).replace(/haligtree:\/\/assets\//g, assets).replace(/mindflow:\/\/assets\//g, assets)
+      }, { folder: true })
+      await keepFolder(dir, files, folder.state)
+      // The pictures and files the notes point at; only the new ones are copied.
+      await cp(join(app.getPath('userData'), 'assets'), join(dir, 'Attachments'), { recursive: true, force: false }).catch((error: NodeJS.ErrnoException) => {
+        if (error?.code !== 'ENOENT') throw error
+      })
+      folder.at = Date.now()
+      folder.count = files.size
+      folder.failing = null
+      watchFolder(dir)
+    } catch (error) {
+      folder.failing = why(error, 'the book folder', 'the book folder')
+    } finally {
+      folder.busy = false
+      if (folder.again) (folder.again = false), void keepBookFolder()
+    }
+  }
+  setInterval(() => {
+    if (!folderOn()) return watchFolder(null)
+    const n = bookStamp()
+    // Just turned on (a setting kept moves no stamp): its first pass now.
+    if (n === folder.seen && folder.state.dir) return
+    folder.seen = n
+    if (folder.quiet) clearTimeout(folder.quiet)
+    folder.quiet = setTimeout(() => void keepBookFolder(), folder.state.dir ? 3000 : 0)
+  }, 2000).unref()
+  handle('book-folder', () => ({ folder: bookDir(), refused: 'refused' in shelf ? shelf.refused : null, at: folder.at, count: folder.count, failing: folder.failing }))
+  handle('book-folder:show', () => {
+    const dir = bookDir()
+    return dir && existsSync(dir) ? openOutside(dir) : 'Nothing is written there yet'
+  })
+
   handle('wordnet:define', (word: string) => defineWord(String(word ?? '')))
   handle('export:preview', () => bookCopy().preview)
   // --- export: everything as plain text and JSON, in a folder you choose
