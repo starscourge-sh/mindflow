@@ -34,12 +34,12 @@ import { FeedReading } from './feed-reading'
 import { QueuedProvider, ReadLaterLabelled } from './read-later'
 import { drawCard, xText, type CardPost } from '@/lib/feed-card'
 import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
-import { openAside } from '@/lib/split'
+import { openAside, openItems } from '@/lib/split'
 import { FeedLiked } from './feed-liked'
 import { ChangedLink } from './changed-line'
 import { RowMenu } from './row-menu'
 import { useHere } from '@/lib/split'
-import { followPdfLink } from '@/components/pdf/pdf-reader'
+import { followLink, followPdfLink } from '@/components/pdf/pdf-reader'
 import { OfferNote } from './note-offers'
 import { quoted } from '../../../../main/clip'
 
@@ -604,7 +604,11 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
   // In Liked, nothing over a post says it is old or unwanted: the like is what it is there for.
   const context = onUnlike ? null : contextOf(post)
   const thumb = useThumb(post.type === 'day' ? '' : post.id)
-  const picture = thumb && !/\.(mp4|m4v|mov|webm)$/i.test(thumb) ? thumb : undefined
+  // A link preview's picture is the site's logo or banner (Claude's, Reddit's), not the note's own: it shows small, as
+  // the site's mark beside the link's name (LinkCard), never as the post's big picture.
+  const card = post.linkCard
+  const first = thumb && !/\.(mp4|m4v|mov|webm)$/i.test(thumb) ? thumb : undefined
+  const picture = first && first !== card?.image ? first : undefined
   const [broken, setBroken] = useState(false)
   // Its width over its height, once loaded: it fills the post's width unless that would make it taller than 720px.
   // Kept per picture, so a post drawn again (back from a thread) has its height at once and nothing below it moves.
@@ -647,10 +651,10 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     reaction('use'),
     post.type !== 'day' && reaction('less'),
     'separator',
+    // The ways in every list's row offers: here, in a new tab, or to the side (⌘-click and ⌥-click do the same).
     { id: 'open', label: 'Open', icon: <ArrowUpRight className="size-4" />, run: onOpen },
+    ...(post.type !== 'highlight' && !preview ? openItems(post.type, post.id) : []),
     post.type !== 'highlight' && copyLinkItem(link, post.type === 'day' ? dayLinkName(post.id) : post.title),
-    // The heart's right-click menu's way to Liked, here too, where it can be found.
-    !onUnlike && { id: 'see-liked', label: 'See everything you liked', hint: 'Liked, in the Feed', icon: <Heart className="size-4" />, run: () => (chime('page'), showLiked()) },
     // The Feed never shows a private note, so every post here may be a picture.
     'separator',
     { id: 'save-image', label: 'Save as image', hint: 'A picture of this post, in the current theme', icon: <ImageDown className="size-4" />, run: () => void saveImage() },
@@ -706,7 +710,9 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
   const faded = Math.max(post.faded, chosen === 'less' ? 1 : 0)
   if (binned) return null
 
-  return (
+  // Right-clicked anywhere on it, the lines of its ⋯, with the like first; in Liked, its row's own menu is used.
+  const likeItem: MenuItem = { id: 'like', label: chosen === 'like' ? 'Unlike' : 'Like', icon: <Heart className="size-4" />, run: () => choose('like') }
+  const row = (
     // Carried to the window's side, it opens beside the Feed (split-drop.tsx).
     <li ref={self} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-drag-open={preview ? undefined : `${post.type}:${post.id}`} data-drag-title={title} data-look-group data-feed-post={post.type} data-feed-id={post.id} data-feed-archive={post.archive || undefined} data-feed-kind={post.kind} data-feed-react={chosen ?? undefined}
       className={cn('relative isolate flex flex-col gap-1 py-4 first:pt-0', !alone && 'border-b last:border-b-0', alone && joined && 'pb-3')} data-set-aside={chosen === 'less' ? '' : undefined}>
@@ -762,7 +768,8 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
           ) : (
             <>
               <button type="button" data-feed-title onClick={(event) => heroOpen(heroAround(event, 'li'), onOpen)} className="w-fit rounded-sm text-left text-body font-semibold hyphens-auto [overflow-wrap:break-word] text-foreground underline-offset-2 hover:underline">{title}</button>
-              {post.type !== 'question' && text && <p className="line-clamp-[8] text-body leading-relaxed whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground/90"><Linked text={text} links={post.links} onOpen={onOpenOther} /></p>}
+              {post.type !== 'question' && text && <p data-feed-words onClick={(event) => !(event.target as HTMLElement).closest('a, button') && window.getSelection()?.isCollapsed !== false && heroOpen(heroAround(event, 'li'), onOpen)}
+                className="line-clamp-[8] cursor-pointer text-body leading-relaxed whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground/90"><Linked text={text} links={post.links} onOpen={onOpenOther} /></p>}
             </>
           )}
           {post.tags.length > 0 && (
@@ -772,17 +779,18 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
           )}
           {post.changedTo && !preview && <ChangedLink to={post.changedTo} onOpen={(id) => onOpenOther('nugget', id)} />}
           {post.restack && <Quoted note={post.restack} onOpen={() => onOpenOther(post.restack!.type, post.restack!.id)} />}
+          {card && <LinkCard card={card} />}
           {/* Its picture still on its way, drawn before: its room kept, so the posts below never move. */}
-          {!picture && shape && !broken && <div aria-hidden data-feed-picture-room className="mt-1 max-w-full rounded-xl border bg-accent/40" style={{ width: `min(100%, ${Math.round(720 * shape)}px)`, aspectRatio: String(shape) }} />}
+          {!picture && shape && !broken && first !== card?.image && <div aria-hidden data-feed-picture-room className="mt-1 max-h-72 w-full rounded-xl border bg-accent/40" style={{ aspectRatio: String(shape) }} />}
           {picture && !broken && (
-            // The whole picture at its own shape, never cropped and never boxed in bars: the full width of the post
-            // (a square one too); only one so tall it would run past 720px stands at that height, as wide as it then is.
-            // Clicked, it opens in the viewer as a picture in a note does; Esc puts it back.
+            // The full width of the post at the picture's own shape, but never taller than 18rem: a screenshot of a
+            // whole window took most of the screen (the owner, 25 Nov). A taller one shows its top, cropped at the
+            // sides as little as it can; clicked, the whole picture opens in the viewer as one in a note does.
             <button type="button" data-feed-picture aria-label="Look at the picture" onClick={(event) => lookAtPicture(event.currentTarget.querySelector('img'))}
-              className={cn('mt-1 block max-w-full overflow-hidden rounded-xl border bg-accent/40', LOOKABLE)} style={{ width: shape ? `min(100%, ${Math.round(720 * shape)}px)` : '100%' }}>
+              className={cn('mt-1 block max-h-72 w-full overflow-hidden rounded-xl border bg-accent/40', LOOKABLE)} style={shape ? { aspectRatio: String(shape) } : undefined}>
               <img data-look src={picture} alt="" decoding="async" draggable={false} onError={() => setBroken(true)}
                 onLoad={(event) => setShape(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight || null)}
-                className="block h-auto w-full" style={shape ? { aspectRatio: String(shape) } : undefined} />
+                className={cn('block w-full object-cover object-top', shape ? 'h-full' : 'h-auto')} />
             </button>
           )}
         </div>
@@ -840,17 +848,14 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
               </button>
             </Tip>
             {/* The like, where the thumb looks for it (a Journal day too: liked, it comes back sooner); the rest are in ⋯. Chosen, it fills in red and nothing moves. */}
-            {/* Right-clicked, the heart's own menu: like or unlike, and every post you liked. */}
-            <RowMenu items={[{ id: 'like', label: chosen === 'like' ? 'Unlike' : 'Like', icon: <Heart className="size-4" />, run: () => (onUnlike ? onUnlike() : choose('like')) }, { id: 'see-liked', label: 'See everything you liked', hint: 'Liked, in the Feed', icon: <ArrowUpRight className="size-4" />, run: () => (chime('page'), showLiked()) }]}>
-              <span className="flex">
+            <span className="flex">
                 <Tip label={onUnlike ? 'Unlike: take it out of Liked' : REACTIONS[0].tip}>
                   <button type="button" data-feed-reaction="like" aria-pressed={chosen === 'like'} aria-label={onUnlike ? 'Unlike' : 'Like'} onClick={() => (onUnlike ? onUnlike() : choose('like'))}
                     className={cn('flex size-7 items-center justify-center rounded-md transition-colors hover:bg-foreground/[0.06] hover:text-foreground', chosen === 'like' && 'text-[var(--tt-color-text-red)] hover:text-[var(--tt-color-text-red)]')}>
                     <Heart className="size-4" fill={chosen === 'like' ? 'currentColor' : 'none'} />
                   </button>
                 </Tip>
-              </span>
-            </RowMenu>
+            </span>
             {/* Read later last of the row: a Journal day, which has none, keeps every other control where a note has it. */}
             {note && post.type !== 'poll' && post.type !== 'quiz' && <ReadLaterLabelled id={post.id} wordsClassName="hidden @[26rem]/actions:grid" />}
             <span className="flex-1" />
@@ -880,6 +885,30 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
         </div>
       </div>
     </li>
+  )
+  return preview || onUnlike ? row : <RowMenu items={[likeItem, 'separator', ...menu]} writes>{row}</RowMenu>
+}
+
+/** A link kept in a note, as the post shows it: the site's picture small, as its mark, beside the link's name and site. A click opens it as a link in the words does (⌥ beside, for a page that reads). */
+function LinkCard({ card }: { card: NonNullable<FeedPost['linkCard']> }): React.JSX.Element {
+  const [broken, setBroken] = useState(false)
+  const [iconBroken, setIconBroken] = useState(false)
+  const image = !broken && card.image
+  const icon = !iconBroken && card.icon
+  const site = card.site || card.href.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]
+  return (
+    <button type="button" data-feed-link={card.href} onClick={(event) => (chime('open'), followLink(card.href, event))}
+      className="mt-1 flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg border px-2.5 py-2 text-left transition-colors hover:border-foreground/20 hover:bg-accent/40">
+      <span className="flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-accent/40">
+        {image ? <img src={image} alt="" decoding="async" draggable={false} onError={() => setBroken(true)} className="size-full object-cover" />
+          : icon ? <img src={icon} alt="" decoding="async" draggable={false} onError={() => setIconBroken(true)} className="size-5 object-contain" />
+          : <Link2 className="size-4 text-muted-foreground" />}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-control font-medium text-foreground">{card.title || site}</span>
+        {card.title && <span className="truncate text-meta text-muted-foreground">{site}</span>}
+      </span>
+    </button>
   )
 }
 
@@ -913,7 +942,7 @@ const pairSaid = (why: NonNullable<FeedPost['pair']>['why']): React.ReactNode =>
 /** Each insight's quiet label, and what its tip says it is. */
 const INSIGHT: Record<Insight['level'], { label: string; tip: string }> = {
   connect: { label: 'Connect', tip: 'Two of your notes not linked yet: the words both say, and why they may belong together' },
-  reframe: { label: 'Reframe', tip: 'A view one of your notes holds, quoted, and the other side of it' }
+  reframe: { label: 'Reframe', tip: 'A view one of your notes holds, quoted, and seen the other way' }
 }
 /** The made-by line on an AI card's panel. */
 const MADE_BY = 'Made by Apple Intelligence from your notes'
@@ -957,7 +986,7 @@ function InsightPost({ card, onOpen, mark }: { card: Insight; onOpen: (type: str
             <p data-insight-quote className="text-body leading-relaxed text-foreground">
               {card.level === 'reframe' ? 'Your note says: ' : 'Both notes say: '}<span className="font-medium">“{card.quote}”</span>
             </p>
-            <p data-insight-words className="text-body leading-relaxed text-(--mf-muted-strong)">{card.level === 'reframe' && 'The other side: '}{card.words}</p>
+            <p data-insight-words className="text-body leading-relaxed text-(--mf-muted-strong)">{card.level === 'reframe' && 'Seen the other way: '}{card.words}</p>
           </div>
           {/* The notes it came from, one a line under "From", each opening its note. */}
           <div data-insight-sources className="flex min-w-0 items-baseline gap-2 text-control text-muted-foreground">

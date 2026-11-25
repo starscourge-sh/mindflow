@@ -49,6 +49,8 @@ export type FeedPost = {
   tags: string[]
   /** The notes its words link to ("Connected to: …" on an imported quote): each label shown as a link. `to` is "article:id". */
   links?: { to: string; label: string }[]
+  /** The first link preview in it: drawn small, as the site's mark beside its name, never as the post's big picture. */
+  linkCard?: { href: string; title: string; site: string; image: string; icon: string }
   /** A quote's page or PDF, as its link back says: its name, the page (a PDF's), and the link that opens it there. */
   from?: { name: string; page: number | null; href: string }
   /** "Changed my mind": the note you said it again in, and when. Shown as one quiet line that opens it. */

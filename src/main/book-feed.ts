@@ -69,6 +69,20 @@ export const shownSince = (db: DatabaseSync, from: string, before?: string): Set
   return out
 }
 
+/** A note's first link preview (bookmark.ts), read from its stored words: what a post shows of it. */
+const linkCardOf = (body: string | null): FeedPost['linkCard'] => {
+  if (!body?.includes('"type":"bookmark"')) return undefined
+  type Node = { type?: string; attrs?: Record<string, unknown>; content?: Node[] }
+  const find = (node: Node): Node | undefined => (node.type === 'bookmark' ? node : node.content?.reduce<Node | undefined>((found, one) => found ?? find(one), undefined))
+  try {
+    const attrs = find(JSON.parse(body) as Node)?.attrs
+    const text = (key: string): string => (typeof attrs?.[key] === 'string' ? (attrs[key] as string) : '')
+    return attrs && text('href') ? { href: text('href'), title: text('title'), site: text('site'), image: text('image'), icon: text('icon') } : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function bookFeed(db: DatabaseSync) {
   const insights = bookInsights(db)
   /** Everything the Feed may show (book-insights.ts, the insights' own pool): private ones, #bits and lessons are never read; Pages only once asked for. */
@@ -307,6 +321,7 @@ export function bookFeed(db: DatabaseSync) {
         seen: lastSeen(row), gloss: row.type === 'question' ? null : gloss, clue: row.type === 'question' ? (gloss?.body ?? null) : null,
         react: reacts.get(key) ?? null, replies: span.n, firstReply: span.first, seenTimes: times.get(row.id) ?? 0, faded: fadedSteps(weightOf(row)), liked: likedSteps(row.type === 'day' ? row.weight : weightOf(row)), tags: tagsOfRow(row).filter((tag) => tag !== 'bit' && tag !== LEARN_TAG).slice(0, 3), restack: quoted(row),
         links: linksOf(row.body ?? ''),
+        linkCard: linkCardOf(row.body),
         from: row.kind === 'quote' ? fromOf(row.body) : row.href ? { name: row.title, page: Number(/[#&]page=(\d+)/.exec(row.href)?.[1]) || null, href: row.href } : undefined,
         archive: !!row.archive,
         changedTo: (changedOf.get(row.id) as { id: string; at: string } | undefined) ?? null
