@@ -5308,13 +5308,15 @@ export function registerHaligtree(): void {
 
 
   // The readable copy: folders, gems, decks, highlights, a readme. The JSON beside it is the whole book.
-  const bookCopy = (): { files: Map<string, string>; preview: ExportPreview } => layoutBook(db, (body, nameOf, assets, has) => {
+  // A note's stored words as Markdown, its pictures pointing at `assets`: for the export and the book's folder alike.
+  const asMarkdown: Parameters<typeof layoutBook>[1] = (body, nameOf, assets, has) => {
     let doc = body
     if (typeof body === 'string') {
       try { doc = JSON.parse(body) } catch { /* Markdown, as it is. */ }
     }
     return markdown(doc, nameOf, { has }).replace(/haligtree:\/\/assets\//g, assets).replace(/mindflow:\/\/assets\//g, assets)
-  })
+  }
+  const bookCopy = (): { files: Map<string, string>; preview: ExportPreview } => layoutBook(db, asMarkdown)
   // --- the book as a real folder (book-folder.ts): ~/Documents/Haligtree/<book>/, or the folder chosen with
   // "Change…", kept current as you write once turned on in Settings. The same layout as the export, shaped as a
   // folder; written a few seconds after the book stops changing, and a file deleted there written again at once.
@@ -5349,13 +5351,7 @@ export function registerHaligtree(): void {
     if (folder.busy) return void (folder.again = true)
     folder.busy = true
     try {
-      const { files, owners } = layoutBook(db, (body, nameOf, assets, has) => {
-        let doc = body
-        if (typeof body === 'string') {
-          try { doc = JSON.parse(body) } catch { /* Markdown, as it is. */ }
-        }
-        return markdown(doc, nameOf, { has }).replace(/haligtree:\/\/assets\//g, assets).replace(/mindflow:\/\/assets\//g, assets)
-      }, { folder: true })
+      const { files, owners } = layoutBook(db, asMarkdown, { folder: true })
       await keepFolder(dir, files, owners, join(app.getPath('userData'), 'assets'), folder.state)
       folder.at = Date.now()
       folder.count = files.size
