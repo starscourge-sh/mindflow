@@ -1367,6 +1367,10 @@ body > :not(#root, [data-paper-stage]),
   outline: none;
   background-color: color-mix(in srgb, var(--accent) 50%, transparent);
 }
+/* A task's row is the whole line (its circle, mark and words): the focus fills that, rounded as its hover and cursor
+   are, never a square box over the words alone (the user, 25 Nov: "distinctly different to the others"). */
+[data-task-row] [data-row]:focus-visible { background-color: transparent; }
+[data-task-row]:not([data-open]):has([data-row]:focus-visible:not([data-picked])) { background-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 /* Menu and list lines already fill where the keys are. */
 :is([data-row], [role='option'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) :focus-visible,
 :is([role='option'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):focus-visible { outline: none; }
