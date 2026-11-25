@@ -1,199 +1,130 @@
-// Wrapped card order is book-first under forced facts: tags/notes/reading before
-// focus/sites/plan. Files world must not paint purple (#634ff3) accents.
-//   QA_DATA=… QA_ENTRY=out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/wrap-book-first.mjs [shots]
+// Wrapped, a first-timer's journey with the mouse: someone finds "Your month in notes, wrapped" in ⌘K, gets a closed
+// book, clicks the wrong things first (the greyed ‹, the desk round the book), then clicks the cover open and turns
+// every spread by clicking the right-hand page, clicks a left-hand page to look back once, and closes with Esc.
+// Checked on the way, against the sandbox's own database: the cover names the month; the title page's "things caught"
+// is the month's count; every line copied out is a gem the book holds, with who said it; the journal's days are the
+// days its pages have words; the figures' "Things caught" and "Gems kept" are the book's counts; every spread has words
+// on both pages and none spill out of their page; the counter says where you are; the back cover closes the book.
+//   qa/run-one.sh out-x wrap-book-first [QA_SHOTS=/some/folder]
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 
-const SHOTS = process.argv[2] ?? process.env.QA_SHOTS ?? ''
+const SHOTS = process.env.QA_SHOTS ?? ''
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 const { check, done } = checks()
-const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const c = await sandbox({ width: 1280, height: 800 })
-const { h, close } = c
-
-const WORST = {
-  captures: 48,
-  tags: [
-    { name: 'reading', n: 12 },
-    { name: 'quotes', n: 7 },
-    { name: 'history', n: 5 },
-    { name: 'book', n: 4 },
-    { name: 'physics', n: 3 }
-  ],
-  notes: [
-    'Meditations — the bit about the view from above',
-    'Commonplace leaves from the walk home',
-    'Vasari on disegno, kept for the essay',
-    'A line from Dorian Gray that will not leave',
-    'Physics deck: first cards that stuck'
-  ],
-  notesLabel: 'Gems kept',
-  reads: { total: 6, finished: 4, left: [{ title: 'Half a chapter', minutes: 8, needs: 20 }] },
-  minutes: 240,
-  sessions: 8,
-  focusTasks: [{ name: 'Essay draft', minutes: 90 }, { name: 'Latin drills', minutes: 45 }, { name: 'Walk notes', minutes: 30 }],
-  planned: 90,
-  did: 40,
-  planRows: [{ name: 'Essay draft', planned: 90, did: 40 }],
-  sites: [{ site: 'x.com', count: 4 }, { site: 'reddit.com', count: 2 }],
-  gems: 8,
-  run: 5,
-  busiest: { label: 'Tuesday', day: '2026-11-17', n: 9 },
-  days: { '2026-11-16': 2, '2026-11-17': 9, '2026-11-18': 3, '2026-11-19': 4, '2026-11-20': 3, '2026-11-21': 6, '2026-11-22': 4 },
-  hours: Array.from({ length: 24 }, (_, h) => (h === 14 ? 11 : h === 15 ? 4 : h === 9 ? 3 : 1)),
-  hour: 14,
-  well: [
-    'Kept a page of quotes from the walk.',
-    'Physics deck begun; Dorian Gray finished.',
-    'Small steps on the big things: the oxygenator, the wall, Book 9.'
-  ],
-  thin: false
-  // pictures / heroes: leave the sandbox's own, so tipped prints show real drawings — never force a carousel.
-}
+const { h, v } = c
+const wait = (ms) => h.waitForTimeout(ms)
+const shot = async (name) => SHOTS && h.screenshot({ path: join(SHOTS, `first-${name}.png`) })
+const state = () => h.evaluate(() => {
+  const story = document.querySelector('[data-wrap-story]')
+  return story ? { kind: story.getAttribute('data-wrap-card'), at: Number(story.getAttribute('data-wrap-at')), count: document.querySelector('[data-wrap-count]')?.textContent?.trim() ?? '' } : null
+})
+// The pages showing: a page faces the reader when its leaf is turned to show it (the browser's own hit test at its middle).
+const showing = () => h.evaluate(() => {
+  const book = document.querySelector('[data-wrap-book]').getBoundingClientRect()
+  const at = (x) => document.elementFromPoint(book.left + book.width * x, book.top + book.height * 0.5)?.closest('[data-wrap-leaf] > div')
+  return [0.25, 0.75].map((x) => {
+    const face = at(x)
+    if (!face) return null
+    const box = face.getBoundingClientRect()
+    const words = (face.innerText || '').replace(/\s+/g, ' ').trim()
+    // A word spilling out of its page: any text box past the page's own edges.
+    const spill = []
+    const walker = document.createTreeWalker(face, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent.trim()) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      for (const r of range.getClientRects()) if (r.width > 1 && (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1)) spill.push(node.textContent.trim().slice(0, 30))
+    }
+    return { words, spill: [...new Set(spill)] }
+  })
+})
 
 try {
-  const week = await h.evaluate(() => {
-    const d = new Date(Date.now() - 2 * 864e5)
-    return `week:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  })
-  await h.evaluate(([id, worst]) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: { id, world: 'files', worst } })), [week, WORST])
-  await h.waitForSelector('[data-wrap-card]:not([data-wrap-card="loading"])', { timeout: 15000 })
-  // Let the typed line and paper springs settle before a proof shot.
-  if (SHOTS) await wait(900)
-  // First card must already have copy — never chrome-only cream (AI-lead wait used to blank the body).
-  const painted = async () => h.evaluate(() => {
-    const card = document.querySelector('[data-wrap-card]')
-    if (!card) return { ok: false, kind: null, words: 0, visible: 0, sample: '' }
-    const kind = card.getAttribute('data-wrap-card')
-    const text = (card.innerText || '').replace(/\s+/g, ' ').trim()
-    const body = text.replace(/\bHALIGTREE\b/gi, '').replace(/\bClose\b/gi, '').replace(/\s+/g, ' ').trim()
-    // Count ink that is actually painted (opacity > 0.2), not only present in the DOM.
-    let visible = 0
-    for (const el of card.querySelectorAll('h2, p, li, [data-wrap-date], [data-wrap-stamp], [data-wrap-days], [data-wrap-hours], [data-wrap-journal]')) {
-      const style = getComputedStyle(el)
-      if (style.visibility === 'hidden' || style.display === 'none') continue
-      let opacity = Number(style.opacity)
-      for (let node = el.parentElement; node && node !== card; node = node.parentElement) {
-        opacity *= Number(getComputedStyle(node).opacity)
-      }
-      if (opacity < 0.2) continue
-      const words = (el.innerText || '').replace(/\s+/g, ' ').trim()
-      if (words.length >= 2) visible += words.length
-      else if (el.hasAttribute('data-wrap-date') || el.hasAttribute('data-wrap-stamp') || el.hasAttribute('data-wrap-days') || el.hasAttribute('data-wrap-hours') || el.hasAttribute('data-wrap-journal')) visible += 8
+  const month = await h.evaluate(() => { const d = new Date(); if (d.getDate() < 7) d.setMonth(d.getMonth() - 1); return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, name: d.toLocaleString('en', { month: 'long' }) } })
+  const [y, m] = month.key.split('-').map(Number)
+  const from = new Date(y, m - 1, 1).toISOString()
+  const recap = await v('recap', 'month', from)
+  const book = await v('wrap:book', `${month.key}-01`, `${month.key}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`)
+  const gems = await v('items', 'nugget')
+
+  // Found in ⌘K, as a newcomer looks for it.
+  await h.keyboard.press('Meta+k')
+  await wait(500)
+  await h.keyboard.type('Your month in notes', { delay: 15 })
+  await wait(600)
+  await h.keyboard.press('Enter')
+  await h.waitForSelector('[data-wrap-book]', { timeout: 15000 })
+  await wait(900)
+  await shot('01-cover')
+  let now = await state()
+  check('it opens on the closed cover, the counter at 1', now?.kind === 'cover' && now.count.startsWith('1 /'), JSON.stringify(now))
+  const cover = await h.locator('[data-wrap-cover]').first().innerText()
+  check(`the cover names the month (${month.name})`, cover.includes(month.name), cover.replace(/\s+/g, ' '))
+
+  // The wrong things first: the greyed back arrow, and the desk beside the book. Neither turns or closes anything.
+  await h.locator('button[aria-label="Previous page"]').click({ force: true })
+  await h.mouse.click(30, 400)
+  await wait(400)
+  now = await state()
+  check('the greyed ‹ and a click on the desk leave the book closed and open on screen', now?.kind === 'cover' && now.at === 0, JSON.stringify(now))
+
+  // The cover clicked open.
+  const box = await h.locator('[data-wrap-book]').boundingBox()
+  await h.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.5)
+  await wait(1700)
+  await shot('02-title')
+  now = await state()
+  const [, title] = await showing()
+  check('a click on the cover opens it at the title page', now?.kind === 'title' && now.at === 1, JSON.stringify(now))
+  check(`the title page says the month's ${recap.captures} things caught`, recap.captures > 0 && (title?.words ?? '').includes(`${recap.captures.toLocaleString('en')} things caught`), title?.words?.slice(0, 200))
+
+  // Every spread, by clicking the right-hand page.
+  const kinds = ['cover', 'title']
+  for (let i = 0; i < 12; i++) {
+    const spot = await h.locator('[data-wrap-book]').boundingBox()
+    await h.mouse.click(spot.x + spot.width * 0.85, spot.y + spot.height * 0.5)
+    await wait(1900)
+    now = await state()
+    kinds.push(now.kind)
+    await shot(`${String(i + 3).padStart(2, '0')}-${now.kind}`)
+    if (now.kind === 'back') break
+    const [left, right] = await showing()
+    check(`${now.kind}: words on both pages, none spilling out`, (left?.words.length ?? 0) > 20 && (right?.words.length ?? 0) > 20 && !left.spill.length && !right.spill.length, JSON.stringify({ left: left?.words.slice(0, 60), right: right?.words.slice(0, 60), spill: [...(left?.spill ?? []), ...(right?.spill ?? [])] }))
+    if (now.kind === 'lines') {
+      const said = await h.locator('[data-wrap-story] [data-wrap-hand]').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')))
+      const kept = new Set(gems.map((one) => (one.title ?? '').replace(/\s+/g, ' ').trim()))
+      const known = said.filter((line) => [...kept].some((title) => title && (line.startsWith(title.slice(0, 40)) || title.startsWith(line.slice(0, 40)))))
+      check('every line copied out is a gem the book holds', said.length > 0 && known.length === said.length, JSON.stringify(said))
     }
-    return { ok: body.length >= 40 && visible >= 24 && !/loading/i.test(kind || ''), kind, words: body.length, visible, sample: body.slice(0, 120) }
-  })
-  const firstBody = await painted()
-  check('first card is not blank cream', firstBody.ok && firstBody.kind !== 'loading', JSON.stringify(firstBody))
-  const kinds = []
-  for (let i = 0; i < 14; i++) {
-    const kind = await h.locator('[data-wrap-card]').getAttribute('data-wrap-card')
-    kinds.push(kind)
-    // Every story card keeps visible painted copy (not chrome-only, not opacity-0 DOM).
-    const body = await painted()
-    check(`${kind} card has copy`, (body.words ?? 0) >= 24 && (body.visible ?? 0) >= 20, JSON.stringify(body))
-    // Chrome lanes must not cover page ink; page ink must not clip the card’s left edge (10/11 feedback).
-    const clear = await h.evaluate(() => {
-      const card = document.querySelector('[data-wrap-card]')
-      const chrome = card?.querySelector('[data-wrap-chrome]')
-      const brand = card?.querySelector('[data-wrap-brand]')
-      const stage = card?.querySelector('[data-wrap-stage]')
-      if (!card || !chrome || !stage) return { ok: false, why: 'missing chrome or stage' }
-      const cr = card.getBoundingClientRect()
-      const ch = chrome.getBoundingClientRect()
-      const st = stage.getBoundingClientRect()
-      const hits = []
-      const gap = st.top - ch.bottom
-      if (gap < 16) hits.push({ kind: 'stage-under-chrome', gap: +gap.toFixed(1) })
-      if (st.left < cr.left + 28) hits.push({ kind: 'stage-left-tight', inset: +(st.left - cr.left).toFixed(1) })
-      if (brand) {
-        const b = brand.getBoundingClientRect()
-        if (b.left < cr.left + 28) hits.push({ kind: 'brand-left-tight', inset: +(b.left - cr.left).toFixed(1) })
-        if (b.top < st.bottom - 1) hits.push({ kind: 'brand-in-stage', gap: +(b.top - st.bottom).toFixed(1) })
-      }
-      const cover = card.querySelector('[data-wrap-cover]')
-      if (cover) {
-        const cv = cover.getBoundingClientRect()
-        if (cv.top < ch.bottom + 12) hits.push({ kind: 'cover-near-chrome', gap: +(cv.top - ch.bottom).toFixed(1) })
-        if (cv.left < cr.left + 28) hits.push({ kind: 'cover-left-tight', inset: +(cv.left - cr.left).toFixed(1) })
-      }
-      for (const el of card.querySelectorAll('h2, [data-wrap-cover] p, [data-wrap-date], [data-wrap-stamp]')) {
-        if (el.closest('[data-wrap-chrome], [data-wrap-brand], [data-wrap-keep], [aria-hidden="true"]')) continue
-        const r = el.getBoundingClientRect()
-        if (r.width < 2 || r.height < 2) continue
-        if (r.top < ch.bottom + 8) hits.push({ kind: 'ink-under-chrome', text: (el.innerText || '').slice(0, 40), gap: +(r.top - ch.bottom).toFixed(1) })
-        if (r.left < cr.left + 20) hits.push({ kind: 'ink-left-clip', text: (el.innerText || '').slice(0, 40), inset: +(r.left - cr.left).toFixed(1) })
-      }
-      return { ok: hits.length === 0, hits, chromeBottom: +(ch.bottom - cr.top).toFixed(1), stageTop: +(st.top - cr.top).toFixed(1), stageLeft: +(st.left - cr.left).toFixed(1), chromeGap: +gap.toFixed(1) }
-    })
-    check(`${kind} chrome clears the page`, clear.ok, JSON.stringify(clear))
-    // Journal pages: never grade talk, carousel chrome, or dashboard bar charts (user shots 12–15).
-    const deck = await h.evaluate((cardKind) => {
-      const card = document.querySelector('[data-wrap-card]')
-      const text = (card?.innerText || '').replace(/\s+/g, ' ')
-      return {
-        grade: /\b(nothing to grade|nothing here is a score|heaviest load)\b/i.test(text),
-        carousel: !!card?.querySelector('[data-picture-row], [data-flex-carousel]'),
-        bars: !!card?.querySelector('[data-wrap-days] .origin-bottom, [data-wrap-hours] .origin-bottom') || /24 bars/i.test(text),
-        ranked: cardKind === 'tags' && /^\s*\d+\s+#/m.test(text) && !!card?.querySelector('ol'),
-        sample: text.slice(0, 160)
-      }
-    }, kind)
-    check(`${kind} is a journal page, not a Spotify deck`, !deck.grade && !deck.carousel && !deck.bars && !deck.ranked, JSON.stringify(deck))
-    if (kind === 'notes') {
-      // Brand (HALIGTREE) and any “more” line must not share pixels on the notes card.
-      const clear = await h.evaluate(() => {
-        const card = document.querySelector('[data-wrap-card]')
-        const brand = card?.querySelector('[data-wrap-brand]')
-        if (!card || !brand) return { ok: false, why: 'missing brand or card' }
-        const b = brand.getBoundingClientRect()
-        const hits = []
-        const moreLines = []
-        const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT)
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          const text = (node.textContent || '').replace(/\s+/g, ' ').trim()
-          if (!text || !/\bmore\b/i.test(text)) continue
-          if (node.parentElement?.closest('[data-wrap-brand], [aria-hidden="true"]')) continue
-          const range = document.createRange()
-          range.selectNodeContents(node)
-          for (const r of [...range.getClientRects()].filter((box) => box.width > 0.5 && box.height > 0.5)) {
-            moreLines.push({ text: text.slice(0, 72), top: Math.round(r.top), bottom: Math.round(r.bottom) })
-            if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top) {
-              hits.push(text.slice(0, 72))
-            }
-          }
-        }
-        return {
-          ok: hits.length === 0,
-          hits,
-          moreLines,
-          brand: { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right) }
-        }
-      })
-      check('notes brand and “more” line share no pixels', clear.ok, JSON.stringify(clear))
+    if (now.kind === 'figures') {
+      const words = (left?.words ?? '').replace(/\s+/g, ' ')
+      check(`the figures say ${recap.captures} things caught and ${book.kept} gems kept`, words.includes(`Things caught ${recap.captures.toLocaleString('en')}`) && words.includes(`Gems kept ${book.kept.toLocaleString('en')}`), words.slice(0, 300))
     }
-    if (SHOTS) {
-      // Settle springs and typed lines before a visual proof shot.
-      await wait(kind === 'intro' || kind === 'outro' || kind === 'notes' || kind === 'well' || kind === 'report' || kind === 'busiest' || kind === 'hours' ? 900 : 500)
-      const box = await h.locator('[data-wrap-card]').boundingBox()
-      await h.screenshot({ type: 'jpeg', quality: 90, path: join(SHOTS, `wrap-${String(i).padStart(2, '0')}-${kind}.jpg`), ...(box ? { clip: box } : {}) })
-    }
-    if (kind === 'report' || kind === 'quiet') break
-    await h.keyboard.press('ArrowRight')
-    await wait(450)
+    if (now.kind === 'journal') check(`the journal says ${book.journal.days} days`, (left?.words ?? '').includes(`on ${book.journal.days} days`), left?.words.slice(0, 200))
   }
-  const middle = kinds.filter((k) => k && !['intro', 'outro', 'report', 'quiet', 'loading'].includes(k))
-  const ix = (name) => middle.indexOf(name)
-  check('wrap opens on intro', kinds[0] === 'intro', kinds.join(' > '))
-  check('forced facts include reading, notes and focus', ix('reading') >= 0 && ix('notes') >= 0 && ix('focus') >= 0, middle.join(' > '))
-  // Tags alone always lead; the book-first bar is reading and notes before focus/plan/sites.
-  check('reading and notes appear before focus', ix('reading') < ix('focus') && ix('notes') < ix('focus'), middle.join(' > '))
-  if (ix('plan') >= 0) check('reading appears before plan', ix('reading') < ix('plan'), middle.join(' > '))
-  if (ix('sites') >= 0) check('notes appear before sites', ix('notes') < ix('sites'), middle.join(' > '))
+  check('the book ends on its back cover, the › greyed', kinds.at(-1) === 'back' && await h.locator('button[aria-label="Next page"]').isDisabled(), kinds.join(' > '))
+  check('lines, figures and the journal are among the spreads (the sandbox month holds all three)', ['lines', 'figures', 'journal'].every((one) => kinds.includes(one)), kinds.join(' > '))
+
+  // Back once from the back cover, by clicking it, then a left-hand page.
+  const spot = await h.locator('[data-wrap-book]').boundingBox()
+  await h.mouse.click(spot.x + spot.width * 0.6, spot.y + spot.height * 0.5)
+  await wait(1900)
+  const before = (await state()).at
+  const open = await h.locator('[data-wrap-book]').boundingBox()
+  await h.mouse.click(open.x + open.width * 0.2, open.y + open.height * 0.5)
+  await wait(1900)
+  check('a click on the back cover opens it again; a click on a left-hand page turns back one', before === kinds.length - 2 && (await state()).at === before - 1, `${before} then ${(await state()).at}`)
+  check('"Copy as picture" and "Save as picture…" are there to keep a spread', await h.locator('[data-wrap-copy]').isVisible() && await h.locator('[data-wrap-save]').isVisible())
+
   await h.keyboard.press('Escape')
+  await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 }).then(() => check('Esc closes the book', true), () => check('Esc closes the book', false))
+  check('no errors in the window', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } finally {
-  await close()
+  await c.close()
 }
 done()

@@ -163,7 +163,7 @@ import { glideWay } from '@/lib/motion'
 import { SwipeBack, placesFrom } from '@/components/haligtree/swipe-back'
 import { calendarAside, calendarPalette, revealOnCalendar } from '@/lib/calendar-scope'
 import { dated, dayjs, dayKey, daysFromToday, noon, num, plural } from '../../main/dates'
-import { WrapOffer, WrapSheet, monthToWrap, openWrap } from '@/components/haligtree/wrap-story'
+import { WrapOffer, WrapSheet, monthToWrap, openWrap, yearToWrap } from '@/components/haligtree/wrap-story'
 import { kMeansLink } from './extensions/link-tidy'
 import { APP_NAME } from '../../main/name'
 import { countUse, takeWay, via, type Via } from '@/lib/usage'
@@ -2227,9 +2227,6 @@ export function Home(): React.JSX.Element {
             { label: 'Show the welcome again', hint: 'The first-run tour, from the start', cue: null, run: () => playWelcome() },
             // Either welcome, to feel which is right: played in the sandbox, so your own book is never touched.
             { label: 'Show the welcome in the sandbox', hint: 'Your own notes stay as they are', cue: null, run: () => void tryWelcome() },
-            // Each look of Wrapped on the sandbox's month, to feel which is right.
-            ...(SANDBOX ? ([['Files', 'files'], ['Night', 'night'], ['surprise me', 'surprise']] as const).map(([name, world]) => (
-              { label: `Wrapped: ${name}`, hint: world === 'surprise' ? 'Any look, never the same twice' : `The month's wrap in the ${name} look`, words: 'wrap story month spotify', cue: null, run: () => openWrap(monthToWrap(), world) })) : []),
             { label: 'Try a celebration', hint: 'One of the moments the app marks, like an empty Inbox, shown now', cue: null, run: () => tryCelebration() },
             ...placesTo(),
             { label: sidebar ? 'Hide the sidebar' : 'Show the sidebar', hint: sidebar ? 'More room for the page; ⌘B brings it back' : 'Your pages, folders and favorites on the left', keys: '⌘B', cue: sidebar ? 'fold' : 'slide', run: () => (setSidebar(!sidebar), (sidebar ? toast('Sidebar hidden. ⌘B brings it back', () => setSidebar(sidebar)) : quietly(() => setSidebar(sidebar)))) },
@@ -2336,10 +2333,10 @@ export function Home(): React.JSX.Element {
             { label: "Open the year's page", hint: 'Your seasons of life, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },
             ...noteActions({ day: false }),
             // The recap, Wrapped's way, over Stats.
-            { label: 'Your month in notes, wrapped', hint: 'What you captured most, your busiest day, the hour ideas came, focus hours, gems kept, what went well', cue: null, run: () => openWrap(monthToWrap()) },
-            { label: 'Your week, wrapped', hint: 'A few cards on this week', cue: null, run: () => openWrap(`week:${dayKey(dayjs().startOf('week'))}`) },
+            { label: 'Your month in notes, wrapped', hint: 'The lines you kept, what you read from, your themes, the days you wrote and the journal, as a book you turn the pages of', cue: null, run: () => openWrap(monthToWrap()) },
+            { label: 'Your week, wrapped', hint: 'This week of your book, page by page', cue: null, run: () => openWrap(`week:${dayKey(dayjs().startOf('week'))}`) },
             { label: 'Your month in study, card by card', hint: 'Cards reviewed, days studied, how much stayed, the book you read most, one line of your own', run: () => setView({ id: 'stats', focus: 'yourmonth', nonce: Date.now() }) },
-            { label: 'Your year, wrapped', hint: 'Your year in notes, a card at a time', run: () => setView({ id: 'stats', focus: 'year', nonce: Date.now() }) }
+            { label: 'Your year, wrapped', hint: 'Your year in the book, page by page', cue: null, run: () => openWrap(yearToWrap()) }
           // Each one says it came from ⌘K, for the usage counts.
           ] satisfies Action[]).map((one) => ({ ...one, run: () => (via('palette'), one.run()) }))}
           onClose={() => (setSearching(false), setSearchFor(''))}

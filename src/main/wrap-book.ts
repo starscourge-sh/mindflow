@@ -1,0 +1,191 @@
+import { ipcMain } from 'electron'
+import { database } from './captures'
+import { dayjs, dayKey } from './dates'
+import { tagsIn, withoutTags } from './tag-words'
+import { plain } from './haligtree'
+
+/**
+ * Wrapped, read as a book: what a month or a year of your own book held, from the book itself. Lines you kept and
+ * where they came from, a thought of yours beside the passage that sparked it, the sources you drew on, the themes you
+ * came back to, the words you wrote and used most, the longest note, the run of days you wrote, and the journal's own
+ * figures and its first and last lines. Private things are counted in totals and never named or quoted.
+ *
+ * `from` and `to` are local days ("2026-11-01", "2026-11-30"), both inside the span.
+ */
+
+/** Words too common to say anything about a month: never "the word that came most". */
+const STOP = new Set(`the and for are but not you all any can had her was one our out has his how its may new now old see two way who did get let put say she too use that with have this will your from they know want been good much some time very when come here just like long make many more only over such take than them well were what into also each then there their about would these other which could after first never where those being while again under might every because before should thing things think really still going today tomorrow yesterday something nothing anything everything though through without within around another always often once even back away down made said says does done doing came come went goes gone onto upon just maybe perhaps quite rather same seem seems whose whom whether itself myself yourself himself herself ourselves themselves cannot could would should shall must ought last next little less least most much lots enough every both either neither none several few week weeks month months year years days day morning evening night tonight`.split(/\s+/))
+
+export type WrapBook = {
+  /** Words in everything you wrote in the span (notes caught, gems, pages, journal days, your thoughts on gems); quotes of other people's words left out. */
+  words: number
+  /** The longest thing you wrote in it, by words; null with nothing written. */
+  longest: { title: string; words: number } | null
+  /** Your own words used most (four letters or more, common words left out), most first: at most five. */
+  used: { word: string; n: number }[]
+  /** The longest run of days with anything written, and where it began and ended. */
+  streak: { n: number; from: string; to: string }
+  /** Days with anything written. */
+  wroteOn: string[]
+  /** The hour things were written most (0 to 23) and how many came in it; null with fewer than eight. */
+  hour: { hour: number; n: number } | null
+  /** Writing pages begun in it, and books set to Finished in it. */
+  pages: number
+  finished: { title: string; by: string | null }[]
+  /** Gems kept in it; quotes among them, and how many different people said them. */
+  kept: number
+  quotes: number
+  hands: number
+  /** Lines you kept: quotes, best first (one with a thought of yours, then the shortest that still says something). */
+  lines: { id: string; text: string; who: string | null; from: string | null; thought: string | null }[]
+  /** One thought of yours, written beside the passage that sparked it. */
+  thought: { text: string; passage: string; who: string | null; from: string | null; at: string } | null
+  /** Where the lines came from, as a reading list: the work, its author, how many lines kept from it. */
+  sources: { title: string; by: string | null; n: number }[]
+  /** Themes you came back to: tags, with how many notes and gems carried each, most first. */
+  themes: { name: string; n: number }[]
+  /** The journal: days written, the longest run, the word that came most, its first and last lines. */
+  journal: { days: number; run: { n: number; from: string; to: string }; word: { word: string; n: number } | null; first: { day: string; line: string } | null; last: { day: string; line: string } | null; written: string[] }
+}
+
+const parse = (text: string | null): unknown => {
+  try {
+    return JSON.parse(text ?? 'null')
+  } catch {
+    return null
+  }
+}
+const wordsIn = (text: string): string[] => text.split(/\s+/).filter((word) => /\p{L}|\p{N}/u.test(word))
+/** A sentence's worth of a page: its first line with words in it, cut at a sentence's end where one falls early. */
+const firstLine = (text: string): string => {
+  const line = text.split('\n').map((one) => one.trim()).find((one) => /\p{L}/u.test(one)) ?? ''
+  const stop = line.search(/[.!?](\s|$)/)
+  return (stop > 24 && stop < 200 ? line.slice(0, stop + 1) : line).trim()
+}
+/** The last sentence with words in it. */
+const lastLine = (text: string): string => {
+  const lines = text.split('\n').map((one) => one.trim()).filter((one) => /\p{L}/u.test(one))
+  const line = lines.at(-1) ?? ''
+  const sentences = line.match(/[^.!?]+[.!?]+(\s|$)/g)
+  return (sentences && sentences.length > 1 && line.length > 200 ? sentences.at(-1)! : line).trim()
+}
+/** The longest run of days in `days` (sorted day keys), and its first and last day. */
+const runOf = (days: string[]): { n: number; from: string; to: string } => {
+  let best = { n: 0, from: days[0] ?? '', to: days[0] ?? '' }
+  let n = 0
+  let from = ''
+  for (let i = 0; i < days.length; i++) {
+    n = i && dayjs(days[i]).diff(dayjs(days[i - 1]), 'day') === 1 ? n + 1 : 1
+    if (n === 1) from = days[i]
+    if (n > best.n) best = { n, from, to: days[i] }
+  }
+  return best
+}
+const counted = (words: string[]): { word: string; n: number }[] => {
+  const counts = new Map<string, number>()
+  for (const raw of words) {
+    const word = raw.toLowerCase().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '').replace(/['’]s$/, '')
+    if (word.length < 4 || STOP.has(word) || !/^\p{L}+$/u.test(word)) continue
+    counts.set(word, (counts.get(word) ?? 0) + 1)
+  }
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([word, n]) => ({ word, n }))
+}
+/** "Meditations, Book 4, tr. George Long (1862)" read as the work "Meditations". */
+const workOf = (medium: string | null): string | null => medium?.split(/,|\(| tr\. /)[0].trim() || null
+
+export function wrapBook(from: string, to: string): WrapBook {
+  const db = database()
+  const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
+  const notes = db.prepare(`select id, title, body, kind, private, captured_at as at from captures
+    where status != 'discarded' and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; at: string }[]
+  const gems = db.prepare(`select id, tier, title, body, kind, private, attribution, medium, created_at as at from nuggets
+    where tier in ('nugget', 'article') and binned_at is null and superseded_by is null and created_at >= ? and created_at <= ?`).all(since, until) as { id: string; tier: string; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string }[]
+  const glosses = db.prepare(`select g.item_id as item, g.body, g.created_at as at, n.title, n.body as passage, n.attribution, n.medium, n.private from glosses g join nuggets n on n.id = g.item_id
+    where g.author = 'user' and n.binned_at is null and g.created_at >= ? and g.created_at <= ? order by g.created_at`).all(since, until) as { item: string; body: string; at: string; title: string | null; passage: string | null; attribution: string | null; medium: string | null; private: number }[]
+  const days = db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(from, to) as { day: string; body: string }[]
+
+  // Every written thing once, with its own words: a quote's words are someone else's and count nowhere here.
+  type Written = { title: string; text: string; at: string; open: boolean; own: boolean }
+  const written: Written[] = [
+    ...notes.map((one) => ({ title: (one.title ?? '').trim(), text: plain(parse(one.body)), at: one.at, open: !one.private, own: one.kind !== 'quote' })),
+    ...gems.map((one) => ({ title: (one.title ?? '').trim(), text: plain(parse(one.body)), at: one.at, open: !one.private, own: one.kind !== 'quote' && one.kind !== 'word' })),
+    ...glosses.map((one) => ({ title: '', text: one.body, at: one.at, open: !one.private, own: true })),
+    ...days.map((one) => ({ title: dayjs(one.day).format('D MMMM'), text: plain(parse(one.body)), at: dayjs(one.day).hour(12).toISOString(), open: true, own: true }))
+  ].filter((one) => one.text.trim() || one.title)
+  const own = written.filter((one) => one.own)
+  const words = own.reduce((sum, one) => sum + wordsIn(one.text).length, 0)
+  const long = own.filter((one) => one.open).map((one) => ({ title: one.title || firstLine(one.text).slice(0, 80), words: wordsIn(one.text).length })).sort((a, b) => b.words - a.words)[0]
+  const wroteOn = [...new Set(written.map((one) => dayKey(one.at)))].filter((day) => day >= from && day <= to).sort()
+  const hours = Array<number>(24).fill(0)
+  for (const one of [...notes, ...gems]) hours[new Date(one.at).getHours()] += 1
+  const order = hours.map((n, hour) => ({ hour, n })).sort((a, b) => b.n - a.n)
+  const total = hours.reduce((sum, n) => sum + n, 0)
+
+  // Lines: quotes kept, never private. One with a thought of yours first, then the most quotable length.
+  const thoughtOf = new Map(glosses.filter((one) => !one.private).map((one) => [one.item, one.body.trim()]))
+  const said = gems.filter((one) => !one.private && one.tier === 'nugget' && (one.kind === 'quote' || one.attribution))
+    .map((one) => {
+      const text = withoutTags(plain(parse(one.body)) || one.title || '').replace(/\s+/g, ' ').trim()
+      return { id: one.id, text, who: one.attribution?.trim() || null, from: workOf(one.medium), thought: thoughtOf.get(one.id) ?? null }
+    })
+  const quotes = said.filter((one) => one.text.length >= 12 && one.text.length <= 320)
+  const fit = (n: number): number => Math.abs(n - 90)
+  const lines = [...quotes].sort((a, b) => Number(!!b.thought) - Number(!!a.thought) || Number(!!b.who) - Number(!!a.who) || fit(a.text.length) - fit(b.text.length)).slice(0, 8)
+
+  const sparked = glosses.filter((one) => !one.private && one.body.trim())
+    .map((one) => ({ text: one.body.trim(), passage: (plain(parse(one.passage)) || one.title || '').replace(/\s+/g, ' ').trim(), who: one.attribution?.trim() || null, from: workOf(one.medium), at: one.at }))
+    .filter((one) => one.passage.length >= 12 && one.passage.length <= 360)
+    .sort((a, b) => Number(!!b.who) - Number(!!a.who) || Math.abs(a.passage.length - 120) - Math.abs(b.passage.length - 120))[0] ?? null
+
+  // The reading list: every work a kept line names, with its author, most lines first.
+  const works = new Map<string, { title: string; by: string | null; n: number }>()
+  for (const one of gems.filter((gem) => !gem.private && gem.medium)) {
+    const title = workOf(one.medium)!
+    const known = works.get(title.toLowerCase()) ?? { title, by: one.attribution?.trim() || null, n: 0 }
+    known.n += 1
+    known.by ??= one.attribution?.trim() || null
+    works.set(title.toLowerCase(), known)
+  }
+  const sources = [...works.values()].sort((a, b) => b.n - a.n || a.title.localeCompare(b.title)).slice(0, 8)
+
+  const tagCounts = new Map<string, number>()
+  for (const one of [...notes, ...gems].filter((item) => !item.private)) for (const tag of tagsIn(`${one.title ?? ''} ${plain(parse(one.body))}`)) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
+  const themes = [...tagCounts].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12).map(([name, n]) => ({ name, n }))
+
+  // Books set to Finished in it: a book's status changed while the span ran (its last edit inside it).
+  const finished = (db.prepare(`select title, attribution as by from captures where status != 'discarded' and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(edited_at, captured_at) >= ? and coalesce(edited_at, captured_at) <= ?
+    union all select title, attribution from nuggets where binned_at is null and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(updated_at, created_at) >= ? and coalesce(updated_at, created_at) <= ?`).all(since, until, since, until) as { title: string | null; by: string | null }[])
+    .map((one) => ({ title: withoutTags(one.title ?? '').trim(), by: one.by?.trim() || null })).filter((one) => one.title)
+
+  const journalDays = days.map((one) => ({ day: one.day, text: plain(parse(one.body)) })).filter((one) => /\p{L}/u.test(one.text))
+  const journalWord = counted(journalDays.flatMap((one) => wordsIn(one.text))).find((one) => one.n >= 2) ?? null
+  return {
+    kept: gems.filter((one) => one.tier === 'nugget').length,
+    quotes: said.length,
+    hands: new Set(said.map((one) => one.who?.toLowerCase()).filter(Boolean)).size,
+    words,
+    longest: long && long.words ? long : null,
+    used: counted(own.filter((one) => one.open).flatMap((one) => wordsIn(one.text))).filter((one) => one.n >= 2).slice(0, 5),
+    streak: runOf(wroteOn),
+    wroteOn,
+    hour: total >= 8 && order[0].n > order[1].n ? order[0] : null,
+    pages: gems.filter((one) => one.tier === 'article').length,
+    finished: finished.slice(0, 6),
+    lines,
+    thought: sparked,
+    sources,
+    themes,
+    journal: {
+      days: journalDays.length,
+      run: runOf(journalDays.map((one) => one.day)),
+      word: journalWord,
+      first: journalDays[0] ? { day: journalDays[0].day, line: firstLine(journalDays[0].text) } : null,
+      last: journalDays.length > 1 ? { day: journalDays.at(-1)!.day, line: lastLine(journalDays.at(-1)!.text) } : null,
+      written: journalDays.map((one) => one.day)
+    }
+  }
+}
+
+export function registerWrapBook(): void {
+  ipcMain.handle('haligtree:wrap:book', (_event, from: string, to: string) => wrapBook(String(from).slice(0, 10), String(to).slice(0, 10)))
+}

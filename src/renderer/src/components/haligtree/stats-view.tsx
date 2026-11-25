@@ -1,6 +1,6 @@
 import { YearOfAnswers } from './journal'
 import { HabitGrid } from './habits'
-import { Children, useState, type ReactNode } from 'react'
+import { Children, useEffect, useState, type ReactNode } from 'react'
 
 import { CAPTURE_TYPES, byKind } from '../capture-kinds/capture-kind-picker'
 import { useFocusTools, useLive, haligtree, type Stats } from '@/lib/haligtree'
@@ -16,7 +16,7 @@ import { useFold } from './islands'
 import { Activity, BookCheck, BookOpen, Brain, CalendarCheck, CalendarDays, CalendarRange, ChevronRight, Clock, FileText, Flag, Hash, Hourglass, LayoutGrid, ListChecks, MessageSquareText, PenLine, Repeat, Search, Shapes, ShieldBan, Split, Sprout, Sun, Target, Timer, type LucideIcon } from 'lucide-react'
 import { Tip } from '@/components/haligtree/ui'
 import { chime } from '@/lib/sound'
-import { Recap } from './recap-view'
+import { openWrap, yearToWrap } from './wrap-story'
 import { FocusSections, GoalSection, HabitSections, TagSection, timeSaid } from './focus-stats'
 import { MonthReflect } from './reflect-view'
 import { YourMonth } from './your-month'
@@ -132,11 +132,15 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
   // The month or the year, Wrapped's way, over the page; from here or ⌘K.
   // The column, for the contents beside it to read.
   const [column, setColumn] = useState<HTMLDivElement | null>(null)
-  const [recap, setRecap] = useState<'month' | 'year' | 'cards' | null>(asked === 'month' || asked === 'year' ? asked : asked === 'yourmonth' ? 'cards' : null)
+  const [recap, setRecap] = useState<'month' | 'year' | 'cards' | null>(asked === 'month' ? asked : asked === 'yourmonth' ? 'cards' : null)
+  // Asked for the year (⌘K, the menu): its book opens over the window, once.
+  useEffect(() => void (asked === 'year' && openWrap(yearToWrap())), [asked])
   // Which page of Stats: the few parts that matter most, or the rest by the month or the year. Asked for a recap, its page.
   const [part, setPart] = useState<Part>(asked === 'month' || asked === 'year' ? asked : asked === 'yourmonth' ? 'month' : 'now')
   useStepped(part, setPart)
   const wrap = (period: 'month' | 'year' | 'cards'): void => {
+    // The year is a book you turn the pages of (wrap-story.tsx), over the whole window; its own sound.
+    if (period === 'year') return openWrap(yearToWrap())
     chime('slide')
     setRecap(period)
   }
@@ -168,7 +172,6 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
     <>
     {/* The month is told back in sentences; the year keeps its pages, Wrapped's way. */}
     {recap === 'month' && <MonthReflect onClose={() => (chime('fold'), setRecap(null))} />}
-    {recap === 'year' && <Recap period={recap} onClose={() => (chime('fold'), setRecap(null))} />}
     {recap === 'cards' && <YourMonth onClose={() => (chime('fold'), setRecap(null))} />}
     <Page title="Stats" beside={(box) => <PageContents key={part} page={column} scroller={box} label="Sections on this page" />} actions={part === 'now' ? undefined : (
       // The month or the year played back over the page: the bar's right, where every page keeps its own actions.

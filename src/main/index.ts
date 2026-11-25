@@ -79,6 +79,7 @@ import { registerProjects } from './projects'
 import { registerStartFresh } from './start-fresh'
 import { registerFolderGems } from './folder-gems'
 import { registerPeriods } from './periods'
+import { registerWrapBook } from './wrap-book'
 import { nextMilestones, registerMilestones } from './milestones'
 import { peopleNow, registerEvents, whenEvents } from './events'
 import { followEvents, forgetAnyway, setSignal, showAnyway, shownAnyway, watchMac, whenMeeting } from './in-meeting'
@@ -5665,6 +5666,7 @@ app.whenReady().then(() => {
   registerFolderGems()
   registerNoteImports()
   registerPeriods()
+  registerWrapBook()
   // Words written, counted as you save, for Stats: once every page's table is there.
   registerWordLog()
   registerSite()
