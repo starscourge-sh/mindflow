@@ -38,6 +38,7 @@ import { useLayers, useEvents, events as eventsApi, zoneShort } from '@/lib/even
 import { CalendarLayers, EventBlock, EventChip, EventLine, HOUR, ZoneHeads, ZoneHours, allDayOn, changeOne, colorFor, copyEvent, cutEvent, duplicateEvent, eventSpans, gutterOf, holding, hm, macShown, pasteEvent, span as timeSpan, useSecondZone, type Shown } from './calendar-events'
 import { completeTask } from './tasks-view'
 import { AliveIcon } from '@/components/ui/alive-icon'
+import { FLOAT } from '@/lib/float'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { useCaptures, type CaptureMeta } from '../capture-list'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
@@ -161,7 +162,9 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const tasks = useMemo(() => (held.length && !unloaded(unheld) ? [...unheld, ...held] : unheld), [unheld, held])
   const taskNow = useTaskNow()
   const [mode, setModeRaw] = useState<Mode>(() => stored('vigil.calendar.mode', 'week', ['day', 'week', 'month'] as const))
-  const [side, setSideRaw] = useState(() => stored('vigil.calendar.side', 'on', ['on', 'off'] as const) === 'on')
+  // Pinned, the left panel takes its own column; unpinned (the default), it slides out over the days from the left edge
+  // (SlideSide), so the days keep the whole width (the user, 25 Nov).
+  const [side, setSideRaw] = useState(() => stored('haligtree.calendar.side-pinned', 'off', ['on', 'off'] as const) === 'on')
   // Captures as small marks at the minute they were caught, in Day and Week: on unless turned off.
   const [marked, setMarkedRaw] = useState(() => stored('vigil.calendar.captures', 'on', ['on', 'off'] as const) === 'on')
   const setMarked = (on: boolean): void => (chime('tap'), store('vigil.calendar.captures', on ? 'on' : 'off'), setMarkedRaw(on))
@@ -180,7 +183,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
     if (!at.isValid()) return
     setOpened(null), setAdd(null), store('vigil.calendar.mode', to), setModeRaw(to), setAnchor(at.startOf('day'))
   })
-  const setSide = (on: boolean): void => (chime(on ? 'on' : 'off'), store('vigil.calendar.side', on ? 'on' : 'off'), setSideRaw(on))
+  const setSide = (on: boolean): void => (chime(on ? 'on' : 'off'), store('haligtree.calendar.side-pinned', on ? 'on' : 'off'), setSideRaw(on))
   // A narrow page has no room for the small month beside a month: the month gets the width.
   const box = useRef<HTMLElement>(null)
   // The page's width and the app's text size, measured when the page changes size; what fits is worked out from them
@@ -793,8 +796,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       {litDays.length > 0 && <style>{`[data-cal-level] :is(${litDays.map((day) => `[data-day="${day}"], [data-cal-allday="${day}"]`).join(', ')}) { background: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 25%, transparent) }`}</style>}
       {/* One row at every width: the title gives way first, then the panel buttons fold into ⋯. */}
       <header className={`@container/head flex min-h-16 shrink-0 items-center py-2 ${tight ? 'gap-1.5 px-3' : 'gap-2 px-5'}`}>
-        {!tight && <Tip label={roomless ? 'No room for the left panel beside a month here' : left ? 'Hide the left panel' : 'Show the left panel: the small month, your calendars, unscheduled tasks'}>
-          <Button variant="outline" size="icon-sm" data-cal-left-toggle disabled={roomless} aria-label={left ? 'Hide the left panel' : 'Show the left panel'} aria-pressed={left} className="size-8 shrink-0 aria-pressed:bg-accent" onClick={leftPanel}><PanelLeft /></Button>
+        {!tight && <Tip label={roomless ? 'No room to pin the left panel beside a month here: point at the left edge to see it' : left ? 'Unpin the left panel: it slides out when you point at the left edge' : 'Pin the left panel open: the small month, your calendars, unscheduled tasks'}>
+          <Button variant="outline" size="icon-sm" data-cal-left-toggle disabled={roomless} aria-label={left ? 'Unpin the left panel' : 'Pin the left panel'} aria-pressed={left} className="size-8 shrink-0 aria-pressed:bg-accent" onClick={leftPanel}><PanelLeft /></Button>
         </Tip>}
         {/* Grows into the room the controls leave, rather than pushing them onto a line of their own. */}
         <div className="@container/title mr-auto flex min-w-0 flex-1 basis-0 flex-col">
@@ -845,9 +848,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       {/* Clipped, never scrollable: the floating panel's field takes the keys while it is still off to the right, and a box that
           could scroll would scroll the days aside to show it. */}
       <div className="relative flex min-h-0 flex-1 overflow-clip border-t">
-        {left && (
-          <aside data-cal-side className="relative flex shrink-0 flex-col border-r" style={{ width: `${leftRem}rem` }}>
-            {leftGrip}
+        {(() => { const inner = (<>
             {/* Faded at the edge it goes on past, as every long side list is. */}
             <MoreBelow target={sideBox} />
             <div ref={setSideBox} className="mf-more flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
@@ -882,8 +883,11 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
             {/* What is coming in the next seven days, under them: as tall as what it holds, and not there when nothing is coming. */}
             <Upcoming tasks={shownTasks} name={calendarName} onEvent={(one, at) => (goTo(dayjs(one.start)), openEvent(one.key, at))} onTask={(task, at) => (goTo(dayjs(task.dueAt!)), openTask(task.id, at))} />
             </div>
-          </aside>
-        )}
+          </>)
+          return left
+            ? <aside data-cal-side className="relative flex shrink-0 flex-col border-r" style={{ width: `${leftRem}rem` }}>{leftGrip}{inner}</aside>
+            : <SlideSide width={leftRem}>{inner}</SlideSide>
+        })()}
         <div ref={pane} className="relative min-h-0 min-w-0 flex-1">
           {/* One level in front; beside it, unseen, the one a pinch is heading for or the one just left. Each keeps its
               own place in the pane, so changing which is in front draws nothing again. */}
@@ -1032,6 +1036,47 @@ type BlockProps = {
 }
 
 /** A small month beside the grid: the days shown are a band, today a filled pill, and a day clicked goes there. */
+/**
+ * The left panel unpinned: out of the way until the pointer touches the calendar's left edge, then it slides out over
+ * the days, and slides back when the pointer leaves it (the user, 25 Nov: "hover on that left edge and it slides out
+ * ... and when i leave it collapses"). A raised panel of the one floating material (lib/float.ts FLOAT), kept opaque
+ * (data-frost-off): the calendar sits inside the tab's fading and clipped layers, where a backdrop blur breaks, so a
+ * frosted glass would flicker or go flat mid-fade. It stays open while it holds the keys or one of its menus is open,
+ * and a quarter second after the pointer leaves, so a pointer that slips off its edge does not snap it shut.
+ */
+function SlideSide({ width, children }: { width: number; children: React.ReactNode }): React.JSX.Element {
+  const [out, setOut] = useState(false)
+  const shut = useRef<number | null>(null)
+  const panel = useRef<HTMLElement>(null)
+  const show = (): void => {
+    if (shut.current !== null) (window.clearTimeout(shut.current), (shut.current = null))
+    setOut(true)
+  }
+  const hide = (): void => {
+    if (shut.current !== null) window.clearTimeout(shut.current)
+    shut.current = window.setTimeout(() => {
+      shut.current = null
+      const el = panel.current
+      // Its keys, or a menu it opened (drawn outside it), keep it out.
+      if (el && (el.contains(document.activeElement) || document.querySelector('[data-radix-popper-content-wrapper]'))) return
+      setOut(false)
+    }, 250)
+  }
+  useEffect(() => () => void (shut.current !== null && window.clearTimeout(shut.current)), [])
+  return (
+    <>
+      {/* The edge that brings it out: a thin strip down the calendar's left side, over the days. */}
+      <div aria-hidden data-cal-side-edge onPointerEnter={show} className="absolute inset-y-0 left-0 z-30 w-2.5" />
+      <aside ref={panel} data-cal-side data-cal-side-out={out || undefined} data-frost-off inert={!out} onPointerEnter={show} onPointerLeave={hide}
+        onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && hide()}
+        className={`${FLOAT} absolute inset-y-2 left-2 z-40 flex flex-col overflow-hidden rounded-float transition-[translate,opacity] duration-300 ease-(--mf-ease) motion-reduce:translate-x-0 motion-reduce:transition-opacity ${out ? 'translate-x-0 opacity-100' : '-translate-x-[calc(100%+1.5rem)] opacity-0 pointer-events-none'}`}
+        style={{ width: `${width}rem` }}>
+        {children}
+      </aside>
+    </>
+  )
+}
+
 function MiniMonth({ anchor, days, onPick }: { anchor: Dayjs; days: Dayjs[]; onPick: (day: Dayjs) => void }): React.JSX.Element {
   const [month, setMonth] = useState(anchor.startOf('month'))
   useEffect(() => setMonth(anchor.startOf('month')), [anchor])
