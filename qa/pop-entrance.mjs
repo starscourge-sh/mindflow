@@ -1,11 +1,11 @@
-// The entrance of every popover (12 Nov): a frosted surface is never shown through a fade. Faded in, it draws no blur
-// until the fade ends, and the page shows sharp through it. So a popover grows out of the side its trigger is on, the
-// surface whole from its first frame (revealed by a clip), and leaves the way it came. Reached by a key, with Reduce
+// The entrance of every popover. Since 25 Nov (the owner's fix for choppy entrances) every popover, tooltip and sheet
+// comes in with one short fade and grow (main.css mf-pop-in), never the 12 Nov clip wipe; reached by a key, with Reduce
 // motion or with Motion off, it is simply there.
-// Four different popovers are opened with a real pointer: the Calendar's new event (its own), the same popover open on an event, the date
-// jump under the Calendar's title, and the second time zone's list in Settings. A picture takes longer than an entrance
-// lasts, so each entrance is stopped as it starts and stepped by hand (0, 16, 33, 50, 100, 150ms), a picture at each step
-// with FRAMES=dir, light and dark, and at each step the surface's own opacity is read: it must be whole (1) at every one.
+// Several floating things are opened with a real pointer: the Calendar's new event (its own), the same popover open on an
+// event, the date jump under the Calendar's title, the Calendar's tooltips, the second time zone's list in Settings, quick
+// capture's Display sheet and a token's hint. A picture takes longer than an entrance lasts, so each entrance is stopped
+// as it starts and stepped by hand (0, 16, 33, 50, 100, 150ms), a picture at each step with FRAMES=dir, light and dark:
+// it starts faint and a little small, and ends whole at its own size, never dimming or shrinking on the way.
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 FRAMES=dir node qa/pop-entrance.mjs
 import os from 'node:os'
 import { mkdirSync } from 'node:fs'
@@ -25,7 +25,9 @@ const dayKeyOf = (by) => { const d = c.now(); d.setDate(d.getDate() + by); retur
 const hold = (sel, on = h) => holdEntrance(on, sel)
 /** The entrance stepped by hand: at each step, how whole the surface is, and a picture. */
 const step = (sel, name, look, on = h) => stepEntrance(on, sel, STEPS, dir ? (t) => `${dir}/${name}-${look}-${String(t).padStart(3, '0')}.png` : null)
-const said = (seen) => seen.map((one) => (one ? `${one.opacity}${one.scale !== 1 ? `×${one.scale}` : ''}` : 'gone')).join(' ')
+const said = (seen) => seen.map((one) => (one ? `${one.opacity}×${one.size}` : 'gone')).join(' ')
+/** Faded and grown in: faint and a little small at its start, whole at its own size by its end, each step no less than the one before. */
+const fadesIn = (seen) => seen.every(Boolean) && seen[0].n > 0 && seen[0].opacity < 0.5 && seen[0].size < 1 && seen.at(-1).opacity === 1 && seen.at(-1).size === 1 && seen.every((one, n) => !n || (one.opacity >= seen[n - 1].opacity && one.size >= seen[n - 1].size))
 
 try {
   // No hint sentences typing themselves in; the timers read in quick capture's line (a new book starts with them off);
@@ -48,8 +50,8 @@ try {
     await h.mouse.move(cell.x, cell.y)
     await h.mouse.dblclick(cell.x, cell.y)
     let seen = await step('[data-cal-add]', 'add', look)
-    check(`${look}: the new event's popover is whole at every step of its entrance, never faded`, seen.every((one) => one && one.opacity === 1 && !one.fades), said(seen))
-    check(`${look}: and it does grow: its entrance is played, from its trigger's side`, seen[0]?.n > 0 && seen[0].clip !== seen.at(-1).clip, `${seen[0]?.clip} to ${seen.at(-1)?.clip}`)
+    check(`${look}: the new event's popover fades and grows in, whole by its end`, fadesIn(seen), said(seen))
+    check(`${look}: and its entrance is played, not simply there`, seen[0]?.n > 0, `${seen[0]?.n ?? 0} animations`)
     await h.keyboard.press('Escape')
     await wait(350)
     // 2. The same popover open on an event (the card a click once opened is gone): a double-click on an event in the month.
@@ -58,7 +60,7 @@ try {
       await hold('[data-cal-add][data-cal-open]')
       await h.mouse.dblclick(chip.x, chip.y)
       seen = await step('[data-cal-add][data-cal-open]', 'opened', look)
-      check(`${look}: the popover open on an event is whole at every step of its entrance, never faded`, seen.every((one) => one && one.opacity === 1 && !one.fades), said(seen))
+      check(`${look}: the popover open on an event fades and grows in, whole by its end`, fadesIn(seen), said(seen))
       await h.keyboard.press('Escape')
       await wait(350)
     } else check(`${look}: an event is on the month to click`, false)
@@ -66,12 +68,12 @@ try {
     await hold('[data-cal-jump-month]')
     await h.click('[data-cal-jump]')
     seen = await step('[data-cal-jump-month]', 'jump', look)
-    check(`${look}: the date jump is whole at every step of its entrance, never faded`, seen.every((one) => one && one.opacity === 1 && !one.fades), said(seen))
+    check(`${look}: the date jump fades and grows in, whole by its end`, fadesIn(seen), said(seen))
     await h.keyboard.press('Escape')
     await wait(350)
     // 5. Tooltips and a title tip (12 Nov): they are frosted too, and faded in until now. Four tooltips, each after its own
     // wait (one shown at once, the pointer already among tips, plays nothing), then the app's tip for a native title.
-    const grows = (seen) => seen.every((one) => one && one.opacity === 1 && !one.fades) && seen[0]?.n > 0 && seen[0].clip !== seen.at(-1).clip
+    const grows = fadesIn
     for (const [sel, name] of [['[data-cal-prev]', 'tip-prev'], ['[data-cal-next]', 'tip-next'], ['[data-cal-new-event]', 'tip-new'], ['[data-cal-level] [data-cal-event-chip]', 'tip-chip']]) {
       await h.mouse.move(700, 500)
       await wait(1100)
@@ -79,15 +81,15 @@ try {
       await hold('[data-slot="tooltip-content"]')
       await h.locator(sel).first().hover()
       seen = await step('[data-slot="tooltip-content"]', name, look)
-      check(`${look}: the tooltip of ${sel} is whole at every step of its entrance, never faded, and grows from its trigger's side`, grows(seen), `${said(seen)}; ${seen[0]?.clip} to ${seen.at(-1)?.clip}`)
+      check(`${look}: the tooltip of ${sel} fades and grows in, whole by its end`, grows(seen), said(seen))
     }
     await h.mouse.move(700, 500)
     await wait(1100)
-    if (await h.locator('[data-cal-grip][title]').count()) {
+    if (await h.locator('[data-cal-grip][title]').first().isVisible().catch(() => false)) {
       await hold('[data-title-tips]')
       await h.locator('[data-cal-grip][title]').first().hover()
       seen = await step('[data-title-tips]', 'titletip', look)
-      check(`${look}: a title tip (a panel's grip) is whole at every step of its entrance, never faded, and grows from the grip's side`, grows(seen), `${said(seen)}; ${seen[0]?.clip} to ${seen.at(-1)?.clip}`)
+      check(`${look}: a title tip (a panel's grip) fades and grows in, whole by its end`, grows(seen), said(seen))
     } else console.log(`NOTE  ${look}: no grip with a title is on the Calendar to point at`)
     await h.mouse.move(700, 500)
     await wait(400)
@@ -102,7 +104,7 @@ try {
       await hold('[data-zone-list]')
       await h.click('[data-zone-pick]')
       seen = await step('[data-zone-list]', 'zone', look)
-      check(`${look}: the time zone list in Settings is whole at every step of its entrance, never faded`, seen.every((one) => one && one.opacity === 1 && !one.fades), said(seen))
+      check(`${look}: the time zone list in Settings fades and grows in, whole by its end`, fadesIn(seen), said(seen))
       await h.keyboard.press('Escape')
       await wait(350)
     } else check(`${look}: the second time zone's picker is in Settings`, false)
@@ -121,7 +123,7 @@ try {
         await hold('[data-slot="sheet-content"]', box)
         await button.click()
         seen = await step('[data-slot="sheet-content"]', 'sheet', look, box)
-        check(`${look}: a sheet (Display, in quick capture) is whole at every step of its entrance, never faded, and grows from its edge`, grows(seen), `${said(seen)}; ${seen[0]?.clip} to ${seen.at(-1)?.clip}`)
+        check(`${look}: a sheet (Display, in quick capture) fades and grows in, whole by its end`, grows(seen), said(seen))
         await box.keyboard.press('Escape')
         await box.waitForTimeout(500)
       } else check(`${look}: quick capture has a Display button to open the sheet from`, false)
@@ -141,7 +143,7 @@ try {
         await hold('[data-token-hint]', box)
         await token.hover()
         seen = await step('[data-token-hint]', 'tokenhint', look, box)
-        check(`${look}: the hint over a token in quick capture is whole at every step of its entrance, never faded, and grows from the token's side`, grows(seen), `${said(seen)}; ${seen[0]?.clip} to ${seen.at(-1)?.clip}`)
+        check(`${look}: the hint over a token in quick capture fades and grows in, whole by its end`, grows(seen), said(seen))
         await box.mouse.move(5, 5)
       } else check(`${look}: "25m" in quick capture's line is lit as a timer to point at`, false)
       await c.qa.reset()
@@ -159,7 +161,7 @@ try {
         await hold('[data-name-options]')
         await add.click()
         seen = await step('[data-name-options]', 'propnames', look)
-        check(`${look}: the names under a new property are whole at every step of their entrance, never faded, and grow down from the field`, grows(seen), `${said(seen)}; ${seen[0]?.clip} to ${seen.at(-1)?.clip}`)
+        check(`${look}: the names under a new property fade and grow in, whole by their end`, grows(seen), said(seen))
         await h.keyboard.press('Escape')
         await wait(350)
       } else check(`${look}: the note's strip has "Add property"`, false)
