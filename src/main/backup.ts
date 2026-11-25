@@ -82,10 +82,10 @@ const tellMain = (reason: string | null): void => {
  * the start's run is copying would otherwise copy the same book into the same place beside it.
  */
 let running: Promise<void> = Promise.resolve()
-export function backUpWatched(): Promise<void> {
+export function backUpWatched(fresh = false): Promise<void> {
   const run = running.then(async () => {
     try {
-      await backUp()
+      await backUp(fresh)
       if (last.failures >= 2) tellMain(null)
       last = { at: Date.now(), failures: 0, reason: '' }
     } catch (error) {
@@ -103,16 +103,20 @@ export function backUpWatched(): Promise<void> {
  * and what was proven about the newest copy when it was made (books.ts `copyBook`): null when it was never checked.
  */
 export async function backupStatus(): Promise<{ at: number | null; failing: string | null; chosen: boolean; checked: Checked | null }> {
-  let at = last.at
   const dir = join(backupDir(), 'database')
   const copies = existsSync(dir) ? (await readdir(dir).catch(() => [])).filter((name) => /^haligtree-\d{4}-\d{2}-\d{2}\.db$/.test(name)).sort() : []
   const newest = copies.at(-1)
-  if (!at && newest) at = (await stat(join(dir, newest)).catch(() => null))?.mtimeMs ?? null
+  // When the newest copy on disk was written, not when a run last ended: an hourly run that found today's copy
+  // already made said "Last backup just now" of a copy made that morning.
+  const at = (newest ? (await stat(join(dir, newest)).catch(() => null))?.mtimeMs : null) ?? last.at
   return { at, failing: last.failures ? last.reason : null, chosen: !!chosenFolder() && !SANDBOX, checked: newest ? checkOf(join(dir, newest)) : null }
 }
 
-/** Today's copy of the database, if there is none yet, and any new assets. */
-async function backUp(): Promise<void> {
+/**
+ * Today's copy of the database, if there is none yet, and any new assets. `fresh` ("Back up now", a new folder):
+ * today's copy made again, so it holds what was written since this morning's.
+ */
+async function backUp(fresh = false): Promise<void> {
   const dir = join(backupDir(), 'database')
   await mkdir(dir, { recursive: true })
   await clearCutCopies(dir)
@@ -123,7 +127,7 @@ async function backUp(): Promise<void> {
   const today = join(dir, `haligtree-${dayKey()}.db`)
   // Made again when today's was never checked (made by an older build, or its check cut short), so the copy Settings
   // stands behind is always one that was read back and counted.
-  if (!existsSync(today) || !checkOf(today)) await copyBook(join(app.getPath('userData'), 'haligtree.db'), today)
+  if (fresh || !existsSync(today) || !checkOf(today)) await copyBook(join(app.getPath('userData'), 'haligtree.db'), today)
 
   await keepNewest(dir)
 

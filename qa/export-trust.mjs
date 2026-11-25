@@ -47,12 +47,22 @@ try {
   const stems = new Set(md.map((name) => basename(name, '.md')))
   const broken = []
   const missing = []
+  const store = join(dirname(book), 'assets')
+  let absent = 0
   for (const name of md) {
-    const text = readFileSync(join(out, name), 'utf8')
+    // Code is not a link in Obsidian: fenced blocks and `inline code` left out before links are read.
+    const text = readFileSync(join(out, name), 'utf8').replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '')
     for (const [, link] of text.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) if (!stems.has(link.trim())) broken.push(`${name} → ${link}`)
-    for (const [, src] of text.matchAll(/\]\(((?:\.\.\/)*assets\/[^)\s]+)\)/g)) if (!existsSync(resolve(join(out, dirname(name)), decodeURI(src)))) missing.push(`${name} → ${src}`)
+    // A file path only, its #page or #fragment left off (a PDF link lands on a page), as a person's Markdown app reads it.
+    for (const [, src] of text.matchAll(/\]\(((?:\.\.\/)*assets\/[^)\s#]+)(?:#[^)\s]*)?\)/g)) {
+      // Counted against the book's own store: a picture the book itself no longer has cannot be exported (a copied book without its pictures).
+      const file = basename(decodeURIComponent(src))
+      if (existsSync(join(store, file)) && !existsSync(resolve(join(out, dirname(name)), decodeURIComponent(src)))) missing.push(`${name} → ${src}`)
+      else if (!existsSync(join(store, file))) absent += 1
+    }
   }
   check(!broken.length, 'every link opens a note that is in the export', { count: broken.length, first: broken.slice(0, 4) })
+  if (absent) console.log(`(${absent} picture links point at files this book's own store does not have)`)
   check(!missing.length, 'every picture a note shows is in the export', { count: missing.length, first: missing.slice(0, 4) })
   check(!readdirSync(into).some((name) => /unfinished/.test(name)), 'nothing unfinished is left beside it', readdirSync(into))
 

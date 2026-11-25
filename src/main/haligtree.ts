@@ -1681,7 +1681,7 @@ export function registerHaligtree(): void {
   handle('backups:status', () => backupStatus())
   // A copy made now, from Settings, rather than waiting for tonight's.
   handle('backups:now', async () => {
-    if (!SANDBOX) await busy(() => backUpWatched())
+    if (!SANDBOX) await busy(() => backUpWatched(true))
     return backupStatus()
   })
   // Another folder for the backups (null: back to the usual place), and a copy made there at once, so you know it works.
@@ -1693,7 +1693,7 @@ export function registerHaligtree(): void {
       if (!filePaths[0]) return null
       chooseFolder(filePaths[0])
     }
-    await busy(() => backUpWatched())
+    await busy(() => backUpWatched(true))
     return backupStatus()
   })
 

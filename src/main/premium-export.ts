@@ -80,7 +80,7 @@ ${counts.pages} pages, ${counts.gems} gems, ${counts.notes} notes, ${counts.deck
 - Library holds the highlights from a source, with the page they were on.
 - assets holds the pictures and files. A note points at them from its own place.
 
-A link [[like this]] is another note in this folder. Notes that point at this one are listed at the end, under Backlinks.
+A link written \`[[like this]]\` is another note in this folder. Notes that point at this one are listed at the end, under Backlinks.
 
 haligtree.json is the whole book as data. The files here are the copy you can read.
 `

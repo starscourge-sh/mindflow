@@ -87,7 +87,8 @@ try {
   if (process.env.QA_SHOTS) await h.screenshot({ path: join(process.env.QA_SHOTS, 'backup-checked.png') })
 
   // --- A note deleted for good, brought back from the copy -------------------------------------------------------
-  await v('bin:put', second)
+  // To the Bin the way a note's own menu sends it (captures.ts: a capture is binned by its status), then out of it for good.
+  await h.evaluate((id) => window.api.captures.save(id, { status: 'discarded', bin: true }), second)
   await v('bin:forget', 'capture', second)
   check(!rowsOf(book, NOTES).some((row) => row.id === second), 'the note is gone from the book for good', second)
   const listed = await v('snapshots:rows', today)
