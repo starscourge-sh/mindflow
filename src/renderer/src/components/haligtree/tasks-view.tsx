@@ -799,7 +799,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const real = useMemo(() => (keep && !unloaded(every) ? every.filter(keep) : every), [every, keep])
   // A project's groups (lib/projects.ts), and the one being named in place on its heading, just made.
   const taskGroups = useTaskGroups()
-  const projectName = useProjects().find((one) => one.id === project)?.name ?? 'this project'
+  const projectOwn = useProjects().find((one) => one.id === project)
+  const projectName = projectOwn?.name ?? 'this project'
   const [namingGroup, setNamingGroup] = useState<string | null>(null)
   // A group named as it is made: that first name is part of making it, so one ⌘Z takes the group back.
   const [freshGroup, setFreshGroup] = useState<string | null>(null)
@@ -1918,9 +1919,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           </Rest>
         ) : (
           <Rest seed="today" off={mode !== 'today'}>
-          <Empty title={project ? `Nothing to do in ${projectName}` : mode === 'today' ? 'Nothing due today' : mode === 'tomorrow' ? 'Nothing for tomorrow yet' : mode === 'routines' ? 'No routines' : mode === 'later' ? 'Nothing put off' : mode === 'alltasks' ? 'No open tasks' : 'Nothing coming up'}>
+          <Empty
+            // A project's empty page: its own mark in the book's stead, and the one thing to do, as a folder's empty page has.
+            art={project ? <GroupIcon icon={projectOwn?.icon ?? null} color={projectOwn?.color ?? null} className="size-12 text-muted-foreground" /> : undefined}
+            action={project ? <Button variant="secondary" size="sm" data-project-add onClick={() => (chime('tap'), addRef.current?.focus())}>Add a task</Button> : undefined}
+            title={project ? `Nothing in ${projectName} yet` : mode === 'today' ? 'Nothing due today' : mode === 'tomorrow' ? 'Nothing for tomorrow yet' : mode === 'routines' ? 'No routines' : mode === 'later' ? 'Nothing put off' : mode === 'alltasks' ? 'No open tasks' : 'Nothing coming up'}>
             {project
-              ? 'Type a task in the line above and it lands here, or carry tasks onto this project under Tasks in the sidebar.'
+              ? 'A task written here lands in it. Tasks already made can be carried onto it in the sidebar, or moved with ⇧⌘M.'
               : mode === 'routines'
               ? 'A routine is a task that repeats, kept here so it does not crowd Today. To make one, type it in the line above with how often: “bins every week”, or “water the plants every! 3 days” to count from when you last did it.'
               : mode === 'today'
