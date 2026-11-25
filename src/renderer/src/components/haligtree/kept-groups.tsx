@@ -232,7 +232,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
       if (picked.length) onLetGo()
     }
     // Measured off the row itself: the drag's own first measure is not always taken yet at the lift.
-    const start = document.querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(id)}"]`)?.getBoundingClientRect() ?? active.rect.current.initial
+    const start = (pane.current ?? document).querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(id)}"]`)?.getBoundingClientRect() ?? active.rect.current.initial
     setGrab(start && activatorEvent instanceof PointerEvent ? activatorEvent.clientX - start.left : 60)
     const row = start?.height ?? 48
     setRowH(row)
@@ -322,7 +322,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
     // The row whose place the pointer is over, as the list lies before anything slid aside (as a sortable list reads it:
     // the room then opens just where the pointer is, and what it shows never feeds back into what is aimed at).
     // (Level with a part's heading, that part's first loose row: on a heading its part is meant, whichever row is nearer.)
-    const over = (alone ? headRow(parts, () => keys.filter((key) => !isGroup(key) && !home.has(key)), pointer.y, pane.current) : null) ?? rowAt(new Set(keys), pointer.y)
+    const over = (alone ? headRow(parts, () => keys.filter((key) => !isGroup(key) && !home.has(key)), pointer.y, pane.current) : null) ?? rowAt(new Set(keys), pointer.y, pane.current)
     if (!over) return aimAt(null)
     const target = over.id
     // Past the real edge of a group round that row, for any group however far down the list: out of it, even with no row
@@ -361,7 +361,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
     if (isGroup(id)) {
       const mine = document.querySelector(`[data-group-block="${CSS.escape(id.slice(KEY.length))}"]`)
       const chain: Element[] = []
-      for (let el = document.querySelector(`[data-sortable-id="${CSS.escape(target)}"]`)?.closest('[data-group-block]'); el; el = el.parentElement?.closest('[data-group-block]') ?? null) chain.unshift(el)
+      for (let el = (pane.current ?? document).querySelector(`[data-sortable-id="${CSS.escape(target)}"]`)?.closest('[data-group-block]'); el; el = el.parentElement?.closest('[data-group-block]') ?? null) chain.unshift(el)
       const unit = chain.find((one) => !mine || !one.contains(mine))
       if (unit) {
         const box = unit.getBoundingClientRect()
@@ -443,7 +443,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
       const next = gap !== null && !snug ? keys[gap + 1] : undefined
       const box = landing ? document.querySelector<HTMLElement>(`[data-group-block="${CSS.escape(landing)}"]`) : null
       const list = box?.querySelector<HTMLElement>(':scope > [data-fold] > div')
-      const node = next && document.querySelector(`[data-sortable-id="${CSS.escape(next)}"]`)
+      const node = next && (pane.current ?? document).querySelector(`[data-sortable-id="${CSS.escape(next)}"]`)
       const until = list && node && !box!.contains(node) ? Math.round(list.getBoundingClientRect().bottom - parseFloat(getComputedStyle(list).paddingBottom)) : undefined
       return aimAt({ target: where, how, into: make ? outer : into, label: words, make, gap, snug, fit, lift, air, until, around: make ? around.slice(1) : around, tint: tintOf(info.get((make ? outer : into) ?? own ?? '')?.color) })
     }
