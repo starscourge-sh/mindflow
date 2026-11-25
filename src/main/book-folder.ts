@@ -226,11 +226,18 @@ export async function keepFolder(dir: string, files: Map<string, string>, owners
   return { wrote, moved, removed }
 }
 
-/** Files of the last pass that are gone from the folder (deleted in Finder or another app), written again. */
-export async function writeBack(state: Kept): Promise<number> {
+/**
+ * Files of the last pass that are gone from the folder (deleted in Finder or another app), written again. `touched`:
+ * the paths the folder said changed (a file, or a whole folder taken away); only the files at or under them are
+ * looked at. Without it, every one is.
+ */
+export async function writeBack(state: Kept, touched?: Iterable<string>): Promise<number> {
   if (!state.dir || !state.last) return 0
+  const paths = touched ? [...touched].map((one) => one.split(sep).join('/')) : null
+  const near = (name: string): boolean => !paths || paths.some((one) => name === one || name.startsWith(one + '/'))
   let wrote = 0
   for (const [name, text] of state.last) {
+    if (!near(name)) continue
     const at = inside(state.dir, name)
     if (!at || existsSync(at)) continue
     await put(at, text)

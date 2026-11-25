@@ -5335,10 +5335,25 @@ export function registerHaligtree(): void {
     folder.watched = dir
     if (!dir) return
     try {
-      // Anything gone from the folder is written back; a pass that finds nothing missing writes nothing.
-      folder.watcher = watch(dir, { recursive: true }, () => {
+      // Anything gone from the folder is written back; a pass that finds nothing missing writes nothing. Hidden files
+      // and folders (Obsidian's .obsidian, .DS_Store, our own half-written .part files) are not ours to answer; the
+      // rest is gathered until the folder has been still a second, then only the paths named are looked at.
+      const touched = new Set<string>()
+      let whole = false
+      let settle: NodeJS.Timeout | null = null
+      folder.watcher = watch(dir, { recursive: true }, (_kind, name) => {
         if (folder.busy || !folderOn()) return
-        void writeBack(folder.state).catch((error) => (folder.failing = why(error, 'the book folder', 'the book folder')))
+        if (name && String(name).split(/[\\/]/).some((part) => part.startsWith('.'))) return
+        if (name) touched.add(String(name))
+        else whole = true
+        if (settle) clearTimeout(settle)
+        settle = setTimeout(() => {
+          const paths = whole ? undefined : [...touched]
+          touched.clear()
+          whole = false
+          if (folder.watched !== dir || folder.busy || !folderOn()) return
+          void writeBack(folder.state, paths).catch((error) => (folder.failing = why(error, 'the book folder', 'the book folder')))
+        }, 1000)
       })
       folder.watcher.on('error', () => (folder.watcher?.close(), (folder.watcher = null), (folder.watched = null)))
     } catch {
