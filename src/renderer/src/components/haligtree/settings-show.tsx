@@ -390,7 +390,7 @@ export const postcardChoices = (): { id: string; label: string; show: ReactNode 
     id, label, show: <span className="absolute inset-0 grid place-items-center bg-accent/40"><img src={PICTURE} alt="" draggable={false} className="h-[46px] w-[62px] object-cover" style={{ padding: 3, background: POSTCARD_BORDERS[id](), borderRadius: 7, boxShadow: '0 1px 2px rgb(0 0 0 / 0.14), 0 6px 14px -6px rgb(0 0 0 / 0.35)' }} /></span>
   }))
 
-/** The selection bar as it shows, its words beside its icons or not: what "Words on the selection bar" changes. */
+/** The selection bar as it shows, its words beside its icons or not: what "Words on its buttons" (Settings, Selection bar) changes. */
 export function BarWordsSample({ words }: { words: boolean }): React.JSX.Element {
   const parts: [React.ComponentType<{ className?: string }>, string][] = [[Inbox, 'Capture'], [Gem, 'Gem'], [CircleCheck, 'Task'], [FileOutput, 'Move out'], [Repeat2, 'Sync'], [Camera, 'Picture']]
   return (

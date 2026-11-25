@@ -718,14 +718,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             ><span aria-hidden className="relative block h-9 w-14 shrink-0 rounded-md border bg-background"><span className={`absolute right-1 bottom-1 h-2.5 w-5 rounded-full border bg-popover shadow-sm transition-[opacity,translate] duration-200 ${settings.newButton !== false ? 'opacity-100' : 'translate-y-1 opacity-0'}`} /></span>
             <Switch checked={settings.newButton !== false} onCheckedChange={(newButton) => set({ newButton })} />
           </Setting>
-          <Setting title="Words on the selection bar" note="The bar over words you select: off, it shows icons only, and pointing at one says what it does." keywords="selection bar toolbar labels words icons text capture gem task bubble"
-            ><BarWordsSample words={!!settings.barWords} />
-            <Switch checked={!!settings.barWords} onCheckedChange={(barWords) => set({ barWords })} />
-          </Setting>
-          <Setting title="What the selection bar shows" note="Switch its buttons on and off, as “Customize sidebar…” does; a right-click on the bar does the same. One switched off is still in the bar's “…”." keywords="selection bar toolbar buttons customize customise hide show bold italic link capture gem task sync card picture writing help"
-            below={<BarChoices hidden={settings.selectionBarHidden ?? []} wide />}>
-            <BarSample hidden={settings.selectionBarHidden ?? []} />
-          </Setting>
           <Setting title="Postcards" note="Pictures in notes and memories in the Journal get a border and shadow, like a print on a desk." more="Videos too. A page's banner stays unframed, like every page's picture." keywords="images pictures photos border frame white memories memory">
             <PictureSample caption={null} frame={settings.postcards ? POSTCARD_BORDERS[settings.postcardBorder ?? 'auto']() : undefined} />
             <Switch checked={!!settings.postcards} onCheckedChange={(postcards) => set({ postcards })} />
@@ -779,6 +771,17 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Avatars" note="The face a source, or you, wears in the Feed and on a source's page until it has a picture." more="“Initials” sets them on a darkened corner of an engraving by Giacomo Franco (about 1600). “Shapes” gives each name its own shape from Coolshapes, tinted by your theme; the same name always wears the same one." keywords="avatars faces initials shapes coolshapes circles people sources feed accounts"
             below={<Choices label="Avatars" options={(['shapes', 'initials'] as const).map((look) => ({ id: look, label: look === 'shapes' ? 'Shapes' : 'Initials', show: <AvatarSample look={look} /> }))}
               on={(id) => id === (settings.avatars ?? 'initials')} pick={(avatars) => set({ avatars: avatars as Settings['avatars'] })} />} />
+        </Group>
+        {/* The bar over selected words, its two settings side by side in one island. */}
+        <Group section="Appearance" title="Selection bar">
+          <Setting title="Words on its buttons" note="Off, the bar over words you select shows icons only, and pointing at one says what it does." keywords="selection bar toolbar labels words icons text capture gem task bubble"
+            ><BarWordsSample words={!!settings.barWords} />
+            <Switch checked={!!settings.barWords} onCheckedChange={(barWords) => set({ barWords })} />
+          </Setting>
+          <Setting title="Which buttons show" note="Switch them on and off, as “Customize sidebar…” does; a right-click on the bar does the same. One switched off is still in the bar's “…”." keywords="selection bar toolbar buttons customize customise hide show bold italic link capture gem task sync card picture writing help"
+            below={<BarChoices hidden={settings.selectionBarHidden ?? []} wide />}>
+            <BarSample hidden={settings.selectionBarHidden ?? []} />
+          </Setting>
         </Group>
         <Group section="Appearance" title="Window placement">
           <Setting title="Keep quick capture centred" note="Quick capture grows on both sides when its panel opens, so it stays centred." more="Off, it grows to the right." keywords="box window centre center grow panel expand position place">

@@ -97,7 +97,7 @@
   }
 }
 
-// Too wide for its editor, or "Words on the selection bar" off (Settings): buttons that have an icon keep just
+// Too wide for its editor, or "Words on its buttons" off (Settings, Selection bar): buttons that have an icon keep just
 // the icon, their tooltips saying what each does.
 .tiptap-toolbar[data-tight] button:has(svg) .tiptap-button-text,
 // Haligtree's own two most used (Capture, Gem) keep their word whenever there is room: an icon alone did not say them.
