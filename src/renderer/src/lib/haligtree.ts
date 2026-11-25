@@ -645,6 +645,10 @@ export const haligtree = {
   /** Many tasks saved in one write with one change told, each with its own patch. */
   saveTasks: (saves: { id: string; patch: TaskPatch }[]) => call('task:save-many', saves),
   restoreMany: (list: { type: string; id: string }[]) => call('bin:restore-many', list),
+  /** Gems kept three months ago and more and never come back to (Month's page "Let go"): how many, and the oldest 40. */
+  letGo: () => call<{ total: number; rows: { id: string; kind: string; title: string; who: string | null; made: string }[] }>('let-go'),
+  /** Gems ticked to keep in "Let go": counted as come back to, asked about again in three months at the soonest. */
+  letGoKeep: (ids: string[]) => call<boolean>('let-go:keep', ids),
   /** A gem's "Why I kept this" line; empty or null takes it away. */
   keptWhy: (id: string, text: string | null) => call<boolean>('kept-why', id, text),
   /** One thing in the Bin let go for good. */

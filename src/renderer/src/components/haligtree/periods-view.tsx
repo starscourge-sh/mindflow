@@ -13,6 +13,7 @@ import { dayOf } from '@/lib/notes'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Item, type PeriodPage } from '@/lib/haligtree'
 import { KeepOrDrop } from './keep-drop'
+import { LetGo } from './let-go'
 import { openOnes } from './goals-view'
 import { exampleMonth, exampleYear } from '@/lib/examples'
 import { Example } from './example'
@@ -432,6 +433,8 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
           </Island>
         )}
         {page && <KeepOrDrop scale="month" period={key} page={page} />}
+        {/* Once a month, this month's page: the gems never come back to, to keep or let go. */}
+        {page && current && <LetGo period={key} page={page} />}
         <EarlierPages scale="month" current={month} onPick={(start) => setMonth(start.slice(0, 7))} />
       </div>
     </Page>
