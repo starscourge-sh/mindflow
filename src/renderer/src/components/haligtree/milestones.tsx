@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { GAP, LOW, STEP, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, placeNames, strokeAt, textWidth } from './time-strokes'
 import { SWELL, shown, useSwell, useYearZoom } from './year-zoom'
 import { useStill } from '@/lib/motion'
@@ -16,6 +16,7 @@ import { AskKey, Grows, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, Rolling, Tip
 import { cn } from '@/lib/cn'
 import { dayKey, dayMonth, dayName, dayjs, noon, num, plural } from '../../../../main/dates'
 import { daysBetween } from '../../../../main/goal-days'
+import { MONTH_COLS, MonthNames, dayNumberLook, weekNumber } from './month-plan'
 
 /**
  * Marked days on the page: the asker that sets one, the small flag a day
@@ -279,6 +280,12 @@ const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
  * more, the deeper), a ring for a marked day, a flag for an exam, and ahead of
  * today, how many cards fall due.
  */
+/** A week's number at the start of its row, as the Calendar's month has it. */
+function WeekNo({ day }: { day: string }): React.JSX.Element {
+  const monday = noon(day).startOf('week')
+  return <span data-week-number={dayKey(monday)} className="flex justify-center bg-background pt-1.5 text-control text-muted-foreground tabular-nums">{weekNumber(monday)}</span>
+}
+
 export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: string[]; onOpenDay?: (day: string) => void; label: string; calendar?: boolean }): React.JSX.Element {
   const all = useMilestones(days[0], days[days.length - 1])
   const today = dayKey()
@@ -300,12 +307,17 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
   const most = Math.max(1, ...Object.values(marked.reviews))
   return (
     <div role="grid" aria-label={label} className="select-none">
+      {/* A month is the Calendar's month (month-plan.tsx): fine lines, "Wk" and its numbers, "Mon" to "Sun". Two month
+          grids, rounded tiles here and lines there, read as two kinds of thing (the user, 23 Nov). */}
+      {calendar ? <div className="overflow-hidden border bg-border"><MonthNames /></div> : (
       <div className="grid grid-cols-7 gap-1 pb-1 text-center text-[0.6875rem] text-muted-foreground">
         {WEEKDAYS.map((one, at) => <span key={at}>{one}</span>)}
       </div>
-      <div className="grid grid-cols-7 gap-1">
-        {Array.from({ length: lead }, (_, at) => <span key={`lead-${at}`} />)}
-        {days.map((day) => {
+      )}
+      <div className={calendar ? `${MONTH_COLS} -mt-px border border-t-0 bg-border` : 'grid grid-cols-7 gap-1'}>
+        {calendar && <WeekNo day={days[0]} />}
+        {Array.from({ length: lead }, (_, at) => <span key={`lead-${at}`} className={calendar ? 'bg-background' : undefined} />)}
+        {days.map((day, at) => {
           const here = onDay(all, day)
           const now = day === today
           const gone = day < today
@@ -333,16 +345,24 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
             reviews && `${plural(reviews, 'review')} done`,
             due && `${plural(due, 'card')} due`
           ].filter(Boolean)
+          // Each new week starts with its number, as in the Calendar's month.
+          const monday = calendar && at > 0 && noon(day).day() === 1
           return (
-            <DayMarkMenu key={day} day={day} all={all} onOpenDay={onOpenDay}>
+            <Fragment key={day}>
+            {monday && <WeekNo day={day} />}
+            <DayMarkMenu day={day} all={all} onOpenDay={onOpenDay}>
               <button type="button" data-grid-day={day} data-page={page || undefined} data-reviews={reviews || undefined} data-due={due || undefined} aria-current={now ? 'date' : undefined}
                 aria-label={`${dayName(noon(day))}${said.length ? `, ${said.join(', ')}` : ''}`}
                 onClick={() => (chime('tap'), onOpenDay ? onOpenDay(day) : void markDay(day, here[0]))}
-                className={`@container relative flex min-h-12 min-w-0 flex-col items-start gap-0.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-accent/60 ${now && !(calendar && reviews) ? 'bg-accent' : 'bg-foreground/[0.04]'}`}
+                className={calendar
+                  ? 'group/day @container relative flex min-h-16 min-w-0 cursor-pointer flex-col items-start gap-0.5 bg-background p-1.5 text-left transition-colors hover:bg-accent/40'
+                  : `@container relative flex min-h-12 min-w-0 flex-col items-start gap-0.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-accent/60 ${now ? 'bg-accent' : 'bg-foreground/[0.04]'}`}
                 style={style}>
                 {/* A day's quiet words sit on its fill (a marked day's colour, today's wash): the strong quiet ink reads at 4.5:1 on each, where Faded Ink fell to 3.8:1. */}
                 <span className="flex w-full items-baseline gap-1">
-                  <span className={`text-xs tabular-nums ${now ? 'font-semibold text-[var(--tt-brand-color-400)]' : gone ? 'text-(--mf-muted-strong)' : 'text-foreground'}`}>{noon(day).date()}</span>
+                  {calendar
+                    ? <span data-day-number aria-current={now ? 'date' : undefined} className={dayNumberLook(now, false, false)}>{noon(day).date()}</span>
+                    : <span className={`text-xs tabular-nums ${now ? 'font-semibold text-[var(--tt-brand-color-400)]' : gone ? 'text-(--mf-muted-strong)' : 'text-foreground'}`}>{noon(day).date()}</span>}
                   {!calendar && !!kept.get(day) && <span className="ml-auto shrink-0 text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">{num(kept.get(day)!)}<span className="hidden @min-[4.75rem]:inline"> kept</span></span>}
                   {due > 0 && <span data-due-count className="ml-auto shrink-0 text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">{num(due)}<span className="hidden @min-[4.75rem]:inline"> due</span></span>}
                 </span>
@@ -355,8 +375,11 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                 ) : <DayFlags marks={here} named className="max-w-full" />}
               </button>
             </DayMarkMenu>
+            </Fragment>
           )
         })}
+        {/* The last week filled out to its Sunday, so the lines close round it. */}
+        {calendar && Array.from({ length: (7 - ((lead + days.length) % 7)) % 7 }, (_, at) => <span key={`tail-${at}`} className="bg-background" />)}
       </div>
       {calendar && <CalendarKey />}
     </div>

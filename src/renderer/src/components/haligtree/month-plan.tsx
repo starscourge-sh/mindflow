@@ -56,10 +56,32 @@ const SCREEN = 5
 const SLIDE = { duration: 0.28, ease: EASE }
 
 /** The week's number, as calendars count it: the week that holds the year's first Thursday is week 1. */
-const weekNumber = (monday: Dayjs): number => {
+export const weekNumber = (monday: Dayjs): number => {
   const thursday = monday.add(3, 'day')
   return Math.floor(thursday.diff(thursday.startOf('year'), 'day') / 7) + 1
 }
+
+/**
+ * The one month grid's frame, the Calendar's and the Journal's month page's alike (milestones.tsx DayGrid): fine
+ * lines between the days, a "Wk" column of week numbers, the days named "Mon" to "Sun", the date at each day's top
+ * left, today's on red.
+ */
+export const MONTH_COLS = 'grid grid-cols-[2rem_repeat(7,minmax(0,1fr))] gap-px'
+/** The line of day names over the weeks, weekends quieter. */
+export function MonthNames({ cal }: { cal?: boolean }): React.JSX.Element {
+  const monday = dayjs().startOf('week')
+  return (
+    <div data-cal-names={cal || undefined} className={MONTH_COLS} aria-hidden>
+      <div className="bg-background px-1 py-1 text-center text-control font-medium text-muted-foreground">Wk</div>
+      {Array.from({ length: 7 }, (_, at) => monday.add(at, 'day')).map((day) => (
+        <div key={day.format('d')} data-month-weekday={day.day() === 0 || day.day() === 6 ? 'weekend' : 'weekday'} className={`bg-background px-2 py-1 text-control font-medium ${day.day() === 0 || day.day() === 6 ? 'text-muted-foreground' : 'text-(--mf-muted-strong)'}`}>{day.format('ddd')}</div>
+      ))}
+    </div>
+  )
+}
+/** A day's date in the grid: today's on red, the first of a month bold, a day outside the month quiet. */
+export const dayNumberLook = (today: boolean, outside: boolean, first: boolean): string =>
+  `flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md px-1 text-control tabular-nums transition-colors hover:bg-accent ${today ? 'bg-[var(--tt-color-text-red)] font-semibold text-white hover:bg-[var(--tt-color-text-red)]' : outside ? 'text-muted-foreground' : first ? 'font-semibold text-foreground' : 'text-foreground'}`
 
 /** The Calendar's run as it last fitted its box: a week's height, and whether a day has room for names. */
 let lastFit: { row: number; wide: boolean } | null = null
@@ -294,7 +316,7 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
   const item = onOpen ?? ((type: string, id: string): void => window.api.openInHome(type, id))
   const open = (line: Line, at: HTMLElement | null = null): void => line.kind === 'back' ? (chime('open'), window.api.openInHome(line.one.type, line.one.id))
     : onTask ? onTask(line.task.id, at) : (setAdd(null), setMine(null), setPickedTask(line.task.id), setOpenedOwn({ id: line.task.id, at }))
-  const COLS = 'grid grid-cols-[2rem_repeat(7,minmax(0,1fr))] gap-px'
+  const COLS = MONTH_COLS
   const isThis = month.isSame(dayjs(), 'month')
 
   /** Everything a week of the run is drawn from, for it to be drawn again only when one of them changed. */
@@ -407,12 +429,7 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
           moveToDay(line.task, String(over.id), line.kind)
         }}>
       <div className={`flex flex-col overflow-hidden rounded-none border bg-border ${bare ? 'min-h-0 flex-1' : ''}`}>
-        <div data-cal-names={bare || undefined} className={COLS} aria-hidden>
-          <div className="bg-background px-1 py-1 text-center text-control font-medium text-muted-foreground">Wk</div>
-          {days.slice(0, 7).map((day) => (
-            <div key={day.format('d')} data-month-weekday={day.day() === 0 || day.day() === 6 ? 'weekend' : 'weekday'} className={`bg-background px-2 py-1 text-control font-medium ${day.day() === 0 || day.day() === 6 ? 'text-muted-foreground' : 'text-(--mf-muted-strong)'}`}>{day.format('ddd')}</div>
-          ))}
-        </div>
+        <MonthNames cal={bare} />
         {bare
           // The weeks grow and shrink with a pinch (cal-pinch.ts) inside this frame: the day names over them stay put.
           ? <div className="flex min-h-0 flex-1 flex-col overflow-clip">
@@ -834,7 +851,7 @@ function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, 
       <div className="flex items-center gap-1.5">
         <button type="button" onClick={() => (chime('open'), onDay(key))} aria-label={`Open ${day.format('dddd D MMMM')}${count ? `. Opened ${APP_NAME}${count > 1 ? ` ${num(count)} times` : ''}` : ''}${caught ? `. ${plural(caught, 'capture')}` : caught === 0 ? '. Nothing captured' : ''}`}
           aria-current={key === today ? 'date' : undefined}
-          data-day-number className={`flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md px-1 text-control tabular-nums transition-colors hover:bg-accent ${key === today ? 'bg-[var(--tt-color-text-red)] font-semibold text-white hover:bg-[var(--tt-color-text-red)]' : outside ? 'text-muted-foreground' : day.date() === 1 ? 'font-semibold text-foreground' : 'text-foreground'}`}>
+          data-day-number className={dayNumberLook(key === today, !!outside, day.date() === 1)}>
           {day.date() === 1 ? day.format('D MMM') : day.date()}
         </button>
         {/* The dots say what the day held: a click opens the day's page, where it is. */}
