@@ -5421,14 +5421,17 @@ export function registerHaligtree(): void {
     const signal = begin('export')
     return busy(async () => {
       // A folder of its own each time: a second export on one day is "… 2", so a stopped one never touches the first.
-      const named = join(filePaths[0], SANDBOX ? `${APP_NAME} sandbox export ${dayKey()}` : `${APP_NAME.toLowerCase()}-${dayKey()}`)
+      const stem = SANDBOX ? `${APP_NAME} sandbox export ` : `${APP_NAME.toLowerCase()}-`
+      const named = join(filePaths[0], `${stem}${dayKey()}`)
       let folder = named
       for (let k = 2; await readdir(folder).then(() => true, () => false); k++) folder = `${named} ${k}`
       // Written under a name that says it is not done, and renamed to its own name only once every file is in and
       // counted: Haligtree quit or the Mac losing power mid-export leaves "… (unfinished)", never a folder that looks
-      // whole. One an earlier export left in this folder is taken away first.
+      // whole. One an earlier export of this app left in this folder is taken away first: only a name this export
+      // makes ("haligtree-2026-11-25 2 (unfinished 4321)"), never another app's folder that happens to end alike.
+      const leftover = new RegExp(`^${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\d{4}-\\d{2}-\\d{2}( \\d+)? \\(unfinished \\d+\\)$`)
       for (const name of await readdir(filePaths[0]).catch(() => [] as string[]))
-        if (/ \(unfinished \d+\)$/.test(name) && !name.endsWith(` (unfinished ${process.pid})`)) await rm(join(filePaths[0], name), { recursive: true, force: true }).catch(() => undefined)
+        if (leftover.test(name) && !name.endsWith(` (unfinished ${process.pid})`)) await rm(join(filePaths[0], name), { recursive: true, force: true }).catch(() => undefined)
       const part = `${folder} (unfinished ${process.pid})`
       const stopped = async (): Promise<{ stopped: true }> => {
         await rm(part, { recursive: true, force: true }).catch(() => undefined)
