@@ -427,6 +427,13 @@
   &[data-here] > span {
     color: var(--mf-muted-strong);
   }
+
+  // With “Relative” on, the caret's line in full ink: a step up only, its real number read as one more distance
+  // (a picked picture's 1 beside the line under it, also 1, read as numbered twice; the user, 25 Nov).
+  .mf-lines[data-relative] &[data-here] > span {
+    color: var(--foreground);
+    font-weight: 600;
+  }
 }
 
 // With numbers on and no room left of them for the + as well, the grip alone, as on a narrow page.

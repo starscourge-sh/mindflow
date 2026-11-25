@@ -251,6 +251,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
   const label = (): void => {
     caret = caretLine(view.state, linesBefore)
     relative = counted
+    layer.toggleAttribute("data-relative", relative)
     for (let i = 0; i < marks.length; i++) {
       const n = numbers[i]
       const words = String(relative && n !== caret ? Math.abs(n - caret) : n)
