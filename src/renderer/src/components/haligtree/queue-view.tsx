@@ -154,6 +154,9 @@ export function QueueView(): React.JSX.Element {
   const anchor = useRef<string | null>(null)
   const takeOut = (list: string[]): void => void dequeue(rowsOf(list)).then(() => setChosen([]))
   const markRead = (list: string[]): void => void finishAll(rowsOf(list)).then(() => setChosen([]))
+  // Up next emptied at once, as Read's "Clear all" does: every row the search leaves, the notes where they are, one Undo (and ⌘Z).
+  const clearNext = (): void => takeOut(ids)
+  const clearNextSaid = queue.length === 1 ? 'Clear Up next' : `Clear all ${num(queue.length)} from Up next`
   // Read, below: picked on its own, with its own ⌫ (out of Read, the note stays where it is).
   const readFold = useFold('queue:read', { total: read.length })
   const readShown = readFold.whole ? read : read.slice(0, 50)
@@ -275,6 +278,7 @@ export function QueueView(): React.JSX.Element {
         <span className="flex items-center gap-1">
           <Button size="sm" onClick={() => readQueue(0)}><BookOpen className="size-3.5" /> Start reading</Button>
           <MenuRows><FoldItem icon={BookOpen} label="Start reading" onSelect={() => readQueue(0)} /></MenuRows>
+          <MenuRows group="clear"><FoldItem icon={Trash2} label={clearNextSaid} onSelect={clearNext} /></MenuRows>
         </span>
       )}>
       {/* Empty, the example sits in the page's column as on every list; with rows, they keep the page's margin. */}
@@ -312,6 +316,11 @@ export function QueueView(): React.JSX.Element {
                   ))}
                 </SortableList>
                 </div>
+                <button type="button" data-queue-clear-next onClick={clearNext}
+                  className="mt-0.5 flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-control font-medium text-(--mf-muted-strong) transition-colors hover:bg-accent/50 hover:text-foreground">
+                  <Trash2 aria-hidden className="size-3.5" /> {clearNextSaid}
+                  <span className="font-normal text-muted-foreground">the notes stay where they are</span>
+                </button>
               </IslandBox>
             )}
             {read.length > 0 && (
