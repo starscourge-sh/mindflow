@@ -765,6 +765,9 @@ try {
     }
     // Upcoming, in the left panel: a row opens the same popover, tied to the row.
     for (const [kind, label] of [['event', 'Opens here'], ['task', 'Opened task']]) {
+      // The panel slides out over the days when the pointer comes to the calendar's left edge (since 25 Nov).
+      const edge = await h.locator('[data-cal-side-edge]').first().boundingBox().catch(() => null)
+      if (edge) { await h.mouse.move(edge.x + 2, edge.y + edge.height / 2); await wait(500); await h.mouse.move(edge.x + 40, edge.y + edge.height / 2); await wait(400) }
       const row = await thing('[data-cal-upcoming-row]', label)
       if (!row) { check(`Upcoming: the ${kind}'s row is there`, false); continue }
       await wait(300)
