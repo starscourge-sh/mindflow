@@ -57,6 +57,8 @@ export type FeedPost = {
   from?: { name: string; page: number | null; href: string }
   /** "Changed my mind": the note you said it again in, and when. Shown as one quiet line that opens it. */
   changedTo?: { id: string; at: string } | null
+  /** A gem: why you kept it, in your own line (its page's “Why I kept this”); shown under its words. */
+  keptWhy?: string | null
   /** A gem you restacked: the note it quotes. */
   restack: { type: FeedPost['type']; id: string; title: string; text: string; who: string | null; kind: string } | null
   /** A decision made weeks ago, asked about again: what you said today, and every answer you have given it. */

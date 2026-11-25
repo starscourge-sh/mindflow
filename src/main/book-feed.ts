@@ -304,6 +304,7 @@ export function bookFeed(db: DatabaseSync) {
     const glossSpan = db.prepare('select count(*) as n, min(created_at) as first from glosses where item_id = ?')
     const reacts = new Map((db.prepare('select key, reaction from feed_reacts where day = ?').all(today) as { key: string; reaction: Reaction }[]).map((one) => [one.key, one.reaction]))
     const restackOf = db.prepare('select of_key from feed_restacks where id = ?')
+    const keptWhyOf = db.prepare('select kept_why as why from nuggets where id = ?')
     const quoted = (row: Row): FeedPost['restack'] => {
       if (row.type !== 'nugget') return null
       const of = (restackOf.get(row.id) as { of_key: string } | undefined)?.of_key
@@ -326,7 +327,8 @@ export function bookFeed(db: DatabaseSync) {
         from: row.kind === 'quote' ? fromOf(row.body) : row.href ? { name: row.title, page: Number(/[#&]page=(\d+)/.exec(row.href)?.[1]) || null, href: row.href } : undefined,
         archive: !!row.archive,
         ...(row.private ? { private: true } : {}),
-        changedTo: (changedOf.get(row.id) as { id: string; at: string } | undefined) ?? null
+        changedTo: (changedOf.get(row.id) as { id: string; at: string } | undefined) ?? null,
+        keptWhy: row.type === 'nugget' ? ((keptWhyOf.get(row.id) as { why: string | null } | undefined)?.why ?? null) : null
       }
     }
     const all = JSON.parse(keys) as string[]

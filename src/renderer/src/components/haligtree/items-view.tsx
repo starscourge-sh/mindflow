@@ -9,6 +9,7 @@ import { behindOf } from '@/lib/answer-picture'
 import { notePowers } from './note-powers'
 import { hoverNote } from './note-preview'
 import { PropertyStrip } from './property-strip'
+import { KeptWhy } from './kept-why'
 import { FadedLine } from './feed-view'
 import { openRead } from './read-through'
 import { propertySorts } from '@/lib/property-sorts'
@@ -1280,6 +1281,8 @@ function NuggetDetail({ item, onOpen, top, back, board: place }: { item: ItemFul
             <SourceFoot part="facts" who={item.attribution} where={item.medium} quote={item.kind === 'quote'} gem={item.tier === 'nugget'} cite={{ table: 'nuggets', id: item.id, fields: item.fields }} />
             {/* Where your own words go: with nothing under the quote yet, a line ready to type in, in the note's own type. */}
             {item.tier === 'nugget' && <WriteOn editor={ready} />}
+            {/* Why it was kept, a line of your own: what the Feed brings back with it. */}
+            {item.tier === 'nugget' && !item.supersededBy && <KeptWhy id={item.id} why={item.keptWhy} />}
             {/* No question yet: the way into Review, said once under the words. */}
             {/* Offered on the day it was kept only: after that, it is not asked again. */}
             {item.tier === 'nugget' && !prompt && !item.supersededBy && recallOffered(item.createdAt) && (

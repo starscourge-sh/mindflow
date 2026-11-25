@@ -49,6 +49,8 @@ export function registerPeriods(): void {
   // A question kept in view: shown, small, while you capture and tidy, so
   // something new can be matched against what you are trying to work out.
   column('nuggets', 'question_pinned_at text')
+  // Why a gem was kept, one line in your own words: the Feed brings it back with the gem.
+  column('nuggets', 'kept_why text')
   // A page a week and a page a month, the less detail the wider the window:
   // `week:2026-10-05` (its Monday) or `month:2026-10`.
   db.exec('create table if not exists period_pages (period text primary key, fields text, body text, updated_at text not null)')
@@ -159,6 +161,13 @@ export function registerPeriods(): void {
   handle('periods:year', (year: string) =>
     (db.prepare("select period, fields from period_pages where period like ? order by period").all(`month:${String(year).slice(0, 4)}-%`) as { period: string; fields: string | null }[])
       .map((row) => ({ month: row.period.slice(6), ...parse<Record<string, string>>(row.fields, {}) })))
+
+  // --- why a gem was kept
+  handle('kept-why', (id: string, text: string | null) => {
+    db.prepare('update nuggets set kept_why = ? where id = ?').run(String(text ?? '').trim().slice(0, 300) || null, id)
+    changed()
+    return true
+  })
 
   // --- questions kept in view
   handle('questions:pinned', () =>

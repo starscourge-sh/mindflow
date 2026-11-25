@@ -782,6 +782,12 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
                 className="private-text line-clamp-[8] cursor-pointer text-body leading-relaxed whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground/90"><Linked text={text} links={post.links} onOpen={onOpenOther} /></p>}
             </>
           )}
+          {/* Why you kept it, in your own line from its page: what makes it worth seeing again, brought back with it. */}
+          {post.keptWhy && (
+            <p data-feed-kept-why className="private-text text-body hyphens-auto [overflow-wrap:break-word] text-foreground">
+              <span className="font-semibold">Why you kept it:</span> {post.keptWhy}
+            </p>
+          )}
           {post.tags.length > 0 && (
             <p data-feed-tags className="flex flex-wrap gap-x-2 text-control">
               {post.tags.map((tag) => <button key={tag} type="button" data-feed-tag={tag} {...hoverNote('tag', tag)} onClick={(event) => (chime('page'), openTag(tag, event.altKey))} className="rounded-sm text-muted-foreground hover:text-foreground hover:underline">#{tag}</button>)}

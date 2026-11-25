@@ -78,6 +78,8 @@ export type Item = {
   unsorted?: number
   /** Why the answer is so: one line under it in review. */
   why: string | null
+  /** A gem: why you kept it, one line of your own, which the Feed brings back with it. */
+  keptWhy?: string | null
   /** A question: when it was settled, and how; both null while it is held. */
   closedAt: string | null
   closedHow: 'answered' | 'let go' | 'made it' | 'missed' | 'on ice' | null
@@ -643,6 +645,8 @@ export const haligtree = {
   /** Many tasks saved in one write with one change told, each with its own patch. */
   saveTasks: (saves: { id: string; patch: TaskPatch }[]) => call('task:save-many', saves),
   restoreMany: (list: { type: string; id: string }[]) => call('bin:restore-many', list),
+  /** A gem's "Why I kept this" line; empty or null takes it away. */
+  keptWhy: (id: string, text: string | null) => call<boolean>('kept-why', id, text),
   /** One thing in the Bin let go for good. */
   forgetBinned: (type: string, id: string) => call<boolean>('bin:forget', type, id),
   emptyBin: () => call<number>('bin:empty'),
