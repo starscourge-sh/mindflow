@@ -24,7 +24,7 @@ type ImportDone = {
   inbox?: number
   /** Filed into Pages, in a group for each folder, not yet sorted. */
   writing?: number
-  /** The import's own folder in Folders ("Imports › Obsidian: Unisa"), which its main button opens. */
+  /** The import's own folder in Folders named after where it came from ("Obsidian"), which its main button opens. */
   folder?: { id: string; name: string } | null
   /** Anki cards, become gems. */
   gems?: number

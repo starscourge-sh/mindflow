@@ -40,12 +40,12 @@ try {
   const first = await bring('first import')
   // The closing card, as it lands and once settled, light and dark.
   if (process.env.QA_SHOTS) { for (let i = 0; i < 8; i++) (await h.screenshot({ path: `${process.env.QA_SHOTS}/import-notice-${String(i * 50).padStart(3, '0')}ms.png` }), await h.waitForTimeout(50)); await h.waitForTimeout(400); await c.both(`${process.env.QA_SHOTS}/import-notice`) }
-  const source = `Obsidian: ${basename(vault)}`
+  const source = "Obsidian"
   const all = await tree()
-  check('it lands in Imports › Obsidian: <vault>', all.some((one) => one.path === `Imports › ${source}`), all.slice(0, 4).map((one) => one.path).join(' | '))
-  check('the source\'s own folders are inside it', ['Unisa', 'cloud-engineer'].every((name) => all.some((one) => one.path === `Imports › ${source} › ${name}`)))
-  const imported = all.filter((one) => one.path.startsWith('Imports'))
-  check('only "Imports" is starred, not the vault\'s tree', imported.filter((one) => one.starred).map((one) => one.name).join() === 'Imports', imported.filter((one) => one.starred).map((one) => one.name).join())
+  check('it lands in a top folder named "Obsidian", where it came from', all.some((one) => one.path === source), all.slice(0, 4).map((one) => one.path).join(' | '))
+  check('the source\'s own folders are inside it', ['Unisa', 'cloud-engineer'].every((name) => all.some((one) => one.path === `${source} › ${name}`)))
+  const imported = all.filter((one) => one.path.startsWith(source))
+  check('only "Obsidian" is starred, not the vault\'s tree', imported.filter((one) => one.starred).map((one) => one.name).join() === source, imported.filter((one) => one.starred).map((one) => one.name).join())
   const once = await pages()
   // A one-line quote in a vault folder comes in as a gem (kindOf), kept in its folder; the long notes stay pages.
   const quote = once.find((one) => one.source.endsWith('A line worth keeping.md'))
@@ -56,13 +56,13 @@ try {
   const brought = first.made
   const filed = await c.v('folders:of', 'nuggets')
   check('each is kept in a folder', once.every((one) => filed[one.id]))
-  check('the closing notice says where they are', first.notes.some((one) => /kept in .*Imports › Obsidian/.test(one)), first.notes[0])
+  check('the closing notice says where they are', first.notes.some((one) => /kept in .*“Obsidian”/.test(one)), first.notes[0])
   // The card's main button opens the import's own folder; nothing else floats while it is up.
-  check('the closing card opens the import\'s folder', /Open “Obsidian: vault”/.test((await h.locator('[data-open-import-folder]').textContent().catch(() => '')) ?? ''), await h.locator('[data-open-import-folder]').textContent().catch(() => 'none'))
+  check('the closing card opens the import\'s folder', /Open “Obsidian”/.test((await h.locator('[data-open-import-folder]').textContent().catch(() => '')) ?? ''), await h.locator('[data-open-import-folder]').textContent().catch(() => 'none'))
   check('no notice under the card', !(await h.evaluate(() => [...document.querySelectorAll('[role="status"]')].some((one) => /called “Archive”/.test(one.textContent ?? '')))))
   await h.locator('[data-open-import-folder]').click()
   await h.waitForTimeout(900)
-  check('it opens on that folder\'s page', ((await h.locator('[data-folder-title]').textContent().catch(() => '')) ?? '').includes('Obsidian: vault'))
+  check('it opens on that folder\'s page', ((await h.locator('[data-folder-title]').textContent().catch(() => '')) ?? '').includes('Obsidian'))
   // A folder named Archive: offered once, now the card is away.
   const offers = await h.evaluate(() => [...document.querySelectorAll('[role="status"]')].map((one) => one.textContent ?? '').filter((one) => /called “Archive”/.test(one)))
   check('its "Archive" folder is offered to be archived instead', offers.length === 1, offers[0])
