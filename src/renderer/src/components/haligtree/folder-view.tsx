@@ -4,7 +4,9 @@ import type { JSONContent } from '@tiptap/react'
 import { HaligtreeEditor } from './haligtree-editor'
 import { saveImage } from '@/extensions/image-drop'
 import { quietly, sayNow } from './ui'
-import { ChevronRight, FileText, FolderPlus, ImagePlus, PenLine, Text } from 'lucide-react'
+import { ChevronRight, FileText, FolderPlus, ImagePlus, ListTodo, PenLine, Text } from 'lucide-react'
+import { folderProjectItem, useProjects } from '@/lib/projects'
+import { OnceHint } from './page-hint'
 import { FolderGems, FolderGemsOffer } from './folder-gems'
 import { CoverDrag, CoverMenu, useCoverY } from './scenery'
 import { Empty, Grows, Island, Page, Tip } from './ui'
@@ -60,6 +62,16 @@ export const tabOfKind = (type: string): KindTab | undefined => KIND_TABS.find((
  * where the folder is, its one fact and the folders inside it. Never a list of its own (the user, 19 Nov: "what a
  * downgrade", beside Writing).
  */
+/** "Make a project for this folder", or "Open its project" once one works from it (lib/projects.ts `projectForFolder`). */
+function ProjectForFolder({ folder, onOpen }: { folder: Folder; onOpen: (project: string) => void }): React.JSX.Element {
+  const item = folderProjectItem(folder, useProjects(), onOpen)
+  return (
+    <button type="button" data-folder-project="" onClick={item.run} className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground">
+      <ListTodo className="size-3.5" />{item.label}
+    </button>
+  )
+}
+
 function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup }: { id: string; note?: string; all: Folder[]; tab?: string; onTab: (tab: string) => void; onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void; group?: string; onGroup?: (id: string | null, reveal?: boolean) => void }): React.JSX.Element {
   const items = useLive(() => folders.items(id), null as FolderItem[] | null, [id], undefined, `folders:items:${id}`)
   // "Add words" asked for from the head's actions: the words' editor opens under the path, the caret in it.
@@ -108,10 +120,14 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
         {folder && (
           <button type="button" data-folder-write-from="" onClick={() => void writeFrom(folder)} className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground"><PenLine className="size-3.5" />Write from this folder</button>
         )}
+        {/* Its tasks in a project working from it (named after it, linked), or that project once there is one. */}
+        {folder && <ProjectForFolder folder={folder} onOpen={(project) => onOpen('project', project)} />}
         {path.length < 6 && (
           <button type="button" data-folder-new-inside={top ? undefined : ''} data-folders-new-page={top ? '' : undefined} onClick={() => newFolderHere(top ? null : id)} className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground"><FolderPlus className="size-3.5" />New folder</button>
         )}
       </FolderPath>
+      {/* The first folder: how it differs from a project, once, where folders are made. */}
+      {folder && <div className="mt-2 empty:hidden"><OnceHint name="projects-folders" when /></div>}
       {/* Under its name, its words and link cards, as a Notion page's sit under its title. */}
       {/* Its words glide open under the name and away again, never popped in (smooth-not-jump). Already there as the
           folder opens, they are simply there. */}

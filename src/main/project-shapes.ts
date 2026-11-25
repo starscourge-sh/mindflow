@@ -19,6 +19,8 @@ export type Project = {
   id: string; name: string; icon: string | null; color: string | null; parent: string | null; starred: number; archived: number; folded: number
   /** Its own open tasks (not its projects'), out of the Bin. */
   open: number
+  /** Its working folder (a Writing folder), whose notes its page shows; null for none. */
+  folder: string | null
 }
 export type TaskGroup = { id: string; name: string; project: string | null; folded: number }
 export type TaskSection = { id: string; name: string; project: string }
@@ -27,3 +29,5 @@ export type SectionWas = { id: string; section: string | null; sortOrder: number
 
 /** Where a task was, for Undo: its project and its group. */
 export type Was = { id: string; project: string | null; group: string | null; section?: string | null }
+/** A note of the project's folder put on its board: its column (a section; null: "No section"). */
+export type BoardNote = { id: string; type: string; section: string | null }

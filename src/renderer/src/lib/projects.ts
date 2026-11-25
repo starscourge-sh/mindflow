@@ -2,11 +2,11 @@ import { call, useLive } from '@/lib/haligtree'
 import { useKept } from '@/lib/groups'
 import { chime } from '@/lib/sound'
 import { num } from '../../../main/dates'
-import { news, quietly, refuse, toast } from '@/components/haligtree/ui'
-import type { Project, SectionWas, TaskGroup, TaskSection, Was } from '../../../main/project-shapes'
+import { news, quietly, refuse, sayNow, toast } from '@/components/haligtree/ui'
+import type { BoardNote, Project, SectionWas, TaskGroup, TaskSection, Was } from '../../../main/project-shapes'
 import type { Folder } from '@/lib/folders'
 
-export type { Project, SectionWas, TaskGroup, TaskSection } from '../../../main/project-shapes'
+export type { BoardNote, Project, SectionWas, TaskGroup, TaskSection } from '../../../main/project-shapes'
 export { PROJECT_DEPTH, TOO_DEEP } from '../../../main/project-shapes'
 
 /**
@@ -16,6 +16,7 @@ export { PROJECT_DEPTH, TOO_DEEP } from '../../../main/project-shapes'
  */
 
 type Removed = { row: Record<string, string | number | null>; was: Was[]; subs: string[] }
+type NoteWas = { type: string; section: string | null; position: number }
 type SectionGone = { row: Record<string, string | null>; order: string[]; tasks: string[] }
 type Ungrouped ={ was: Was[]; gone: Record<string, string | number | null>[] }
 
@@ -26,7 +27,7 @@ export const projects = {
   make: (name: string, parent: string | null = null) => call<string>('projects:make', name, parent),
   file: (ids: string[], project: string | null) => call<Was[]>('projects:file', ids, project),
   unfile: (was: Was[]) => call<void>('projects:unfile', was),
-  set: (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; folded?: boolean }) => call<boolean>('projects:set', id, patch),
+  set: (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; folded?: boolean; folder?: string | null }) => call<boolean>('projects:set', id, patch),
   nest: (id: string, parent: string | null) => call<true | string>('projects:nest', id, parent),
   place: (id: string, target: string, after: boolean) => call<{ ids: string[]; parent: string | null } | string | null>('projects:place', id, target, after),
   arrange: (id: string, was: { ids: string[]; parent: string | null }) => call<boolean>('projects:arrange', id, was),
@@ -45,6 +46,9 @@ export const projects = {
   /** Into a section (null: none), each task of the project at its place in `order`; gives back what Undo needs. */
   putInSection: (ids: string[], section: string | null, order: string[] = []) => call<SectionWas[]>('projects:section-put', ids, section, order),
   unputSection: (was: SectionWas[]) => call<boolean>('projects:section-unput', was),
+  boardNotes: (project: string) => call<BoardNote[]>('projects:board-notes', project),
+  putNote: (project: string, item: string, type: string, section: string | null) => call<NoteWas | null>('projects:board-note-put', project, item, type, section),
+  noteBack: (project: string, item: string, was: NoteWas | null) => call<boolean>('projects:board-note-back', project, item, was),
   moved: () => call<{ tasks: number; projects: number } | null>('projects:moved'),
   unmove: () => call<number>('projects:unmove')
 }
@@ -188,3 +192,30 @@ export function deleteSection(section: TaskSection): void {
     toast(`Deleted the section ${section.name}${n ? `; ${n === 1 ? 'its task is' : `its ${num(n)} tasks are`} in no section now` : ''}`, () => void projects.restoreSection(back).then(() => chime('undo')))
   })
 }
+
+/** A project's working folder linked (null: let go), said with Undo; the folder and its notes are never moved. */
+export function linkFolder(project: Project, folder: { id: string; name: string } | null): void {
+  const was = project.folder
+  chime(folder ? 'gather' : 'off')
+  const saved = projects.set(project.id, { folder: folder?.id ?? null })
+  sayNow(saved, folder ? `${project.name} works from the folder ${folder.name}` : `${project.name} has no folder now`, () => void projects.set(project.id, { folder: was }))
+}
+
+/**
+ * A project for a folder: named after it and linked to it, then opened; where one is linked already, that one opened.
+ * The folder's menu offers it (side-folder-section.tsx `folderMenu`, through `folderProjectItem`).
+ */
+export async function projectForFolder(folder: { id: string; name: string }, open: (id: string) => void): Promise<void> {
+  const have = (await projects.list()).find((one) => one.folder === folder.id)
+  if (have) return (chime('page'), open(have.id))
+  const id = await projects.make(folder.name, null)
+  await projects.set(id, { folder: folder.id })
+  chime('promote')
+  toast(`Made the project ${folder.name}, working from its folder`, () => void projects.remove(id))
+  open(id)
+}
+/** The folder menu's line for it: "Make a project for this folder", or "Open its project" once one is linked. */
+export const folderProjectItem = (folder: { id: string; name: string }, all: Project[], open: (id: string) => void): { label: string; hint?: string; run: () => void } =>
+  all.some((one) => one.folder === folder.id)
+    ? { label: 'Open its project', run: () => void projectForFolder(folder, open) }
+    : { label: 'Make a project for this folder', hint: 'Its tasks, beside these notes', run: () => void projectForFolder(folder, open) }

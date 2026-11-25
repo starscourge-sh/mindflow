@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { DndContext, MeasuringStrategy, PointerSensor, closestCorners, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragOverEvent, type UniqueIdentifier } from '@dnd-kit/core'
+import { DndContext, useDraggable, MeasuringStrategy, PointerSensor, closestCorners, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragOverEvent, type UniqueIdentifier } from '@dnd-kit/core'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Plus } from 'lucide-react'
 import { haligtree, useLive, type Task, type TaskFull } from '@/lib/haligtree'
-import { addSection, projects, renameSection, useTaskSections, type TaskSection } from '@/lib/projects'
+import { addSection, projects, renameSection, useTaskSections, type BoardNote, type TaskSection } from '@/lib/projects'
+import { useFolders, type FolderItem } from '@/lib/folders'
+import { whenInLine } from '@/lib/haligtree'
+import { FileText } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
 import { edge } from '@/lib/haptics'
 import { dragWords } from '@/lib/drag-words'
@@ -14,11 +17,11 @@ import { yourOrder } from '@/lib/tasks'
 import { BoardCard, CARD_REST, LaneBox, landTicker } from './board-view'
 import { Overlay, SETTLE } from './sortable'
 import { Hand, RoomIn, offWindow, titleOf } from './carry'
-import { Page, refuse, sayNow, toast, whyFailed } from './ui'
+import { Island, Page, refuse, sayNow, toast, whyFailed } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { TaskDetail, TaskLine, completeTask, taskMenu, useTaskNow } from './tasks-view'
 import { useTaskTime } from './task-time'
-import { sectionMenu, useSectionNaming } from '@/lib/sections'
+import { openNote, sectionMenu, useFolderNotes, useSectionNaming } from '@/lib/sections'
 import { num } from '../../../../main/dates'
 
 /**
@@ -37,13 +40,17 @@ const laneKey = (key: string): string => `lane:${key}`
 /** What a dragged thing is over, as a column's key: its head, the room under its cards, or a card in it. */
 const keyOfLane = (id: string): string | null => (id.startsWith('lane:') ? id.replace(/^lane:/, '').replace(/:drop$/, '') : null)
 const TINT = 'var(--tt-color-text-gray)'
+/** A note's card or chip, named apart from tasks' (a task's id is never one of these). */
+const NOTE = 'note:'
 const DONE_TINT = 'var(--tt-color-text-green)'
 
 type Lane = { key: string; title: string; section?: TaskSection }
 
-export function ProjectBoard({ id, name, lead, said, actions, onOpen }: {
+export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: {
   id: string
   name: string
+  /** Its working folder, whose notes can sit in its columns as themselves. */
+  folder: string | null
   lead: React.ReactNode
   said: React.ReactNode
   actions: React.ReactNode
@@ -74,7 +81,17 @@ export function ProjectBoard({ id, name, lead, said, actions, onOpen }: {
   const done = allDone ? doneAll : doneAll.slice(0, DONE_CAP)
   const lanes: Lane[] = [{ key: NONE, title: 'No section' }, ...sections.map((one) => ({ key: one.id, title: one.name, section: one })), { key: DONE, title: 'Done' }]
   const sectionOf = (task: Task): string => (task.taskSection && known.has(task.taskSection) ? task.taskSection : NONE)
-  const base = lanes.map((lane) => (lane.key === DONE ? done.map((task) => task.id) : open.filter((task) => sectionOf(task) === lane.key).map((task) => task.id)))
+  // Its folder's notes: those put on the board stand at the head of their column, as themselves; the rest wait in the
+  // island over the board, to be carried onto one. The note is never changed: it stays in its folder.
+  const folderNotes = useFolderNotes(folder)
+  const placed = useLive(() => projects.boardNotes(id), [] as BoardNote[], [id], undefined, `projects:board-notes:${id}`)
+  const [noteHeld, setNoteHeld] = useState<{ id: string; section: string | null } | null>(null)
+  useEffect(() => void setNoteHeld(null), [placed])
+  const noteOf = new Map(folderNotes.map((one) => [NOTE + one.id, one]))
+  const columnOf = new Map(placed.filter((one) => noteOf.has(NOTE + one.id)).map((one) => [NOTE + one.id, one.section && known.has(one.section) ? one.section : NONE]))
+  if (noteHeld) columnOf.set(NOTE + noteHeld.id, noteHeld.section ?? NONE)
+  const loose = folderNotes.filter((one) => !columnOf.has(NOTE + one.id))
+  const base = lanes.map((lane) => (lane.key === DONE ? done.map((task) => task.id) : [...[...columnOf].filter(([, key]) => key === lane.key).map(([one]) => one), ...open.filter((task) => sectionOf(task) === lane.key).map((task) => task.id)]))
   const empty = !sections.length && !open.length && !doneAll.length
 
   // --- folds, kept per project
@@ -116,6 +133,7 @@ export function ProjectBoard({ id, name, lead, said, actions, onOpen }: {
   const aimOf = (from: string, to: string | null): string | null => {
     const lane = to ? laneOf(to) : -1
     if (!to || lane < 0) return null
+    if (from.startsWith(NOTE)) return lanes[lane].key === DONE ? 'Done is for ticked tasks' : lane === homeOf(from) ? null : `Put in “${lanes[lane].title}”`
     if (from.startsWith('lane:')) {
       const target = lanes[lane]
       return target.section && laneKey(target.key) !== from ? 'Move here' : null
@@ -147,7 +165,8 @@ export function ProjectBoard({ id, name, lead, said, actions, onOpen }: {
     if (from.startsWith('lane:')) return
     const to = String(over.id)
     const [a, b] = [laneOf(from), laneOf(to)]
-    if (a < 0 || b < 0 || a === b) return
+    // A note comes from the island, in no column yet; never into "Done", which is for ticked tasks.
+    if (b < 0 || a === b || (a < 0 && !from.startsWith(NOTE)) || (from.startsWith(NOTE) && lanes[b].key === DONE)) return
     const next = order.map((ids) => ids.filter((one) => one !== from))
     const at = next[b].indexOf(to)
     next[b].splice(at < 0 ? next[b].length : at, 0, from)
@@ -174,6 +193,18 @@ export function ProjectBoard({ id, name, lead, said, actions, onOpen }: {
       chime('shift')
       const saved = projects.orderSections(id, arrayMove(ids, at, into))
       return void sayNow(saved, `Moved the section ${title}`, () => void saved.then((was) => projects.orderSections(id, was)))
+    }
+    if (from.startsWith(NOTE)) {
+      setDraft(null)
+      const lane = laneOf(from)
+      const note = noteOf.get(from)
+      if (!note || lane < 0 || lanes[lane].key === DONE || lane === homeOf(from)) return void chime('stay')
+      edge()
+      chime('move')
+      const section = lanes[lane].key === NONE ? null : lanes[lane].key
+      setNoteHeld({ id: note.id, section })
+      const put = projects.putNote(id, note.id, note.type, section)
+      return void sayNow(put, `Put “${note.title || 'Untitled'}” in ${lanes[lane].title}`, () => void put.then((was) => projects.noteBack(id, note.id, was)))
     }
     const next = order.map((ids) => [...ids])
     const lane = laneOf(from)
@@ -224,6 +255,8 @@ export function ProjectBoard({ id, name, lead, said, actions, onOpen }: {
   const here = useHere()
   const latest = useRef({ order, lanes, cursor, folds, byId })
   latest.current = { order, lanes, cursor, folds, byId }
+  const noteRef = useRef(noteOf)
+  noteRef.current = noteOf
   useEffect(() => void root.current?.focus({ preventScroll: true }), [])
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -252,6 +285,8 @@ export function ProjectBoard({ id, name, lead, said, actions, onOpen }: {
         return setCursor({ lane, card: count(lane) ? Math.min(Math.max(at.card, 0), count(lane) - 1) : -1 })
       }
       const task = cursor && cursor.card >= 0 ? byId.get(order[cursor.lane]?.[cursor.card] ?? '') : undefined
+      const note = cursor && cursor.card >= 0 ? noteRef.current.get(order[cursor.lane]?.[cursor.card] ?? '') : undefined
+      if (key === 'Enter' && note) return void (take(), openNote(note.type, note.id, onOpen))
       if (key === 'Enter' && task) return void (take(), pick(task.id))
       if (key === ' ' && task) return void (take(), tick(task))
       if (key === 'Escape' && cursor) return void (take(), chime('fold'), setCursor(null))
@@ -283,6 +318,7 @@ export function ProjectBoard({ id, name, lead, said, actions, onOpen }: {
     sayNow(put, section ? `Moved to ${lanes[at].title}` : 'Moved out of its section', () => void put.then((was) => projects.unputSection(was)))
   }
   const count = open.length
+  const folderName = useFolders().find((one) => one.id === folder)?.name
   return (
     <>
       <Page title="project" lead={lead} count={count} unit={['open', 'open']} actions={actions} aside={!!opened} fit>
@@ -293,6 +329,16 @@ export function ProjectBoard({ id, name, lead, said, actions, onOpen }: {
             autoScroll={{ threshold: { x: 0.08, y: 0.12 }, acceleration: 6 }}
             onDragStart={({ active, activatorEvent }) => (chime('lift'), ticks.start(String(active.id)), setLifted(liftOf(String(active.id), activatorEvent)))}
             onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => (setDraft(null), setLifted(null), chime('stay'))}>
+            {/* Its folder's notes not yet on the board, quiet over it: carried onto a column, each sits there as itself. */}
+            {loose.length > 0 && (
+              <div data-board-notes="" className="list-edge mb-3 shrink-0">
+                <Island compact title={`Notes in ${folderName ?? 'its folder'}`} actions={<span className="text-meta text-muted-foreground">Drag one onto a column</span>}>
+                  <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto p-1.5">
+                    {loose.map((one) => <LooseNote key={one.id} note={one} onOpen={() => openNote(one.type, one.id, onOpen)} />)}
+                  </div>
+                </Island>
+              </div>
+            )}
             <SortableContext items={lanes.map((lane) => laneKey(lane.key))} strategy={horizontalListSortingStrategy}>
               <div ref={strip} data-board-strip="" data-fade-left={ends.left || undefined} data-fade-right={ends.right || undefined} style={fade}
                 className="list-edge flex min-h-0 flex-1 items-start gap-3 overflow-x-auto pt-1 pb-4">
@@ -303,6 +349,20 @@ export function ProjectBoard({ id, name, lead, said, actions, onOpen }: {
                     extra={[{ label: 'Add a task', run: () => (chime('tap'), setAdding(lane.key)) }]}>
                     <SortableContext items={order[at]} strategy={verticalListSortingStrategy}>
                       {order[at].map((one, n) => {
+                        const note = noteOf.get(one)
+                        if (note) return (
+                          <NoteCard key={one} note={note} lane={at} home={homeOf(one)} here={!!cursor && cursor.lane === at && cursor.card === n}
+                            onOpen={() => (setCursor({ lane: at, card: n }), openNote(note.type, note.id, onOpen))}
+                            menu={() => [
+                              { label: 'Open', keys: '↵', run: () => openNote(note.type, note.id, onOpen) },
+                              'separator',
+                              { label: 'Take off the board', hint: 'It stays in its folder', run: () => {
+                                chime('off')
+                                const gone = projects.putNote(id, note.id, note.type, null).then((was) => (void projects.noteBack(id, note.id, null), was))
+                                sayNow(gone, `Took “${note.title || 'Untitled'}” off the board`, () => void gone.then((was) => projects.noteBack(id, note.id, was)))
+                              } }
+                            ]} />
+                        )
                         const task = byId.get(one)
                         return task ? (
                           <TaskCard key={one} task={task} lane={at} home={homeOf(one)} here={!!cursor && cursor.lane === at && cursor.card === n}
@@ -402,5 +462,40 @@ function AddTask({ onAdd, onClose }: { onAdd: (text: string) => void; onClose: (
         onBlur={() => !text.trim() && onClose()}
         className="min-w-0 flex-1 bg-transparent text-control outline-none placeholder:text-muted-foreground" />
     </div>
+  )
+}
+
+/** A note of the project's folder on its board: drawn as the note, not a task (its mark, its name, when it changed). */
+function NoteCard({ note, lane, home, here, onOpen, menu }: { note: FolderItem; lane: number; home: number; here: boolean; onOpen: () => void; menu: () => RowItem[] }): React.JSX.Element {
+  const id = NOTE + note.id
+  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id, animateLayoutChanges: () => false, transition: still() ? null : { duration: 220, easing: EASING } })
+  const moves = isDragging && (home !== lane || Math.abs(transform?.y ?? 0) > 1)
+  return (
+    <RowMenu items={menu}>
+      <div ref={setNodeRef} data-sortable-id={id} data-board-card="" data-note-card={note.id} data-board-cursor={here || undefined} {...attributes} {...listeners} tabIndex={-1} role={undefined}
+        onClick={onOpen}
+        style={{ transform: transform ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)` : undefined, transition }}
+        className={`group/card relative flex shrink-0 cursor-pointer touch-none items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-control transition-[box-shadow,scale,background-color] duration-150 ease-(--mf-ease) active:scale-[0.97] ${
+          isDragging ? '[&>*:not([data-own-room],[data-drop-room],[data-drop-line])]:invisible' : CARD_REST} ${here ? 'ring-2! ring-ring/70!' : ''}`}>
+        <FileText aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span data-title className="line-clamp-2 text-foreground">{note.title || 'Untitled'}</span>
+          <span className="text-xs text-muted-foreground">{note.type === 'article' ? 'Page' : 'Note'} · {whenInLine(note.at)}</span>
+        </span>
+        {isDragging && <RoomIn moves={moves} how={id} />}
+      </div>
+    </RowMenu>
+  )
+}
+
+/** A note waiting in the island over the board: a press opens it, a drag carries it onto a column. */
+function LooseNote({ note, onOpen }: { note: FolderItem; onOpen: () => void }): React.JSX.Element {
+  const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: NOTE + note.id })
+  return (
+    <button ref={setNodeRef} type="button" data-loose-note={note.id} data-sortable-id={NOTE + note.id} {...attributes} {...listeners} onClick={onOpen}
+      className={`flex max-w-56 cursor-pointer touch-none items-center gap-1.5 rounded-[6px] px-2 py-1 text-control transition-[background-color,scale] duration-150 active:scale-[0.97] ${isDragging ? 'opacity-40' : CARD_REST}`}>
+      <FileText aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <span className="truncate">{note.title || 'Untitled'}</span>
+    </button>
   )
 }

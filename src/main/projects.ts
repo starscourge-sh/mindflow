@@ -29,6 +29,14 @@ export function projectColumns(): void {
     }
   }
   db.exec('create index if not exists tasks_by_project on tasks(project_id)')
+  // A project's working folder (a Writing folder whose notes its page shows), and the notes of it put on its board, each
+  // in a column (a section; null: "No section"). The note itself is never changed: it stays in its folder.
+  try {
+    db.exec('alter table note_groups add column linked_folder text')
+  } catch {
+    // Already there.
+  }
+  db.exec('create table if not exists project_board_notes (project text not null, item text not null, type text not null, section text, position real not null default 0, primary key (project, item))')
   // Each task the one-time move took out of a folder: where it was, and the project it went to (made: 1 when the move made it).
   db.exec('create table if not exists project_move (task text not null, folder text, project text not null, made integer not null default 0)')
   // A project the old folder move took for a folder (folders.ts, before 23 Nov) is a project again: tasks only ever live
@@ -66,7 +74,7 @@ function liftDeepProjects(): number {
 
 export function listProjects(): Project[] {
   const db = database()
-  const rows = db.prepare(`select g.id, g.name, g.icon, g.color, g.parent_id as parent, g.starred, g.archived_at is not null as archived, g.folded,
+  const rows = db.prepare(`select g.id, g.name, g.icon, g.color, g.parent_id as parent, g.starred, g.archived_at is not null as archived, g.folded, g.linked_folder as folder,
       coalesce(o.position, 1e12) as at, g.created_at as made from note_groups g left join note_order o on o.list = '${LIST}' and o.id = 'g:' || g.id
       where g.list = '${LIST}' order by at, made`).all() as (Omit<Project, 'open'> & { at: number; made: string })[]
   const open = new Map((db.prepare("select project_id as id, count(*) as n from tasks where project_id is not null and status = 'open' and held_at is null group by 1").all() as { id: string; n: number }[]).map((one) => [one.id, one.n]))
@@ -223,12 +231,14 @@ export function registerProjects(): void {
   handle('projects:make', (name: string, parent: string | null = null) => makeProject(name, parent))
   handle('projects:file', (ids: string[], project: string | null) => fileTasks(ids, project))
   handle('projects:unfile', (was: Was[]) => unfileTasks(was))
-  handle('projects:set', (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; folded?: boolean }) => {
+  handle('projects:set', (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; folded?: boolean; folder?: string | null }) => {
     const fields = Object.entries({
       name: patch.name?.trim() || undefined, icon: patch.icon, color: patch.color,
       starred: patch.starred === undefined ? undefined : patch.starred ? 1 : 0,
       folded: patch.folded === undefined ? undefined : patch.folded ? 1 : 0,
-      archived_at: patch.archived === undefined ? undefined : patch.archived ? now() : null
+      archived_at: patch.archived === undefined ? undefined : patch.archived ? now() : null,
+      // Its working folder: only ever linked, never moved; archiving the project leaves the folder and its notes as they are.
+      linked_folder: patch.folder
     }).filter(([, value]) => value !== undefined)
     if (!fields.length) return false
     db.prepare(`update note_groups set ${fields.map(([key]) => `${key} = ?`).join(', ')} where id = ? and list in ('${LIST}', '${GROUPS}', '${SECTIONS}')`).run(...fields.map(([, value]) => value as string | number | null), id)
@@ -399,6 +409,23 @@ export function registerProjects(): void {
   handle('projects:section-put', (ids: string[], section: string | null, order: string[] = []) => placeInSection(ids, section, order))
   handle('projects:section-unput', (was: SectionWas[]) => {
     atomically(() => { for (const one of was) db.prepare('update tasks set task_section = ?, sort_order = ? where id = ?').run(one.section, one.sortOrder, one.id) })
+    changed()
+    return true
+  })
+  // A project's board, its folder's notes on it: each note's column (a section, null for "No section").
+  handle('projects:board-notes', (project: string) => db.prepare('select item as id, type, section from project_board_notes where project = ? order by position').all(project))
+  // A note put on the board, or moved to another column; gives back where it was (null: not on the board), for Undo.
+  handle('projects:board-note-put', (project: string, item: string, type: string, section: string | null) => {
+    const was = db.prepare('select item as id, type, section, position from project_board_notes where project = ? and item = ?').get(project, item) ?? null
+    const end = (db.prepare('select max(position) as at from project_board_notes where project = ?').get(project) as { at: number | null }).at ?? 0
+    db.prepare('insert or replace into project_board_notes (project, item, type, section, position) values (?, ?, ?, ?, ?)').run(project, item, type, section, (was as { position?: number } | null)?.position ?? end + 1)
+    changed()
+    return was
+  })
+  // Taken off the board ("Take off the board"), or put back as it was by Undo (was: null takes it off).
+  handle('projects:board-note-back', (project: string, item: string, was: { type: string; section: string | null; position: number } | null) => {
+    if (was) db.prepare('insert or replace into project_board_notes (project, item, type, section, position) values (?, ?, ?, ?, ?)').run(project, item, was.type, was.section, was.position)
+    else db.prepare('delete from project_board_notes where project = ? and item = ?').run(project, item)
     changed()
     return true
   })

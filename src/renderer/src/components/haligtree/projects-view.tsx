@@ -4,12 +4,17 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { EASING } from '@/lib/motion'
 import { chime } from '@/lib/sound'
-import { addSection, newProjectHere, projects, renameSection, ungroupTasks, useProjects, type Project, type TaskSection } from '@/lib/projects'
-import { sectionMenu, useProjectLook, useSectionNaming } from '@/lib/sections'
+import { addSection, linkFolder, newProjectHere, projects, renameSection, ungroupTasks, useProjects, type Project, type TaskSection } from '@/lib/projects'
+import { openNote, sectionMenu, useFolderNotes, useProjectLook, useSectionNaming } from '@/lib/sections'
 import { haligtree, useLive, type Task } from '@/lib/haligtree'
 import { IconChoice } from './kept-groups'
 import { NameInPlace } from './name-in-place'
-import { RowMenu, openFromGrip } from './row-menu'
+import { RowMenu, openFromGrip, type RowItem } from './row-menu'
+import { pathSaid, useFolders } from '@/lib/folders'
+import { OnceHint } from './page-hint'
+import { GroupIcon } from './kept-groups'
+import { FileText } from '@/components/ui/icons'
+import { whenInLine } from '@/lib/haligtree'
 import { DROP_LIT } from './sortable'
 import { TabChips } from './tab-chips'
 import { ProjectBoard } from './project-board'
@@ -71,12 +76,13 @@ export function ProjectView({ id, focus, onOpen }: { id: string; focus?: string;
   // List or Board, as Todoist offers both for every project: small, at the line's right, kept for each project.
   const looks = <TabChips name={`project-look-${id}`} data="project-look" tabs={[{ value: 'list', label: 'List' }, { value: 'board', label: 'Board' }]} value={look} onChange={setLook} />
   const lead = <TasksTabs mode="projects" onOpen={onOpen} />
-  if (look === 'board' && !focus) return <ProjectBoard key={id} id={id} name={project.name} lead={lead} said={<ProjectHead id={id} onOpen={onOpen} />} actions={looks} onOpen={onOpen} />
+  if (look === 'board' && !focus) return <ProjectBoard key={id} id={id} name={project.name} folder={project.folder} lead={lead} said={<ProjectHead id={id} board onOpen={onOpen} />} actions={looks} onOpen={onOpen} />
   return <TasksView key={id} mode="alltasks" project={id} keep={keep} focus={focus} onOpen={onOpen} lead={lead} said={<ProjectHead id={id} onOpen={onOpen} />} more={looks} />
 }
 
-function ProjectHead({ id, onOpen }: { id: string; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
+function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the board, which shows the folder's notes itself, to carry onto its columns. */ board?: boolean; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
   const all = useProjects()
+  const allFolders = useFolders()
   const project = all.find((one) => one.id === id)
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const [naming, setNaming] = useState(false)
@@ -106,7 +112,13 @@ function ProjectHead({ id, onOpen }: { id: string; onOpen: (type: string, id: st
     chime('tap')
     sayNow(projects.set(id, { icon }), `Changed ${project.name}’s icon`, () => void projects.set(id, { icon: project.icon }))
   }
-  const menu = (): ReturnType<typeof projectMenu> => projectMenu(project, all, { onOpen: () => undefined, onRename: () => setNaming(true), onIcon: () => setPicking(true) })
+  const folder = allFolders.find((one) => one.id === project.folder)
+  // Its working folder, picked from Writing's folders (one per project), or let go; the folder itself is never touched.
+  const folderItems = (): RowItem[] => [
+    { label: folder ? 'Link another folder…' : 'Link a folder…', items: allFolders.filter((one) => !one.archived && one.id !== folder?.id).map((one): RowItem => ({ label: pathSaid(allFolders, one.id), run: () => linkFolder(project, one) })) },
+    !!folder && { label: `Unlink ${folder.name}`, hint: 'Its notes stay in the folder', run: () => linkFolder(project, null) }
+  ]
+  const menu = (): RowItem[] => [...projectMenu(project, all, { onOpen: () => undefined, onRename: () => setNaming(true), onIcon: () => setPicking(true) }), 'separator', ...folderItems()]
   // What it holds, said as Things says it under a project's name: open now, and done since Monday.
   const monday = new Date()
   monday.setHours(0, 0, 0, 0)
@@ -172,9 +184,28 @@ function ProjectHead({ id, onOpen }: { id: string; onOpen: (type: string, id: st
           </>
         )}
         <span data-project-counts="">{counts}</span>
+        {/* Its working folder: a way to it, or the one way to link one, on the same quiet line. */}
+        <span aria-hidden>·</span>
+        {folder ? (
+          <span data-project-folder={folder.id} className="flex items-center gap-1">
+            Folder:
+            <button type="button" onClick={() => (chime('page'), onOpen('folder', `article:${folder.id}`))}
+              className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">
+              <GroupIcon icon={folder.icon} color={folder.color} className="size-3" />{folder.name}
+            </button>
+          </span>
+        ) : (
+          <RowMenu items={folderItems}>
+            <button type="button" data-project-link-folder="" onClick={openFromGrip} className="-mx-1 cursor-pointer rounded px-1 hover:bg-accent hover:text-foreground">Link a folder…</button>
+          </RowMenu>
+        )}
       </p>
       {/* The projects inside it, rows of their own kind, before its own tasks. */}
       <SubProjects id={id} onOpen={(one) => onOpen('project', one)} />
+      {/* Its folder's notes beside its tasks; on the board they are carried onto its columns from there instead. */}
+      {folder && !board && <FolderNotes folder={folder} onOpen={onOpen} />}
+      {/* The first project: how it differs from a folder, once, where it was made. */}
+      <div className="mt-3 empty:hidden"><OnceHint name="projects-folders" when /></div>
     </div>
   )
 }
@@ -291,5 +322,33 @@ export function SectionHeading({ section, all, count }: { section: TaskSection |
         )}
       </h2>
     </RowMenu>
+  )
+}
+
+/** Its working folder's notes, quiet in an island under the head: each its name and when it was last changed. */
+function FolderNotes({ folder, onOpen }: { folder: { id: string; name: string }; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
+  const notes = useFolderNotes(folder.id)
+  const [all, setAll] = useState(false)
+  if (!notes.length) return null
+  const shown = all ? notes : notes.slice(0, 6)
+  return (
+    <div data-folder-notes={folder.id} className="-mx-[calc(var(--list-ink)-var(--list-edge))] mt-5">
+      <Island title={`Notes in ${folder.name}`}>
+        {shown.map((one) => (
+          <button key={one.id} type="button" data-folder-note={one.id} onClick={() => openNote(one.type, one.id, onOpen)}
+            className="flex w-full cursor-pointer items-center gap-2.5 py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)] text-left transition-colors duration-80 hover:bg-accent/60">
+            <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate text-control text-foreground">{one.title || 'Untitled'}</span>
+            <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{whenInLine(one.at)}</span>
+          </button>
+        ))}
+        {notes.length > shown.length && (
+          <button type="button" data-folder-notes-all="" onClick={() => (chime('slide'), setAll(true))}
+            className="flex w-full cursor-pointer items-center py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)] text-left text-control text-muted-foreground hover:bg-accent/60 hover:text-foreground">
+            Show all {num(notes.length)}
+          </button>
+        )}
+      </Island>
+    </div>
   )
 }
