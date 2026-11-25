@@ -12,6 +12,7 @@ import { chime, step } from '@/lib/sound'
 import { useLive, haligtree, type Task } from '@/lib/haligtree'
 import { BUCKETS, PRIORITY_TINT, bucket, levelSaid, planKey } from '@/lib/tasks'
 import { hoursSaid } from '@/lib/day-plan'
+import { useFocusRefWhenShown } from '@/lib/reads-in'
 import { PRIORITY_NAMES, TAG_HERE, bucketOf, readTask, readySaid, type ReadTask, type Span } from '../../../../main/task-words'
 import { Rolling, Tip, toast, quietly } from './ui'
 import type { BlockColor } from '@/extensions/block-color'
@@ -236,6 +237,8 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
   }
   const mirror = useRef<HTMLDivElement>(null)
   const own = useRef<HTMLInputElement | null>(null)
+  // Asked for the focus on a page still unseen: taken once it is on show (lib/reads-in.tsx).
+  useFocusRefWhenShown(own, !!autoFocus)
   const follow = (event: React.SyntheticEvent<HTMLInputElement>): void => void (mirror.current && (mirror.current.scrollLeft = event.currentTarget.scrollLeft))
   // The tag being typed, and the tags in use that start with it, then hold it.
   const [caret, setCaret] = useState<number | null>(null)

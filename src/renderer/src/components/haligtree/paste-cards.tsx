@@ -1,5 +1,6 @@
 import { deckTitle } from './decks'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useFocusRefWhenShown } from '@/lib/reads-in'
 import { chime } from '@/lib/sound'
 import { num, plural } from '../../../../main/dates'
 import { Chips } from './display'
@@ -19,6 +20,9 @@ const tagOf = (words: string): string =>
  * box reads in too. Adding them is one step with one Undo.
  */
 export function PasteCards({ onClose, deck: aimed, onShow }: { onClose: () => void; /** The deck the cards go in, filled in. */ deck?: string; /** Show just the cards made, from the toast's "Show them". */ onShow?: (ids: string[]) => void }): React.JSX.Element {
+  // Opened from ⌘K (“Add many cards at once”), Review is still unseen as this is drawn: the box takes the focus once it is on show.
+  const box = useRef<HTMLTextAreaElement>(null)
+  useFocusRefWhenShown(box)
   const [text, setText] = useState('')
   const [chosen, setChosen] = useState<Separator | null>(null)
   const [deck, setDeck] = useState(aimed ?? '')
@@ -56,7 +60,7 @@ export function PasteCards({ onClose, deck: aimed, onShow }: { onClose: () => vo
       line="Paste a list or a spreadsheet, one card a line, front then back, or drop a .txt, .csv or .tsv on it."
       foot={<CardFormFoot mark="paste-add" deck={deck} onDeck={setDeck} tags={tags} onTags={setTags} both={both} onBoth={setBoth} status={said || undefined}
         onCancel={onClose} go={count ? `Add ${plural(count, 'card')}` : 'Add the cards'} ready={!!cards.length} onGo={add} />}>
-      <textarea data-paste-text autoFocus value={text} onChange={(event) => setText(event.target.value)} rows={5}
+      <textarea ref={box} data-paste-text autoFocus value={text} onChange={(event) => setText(event.target.value)} rows={5}
         placeholder={'What does GPT stand for? | Generative Pre-trained Transformer\nhola | hello'}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {

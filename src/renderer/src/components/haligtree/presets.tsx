@@ -5,6 +5,7 @@ import { LinkPopover } from "@/components/tiptap-ui/link-popover"
 import { ToolbarGroup, ToolbarSeparator } from "@/components/tiptap-ui-primitive/toolbar"
 import { HaligtreeEditor, type HaligtreeEditorProps } from "@/components/haligtree/haligtree-editor"
 import { vimPluginKey } from "@/extensions/vim-mode"
+import { useFocusWhenShown } from "@/lib/reads-in"
 
 /**
  * The editor, dressed for a few common jobs.
@@ -156,6 +157,9 @@ export function PlainField({ value, placeholder, label, line = false, className 
     // Still being written in (a thought put back to reword): the caret at the end of the words laid in, the focus left as it is.
     if (one.isFocused) one.commands.setTextSelection(one.state.doc.content.size - 1)
   }, [value, line])
+  // Asked to take the focus on a page still unseen (a new note's or question's title, a card's question from ⌘K): it
+  // takes it once the page is on show (lib/reads-in.tsx).
+  useFocusWhenShown(() => void editor.current?.commands.focus("end"), () => !!editor.current?.isFocused, autoFocus)
   useImperativeHandle(handle, () => ({
     focus: () => void editor.current?.commands.focus(),
     blur: () => void editor.current?.commands.blur(),

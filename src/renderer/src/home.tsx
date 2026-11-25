@@ -2398,8 +2398,7 @@ export function Home(): React.JSX.Element {
                 !stays && { label: showWords(section, on).label, run: () => void showIt(section, !on) },
                 // The pages switched off from the sidebar, each named with what choosing it does: put it back there.
                 hidden.length > 0 && { label: 'Hidden pages', items: hidden.map((one) => ({ label: `Show ${quoted(one.label, 80)} in the sidebar`, icon: <PlaceIcon place={one} />, run: () => void showIt(one, true) })) },
-                // Once the menu has shut and handed the focus back, or the panel would take that as a click away.
-                { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => void setTimeout(() => setCustomizing(true), 120) }
+                { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => setCustomizing(true) }
               ]
             }
             // The open note, under the folder it lives in, for as long as it is the one in front: not a file tree, only this one row.
@@ -3004,6 +3003,9 @@ export function Home(): React.JSX.Element {
         onOpenAutoFocus={(event) => (event.preventDefault(), (event.currentTarget as HTMLElement).focus())}
         // Its own row toggles it: a click there is not a click away.
         onInteractOutside={(event) => (event.target as Element | null)?.closest?.('[data-customize]') && event.preventDefault()}
+        // Only a press away or Esc closes it, never the focus moving: the sidebar's right-click menu that opened it hands
+        // the focus back to its row as it shuts, and that closed the panel the moment it opened (it waited 120ms for it).
+        onFocusOutside={(event) => event.preventDefault()}
         // The panel holds still with its heading; its long list scrolls inside, fading at whichever edge has more (the
         // lists' one fade, .mf-more): on the panel itself, the panel's own opening animation took the fade's place.
         // Built as Display's Sort and View popover is: a small heading over each group, its rows in an island (ShowList's islands).

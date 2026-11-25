@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 
 /**
  * A page drawn once, when every read on it is in. A page made of parts that
@@ -87,6 +87,29 @@ export function useReadsIn(reading = false, apart = false, { label = '', pages =
   const provide = (children: ReactNode): ReactNode => <Holding.Provider value={hold}><Seen.Provider value={seen && outer}>{children}</Seen.Provider></Holding.Provider>
   // `counted`: its parts have had their first say, so a page still unseen now is one that is truly reading.
   return { provide, style: seen ? undefined : { visibility: 'hidden' }, counted }
+}
+
+/**
+ * A field that asks for the focus as it is drawn (autoFocus) gets it, even on a page still unseen then: an unseen page
+ * takes no focus, so the field's ask came to nothing and it showed with no caret (⌘K's "New deck" opening Decks). Once
+ * its page is on show, the field takes the focus if nothing else has it. `focus` focuses it (an editor's own way, or the
+ * element's); `on`: whether it asks at all (autoFocus={on}).
+ */
+export function useFocusWhenShown(focus: () => void, has: () => boolean, on = true): void {
+  const seen = useSeen()
+  const latest = useRef({ focus, has })
+  latest.current = { focus, has }
+  useEffect(() => {
+    if (!seen || !on || latest.current.has()) return
+    // Never taken from another field, only from nothing (the page, or the body as ⌘K closed).
+    const now = document.activeElement
+    if (now && now !== document.body && now.matches('input, textarea, select, [contenteditable="true"]')) return
+    latest.current.focus()
+  }, [seen, on])
+}
+/** The same for an element held in a ref: focused as `el.focus()` does. */
+export function useFocusRefWhenShown(ref: RefObject<HTMLElement | null>, on = true): void {
+  useFocusWhenShown(() => ref.current?.focus(), () => !!ref.current && (document.activeElement === ref.current || ref.current.contains(document.activeElement)), on)
 }
 
 /** A part of a page still waiting on a read: the page it is on waits with it. */
