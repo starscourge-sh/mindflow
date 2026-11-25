@@ -293,6 +293,32 @@ export async function moveFolders(copy: (to: string) => Promise<void> = (to) => 
   return { moved: true, folders, things, backup }
 }
 
+/**
+ * Once a book, after the move: the groups it lifted out of a folder, or whose notes it filed, come apart if they now
+ * hold fewer than two notes. Never run again for that move (the setting `groupsTidied` keeps the move's time), and
+ * never on a group the move left alone.
+ */
+export function tidyMovedGroups(): string[] {
+  const db = database()
+  const move = setting<{ at?: string } | null>('folderMove', null)?.at
+  if (!move || setting<string | null>('groupsTidied', null) === move) return []
+  const touched = new Set<string>()
+  for (const row of db.prepare("select thing, what, was from folder_move where what in ('group', 'note')").all() as { thing: string; what: string; was: string }[]) {
+    if (row.what === 'group') touched.add(row.thing.slice(2))
+    else {
+      try {
+        const group = (JSON.parse(row.was) as { group?: string | null }).group
+        if (group) touched.add(group)
+      } catch {
+        // An unreadable record: that group is left as it is.
+      }
+    }
+  }
+  const gone = dissolveSmallGroups([...touched])
+  db.prepare("insert or replace into settings (key, value) values ('groupsTidied', ?)").run(JSON.stringify(move))
+  return gone
+}
+
 /** The move undone, everything back as it was before, from folder_move. */
 export function unmoveFolders(): boolean {
   const db = database()
@@ -470,10 +496,11 @@ export function registerFolders(): void {
   // A move that could not be made says why, there, each start until it is made.
   let failed: string | null = null
   // Asked by the first window as it opens: answered once the move (its backup copy first) has run.
-  // Then, each time a book opens, Writing's and Gems' groups holding fewer than two notes come apart (groups.ts): the
-  // move lifted groups out of their folders, and three that held nothing stood as empty boxes in Writing (25 Nov).
+  // Then, once a book, the groups the move lifted out of their folders or took notes from come apart if they hold
+  // fewer than two notes (groups.ts): three that held nothing stood as empty boxes in Writing (25 Nov). Any other
+  // group keeps its name and colour; after this, only a group the person's own move empties comes apart.
   const moving = moveFolders().then((done) => void (!done.moved && done.why !== 'nothing to move' && (failed = done.why)), (error) => void (failed = `The folders could not be moved: ${(error as Error)?.message}`))
-    .then(() => void dissolveSmallGroups())
+    .then(() => void tidyMovedGroups())
   handle('folders:moved', async () => {
     await moving
     if (failed) return { failed }

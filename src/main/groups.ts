@@ -43,8 +43,8 @@ export function dropEmptyGroups(ids: string[]): void {
 
 /**
  * Writing's and Gems' groups (panels of notes, not folders) that hold fewer than two notes come apart: a lone note
- * stays loose where it was, and an empty group goes. `ids`: only these (what a move or the Bin just touched); none:
- * every one, as each book opens (25 Nov: three empty boxes stood in Writing after the folders' move). Each is kept in
+ * stays loose where it was, and an empty group goes. `ids`: only these (what a move or the Bin just touched, or, once
+ * a book, what the folders' move touched: folders.ts `tidyMovedGroups`); none: every one. Each is kept in
  * group_gone with its notes, so the Undo that brings a note back (`reviveGroups`) brings its group back too. Gives
  * back the ids that went.
  */
