@@ -844,7 +844,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const [draft, setDraft] = useState('')
   const kept = useKept()
   const [typed, setTyped] = useState('')
-  const { ticking: leaving, tickOff: complete } = useTickOff(280)
+  const { ticking: leaving, tickOff } = useTickOff(280)
   // The row a thought is being written under, without opening the task.
   const [glossing, setGlossing] = useState<string | null>(null)
   /** Rows whose steps are unfolded under them, hung off a tree line. */
@@ -1216,6 +1216,17 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  // Ticking the task open beside the list opens the next one, as the stepper's ↓ would: the done one never stays open
+  // in front of you (the user, 25 Nov). The last one left closes it.
+  const complete = (task: Task): void => {
+    if (task.id === open?.id && task.status === 'open') {
+      const at = shown.findIndex((one) => one.id === task.id)
+      const next = shown.slice(at + 1).find((one) => one.status === 'open') ?? shown.slice(0, Math.max(0, at)).reverse().find((one) => one.status === 'open')
+      if (next) (setCursor(shown.indexOf(next)), pick(next.id))
+      else setOpen(null)
+    }
+    tickOff(task)
+  }
   // The circle fills first, then the row goes: the click is answered before
   // the list changes under you.
   // One tap, no asking: the sound and the line through it at once, then it goes (useTickOff).
