@@ -700,7 +700,7 @@ function PropEditor({ prop, tags, onSave, onRename, onType, onSuper }: {
         )}
         {/* A new kind of value brings its own control: the island's height glides to it. */}
         <Grows>
-          <PanelRow label="Value" className={prop.type === 'long' || prop.type === 'choice' ? 'items-start [&>:first-child]:pt-1' : undefined}>{control}</PanelRow>
+          <PanelRow label="Value">{control}</PanelRow>
         </Grows>
         {prop.field?.does && <p className="px-2 py-1.5 text-meta leading-relaxed text-(--mf-muted-strong)">{prop.field.does}</p>}
       </Island>

@@ -25,7 +25,7 @@ import { dayjs, dayKey, num } from '../../../../main/dates'
 import { DatePicker } from './date-picker'
 import { TimeField } from './time-field'
 import { RowMenu, copyLink, copyLinkItem, type RowItem } from './row-menu'
-import { Island, Kbd, PANEL_FIELD, PANEL_ROW, PanelRow, Prop, PropInput, Props, Tip, refuse, toast } from './ui'
+import { Island, Kbd, PANEL_FIELD, PANEL_LABEL, PANEL_ROW, PanelRow, Prop, PropInput, Props, Tip, refuse, toast } from './ui'
 import { cn } from '@/lib/cn'
 import { NAME_FIELD, oneLine, submitOnEnter } from './task-input'
 import { quoted } from '../../../../main/clip'
@@ -706,13 +706,13 @@ export function NewEvent({ ask, held, onMade, words, picked, onName, onPlace, on
   return (
     <form data-new-event data-event-open={one?.key} className="flex flex-col px-3 pt-2.5 pb-3" onSubmit={(event) => (event.preventDefault(), void save())}>
       <div className="flex w-full flex-col gap-2.5">
-        <div className="flex min-h-10 items-center gap-2 rounded-lg border pr-1 pl-3 text-body focus-within:border-foreground/25">
+        <div className="flex min-h-10 items-start gap-2 rounded-lg border py-0.5 pr-1 pl-3 text-body focus-within:border-foreground/25">
           {/* The whole name in sight, on a second line where it is long (one line cut "Return the briefcase to Ma"); ↵ adds it, never a new line. */}
           <textarea ref={field} data-new-event-words rows={1} value={text} readOnly={one?.readOnly} onChange={(event) => setText(oneLine(event.target.value))} onKeyDown={submitOnEnter} aria-label={one ? 'The event’s name' : `A new event for ${dayjs(ask.day).format('dddd D MMMM')}`}
             placeholder="Lunch with Sam fri 1pm" className={`${NAME_FIELD} text-foreground`} />
-          {/* A new one's ↵ is the popover's one filled button; on one that exists it is a quiet key (keeping a name is not
-              the main thing there), and one of your Mac's, read only, has nothing to keep. */}
-          {!one?.readOnly && <Button type="submit" size="sm" variant={one ? 'ghost' : undefined} data-new-event-add aria-label={one ? 'Keep' : 'Add'}><span className="hidden @[40rem]/page:inline">{one ? 'Keep' : 'Add'}</span> <Kbd>↵</Kbd></Button>}
+          {/* ↵ is a quiet key at the top right, level with the first line however many lines the name takes (a filled blue
+              button inside the field looked bolted on, the user, 25 Nov); one of your Mac's, read only, has nothing to keep. */}
+          {!one?.readOnly && <Button type="submit" size="sm" variant="ghost" className="mt-1.5 shrink-0 text-muted-foreground hover:text-foreground" data-new-event-add aria-label={one ? 'Keep' : 'Add'}><span className="hidden @[40rem]/page:inline">{one ? 'Keep' : 'Add'}</span> <Kbd>↵</Kbd></Button>}
         </div>
         {/* What it will be, plain to read, before it is made. The repeat goes on after a comma, so only its first letter
             turns small: a day's name keeps its capital ("weekly on Sunday", never "weekly on sunday"). */}
@@ -813,7 +813,7 @@ export function QuietRow({ name, said, open, onOpen, row, children }: {
       <button type="button" aria-expanded={open} onClick={() => (setKeyed(byKeys()), chime(open ? 'fold' : 'open'), onOpen(!open))}
         // A press answers at once: the field gives a little, as every row of a list here does (DESIGN.md, Alive Not Ingratiating).
         className={`group/head ${PANEL_ROW} w-full text-left text-control outline-none`}>
-        <span className="text-muted-foreground">{name}</span>
+        <span className={PANEL_LABEL}>{name}</span>
         <span className={`${PANEL_FIELD} py-1 text-foreground transition-[background-color,border-color,scale] duration-150 ease-(--mf-ease) group-hover/head:bg-accent/50 group-focus-visible/head:border-ring group-active/head:scale-[0.98] group-aria-expanded/head:border-ring motion-reduce:transition-none`}>
           {/* Wrapped where it is long ("Every week on Monday, Wednesday and Friday"), never cut. */}
           <span data-quiet-said className="min-w-0 flex-1 [overflow-wrap:anywhere]">{said}</span>

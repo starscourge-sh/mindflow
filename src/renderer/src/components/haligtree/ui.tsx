@@ -3404,13 +3404,18 @@ function FoldingIsland({ title, name, filled, actions, className, children }: { 
 export const POP_ISLANDS = '[&_.mf-island]:rounded-sm'
 /** One row of a popover's island: its name in a column of its own on the left, what it is set to on the right. */
 // Kept tight: in a 320px popover a roomier row wrapped its choices to two lines ("10 minutes / before", the user, 23 Nov).
-export const PANEL_ROW = 'grid grid-cols-[4.75rem_1fr] items-center gap-x-2 px-2 py-1'
+// Its name sits at the top, level with the first line of what it names: beside choices that wrap to two lines or a
+// field that grows, a name centred on the whole height floated loose (the Calendar's chips, the user, 25 Nov). A switch
+// is one line high and stays centred on it.
+export const PANEL_ROW = 'grid grid-cols-[4.75rem_1fr] items-start gap-x-2 px-2 py-1 [&>button[role=switch]]:self-center'
+/** A panel row's name: as tall as one line of its fields (28px), its words centred on that line. */
+export const PANEL_LABEL = 'flex min-h-7 items-center text-muted-foreground'
 /** The field on a panel row's right that shows what is chosen and opens the choices (Display's Grouping, the Calendar's Reminder). */
 export const PANEL_FIELD = 'flex min-h-7 w-full min-w-0 items-center justify-between gap-1.5 rounded-md border border-input px-2 text-left'
 export function PanelRow({ label, children, className, ...rest }: { label: ReactNode; children: ReactNode; className?: string } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>): React.JSX.Element {
   return (
     <div className={cn(PANEL_ROW, className)} {...rest}>
-      <div className="text-muted-foreground">{label}</div>
+      <div className={PANEL_LABEL}>{label}</div>
       {children}
     </div>
   )
