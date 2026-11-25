@@ -33,9 +33,9 @@ import { menuOpen } from '@/lib/menu-keys'
 
 /**
  * The reading queue, in the main window: what you mean to read next, in
- * order, Spotify's way. Drag to reorder, × or a swipe sideways to take one
- * off, Start reading to read it through, one after the other. What was read
- * waits under Read, dated.
+ * order, Spotify's way. Drag to reorder, × or ⌫ to take one off, Start
+ * reading to read it through, one after the other. What was read waits
+ * under Read, dated.
  */
 
 /**
@@ -57,27 +57,6 @@ const play = (rows: QueueRow[], at: number): void => {
   readQueue(at)
 }
 
-/** Swiped sideways on a trackpad, far enough: off the queue. A short swipe springs back. */
-function useSwipeOff(onOff: () => void): { x: number; onWheel: (event: React.WheelEvent) => void } {
-  const [x, setX] = useState(0)
-  const pushed = useRef(0)
-  const rest = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(rest.current), [])
-  const onWheel = (event: React.WheelEvent): void => {
-    if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
-    pushed.current = Math.max(-220, Math.min(220, pushed.current - event.deltaX))
-    setX(pushed.current)
-    clearTimeout(rest.current)
-    if (Math.abs(pushed.current) > 140) {
-      pushed.current = 0
-      setX(0)
-      return onOff()
-    }
-    rest.current = setTimeout(() => ((pushed.current = 0), setX(0)), 140)
-  }
-  return { x, onWheel }
-}
-
 /** Picking several in the queue: what is picked, and what a row's click and menu do with it. */
 type Picking = {
   picked: boolean
@@ -92,7 +71,6 @@ type Picking = {
 
 function QueueLine({ row, at, rows, pick }: { row: QueueRow; at: number; rows: QueueRow[]; pick: Picking }): React.JSX.Element {
   const kind = kindOf(row)
-  const swipe = useSwipeOff(() => void dequeue(row))
   const menu: MenuItem[] = pick.menu ?? [
     { label: row.bare ? 'Open the page' : 'Read from here', keys: '↵', run: () => play(rows, at) },
     // A page the reader can read: there too, as every link's own menu offers it.
@@ -113,11 +91,10 @@ function QueueLine({ row, at, rows, pick }: { row: QueueRow; at: number; rows: Q
   ]
   return (
     <RowMenu items={menu}>
-      <div data-row data-id={row.itemId} data-queue-row={row.id} data-swipe-own data-private={row.private ? '' : undefined} onWheel={swipe.onWheel}
+      <div data-row data-id={row.itemId} data-queue-row={row.id} data-private={row.private ? '' : undefined}
         data-picked={pick.picked ? '' : undefined} data-cursor={pick.cursor || undefined}
         onClickCapture={(event) => pick.onPickClick(event) && (event.preventDefault(), event.stopPropagation())}
-        className={`group/q relative flex cursor-grab items-center gap-3 rounded-md px-3 py-2 transition-[background-color,transform,opacity] duration-150 hover:bg-accent/50 data-[cursor]:bg-accent/50 ${PICKED_MARK}`}
-        style={{ transform: swipe.x ? `translateX(${swipe.x}px)` : undefined, opacity: swipe.x ? 1 - Math.min(0.6, Math.abs(swipe.x) / 300) : undefined, transition: swipe.x ? 'none' : undefined }}>
+        className={`group/q relative flex cursor-grab items-center gap-3 rounded-md px-3 py-2 transition-[background-color] duration-150 hover:bg-accent/50 data-[cursor]:bg-accent/50 ${PICKED_MARK}`}>
         {/* Its place in line; pointed at, a grip in its place, since the row drags. */}
         <span className="relative w-5 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
           <span className="transition-opacity duration-150 group-hover/q:opacity-0 group-data-[cursor]/q:opacity-0">{at + 1}</span>
