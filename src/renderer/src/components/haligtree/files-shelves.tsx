@@ -146,14 +146,14 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
       {/* 82% of its column's width but as tall as a 5:4 shelf the column's full width: narrower, never shorter. */}
       <span className="files-pile-box relative block aspect-[41/40] w-full">
         {shelf.id === 'audio' ? (
-          // Recordings as a crate of records: sleeves standing one behind the other, the newest in front, its record
-          // peeking out and sliding further when the crate is pointed at.
+          // Recordings as records in the same frosted tray as the books and images (one family of three, 25 Nov: a
+          // wooden crate beside two glass trays read as a stray box): sleeves standing one behind the other, the newest
+          // in front, its record peeking out and sliding further when the tray is pointed at.
           <>
             {top.map((one, at) => (
               <Vinyl key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
                 style={{ '--crate-y': `${-(top.length - 1 - at) * 7 - 2}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '22%', zIndex: at } as React.CSSProperties} />
             ))}
-            <span className="files-crate-front absolute inset-x-0 bottom-0 z-[5] block h-[40%] overflow-hidden rounded-[6px]" />
           </>
         ) : top.map((one, at) => {
           const fan = FANS[top.length][at]
@@ -164,13 +164,13 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
             </span>
           )
         })}
-        {shelf.id !== 'audio' && <span className="files-pile-front absolute inset-x-0 bottom-0 block h-[40%] overflow-hidden rounded-[8px]">
+        <span className="files-pile-front absolute inset-x-0 bottom-0 z-[5] block h-[40%] overflow-hidden rounded-[8px]">
           {/* The frost: the covers' own colours, blurred and washed out under the pocket's paint. */}
           <span aria-hidden className="files-pile-frost absolute inset-0 flex items-start justify-center gap-1">
             {top.map((one) => <Cover key={one.src} one={one} className="h-full w-[30%]" />)}
           </span>
           {['top-2 left-2', 'top-2 right-2', 'bottom-2 left-2', 'bottom-2 right-2'].map((at) => <span key={at} aria-hidden className={`files-pile-screw absolute ${at}`} />)}
-        </span>}
+        </span>
       </span>
       <span className="flex min-w-0 items-baseline justify-center gap-1.5 px-0.5 text-body">
         <span className="font-medium text-foreground">{shelf.label}</span>{' '}
