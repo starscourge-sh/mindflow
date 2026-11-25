@@ -153,6 +153,10 @@ const api = {
   pictureOfRect: (rect: { x: number; y: number; width: number; height: number }): Promise<Uint8Array | null> =>
     ipcRenderer.invoke('picture-of-rect', rect),
 
+  /** A whole page (`html`, `width` × `height` CSS pixels) drawn in a hidden window, as a PNG: nothing shows on screen. */
+  pictureOfPage: (html: string, width: number, height: number): Promise<Uint8Array | null> =>
+    ipcRenderer.invoke('picture-of-page', html, width, height),
+
   /** A PNG on the system clipboard, ready to paste anywhere. */
   copyPicture: (bytes: Uint8Array): Promise<boolean> => ipcRenderer.invoke('copy-picture', bytes),
 

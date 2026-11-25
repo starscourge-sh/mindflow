@@ -83,8 +83,6 @@ export function cardOf(seed: number): { title: string; hues: [string, string, st
   return { title, hues, shape: { type, index: Math.floor(next() * shapes[type].length) } }
 }
 
-/** The card's corners when its picture is taken. */
-const ROUND = 5
 /** The book's size: as wide and tall as a card, 30 thick, its boards 3 thick and standing 3 proud of the pages. */
 const BOOK: BookSize = { wide: 250, high: 375, thick: 30, board: 3, overhang: 3 }
 const { wide: WIDE_BOOK, thick: THICK } = BOOK
@@ -116,44 +114,50 @@ function stampsOf(facts: Facts): { label: ReactNode; said: string }[] {
 }
 
 
+/** Room round the book in its picture, for its shadow on the table and a corner turned toward you. */
+const ROOM = 40
+/** Its picture is drawn at twice its size, sharp on any screen. */
+const SHARP = 2
+
 /**
- * The card alone as a PNG, its corners see-through: taken square (cream to the
- * very corner, so no window colour is caught there) and then rounded here.
+ * The book as Settings shows it (its case, spine edge, pages, ribbon and light, its shadow under it) as a PNG on a
+ * see-through ground, at twice its size: a copy of it, with the page's own styles, drawn in a hidden window (main
+ * 'picture-of-page'), so nothing flashes on screen and every word on it is whole.
  */
-async function pictureOf(card: HTMLElement): Promise<Uint8Array> {
-  card.scrollIntoView({ block: 'nearest' })
+async function pictureOf(book: HTMLElement): Promise<Uint8Array> {
   await document.fonts.ready
-  card.style.borderRadius = '0'
-  let png: Uint8Array | null
-  try {
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-    const box = card.getBoundingClientRect()
-    png = await window.api.pictureOfRect({ x: box.left, y: box.top, width: box.width, height: box.height })
-  } finally {
-    card.style.borderRadius = ''
-  }
-  if (!png) throw new Error('the window gave back no picture')
-  const taken = await createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }))
-  const canvas = document.createElement('canvas')
-  canvas.width = taken.width
-  canvas.height = taken.height
-  const ink = canvas.getContext('2d')!
-  ink.beginPath()
-  ink.roundRect(0, 0, taken.width, taken.height, ROUND * (taken.width / card.offsetWidth))
-  ink.clip()
-  ink.drawImage(taken, 0, 0)
-  taken.close()
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
-  if (!blob) throw new Error('its corners could not be rounded')
-  return new Uint8Array(await blob.arrayBuffer())
+  // Everything it draws, its 3D faces and its shadow included, measured where it is now.
+  const hold = book.getBoundingClientRect()
+  const all = [book, ...book.querySelectorAll<HTMLElement>('*')].map((one) => one.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0)
+  const left = Math.min(...all.map((box) => box.left))
+  const top = Math.min(...all.map((box) => box.top))
+  const width = Math.max(...all.map((box) => box.right)) - left + ROOM * 2
+  const height = Math.max(...all.map((box) => box.bottom)) - top + ROOM * 2
+  const escape = (text: string): string => text.replace(/[&<>"]/g, (one) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[one]!)
+  const attributes = (element: Element): string => [...element.attributes].map((one) => ` ${one.name}="${escape(one.value)}"`).join('')
+  // The page's own styles, as they are: linked sheets by their address, the rest written out.
+  const styles = [...document.querySelectorAll('link[rel="stylesheet"], style')].map((one) =>
+    one instanceof HTMLLinkElement ? `<link rel="stylesheet" href="${escape(one.href)}">` : `<style>${one.textContent ?? ''}</style>`).join('')
+  const copy = book.cloneNode(true) as HTMLElement
+  copy.style.position = 'absolute'
+  copy.style.margin = '0'
+  copy.style.width = `${hold.width}px`
+  copy.style.left = `${hold.left - left + ROOM}px`
+  copy.style.top = `${hold.top - top + ROOM}px`
+  const html = `<!doctype html><html${attributes(document.documentElement)}><head><meta charset="utf-8"><base href="${escape(document.baseURI)}">${styles}
+<style>html,body{background:transparent!important;margin:0;overflow:hidden}*,*::before,*::after{animation:none!important;transition:none!important}</style></head>
+<body${attributes(document.body)}><div style="position:relative;zoom:${SHARP};width:${width}px;height:${height}px">${copy.outerHTML}</div></body></html>`
+  const png = await window.api.pictureOfPage(html, Math.ceil(width * SHARP), Math.ceil(height * SHARP))
+  if (!png) throw new Error('the hidden window gave back no picture')
+  return png
 }
 
-/** Copy the card, or save it to a file, and say so. */
-async function shareCard(card: HTMLElement | null, save: boolean, name: string, level: () => Promise<void>): Promise<void> {
-  if (!card) return
-  await level()
+/** Copy the book, or save it to a file, and say so. */
+async function shareCard(book: HTMLElement | null, save: boolean, name: string, settle: () => Promise<void>): Promise<void> {
+  if (!book) return
+  await settle()
   try {
-    const png = await pictureOf(card)
+    const png = await pictureOf(book)
     if (save) {
       if (await window.api.savePicture(`${name.replace(/[/\\:\0]/g, ' ').trim().slice(0, 60) || 'Reader'} reader card.png`, png)) (chime('shutter'), toast('Saved as an image'))
       return
@@ -324,6 +328,8 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
   // Its "Kept since" line and stamps come with the page, never "Not begun" a beat before them.
   useReading(facts === null)
   const card = useRef<HTMLDivElement>(null)
+  // The whole book and its shadow: what its picture is taken of.
+  const book = useRef<HTMLDivElement>(null)
   // The card tips toward the pointer as a picture in full screen does (tilt.tsx), a little less far: it is held, not studied.
   const tilt = useTilt(7, 1.02)
   // A real book, as Stripe Press's: at rest it stands turned a little, its spine to you; pointed at, it turns to face
@@ -400,33 +406,24 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
     })
     void animate(spinX, 0, { type: 'spring', velocity: spinX.getVelocity(), stiffness: 90, damping: 15 })
   }
-  // Before its picture is taken it eases round to face you, flat and unlit (no spring, no sheen), then is set exactly
-  // flat; it was snapped there at once, an abrupt jump the moment Copy or Save was pressed. Motion off, it is set at once.
-  const level = async (): Promise<void> => {
-    if (!still()) {
-      const ease = { duration: 0.35, ease: [0.25, 0.1, 0.25, 1] as const }
-      for (const one of [turn, lean, tilt.x, tilt.y, tilt.glow, spinX, spinY, lit]) one.stop()
-      shooting.current = true
-      await Promise.all([...[turn, lean, tilt.x, tilt.y, tilt.glow, spinX, spinY, lit].map((one) => animate(one, 0, ease)), animate(tilt.grow, 1, ease)])
-      // The pose's springs follow the ease a beat behind: let them come in before the last exact set, so it lands, not jumps.
-      for (let frame = 0; frame < 30 && (Math.abs(turned.get()) > 0.3 || Math.abs(pitched.get()) > 0.3); frame++) await new Promise((done) => requestAnimationFrame(done))
-    }
-    for (const one of [turn, lean, tilt.x, tilt.y, tilt.glow, spinX, spinY, lit]) one.jump(0)
-    tilt.grow.jump(1)
+  // Its picture is the book as it stands here at rest: pointed at, grabbed or thrown, it is let come home on its own
+  // springs first (a few frames at most), and the pointer leaves it be until the picture is taken.
+  const settle = async (): Promise<void> => {
+    shooting.current = true
+    if (still()) return
+    turn.set(REST_TURN)
+    lean.set(REST_LEAN)
+    tilt.flat()
+    for (let frame = 0; frame < 90 && (Math.abs(turned.get() - REST_TURN) > 0.3 || Math.abs(pitched.get() - REST_LEAN) > 0.3); frame++) await new Promise((done) => requestAnimationFrame(done))
   }
-  // And eases back into its pose after, on the pose's own springs.
-  const unlevel = (): void => {
-    shooting.current = false
-    void animate(lit, 1, { duration: 0.35 })
-    if (!still()) (turn.set(REST_TURN), lean.set(REST_LEAN))
-  }
+  const unsettle = (): void => void (shooting.current = false)
   useEffect(() => void (point && card.current?.scrollIntoView({ block: 'center' })), [point])
   const name = named ?? shelf?.name ?? ''
   const seed = saved ?? seedOf(name)
   const { title, hues } = cardOf(seed)
   const actions: { tip: string; icon: ReactNode; data: string; run: () => void }[] = [
-    { tip: 'Copy as image', icon: <AliveIcon icon={CopyIcon} size={15} />, data: 'data-reader-copy', run: () => void shareCard(card.current, false, name, level).finally(unlevel) },
-    { tip: 'Save as image…', icon: <AliveIcon icon={DownloadIcon} size={15} />, data: 'data-reader-save', run: () => void shareCard(card.current, true, name, level).finally(unlevel) },
+    { tip: 'Copy as image', icon: <AliveIcon icon={CopyIcon} size={15} />, data: 'data-reader-copy', run: () => void shareCard(book.current, false, name, settle).finally(unsettle) },
+    { tip: 'Save as image…', icon: <AliveIcon icon={DownloadIcon} size={15} />, data: 'data-reader-save', run: () => void shareCard(book.current, true, name, settle).finally(unsettle) },
     {
       tip: 'Randomize', icon: <Shuffle className="size-[15px]" />, data: 'data-reader-randomize', run: () => {
         let next = seed
@@ -442,7 +439,7 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
       {/* The pointer is read on a wrapper that never tips, as Tilt does: read on the card, a corner tips out from under it and flickers. */}
       {/* A press nudges the book where it is pressed, a little further back and a touch smaller, and on letting go it
           springs back to lean toward the pointer again. */}
-      <div data-reader-hold className="relative mb-[34px]" onPointerEnter={() => ((over.current = true), shooting.current || face())} onPointerMove={(event) => {
+      <div ref={book} data-reader-hold className="relative mb-[34px]" onPointerEnter={() => ((over.current = true), shooting.current || face())} onPointerMove={(event) => {
           const held = grab.current
           if (shooting.current) return
           if (held) return void (spinY.set(held.ry + (event.clientX - held.x) * 0.6), spinX.set(Math.max(-70, Math.min(70, held.rx - (event.clientY - held.y) * 0.4))))

@@ -7099,6 +7099,27 @@ app.whenReady().then(() => {
     return image.isEmpty() ? null : new Uint8Array(image.toPNG())
   })
 
+  // A page drawn as a picture where nothing shows (the reader card's book): the renderer hands over a whole page, its
+  // own styles linked, laid out at the size wanted; a hidden window of that size draws it off screen, see-through
+  // where the page paints nothing, and this takes what it drew. Nothing flashes on the screen.
+  ipcMain.handle('picture-of-page', async (_event, html: unknown, width: unknown, height: unknown) => {
+    if (typeof html !== 'string' || ![width, height].every((one) => typeof one === 'number' && Number.isFinite(one) && one > 0 && one <= 8000)) return null
+    const page = join(app.getPath('temp'), `haligtree-picture-${randomUUID()}.html`)
+    const drawer = new BrowserWindow({ show: false, width: Math.ceil(width as number), height: Math.ceil(height as number), transparent: true, frame: false, backgroundColor: '#00000000', enableLargerThanScreen: true,
+      webPreferences: { offscreen: true, sandbox: true, backgroundThrottling: false } })
+    try {
+      await writeFile(page, html)
+      await drawer.loadFile(page)
+      // Its fonts and pictures in, and two frames painted, before it is taken: a face still loading drew in the fallback.
+      await drawer.webContents.executeJavaScript('Promise.all([...document.images].map((one) => one.complete ? 0 : new Promise((done) => (one.onload = one.onerror = done)))).then(() => document.fonts.ready).then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(0)))))')
+      const image = await drawer.webContents.capturePage()
+      return image.isEmpty() ? null : new Uint8Array(image.toPNG())
+    } finally {
+      drawer.destroy()
+      await rm(page, { force: true })
+    }
+  })
+
   ipcMain.handle('copy-picture', async (_event, bytes: unknown) => {
     if (!(bytes instanceof Uint8Array) || nativeImage.createFromBuffer(Buffer.from(bytes)).isEmpty()) return false
     await pasteboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(bytes)], { type: 'image/png' }) })])
