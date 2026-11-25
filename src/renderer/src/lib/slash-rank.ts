@@ -1,5 +1,16 @@
 import { slips } from '../../../main/near.ts'
 
+let filesInSlash = false
+/**
+ * Settings' “Files in the / menu” (set by lib/editor-setup.ts): off, `/` lists blocks only and “/files” still asks
+ * for the book's files (components/slash/slash-items.tsx). Kept here, in a file that pulls in nothing of the app's,
+ * so the settings can reach it without loading the menu's whole list at start.
+ */
+export function setSlashFiles(on: boolean): void {
+  filesInSlash = on
+}
+export const slashFilesOn = (): boolean => filesInSlash
+
 /** What the `/` menu needs of an item to find it. */
 export interface Findable {
   title: string

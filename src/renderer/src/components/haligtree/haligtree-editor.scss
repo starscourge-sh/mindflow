@@ -3455,14 +3455,22 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   position: relative;
   overflow: hidden;
   border: 1px solid var(--tt-border-color);
-  border-radius: 0.625rem;
+  // The note's panel corner, the same as a graph's and as this frame's own in full screen, so growing changes its
+  // size and never its shape.
+  border-radius: 0.875rem;
   background-color: var(--tt-card-bg-color);
+  outline: 0.125rem solid transparent;
+  outline-offset: 0.125rem;
+  transition: outline-color 150ms var(--mf-ease);
 }
 
 // Excalidraw fills whatever it is given and measures nothing itself. The
 // height is the block's, set by the grip below.
 .tiptap-excalidraw-canvas {
   height: 100%;
+  // Opened from its picture, the canvas fades in over the frame rather than swapping in at once (an opacity only,
+  // so Excalidraw measures its true size from the first frame). An opacity change is kept under Reduce motion.
+  animation: mf-fade 150ms var(--mf-ease) both;
 
   .excalidraw {
     --ui-font: inherit;
@@ -3637,7 +3645,7 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   top: 0.5rem;
   display: flex;
   padding: 0.25rem;
-  border-radius: 0.625rem;
+  border-radius: 0.75rem;
   // The accent rather than a card: this floats over a drawing, and the page's
   // own panel colour is close enough to the canvas to read as a hole in it.
   background-color: var(--accent);
@@ -3678,8 +3686,7 @@ $media-brand: var(--tt-brand-color-500, currentColor);
 
 .tiptap.ProseMirror.haligtree-editor .tiptap-excalidraw.is-selected {
   .tiptap-excalidraw-frame {
-    border-color: transparent;
-    outline: 0.125rem solid var(--tt-brand-color-500);
+    outline-color: var(--tt-brand-color-500);
   }
 }
 
@@ -5046,16 +5053,20 @@ html[data-block-carry] .mf-lines {
   max-width: 100%;
 }
 
+// The note's panel corner (0.875rem, as a drawing's and a diagram's), the plot clipped to it. Picked, a ring of the
+// brand colour just outside the frame, its corner following, faded in rather than snapped on.
 .mf-graph-frame {
   overflow: hidden;
   border: 1px solid var(--tt-border-color);
-  border-radius: 0;
+  border-radius: 0.875rem;
   background-color: var(--tt-card-bg-color);
+  outline: 0.125rem solid transparent;
+  outline-offset: 0.125rem;
+  transition: outline-color 150ms var(--mf-ease);
 }
 
 .tiptap.ProseMirror.haligtree-editor .mf-graph.is-selected .mf-graph-frame {
-  border-color: transparent;
-  outline: 0.125rem solid var(--tt-brand-color-500);
+  outline-color: var(--tt-brand-color-500);
 }
 
 .mf-graph-lines {
@@ -5183,35 +5194,54 @@ html[data-block-carry] .mf-lines {
     display: block;
     width: 100%;
     height: 100%;
-    cursor: crosshair;
+    // A plot you can take hold of: the open hand at rest, the closed one while it moves.
+    cursor: grab;
     touch-action: none;
   }
 
   canvas[data-panning] { cursor: grabbing; }
 }
 
-// The widths, bare over the plot (as the Map's controls are), shown with the pointer.
+// Zoom and the widths, one island top right as a drawing keeps its tools (.tiptap-excalidraw-tools), shown with
+// the pointer. Its corner is the buttons' plus its padding, so the two curves run parallel.
 .mf-graph-tools {
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
   display: flex;
+  align-items: center;
   gap: 0.125rem;
+  padding: 0.25rem;
+  border-radius: 0.75rem;
+  background-color: var(--accent);
+  box-shadow: var(--mf-panel-shadow, 0 8px 24px rgba(0, 0, 0, 0.28));
   opacity: 0;
-  transition: opacity 120ms var(--mf-ease);
+  transition: opacity 150ms var(--mf-ease);
 
   button {
-    width: 1.5rem;
-    height: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
     border-radius: 0.5rem;
     font-size: 0.75rem;
     font-weight: 500;
-    color: var(--mf-muted);
+    color: var(--mf-muted-strong);
     cursor: pointer;
+    transition: background-color 80ms var(--mf-ease), color 80ms var(--mf-ease);
 
-    &:hover { background-color: var(--mf-surface); color: inherit; }
-    &[data-active-state="on"] { color: inherit; background-color: color-mix(in srgb, currentColor 8%, transparent); }
+    &:hover { background-color: var(--tt-card-bg-color); color: inherit; }
+    &:active { transform: scale(0.97); }
+    &[data-active-state="on"] { color: inherit; background-color: var(--tt-card-bg-color); }
   }
+}
+
+.mf-graph-tools-rule {
+  width: 1px;
+  height: 1rem;
+  margin: 0 0.25rem;
+  background-color: var(--tt-border-color);
 }
 
 .mf-graph:hover .mf-graph-tools,

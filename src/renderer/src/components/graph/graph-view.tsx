@@ -5,7 +5,8 @@ import type { MathJsInstance } from "mathjs"
 import katex from "@/lib/shims/katex"
 import { chime } from "@/lib/sound"
 import { Slider as SliderControl } from "@/components/ui/slider"
-import { Plus } from "lucide-react"
+import { Minus, Plus, RotateCcw } from "lucide-react"
+import { still } from "@/lib/motion"
 import { X } from "@/components/ui/icons"
 import { Tip } from "@/components/haligtree/ui"
 import {
@@ -105,6 +106,33 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
   // From the graph's numbers to the canvas's pixels and back.
   const toPx = (x: number, y: number): [number, number] => [((x - view.xmin) / (view.xmax - view.xmin)) * size.width, ((view.ymax - y) / (view.ymax - view.ymin)) * size.height]
   const fromPx = (px: number, py: number): [number, number] => [view.xmin + (px / size.width) * (view.xmax - view.xmin), view.ymax - (py / size.height) * (view.ymax - view.ymin)]
+
+  // A view changed by a button or a double-click glides there (about a fifth of a second, fast out and settling, as a
+  // map's zoom does), written once it lands; a hand on the plot or a pinch moves it at once, 1:1. With Motion off or
+  // Reduce motion it is simply there.
+  const glide = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(glide.current), [])
+  const glideTo = (next: View): void => {
+    cancelAnimationFrame(glide.current)
+    const from = view
+    const to = fitView(next, size.width, size.height)
+    if (still() || !size.width) return void (write({ view: next }, false), setLive(null))
+    const start = performance.now()
+    const step = (now: number): void => {
+      const t = Math.min(1, (now - start) / 220)
+      const k = 1 - Math.pow(1 - t, 4)
+      const mix = (a: number, b: number): number => a + (b - a) * k
+      if (t < 1) {
+        setLive({ xmin: mix(from.xmin, to.xmin), xmax: mix(from.xmax, to.xmax), ymin: mix(from.ymin, to.ymin), ymax: mix(from.ymax, to.ymax) })
+        glide.current = requestAnimationFrame(step)
+      } else {
+        write({ view: next }, false)
+        setLive(null)
+      }
+    }
+    glide.current = requestAnimationFrame(step)
+  }
+  const zoomBy = (factor: number): void => glideTo(zoomAt(view, factor, (view.xmin + view.xmax) / 2, (view.ymin + view.ymax) / 2))
 
   const scope = useMemo(() => {
     const out: Record<string, number> = { ...constants }
@@ -286,6 +314,7 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
   const pan = (event: React.PointerEvent): void => {
     if (event.button !== 0) return
     event.preventDefault()
+    cancelAnimationFrame(glide.current)
     const start = { x: event.clientX, y: event.clientY }
     const from = view
     const perX = (from.xmax - from.xmin) / size.width
@@ -306,6 +335,15 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
       if (now !== from) write({ view: now }, false)
       setLive(null)
     }, { signal: done.signal })
+    // Esc mid-drag puts the view back where the hand took it from.
+    window.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return
+      e.preventDefault()
+      e.stopPropagation()
+      done.abort()
+      delete target.dataset.panning
+      setLive(null)
+    }, { signal: done.signal, capture: true })
   }
 
   // Zoom by pinch (ctrl comes with it) or ⌘-scroll, about the point under the pointer. A plain scroll is the note's:
@@ -316,6 +354,7 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
     const onWheel = (event: WheelEvent): void => {
       if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
+      cancelAnimationFrame(glide.current)
       const box = element.getBoundingClientRect()
       const px = event.clientX - box.left, py = event.clientY - box.top
       const v = fitView((node.attrs.view as View | null) ?? DEFAULT_VIEW, box.width, box.height)
@@ -429,7 +468,7 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
                     className="mf-graph-field"
                     value={line.text}
                     spellCheck={false}
-                    placeholder={index === 0 ? "y = sin(x)" : "x^2 + y^2 = 4"}
+                    placeholder={index === 0 ? "Type a formula, like y = sin(x)" : "Another, like x^2 + y^2 = 4"}
                     aria-label={`Formula ${index + 1}`}
                     onFocus={() => setEditing(line.id)}
                     onBlur={() => setEditing((now) => (now === line.id ? null : now))}
@@ -470,22 +509,32 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
             )
           })}
           <button type="button" className="mf-graph-add" onClick={() => addLine()}>
-            <Plus className="size-3.5" /> Add a line
+            <Plus className="size-3.5" /> Add a formula
           </button>
         </div>
         <div className="mf-graph-plot" style={{ height: shownHeight }}>
           <canvas
             ref={canvas}
-            aria-label="The graph. Drag to move, pinch or scroll to zoom, double-click to go back"
+            aria-label="The graph. Drag to move, pinch or ⌘-scroll to zoom, double-click to go back"
             onPointerDown={pan}
             onPointerMove={(event) => {
               const box = event.currentTarget.getBoundingClientRect()
               setHover({ x: event.clientX - box.left, y: event.clientY - box.top })
             }}
             onPointerLeave={() => setHover(null)}
-            onDoubleClick={() => write({ view: DEFAULT_VIEW }, false)}
+            onDoubleClick={() => glideTo(DEFAULT_VIEW)}
           />
           <div className="mf-graph-tools">
+            <Tip label="Zoom out  ⌘-scroll">
+              <button type="button" aria-label="Zoom out" onClick={() => zoomBy(1.5)}><Minus className="size-3.5" /></button>
+            </Tip>
+            <Tip label="Zoom in  pinch">
+              <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1 / 1.5)}><Plus className="size-3.5" /></button>
+            </Tip>
+            <Tip label="Back to the start  double-click">
+              <button type="button" aria-label="Back to the start" onClick={() => glideTo(DEFAULT_VIEW)}><RotateCcw className="size-3.5" /></button>
+            </Tip>
+            <span className="mf-graph-tools-rule" aria-hidden />
             {WIDTHS.map((one) => (
               <button key={one.label} type="button" data-active-state={width === one.width ? "on" : "off"} aria-label={`${one.label} width`} onClick={() => write({ width: one.width })}>
                 {one.label}
