@@ -1,5 +1,5 @@
 import { Extension } from '@tiptap/core'
-import { Plugin } from '@tiptap/pm/state'
+import { Plugin, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
 /**
@@ -16,10 +16,13 @@ export const DimLines = Extension.create<{ on: () => boolean }>({
 
   addProseMirrorPlugins() {
     const { on } = this.options
+    const dimming = (state: EditorState): boolean => on() && state.selection.empty && state.selection.$from.depth >= 1
     return [new Plugin({
       props: {
+        // The editor says it is dimming, so the rule needs no :has() over every block (haligtree-editor.scss).
+        attributes: (state): Record<string, string> => (dimming(state) ? { 'data-dimming': '' } : {}),
         decorations(state) {
-          if (!on() || !state.selection.empty || state.selection.$from.depth < 1) return null
+          if (!dimming(state)) return null
           const pos = state.selection.$from.before(1)
           const node = state.selection.$from.node(1)
           return DecorationSet.create(state.doc, [Decoration.node(pos, pos + node.nodeSize, { class: 'is-dim-current' })])

@@ -867,7 +867,7 @@ html[data-overhang][data-blurred='on'] .app-container::after {
 :is([role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]):has(> * > [data-menu-hint]) {
   align-items: flex-start;
 }
-:is([role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]):has(> * > [data-menu-hint]) > :not(:has(> [data-menu-hint])):not([data-slot$='indicator']) {
+:is([role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]):has(> * > [data-menu-hint]) > :is(svg, kbd, [data-slot$='shortcut']) {
   margin-top: 0.125rem;
 }
 :is([role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]):has(> * > [data-menu-hint]) > [data-slot$='indicator'] {
@@ -2285,8 +2285,10 @@ input[type='number']::-webkit-outer-spin-button {
   border-block-width: 0;
 }
 [data-cell='mid']::before, [data-cell='end']::before { border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent); }
-[data-cell='top']::before, [data-cell='one']::before { border-top-width: 1px; border-top-left-radius: 0.75rem; border-top-right-radius: 0.75rem; }
-[data-cell='end']::before, [data-cell='one']::before { bottom: 0; border-bottom-width: 1px; border-bottom-left-radius: 0.75rem; border-bottom-right-radius: 0.75rem; }
+/* Each cell names every side it draws: the island's ring runs all the way round its first and last cells. */
+[data-cell='top']::before { border-width: 1px 1px 0; border-top-left-radius: 0.75rem; border-top-right-radius: 0.75rem; }
+[data-cell='end']::before { bottom: 0; border-width: 0 1px 1px; border-bottom-left-radius: 0.75rem; border-bottom-right-radius: 0.75rem; }
+[data-cell='one']::before { bottom: 0; border-width: 1px; border-radius: 0.75rem; }
 
 /* Blurring off, a choice in Settings: private words show plainly, a window
    you have left keeps its full strength, and hint words arrive by fading

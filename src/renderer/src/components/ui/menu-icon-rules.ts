@@ -1,4 +1,5 @@
 import {
+  BookA,
   ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, ClockArrowDown, ClockArrowUp,
   AlarmClock, AppWindow, PictureInPicture2, ArrowUpRight, BellOff, Archive, ArchiveRestore, BookPlus, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Ban, Bell, Braces, BookCopy, BookOpen, Bookmark, BookmarkMinus, BookmarkPlus, Brain, Calendar,
   CalendarClock, CalendarDays, CalendarPlus, CalendarX, Camera, CameraOff, ChartBar, CheckCheck, ChevronsDownUp, ChevronsUpDown, CircleCheck, CircleOff,
@@ -28,6 +29,7 @@ const RULES: [RegExp, LucideIcon][] = [
   [/^new project/i, FolderPlus],
   // A task grown into a goal (tasks-view.tsx): the goal's own flag.
   [/^turn into a goal/i, Flag],
+  [/^define a word/i, BookA],
   [/^move (?:[0-9,]+ )?to project/i, FolderInput],
   [/^archive project$/i, Archive],
   [/^bring back from the archive$/i, ArchiveRestore],

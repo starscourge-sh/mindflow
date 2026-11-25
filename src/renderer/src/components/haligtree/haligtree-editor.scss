@@ -131,7 +131,7 @@
 .tiptap.ProseMirror.haligtree-editor > * {
   transition: opacity 220ms var(--mf-ease, ease-out);
 }
-.tiptap.ProseMirror.haligtree-editor.ProseMirror-focused:has(> .is-dim-current) > :not(.is-dim-current) {
+.tiptap.ProseMirror.haligtree-editor.ProseMirror-focused[data-dimming] > :not(.is-dim-current) {
   opacity: 0.32;
 }
 

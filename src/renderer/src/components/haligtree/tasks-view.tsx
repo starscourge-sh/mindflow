@@ -1891,11 +1891,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                       >
                         {/* Rested on as a drop's target: where the task will land, one step in, under it, drawn as every drop's
                             line is (carry.tsx DropLine), as Todoist shows the indent before you let go. */}
-                        {!project && <span aria-hidden data-nest-preview className="pointer-events-none absolute right-2 bottom-0 left-[36px] hidden h-0.5 rounded-full bg-(--tt-brand-color-400) before:absolute before:-top-[3px] before:-left-2 before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background in-data-[nest-hot]:block" />}
+                        {!project && <span aria-hidden data-nest-preview className="pointer-events-none absolute shrink-0 right-2 bottom-0 left-[36px] hidden h-0.5 rounded-full bg-(--tt-brand-color-400) before:absolute before:-top-[3px] before:-left-2 before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background in-data-[nest-hot]:block" />}
                         {/* A subtask hangs off its task's tree line: the trunk runs down from the task's circle, a curved twig to each. */}
                         {nested.has(task.id) && (
                           <>
-                            <span aria-hidden className="pointer-events-none absolute -top-2 -left-[19px] h-[27px] w-[15px] rounded-bl-[5px] border-b border-l" style={{ borderColor: TREE_INK }} />
+                            <svg aria-hidden className="pointer-events-none absolute -top-2 -left-[19.5px] h-[28px] w-[16px] overflow-visible"><path d="M 0.5 0 V 22 A 5 5 0 0 0 5.5 27 H 15.5" fill="none" strokeWidth={1} stroke={TREE_INK} strokeLinecap="round" /></svg>
                             {nested.get(task.id) === 'mid' && <span aria-hidden className="pointer-events-none absolute top-0 bottom-0 -left-[19px] w-px" style={{ background: TREE_INK }} />}
                           </>
                         )}
