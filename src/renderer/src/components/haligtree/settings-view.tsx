@@ -714,6 +714,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             ><IconColourSample />
             <Switch checked={settings.iconColour !== false} onCheckedChange={(iconColour) => set({ iconColour })} />
           </Setting>
+          <Setting title="“New” button" note="“New” floats at the window's bottom right, beside “Top”; off, ⌘N and ⌘K still make a new one." keywords="new button floating corner bottom right plus add create fab notion todoist hide"
+            ><span aria-hidden className="relative block h-9 w-14 shrink-0 rounded-md border bg-background"><span className={`absolute right-1 bottom-1 h-2.5 w-5 rounded-full border bg-popover shadow-sm transition-[opacity,translate] duration-200 ${settings.newButton !== false ? 'opacity-100' : 'translate-y-1 opacity-0'}`} /></span>
+            <Switch checked={settings.newButton !== false} onCheckedChange={(newButton) => set({ newButton })} />
+          </Setting>
           <Setting title="Words on the selection bar" note="The bar over words you select: off, it shows icons only, and pointing at one says what it does." keywords="selection bar toolbar labels words icons text capture gem task bubble"
             ><BarWordsSample words={!!settings.barWords} />
             <Switch checked={!!settings.barWords} onCheckedChange={(barWords) => set({ barWords })} />

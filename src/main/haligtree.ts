@@ -725,6 +725,8 @@ const DEFAULTS = {
   readyShown: [] as string[],
   // What "New" at the top of the main window and ⌘N there make: a blank page, or a capture in quick capture.
   newMakes: 'page' as 'page' | 'capture',
+  // "New" floating at the main window's bottom right, as Notion's and Todoist's; off, ⌘N and ⌘K still make one.
+  newButton: true,
   // The page the main window opens on: Home to start, or any section by its id.
   startPage: 'day',
   // The sidebar on the window's left, as in Finder, or its right.

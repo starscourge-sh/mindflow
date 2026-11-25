@@ -185,6 +185,21 @@ function Folding({ kept, held, here, head, children }: { kept: FoldKey; held: bo
 }
 
 /** The top bar's buttons, one size and one look, each named with its key on hover. */
+/**
+ * Room under a page's last row for the floating "New": a list that scrolls down (any page's own scroller, met on its
+ * first scroll) is marked once, and main.css gives it a spacer at its foot ([data-new-room]::after), so its last row
+ * scrolls clear of the button. Only a box laid out as a column takes the spacer: in a row or a grid it would be a cell.
+ */
+const roomForNew = (event: React.UIEvent): void => {
+  const box = event.target as HTMLElement
+  if (box.nodeType !== 1 || box.hasAttribute('data-new-room') || box.scrollHeight <= box.clientHeight + 1) return
+  const style = getComputedStyle(box)
+  const column = style.display === 'block' || (style.display === 'flex' && style.flexDirection === 'column')
+  // One with a foot of its own drawn by ::after keeps it.
+  const free = getComputedStyle(box, '::after').content === 'none'
+  box.setAttribute('data-new-room', column && free && /auto|scroll/.test(style.overflowY) ? '' : 'no')
+}
+
 const TOOL = 'flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground [&_svg]:size-4'
 const keyed = (label: string, keys: string): React.JSX.Element => <span className="flex items-center gap-1.5">{label} <Pressed keys={keys} /></span>
 
@@ -1224,6 +1239,11 @@ export function Home(): React.JSX.Element {
   const sideHover = useFluidHover(sideList, { items: '[data-side-row]:not([inert] *)' })
   // A calm sidebar: what serves capturing and coming back. One switched off is not there at all, a G or ⌘K away.
   const settings = useLive(haligtree.settings, null as Settings | null)
+  // The floating "New" up: lists keep room under their last row for it, and a page's "Top" stands over it (main.css).
+  const newFloat = !!settings && settings.newButton !== false
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-new-float', newFloat)
+  }, [newFloat])
   // Library came after people had dragged its rows into other runs: they go into it once, then stay wherever they are dragged.
   // The sidebar by how often a place is used (8 Nov): every row goes to its new home once (the seven of every day on top,
   // Library folded, Bin, Archived and the powers in the foot), then stays wherever it is dragged.
@@ -3032,7 +3052,7 @@ export function Home(): React.JSX.Element {
 
       <div className="flex min-w-0 flex-1 flex-col">
       {/* The page itself, a card like the sidebar's; the main landmark, for VoiceOver to jump to. */}
-      <div role="main" className="relative flex min-h-0 flex-1 gap-2">
+      <div role="main" className="relative flex min-h-0 flex-1 gap-2" onScrollCapture={settings?.newButton !== false ? roomForNew : undefined}>
       <SplitDrop onDrop={dropAside} onRow={dropOnRow} />
       <SplitPanes
         // One row at the window's top, as Dia's: the window's own controls ride the tab rows (panes.tsx), the sidebar's
@@ -3078,18 +3098,6 @@ export function Home(): React.JSX.Element {
         <span className="flex shrink-0 items-center">
           <SoundToggle className={TOOL} />
         </span>
-        {/* The one thing the window is for, so the one with an edge: the same pill as back and forward, its key beside it. */}
-        {/* Its keys said on pointing: a lone "C" boxed beside "New" read as a stray mark, as Journal's "T" did (the user, 23 Nov). */}
-        <Tip label={!newPage && !inFolderRef.current
-          ? <span className="flex items-center gap-1.5">New capture, in quick capture <Pressed keys="⌘N" /> or <Pressed keys="C" /></span>
-          : keyed(inFolderRef.current ? (inFolderRef.current.tier === 'folder' ? 'A new page in this folder' : 'A new note in this group') : 'A blank page', '⌘N')}>
-          <button type="button" data-new={inFolderRef.current ? 'folder' : newPage ? 'page' : 'capture'} onClick={makeNew}
-            style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
-            className="ml-1.5 flex h-6 shrink-0 items-center gap-1.5 overflow-hidden rounded-full border pr-2.5 pl-2.5 text-[0.8125rem] font-medium text-foreground/90 transition-colors hover:bg-accent/60 hover:text-foreground">
-            <AliveIcon icon={PenIcon} size={14} />
-            New
-          </button>
-        </Tip>
         </span>}
         apis={apis}
         front={split.front}
@@ -3117,6 +3125,29 @@ export function Home(): React.JSX.Element {
       />
       <SwipeBack front={() => frontRef.current} nameOf={swipeName} go={(key, to) => { const pane = splitRef.current.panes.find((one) => one.key === key); step(to - (pane ? activeTab(pane).trail.at : to), key); toFront(key) }}
         trailOf={(key) => { const pane = splitRef.current.panes.find((one) => one.key === key); return pane ? activeTab(pane).trail : null }} />
+      {/* "New", the one thing the window is for, floating at its bottom right as Notion's and Todoist's: it glides in, a
+          page's "Top" stands just over it in the same corner (ui.tsx BackToTop), lists keep room under their last row for
+          it ([data-new-room], main.css), and the "Got it" hint under the page is never under it. Settings › Appearance hides it. */}
+      <AnimatePresence>
+        {settings && settings.newButton !== false && (
+          <motion.div key="new" data-new-float className="pointer-events-none absolute right-5 bottom-5 z-30 flex"
+            {...keyedMotion({ opacity: 0, transform: shift('translateY(10px) scale(0.96)') }, { opacity: 1, transform: shift('translateY(0px) scale(1)') }, { duration: 0.24, ease: EASE },
+              { opacity: 0, transform: shift('translateY(10px) scale(0.96)'), transition: { duration: 0.14, ease: EASE } })}
+            style={{ transformOrigin: 'bottom right' }}>
+            {/* Its keys said on pointing: a lone "C" boxed beside "New" read as a stray mark, as Journal's "T" did (the user, 23 Nov). */}
+            <Tip label={!newPage && !inFolderRef.current
+              ? <span className="flex items-center gap-1.5">New capture, in quick capture <Pressed keys="⌘N" /> or <Pressed keys="C" /></span>
+              : keyed(inFolderRef.current ? (inFolderRef.current.tier === 'folder' ? 'A new page in this folder' : 'A new note in this group') : 'A blank page', '⌘N')}>
+              <button type="button" data-new={inFolderRef.current ? 'folder' : newPage ? 'page' : 'capture'} onClick={makeNew}
+                onMouseDown={(event) => event.preventDefault()}
+                className="pointer-events-auto flex h-9 cursor-pointer items-center gap-1.5 rounded-full border bg-popover pr-4 pl-3.5 text-control font-medium text-foreground shadow-(--mf-panel-shadow) transition-[background-color,scale] duration-100 hover:bg-accent active:scale-[0.97]">
+                <AliveIcon icon={PenIcon} size={15} />
+                New
+              </button>
+            </Tip>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {/* Beside the page, not over it, while there is room; over its right edge in a narrow window. */}
       <AnimatePresence>
         {recent && (

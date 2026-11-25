@@ -2323,6 +2323,8 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
   const [shown, setShown] = useState(false)
   // In a narrow column (the list beside a note) the arrow alone: two "Top"s side by side read as one word said twice (11 Nov).
   const [narrow, setNarrow] = useState(false)
+  const strip = useRef<HTMLDivElement>(null)
+  const [lift, setLift] = useState(0)
   useEffect(() => {
     const box = target
     setShown(false)
@@ -2334,14 +2336,26 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
     let height = Infinity
     const sized = new ResizeObserver(() => ((height = box.clientHeight), setNarrow(box.clientWidth < 512)))
     sized.observe(box)
-    const check = (): void => setShown(box.scrollTop > height * 1.5)
+    // In the window's bottom right corner the floating "New" (home.tsx [data-new-float]) has it: "Top" stands just
+    // over it there, never on it. Read once as it is about to show, while it is not yet on screen, so it never jumps.
+    let was = false
+    const check = (): void => {
+      const on = box.scrollTop > height * 1.5
+      if (on && !was) {
+        const fab = document.querySelector('[data-new-float]')?.getBoundingClientRect()
+        const mine = strip.current?.getBoundingClientRect()
+        setLift(fab && mine && mine.right > fab.left && mine.left < fab.right && Math.abs(mine.bottom - fab.bottom) < 48 ? fab.height + 8 : 0)
+      }
+      was = on
+      setShown(on)
+    }
     box.addEventListener('scroll', check, { passive: true })
     return () => (box.removeEventListener('scroll', check), sized.disconnect())
   }, [target])
   return (
     // Bottom right, in a strip of its own, so the spring can own the button's transform.
     // Over a bar floated at the foot (main.css [data-docked]), it rises above the bar.
-    <div data-back-to-top className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-end pr-5">
+    <div ref={strip} data-back-to-top className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-end pr-5" style={lift ? { bottom: `calc(1.25rem + ${lift}px)` } : undefined}>
     <AnimatePresence>
       {shown && (
         <motion.button

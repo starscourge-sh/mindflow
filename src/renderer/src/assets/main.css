@@ -4353,6 +4353,10 @@ textarea[data-talking]::selection {
 [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain) > :is(.tiptap-word-count, .mf-session-foot),
 [data-docked] [data-back-to-top] { margin-bottom: var(--mf-dock-h, 0px); }
 
+/* The floating "New" at the main window's bottom right (home.tsx): a page's scroller, marked on its first scroll, keeps
+   room at its foot so its last row scrolls clear of the button. */
+:root[data-new-float] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: 3.5rem; pointer-events: none; }
+
 /* A small dot is a whole number of pixels across, or the screen draws it lopsided. Sizes scale with the text
    (6.38px at the default size), so each round dot is snapped to the nearest whole pixel, both ways alike. */
 .rounded-full:is(.size-1, .size-1\.5, .size-2, .size-2\.5, .size-3, .size-3\.5, .size-4) {
