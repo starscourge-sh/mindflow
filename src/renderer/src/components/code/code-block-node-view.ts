@@ -51,6 +51,25 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
   // Code, codes and tables of names are not prose: no spelling squiggles under them.
   const pre = document.createElement("pre")
   pre.spellcheck = false
+  // The file it is, in its header (as a code sample in docs names its file): its name shown once it has one, and
+  // offered on hover until then. A click names it; Enter or a click away keeps it, Esc leaves it as it was.
+  const name = document.createElement("div")
+  name.className = "tiptap-code-name"
+  name.contentEditable = "false"
+  const nameButton = document.createElement("button")
+  nameButton.type = "button"
+  nameButton.className = "tiptap-code-name-button"
+  const nameInput = document.createElement("input")
+  nameInput.className = "tiptap-code-name-input"
+  nameInput.spellcheck = false
+  nameInput.placeholder = "File name"
+  nameInput.setAttribute("aria-label", "File name")
+  name.append(nameButton)
+  // Numbers beside the lines, in a column of their own outside the code: never selected, never copied.
+  const gutter = document.createElement("span")
+  gutter.className = "tiptap-code-lines"
+  gutter.contentEditable = "false"
+  gutter.setAttribute("aria-hidden", "true")
   const code = document.createElement("code")
   code.setAttribute("data-node-view-content", "")
   code.style.whiteSpace = "pre-wrap"
@@ -58,8 +77,8 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
   contentDOM.setAttribute("data-node-view-content-react", "")
   contentDOM.style.whiteSpace = "inherit"
   code.append(contentDOM)
-  pre.append(code)
-  wrapper.append(controls, pre)
+  pre.append(gutter, code)
+  wrapper.append(name, controls, pre)
   dom.append(wrapper)
 
   // The colour attributes are carried by hand: a node view builds its own
@@ -74,6 +93,59 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
   }
   paint()
 
+  const setAttrs = (attrs: Record<string, unknown>): void => {
+    const at = getPos()
+    if (typeof at !== "number") return
+    editor.chain().command(({ tr }) => {
+      tr.setNodeMarkup(at, undefined, { ...node.attrs, ...attrs })
+      return true
+    }).run()
+  }
+  const fileName = (): string => (typeof node.attrs.fileName === "string" ? node.attrs.fileName : "")
+  let naming = false
+  const showName = (): void => {
+    const named = fileName()
+    wrapper.toggleAttribute("data-named", !!named || naming)
+    nameButton.textContent = named || "File name"
+    nameButton.toggleAttribute("data-empty", !named)
+    nameButton.setAttribute("aria-label", named ? `File name: ${named}. Click to rename` : "Name this file")
+  }
+  const startNaming = (): void => {
+    if (!editor.isEditable || naming) return
+    naming = true
+    nameInput.value = fileName()
+    nameButton.replaceWith(nameInput)
+    showName()
+    nameInput.focus()
+    nameInput.select()
+  }
+  const endNaming = (keep: boolean): void => {
+    if (!naming) return
+    naming = false
+    const next = nameInput.value.trim()
+    nameInput.replaceWith(nameButton)
+    if (keep && next !== fileName()) setAttrs({ fileName: next || null })
+    showName()
+    if (keep) editor.commands.focus()
+  }
+  nameButton.addEventListener("click", startNaming)
+  nameInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") (event.preventDefault(), endNaming(true))
+    else if (event.key === "Escape") (event.preventDefault(), event.stopPropagation(), endNaming(false))
+  })
+  nameInput.addEventListener("blur", () => endNaming(true))
+  showName()
+
+  const numberLines = (): void => {
+    const on = !!node.attrs.lineNumbers
+    wrapper.toggleAttribute("data-line-numbers", on)
+    if (!on) return void (gutter.textContent = "")
+    const lines = node.textContent.split("\n").length
+    if (gutter.childElementCount === lines) return
+    gutter.replaceChildren(...Array.from({ length: lines }, (_, at) => Object.assign(document.createElement("span"), { textContent: String(at + 1) })))
+  }
+  numberLines()
+
   const setLanguage = (language: string | null): void => {
     const at = getPos()
     if (typeof at !== "number") return
@@ -82,7 +154,15 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
       return true
     }).run()
   }
-  const drawn = lazyRoot(controls, wrapper, () => createElement(CodeControls, { language: node.attrs.language ?? "", code: node.textContent, setLanguage }))
+  const drawn = lazyRoot(controls, wrapper, () => createElement(CodeControls, {
+    language: node.attrs.language ?? "",
+    code: node.textContent,
+    setLanguage,
+    lineNumbers: !!node.attrs.lineNumbers,
+    setLineNumbers: (on: boolean) => setAttrs({ lineNumbers: on }),
+    named: !!fileName(),
+    nameFile: startNaming,
+  }))
 
   return {
     dom,
@@ -93,6 +173,8 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
       node = next
       if (changed) {
         paint()
+        numberLines()
+        if (!naming) showName()
         drawn.redraw()
       }
       return true

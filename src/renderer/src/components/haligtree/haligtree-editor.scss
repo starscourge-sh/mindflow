@@ -2376,6 +2376,106 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
     display: block;
     padding: 0;
   }
+
+  // Named (code-block-node-view.ts): the header row above the code holds its file's name, the room gliding open.
+  pre {
+    transition: padding-top 160ms var(--mf-ease);
+  }
+
+  &[data-named] pre {
+    padding-top: 2.75rem;
+  }
+
+  // Numbered: the numbers in their own column at the code's left, staying put as a long line scrolls sideways.
+  &[data-line-numbers] pre {
+    display: flex;
+  }
+
+  &[data-line-numbers] pre > code {
+    flex: 1 0 auto;
+  }
+}
+
+.tiptap-code-lines {
+  display: none;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: 0 0.875em 0 -1em;
+  padding: 0 0.5em 0 1em;
+  background: color-mix(in oklab, var(--foreground) 3%, var(--background));
+  font-family: var(--mf-mono, "JetBrains Mono NL", monospace);
+  font-size: 0.875em;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--mf-muted);
+  user-select: none;
+  pointer-events: none;
+
+  [data-line-numbers] > pre > & {
+    display: flex;
+  }
+}
+
+// The file's name, top left of the block as the language is top right: always there once named, offered on hover
+// until then, the same quiet pill as the controls so the two read as one header.
+.tiptap-code-name {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2;
+  max-width: calc(100% - 13rem);
+  display: flex;
+  opacity: 0;
+  transition: opacity 120ms var(--mf-ease);
+
+  .tiptap-code-block:hover &,
+  .tiptap-code-block[data-named] &,
+  &:focus-within {
+    opacity: 1;
+  }
+}
+
+.tiptap-code-name-button,
+.tiptap-code-name-input {
+  height: 1.75rem;
+  min-width: 0;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  font-family: var(--mf-mono, "JetBrains Mono NL", monospace);
+  font-size: 0.8125rem;
+  color: var(--foreground);
+}
+
+.tiptap-code-name-button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms var(--mf-ease);
+
+  &:hover {
+    background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
+  }
+
+  &[data-empty] {
+    font-family: inherit;
+    color: var(--mf-muted);
+  }
+}
+
+.tiptap-code-name-input {
+  width: 16rem;
+  max-width: 100%;
+  border: 1px solid var(--tt-border-color);
+  background-color: var(--tt-card-bg-color);
+  outline: none;
+
+  &:focus-visible {
+    border-color: var(--ring);
+  }
 }
 
 // A Mermaid diagram (code-block-view.tsx): the drawing, with its words above

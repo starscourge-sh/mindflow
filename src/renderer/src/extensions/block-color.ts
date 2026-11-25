@@ -76,6 +76,19 @@ export const BlockColor = Extension.create({
           textColor: attribute("textColor", "data-color"),
         },
       },
+      // A code block's own two (components/code/code-block-node-view.ts): the file it is, named in its header, and
+      // whether its lines are numbered. Here because this is the extension every editor's code block is given with.
+      {
+        types: ["codeBlock"],
+        attributes: {
+          fileName: attribute("fileName", "data-file-name"),
+          lineNumbers: {
+            default: false,
+            parseHTML: (element: HTMLElement) => element.hasAttribute("data-line-numbers"),
+            renderHTML: (attrs: Record<string, unknown>) => (attrs.lineNumbers ? { "data-line-numbers": "" } : {}),
+          },
+        },
+      },
     ]
   },
 

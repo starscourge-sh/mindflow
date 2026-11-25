@@ -13,6 +13,7 @@ import { ChevronDownIcon } from "@/components/tiptap-icons/chevron-down-icon"
 
 // --- UI Primitives ---
 import { Button } from "@/components/tiptap-ui-primitive/button"
+import { Separator } from "@/components/tiptap-ui-primitive/separator"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -222,9 +223,20 @@ function plainError(message: string): string {
  * The language picker and the copy button, top right of a code block. Drawn
  * only once the pointer first comes over the block (code-block-node-view.ts):
  * they show only on hover, and a note with 150 code blocks drew 150 menus.
+ * The picker is the block's own menu: under the languages, its line numbers
+ * and its file name.
  */
-export function CodeControls({ language, code, setLanguage }: { language: string; code: string; setLanguage: (value: string | null) => void }): React.JSX.Element {
+export function CodeControls({ language, code, setLanguage, lineNumbers, setLineNumbers, named, nameFile }: {
+  language: string
+  code: string
+  setLanguage: (value: string | null) => void
+  lineNumbers: boolean
+  setLineNumbers: (on: boolean) => void
+  named: boolean
+  nameFile: () => void
+}): React.JSX.Element {
   const [copied, setCopied] = useState(false)
+  const naming = useRef(false)
 
   // Only worth running while the block is on auto, and only when the code
   // changes - scoring 37 grammars on every keystroke is not free.
@@ -262,7 +274,13 @@ export function CodeControls({ language, code, setLanguage }: { language: string
           </Button>
         </DropdownMenuTrigger>
 
-        <DropdownMenuContent align="end" className="tiptap-code-languages">
+        {/* Named once the menu has shut, in place of handing focus back to its button: the name's field keeps it. */}
+        <DropdownMenuContent align="end" className="tiptap-code-languages" onCloseAutoFocus={(event) => {
+          if (!naming.current) return
+          naming.current = false
+          event.preventDefault()
+          nameFile()
+        }}>
           {LANGUAGES.map(([value, item]) => (
             <DropdownMenuItem key={item} asChild>
               <Button
@@ -279,6 +297,18 @@ export function CodeControls({ language, code, setLanguage }: { language: string
               </Button>
             </DropdownMenuItem>
           ))}
+          <Separator orientation="horizontal" />
+          <DropdownMenuItem asChild>
+            <Button type="button" variant="ghost" data-code-line-numbers data-active-state={lineNumbers ? "on" : "off"} showTooltip={false} onClick={() => (chime("tap"), setLineNumbers(!lineNumbers))}>
+              <span className="tiptap-button-text">Line numbers</span>
+              {lineNumbers ? <CheckIcon className="tiptap-button-icon" /> : null}
+            </Button>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Button type="button" variant="ghost" data-code-name-file showTooltip={false} onClick={() => void (naming.current = true)}>
+              <span className="tiptap-button-text">{named ? "Rename the file…" : "Name the file…"}</span>
+            </Button>
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
