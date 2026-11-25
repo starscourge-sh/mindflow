@@ -213,8 +213,16 @@ function untab(markdown: string): string {
     // An empty task, `- [ ]` with nothing after it: the task reader wants a
     // space after the box, which editors trim, and it came in as a bullet
     // reading "[ ]".
-    return line.replace(/^[ \t]+/, (lead) => lead.replace(/\t/g, "    ")).replace(/^((?:\s*>)*\s*[-+*]\s+\[[ xX]\])$/, "$1 ")
+    return webEmbeds(line.replace(/^[ \t]+/, (lead) => lead.replace(/\t/g, "    ")).replace(/^((?:\s*>)*\s*[-+*]\s+\[[ xX]\])$/, "$1 "))
   }).join("\n")
+}
+
+/**
+ * Obsidian's `![[https://…]]` (a video or page shown in the note) and `[[https://…|words]]`, as a plain link. Read
+ * as they were, the brackets stayed as words and the address was made a link with the "]" in it: "![][https://…]]".
+ */
+function webEmbeds(line: string): string {
+  return line.replace(/!?\[\[(https?:\/\/[^\]|\s]+)(?:\|([^\]]*))?\]\](?!\])/g, (_, url: string, words?: string) => (words?.trim() ? `[${words.trim()}](${url})` : `<${url}>`))
 }
 
 /** Markdown as the editor's document, read in pieces and tidied. */

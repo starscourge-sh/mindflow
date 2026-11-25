@@ -175,7 +175,15 @@ type Doc = { type?: string; text?: string; attrs?: Record<string, unknown>; mark
  * other app makes no empty note of either. The live Markdown copies keep them as links: an unwritten link is a note
  * to write there, as in Obsidian.
  */
-export function markdown(value: unknown, nameOf: (id: string) => string | undefined = () => undefined, linkless = false): string {
+export function markdown(value: unknown, nameOf: (id: string) => string | undefined = () => undefined, linkless: false | { has: (name: string) => boolean } = false): string {
+  // Outside code: a web address in Obsidian's brackets, or a picture an import kept as "![][https://…]]" words, as a
+  // plain link; a [[Name]] or ![[file]] that opens nothing in the export as its words.
+  const loose = (text: string): string => !linkless ? text : text.split(/(```[\s\S]*?```|`[^`\n]*`)/).map((part, at) => (at % 2 ? part : part
+    .replace(/!\[\]\[\[(https?:\/\/[^\]\s]+)\]\]\((https?:\/\/[^)\s]+?)\]?\)\]?/g, (_, url: string) => `<${url}>`)
+    .replace(/(?<!\\)!?\[\[(https?:\/\/[^\]|\s]+)(?:\|([^\]]*))?\]\]/g, (_, url: string, words?: string) => (words?.trim() ? `[${words.trim()}](${url})` : `<${url}>`))
+    .replace(/(?<!\\)(!?)\[\[([^\]|#\n]+)((?:#[^\]|\n]*)?)(?:\|([^\]\n]*))?\]\]/g, (whole: string, bang: string, name: string, _at: string, words?: string) =>
+      (!bang || !/\.[a-z0-9]{2,5}$/i.test(name.trim())) && linkless.has(name) ? whole : (words?.trim() && !/^\d+(x\d+)?$/.test(words.trim()) ? words.trim() : name.trim()))
+  )).join('')
   // A link names the file it leads to, with its own words after a bar when
   // they differ, so it opens in Obsidian or any other Markdown tool.
   // A heading it lands on follows a #, a line #^ and its name, as Obsidian has them.
@@ -187,7 +195,7 @@ export function markdown(value: unknown, nameOf: (id: string) => string | undefi
     if (!name && linkless) return label
     return name ? (name === label ? `[[${name}${at}]]` : `[[${name}${at}|${label}]]`) : `[[${label}${at}]]`
   }
-  if (typeof value === 'string') return value.replace(/\[\[@([^|\]]+)\|([^\]]+)\]\]/g, (_, id: string, label: string) => link(id, label))
+  if (typeof value === 'string') return loose(value.replace(/\[\[@([^|\]]+)\|([^\]]+)\]\]/g, (_, id: string, label: string) => link(id, label)))
   if (!value) return ''
   const inline = (nodes: Doc[] = []): string =>
     nodes.map((node) => {
@@ -265,7 +273,7 @@ export function markdown(value: unknown, nameOf: (id: string) => string | undefi
       default: return kids.length ? kids.map((child) => block(child, indent)).join('\n\n') : inline([node])
     }
   }
-  return block(value as Doc).trim() + '\n'
+  return loose(block(value as Doc).trim()) + '\n'
 }
 
 
@@ -5438,12 +5446,12 @@ export function registerHaligtree(): void {
   if (settings().markdownCopy) setTimeout(() => void keepCopy(), 5000).unref()
 
   // The readable copy: folders, gems, decks, highlights, a readme. The JSON beside it is the whole book.
-  const bookCopy = (): { files: Map<string, string>; preview: ExportPreview } => layoutBook(db, (body, nameOf, assets) => {
+  const bookCopy = (): { files: Map<string, string>; preview: ExportPreview } => layoutBook(db, (body, nameOf, assets, has) => {
     let doc = body
     if (typeof body === 'string') {
       try { doc = JSON.parse(body) } catch { /* Markdown, as it is. */ }
     }
-    return markdown(doc, nameOf, true).replace(/haligtree:\/\/assets\//g, assets).replace(/mindflow:\/\/assets\//g, assets)
+    return markdown(doc, nameOf, { has }).replace(/haligtree:\/\/assets\//g, assets).replace(/mindflow:\/\/assets\//g, assets)
   })
   handle('wordnet:define', (word: string) => defineWord(String(word ?? '')))
   handle('export:preview', () => bookCopy().preview)

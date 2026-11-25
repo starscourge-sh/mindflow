@@ -92,7 +92,7 @@ haligtree.json is the whole book as data. The files here are the copy you can re
  */
 export function layoutBook(
   db: DatabaseSync,
-  render: (body: unknown, nameOf: (id: string) => string | undefined, assets: string) => string
+  render: (body: unknown, nameOf: (id: string) => string | undefined, assets: string, has: (name: string) => boolean) => string
 ): { files: Map<string, string>; preview: ExportPreview } {
   const has = (table: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(table)
   const folders = new Map<string, Folder>()
@@ -130,6 +130,9 @@ export function layoutBook(
   const stem = new Map<string, string>()
   for (const row of rows) if (row.kind !== 'card') stem.set(row.id, stemOf(row.title, row.id, taken))
   const nameOf = (id: string): string | undefined => stem.get(id.replace(/^[a-z]+:/, ''))
+  // A [[Name]] written in a note's own words opens only a note with that name in the export (Obsidian matches it whatever the case).
+  const named = new Set([...stem.values()].map((one) => one.toLowerCase()))
+  const isNote = (name: string): boolean => named.has(name.trim().toLowerCase())
   const pathOf = (row: Row): string => {
     const place = folderPath(row.folder, folders)
     const home = row.kind === 'gem' ? 'Gems' : row.kind === 'page' ? 'Writing' : 'Notes'
@@ -140,7 +143,7 @@ export function layoutBook(
   for (const row of rows) {
     if (row.kind === 'card') continue
     const path = pathOf(row)
-    text.set(row.id, render(row.body, nameOf, `${depthOf(path)}assets/`))
+    text.set(row.id, render(row.body, nameOf, `${depthOf(path)}assets/`, isNote))
   }
   // A gem and the note it was kept from point at each other. Backlinks are the links the notes themselves wrote.
   const pointed = new Map<string, string[]>()
@@ -178,7 +181,7 @@ export function layoutBook(
   const decks = new Map<string, Row[]>()
   for (const row of rows) {
     if (row.kind !== 'card') continue
-    const answer = render(row.body, nameOf, '../assets/')
+    const answer = render(row.body, nameOf, '../assets/', isNote)
     const tag = row.deck || tagsIn(`${row.title}\n${answer}`)[0] || 'Cards'
     const list = decks.get(tag) ?? []
     list.push({ ...row, body: answer })
