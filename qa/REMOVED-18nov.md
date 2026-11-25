@@ -34,7 +34,7 @@ code or a unit test name as the check for something; the shared harness and ever
 - `qa/home-coming-back.mjs`: Home's coming back shelf
 - `qa/line-tasks.mjs`: turning lines into tasks and ticking them (red before this branch, below)
 - `qa/long-note-safe.mjs`: a long note opened, typed in, scrolled and closed, kept exactly (red before this branch, below)
-- `qa/markdown-copy.mjs`: the live Markdown copy of every note
+- `qa/markdown-copy.mjs`: the live Markdown copy of every note (the setting itself retired 25 Nov for “Book as a folder”, `qa/book-folder.mjs`)
 - `qa/meeting-record.mjs`: recording a call or lecture to its page
 - `qa/note-imports.mjs`: bringing notes in from Apple Notes and Obsidian (red before this branch, below)
 - `qa/paste-shapes.mjs`: pasting text into a note

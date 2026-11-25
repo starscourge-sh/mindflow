@@ -1444,7 +1444,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             {!SANDBOX && <Button variant="outline" size="sm" onClick={() => askBook('import')}>Into another book…</Button>}
           </Setting>
           <MarkdownDefault />
-          <MarkdownCopy />
           <BookFolder on={settings.bookFolder === true} turn={(bookFolder) => set({ bookFolder })} />
           <Setting title="Export everything" note="A look at the copy first, then a folder of Markdown: your folders, gems, decks and highlights, and a readme." more="Yours to read without this app. The JSON beside it is the whole book.">
             <ExportButton />
@@ -2541,11 +2540,12 @@ function GiphyFavourites({ stars, live, onSave }: { stars: string[]; live: boole
   )
 }
 
-type FolderStatus = CopyStatus & { refused: string | null }
+type FolderStatus = { folder: string | null; chosen: boolean; refused: string | null; at: number | null; count: number; failing: string | null }
 /**
  * "Book as a folder": the open book kept as a real folder of Markdown files,
- * ~/Documents/Haligtree/<book>/, as you write (main/book-folder.ts). Off until
- * turned on; the row says exactly where and what it writes.
+ * ~/Documents/Haligtree/<book>/ or a folder chosen with “Change…”, as you write
+ * (main/book-folder.ts). Off until turned on; the row says exactly where and
+ * what it writes. It took the place of “Keep a Markdown copy”.
  */
 function BookFolder({ on, turn }: { on: boolean; turn: (on: boolean) => void }): React.JSX.Element {
   const [status, setStatus] = useState<FolderStatus | null>(null)
@@ -2564,49 +2564,9 @@ function BookFolder({ on, turn }: { on: boolean; turn: (on: boolean) => void }):
           {on && status ? ` · ${status.refused ? `Not written: ${status.refused}` : status.failing ? `Not kept up to date: ${status.failing}` : status.at ? `${plural(status.count, 'file')} · updated ${ago(new Date(status.at).toISOString())}` : 'Writing it now'}` : ''}
         </p>
       }>
+      <Button variant="ghost" size="sm" onClick={() => void window.api.haligtree<FolderStatus>('book-folder:choose').then((now) => (setStatus(now), now.folder && !now.failing && !now.refused && (turn(true), chime('settled'))))}>Change…</Button>
       {on && status?.at ? <Button variant="ghost" size="sm" onClick={() => void window.api.haligtree('book-folder:show').then((why) => (why ? refuse(String(why)) : chime('open')))}>Show in Finder</Button> : null}
       <Switch aria-label="Keep this book as a folder" checked={on} onCheckedChange={(next) => (turn(next), chime(next ? 'settled' : 'off'), next ? undefined : toast('No longer kept up to date. The files already there stay', undefined, 'info'))} />
-    </Setting>
-  )
-}
-
-type CopyStatus = { folder: string | null; at: number | null; count: number; failing: string | null }
-/**
- * "Keep a Markdown copy": every note as its own plain file in a folder of
- * your own, kept up to date a few seconds after you stop writing, so your
- * notes are always there to open in Obsidian or anything else. Where it is
- * and how fresh, said on its own line; a failure said plainly.
- */
-function MarkdownCopy(): React.JSX.Element {
-  const [status, setStatus] = useState<CopyStatus | null>(null)
-  useEffect(() => {
-    const read = (): void => void window.api.haligtree<CopyStatus>('markdown-copy').then(setStatus).catch(() => undefined)
-    read()
-    const every = setInterval(read, 4000)
-    return () => clearInterval(every)
-  }, [])
-  const choose = (): void => void window.api.haligtree<CopyStatus>('markdown-copy:choose').then((now) => {
-    setStatus(now)
-    if (now.folder && !now.failing) (chime('settled'), toast(`Your notes are kept as Markdown in ${now.folder.split('/').pop()}`))
-  })
-  const stop = (): void => void window.api.haligtree<CopyStatus>('markdown-copy:stop').then((now) => (setStatus(now), chime('off'), toast('No longer kept up to date. The files already there stay', undefined, 'info')))
-  const where = status?.folder?.replace(/^\/Users\/[^/]+/, '~')
-  return (
-    <Setting title="Keep a Markdown copy" note="Every note as its own Markdown file in a folder you choose, kept up to date as you write." more="Open the folder in Obsidian or any editor: tags, links and pictures come along. It is a copy: changes made there are not read back." keywords="markdown copy mirror folder obsidian plain files sync backup vault export own text lock-in"
-      below={status?.folder ? (
-        <p data-markdown-copy className={`mt-2 text-control ${status.failing ? 'text-destructive' : 'text-foreground'}`}>
-          {status.failing ? `Not kept up to date: ${status.failing}` : `Kept in ${where}${status.at ? ` · ${plural(status.count, 'note')} · updated ${ago(new Date(status.at).toISOString())}` : ' · writing it now'}`}
-        </p>
-      ) : undefined}>
-      {status?.folder ? (
-        <>
-          <Button variant="ghost" size="sm" onClick={() => void window.api.haligtree('markdown-copy:show').then((why) => (why ? refuse(String(why)) : chime('open')))}>Show in Finder</Button>
-          <Button variant="ghost" size="sm" onClick={choose}>Change folder…</Button>
-          <Button variant="ghost" size="sm" onClick={stop}>Stop</Button>
-        </>
-      ) : (
-        <Button variant="outline" size="sm" onClick={choose}>Choose a folder…</Button>
-      )}
     </Setting>
   )
 }

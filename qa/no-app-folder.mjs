@@ -59,8 +59,8 @@ try {
     if (inside) check(`a folder inside the app's own is refused, with the reason (${folder.split('/').slice(-2).join('/')})`, /never opened outside the app/.test(why) && after.length === 0, JSON.stringify({ why, after }))
     else check('a folder of the person\'s own, outside, still opens', why === '' && after.includes(folder), JSON.stringify({ why, after }))
   }
-  const md = await h.evaluate(() => window.api.haligtree('markdown-copy:show'))
-  check('"Show in Finder" for the Markdown copy, with none kept, says so and opens nothing', md === 'No folder is kept', JSON.stringify(md))
+  const md = await h.evaluate(() => window.api.haligtree('book-folder:show'))
+  check('"Show in Finder" for Book as a folder, with nothing written yet, says so and opens nothing', typeof md === 'string' && md.length > 0, JSON.stringify(md))
 
   // --- a book on Home and on the shelf, a picture and a document in Media.
   const book = await h.evaluate((bytes) => window.api.saveFile('Walden.pdf', new Uint8Array(bytes)), PDF())

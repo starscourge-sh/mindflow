@@ -7,9 +7,8 @@ import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './mee
 import { awayDays } from './away'
 import { Notification, app, dialog, ipcMain, net, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
-import { copyFile, cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'fs/promises'
+import { copyFile, cp, mkdir, readdir, rename, rm, writeFile } from 'fs/promises'
 import { begin, end as endJob } from './jobs'
-import type { DatabaseSync } from 'node:sqlite'
 import { existsSync, readFileSync, watch, type FSWatcher } from 'fs'
 import { basename, dirname, join } from 'path'
 import { homedir } from 'os'
@@ -26,14 +25,14 @@ import { linkName, linkOut, wordsLeft } from './task-links'
 import { clock, dayKey, dayMonth, dayjs, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
 import { backUpWatched, backupBase, backupDir, backupStatus, checkMarkdown, chooseFolder, why, writeMarkdown } from './backup'
 import { copyBook, here as hereBook, nameOf as nameOfBook } from './books'
-import { folderName, keepFolder, kept as keptFolder, shelfFolder, writeBack } from './book-folder'
+import { bookFolder, clearOldCopy, folderName, keepFolder, kept as keptFolder, writeBack } from './book-folder'
 import { SANDBOX, bookRoot, handedOff, readShelf, writeShelf } from './sandbox'
 import { differences, listDeleted, listSnapshots, pruneDeleted, safeFolder, saidDay, snapshotRow, snapshotRows, snapshotText } from './snapshots-read'
 import { openOutside } from './app-folder'
 import { retireKinds, tagged as hasTag } from './kinds'
 import { cardWords, plain } from './card-words'
 import { noteTags } from './book-tags'
-import { TAGS_KEY, cleanTag, keptWith, tagsKept } from './property-tags'
+import { cleanTag, keptWith, tagsKept } from './property-tags'
 import { defineWord } from './wordnet'
 import { startMcp, stopMcp } from './mcp-server'
 import { layoutBook, type ExportPreview } from './premium-export'
@@ -88,73 +87,6 @@ const ago = (days: number): string => dayjs().subtract(days, 'day').toISOString(
 const body = <T extends { body?: unknown }>(row: T): T => ({ ...row, body: JSON.parse((row.body as string) ?? 'null') })
 
 /** A document's words, whether it is Markdown or the editor's JSON. */
-/**
- * Every note as real Markdown, by file name: what is known about each up
- * top (kind, tags, who, dates, its properties), named by its title as
- * Obsidian names a note, so a link is plain [[Title]]. `assets` is where
- * its pictures are, from the notes. `live` leaves out what is in the Bin
- * (the kept copy); the export takes everything.
- */
-function notesAsMarkdown(db: DatabaseSync, assets: string, live = false): Map<string, string> {
-  const files = new Map<string, string>()
-  // Real Markdown with what is known about each one up top, named so a
-  // folder listing reads like the notes do.
-  const front = (fields: Record<string, unknown>): string =>
-    `---\n${Object.entries(fields).filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('\n')}\n---\n\n`
-  // Every property a note has, an imported note's frontmatter among them.
-  const properties = (fields: string | null): Record<string, unknown> => {
-    try {
-      return fields ? (JSON.parse(fields) as Record<string, unknown>) : {}
-    } catch {
-      return {}
-    }
-  }
-  const slug = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50)
-  // Pictures point at the assets copied beside the notes, not the app's own store.
-  const local = (text: string): string => text.replace(/haligtree:\/\/assets\//g, assets)
-  const taken = new Set<string>()
-  // Two notes with the same name each keep their own file; a Mac's disk
-  // takes "Note" and "note" for one name, so case does not tell them apart.
-  const unique = (name: string): string => {
-    let one = name
-    for (let n = 2; taken.has(one.toLowerCase()); n++) one = `${name} ${n}`
-    taken.add(one.toLowerCase())
-    return one
-  }
-  // Every file named first, so a link can point at the file it leads to.
-  const captureRows = db.prepare(`select * from captures${live ? " where status != 'discarded'" : ''}`).all() as Record<string, string & number>[]
-  const nuggetRows = db.prepare(`select * from nuggets${live ? ' where binned_at is null' : ''}`).all() as Record<string, string>[]
-  const names = new Map<string, string>()
-  // Each capture by the name the app shows it by: its own title (a vault note's), else its first line.
-  const labels = new Map((db.prepare(`select id, ${LABEL} as label from captures`).all() as { id: string; label: string }[]).map((row) => [row.id, row.label]))
-  // Named by its title, as Obsidian names a note, so a link is plain [[Title]]
-  // and reads there as here. Only what a file name or a link cannot hold is taken out.
-  const titled = (text: string): string => text.replace(/[\\/:*?"<>|#^[\]]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim()
-  for (const row of captureRows) names.set(row.id, unique(titled(labels.get(row.id) ?? '') || `${NOTE_KEY}-${row.number}`))
-  for (const row of nuggetRows) names.set(row.id, unique(titled(row.title ?? '') || `${row.tier}-${slug(row.title) || row.id.slice(0, 8)}`))
-  const nameOf = (id: string): string | undefined => names.get(id)
-  // Tags added in Properties travel as the note's tags, not as a private list, and not written into the words again.
-  const carried = (fields: string | null, body: unknown): Record<string, unknown> => {
-    const props = properties(fields)
-    const tags = [...new Set([...tagsIn(plain(body)), ...tagsKept(props)])]
-    delete props[TAGS_KEY]
-    return { ...props, tags }
-  }
-  for (const row of captureRows) {
-    const body = JSON.parse(row.body ?? 'null')
-    files.set(`${names.get(row.id)}.md`,
-      front({ id: `${NOTE_KEY}-${row.number}`, private: row.private ? true : null, kind: row.kind, status: row.status, captured: row.captured_at, who: row.attribution, where: row.medium, ...carried(row.fields, body) }) + local(markdown(body, nameOf)))
-  }
-  for (const row of nuggetRows) {
-    const body = JSON.parse(row.body ?? 'null')
-    const text = local(markdown(body, nameOf))
-    // A heading of its own already names it; otherwise the title does.
-    const heading = /^#\s/.test(text) ? '' : `# ${row.title}\n\n`
-    files.set(`${names.get(row.id)}.md`,
-      front({ kind: row.tier, private: row.private ? true : null, created: row.created_at, updated: row.updated_at, who: row.attribution, question: row.prompt, ...carried(row.fields, body) }) + heading + text)
-  }
-  return files
-}
 
 /** A goal's state changing, said in the dev terminal with its book and process, to find changes that do not stick
  *  (9 Nov 2026: a goal iced and binned came back open). Off in a packaged app. */
@@ -386,8 +318,8 @@ const DEFAULTS = {
   boxAutoHide: true,
   // Which apps and pages notes came from, counted in Settings. Off until asked. A private window is never in it.
   captureApps: false,
-  // A folder kept as plain Markdown, one file a note, as they change (null: none). Settings' "Keep a Markdown copy".
-  markdownCopy: null as string | null,
+  // Where "Book as a folder" keeps this book when chosen with "Change…" (null: ~/Documents/Haligtree/<book>).
+  bookFolderAt: null as string | null,
   // Left for another app, the box dims as every window does; off, it stays at full strength.
   boxDim: true,
   // Quick capture's buttons out of sight until pointed at (⌥⌘,). Off to start, so nobody is left looking for them.
@@ -5364,91 +5296,6 @@ export function registerHaligtree(): void {
     }
   })
 
-  // --- a Markdown copy kept up to date: one plain file a note, in a folder of your own,
-  // so the notes are always there to open in Obsidian or anything else. One way:
-  // the app writes it, never reads it back. Only the files it wrote (listed in
-  // MANIFEST) are ever changed or removed there; what else is in the folder is left alone.
-  const MANIFEST = '.haligtree-copy.json'
-  const copy = { at: null as number | null, count: 0, failing: null as string | null, busy: false, again: false, seen: -1, quiet: null as NodeJS.Timeout | null, written: new Map<string, string>() }
-  const keepCopy = async (): Promise<void> => {
-    const folder = settings().markdownCopy
-    if (!folder) return
-    if (copy.busy) return void (copy.again = true)
-    copy.busy = true
-    try {
-      await mkdir(join(folder, 'assets'), { recursive: true })
-      const files = notesAsMarkdown(db, 'assets/', true)
-      let before: string[] = []
-      try {
-        before = (JSON.parse(await readFile(join(folder, MANIFEST), 'utf8')) as { files?: string[] }).files ?? []
-      } catch {
-        // Its first copy.
-      }
-      for (const [name, text] of files) {
-        if (copy.written.get(name) === text) continue
-        // After a restart: a file already as it should be is not written again.
-        if (!copy.written.has(name) && (await readFile(join(folder, name), 'utf8').catch(() => null)) === text) {
-          copy.written.set(name, text)
-          continue
-        }
-        await writeFile(join(folder, name), text)
-        copy.written.set(name, text)
-      }
-      // Renamed, binned or deleted here: its old file goes, only if this app wrote it.
-      for (const name of before) if (!files.has(name) && name === basename(name) && name.endsWith('.md')) (await rm(join(folder, name), { force: true }), copy.written.delete(name))
-      await writeFile(join(folder, MANIFEST), JSON.stringify({ about: `Kept by ${APP_NAME}: one file a note, written as they change. Edits made here are not read back.`, files: [...files.keys()] }, null, 1))
-      // The pictures and files the notes point at; only the new ones are copied.
-      await cp(join(app.getPath('userData'), 'assets'), join(folder, 'assets'), { recursive: true, force: false }).catch((error: NodeJS.ErrnoException) => {
-        if (error?.code !== 'ENOENT') throw error
-      })
-      copy.at = Date.now()
-      copy.count = files.size
-      copy.failing = null
-    } catch (error) {
-      copy.failing = (error as Error)?.message ?? String(error)
-    } finally {
-      copy.busy = false
-      if (copy.again) (copy.again = false), void keepCopy()
-    }
-  }
-  // Written a few seconds after the notes stop changing, not on every keystroke.
-  setInterval(() => {
-    if (!settings().markdownCopy) return
-    // The book's stamp (captures.ts): a note opened or a setting kept changes no note, so no copy is written for it.
-    const n = bookStamp()
-    if (n === copy.seen) return
-    copy.seen = n
-    if (copy.quiet) clearTimeout(copy.quiet)
-    copy.quiet = setTimeout(() => void keepCopy(), 3000)
-  }, 2000).unref()
-  const copyStatus = (): { folder: string | null; at: number | null; count: number; failing: string | null } => ({ folder: settings().markdownCopy, at: copy.at, count: copy.count, failing: copy.failing })
-  handle('markdown-copy', () => copyStatus())
-  handle('markdown-copy:choose', async () => {
-    const { filePaths } = await dialog.showOpenDialog({ title: 'Keep a Markdown copy of your notes in…', buttonLabel: 'Keep it here', properties: ['openDirectory', 'createDirectory'] })
-    if (!filePaths[0]) return copyStatus()
-    // A folder with other things in it (a vault of its own) gets a folder of the notes inside it, never mixed in.
-    const mine = existsSync(join(filePaths[0], MANIFEST))
-    const empty = (await readdir(filePaths[0]).catch(() => [])).filter((name) => !name.startsWith('.')).length === 0
-    const folder = mine || empty ? filePaths[0] : join(filePaths[0], SANDBOX ? `${APP_NAME} sandbox notes` : `${APP_NAME} notes`)
-    db.prepare("insert or replace into settings (key, value) values ('markdownCopy', ?)").run(JSON.stringify(folder))
-    copy.written.clear()
-    await keepCopy()
-    return copyStatus()
-  })
-  // Stopped: the files stay where they are, no longer kept up to date.
-  handle('markdown-copy:stop', () => {
-    db.prepare("insert or replace into settings (key, value) values ('markdownCopy', 'null')").run()
-    copy.written.clear()
-    copy.at = null
-    return copyStatus()
-  })
-  // The person's own folder the copy is kept in, in Finder: '' when it opened, otherwise why not.
-  handle('markdown-copy:show', () => {
-    const folder = settings().markdownCopy
-    return folder ? openOutside(folder) : 'No folder is kept'
-  })
-  // The copy brought up to date as the app starts, for changes made while it was kept elsewhere.
-  if (settings().markdownCopy) setTimeout(() => void keepCopy(), 5000).unref()
 
   // The readable copy: folders, gems, decks, highlights, a readme. The JSON beside it is the whole book.
   const bookCopy = (): { files: Map<string, string>; preview: ExportPreview } => layoutBook(db, (body, nameOf, assets, has) => {
@@ -5458,17 +5305,22 @@ export function registerHaligtree(): void {
     }
     return markdown(doc, nameOf, { has }).replace(/haligtree:\/\/assets\//g, assets).replace(/mindflow:\/\/assets\//g, assets)
   })
-  // --- the book as a real folder (book-folder.ts): ~/Documents/Haligtree/<book>/, kept current as you write once
-  // turned on in Settings. The same layout as the export, shaped as a folder; written a few seconds after the book
-  // stops changing, and a file deleted there written again straight away.
-  const shelf = shelfFolder(process.env, homedir(), app.getPath('appData'))
-  const bookDir = (): string | null => ('root' in shelf ? join(shelf.root, folderName(nameOfBook(hereBook()))) : null)
-  const folder = { state: keptFolder(), at: null as number | null, count: 0, failing: null as string | null, busy: false, again: false, seen: -1, quiet: null as NodeJS.Timeout | null, watcher: null as FSWatcher | null }
+  // --- the book as a real folder (book-folder.ts): ~/Documents/Haligtree/<book>/, or the folder chosen with
+  // "Change…", kept current as you write once turned on in Settings. The same layout as the export, shaped as a
+  // folder; written a few seconds after the book stops changing, and a file deleted there written again at once.
+  const placeOf = (): { dir: string } | { refused: string } =>
+    bookFolder(process.env, homedir(), app.getPath('appData'), nameOfBook(hereBook()), settings().bookFolderAt)
+  const bookDir = (): string | null => {
+    const place = placeOf()
+    return 'dir' in place ? place.dir : null
+  }
+  const folder = { state: keptFolder(), at: null as number | null, count: 0, failing: null as string | null, busy: false, again: false, seen: -1, quiet: null as NodeJS.Timeout | null, watcher: null as FSWatcher | null, watched: null as string | null }
   const folderOn = (): boolean => settings().bookFolder === true && !!bookDir()
   const watchFolder = (dir: string | null): void => {
-    if (folder.watcher && (!dir || folder.state.dir === dir)) return
+    if (folder.watched === dir) return
     folder.watcher?.close()
     folder.watcher = null
+    folder.watched = dir
     if (!dir) return
     try {
       // Anything gone from the folder is written back; a pass that finds nothing missing writes nothing.
@@ -5476,7 +5328,7 @@ export function registerHaligtree(): void {
         if (folder.busy || !folderOn()) return
         void writeBack(folder.state).catch((error) => (folder.failing = why(error, 'the book folder', 'the book folder')))
       })
-      folder.watcher.on('error', () => (folder.watcher?.close(), (folder.watcher = null)))
+      folder.watcher.on('error', () => (folder.watcher?.close(), (folder.watcher = null), (folder.watched = null)))
     } catch {
       // A folder that cannot be watched is still kept on every change.
     }
@@ -5487,18 +5339,14 @@ export function registerHaligtree(): void {
     if (folder.busy) return void (folder.again = true)
     folder.busy = true
     try {
-      const { files } = layoutBook(db, (body, nameOf, assets, has) => {
+      const { files, owners } = layoutBook(db, (body, nameOf, assets, has) => {
         let doc = body
         if (typeof body === 'string') {
           try { doc = JSON.parse(body) } catch { /* Markdown, as it is. */ }
         }
         return markdown(doc, nameOf, { has }).replace(/haligtree:\/\/assets\//g, assets).replace(/mindflow:\/\/assets\//g, assets)
       }, { folder: true })
-      await keepFolder(dir, files, folder.state)
-      // The pictures and files the notes point at; only the new ones are copied.
-      await cp(join(app.getPath('userData'), 'assets'), join(dir, 'Attachments'), { recursive: true, force: false }).catch((error: NodeJS.ErrnoException) => {
-        if (error?.code !== 'ENOENT') throw error
-      })
+      await keepFolder(dir, files, owners, join(app.getPath('userData'), 'assets'), folder.state)
       folder.at = Date.now()
       folder.count = files.size
       folder.failing = null
@@ -5510,16 +5358,47 @@ export function registerHaligtree(): void {
       if (folder.again) (folder.again = false), void keepBookFolder()
     }
   }
+  // The retired "Keep a Markdown copy" (one flat file a note, in a folder you chose), carried over once: that folder
+  // is where your notes already live, so Book as a folder is turned on there, and the flat files it wrote give way.
+  {
+    const old = db.prepare("select value from settings where key = 'markdownCopy'").get() as { value: string } | undefined
+    let was: unknown = null
+    try { was = old ? JSON.parse(old.value) : null } catch { /* unreadable: nothing to carry */ }
+    if (old) {
+      db.prepare("delete from settings where key = 'markdownCopy'").run()
+      if (typeof was === 'string' && was && !settings().bookFolder) {
+        db.prepare("insert or replace into settings (key, value) values ('bookFolderAt', ?), ('bookFolder', 'true')").run(JSON.stringify(was))
+        if ('dir' in placeOf()) void clearOldCopy(was).catch((error) => console.error('The old Markdown copy could not be cleared:', error))
+      }
+    }
+  }
   setInterval(() => {
     if (!folderOn()) return watchFolder(null)
     const n = bookStamp()
-    // Just turned on (a setting kept moves no stamp): its first pass now.
-    if (n === folder.seen && folder.state.dir) return
+    // Just turned on, or its folder changed (a setting kept moves no stamp): its first pass now.
+    const same = folder.state.dir === bookDir()
+    if (n === folder.seen && same) return
     folder.seen = n
     if (folder.quiet) clearTimeout(folder.quiet)
-    folder.quiet = setTimeout(() => void keepBookFolder(), folder.state.dir ? 3000 : 0)
+    folder.quiet = setTimeout(() => void keepBookFolder(), same ? 3000 : 0)
   }, 2000).unref()
-  handle('book-folder', () => ({ folder: bookDir(), refused: 'refused' in shelf ? shelf.refused : null, at: folder.at, count: folder.count, failing: folder.failing }))
+  const folderStatus = (): { folder: string | null; chosen: boolean; refused: string | null; at: number | null; count: number; failing: string | null } => {
+    const place = placeOf()
+    return { folder: 'dir' in place ? place.dir : null, chosen: !!settings().bookFolderAt, refused: 'refused' in place ? place.refused : null, at: folder.at, count: folder.count, failing: folder.failing }
+  }
+  handle('book-folder', () => folderStatus())
+  // "Change…": the folder this book is kept in. A folder holding other things (a vault of its own) gets the book's
+  // own folder inside it, never mixed in. The files already written stay where they were.
+  handle('book-folder:choose', async () => {
+    const { filePaths } = await dialog.showOpenDialog({ title: 'Keep this book as a folder in…', buttonLabel: 'Keep it here', properties: ['openDirectory', 'createDirectory'] })
+    if (!filePaths[0]) return folderStatus()
+    const mine = existsSync(join(filePaths[0], '.haligtree-folder.json'))
+    const empty = (await readdir(filePaths[0]).catch(() => [])).filter((name) => !name.startsWith('.')).length === 0
+    const chosen = mine || empty ? filePaths[0] : join(filePaths[0], folderName(nameOfBook(hereBook())))
+    db.prepare("insert or replace into settings (key, value) values ('bookFolderAt', ?), ('bookFolder', 'true')").run(JSON.stringify(chosen))
+    await keepBookFolder()
+    return folderStatus()
+  })
   handle('book-folder:show', () => {
     const dir = bookDir()
     return dir && existsSync(dir) ? openOutside(dir) : 'Nothing is written there yet'

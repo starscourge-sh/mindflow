@@ -35,7 +35,7 @@ The user reads a PDF or web page beside a note, highlights, and turns lines into
 
 ## Capabilities and Constraints
 
-- Local-first: SQLite database, an optional live Markdown copy, full export. No servers run by the maker.
+- Local-first: SQLite database, the book kept as a real folder of Markdown if you turn it on, full export. No servers run by the maker.
 - Spaced review built in (FSRS-style scheduling, per-deck retention), decks as tags, Anki import.
 - PDF and web reader with highlights, page links and citations.
 - Links, embeds (![[ ]]), backlinks, a Map (graph) as a way back in, never the headline.

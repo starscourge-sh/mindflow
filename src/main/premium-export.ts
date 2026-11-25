@@ -113,7 +113,7 @@ export function layoutBook(
   db: DatabaseSync,
   render: (body: unknown, nameOf: (id: string) => string | undefined, assets: string, has: (name: string) => boolean) => string,
   { folder: asFolder = false }: { folder?: boolean } = {}
-): { files: Map<string, string>; preview: ExportPreview } {
+): { files: Map<string, string>; preview: ExportPreview; owners: Map<string, string> } {
   const assetsDir = asFolder ? 'Attachments' : 'assets'
   const has = (table: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(table)
   const folders = new Map<string, Folder>()
@@ -194,6 +194,8 @@ export function layoutBook(
     addPoint(row.source, mine)
   }
   const files = new Map<string, string>()
+  // Which note each file is: the book's folder renames a note's file when its title or folder changes.
+  const owners = new Map<string, string>()
   const counts = { pages: 0, gems: 0, notes: 0, decks: 0, highlights: 0 }
   for (const row of rows) {
     if (row.kind === 'card') continue
@@ -203,6 +205,7 @@ export function layoutBook(
     const tail = back.length ? `\n\n## Backlinks\n\n${back.map((one) => `- [[${one}]]`).join('\n')}\n` : ''
     const head = Object.entries({ ...row.front, title: row.title }).filter(([, value]) => value !== null && value !== undefined && value !== '')
     const front = head.length ? `---\n${head.map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join('\n')}\n---\n\n` : ''
+    owners.set(pathOf(row), row.id)
     files.set(pathOf(row), `${front}# ${row.title}\n\n${(text.get(row.id) ?? '').trim()}\n${tail}`)
   }
   const decks = new Map<string, Row[]>()
@@ -272,5 +275,5 @@ export function layoutBook(
     if (sample.length >= 4 || path === 'README.md') continue
     if (/^(Writing|Decks|Gems|Notes|Library)\//.test(path)) sample.push({ path, text: body.slice(0, 700) })
   }
-  return { files, preview: { ...counts, files: files.size, sample } }
+  return { files, owners, preview: { ...counts, files: files.size, sample } }
 }
