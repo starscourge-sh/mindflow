@@ -3364,20 +3364,19 @@ html[data-book-hue] [data-book-tint] {
   :is([data-cal-block], [data-cal-untimed])[data-landed] { animation: mf-cal-ring 400ms ease-out; }
 }
 :root[data-motion='off'] :is([data-cal-block], [data-cal-untimed])[data-landed] { animation: mf-cal-ring 400ms ease-out; }
-/* A popover's entrance, the same for every one (components/ui/popover.tsx, and the Calendar's event card): it grows out of
-   the side its trigger is on, the surface whole from its first frame. Revealed by a clip, never by a fade: a frosted
-   surface fading in draws no blur until the fade ends, and the page shows sharp through it (DESIGN.md, The Shared Frost
-   Rule). It leaves the way it came, quicker. Reached by a key, with Reduce motion or with Motion off, it is simply
-   there. The clip reaches 48px past the box, so the point and the shadow are inside it. */
+/* A popover's entrance, the same for every one (components/ui/popover.tsx, tooltips, hover cards, the Calendar's event
+   card): it fades in and grows a little out of the side its trigger is on, and leaves the same way back, quicker. Only
+   opacity and scale move, which the compositor draws on its own: the clip it was revealed by before was repainted on
+   every frame, blur and all, and read as choppy ("the popovers are feeling pretty choppy", 25 Nov). Reached by a key,
+   with Reduce motion or with Motion off, it is simply there. */
 /* `mf-pop-hold` is a box that is only placed (components/ui/popover.tsx, `bare`): its card, `mf-pop-card`, comes and
-   goes the same way, by the side the box was placed on, and the box stays on the page for as long as its card takes to leave. */
-.mf-pop, .mf-pop-hold { --mf-pop-from: inset(-48px -48px 70% -48px); --mf-pop-gone: inset(-48px -48px 100% -48px); }
-:is(.mf-pop, .mf-pop-hold)[data-side='top'] { --mf-pop-from: inset(70% -48px -48px -48px); --mf-pop-gone: inset(100% -48px -48px -48px); }
-:is(.mf-pop, .mf-pop-hold)[data-side='right'] { --mf-pop-from: inset(-48px 70% -48px -48px); --mf-pop-gone: inset(-48px 100% -48px -48px); }
-:is(.mf-pop, .mf-pop-hold)[data-side='left'] { --mf-pop-from: inset(-48px -48px -48px 70%); --mf-pop-gone: inset(-48px -48px -48px 100%); }
+   goes the same way, and the box stays on the page for as long as its card takes to leave. */
+:is(.mf-pop, .mf-pop-hold > .mf-pop-card) {
+  transform-origin: var(--radix-tooltip-content-transform-origin, var(--radix-popover-content-transform-origin, var(--radix-hover-card-content-transform-origin, center)));
+}
 @keyframes mf-pop-wait { from { visibility: visible; } to { visibility: visible; } }
-@keyframes mf-pop-in { from { clip-path: var(--mf-pop-from); } to { clip-path: inset(-48px -48px -48px -48px); } }
-@keyframes mf-pop-out { from { clip-path: inset(-48px -48px -48px -48px); } to { clip-path: var(--mf-pop-gone); } }
+@keyframes mf-pop-in { from { opacity: 0; scale: 0.96; } to { opacity: 1; scale: 1; } }
+@keyframes mf-pop-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 0.96; } }
 /* A tip that waited its moment (Radix: delayed-open) comes the same way; one shown at once, the pointer already among tips, is simply there. */
 .mf-pop:is([data-state='open'], [data-state='delayed-open']), .mf-pop-hold[data-state='open'] > .mf-pop-card { animation: mf-pop-in 150ms var(--mf-ease); }
 .mf-pop[data-state='closed'], .mf-pop-hold[data-state='closed'] > .mf-pop-card { animation: mf-pop-out 100ms var(--mf-ease) forwards; }
