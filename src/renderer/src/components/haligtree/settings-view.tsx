@@ -896,6 +896,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <DatesSample on={settings.datesLit !== false} />
             <Switch checked={settings.datesLit !== false} onCheckedChange={(datesLit) => set({ datesLit })} />
           </Setting>
+          <Setting title="Files in the / menu" note="Pictures and files no note uses yet show under the blocks in the / menu, found by name." more="Off, the / menu lists blocks only; type /files to see them there all the same." keywords="slash menu pictures images files media picture rows insert">
+            <Switch checked={settings.slashFiles === true} onCheckedChange={(slashFiles) => set({ slashFiles })} />
+          </Setting>
           <Setting title="Spellcheck" note="Underline misspelt words; right-click one for what it might be." more={isMac() ? 'The Mac picks the language from what you type.' : 'The gear picks the languages.'} keywords="spelling spell check dictionary language typo">
             {/* On a Mac the system checks in whatever language you type, and ignores a list. */}
             {!isMac() && <SpellLanguages picked={settings.spellLanguages ?? []} disabled={settings.spellcheck === false} />}

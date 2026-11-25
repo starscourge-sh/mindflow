@@ -641,6 +641,8 @@ const DEFAULTS = {
   nameLong: false,
   // Dates and times lit in notes as they are written, each saying the day it means (extensions/date-words.ts).
   datesLit: true,
+  // Files no note uses yet offered as rows in the `/` menu (slash-items.tsx); off, only "/files" lists them.
+  slashFiles: false,
   // Back after four hours or more locked or asleep: one line saying what came due (away.ts, back-line.ts).
   backLine: true,
   // Where your sun is reckoned for: a time zone city from zone.tab ('Europe/Lisbon'), or '' for this Mac's own (sun.ts).

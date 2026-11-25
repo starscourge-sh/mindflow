@@ -11,6 +11,7 @@ import { setFoldHeadings } from '@/extensions/heading-fold'
 import { setLineNumbers } from '@/extensions/line-numbers'
 import { useVim } from '@/lib/vim'
 import { setDatesLit } from '@/extensions/date-words'
+import { setSlashFiles } from '@/components/slash/slash-items'
 import { setTagSource } from '@/extensions/note-link'
 import { chime, step, type Cue } from './sound'
 import { APP_SIZES, appSizeOf, haligtree, type Settings } from './haligtree'
@@ -139,6 +140,7 @@ export function useEditorSetup(settings: Settings | null): void {
     // “Relative” follows Vim keys until it is set (main, DEFAULTS).
     setLineNumbers(settings.lineNumbers !== false, settings.relativeLineNumbers ?? vim)
     setDatesLit(settings.datesLit !== false)
+    setSlashFiles(settings.slashFiles === true)
     wearFonts({
       '--mf-font': familyOf(settings.noteFont),
       // The menus, lists and labels too, unless the font is for notes only. The serif is the
@@ -148,7 +150,7 @@ export function useEditorSetup(settings: Settings | null): void {
       '--mf-heading-font': !settings.headingFont || settings.headingFont === 'same' ? null : familyOf(settings.headingFont),
       '--mf-text-scale': String(settings.textSize)
     }, true)
-  }, [settings?.calc, settings?.typePause, settings?.foldHeadings, settings?.lineNumbers, settings?.relativeLineNumbers, vim, settings?.datesLit, settings?.noteFont, settings?.fontNotesOnly, settings?.headingFont, settings?.textSize]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings?.calc, settings?.typePause, settings?.foldHeadings, settings?.lineNumbers, settings?.relativeLineNumbers, vim, settings?.datesLit, settings?.slashFiles, settings?.noteFont, settings?.fontNotesOnly, settings?.headingFont, settings?.textSize]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ⌘+ and ⌘− grow and shrink the whole app, in every window, and ⌘0 puts it
   // back; ⌥⌘+ and ⌥⌘− do the same for the words in notes alone. Taken before

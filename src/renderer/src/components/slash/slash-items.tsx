@@ -89,14 +89,20 @@ function asList(editor: Editor, list: 'bulletList' | 'orderedList' | 'taskList',
 
 /** Group the book's own files sit under in `/`: the page is Files now, as @ and ⌘K say. */
 const FROM_MEDIA = 'From Files, in no note yet'
+let filesInSlash = false
+/** Settings' “Files in the / menu”: off, `/` lists blocks only and “/files” still asks for the files. */
+export function setSlashFiles(on: boolean): void {
+  filesInSlash = on
+}
 /**
  * What `/` offers of the book: files added to Media that no note uses yet,
  * found by name or the words in them, each going in as the block its kind has.
- * A few with nothing typed; "/media" asks for them by name.
+ * With the setting on, a few with nothing typed; "/files" or "/media" always asks for them by name.
  */
 export const slashMedia = async (editor: Editor, query: string): Promise<SlashItem[]> => {
   if (!editor.schema.nodes.image || !editor.schema.nodes.attachment) return []
-  const asked = /^(media|from media)\b/i.test(query.trim())
+  const asked = /^(media|from media|files)\b/i.test(query.trim())
+  if (!asked && !filesInSlash) return []
   const files = await looseFiles(asked ? '' : query, query.trim() ? 8 : 4)
   // Its card says its whole name: a long one is cut short in the row, and the card is where it is read.
   return files.map((one) => ({ key: one.src, title: one.label, hint: one.word, group: FROM_MEDIA, icon: one.icon, peek: `**${one.name || one.label}** ${/^[AEIOU]/.test(one.word) ? 'An' : 'A'} ${one.word === 'PDF' || one.word === 'GIF' ? one.word : one.word.toLowerCase()} in Files, in no note yet. Pick it to put it in this note.`, run: (at) => void at.chain().focus().insertContent(blockOf(one)).run() }))

@@ -222,13 +222,13 @@ try {
   await h.keyboard.type('/', { delay: 40 }); await wait(900)
   const plain = (await rowsOf()) ?? []
   const loose = plain.filter((one) => /in no note yet/.test(one.group))
-  check('10. "/" has a "From Files, in no note yet" group', loose.length > 0 && loose.every((one) => one.group === 'From Files, in no note yet'), JSON.stringify(loose.map((one) => one.group)))
-  check('10. every row in it has a name and its kind', loose.every((one) => one.title.trim() && /^(Picture|GIF|PDF|Recording)$/.test(one.hint)), JSON.stringify(loose))
+  // Off by default (Settings, “Files in the / menu”): a bare "/" lists blocks only, never a run of picture rows.
+  check('10. "/" lists blocks only while "Files in the / menu" is off', loose.length === 0, JSON.stringify(loose.map((one) => one.title)))
+  await h.keyboard.type('files', { delay: 40 }); await wait(900)
+  const asked = (await rowsOf()) ?? []
+  check('10. "/files" lists them all with names and kinds, none empty', asked.length >= 2 && asked.every((one) => one.title.trim() && one.group === 'From Files, in no note yet' && /^(Picture|GIF|PDF|Recording)$/.test(one.hint)), JSON.stringify(asked))
   if (shots) for (const name of ['light', 'dark']) { await c.look(name); await h.screenshot({ path: `${shots}/slash-files-${name}.png` }) }
   await c.look('light')
-  await h.keyboard.type('media', { delay: 40 }); await wait(900)
-  const asked = (await rowsOf()) ?? []
-  check('10. "/media" lists them all with names, none empty', asked.length >= 2 && asked.every((one) => one.title.trim()), JSON.stringify(asked))
   check('10. the picture with no name of its own is named by its kind and day', asked.some((one) => /^Picture from /.test(one.title)), JSON.stringify(asked.map((one) => one.title)))
   const long = asked.find((one) => /^A very long/.test(one.title))
   check('10. a long name is cut short in its row', !!long?.cut, JSON.stringify(long))
