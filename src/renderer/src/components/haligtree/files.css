@@ -96,7 +96,11 @@
   container-type: inline-size;
 }
 .files-audio-row {
-  grid-template-columns: minmax(0, 1fr) clamp(200px, 55%, 360px) 64px;
+  grid-template-columns: 52px minmax(0, 1fr) clamp(200px, 55%, 360px) 64px;
+}
+/* Its record in its sleeve at the row's start, the record's peek inside the column (files-records.css). */
+.files-audio-record {
+  width: 36px;
 }
 /* A day's island is drawn in pieces, one per row (the list draws only the rows in view): its hair of light along the
    top on the first piece alone, and its lift under the last, so it reads as one tray. */
@@ -117,12 +121,12 @@
 @container (max-width: 560px) {
   .files-audio-row {
     column-gap: 12px;
-    grid-template-columns: minmax(0, 1fr) clamp(200px, 55%, 360px) 52px;
+    grid-template-columns: 52px minmax(0, 1fr) clamp(200px, 55%, 360px) 52px;
   }
 }
 @container (max-width: 400px) {
   .files-audio-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 52px minmax(0, 1fr) auto;
   }
   .files-audio-player {
     grid-column: 1 / -1;

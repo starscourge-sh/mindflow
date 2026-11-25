@@ -1,0 +1,221 @@
+/* A recording as a record in its sleeve (files-records.tsx): the sleeve square, the record behind it peeking out at
+   its right side. Transform and opacity alone move. */
+.files-record {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+}
+.files-record-sleeve {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--rec-b);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.14), 0 8px 18px -8px rgb(0 0 0 / 0.35);
+}
+/* A sleeve's paper: a faint light across it, and its fold along the open side where the record comes out. */
+.files-record-sleeve::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to left, rgb(0 0 0 / 0.18), transparent 6%),
+    linear-gradient(135deg, rgb(255 255 255 / 0.16), transparent 45%);
+}
+.files-record-art {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--rec-tilt));
+  transform-origin: 50% 50%;
+}
+.files-record[data-motif='rings'] .files-record-art {
+  background: repeating-radial-gradient(circle at 30% 70%, var(--rec-a) 0 8%, var(--rec-b) 8% 14%, var(--rec-c) 14% 16%, var(--rec-b) 16% 24%);
+}
+.files-record[data-motif='stripes'] .files-record-art {
+  inset: -30%;
+  background: repeating-linear-gradient(0deg, var(--rec-a) 0 9%, var(--rec-b) 9% 15%, var(--rec-c) 15% 17%, var(--rec-b) 17% 24%);
+}
+.files-record[data-motif='sun'] .files-record-art {
+  background:
+    radial-gradient(circle at 50% 62%, var(--rec-c) 0 22%, transparent 22.5%),
+    linear-gradient(to top, var(--rec-a) 0 38%, var(--rec-b) 38%);
+}
+.files-record[data-motif='dots'] .files-record-art {
+  inset: -30%;
+  background: radial-gradient(circle, var(--rec-c) 0 22%, transparent 24%) 0 0 / 14% 14%, var(--rec-a);
+}
+/* Its name printed small at the cover's foot, as a sleeve's title is. */
+.files-record-title {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 7%;
+  overflow: hidden;
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+}
+
+/* The record: as tall as the sleeve, a little in from its edges, out at the side; pointed at, further out. */
+.files-record-disc {
+  position: absolute;
+  top: 3%;
+  left: 3%;
+  width: 94%;
+  height: 94%;
+  transform: translateX(22%);
+  transition: transform 320ms var(--mf-ease);
+}
+.files-record[data-size='small'] .files-record-disc {
+  transform: translateX(26%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .files-record:hover .files-record-disc,
+  .files-audio-row:hover .files-record-disc,
+  .files-pile:hover .files-record[data-front] .files-record-disc {
+    transform: translateX(46%);
+  }
+}
+.files-record[data-playing] .files-record-disc {
+  transform: translateX(46%);
+}
+.files-record-spin {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  /* Its grooves: fine rings, and a sheen across them from the light. */
+  background:
+    conic-gradient(from 30deg, transparent 0 8%, rgb(255 255 255 / 0.16) 12%, transparent 18% 50%, rgb(255 255 255 / 0.12) 62%, transparent 68%),
+    repeating-radial-gradient(circle, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 3px),
+    #111;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+.files-record[data-record='clear'] .files-record-spin {
+  background:
+    conic-gradient(from 30deg, transparent 0 8%, rgb(255 255 255 / 0.4) 12%, transparent 18% 50%, rgb(255 255 255 / 0.3) 62%, transparent 68%),
+    repeating-radial-gradient(circle, rgb(255 255 255 / 0.18) 0 1px, transparent 1px 3px),
+    color-mix(in oklab, var(--rec-c) 30%, rgb(200 210 215 / 0.55));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.45), 0 1px 3px rgb(0 0 0 / 0.2);
+}
+.files-record[data-record='colour'] .files-record-spin {
+  background:
+    conic-gradient(from 30deg, transparent 0 8%, rgb(255 255 255 / 0.25) 12%, transparent 18% 50%, rgb(255 255 255 / 0.18) 62%, transparent 68%),
+    repeating-radial-gradient(circle, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 3px),
+    var(--rec-disc);
+}
+/* Playing, it turns slowly, as a record does. */
+.files-record[data-playing] .files-record-spin {
+  animation: files-record-turn 3.6s linear infinite;
+}
+@keyframes files-record-turn {
+  to { transform: rotate(360deg); }
+}
+/* The paper label at its centre, with its hole. */
+.files-record-label {
+  position: relative;
+  display: flex;
+  width: 38%;
+  height: 38%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  overflow: hidden;
+  padding: 0 6%;
+  border-radius: 999px;
+  background: var(--rec-label);
+  color: rgb(0 0 0 / 0.78);
+  text-align: center;
+}
+.files-record-label::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7%;
+  height: 7%;
+  min-width: 3px;
+  min-height: 3px;
+  border-radius: 999px;
+  background: #111;
+  transform: translate(-50%, -50%);
+}
+.files-record-label-name,
+.files-record-label-line {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 6.5px;
+  line-height: 1.15;
+}
+.files-record-label-name {
+  font-weight: 700;
+  transform: translateY(-3px);
+}
+.files-record-label-line {
+  transform: translateY(3px);
+  opacity: 0.75;
+}
+
+/* The crate on "All": sleeves standing one behind the other, each further back a little higher, in a wooden crate. */
+.files-crate-sleeve {
+  position: absolute;
+  left: 50%;
+  width: 46%;
+  transform: translate(-72%, var(--crate-y));
+  transition: transform 260ms var(--mf-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .files-pile:hover .files-crate-sleeve {
+    transform: translate(-72%, calc(var(--crate-y) - 6%));
+  }
+}
+.files-crate-front {
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 31%, rgb(0 0 0 / 0.16) 31% 33%, transparent 33%),
+    linear-gradient(to bottom, oklch(0.72 0.06 65), oklch(0.62 0.07 55));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 0 0 1px rgb(0 0 0 / 0.12),
+    0 10px 24px -14px rgb(0 0 0 / 0.45);
+}
+.dark .files-crate-front {
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 31%, rgb(0 0 0 / 0.25) 31% 33%, transparent 33%),
+    linear-gradient(to bottom, oklch(0.48 0.05 60), oklch(0.4 0.05 50));
+}
+/* A hand-hold cut in the crate's front. */
+.files-crate-front::before {
+  content: '';
+  position: absolute;
+  top: 14%;
+  left: 50%;
+  width: 22%;
+  height: 16%;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.35);
+  transform: translateX(-50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .files-record-disc,
+  .files-crate-sleeve {
+    transition: none;
+  }
+  .files-record[data-playing] .files-record-spin {
+    animation: none;
+  }
+}
+:root[data-motion='off'] .files-record[data-playing] .files-record-spin {
+  animation: none;
+}

@@ -10,6 +10,7 @@ import { scrollerOf } from '@/lib/note-place'
 import { VirtualList } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { SoundPlayer, clock, soundTitle } from './sound-player'
+import { Vinyl } from './files-records'
 import { keepLength, placeOf, type Place } from '@/lib/media-opened'
 import { BookOpen, Play } from 'lucide-react'
 import { call } from '@/lib/haligtree'
@@ -157,7 +158,17 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
       className="files-pile group/pile flex w-[82%] max-w-[280px] min-w-0 cursor-pointer flex-col gap-2.5 justify-self-center text-center outline-none">
       {/* 82% of its column's width but as tall as a 5:4 shelf the column's full width: narrower, never shorter. */}
       <span className="files-pile-box relative block aspect-[41/40] w-full">
-        {top.map((one, at) => {
+        {shelf.id === 'audio' ? (
+          // Recordings as a crate of records: sleeves standing one behind the other, the newest in front, its record
+          // peeking out and sliding further when the crate is pointed at.
+          <>
+            {top.map((one, at) => (
+              <Vinyl key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
+                style={{ '--crate-y': `${-(top.length - 1 - at) * 9 - 4}%`, bottom: '24%', zIndex: at } as React.CSSProperties} />
+            ))}
+            <span className="files-crate-front absolute inset-x-0 bottom-0 z-[5] block h-[40%] overflow-hidden rounded-[6px]" />
+          </>
+        ) : top.map((one, at) => {
           const fan = FANS[top.length][at]
           return (
             <span key={one.src} className="files-pile-cover absolute bottom-[24%] left-1/2 block w-[42%] overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10"
@@ -166,13 +177,13 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
             </span>
           )
         })}
-        <span className="files-pile-front absolute inset-x-0 bottom-0 block h-[40%] overflow-hidden rounded-[8px]">
+        {shelf.id !== 'audio' && <span className="files-pile-front absolute inset-x-0 bottom-0 block h-[40%] overflow-hidden rounded-[8px]">
           {/* The frost: the covers' own colours, blurred and washed out under the pocket's paint. */}
           <span aria-hidden className="files-pile-frost absolute inset-0 flex items-start justify-center gap-1">
             {top.map((one) => <Cover key={one.src} one={one} className="h-full w-[30%]" />)}
           </span>
           {['top-2 left-2', 'top-2 right-2', 'bottom-2 left-2', 'bottom-2 right-2'].map((at) => <span key={at} aria-hidden className={`files-pile-screw absolute ${at}`} />)}
-        </span>
+        </span>}
       </span>
       <span className="flex min-w-0 items-baseline justify-center gap-1.5 px-0.5 text-body">
         <span className="font-medium text-foreground">{shelf.label}</span>{' '}
@@ -494,12 +505,15 @@ const AudioPiece = memo(function AudioPiece({ one, here, picked, island, ways }:
 }): React.JSX.Element {
   const onClick = (event: React.MouseEvent): void => ways.current.onClick(one, event)
   const onUse = (use: MediaUse): void => ways.current.onUse?.(use, one.src)
+  // Its record turns while it plays here.
+  const [playing, setPlaying] = useState(false)
   return (
     <div data-audio-island={island} className={`files-audio-piece ${ISLAND_SURFACE} ${island === 'one' || island === 'top' ? 'rounded-t-xl border-t' : ''} ${island === 'one' || island === 'end' ? 'rounded-b-xl border-b' : ''}`}>
     <RowMenu items={() => ways.current.menuFor(one)}>
       <div data-media="audio" data-src={one.src} data-id={one.src} data-cursor={here || undefined} data-picked={picked || undefined} role="button" tabIndex={-1}
         onClick={onClick}
         className={`files-audio-row grid min-h-[60px] cursor-pointer items-center gap-x-4 rounded-md px-3 py-3 transition-[background-color] duration-150 ${picked ? 'bg-[color-mix(in_srgb,var(--tt-brand-color-400)_14%,transparent)]' : here ? 'bg-accent/50' : 'hover:bg-accent/50'}`}>
+        <Vinyl one={one} playing={playing} size="small" className="files-audio-record" />
         <span className="flex min-w-0 flex-col">
           <span dir="auto" data-media-name className={`truncate text-body font-medium text-foreground ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>
           {one.uses.length ? (
@@ -507,7 +521,7 @@ const AudioPiece = memo(function AudioPiece({ one, here, picked, island, ways }:
           ) : <span data-media-where className="text-xs text-muted-foreground">{whereOf(one)}</span>}
         </span>
         {/* Played where it sits: a press on the player is the player's, never the row's (which opens the note). */}
-        <span className="files-audio-player min-w-0" onClick={(event) => event.stopPropagation()}><SoundPlayer src={one.src} className="w-full" inline /></span>
+        <span className="files-audio-player min-w-0" onClick={(event) => event.stopPropagation()}><SoundPlayer src={one.src} className="w-full" inline onPlaying={setPlaying} /></span>
         <span className="files-audio-time text-right text-xs text-muted-foreground tabular-nums">{one.at ? TIME.format(new Date(one.at)) : ''}</span>
       </div>
     </RowMenu>
