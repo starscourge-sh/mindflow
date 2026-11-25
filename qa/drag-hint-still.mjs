@@ -16,8 +16,11 @@ const places = (carried) => h.evaluate((carried) => {
   let list = row.parentElement
   while (list && list.querySelectorAll('[data-sortable-id]').length < 2) list = list.parentElement
   const out = {}
-  for (const one of page.querySelectorAll('[data-sortable-id], h2, h3, form, p, button')) {
-    if (one.closest('[data-drop-foot-over]') || list.contains(one) || !(list.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
+  // The line "Write out my day" opened sits at the list's foot (since 25 Nov Today's three and the rest are one list,
+  // with nothing under it): it is sampled wherever it is, for it is what dropped as a drag started.
+  for (const one of page.querySelectorAll('[data-sortable-id], h2, h3, form, p, button, [data-write-field]')) {
+    const line = one.matches('[data-write-field]')
+    if (one.closest('[data-drop-foot-over]') || (!line && (list.contains(one) || !(list.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING)))) continue
     const key = one.getAttribute('data-sortable-id') ?? `${one.tagName}:${one.textContent.slice(0, 30)}`
     out[key] = Math.round(one.getBoundingClientRect().top)
   }
