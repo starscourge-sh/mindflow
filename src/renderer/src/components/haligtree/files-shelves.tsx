@@ -10,7 +10,7 @@ import { scrollerOf } from '@/lib/note-place'
 import { VirtualList } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { SoundPlayer, clock, soundTitle } from './sound-player'
-import { Vinyl } from './files-records'
+import { Sleeve, Vinyl } from './files-records'
 import { keepLength, placeOf, type Place } from '@/lib/media-opened'
 import { BookOpen, Play } from 'lucide-react'
 import { call } from '@/lib/haligtree'
@@ -101,19 +101,6 @@ const bare = (name: string): string => name.replace(/\.[^.]+$/, '') || name
 /** What a file is called on its face: a recording by its own name, a picture by its name or else its note's. */
 export const nameOf = (one: Media): string => (one.kind === 'audio' && one.name ? soundTitle(one.name, null) : one.name ? bare(one.name) : one.title) || (one.kind === 'audio' ? 'Voice note' : one.kind === 'pdf' ? 'Book' : one.kind === 'video' ? 'Video' : one.kind === 'document' ? 'Document' : 'Picture')
 
-/** A recording drawn as its own little waveform, the same bars for the same file every time. */
-function Bars({ seed }: { seed: string }): React.JSX.Element {
-  const heights = useMemo(() => {
-    let h = 7
-    for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0
-    return Array.from({ length: 14 }, () => ((h = (h * 1103515245 + 12345) >>> 0), 22 + (h % 70)))
-  }, [seed])
-  return (
-    <span className="flex size-full items-center justify-center gap-[3px] bg-[color-mix(in_oklab,var(--foreground)_80%,var(--card))] px-3">
-      {heights.map((height, at) => <span key={at} className="w-[3px] rounded-full bg-[color-mix(in_oklab,var(--card)_75%,transparent)]" style={{ height: `${height}%` }} />)}
-    </span>
-  )
-}
 
 /** A file's face, as small as it is drawn: a picture's cached small copy, a book's first page, a recording's bars. */
 export function Cover({ one, className = '', tiny = false }: { one: Media; className?: string; /** Drawn a few dozen pixels across (a table's face): the 96px copy, not the 320px one. */ tiny?: boolean }): React.JSX.Element {
@@ -127,7 +114,7 @@ export function Cover({ one, className = '', tiny = false }: { one: Media; class
   const image = one.kind === 'pdf' ? book?.image : thumb
   return (
     <span data-cover={one.kind} className={`block overflow-hidden bg-accent ${one.private ? 'private-text' : ''} ${className}`}>
-      {one.kind === 'audio' ? <Bars seed={one.src} /> : file ? <FileFace one={one} face={face} tiny={tiny} /> : image ? <img src={image} alt="" draggable={false} decoding="async" className={`size-full ${one.kind === 'pdf' ? 'bg-[var(--pdf-paper,#fff)] object-contain' : 'object-cover'}`} /> : null}
+      {one.kind === 'audio' ? <Sleeve one={one} className="size-full" /> : file ? <FileFace one={one} face={face} tiny={tiny} /> : image ? <img src={image} alt="" draggable={false} decoding="async" className={`size-full ${one.kind === 'pdf' ? 'bg-[var(--pdf-paper,#fff)] object-contain' : 'object-cover'}`} /> : null}
     </span>
   )
 }
@@ -164,7 +151,7 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
           <>
             {top.map((one, at) => (
               <Vinyl key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
-                style={{ '--crate-y': `${-(top.length - 1 - at) * 9 - 4}%`, bottom: '24%', zIndex: at } as React.CSSProperties} />
+                style={{ '--crate-y': `${-(top.length - 1 - at) * 7 - 2}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '22%', zIndex: at } as React.CSSProperties} />
             ))}
             <span className="files-crate-front absolute inset-x-0 bottom-0 z-[5] block h-[40%] overflow-hidden rounded-[6px]" />
           </>

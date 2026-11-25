@@ -30,8 +30,15 @@ const sleeveName = (one: Media): string => {
   return own && own !== 'Voice note' ? own : one.uses[0]?.title || own || 'Voice note'
 }
 
-export function Vinyl({ one, playing = false, front = false, size = 'large', className = '', style }: {
+/** The sleeve alone, as a recording's face wherever a file shows its cover (Recent, a table's face): its drawn art; its name is said under it there. */
+export function Sleeve({ one, className = '' }: { one: Media; className?: string }): React.JSX.Element {
+  return <Vinyl one={one} size="small" bare className={`files-record-bare ${className}`} />
+}
+
+export function Vinyl({ one, playing = false, front = false, bare = false, size = 'large', className = '', style }: {
   one: Media
+  /** The sleeve alone, no record (a file's face). */
+  bare?: boolean
   /** The front sleeve of a crate: its record slides out when the crate is pointed at. */
   front?: boolean
   /** Set while it plays: the record turns slowly. */
@@ -61,7 +68,7 @@ export function Vinyl({ one, playing = false, front = false, size = 'large', cla
   const vars = { '--rec-a': look.a, '--rec-b': look.b, '--rec-c': look.c, '--rec-disc': look.disc, '--rec-label': look.label, '--rec-tilt': `${look.tilt}deg`, ...style } as React.CSSProperties
   return (
     <span data-record={look.vinyl} data-motif={look.motif} data-playing={playing || undefined} data-front={front || undefined} data-size={size} className={`files-record ${className}`} style={vars}>
-      <span aria-hidden className="files-record-disc">
+      {!bare && <span aria-hidden className="files-record-disc">
         <span className="files-record-spin">
           <span className="files-record-label">
             {size === 'large' && (
@@ -72,7 +79,7 @@ export function Vinyl({ one, playing = false, front = false, size = 'large', cla
             )}
           </span>
         </span>
-      </span>
+      </span>}
       <span className="files-record-sleeve">
         <span aria-hidden className="files-record-art" />
         {size === 'large' && <span className={`files-record-title ${one.private ? 'private-text' : ''}`}>{name}</span>}
