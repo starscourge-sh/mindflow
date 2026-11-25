@@ -820,8 +820,9 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
             // A page, not a card: the words straight on the window, in the
             // column the note's own text sets (36em of it, about seventy
             // characters), the title over it. A short note sits in the upper
-            // third, not lost in the middle of an empty page.
-            className="mx-auto flex w-full max-w-[calc(36em+3rem)] flex-col px-6 pt-[clamp(4rem,15vh,8.5rem)] pb-16 text-[length:calc(1.1875rem*var(--mf-text-scale,1))] sm:max-w-[calc(36em+8rem)] sm:px-16"
+            // third, not lost in the middle of an empty page. At least as tall as the window's page, so a short
+            // note's thoughts sit at its foot, as on the note's own page; a long one pushes them on after its words.
+            className="mx-auto flex min-h-full w-full max-w-[calc(36em+3rem)] flex-col px-6 pt-[clamp(4rem,15vh,8.5rem)] pb-16 text-[length:calc(1.1875rem*var(--mf-text-scale,1))] sm:max-w-[calc(36em+8rem)] sm:px-16"
           >
             {/* Sorting: the group it came in with, quietly over the page. */}
             {sorting && group && <p data-sort-group="" className="mb-3 truncate text-meta text-muted-foreground">{group.name}</p>}
@@ -910,7 +911,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
             {/* Thoughts kept on it stay with the words; a new one goes in the
                 composer under the page. */}
             {longform && shown && <div data-read-foot="" className="mt-14">{longform.foot}</div>}
-            {shown && own && <div data-private={hidden} className={blank && !writing ? 'mt-2' : longform ? 'mt-8' : 'mt-16'}><GlossComposer id={item.id} field={false} /></div>}
+            {shown && own && <div data-private={hidden} data-read-thoughts="" className={cn('mt-auto', blank && !writing ? 'pt-2' : longform ? 'pt-8' : 'pt-16')}><GlossComposer id={item.id} field={false} /></div>}
           </motion.article>
         </AnimatePresence>
       </div>
