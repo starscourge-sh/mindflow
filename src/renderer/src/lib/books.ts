@@ -1,5 +1,5 @@
 import { createElement, useEffect, useState } from 'react'
-import { Book as BookIcon } from 'lucide-react'
+import { Book as BookIcon, Check, Plus } from 'lucide-react'
 
 import { SANDBOX, barsOf, enterSandbox, gatherCarry, leaveSandbox, momentOn } from './sandbox'
 import { haligtree } from './haligtree'
@@ -275,35 +275,57 @@ export const copyToBook = (refs: BookRef[], id: string): Promise<number> => wind
  * The box over the page, for the two asks where a new book's name can be typed: which book to copy into, or to
  * import into. Going to a book needs no box: the sidebar's menu and ⌘K list them.
  */
-export const askBook = (mode: 'copy' | 'import', detail: { refs?: BookRef[]; what?: 'vault' | 'files' } = {}): void =>
+export const askBook = (mode: 'copy' | 'import' | 'move', detail: { refs?: BookRef[]; kinds?: MovedKind[]; what?: 'vault' | 'files' } = {}): void =>
   void window.dispatchEvent(new CustomEvent('haligtree:book-ask', { detail: { mode, ...detail } }))
 
+/** What a move puts in this book's Bin: each one's type for the Bin (capture, nugget, article, question) and its id. */
+export type MovedKind = { type: string; id: string; status?: string }
+
 /**
- * Move to book ▸, as Arc's "Move Tabs to Profile" (the user, 22 Nov): every book in the submenu, the open one ticked, a
- * choice taking these there at once, no box to type in. A copy is written for that book (it takes it in when it next
- * opens) and these go to this book's Bin, with one notice saying where they went; Undo brings them back here and takes
- * the copy back while that book has not opened. With one book, no line.
+ * These notes moved into that book: a copy written for it with their pictures and files (it takes them in when it next
+ * opens), and these put in this book's Bin with one notice saying where they went. They stay there, a copy kept in
+ * this book, until that book has taken them in; the next time this book opens after that, they are let go for good
+ * (books.ts `settleMoves`). Undo brings them back here and takes the copy back while that book has not opened.
  */
-/** How long a move to another book can be undone before the note leaves this book for good: the notice's own time. */
-const MOVE_UNDO_MS = 12_000
-export const moveToBookItem = (refs: BookRef[], kinds: { type: string; id: string; status?: string }[]): { label: string; run: () => void } | { label: string; items: { label: string; icon: ReturnType<typeof createElement>; run: () => void }[] } | false => {
-  const others = (lastShelf?.books ?? []).filter((book) => !book.current)
-  if (!refs.length || !others.length) return false
+export const moveToBook = async (refs: BookRef[], kinds: MovedKind[], book: { id: string; name: string }): Promise<boolean> => {
+  if (SANDBOX) return (refuse('The sandbox never writes into your own books. Leave it first, then move notes between books'), false)
+  const parcel = await window.api.haligtree<string | null>('books:move', refs, book.id).catch(() => null)
+  if (!parcel) return (refuse(`Not moved to ${book.name}: its copy could not be written`, 'error'), false)
   const n = refs.length > 1 ? `${num(refs.length)} ` : ''
-  const to = (book: Book) => (): void => void window.api.haligtree<string | null>('books:move', refs, book.id).then((parcel) => {
-    if (!parcel) return refuse(`Not moved to ${book.name}: its copy could not be written`)
-    // Gone from this book for good once Undo has had its moment, as Arc's tab leaves for the other profile (the user,
-    // 22 Nov): the copy in the other book is the note now, never a thrown-away look-alike in this one's Bin.
-    let undone = false
-    void moveToBin(kinds, () => ((undone = true), void window.api.haligtree('books:unmove', book.id, parcel)), `Moved ${n}to ${book.name}. It is there when you open it`)
-      .then(() => setTimeout(() => void (undone || Promise.all(kinds.map((one) => haligtree.forgetBinned(one.type, one.id)))), MOVE_UNDO_MS))
-  })
-  // One other book: its own line, never a submenu of one row.
-  if (others.length === 1) return { label: `Move ${n}to ${others[0].name}`, run: to(others[0]) }
+  await moveToBin(kinds, () => void window.api.haligtree('books:unmove', book.id, parcel), `Moved ${n}to ${book.name}. It is there when you open it`)
+  return true
+}
+
+/**
+ * Move to book ▸, as Arc's "Move Tabs to Profile" (the user, 22 Nov): every book in the submenu, the open one ticked,
+ * "New book…" at its foot, a choice taking these there at once, no box to type in (only a new book's name is typed,
+ * in the book box's own field). With only this book, no submenu of one row: "Move to a new book…" on its own line.
+ */
+export const moveToBookItem = (refs: BookRef[], kinds: MovedKind[]): { label: string; run: () => void } | { label: string; items: ({ label: string; icon: ReturnType<typeof createElement>; trail?: ReturnType<typeof createElement>; run: () => void } | 'separator')[] } | false => {
+  const books = lastShelf?.books ?? []
+  if (!refs.length) return false
+  const n = refs.length > 1 ? `${num(refs.length)} ` : ''
+  const fresh = (): void => askBook('move', { refs, kinds })
+  if (!books.some((book) => !book.current)) return { label: `Move ${n}to a new book…`, run: fresh }
   // Each book with its own mark in its own colour, as the shelf and Settings show it (books.tsx BookMark).
   const mark = (book: Book): ReturnType<typeof createElement> => createElement(BookIcon, { 'aria-hidden': true, className: 'size-4 shrink-0', style: { color: markInk(book.color), stroke: markInk(book.color) } })
-  return { label: `Move ${n}to book`, items: others.map((book) => ({ label: book.name, icon: mark(book), run: to(book) })) }
+  return {
+    label: `Move ${n}to book`,
+    items: [
+      ...books.map((book) => book.current
+        // The open one, ticked: where these are now, so choosing it leaves them be.
+        ? { label: book.name, icon: mark(book), trail: createElement(Check, { 'aria-label': 'Open now', className: 'size-4 shrink-0 text-muted-foreground' }), run: (): void => undefined }
+        : { label: book.name, icon: mark(book), run: (): void => void moveToBook(refs, kinds, book) }),
+      'separator' as const,
+      { label: 'New book…', icon: createElement(Plus, { 'aria-hidden': true, className: 'size-4 shrink-0' }), run: fresh }
+    ]
+  }
 }
+/** The same line for one thing by its type, where a menu knows only that (the sidebar, a folder's page, Pinned, search): a note, gem, page or question. Never a task, day or folder. */
+export const moveOneToBookItem = (type: string, id: string, status?: string): ReturnType<typeof moveToBookItem> =>
+  type === 'capture' ? (status !== 'discarded' && moveToBookItem([{ table: 'captures', id }], [{ type, id, status }]))
+    : type === 'nugget' || type === 'article' || type === 'question' ? moveToBookItem([{ table: 'nuggets', id }], [{ type, id }])
+      : false
 // Read once as the window opens and on every change, so a menu built in a moment knows the books.
 if (typeof window !== 'undefined' && window.api) {
   const read = (): void => void shelf().then((one) => (lastShelf = one)).catch(() => undefined)

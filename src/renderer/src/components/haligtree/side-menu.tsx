@@ -10,6 +10,7 @@ import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { exit } from '@/lib/capture-links'
 import { makeTask } from '@/lib/tasks'
 import { binItem } from '@/lib/to-bin'
+import { moveOneToBookItem } from '@/lib/books'
 
 /**
  * A note's own full right-click menu, wherever its row or card shows (a tag
@@ -68,6 +69,8 @@ export function sideMenu(type: string, id: string, title: string, { onOpen, pinn
       })
     },
     copyLinkItem(capture ? id : `${type}:${id}`, title),
+    // Into another of your books, with its pictures and files (Move to book ▸).
+    moveOneToBookItem(type, id, status),
     'separator',
     pinned
       ? { label: 'Remove from Favorites', run: () => pin(tableOf(type), id, false) }

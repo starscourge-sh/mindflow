@@ -18,6 +18,7 @@ import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
 import { call, haligtree, useLive } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
+import { moveOneToBookItem } from '@/lib/books'
 import { FOLDER_DEPTH, askFolder, askFolderFor, folders, writeFrom, keepIn, pathOf, useFolders, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
 import { calendarInk, calendarsNow, events, type Calendar } from '@/lib/events'
 
@@ -588,7 +589,8 @@ export function ThingRow({ thing: one, lit: here, onOpen, from }: { thing: { typ
       ...openItems(one.type, one.id),
       'separator',
       { label: 'Keep in folder…', run: () => askFolder([{ type: one.type, id: one.id }]) },
-      !!from && { label: `Take out of ${from}`, hint: one.type === 'capture' ? 'Back to the Inbox' : one.type === 'task' ? 'Stays in Tasks' : 'Back to the top of Writing', run: () => void keepIn([{ type: one.type, id: one.id }], null) }
+      !!from && { label: `Take out of ${from}`, hint: one.type === 'capture' ? 'Back to the Inbox' : one.type === 'task' ? 'Stays in Tasks' : 'Back to the top of Writing', run: () => void keepIn([{ type: one.type, id: one.id }], null) },
+      moveOneToBookItem(one.type, one.id)
     ]}>
       {/* Carried as a pin is (split-drop.tsx `data-drag-open`): onto another folder, into the page beside, the one card. */}
       <button type="button" data-side-row data-side-thing={one.id} data-type={one.type} data-drag-open={`${one.type}:${one.id}`} data-drag-kind={one.type} aria-current={here ? 'page' : undefined} title={one.title}

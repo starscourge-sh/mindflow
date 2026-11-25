@@ -752,7 +752,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                     <DropdownMenuSub key={item.label}>
                       <DropdownMenuSubTrigger>{item.label}</DropdownMenuSubTrigger>
                       <DropdownMenuSubContent>
-                        {flat(item.items).map((one, at) => one === 'separator' ? <DropdownMenuSeparator key={`separator-${at}`} /> : one && <DropdownMenuItem key={one.label} onSelect={one.run}>{one.label}{one.keys && keyFor(one.keys) && <DropdownMenuShortcut>{keyFor(one.keys)}</DropdownMenuShortcut>}</DropdownMenuItem>)}
+                        {flat(item.items).map((one, at) => one === 'separator' ? <DropdownMenuSeparator key={`separator-${at}`} /> : one && <DropdownMenuItem key={one.label} onSelect={one.run}>{one.icon}{one.label}{one.trail && <span className="ml-auto flex">{one.trail}</span>}{one.keys && keyFor(one.keys) && <DropdownMenuShortcut>{keyFor(one.keys)}</DropdownMenuShortcut>}</DropdownMenuItem>)}
                       </DropdownMenuSubContent>
                     </DropdownMenuSub>
                   ) : (

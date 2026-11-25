@@ -10,7 +10,7 @@ import { Book as BookIcon, Plus } from 'lucide-react'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { ShelfList, ShelfRow, useCarried as useHeldInRow } from './sortable'
 import { pointerAt } from './carry'
-import { HUES, askBook, moveBook, askCards, bookCardNow, bookCardOf, copyToBook, followBookHue, hueName, markInk, newBook, pickBookColor, shelf, switchBook, useShelf, type Book, type BookCard, type BookRef, type Hue, type RunningAsk } from '@/lib/books'
+import { HUES, askBook, moveBook, moveToBook, type MovedKind, askCards, bookCardNow, bookCardOf, copyToBook, followBookHue, hueName, markInk, newBook, pickBookColor, shelf, switchBook, useShelf, type Book, type BookCard, type BookRef, type Hue, type RunningAsk } from '@/lib/books'
 import { SANDBOX } from '@/lib/sandbox'
 import { chime } from '@/lib/sound'
 import { applyTheme, currentTheme } from '@/lib/theme'
@@ -25,12 +25,13 @@ import type { RowItem } from './row-menu'
 import { APP_NAME } from '../../../../main/name'
 import { cut, quoted } from '../../../../main/clip'
 
-/** The box's two asks. Going to a book has no box: the sidebar's menu and ⌘K list them. */
-type Asked = { mode: 'copy' | 'import'; refs?: BookRef[]; what?: 'vault' | 'files' }
+/** The box's asks. Going to a book has no box: the sidebar's menu and ⌘K list them. Moving has one only to name a new book (Move to book ▸, "New book…"). */
+type Asked = { mode: 'copy' | 'import' | 'move'; refs?: BookRef[]; kinds?: MovedKind[]; what?: 'vault' | 'files' }
 
 const TITLE: Record<Asked['mode'], string> = {
   copy: 'Copy into which book…',
-  import: 'Import into which book…'
+  import: 'Import into which book…',
+  move: 'Move into a new book…'
 }
 
 /**
@@ -162,11 +163,14 @@ export function BookAsker(): React.JSX.Element | null {
   useEffect(() => {
     const onAsk = (event: Event): void => {
       const detail = (event as CustomEvent<Asked>).detail
-      // Only its two asks: there is no box for going to a book.
-      if (detail?.mode !== 'copy' && detail?.mode !== 'import') return
+      // Only its asks: there is no box for going to a book.
+      if (detail?.mode !== 'copy' && detail?.mode !== 'import' && detail?.mode !== 'move') return
+      // The sandbox never makes a book on your shelf, nor writes into one.
+      if (detail.mode === 'move' && SANDBOX) return refuse('The sandbox never writes into your own books. Leave it first, then move notes between books')
       chime('open')
       setTyped('')
-      setNaming(false)
+      // A move into a new book: the field takes its name at once, the one thing left to say.
+      setNaming(detail.mode === 'move')
       setAsked(detail)
     }
     // From the menu bar, which has no page of its own to ask on.
@@ -205,6 +209,7 @@ export function BookAsker(): React.JSX.Element | null {
   const pick = async (id: string, name = now.books.find((one) => one.id === id)?.name ?? 'the book'): Promise<void> => {
     close()
     if (asked.mode === 'import') return switchBook(id, asked.what ?? 'vault')
+    if (asked.mode === 'move') return void (await moveToBook(asked.refs ?? [], asked.kinds ?? [], { id, name }))
     const made = await copyToBook(asked.refs ?? [], id)
     if (!made) return refuse('Nothing was copied')
     chime('copy')
@@ -219,9 +224,10 @@ export function BookAsker(): React.JSX.Element | null {
     const id = await window.api.haligtree<string>('books:create', name).catch(() => null)
     if (!id) return refuse(`Could not make ${quoted(name, 80)}`, 'error')
     // Made, but what was to go into it did not: said, never dropped.
-    await pick(id, name).catch((cause: unknown) => refuse(`Made ${quoted(name, 80)}, but ${asked.mode === 'import' ? 'the import' : 'the copy'} did not work: ${whyFailed(cause)}`, 'error'))
+    await pick(id, name).catch((cause: unknown) => refuse(`Made ${quoted(name, 80)}, but ${asked.mode === 'import' ? 'the import' : asked.mode === 'move' ? 'the move' : 'the copy'} did not work: ${whyFailed(cause)}`, 'error'))
   }
-  const listed = now.books.filter((one) => !one.current)
+  // Moving lists no books here: they are in the menu it came from, and this box only names a new one.
+  const listed = asked.mode === 'move' ? [] : now.books.filter((one) => !one.current)
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 pt-[22vh]" onMouseDown={close}>
       <div role="dialog" aria-modal="true" aria-label={TITLE[asked.mode]} className="w-[min(24rem,90vw)] overflow-hidden rounded-xl bg-popover shadow-(--mf-panel-shadow)" onMouseDown={(event) => event.stopPropagation()}
@@ -243,7 +249,7 @@ export function BookAsker(): React.JSX.Element | null {
             {!SANDBOX && (
               <CommandItem value={`new book ${typed}`} forceMount data-book-fresh onSelect={() => void fresh()}>
                 <Plus className="text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate">{typed.trim() ? `Into a new book: ${quoted(typed.trim(), 80)}` : 'Into a new book…'}</span>
+                <span className="min-w-0 flex-1 truncate">{typed.trim() ? `Into a new book: ${quoted(typed.trim(), 80)}` : asked.mode === 'move' ? 'Type the new book’s name' : 'Into a new book…'}</span>
               </CommandItem>
             )}
           </CommandList>

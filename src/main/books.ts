@@ -115,7 +115,8 @@ async function copyInto(refs: unknown, id: BookId): Promise<number> {
 }
 async function parcelInto(refs: unknown, id: BookId): Promise<{ count: number; file: string } | null> {
   const folder = folderOf(id)
-  if (!folder || id === here() || !Array.isArray(refs)) return null
+  // The sandbox never writes into your own books' folders, as it never restores into them.
+  if (SANDBOX || !folder || id === here() || !Array.isArray(refs)) return null
   const db = database()
   const items: Parcel['items'] = []
   for (const ref of refs as { table?: unknown; id?: unknown }[]) {
@@ -203,6 +204,47 @@ async function takeArrivals(): Promise<number> {
   }
   if (made) changed()
   return made
+}
+
+/**
+ * Notes moved out of this book (Move to book ▸), each kept in this book's Bin as a copy until the book they went to has
+ * taken them in: its parcel gone from that book's arriving folder. Kept in this book's own folder, read and settled as
+ * the book opens. Undo takes a move off the list (and its parcel back).
+ */
+const MOVED = 'moved-out.json'
+type Moved = { parcel: string; book: string; refs: { table: 'captures' | 'nuggets'; id: string }[] }
+const movedOut = (): Moved[] => {
+  try {
+    const list = JSON.parse(readFileSync(join(dataRoot(), MOVED), 'utf8')) as unknown
+    return Array.isArray(list) ? (list as Moved[]) : []
+  } catch {
+    return []
+  }
+}
+const keepMoved = (list: Moved[]): Promise<void> => writeFile(join(dataRoot(), MOVED), JSON.stringify(list))
+/** Each move the other book has taken in: its notes let go from this book's Bin for good (only those still in the Bin: one brought back out is kept). */
+async function settleMoves(): Promise<number> {
+  const list = movedOut()
+  if (!list.length) return 0
+  // A book deleted before it opened never took them in: they stay in this Bin, the move forgotten.
+  const waiting = list.filter((one) => existsSync(one.parcel))
+  const taken = list.filter((one) => !existsSync(one.parcel) && folderOf(one.book) !== null)
+  if (waiting.length === list.length) return 0
+  const db = database()
+  let gone = 0
+  atomically(() => {
+    for (const { table, id } of taken.flatMap((one) => one.refs)) {
+      const binned = table === 'captures' ? db.prepare("select 1 from captures where id = ? and status = 'discarded'").get(id) : db.prepare('select 1 from nuggets where id = ? and binned_at is not null').get(id)
+      if (!binned) continue
+      db.prepare('delete from glosses where item_id = ?').run(id)
+      db.prepare('delete from task_links where item_id = ?').run(id)
+      db.prepare(`delete from ${table} where id = ?`).run(id)
+      gone++
+    }
+  })
+  await keepMoved(waiting)
+  if (gone) changed()
+  return gone
 }
 
 /** Once, as a book opens: your look as it came along, for the main window to wear. */
@@ -369,6 +411,7 @@ export function registerBooks(backupBase: () => string, onChange: () => void): v
     if (!welcomed && empty) db.prepare("insert or replace into settings (key, value) values ('welcomed', ?)").run(JSON.stringify(new Date().toISOString()))
   }
   void takeArrivals().catch((error) => console.error('Copies from another book:', error))
+  void settleMoves().catch((error) => console.error('Notes moved to another book:', error))
   // Opened now: kept on the shelf, for the order every list of books keeps. Never from the sandbox, which leaves your own folder as it was.
   if (!SANDBOX) {
     const shelf = readShelf()
@@ -546,11 +589,19 @@ export function registerBooks(backupBase: () => string, onChange: () => void): v
   })
   handle('copy', (refs: unknown, id: unknown) => copyInto(refs, String(id)))
   // Move to book ▸: the copy written for that book; its parcel's name, so an Undo can take it back before the book opens.
-  handle('move', async (refs: unknown, id: unknown) => (await parcelInto(refs, String(id)))?.file ?? null)
+  // Kept on this book's list of moves, so its Bin lets them go only once that book has taken them in (settleMoves).
+  handle('move', async (refs: unknown, id: unknown) => {
+    const file = (await parcelInto(refs, String(id)))?.file
+    if (!file) return null
+    const listed = (refs as { table?: unknown; id?: unknown }[]).map((ref) => ({ table: ref?.table === 'nuggets' ? 'nuggets' as const : 'captures' as const, id: String(ref?.id) }))
+    await keepMoved([...movedOut(), { parcel: file, book: String(id), refs: listed }])
+    return file
+  })
   handle('unmove', async (id: unknown, file: unknown) => {
     const folder = folderOf(String(id))
     // Only a parcel still waiting in that book's own arriving folder: one it has taken in is its now.
-    if (!folder || typeof file !== 'string' || !file.startsWith(join(folder, ARRIVING) + '/')) return false
+    if (SANDBOX || !folder || typeof file !== 'string' || !file.startsWith(join(folder, ARRIVING) + '/')) return false
+    await keepMoved(movedOut().filter((one) => one.parcel !== file))
     return rm(file).then(() => true, () => false)
   })
   handle('carry', async () => {

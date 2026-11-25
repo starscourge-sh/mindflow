@@ -17,6 +17,7 @@ import { cn } from '@/lib/cn'
 import { openItems } from '@/lib/split'
 import { chime } from '@/lib/sound'
 import { haligtree, unloaded, useLive, type Item } from '@/lib/haligtree'
+import { moveOneToBookItem } from '@/lib/books'
 import { askFolder, folders, pathOf, useFolderOf, useFolders, writeFrom, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
 import { FolderRows, TOP_DROP, folderDrop, newFolderHere } from './side-folder-section'
 import { calendarInk, events, useCalendars } from '@/lib/events'
@@ -187,7 +188,7 @@ function RecentList({ lead, said, onOpen }: { lead?: React.ReactNode; said: Reac
     for (const one of recent) {
       const part = recentPart(touched(one))
       const home = byId.get(folderOf[one.id] ?? '')
-      const row = itemEntry(one, () => [{ label: 'Open', run: () => onOpen(one.tier, one.id, home?.id) }, ...openItems(one.tier, one.id), 'separator', { label: 'Keep in folder…', run: () => askFolder([{ type: one.tier as FolderKind, id: one.id }]) }])
+      const row = itemEntry(one, () => [{ label: 'Open', run: () => onOpen(one.tier, one.id, home?.id) }, ...openItems(one.tier, one.id), 'separator', { label: 'Keep in folder…', run: () => askFolder([{ type: one.tier as FolderKind, id: one.id }]) }, moveOneToBookItem(one.tier, one.id)])
       // Where it is kept, first on its meta line, before the line Pages and Gems give it.
       const entry: Entry = home ? { ...row, menu: row.menu, sub: <><FolderCue home={home} />{row.sub ? <> · {row.sub}</> : null}</> } : row
       if (out.at(-1)?.[0] !== part) out.push([part, []])
