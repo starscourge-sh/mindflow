@@ -2355,12 +2355,13 @@ export function Home(): React.JSX.Element {
           click there docks it rather than peeking. What would fly to the sidebar lands on it (lib/fly-home.ts). */}
       <AnimatePresence>
         {!sidebar && (
-          <motion.div key="side-handle" className={`absolute top-1/2 z-[45] -translate-y-1/2 ${right ? 'right-0' : 'left-0'}`}
+          <motion.div key="side-handle" className={`absolute top-1/2 z-[45] -translate-y-1/2 ${right ? 'right-2' : 'left-2'}`}
             {...keyedMotion({ opacity: 0 }, { opacity: 1 }, { duration: 0.2, ease: EASE, delay: 0.12 }, { opacity: 0, transition: { duration: 0.1 } })}>
             <Tip label={keyed('Show the sidebar', '⌘B')} side={right ? 'left' : 'right'}>
               <button type="button" data-side-handle data-home-away aria-label="Show the sidebar" onClick={() => (chime('slide'), setSidebar(true))}
-                className={`group/handle flex h-16 w-3.5 cursor-pointer items-center ${right ? 'justify-end pr-1' : 'justify-start pl-1'}`}>
-                <span className="h-10 w-1 rounded-full bg-foreground/20 transition-[background-color,height] duration-150 group-hover/handle:h-12 group-hover/handle:bg-foreground/45" />
+                className={`group/handle flex h-16 w-4 cursor-pointer items-center ${right ? 'justify-end pr-1.5' : 'justify-start pl-1.5'}`}>
+                {/* On the page's own edge, so it reads on the paper in both looks (on the dark window frame it vanished). */}
+                <span className="h-10 w-1 rounded-full bg-foreground/25 transition-[background-color,height] duration-150 group-hover/handle:h-12 group-hover/handle:bg-foreground/50" />
               </button>
             </Tip>
           </motion.div>
