@@ -675,22 +675,19 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
             </span>
           ))}
           controls={<>
-            <Tip label={`Open it in ${APP_NAME} (⌥-click: and take it down)`}>
             <button type="button" aria-label="Open it"
               onClick={(event) => (chime('open'), window.api.openSticky(note?.tier ?? type, id, title, event.altKey))} className={STICKY_BUTTON}>
               <AliveIcon icon={ExternalLinkIcon} size={14} />
-            </button></Tip>
-            <Tip label="Fold it into its pill at the screen's edge  ⌃⌥⌘H folds them all">
+            </button>
             <button type="button" aria-label="Fold it into its pill"
               onClick={() => (chime('tuck'), window.api.pinSticky(false))} className={STICKY_BUTTON}>
               <Minus className="size-3.5" strokeWidth={2.25} />
-            </button></Tip>
-            <Tip label="Take it off the desktop  ⌘W">
+            </button>
             <button type="button" aria-label="Take it off the desktop" data-sticky-close onClick={takeDown}
               className={`${STICKY_BUTTON} gap-1 ${asking ? 'w-auto px-1.5 text-xs text-foreground' : ''}`}>
               {asking && <Rolling by="word" text="Take down?" />}
               <X className="size-3.5" />
-            </button></Tip>
+            </button>
           </>} />
         {/* A long note scrolls, and fades out at the bottom as the box does, instead of stopping hard at the edge. */}
         <div ref={area} data-hide-first={(editing && hideFirst) || undefined}

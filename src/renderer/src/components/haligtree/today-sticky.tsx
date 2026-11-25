@@ -161,22 +161,19 @@ export function TodaySticky(): React.JSX.Element {
             </span>
           )}
           controls={<>
-            <Tip label={`Open Today in ${APP_NAME} (⌥-click: and take it down)`}>
             <button type="button" aria-label="Open Today"
               onClick={(event) => (chime('open'), window.api.openSticky('view', 'today', 'Today', event.altKey))} className={STICKY_BUTTON}>
               <AliveIcon icon={ExternalLinkIcon} size={14} />
-            </button></Tip>
-            <Tip label="Fold it into its pill at the screen's edge  ⌃⌥⌘H folds them all">
+            </button>
             <button type="button" aria-label="Fold it into its pill"
               onClick={() => (chime('tuck'), window.api.pinSticky(false))} className={STICKY_BUTTON}>
               <Minus className="size-3.5" strokeWidth={2.25} />
-            </button></Tip>
-            <Tip label="Take it off the desktop  ⌘W">
+            </button>
             <button type="button" aria-label="Take it off the desktop" onClick={takeDown}
               className={`${STICKY_BUTTON} gap-1 ${asking ? 'w-auto px-1.5 text-xs text-foreground' : ''}`}>
               {asking && <Rolling by="word" text="Take down?" />}
               <X className="size-3.5" />
-            </button></Tip>
+            </button>
           </>} />
         <div style={STILL} onScroll={(event) => event.currentTarget.toggleAttribute('data-scrolled', event.currentTarget.scrollTop > 0)}
           className="sticky-text min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-6 [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.75rem),transparent)]">
