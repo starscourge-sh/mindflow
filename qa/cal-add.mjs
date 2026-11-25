@@ -952,7 +952,9 @@ try {
     await wait(500)
     // The north star (the user, 23 Nov: "the islanding popovers should be your northstar, because your calendar popovers
     // look dry"): the event's and the task's rows sit in islands drawn as the Inbox's Sort and View popover draws its own.
-    await go('inbox')
+    // Gems' Display: the Inbox's own now holds so many filters that it comes in as a sheet at this size (display.tsx fit),
+    // whose islands keep their page corners; Gems' is the same panel as a popover.
+    await go('nuggets')
     await h.locator('[data-display]').first().click().catch(() => {})
     await wait(700)
     const star = await islandOf('[data-slot="popover-content"] [role="menu"][aria-label="Sort by"]')
@@ -970,7 +972,9 @@ try {
      * design), where the popover's top is, how tall the popover is, and which of the popover's controls the pointer lights.
      */
     const press = async (sel, ms = 650, filmed = null) => {
-      const at = await h.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 110), y: r.top + r.height / 2 } }, sel)
+      // Brought into sight first, as a person scrolls the popover to a row under its fading edge: at 560 by 400 "Reminder"
+      // sits below the popover's foot (and the window's), and a press there lands outside it, which rightly closes it.
+      const at = await h.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 110), y: r.top + r.height / 2 } }, sel)
       if (!at) return null
       // Once the popover is where it will stay: a page still scrolling its day into view carries the popover with it.
       await h.waitForFunction(() => new Promise((done) => { const top = () => document.querySelector('[data-cal-add]')?.getBoundingClientRect().top; const first = top(); setTimeout(() => done(first !== undefined && top() === first), 250) }), null, { timeout: 5000 }).catch(() => {})
