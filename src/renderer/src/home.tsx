@@ -3160,7 +3160,8 @@ export function Home(): React.JSX.Element {
           <motion.div key="new" data-new-float className="pointer-events-none absolute right-5 bottom-5 z-30 flex"
             {...keyedMotion({ opacity: 0, transform: shift('translateY(10px) scale(0.96)') }, { opacity: 1, transform: shift('translateY(0px) scale(1)') }, { duration: 0.24, ease: EASE },
               { opacity: 0, transform: shift('translateY(10px) scale(0.96)'), transition: { duration: 0.14, ease: EASE } })}
-            style={{ transformOrigin: 'bottom right' }}>
+            // Over a note's thought bar at the window's foot it stands above the bar, gliding as the bar grows (blur-edge.tsx useDockRoom).
+            style={{ transformOrigin: 'bottom right', translate: '0 calc(-1 * var(--mf-new-lift, 0px))', transition: 'translate 200ms cubic-bezier(0.23, 1, 0.32, 1)' }}>
             {/* Its keys said on pointing: a lone "C" boxed beside "New" read as a stray mark, as Journal's "T" did (the user, 23 Nov). */}
             <Tip label={!newPage && !inFolderRef.current
               ? <span className="flex items-center gap-1.5">New capture, in quick capture <Pressed keys="⌘N" /> or <Pressed keys="C" /></span>

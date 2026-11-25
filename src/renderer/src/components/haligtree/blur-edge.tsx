@@ -31,13 +31,25 @@ export function useDockRoom(bar: RefObject<HTMLElement | null>, on = true): void
     // Its height as the browser lays it out, told by the observer (once as it starts watching, before the first
     // frame is drawn, and at each change). Read at once instead, as the page was still being made, it had the browser
     // lay the whole page out there and then: 176 ms as the largest note opened, its every block not yet put away.
-    const watch = new ResizeObserver(([one]) => room.style.setProperty('--mf-dock-h', `${Math.round(one.borderBoxSize[0]?.blockSize ?? one.contentRect.height)}px`))
+    // A bar at the window's right edge also lifts the floating "New" over it (home.tsx [data-new-float]), never on it.
+    const root = document.documentElement
+    let lifts = false
+    const watch = new ResizeObserver(([one]) => {
+      const tall = Math.round(one.borderBoxSize[0]?.blockSize ?? one.contentRect.height)
+      room.style.setProperty('--mf-dock-h', `${tall}px`)
+      // A page kept behind another (Back) is put out of sight, and its bar measures nothing: it lifts nothing then.
+      const now = tall > 0 && innerWidth - el.getBoundingClientRect().right < 48
+      if (now) root.style.setProperty('--mf-new-lift', `${tall}px`)
+      else if (lifts) root.style.removeProperty('--mf-new-lift')
+      lifts = now
+    })
     room.setAttribute('data-docked', '')
     watch.observe(el, { box: 'border-box' })
     return () => {
       watch.disconnect()
       room.style.removeProperty('--mf-dock-h')
       room.removeAttribute('data-docked')
+      if (lifts) root.style.removeProperty('--mf-new-lift')
     }
   }, [bar, on])
 }
