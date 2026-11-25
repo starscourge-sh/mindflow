@@ -206,6 +206,8 @@ export type Task = {
   /** The project it lives in (main/projects.ts), and the group inside it. */
   projectId?: string | null
   taskGroup?: string | null
+  /** Its section in the project (main/projects.ts), null in none. */
+  taskSection?: string | null
 }
 export type Subtask = { text: string; done: boolean }
 /** What a save changed on its own, for an undo to put back: the reschedule count and when it was last told about. */

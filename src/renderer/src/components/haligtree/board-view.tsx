@@ -336,7 +336,7 @@ const placeOf = (id: string | number | undefined): string | null => (id === unde
  * trackpad's firm tap (haptics.ts, never two closer than its gap). `start`
  * names where the drag began, which is not an arrival.
  */
-function landTicker(): ((place: string | null) => void) & { start: (place: string | null) => void } {
+export function landTicker(): ((place: string | null) => void) & { start: (place: string | null) => void } {
   let last: string | null = null
   const tick = (place: string | null): void => {
     if (place === null || place === last) return
@@ -1206,6 +1206,8 @@ const lanePanel = (tint: string): React.CSSProperties => ({
 
 /** A card's own fill: the page's paper, a step lighter on a dark page (main.css). */
 const CARD_FILL = 'bg-(--board-card)'
+/** A card at rest: the page's paper, a soft shadow and a hairline, a step deeper under the pointer. A project's board (project-board.tsx) draws its cards so too. */
+export const CARD_REST = `${CARD_FILL} shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent)] ring-1 ring-foreground/[0.07] hover:bg-[color-mix(in_oklab,var(--foreground)_4%,var(--board-card))]`
 
 /** Tags and a date at the end of a card's first line, read off it to sit at its foot: `#later`, `@{2026-11-12}`, `📅 2026-11-12`. */
 const ENDS = /(?:^|\s+)(#[\p{L}\p{N}_/-]+|@\{\d{4}-\d{2}-\d{2}\}|📅\s*\d{4}-\d{2}-\d{2})\s*$/u
@@ -1242,7 +1244,9 @@ function cutEnd(line: Element, cut: number): void {
   }
 }
 
-function LaneBox({ id, title, tint, count, folded, here, renaming, onFold, onRename, onRenamed, menu, children }: {
+export function LaneBox({ id, title, tint, count, folded, here, renaming, onFold, onRename, onRenamed, menu, fixed = false, children }: {
+  /** Stays where it is: never carried to another place (a project board's "No section" and "Done"). */
+  fixed?: boolean
   id: string
   title: string
   /** Its colour, as CSS. */
@@ -1260,7 +1264,7 @@ function LaneBox({ id, title, tint, count, folded, here, renaming, onFold, onRen
   menu: RowItem[]
   children: ReactNode
 }): React.JSX.Element {
-  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id, transition: still() ? null : { duration: 220, easing: EASING } })
+  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id, disabled: fixed ? { draggable: true } : false, transition: still() ? null : { duration: 220, easing: EASING } })
   // An empty list still takes a card dropped on it.
   const { setNodeRef: dropRef } = useDroppable({ id: `${id}:drop`, data: { lane: id } })
   const name = title || 'New list'
@@ -1328,7 +1332,7 @@ function LaneBox({ id, title, tint, count, folded, here, renaming, onFold, onRen
  * drag itself as the pointer goes (set from the drag's own handler, the words drew the board again inside it, and a
  * card carried into another list went round that for ever).
  */
-function BoardCard({ lifted, aimOf }: { lifted: { id: string; title: string }; aimOf: (over: string | null) => string | null }): React.JSX.Element {
+export function BoardCard({ lifted, aimOf }: { lifted: { id: string; title: string }; aimOf: (over: string | null) => string | null }): React.JSX.Element {
   const { over } = useDndContext()
   return <CarriedCard attrs={{ 'data-board-lifted': '' }} title={lifted.title} strong={lifted.id.startsWith('lane:')} words={aimOf(over ? String(over.id) : null)} />
 }
@@ -1394,7 +1398,7 @@ function CardBox({ id, place, lane, editor, card, here, editing, disabled, onPic
       onDoubleClick={() => !editing && onEdit()}
       className={`group/card relative flex shrink-0 cursor-pointer touch-none flex-col overflow-hidden rounded-[6px] text-control transition-[box-shadow,scale,background-color] duration-150 ease-(--mf-ease) active:scale-[0.97] ${
         // Carried away: the place it left stays open as a faint slot in the list's colour, the size of the card.
-        isDragging ? '[&>*:not([data-own-room],[data-drop-room],[data-drop-line])]:invisible' : `${CARD_FILL} shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent)] ring-1 ring-foreground/[0.07] hover:bg-[color-mix(in_oklab,var(--foreground)_4%,var(--board-card))]`
+        isDragging ? '[&>*:not([data-own-room],[data-drop-room],[data-drop-line])]:invisible' : CARD_REST
       } ${here ? 'ring-2! ring-ring/70!' : ''}`}>
       {cover && !editing && <Decoded src={small(cover, 640)} data-card-cover="" className="h-20 w-full shrink-0 bg-accent/40 object-cover" />}
       <div className="flex min-w-0 items-start gap-2 px-2.5 py-2">

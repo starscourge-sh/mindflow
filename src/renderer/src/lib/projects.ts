@@ -3,10 +3,10 @@ import { useKept } from '@/lib/groups'
 import { chime } from '@/lib/sound'
 import { num } from '../../../main/dates'
 import { news, quietly, refuse, toast } from '@/components/haligtree/ui'
-import type { Project, TaskGroup, Was } from '../../../main/project-shapes'
+import type { Project, SectionWas, TaskGroup, TaskSection, Was } from '../../../main/project-shapes'
 import type { Folder } from '@/lib/folders'
 
-export type { Project, TaskGroup } from '../../../main/project-shapes'
+export type { Project, SectionWas, TaskGroup, TaskSection } from '../../../main/project-shapes'
 export { PROJECT_DEPTH, TOO_DEEP } from '../../../main/project-shapes'
 
 /**
@@ -16,7 +16,8 @@ export { PROJECT_DEPTH, TOO_DEEP } from '../../../main/project-shapes'
  */
 
 type Removed = { row: Record<string, string | number | null>; was: Was[]; subs: string[] }
-type Ungrouped = { was: Was[]; gone: Record<string, string | number | null>[] }
+type SectionGone = { row: Record<string, string | null>; order: string[]; tasks: string[] }
+type Ungrouped ={ was: Was[]; gone: Record<string, string | number | null>[] }
 
 export const projects = {
   list: () => call<Project[]>('projects'),
@@ -36,13 +37,22 @@ export const projects = {
   join: (ids: string[], group: string) => call<Was[]>('projects:join', ids, group),
   ungroup: (ids: string[]) => call<Ungrouped>('projects:ungroup', ids),
   regroup: (was: Ungrouped) => call<boolean>('projects:regroup', was),
+  sections: () => call<TaskSection[]>('projects:sections'),
+  makeSection: (project: string, name: string) => call<string>('projects:section-make', project, name),
+  orderSections: (project: string, ids: string[]) => call<string[]>('projects:section-order', project, ids),
+  removeSection: (id: string) => call<SectionGone | null>('projects:section-remove', id),
+  restoreSection: (back: SectionGone) => call<boolean>('projects:section-restore', back),
+  /** Into a section (null: none), each task of the project at its place in `order`; gives back what Undo needs. */
+  putInSection: (ids: string[], section: string | null, order: string[] = []) => call<SectionWas[]>('projects:section-put', ids, section, order),
+  unputSection: (was: SectionWas[]) => call<boolean>('projects:section-unput', was),
   moved: () => call<{ tasks: number; projects: number } | null>('projects:moved'),
   unmove: () => call<number>('projects:unmove')
 }
 
 /** Every project, drawn from the first frame from what it last said (as the sidebar's folders are). */
 export const useProjects = (): Project[] => useKept('projects', projects.list, [] as Project[], [])
-export const useTaskGroups = (): TaskGroup[] => useLive(projects.groups, [] as TaskGroup[], [], undefined, 'projects:groups')
+export const useTaskSections = (): TaskSection[] => useLive(projects.sections, [] as TaskSection[], [], undefined, 'projects:sections')
+export const useTaskGroups =(): TaskGroup[] => useLive(projects.groups, [] as TaskGroup[], [], undefined, 'projects:groups')
 
 /** Projects read as folders are, so the one picker and quick capture's ">name" match them the same way (lib/folders.ts `matchFolders`). */
 export const asFolders = (all: Project[]): Folder[] => all.map((one) => ({ ...one, pages: 0, gems: 0, notes: 0, tasks: one.open, hidden: 0, used: 0, edited: null, cover: null, front: null }))
@@ -131,4 +141,50 @@ export async function sayProjectMove(onShow: () => void): Promise<void> {
   if (!said_?.tasks) return
   news(`Tasks live in projects now: ${said_.tasks === 1 ? 'the task' : `${num(said_.tasks)} tasks`} kept in folders moved into ${said_.projects === 1 ? 'a project' : `${num(said_.projects)} projects`} of the same name. Nothing was lost.`,
     () => void projects.unmove().then((n) => (chime('separate'), toast(`Put ${said(n)} back in their folders`))), 'info', { label: 'Show me', key: 'S', run: onShow })
+}
+
+/**
+ * A project's sections, every way in (the page's "Add section", a heading's or a column's menu, the board's last
+ * column) ending here: one sound, one notice, one Undo (⌘Z) for each.
+ */
+export async function addSection(project: string): Promise<string> {
+  const id = await projects.makeSection(project, 'New section')
+  chime('promote')
+  // Seen being made and named where it stands: no notice, but ⌘Z takes it back.
+  quietly(() => void projects.removeSection(id))
+  naming = id
+  window.dispatchEvent(new CustomEvent('haligtree:section-name', { detail: { id } }))
+  return id
+}
+/** The section just made, named in place by whichever heading or column draws it first (it is drawn after it is made). */
+let naming: string | null = null
+export const takeSectionName = (id: string): boolean => (naming === id ? ((naming = null), true) : false)
+export function renameSection(section: TaskSection, name: string | null): void {
+  const next = name?.trim()
+  if (!next || next === section.name) return
+  chime('tap')
+  const saved = projects.set(section.id, { name: next })
+  toast(`Renamed the section ${next}`, () => void saved.then(() => projects.set(section.id, { name: section.name })))
+}
+/** A section a place along among its project's (-1: up or left). */
+export function moveSection(all: TaskSection[], section: TaskSection, by: -1 | 1): void {
+  const ids = all.filter((one) => one.project === section.project).map((one) => one.id)
+  const at = ids.indexOf(section.id)
+  const to = at + by
+  if (at < 0 || to < 0 || to >= ids.length) return void chime('nope')
+  const next = [...ids]
+  next.splice(at, 1)
+  next.splice(to, 0, section.id)
+  chime('shift')
+  const saved = projects.orderSections(section.project, next)
+  toast(`Moved the section ${section.name}`, () => void saved.then((was) => projects.orderSections(section.project, was)))
+}
+/** A section deleted: its tasks stay in the project, in no section; Undo brings both back. */
+export function deleteSection(section: TaskSection): void {
+  chime('away')
+  void projects.removeSection(section.id).then((back) => {
+    if (!back) return
+    const n = back.tasks.length
+    toast(`Deleted the section ${section.name}${n ? `; ${n === 1 ? 'its task is' : `its ${num(n)} tasks are`} in no section now` : ''}`, () => void projects.restoreSection(back).then(() => chime('undo')))
+  })
 }

@@ -13,7 +13,7 @@ import { atomically, changed, database, setting } from './captures'
  * written to project_move so "Put them back" (`unmoveProjects`) returns each task to its folder exactly.
  */
 
-import { GROUPS, LIST, PROJECT_DEPTH, TOO_DEEP, type Project, type Was } from './project-shapes'
+import { GROUPS, LIST, PROJECT_DEPTH, SECTIONS, TOO_DEEP, type Project, type SectionWas, type TaskSection, type Was } from './project-shapes'
 export * from './project-shapes'
 
 const now = (): string => new Date().toISOString()
@@ -21,7 +21,7 @@ const now = (): string => new Date().toISOString()
 /** Laid down on every start, found already there after the first. */
 export function projectColumns(): void {
   const db = database()
-  for (const definition of ['project_id text', 'task_group text']) {
+  for (const definition of ['project_id text', 'task_group text', 'task_section text']) {
     try {
       db.exec(`alter table tasks add column ${definition}`)
     } catch {
@@ -109,16 +109,56 @@ function putTasks(ids: string[], project: string | null): Was[] {
   const db = database()
   const was: Was[] = []
   for (const id of ids) {
-    const row = db.prepare('select project_id as project, task_group as "group" from tasks where id = ?').get(id) as { project: string | null; group: string | null } | undefined
+    const row = db.prepare('select project_id as project, task_group as "group", task_section as section from tasks where id = ?').get(id) as { project: string | null; group: string | null; section: string | null } | undefined
     if (!row) continue
     was.push({ id, ...row })
-    if (row.project !== project) db.prepare('update tasks set project_id = ?, task_group = null where id = ?').run(project, id)
+    // Into another project: out of its group and its section, which were the old project's.
+    if (row.project !== project) db.prepare('update tasks set project_id = ?, task_group = null, task_section = null where id = ?').run(project, id)
   }
   return was
 }
 function putBack(was: Was[]): void {
   const db = database()
-  for (const one of was) db.prepare('update tasks set project_id = ?, task_group = ? where id = ?').run(one.project, one.group, one.id)
+  for (const one of was) {
+    db.prepare('update tasks set project_id = ?, task_group = ? where id = ?').run(one.project, one.group, one.id)
+    if (one.section !== undefined) db.prepare('update tasks set task_section = ? where id = ?').run(one.section, one.id)
+  }
+}
+
+/** A project's sections, in their order. */
+export function listSections(): TaskSection[] {
+  return database().prepare(`select g.id, g.name, g.parent_id as project from note_groups g left join note_order o on o.list = '${SECTIONS}' and o.id = 'g:' || g.id
+      where g.list = '${SECTIONS}' order by coalesce(o.position, 1e12), g.created_at`).all() as TaskSection[]
+}
+
+/** These sections of one project in this order (each section's place, kept across every project in one list). */
+function orderSections(project: string, ids: string[]): void {
+  const db = database()
+  const others = listSections().filter((one) => one.project !== project).map((one) => one.id)
+  db.prepare(`delete from note_order where list = '${SECTIONS}'`).run()
+  const add = db.prepare(`insert into note_order (list, id, position) values ('${SECTIONS}', ?, ?)`)
+  ;[...others, ...ids].forEach((one, at) => add.run('g:' + one, at))
+}
+
+/**
+ * Tasks put in a section of their project (null: in none), each at its place in `order` (the project's tasks in the
+ * order they now stand). Gives back what Undo needs.
+ */
+export function placeInSection(ids: string[], section: string | null, order: string[] = []): SectionWas[] {
+  const db = database()
+  const was: SectionWas[] = []
+  atomically(() => {
+    const read = db.prepare('select task_section as section, sort_order as sortOrder, status from tasks where id = ?')
+    const touched = new Set([...ids, ...order])
+    for (const id of touched) {
+      const row = read.get(id) as { section: string | null; sortOrder: number | null; status: string } | undefined
+      if (row) was.push({ id, ...row })
+    }
+    for (const id of ids) db.prepare('update tasks set task_section = ? where id = ?').run(section, id)
+    order.forEach((id, at) => db.prepare('update tasks set sort_order = ? where id = ?').run(at, id))
+  })
+  changed()
+  return was
 }
 
 /**
@@ -191,7 +231,7 @@ export function registerProjects(): void {
       archived_at: patch.archived === undefined ? undefined : patch.archived ? now() : null
     }).filter(([, value]) => value !== undefined)
     if (!fields.length) return false
-    db.prepare(`update note_groups set ${fields.map(([key]) => `${key} = ?`).join(', ')} where id = ? and list in ('${LIST}', '${GROUPS}')`).run(...fields.map(([, value]) => value as string | number | null), id)
+    db.prepare(`update note_groups set ${fields.map(([key]) => `${key} = ?`).join(', ')} where id = ? and list in ('${LIST}', '${GROUPS}', '${SECTIONS}')`).run(...fields.map(([, value]) => value as string | number | null), id)
     changed()
     return true
   })
@@ -313,6 +353,52 @@ export function registerProjects(): void {
       for (const one of back.gone) db.prepare(`insert or replace into note_groups (id, list, name, parent_id, folder, created_at) values (?, '${GROUPS}', ?, ?, 0, ?)`).run(one.id, one.name, one.parent, one.made)
       putBack(back.was)
     })
+    changed()
+    return true
+  })
+  // Sections in a project (Todoist's): made at the end of its own, named, reordered, deleted (its tasks to no section).
+  handle('projects:sections', () => listSections())
+  handle('projects:section-make', (project: string, name: string) => {
+    const id = randomUUID()
+    atomically(() => {
+      db.prepare(`insert into note_groups (id, list, name, parent_id, folder, created_at) values (?, '${SECTIONS}', ?, ?, 0, ?)`).run(id, name.trim() || 'New section', project, now())
+      orderSections(project, [...listSections().filter((one) => one.project === project && one.id !== id).map((one) => one.id), id])
+    })
+    changed()
+    return id
+  })
+  // This project's sections in this order; gives back the order before, for Undo.
+  handle('projects:section-order', (project: string, ids: string[]) => {
+    const was = listSections().filter((one) => one.project === project).map((one) => one.id)
+    atomically(() => orderSections(project, ids))
+    changed()
+    return was
+  })
+  handle('projects:section-remove', (id: string) => {
+    const row = db.prepare(`select id, name, parent_id as project, created_at as made from note_groups where id = ? and list = '${SECTIONS}'`).get(id) as Record<string, string | null> | undefined
+    if (!row) return null
+    const order = listSections().filter((one) => one.project === row.project).map((one) => one.id)
+    const tasks = (db.prepare('select id from tasks where task_section = ?').all(id) as { id: string }[]).map((one) => one.id)
+    atomically(() => {
+      db.prepare('update tasks set task_section = null where task_section = ?').run(id)
+      db.prepare('delete from note_groups where id = ?').run(id)
+      db.prepare(`delete from note_order where list = '${SECTIONS}' and id = ?`).run('g:' + id)
+    })
+    changed()
+    return { row, order, tasks }
+  })
+  handle('projects:section-restore', (back: { row: Record<string, string | null>; order: string[]; tasks: string[] }) => {
+    atomically(() => {
+      db.prepare(`insert or replace into note_groups (id, list, name, parent_id, folder, created_at) values (?, '${SECTIONS}', ?, ?, 0, ?)`).run(back.row.id, back.row.name, back.row.project, back.row.made)
+      orderSections(back.row.project as string, back.order)
+      for (const one of back.tasks) db.prepare('update tasks set task_section = ? where id = ?').run(back.row.id, one)
+    })
+    changed()
+    return true
+  })
+  handle('projects:section-put', (ids: string[], section: string | null, order: string[] = []) => placeInSection(ids, section, order))
+  handle('projects:section-unput', (was: SectionWas[]) => {
+    atomically(() => { for (const one of was) db.prepare('update tasks set task_section = ?, sort_order = ? where id = ?').run(one.section, one.sortOrder, one.id) })
     changed()
     return true
   })

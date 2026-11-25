@@ -1,8 +1,8 @@
 import { PlainField, type PlainHandle } from './presets'
 import { TabChips } from './tab-chips'
-import { askProject, groupTasks, joinGroup, moveToProject, projectPath, projects, ungroupTasks, useProjects, useTaskGroups } from '@/lib/projects'
+import { askProject, groupTasks, joinGroup, moveToProject, projectPath, projects, ungroupTasks, useProjects, useTaskGroups, useTaskSections } from '@/lib/projects'
 import { ProjectMark } from './side-folder-section'
-import { GroupHeading } from './projects-view'
+import { GroupHeading, SectionHeading } from './projects-view'
 import { LengthMark } from './length-mark'
 import { DROP_LIT, SortableList, SortableRow } from './sortable'
 import { Branches } from './branches'
@@ -799,7 +799,10 @@ const byWhen = (list: Task[]): [string, Task[]][] => {
   ]
 }
 
-export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, project }: { mode: 'today' | 'tomorrow' | 'upcoming' | 'routines' | 'later' | 'alltasks'; focus?: string; onOpen?: (type: string, id: string) => void
+export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, project, more }: {
+  /** At the line's right, before Display: a project's List | Board switch. */
+  more?: React.ReactNode
+  mode: 'today' | 'tomorrow' | 'upcoming' | 'routines' | 'later' | 'alltasks'; focus?: string; onOpen?: (type: string, id: string) => void
   /** A project's own page (projects-view.tsx): new tasks land in it, and its groups head the list. */
   project?: string
   /** Only these, as a project's page shows its own tasks (projects-view.tsx): the same list, rows and keys. */
@@ -815,6 +818,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const real = useMemo(() => (keep && !unloaded(every) ? every.filter(keep) : every), [every, keep])
   // A project's groups (lib/projects.ts), and the one being named in place on its heading, just made.
   const taskGroups = useTaskGroups()
+  const taskSections = useTaskSections()
   const allProjects = useProjects()
   const projectOwn = allProjects.find((one) => one.id === project)
   // Its sub-projects, said by its empty page ("1 sub-project above"), where its own list is empty.
@@ -1064,6 +1068,18 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     for (const group of groups) group[1] = group[1].filter((task) => !(task.taskGroup && held_.get(task.taskGroup)?.push(task)))
     groups.unshift(...mine.filter((one) => held_.get(one.id)!.length).map((one): [string, Task[], string] => (groupCounts.set(one.id, held_.get(one.id)!.length), [one.name, one.folded ? [] : held_.get(one.id)!, `tgroup:${one.id}`])))
   }
+  // A project's sections (Todoist's), by date as the list is grouped: what is in none first, under no heading, then each
+  // section under its own, in their order, an empty one too, so it can be dropped into. Its groups stay above them.
+  const sectionsHere = project ? taskSections.filter((one) => one.project === project) : []
+  if (sectionsHere.length && view.group === 'when') {
+    const apart = (key?: string): boolean => !!key && (key.startsWith('tgroup:') || key === 'held' || key === 'done' || key === 'blocked')
+    const loose = new Set(groups.filter(([, , key]) => !apart(key)).flatMap(([, list]) => list.map((task) => task.id)))
+    const into = new Map<string | null, Task[]>([[null, []], ...sectionsHere.map((one): [string, Task[]] => [one.id, []])])
+    for (const task of live) if (loose.has(task.id)) (into.get(task.taskSection ?? null) ?? into.get(null)!).push(task)
+    const kept = groups.filter(([, , key]) => apart(key))
+    groups.length = 0
+    groups.push(...kept.filter(([, , key]) => key?.startsWith('tgroup:')), ['', into.get(null)!, 'tsection:'], ...sectionsHere.map((one): [string, Task[], string] => [one.name, into.get(one.id)!, `tsection:${one.id}`]), ...kept.filter(([, , key]) => !key?.startsWith('tgroup:')))
+  }
   // A subtask sits right under its task, indented, a full row of its own (as Todoist draws one): wherever both are in one part.
   const nested = new Map<string, 'mid' | 'last'>()
   const parents = new Set<string>()
@@ -1110,7 +1126,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     let at = 0
     return rows.map((row) => ('id' in row ? order[at++] ?? row : row))
   }
-  const rows: Row[] = groups.flatMap(([heading, list, key]) => (key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.length, key: key ?? heading }, ...list] : []))
+  const rows: Row[] = groups.flatMap(([heading, list, key]) => (key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.length, key: key ?? heading }, ...list] : []))
   // The line being written, right under the task it follows (a step is written inside its task's row), or at the end of the day's own tasks.
   if (writing && !writing.step && !example) {
     const above = writing.before ? rows.findIndex((row) => 'id' in row && row.id === writing.before) : -1
@@ -1341,6 +1357,17 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const rest = shown.map((one) => one.id).filter((one) => one !== id)
     const first = beside && rest.includes(beside.row) ? rest.indexOf(beside.row) + (beside.after ? 1 : 0) : rest.findIndex((one) => partOf.get(one) === target)
     const head = first >= 0 ? [...rest.slice(0, first), id, ...rest.slice(first)] : []
+    // Into another section of its project: there, where it was let go, said with Undo (⌘Z).
+    if (target.startsWith('tsection:')) {
+      const section = target.slice(9) || null
+      const name = sectionsHere.find((one) => one.id === section)?.name
+      // An empty section has no rows to land beside: it goes last in your order.
+      const order = head.length ? head : [...rest, id]
+      const put = projects.putInSection([id], section, order)
+      void place(order, { id, patch: { taskSection: section }, save: put })
+      chime('move')
+      return void sayNow(put, section ? `Moved to ${name}` : 'Moved out of its section', () => void put.then((was) => projects.unputSection(was)))
+    }
     // Onto today's three: one of them where it was let go, the last of them giving up its place.
     if (target === THREE) {
       const at = beside && threeIds.includes(beside.row) ? threeIds.indexOf(beside.row) + (beside.after ? 1 : 0) : 0
@@ -1414,13 +1441,16 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     return true
   }
   // The part of Today each row stands in (Overdue, Today), by its heading: a date or a state puts a task there, never where it is dropped.
-  const partOf = new Map(groups.flatMap(([heading, list]) => list.map((task) => [task.id, heading] as const)))
+  // A section's part is named by its key, as two sections may share a name.
+  const partOf = new Map(groups.flatMap(([heading, list, key]) => list.map((task) => [task.id, key?.startsWith('tsection:') ? key : heading] as const)))
   /**
    * A row carried over another part's rows: out of Overdue into Today it is moved to today. No other part is filled
    * by dragging, and the refusal says what does put a task there.
    */
   const takenBy = (id: string, part: string): { words: string } | { refused: string } =>
-    part === THREE ? { words: 'Make it one of today’s three' }
+    part.startsWith('tsection:') ? { words: part === 'tsection:' ? 'Move out of its section' : `Move to “${sectionsHere.find((one) => `tsection:${one.id}` === part)?.name ?? 'the section'}”` }
+    : partOf.get(id)?.startsWith('tsection:') ? { refused: 'Only another section takes it here' }
+    : part === THREE ? { words: 'Make it one of today’s three' }
     : partOf.get(id) === THREE ? { refused: 'Tick it, or drag another task onto the three to swap it out' }
     : partOf.get(id) === ON_HOLD ? { words: 'Bring it back' }
     : part === ON_HOLD ? { words: 'Put on hold' }
@@ -1568,6 +1598,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const lead = <TasksTabs mode={mode} onOpen={onOpen} drops={mode === 'today' ? { upcoming: 'upcoming', later: 'later' } : undefined} />
   const actions = (
         <span className="flex items-center gap-1">
+          {more}
           {/* Sort, group and filter, on every tab: its button here, F, or from ⋯, in the same place on every tab. */}
           {(
             <Display
@@ -1845,6 +1876,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                   // A group in a project: its heading folds it, renames in place (F2, its menu), and lets its tasks go.
                   <GroupHeading id={row.key.slice(7)} name={row.heading} count={row.count} folded={!!taskGroups.find((one) => one.id === row.key.slice(7))?.folded} naming={namingGroup === row.key.slice(7)} fresh={freshGroup === row.key.slice(7)}
                     onNaming={(on) => (setNamingGroup(on ? row.key.slice(7) : null), setFreshGroup(null))} members={tasks.filter((task) => task.taskGroup === row.key.slice(7)).map((task) => task.id)} />
+                ) : row.key.startsWith('tsection:') ? (
+                  // A section of the project: renamed in place (F2, its menu), moved up and down, deleted with Undo.
+                  <SectionHeading section={sectionsHere.find((one) => one.id === row.key.slice(9))} all={taskSections} count={row.count} />
                 ) : row.key.startsWith('fold:') ? (
                   // A tag's heading folds its tasks away and back, as the box's islands do.
                   <h2 className="list-ink mt-6 mb-1 border-b pb-1.5 text-meta font-medium text-muted-foreground">
@@ -1883,6 +1917,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         ...taskMenu(task, { open: () => pick(task.id), complete: () => complete(task), frog: frogOn(settings), now, thought: () => setGlossing(task.id) }),
                         // On Today, a step written in place under it, as a line is.
                         ...(mode === 'today' && task.status === 'open' ? ['separator' as const, { label: 'Add a step', hint: 'Something to do as part of it', run: () => (chime('tuck'), setWriting({ after: task.id, step: task.id, text: '' })) }] : []),
+                        // In a project with sections: into another, as a drag between them does.
+                        ...(sectionsHere.length && task.status === 'open' ? ['separator' as const, { label: 'Move to section', items: [{ id: '', name: 'No section' }, ...sectionsHere].filter((one) => one.id !== (task.taskSection ?? '')).map((one) => ({ label: one.name, run: () => dropInPart(task.id, `tsection:${one.id}`) })) }] : []),
                         ...several.rowItems(task.id)
                       ]}>
                       <div

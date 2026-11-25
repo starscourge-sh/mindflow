@@ -5,6 +5,8 @@
 
 export const LIST = 'projects'
 export const GROUPS = 'task-groups'
+/** A project's sections (Todoist's): rows of note_groups under the project, ordered in note_order under this list; a task names its own in `task_section`. */
+export const SECTIONS = 'task-sections'
 /**
  * How deep projects go: a project and the sub-projects inside it, one level and no more (the owner, 25 Nov: "should i have
  * projects in projects?"). A deeper tree of tasks reads as a filing system, not a list of things to finish.
@@ -19,6 +21,9 @@ export type Project = {
   open: number
 }
 export type TaskGroup = { id: string; name: string; project: string | null; folded: number }
+export type TaskSection = { id: string; name: string; project: string }
+/** Where a task stood in a project's sections, for Undo: its section and its place. */
+export type SectionWas = { id: string; section: string | null; sortOrder: number | null; status?: string }
 
 /** Where a task was, for Undo: its project and its group. */
-export type Was = { id: string; project: string | null; group: string | null }
+export type Was = { id: string; project: string | null; group: string | null; section?: string | null }

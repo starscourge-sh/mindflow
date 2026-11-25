@@ -4,11 +4,15 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { EASING } from '@/lib/motion'
 import { chime } from '@/lib/sound'
-import { newProjectHere, projects, ungroupTasks, useProjects, type Project } from '@/lib/projects'
+import { addSection, newProjectHere, projects, renameSection, ungroupTasks, useProjects, type Project, type TaskSection } from '@/lib/projects'
+import { sectionMenu, useProjectLook, useSectionNaming } from '@/lib/sections'
 import { haligtree, useLive, type Task } from '@/lib/haligtree'
 import { IconChoice } from './kept-groups'
 import { NameInPlace } from './name-in-place'
 import { RowMenu, openFromGrip } from './row-menu'
+import { DROP_LIT } from './sortable'
+import { TabChips } from './tab-chips'
+import { ProjectBoard } from './project-board'
 import { ProjectsTree, projectMenu } from './side-projects'
 import { ProjectMark } from './side-folder-section'
 import { TasksTabs, TasksView } from './tasks-view'
@@ -62,8 +66,13 @@ export function ProjectView({ id, focus, onOpen }: { id: string; focus?: string;
   const all = useProjects()
   const project = all.find((one) => one.id === id)
   const keep = useCallback((task: Task) => task.projectId === id, [id])
+  const [look, setLook] = useProjectLook(id)
   if (!project) return <Page title="project" lead={<TasksTabs mode="projects" onOpen={onOpen} />}><Empty title="This project is gone">It was deleted. Its tasks stayed in Tasks.</Empty></Page>
-  return <TasksView key={id} mode="alltasks" project={id} keep={keep} focus={focus} onOpen={onOpen} lead={<TasksTabs mode="projects" onOpen={onOpen} />} said={<ProjectHead id={id} onOpen={onOpen} />} />
+  // List or Board, as Todoist offers both for every project: small, at the line's right, kept for each project.
+  const looks = <TabChips name={`project-look-${id}`} data="project-look" tabs={[{ value: 'list', label: 'List' }, { value: 'board', label: 'Board' }]} value={look} onChange={setLook} />
+  const lead = <TasksTabs mode="projects" onOpen={onOpen} />
+  if (look === 'board' && !focus) return <ProjectBoard key={id} id={id} name={project.name} lead={lead} said={<ProjectHead id={id} onOpen={onOpen} />} actions={looks} onOpen={onOpen} />
+  return <TasksView key={id} mode="alltasks" project={id} keep={keep} focus={focus} onOpen={onOpen} lead={lead} said={<ProjectHead id={id} onOpen={onOpen} />} more={looks} />
 }
 
 function ProjectHead({ id, onOpen }: { id: string; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
@@ -132,10 +141,17 @@ function ProjectHead({ id, onOpen }: { id: string; onOpen: (type: string, id: st
               </button>
             </Tip>
             {/* A project holds sub-projects; a sub-project holds none (PROJECT_DEPTH), so it has no such button. */}
-            {!project.parent && !project.archived && (
-              <Button variant="ghost" size="sm" data-sub-project-new="" className="-mr-2 ml-auto shrink-0 text-muted-foreground" onClick={() => void newProjectHere(id)}>
-                <Plus className="size-3.5" />New sub-project
-              </Button>
+            {!project.archived && (
+              <span className="-mr-2 ml-auto flex shrink-0 items-center">
+                <Button variant="ghost" size="sm" data-section-new="" className="text-muted-foreground" onClick={() => void addSection(id)}>
+                  <Plus className="size-3.5" />Add section
+                </Button>
+                {!project.parent && (
+                  <Button variant="ghost" size="sm" data-sub-project-new="" className="text-muted-foreground" onClick={() => void newProjectHere(id)}>
+                    <Plus className="size-3.5" />New sub-project
+                  </Button>
+                )}
+              </span>
             )}
           </div>
         </RowMenu>
@@ -241,6 +257,37 @@ export function GroupHeading({ id, name, count, folded, naming, fresh = false, m
             {name} <span className="font-normal"><Rolling text={count} /></span>
             <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${folded ? '' : 'rotate-90'}`} style={{ transitionTimingFunction: EASING }} />
           </button>
+        )}
+      </h2>
+    </RowMenu>
+  )
+}
+
+/** A section's heading in a project's list: its name and count, renamed in place, its menu on a right click or ⋯. */
+export function SectionHeading({ section, all, count }: { section: TaskSection | undefined; all: TaskSection[]; count: number }): React.JSX.Element | null {
+  const [naming, setNaming] = useSectionNaming(section?.id)
+  if (!section) return null
+  return (
+    <RowMenu items={() => sectionMenu(section, all, () => setNaming(true))}>
+      <h2 data-row-part={`tsection:${section.id}`} data-task-section={section.id}
+        className={`group/section list-ink mt-6 mb-1 flex items-center gap-1 border-b pb-1.5 text-meta font-medium text-foreground ${DROP_LIT} data-[drop-hot]:rounded-md data-[drop-hot]:border-transparent`}>
+        {naming ? (
+          <NameInPlace initial={section.name} data-task-section-name={section.id} label="Section name" placeholder="Name the section"
+            onDone={(words) => (setNaming(false), renameSection(section, words))}
+            className="w-full rounded-md bg-accent/60 px-1 text-meta font-medium text-foreground outline-none ring-1 ring-ring/40" />
+        ) : (
+          <>
+            <button type="button" data-task-section-title={section.id} onDoubleClick={() => setNaming(true)} onKeyDown={(event) => event.key === 'F2' && (event.preventDefault(), setNaming(true))}
+              className="min-w-0 cursor-pointer truncate text-left">
+              {section.name} <span className="font-normal text-muted-foreground"><Rolling text={count} /></span>
+            </button>
+            <Tip label="More">
+              <button type="button" data-task-section-more={section.id} aria-label={`${section.name} menu`} onClick={openFromGrip}
+                className="-my-1 ml-auto flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover/section:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
+                <MoreHorizontal className="size-4" />
+              </button>
+            </Tip>
+          </>
         )}
       </h2>
     </RowMenu>
