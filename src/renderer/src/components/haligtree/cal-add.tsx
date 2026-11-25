@@ -206,7 +206,8 @@ function Kept({ side, room }: { side: Side; room: (tall: number) => number }): R
     const face = mark.current?.closest<HTMLElement>('[data-cal-add]')
     const box = face?.parentElement
     if (!face || !box) return
-    const tall = face.getBoundingClientRect().height
+    // Unscaled, as Sized reads it: the card may still be growing in from 96%.
+    const tall = face.getBoundingClientRect().height / (face.offsetWidth ? face.getBoundingClientRect().width / face.offsetWidth || 1 : 1)
     box.style.height = `${Math.ceil(tall + now.current(tall))}px`
   }, [side])
   return <span ref={mark} hidden />
@@ -261,8 +262,11 @@ function Sized({ face, children }: {
     const fit = (): void => {
       const box = el.parentElement
       const pop = box?.parentElement
-      if (box && pop) rest.current = pop.getBoundingClientRect().height - box.getBoundingClientRect().height
-      const to = Math.ceil(el.getBoundingClientRect().height)
+      // Read unscaled: the popover grows in from 96% as it opens, and read through that the box was set 4% short (9px on
+      // a new event's popover) and stayed so, its last row cut, until something inside changed size again.
+      const scale = pop && pop.offsetWidth ? pop.getBoundingClientRect().width / pop.offsetWidth || 1 : 1
+      if (box && pop) rest.current = (pop.getBoundingClientRect().height - box.getBoundingClientRect().height) / scale
+      const to = Math.ceil(el.getBoundingClientRect().height / scale - 0.001)
       const from = height.get()
       // The face just replaced, if this is the change that replaced it (a copy from an earlier change is never drawn).
       // Kept in hand until it is drawn: the new face is first laid out as tall as the old one and comes to its own
