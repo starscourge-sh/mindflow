@@ -147,7 +147,8 @@ export function SandboxChip(): React.JSX.Element | null {
 export function SandboxStamp({ inline = false }: { inline?: boolean }): React.JSX.Element | null {
   if (!SANDBOX) return null
   const glass = new URLSearchParams(location.search).has('glass')
-  if (glass !== inline) return null
+  // On glass the card's tape carries the word (tape.tsx): a stamp in the head as well sat under the tape.
+  if (glass || inline) return null
   return (
     <span role="img" aria-label="Sandbox" title={SAID}
       style={{ ...TAPE, backgroundColor: 'color-mix(in srgb, var(--tt-color-text-yellow) 14%, var(--popover))' }}
