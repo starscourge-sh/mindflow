@@ -740,8 +740,12 @@ const byNote = (list: Task[]): [string, Task[], string][] =>
 /** The one Tasks row's tabs: Tomorrow and This week are the top of Upcoming; routines due today are in Today too. */
 /** Every order a Tasks tab offers; a later list leaves out Scheduled, a routine Due by. */
 // "Priority" orders by priority and, among the same, the soonest day: one choice, not two near-twins.
-/** The tree lines' ink, as branches.tsx draws them: the text's own colour, faded. */
-const TREE_INK = 'color-mix(in oklab, currentColor 30%, transparent)'
+/**
+ * The tree lines' ink, as branches.tsx draws them: the text's own colour, faded, but solid, not see-through. The
+ * trunk is drawn in pieces (the task's own, each subtask's twig and its stretch past it), and see-through pieces
+ * darkened where they overlapped, reading as breaks in the line; solid, they join as one continuous line.
+ */
+const TREE_INK = 'color-mix(in oklab, currentColor 30%, var(--background))'
 const TASK_SORTS = [{ id: 'manual', label: 'Your order' }, { id: 'priority', label: 'Priority' }, { id: 'name', label: 'Name' }, { id: 'due', label: 'Scheduled' }, { id: 'deadline', label: 'Due by' }, { id: 'added', label: 'Date added' }]
 const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'later', label: 'Later' }, { id: 'routines', label: 'Routines' }, { id: 'alltasks', label: 'All' }, { id: 'projects', label: 'Projects' }] as const
 
@@ -1940,10 +1944,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         {nested.has(task.id) && (
                           <>
                             <svg aria-hidden className="pointer-events-none absolute -top-2 left-[calc(var(--list-ink)-var(--list-edge)+8.5px-1.75rem)] h-[28px] w-[16px] overflow-visible"><path d="M 0.5 0 V 22 A 5 5 0 0 0 5.5 27 H 15.5" fill="none" strokeWidth={1} stroke={TREE_INK} strokeLinecap="round" /></svg>
-                            {nested.get(task.id) === 'mid' && <span aria-hidden className="pointer-events-none absolute top-0 bottom-0 left-[calc(var(--list-ink)-var(--list-edge)+8.5px-1.75rem)] w-px" style={{ background: TREE_INK }} />}
+                            {nested.get(task.id) === 'mid' && <span aria-hidden className="pointer-events-none absolute top-0 -bottom-2 left-[calc(var(--list-ink)-var(--list-edge)+8.5px-1.75rem)] w-px" style={{ background: TREE_INK }} />}
                           </>
                         )}
-                        {parents.has(task.id) && <span aria-hidden className="pointer-events-none absolute top-[31px] bottom-0 left-[calc(var(--list-ink)-var(--list-edge)+8.5px)] w-px" style={{ background: TREE_INK }} />}
+                        {parents.has(task.id) && <span aria-hidden className="pointer-events-none absolute top-[31px] -bottom-2 left-[calc(var(--list-ink)-var(--list-edge)+8.5px)] w-px" style={{ background: TREE_INK }} />}
                         {/* Tasks' own row (TaskLine), the one the Journal's "Today's tasks" and the Calendar's lists draw too. */}
                         <TaskLine task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} room={room} frog={task.id === frog} time={time} project={!!project}
                           picked={several.chosen.includes(task.id)}
