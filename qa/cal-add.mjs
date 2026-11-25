@@ -52,6 +52,10 @@
 //           event's bar in Month and Week's all-day lane; its end and start dragged, its middle carried in the one card
 //           ("Move to …", the days lit), Esc, Undo and ⌘Z; its end held past the grid's bottom edge, no wheel, scrolls
 //           the weeks to a day that was out of view. With FRAMES=dir, the bar drawn across a week's end, filmed.
+//   side    the left panel never takes room from the days (25 Nov): pointed at the left edge it slides out over them,
+//           frosted (a real blur, never turned off), the days where they were; the pointer gone, it slides back; on keys,
+//           its button brings it out with the keys inside it, Tab stays in it, Esc puts it away and the keys go back to
+//           the button; clicked out, a press on the days puts it away. With FRAMES=dir, the slide out and back filmed.
 //   frames  with FRAMES=dir: a picture every 50ms through the popover growing, Event to Task, adding, and a pinch with its
 //           lit block, light and dark; and the popover beside two of the app's own (the small month, an event's card).
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/cal-add.mjs
@@ -60,7 +64,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { sandbox } from './sandbox-lib.mjs'
 import { castFrames } from './cast-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
-const parts = (process.env.PART ?? 'month,week,narrow,pinch,home,open,rows,put,one,leave,spring,unhappy,quiet,last,follow,span').split(',')
+const parts = (process.env.PART ?? 'month,week,narrow,pinch,home,open,rows,put,one,leave,spring,unhappy,quiet,last,follow,span,side').split(',')
 // Your Mac's calendar, stood in for the unhappy part: one event tomorrow morning on "Family", read only.
 if (parts.includes('unhappy')) {
   const at = new Date(); at.setDate(at.getDate() + 1); at.setHours(7, 0, 0, 0)
@@ -2052,6 +2056,41 @@ try {
         if (due && keyOf(new Date(due)) === goal) (await h.keyboard.press('Meta+z'), await wait(800))
       } else check('span: a task in view to carry was found', false, JSON.stringify(chip))
     } else for (const name of ['drawn the same way in Month', 'its end dragged', '⌘Z puts its end back', 'its start dragged', 'its middle carried in the one card', 'Esc mid-carry', 'let go, it moves', '⌘Z puts it back', 'in Week across its days']) check(`span: ${name}`, false, 'no event was made from days drawn across')
+  }
+
+  if (parts.includes('side')) {
+    await toMode('w')
+    const read = () => h.evaluate(() => {
+      const panel = document.querySelector('[data-cal-side]')
+      const head = document.querySelector('[data-cal-level] [data-cal-head]')
+      const r = panel?.getBoundingClientRect()
+      return { out: panel?.hasAttribute('data-cal-side-out'), right: r?.right ?? 0, head: head?.getBoundingClientRect().left ?? null, blur: panel ? getComputedStyle(panel).backdropFilter : 'none', off: panel?.hasAttribute('data-frost-off'),
+        keys: !!panel?.contains(document.activeElement), onButton: document.activeElement?.hasAttribute('data-cal-left-toggle') }
+    })
+    const before = await read()
+    const edge = await h.locator('[data-cal-side-edge]').first().boundingBox()
+    await film('side-out', async () => { await h.mouse.move(edge.x + 3, edge.y + edge.height / 2); await wait(450) }, 8)
+    const out = await read()
+    check('pointed at the left edge, the panel slides out over the days, frosted, and the days stay where they were', out.out && out.right > out.head && out.head === before.head && /blur/.test(out.blur) && !out.off, JSON.stringify(out))
+    await film('side-back', async () => { await h.mouse.move(edge.x + 900, edge.y + edge.height / 2); await wait(700) }, 12)
+    check('  the pointer gone, it slides back', !(await read()).out)
+    await h.focus('[data-cal-left-toggle]')
+    await h.keyboard.press('Enter')
+    await wait(450)
+    await h.keyboard.press('Tab')
+    const keyed = await read()
+    check('on keys, its button brings it out with the keys inside it, and Tab stays in it', keyed.out && keyed.keys, JSON.stringify(keyed))
+    await h.keyboard.press('Escape')
+    await wait(450)
+    const esc = await read()
+    check('  Esc puts it away and the keys go back to its button', !esc.out && esc.onButton, JSON.stringify(esc))
+    await h.click('[data-cal-left-toggle]')
+    await wait(450)
+    const clicked = (await read()).out
+    await h.mouse.click(edge.x + 900, edge.y + edge.height / 2)
+    await wait(450)
+    check('clicked out, it stays with the pointer away; a press on the days puts it away', clicked && !(await read()).out)
+    await h.keyboard.press('Escape')
   }
 
   if (parts.includes('frames') && dir) {
