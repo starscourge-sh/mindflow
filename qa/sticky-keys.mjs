@@ -84,7 +84,9 @@ try {
     }
     tick()
   }))
-  const placesBefore = (await stickies()).map((one) => `${one.id}:${one.x},${one.y},${one.width},${one.height}`).sort().join(' ')
+  // The first card is clicked open below and pinned beside the stack, where it opened: its place is kept from then on.
+  const firstUrl = pages[0].url()
+  const placesBefore = (await stickies()).filter((one) => one.url !== firstUrl).map((one) => `${one.id}:${one.x},${one.y},${one.width},${one.height}`).sort().join(' ')
   await press('⌃⌥⌘H')
   const tabFrames = await watchTab
   await watch
@@ -92,7 +94,7 @@ try {
   check('⌃⌥⌘H folds every card into its pill', (await folded()).every((one) => one === 'folded' || one === 'more'), JSON.stringify(await folded()))
   check('⌃⌥⌘H: each pill is there at once, no slide', tabFrames.length > 3 && tabFrames.every((one) => one === 'none' || one === 'matrix(1, 0, 0, 1, 0, 0)'), JSON.stringify([...new Set(tabFrames)].slice(0, 4)))
 
-  // Pointed at, the card grows down out of its pill (clipPath bottom inset), sides fixed (desk-pill.tsx).
+  // Clicked (its pill's own call), the card grows down out of its pill (clipPath bottom inset), sides fixed (desk-pill.tsx).
   await h.waitForTimeout(500)
   const body = pages[0].evaluate(() => new Promise((resolve) => {
     const seen = []
@@ -106,24 +108,28 @@ try {
     }
     tick()
   }))
-  await pages[0].evaluate(() => window.api.holdBeacon(true))
+  await pages[0].evaluate(() => window.api.pinSticky(true))
   const bottoms = await body
   const far = Math.max(...bottoms)
-  // Open spring only: a virtual pointer can fold it back inside the sample window (QA_AWAY).
   const fromPeak = bottoms.slice(bottoms.indexOf(far))
   const landAt = fromPeak.findIndex((x) => x < 2)
   const descent = landAt < 0 ? fromPeak : fromPeak.slice(0, landAt + 1)
-  check('pointed at, the card starts at its pill: more than 100 points from where it lands', far > 100, `${far} ${JSON.stringify(bottoms.slice(0, 12).map(Math.round))}`)
+  check('clicked, the card starts at its pill: more than 100 points from where it lands', far > 100, `${far} ${JSON.stringify(bottoms.slice(0, 12).map(Math.round))}`)
   check('the slide only comes in, never back out, and lands at 0', descent.length > 1 && descent.every((x, i, all) => i === 0 || x <= all[i - 1] + 0.5) && descent.at(-1) < 2, JSON.stringify(bottoms.map(Math.round)))
-  await pages[0].evaluate(() => window.api.holdBeacon(false))
+  // Grown, it stays open however long the pointer is away (25 Nov: it used to fold back, or open on its own).
   await h.waitForTimeout(1500)
+  const stays = await pages[0].evaluate(() => document.querySelector('[data-desk-pill]')?.getAttribute('data-desk-pill') ?? null)
+  check('clicked open, it is still open 1.5 seconds on, pinned (no pill left)', stays === null, String(stays))
+  // Folded again by its page's own call, so ⌃⌥⌘H below opens every card it folded.
+  await pages[0].evaluate(() => window.api.pinSticky(false))
+  await h.waitForTimeout(900)
 
   // ⌃⌥⌘H again: back out at once. A stack pill that was already pill-sized may stay folded; every open card is open.
   const back = sample(pages[0], '#root')
   await press('⌃⌥⌘H')
   const backFrames = await back
-  const placesAfter = (await stickies()).map((one) => `${one.id}:${one.x},${one.y},${one.width},${one.height}`).sort().join(' ')
-  check('⌃⌥⌘H again: each card is back exactly where it was', placesAfter === placesBefore, `${placesBefore} | ${placesAfter}`)
+  const placesAfter = (await stickies()).filter((one) => one.url !== firstUrl).map((one) => `${one.id}:${one.x},${one.y},${one.width},${one.height}`).sort().join(' ')
+  check('⌃⌥⌘H again: each card not clicked open is back exactly where it was', placesAfter === placesBefore, `${placesBefore} | ${placesAfter}`)
   const opened = await Promise.all((await stickies()).filter((one) => one.shown).map(async (one) => {
     const page = electron.windows().find((w) => w.url() === one.url)
     const attr = page ? await page.evaluate(() => document.querySelector('[data-desk-pill]')?.getAttribute('data-desk-pill') ?? null) : 'gone'
@@ -137,10 +143,9 @@ try {
   await v('settings:set', { motion: false })
   await h.waitForTimeout(300)
   const still = sample(pages[0], '#root')
-  await pages[0].evaluate(() => window.api.holdBeacon(true))
+  await pages[0].evaluate(() => window.api.pinSticky(true))
   const stillFrames = await still
   check('Motion off: out of its pill with no motion', stillFrames.every((one) => one === 'none' || one === 'matrix(1, 0, 0, 1, 0, 0)'), JSON.stringify([...new Set(stillFrames)].slice(0, 4)))
-  await pages[0].evaluate(() => window.api.holdBeacon(false))
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 } catch (e) {
   check('ran to the end', false, e.message)

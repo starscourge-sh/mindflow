@@ -92,9 +92,9 @@ try {
   await wait(1500)
   let goal = await goalWin()
   const page = pageOf(goal.url)
-  await page.hover('[data-goal-card]').catch(() => {})
-  await page.locator('[aria-label="Fold it into its pill"]').first().dispatchEvent('click')
-  check('its “–” folds it into its pill', await until(async () => (await state(goal.id))?.pill?.state === 'folded', 4000))
+  // Folded as ⌃⌥⌘H folds it (its − takes it off the desktop since 25 Nov).
+  await page.evaluate(() => window.api.pinSticky(false))
+  check('folded, it is its pill', await until(async () => (await state(goal.id))?.pill?.state === 'folded', 4000))
   await wait(900)
 
   for (const look of ['light', 'dark']) {
@@ -128,10 +128,10 @@ try {
   await c.look('light')
   await wait(500)
 
-  // Rested on: the card grows out of its pill beside the stack, solid, the blur under the pill alone; the pill lit.
+  // Clicked: the card grows out of its pill beside the stack, solid, the blur under the pill alone; the pill lit.
   goal = await goalWin()
   let s = await state(goal.id)
-  await page.mouse.move(s.pill.x + s.pill.w / 2, s.pill.y + s.pill.h / 2)
+  await page.mouse.click(s.pill.x + s.pill.w / 2, s.pill.y + s.pill.h / 2)
   const seenOpen = []
   for (let n = 0; n < 16; n++) {
     const one = await state(goal.id)
@@ -139,16 +139,16 @@ try {
     if (shots && n % 3 === 0) await frame(one, '#ffffff', `desk-pill-open-${String(n * 50).padStart(4, '0')}ms.png`)
     await wait(50)
   }
-  const opened = seenOpen.at(-1)
-  check('rested on, its card opens out of the pill', opened?.open && opened.card && opened.card.w > 200, JSON.stringify(opened?.card))
+  // Its last reading still growing: once grown it is pinned, the card alone in its window.
+  const opened = [...seenOpen].reverse().find((one) => one?.open) ?? seenOpen.at(-1)
+  check('clicked, its card opens out of the pill', opened?.open && opened.card && opened.card.w > 200, JSON.stringify(opened?.card))
   check('while it grows and stands open, no blur under the card: every shape told is the pill\'s', seenOpen.every((one) => one.told.every((shape) => shape[3] <= 30)), JSON.stringify([...new Set(seenOpen.map((one) => JSON.stringify(one.told)))]))
   check('and the card is solid meanwhile (its paper whole: no wash let through)', seenOpen.filter((one) => one.open).every((one) => one.wash === '100%'), JSON.stringify([...new Set(seenOpen.map((one) => one.wash))]))
   const centre = opened?.card ? await over(opened, [[opened.card.x + opened.card.w / 2, opened.card.y + 40]]) : null
   check('the open card\'s ground is opaque', centre?.alpha[0] === 255, JSON.stringify(centre?.alpha))
   // One surface: the pill grew into the card, so it is not left standing beside it, nor its blur.
   check('the pill is hidden while its card is out, and no blur is told for it', !!opened?.pill && opened.pill.hidden && opened.told.length === 0, JSON.stringify({ told: opened?.told, pill: opened?.pill }))
-  // A press on the card pins it: it wears its glass again, the pill gone.
-  await page.mouse.click(opened.card.x + opened.card.w / 2, opened.card.y + opened.card.h - 12)
+  // Grown, it is pinned: it wears its glass again, the pill gone.
   await page.mouse.move(-40, -40)
   check('pinned, the card wears its glass again, the pill gone', await until(async () => { const one = await state(goal.id); return !one?.pill && one?.told.length > 0 && one.told.every((shape) => shape[2] > 200) }, 4000), JSON.stringify((await state(goal.id))?.told))
 
@@ -158,21 +158,19 @@ try {
   await wait(1500)
   goal = await goalWin()
   const paper = pageOf(goal.url)
-  await paper.hover('[data-goal-card]').catch(() => {})
-  await paper.locator('[aria-label="Fold it into its pill"]').first().dispatchEvent('click')
+  // Folded as ⌃⌥⌘H folds it (its − takes it off the desktop since 25 Nov).
+  await paper.evaluate(() => window.api.pinSticky(false))
   check('the paper card folds into its pill', await until(async () => (await state(goal.id))?.pill?.state === 'folded', 4000))
   await wait(900)
   s = await state(goal.id)
   const solid = await over(s, [[s.pill.x + s.pill.w / 2, s.pill.y + 5]])
   check('a paper card\'s pill is solid: no blur told, its ground opaque', !s.told.length && solid?.alpha[0] === 255, JSON.stringify({ told: s.told, alpha: solid?.alpha }))
   await frame(s, '#ffffff', 'desk-pill-paper-over-white.png')
-  // Rested on, a paper card grows out of its pill too, the pill hidden, its paper whole everywhere (ask 32's card
-  // showed Settings through it).
-  await paper.mouse.move(s.pill.x + s.pill.w / 2, s.pill.y + s.pill.h / 2)
+  // Clicked, a paper card grows out of its pill too, the pill hidden, its paper whole everywhere (ask 32's card
+  // showed Settings through it), and stays so once pinned.
+  await paper.mouse.click(s.pill.x + s.pill.w / 2, s.pill.y + s.pill.h / 2)
   let out = null
-  for (let n = 0; n < 30 && !(out?.open && out.card?.w > 200); n++) (out = await state(goal.id)), await wait(100)
-  await wait(700)
-  out = await state(goal.id)
+  for (let n = 0; n < 30 && !(out?.open && out.card?.w > 200); n++) (out = await state(goal.id)), await wait(50)
   const spots = out?.card ? [[0.1, 0.1], [0.5, 0.15], [0.9, 0.5], [0.5, 0.5], [0.15, 0.85], [0.85, 0.9]].map(([fx, fy]) => [out.card.x + out.card.w * fx, out.card.y + out.card.h * fy]) : []
   const ground = out?.card ? await over(out, spots) : null
   check('a paper card grown out of its pill is opaque all over, its pill hidden', !!ground && ground.alpha.every((a) => a === 255) && !!out.pill?.hidden, JSON.stringify({ alpha: ground?.alpha, hidden: out?.pill?.hidden, card: out?.card }))

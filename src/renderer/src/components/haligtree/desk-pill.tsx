@@ -28,8 +28,6 @@ export function usePillWords(words: PillWords | null): void {
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** How long the pointer rests on a pill before its card opens: a pass across the stack opens nothing. */
-const REST = 150
 /** The pill's own slide in from the edge (the tabs' own spring before pills). */
 const SPRING = { type: 'spring', stiffness: 420, damping: 34, mass: 0.8 } as const
 /**
@@ -50,10 +48,10 @@ const INSET = GLASS ? 0 : 20
 
 /**
  * A card folded at the screen's edge (main's shapeCard and layStack): one line in the desk's stack, read at a glance,
- * the session bubble's own pill (same paper, edge, lift, type and round ends). Rested on, the pill itself grows into
- * its card beside the stack (one surface: the pill is hidden while its card is out) and folds back into it half a
- * second after the pointer has gone; a click pins the card open. The card
- * stays drawn under it, only hidden, so it comes out whole with nothing to load.
+ * the session bubble's own pill (same paper, edge, lift, type and round ends). Clicked, the pill itself grows into
+ * its card beside the stack (one surface: the pill is hidden while its card is out), and once grown the card is pinned
+ * open where it stands. Pointing at a pill opens nothing (25 Nov: it opened on its own under the pointer that had just
+ * pressed its card's −). The card stays drawn under it, only hidden, so it comes out whole with nothing to load.
  */
 export function DeskPill(): React.JSX.Element | null {
   const [peek, setPeek] = useState<PillPeek | null>(null)
@@ -190,14 +188,17 @@ export function DeskPill(): React.JSX.Element | null {
       // A pill: the card under it is kept, hidden in this same task, so it never shows whole for a frame.
       root.style.visibility = now && !now.opened ? 'hidden' : ''
       grown.jump(1)
-      if (!now?.opened || from?.opened || byKey) return
-      if (still()) return fade(true, settle)
-      // Rested on, the pill becomes the card: drawn as the pill in this same task, before the window's new size is
+      if (!now?.opened || from?.opened) return
+      // Grown all the way, the card is pinned where it stands (main's pinCard): the window becomes the card alone.
+      const pin = (): void => (settle(), window.api.pinSticky(true))
+      if (byKey) return pin()
+      if (still()) return fade(true, pin)
+      // Clicked, the pill becomes the card: drawn as the pill in this same task, before the window's new size is
       // drawn, then sprung open on the session pill's own spring, the card's words coming in as it opens.
       shape = measure(now)
       grown.jump(0)
       draw()
-      spring(1, OPEN, settle)
+      spring(1, OPEN, pin)
     })
     // The pointer gone from it (main watches): back into its pill, then main makes it the pill; back on it midway, out
     // again from where it is.
@@ -221,8 +222,6 @@ export function DeskPill(): React.JSX.Element | null {
     window.addEventListener('pointerdown', pin, true)
     return () => window.removeEventListener('pointerdown', pin, true)
   }, [opened])
-  // The pointer resting on it opens its card; leaving first, nothing.
-  const rest = useRef(0)
   // Pressed and moved a little, a pill carries the whole stack (main's carryStack), from the point it was taken by;
   // pressed and let go where it was, it is a click.
   const press = useRef<PointerEvent | null>(null)
@@ -243,10 +242,8 @@ export function DeskPill(): React.JSX.Element | null {
         ref={pill}
         type="button"
         data-desk-pill={more ? 'more' : peek.opened ? 'open' : 'folded'}
-        aria-label={more ? `${more} more on the desk` : `${words.words}${words.number ? `, ${words.number}` : ''}. Point to open, click to keep it open`}
-        onPointerEnter={() => more || (clearTimeout(rest.current), (rest.current = window.setTimeout(() => window.api.holdBeacon(true), REST)))}
-        onPointerLeave={() => clearTimeout(rest.current)}
-        onPointerDown={(event) => void (event.button === 0 && (clearTimeout(rest.current), (press.current = event.nativeEvent), (carried.current = false)))}
+        aria-label={more ? `${more} more on the desk` : `${words.words}${words.number ? `, ${words.number}` : ''}. Click to open`}
+        onPointerDown={(event) => void (event.button === 0 && ((press.current = event.nativeEvent), (carried.current = false)))}
         onPointerMove={(event) => {
           const down = press.current
           if (!down || carried.current || !(event.buttons & 1) || Math.hypot(event.screenX - down.screenX, event.screenY - down.screenY) < 4) return
@@ -254,7 +251,7 @@ export function DeskPill(): React.JSX.Element | null {
           carryWindow(down, event.currentTarget)
         }}
         onPointerUp={() => void (press.current = null)}
-        onClick={(event) => carried.current ? void (carried.current = false) : (clearTimeout(rest.current), more ? (chime('tap'), window.api.pillMore(event.clientX, event.clientY)) : (chime('pin'), window.api.pinSticky(true)))}
+        onClick={(event) => carried.current ? void (carried.current = false) : (more ? (chime('tap'), window.api.pillMore(event.clientX, event.clientY)) : (chime('pin'), window.api.pinSticky(true)))}
         // A full transform string, not Motion's x: on this Motion (14.0) only that runs on the compositor.
         initial={still() || instant || peek.opened ? false : { opacity: frosted ? 1 : 0, transform: `translateX(${away}px)` }}
         animate={{ opacity: 1, transform: peek.nudge && !still() ? (right ? [away, -6, 3, -2, 0] : [away, 6, -3, 2, 0]).map((x) => `translateX(${x}px)`) : 'translateX(0px)' }}

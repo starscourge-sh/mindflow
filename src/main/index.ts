@@ -3576,11 +3576,22 @@ function showCard(key: string, win: BrowserWindow, at: Electron.Rectangle): void
 function pinCard(key: string, win: BrowserWindow): void {
   const one = stuckAs(key)
   if (!one || win.isDestroyed()) return
-  // Clicked as a pill before it opened: it opens beside the stack, at once, and stays.
-  if (peeking.has(key)) (beaconHeld.add(key), shapeCard(key, win, false))
-  const card = fromPill.get(key)
   delete one.pill
   one.touched = Date.now()
+  // Clicked as a pill: it grows out of the pill beside the stack (drawn by its page), and its page pins it once grown
+  // (desk-pill.tsx), so it never jumps from pill to card. No watch on the pointer: it stays open wherever the pointer goes.
+  if (peeking.has(key)) {
+    beaconHeld.add(key)
+    shapeCard(key, win, false)
+    beaconHeld.delete(key)
+    stopPeek(key)
+    keepStuck()
+    layStack()
+    tellStickiesOut()
+    updateTray()
+    if (fromPill.has(key)) return
+  }
+  const card = fromPill.get(key)
   beaconHeld.delete(key)
   if (card) {
     showCard(key, win, card)
@@ -6500,8 +6511,10 @@ app.whenReady().then(() => {
     const key = keyOfSticky(BrowserWindow.fromWebContents(event.sender))
     if (!key) return
     const win = stickies.get(key)
-    // Pointed at as a pill, it opens out of it; the pointer watched from then on (shapeCard).
-    if (on) return void (beaconHeld.add(key), win && peeking.has(key) && shapeCard(key, win))
+    // A pill only opens by a click (sticky:pin): pointed at, it stays a pill. Held here, the next look at the desk
+    // (applyStickies, every half minute by the clock's rules) opened it on its own (25 Nov: "turns into pill then
+    // expands on its own again").
+    if (on) return void (win && !peeking.has(key) && beaconHeld.add(key))
     // Left as a card opened out of its pill, the watch folds it back.
     if (peekWatch.has(key)) return
     beaconHeld.delete(key)

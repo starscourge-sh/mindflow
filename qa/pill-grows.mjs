@@ -1,6 +1,6 @@
 // A goal's pill grows into its card (21 Nov: "why separate? why cant the pill become the card? similar to how the notch
-// session pill elastically expands"). An everyday person points at the goal's pill in the desk's stack, it grows into
-// the card, they read it, they move away and it shrinks back into the pill. Every 50 ms through the open and the close
+// session pill elastically expands"). An everyday person clicks the goal's pill in the desk's stack, it grows into
+// the card, they read it, they move away and it stays open (25 Nov: a pill opens only by a click, and stays). Every 50 ms through the open and the close
 // the visible shape is read (the card's window clip, its paper and the pill): it starts as the pill's own box, ends as
 // the card's, never steps more than a spring frame's worth from one reading to the next, and is one surface throughout
 // (never the pill's ground and the card's paper on screen at once). (qa/desk-pill-glass.mjs checks the open card is opaque.)
@@ -167,9 +167,9 @@ try {
   const goal = await goalWin()
   const page = c.electron.windows().find((p) => p.url() === goal.url)
   const goalKey = `goal:${new URL(goal.url).searchParams.get('id')}`
-  await page.hover('[data-goal-card]').catch(() => {})
-  await page.locator('[aria-label="Fold it into its pill"]').first().dispatchEvent('click')
-  check('its “–” folds it into its pill', await until(async () => !!(await look(goal.id))?.pill, 4000))
+  // Folded as ⌃⌥⌘H folds it (its − takes it off the desktop since 25 Nov).
+  await page.evaluate(() => window.api.pinSticky(false))
+  check('folded, it is its pill', await until(async () => !!(await look(goal.id))?.pill, 4000))
   await page.mouse.move(-40, -40)
   await wait(900)
 
@@ -188,11 +188,11 @@ try {
     }), { key: goalKey, pill })
     check(`${theme}: the pill is its card's own width, ${design} points (within 1)`, Math.abs(pill.w - design) <= 1, JSON.stringify({ pill: pill.w, design }))
     check(`${theme}: the pill stands whole on the screen, inside its work area`, pill.x >= area.x && pill.x + pill.w <= area.x + area.width && pill.y >= area.y, JSON.stringify({ pill, area }))
-    // Points at the pill and stays on it: it grows.
+    // Clicks the pill: it grows.
     const inWin = await c.electron.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).getBounds(), goal.id)
     await watchMoves(goal.id)
     await edgesStart(page)
-    await page.mouse.move(pill.x - inWin.x + pill.w / 2, pill.y - inWin.y + pill.h / 2)
+    await page.mouse.click(pill.x - inWin.x + pill.w / 2, pill.y - inWin.y + pill.h / 2)
     const opening = await film(goal.id, 1100, `${theme}-open`)
     const openEdges = await edgesStop(page, goal.id)
     console.log(`  ${theme} open, the window's places as main set them:`)
@@ -221,26 +221,17 @@ try {
     console.log(`  ${theme} open, 50 ms readings:${opening.map((one) => JSON.stringify(shapeOf(one))).join(' ')}`)
     console.log(`  ${theme} open, ms between readings: ${JSON.stringify(gaps(opening.filter(Boolean)))}`)
 
-    // Reads it, then moves away: it shrinks back into the pill.
+    // Reads it, then moves away: it stays open, the card alone in its window (pinned), never back into its pill.
     await wait(400)
-    await watchMoves(goal.id)
-    await edgesStart(page)
     await page.mouse.move(-40, -40)
-    const closing = await film(goal.id, 1500, `${theme}-close`)
-    const closeEdges = await edgesStop(page, goal.id)
-    console.log(`  ${theme} close, the window's places as main set them:`)
-    await movesSaid(goal.id)
-    const bothClosing = closing.filter((one) => one?.pill && one?.card)
-    check(`${theme}: one surface while it shrinks back`, !bothClosing.length, `${bothClosing.length} of ${closing.length} readings had both`)
-    const closeSteps = steps(closing)
-    check(`${theme}: no reading jumps while it shrinks back (each edge under ${STEP} points in 50 ms)`, Math.max(...closeSteps) < STEP, JSON.stringify(closeSteps))
-    // The last card shape before the pill shows again is the pill's own box: it folds into it, it does not vanish.
-    const closeWide = sideways(closeEdges, pill)
-    check(`${theme}: while it folds back it shrinks only upward: its left and right edges never move (within 1 point, every 50 ms of the page's clock)`, closeEdges.some((one) => one.kind === 'card') && closeEdges.at(-1)?.kind === 'pill' && closeWide <= 1, `${closeWide} points sideways; ${closeEdges.map((one) => `${one.t}:${one.left}-${one.right}x${one.h}`).join(' ')}`)
-    const lastCard = [...closing].reverse().find((one) => one?.card)
-    const back = closing.at(-1)
-    check(`${theme}: it ends as the pill again, in the pill's place`, !!back?.pill && !back.card && near(back.pill, pill, NEAR), JSON.stringify({ pill, back: back?.pill }))
-    check(`${theme}: its last card shape is the pill's box (within ${NEAR + 3} points)`, near(lastCard?.card, pill, NEAR + 3), JSON.stringify({ pill, last: lastCard?.card }))
+    await wait(2000)
+    const after = await look(goal.id)
+    check(`${theme}: moved away, 2 seconds on it is still the open card, no pill`, !!after?.card && !after?.pill, JSON.stringify(after))
+    // Folded again by its page's own call (⌃⌥⌘H's way), for the next look.
+    await page.evaluate(() => window.api.pinSticky(false))
+    await until(async () => !!(await look(goal.id))?.pill, 4000)
+    await page.mouse.move(-40, -40)
+    await wait(900)
     await wait(500)
   }
 } catch (error) {
