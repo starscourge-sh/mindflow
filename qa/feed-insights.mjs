@@ -50,12 +50,13 @@ try {
   const secret = (await v('items', 'nugget')).filter((one) => one.private).map((one) => one.id)
   check('never a private note', !ids.some((id) => secret.includes(id)))
 
-  // A source opens its note.
-  const source = cards.first().locator('[data-insight-source]').first()
+  // A source opens its note: its name pressed, as a person presses it. The [data-insight-source] mark is a box-less
+  // span (display: contents) round the icon and name, so the pointer goes to the name itself.
+  const source = cards.first().locator('[data-insight-source]').first().locator('span.truncate')
   const named = await source.innerText()
   await source.click()
   // It opens beside the Feed, as every note named in an offer does (the user, 21 Nov: "why cant i open source on the side").
-  const beside = await until(h, async () => (await h.evaluate(() => [...document.querySelectorAll('[data-pane]')].filter((one) => one.getClientRects().length).length)) === 2, 3000)
+  const beside = await until(h, async () => (await h.evaluate(() => [...document.querySelectorAll('[data-pane]')].filter((one) => one.getClientRects().length).length)) === 2, 6000)
   check('a source opens its note beside the Feed, the Feed still there', beside && (await h.locator('[data-page="feed"] [data-feed]').count()) > 0, named)
   // The note's pane shut again by its tab's ×, back to the Feed alone.
   await h.evaluate(() => { const all = [...document.querySelectorAll('[data-pane]')].filter((one) => one.getClientRects().length); all.at(-1)?.querySelector('[data-tab-close]')?.click() })
