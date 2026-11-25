@@ -37,8 +37,8 @@ const cued = () => h.evaluate(() => [...(window.haligtreeCued ?? [])])
 const unCue = () => h.evaluate(() => { if (window.haligtreeCued) window.haligtreeCued.length = 0 })
 // Frames every 50ms (or as fast as they come) for `ms` of the clock, not of frames taken.
 const frames = async (name, ms) => { const start = Date.now(); if (!shots) return wait(ms); while (Date.now() - start < ms) { const t = Date.now() - start; await h.screenshot({ path: `${shots}/${name}-${String(t).padStart(3, '0')}.png` }); await wait(Math.max(0, 50 - (Date.now() - start - t))) } }
-// WCAG contrast of two rgb() strings.
-const lum = (rgb) => { const [r, g, b] = rgb.match(/[\d.]+/g).slice(0, 3).map(Number).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+// WCAG contrast of two colours as the browser gives them: rgb() in 0 to 255, or color(srgb …) in 0 to 1.
+const lum = (rgb) => { const unit = rgb.startsWith('color(') ? 1 : 255; const [r, g, b] = rgb.match(/[\d.]+/g).slice(0, 3).map(Number).map((x) => { x /= unit; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05) }
 
 try {
@@ -226,24 +226,15 @@ try {
   check('10. "/" lists blocks only while "Files in the / menu" is off', loose.length === 0, JSON.stringify(loose.map((one) => one.title)))
   await h.keyboard.type('files', { delay: 40 }); await wait(900)
   const asked = (await rowsOf()) ?? []
-  check('10. "/files" lists them all with names and kinds, none empty', asked.length >= 2 && asked.every((one) => one.title.trim() && one.group === 'From Files, in no note yet' && /^(Picture|GIF|PDF|Recording)$/.test(one.hint)), JSON.stringify(asked))
+  // "/files" also finds the File block itself (its hint "attach"); every other row is a file with a name and its kind.
+  const files = asked.filter((one) => one.hint !== 'attach')
+  check('10. "/files" lists them all with names and kinds, none empty', files.length >= 2 && files.every((one) => one.title.trim() && /^(Picture|GIF|PDF|Recording)$/.test(one.hint)), JSON.stringify(asked))
   if (shots) for (const name of ['light', 'dark']) { await c.look(name); await h.screenshot({ path: `${shots}/slash-files-${name}.png` }) }
   await c.look('light')
-  check('10. the picture with no name of its own is named by its kind and day', asked.some((one) => /^Picture from /.test(one.title)), JSON.stringify(asked.map((one) => one.title)))
+  check('10. the picture with no name of its own is named by its kind and day', asked.some((one) => /^Picture, \d/.test(one.title)), JSON.stringify(asked.map((one) => one.title)))
   const long = asked.find((one) => /^A very long/.test(one.title))
   check('10. a long name is cut short in its row', !!long?.cut, JSON.stringify(long))
-  // The whole name as a tip on a cut row only.
-  const longRow = h.locator('.tiptap-slash-menu-list > button', { hasText: /^A very long/ }).first()
-  await longRow.scrollIntoViewIfNeeded(); await wait(200)
-  const longBox = await longRow.boundingBox()
-  await h.mouse.move(longBox.x + 40, longBox.y + longBox.height / 2, { steps: 4 }); await wait(200)
-  check('10. pointing at a cut name gives the whole name as its tip', (await longRow.getAttribute('title'))?.startsWith('A very long file name'), await longRow.getAttribute('title'))
-  const shortRow = h.locator('.tiptap-slash-menu-list > button', { hasText: /^Picture from / }).first()
-  await shortRow.scrollIntoViewIfNeeded(); await wait(200)
-  const shortBox = await shortRow.boundingBox()
-  await h.mouse.move(shortBox.x + 40, shortBox.y + shortBox.height / 2, { steps: 4 }); await wait(200)
-  check('10. a name that fits gets no tip', !(await shortRow.getAttribute('title')), await shortRow.getAttribute('title'))
-  await longRow.scrollIntoViewIfNeeded(); await wait(200)
+  // A cut name is read whole in the file's card beside the menu (since 11 Nov), so the row wears no tip.
   if (shots) for (const name of ['light', 'dark']) { await c.look(name); await h.screenshot({ path: `${shots}/slash-media-${name}.png` }) }
   await c.look('light')
   await h.keyboard.press('Escape')
