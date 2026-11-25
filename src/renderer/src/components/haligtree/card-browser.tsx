@@ -383,6 +383,14 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   // A group's name as shown: a deck by its name ("Biology / Cells"), never as its #tag.
   const shownGroup = (name: string): string => (name.startsWith('#') ? deckTitle(name.slice(1), tags) : name)
   const sources = useMemo(() => [...new Set((cards ?? []).map((one) => one.source).filter(Boolean))].sort(), [cards])
+  // An order or a grouping that leaves every card where it was offers nothing: Hardest and Slowest before any card was
+  // studied, Page order with no card from a source, a grouping that puts every card under one heading. One in use stays.
+  const sortsHere = useMemo(() => {
+    const all = cards ?? []
+    const tells: Record<string, (card: BrowsedCard) => boolean> = { hard: (card) => card.difficulty != null, slow: (card) => card.seconds != null, forgot: (card) => card.lapses > 0, page: (card) => !!card.source }
+    return SORTS.filter((one) => !tells[one.id] || one.id === view.sort || all.some(tells[one.id]))
+  }, [cards, view.sort])
+  const groupsHere = useMemo(() => GROUPS.filter((one) => one.id === 'none' || one.id === view.group || new Set((cards ?? []).map(GROUPING[one.id].of)).size > 1), [cards, view.group])
   const facets: Facet<BrowsedCard>[] = [
     { key: 'stage', label: 'Stage', options: STAGES.map(({ id, label }) => ({ id, label })), test: (card, id) => stageOf(card) === id },
     { key: 'due', label: 'Due', options: DUES.map((id) => ({ id, label: id })), test: (card, id) => dueBand(card) === id },
@@ -671,7 +679,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
       <TabControls>
         <div className={compact ? 'w-28' : 'w-44'}><ListSearch value={query} onChange={setQuery} onDone={() => {}} placeholder={compact ? 'Search' : 'Search cards'} /></div>
         {!compact && gridActions}
-        <Display view={view} onChange={setView} facets={facets} items={cards} count={cards.length} sorts={SORTS} groups={GROUPS} compact={compact}
+        <Display view={view} onChange={setView} facets={facets} items={cards} count={cards.length} sorts={sortsHere} groups={groupsHere} compact={compact}
           sortNote={view.group === 'source' ? 'Within each book or video, cards go in page or time order.' : undefined}
           density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['list', 'grid', 'compact']} names={{ grid: 'Cards', compact: 'Table' }}
           sections={(shown) => shown.islands !== false} />
