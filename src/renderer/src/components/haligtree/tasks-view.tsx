@@ -14,7 +14,7 @@ import { PractiseIt } from './practise-it'
 import { ReadsIn, useReading } from '@/lib/reads-in'
 import { Highlight, useFluidHover } from './glide'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { AlignLeft, CalendarDays, Info, ChevronRight, CircleX, Inbox as InboxIcon, ListTree, Plus, RotateCw, Square, Ban, Tag } from 'lucide-react'
+import { AlignLeft, CalendarArrowUp, CalendarDays, Info, ChevronRight, CircleX, Ellipsis, Inbox as InboxIcon, ListTree, Plus, RotateCw, Square, Ban, Sun, Sunrise, Tag, Telescope as SomedayMark } from 'lucide-react'
 import { saveImage } from '@/extensions/image-drop'
 import { hrefFor, looksLikeAddress } from '@/extensions/link-tidy'
 import { tagTint } from './tag-icon'
@@ -642,11 +642,26 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
     'separator' as const,
     snoozeItems('task', task, open)
   ] }]
+  // A day and a priority in one press, at the top, as Todoist's task menu has them (the user, 25 Nov): each its mark,
+  // named on pointing; the full Date and Priority lines below keep everything else.
+  const day = placed(task)
+  const quick: RowItem[] = open_ ? [
+    { heading: 'Date' },
+    { name: 'Its date', swatches: [
+      { label: 'Today  T', color: '', icon: <Sun className="size-4" style={{ color: 'var(--tt-color-text-green)' }} />, on: day !== null && day >= startOfDay() && day < startOfDay(1), closes: true, run: () => void move(task, 0) },
+      { label: 'Tomorrow  M', color: '', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: day !== null && day >= startOfDay(1) && day < startOfDay(2), closes: true, run: () => void move(task, 1) },
+      { label: 'Next week  W', color: '', icon: <CalendarArrowUp className="size-4" style={{ color: 'var(--tt-color-text-purple)' }} />, on: false, closes: true, run: () => void move(task, 7) },
+      { label: 'Someday', color: '', icon: <SomedayMark className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: bucket(task) === 'someday', closes: true, run: () => planFor(task, 'someday') },
+      { label: 'Pick a date…', color: '', icon: <Ellipsis className="size-4 text-muted-foreground" />, on: false, closes: true, run: () => pickDate(task.id, open) }
+    ] },
+    { heading: 'Priority' },
+    { name: 'Its priority', swatches: [1, 2, 3, 4, 0].map((level) => ({ label: `${PRIORITY_NAMES[level]}  ${level}`, color: '', icon: <PriorityIcon level={level} className="size-4" />, on: (task.priority || 0) === level, closes: true, run: () => setPriority(task, level) })) },
+    'separator'
+  ] : []
   const about: RowItem[] = [
     open_ && !!task.deadline && { label: task.getReady ? `Get ready ${readySaid(task.getReady)}` : 'Get ready…', items: [...READY_LEADS.map((days) => ({ label: readySaid(days), run: () => setReady(task, days) })), ...(task.getReady ? ['separator' as const, { label: 'No get-ready day', run: () => setReady(task, null) }] : [])] },
     open_ && { label: task.recurrence ? `Repeats: ${sayRepeat(task.recurrence).toLowerCase()}` : 'Repeat', items: repeatChoices(task) },
     // The length the day page offers on pointing, here too, so it is found without hovering.
-    open_ && { label: 'Priority', items: [1, 2, 3, 4, 0].map((level) => ({ label: PRIORITY_NAMES[level], keys: String(level), run: () => setPriority(task, level) })) },
     open_ && { label: task.estimate ? `How long it takes: ~${hoursSaid(task.estimate)}` : 'How long it takes', items: [...MENU_LENGTHS.map((minutes) => ({ label: hoursSaid(minutes), run: () => giveLength(task, minutes) })), ...(task.estimate ? ['separator' as const, { label: 'No length', run: () => giveLength(task, null) }] : [])] }
   ]
   const opening: RowItem[] = [
@@ -674,7 +689,7 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
     // A done one too: off the list and out of what counts as done, coming back done at its own time with Undo.
     task.status === 'done' && { label: 'Move to the Bin', hint: 'No longer counted as done; it can come back', keys: '⌫', danger: true, run: () => void moveToBin([{ type: 'task', id: task.id, status: 'done' }]) }
   ]
-  return [...session, ...finish, 'separator', ...date, ...about, 'separator', ...opening, 'separator', ...leaving]
+  return [...quick, ...session, ...finish, 'separator', ...date, ...about, 'separator', ...opening, 'separator', ...leaving]
 }
 
 /** Small counts said in words: "All five done". */

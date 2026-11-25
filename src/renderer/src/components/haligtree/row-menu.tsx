@@ -1,7 +1,7 @@
 import { MENU_HINT, MENU_LINE } from '@/lib/float'
 import { useRef, useState, type ReactElement, type ReactNode } from 'react'
 
-import { refuse, toast } from './ui'
+import { refuse, toast, Tip } from './ui'
 import { chime } from '@/lib/sound'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { keyFor } from '@/lib/keys'
@@ -25,8 +25,10 @@ export const Hinted = ({ label, hint, icon }: { label: string; hint: string; ico
 export type RowItem = MenuItem | { label: string; items: RowItem[]; icon?: ReactNode } | { heading: string }
   /** A line that opens a small tool beside it (a calendar to pick a card's day): it closes the menu itself once used. */
   | { label: string; panel: ReactNode; icon?: ReactNode }
-  /** A row of colour swatches, the one in use ticked (an event's colour). */
-  | { swatches: { color: string; label: string; on: boolean; run: () => void }[] }
+  /** A row of colour swatches, the one in use ticked (an event's colour). Or a row of quick picks, each its icon
+   *  (`icon`), named on pointing, as Todoist's task menu sets a date or a priority in one press; a pick that `closes`
+   *  shuts the menu as a line does. `name` says what the row is, for a screen reader. */
+  | { swatches: { color: string; label: string; on: boolean; run: () => void; icon?: ReactNode; closes?: boolean }[]; name?: string }
 export type Shown = Exclude<RowItem, false | null | undefined>
 
 /**
@@ -110,14 +112,16 @@ export const lines =(items: Shown[]): React.ReactNode =>
     item === 'separator' ? (
       <ContextMenuSeparator key={`separator-${index}`} />
     ) : 'swatches' in item ? (
-      <div key={`swatches-${index}`} role="group" aria-label="Its colour" className="flex items-center gap-1 px-1.5 py-1">
+      <div key={`swatches-${index}`} role="group" aria-label={item.name ?? 'Its colour'} className="flex items-center gap-1 px-1.5 py-1">
         {item.swatches.map((one) => (
           // A colour picked keeps the menu open, its tick moving to the one picked, so the next can be tried at once (the
           // user, 22 Nov: "I don't like that clicking on a colour closes the menu"); Esc or a click away shuts it.
-          <ContextMenuItem key={one.label} aria-label={one.label} aria-checked={one.on} role="menuitemradio" onSelect={(event) => (event.preventDefault(), one.run())}
-            className="flex size-6 items-center justify-center rounded-md p-0 focus:bg-accent">
-            <Swatch color={one.color} on={one.on} />
-          </ContextMenuItem>
+          <Tip key={one.label} label={one.label}>
+            <ContextMenuItem aria-label={one.label} aria-checked={one.on} role="menuitemradio" onSelect={(event) => (one.closes || event.preventDefault(), one.run())}
+              className={`flex items-center justify-center rounded-md p-0 focus:bg-accent ${one.icon ? `size-8 ${one.on ? 'bg-accent' : ''}` : 'size-6'}`}>
+              {one.icon ?? <Swatch color={one.color} on={one.on} />}
+            </ContextMenuItem>
+          </Tip>
         ))}
       </div>
     ) : 'heading' in item ? (
