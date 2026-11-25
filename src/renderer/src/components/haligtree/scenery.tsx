@@ -9,7 +9,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useLive, haligtree, type Mood, type Scene, type Settings } from '@/lib/haligtree'
 import { dayOf } from '@/lib/notes'
 import { chime } from '@/lib/sound'
-import { ImageIcon, MoveVertical, RotateCcw, Shuffle, Upload } from 'lucide-react'
+import { ImageIcon, MoveVertical, RotateCcw, Shuffle, Trash2, Upload } from 'lucide-react'
 import { Island, POP_ISLANDS, Tip, toast } from './ui'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
@@ -561,6 +561,11 @@ function useMovingY(page: string | null): number | undefined {
   const now = useMoving()
   return page && now?.page === page ? now.y : undefined
 }
+/** How far down a cover shows (0 to 100), as "Reposition" left it or as it is being dragged now: for a cover drawn outside a banner (a folder's). */
+export function useCoverY(page: string): number | undefined {
+  const { settings } = useScenery()
+  return useMovingY(page) ?? settings?.pageCovers?.[page]?.y
+}
 
 type PageCover = { painting?: string; url?: string; y?: number }
 const keepCover = (settings: Settings, page: string, cover: PageCover | null, said: string): void => {
@@ -590,21 +595,26 @@ async function storePicture(file: File): Promise<string | null> {
 
 const COVER_ROW = 'flex h-8 w-full cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-body text-foreground outline-none transition-colors hover:bg-accent focus-visible:bg-accent'
 
-/** Beside a banner's credit: "Change cover", its paintings and your own picture, and "Reposition". */
-export function CoverMenu({ page }: { page: string }): React.JSX.Element | null {
+/**
+ * Beside a banner's credit, or over any cover: "Change cover", its paintings and your own picture, and "Reposition".
+ * One menu for every cover in the app. `kept`: a cover kept with its thing rather than its page (a folder's), given
+ * the picture's address or null to take it away; its position is still kept by `page`.
+ */
+export function CoverMenu({ page, kept }: { page: string; kept?: { cover: string | null; set: (url: string | null) => void } }): React.JSX.Element | null {
   const { settings, scenes } = useScenery()
   const [open, setOpen] = useState(false)
   const file = useRef<HTMLInputElement>(null)
-  if (!settings?.scenery) return null
+  if (!settings || (!kept && !settings.scenery)) return null
   const own = settings.pageCovers?.[page]
   const wide = scenes.filter((one) => one.width >= one.height * 1.2 && one.light >= NEAR_BLACK).slice(0, 120)
-  const pick = (one: Scene): void => (setOpen(false), keepCover(settings, page, { painting: one.id }, `Cover: ${sceneCredit(one) ?? 'a painting'}`))
+  const pick = (one: Scene): void => (setOpen(false), kept ? kept.set(one.url) : keepCover(settings, page, { painting: one.id }, `Cover: ${sceneCredit(one) ?? 'a painting'}`))
   const chosen = async (picked: File | undefined): Promise<void> => {
     if (!picked) return
     setOpen(false)
     const url = await storePicture(picked)
     if (!url) return void toast('That file is not a picture this Mac can open')
-    keepCover(settings, page, { url }, 'Cover: your picture')
+    if (kept) kept.set(url)
+    else keepCover(settings, page, { url }, 'Cover: your picture')
   }
   const reposition = (): void => {
     setOpen(false)
@@ -626,14 +636,15 @@ export function CoverMenu({ page }: { page: string }): React.JSX.Element | null 
           <div className="flex flex-col p-1">
             <button type="button" data-cover-own className={COVER_ROW} onClick={() => file.current?.click()}><Upload className="size-4 shrink-0 text-muted-foreground" />Your own picture…</button>
             <button type="button" data-cover-reposition className={COVER_ROW} onClick={reposition}><MoveVertical className="size-4 shrink-0 text-muted-foreground" />Reposition</button>
-            {own && <button type="button" data-cover-reset className={COVER_ROW} onClick={() => (setOpen(false), keepCover(settings, page, null, 'Cover: the day’s painting again'))}><RotateCcw className="size-4 shrink-0 text-muted-foreground" />Back to the day’s painting</button>}
+            {kept ? kept.cover && <button type="button" data-cover-reset className={COVER_ROW} onClick={() => (setOpen(false), kept.set(null))}><Trash2 className="size-4 shrink-0 text-muted-foreground" />Remove cover</button>
+              : own && <button type="button" data-cover-reset className={COVER_ROW} onClick={() => (setOpen(false), keepCover(settings, page, null, 'Cover: the day’s painting again'))}><RotateCcw className="size-4 shrink-0 text-muted-foreground" />Back to the day’s painting</button>}
           </div>
         </Island>
         {wide.length > 0 && (
           <Island compact title="Paintings">
             <div className="grid max-h-64 grid-cols-3 gap-1.5 overflow-y-auto p-1.5">
               {wide.map((one) => (
-                <button key={one.id} type="button" data-cover-painting={one.id} title={sceneCredit(one) ?? undefined} aria-label={sceneCredit(one) ?? 'A painting'} aria-pressed={own?.painting === one.id} onClick={() => pick(one)}
+                <button key={one.id} type="button" data-cover-painting={one.id} title={sceneCredit(one) ?? undefined} aria-label={sceneCredit(one) ?? 'A painting'} aria-pressed={kept ? kept.cover === one.url : own?.painting === one.id} onClick={() => pick(one)}
                   className="aspect-[3/2] cursor-pointer overflow-hidden rounded-[4px] bg-accent transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-ring">
                   <img src={one.small ?? one.url} alt="" loading="lazy" decoding="async" draggable={false} className="size-full object-cover" />
                 </button>
