@@ -4,8 +4,8 @@ import { createPortal, flushSync } from 'react-dom'
 import { DndContext, DragOverlay, useDndMonitor, closestCenter, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent, type DropAnimation, type Modifier } from '@dnd-kit/core'
 import { RowSensor } from '@/lib/own-press'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, type SortingStrategy } from '@dnd-kit/sortable'
-import { motion } from 'motion/react'
-import { EASING, spring, still } from '@/lib/motion'
+import { cubicBezier, motion } from 'motion/react'
+import { EASE, EASING, spring, still } from '@/lib/motion'
 import { CarriedCard, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Parts, type Places, type Spot } from './carry'
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
@@ -156,16 +156,32 @@ function Landing({ land, done }: { land: Land; done: () => void }): React.JSX.El
     }
     if (!shown) return (fade(), () => void ((over = true), anims.forEach((one) => one.cancel())))
     // Words on words: the card's title onto the row's own (its slide left out), or its middle onto the row's first line.
-    const lift = new DOMMatrixReadOnly(getComputedStyle(row).transform).m42
+    // Read again on every frame of the glide, never once at the drop: the row's words settle into their new place after
+    // the drop is drawn (into Today's three, the card stopped 12px short of them), so it lands on where they end.
     const mine = el.querySelector('.private-text')?.getBoundingClientRect() ?? el.getBoundingClientRect()
-    const theirs = row.querySelector('.private-text, [data-title]')?.getBoundingClientRect()
-    const [x, y] = theirs ? [theirs.left - mine.left, theirs.top + theirs.height / 2 - lift - (mine.top + mine.height / 2)] : [home.left + 12 - land.box.left, home.top - lift + land.shot.folded / 2 - (land.box.top + land.box.height / 2)]
+    const to = (): [number, number] => {
+      const lift = new DOMMatrixReadOnly(getComputedStyle(row).transform).m42
+      const theirs = row.querySelector('.private-text, [data-title]')?.getBoundingClientRect()
+      if (theirs) return [theirs.left - mine.left, theirs.top + theirs.height / 2 - lift - (mine.top + mine.height / 2)]
+      const box = row.getBoundingClientRect()
+      return [box.left + 12 - land.box.left, box.top - lift + land.shot.folded / 2 - (land.box.top + land.box.height / 2)]
+    }
     row.style.opacity = '0'
-    const glide = el.animate([{ transform: 'none' }, { transform: `translate(${x}px, ${y}px)` }], { duration: LAND_MS, easing: OUT, fill: 'forwards' })
-    anims.push(glide)
-    glide.onfinish = () => !over && fade()
+    const ease = cubicBezier(...EASE)
+    const start = performance.now()
+    let frame = 0
+    const step = (now: number): void => {
+      if (over) return
+      const t = Math.min(1, (now - start) / LAND_MS)
+      const [x, y] = to()
+      el.style.transform = `translate(${x * ease(t)}px, ${y * ease(t)}px)`
+      if (t < 1) frame = requestAnimationFrame(step)
+      else fade()
+    }
+    frame = requestAnimationFrame(step)
     return () => {
       over = true
+      cancelAnimationFrame(frame)
       anims.forEach((one) => one.cancel())
       row.style.opacity = ''
     }
@@ -464,7 +480,10 @@ export function SortableRow({ id, glide, grip = false, className, children }: { 
   // Down a list, the row every list carries (carry.tsx); its grip only where asked.
   const row = !on ? <div className={className}>{children}</div> : axis === 'x' ? <Tab id={id} className={className}>{children}</Tab> : <CarryRow id={id} grip={grip}>{children}</CarryRow>
   if (!glide) return row
-  return <motion.div layout={sorting || still() ? false : 'position'} layoutDependency={order} layoutId={glide} transition={spring.moderate} className={className}>{row}</motion.div>
+  // While sorting (from the lift until just after the drop) it has no layoutId either: a layoutId glides on any change of
+  // place, `layout` off or not, so a row let go in a folder list slid from where it stood before the lift, up to a
+  // room's height off for the first frames (item 32's frames, Writing's folders and the sidebar).
+  return <motion.div layout={sorting || still() ? false : 'position'} layoutDependency={order} layoutId={sorting ? undefined : glide} transition={spring.moderate} className={className}>{row}</motion.div>
 }
 
 function Tab({ id, className, children }: { id: string; className?: string; children: ReactNode }): React.JSX.Element {
@@ -746,5 +765,5 @@ export function ShelfRow({ id, glide, className, children }: { id: string; glide
     </div>
   )
   if (!glide) return row
-  return <motion.div layout={sorting || still() ? false : 'position'} layoutDependency={order} layoutId={glide} transition={spring.moderate} className={className}>{row}</motion.div>
+  return <motion.div layout={sorting || still() ? false : 'position'} layoutDependency={order} layoutId={sorting ? undefined : glide} transition={spring.moderate} className={className}>{row}</motion.div>
 }
