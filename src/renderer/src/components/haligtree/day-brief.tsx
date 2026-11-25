@@ -11,7 +11,7 @@ import { unloaded, useLive, haligtree, whenInLine, type Finished, type Item, typ
 import { Rolling, Tags, Tip, quietly, toast } from './ui'
 import { Rule, Struck, Tick } from './marks'
 import { stickOnDesktop } from './sticky-note'
-import { AnotherPicture, PictureCredit, Scenery, sceneCredit, useDayScene } from './scenery'
+import { AnotherPicture, CoverDrag, CoverMenu, PictureCredit, Scenery, sceneCredit, useDayScene } from './scenery'
 import { GrainFill, useCover, useCoversRead } from './grain'
 import { openPass } from './pass'
 import { KindBack, backLine, returning, type Returning } from './kind-back'
@@ -313,6 +313,7 @@ export function DayBrief({ day, onOpen, onListed, between }: {
                 .map((fact, at) => <span key={at} className="whitespace-nowrap">{at > 0 && <span aria-hidden className="mx-[0.6em] opacity-50">·</span>}{fact}</span>)}
             </span>
           </h2>
+          {scene && <CoverDrag page={`day:${day}`} rounded="rounded-2xl" />}
         </div>
       </div>
       <div className="pt-2.5">
@@ -326,7 +327,7 @@ export function DayBrief({ day, onOpen, onListed, between }: {
                 typed in: the Journal's box below types its own hints, and two lines typing at once fought for the eye. */}
             {heard && greeting}
           </p>
-          {named && <span className="flex max-w-[35%] items-start justify-end gap-1"><PictureCredit className="pt-0.5 text-right">{named}</PictureCredit><AnotherPicture /></span>}
+          {named && <span className="flex max-w-[35%] items-start justify-end gap-1"><PictureCredit className="pt-0.5 text-right">{named}</PictureCredit><CoverMenu page={`day:${day}`} /><AnotherPicture /></span>}
         </div>
       </div>
       {/* The next marked day, counted down: a click changes it. */}

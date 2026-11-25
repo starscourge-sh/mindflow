@@ -1,5 +1,5 @@
 import { MORNING_FROM } from '../../../../main/day-parts'
-import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { sunMoods } from '@/lib/sun'
 import { useReading, useSeen } from '@/lib/reads-in'
 import { decoded, warm, WAIT } from '@/lib/decoded'
@@ -9,8 +9,10 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useLive, haligtree, type Mood, type Scene, type Settings } from '@/lib/haligtree'
 import { dayOf } from '@/lib/notes'
 import { chime } from '@/lib/sound'
-import { Shuffle } from 'lucide-react'
-import { Tip, toast } from './ui'
+import { ImageIcon, MoveVertical, RotateCcw, Shuffle, Upload } from 'lucide-react'
+import { Island, POP_ISLANDS, Tip, toast } from './ui'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Button } from '@/components/ui/button'
 
 /**
  * Scenery: a picture from your own folders at the moments that are rest, not
@@ -213,7 +215,11 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
   const { floor, light: lightPage } = useReadable(covered ? 7 : 4.8)
   const on = !!settings?.scenery && settings[SWITCH[place]] !== false
   const moods = mood ?? (settings?.sceneryTime ? moodsNow() : null)
-  const scene = on ? choose(scenes, `${seed}:${settings?.sceneryShuffle ?? 0}`, moods, wide) : null
+  // A page's own cover (Change cover…), where its page has one; else the one picked for it.
+  const own = place === 'today' ? ownScene(settings, scenes, seed) : null
+  const scene = on ? (own ?? choose(scenes, `${seed}:${settings?.sceneryShuffle ?? 0}`, moods, wide)) : null
+  // How far down the picture shows, as Notion's Reposition: being dragged now, or kept for the page.
+  const y = useMovingY(place === 'today' ? seed : null) ?? (place === 'today' ? settings?.pageCovers?.[seed]?.y : undefined)
   // A picture decoded once this session shows at once after that: coming back
   // to a page put up its plain colour first while the same file decoded again.
   const [shown, setShown] = useState<Scene | null>(() => (scene && decoded.has(scene.url) ? scene : null))
@@ -282,7 +288,7 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
             // Most of these are landscapes with the sky above and the subject
             // a little over the middle; a tall portrait's face sits higher.
             style={{
-              objectPosition: shown.height > shown.width ? 'center 30%' : 'center 42%',
+              objectPosition: y !== undefined ? `center ${y}%` : shown.height > shown.width ? 'center 30%' : 'center 42%',
               imageRendering: shown.pixel ? 'pixelated' : undefined,
               // Blurred, and pulled toward the page: darker under a dark theme,
               // lighter under a light one. Scaled a touch so the blur's soft
@@ -454,7 +460,7 @@ export function DayBanner({ day, seed = `day:${day}` }: { day: string; /** A wee
   useReading(!settings || (!!settings.scenery && !!settings.sceneryToday && loading))
   if (!settings?.scenery || !settings.sceneryToday || (!scenes.length && !scanning)) return null
   // Named as the day's own picture is: the same scene the banner below picks.
-  const named = sceneCredit(choose(scenes, `${seed}:${settings.sceneryShuffle ?? 0}`, ['day', 'dusk', 'night', 'interior'], true))
+  const named = sceneCredit(ownScene(settings, scenes, seed) ?? choose(scenes, `${seed}:${settings.sceneryShuffle ?? 0}`, ['day', 'dusk', 'night', 'interior'], true))
   // The same band as every empty page's: its corners and its fade into the page, never a framed print (Postcards is for memories).
   return (
     <figure className="mb-5">
@@ -462,8 +468,9 @@ export function DayBanner({ day, seed = `day:${day}` }: { day: string; /** A wee
     <div className="relative aspect-[4/1] max-h-[24vh] min-h-16 w-full [@media(min-height:640px)]:min-h-28">
       {/* Not the hour's mood: a day keeps one picture from morning to night. */}
       <Scenery place="today" seed={seed} mood={['day', 'dusk', 'night', 'interior']} fade className="absolute inset-0" rounded="rounded-xl" soft />
+      <CoverDrag page={seed} rounded="rounded-xl" />
     </div>
-    {named && <figcaption className="mt-1.5 flex items-center justify-end gap-1"><PictureCredit className="text-right">{named}</PictureCredit><AnotherPicture /></figcaption>}
+    {named && <figcaption className="mt-1.5 flex items-center justify-end gap-1"><PictureCredit className="text-right">{named}</PictureCredit><CoverMenu page={seed} /><AnotherPicture /></figcaption>}
     </figure>
   )
 }
@@ -480,8 +487,9 @@ export function useDayScene(day: string): Scene | null | undefined | 'coming' {
   // The day keeps the painting it first showed: the folders are read in while they are still being looked through,
   // and a pick made again from the longer list swapped the picture under the words a moment after the app opened.
   const kept = dayPicks.get(seed)
-  const picked = settings && on && !loading && !scanning ? (scenes.find((one) => one.url === kept) ?? choose(scenes, seed, ['day', 'dusk', 'night', 'interior'], true)) : null
-  if (picked) dayPicks.set(seed, picked.url)
+  const own = ownScene(settings, scenes, `day:${day}`)
+  const picked = own ?? (settings && on && !loading && !scanning ? (scenes.find((one) => one.url === kept) ?? choose(scenes, seed, ['day', 'dusk', 'night', 'interior'], true)) : null)
+  if (picked && !own) dayPicks.set(seed, picked.url)
   const scene = picked
   // Nor is a picture not yet decoded, for a moment: its page holds its first paint for it, so a window
   // just opened (a book switch) draws the painting in its first frame, not its stand-in.
@@ -519,4 +527,164 @@ export function FocusScenery(): React.JSX.Element | null {
   if (!on) return null
   // Words can be anywhere in focus, so the whole window is dimmed for them.
   return <Scenery place="focus" seed={`focus:${dayOf()}`} text="all" className="fixed inset-0 -z-10" />
+}
+
+/**
+ * A page's own cover, as Notion has it (the user, 25 Nov: "picking the specific image to show here and repositioning
+ * ... being able to use specific own image"). The day's painting stays the default; "Change cover" picks another of the
+ * paintings or a picture of your own, kept for that page alone (Settings `pageCovers`, by the page's seed), and
+ * "Reposition" drags it up or down until "Save position". Your own picture is stored as a note's pictures are
+ * (window.api.saveImage), so it travels with the book.
+ */
+export function ownScene(settings: Settings | null | undefined, scenes: Scene[], page: string): Scene | null {
+  const own = settings?.pageCovers?.[page]
+  if (!own) return null
+  if (own.painting) return scenes.find((one) => one.id === own.painting) ?? null
+  if (own.url) return { id: `own:${own.url}`, url: own.url, small: own.url, mood: 'day', width: 0, height: 0, pixel: false, color: '#777777', light: 0.45, name: 'Your picture' } as Scene
+  return null
+}
+
+/** The page whose cover is being moved, and where it is now (0 to 100): shared by the drag and the painting under it. */
+let moving: { page: string; y: number } | null = null
+const movers = new Set<() => void>()
+const setMoving = (next: typeof moving): void => ((moving = next), movers.forEach((tell) => tell()))
+const onMoving = (tell: () => void): (() => void) => (movers.add(tell), () => void movers.delete(tell))
+function useMoving(): typeof moving {
+  return useSyncExternalStore(onMoving, () => moving)
+}
+function useMovingY(page: string | null): number | undefined {
+  const now = useMoving()
+  return page && now?.page === page ? now.y : undefined
+}
+
+type PageCover = { painting?: string; url?: string; y?: number }
+const keepCover = (settings: Settings, page: string, cover: PageCover | null, said: string): void => {
+  const was = settings.pageCovers ?? {}
+  const next = { ...was }
+  if (cover) next[page] = cover
+  else delete next[page]
+  void haligtree.setSettings({ pageCovers: next })
+  chime('scene')
+  toast(said, () => void haligtree.setSettings({ pageCovers: was }))
+}
+
+/** A picture of your own, made no wider than 2400px and kept in the book's store: its URL, or null if it is not a picture. */
+async function storePicture(file: File): Promise<string | null> {
+  const bitmap = await createImageBitmap(file).catch(() => null)
+  if (!bitmap) return null
+  const scale = Math.min(1, 2400 / bitmap.width)
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close()
+  const small = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.9))
+  if (!small) return null
+  return (await window.api.saveImage('image/webp', new Uint8Array(await small.arrayBuffer()))) || null
+}
+
+const COVER_ROW = 'flex h-8 w-full cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-body text-foreground outline-none transition-colors hover:bg-accent focus-visible:bg-accent'
+
+/** Beside a banner's credit: "Change cover", its paintings and your own picture, and "Reposition". */
+export function CoverMenu({ page }: { page: string }): React.JSX.Element | null {
+  const { settings, scenes } = useScenery()
+  const [open, setOpen] = useState(false)
+  const file = useRef<HTMLInputElement>(null)
+  if (!settings?.scenery) return null
+  const own = settings.pageCovers?.[page]
+  const wide = scenes.filter((one) => one.width >= one.height * 1.2 && one.light >= NEAR_BLACK).slice(0, 120)
+  const pick = (one: Scene): void => (setOpen(false), keepCover(settings, page, { painting: one.id }, `Cover: ${sceneCredit(one) ?? 'a painting'}`))
+  const chosen = async (picked: File | undefined): Promise<void> => {
+    if (!picked) return
+    setOpen(false)
+    const url = await storePicture(picked)
+    if (!url) return void toast('That file is not a picture this Mac can open')
+    keepCover(settings, page, { url }, 'Cover: your picture')
+  }
+  const reposition = (): void => {
+    setOpen(false)
+    chime('tap')
+    setMoving({ page, y: own?.y ?? 42 })
+  }
+  return (
+    <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
+      <Tip label="Change cover">
+        <PopoverTrigger asChild>
+          <button type="button" data-cover-menu aria-label="Change cover"
+            className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            <ImageIcon className="size-3.5" />
+          </button>
+        </PopoverTrigger>
+      </Tip>
+      <PopoverContent align="end" className={`w-[22rem] gap-2 p-3 ${POP_ISLANDS}`} data-cover-pick>
+        <Island compact title="Cover">
+          <div className="flex flex-col p-1">
+            <button type="button" data-cover-own className={COVER_ROW} onClick={() => file.current?.click()}><Upload className="size-4 shrink-0 text-muted-foreground" />Your own picture…</button>
+            <button type="button" data-cover-reposition className={COVER_ROW} onClick={reposition}><MoveVertical className="size-4 shrink-0 text-muted-foreground" />Reposition</button>
+            {own && <button type="button" data-cover-reset className={COVER_ROW} onClick={() => (setOpen(false), keepCover(settings, page, null, 'Cover: the day’s painting again'))}><RotateCcw className="size-4 shrink-0 text-muted-foreground" />Back to the day’s painting</button>}
+          </div>
+        </Island>
+        {wide.length > 0 && (
+          <Island compact title="Paintings">
+            <div className="grid max-h-64 grid-cols-3 gap-1.5 overflow-y-auto p-1.5">
+              {wide.map((one) => (
+                <button key={one.id} type="button" data-cover-painting={one.id} title={sceneCredit(one) ?? undefined} aria-label={sceneCredit(one) ?? 'A painting'} aria-pressed={own?.painting === one.id} onClick={() => pick(one)}
+                  className="aspect-[3/2] cursor-pointer overflow-hidden rounded-[4px] bg-accent transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-ring">
+                  <img src={one.small ?? one.url} alt="" loading="lazy" decoding="async" draggable={false} className="size-full object-cover" />
+                </button>
+              ))}
+            </div>
+          </Island>
+        )}
+        <input ref={file} type="file" accept="image/*" hidden data-cover-file onChange={(event) => (void chosen(event.target.files?.[0]), (event.target.value = ''))} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/**
+ * Over a banner while its cover is being moved: drag the picture up or down (as Notion's Reposition), then "Save
+ * position", or "Cancel" (or Esc) to leave it where it was. The painting follows the pointer at once; nothing else moves.
+ */
+export function CoverDrag({ page, rounded = '' }: { page: string; rounded?: string }): React.JSX.Element | null {
+  const now = useMoving()
+  const { settings } = useScenery()
+  const box = useRef<HTMLDivElement>(null)
+  const on = now?.page === page
+  useEffect(() => {
+    if (!on) return
+    const esc = (event: KeyboardEvent): void => void (event.key === 'Escape' && (event.preventDefault(), setMoving(null)))
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [on])
+  useEffect(() => () => void (moving?.page === page && setMoving(null)), [page])
+  if (!on || !settings) return null
+  const start = (event: React.PointerEvent<HTMLDivElement>): void => {
+    if ((event.target as HTMLElement).closest('button')) return
+    const el = box.current!
+    el.setPointerCapture(event.pointerId)
+    const from = event.clientY
+    const was = moving!.y
+    // A drag the banner's height moves the picture a third of the way: about as far as the eye expects.
+    const per = 100 / Math.max(1, el.clientHeight * 3)
+    const move = (ev: PointerEvent): void => setMoving({ page, y: Math.max(0, Math.min(100, was - (ev.clientY - from) * per)) })
+    const up = (): void => (el.removeEventListener('pointermove', move), el.removeEventListener('pointerup', up))
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+  }
+  const save = (): void => {
+    const y = Math.round(moving!.y)
+    setMoving(null)
+    keepCover(settings, page, { ...settings.pageCovers?.[page], y }, 'Cover position saved')
+  }
+  return (
+    <div ref={box} data-cover-drag onPointerDown={start}
+      className={`absolute inset-0 z-10 flex cursor-ns-resize touch-none items-end justify-center pb-2.5 ring-2 ring-white/60 ring-inset ${rounded}`}>
+      <div className="flex cursor-default items-center gap-1 rounded-lg bg-popover p-1 text-control text-popover-foreground shadow-(--mf-panel-shadow) ring-1 ring-foreground/10">
+        <span className="px-2 text-muted-foreground">Drag the picture up or down</span>
+        <Button size="sm" variant="ghost" data-cover-cancel onClick={() => (chime('off'), setMoving(null))}>Cancel</Button>
+        <Button size="sm" data-cover-save onClick={save}>Save position</Button>
+      </div>
+    </div>
+  )
 }

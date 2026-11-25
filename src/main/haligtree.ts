@@ -762,6 +762,10 @@ const DEFAULTS = {
  * defaults above, and the few saved only once chosen, with no row until then.
  */
 export type Settings = typeof DEFAULTS & {
+  /** A Journal page's own cover, by its page ("day:2026-11-25", a week's or a month's seed): one of the paintings (its
+   *  scene id) or your own picture (a stored image URL), and how far down it is shown (0 to 100, the image's top to its
+   *  bottom). Unset, the page wears the day's painting, picked for it (scenery.tsx). */
+  pageCovers?: Record<string, { painting?: string; url?: string; y?: number }>
   /** The Map's own settings (its gear): what it shows, its colours, its look and its layout. See map-look.ts. */
   mapLook?: Record<string, unknown>
   /** “I have N minutes”: the length last asked for. */
