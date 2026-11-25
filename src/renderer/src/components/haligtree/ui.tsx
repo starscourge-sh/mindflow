@@ -2616,6 +2616,13 @@ export const TipPlace = createContext<{ side?: 'top' | 'bottom'; clearTop?: numb
  */
 type Handed = Omit<React.HTMLAttributes<HTMLElement>, 'children'> & { ref?: React.Ref<HTMLElement> }
 
+/**
+ * How much of this window's top the Mac's menu bar covers: a window (a card, the box) carried up to the top of the
+ * screen has its top under the bar, and a tip opened there was hidden under it (25 Nov). The screen's free area starts
+ * below the bar (`availTop`); a tip keeps that much clear, so it opens below its control instead.
+ */
+const underMenuBar = (): number => Math.max(0, Math.round(((window.screen as Screen & { availTop?: number }).availTop ?? 0) - window.screenY))
+
 export function Tip({ label: given, offset, side, children, ...handed }: { label: ReactNode; /** Space between the tip and its control, for a control that grows on hover. */ offset?: number; /** Where it opens: above unless said; a menu line's opens to its right. */ side?: 'top' | 'right' | 'bottom' | 'left'; children: React.ReactElement<{ 'aria-label'?: string; children?: ReactNode }> } & Handed): React.JSX.Element {
   // Its keys as you press them now, if you changed them in Settings.
   useKeyChanges()
@@ -2676,7 +2683,7 @@ function Tipped({ label, offset, side, handed: { ref: outer, ...handed } = {}, c
   return (
     <Tooltip open={open && !!label} onOpenChange={onOpenChange}>
       <TooltipTrigger asChild {...handed} ref={both}>{children}</TooltipTrigger>
-      <TooltipContent sideOffset={offset} side={side ?? place.side} {...(place.clearTop || place.inset ? { collisionPadding: { top: place.clearTop ?? place.inset ?? 8, right: place.inset ?? 8, bottom: place.inset ?? 4, left: place.inset ?? 8 } } : {})}>{typeof shown === 'string' ? <TipText text={shown} /> : shown}</TooltipContent>
+      <TooltipContent sideOffset={offset} side={side ?? place.side} {...(place.clearTop || place.inset || (open && underMenuBar()) ? { collisionPadding: { top: Math.max(place.clearTop ?? place.inset ?? 8, open ? underMenuBar() + 4 : 0), right: place.inset ?? 8, bottom: place.inset ?? 4, left: place.inset ?? 8 } } : {})}>{typeof shown === 'string' ? <TipText text={shown} /> : shown}</TooltipContent>
     </Tooltip>
   )
 }

@@ -281,10 +281,13 @@ const breakFill = (light: boolean, style: Style): string => style === 'paper'
 /** Short lines a break says in turn, under its cup: playful, never an order. */
 const BREAK_LINES = ['Break time', 'Stretch a little', 'Look at something far away', 'Water, maybe?', 'Shoulders down', 'Breathe out slowly', 'Stand up, walk about', 'Unclench your jaw', 'Nothing to do for a bit']
 
-/** The pill's width at rest and open, and the capsule it starts as. */
+/**
+ * The pill's width at rest and open, and the capsule it starts as: a slim band already its full width, so it drops in,
+ * grows down and folds back up, never sideways (25 Nov: "the session focus pill still grows sideways").
+ */
 const WIDE = 324
 const REST = 44
-const CAPSULE = { width: 132, height: 30 }
+const CAPSULE = { width: WIDE, height: 30 }
 /** Above the pill, inside its window: where it hangs from. */
 const TOP = 14
 /** Below it: room for its shadow (64 in all at rest, the window main.ts makes). */
