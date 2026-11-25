@@ -1488,6 +1488,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     chime('bead')
     void haligtree.saveTask(id, { subtasks: [...steps, { text, done: false }] }).then(() => quietly(() => void haligtree.saveTask(id, { subtasks: steps })))
   }
+  // Out of writing once a press that started on a row ends, with the line as it is then.
+  const stopLater = useRef<(read: { text: string; link?: AtLink }) => void>(() => undefined)
+  stopLater.current = (read) => stopWriting(true, read)
   /** Out of writing: words left in the line are kept first, so nothing typed is lost. */
   const stopWriting = (keep = true, read?: { text: string; link?: AtLink }): void => {
     if (!writing) return
@@ -1536,7 +1539,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         if ((caretWanted.current || !document.activeElement || document.activeElement === document.body) && !document.querySelector('[role="menu"]')) takeCaret(line)
       }}
       onText={(text) => setWriting((now) => (now ? { ...now, text } : now))} onKey={writeKeys}
-      onLeave={(read) => void (!moving.current && stopWriting(true, read))}
+      // Left for a press on a row, which may be a drag starting: the line stays until the press ends, so the rows under
+      // the list never move as a drag starts (qa/drag-hint-still.mjs); then it is kept as any line left is.
+      onLeave={(read) => {
+        if (moving.current) return
+        if (!rowsBox.current?.querySelector('[data-sortable-id]:active')) return stopWriting(true, read)
+        window.addEventListener('pointerup', () => stopLater.current(read), { once: true })
+      }}
       attrs={{ 'data-write-field': true }}
       className="w-full [&_.tiptap]:!text-[length:inherit] [&_.tiptap]:!leading-[inherit] [&_p]:!text-[length:inherit] [&_p]:!leading-[inherit]"
       label={step ? 'A new step' : 'A new task on Today'} placeholder={step ? 'A step, then ↵ for the next' : 'A task, then ↵ for the next: “call Sam 3pm #work !!”, @ for a note'} />
