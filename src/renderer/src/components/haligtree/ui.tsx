@@ -6,7 +6,7 @@ import { caretTakesEscape, layerOpen } from '@/lib/menu-keys'
 import { tagHue } from '@/extensions/tokens'
 import { createPortal, flushSync } from 'react-dom'
 import { elementScroll, useVirtualizer, type VirtualItem, type Virtualizer } from '@tanstack/react-virtual'
-import { Check, ChevronRight, CircleX, type LucideIcon } from 'lucide-react'
+import { Check, ChevronRight, CircleX, Tag as TagMark, type LucideIcon } from 'lucide-react'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import XIcon from '@/components/ui/x-icon'
 import { AnimatePresence, motion } from 'motion/react'
@@ -835,7 +835,7 @@ export const openTag = (tag: string, aside = false): void => {
   else window.api.openInHome('tag', tag)
 }
 
-export function Tags({ tags, max = 3, alone = false, go = true }: { tags: string[]; max?: number; /** On a line of its own (a card's meta row), not beside a title: it may take the whole line. */ alone?: boolean; /** Each word opens its tag's page; off inside a sheet or search, where leaving would lose the place. */ go?: boolean }): React.JSX.Element | null {
+export function Tags({ tags, max = 3, alone = false, go = true, mark = false }: { tags: string[]; max?: number; /** Each drawn as a tag mark and its name, as Todoist's task rows draw them, not "#name". */ mark?: boolean; /** On a line of its own (a card's meta row), not beside a title: it may take the whole line. */ alone?: boolean; /** Each word opens its tag's page; off inside a sheet or search, where leaving would lose the place. */ go?: boolean }): React.JSX.Element | null {
   const colors = useTagColors()
   const box = useRef<HTMLSpanElement>(null)
   const [cut, setCut] = useState<string[]>([])
@@ -872,6 +872,7 @@ export function Tags({ tags, max = 3, alone = false, go = true }: { tags: string
   const rest = tags.slice(Math.min(fit, shown.length))
   // Waiting for room: still laid out at its own width, to be measured, but unseen, unreached and out of the line.
   const away = (at: number): boolean => at >= fit
+  const said = (tag: string): React.ReactNode => (mark ? <span className="flex min-w-0 items-center gap-1"><TagMark aria-hidden className="size-3 shrink-0" /><span className="truncate">{tag}</span></span> : `#${tag}`)
   return (
     // It gives way far faster than the title beside it, so the title keeps the room.
     <span ref={box} data-tags style={{ flexBasis: room?.whole, minWidth: room?.least }} className={`relative flex min-w-0 ${alone ? 'max-w-full' : 'max-w-[40%]'} shrink-[20] items-center gap-2 overflow-hidden text-xs`}>
@@ -879,7 +880,7 @@ export function Tags({ tags, max = 3, alone = false, go = true }: { tags: string
         const color = { color: `var(--tt-color-text-${tagHue(tag, colors[tag])})` }
         const hidden = away(at) ? { 'aria-hidden': true, 'data-tag-away': '' } : {}
         if (!go) {
-          const word = <span key={tag} data-tag={tag} {...hidden} className={`max-w-[10rem] shrink-0 truncate ${away(at) ? 'invisible absolute' : ''}`} style={color}>#{tag}</span>
+          const word = <span key={tag} data-tag={tag} {...hidden} className={`max-w-[10rem] shrink-0 truncate ${away(at) ? 'invisible absolute' : ''}`} style={color}>{said(tag)}</span>
           return cut.includes(tag) && !away(at) ? <Tip key={tag} label={<>#{tag}</>}>{word}</Tip> : word
         }
         // A tag looks like a link, so it is one: its page, never the row it sits in,
@@ -892,7 +893,7 @@ export function Tags({ tags, max = 3, alone = false, go = true }: { tags: string
               onPointerDown={hold} onMouseDown={hold}
               onClick={(event) => (event.stopPropagation(), event.preventDefault(), openTag(tag, event.altKey))}
               onKeyDown={(event) => { if (event.key !== 'Enter' && event.key !== ' ') return; event.stopPropagation(); event.preventDefault(); openTag(tag) }}
-              className={`-my-1 max-w-[10rem] shrink-0 cursor-pointer truncate rounded px-0.5 py-1 decoration-1 underline-offset-2 transition-colors duration-80 hover:bg-[color-mix(in_oklab,var(--tag-ink)_18%,transparent)] hover:underline focus-visible:bg-[color-mix(in_oklab,var(--tag-ink)_18%,transparent)] focus-visible:outline-none ${away(at) ? 'invisible absolute' : ''}`} style={{ ...color, '--tag-ink': color.color } as React.CSSProperties}>#{tag}</span>
+              className={`-my-1 max-w-[10rem] shrink-0 cursor-pointer truncate rounded px-0.5 py-1 decoration-1 underline-offset-2 transition-colors duration-80 hover:bg-[color-mix(in_oklab,var(--tag-ink)_18%,transparent)] hover:underline focus-visible:bg-[color-mix(in_oklab,var(--tag-ink)_18%,transparent)] focus-visible:outline-none ${away(at) ? 'invisible absolute' : ''}`} style={{ ...color, '--tag-ink': color.color } as React.CSSProperties}>{said(tag)}</span>
         )
       })}
       {rest.length > 0 && (

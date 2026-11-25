@@ -1815,13 +1815,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                           <span data-task-title className="flex max-w-full items-center gap-2">
                             {task.id === frog && <FrogChip />}
                             <span dir="auto" data-title className={`truncate ${leaving(task.id) ? 'mf-strike' : task.status === 'done' ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><AppNamed id={task.id} text={taskName(task.title).text} /></span>
-                            <Tags tags={taskName(task.title).tags} />
                             <TaskLength task={task} />
                           </span>
                           {/* Its small line folds open and shut (a link or a day taken off), never vanishing at once under the pointer. */}
                           <AnimatePresence initial={false}>
-                          {(task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || later || subtasks.length > 0 || task.snoozedUntil || carried(task) > 0 || time.of(task.id) || task.link) && (
-                            <motion.span key="meta" data-task-meta className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
+                          {(task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || later || subtasks.length > 0 || task.snoozedUntil || carried(task) > 0 || time.of(task.id) || task.link || taskName(task.title).tags.length > 0 || (!project && task.projectId)) && (
+                            <motion.span key="meta" data-task-meta className="flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
                               // The column's 4px gap goes with it (marginTop), so its last frame is not a step.
                               initial={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} animate={{ height: 'auto', opacity: 1, marginTop: 0, transitionEnd: { overflow: 'visible' } }}
                               exit={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} transition={{ duration: 0.18, ease: EASE }}>
@@ -1849,8 +1848,14 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                                 : <span className="truncate">Blocked: {task.blockedByTitle ? taskName(task.blockedByTitle).text : task.blocker}</span>)}
                               {/* Its linked page, as the chip the add bar showed (task-site.tsx): never its raw address. */}
                               <TaskLink task={task} />
-                              {/* The time spent on it so far, last: it wraps to a line of its own before it pushes anything. */}
+                              {/* The time spent on it so far: it wraps to a line of its own before it pushes anything. */}
                               <TaskSpent task={task} time={time} />
+                              {/* Its tags in the small line, a tag mark and the name in the tag's colour, as Todoist shows them
+                                  (the user, 25 Nov), so the title keeps its room. */}
+                              <Tags tags={taskName(task.title).tags} mark alone />
+                              {/* Which project it is in, quiet at the right, on every list that mixes projects (as Todoist's
+                                  "# Home"); never on a project's own page, where every row would say the same. */}
+                              {!project && <RowProject id={task.projectId} />}
                             </motion.span>
                           )}
                           </AnimatePresence>
@@ -2873,6 +2878,22 @@ export function taskFacets(tasks: Task[]): Facet<Task>[] {
 }
 
 /** A task's project on its page: its icon and name, or none; a press moves it with the one picker (⇧⌘M). */
+/** A row's project, quiet at the line's right end: its name and mark, the whole path in its tip. Nothing for none. */
+function RowProject({ id }: { id: string | null | undefined }): React.JSX.Element | null {
+  const all = useProjects()
+  const project = id ? all.find((one) => one.id === id) : undefined
+  if (!project) return null
+  const path = projectPath(all, project.id).map((one) => one.name).join(' › ')
+  return (
+    <Tip label={`In ${path}`}>
+      <span data-row-project={project.id} className="ml-auto flex max-w-[40%] min-w-0 items-center gap-1 text-muted-foreground">
+        <span className="truncate">{project.name}</span>
+        <GroupIcon icon={project.icon ?? null} color={project.color ?? null} className="size-3 shrink-0" />
+      </span>
+    </Tip>
+  )
+}
+
 function TaskProject({ task }: { task: Task }): React.JSX.Element {
   const all = useProjects()
   const project = all.find((one) => one.id === task.projectId)
