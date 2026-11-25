@@ -883,6 +883,12 @@ try {
     await wait(1500)
     const parts = { name: null, lead: '[data-task-tick]', up: 'div.relative' }
     const sel = `[data-id="${A}"]`
+    // Scrolled down to, as a person looks for it: the list draws only the rows near sight, and the probe's own clock (a
+    // calm afternoon) is earlier than the seeded book's tasks were made, so under "Newest" this new one is far down.
+    for (let n = 0; n < 40 && !(await h.$(sel)); n++) {
+      await h.evaluate(() => { const page = document.querySelector('[class*="@container/page"]'); const box = [...page.querySelectorAll('*')].find((one) => one.scrollHeight > one.clientHeight + 200 && getComputedStyle(one).overflowY !== 'visible'); if (box) box.scrollTop += 500 })
+      await wait(150)
+    }
     const before = await rowIn(h, sel, parts)
     const said = await inSession(A)
     const now = await rowIn(h, sel, parts)
