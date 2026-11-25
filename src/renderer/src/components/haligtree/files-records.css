@@ -182,26 +182,28 @@
     transform: translate(calc(-66% + var(--crate-x)), calc(var(--crate-y) - 5%)) rotate(calc(var(--crate-r) * 1.4));
   }
 }
-/* The crate: pale wooden slats with a dark seam between them, a post at each end, a hand-hold cut in its front. */
+/* The crate: wooden slats with a dark seam between them, a post at each end, a hand-hold cut in its front. In a dark
+   theme a dark walnut, made from the page's own card colour as the images' tray is, so it sits in the page instead of
+   shining out of it; its top edge catches the light as the tray's does. Pale wood in a light theme, below. */
 .files-crate-front {
   background:
-    linear-gradient(to right, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 7%, rgb(0 0 0 / 0.1) 7% calc(7% + 1px), transparent calc(7% + 1px) calc(93% - 1px), rgb(0 0 0 / 0.1) calc(93% - 1px) 93%, transparent 93% calc(100% - 1px), rgb(0 0 0 / 0.1) calc(100% - 1px)),
-    linear-gradient(to bottom, transparent 0 48.5%, rgb(60 35 15 / 0.28) 48.5% 51.5%, transparent 51.5%),
-    repeating-linear-gradient(176deg, rgb(255 255 255 / 0) 0 9px, rgb(120 80 40 / 0.07) 9px 10px),
-    linear-gradient(to bottom, oklch(0.62 0.06 62), oklch(0.53 0.06 55));
+    linear-gradient(to bottom, color-mix(in srgb, white 14%, transparent) 0 1px, transparent 1px),
+    linear-gradient(to right, rgb(0 0 0 / 0.22) 0 1px, transparent 1px 7%, rgb(0 0 0 / 0.22) 7% calc(7% + 1px), transparent calc(7% + 1px) calc(93% - 1px), rgb(0 0 0 / 0.22) calc(93% - 1px) 93%, transparent 93% calc(100% - 1px), rgb(0 0 0 / 0.22) calc(100% - 1px)),
+    linear-gradient(to bottom, transparent 0 48.5%, rgb(0 0 0 / 0.32) 48.5% 51.5%, transparent 51.5%),
+    repeating-linear-gradient(176deg, rgb(255 255 255 / 0) 0 9px, rgb(255 220 180 / 0.03) 9px 10px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--card) 62%, oklch(0.42 0.05 58)), color-mix(in oklab, var(--card) 70%, oklch(0.34 0.045 52)));
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.18),
-    inset 0 0 0 1px rgb(0 0 0 / 0.18),
-    0 10px 24px -14px rgb(0 0 0 / 0.6);
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
+    0 10px 24px -14px rgb(0 0 0 / 0.7);
 }
 :root:is(.light, .paper) .files-crate-front {
   background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.5) 0 1px, transparent 1px),
     linear-gradient(to right, rgb(0 0 0 / 0.08) 0 1px, transparent 1px 7%, rgb(0 0 0 / 0.08) 7% calc(7% + 1px), transparent calc(7% + 1px) calc(93% - 1px), rgb(0 0 0 / 0.08) calc(93% - 1px) 93%, transparent 93% calc(100% - 1px), rgb(0 0 0 / 0.08) calc(100% - 1px)),
     linear-gradient(to bottom, transparent 0 48.5%, rgb(90 55 25 / 0.22) 48.5% 51.5%, transparent 51.5%),
     repeating-linear-gradient(176deg, rgb(255 255 255 / 0) 0 9px, rgb(140 95 50 / 0.07) 9px 10px),
     linear-gradient(to bottom, oklch(0.83 0.055 72), oklch(0.75 0.06 64));
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.5),
     inset 0 0 0 1px rgb(90 55 25 / 0.18),
     0 10px 24px -14px rgb(0 0 0 / 0.4);
 }
@@ -214,8 +216,7 @@
   width: 20%;
   height: 15%;
   border-radius: 999px;
-  background: rgb(40 22 8 / 0.55);
-  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.25);
+  background: linear-gradient(to top, rgb(255 255 255 / 0.25) 0 1px, transparent 1px), rgb(40 22 8 / 0.55);
   transform: translateX(-50%);
 }
 /* A recording's face elsewhere (Recent, a table): the sleeve alone, filling its frame. */
