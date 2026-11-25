@@ -842,7 +842,7 @@ await part('One look: Tasks', async () => {
   const mid = await sortRow(t.wash)
   at = await hold(await grip(t.weed), { x: mid.x + 220, y: mid.y + mid.h / 2 }); await wait(750)
   await h.mouse.move(at.x + 1, at.y); await wait(100)
-  await oneLook('Tasks, a task rested on a task', at, { words: 'Make it a step of “Wash the car”', lit: true })
+  await oneLook('Tasks, a task rested on a task', at, { words: 'Make it a subtask of “Wash the car”', lit: true })
   await putBack('Tasks, rested on a task', was)
   // Onto a tab: the tab lights, the card says where it goes.
   const tab = await h.locator('[data-page] header button[aria-label="Later"]').first().boundingBox()

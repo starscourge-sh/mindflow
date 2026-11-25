@@ -645,8 +645,8 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
   const about: RowItem[] = [
     open_ && !!task.deadline && { label: task.getReady ? `Get ready ${readySaid(task.getReady)}` : 'Get ready…', items: [...READY_LEADS.map((days) => ({ label: readySaid(days), run: () => setReady(task, days) })), ...(task.getReady ? ['separator' as const, { label: 'No get-ready day', run: () => setReady(task, null) }] : [])] },
     open_ && { label: task.recurrence ? `Repeats: ${sayRepeat(task.recurrence).toLowerCase()}` : 'Repeat', items: repeatChoices(task) },
-    open_ && { label: 'Priority', items: [1, 2, 3, 4, 0].map((level) => ({ label: PRIORITY_NAMES[level], keys: String(level), run: () => setPriority(task, level) })) },
     // The length the day page offers on pointing, here too, so it is found without hovering.
+    open_ && { label: 'Priority', items: [1, 2, 3, 4, 0].map((level) => ({ label: PRIORITY_NAMES[level], keys: String(level), run: () => setPriority(task, level) })) },
     open_ && { label: task.estimate ? `How long it takes: ~${hoursSaid(task.estimate)}` : 'How long it takes', items: [...MENU_LENGTHS.map((minutes) => ({ label: hoursSaid(minutes), run: () => giveLength(task, minutes) })), ...(task.estimate ? ['separator' as const, { label: 'No length', run: () => giveLength(task, null) }] : [])] }
   ]
   const opening: RowItem[] = [
@@ -1061,6 +1061,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const foldedCount = [...tagCounts].reduce((sum, [tag, n]) => sum + (folds.includes(tag) ? n : 0), 0)
     + taskGroups.reduce((sum, one) => sum + (one.folded ? groupCounts.get(one.id) ?? 0 : 0), 0)
   const shown = groups.flatMap(([, list]) => list)
+  const shownIds = new Set(shown.map((task) => task.id))
   /** Where a row stands in a fold opened this moment, for its turn to ease in; -1 for any other. */
   const fresh = (id: string): number => (unfolded && performance.now() - unfolded.at < 600 ? unfolded.ids.indexOf(id) : -1)
   // The priority mark's room, kept when any open task has a mark, on every tab alike: Later's titles start where Today's do.
@@ -1075,6 +1076,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
    * down Today stood back where it was picked up until the save came back, then jumped (17 Nov 18; 58).
    */
   const inOrder = (order: Task[]): Row[] => {
+    // Held only while it is the same rows in a new order. A task let go on another's middle is held out of the order
+    // (it was a step then, gone from the list): now a subtask, it stays a row, so that held order lacked it and the
+    // row went missing until the list was read again (one-drag 5b, 25 Nov).
+    if (order.length !== shown.length || order.some((task) => !shownIds.has(task.id))) return rows
     let at = 0
     return rows.map((row) => ('id' in row ? order[at++] ?? row : row))
   }
