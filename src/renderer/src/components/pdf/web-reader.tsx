@@ -747,6 +747,24 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     box.addEventListener('scroll', onScroll, { passive: true })
     return () => (box.removeEventListener('scroll', onScroll), cancelAnimationFrame(frame))
   }, [outline])
+  // Where you were reading last time, read once as the page opens (before this visit keeps its own place): a small
+  // ribbon on that section in the contents (pdf-rail.tsx PdfOutline markAt). None on a first visit.
+  const [leftAt] = useState(() => webPlaces()[href]?.top ?? 0)
+  const [sectionLeft, setSectionLeft] = useState(-1)
+  useEffect(() => {
+    const box = scroller.current
+    if (!box || !outline.length || leftAt <= 0) return setSectionLeft(-1)
+    // The same line the lit section is read at, 96px under the top of what shows, in the page's own coordinates; read
+    // again as pictures come in and the page grows, as the place itself is put back (above).
+    const read = (): void => {
+      const top = box.getBoundingClientRect().top - box.scrollTop
+      setSectionLeft(heads.current.findLastIndex((one) => one.getBoundingClientRect().top - top <= leftAt + 96))
+    }
+    read()
+    const grows = new ResizeObserver(read)
+    if (body.current) grows.observe(body.current)
+    return () => grows.disconnect()
+  }, [outline, leftAt])
   // Shown beside a long article where there is room; the bar's button shows or hides it here.
   const [rail, setRail] = useState<boolean | null>(null)
   const railShown = outline.length > 1 && (rail ?? (roomy && outline.length > 2))
@@ -900,7 +918,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
       {railShown && (
         <PageLabel.Provider value={NO_PAGE}>
           <PdfRail tab="outline" tabs={[{ id: 'outline', label: 'Contents' }]} onTab={() => undefined}>
-            <PdfOutline outline={outline} hereAt={sectionHere} list={railList} onGo={goToSection} />
+            <PdfOutline outline={outline} hereAt={sectionHere} markAt={sectionLeft} list={railList} onGo={goToSection} />
           </PdfRail>
         </PageLabel.Provider>
       )}

@@ -376,7 +376,7 @@ export function PdfSide({ doc, page, outline, tab, onTab, onGo, narrow, onDrag, 
  * rows, light and hover as the sidebar's. An article's sections in the web
  * reader are drawn by it too, with no page numbers (PageLabel gives none).
  */
-export const PdfOutline = memo(function PdfOutline({ outline, hereAt, list, onGo }: { outline: OutlineRow[]; hereAt: number; list: React.RefObject<HTMLElement | null>; onGo: (page: number) => void }): React.JSX.Element {
+export const PdfOutline = memo(function PdfOutline({ outline, hereAt, markAt = -1, list, onGo }: { outline: OutlineRow[]; hereAt: number; /** The row a small ribbon marks: where you were reading last time (an article's contents). */ markAt?: number; list: React.RefObject<HTMLElement | null>; onGo: (page: number) => void }): React.JSX.Element {
   const tree = useMemo(() => treeOf(outline, (row) => row.depth), [outline])
   const label = usePageLabel()
   // Folded by you; a chapter you read your way into opens again, so the lit way down is never hidden.
@@ -421,6 +421,9 @@ export const PdfOutline = memo(function PdfOutline({ outline, hereAt, list, onGo
           </span>
         )}
         <span className="ml-auto shrink-0 pl-1 text-[0.6875rem] leading-4 tabular-nums text-muted-foreground">{label(item.page)}</span>
+        {/* Where you were reading last time: the reader's own satin, small, hanging from the row's top edge as a
+            book's ribbon hangs from its top (pdf.css .mf-outline-ribbon). */}
+        {at === markAt && <span data-outline-ribbon role="img" aria-label="Where you were reading" className="mf-outline-ribbon" />}
       </button>
     )
   }

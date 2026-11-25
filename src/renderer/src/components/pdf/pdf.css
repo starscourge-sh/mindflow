@@ -2833,6 +2833,27 @@ html.dark-pages {
   --mf-ribbon: color-mix(in oklab, var(--ribbon-hue) 62%, oklch(0.22 0.02 40));
 }
 
+/* An article's contents: a small ribbon on the section you were reading last time, hanging from its row's top edge in
+   the reader's own satin, its foot cut in a V. It fades in once and never moves the row's words. */
+.mf-outline-ribbon {
+  align-self: flex-start;
+  flex-shrink: 0;
+  width: 8px;
+  height: 15px;
+  margin-top: -6px;
+  margin-left: 2px;
+  background: var(--mf-ribbon);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  animation: mf-outline-ribbon-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes mf-outline-ribbon-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-outline-ribbon { animation-name: mf-outline-ribbon-fade; }
+  @keyframes mf-outline-ribbon-fade { from { opacity: 0; } }
+}
+
 /* Laid, it comes out of its page's top edge: the few px above stand clear, and where it tucks over the edge the satin
    takes a soft shade, as a ribbon does where it comes out from between the leaves. */
 .ribbon:is([data-ribbon="laid"], [data-ribbon="held"]) .ribbon-satin {
