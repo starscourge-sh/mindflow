@@ -2,7 +2,8 @@
 // sandbox: make a project from Tasks' "Projects" tab and name it in place, pick three tasks and carry them onto it in
 // the sidebar (⌘Z, then again), make a second project and nest the first in it by its menu's "Move to…", rename it in
 // place on its own page, group two of its tasks with ⌘G and name the group, archive it and bring it back from the
-// Projects tab. ⌘Z along the way. Frames go to QA_SHOTS.
+// Projects tab. Projects nest one level: the parent page lists its sub-project as a row, and a project dropped on a
+// sub-project is refused with the reason. ⌘Z along the way. Frames go to QA_SHOTS.
 //
 //   cp -cR <seeded sandbox> <copy>
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/task-projects.mjs
@@ -31,7 +32,7 @@ const menu = async (target, line) => {
 const named = async (name) => (await c.v('projects')).find((one) => one.name === name)
 const inProject = async (id) => (await c.v('tasks')).filter((task) => task.projectId === id).map((task) => task.id)
 // The app's one carry: pressed, moved in small steps, rested, let go.
-const carry = async (from, to, { rest = 250 } = {}) => {
+const carry = async (from, to, { rest = 250, before } = {}) => {
   const a = await from.boundingBox()
   const b = await to.boundingBox()
   await h.mouse.move(a.x + 40, a.y + a.height / 2)
@@ -39,6 +40,7 @@ const carry = async (from, to, { rest = 250 } = {}) => {
   for (let i = 1; i <= 14; i++) await (h.mouse.move(a.x + 40 + (b.x + 40 - a.x - 40) * (i / 14), a.y + a.height / 2 + (b.y + b.height / 2 - a.y - a.height / 2) * (i / 14)), wait(30))
   await wait(rest)
   if (shots) await h.screenshot({ path: `${shots}/carry-${Date.now()}.png` })
+  await before?.()
   await h.mouse.up()
   await wait(600)
 }
@@ -91,7 +93,13 @@ try {
   await h.locator(`aside [data-project-row="${thesis.id}"]`).click()
   await wait(800)
   check('its page shows its name apart, over its tasks', (await h.locator('[data-project-title]').textContent()) === 'Thesis' && (await h.locator('[data-task-row]').count()) === 3)
-  check('its way up names Work', /Projects.*Work/.test((await h.locator('[data-project-head] nav').textContent()) ?? ''))
+  check('under its name: where it sits, and what is open', (await h.locator('[data-project-parent]').textContent())?.trim() === 'Work' && /3 open/.test((await h.locator('[data-project-counts]').textContent()) ?? ''))
+  // A sub-project holds no projects (PROJECT_DEPTH 2): no "New sub-project" on its page or in its menu.
+  check('a sub-project offers no "New sub-project"', (await h.locator('[data-sub-project-new]').count()) === 0)
+  await h.locator('[data-project-head-more]').click()
+  await wait(250)
+  check('nor in its menu', (await h.getByRole('menuitem', { name: 'New sub-project' }).count()) === 0)
+  await h.keyboard.press('Escape')
   await h.locator('[data-project-title] button').click()
   await h.locator('input[data-project-title-name]').fill('Dissertation')
   await h.keyboard.press('Enter')
@@ -99,6 +107,30 @@ try {
   await h.keyboard.press('Meta+z')
   check('⌘Z puts the old name back', await until(async () => (await c.v('projects')).find((one) => one.id === thesis.id)?.name === 'Thesis'))
   await shot('project-page')
+
+  // Work's page: Thesis as a sub-project row (its mark, name, what is open), a press on it goes down, its parent link back up.
+  // Work holds no tasks of its own: its empty line says so in the column, under the field, and points at the row above.
+  await h.locator('[data-project-parent]').click()
+  await wait(800)
+  const sub = h.locator(`[data-sub-project="${thesis.id}"]`)
+  check('the parent page lists the sub-project as its own row', await until(() => sub.isVisible()) && /Thesis.*3 open/.test((await sub.textContent()) ?? ''))
+  check('its empty line sits under the add field and names the sub-project', await h.evaluate(() => {
+    const empty = document.querySelector('[data-project-empty]')
+    const field = document.querySelector('form.list-box')
+    if (!empty || !field) return false
+    const gap = empty.getBoundingClientRect().top - field.getBoundingClientRect().bottom
+    return gap >= 0 && gap < 48 && /1 sub-project above/.test(empty.textContent ?? '')
+  }))
+  await shot('parent-page')
+  // A first-timer drags a new top project onto Thesis in the sidebar: refused, said plainly, nothing moves.
+  await c.v('projects:make', 'Errands', null)
+  const errands = await until(() => named('Errands'))
+  let told = ''
+  await carry(h.locator(`aside [data-project-row="${errands.id}"]`), h.locator(`aside [data-project-row="${thesis.id}"]`), { rest: 400, before: async () => (told = (await h.locator('[data-lifted]').textContent().catch(() => '')) ?? '') })
+  check('a project carried onto a sub-project is told why, before it is let go', /can’t hold projects/.test(told), told)
+  check('and stays where it was', !(await named('Errands'))?.parent)
+  await sub.click()
+  await wait(800)
 
   // Two of its tasks picked and grouped with ⌘G, the group named on its heading.
   const here = h.locator('[data-task-row] [data-row]')

@@ -6,7 +6,7 @@ import { openItems } from '@/lib/split'
 import { Branches } from './branches'
 import { NameInPlace } from './name-in-place'
 import { FolderMark, GroupIcon, GroupTile, IconChoice } from './kept-groups'
-import { ROW_PAD, ROW_SHAPE } from './row-shape'
+import { ROW_PAD, ROW_SHAPE, ROW_TILE } from './row-shape'
 import { cn } from '@/lib/cn'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Unfold, Weighted } from './glide'
@@ -70,7 +70,7 @@ export const folderDrop = (id: string): string => `folder:${id}`
  * or the path over the page) goes to the top, on a folder in the path goes in there. Never into itself or a folder
  * inside it: refused in words with the nope sound. Each move said with Undo.
  */
-export function useFolderMoves(of?: { /** Another tree moved the same way: projects (side-projects.tsx). */ all: { id: string; name: string; parent: string | null }[]; api: { place: typeof folders.place; arrange: typeof folders.arrange; nest: typeof folders.nest }; word: string; top: string }):
+export function useFolderMoves(of?: { /** Another tree moved the same way: projects (side-projects.tsx). */ all: { id: string; name: string; parent: string | null }[]; api: { place: (id: string, target: string, after: boolean) => Promise<Awaited<ReturnType<typeof folders.place>> | string>; arrange: typeof folders.arrange; nest: typeof folders.nest }; word: string; top: string }):
   { epoch: number; place: (id: string, target: string, after: boolean) => void; nest: (id: string, target: string | null) => void; nests: NestCheck; places: Places; nestSays: (title: string) => string } {
   const folderAll = useFolders()
   const all = (of?.all ?? folderAll) as Folder[]
@@ -85,6 +85,8 @@ export function useFolderMoves(of?: { /** Another tree moved the same way: proje
   const place = (id: string, target: string, after: boolean): void => {
     void api.place(id, target, after).then((was) => {
       if (!was) return (afresh(), refuse(inItself))
+      // Refused with its own reason (a project too deep, main/projects.ts).
+      if (typeof was === 'string') return (afresh(), refuse(was))
       chime('gather')
       toast(`Moved ${named(id)} ${after ? 'after' : 'before'} ${named(target)}`, () => void api.arrange(id, was).then(() => chime('undo')))
     })
@@ -285,9 +287,16 @@ export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, on
  * alike ("why would both look the same", 25 Nov): a folder is the app's folder (FolderMark), a project a checklist.
  */
 function TreeIcon({ folder, project, empty }: { folder: { icon: string | null; color: string | null }; project: boolean; empty: boolean }): React.JSX.Element {
+  if (project) return <ProjectMark project={folder} />
   if (folder.icon) return <GroupIcon icon={folder.icon} color={folder.color} className="size-3.5" />
-  if (project) return <ListTodo aria-hidden className={cn('size-3.5', !tintOf(folder.color) && 'text-muted-foreground')} style={{ color: tintOf(folder.color) }} />
   return <FolderMark icon={null} color={folder.color} empty={empty} className="h-[0.6875rem] w-3.5" />
+}
+
+/** A project's own mark, wherever it shows (the sidebar, the Projects tab, its page's head, its sub-project rows): the
+ * icon you gave it, else a checklist in its colour; never a folder's drawing. */
+export function ProjectMark({ project, className = 'size-3.5' }: { project: { icon: string | null; color: string | null }; className?: string }): React.JSX.Element {
+  if (project.icon) return <GroupIcon icon={project.icon} color={project.color} className={className} />
+  return <ListTodo aria-hidden className={cn(className, 'shrink-0', !tintOf(project.color) && 'text-muted-foreground')} style={{ color: tintOf(project.color) }} />
 }
 
 export type TreeKind = {
@@ -328,7 +337,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
   if (naming)
     return (
       <div className={page ? cn(ROW_SHAPE, ROW_PAD) : 'flex w-full min-w-0 items-center gap-2 py-1 pr-2 pl-2'}>
-        {page ? <GroupTile group={folder} empty={!n} /> :<span className="flex size-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} /></span>}
+        {page ? (kind ? <span data-row-mark="" className={ROW_TILE}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />) :<span className="flex size-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} /></span>}
         <NameInPlace initial={folder.name} data-folder-name={folder.id} label="Folder name" placeholder="Name the folder" onDone={name}
           // As Finder names a new folder: a field as wide as the name, a fine ring round it, never a bar across the row (23 Nov).
           className={cn('min-w-[5rem] max-w-full rounded-[4px] bg-background px-1 text-foreground outline-none ring-2 ring-ring/45 [field-sizing:content]', page && 'text-control font-medium')} />
@@ -374,12 +383,12 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
             <>
               {/* Finder's list view: the fold's chevron hangs in the margin left of the drawing (below), so every folder's
                   drawing stands on the page's one left edge, as a page's thumbnail does. */}
-              <GroupTile group={folder} empty={!n} />
+              {kind ? <span data-row-mark="" className={ROW_TILE}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />}
               <span data-folder-row-name="" data-title="" className="min-w-0 flex-1 truncate text-control font-medium text-foreground">{folder.name}</span>
               {/* Pointed at, the count gives its place to the row's "…" and "+". */}
               {/* Every row on a page says what it holds, an empty one "Empty": a blank in the column read as a count gone
                   missing ("Trips to write up", 25 Nov). The sidebar's numbers stay blank for none, as Finder's do. */}
-              {(n || !all.some((sub) => sub.parent === folder.id)) && <span data-folder-held="" className="shrink-0 text-meta text-muted-foreground tabular-nums transition-opacity duration-80 group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100">{!n ? 'Empty' : kind ? kind.held : heldSaid(all, folder.id)}</span>}
+              {(n || !all.some((sub) => sub.parent === folder.id)) && <span data-folder-held="" className="shrink-0 text-meta text-muted-foreground tabular-nums transition-opacity duration-80 group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100">{kind ? kind.held : !n ? 'Empty' : heldSaid(all, folder.id)}</span>}
             </>
           ) : (
             <>

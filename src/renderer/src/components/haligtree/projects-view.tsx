@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronRight, FolderPlus, MoreHorizontal } from 'lucide-react'
+import { ChevronRight, MoreHorizontal, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { EASING } from '@/lib/motion'
 import { chime } from '@/lib/sound'
-import { newProjectHere, projectPath, projects, ungroupTasks, useProjects } from '@/lib/projects'
-import type { Task } from '@/lib/haligtree'
-import { GroupIcon, IconChoice } from './kept-groups'
+import { newProjectHere, projects, ungroupTasks, useProjects, type Project } from '@/lib/projects'
+import { haligtree, useLive, type Task } from '@/lib/haligtree'
+import { IconChoice } from './kept-groups'
 import { NameInPlace } from './name-in-place'
 import { RowMenu, openFromGrip } from './row-menu'
 import { ProjectsTree, projectMenu } from './side-projects'
+import { ProjectMark } from './side-folder-section'
 import { TasksTabs, TasksView } from './tasks-view'
-import { Empty, Page, Rolling, Tip, quietly, sayNow, typing } from './ui'
+import { Empty, Island, Page, Rolling, Tip, quietly, sayNow, typing } from './ui'
 import { num } from '../../../../main/dates'
 
 /**
@@ -26,12 +27,12 @@ export function ProjectsView({ onOpen }: { onOpen: (type: string, id: string) =>
   const open = (id: string): void => onOpen('project', id)
   return (
     <Page title="projects" lead={<TasksTabs mode="projects" onOpen={onOpen} />} count={live.length} unit={['project', 'projects']}
-      actions={live.length > 0 && <Button variant="ghost" size="sm" data-projects-new="" onClick={() => void newProjectHere(null)}><FolderPlus className="size-3.5" />New project</Button>}>
+      actions={live.length > 0 && <Button variant="ghost" size="sm" data-projects-new="" onClick={() => void newProjectHere(null)}><Plus className="size-3.5" />New project</Button>}>
       <div data-projects-page="" className="list-edge mt-4 mb-6 flex flex-col">
         {/* Nothing yet: the app's own empty page and the one thing to do. */}
         {!live.length && (
-          <Empty title="No projects yet" art={<GroupIcon icon={null} color={null} className="size-11" />}
-            action={<Button size="sm" data-projects-first="" onClick={() => void newProjectHere(null)}><FolderPlus className="size-3.5" />New project</Button>}>
+          <Empty title="No projects yet" art={<ProjectMark project={{ icon: null, color: null }} className="size-11" />}
+            action={<Button size="sm" data-projects-first="" onClick={() => void newProjectHere(null)}><Plus className="size-3.5" />New project</Button>}>
             A project keeps the tasks of one goal together: a course, a move, a paper.
           </Empty>
         )}
@@ -68,6 +69,7 @@ export function ProjectView({ id, focus, onOpen }: { id: string; focus?: string;
 function ProjectHead({ id, onOpen }: { id: string; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
   const all = useProjects()
   const project = all.find((one) => one.id === id)
+  const tasks = useLive(haligtree.tasks, [] as Task[])
   const [naming, setNaming] = useState(false)
   const [picking, setPicking] = useState(false)
   // F2 renames the project you are on, as Finder renames what is picked.
@@ -81,7 +83,7 @@ function ProjectHead({ id, onOpen }: { id: string; onOpen: (type: string, id: st
     return () => window.removeEventListener('keydown', key)
   }, [])
   if (!project) return null
-  const path = projectPath(all, project.parent)
+  const parent = all.find((one) => one.id === project.parent)
   const name = (words: string | null): void => {
     setNaming(false)
     const next = words?.trim()
@@ -96,25 +98,22 @@ function ProjectHead({ id, onOpen }: { id: string; onOpen: (type: string, id: st
     sayNow(projects.set(id, { icon }), `Changed ${project.name}’s icon`, () => void projects.set(id, { icon: project.icon }))
   }
   const menu = (): ReturnType<typeof projectMenu> => projectMenu(project, all, { onOpen: () => undefined, onRename: () => setNaming(true), onIcon: () => setPicking(true) })
+  // What it holds, said as Things says it under a project's name: open now, and done since Monday.
+  const monday = new Date()
+  monday.setHours(0, 0, 0, 0)
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
+  const week = monday.toISOString()
+  const done = tasks.filter((task) => task.projectId === id && task.status === 'done' && !!task.completedAt && task.completedAt >= week).length
+  const counts = [project.open > 0 && `${num(project.open)} open`, done > 0 && `${num(done)} done this week`].filter(Boolean).join(' · ') || 'No tasks yet'
   return (
-    <div data-project-head={id} className="flex flex-col gap-1">
-      {/* Where it sits, each step a way back up; "Projects" first, every project. */}
-      <nav aria-label="Where this project is" className="-ml-1 flex min-w-0 flex-wrap items-center gap-1 text-control text-muted-foreground">
-        <button type="button" onClick={() => (chime('page'), onOpen('view', 'projects'))} className="cursor-pointer rounded px-1 hover:bg-accent hover:text-foreground">Projects</button>
-        {path.map((up) => (
-          <span key={up.id} className="flex items-center gap-1">
-            <ChevronRight aria-hidden className="size-3" />
-            <button type="button" onClick={() => (chime('page'), onOpen('project', up.id))} className="cursor-pointer rounded px-1 hover:bg-accent hover:text-foreground">{up.name}</button>
-          </span>
-        ))}
-      </nav>
-      {/* The project itself, apart from its list and larger: its icon (a press changes it), its name (a press renames it). */}
+    <div data-project-head={id} className="flex flex-col">
+      {/* The project itself, apart from its list and larger: its mark (a press changes it), its name (a press renames it). */}
       <Popover open={picking} onOpenChange={setPicking}>
         <RowMenu items={menu}>
-          <div className="group/head -ml-1.5 flex min-w-0 items-center gap-2">
+          <div className="group/head -ml-1.5 flex min-w-0 items-center gap-1.5">
             <PopoverAnchor asChild>
-              <button type="button" aria-label="Change its icon" onClick={() => (chime('open'), setPicking(true))} className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-accent">
-                <GroupIcon icon={project.icon} color={project.color} className="size-5" />
+              <button type="button" data-project-mark="" aria-label="Change its icon and colour" onClick={() => (chime('open'), setPicking(true))} className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-accent">
+                <ProjectMark project={project} className="size-5" />
               </button>
             </PopoverAnchor>
             {naming ? (
@@ -132,22 +131,81 @@ function ProjectHead({ id, onOpen }: { id: string; onOpen: (type: string, id: st
                 <MoreHorizontal className="size-4" />
               </button>
             </Tip>
+            {/* A project holds sub-projects; a sub-project holds none (PROJECT_DEPTH), so it has no such button. */}
+            {!project.parent && !project.archived && (
+              <Button variant="ghost" size="sm" data-sub-project-new="" className="-mr-2 ml-auto shrink-0 text-muted-foreground" onClick={() => void newProjectHere(id)}>
+                <Plus className="size-3.5" />New sub-project
+              </Button>
+            )}
           </div>
         </RowMenu>
         <PopoverContent align="start" className="w-auto gap-0 overflow-hidden p-0" onFocusOutside={(event) => event.preventDefault()}>
           <IconChoice group={project} onPick={pick} onColor={(color) => { const was = project.color ?? null; void projects.set(id, { color }).then(() => quietly(() => void projects.set(id, { color: was }))) }} />
         </PopoverContent>
       </Popover>
-      {/* The projects inside it, as rows the sidebar draws, before its own tasks. */}
+      {/* Under its name, on the name's edge: where it sits (a way back up) and what it holds, quieter and smaller. */}
+      <p data-project-said="" className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 pl-[2.125rem] text-meta text-muted-foreground tabular-nums">
+        {parent && (
+          <>
+            <span>In</span>
+            <button type="button" data-project-parent={parent.id} onClick={() => (chime('page'), onOpen('project', parent.id))}
+              className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">
+              <ProjectMark project={parent} className="size-3" />{parent.name}
+            </button>
+            <span aria-hidden>·</span>
+          </>
+        )}
+        <span data-project-counts="">{counts}</span>
+      </p>
+      {/* The projects inside it, rows of their own kind, before its own tasks. */}
       <SubProjects id={id} onOpen={(one) => onOpen('project', one)} />
     </div>
   )
 }
 
+/** A project's sub-projects, in an island under its head: each its mark, its name and what is open in it. */
 function SubProjects({ id, onOpen }: { id: string; onOpen: (id: string) => void }): React.JSX.Element | null {
   const all = useProjects()
-  if (!all.some((one) => one.parent === id && !one.archived)) return null
-  return <div data-sub-projects="" className="mt-2"><ProjectsTree page under={id} onOpen={onOpen} /></div>
+  const subs = all.filter((one) => one.parent === id && !one.archived)
+  const [naming, setNaming] = useState<string | null>(null)
+  // "New sub-project": named in place on its row, as Finder names a new folder.
+  useEffect(() => {
+    const name = (event: Event): void => setNaming((event as CustomEvent<{ id: string }>).detail.id)
+    window.addEventListener('haligtree:project-name', name)
+    return () => window.removeEventListener('haligtree:project-name', name)
+  }, [])
+  if (!subs.length) return null
+  const rename = (one: Project, words: string | null): void => {
+    setNaming(null)
+    const next = words?.trim()
+    if (!next || next === one.name) return
+    const was = one.name
+    void projects.set(one.id, { name: next }).then(() => quietly(() => void projects.set(one.id, { name: was })))
+  }
+  return (
+    // Marked data-sub-projects, so a new one is named here and not in the sidebar (side-projects.tsx).
+    <div data-sub-projects="" className="-mx-[calc(var(--list-ink)-var(--list-edge))] mt-5">
+      <Island>
+        {subs.map((one) => naming === one.id ? (
+          <div key={one.id} className="flex items-center gap-2.5 py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)]">
+            <ProjectMark project={one} className="size-4" />
+            <NameInPlace initial={one.name} data-sub-project-name={one.id} label="Sub-project name" placeholder="Name the sub-project" onDone={(words) => rename(one, words)}
+              className="min-w-0 flex-1 rounded-[4px] bg-background px-1 text-control text-foreground outline-none ring-2 ring-ring/45" />
+          </div>
+        ) : (
+          <RowMenu key={one.id} items={() => projectMenu(one, all, { onOpen: () => onOpen(one.id), onRename: () => setNaming(one.id), onIcon: () => onOpen(one.id) })}>
+            <button type="button" data-sub-project={one.id} data-project-drop={one.id} data-folder-name={one.name} onClick={() => (chime('page'), onOpen(one.id))}
+              className="group/sub flex w-full cursor-pointer items-center gap-2.5 py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)] text-left transition-colors duration-80 hover:bg-accent/60 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)]">
+              <ProjectMark project={one} className="size-4" />
+              <span className="min-w-0 flex-1 truncate text-control text-foreground">{one.name}</span>
+              <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{one.open ? `${num(one.open)} open` : 'No open tasks'}</span>
+              <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground/70" />
+            </button>
+          </RowMenu>
+        ))}
+      </Island>
+    </div>
+  )
 }
 
 /**

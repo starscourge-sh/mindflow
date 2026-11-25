@@ -1,7 +1,7 @@
 import { PlainField, type PlainHandle } from './presets'
 import { TabChips } from './tab-chips'
 import { askProject, groupTasks, joinGroup, moveToProject, projectPath, projects, ungroupTasks, useProjects, useTaskGroups } from '@/lib/projects'
-import { GroupIcon } from './kept-groups'
+import { ProjectMark } from './side-folder-section'
 import { GroupHeading } from './projects-view'
 import { LengthMark } from './length-mark'
 import { DROP_LIT, SortableList, SortableRow } from './sortable'
@@ -815,7 +815,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const real = useMemo(() => (keep && !unloaded(every) ? every.filter(keep) : every), [every, keep])
   // A project's groups (lib/projects.ts), and the one being named in place on its heading, just made.
   const taskGroups = useTaskGroups()
-  const projectOwn = useProjects().find((one) => one.id === project)
+  const allProjects = useProjects()
+  const projectOwn = allProjects.find((one) => one.id === project)
+  // Its sub-projects, said by its empty page ("1 sub-project above"), where its own list is empty.
+  const projectSubs = project ? allProjects.filter((one) => one.parent === project && !one.archived).length : 0
   const projectName = projectOwn?.name ?? 'this project'
   const [namingGroup, setNamingGroup] = useState<string | null>(null)
   // A group named as it is made: that first name is part of making it, so one ⌘Z takes the group back.
@@ -944,7 +947,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const found = (task: Task): boolean => !typed.trim() || task.title.toLowerCase().includes(typed.trim().toLowerCase())
   const open_ = chosenTasks.filter((task) => task.status === 'open' && found(task))
   // Someday is put away on purpose: Later holds it, never the All tab's list of what is still to do (the user, 25 Nov).
-  const live = mode === 'alltasks' ? open_.filter((task) => bucket(task) !== 'someday') : open_.filter((task) => !task.waitingOn && (homeOf(task) === home || (mode === 'today' && !!task.recurrence && dayOf(task) < startOfDay(1))))
+  // A project's page holds all of its open tasks, someday ones too (its count in the sidebar and head counts them).
+  const live = mode === 'alltasks' ? open_.filter((task) => !!project || bucket(task) !== 'someday') : open_.filter((task) => !task.waitingOn && (homeOf(task) === home || (mode === 'today' && !!task.recurrence && dayOf(task) < startOfDay(1))))
   const waiting = mode === 'alltasks' ? [] : open_.filter((task) => task.waitingOn && homeOf(task) === home)
   // Late lives on Today alone: every other tab says it in one quiet line that leads there, never a red group of its own.
   const lateHere = mode === 'upcoming' || mode === 'later' || mode === 'routines' ? open_.filter((task) => dayOf(task) < startOfDay() && homeOf(task) !== home) : []
@@ -1612,7 +1616,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           // One surface with its details: ⇧↵ grows the same rounded field downward to hold them, never a second box.
           // A place to type, not furniture (the user, 25 Nov: "very easy to miss"): a faint fill of its own, the + in the
           // accent, the edge firming under the pointer and the caret; a click anywhere on it puts the caret in.
-          className="list-box mt-8 flex cursor-text flex-col rounded-md border bg-foreground/[0.035] py-1.5 pr-2 transition-colors hover:border-foreground/20 focus-within:border-foreground/30 focus-within:bg-foreground/[0.05]"
+          // Right under a project's head (its name, counts, sub-projects); 32px down on the tabs, where nothing heads it.
+          className={`list-box ${said ? 'mt-5' : 'mt-8'} flex cursor-text flex-col rounded-md border bg-foreground/[0.035] py-1.5 pr-2 transition-colors hover:border-foreground/20 focus-within:border-foreground/30 focus-within:bg-foreground/[0.05]`}
           onClick={(event) => void (!(event.target as HTMLElement).closest('button, input, textarea, [contenteditable="true"]') && addRef.current?.focus())}
           // A pasted list is a task a line, its indented lines their steps; one Undo for all.
           onPasteCapture={(event) => {
@@ -1995,16 +2000,18 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               </Empty>
             </motion.div>
           </Rest>
+        ) : project ? (
+          // A project with nothing open: said in the column, right under the field a task is typed in, short, with the one
+          // other way in (tasks already made, moved here). Never the tabs' large empty page, low on the left (25 Nov).
+          <div data-project-empty="" className="list-words mt-5 flex flex-col items-start gap-1">
+            <p className="text-body font-medium text-foreground">{projectSubs ? `No tasks here yet; ${projectSubs === 1 ? '1 sub-project' : `${num(projectSubs)} sub-projects`} above` : 'No tasks here yet'}</p>
+            <p className="text-meta text-muted-foreground">Type one above and it lands in {projectName}. A task made elsewhere moves here with <Kbd>⇧</Kbd> <Kbd>⌘</Kbd> <Kbd>M</Kbd>, or carried onto it in the sidebar.</p>
+          </div>
         ) : (
           <Rest seed="today" off={mode !== 'today'}>
           <Empty
-            // A project's empty page: its own mark in the book's stead, and the one thing to do, as a folder's empty page has.
-            art={project ? <GroupIcon icon={projectOwn?.icon ?? null} color={projectOwn?.color ?? null} className="size-12 text-muted-foreground" /> : undefined}
-            action={project ? <Button variant="secondary" size="sm" data-project-add onClick={() => (chime('tap'), addRef.current?.focus())}>Add a task</Button> : undefined}
-            title={project ? `Nothing in ${projectName} yet` : mode === 'today' ? 'Nothing due today' : mode === 'tomorrow' ? 'Nothing for tomorrow yet' : mode === 'routines' ? 'No routines' : mode === 'later' ? 'Nothing put off' : mode === 'alltasks' ? 'No open tasks' : 'Nothing coming up'}>
-            {project
-              ? 'A task written here lands in it. Tasks already made can be carried onto it in the sidebar, or moved with ⇧⌘M.'
-              : mode === 'routines'
+            title={mode === 'today' ? 'Nothing due today' : mode === 'tomorrow' ? 'Nothing for tomorrow yet' : mode === 'routines' ? 'No routines' : mode === 'later' ? 'Nothing put off' : mode === 'alltasks' ? 'No open tasks' : 'Nothing coming up'}>
+            {mode === 'routines'
               ? 'A routine is a task that repeats, kept here so it does not crowd Today. To make one, type it in the line above with how often: “bins every week”, or “water the plants every! 3 days” to count from when you last did it.'
               : mode === 'today'
               ? 'A clear day. Anything with a date lands here on the day, and anything late stays on top until it is done.'
@@ -3068,7 +3075,7 @@ function RowProject({ id }: { id: string | null | undefined }): React.JSX.Elemen
     <Tip label={`In ${path}`}>
       <span data-row-project={project.id} className="ml-auto flex max-w-[40%] min-w-0 items-center gap-1 text-muted-foreground">
         <span className="truncate">{project.name}</span>
-        <GroupIcon icon={project.icon ?? null} color={project.color ?? null} className="size-3 shrink-0" />
+        <ProjectMark project={project} className="size-3 shrink-0" />
       </span>
     </Tip>
   )
@@ -3081,7 +3088,7 @@ function TaskProject({ task }: { task: Task }): React.JSX.Element {
     <Island compact title="Project">
       <span data-task-project={project?.id ?? ''} className="contents">
         <Prop tip="Move it to a project  ⇧⌘M" onClick={() => askProject([task.id])}>
-          <span className="flex min-w-0 items-center gap-2"><GroupIcon icon={project?.icon ?? null} color={project?.color ?? null} className="size-3.5" />{project ? projectPath(all, project.id).map((one) => one.name).join(' › ') : 'No project'}</span>
+          <span className="flex min-w-0 items-center gap-2"><ProjectMark project={project ?? { icon: null, color: null }} className="size-3.5" />{project ? projectPath(all, project.id).map((one) => one.name).join(' › ') : 'No project'}</span>
         </Prop>
       </span>
     </Island>
