@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, CalendarDays, Check, ChevronRight, CircleCheck, FileText, HelpCircle, MoreHorizontal, Plus, StickyNote } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, ChevronRight, CircleCheck, FileText, HelpCircle, ListTodo, MoreHorizontal, Plus, StickyNote } from 'lucide-react'
 import type { Places } from './carry'
 import { Gem } from '@/components/ui/icons'
 import { openItems } from '@/lib/split'
 import { Branches } from './branches'
 import { NameInPlace } from './name-in-place'
-import { GroupIcon, GroupTile, IconChoice } from './kept-groups'
+import { FolderMark, GroupIcon, GroupTile, IconChoice } from './kept-groups'
 import { ROW_PAD, ROW_SHAPE } from './row-shape'
 import { cn } from '@/lib/cn'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -279,6 +279,16 @@ export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, on
  * What makes a tree's row a folder's or a project's (side-projects.tsx): the one row below draws both. Left out, a
  * folder's: its store, its menu (with "Change icon…"), what it holds in words, its drop and its "+" for a page.
  */
+/**
+ * A sidebar tree row's own drawing: the icon you gave it, or else what it is, so a folder and a project never look
+ * alike ("why would both look the same", 25 Nov): a folder is the app's folder (FolderMark), a project a checklist.
+ */
+function TreeIcon({ folder, project, empty }: { folder: { icon: string | null; color: string | null }; project: boolean; empty: boolean }): React.JSX.Element {
+  if (folder.icon) return <GroupIcon icon={folder.icon} color={folder.color} className="size-3.5" />
+  if (project) return <ListTodo aria-hidden className={cn('size-3.5', !tintOf(folder.color) && 'text-muted-foreground')} style={{ color: tintOf(folder.color) }} />
+  return <FolderMark icon={null} color={folder.color} empty={empty} className="h-[0.6875rem] w-3.5" />
+}
+
 export type TreeKind = {
   set: (id: string, patch: { name?: string; icon?: string | null }) => Promise<unknown>
   /** Its whole menu, "Change icon…" in it. */
@@ -317,7 +327,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
   if (naming)
     return (
       <div className={page ? cn(ROW_SHAPE, ROW_PAD) : 'flex w-full min-w-0 items-center gap-2 py-1 pr-2 pl-2'}>
-        {page ? <GroupTile group={folder} empty={!n} /> :<span className="flex size-4 shrink-0 items-center justify-center"><GroupIcon icon={folder.icon} color={folder.color} className="size-3.5" /></span>}
+        {page ? <GroupTile group={folder} empty={!n} /> :<span className="flex size-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} /></span>}
         <NameInPlace initial={folder.name} data-folder-name={folder.id} label="Folder name" placeholder="Name the folder" onDone={name}
           // As Finder names a new folder: a field as wide as the name, a fine ring round it, never a bar across the row (23 Nov).
           className={cn('min-w-[5rem] max-w-full rounded-[4px] bg-background px-1 text-foreground outline-none ring-2 ring-ring/45 [field-sizing:content]', page && 'text-control font-medium')} />
@@ -362,7 +372,8 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
             </>
           ) : (
             <>
-              <span className="flex h-[1lh] w-4 shrink-0 items-center justify-center transition-opacity duration-80 group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100"><GroupIcon icon={folder.icon} color={folder.color} className="size-3.5" /></span>
+              {/* Its drawing stays put when pointed at: the fold sits with the row's other controls at the right. */}
+              <span className="flex h-[1lh] w-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} /></span>
               {/* Its name is what its carried card says (carry.tsx `titleOf`), never its emoji. */}
               <span data-title="" className="flex min-w-0 flex-1"><Weighted on={here} className="flex-1 text-left truncate">{folder.name}</Weighted></span>
               {/* An empty folder shows no count: a "0" reads as something to see to. */}
@@ -370,10 +381,6 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
             </>
           )}
         </button>
-        {onFold && !page && <button type="button" data-folder-fold={folder.id} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
-          className={`absolute ${page ? 'top-1/2 left-2 size-9 -translate-y-1/2' : 'top-[0.1875rem] left-1.5 size-5'} flex cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,background-color] duration-80 group-hover/fold:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 [:root[data-dragging]_&]:!opacity-0`}>
-          <ChevronRight className={`size-3.5 transition-transform duration-80 ${open ? 'rotate-90' : ''}`} />
-        </button>}
         {/* On a page, Finder's disclosure: always there on a folder that holds something, opening what it holds in place
             under it on the tree's lines. A press on the row itself still opens the folder's page. */}
         {onFold && page && <button type="button" data-folder-page-fold={folder.id} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
@@ -381,6 +388,10 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
           <ChevronRight className={cn('size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none', open && 'rotate-90')} />
         </button>}
         <span className={`absolute ${page ? 'top-1/2 right-2 -translate-y-1/2' : 'top-[0.1875rem] right-1.5'} flex items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root[data-dragging]_&]:!opacity-0`}>
+          {onFold && !page && <button type="button" data-folder-fold={folder.id} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
+            className="mf-hit relative flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+            <ChevronRight className={`size-3.5 transition-transform duration-80 ${open ? 'rotate-90' : ''}`} />
+          </button>}
           <Tip label="More">
             <button type="button" data-folder-more={folder.id} aria-label={`${folder.name} menu`} onClick={openFromGrip}
               className="mf-hit relative flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
