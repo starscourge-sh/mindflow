@@ -5,9 +5,11 @@ import { useReading, useSeen } from '@/lib/reads-in'
 import { decoded, warm, WAIT } from '@/lib/decoded'
 import { contrast } from '@/lib/on-accent'
 import { FilmGrain } from './film-grain'
+import { SceneBlur } from './scene-blur'
 import { AnimatePresence, motion } from 'motion/react'
 import { useLive, haligtree, type Mood, type Scene, type Settings } from '@/lib/haligtree'
 import { dayOf } from '@/lib/notes'
+import { dayjs } from '../../../../main/dates'
 import { chime } from '@/lib/sound'
 import { ImageIcon, MoveVertical, RotateCcw, Shuffle, Trash2, Upload } from 'lucide-react'
 import { Island, POP_ISLANDS, Tip, toast } from './ui'
@@ -52,7 +54,8 @@ const hash = (text: string): number => {
 /** Below this a painting reads as black under a page's words (the measure scenery.ts calls a night picture). */
 const NEAR_BLACK = 0.13
 
-function choose(scenes: Scene[], seed: string, moods: Mood[] | null, wide: boolean): Scene | null {
+/** `dry`: only says which it would be, keeping nothing (a guess made ahead, for a day not yet here or a shuffle not yet asked for). */
+function choose(scenes: Scene[], seed: string, moods: Mood[] | null, wide: boolean, dry = false): Scene | null {
   // A Day, Week or Month banner is never near black (Moonlit Night on the Dnieper): it read as a dark slab, not a painting.
   const bright = /^(day|week|month):/.test(seed) ? scenes.filter((one) => one.light >= NEAR_BLACK) : scenes
   const shaped = wide ? bright.filter((one) => one.width >= one.height * 1.2) : bright
@@ -63,7 +66,7 @@ function choose(scenes: Scene[], seed: string, moods: Mood[] | null, wide: boole
   // and a page whose picture changed under you a moment after it opened looked
   // like a carousel. It stays until the seed changes (a new day, a reshuffle).
   const kept = scenes.find((one) => one.url === (picked.get(key) ?? restTaken()[key]))
-  if (kept) return (picked.set(key, kept.url), kept)
+  if (kept) return (dry || picked.set(key, kept.url), kept)
   // A rest moment's picture, and a day's, week's or month's banner, is one no other of them shows, while there are
   // enough to go round: by chance, two empty pages, or the Week's and Month's pages, showed the same one.
   const taken = /^(rest|day|week|month):/.test(seed) ? new Set([...Object.values(restTaken()), ...picked.values()]) : new Set<string>()
@@ -88,7 +91,7 @@ function choose(scenes: Scene[], seed: string, moods: Mood[] | null, wide: boole
   }
   // Anything else: each picture scored on its own against the seed, so where it sits in the list does not matter.
   best ??= from.reduce<Scene | null>((top, one) => (!top || hash(`${seed}:${one.id}`) > hash(`${seed}:${top.id}`) ? one : top), null)
-  if (best) {
+  if (best && !dry) {
     picked.set(key, best.url)
     if (seed.startsWith('rest:')) keepRest(key, best.url)
   }
@@ -205,7 +208,7 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
   className?: string
   rounded?: string
 }): React.JSX.Element | null {
-  const { settings, scenes } = useScenery()
+  const { settings, scenes, scanning } = useScenery()
   // Where words sit over the picture itself (focus, reading), a busy painting
   // still fights them at an average contrast that passes: aim higher there,
   // and soften the picture so no sharp bright edge sits behind a letter.
@@ -228,6 +231,8 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
   const [fades, setFades] = useState(false)
   // Waited for past the budget: only then the stand-in (the blurred copy) and the fade.
   const [late, setLate] = useState(false)
+  // The painting whose fade in is over: its stand-in under it can go.
+  const [whole, setWhole] = useState<string | null>(null)
   if (scene) void warm(scene.url)
   // The page it is on holds its first paint for the picture, a moment at most,
   // so the first frame is already the painting. One that comes into a page already up fades in.
@@ -250,6 +255,12 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
     return () => void ((gone = true), clearTimeout(budget))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene?.url])
+  // The day's painting remembered for the next start, so even a first look through a folder never shows a bare box.
+  useEffect(() => void (place === 'today' && scene?.blur && remember(scene.blur)), [place, scene?.blur])
+  // A picture of your own: its colours worked out once it is drawn, for every later opening.
+  useEffect(() => void (shown && !shown.blur && shown.id.startsWith('own:') && learnBlur(shown.url)), [shown])
+  // The folders still being looked through with nothing found yet: the last painting's colours, or a quiet paper wash.
+  if (on && !scene && scanning) return <SceneWash className={className} rounded={rounded} />
   if (!on || !scene) return null
   const dim = Math.min(0.95, Math.max(0, settings?.sceneryDim ?? 0.5)) * (soft ? 0.35 : 1)
   const strong = Math.max(dim, floor)
@@ -262,14 +273,20 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
     middle: `linear-gradient(to right, ${veil(dim)} 0, ${veil(dim)} calc(50% - 34rem), ${veil(strong)} calc(50% - 22rem), ${veil(strong)} calc(50% + 22rem), ${veil(dim)} calc(50% + 34rem), ${veil(dim)} 100%)`
   }[text]
   const melt = fade ? 'linear-gradient(to bottom, black 0%, black 40%, transparent 96%)' : undefined
+  // Where the picture sits in its box: the painting and its stand-in cropped alike.
+  const at = (one: Scene): string => (y !== undefined ? `center ${y}%` : one.height > one.width ? 'center 30%' : 'center 42%')
+  // The painting's own colours stand in for it until it is decoded (the owner, 25 Nov: a bare cream box under the
+  // Report's title). Decoded this session already, it is drawn straight away and the stand-in is never seen. A blur of
+  // the painting itself reads as the painting coming into focus, never as a different picture or a broken one.
+  const ready = !!shown || !!scene.blur
   return (
-    // Nothing stands in for the picture: no blurred small copy, no tinted colour (both read as the picture broken, a
-    // flash, for a file on this Mac). Until it is decoded the box is the page itself; then the painting fades in.
-    <div aria-hidden data-scene={place} data-shown={shown ? '' : undefined} data-fades={fades ? '' : undefined} className={`pointer-events-none overflow-hidden ${rounded} ${className}`} style={{ maskImage: melt }}>
+    <div aria-hidden data-scene={place} data-shown={ready ? '' : undefined} data-painted={shown ? '' : undefined} data-fades={fades ? '' : undefined} className={`pointer-events-none overflow-hidden ${rounded} ${className}`} style={{ maskImage: melt }}>
       {/* The painting breathes: a slow pan and zoom, and now and then a wash of
           light (or a cloud's shadow) across it. Transform only, on the
           compositor; still while away, while you type, and under reduced motion (main.css). */}
       <div data-drift className="mf-drift absolute inset-0">
+      {/* Under the painting, only while it is on its way or fading in over it: gone once it stands whole. */}
+      {scene.blur && whole !== scene.url && !(shown?.url === scene.url && !fades) && <SceneBlur key={scene.url} blur={scene.blur} className={rounded} style={{ objectPosition: at(scene), ...(covered ? { filter: `blur(24px) brightness(${lightPage ? 1.15 : 0.7}) saturate(0.85)` } : {}) }} />}
       <AnimatePresence initial={false}>
         {shown && (
           <motion.img
@@ -282,11 +299,12 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: settings?.motion ? 0.9 : 0, ease: 'easeOut' }}
+            onAnimationComplete={() => setWhole(shown.url)}
             className={`absolute inset-0 size-full object-cover ${rounded}`}
             // Most of these are landscapes with the sky above and the subject
             // a little over the middle; a tall portrait's face sits higher.
             style={{
-              objectPosition: y !== undefined ? `center ${y}%` : shown.height > shown.width ? 'center 30%' : 'center 42%',
+              objectPosition: at(shown),
               imageRendering: shown.pixel ? 'pixelated' : undefined,
               // Blurred, and pulled toward the page: darker under a dark theme,
               // lighter under a light one. Scaled a touch so the blur's soft
@@ -298,9 +316,41 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
       </AnimatePresence>
       </div>
       {/* Film grain over the painting, under the veil and every word. */}
-      {shown && settings?.sceneryGrain !== false && <FilmGrain />}
-      {/* The veil for the words, with the painting only: alone on the empty box it was a dark gradient, the flash. */}
-      {shown && <div className="absolute inset-0" style={{ background: over }} />}
+      {ready && settings?.sceneryGrain !== false && <FilmGrain />}
+      {/* The veil for the words, with the painting or its colours only: alone on the empty box it was a dark gradient, the flash. */}
+      {ready && <div className="absolute inset-0" style={{ background: over }} />}
+    </div>
+  )
+}
+
+/** The colours of the last day's painting shown, kept between starts (`SceneWash`). */
+const LAST_BLUR = 'scenery-last-blur'
+const remember = (blur: string): void => {
+  try {
+    if (localStorage.getItem(LAST_BLUR) !== blur) localStorage.setItem(LAST_BLUR, blur)
+  } catch {
+    // Not kept: the next first look shows the paper wash instead.
+  }
+}
+
+/**
+ * Where a painting is coming but none is known yet (a folder looked through for the first time, the book's paintings
+ * being copied): the colours of the last painting a banner showed, softened, so the box is never bare once any painting
+ * has ever been seen; on a very first start, a quiet wash of the page's own paper. Never grey bars, never the orb: the
+ * painting itself fades in over it when it is found.
+ */
+export function SceneWash({ className = '', rounded = '' }: { className?: string; rounded?: string }): React.JSX.Element {
+  const [last] = useState(() => {
+    try {
+      return localStorage.getItem(LAST_BLUR)
+    } catch {
+      return null
+    }
+  })
+  return (
+    <div aria-hidden data-scene="wash" data-shown={last ? '' : undefined} className={`pointer-events-none overflow-hidden ${rounded} ${className}`}
+      style={last ? undefined : { background: 'linear-gradient(170deg, color-mix(in oklab, var(--foreground) 4%, var(--background)) 0%, color-mix(in oklab, var(--foreground) 9%, var(--background)) 100%)' }}>
+      {last && <SceneBlur blur={last} className={rounded} />}
     </div>
   )
 }
@@ -515,11 +565,61 @@ export function useDayScene(day: string): Scene | null | undefined | 'coming' {
   return scene
 }
 
+/** Every mood: a day's, week's or month's banner keeps one painting from morning to night. */
+const ALL_MOODS: Mood[] = ['day', 'dusk', 'night', 'interior']
+
+/**
+ * The paintings the Journal is about to show, decoded ahead while the window is idle: today's, this week's, this
+ * month's and tomorrow's banners, and the one "Another picture" would bring. Picked as their banners pick them (today,
+ * then the week, then the month, so each keeps clear of the others the same way whichever page opens first), and
+ * decoded one at a time off the page's thread, so opening any of them draws the painting whole in its first frame.
+ * Nothing is fetched from outside: they are the copies main already keeps on this Mac.
+ */
+function usePaintingsAhead(): void {
+  const { settings, scenes } = useScenery()
+  const on = !!settings?.scenery && !!settings.sceneryToday
+  const shuffle = settings?.sceneryShuffle ?? 0
+  const today = dayOf()
+  // Asked again when the list, the shuffle or the day changes; never while there are no paintings to choose from.
+  const list = scenes.map((one) => one.url).join()
+  useEffect(() => {
+    if (!on || !settings || !scenes.length) return
+    let gone = false
+    const idle = (run: () => void): (() => void) => {
+      if ('requestIdleCallback' in window) {
+        const id = window.requestIdleCallback(run, { timeout: 4000 })
+        return () => window.cancelIdleCallback(id)
+      }
+      const id = setTimeout(run, 1500)
+      return () => clearTimeout(id)
+    }
+    const stop = idle(() => {
+      const now = dayjs()
+      const pick = (seed: string, dry = false): Scene | null => ownScene(settings, scenes, seed) ?? choose(scenes, `${seed}:${shuffle}`, ALL_MOODS, true, dry)
+      const week = dayOf(now.startOf('week').toDate())
+      const ahead = [
+        pick(`day:${today}`),
+        pick(`week:${week}`),
+        pick(`month:${now.format('YYYY-MM')}`),
+        pick(`day:${dayOf(now.add(1, 'day').toDate())}`, true),
+        // What "Another picture" brings today: the next shuffle's pick, guessed with today's banners still taken.
+        settings.pageCovers?.[`day:${today}`] ? null : choose(scenes, `day:${today}:${shuffle + 1}`, ALL_MOODS, true, true)
+      ]
+      // One at a time, so a busy start never decodes five large paintings at once.
+      void ahead.reduce<Promise<unknown>>((before, one) => before.then(() => (gone || !one ? undefined : warm(one.url))), Promise.resolve())
+    })
+    return () => void ((gone = true), stop())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, list, shuffle, today])
+}
+
 /**
  * Behind Focus (⇧⌘F): a scene filling the window, dimmed far enough that the
  * words over it read as well as on the plain page. Only while focus is on.
  */
 export function FocusScenery(): React.JSX.Element | null {
+  // Mounted for the window's whole life: the place the paintings are got ready from.
+  usePaintingsAhead()
   const [on, setOn] = useState(() => document.documentElement.dataset.focus === 'on')
   useEffect(() => {
     const watch = new MutationObserver(() => setOn(document.documentElement.dataset.focus === 'on'))
@@ -542,8 +642,59 @@ function ownScene(settings: Settings | null | undefined, scenes: Scene[], page: 
   const own = settings?.pageCovers?.[page]
   if (!own) return null
   if (own.painting) return scenes.find((one) => one.id === own.painting) ?? null
-  if (own.url) return { id: `own:${own.url}`, url: own.url, small: own.url, mood: 'day', width: 0, height: 0, pixel: false, color: '#777777', light: 0.45, name: 'Your picture' } as Scene
+  if (own.url) return { id: `own:${own.url}`, url: own.url, small: own.url, mood: 'day', width: 0, height: 0, pixel: false, color: '#777777', light: 0.45, name: 'Your picture', blur: ownBlurs()[own.url] } as Scene
   return null
+}
+
+/**
+ * Under a cover that is one of the paintings (a folder's): the painting's own colours, until the picture is drawn over
+ * them. Nothing for a picture of your own, which has no stand-in yet.
+ */
+export function CoverBlur({ url, y, rounded = '' }: { url: string; y?: number; rounded?: string }): React.JSX.Element | null {
+  const { scenes } = useScenery()
+  const blur = scenes.find((one) => one.url === url)?.blur
+  if (!blur) return null
+  return <span aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${rounded}`}><SceneBlur blur={blur} style={{ objectPosition: `center ${y ?? 50}%` }} /></span>
+}
+
+/**
+ * A picture of your own has no blur from main (it is not one of the copied paintings): worked out here the first time
+ * it is drawn, from the decoded picture, and kept by its address (the last 40), so from then on its banner opens on its
+ * own colours too.
+ */
+const OWN_BLURS = 'scenery-own-blurs'
+function ownBlurs(): Record<string, string> {
+  try {
+    return (JSON.parse(localStorage.getItem(OWN_BLURS) ?? 'null') as Record<string, string> | null) ?? {}
+  } catch {
+    return {}
+  }
+}
+async function learnBlur(url: string): Promise<void> {
+  if (ownBlurs()[url]) return
+  // Read as bytes, not through an <img>: a picture from the book's store is another origin to the page, and a canvas
+  // it was drawn into could not be read back.
+  const image = await fetch(url).then((one) => one.blob()).then((blob) => createImageBitmap(blob)).catch(() => null)
+  if (!image?.width || !image.height) return
+  const w = 12
+  const h = Math.max(3, Math.min(12, Math.round((w * image.height) / image.width)))
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) return
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(image, 0, 0, w, h)
+  image.close()
+  const { data } = context.getImageData(0, 0, w, h)
+  let raw = ''
+  for (let i = 0; i < data.length; i += 4) raw += String.fromCharCode(data[i], data[i + 1], data[i + 2])
+  try {
+    const kept = Object.entries({ ...ownBlurs(), [url]: `${w}x${h}:${btoa(raw)}` }).slice(-40)
+    localStorage.setItem(OWN_BLURS, JSON.stringify(Object.fromEntries(kept)))
+  } catch {
+    // Not kept: it opens on the page's paper next time, as before.
+  }
 }
 
 /** The page whose cover is being moved, and where it is now (0 to 100): shared by the drag and the painting under it. */

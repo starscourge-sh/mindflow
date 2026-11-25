@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { haligtree, type Scene } from '@/lib/haligtree'
 import { useDecoded, warm } from '@/lib/decoded'
+import { SceneBlur } from './scene-blur'
 
 /**
  * Covers: soft, grainy pictures from one folder (Settings › Appearance ›
@@ -188,6 +189,8 @@ export function GrainFill({ cover, tint, large = false, shade = 'foot', classNam
   if (cover.paper) return <PaperFill cover={cover} tint={tint} shade={shade} className={className} style={style} />
   return (
     <span aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} style={{ background: cover.color, ...style }}>
+      {/* A hero's cover holds the picture's own colours until it is drawn; a list's small tiles keep their plain colour. */}
+      {large && cover.blur && <SceneBlur blur={cover.blur} />}
       <img key={tries} src={large ? cover.url : cover.small} alt="" decoding="async" draggable={false} className="absolute inset-0 size-full object-cover"
         onError={() => tries < 4 && setTimeout(() => setTries(tries + 1), 3000 * (tries + 1))} />
       {tint && (

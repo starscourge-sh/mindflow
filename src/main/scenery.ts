@@ -40,6 +40,11 @@ export type Scene = {
   root?: string
   /** A copy small enough for a list's tiles: haligtree://scenery/<id>-s.jpg. */
   small?: string
+  /**
+   * The picture in a few dozen colours, "<w>x<h>:<base64 of its RGB bytes>" (12 wide, a few hundred bytes): drawn
+   * blurred in a banner's first frame, so the box always holds the painting's own colours while the painting decodes.
+   */
+  blur?: string
 }
 /** `from`: the chosen folder its copy was made from. */
 type Entry = Scene & { path: string; key: string; from?: string }
@@ -68,6 +73,8 @@ let scanned = ''
 let scannedAt = 0
 let scanning: Promise<void> | null = null
 let toldLooking = false
+/** Blurs worked out this look for copies made before they had one: the windows hear of them at its end. */
+let filled = false
 
 /**
  * New copies wait for the start to be over (`startCopies`, a moment after the main window shows, index.ts): decoding a
@@ -145,6 +152,32 @@ function blocky(image: Electron.NativeImage, path: string): boolean {
   return runs > 12 && short / runs < 0.1 && soft / runs < 0.5
 }
 
+/** How many colours across a picture's blur (`Scene.blur`): enough to keep a sky above a field, few enough to send with every list. */
+const BLUR_W = 12
+
+/** The picture as a tiny grid of colours, each the average of its patch (`Scene.blur`). */
+function blurOf(image: Electron.NativeImage): string | undefined {
+  const { width, height } = image.getSize()
+  if (!width || !height) return undefined
+  const h = Math.max(3, Math.min(12, Math.round((BLUR_W * height) / width)))
+  // Shrunk four times over first, then each 4 by 4 patch averaged: a straight shrink to 12 picks pixels, not patches.
+  const at = 4
+  const bytes = image.resize({ width: BLUR_W * at, height: h * at, quality: 'good' }).toBitmap() // BGRA
+  const out = Buffer.alloc(BLUR_W * h * 3)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < BLUR_W; x++) {
+      let r = 0, g = 0, b = 0
+      for (let dy = 0; dy < at; dy++)
+        for (let dx = 0; dx < at; dx++) {
+          const i = ((y * at + dy) * BLUR_W * at + x * at + dx) * 4
+          b += bytes[i]; g += bytes[i + 1]; r += bytes[i + 2]
+        }
+      const o = (y * BLUR_W + x) * 3
+      out[o] = Math.round(r / (at * at)); out[o + 1] = Math.round(g / (at * at)); out[o + 2] = Math.round(b / (at * at))
+    }
+  return `${BLUR_W}x${h}:${out.toString('base64')}`
+}
+
 /** Whether any of it is see-through, from a small copy. */
 function seeThrough(image: Electron.NativeImage): boolean {
   const bytes = image.resize({ width: 64, quality: 'good' }).toBitmap() // BGRA
@@ -188,7 +221,18 @@ async function prepare(path: string, folder: string): Promise<Entry | null> {
   // Kept only while both its copies are still on disk; a lost one is made again.
   const onDisk = (url = ''): Promise<boolean> => stat(join(sceneryDir(), url.split('/').pop() ?? '')).then(() => true, () => false)
   // Where it is now, for a book copied or moved: the same copies, nothing made again.
-  if (kept && (await onDisk(kept.url)) && (await onDisk(kept.small))) return Object.assign(kept, { path, from: folder })
+  if (kept && (await onDisk(kept.url)) && (await onDisk(kept.small))) {
+    // A copy made before pictures carried their blur gets one now, from its small copy, once the start is over.
+    if (!kept.blur) {
+      await started
+      kept.blur = blurOf(nativeImage.createFromPath(join(sceneryDir(), kept.small!.split('/').pop()!)))
+      if (kept.blur) {
+        filled = true
+        await breathe()
+      }
+    }
+    return Object.assign(kept, { path, from: folder })
+  }
   await started
   const image = await decode(path)
   if (image.isEmpty()) return null
@@ -207,7 +251,7 @@ async function prepare(path: string, folder: string): Promise<Entry | null> {
   const ext = pixel || clear ? 'png' : 'jpg'
   await writeFile(join(sceneryDir(), `${key}.${ext}`), ext === 'png' ? copy.toPNG() : copy.toJPEG(80))
   const size = copy.getSize()
-  return { id: key, key, path, from: folder, url: `haligtree://scenery/${key}.${ext}`, small, width: size.width, height: size.height, pixel, ...read(copy) }
+  return { id: key, key, path, from: folder, url: `haligtree://scenery/${key}.${ext}`, small, width: size.width, height: size.height, pixel, blur: blurOf(shrunk), ...read(copy) }
 }
 
 /**
@@ -250,7 +294,8 @@ async function copyAll(folders: string[], whole: boolean, signal: AbortSignal): 
     // Stopped: what is known so far is kept as it is; nothing is cleared, since the rest were never looked at.
     if (signal.aborted) {
       await save(known)
-      if (fresh) changed()
+      if (fresh || filled) changed()
+      filled = false
       return
     }
     try {
@@ -281,7 +326,8 @@ async function copyAll(folders: string[], whole: boolean, signal: AbortSignal): 
   const keep = new Set([...next.values()].flatMap((one) => [one.url, one.small ?? ''].map((url) => url.split('/').pop())))
   for (const name of await readdir(sceneryDir()).catch(() => [] as string[]))
     if (name !== 'index.json' && !keep.has(name)) await rm(join(sceneryDir(), name), { force: true })
-  if (fresh || gone) changed()
+  if (fresh || gone || filled) changed()
+  filled = false
 }
 
 const save = (entries: Map<string, Entry>): Promise<void> => writeFile(indexFile(), JSON.stringify([...entries.values()]))
@@ -341,7 +387,7 @@ async function list(folders: string[], use = 'scenery'): Promise<{ scenes: Scene
   // Only what the windows need: where a picture lives on disk stays here.
   // `root`: which of the chosen folders it came from, so Settings can show each folder's own pictures.
   const rootOf = (one: Entry): string | undefined => folders.find((folder) => madeFrom(one, folder))
-  const scenes: Scene[] = [...known.values()].filter((one) => rootOf(one)).map((one) => ({ id: one.id, url: one.url, mood: one.mood, width: one.width, height: one.height, pixel: one.pixel, color: one.color, light: one.light, name: basename(one.path, extname(one.path)), folder: basename(dirname(one.path)), root: rootOf(one), small: one.small }))
+  const scenes: Scene[] = [...known.values()].filter((one) => rootOf(one)).map((one) => ({ id: one.id, url: one.url, mood: one.mood, width: one.width, height: one.height, pixel: one.pixel, color: one.color, light: one.light, name: basename(one.path, extname(one.path)), folder: basename(dirname(one.path)), root: rootOf(one), small: one.small, blur: one.blur }))
   if (scanning && !scenes.length) toldLooking = true
   return { scenes, scanning: !!scanning }
 }

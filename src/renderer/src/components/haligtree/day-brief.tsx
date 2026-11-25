@@ -10,7 +10,7 @@ import { unloaded, useLive, haligtree, type Finished, type Item, type Settings, 
 import { Rolling, Tip, quietly, toast } from './ui'
 import { Rule } from './marks'
 import { stickOnDesktop } from './sticky-note'
-import { AnotherPicture, CoverDrag, CoverMenu, PictureCredit, Scenery, sceneCredit, useDayScene } from './scenery'
+import { AnotherPicture, CoverDrag, CoverMenu, PictureCredit, Scenery, SceneWash, sceneCredit, useDayScene } from './scenery'
 import { GrainFill, useCover, useCoversRead } from './grain'
 import { openPass } from './pass'
 import { KindBack, backLine, returning, type Returning } from './kind-back'
@@ -283,10 +283,12 @@ export function DayBrief({ day, onOpen, onListed, between }: {
         {/* One height with a picture or without: the day's picture can come a beat after
             the page, and the page under it never moves when it does. */}
         <div className="relative isolate h-[clamp(6rem,20vh,12rem)] overflow-hidden rounded-2xl">
-          {(scene || grain) && (
+          {(scene || grain || looking) && (
             <>
+              {/* Still looking through the folders: the last painting's colours, or a paper wash, never a bare box. */}
               {scene
                 ? <Scenery place="today" seed={`day:${day}`} mood={['day', 'dusk', 'night', 'interior']} className="absolute inset-0 -z-10" rounded="rounded-2xl" soft />
+                : looking ? <SceneWash className="absolute inset-0 -z-10" rounded="rounded-2xl" />
                 : grain && <GrainFill cover={grain} large shade="none" className="-z-10" />}
               {/* A soft dark pool behind the words, never a band: the
                   painting still reads at the edges, the title on any of it.
