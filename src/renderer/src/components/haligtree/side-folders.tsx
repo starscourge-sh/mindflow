@@ -432,12 +432,14 @@ function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen
                 // A long name ("Words worth knowing" at the sidebar's narrowest) goes on to a second line rather than
                 // being cut; the count stays on its first line, on the same baseline as every other row's.
                 data-drop-hot={over ? '' : undefined}
-                className={`flex w-full min-w-0 items-baseline gap-2 rounded-md py-1 pr-2 ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${DROP_LIT} data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:text-foreground data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)] data-[folder-no]:cursor-not-allowed data-[folder-no]:opacity-50`}
+                // Pointed at, the name ends short of the "+" that shows at the right, never under it.
+                className={`flex w-full min-w-0 items-baseline gap-2 rounded-md py-1 pr-2 ${onNewPage ? 'group-hover/folder:pr-[1.875rem] [:root[data-dragging]_&]:!pr-2' : ''} ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${DROP_LIT} data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:text-foreground data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)] data-[folder-no]:cursor-not-allowed data-[folder-no]:opacity-50`}
               >
                 {/* Room for the icon, which is its own button over this one. */}
                 <span className="size-4 shrink-0" />
                 <Weighted on={here} className={`flex-1 text-left truncate ${n === 0 && !here ? 'text-muted-foreground' : ''}`}>{group.name}</Weighted>
-                {n !== null && <Count n={n} className={`text-xs text-muted-foreground ${onNewPage ? 'transition-opacity duration-80 group-hover/folder:opacity-0' : ''}`} />}
+                {/* No "0": an empty one shows nothing there, as a folder's row in Writing's tree (its dashed icon says empty). */}
+                {!!n && <Count n={n} className={`text-xs text-muted-foreground ${onNewPage ? 'transition-opacity duration-80 group-hover/folder:opacity-0' : ''}`} />}
               </button>
             </RowMenu>
           )}
@@ -455,7 +457,7 @@ function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen
           {onNewPage && !naming && (
             <Tip label="Add a page inside">
               <button type="button" data-folder-new-page={group.id} aria-label={`Add a page inside ${group.name}`} onClick={() => onNewPage(group.id)}
-                className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,background-color] duration-80 group-hover/folder:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 [:root[data-dragging]_&]:!opacity-0">
+                className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,background-color] duration-80 group-hover/folder:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:!outline-none focus-visible:bg-accent focus-visible:text-foreground [:root[data-dragging]_&]:!opacity-0">
                 <Plus className="size-3.5" />
               </button>
             </Tip>

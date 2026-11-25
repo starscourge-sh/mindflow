@@ -343,6 +343,14 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
     void store.set(folder.id, { icon }).then(() => toast(`Changed ${folder.name}’s icon`, () => void store.set(folder.id, { icon: was })))
   }
   const menu = (): RowItem[] => { if (kind) return kind.menu(() => setPicking(true)); const all_ = folderMenu(folder, all, onOpen, onRename); const at = all_.findIndex((one) => !!one && typeof one === 'object' && 'label' in one && one.label === 'Rename…'); return [...all_.slice(0, at + 1), { label: 'Change icon…', run: () => setPicking(true) }, ...all_.slice(at + 1)] }
+  const adds = kind ? !!kind.add : true
+  // The room the buttons at the right take while they show (each 20px, 2px apart, off the row's edge, and 4px clear):
+  // the name ends short of them then, never under them ("Words worth know…" under its chevron, "…" and "+", 25 Nov).
+  const tools = (onFold && !page ? 1 : 0) + 1 + (adds ? 1 : 0)
+  const toolsRoom = `${tools * 20 + (tools - 1) * 2 + (page ? 8 : 6) + 4}px`
+  const roomy = 'group-hover/fold:pr-(--tools) group-focus-within/fold:pr-(--tools) [:root[data-dragging]_&]:!pr-2'
+  // A button at the row's right wears the app's hover fill when reached by keys too, never a ring drawn round it.
+  const tool = 'mf-hit relative flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:!outline-none focus-visible:bg-accent focus-visible:text-foreground'
   // Writing's own row in the sidebar, copied (home.tsx): the icon gives way to its fold on pointing, and its "…" and
   // "+" take the count's place at the right; while anything is carried, the icon and count stay.
   return (
@@ -350,15 +358,15 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
       <PopoverAnchor asChild>
         <div>
     <RowMenu items={many ?? menu}>
-      <div className="group/fold relative flex flex-col"
+      <div className="group/fold relative flex flex-col" style={{ '--tools': toolsRoom } as React.CSSProperties}
         onPointerEnter={() => kind?.spring && document.documentElement.dataset.dragging !== undefined && (spring.current = setTimeout(kind.spring, SPRING_MS))}
         onPointerLeave={() => clearTimeout(spring.current)}>
         <button type="button" data-side-row={page ? undefined : ''} data-side-folder={page || kind ? undefined : folder.id} data-folder-open={page && !kind ? folder.id : undefined} data-keep-drop={kind ? undefined : folder.id} {...kind?.marks} data-folder-name={folder.name} title={folder.name} aria-label={folder.name} aria-current={here ? 'page' : undefined}
           data-folder-picked={picked ? '' : undefined} aria-selected={onPick ? picked : undefined}
           onClick={(event) => onPick?.(event) || (chime('page'), onOpen())}
           className={page
-            ? cn(ROW_SHAPE, ROW_PAD, 'cursor-pointer hover:bg-accent/60 data-[folder-picked]:bg-accent data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]')
-            : `flex w-full min-w-0 items-baseline gap-2 rounded-md pr-2 pl-2 py-1 ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:text-foreground data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]`}>
+            ? cn(ROW_SHAPE, ROW_PAD, roomy, 'cursor-pointer hover:bg-accent/60 data-[folder-picked]:bg-accent data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]')
+            : `flex w-full min-w-0 items-baseline gap-2 rounded-md pr-2 pl-2 py-1 ${roomy} ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:text-foreground data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]`}>
           {page ? (
             // On a folder's page, Writing's folder row from before Folders (kept-groups.tsx `GroupTile`): the drawn folder
             // with its icon in a page thumbnail's box, the name on the titles' line, what it holds in words on the right.
@@ -368,7 +376,9 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
               <GroupTile group={folder} empty={!n} />
               <span data-folder-row-name="" data-title="" className="min-w-0 flex-1 truncate text-control font-medium text-foreground">{folder.name}</span>
               {/* Pointed at, the count gives its place to the row's "…" and "+". */}
-              {!!n && <span data-folder-held="" className="shrink-0 text-meta text-muted-foreground tabular-nums transition-opacity duration-80 group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100">{kind ? kind.held : heldSaid(all, folder.id)}</span>}
+              {/* Every row on a page says what it holds, an empty one "Empty": a blank in the column read as a count gone
+                  missing ("Trips to write up", 25 Nov). The sidebar's numbers stay blank for none, as Finder's do. */}
+              {(n || !all.some((sub) => sub.parent === folder.id)) && <span data-folder-held="" className="shrink-0 text-meta text-muted-foreground tabular-nums transition-opacity duration-80 group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100">{!n ? 'Empty' : kind ? kind.held : heldSaid(all, folder.id)}</span>}
             </>
           ) : (
             <>
@@ -384,24 +394,26 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
         {/* On a page, Finder's disclosure: always there on a folder that holds something, opening what it holds in place
             under it on the tree's lines. A press on the row itself still opens the folder's page. */}
         {onFold && page && <button type="button" data-folder-page-fold={folder.id} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
-          className="absolute top-1/2 -left-5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-80 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45">
+          // In the row's own margin left of the drawing (the list's 12px edge and the row's 8px in), never past the
+          // column's edge, where it was cut to a tick ("✓ Renaissance", 25 Nov).
+          className="absolute top-1/2 -left-3 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-80 hover:bg-accent hover:text-foreground focus-visible:!outline-none focus-visible:bg-accent focus-visible:text-foreground">
           <ChevronRight className={cn('size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none', open && 'rotate-90')} />
         </button>}
         <span className={`absolute ${page ? 'top-1/2 right-2 -translate-y-1/2' : 'top-[0.1875rem] right-1.5'} flex items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root[data-dragging]_&]:!opacity-0`}>
           {onFold && !page && <button type="button" data-folder-fold={folder.id} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
-            className="mf-hit relative flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+            className={tool}>
             <ChevronRight className={`size-3.5 transition-transform duration-80 ${open ? 'rotate-90' : ''}`} />
           </button>}
           <Tip label="More">
             <button type="button" data-folder-more={folder.id} aria-label={`${folder.name} menu`} onClick={openFromGrip}
-              className="mf-hit relative flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+              className={tool}>
               <MoreHorizontal className="size-3.5" />
             </button>
           </Tip>
-          {(kind ? kind.add : { label: 'Add a page inside', run: onAdd }) && (
+          {adds && (
             <Tip label={kind?.add?.label ?? 'Add a page inside'}>
               <button type="button" data-folder-add={folder.id} aria-label={`${kind?.add?.label ?? 'Add a page inside'} ${folder.name}`} onClick={kind?.add?.run ?? onAdd}
-                className="mf-hit relative flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+                className={tool}>
                 <Plus className="size-3.5" />
               </button>
             </Tip>

@@ -35,8 +35,27 @@ try {
   await wait(1500)
   const folders = await rows()
   check('Writing\'s top level draws each top folder as a folder with its icon', folders.length >= 4 && folders.every((one) => one.picture), JSON.stringify(folders))
-  const counted = folders.filter((one) => one.held)
+  const counted = folders.filter((one) => one.held && one.held !== 'Empty')
   check('what each holds is said in words, by kind (no tasks: they stay in Tasks)', counted.length > 0 && counted.every((one) => /^\d[\d,]* (pages?|notes?|gems?)(, \d[\d,]* (pages?|notes?|gems?))*$/.test(one.held)), JSON.stringify(counted.map((one) => one.held)))
+  // An empty folder says so, so the column of counts never has a gap that reads as one gone missing ("Trips to write up", 25 Nov).
+  const empty = all.find((one) => !one.parent && !all.some((kid) => kid.parent === one.id) && !folders.find((row) => row.id === one.id)?.held?.match(/\d/))
+  if (empty) check(`an empty folder (${empty.name}) says "Empty"`, folders.find((row) => row.id === empty.id)?.held === 'Empty', JSON.stringify(folders.find((row) => row.id === empty.id)))
+
+  // Pointed at, a sidebar folder's buttons (fold, "…", "+") never sit over its name: the name ends before them
+  // ("Words worth know…" under all three, 25 Nov).
+  const side = all.find((one) => one.name.length >= 16 && !one.parent) ?? all.find((one) => !one.parent)
+  const sideRow = h.locator(`[data-side-folder="${side.id}"]`).first()
+  await sideRow.scrollIntoViewIfNeeded()
+  await sideRow.hover()
+  await wait(300)
+  const over = await sideRow.evaluate((row) => {
+    const name = row.querySelector('[data-title]').getBoundingClientRect()
+    const tools = [...row.parentElement.querySelectorAll('[data-folder-fold], [data-folder-more], [data-folder-add]')].map((one) => one.getBoundingClientRect()).filter((box) => box.width)
+    return { nameRight: Math.round(name.right), toolsLeft: Math.round(Math.min(...tools.map((box) => box.left))), tools: tools.length }
+  })
+  check(`pointed at, ${side.name}'s name ends before its ${over.tools} buttons`, over.tools >= 2 && over.nameRight <= over.toolsLeft, JSON.stringify(over))
+  await shot('side-hover')
+  await h.mouse.move(700, 400)
   const order = await h.evaluate(() => {
     const first = document.querySelector('[data-folder-rows]')
     const loose = document.querySelector('[data-page="articles"] button[data-row]')
@@ -55,6 +74,21 @@ try {
     const subs = await h.evaluate(() => [...document.querySelectorAll('[data-folder-rows] [data-folder-open]')].map((one) => !!one.querySelector('[data-group-tile] [data-folder-mark]')))
     check(`${parent.name}'s page draws its folders as folders`, subs.length > 0 && subs.every(Boolean), JSON.stringify(subs))
     await shot('folder-subfolders')
+    // Beside an open page the list is narrow: the path's icon shows whole, every head action stays inside the list,
+    // and the fold beside a folder stays inside its column ("Writing › ]", "New f…", a chevron cut to a tick, 25 Nov).
+    await h.locator('button[data-row]').first().click()
+    await wait(1500)
+    const fit = await h.evaluate(() => {
+      const path = document.querySelector('[data-folder-path]')
+      const pane = path?.closest('[data-pane]') ?? path?.parentElement
+      const edge = pane.getBoundingClientRect()
+      const icon = path.querySelector('[data-folder-title] > :first-child')?.getBoundingClientRect()
+      const outside = [...path.querySelectorAll('button, label')].filter((one) => { const box = one.getBoundingClientRect(); return box.width && (box.right > edge.right + 0.5 || box.left < edge.left - 0.5) }).map((one) => one.textContent)
+      const folds = [...document.querySelectorAll('[data-folder-page-fold]')].map((one) => one.getBoundingClientRect()).filter((box) => box.left < edge.left - 0.5).length
+      return { icon: icon && Math.round(icon.width), outside, folds }
+    })
+    check('narrow: the path\'s folder icon is whole, every action inside the list, every fold inside its column', (fit.icon ?? 99) >= 12 && !fit.outside.length && !fit.folds, JSON.stringify(fit))
+    await shot('folder-narrow')
   } else console.log('(no folder holds folders in this book: the subfolders check is skipped)')
 } catch (error) {
   check('the run finished', false, String(error?.stack ?? error))

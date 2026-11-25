@@ -727,10 +727,12 @@ const isPicture = (icon: string | null): icon is string => !!icon && icon.starts
 export function GroupIcon({ icon, color, className = 'size-4' }: { icon: string | null; color: string | null; className?: string }): React.JSX.Element {
   const kind = icon?.startsWith('kind:') ? CAPTURE_TYPES.find((one) => one.id === icon.slice(5)) : undefined
   const tint = tintOf(color)
-  if (kind) return <kind.icon className={className} style={{ color: tint ?? kind.tint }} />
+  // Never squeezed: in a row short of room (a folder's path on a narrow page) a shrinking emoji was cut to a sliver
+  // ("Writing › ]", 25 Nov); the words beside it give way instead.
+  if (kind) return <kind.icon className={cn(className, 'shrink-0')} style={{ color: tint ?? kind.tint }} />
   if (isPicture(icon)) return <img data-folder-picture src={small(icon)} alt="" draggable={false} className={cn(className, 'shrink-0 rounded-[3px] object-contain')} />
-  if (icon) return <span className="text-[0.95rem] leading-none">{icon}</span>
-  return <Layers className={cn(className, !tint && 'text-muted-foreground')} style={{ color: tint }} />
+  if (icon) return <span className="shrink-0 text-[0.95rem] leading-none">{icon}</span>
+  return <Layers className={cn(className, 'shrink-0', !tint && 'text-muted-foreground')} style={{ color: tint }} />
 }
 
 /** Set a group's look: it shows in place, and ⌘Z takes it back. */
@@ -923,7 +925,8 @@ function GroupBlock({ group, entries, parts, start, cursor, estimate, row, carri
                       <PopoverAnchor asChild><GroupTile group={group} empty={count === 0} /></PopoverAnchor>
                       <span data-folder-row-name="" className="min-w-0 flex-1 truncate text-control font-medium text-foreground"><AppNamed id={group.id} text={name} /></span>
                       {/* How many it holds, on the right as Finder says it, in this list's own word. */}
-                      <span className="shrink-0 text-meta text-muted-foreground tabular-nums"><Count n={count} /> {count === 1 ? noun : `${noun}s`}</span>
+                      {/* Holding nothing, "Empty", as a folder's row says it (side-folder-section.tsx), never "0 pages". */}
+                      <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{count ? <><Count n={count} /> {count === 1 ? noun : `${noun}s`}</> : 'Empty'}</span>
                     </button>
                   ) : (
                     <button

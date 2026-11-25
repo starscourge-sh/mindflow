@@ -281,7 +281,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   tier: 'nugget' | 'article'
   /** A folder of Folders: this same list, its rows, groups, keys and the note beside it, holding only what the folder
    *  keeps (folder-view.tsx). A folder's page is Writing's (or Gems', or Questions') list, never a list of its own. */
-  inFolder?: { id: string; name: string }
+  inFolder?: { id: string; name: string; /** The folders shown over its list, said with the count ("2 pages, 1 folder"). */ folders?: number }
   /** At the line's left, before the count: a folder's kinds. */
   lead?: React.ReactNode
   /** Over the list: a folder's fact line and the folders inside it. */
@@ -806,7 +806,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         count={chosen.length || groups.reduce((sum, [, list]) => sum + list.length, 0)}
         search={spread && !chosen.length && <ListSearch value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${inFolder?.name ?? (tier === 'nugget' ? 'Gems' : 'Writing')}`} />}
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
-        unit={chosen.length ? ['selected', 'selected'] : tier === 'nugget' ? ['gem', 'gems'] : questionsOnly ? (onAsk && ask === 'words' ? ['word', 'words'] : ['question', 'questions']) : ['page', 'pages']}
+        // In a folder holding folders, they are said too: "2 pages" over a list led by a folder of 3 read as a miscount (25 Nov).
+        unit={chosen.length ? ['selected', 'selected'] : (tier === 'nugget' ? ['gem', 'gems'] : questionsOnly ? (onAsk && ask === 'words' ? ['word', 'words'] : ['question', 'questions']) : ['page', 'pages']).map((word) => (inFolder?.folders ? `${word}, ${plural(inFolder.folders, 'folder')}` : word)) as [string, string]}
         actions={
           chosen.length ? (
             <span className="flex items-center gap-2 text-muted-foreground">

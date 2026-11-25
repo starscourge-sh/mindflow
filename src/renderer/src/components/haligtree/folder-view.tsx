@@ -94,7 +94,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
     <div data-folder-head="" className="group/head">
       {/* Over its name, its cover, as a Notion page's. */}
       {folder?.cover && <FolderFront key={`${folder.id}:cover`} folder={folder} part="cover" />}
-      <FolderPath trail={top ? null : path.slice(0, -1)} onPlace={onPlace} here={<>{folder && <GroupIcon icon={folder.icon} color={folder.color} className="size-3.5" />}{name}</>}>
+      <FolderPath trail={top ? null : path.slice(0, -1)} onPlace={onPlace} here={<>{folder && <GroupIcon icon={folder.icon} color={folder.color} className="size-3.5" />}<span className="min-w-0 truncate">{name}</span></>}>
         {/* Lines in its notes that could be gems: offered once, here on the head's own line, so it moves nothing in. */}
         {folder && <FolderGemsOffer key={`${folder.id}:offer`} folder={folder} onSee={() => setGemsOpen(true)} />}
         {folder && !folder.cover && (
@@ -149,7 +149,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
       )}
     </div>
   )
-  const box = { id, name }
+  const box = { id, name, folders: inside.length }
   // Keyed by folder and kind: each its own list, its cursor and its open note, as switching Writing to Gems is.
   if (on === 'recent') return <RecentList key="recent" lead={kinds} said={said} onOpen={onOpen} />
   if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={(one) => ofCaptures[one.id] === id && one.status !== 'discarded'} focus={note} lead={kinds} said={said} onOpen={onOpen} />
@@ -232,15 +232,17 @@ function RecentList({ lead, said, onOpen }: { lead?: React.ReactNode; said: Reac
 function FolderPath({ trail, here, onPlace, children }: { /** The folders above this one; null on Writing's top level itself. */ trail: Folder[] | null; here: React.ReactNode; onPlace: (id: string | null) => void; children?: React.ReactNode }): React.JSX.Element {
   const step = 'cursor-pointer rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground data-[drop-hot]:bg-accent data-[drop-hot]:text-foreground data-[queue-hot]:bg-accent data-[queue-hot]:text-foreground'
   return (
-    <nav aria-label={trail ? 'Where this folder is' : 'Writing'} data-folder-path="" className="-ml-1.5 flex h-7 min-w-0 items-center gap-1 text-control text-muted-foreground">
+    // Short of room (a narrow list beside an open page), its actions go to a line of their own under the path, at the
+    // right, rather than off the column's edge ("New f…", 25 Nov); the path keeps its line.
+    <nav aria-label={trail ? 'Where this folder is' : 'Writing'} data-folder-path="" className="-ml-1.5 flex min-h-7 min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-control text-muted-foreground">
       {trail && <button type="button" data-path-top="" data-row-drop={TOP_DROP} data-keep-drop="none" onClick={() => (chime('page'), onPlace(null))} className={step}>Writing</button>}
       {trail?.map((one) => (
         <span key={one.id} className="flex min-w-0 items-center gap-1"><ChevronRight className="size-3 shrink-0" /><button type="button" data-row-drop={folderDrop(one.id)} data-keep-drop={one.id} data-folder-name={one.name} onClick={() => (chime('page'), onPlace(one.id))} className={cn(step, 'truncate')}>{one.name}</button></span>
       ))}
       {trail && <ChevronRight className="size-3 shrink-0" />}
       {/* On Writing's top level its word sits where the way back to it sits on a folder's (the same 6px in). */}
-      <h1 {...(trail ? { 'data-folder-title': '' } : { 'data-folders-title': '' })} className={cn('flex min-w-0 items-center gap-1.5 truncate text-control font-medium text-foreground', trail ? 'px-1' : 'px-1.5')}>{here}</h1>
-      <span data-folder-actions="" className="ml-auto flex shrink-0 items-center gap-1">{children}</span>
+      <h1 {...(trail ? { 'data-folder-title': '' } : { 'data-folders-title': '' })} className={cn('flex h-7 min-w-0 items-center gap-1.5 text-control font-medium text-foreground', trail ? 'px-1' : 'px-1.5')}>{here}</h1>
+      <span data-folder-actions="" className="ml-auto flex min-h-7 min-w-0 flex-wrap items-center justify-end gap-1">{children}</span>
     </nav>
   )
 }
