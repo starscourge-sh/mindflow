@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Branches } from './branches'
 import { FolderRow, useFolderMoves, type TreeKind } from './side-folder-section'
+import type { Places } from './carry'
 import { num } from '../../../../main/dates'
 import { copyLinkItem, type RowItem } from './row-menu'
-import { sayNow, toast, typing } from './ui'
+import { refuse, sayNow, toast, typing } from './ui'
 import { SortableList, SortableRow } from './sortable'
 import { cn } from '@/lib/cn'
 import { chime } from '@/lib/sound'
@@ -20,6 +21,12 @@ import { PROJECT_DEPTH, TOO_DEEP, asFolders, askProjectFor, newProjectHere, open
  * folded one springs open under it.
  */
 
+/** Tasks' own row in the sidebar (home.tsx): a project carried onto it goes to the top, out of the one holding it. */
+export const PROJECTS_TOP = 'projects-top'
+
+/** A tree's row and where it stands in it: how deep, whether it is the last of what holds it. */
+type Line = { one: Project; depth: number; last: boolean }
+
 export function ProjectsTree({ here, onOpen, page = false, archived = false, under }: { here?: string; onOpen: (id: string) => void
   /** On a project's page: the projects inside it. */
   under?: string
@@ -27,8 +34,16 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   page?: boolean
   /** The archived ones only (the "Projects" tab's fold of them). */
   archived?: boolean }): React.JSX.Element | null {
-  const all = useProjects()
+  const saved = useProjects()
+  // A move let go, drawn where it lands from the frame it is let go in, until the saved order is read back: the row
+  // never stands a frame at its old depth (sortable.tsx holds the order, not the level).
+  const [pending, setPending] = useState<Project[] | null>(null)
+  useEffect(() => setPending(null), [saved])
+  const all = pending ?? saved
   const [naming, setNaming] = useState<string | null>(null)
+  // Projects picked together (⌘-click, ⇧-click, ⌘A), as Writing's folders are: right-clicked, one menu for them all.
+  const [picked, setPicked] = useState<string[]>([])
+  const last = useRef<string | null>(null)
   useEffect(() => {
     if (archived) return
     // A new project, named where it appears: on the page when a page shows projects, else in the sidebar.
@@ -49,32 +64,134 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
     return () => window.removeEventListener('keydown', key)
   }, [])
   const shown = all.filter((one) => !!one.archived === archived)
+  const byId = new Map(shown.map((one) => [one.id, one]))
   const moves = useFolderMoves({ all: shown, api: projects, word: 'project', top: 'the top of Projects' })
   const path = here ? projectPath(shown, here).map((one) => one.id) : []
   const starredAbove = (one: Project): boolean => projectPath(shown, one.parent).some((up) => up.starred)
   // The sidebar: starred ones, and the way down to the one you are in. The page: every top-level one.
-  const tops = under ? shown.filter((one) => one.parent === under) : page ? shown.filter((one) => !one.parent || !shown.some((up) => up.id === one.parent))
+  const tops = under ? shown.filter((one) => one.parent === under) : page ? shown.filter((one) => !one.parent || !byId.has(one.parent))
     : shown.filter((one) => (one.starred && !starredAbove(one)) || (one.id === path[0] && !one.starred))
   const inside = (id: string): Project[] => shown.filter((one) => one.parent === id)
+  const holdsProjects = (id: string): boolean => shown.some((one) => one.parent === id)
+  const named = (id: string | null): string => `“${(id && byId.get(id)?.name) || 'the project'}”`
   // One level only (PROJECT_DEPTH): refused while carried, before it is let go, as main refuses it too.
-  const tooDeep = (carried: string, target: string): boolean => projectPath(shown, target).length + (shown.some((one) => one.parent === carried) ? 2 : 1) > PROJECT_DEPTH
+  const tooDeep = (carried: string, target: string | null): boolean => !!target && projectPath(shown, target).length + (holdsProjects(carried) ? 2 : 1) > PROJECT_DEPTH
+  const refusedIn = (carried: string): string => (holdsProjects(carried) ? `${byId.get(carried)?.name ?? 'It'} holds projects of its own, so it can’t go inside another` : TOO_DEEP)
   const fold = (one: Project): void => (chime(one.folded ? 'slide' : 'fold'), void projects.set(one.id, { folded: !one.folded }))
+  // ⌥ on a fold, as Finder's: every project folds or opens with it.
+  const foldAll = (one: Project): void => {
+    const opening = !!one.folded
+    chime(opening ? 'slide' : 'fold')
+    void Promise.all(shown.filter((p) => holdsProjects(p.id) && !!p.folded === opening).map((p) => projects.set(p.id, { folded: !opening })))
+  }
+  // The whole tree as one list, every level in it (each project, then what it holds while open, or the way down to the
+  // one you are in), carried by the app's one drag: a project goes beside any row of any level, or inside one.
+  const lines: Line[] = []
+  const walk = (list: Project[], depth: number): void => list.forEach((one, at) => {
+    lines.push({ one, depth, last: at === list.length - 1 })
+    const kids = inside(one.id)
+    walk(kids.length && !one.folded ? kids : kids.filter((kid) => path.includes(kid.id)), depth + 1)
+  })
+  walk(tops, 0)
+  const keys = lines.map((line) => line.one.id)
+  // Let go by a row's edge: where it lands. After a project whose own hang open under it, it goes in, first of them
+  // (the line is drawn there, between the project and its first); else beside the row, in what holds that one.
+  const landing = (id: string, target: string, after: boolean): { target: string; after: boolean; parent: string | null } => {
+    const next = keys[keys.indexOf(target) + 1]
+    if (after && next && next !== id && byId.get(next)?.parent === target) return { target: next, after: false, parent: target }
+    return { target, after, parent: byId.get(target)?.parent ?? null }
+  }
+  // The line where it lands sits in at that level, as its row will.
+  const step = page ? 24 : 20
+  const moveSays = (id: string, target: string, after: boolean): { says: string; indent?: number } | { refused: string } => {
+    const me = byId.get(id)
+    const to = landing(id, target, after).parent
+    const indent = to ? projectPath(shown, to).length * step : 0
+    if (!me || (me.parent ?? null) === to) return { says: 'Move here', indent }
+    if (to && (to === id || projectPath(shown, to).some((up) => up.id === id))) return { refused: 'A project can’t go inside itself or a project inside it' }
+    if (tooDeep(id, to)) return { refused: refusedIn(id) }
+    return { says: to ? `Move into ${named(to)}` : `Move out of ${named(me.parent)}`, indent }
+  }
+  const place = (id: string, target: string, after: boolean): void => {
+    const me = byId.get(id)
+    if (!me) return
+    const to = landing(id, target, after)
+    const from = me.parent ?? null
+    // Drawn where it lands at once: the same order main writes (main/projects.ts `projects:place`).
+    const order = saved.filter((one) => one.id !== id)
+    order.splice(order.findIndex((one) => one.id === to.target) + (to.after ? 1 : 0), 0, { ...me, parent: to.parent })
+    setPending(order)
+    void projects.place(id, to.target, to.after).then((was) => {
+      if (!was || typeof was === 'string') return (setPending(null), refuse(typeof was === 'string' ? was : 'A project can’t go inside itself or a project inside it'))
+      chime('gather')
+      const said = to.parent === from ? `Moved ${named(id)} ${to.after ? 'after' : 'before'} ${named(to.target)}` : to.parent ? `Moved ${named(id)} into ${named(to.parent)}` : `Moved ${named(id)} out of ${named(from)}`
+      toast(said, () => void projects.arrange(id, was).then(() => chime('undo')))
+    })
+  }
+  // Onto Tasks' own row: to the top, out of the one holding it.
+  const places: Places = {
+    drop: (id, spot) => {
+      const from = byId.get(id)?.parent
+      if (spot !== PROJECTS_TOP || !from) return
+      void projects.nest(id, null).then((done) => done === true ? (chime('gather'), toast(`Moved ${named(id)} out of ${named(from)}`, () => void projects.nest(id, from).then(() => chime('undo')))) : refuse(done))
+    },
+    said: (spot, id) => (spot === PROJECTS_TOP && byId.get(id)?.parent ? `Move out of ${named(byId.get(id)!.parent)}` : null)
+  }
+  // Picked with others: a press with ⌘ or ⇧ picks rather than opens.
+  const pick = (id: string, event: React.MouseEvent): boolean => {
+    if (!event.metaKey && !event.shiftKey) return (picked.length > 0 && setPicked([]), false)
+    chime('tick')
+    if (event.shiftKey && last.current) {
+      const [a, b] = [keys.indexOf(last.current), keys.indexOf(id)].sort((x, y) => x - y)
+      setPicked([...new Set([...picked, ...keys.slice(Math.max(0, a), b + 1)])])
+    } else setPicked(picked.includes(id) ? picked.filter((one) => one !== id) : [...picked, id])
+    last.current = id
+    return true
+  }
+  // Several at once, said once with one Undo for them all, as the one project's menu says it for one.
+  const setAll = (ids: string[], patch: Parameters<typeof projects.set>[1], said: string, cue: Parameters<typeof chime>[0]): void => {
+    const was = ids.map((id) => byId.get(id)).filter((one): one is Project => !!one)
+    setPicked([])
+    chime(cue)
+    sayNow(Promise.all(ids.map((id) => projects.set(id, patch))), said, () => void Promise.all(was.map((one) => projects.set(one.id, {
+      color: one.color ?? null, starred: !!one.starred, archived: !!one.archived
+    }))).then(() => chime('undo')))
+  }
+  const many = (id: string): (() => RowItem[]) | undefined => (picked.length > 1 && picked.includes(id) ? () => {
+    const ids = picked
+    const n = num(ids.length)
+    return [
+      { swatches: GROUP_COLORS.map((color) => ({ color: tintOf(color)!, label: color[0].toUpperCase() + color.slice(1), on: ids.every((one) => byId.get(one)?.color === color),
+        run: () => setAll(ids, { color }, `Coloured ${n} projects ${color}`, 'tap') })) },
+      'separator',
+      { label: `Show ${n} projects in the sidebar`, run: () => setAll(ids, { starred: true }, `Starred ${n} projects`, 'on') },
+      { label: archived ? `Bring back ${n} projects` : `Archive ${n} projects`, hint: archived ? undefined : 'Kept with their tasks, out of sight',
+        run: () => setAll(ids, { archived: !archived }, archived ? `Brought back ${n} projects` : `Archived ${n} projects: kept, out of sight`, 'tuck') }
+    ]
+  } : undefined)
+  // Keys on the rows, as on every list: ⌘A picks them all, Esc lets go.
+  const keysOn = (event: React.KeyboardEvent): void => {
+    if (typing()) return
+    if (event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'a') return (event.preventDefault(), event.stopPropagation(), chime('tick'), setPicked(keys))
+    if (event.key === 'Escape' && picked.length) return (event.preventDefault(), event.stopPropagation(), chime('off'), setPicked([]))
+  }
   const asRows = asFolders(shown)
-  const rows = (list: Project[]): React.JSX.Element => (
-    <SortableList key={moves.epoch} items={list} keyOf={(one) => one.id} onMove={moves.place} onNest={(id, target) => (moves.nest(id, target), void projects.set(target, { folded: false }))} nests={(carried, target) => (tooDeep(carried, target) ? { refused: TOO_DEEP } : moves.nests(carried, target))} nestSays={moves.nestSays}>{(items) => items.map((one) => {
+  const rows = (
+    <SortableList key={moves.epoch} items={lines} keyOf={(line) => line.one.id} onMove={place} moveSays={moveSays} places={page ? undefined : places}
+      onNest={(id, target) => (moves.nest(id, target), void projects.set(target, { folded: false }))}
+      nests={(carried, target) => (tooDeep(carried, target) ? { refused: byId.get(target)?.parent ? TOO_DEEP : refusedIn(carried) } : moves.nests(carried, target))} nestSays={moves.nestSays}>{(items) => items.map(({ one, depth, last: end }) => {
       const kids = inside(one.id)
-      // Folded, only the way down to the one you are in shows; a fold only where something folds.
       const open = kids.length > 0 && !one.folded
-      const hung = open ? kids : kids.filter((kid) => path.includes(kid.id))
       const n = openIn(shown, one.id)
+      const row = (
+        <FolderRow folder={asRows.find((row) => row.id === one.id)!} all={asRows} page={page} here={here === one.id} n={n || null} naming={naming === one.id}
+          onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)} onOpen={() => (setPicked([]), onOpen(one.id))} onAdd={() => undefined}
+          picked={picked.includes(one.id)} onPick={(event) => pick(one.id, event)} many={many(one.id)}
+          open={open} onFold={kids.length ? (event) => (event?.altKey ? foldAll(one) : fold(one)) : undefined} kind={kindOf(one, shown, n, { onOpen: () => onOpen(one.id), onRename: () => setNaming(one.id) })} />
+      )
       return (
-        <SortableRow key={one.id} id={one.id} glide={`project-${one.id}`}>
-          <div className="flex flex-col gap-px">
-            <FolderRow folder={asRows.find((row) => row.id === one.id)!} all={asRows} page={page} here={here === one.id} n={n || null} naming={naming === one.id}
-              onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)} onOpen={() => onOpen(one.id)} onAdd={() => undefined}
-              open={open} onFold={kids.length ? () => fold(one) : undefined} kind={kindOf(one, shown, n, { onOpen: () => onOpen(one.id), onRename: () => setNaming(one.id) })} />
-            {hung.length > 0 && <div data-no-twig="" data-own-press=""><Branches className={cn(page ? 'ml-6' : 'ml-5', 'flex flex-col gap-px')}>{rows(hung)}</Branches></div>}
-          </div>
+        <SortableRow key={one.id} id={one.id} glide={`${page ? 'page' : under ? 'sub' : 'side'}-project-${one.id}`} className={depth ? 'mf-sub-row' : undefined}>
+          {depth ? <Twig depth={depth} last={end} page={page}>{row}</Twig> : row}
         </SortableRow>
       )
     })}</SortableList>
@@ -82,8 +199,23 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   if (!tops.length) return null
   return page
     // On the Projects tab the rows sit on the list's own edges (ROW_SHAPE); inside a project's head, on its words' edge.
-    ? <div data-projects-tree="" data-archived={archived ? '' : undefined} className={cn('flex flex-col', under && '-mx-2')}>{rows(tops)}</div>
-    : <div data-projects-tree=""><Branches rows=":scope > *" className="ml-5 flex flex-col gap-px">{rows(tops)}</Branches></div>
+    ? <div data-projects-tree="" data-archived={archived ? '' : undefined} onKeyDown={keysOn} className={cn('flex flex-col', under && '-mx-2')}>{rows}</div>
+    : <div data-projects-tree="" onKeyDown={keysOn}><Branches rows=":scope > :not(.mf-sub-row)" className="ml-5 flex flex-col gap-px">{rows}</Branches></div>
+}
+
+/**
+ * A row one level in, hung off its project's own trunk as Branches draws one (branches.tsx): the trunk down from the
+ * row above, a curve into this row's middle, and on past it to the next while more of its project's follow.
+ */
+function Twig({ depth, last, page, children }: { depth: number; last: boolean; page: boolean; children: React.ReactNode }): React.JSX.Element {
+  const ink = { borderColor: 'color-mix(in oklab, currentColor 30%, transparent)' }
+  return (
+    <div data-project-twig="" className="relative" style={{ marginLeft: depth * (page ? 24 : 20) }}>
+      <span aria-hidden className="pointer-events-none absolute -top-0.5 left-[-5px] h-[calc(50%+2px)] w-[4px] rounded-bl-[3.5px] border-b border-l" style={ink} />
+      {!last && <span aria-hidden className="pointer-events-none absolute top-1/2 -bottom-px left-[-5px] border-l" style={ink} />}
+      {children}
+    </div>
+  )
 }
 
 /** What makes the shared tree row (side-folder-section.tsx `FolderRow`) a project's. */

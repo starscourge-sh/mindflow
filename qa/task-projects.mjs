@@ -87,7 +87,12 @@ try {
   await wait(200)
   await h.keyboard.press('Enter')
   check('Thesis is inside Work', await until(async () => (await named('Thesis'))?.parent === work.id))
-  check('drawn as a tree under Work, on its trunk', await until(() => h.evaluate(([w, t]) => !!document.querySelector(`aside [data-project-row="${w}"]`)?.closest('[data-sortable-id]')?.querySelector(`[data-project-row="${t}"]`), [work.id, thesis.id])))
+  // One list for the whole tree (side-projects.tsx): Thesis is the row right after Work, stepped in on Work's trunk.
+  check('drawn as a tree under Work, on its trunk', await until(() => h.evaluate(([w, t]) => {
+    const row = document.querySelector(`aside [data-project-row="${w}"]`)?.closest('[data-sortable-id]')
+    const next = row?.parentElement?.nextElementSibling ?? row?.nextElementSibling
+    return !!next?.querySelector(`[data-project-twig] [data-project-row="${t}"]`)
+  }, [work.id, thesis.id])))
   await shot('nested')
   await h.keyboard.press('Meta+z')
   check('⌘Z takes it back out to the top', await until(async () => !(await named('Thesis'))?.parent))

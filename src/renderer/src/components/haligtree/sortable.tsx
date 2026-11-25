@@ -211,6 +211,12 @@ type ListProps<T> = {
   /** A row dropped onto another lands before it (going up) or after it (going down). */
   onMove?: (id: string, target: string, after: boolean) => void
   /**
+   * What the card says for a move beside a row, where that is more than "Move here" (a tree's row carried to another
+   * level: "Move into …", "Move out of …", its line `indent` in at that level), or why it cannot go there, refused
+   * before letting go (side-projects.tsx).
+   */
+  moveSays?: (id: string, target: string, after: boolean) => { says: string; indent?: number } | { refused: string }
+  /**
    * Places on the page a row can be dropped on, as well as among its rows (a
    * tab, a card): any element marked `data-row-drop` with what it is. Lit
    * while the row is over one, and the card says what letting go there does.
@@ -270,7 +276,7 @@ function useHeld<T>(items: T[], keyOf: (item: T) => string): { shown: T[]; keys:
   }
 }
 
-function Rows<T>({ items, keyOf, onMove, onNest, nests, nestSays, places, parts, children }: ListProps<T>): React.JSX.Element {
+function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, places, parts, children }: ListProps<T>): React.JSX.Element {
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   const { shown, keys, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
   const [shot, setShot] = useState<Lift | null>(null)
@@ -355,8 +361,11 @@ function Rows<T>({ items, keyOf, onMove, onNest, nests, nestSays, places, parts,
     }
     slideHeads(null, 0)
     targets.dim()
+    // Beside a row of another level of a tree: its words say where it goes, or why it cannot, and then nothing opens.
+    const says = moveSays?.(id, target, from < to)
+    if (says && 'refused' in says) return point({ target, how: 'join', into: null, label: says.refused, gap: null, around: [], refused: true })
     // Last of its part (a heading comes next), the room sits close under the row before it.
-    point({ target, how: from < to ? 'after' : 'before', into: null, label: 'Move here', gap, around: [], snug: next === undefined || (!!parts && parts.of(next) !== parts.of(id)) })
+    point({ target, how: from < to ? 'after' : 'before', into: null, label: says?.says ?? 'Move here', indent: says?.indent, gap, around: [], snug: next === undefined || (!!parts && parts.of(next) !== parts.of(id)) })
   }
   const end = (): void => {
     restHeads()
