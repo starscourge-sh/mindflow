@@ -13,7 +13,7 @@ import { START_FOCUS, useAbandonAction } from '@/lib/abandon'
 import { warmBin } from '@/lib/fly-home'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { wearFinish } from './components/haligtree/review-toolbar'
-import { BookOpen, ChevronsDownUp, ChevronsUpDown, Compass, FileText, PanelsTopLeft, Plus, Settings as SettingsLine } from 'lucide-react'
+import { BookOpen, ChevronsDownUp, ChevronsUpDown, Compass, File as BlankPage, FileText, PanelsTopLeft, Plus, Settings as SettingsLine } from 'lucide-react'
 import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -256,6 +256,24 @@ const caretInNote = (): boolean => !!document.activeElement?.closest('.ProseMirr
 /** Settings as a place: the gear its button at the sidebar's foot draws, for a pane on it. */
 /** An icon alone in the narrow rail (its search, its rows, the book's menu): one round button, lit as a circle at every width (17 Nov: "highlight no longer a circle on small screen"). */
 const NARROW_ICON = 'mx-auto size-8 shrink-0 justify-center rounded-full p-0'
+/**
+ * A favorite on the icon rail, told apart without hovering: the emoji its name starts with, else a plain note's first
+ * letter on a page in its kind's colour. Every note drew the same page there, so you learned which was which only by
+ * pointing at each (the user, 25 Nov: "How I work"). Other kinds keep their own icon, which already says what they are.
+ */
+function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[number] }): React.JSX.Element {
+  const name = taskName(title).text.trim()
+  const emoji = name.match(/^\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/u)?.[0]
+  if (emoji) return <span aria-hidden data-rail-pin-emoji className="grid size-4 shrink-0 place-items-center text-[15px] leading-none">{emoji}</span>
+  const letter = name.match(/[\p{L}\p{N}]/u)?.[0]?.toLocaleUpperCase()
+  if (!letter || kind.id !== 'note') return <kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} />
+  return (
+    <span aria-hidden data-rail-pin-letter={letter} className="relative grid size-[18px] shrink-0 place-items-center" style={{ color: kind.tint }}>
+      <BlankPage className="absolute inset-0 size-[18px]" strokeWidth={1.75} />
+      <span className="relative mt-[3px] text-[9px] leading-none font-semibold text-foreground">{letter}</span>
+    </span>
+  )
+}
 const SETTINGS_PLACE: Place = { id: 'settings', label: 'Settings', icon: SettingsLine, alive: GearIcon, emoji: '⚙️', tint: 'gray' }
 const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'powers', 'whatsnew', 'settings', 'review', 'queue', 'calendar', 'practices', 'kind:practice', 'pdf', 'web'].includes(id)
 /** A step onto a note (not a task, a day or an event): the page that shows it turns, as a book's does. */
@@ -2731,7 +2749,7 @@ export function Home(): React.JSX.Element {
                         onKeyDown={(event) => onRemoveKey(event, menu(), 'Remove from Favorites')}
                         className={`flex min-w-0 items-start gap-2.5 ${light === `pin:${pin.id}` ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? `${NARROW_ICON} items-center` : 'flex-1 rounded-md px-2 py-1.5'}`}
                       >
-                        <span className="flex h-[1lh] shrink-0 items-center"><kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} /></span>
+                        {narrow ? <RailPin title={pin.title} kind={kind} /> : <span className="flex h-[1lh] shrink-0 items-center"><kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} /></span>}
                         {!narrow && <Weighted on={light === `pin:${pin.id}`} className="private-text min-w-0 flex-1 text-left truncate">{taskName(pin.title).text || 'New note'}</Weighted>}
                       </button>
                       </Tip>
