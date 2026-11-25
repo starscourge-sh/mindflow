@@ -601,7 +601,12 @@ await part('Esc ends the whole press', async () => {
   // It carries nothing until the page's edge: Esc before that, and the edge then brings up nothing.
   await esc('a task row on Tasks', centreOf(h.locator('[data-pane] [data-task-row] [data-row]')), { lifts: false })
   await c.go('calendar'); await wait(900)
+  // Unscheduled lives in the left panel, slid away until asked for: a person opens it first, and its list then scrolls to the row.
+  const panelShut = (await h.locator('[data-cal-left-toggle][aria-pressed="false"]').count()) > 0
+  if (panelShut) { await h.locator('[data-cal-left-toggle]').click(); await wait(900) }
+  await h.locator('[data-cal-loose]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {}); await wait(300)
   await esc('a task on the Calendar', centreOf(h.locator('[data-cal-loose]'), 40), { far: 40, lifts: false })
+  if (panelShut) { await h.locator('[data-cal-left-toggle]').click().catch(() => {}); await wait(500) }
   await c.go('monthpage'); await wait(900)
   await esc('a line in the Month plan', centreOf(h.locator('[data-plan-task]'), 20))
   await h.reload(); await wait(1500); await c.go('today'); await wait(900)
