@@ -2271,6 +2271,23 @@ input[type='number']::-webkit-outer-spin-button {
   border-color: color-mix(in oklab, var(--foreground) 9%, transparent) !important;
 }
 
+/* Rows drawn as one island with hairlines between them (note-list.tsx `Entry.cell`), as an Island's rows are: Goals
+   draws its rows as the Month page's "Keep or drop" does. Drawn under the row, so the row's own light and the open
+   row's fill sit over it; reaching into the 2px between rows so the island is unbroken. */
+[data-cell]::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -2px 0;
+  z-index: -20;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--accent) 25%, transparent);
+  border: 1px solid var(--border);
+  border-block-width: 0;
+}
+[data-cell='mid']::before, [data-cell='end']::before { border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent); }
+[data-cell='top']::before, [data-cell='one']::before { border-top-width: 1px; border-top-left-radius: 0.75rem; border-top-right-radius: 0.75rem; }
+[data-cell='end']::before, [data-cell='one']::before { bottom: 0; border-bottom-width: 1px; border-bottom-left-radius: 0.75rem; border-bottom-right-radius: 0.75rem; }
+
 /* Blurring off, a choice in Settings: private words show plainly, a window
    you have left keeps its full strength, and hint words arrive by fading
    alone. */

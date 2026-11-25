@@ -25,6 +25,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
 import { Chips } from './display'
 import { ListSearch, NoteList, type Entry } from './note-list'
+import type { Bundle } from './kept-groups'
 import { RowMenu, copy, copyLinkItem, type MenuItem } from './row-menu'
 import { calendarsNow, events, useCalendars } from '@/lib/events'
 import { PICKED_MARK } from './pick-mixed'
@@ -439,6 +440,21 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
   }
 }
 
+/**
+ * Each run of goals drawn as one island, hairlines between its rows, as the Month page's "Keep or drop" draws them:
+ * a run ends at a heading ("More than a year away", a shared day) and at a group, whose goals are an island of their own.
+ */
+const islanded = (bundles: Bundle[]): Bundle[] => {
+  const runs: Entry[][] = [[]]
+  for (const one of bundles) {
+    if (one.group || one.head) runs.push([])
+    runs[runs.length - 1].push(...one.entries)
+    if (one.group) runs.push([])
+  }
+  for (const run of runs) run.forEach((entry, at) => (entry.cell = run.length === 1 ? 'one' : at === 0 ? 'top' : at === run.length - 1 ? 'end' : 'mid'))
+  return bundles
+}
+
 /** The heading over the goals whose day is more than a year off, at the foot of Goals. */
 export const FAR_HEAD = 'More than a year away'
 /**
@@ -643,7 +659,8 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
     window.dispatchEvent(new CustomEvent(LOG_WANTED, { detail: id }))
   }
   const entryOf = (one: Item): Entry => goalEntry(one, today, menuFor(one), logOn)
-  const entries = !listShown ? [] : items.map(entryOf)
+  const entries = !listShown ? [] : islanded([{ entries: items.map(entryOf) }])[0].entries
+  const islandFolds = <T extends { bundles: Bundle[] }>(folds: T): T => ({ ...folds, bundles: islanded(folds.bundles) })
   // ⌘G groups the picked goals (or the one under the cursor), ⇧⌘G lets their group go; ⌘K's "Group" too.
   const keyed = useRef<(ungroup: boolean) => void>(() => undefined)
   keyed.current = (ungroup) => {
@@ -684,13 +701,13 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
       >
         {!listShown ? null : items.length ? (
           <NoteList groups={[['', entries]]} density="list" table="nuggets" selected={coming ?? open?.id} cursor={cursor} onCursor={setCursor} onPick={pick} chosen={several.chosen} picking={several.picking} className="list-edge my-2"
-            folds={folding.rows ? { ...folding.folds(menuFor, entryOf), picked: several.chosen, days: show === 'open', onNewNote: pick,
+            folds={folding.rows ? { ...islandFolds(folding.folds(menuFor, entryOf)), picked: several.chosen, days: show === 'open', onNewNote: pick,
               parts: { of: partOf, take: takes, drop: toDay }, places: { said: (place, id) => tabMove(id, place)?.label ?? null, drop: (id, place) => tabMove(id, place)?.run() },
               hint: { name: `goals-${show}`, said: dragSaid } } : undefined} />
         ) : unloaded(all) ? null : !all.length ? (
           // None set yet: the page as it will look, with a few made-up ones.
           <Example tryIt={<><strong><button type="button" onClick={() => void startGoal(go)} className="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">set a goal</button>: a day you are aiming for.</strong> It counts down at the top of Home and keeps a log of the road there. Or leave the day out: a someday goal, for the life list.</>}>
-            <NoteList groups={[['', exampleGoals().filter((one) => tabOf(one) === show).map((one) => goalEntry(one, today))]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
+            <NoteList groups={[['', islanded([{ entries: exampleGoals().filter((one) => tabOf(one) === show).map((one) => goalEntry(one, today)) }])[0].entries]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
           </Example>
         ) : show === 'open' ? (
           <Empty title="No goals yet" action={<Button variant="secondary" size="sm" onClick={() => void startGoal(go)}><Plus className="size-3.5" /> New goal</Button>}>

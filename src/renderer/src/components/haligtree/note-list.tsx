@@ -89,6 +89,8 @@ export type Entry = {
   bar?: ReactNode
   /** No tile at the row's start in a list: its words and its bar say it all (a goal). */
   bare?: boolean
+  /** Its place in an island of rows with hairlines between them, as the Month page's "Keep or drop" draws one (a goal). */
+  cell?: 'top' | 'mid' | 'end' | 'one'
   /** Shown on the row under the pointer or the keyboard only: its handle. */
   hint?: string
   dim?: boolean
@@ -549,6 +551,7 @@ export function NoteList({
         data-picked={picked ? '' : undefined}
         data-set-aside={entry.dim ? '' : undefined}
         data-voice={entry.voice}
+        data-cell={entry.cell}
         // As in Finder: ⌘-click picks one more (or one less), ⇧-click a run;
         // ⌥⌘-click opens a window of its own. A list you cannot pick from
         // keeps ⌘-click for a new tab. A plain click also puts the keyboard's
