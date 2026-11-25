@@ -7,6 +7,7 @@ import { type Attributes, type Extensions, type JSONContent } from "@tiptap/core
 import { Fragment, Slice } from "@tiptap/pm/model"
 import { NodeSelection, Selection as PMSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
 import { pressUnderLastLine } from "@/lib/press-under"
+import { BodyHint, hintLineAt, startBody } from "@/extensions/body-hint"
 import { edgeScroll } from "@/lib/edge-scroll"
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model"
 import { EditorContext, useEditor } from "@tiptap/react"
@@ -609,6 +610,11 @@ export interface HaligtreeEditorProps {
   /** @default "Write, or type / for commands…" */
   placeholder?: string
   /**
+   * The one quiet line where your own words go under a first line that is not yours to write under (a gem's quote),
+   * shown until anything is written; a press anywhere under the page starts it (extensions/body-hint.ts).
+   */
+  bodyHint?: string
+  /**
    * Start with the source panel open. It also toggles on Mod-e.
    *
    * @default false
@@ -771,6 +777,7 @@ function Surface({
   foldKey,
   defaultContent = "",
   placeholder = "Write, or type / for commands…",
+  bodyHint,
   showSource = false,
   onToggleSource,
   after,
@@ -889,6 +896,7 @@ function Surface({
   // The offer's place (OfferSlot, just under the last line) and the property strip's (PropertyLines, under the first)
   // are the editor's own, read from it where they are drawn below: never one element shared by every editor made here.
   const hasStrip = useLatest(!!belowTitle)
+  const bodyHintRef = useLatest(bodyHint)
   const stripTop = useLatest(stripFirst)
   const propertyLineRef = useLatest(onPropertyLine)
   // A link drawn before its kind is known gains its kind's icon in place of its "@" a moment later,
@@ -1112,7 +1120,7 @@ function Surface({
         class: `haligtree-editor${shape === "line" ? " is-line" : ""}${plain ? " is-plain" : ""}`,
       },
       // A press on the note's bare box under its last line: before ProseMirror's own, which would read the browser's place.
-      handleDOMEvents: { mousedown: (view, event) => event.target === view.dom && pressUnderLastLine(view, event) },
+      handleDOMEvents: { mousedown: (view, event) => event.target === view.dom && (startBody(view, event) || pressUnderLastLine(view, event)) },
       // Return, and the macOS editing keys nobody asked for.
       //
       // Here rather than in a keyboard shortcut because ProseMirror checks
@@ -1652,7 +1660,9 @@ function Surface({
       CharacterCount,
       // The prompt used to be a `content:` string in a vendored stylesheet,
       // where it could not be changed from code or translated.
-      Placeholder.configure({ placeholder }),
+      // The line under a gem's quote says where your words go, with the caret in it or not (BodyHint): one hint, never two.
+      Placeholder.configure({ placeholder: ({ editor: one, pos }) => (bodyHintRef.current && hintLineAt(one.state.doc, pos) ? bodyHintRef.current : placeholder) }),
+      BodyHint.configure({ hint: () => bodyHintRef.current ?? null }),
       // Pasting a YouTube link embeds it; `/` is the deliberate way in.
       ...(slash ? [SlashCommand.configure({ render: slashRenderer, items: slashItems, more: slashMedia })] : []),
       EmojiSuggestion,
@@ -2286,7 +2296,7 @@ function Surface({
       data-document={documentId ?? undefined}
       style={style}
       // The room under the words where the scroller ends with them (quick capture's card): the note's end too.
-      onMouseDown={(event) => void (event.target === event.currentTarget && editor && !editor.isDestroyed && pressUnderLastLine(editor.view, event.nativeEvent))}
+      onMouseDown={(event) => void (event.target === event.currentTarget && editor && !editor.isDestroyed && (startBody(editor.view, event.nativeEvent) || pressUnderLastLine(editor.view, event.nativeEvent)))}
     >
       <EditorContext.Provider value={{ editor }}>
         {sourceOpen ? <SourceView editor={editor} /> : null}
@@ -2428,7 +2438,7 @@ function Surface({
           innerRef={contentRef}
           // The bare room under the words, in the same scroller, the holder of what comes after them and the page's
           // one wrapper in it included (a press on their own room, never on anything drawn in them): the note's end too.
-          onMouseDown={(event) => void ((event.target === event.currentTarget || (!!afterBox && (event.target === afterBox || event.target === afterBox.firstElementChild))) && editor && !editor.isDestroyed && pressUnderLastLine(editor.view, event.nativeEvent))}
+          onMouseDown={(event) => void ((event.target === event.currentTarget || (!!afterBox && (event.target === afterBox || event.target === afterBox.firstElementChild))) && editor && !editor.isDestroyed && (startBody(editor.view, event.nativeEvent) || pressUnderLastLine(editor.view, event.nativeEvent)))}
         />
         {/* After the words, inside the same scroll: added beside ProseMirror's
             own element, never inside it. */}

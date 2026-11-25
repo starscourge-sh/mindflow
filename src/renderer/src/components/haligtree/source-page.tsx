@@ -70,35 +70,43 @@ export async function notAQuote(item: { type: string; id: string }): Promise<voi
   toast(item.type === 'capture' ? 'Not a quote: kept as a note of yours' : 'Not a quote: kept as a gem of yours', () => void call('notes:kind:undo', table, item.id, was))
 }
 
-/** Under a note's who and where: a way to each one's page. */
+/**
+ * Under a note's who and where, at its foot: "More from this source", a labelled part drawn as the mentions above it
+ * are (a quiet heading, then one row each: the name, and under it what the row opens). Two loose grey links with no
+ * heading floated under the mentions (25 Nov, the owner: "what the fuck is this").
+ */
 function SourceLinks({ who, where, pdf }: { who?: string | null; where?: string | null; pdf?: PdfIn | null }): React.JSX.Element | null {
   const links = [who?.trim() && { field: 'attribution' as const, name: who.trim() }, where?.trim() && { field: 'medium' as const, name: where.trim() }].filter(Boolean) as { field: SourceField; name: string }[]
   if (!links.length && !pdf) return null
   // The book's name, read as its source is named; else the file's.
   const book = bookOf(where) || pdf?.name.replace(/\.pdf$/i, '') || 'The PDF'
+  const ROW = 'flex w-full min-w-0 cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+  const Words = ({ name, says }: { name: string; says: string }): React.JSX.Element => (
+    <span className="grid min-w-0">
+      <span className="truncate font-medium text-foreground">{name}</span>
+      <span className="truncate text-control text-muted-foreground">{says}</span>
+    </span>
+  )
   return (
-    <div className="flex flex-wrap gap-1 px-1 py-1">
+    <section data-source-links className="text-body">
+      <h3 className="mb-1 px-2 text-meta text-muted-foreground">More from this source</h3>
       {/* The page it came from, opened in the reader (⌥ beside), its pages previewed on hover. */}
       {pdf && (
         <button type="button" data-open-pdf-page={pdf.page} onClick={(event) => (chime('page'), openPdf(pdf.src, pdf.name, pdf.page, pdf.mark, event.altKey))}
-          data-pdf-peek={pdf.src} data-pdf-peek-name={pdf.name} data-pdf-peek-page={pdf.page}
-          className="flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-control text-foreground transition-colors hover:bg-accent">
-          <FileText className="size-3.5 shrink-0" />
-          <span className="truncate">{book}, p. {pdf.page}</span>
+          data-pdf-peek={pdf.src} data-pdf-peek-name={pdf.name} data-pdf-peek-page={pdf.page} className={ROW}>
+          <FileText className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
+          <Words name={`${book}, p. ${pdf.page}`} says="Open the page it came from" />
         </button>
       )}
-      {links.map(({ field, name }) => {
-        return (
-          <button key={field} type="button" data-open-source={field} onClick={() => (chime('page'), openSource(field, name))}
-            className="flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-control text-foreground transition-colors hover:bg-accent">
-            {/* A shelf, not an open book: it opens what you kept from it, not the book to read. */}
-            {field === 'attribution' ? <Avatar name={name} size={14} /> : <Library className="size-3.5 shrink-0" />}
-            {/* Says what it opens: everything kept from them, never the book or PDF itself (its own link above opens that). */}
-            <span className="truncate">{field === 'attribution' ? `Everything by ${name}` : `Everything from ${name}`}</span>
-          </button>
-        )
-      })}
-    </div>
+      {links.map(({ field, name }) => (
+        <button key={field} type="button" data-open-source={field} onClick={() => (chime('page'), openSource(field, name))} className={ROW}>
+          {/* A shelf, not an open book: it opens what you kept from it, not the book to read. */}
+          {field === 'attribution' ? <span className="mt-1 shrink-0"><Avatar name={name} size={14} /></span> : <Library className="mt-1 size-3.5 shrink-0 text-muted-foreground" />}
+          {/* Says what it opens: everything kept from them, never the book or PDF itself (its own row above opens that). */}
+          <Words name={name} says={field === 'attribution' ? 'Everything you kept by them' : 'Everything you kept from it'} />
+        </button>
+      ))}
+    </section>
   )
 }
 
@@ -110,9 +118,11 @@ function SourceLinks({ who, where, pdf }: { who?: string | null; where?: string 
  */
 export function SourceFoot({ who, where, quote = false, gem = false, cite, body, part }: { who?: string | null; where?: string | null; quote?: boolean; gem?: boolean; /** The note itself, for the page in its source it is from. */ cite?: { table: NoteTable; id: string; fields?: string | null }; /** Its words: a link into a kept PDF in them shows here as the page it came from. */ body?: unknown
   /** One half only: its facts (the page, or the line asking for a source) under the quote, or its links to each page in the page's foot (a gem's page, 17 Nov). */
-  part?: 'facts' | 'links' }): React.JSX.Element | null {
+  part?: 'facts' | 'links' | 'caption' }): React.JSX.Element | null {
   const pdf = useMemo(() => pdfIn(body), [body])
   const sourced = !!(who?.trim() || where?.trim() || pdf)
+  // Inside a quote's caption, right under it in the page (items-view.tsx): the page it is on, inline, with no column of its own.
+  if (part === 'caption' && sourced) return cite && (quote || gem) ? <PageNumber {...cite} inline /> : null
   if (sourced) return part === 'links' ? <SourceLinks who={who} where={where} pdf={pdf} /> : (
     <div data-chrome className="page-narrow mx-auto w-full px-[4rem]">
       {cite && (quote || gem) && <PageNumber {...cite} />}
@@ -122,7 +132,7 @@ export function SourceFoot({ who, where, quote = false, gem = false, cite, body,
   if ((!quote && !gem) || part === 'links') return null
   const item = cite && { type: cite.table === 'captures' ? 'capture' : 'nugget', id: cite.id }
   return (
-    <p data-chrome data-no-source className="page-narrow mx-auto mt-2 w-full px-[4.5rem] text-body text-foreground">
+    <p data-chrome data-no-source className={part === 'caption' ? 'text-control text-muted-foreground' : 'page-narrow mx-auto mt-2 w-full px-[4.5rem] text-body text-foreground'}>
       {quote ? 'No source yet. Say who said it in the details, so this quote stays with them.' : 'No source yet, so this counts as a note of yours. Say who or where it is from in the details to keep it as their idea.'}
       {/* A quote whose source nobody knows, or that was never a quote, has its way out right here. */}
       {quote && item && <>
@@ -153,7 +163,7 @@ const pageOf = (fields: string | null | undefined): string => {
  * Under a quote or a gem from a source: the page it is on, "p. 49", typed
  * where it is shown. With none yet, a quiet place to give one.
  */
-function PageNumber({ table, id, fields }: { table: NoteTable; id: string; fields?: string | null }): React.JSX.Element {
+function PageNumber({ table, id, fields, inline = false }: { table: NoteTable; id: string; fields?: string | null; /** In a quote's caption: its small quiet words, on the caption's line. */ inline?: boolean }): React.JSX.Element {
   const page = pageOf(fields)
   const save = (raw: string): void => {
     const bare = raw.replace(/^p(age|p?\.)?\s*/i, '').trim()
@@ -163,15 +173,15 @@ function PageNumber({ table, id, fields }: { table: NoteTable; id: string; field
       toast(next ? `Kept as ${isPage(next) ? `p. ${next}` : next}` : 'Page taken off', () => void notes.setField(table, id, PAGE_FIELD, page || null).then(() => chime('undo')))))
   }
   return (
-    <p data-page-number className="flex items-baseline px-1.5 pt-1 text-body text-foreground">
+    <p data-page-number className={inline ? 'flex items-baseline text-control text-muted-foreground' : 'flex items-baseline px-1.5 pt-1 text-body text-foreground'}>
       {isPage(page) && <span aria-hidden>p.</span>}
       {/* Esc puts back what was there, as a page's name does. */}
-      <input aria-label="Page or place in its source" defaultValue={page} key={page} placeholder="Add the page it is on" maxLength={40}
+      <input aria-label="Page or place in its source" defaultValue={page} key={page} placeholder={inline ? 'Add page' : 'Add the page it is on'} maxLength={40}
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur()
           if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), event.currentTarget.value = page, event.currentTarget.blur())
         }} onBlur={(event) => save(event.target.value)}
-        className="min-w-[2ch] rounded-md bg-transparent px-1 py-0.5 text-body text-foreground tabular-nums outline-none [field-sizing:content] placeholder:text-muted-foreground hover:bg-accent focus:bg-accent" />
+        className={cn('min-w-[2ch] cursor-text rounded-md bg-transparent px-1 py-0.5 tabular-nums outline-none [field-sizing:content] placeholder:text-muted-foreground hover:bg-accent focus:bg-accent', inline ? 'text-control text-(--mf-muted-strong) placeholder:text-muted-foreground/80' : 'text-body text-foreground')} />
     </p>
   )
 }

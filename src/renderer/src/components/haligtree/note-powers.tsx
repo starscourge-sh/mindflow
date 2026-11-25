@@ -20,7 +20,7 @@ type NoteTable = 'captures' | 'nuggets'
  * `reading`: the note locked for reading. Nothing to edit, but words can
  * still be picked and kept as a capture or a gem (a reader keeps lines).
  */
-export function notePowers({ table, id, kind, fields, text, origin, onOpen, reading = false, titled = false, created, updated, cites }: {
+export function notePowers({ table, id, kind, fields, text, origin, onOpen, reading = false, titled = false, created, updated, cites, caption }: {
   table: NoteTable
   id: string
   kind: string
@@ -38,8 +38,12 @@ export function notePowers({ table, id, kind, fields, text, origin, onOpen, read
   updated?: string | null
   /** Who and where it is from: its source's card, beside the title (source-page.tsx, MarginCard). */
   cites?: { who?: string | null; where?: string | null }
+  /** The first line's own caption, right under it and before its properties: a gem's quote signed, and the page it is on. */
+  caption?: React.ReactNode
 }): Partial<HaligtreeEditorProps> {
-  const card = cites && (cites.who?.trim() || cites.where?.trim()) ? <MarginCard who={cites.who} where={cites.where} /> : null
+  const source = cites && (cites.who?.trim() || cites.where?.trim()) ? <MarginCard who={cites.who} where={cites.where} /> : null
+  // A quote's caption and its source's card are one caption, under one hairline: never two lines of where it is from.
+  const card = caption ? <div data-gem-caption className="mf-gem-caption">{caption}{source}</div> : source
   return {
     host: window.api,
     tokens: TAGS,
@@ -52,7 +56,7 @@ export function notePowers({ table, id, kind, fields, text, origin, onOpen, read
     offers: reading ? undefined : (editor) => <NoteOffers table={table} id={id} editor={editor} onOpen={onOpen} />,
     // Locked, the page is words only; the block comes with the keys.
     // Its source's card goes with it, locked or not.
-    belowTitle: reading ? card ?? undefined : <>{card}<PropertyStrip table={table} id={id} kind={kind} fields={fields} text={text} created={created} updated={updated} sourced={!!card} cited={!!cites?.where?.trim()} /><div data-name-offer-slot className="empty:hidden" /></>,
+    belowTitle: reading ? card ?? undefined : <>{card}<PropertyStrip table={table} id={id} kind={kind} fields={fields} text={text} created={created} updated={updated} sourced={!!source} cited={!!cites?.where?.trim()} /><div data-name-offer-slot className="empty:hidden" /></>,
     stripFirst: titled,
     onPropertyLine: keepPropertyLine(table, id),
     findNotes: findCaptures,

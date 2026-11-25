@@ -585,12 +585,6 @@
 
 // A single line hugs its text rather than filling whatever holds it, and has
 // no toolbar or panel parked against its edges to clip.
-// A signed quote: the signature sits under the words it signs, not at the
-// foot of the column a screenful away.
-.haligtree-editor-content:has(.mf-signed) > .tiptap.ProseMirror.haligtree-editor {
-  flex: none;
-}
-
 .haligtree-editor-wrapper.is-line {
   height: auto;
   overflow: visible;
@@ -4666,6 +4660,35 @@ html[data-motion="off"] .tiptap.ProseMirror :is(.mf-kept, .mf-kept-icon button) 
   border-radius: 0.375rem;
   box-shadow: 0 0 0 2px var(--primary);
   background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+/* A gem's quote's own caption, right under it (items-view.tsx): who said it and the page, small and quiet, tied to the
+   quote by a hairline at its left as a figure's caption is, so it never reads as a place to write (25 Nov). */
+.tiptap.ProseMirror .mf-gem-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.75rem;
+  row-gap: 0.125rem;
+  margin: 0.375rem 0 0.25rem 0.125rem;
+  padding-left: 0.75rem;
+  border-left: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent);
+  font-size: var(--text-control, 0.8125rem);
+  color: var(--muted-foreground);
+  &:empty { display: none; }
+  // Its source's card (source-page.tsx, MarginCard): a line of its own in the caption, or in the margin where there is room.
+  > .mf-margin-card { flex-basis: 100%; margin: 0; }
+}
+
+/* The line where a gem's words go while it has only its quote (extensions/body-hint.ts): drawn as an empty line with
+   its hint, the text caret over it as over any line. */
+.tiptap.ProseMirror.mf-canvas {
+  min-height: max(12rem, 38vh);
+  cursor: text;
+}
+.tiptap.ProseMirror > .mf-body-hint {
+  position: relative;
+  cursor: text;
 }
 
 /* A note's properties, under its title (property-strip.tsx): quiet, never

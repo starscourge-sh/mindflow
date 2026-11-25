@@ -1,41 +1,54 @@
-// A gem's page keeps every piece but separates them by kind (17 Nov item 23): the quote; its source's facts (who
-// said it, the page) right under it; where your own words go, a line ready to type in, which puts the caret on a
-// fresh line under the quote; your thoughts; and in the foot, with what links here, "Everything by" and
-// "Everything from". And its person's hover card shows one picture (item 22). QA_SHOTS=dir keeps both, light and dark.
+// A first-timer opens a gem, then a new page, and writes as on a canvas (25 Nov, the owner: "people expecting a
+// canvas"). On the gem: the quote, its caption right under it (who said it, the page), then ONE quiet line saying where
+// your words go, and nothing else that looks like a place to write until the foot. They click low in the empty page,
+// nowhere near any line, and type: the words land on a line of their own under the quote, never in it. The foot says
+// "More from this source" over its rows. Then a fresh page: a click low in its empty body and typing puts the words in
+// the page. And the person's hover card shows one picture (item 22). QA_SHOTS=dir keeps both looks, light and dark.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/gem-page.mjs
 import { checks } from './harness.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { sandbox, CALM_HOUR } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
-const c = await sandbox({ width: 1400, height: 900 })
+const c = await sandbox({ width: 1400, height: 900, at: CALM_HOUR })
 const { h, v } = c
 const shots = process.env.QA_SHOTS
+const blocks = () => h.evaluate(() => {
+  const editor = document.querySelector('.note-pane[data-open] .tiptap.ProseMirror[contenteditable="true"]')
+  return editor ? [...editor.children].filter((one) => one.matches('p, h1, h2, h3, ul, ol, blockquote') && !one.hasAttribute('data-body-hint')).map((one) => one.textContent ?? '') : []
+})
+// A click low in the page's empty room, well under its last line and nowhere near one: where a person expecting a canvas clicks.
+const clickLow = async () => {
+  const at = await h.evaluate(() => {
+    const editor = document.querySelector('.note-pane[data-open] .tiptap.ProseMirror')
+    const box = editor?.getBoundingClientRect()
+    const last = [...(editor?.children ?? [])].pop()?.getBoundingClientRect()
+    return box && last && { x: box.left + box.width / 2, y: Math.max(last.bottom + 60, box.bottom - 30) }
+  })
+  await h.mouse.click(at.x, at.y)
+  await h.waitForTimeout(250)
+}
 try {
   await v('settings:set', { sounds: false, hintRate: 0, motion: false })
   const gems = await v('items', 'nugget')
   const gem = gems.find((one) => one.kind === 'quote' && one.attribution && one.medium) ?? gems.find((one) => one.attribution)
   await c.send('nugget', gem.id); await h.waitForTimeout(1600)
-  const at = await h.evaluate(() => {
-    const top = (sel) => { const one = document.querySelector(`[data-open] ${sel}, ${sel}`); return one ? Math.round(one.getBoundingClientRect().top) : null }
-    const links = [...document.querySelectorAll('[data-open-source]')].map((one) => ({ top: Math.round(one.getBoundingClientRect().top), inFoot: !!one.closest('[data-source-foot]') }))
-    return { quote: top('.tiptap.ProseMirror > :first-child'), signed: top('[data-signed-edit]'), page: top('[data-page-number]'), write: top('[data-write-on]'), links, mentions: top('[data-mentions]') }
+  const look = await h.evaluate(() => {
+    const top = (sel) => { const one = document.querySelector(`.note-pane[data-open] ${sel}`); return one ? Math.round(one.getBoundingClientRect().top) : null }
+    const hints = [...document.querySelectorAll('.note-pane[data-open] [data-placeholder]')].map((one) => getComputedStyle(one, '::before').content).filter((one) => one && one !== 'none' && one !== '""')
+    return { quote: top('.tiptap.ProseMirror > :first-child'), caption: top('[data-gem-caption]'), hint: top('[data-body-hint]'), hints, writeOn: !!document.querySelector('[data-write-on]'), heading: document.querySelector('[data-source-links] h3')?.textContent, links: [...document.querySelectorAll('[data-open-source]')].every((one) => !!one.closest('[data-source-foot]')) }
   })
-  check('item 23: the source\'s facts sit right under the quote', at.quote !== null && at.page !== null && at.page > at.quote && (at.write === null || at.page < at.write), JSON.stringify(at))
-  check('item 23: a line ready for your own words comes after them', at.write !== null && at.write > at.page, JSON.stringify(at))
-  check('item 23: "Everything by" and "Everything from" are in the foot, below everything else', at.links.length > 0 && at.links.every((one) => one.inFoot && one.top > at.write), JSON.stringify(at.links))
+  check('the caption (who said it, the page) sits right under the quote, before where the words go', look.quote !== null && look.caption > look.quote && look.hint > look.caption, JSON.stringify(look))
+  check('one quiet line says where your words go, and only one', look.hints.length === 1 && /your own words/.test(look.hints[0]) && !look.writeOn, JSON.stringify(look.hints))
+  check('the foot names its rows "More from this source"', look.heading === 'More from this source' && look.links, JSON.stringify(look))
   if (shots) await c.both(`${shots}/gem-page`)
-  // The line puts the caret on a fresh line under the quote, and goes once words are there.
-  await h.locator('[data-write-on]').click()
-  await h.keyboard.type('Wilde says a book is only written well or badly')
+  const quoteBefore = (await blocks())[0]
+  await clickLow()
+  await h.keyboard.type('Wilde makes the joke and the book pays for it')
   await h.waitForTimeout(500)
-  const wrote = await h.evaluate(() => {
-    const editor = [...document.querySelectorAll('.tiptap.ProseMirror[contenteditable="true"]')].find((one) => /written well or badly/.test(one.textContent ?? ''))
-    const blocks = editor ? [...editor.children].map((one) => one.textContent) : []
-    return { first: blocks[0]?.slice(0, 40), at: blocks.findIndex((one) => /written well or badly/.test(one ?? '')), gone: !document.querySelector('[data-write-on]') }
-  })
-  check('item 23: a click there writes on a line of its own under the quote, and the line goes', wrote.at > 0 && !/written well/.test(wrote.first ?? '') && wrote.gone, JSON.stringify(wrote))
-  await h.keyboard.press('Meta+z'); await h.waitForTimeout(400)
+  const after = await blocks()
+  check('a click low in the empty page and typing writes under the quote, never into it', after[0] === quoteBefore && after.findIndex((one) => /book pays for it/.test(one)) > 0 && !(await h.locator('.note-pane[data-open] [data-body-hint]').count()), JSON.stringify(after))
+  await h.keyboard.press('Meta+z'); await h.waitForTimeout(300); await h.keyboard.press('Meta+z'); await h.waitForTimeout(400)
   // Item 22: the person's hover card, one picture.
   const signed = h.locator('[data-signed-edit] [data-note-hover]').first()
   if (await signed.count()) {
@@ -45,8 +58,18 @@ try {
       return one && { kind: one.querySelector('[data-preview-kind]')?.textContent, figures: one.querySelectorAll('[data-preview-kind] svg').length, portrait: one.querySelectorAll('[data-preview-image]').length }
     })
     check('item 22: a person\'s card shows one picture, never a figure beside the portrait', !!card && card.figures + card.portrait === 1, JSON.stringify(card))
-    if (shots) await c.both(`${shots}/person-card`)
+    await h.mouse.move(5, 5)
   } else check('item 22: the signature is there to hover', false, '')
+  // A fresh page: the same canvas, a click anywhere in its empty body writes in it.
+  const page = await v('article:new')
+  await c.send('article', page); await h.waitForTimeout(1600)
+  if (shots) await c.both(`${shots}/new-page`)
+  await h.locator('.note-pane[data-open] .tiptap.ProseMirror').first().evaluate((one) => one.blur())
+  await clickLow()
+  await h.keyboard.type('A first thought')
+  await h.waitForTimeout(500)
+  const wrote = await blocks()
+  check('on a new page, a click low in the empty body and typing puts the words in the page', wrote.some((one) => one === 'A first thought'), JSON.stringify(wrote))
 } finally {
   await c.close()
 }

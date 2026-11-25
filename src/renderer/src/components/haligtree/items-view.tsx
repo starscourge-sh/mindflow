@@ -1183,6 +1183,23 @@ function NuggetDetail({ item, onOpen, top, back, board: place }: { item: ItemFul
     )
   }
 
+  // The quote's own caption, right under it in the page and apart from your words (25 Nov: the owner read four places
+  // to write on a gem's page): who said it, signed in a pen's hand (a click changes it), then the page it is on.
+  const signed = item.kind === 'quote' && !!item.attribution
+  const facts = <SourceFoot part="caption" who={item.attribution} where={item.medium} quote={item.kind === 'quote'} gem={item.tier === 'nugget'} cite={{ table: 'nuggets', id: item.id, fields: item.fields }} />
+  const caption = (signed || item.tier === 'nugget' || item.kind === 'quote') ? (
+    <>
+      {signed && (
+        <Tip label="Change who said it">
+          <button type="button" data-signed-edit className="rounded hover:bg-accent" onClick={() => focusField(() => sourceField(document, 'source', '[data-gem-source]'))}>
+            <span {...hoverNote('person', item.attribution!)}><Signed who={item.attribution!} where={item.medium} year={fieldOf(item.fields, 'year')} className="private-text" /></span>
+          </button>
+        </Tip>
+      )}
+      {facts}
+    </>
+  ) : undefined
+
   return (
     <div data-open={item.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
       <div data-voice={voiceOf({ type: item.tier, kind: item.kind, attribution: item.attribution, medium: item.medium, label: name })} data-voice-edge {...room.room} className={`flex min-h-0 min-w-0 flex-1 flex-col pt-6 ${boardShown ? '!min-h-full' : ''}`}>
@@ -1260,7 +1277,10 @@ function NuggetDetail({ item, onOpen, top, back, board: place }: { item: ItemFul
           // A new page with no name starts in its words: its first line is its name.
           {...(item.tier === 'article' && !titled && !item.line ? { autofocus: 'start' as const } : {})}
           // A tag opens its page: everything carrying it.
-          {...notePowers({ table: 'nuggets', id: item.id, kind: item.kind, fields: item.fields, text: name, titled: item.tier === 'article', created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id) })}
+          {...notePowers({ table: 'nuggets', id: item.id, kind: item.kind, fields: item.fields, text: name, titled: item.tier === 'article', created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })}
+          // A gem's page is a canvas under its quote: one quiet line says where your words go, and a press anywhere
+          // in the empty page under it puts the caret there (extensions/body-hint.ts, 25 Nov).
+          {...(item.tier === 'nugget' ? { bodyHint: 'What you make of it, in your own words' } : {})}
           // Its first line gone under the bar, the bar names the page as its tab does: by its own title when it has one
           // (an imported page's file name), never by a first heading that says something else.
           onTitleOut={(line) => !onBoard.current && showTopTitle(line && (titled ? item.title : line))}
@@ -1268,22 +1288,6 @@ function NuggetDetail({ item, onOpen, top, back, board: place }: { item: ItemFul
           onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
           after={<ReadsIn apart reading={!later} data-apart="foot">
             {/* What sits under the words (its source, what links here) comes in whole, once its reads are in: a part arriving a beat late moved the foot from the page's bottom up under the words. */}
-            {/* A quote signed at its foot: who said it, in a pen's hand. */}
-            {item.kind === 'quote' && item.attribution && (
-              <div data-chrome className="page-narrow mx-auto mt-1 w-full px-[4.5rem] text-control text-muted-foreground">
-                {/* Signed, and changed from the signature: a click goes to “Who said it” beside the page. */}
-                <Tip label="Change who said it">
-                  <button type="button" data-signed-edit className="rounded hover:bg-accent" onClick={() => focusField(() => sourceField(document, 'source', '[data-gem-source]'))}>
-                    <span {...hoverNote('person', item.attribution)}><Signed who={item.attribution} where={item.medium} year={fieldOf(item.fields, 'year')} className="private-text" /></span>
-                  </button>
-                </Tip>
-              </div>
-            )}
-            {/* Its source's facts (who said it, the page) in one quiet place, under the quote; the links to their pages
-                wait in the foot with what links here (17 Nov: "footer information placed where the body should be"). */}
-            <SourceFoot part="facts" who={item.attribution} where={item.medium} quote={item.kind === 'quote'} gem={item.tier === 'nugget'} cite={{ table: 'nuggets', id: item.id, fields: item.fields }} />
-            {/* Where your own words go: with nothing under the quote yet, a line ready to type in, in the note's own type. */}
-            {item.tier === 'nugget' && <WriteOn editor={ready} />}
             {/* Why it was kept, a line of your own: what the Feed brings back with it. */}
             {item.tier === 'nugget' && !item.supersededBy && <KeptWhy id={item.id} why={item.keptWhy} />}
             {/* No question yet: the way into Review, said once under the words. */}
@@ -1322,7 +1326,7 @@ function NuggetDetail({ item, onOpen, top, back, board: place }: { item: ItemFul
             <PageThoughts id={item.id} />
             {later && <Mentions id={item.id} editor={ready} onOpen={onOpen} />}
             {/* The foot: everything by them and from that work, after what links here (one rule over both). */}
-            <div data-chrome data-source-foot className="page-narrow mx-auto mt-10 mb-6 w-full border-t px-[4rem] pt-2 empty:hidden [[data-mentions]+&]:-mt-4 [[data-mentions]+&]:border-t-0 [[data-mentions]+&]:pt-0">
+            <div data-chrome data-source-foot className="page-narrow mx-auto mt-10 mb-6 w-full border-t px-[4.5rem] pt-3 empty:hidden [[data-mentions]+&]:-mt-2 [[data-mentions]+&]:border-t-0 [[data-mentions]+&]:pt-0">
               <SourceFoot part="links" who={item.attribution} where={item.medium} />
             </div>
           </ReadsIn>}
@@ -1693,45 +1697,6 @@ export function RemindMe({ table, id, at }: { table: 'captures' | 'nuggets'; id:
 }
 
 /** Study this: a task to read it by a date, linked, so it is waiting when the task opens. */
-/** Whether a gem's page holds nothing of your own under its first line (its quote, its idea): only empty lines, if any. */
-const onlyItsLine = (editor: Editor): boolean => {
-  const { doc } = editor.state
-  for (let at = 1; at < doc.childCount; at++) if (doc.child(at).textContent.trim() || !doc.child(at).isTextblock) return false
-  return true
-}
-
-/**
- * Under a gem's quote with nothing written yet: where your own words go, in the note's own type, ready to type. A
- * click puts the caret on a fresh line under the quote (a page's first line is its name, so a gem's words start on
- * the next). It goes once anything is written there.
- */
-function WriteOn({ editor }: { editor: Editor | null }): React.JSX.Element | null {
-  const [lone, setLone] = useState(() => !!editor && onlyItsLine(editor))
-  useEffect(() => {
-    if (!editor) return
-    const read = (): void => setLone(onlyItsLine(editor))
-    read()
-    editor.on('update', read)
-    return () => void editor.off('update', read)
-  }, [editor])
-  if (!editor || !lone) return null
-  const write = (): void => {
-    const { doc } = editor.state
-    const last = doc.lastChild
-    const chain = editor.chain()
-    if (doc.childCount < 2 || !(last?.type.name === 'paragraph' && !last.textContent)) chain.insertContentAt(doc.content.size, { type: 'paragraph' })
-    chain.focus('end').run()
-  }
-  return (
-    <div data-chrome className="page-narrow mx-auto mt-4 w-full px-[4.5rem]">
-      <button type="button" data-write-on onClick={write}
-        className="tiptap ProseMirror haligtree-editor w-full cursor-text rounded-md !p-0 text-left text-muted-foreground transition-colors hover:text-foreground">
-        <p className="!m-0">What you make of it, in your own words</p>
-      </button>
-    </div>
-  )
-}
-
 function StudyThis({ item }: { item: ItemFull }): React.JSX.Element {
   const [asking, setAsking] = useState(false)
   if (!asking) return <Prop icon={BookOpen} onClick={() => setAsking(true)}>Study this…</Prop>
