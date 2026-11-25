@@ -53,7 +53,13 @@ export function useGridPinch(box: RefObject<HTMLElement | null>, body: RefObject
     const frames = frameLoop((now) => {
       if (held) {
         if (now - last < REST) return true
-        lift()
+        // Landing on a new count: the grid keeps what is on screen until the new count is laid out, and the landing
+        // (below) starts the spring from there. Staying on the same count: the spring starts here, from what is shown.
+        if (!lift()) return false
+        from = { ...shown.current }
+        q = 1
+        qs = 0
+        then = 0
       }
       const dt = then ? (now - then) / 1000 : 1 / 60
       then = now
@@ -71,16 +77,17 @@ export function useGridPinch(box: RefObject<HTMLElement | null>, body: RefObject
       frames.again()
     }
     // The fingers lifted: the nearest count to the size the grid was left at.
-    const lift = (): void => {
+    // True: it stays on the count it has, and springs back to rest from here.
+    const lift = (): boolean => {
       const was = held
       held = null
-      if (!was) return
+      if (!was) return true
       const { steps, across, land } = ask.current
       const el = body.current
-      if (!steps?.length || !el) return paint(1, 0, 0)
+      if (!steps?.length || !el) return true
       const wanted = across / Math.exp(was.lz)
       const to = steps.reduce((best, one) => (Math.abs(Math.log(one / wanted)) < Math.abs(Math.log(best / wanted)) ? one : best), steps[0])
-      if (to === across) return void (still() ? paint(1, 0, 0) : settle.current?.())
+      if (to === across) return true
       // The picture under the fingers, or the nearest one (they may be over a gap or a month's heading).
       const near = (one: HTMLElement): number => ((r) => Math.hypot(Math.max(r.left - was.at.x, 0, was.at.x - r.right), Math.max(r.top - was.at.y, 0, was.at.y - r.bottom)))(one.getBoundingClientRect())
       const under = [...el.querySelectorAll<HTMLElement>('[data-src]')].reduce<HTMLElement | null>((best, one) => (!best || near(one) < near(best) ? one : best), null)
@@ -88,6 +95,7 @@ export function useGridPinch(box: RefObject<HTMLElement | null>, body: RefObject
       if (!under) paint(1, 0, 0)
       detent()
       land(to)
+      return false
     }
     const wheel = (event: WheelEvent): void => {
       if (!event.ctrlKey || !ask.current.steps || !(event.target instanceof Node) || !box.current?.contains(event.target) || !body.current) return
