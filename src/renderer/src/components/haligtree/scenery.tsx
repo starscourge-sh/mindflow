@@ -425,10 +425,15 @@ const credit = (name?: string, folder?: string): string | null =>
 export const sceneCredit = (scene?: Scene | null): string | null => (scene ? credit(scene.name, scene.folder) : null)
 
 /** A picture's credit as a caption reads under a print: on the page in full, never in a system tooltip. */
-/** Beside a banner's credit: another picture, at once, with Undo. Every banner moves on together, as Settings' "Show another" does. */
-export function AnotherPicture(): React.JSX.Element | null {
+/**
+ * Beside a banner's credit: another picture, at once, with Undo. Every banner moves on together, as Settings' "Show
+ * another" does. Not there while the page has a cover of its own: a shuffle moves the day's paintings on, never a cover
+ * you chose, so it would do nothing you could see ("Back to the day's painting" under "Change cover" brings it back).
+ * Drawn before "Change cover", so that button keeps its place at the edge as this one comes and goes.
+ */
+export function AnotherPicture({ page }: { page: string }): React.JSX.Element | null {
   const { settings } = useScenery()
-  if (!settings?.scenery) return null
+  if (!settings?.scenery || settings.pageCovers?.[page]) return null
   const another = (): void => {
     const was = settings.sceneryShuffle ?? 0
     void haligtree.setSettings({ sceneryShuffle: was + 1 })
@@ -470,7 +475,7 @@ export function DayBanner({ day, seed = `day:${day}` }: { day: string; /** A wee
       <Scenery place="today" seed={seed} mood={['day', 'dusk', 'night', 'interior']} fade className="absolute inset-0" rounded="rounded-xl" soft />
       <CoverDrag page={seed} rounded="rounded-xl" />
     </div>
-    {named && <figcaption className="mt-1.5 flex items-center justify-end gap-1"><PictureCredit className="text-right">{named}</PictureCredit><CoverMenu page={seed} /><AnotherPicture /></figcaption>}
+    {named && <figcaption className="mt-1.5 flex items-center justify-end gap-1"><PictureCredit className="text-right">{named}</PictureCredit><AnotherPicture page={seed} /><CoverMenu page={seed} /></figcaption>}
     </figure>
   )
 }

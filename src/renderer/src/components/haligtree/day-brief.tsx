@@ -327,7 +327,7 @@ export function DayBrief({ day, onOpen, onListed, between }: {
                 typed in: the Journal's box below types its own hints, and two lines typing at once fought for the eye. */}
             {heard && greeting}
           </p>
-          {named && <span className="flex max-w-[35%] items-start justify-end gap-1"><PictureCredit className="pt-0.5 text-right">{named}</PictureCredit><CoverMenu page={`day:${day}`} /><AnotherPicture /></span>}
+          {named && <span className="flex max-w-[35%] items-start justify-end gap-1"><PictureCredit className="pt-0.5 text-right">{named}</PictureCredit><AnotherPicture page={`day:${day}`} /><CoverMenu page={`day:${day}`} /></span>}
         </div>
       </div>
       {/* The next marked day, counted down: a click changes it. */}
