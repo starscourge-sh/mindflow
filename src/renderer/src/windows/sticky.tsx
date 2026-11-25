@@ -16,6 +16,10 @@ import { followGlass } from '../lib/glass'
 const type = params.get('type')
 // Its quiet ink is set for the sticky's paper (sticky-note.scss).
 document.documentElement.dataset.stickyWindow = ''
+// A card on the desktop is never the window you are in for long: clicked (its pill, a tick) and then left, it faded to
+// 0.55 as a window you have left does (main.css, data-blurred), and read as see-through over the windows behind it
+// (25 Nov: "loses focus and becomes transparent"). Floating, it keeps its full strength, as the focus pill does.
+document.documentElement.dataset.floating = ''
 // Picked up by a press where the card says so (DRAG in sticky-note.tsx): carried by main until the button comes up.
 carryOnPress()
 // The pointer coming onto the window and leaving it, told to main as it happens: a risen card set down, an opened tab folded.

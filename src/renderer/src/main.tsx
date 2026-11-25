@@ -103,8 +103,8 @@ window.addEventListener('blur', () => setTimeout(() => blurred(!document.hasFocu
 window.addEventListener('focus', blurred(false))
 // The main window and a drawing's (solid windows) dim under a veil of their own background colour
 // rather than by fading themselves: faded, the dark window behind showed through every pill, menu
-// and toast, and they read as see-through. The box, stickies and a note's window float on
-// see-through windows, where a veil would paint the corners: they keep the fade.
+// and toast, and they read as see-through. The box and a note's window float on see-through windows, where a veil
+// would paint the corners: they keep the fade. Stickies never dim (windows/sticky.tsx, data-floating).
 const opened = new URLSearchParams(window.location.search)
 if (opened.get('view') === 'home' || opened.has('drawing')) document.documentElement.dataset.dim = 'veil'
 // Those same solid windows are where menus and pop-ups are frosted: each one kept opaque where frost cannot draw.
