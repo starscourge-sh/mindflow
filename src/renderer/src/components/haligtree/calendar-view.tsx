@@ -2,7 +2,7 @@ import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from 'react-dom'
 import { TaskSite } from './task-site'
 import { CardAt, CarriedCard, swallowRelease } from './carry'
-import { useReading, useReadsIn } from '@/lib/reads-in'
+import { useReading, useReadsIn, useSeen } from '@/lib/reads-in'
 import { CalendarClock, CalendarX2, Check, ChevronDown, PanelLeft, Plus, Repeat as RepeatIcon } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
@@ -737,6 +737,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const calendarName = (one: Shown): string => one.calendarId.startsWith('mac:') ? one.calendarId.replace(/^mac:/, '') : layers.calendars.find((cal) => cal.id === one.calendarId)?.name ?? 'Calendar'
   // The left panel's switch: out over the days, or back.
   const leftPanel = (): void => setSide(!side)
+  // Brought out by keys (↵ or Space on its button): the panel takes the keys once it is out (SlideSide).
+  const sideByKeys = useRef(false)
   const lateMenu = <LateMenu tasks={tasks} pill className="shrink-0" onTask={(task) => (setAnchor(dayjs(task.dueAt).startOf('day')), openTask(task.id))} />
   // The left panel as a line of ⋯, for a bar with no room for its button.
   const panelLines = (
@@ -787,7 +789,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       <header className={`@container/head flex min-h-16 shrink-0 items-center py-2 ${tight ? 'gap-1.5 px-3' : 'gap-2 px-5'}`}>
         {!tight && <Tip label={side ? 'Put the left panel away (Esc)' : 'The small month, your calendars and unscheduled tasks, over the days (or point at the left edge)'}>
           <Button variant="outline" size="icon-sm" data-cal-left-toggle aria-label={side ? 'Put the left panel away' : 'Show the left panel'} aria-pressed={side} className="size-8 shrink-0 aria-pressed:bg-accent"
-            onClick={(event) => (setSide(!side), !side && event.detail === 0 && setTimeout(() => document.querySelector<HTMLElement>('[data-cal-side] button, [data-cal-side] input')?.focus(), 30))}><PanelLeft /></Button>
+            onClick={(event) => ((sideByKeys.current = !side && event.detail === 0), setSide(!side))}><PanelLeft /></Button>
         </Tip>}
         {/* Day · Week · Month, then ← → Today: the Journal's own group (periods-view.tsx PeriodSteps), the one tab bar and
             the one way of stepping, so going between the two pages nothing changes its look; first on the bar, where every page keeps its tabs (the user, 23 Nov). */}
@@ -866,7 +868,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
             <Upcoming tasks={shownTasks} name={calendarName} onEvent={(one, at) => (goTo(dayjs(one.start)), openEvent(one.key, at))} onTask={(task, at) => (goTo(dayjs(task.dueAt!)), openTask(task.id, at))} />
             </div>
           </>)
-          return <SlideSide width={leftRem} grip={leftGrip} over={daysBox} out={side} onOut={setSideRaw}>{inner}</SlideSide>
+          return <SlideSide width={leftRem} grip={leftGrip} over={daysBox} out={side} onOut={setSideRaw} takeKeys={sideByKeys}>{inner}</SlideSide>
         })()}
         <div ref={pane} className="relative min-h-0 min-w-0 flex-1">
           {/* One level in front; beside it, unseen, the one a pinch is heading for or the one just left. Each keeps its
@@ -1028,7 +1030,7 @@ type BlockProps = {
  * while it holds the keys, while a menu it opened is up, and a quarter second after the pointer leaves, so a pointer
  * that slips off its edge does not snap it shut. Esc, or a press anywhere else, puts it away.
  */
-function SlideSide({ width, grip, over, out, onOut, children }: { width: number; grip: React.ReactNode; over: React.RefObject<HTMLElement | null>; out: boolean; onOut: (out: boolean) => void; children: React.ReactNode }): React.JSX.Element {
+function SlideSide({ width, grip, over, out, onOut, takeKeys, children }: { width: number; grip: React.ReactNode; over: React.RefObject<HTMLElement | null>; out: boolean; onOut: (out: boolean) => void; takeKeys?: React.RefObject<boolean>; children: React.ReactNode }): React.JSX.Element {
   const shut = useRef<number | null>(null)
   const panel = useRef<HTMLElement>(null)
   const frame = useRef<HTMLDivElement>(null)
@@ -1047,22 +1049,32 @@ function SlideSide({ width, grip, over, out, onOut, children }: { width: number;
     }, 250)
   }
   useEffect(() => () => void (shut.current !== null && window.clearTimeout(shut.current)), [])
-  // The frame follows the days' box (the window resized, the sidebar folded) while the panel is out or on its way
-  // back; a calendar no longer shown (another tab in front) puts it away.
+  // The frame follows the days' box as it changes size (the window resized, the sidebar folded) while the panel is
+  // out: told by the box itself, never looked for each frame. A box gone to nothing (its tab put behind another) or
+  // a page no longer on show puts it away.
+  const seen = useSeen()
   useLayoutEffect(() => {
-    let raf = 0
-    const until = out ? Infinity : performance.now() + 400
+    const box = over.current
+    const el = frame.current
+    if (!box || !el) return
     const place = (): void => {
-      const box = over.current
-      const el = frame.current
-      if (!box || !el) return
       const r = box.getBoundingClientRect()
       Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` })
-      if (out && (!r.width || !box.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) return onOut(false)
-      if (performance.now() < until) raf = requestAnimationFrame(place)
+      if (out && (!r.width || !box.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) onOut(false)
     }
     place()
-    return () => cancelAnimationFrame(raf)
+    if (!out) return
+    const watch = new ResizeObserver(place)
+    watch.observe(box)
+    window.addEventListener('resize', place)
+    return () => (watch.disconnect(), window.removeEventListener('resize', place))
+  }, [out]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => void (out && !seen && onOut(false)), [out, seen]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Out by keys: its first control takes them, now that it is out (no longer inert).
+  useEffect(() => {
+    if (!out || !takeKeys?.current) return
+    takeKeys.current = false
+    panel.current?.querySelector<HTMLElement>('button, input')?.focus()
   }, [out]) // eslint-disable-line react-hooks/exhaustive-deps
   // Esc, or a press outside it (not on its own button, nor in a menu it opened), puts it away; the keys it held go
   // back to its button.
