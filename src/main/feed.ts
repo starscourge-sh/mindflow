@@ -5,7 +5,7 @@ import { randomUUID } from 'crypto'
 
 import { LABEL, changed, database } from './captures'
 import { cut } from './clip'
-import { cardForQuiz, cardWords, dueCards, feedTakesPages, gate, plain } from './haligtree'
+import { cardForQuiz, cardWords, dueCards, feedTakesPages, feedTakesPrivate, gate, plain } from './haligtree'
 import { LEARN_TAG } from './name'
 import { READING_PACE } from './word-count'
 import { dayKey, dayjs } from './dates'
@@ -21,7 +21,7 @@ import { checkBackOf, holdNext, localDay, type CheckBack } from './insight-check
  * Notes, gems, quotes, questions you hold with their newest clue, old Journal
  * days and lines you highlighted in a PDF or a web page, picked as the
  * insights are (insight-pick.ts): new and old by shares, each resting 14 days
- * once shown. Never private, never a #bit, nothing at all in Safe mode.
+ * once shown. Never private unless "Private too" is on, never a #bit, nothing at all in Safe mode.
  */
 export type FeedPost = {
   type: 'capture' | 'nugget' | 'article' | 'question' | 'day' | 'highlight' | 'poll' | 'quiz' | 'pair' | 'insight' | 'checkback'
@@ -45,6 +45,8 @@ export type FeedPost = {
   faded: number
   /** Times liked, the heart: each one brings it back sooner. */
   liked: number
+  /** A private note or gem, shown because "Private too" is on: its lock mark, its words blurred until pointed at, never shared or copied as a card. */
+  private?: boolean
   /** Its tags, a few, each a way to its tag page. */
   tags: string[]
   /** The notes its words link to ("Connected to: …" on an imported quote): each label shown as a link. `to` is "article:id". */
@@ -166,7 +168,7 @@ export function registerFeed(): void {
   db.exec('create table if not exists feed_changed (id text primary key, new_id text not null, at text not null)')
   const changedOf = db.prepare('select new_id as id, at from feed_changed where id = ? and new_id in (select id from nuggets where binned_at is null)')
   ipcMain.handle('haligtree:feed:changed', (_event, id: string): { id: string; at: string } | null => (changedOf.get(String(id)) as { id: string; at: string } | undefined) ?? null)
-  const modeNow = (): string => (feedTakesPages() ? 'pages' : '')
+  const modeNow = (): string => [feedTakesPages() && 'pages', feedTakesPrivate() && 'private'].filter(Boolean).join('+')
 
   // --- polls: a decision made weeks ago, asked about again.
   type Decision = { table: 'captures' | 'nuggets'; id: string; title: string; fields: string; made: string }
@@ -304,7 +306,7 @@ export function registerFeed(): void {
 
   // What the Feed may show and how it reads it: book-feed.ts, the same code the reading thread runs.
   const book = bookFeed(db)
-  const takes = (): Takes => ({ pages: feedTakesPages() })
+  const takes = (): Takes => ({ pages: feedTakesPages(), private: feedTakesPrivate() })
   const filingTags = (): Set<string> => book.filingTags(takes())
   const { words, tagsOfRow, linksOf, lookUp } = book
   // A highlight's way back into its PDF or web page, for a post, a quoted one or a Liked one opened by its id.

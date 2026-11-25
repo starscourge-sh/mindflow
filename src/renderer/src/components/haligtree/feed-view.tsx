@@ -3,7 +3,7 @@ import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'r
 import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
 import { hoverNote, hoverThought } from './note-preview'
-import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Heart, CornerDownRight, EyeOff, ImageDown, Link2, MessageCircle, Repeat2, RefreshCcw, Share, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Heart, CornerDownRight, EyeOff, ImageDown, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Share, Sparkles, Trash2, X } from 'lucide-react'
 
 import { call, haligtree, splitTags, unloaded, unread, useLive, type Gloss } from '@/lib/haligtree'
 import { thumbsRead, useThumb } from '@/lib/notes'
@@ -303,6 +303,8 @@ export function FeedView({ onOpen: openNote, focus }: { onOpen: (type: string, i
   // Pages beside gems and notes, asked for here or in Settings; on the right, in the Notes tab only.
   const settings = useLive(haligtree.settings, null)
   const pages = settings?.feedPages === true
+  // Private notes and gems too, each with its lock mark: off to start, remembered, the same switch as Settings'.
+  const privateToo = settings?.feedPrivate === true
   // The tabs on the left of the page's top line, where Review, Stats and Goals keep theirs; the line's words
   // ("84 pages to read") and the tab's own switch on its right.
   const tabs = <TabChips name="feed" tabs={FEED_TABS} value={tab} onChange={choose} />
@@ -314,12 +316,19 @@ export function FeedView({ onOpen: openNote, focus }: { onOpen: (type: string, i
       <MenuRows><DropdownMenuCheckboxItem checked={pages} onCheckedChange={(feedPages) => void haligtree.setSettings({ feedPages })} onSelect={(event) => event.preventDefault()}><FileText />Pages too</DropdownMenuCheckboxItem></MenuRows>
     </label>
   ) : undefined
-  return <QueuedProvider>{tab === 'reading' ? <FeedReading tabs={tabs} onOpen={onOpen} /> : tab === 'liked' ? <FeedLiked tabs={tabs} onOpen={onOpen} /> : <FeedNotes tabs={tabs} extra={extra} onOpen={onOpen} pages={pages} />}</QueuedProvider>
+  const extraPrivate = tab === 'notes' && settings ? (
+    <label data-feed-private-too className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-control whitespace-nowrap text-foreground/85 hover:bg-accent/60">
+      <Switch checked={privateToo} onCheckedChange={(feedPrivate) => (chime(feedPrivate ? 'tick' : 'tap'), void haligtree.setSettings({ feedPrivate }))} />
+      Private too
+      <MenuRows><DropdownMenuCheckboxItem checked={privateToo} onCheckedChange={(feedPrivate) => void haligtree.setSettings({ feedPrivate })} onSelect={(event) => event.preventDefault()}><Lock />Private too</DropdownMenuCheckboxItem></MenuRows>
+    </label>
+  ) : undefined
+  return <QueuedProvider>{tab === 'reading' ? <FeedReading tabs={tabs} onOpen={onOpen} /> : tab === 'liked' ? <FeedLiked tabs={tabs} onOpen={onOpen} /> : <FeedNotes tabs={tabs} extra={extra && <>{extra}{extraPrivate}</>} onOpen={onOpen} pages={pages} privateToo={privateToo} />}</QueuedProvider>
 }
 
-function FeedNotes({ onOpen, tabs, extra, pages }: { onOpen: (type: string, id: string) => void; tabs: React.ReactNode; extra?: React.ReactNode; pages: boolean }): React.JSX.Element {
-  // Read again when pages are let in or kept out.
-  const feed = useLive(readFeed, NO_FEED, [pages], ['capture', 'item'], 'feed')
+function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: string, id: string) => void; tabs: React.ReactNode; extra?: React.ReactNode; pages: boolean; privateToo: boolean }): React.JSX.Element {
+  // Read again when pages or private ones are let in or kept out.
+  const feed = useLive(readFeed, NO_FEED, [pages, privateToo], ['capture', 'item'], 'feed')
   // Until the book has enough in it, the goal and a faded made-up Feed; met once, the real one for good.
   const goal = useLive(readGoal, null, [], ['capture', 'item'])
   const { real, moment } = useReady('feed', goal ? goal.notes >= FEED_NOTES && goal.quotes >= FEED_QUOTES : null)
@@ -655,10 +664,10 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     { id: 'open', label: 'Open', icon: <ArrowUpRight className="size-4" />, run: onOpen },
     ...(post.type !== 'highlight' && !preview ? openItems(post.type, post.id) : []),
     post.type !== 'highlight' && copyLinkItem(link, post.type === 'day' ? dayLinkName(post.id) : post.title),
-    // The Feed never shows a private note, so every post here may be a picture.
-    'separator',
-    { id: 'save-image', label: 'Save as image', hint: 'A picture of this post, in the current theme', icon: <ImageDown className="size-4" />, run: () => void saveImage() },
-    { id: 'share-x', label: 'Share to X', hint: 'Its words in X, its picture copied to paste in', icon: <Share className="size-4" />, run: () => void shareX() },
+    // A private one (shown by "Private too") is never made a picture or shared: those lines are not offered for it.
+    !post.private && 'separator',
+    !post.private && { id: 'save-image', label: 'Save as image', hint: 'A picture of this post, in the current theme', icon: <ImageDown className="size-4" />, run: () => void saveImage() },
+    !post.private && { id: 'share-x', label: 'Share to X', hint: 'Its words in X, its picture copied to paste in', icon: <Share className="size-4" />, run: () => void shareX() },
     // Housekeeping last: the note, gem, question or writing behind it to the Bin, the post gone at once and back with Undo. A day is not a thing to bin.
     note && 'separator',
     note && binItem
@@ -714,7 +723,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
   const likeItem: MenuItem = { id: 'like', label: chosen === 'like' ? 'Unlike' : 'Like', icon: <Heart className="size-4" />, run: () => choose('like') }
   const row = (
     // Carried to the window's side, it opens beside the Feed (split-drop.tsx).
-    <li ref={self} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-drag-open={preview ? undefined : `${post.type}:${post.id}`} data-drag-title={title} data-look-group data-feed-post={post.type} data-feed-id={post.id} data-feed-archive={post.archive || undefined} data-feed-kind={post.kind} data-feed-react={chosen ?? undefined}
+    <li ref={self} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-drag-open={preview ? undefined : `${post.type}:${post.id}`} data-drag-title={title} data-look-group data-feed-post={post.type} data-feed-id={post.id} data-feed-archive={post.archive || undefined} data-feed-kind={post.kind} data-feed-react={chosen ?? undefined} data-private={post.private || undefined}
       className={cn('relative isolate flex flex-col gap-1 py-4 first:pt-0', !alone && 'border-b last:border-b-0', alone && joined && 'pb-3')} data-set-aside={chosen === 'less' ? '' : undefined}>
       <CursorRing on={!!mark?.cursor} />
       {context && <p data-feed-context className="flex items-center gap-1.5 pl-12 text-control text-muted-foreground">{post.restack && <Repeat2 className="size-3.5" />}{context}
@@ -732,6 +741,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
               <button type="button" {...hoverNote('person', post.who)} data-feed-account data-feed-source onClick={openWho} className="truncate rounded-sm font-semibold text-foreground hover:underline">{account}</button>
             ) : <span data-feed-account className="truncate font-semibold text-foreground">{account}</span>}
             <span className="shrink-0 text-muted-foreground">{kindWord(post)}</span>
+            {post.private && <Tip label="Private: shown here because “Private too” is on, never shared or made a picture"><Lock data-feed-private aria-label="Private" className="size-3.5 shrink-0 self-center text-muted-foreground" /></Tip>}
             <span aria-hidden className="shrink-0 text-muted-foreground">·</span>
             {onThread ? (
               <button type="button" data-feed-date onClick={onThread} className="shrink-0 rounded-sm text-muted-foreground tabular-nums hover:text-foreground hover:underline">
@@ -753,7 +763,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
               onClick={(event) => !(event.target as HTMLElement).closest('a, button') && window.getSelection()?.isCollapsed !== false && heroOpen(heroAround(event, 'li'), onOpen)}
               onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), onOpen())}
               className="cursor-pointer rounded-lg border bg-accent/25 px-4 py-3 transition-colors hover:border-foreground/20 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring">
-              <blockquote className="font-serif text-reading whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground line-clamp-[10]"><Linked text={words} links={post.links} onOpen={onOpenOther} /></blockquote>
+              <blockquote className="private-text font-serif text-reading whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground line-clamp-[10]"><Linked text={words} links={post.links} onOpen={onOpenOther} /></blockquote>
               {post.who && <figcaption data-feed-author className="mt-2 text-control font-medium text-(--mf-muted-strong)"><span {...hoverNote('person', post.who)}>{post.who}</span></figcaption>}
               {/* The page or PDF it came from, at its page: one click opens it there. */}
               {post.from && (
@@ -767,9 +777,9 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
             </figure>
           ) : (
             <>
-              <button type="button" data-feed-title onClick={(event) => heroOpen(heroAround(event, 'li'), onOpen)} className="w-fit rounded-sm text-left text-body font-semibold hyphens-auto [overflow-wrap:break-word] text-foreground underline-offset-2 hover:underline">{title}</button>
+              <button type="button" data-feed-title onClick={(event) => heroOpen(heroAround(event, 'li'), onOpen)} className="private-text w-fit rounded-sm text-left text-body font-semibold hyphens-auto [overflow-wrap:break-word] text-foreground underline-offset-2 hover:underline">{title}</button>
               {post.type !== 'question' && text && <p data-feed-words onClick={(event) => !(event.target as HTMLElement).closest('a, button') && window.getSelection()?.isCollapsed !== false && heroOpen(heroAround(event, 'li'), onOpen)}
-                className="line-clamp-[8] cursor-pointer text-body leading-relaxed whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground/90"><Linked text={text} links={post.links} onOpen={onOpenOther} /></p>}
+                className="private-text line-clamp-[8] cursor-pointer text-body leading-relaxed whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground/90"><Linked text={text} links={post.links} onOpen={onOpenOther} /></p>}
             </>
           )}
           {post.tags.length > 0 && (

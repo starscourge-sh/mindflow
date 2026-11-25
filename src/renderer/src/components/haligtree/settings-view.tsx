@@ -1050,6 +1050,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Pages in the Feed" note="Your pages come up in the Feed's Notes, beside your gems and notes." more="Off to start, so the Feed is short things to read in a moment; Reading has your pages either way. The Feed has the same switch at its top." keywords="feed pages writing articles posts notes gems include">
             <Switch checked={settings.feedPages === true} onCheckedChange={(feedPages) => set({ feedPages })} />
           </Setting>
+          <Setting title="Private notes in the Feed" note="Your private notes and gems come up in the Feed's Notes too, each with its lock mark." more="Off to start. A private one is never shared, made a picture or used in the Feed's cards from Apple Intelligence, and stays out during quiet hours. The Feed has the same switch at its top." keywords="feed private locked gems notes include">
+            <Switch checked={settings.feedPrivate === true} onCheckedChange={(feedPrivate) => set({ feedPrivate })} />
+          </Setting>
           <Setting title="Hints" note="How often quick capture shows you something you kept." more="Rare is the point: a hint every time is one you learn to ignore.">
             <SettingSlider min={0} max={0.5} step={0.05} rest={0.1} value={settings.hintRate} onSave={(hintRate) => set({ hintRate })} />
             <span className={SLIDER_VALUE}><Rolling text={settings.hintRate ? `1 in ${Math.round(1 / settings.hintRate)}` : 'never'} /></span>

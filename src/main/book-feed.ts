@@ -23,9 +23,9 @@ import type { FeedPost, FeedSide, Reaction } from './feed'
  * Feed's smaller lists.
  */
 
-/** Whether the Feed takes your Pages too (Settings, or the switch on the Feed itself). */
-export type Takes = { pages: boolean }
-export type Row = { type: FeedPost['type']; id: string; kind: string; title: string; body: string | null; who: string | null; made: string; visited: string | null; weight: number; archive?: number | boolean; href?: string; fields?: string | null }
+/** Whether the Feed takes your Pages too, and your private notes and gems too (Settings, or the switches on the Feed itself). */
+export type Takes = { pages: boolean; private?: boolean }
+export type Row = { type: FeedPost['type']; id: string; kind: string; title: string; body: string | null; who: string | null; made: string; visited: string | null; weight: number; archive?: number | boolean; href?: string; fields?: string | null; private?: boolean | number }
 /** One look at the Feed: the day, the day's kept set if it has one, and else the poll and quiz keys main picked for it. */
 export type FeedAsk = { today: string; takes: Takes; kept: string | undefined; asks: string[] }
 /** The Feed as read: the day's set (`picked` when it was picked just now, from `pooled` notes), each post in order
@@ -85,8 +85,8 @@ const linkCardOf = (body: string | null): FeedPost['linkCard'] => {
 
 export function bookFeed(db: DatabaseSync) {
   const insights = bookInsights(db)
-  /** Everything the Feed may show (book-insights.ts, the insights' own pool): private ones, #bits and lessons are never read; Pages only once asked for. */
-  const pool = (takes: Takes): Kept[] => insights.pool().filter((row) => takes.pages || row.type !== 'article')
+  /** Everything the Feed may show (book-insights.ts, the insights' own pool): #bits and lessons are never read; Pages and private ones only once asked for. */
+  const pool = (takes: Takes): Kept[] => insights.pool(takes.private === true).filter((row) => takes.pages || row.type !== 'article')
   /** One note by its feed key, read on its own: a restack's old note, a liked one, or "Use this". Private and binned ones never. */
   const rowOf = (key: string): Row | undefined => {
     const type = key.slice(0, key.indexOf(':'))
@@ -261,7 +261,8 @@ export function bookFeed(db: DatabaseSync) {
       // Never twice in a day: what is asked, restacked, or in one of today's insights is not also a post.
       const taken = new Set([...askedIds, ...stacked.map((one) => one.id), ...shownSince(db, today, today)])
       // One "Two subjects, one thread" a day at most, where an honest pair exists, from notes not resting.
-      const pair = pairOf(filing, rows.filter((row) => !taken.has(row.id) && !rested.has(row.id)), Number(today.replace(/\D/g, '')) || 0)
+      // A private one is only ever a post of its own, with its lock mark: never set beside another in a pair.
+      const pair = pairOf(filing, rows.filter((row) => !row.private && !taken.has(row.id) && !rested.has(row.id)), Number(today.replace(/\D/g, '')) || 0)
       for (const id of pair ? keyIds(pair) : []) taken.add(id)
       const room = Math.max(0, SIZE - asks.length - stacked.length - (pair ? 1 : 0))
       // The day's notes, one pick a turn, as the insights pick: by shares of new and old, what mattered to you (hearts,
@@ -294,7 +295,7 @@ export function bookFeed(db: DatabaseSync) {
       if (pair) list.splice(Math.min(list.length, 8), 0, pair)
       // Now and then, one note kept three months or more and never linked, set among the rest: kept with the day, so it rests as the others do.
       const shownIds = new Set(list.flatMap(keyIds))
-      const lone = unlinkedOne(rows.filter((row) => !shownIds.has(row.id) && !rested.has(row.id)), lastSeen)
+      const lone = unlinkedOne(rows.filter((row) => !row.private && !shownIds.has(row.id) && !rested.has(row.id)), lastSeen)
       if (lone) list.push(`lone:${lone.type}:${lone.id}`)
       keys = JSON.stringify(list)
     }
@@ -324,6 +325,7 @@ export function bookFeed(db: DatabaseSync) {
         linkCard: linkCardOf(row.body),
         from: row.kind === 'quote' ? fromOf(row.body) : row.href ? { name: row.title, page: Number(/[#&]page=(\d+)/.exec(row.href)?.[1]) || null, href: row.href } : undefined,
         archive: !!row.archive,
+        ...(row.private ? { private: true } : {}),
         changedTo: (changedOf.get(row.id) as { id: string; at: string } | undefined) ?? null
       }
     }

@@ -554,6 +554,8 @@ const DEFAULTS = {
   lookSources: ['wikipedia', 'wiktionary'] as string[],
   // Pages in the Feed's Notes, beside gems and notes: off to start, as a Feed of short things reads best; Reading has the pages.
   feedPages: false,
+  // Private notes and gems in the Feed's Notes, each with its lock mark: off to start, private ones stay out of what comes back.
+  feedPrivate: false,
   // Home's month calendar marks the days you opened Haligtree; off until chosen.
   monthOpened: false,
   // The same calendar's other mark: how many things you captured each day, and the days with none.
@@ -1022,6 +1024,8 @@ function settings(): Settings {
  */
 /** Whether the Feed's Notes takes pages too, beside gems and notes (Settings, or the switch on the Feed itself). */
 export const feedTakesPages = (): boolean => settings().feedPages === true
+/** Whether the Feed's Notes takes private ones too (Settings, or the switch on the Feed itself); never while quiet hours or safe mode hold private things back. */
+export const feedTakesPrivate = (): boolean => settings().feedPrivate === true && !gate().hidePrivate
 
 /**
  * `hidePrivate`: quiet hours by the clock (and safe mode), as it always was. What you set for a time yourself, a
