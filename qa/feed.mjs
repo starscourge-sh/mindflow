@@ -100,9 +100,16 @@ try {
   await go('feed')
   await h.waitForTimeout(1200)
   const toggle = h.locator('[data-feed-private-too] [role="switch"]')
-  check('“Private too” is beside “Pages too”, off to start', (await toggle.getAttribute('aria-checked')) === 'false' && (await h.locator('[data-feed-pages] + [data-feed-private-too]').count()) === 1)
+  // On a narrow window the page's line folds both switches into its ⋯ menu: turned there, as a person would.
+  const flip = async () => {
+    if (await toggle.isVisible()) return toggle.click()
+    await h.locator('[data-page="feed"] [data-fit-more]').first().click(); await h.waitForTimeout(400)
+    await h.locator('[role="menuitemcheckbox"]', { hasText: 'Private too' }).first().click()
+    await h.keyboard.press('Escape')
+  }
+  check('“Private too” is beside “Pages too”, off to start', (await v('settings')).feedPrivate !== true && (await h.locator('[data-feed-pages] + [data-feed-private-too]').count()) === 1)
   for (const one of gems.filter((g) => !g.private).slice(0, Math.ceil(gems.length / 2))) await v('private', 'nuggets', one.id, true)
-  await toggle.click()
+  await flip()
   await h.waitForTimeout(2000)
   const locked = h.locator('[data-feed-post][data-private]')
   const lockedCount = await locked.count()
@@ -116,7 +123,7 @@ try {
   }
   if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/feed-private-too.png` })
   check('the choice is remembered (Settings has it too)', (await v('settings')).feedPrivate === true)
-  await toggle.click()
+  await flip()
   await h.waitForTimeout(2000)
   check('off again, no private post is left', (await h.locator('[data-feed-post][data-private]').count()) === 0)
   check('no page errors', !errors.length, errors.join(' | '))
