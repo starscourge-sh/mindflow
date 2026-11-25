@@ -5752,6 +5752,8 @@ app.whenReady().then(() => {
       const whole = await net.fetch(pathToFileURL(path).toString())
       const headers = new Headers(whole.headers)
       headers.set('accept-ranges', 'bytes')
+      // Open to the app's own pages, so a paused video's frame can be drawn on a canvas and read (Live Text on a film).
+      headers.set('access-control-allow-origin', '*')
       return new Response(whole.body, { status: whole.status, headers })
     }
     const { size } = await stat(path)
@@ -5764,6 +5766,7 @@ app.whenReady().then(() => {
     headers.set('accept-ranges', 'bytes')
     headers.set('content-range', `bytes ${start}-${end}/${size}`)
     headers.set('content-length', String(end - start + 1))
+    headers.set('access-control-allow-origin', '*')
     return new Response(part.body, { status: 206, statusText: 'Partial Content', headers })
   }
 

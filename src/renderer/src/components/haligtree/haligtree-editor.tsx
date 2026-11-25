@@ -1918,7 +1918,8 @@ function Surface({
     const onContext = (event: MouseEvent): void => {
       // Locked: no block lines, but a link or picked words still get theirs.
       if (!editor.isEditable) return void openClicked(event)
-      if ((event.target as HTMLElement).closest(".tiptap-excalidraw-canvas")) return
+      // A drawing's canvas, and the words in a paused film's frame (video-text.tsx), keep menus of their own.
+      if ((event.target as HTMLElement).closest(".tiptap-excalidraw-canvas, .mf-video-text")) return
       // A bare note's one empty line is no block to act on: its placeholder is never picked as if it were words.
       if (bareDoc(editor.state.doc)) return void openClicked(event)
       // A whole block drawn by its own view (a recording, a picture, a file)
@@ -1997,8 +1998,8 @@ function Surface({
   useEffect(() => {
     if (!editor || handles) return
     const onContext = (event: MouseEvent): void => {
-      // One these words already looked at and passed on (below): left alone.
-      if (passedOn(event)) return
+      // One these words already looked at and passed on (below): left alone. A paused film's words have their own.
+      if (passedOn(event) || (event.target as HTMLElement).closest?.(".mf-video-text")) return
       // Picked words keep their own one-line "Look up" menu below; a link, a PDF, a tag or a time get theirs.
       if (clickedAt(editor, event)?.kind !== "words" && openClicked(event)) return
       const { clientX: x, clientY: y } = event

@@ -172,6 +172,8 @@ const api = {
   imagePage: (src: string): Promise<({ heading: string } | { paragraph: string } | { list: string[]; ordered: boolean } | { table: string[][] })[] | null> => ipcRenderer.invoke('image-page', src),
   /** The same words with where each lies in the picture, for selecting them in place; kept after the first reading. */
   imageLines: (src: string): Promise<PictureLines | null> => ipcRenderer.invoke('image-lines', src),
+  /** A paused video's frame (a PNG's bytes), its words where they lie: [] with none, null when it could not be read. */
+  frameLines: (png: Uint8Array): Promise<PictureLines['lines'] | null> => ipcRenderer.invoke('frame-lines', png),
 
   /** One light tap on a Force Touch trackpad (main/haptic.ts): a dragged row reached a new place. */
   tap: (): void => ipcRenderer.send('haptic:tap'),

@@ -1,5 +1,8 @@
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
+import { rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BrowserWindow, ipcMain } from 'electron'
 import helper from '../../resources/labels?asset&asarUnpack'
@@ -118,6 +121,36 @@ export function readLines(name: string): Promise<PictureLines | null> {
   return read
 }
 
+/**
+ * The words in a paused video's frame where they lie (Live Text on a film): the frame as the page drew it, a PNG,
+ * read by the same helper as a picture (--lines) from a file of its own in the system's temporary folder, deleted
+ * once read. Kept for the session by the frame's bytes, so pausing on the same frame again shows its words at once.
+ * Not kept in the book: a frame is no picture of the person's.
+ */
+const frames = new Map<string, PictureLine[]>()
+export async function readFrameLines(png: Uint8Array): Promise<PictureLine[] | null> {
+  if (process.platform !== 'darwin' || !png.length || png.length > 40 * 1024 * 1024) return null
+  const key = createHash('sha256').update(png).digest('hex')
+  const kept = frames.get(key)
+  if (kept) return kept
+  const path = join(tmpdir(), `haligtree-frame-${key.slice(0, 16)}.png`)
+  await writeFile(path, png)
+  const lines = await new Promise<PictureLine[] | null>((done) =>
+    execFile(helper, ['--lines', path], { timeout: 60_000, maxBuffer: 32 * 1024 * 1024 }, (error, out) => {
+      try {
+        const said = JSON.parse(String(out).trim().split('\n').pop() ?? '') as { lines?: PictureLine[] }
+        done(!error && Array.isArray(said.lines) ? said.lines : null)
+      } catch {
+        done(null)
+      }
+    }))
+  await rm(path, { force: true })
+  if (!lines) return null
+  const offered = hasWords(lines) ? lines : []
+  frames.set(key, offered)
+  return offered
+}
+
 /** A page's parts, top to bottom, as native/labels.swift --doc says them. */
 export type PageBlock = { heading: string } | { paragraph: string } | { list: string[]; ordered: boolean } | { table: string[][] }
 /**
@@ -201,4 +234,6 @@ export function registerPictureWords(forget: () => void): void {
     const name = typeof src === 'string' ? STORED.exec(src)?.[1] : undefined
     return name ? readLines(name) : null
   })
+  // A paused video's frame, its words where they lie.
+  ipcMain.handle('frame-lines', (_event, png: unknown) => (png instanceof Uint8Array ? readFrameLines(png) : null))
 }

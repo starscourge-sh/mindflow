@@ -6,6 +6,7 @@ import { cue } from '@/lib/cues'
 import { realMove } from '@/lib/real-move'
 import { Fit as Maximize } from '@/components/ui/icons'
 import { barsOf, waveformOf, type Waveform } from '@/lib/waveform'
+import { VideoText } from '@/components/image/video-text'
 import './sound-player.css'
 
 /** The speeds "1×" steps through, and back to the first. */
@@ -119,6 +120,10 @@ function Player({ src, name, length, onLength, onPlaying, status, className, inl
   // A film that cannot be read here (a kind Chromium does not play): said in words over its frame.
   const [broken, setBroken] = useState(false)
   const started = useRef(false)
+  // Played or moved along by the person (never by carrying on from where it was left): a paused film's words are read then.
+  const touched = useRef(false)
+  // Lets go of words picked in a paused film's frame, if any are (video-text.tsx).
+  const letGo = useRef<(() => boolean) | null>(null)
   // Where the playhead was held, against the pointer, while it is dragged.
   const grip = useRef(0)
   const told = useRef({ onLength, onPlaying, onShape })
@@ -241,6 +246,7 @@ function Player({ src, name, length, onLength, onPlaying, status, className, inl
     if (media.ended) (cue('media-replay'), (media.currentTime = 0))
     else cue(started.current ? 'play' : 'media-start')
     started.current = true
+    touched.current = true
     markOpened(src)
     void media.play()
   }
@@ -249,6 +255,7 @@ function Player({ src, name, length, onLength, onPlaying, status, className, inl
     if (!media || !end) return
     const to = Math.min(1, Math.max(0, share)) * end
     started.current = true
+    touched.current = true
     media.currentTime = to
     setAt(to)
     setEnded(false)
@@ -407,9 +414,13 @@ function Player({ src, name, length, onLength, onPlaying, status, className, inl
       onBlur={(event) => !root.current?.contains(event.relatedTarget as Node | null) && root.current?.removeAttribute('data-keys')}>
       <div className="mf-video-picture" style={pictureStyle}>
         <video ref={sound} className="tiptap-attachment-video" src={src} poster={poster || undefined} preload="metadata" playsInline
+          // Its own stored file is opened to the page, so a paused frame can be read for its words (Live Text).
+          crossOrigin={/^(haligtree|mindflow):/.test(src) ? 'anonymous' : undefined}
           // A click on the picture plays or pauses it and picks the player, so its keys are heard at once; the block
           // under it is picked too, as a picture's is (the editor sees the press first), for its width and place.
-          onClick={() => (toggle(), root.current?.focus({ preventScroll: true }))} />
+          // With words picked in its frame, the click lets go of them instead, as in Preview.
+          onClick={() => (letGo.current?.() || toggle(), root.current?.focus({ preventScroll: true }))} />
+        {!broken && <VideoText media={sound} paused={!playing} touched={touched} onPicked={letGo} />}
         {broken && (
           <div data-video-broken className="mf-video-broken">
             <span className="text-heading font-semibold">This video will not play here</span>
