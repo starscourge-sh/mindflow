@@ -49,8 +49,14 @@ const cardHeight = (): number => (ROOM || SMALL ? (document.querySelector<HTMLEl
  * data-small-auto). Never taller than the window has room for: past that its words scroll until the window has grown.
  */
 const drawSmall = (height: number): void => {
-  if (SMALL && height > 0) document.documentElement.style.setProperty('--mf-small-card', `${Math.min(height, window.innerHeight)}px`)
+  if (SMALL && height > 0) document.documentElement.style.setProperty('--mf-small-card', `${Math.min(Math.max(height, SMALL_LEAST), window.innerHeight)}px`)
 }
+/**
+ * The least a small window is ever made (main/small-window.ts SHORT): a page shorter than that is drawn that tall, its
+ * thought bar at the foot. Drawn as short as its words, the window, never shorter than this, showed a band of empty paper
+ * under the bar (16 and 18 Nov: "about 100 px blank under the thought bar").
+ */
+const SMALL_LEAST = 280
 
 /** The card held at `height` (quick capture's overhang), whatever room the window keeps under it; and let go. */
 const pin = (height: number): void => {
