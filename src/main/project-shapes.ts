@@ -5,8 +5,13 @@
 
 export const LIST = 'projects'
 export const GROUPS = 'task-groups'
-/** How deep projects go: a project and three levels inside it, as Todoist's. */
-export const PROJECT_DEPTH = 4
+/**
+ * How deep projects go: a project and the sub-projects inside it, one level and no more (the owner, 25 Nov: "should i have
+ * projects in projects?"). A deeper tree of tasks reads as a filing system, not a list of things to finish.
+ */
+export const PROJECT_DEPTH = 2
+/** Said wherever a project would go deeper than that. */
+export const TOO_DEEP = 'A sub-project can’t hold projects of its own'
 
 export type Project = {
   id: string; name: string; icon: string | null; color: string | null; parent: string | null; starred: number; archived: number; folded: number

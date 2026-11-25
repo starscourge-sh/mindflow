@@ -13,7 +13,7 @@ import { atomically, changed, database, setting } from './captures'
  * written to project_move so "Put them back" (`unmoveProjects`) returns each task to its folder exactly.
  */
 
-import { GROUPS, LIST, PROJECT_DEPTH, type Project, type Was } from './project-shapes'
+import { GROUPS, LIST, PROJECT_DEPTH, TOO_DEEP, type Project, type Was } from './project-shapes'
 export * from './project-shapes'
 
 const now = (): string => new Date().toISOString()
@@ -38,6 +38,25 @@ export function projectColumns(): void {
     db.prepare(`update note_groups set list = '${LIST}' where id = ?`).run(one.id)
     db.prepare("delete from note_order where list = 'folders' and id = ?").run('g:' + one.id)
   }
+  liftDeepProjects()
+}
+
+/**
+ * Projects go one level deep (project-shapes.ts `PROJECT_DEPTH`): one made deeper before that rule moves up to sit
+ * under its top project. Only its parent changes; nothing is deleted, its tasks stay in it. Each pass lifts every
+ * project whose parent has a parent by one step; capped, as a tree can never be deeper than that.
+ */
+export function liftDeepProjects(): number {
+  const db = database()
+  let lifted = 0
+  for (let pass = 0; pass < 12; pass++) {
+    const deep = db.prepare(`select c.id, p.parent_id as up from note_groups c join note_groups p on p.id = c.parent_id
+        where c.list = '${LIST}' and p.list = '${LIST}' and p.parent_id is not null`).all() as { id: string; up: string }[]
+    if (!deep.length) break
+    atomically(() => { for (const one of deep) db.prepare('update note_groups set parent_id = ? where id = ?').run(one.up, one.id) })
+    lifted += deep.length
+  }
+  return lifted
 }
 
 export function listProjects(): Project[] {
@@ -51,7 +70,9 @@ export function listProjects(): Project[] {
 
 /** A new project, in `parent` or at the top, at the end of what holds it; starred, so the sidebar shows it. */
 export function makeProject(name: string, parent: string | null = null): string {
-  const id = atomically(() => insertProject(name, parent))
+  // Never deeper than one level: asked for inside a sub-project, it sits beside it, in the same top project.
+  const up = parent ? (database().prepare(`select parent_id as up from note_groups where id = ? and list = '${LIST}'`).get(parent) as { up: string | null } | undefined)?.up : null
+  const id = atomically(() => insertProject(name, up ?? parent))
   changed()
   return id
 }
@@ -175,6 +196,8 @@ export function registerProjects(): void {
     const by = all.find((one) => one.id === target)
     if (!me || !by || id === target) return null
     for (let at: string | null = by.parent; at; at = all.find((one) => one.id === at)?.parent ?? null) if (at === id) return null
+    // Beside a sub-project is inside its project: refused for one that holds projects of its own.
+    if (by.parent && all.some((one) => one.parent === id)) return TOO_DEEP
     const was = { ids: all.map((one) => one.id), parent: me.parent }
     const ids = was.ids.filter((one) => one !== id)
     ids.splice(ids.indexOf(target) + (after ? 1 : 0), 0, id)
@@ -194,7 +217,7 @@ export function registerProjects(): void {
     const level = (at: string | null): number => (at ? 1 + level(parentOf.get(at) ?? null) : 0)
     const height = (at: string): number => 1 + Math.max(0, ...all.filter((one) => one.parent === at).map((one) => height(one.id)))
     for (let at = parent; at; at = parentOf.get(at) ?? null) if (at === id) return 'A project can’t go inside itself'
-    if (level(parent) + height(id) > PROJECT_DEPTH) return `Projects go ${PROJECT_DEPTH} levels deep`
+    if (level(parent) + height(id) > PROJECT_DEPTH) return all.some((one) => one.parent === id) ? `${all.find((one) => one.id === id)?.name ?? 'It'} holds projects of its own, so it can’t go inside another` : TOO_DEEP
     db.prepare('update note_groups set parent_id = ? where id = ?').run(parent, id)
     changed()
     return true

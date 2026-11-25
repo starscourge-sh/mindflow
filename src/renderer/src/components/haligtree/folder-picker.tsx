@@ -101,7 +101,8 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
   const word = forProjects ? 'project' : 'folder'
   // Moving a folder: never into itself or a folder inside it, nor where it already is.
   const inside = (id: string | null): boolean => { for (let at = id; at; at = all.find((one) => one.id === at)?.parent ?? null) if (at === moving?.id) return true; return false }
-  const shown = all.filter((one) => !one.archived && !(moving && (inside(one.id) || one.id === moving.parent)))
+  // A project goes into a top-level project only: projects nest one level (main/project-shapes.ts PROJECT_DEPTH).
+  const shown = all.filter((one) => !one.archived && !(moving && (inside(one.id) || one.id === moving.parent)) && !(asked.movingProject && one.parent))
   const name = typed.trim()
   // Into the folder picked, with its notice and Undo; a refusal says why (too deep).
   const moveInto = async (to: Folder): Promise<void> => {

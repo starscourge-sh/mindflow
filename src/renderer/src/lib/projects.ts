@@ -7,7 +7,7 @@ import type { Project, TaskGroup, Was } from '../../../main/project-shapes'
 import type { Folder } from '@/lib/folders'
 
 export type { Project, TaskGroup } from '../../../main/project-shapes'
-export { PROJECT_DEPTH } from '../../../main/project-shapes'
+export { PROJECT_DEPTH, TOO_DEEP } from '../../../main/project-shapes'
 
 /**
  * Projects, where tasks live (src/main/projects.ts), as Todoist keeps them. Every way of moving a task into one (its
@@ -25,7 +25,7 @@ export const projects = {
   unfile: (was: Was[]) => call<void>('projects:unfile', was),
   set: (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; folded?: boolean }) => call<boolean>('projects:set', id, patch),
   nest: (id: string, parent: string | null) => call<true | string>('projects:nest', id, parent),
-  place: (id: string, target: string, after: boolean) => call<{ ids: string[]; parent: string | null } | null>('projects:place', id, target, after),
+  place: (id: string, target: string, after: boolean) => call<{ ids: string[]; parent: string | null } | string | null>('projects:place', id, target, after),
   arrange: (id: string, was: { ids: string[]; parent: string | null }) => call<boolean>('projects:arrange', id, was),
   remove: (id: string) => call<Removed | null>('projects:remove', id),
   restore: (was: Removed) => call<boolean>('projects:restore', was),

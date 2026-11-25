@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Branches } from './branches'
 import { FolderRow, useFolderMoves, type TreeKind } from './side-folder-section'
-import { plural } from '../../../../main/dates'
+import { num } from '../../../../main/dates'
 import { copyLinkItem, type RowItem } from './row-menu'
 import { sayNow, toast, typing } from './ui'
 import { SortableList, SortableRow } from './sortable'
@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn'
 import { chime } from '@/lib/sound'
 import { openItems } from '@/lib/split'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
-import { PROJECT_DEPTH, asFolders, askProjectFor, newProjectHere, openIn, projectPath, projects, useProjects, type Project } from '@/lib/projects'
+import { PROJECT_DEPTH, TOO_DEEP, asFolders, askProjectFor, newProjectHere, openIn, projectPath, projects, useProjects, type Project } from '@/lib/projects'
 
 /**
  * Projects, where tasks live, as a tree: under Tasks in the sidebar (the starred ones, and the way down to the one you
@@ -56,10 +56,12 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   const tops = under ? shown.filter((one) => one.parent === under) : page ? shown.filter((one) => !one.parent || !shown.some((up) => up.id === one.parent))
     : shown.filter((one) => (one.starred && !starredAbove(one)) || (one.id === path[0] && !one.starred))
   const inside = (id: string): Project[] => shown.filter((one) => one.parent === id)
+  // One level only (PROJECT_DEPTH): refused while carried, before it is let go, as main refuses it too.
+  const tooDeep = (carried: string, target: string): boolean => projectPath(shown, target).length + (shown.some((one) => one.parent === carried) ? 2 : 1) > PROJECT_DEPTH
   const fold = (one: Project): void => (chime(one.folded ? 'slide' : 'fold'), void projects.set(one.id, { folded: !one.folded }))
   const asRows = asFolders(shown)
   const rows = (list: Project[]): React.JSX.Element => (
-    <SortableList key={moves.epoch} items={list} keyOf={(one) => one.id} onMove={moves.place} onNest={(id, target) => (moves.nest(id, target), void projects.set(target, { folded: false }))} nests={moves.nests} nestSays={moves.nestSays}>{(items) => items.map((one) => {
+    <SortableList key={moves.epoch} items={list} keyOf={(one) => one.id} onMove={moves.place} onNest={(id, target) => (moves.nest(id, target), void projects.set(target, { folded: false }))} nests={(carried, target) => (tooDeep(carried, target) ? { refused: TOO_DEEP } : moves.nests(carried, target))} nestSays={moves.nestSays}>{(items) => items.map((one) => {
       const kids = inside(one.id)
       // Folded, only the way down to the one you are in shows; a fold only where something folds.
       const open = kids.length > 0 && !one.folded
@@ -88,9 +90,9 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
 const kindOf = (project: Project, all: Project[], n: number, { onOpen, onRename }: { onOpen: () => void; onRename: () => void }): TreeKind => ({
   set: projects.set,
   menu: (onIcon) => projectMenu(project, all, { onOpen, onRename, onIcon }),
-  held: plural(n, 'open task'),
+  held: n ? `${num(n)} open` : 'No open tasks',
   marks: { 'data-project-row': project.id, 'data-project-drop': project.id },
-  add: projectPath(all, project.id).length < PROJECT_DEPTH ? { label: 'New project inside', run: () => void newProjectHere(project.id) } : null,
+  add: projectPath(all, project.id).length < PROJECT_DEPTH ? { label: 'New sub-project', run: () => void newProjectHere(project.id) } : null,
   spring: project.folded ? () => void projects.set(project.id, { folded: false }) : undefined
 })
 
@@ -119,7 +121,7 @@ export function projectMenu(project: Project, all: Project[], { onOpen, onRename
     { heading: 'Colour' },
     { swatches: GROUP_COLORS.map((color) => ({ color, label: color, on: project.color === color, run: () => set({ color: project.color === color ? null : color }, { color: project.color }, `Changed ${project.name}’s colour`, 'tap') })) },
     'separator',
-    level < PROJECT_DEPTH && { label: 'New project inside', run: () => void newProjectHere(project.id) },
+    level < PROJECT_DEPTH && { label: 'New sub-project', run: () => void newProjectHere(project.id) },
     { label: 'Move to…', run: () => askProjectFor(project) },
     !!parent && { label: `Move out of ${parent.name}`, run: () => void projects.nest(project.id, parent.parent).then((done) => done === true && (chime('gather'), toast(`Moved ${project.name} out of ${parent.name}`, () => void projects.nest(project.id, parent.id)))) },
     { label: project.archived ? 'Bring back from the archive' : 'Archive project', hint: project.archived ? undefined : 'Kept with its tasks, out of sight',
