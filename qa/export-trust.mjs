@@ -4,6 +4,12 @@
 // cannot be written to says so plainly and leaves nothing behind.
 //
 //   qa/run-one.sh out-gate export-trust+book            (a copy of qa/local.noindex/book-master, never the real folder)
+//
+// The book master in qa/local.noindex has no pictures (its assets/ folders are empty), so a run on it proves nothing
+// about pictures, and says so ("pictures: 0 in the book store"). To prove them, make a master that has them: copy a
+// data folder WITH each book's assets/ (never the real one in place; a copy, e.g. `cp -cR` of a backup or an old
+// copy) to a folder of its own and run
+//   BOOK_MASTER=<that folder> qa/run-one.sh out-gate export-trust+book
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -51,7 +57,8 @@ try {
   let absent = 0
   for (const name of md) {
     // Code is not a link in Obsidian: fenced blocks and `inline code` left out before links are read.
-    const text = readFileSync(join(out, name), 'utf8').replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '')
+    // "\[\[" is brackets kept as words (a "[[" typed in a note), which Obsidian shows as words, not a link.
+    const text = readFileSync(join(out, name), 'utf8').replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '').replace(/\\\[\\\[/g, '')
     for (const [, link] of text.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) if (!stems.has(link.trim())) broken.push(`${name} → ${link}`)
     // A file path only, its #page or #fragment left off (a PDF link lands on a page), as a person's Markdown app reads it.
     for (const [, src] of text.matchAll(/\]\(((?:\.\.\/)*assets\/[^)\s#]+)(?:#[^)\s]*)?\)/g)) {
@@ -61,8 +68,12 @@ try {
       else if (!existsSync(join(store, file))) absent += 1
     }
   }
-  check(!broken.length, 'every link opens a note that is in the export', { count: broken.length, first: broken.slice(0, 4) })
-  if (absent) console.log(`(${absent} picture links point at files this book's own store does not have)`)
+  check(!broken.length, 'every link opens a note that is in the export', { count: broken.length, first: broken.slice(0, 12) })
+  // Said every run, so a run on a book without its pictures never reads as proof that pictures export.
+  const inStore = existsSync(store) ? readdirSync(store).filter((one) => !/\.(tmp|part)$/.test(one)).length : 0
+  const exported = existsSync(join(out, 'assets')) ? readdirSync(join(out, 'assets')).length : 0
+  console.log(`pictures: ${inStore} in the book store, ${exported} exported; ${absent} picture links point at files the store does not have`)
+  check(exported >= inStore, 'every picture and file in the book store is in the export', { inStore, exported })
   check(!missing.length, 'every picture a note shows is in the export', { count: missing.length, first: missing.slice(0, 4) })
   check(!readdirSync(into).some((name) => /unfinished/.test(name)), 'nothing unfinished is left beside it', readdirSync(into))
 

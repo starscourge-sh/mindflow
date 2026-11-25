@@ -169,7 +169,13 @@ type Doc = { type?: string; text?: string; attrs?: Record<string, unknown>; mark
  * A document as Markdown, the way any editor would read it back: headings,
  * lists, quotes, code, links and emphasis kept. Markdown already is.
  */
-export function markdown(value: unknown, nameOf: (id: string) => string | undefined = () => undefined): string {
+/**
+ * `linkless` (the export you open in another app, premium-export.ts): a link to a note that is not in the export (in
+ * the Bin, replaced, never written) is written as its words, and a "[[" typed in the words is kept as words, so the
+ * other app makes no empty note of either. The live Markdown copies keep them as links: an unwritten link is a note
+ * to write there, as in Obsidian.
+ */
+export function markdown(value: unknown, nameOf: (id: string) => string | undefined = () => undefined, linkless = false): string {
   // A link names the file it leads to, with its own words after a bar when
   // they differ, so it opens in Obsidian or any other Markdown tool.
   // A heading it lands on follows a #, a line #^ and its name, as Obsidian has them.
@@ -178,6 +184,7 @@ export function markdown(value: unknown, nameOf: (id: string) => string | undefi
     const file = /^(pdf|web):(.+)$/.exec(id)
     if (file) return `[${label}](${file[2]})`
     const name = nameOf(id.replace(/^[a-z]+:/, ''))
+    if (!name && linkless) return label
     return name ? (name === label ? `[[${name}${at}]]` : `[[${name}${at}|${label}]]`) : `[[${label}${at}]]`
   }
   if (typeof value === 'string') return value.replace(/\[\[@([^|\]]+)\|([^\]]+)\]\]/g, (_, id: string, label: string) => link(id, label))
@@ -193,6 +200,7 @@ export function markdown(value: unknown, nameOf: (id: string) => string | undefi
       if (node.type === 'citation') return chipLabel((node.attrs ?? {}) as Record<string, string>)
       if (node.type === 'emoji') return `:${node.attrs?.name ?? ''}:`
       let text = node.text ?? inline(node.content)
+      if (linkless && node.text && !node.marks?.some((mark) => mark.type === 'code')) text = text.replace(/\[\[/g, '\\[\\[')
       for (const mark of node.marks ?? []) {
         if (mark.type === 'highlight') text = `==${text}==`
         else if (mark.type === 'bold') text = `**${text}**`
@@ -5435,7 +5443,7 @@ export function registerHaligtree(): void {
     if (typeof body === 'string') {
       try { doc = JSON.parse(body) } catch { /* Markdown, as it is. */ }
     }
-    return markdown(doc, nameOf).replace(/haligtree:\/\/assets\//g, assets).replace(/mindflow:\/\/assets\//g, assets)
+    return markdown(doc, nameOf, true).replace(/haligtree:\/\/assets\//g, assets).replace(/mindflow:\/\/assets\//g, assets)
   })
   handle('wordnet:define', (word: string) => defineWord(String(word ?? '')))
   handle('export:preview', () => bookCopy().preview)
