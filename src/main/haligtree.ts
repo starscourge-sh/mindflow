@@ -26,7 +26,7 @@ import { linkName, linkOut, wordsLeft } from './task-links'
 import { clock, dayKey, dayMonth, dayjs, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
 import { backUpWatched, backupBase, backupDir, backupStatus, checkMarkdown, chooseFolder, why, writeMarkdown } from './backup'
 import { copyBook, here as hereBook, nameOf as nameOfBook } from './books'
-import { bookFolder, clearOldCopy, folderName, keepFolder, kept as keptFolder, writeBack } from './book-folder'
+import { bookFolder, bookIn, clearOldCopy, keepFolder, kept as keptFolder, oldCopyFiles, writeBack } from './book-folder'
 import { SANDBOX, bookRoot, handedOff, readShelf, writeShelf } from './sandbox'
 import { differences, listDeleted, listSnapshots, pruneDeleted, safeFolder, saidDay, snapshotRow, snapshotRows, snapshotText } from './snapshots-read'
 import { openOutside } from './app-folder'
@@ -5373,7 +5373,11 @@ export function registerHaligtree(): void {
     if (old) {
       db.prepare("delete from settings where key = 'markdownCopy'").run()
       if (typeof was === 'string' && was && !settings().bookFolder) {
-        db.prepare("insert or replace into settings (key, value) values ('bookFolderAt', ?), ('bookFolder', 'true')").run(JSON.stringify(was))
+        // As "Change…" decides: the folder itself only if nothing but the old copy's own files is in it; a vault, or
+        // any folder holding other things, gets the book's own folder inside it, never the whole book mixed in.
+        const own = oldCopyFiles(was)
+        const at = bookIn(was, nameOfBook(hereBook()), own.length ? [...own, 'assets'] : [])
+        db.prepare("insert or replace into settings (key, value) values ('bookFolderAt', ?), ('bookFolder', 'true')").run(JSON.stringify(at))
         if ('dir' in placeOf()) void clearOldCopy(was).catch((error) => console.error('The old Markdown copy could not be cleared:', error))
       }
     }
@@ -5398,9 +5402,7 @@ export function registerHaligtree(): void {
   handle('book-folder:choose', async () => {
     const { filePaths } = await dialog.showOpenDialog({ title: 'Keep this book as a folder in…', buttonLabel: 'Keep it here', properties: ['openDirectory', 'createDirectory'] })
     if (!filePaths[0]) return folderStatus()
-    const mine = existsSync(join(filePaths[0], '.haligtree-folder.json'))
-    const empty = (await readdir(filePaths[0]).catch(() => [])).filter((name) => !name.startsWith('.')).length === 0
-    const chosen = mine || empty ? filePaths[0] : join(filePaths[0], folderName(nameOfBook(hereBook())))
+    const chosen = bookIn(filePaths[0], nameOfBook(hereBook()))
     db.prepare("insert or replace into settings (key, value) values ('bookFolderAt', ?), ('bookFolder', 'true')").run(JSON.stringify(chosen))
     await keepBookFolder()
     return folderStatus()

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { copyFile, mkdir, readFile, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { isRealFolder } from './real-folder.ts'
@@ -46,6 +46,33 @@ export function bookFolder(env: Record<string, string | undefined>, home: string
 
 /** A book's name as a folder name: no slashes or colons, never empty, never hidden. */
 export const folderName = (name: string): string => name.replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').replace(/^\.+/, '').trim().slice(0, 80).trim() || 'Book'
+
+/**
+ * Where a book goes in a folder someone picked or had: there, if it is this app's own book folder or holds nothing
+ * (beyond hidden files and `ours`, files this app wrote there before); otherwise a folder of the book's own inside
+ * it, so a vault or any folder of other things never has the book mixed into it.
+ */
+export function bookIn(picked: string, book: string, ours: Iterable<string> = []): string {
+  if (existsSync(join(picked, MANIFEST))) return picked
+  const mine = new Set(ours)
+  let names: string[] = []
+  try {
+    names = readdirSync(picked)
+  } catch {
+    // Not there yet: it is made for the book alone.
+  }
+  return names.some((name) => !name.startsWith('.') && !mine.has(name)) ? join(picked, folderName(book)) : picked
+}
+
+/** The files the retired "Keep a Markdown copy" listed as its own in a folder (empty if it kept none there). */
+export function oldCopyFiles(dir: string): string[] {
+  try {
+    const files = (JSON.parse(readFileSync(join(dir, OLD_MANIFEST), 'utf8')) as { files?: string[] }).files ?? []
+    return files.filter((name) => name === basename(name))
+  } catch {
+    return []
+  }
+}
 
 /** What this run has written: name to words, which note each file is, and the last full set (for writing back). */
 export type Kept = { written: Map<string, string>; owner: Map<string, string>; last: Map<string, string> | null; dir: string | null }
