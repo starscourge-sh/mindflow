@@ -221,11 +221,11 @@ function Story({ id, seed, worst, onClose }: { id: string; seed: number; worst?:
       )}
       {facts && !facts.thin && (
         <div data-wrap-chrome className="relative z-20 flex h-9 items-center gap-3" style={{ width: w, color: desk.ink, marginTop: Math.round(h * 0.075) + 10 }}>
-          <span className="flex-1" />
+          <span className="min-w-0 flex-1" />
           <Tip label="Back ←"><button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-[18px] leading-none transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25">‹</button></Tip>
           <span data-wrap-count aria-live="polite" aria-label={`${labels[at]}, page ${num(at + 1)} of ${num(last + 1)}`} className="min-w-[5.5em] text-center text-[13px] tabular-nums" style={{ fontFamily: TYPE.serif, color: quietInk }}>{num(at + 1)} / {num(last + 1)}</span>
           <Tip label="Next →"><button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-[18px] leading-none transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25">›</button></Tip>
-          <span className="flex flex-1 justify-end gap-2" data-wrap-keep>
+          <span className="flex flex-1 shrink-0 justify-end gap-2 whitespace-nowrap" data-wrap-keep>
             {!facts.thin && <>
               <button type="button" data-wrap-copy disabled={!!keeping} onClick={() => setKeeping('copy')} className="h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-opacity hover:opacity-80 active:scale-[0.97]" style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${desk.ink} 30%, transparent)` }}>Copy as picture</button>
               <button type="button" data-wrap-save disabled={!!keeping} onClick={() => setKeeping('save')} className="h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-opacity hover:opacity-80 active:scale-[0.97]" style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${desk.ink} 30%, transparent)` }}>Save as picture…</button>

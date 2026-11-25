@@ -12,7 +12,7 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 ## State on 24 Nov 2026
 
 - Branch: everything is on `main`. The newest build is `dist/Haligtree-0.4.0-beta.222.dmg` (25 Nov) (the owner may still have beta.219 installed: check `/Applications/Haligtree.app` before blaming new code); the next build is beta.223 (bump `package.json` first, keep only the newest `dist/Haligtree-*`).
-- Wrapped Midori → F49 → F51 → F53/F53b → F54: journal pages, not a Spotify deck. Grade talk, ranked tags, photo carousel and bar charts gone (user shots 12–15). Shots under the store `break-shots/wrapped-full-walk/`. Grainient stays; no card smoke. Probe `wrap-book-first` 41/41. **Not WOW yet**.
+- Wrapped is the book itself (25 Nov, wrap-story.tsx, wrap-art.tsx, wrap-look.ts, main/wrap-book.ts): cloth cover with a public-domain painting, title page, lines copied by hand, a thought beside its passage, reading list and plate, index of themes and words used most, the span in figures with an almanac, the journal, the line of the span, back cover. Pages turn in 3D over the spine (keys turn at once); a silk ribbon hangs through every spread. Week, month and year (Stats opens the year). Probes qa/wrap-book-first.mjs (first-timer, mouse) and qa/wrap-worlds.mjs (QA_PART=keys, worst) rewritten, not yet run. **Not WOW yet** at the smallest window.
 - The owner runs `npm run dev` from this folder and reports bugs with screenshots. Fix on `main`, commit each fix on its own with a plain message saying what the user now sees and why.
 
 ## Known failures (not caused by the newest work)
@@ -25,7 +25,7 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - `qa/task-in-session.mjs`: 5 of 63 checks fail (the running session's time, the task's page); "2 Everything" fixed 25 Nov (the probe scrolls to its task).
 - `qa/tasks-drag.mjs`: stops at its last step ("A tab's menu"); same on older code.
 - `qa/drag-hint-still.mjs`: on Today with "Write out my day" open, starting a drag moves "For tomorrow" down 19px (the write line closes on the drag and the list's height catches up late). Real; not fixed.
-- Unit tests: 3 fail in the Wrapped files (`wrap-art.tsx`, `wrap-story.tsx`: see-through words, a count not through num(), round dots that squash), from the Wrapped work in progress.
+- Unit tests: num-format fails on settings-view.tsx:1845 and premium-export.ts:224 (counts not through num()); the Wrapped files now pass all three scans. Stale after the Wrapped book: qa/wrap-lines.mjs (leads on many cards; now one epigraph on the title page), qa/insights.mjs part G (keep buttons now on every spread), qa/flex-rows.mjs Wrapped part (no picture row any more).
 - `qa/folders.mjs` "about seven rows show": the fresh test book has too few folders to scroll.
 - `qa/folder-page.mjs` "Home is above Inbox": the fresh test book lists Inbox first.
 - The reminder card's new look (`nudge-card.tsx`) has not been seen on screen: no test raises a task reminder yet.
