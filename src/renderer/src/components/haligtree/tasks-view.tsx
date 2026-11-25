@@ -1705,7 +1705,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {three.length > 0 && <ThreeBand three={three} />}
           {/* On Today, a row is dragged into your own order, or onto the Upcoming or Later tab. */}
           {/* On every list, a row rested on another's middle becomes its step. */}
-          <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} onNest={example || several.chosen.length ? undefined : project ? groupRow : nestRow} nests={nests}
+          <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} onNest={example || several.chosen.length ? undefined : project ? groupRow : nestRow} nests={nests} nestSays={project ? undefined : (title) => `Make it a subtask of “${title}”`}
             places={sortable ? { drop: dropOnTab, said: (place) => (place === 'upcoming' ? 'Move to tomorrow' : 'Move to Later, someday') } : undefined}
             parts={sortable ? { of: (id) => partOf.get(id), take: takenBy, drop: dropInPart } : undefined}>
           {(order) => (
@@ -1757,6 +1757,15 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                     {/* Every late one moved at once, with one Undo. Beside the name, not floated in a cut-off heading: its hover
                         fill was clipped at its edges (the user, 24 Nov). */}
                     {row.heading === 'Overdue' && mode === 'today' && <LateMenu tasks={base} className="-my-1.5 ml-auto shrink-0" />}
+                    {/* Why the band looks as it does, on its own heading's line at the right, level with the words: floated in
+                        the band's corner it sat out of line with everything (the user, 25 Nov: "this alignment feels wrong"). */}
+                    {row.heading === THREE && (
+                      <Tip label="Your three for today: if you finish only these, it was a good day. Drag a task onto them to swap it in; one you tick stays here, struck, until tomorrow.">
+                        <button type="button" data-three-about aria-label="About today's three" className="-my-1 ml-auto grid size-5 shrink-0 cursor-pointer place-items-center rounded-full font-normal text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+                          <Info className="size-3.5" />
+                        </button>
+                      </Tip>
+                    )}
                   </h2>
                 ) : <div className="h-3" />
               const task = row
@@ -2975,15 +2984,6 @@ function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
     <>
       <div ref={own} hidden />
       {at.map((one, n) => <div key={n} data-three-band="" aria-hidden className="pointer-events-none absolute -z-10 rounded-lg transition-[top,height] duration-200 motion-reduce:transition-none" style={{ ...one, transitionTimingFunction: EASING }} />)}
-      {/* Why it looks like this, said where it is: the band is today's three, and how a task gets on it. */}
-      {at[0] && (
-        <Tip label="Your three for today: if you finish only these, it was a good day. Drag a task onto them to swap it in; one you tick stays here, struck, until tomorrow." side="right">
-          <button type="button" aria-label="About today's three" className="absolute z-10 grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground" // Inside the band's bottom-right corner: outside it the list scrolled sideways, and at its top it sat on a row's note button (the user, 24 Nov).
-            style={{ top: at[0].top + at[0].height - 26, left: at[0].left + at[0].width - 26, transition: 'top 200ms', transitionTimingFunction: EASING }}>
-            <Info className="size-3.5" />
-          </button>
-        </Tip>
-      )}
     </>
   )
 }
