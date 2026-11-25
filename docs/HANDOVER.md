@@ -11,13 +11,14 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 
 ## State on 24 Nov 2026
 
-- Branch: everything is on `main`. The newest build is `dist/Haligtree-0.4.0-beta.220.dmg` (the owner may still have beta.219 installed: check `/Applications/Haligtree.app` before blaming new code); the next build is beta.221 (bump `package.json` first, keep only the newest `dist/Haligtree-*`).
+- Branch: everything is on `main`. The newest build is `dist/Haligtree-0.4.0-beta.222.dmg` (25 Nov) (the owner may still have beta.219 installed: check `/Applications/Haligtree.app` before blaming new code); the next build is beta.223 (bump `package.json` first, keep only the newest `dist/Haligtree-*`).
 - Wrapped Midori → F49 → F51 → F53/F53b → F54: journal pages, not a Spotify deck. Grade talk, ranked tags, photo carousel and bar charts gone (user shots 12–15). Shots under the store `break-shots/wrapped-full-walk/`. Grainient stays; no card smoke. Probe `wrap-book-first` 41/41. **Not WOW yet**.
 - The owner runs `npm run dev` from this folder and reports bugs with screenshots. Fix on `main`, commit each fix on its own with a plain message saying what the user now sees and why.
 
 ## Known failures (not caused by the newest work)
 
-- `qa/one-drag.mjs` (25 Nov): 20 of 212 checks fail on main, all older than 25 Nov (this morning's a0a501fb9 failed 24): a group last in the list, sidebar pins and section headings carried (no card shows; the pin sits below the fold at y 1362), "sidebar: past its folder's edge", queue row Esc, and Tasks/Inbox Undo after a drop (a "#tags moved out of the names of 66 notes" notice from the sandbox's own tidy-up shows at the same time and takes the Undo).
+- `qa/cal-add.mjs` (25 Nov): "the open event's and task's rows sit in headed islands…" finds no Inbox Sort popover to compare against (star undefined).
+- `qa/one-drag.mjs` (25 Nov): 19 of 216 checks fail on main, all older than 25 Nov (this morning's a0a501fb9 failed 24): a group last in the list, sidebar pins and section headings carried (no card shows; the pin sits below the fold at y 1362), "sidebar: past its folder's edge", queue row Esc, and Tasks/Inbox Undo after a drop (a "#tags moved out of the names of 66 notes" notice from the sandbox's own tidy-up shows at the same time and takes the Undo).
 - A test seed laid down by an older build makes today's build tidy it on open and show its own notices mid-probe: delete `qa/local.noindex/seed` after any day of merges.
 
 - Windows that break now write where they broke to `~/Library/Logs/Haligtree/main-errors.log` (25 Nov): read it first for a "Maximum update depth" report.
