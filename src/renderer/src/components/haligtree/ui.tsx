@@ -1877,7 +1877,11 @@ export function Toaster(): React.JSX.Element | null {
     // success toast just never coming.
     const onFail = (event: PromiseRejectionEvent): void => {
       const message = String(event.reason?.message ?? event.reason ?? '')
-      if (message.includes('Error invoking remote method')) refuse(`Not saved: ${whyFailed(event.reason)}.`, 'error')
+      if (!message.includes('Error invoking remote method')) return
+      // The window was updated but the app behind it was not (a new build half-loaded, or a dev reload): nothing was
+      // lost, and "Not saved" would be untrue for a read. Say the real cause once.
+      if (message.includes('No handler registered')) return void refuse('Restart Haligtree to finish updating: part of it is still the older version.', 'warning')
+      refuse(`Not saved: ${whyFailed(event.reason)}.`, 'error')
     }
     // Closed by whoever showed it; with words given, only while those words are the ones shown.
     const onGone = (event: Event): void => {
