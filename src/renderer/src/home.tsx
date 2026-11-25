@@ -2414,8 +2414,9 @@ export function Home(): React.JSX.Element {
               // Writing's folders hang under it first, as Finder's sidebar has them (side-folder-section.tsx `WritingFolders`).
               const writingTops = list === 'article' && !narrow ? everyFolder.filter((one) => !one.archived && !one.parent).length : 0
               // What the chevron over the icon folds: Writing's folders, groups and loose pages, Gems' folders, or Journal's
-              // scales; only with something to fold (a Writing with no pages and no folders has none).
-              const folds = (!!(folders && list) && (list !== 'article' || pages.length > 0 || writingFolders.some(isFolder))) || writingTops > 0 || scales.length > 0
+              // scales; only with something to fold (a Writing with no pages and no folders has none, nor Gems with no
+              // folders: its chevron once folded nothing, the user 25 Nov).
+              const folds = (!!(folders && list) && (list === 'nugget' ? gemFolders.some(isFolder) : pages.length > 0 || writingFolders.some(isFolder))) || writingTops > 0 || scales.length > 0
               // The folder to light the way down to: where the open note lives, or the one on show.
               const inFolder = list === 'article' && view.id === 'folders' ? view.folder : list && noteList === list ? homeFolder ?? undefined : view.id === section.id && !noteNow ? view.folder : undefined
               const inScale = light === `scale:${view.id}` && scales.some((one) => one.id === view.id)
