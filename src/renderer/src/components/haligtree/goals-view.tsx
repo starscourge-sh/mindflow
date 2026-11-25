@@ -1,11 +1,12 @@
 import { PlainField, type PlainHandle } from './presets'
 import { TabChips } from './tab-chips'
+import { OnceHint } from './page-hint'
 import { DOT as SHARED_DOT, GAP as SHARED_GAP } from './time-dots'
 import { dropLines, keepLines } from '@/lib/clue-lines'
 import { TIP } from '@/lib/float'
 import { ReadsIn, useReading } from '@/lib/reads-in'
 import { binItem } from '@/lib/to-bin'
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { useToday } from '@/lib/use-today'
 import { CalendarDays, CalendarPlus, Flag, Plus, Snowflake, StickyNote, Telescope } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -25,7 +26,6 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
 import { Chips } from './display'
 import { ListSearch, NoteList, type Entry } from './note-list'
-import type { Bundle } from './kept-groups'
 import { RowMenu, copy, copyLinkItem, type MenuItem } from './row-menu'
 import { calendarsNow, events, useCalendars } from '@/lib/events'
 import { PICKED_MARK } from './pick-mixed'
@@ -394,7 +394,8 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
     title: item.title,
     tags: [],
     icon: KIND_ICON[kindOf(item)],
-    sub: <span data-iced className="flex min-w-0 items-center gap-1.5" style={{ color: ICE }}><GoalMark item={item} className="size-3 shrink-0" /><span className="truncate">{settledSaid(item)} · {someday(item) ? stepsSaid(item.clues) : logsSaid(item.clues)}</span></span>,
+    mark: <GoalMark item={item} />,
+    sub: <span data-iced className="truncate" style={{ color: ICE }}>{settledSaid(item)} · {someday(item) ? stepsSaid(item.clues) : logsSaid(item.clues)}</span>,
     marks: item.private ? <EyeOff className="size-3 shrink-0 text-muted-foreground" aria-label="Private" /> : null,
     ink: ICE,
     private: !!item.private,
@@ -409,7 +410,8 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
     title: item.title,
     tags: [],
     icon: Telescope,
-    sub: <span className="flex min-w-0 items-center gap-1.5"><GoalMark item={item} className="size-3 shrink-0" /><span className="truncate">{item.closedAt ? settledSaid(item) : `Added ${monthYear(item.createdAt)}`} · {stepsSaid(item.clues)}</span></span>,
+    mark: <GoalMark item={item} />,
+    sub: <span className="truncate">{item.closedAt ? settledSaid(item) : `Added ${monthYear(item.createdAt)}`} · {stepsSaid(item.clues)}</span>,
     marks: item.private ? <EyeOff className="size-3 shrink-0 text-muted-foreground" aria-label="Private" /> : null,
     done: item.closedHow === 'made it',
     dim: !!item.closedAt,
@@ -417,22 +419,25 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
     bare: true,
     menu
   }
-  const left = daysLeft(item.goalAt ?? today, today)
+  const mark = <Flag aria-hidden data-goal-flag className="size-3.5 shrink-0" style={{ color: item.closedAt ? 'var(--muted-foreground)' : goalInk(item) }} />
   return {
     id: item.id,
     type: 'goal',
     title: item.title,
     tags: [],
     icon: Flag,
-    tint: item.closedAt ? undefined : warmth(left),
+    tint: item.closedAt ? undefined : warmth(daysLeft(item.goalAt ?? today, today)),
+    // One goal row, drawn one way wherever goals are listed: its flag in its colour, its name, and at the row's right
+    // the days left in one column for every row (tabular), so a glance down the list reads them in order. Under the
+    // name, small: its day (pressed, the calendar) and its last log. The days drag sideways to move the day.
+    mark,
     sub: item.closedAt
       ? <span data-goal-mark="dated">{settledSaid(item)} · {logsSaid(item.clues)}</span>
-      // The days left lead, in the goal's own warmth and bold: the one thing a glance down the list is for, dragged
-      // sideways to move the day. Then the day itself, picked from the calendar, and its last log or a way to log one.
-      : <GoalDue item={item} today={today} onLog={onLog} />,
-    marks: item.private ? <EyeOff className="size-3 shrink-0 text-muted-foreground" aria-label="Private" /> : null,
-    // One goal row drawn one way everywhere, as the Month page's "Keep or drop" draws it: its name and one quiet line
-    // under it. The time gone is the goal's own page's to show (the owner, 25 Nov: "i lean more towards the one on the left").
+      : <GoalWhen item={item} today={today} onLog={onLog} />,
+    marks: <>
+      {item.private && <EyeOff className="size-3 shrink-0 text-muted-foreground" aria-label="Private" />}
+      {!item.closedAt && <GoalDays item={item} today={today} live={!!onLog} />}
+    </>,
     dim: !!item.closedAt,
     private: !!item.private,
     bare: true,
@@ -440,37 +445,94 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
   }
 }
 
-/**
- * Each run of goals drawn as one island, hairlines between its rows, as the Month page's "Keep or drop" draws them:
- * a run ends at a heading ("More than a year away", a shared day) and at a group, whose goals are an island of their own.
- */
-const islanded = (bundles: Bundle[]): Bundle[] => {
-  const runs: Entry[][] = [[]]
-  for (const one of bundles) {
-    if (one.group || one.head) runs.push([])
-    runs[runs.length - 1].push(...one.entries)
-    if (one.group) runs.push([])
-  }
-  for (const run of runs) run.forEach((entry, at) => (entry.cell = run.length === 1 ? 'one' : at === 0 ? 'top' : at === run.length - 1 ? 'end' : 'mid'))
-  return bundles
-}
-
 /** The heading over the goals whose day is more than a year off, at the foot of Goals. */
 export const FAR_HEAD = 'More than a year away'
+/** The goals page's one column: never the panel's whole width, as Things and Reminders hold a list. */
+const GOALS_COLUMN = '46rem'
+/** The open list's other headings, by when: this calendar month, then later within the year. */
+const SOON_HEAD = 'This month'
+const LATER_HEAD = 'Later'
 /**
- * The open list's sections: goals more than a year away under "More than a
- * year away" at its foot (nearest first is already the list's order), drawn
- * a dot a week until they come within a year, when they move up on their own.
- * Goals that share a day sit under that day's heading ("31 Dec 2027"); once
- * any day is shared every day within the year is headed, so a goal never
- * looks like one of the group above it. Neither, one plain list.
+ * The open list's sections, by when, as Things and Reminders group a list: "This month", "Later" (within the year),
+ * and "More than a year away" at its foot, drawn a dot a week until they come within a year, when they move up on
+ * their own. The list is nearest first already. With only one section, one plain list with no heading.
  */
 const sectionsOf = (dated: Item[], today: string): Map<string, string> | undefined => {
-  const far = (one: Item): boolean => farOff(one.goalAt!, today)
-  const near = dated.filter((one) => !far(one))
-  const shared = near.some((one, index) => index > 0 && near[index - 1].goalAt === one.goalAt)
-  if (!shared && near.length === dated.length) return undefined
-  return new Map(dated.flatMap((one): [string, string][] => far(one) ? [[one.id, FAR_HEAD]] : shared ? [[one.id, dayMonth(`${one.goalAt}T12:00`, 'always')]] : []))
+  const month = today.slice(0, 7)
+  const headOf = (one: Item): string => (farOff(one.goalAt!, today) ? FAR_HEAD : one.goalAt!.slice(0, 7) <= month ? SOON_HEAD : LATER_HEAD)
+  const heads = new Map(dated.filter((one) => one.goalAt).map((one) => [one.id, headOf(one)]))
+  return new Set(heads.values()).size > 1 ? heads : undefined
+}
+
+/**
+ * The one or two goals that need you now, drawn as cards over the list: the one whose day is nearest, and, in a
+ * longer list, the one left longest without a log (never logged counts as the longest). The rest are the list.
+ */
+const needingYou = (open: Item[], today: string): Item[] => {
+  const dated = open.filter((one) => one.goalAt)
+  if (!dated.length) return []
+  const nearest = [...dated].sort((a, b) => a.goalAt!.localeCompare(b.goalAt!))[0]
+  if (dated.length < 4) return [nearest]
+  const quiet = (one: Item): number => (one.lastLog ? daysBetween(dayKey(one.lastLog), today) : daysBetween(dayKey(one.createdAt), today) + 10000)
+  const stale = dated.filter((one) => one.id !== nearest.id && daysLeft(one.goalAt!, today) >= 0).sort((a, b) => quiet(b) - quiet(a))[0]
+  return stale ? [nearest, stale] : [nearest]
+}
+
+/**
+ * A goal that needs you now, as a calm card (Apple Fitness's, Things' look): its flag in its colour and its name, the
+ * days left large with "days left" said, a fine bar of the time gone beside how often it was logged, its last log,
+ * and one thing to do, “Log progress”. Past its day, it asks how it went instead. Pressed, the goal opens.
+ */
+function NeedCard({ item, today, open, onPick, onLog, menu }: { item: Item; today: string; open: boolean; onPick: (id: string) => void; onLog: (id: string) => void; menu: MenuItem[] }): React.JSX.Element {
+  const left = daysLeft(item.goalAt!, today)
+  const from = item.goalFrom ?? dayKey(item.createdAt)
+  const way = wayThrough(from, item.goalAt!)
+  const span = Math.max(1, daysBetween(from, today) + 1)
+  const quietFor = item.lastLog ? daysBetween(dayKey(item.lastLog), today) : null
+  const why = left < 0 ? 'Its day has passed' : left <= 14 ? 'Nearest day' : quietFor === null ? 'Not logged yet' : quietFor >= 7 ? `No log for ${plural(quietFor, 'day')}` : 'Nearest day'
+  return (
+    <RowMenu items={menu}>
+      <div role="button" tabIndex={0} data-need-card={item.id} data-open={open ? '' : undefined}
+        onClick={() => (chime('open'), onPick(item.id))}
+        onKeyDown={(event) => event.target === event.currentTarget && event.key === 'Enter' && (event.preventDefault(), onPick(item.id))}
+        className="group/need flex min-w-0 cursor-pointer flex-col gap-3 rounded-xl border border-foreground/[0.08] bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] p-4 text-left outline-none transition-colors hover:border-foreground/15 focus-visible:border-ring data-[open]:border-foreground/25">
+        <span className="flex min-w-0 items-start gap-2">
+          <Flag aria-hidden className="mt-[0.2rem] size-4 shrink-0" style={{ color: goalInk(item) }} />
+          <span className="private-text min-w-0 flex-1 text-body font-medium text-foreground [overflow-wrap:break-word]">{item.title}</span>
+          <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{why}</span>
+        </span>
+        {left < 0 ? (
+          <span className="flex flex-wrap items-center gap-2">
+            <span {...loud('late', 'text-lead font-semibold')}>{leftSaid(left)}</span>
+            <span className="text-control font-medium text-foreground">Did you make it?</span>
+            <span {...HELD}><Answers item={item} small /></span>
+          </span>
+        ) : (
+          <span className="flex items-baseline gap-2">
+            <span data-need-days {...loud(leftLoud(left), 'font-heading text-[2.25rem] leading-none font-semibold tabular-nums')} style={{ color: left > 30 ? 'var(--foreground)' : undefined }}>{left === 0 ? 'Today' : num(left)}</span>
+            {left > 0 && <span className="text-control text-muted-foreground">{left === 1 ? 'day left' : 'days left'}</span>}
+          </span>
+        )}
+        <span className="flex flex-col gap-1.5">
+          <GoalBar left={left} way={way} />
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+            <span>{percent(way)} of the time gone</span>
+            <span aria-hidden className="text-muted-foreground/60">·</span>
+            <span data-need-logs>{item.clues ? `${plural(item.clues, 'log')} in ${plural(span, 'day')}` : 'no logs yet'}</span>
+            {item.lastLog && <><span aria-hidden className="text-muted-foreground/60">·</span><span>last log {ago(item.lastLog)}</span></>}
+          </span>
+        </span>
+        {left >= 0 && (
+          <span className="flex items-center gap-2">
+            <Button variant="outline" size="sm" data-need-log className="h-7 cursor-pointer px-3" {...HELD} onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}>
+              <Plus className="size-3.5" />Log progress
+            </Button>
+            <span className="ml-auto text-xs text-muted-foreground tabular-nums">{dayFull(item.goalAt!)}</span>
+          </span>
+        )}
+      </div>
+    </RowMenu>
+  )
 }
 
 /**
@@ -550,6 +612,9 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
   // Found by its name as you type, the lists' own search field (note-list.tsx `ListSearch`), as the Bin is; the tabs' counts stay whole.
   const [typed, setTyped] = useState('')
   const items = listOf(show).filter((one) => !typed.trim() || one.title.toLowerCase().includes(typed.trim().toLowerCase()))
+  // Under Goals, unsearched: the one or two that need you now stand as cards over the list, and the list is the rest.
+  const needs = show === 'open' && !typed.trim() ? needingYou(items, today) : []
+  const listed = needs.length ? items.filter((one) => !needs.includes(one)) : items
   // Goals grouped by area of life ("Health", "Travel"), the way Writing groups its pages, with the same groups code
   // (items-view's useFolding): ⌘G, ⇧⌘G, drag in and out, a name, a fold and tree lines. A group spans the kinds and
   // shows under each tab with only that tab's goals in it; goals in no group stay loose below the groups, in the tab's
@@ -569,7 +634,8 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
   }
   // Carried over another part's rows: another day takes it (its day becomes that day); a stretch of time, or a list kept the latest first, says why not.
   const takes = (_id: string, part: string): { words: string } | { refused: string } =>
-    part === FAR_HEAD ? { refused: `Its day puts a goal under “${FAR_HEAD}”: change its day on its page to move it` }
+    part === SOON_HEAD || part === LATER_HEAD ? { refused: 'Drop it among the goals of a day to give it that day' }
+      : part === FAR_HEAD ? { refused: `Its day puts a goal under “${FAR_HEAD}”: change its day on its page to move it` }
       : part === SOMEDAY ? { refused: `It is crossed off: “${ACT.reopen}” puts it back on the list` }
       : part.startsWith(ALONE) ? { refused: `${show === 'someday' ? 'Crossed-off goals' : show === 'iced' ? 'Goals on ice' : 'Ended goals'} stand the latest first: they are not arranged by hand` }
       : { words: `Move to ${part}` }
@@ -598,10 +664,12 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
     : `Drag a goal onto “Goals” or “Someday” above to ${show === 'iced' ? 'take it off ice' : 'open it again'}, or hold it on another goal to make a group.`
   // Your own order, and for goals never placed the order every list of goals has (nearest first, then newest): so what
   // is saved is what was on the page, and an Undo, or a group made, moves no goal that was not carried.
-  const folding = useFolding('goal', all, (a, b) => own.compare(a.id, b.id) || (a.goalAt ?? '').localeCompare(b.goalAt ?? '') || b.createdAt.localeCompare(a.createdAt), own.order, items, false, () => letGo.current(), [], () => undefined,
-    show === 'open' ? sectionsOf(items, today) : undefined, undefined, { noun: ['goal', 'goals'] }, partOf)
+  const folding = useFolding('goal', all, (a, b) => own.compare(a.id, b.id) || (a.goalAt ?? '').localeCompare(b.goalAt ?? '') || b.createdAt.localeCompare(a.createdAt), own.order, listed, false, () => letGo.current(), [], () => undefined,
+    show === 'open' ? sectionsOf(listed, today) : undefined, undefined, { noun: ['goal', 'goals'] }, partOf)
   // The rows in the order they show: the groups first, then the loose goals.
-  const rows = folding.rows ?? items
+  const rows = folding.rows ?? listed
+  // The goals in the order they show, the cards first: what the open goal's arrows step through.
+  const stepped = [...needs, ...rows]
   // Only the last pick lands: a late answer for the goal before is dropped.
   const asked = useLastAsked()
   const pick = (id: string): void => {
@@ -623,7 +691,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
     else (asked(), setComing(null), setOpen(null))
   }
   // Opening one is a step Back returns from; Open or Settled is kept in it.
-  useOpened(open?.id, focus, pick, () => (asked(), setComing(null), setOpen(null)), { shown: rows.map((one) => one.id), kind: 'item' })
+  useOpened(open?.id, focus, pick, () => (asked(), setComing(null), setOpen(null)), { shown: stepped.map((one) => one.id), kind: 'item' })
   useKept('tab', show, setShow, 'open')
   // Read again when anything changes, so a log added from the box shows.
   useEffect(() => {
@@ -659,8 +727,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
     window.dispatchEvent(new CustomEvent(LOG_WANTED, { detail: id }))
   }
   const entryOf = (one: Item): Entry => goalEntry(one, today, menuFor(one), logOn)
-  const entries = !listShown ? [] : islanded([{ entries: items.map(entryOf) }])[0].entries
-  const islandFolds = <T extends { bundles: Bundle[] }>(folds: T): T => ({ ...folds, bundles: islanded(folds.bundles) })
+  const entries = !listShown ? [] : listed.map(entryOf)
   // ⌘G groups the picked goals (or the one under the cursor), ⇧⌘G lets their group go; ⌘K's "Group" too.
   const keyed = useRef<(ungroup: boolean) => void>(() => undefined)
   keyed.current = (ungroup) => {
@@ -686,7 +753,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
           the goal never waits for the list, which comes in whole beside it once drawn. */}
       <Page aside={!!open || !!coming} waiting={unloaded(all) || unloaded(own.order) || (!!focus && (coming ?? open?.id) !== focus) || !listShown} apart={sent} title="Goals" search={!unloaded(all) && all.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find a goal" />} count={several.chosen.length || undefined} unit={several.chosen.length ? ['selected', 'selected'] : ['goal', 'goals']}
         // Which goals show, at the line's left before the count, on the list's edges as Tasks' tabs (qa/list-edges.mjs): apart from the buttons that make or gather goals.
-        lead={several.bar ? undefined : <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}><TabChips name="goals" tabs={TABS.map((one) => ({ value: one.id, label: one.label, count: unloaded(all) ? undefined : listOf(one.id).length }))} value={show} onChange={switchTo} drops={Object.fromEntries(TABS.map((one) => [one.id, one.id]))} /></div>}
+        lead={several.bar ? undefined : <div data-list-tabs className="flex shrink-0" style={{ marginLeft: `max(calc(var(--list-edge) - var(--list-ink) - 3px), calc((100% + 2.5rem - ${GOALS_COLUMN}) / 2 + var(--list-edge) - var(--list-ink) - 3px))` }}><TabChips name="goals" tabs={TABS.map((one) => ({ value: one.id, label: one.label, count: unloaded(all) ? undefined : listOf(one.id).length }))} value={show} onChange={switchTo} drops={Object.fromEntries(TABS.map((one) => [one.id, one.id]))} /></div>}
         actions={several.bar ??
           <span className="flex items-center gap-2">
             {openOnes(all).length > 1 && <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-all-goals-sticky onClick={showAllGoals} title="Every open goal on one sticky, each in its own colour"><StickyNote className="size-3.5" />Stick all goals</Button>}
@@ -700,14 +767,28 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
         }
       >
         {!listShown ? null : items.length ? (
-          <NoteList groups={[['', entries]]} density="list" table="nuggets" selected={coming ?? open?.id} cursor={cursor} onCursor={setCursor} onPick={pick} chosen={several.chosen} picking={several.picking} className="list-edge my-2"
-            folds={folding.rows ? { ...islandFolds(folding.folds(menuFor, entryOf)), picked: several.chosen, days: show === 'open', onNewNote: pick,
+          <div data-goals-column className="mx-auto w-full" style={{ maxWidth: GOALS_COLUMN }}>
+          {needs.length > 0 && (
+            <section data-need-you aria-label="Needs you now" className="list-edge mt-3 mb-1">
+              <h3 className="px-[calc(var(--list-ink)-var(--list-edge))] pb-2 text-xs text-muted-foreground">Needs you now</h3>
+              <div className="grid gap-3 @[34rem]/page:grid-cols-2">
+                {needs.map((one) => <NeedCard key={one.id} item={one} today={today} open={(coming ?? open?.id) === one.id} onPick={pick} onLog={logOn} menu={menuFor(one)} />)}
+              </div>
+            </section>
+          )}
+          {listed.length > 0 && <>
+          <NoteList groups={[['', entries]]} density="list" table="nuggets" selected={coming ?? open?.id} cursor={cursor} onCursor={setCursor} onPick={pick} chosen={several.chosen} picking={several.picking} className={`list-edge ${needs.length ? 'mt-5 mb-2' : 'my-2'}`}
+            folds={folding.rows ? { ...folding.folds(menuFor, entryOf), picked: several.chosen, days: false, onNewNote: pick,
               parts: { of: partOf, take: takes, drop: toDay }, places: { said: (place, id) => tabMove(id, place)?.label ?? null, drop: (id, place) => tabMove(id, place)?.run() },
-              hint: { name: `goals-${show}`, said: dragSaid } } : undefined} />
+              } : undefined} />
+          {/* What carrying a goal does, said once at the list's foot in the app's quiet line, never over the goals. */}
+          <div className="list-edge"><OnceHint name={`goals-drag-${show}`} said={dragSaid} when={listed.length > 1} plain /></div>
+          </>}
+          </div>
         ) : unloaded(all) ? null : !all.length ? (
           // None set yet: the page as it will look, with a few made-up ones.
           <Example tryIt={<><strong><button type="button" onClick={() => void startGoal(go)} className="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">set a goal</button>: a day you are aiming for.</strong> It counts down at the top of Home and keeps a log of the road there. Or leave the day out: a someday goal, for the life list.</>}>
-            <NoteList groups={[['', islanded([{ entries: exampleGoals().filter((one) => tabOf(one) === show).map((one) => goalEntry(one, today)) }])[0].entries]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
+            <NoteList groups={[['', exampleGoals().filter((one) => tabOf(one) === show).map((one) => goalEntry(one, today))]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
           </Example>
         ) : show === 'open' ? (
           <Empty title="No goals yet" action={<Button variant="secondary" size="sm" onClick={() => void startGoal(go)}><Plus className="size-3.5" /> New goal</Button>}>
@@ -729,7 +810,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
         )}
       </Page>
       {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.title} /> : open && <GoalDetail key={open.id} item={open}
-        top={<ReadsIn apart reading={unloaded(all)} className="contents" data-apart="stepper"><Stepper at={rows.findIndex((one) => one.id === open.id)} total={rows.length} onStep={(to) => pick(rows[to].id)} /></ReadsIn>} />}
+        top={<ReadsIn apart reading={unloaded(all)} className="contents" data-apart="stepper"><Stepper at={stepped.findIndex((one) => one.id === open.id)} total={stepped.length} onStep={(to) => pick(stepped[to].id)} /></ReadsIn>} />}
     </ReadsIn>
   )
 }
@@ -1539,70 +1620,86 @@ const HELD = {
   onDoubleClick: (event: React.SyntheticEvent): void => event.stopPropagation(),
   onKeyDown: (event: React.SyntheticEvent): void => event.stopPropagation()
 }
-/** The days chip on a goal's row: the days left, bold, in the goal's warmth, a field you drag (Figma's number fields). */
-// A box you can see is a control (the owner, 24 Nov: "a box holding the day count"): the days and the date each a small
-// field of the app's own, side by side, the same height and corner.
-// Quiet words at rest, as the line's other words are; a chip only under the pointer or while typed in, so it still drags and takes a number.
-const DAYS_CHIP = 'h-6 w-full rounded-md border border-transparent px-2 text-left text-xs font-semibold tabular-nums outline-none transition-colors hover:border-input hover:bg-foreground/[0.06] focus:cursor-text focus:border-ring focus:bg-input/20'
+/**
+ * The days chip on a goal's row: quiet words at rest, a faint tint under the pointer, a field only while typed in,
+ * so it still drags (Figma's number fields) and takes a number, and never leaves a box standing on a row.
+ */
+const DAYS_CHIP = 'h-6 w-full cursor-ew-resize rounded-md border border-transparent px-2 text-right font-semibold tabular-nums outline-none transition-colors hover:bg-foreground/[0.06] focus:cursor-text focus:border-ring focus:bg-input/20'
 const daysSaid = (n: number): string => (n === 0 ? 'Today' : plural(n, 'day'))
 /** A number typed in the days chip: "30", "30 days"; else null, and the words are worked out as a sum ("+7"). */
 const daysTyped = (typed: string): number | null => (/^\s*[\d,]+\s*(days?)?\s*$/i.test(typed) ? Number(typed.replace(/\D/g, '')) : null)
+/** One width for every row's days ("9,999 days"), so they stand in one column. */
+const DAYS_WIDTH = 'calc(10ch + 1rem)'
 
 /**
- * A goal's day on its row, as the owner asked (24 Nov): the days left as a chip
- * that drags left or right a day a step (⇧ a week), ticking and tapping the
- * trackpad each step, or takes a typed number; beside it the date it lands on,
- * moving as you drag, itself a chip that opens the calendar. One save as the
- * drag is let go, with Undo (the toast, ⌘Z). Then the goal's last log, or a way
- * to write its first. A goal past its day asks how it went instead of counting.
+ * The days a goal's day is being dragged to, before anything is saved, by goal: the days at the row's right and the
+ * date under its name are two parts of one row, and the date moves live as the days are dragged.
  */
-function GoalDue({ item, today, onLog }: { item: Item; today: string; onLog?: (id: string) => void }): React.JSX.Element {
+const drafts = new Map<string, number>()
+const draftHeard = new Set<() => void>()
+const setDraftOf = (id: string, n: number | null): void => {
+  if (n === null ? !drafts.has(id) : drafts.get(id) === n) return
+  if (n === null) drafts.delete(id)
+  else drafts.set(id, n)
+  draftHeard.forEach((one) => one())
+}
+const hearDrafts = (heard: () => void): (() => void) => (draftHeard.add(heard), () => void draftHeard.delete(heard))
+const useDraft = (id: string): number | null => useSyncExternalStore(hearDrafts, () => drafts.get(id) ?? null)
+
+/** A goal's new day, saved with Undo (the toast, ⌘Z). */
+const saveDay = (item: Item, today: string, to: string): void => {
+  const target = item.goalAt ?? today
+  const was = { target, from: item.goalFrom ?? undefined }
+  if (to === target) return setDraftOf(item.id, null)
+  void haligtree.goalDates(item.id, { target: to }).then((ok) => {
+    if (!ok) return void (setDraftOf(item.id, null), chime('nope'), toast('Could not move its day: the goal was not found', undefined, 'error'))
+    chime('tap')
+    toast(`Now for ${dayFull(to)}, in ${daysSaid(daysLeft(to, today)).toLowerCase()}`, () => void haligtree.goalDates(item.id, was))
+  })
+}
+
+/**
+ * A goal's days left at its row's right, as the owner asked (24 Nov): dragged left or right a day a step (⇧ a week),
+ * ticking each step, or a typed number; one save as the drag is let go. Past its day, how far past, in the late ink.
+ */
+function GoalDays({ item, today, live }: { item: Item; today: string; live: boolean }): React.JSX.Element {
   const target = item.goalAt ?? today
   const left = daysLeft(target, today)
-  // The days while a drag is under way, before anything is saved; back to the goal's own once its new day comes in.
-  const [draft, setDraft] = useState<number | null>(null)
-  const next = useRef<number | null>(null)
-  useEffect(() => void ((next.current = null), setDraft(null)), [target])
+  const draft = useDraft(item.id)
+  // Its new day come in: the draft has done its work.
+  useEffect(() => setDraftOf(item.id, null), [target, item.id])
   const days = draft ?? left
+  const next = useRef<number | null>(null)
+  const ink = { color: days > 30 ? 'var(--foreground)' : undefined }
+  if (left < 0 || !live) return (
+    <span data-goal-days {...loud(leftLoud(left), 'shrink-0 text-right text-control font-semibold tabular-nums')} style={{ ...ink, width: DAYS_WIDTH }}>{left < 0 ? leftSaid(left) : daysSaid(left)}</span>
+  )
+  return (
+    <span data-goal-days {...HELD} {...loud(leftLoud(days), 'inline-flex shrink-0 text-control')} style={{ ...ink, width: DAYS_WIDTH, marginRight: '-0.5rem' }}>
+      <ScrubField label="Days to go: drag to move the day" min={0} max={9999} value={days} show={daysSaid} read={daysTyped} shiftBy={7} className={DAYS_CHIP}
+        onChange={(n) => ((next.current = n), setDraftOf(item.id, n))}
+        onSettle={() => next.current !== null && saveDay(item, today, dayKey(noon(today).add(next.current, 'day').toDate()))} />
+    </span>
+  )
+}
+
+/** Under a goal's name, small: its day (pressed, the calendar), moving as its days are dragged, then its last log or a way to write its first. */
+function GoalWhen({ item, today, onLog }: { item: Item; today: string; onLog?: (id: string) => void }): React.JSX.Element {
+  const target = item.goalAt ?? today
+  const draft = useDraft(item.id)
   const day = draft === null ? target : dayKey(noon(today).add(draft, 'day').toDate())
-  // The chip never narrows while it is dragged, so what follows it never slides back under the pointer.
-  const save = (to: string): void => {
-    const was = { target, from: item.goalFrom ?? undefined }
-    if (to === target) return void ((next.current = null), setDraft(null))
-    void haligtree.goalDates(item.id, { target: to }).then((ok) => {
-      if (!ok) return void (setDraft(null), chime('nope'), toast('Could not move its day: the goal was not found', undefined, 'error'))
-      chime('tap')
-      toast(`Now for ${dayFull(to)}, in ${daysSaid(daysLeft(to, today)).toLowerCase()}`, () => void haligtree.goalDates(item.id, was))
-    })
-  }
+  const left = daysLeft(target, today)
   const logs = item.clues
     ? <span data-goal-last-log>last log {ago(item.lastLog ?? '')}</span>
     : <span data-goal-last-log>No log yet{onLog && <> · <span role="button" tabIndex={0} data-goal-log-now {...HELD}
         onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}
         onKeyDown={(event) => (event.stopPropagation(), (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), chime('open'), onLog(item.id)))}
         className="cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-2 transition-colors hover:decoration-foreground">log progress</span></>}</span>
-  // Past its day: it asks how it went, and its date stays changeable.
-  if (left < 0 || !onLog) return (
-    <span data-goal-mark="dated" className="inline-flex items-center gap-1.5">
-      <span {...loud(leftLoud(left), 'font-semibold')} style={{ color: left > 30 ? 'var(--foreground)' : undefined }}>{left < 0 ? `${leftSaid(left)}: did you make it?` : daysSaid(left)}</span>
-      <span>·</span>
-      {onLog ? <GoalDayChip day={target} onPick={save} /> : <span>{dayFull(target)}</span>}
-      <span>·</span>
-      {logs}
-    </span>
-  )
   return (
-    <span data-goal-mark="dated" className="inline-flex items-center gap-1.5">
-      <span data-goal-days {...HELD} {...loud(leftLoud(days), 'inline-flex shrink-0 font-semibold')}
-        // On the title's own left edge, and one width for every row's days ("9,999 days"), so the dates line up.
-        style={{ color: days > 30 ? 'var(--foreground)' : undefined, width: 'calc(10ch + 1.25rem)', marginLeft: '-0.5rem' }}>
-        <ScrubField label="Days to go: drag to move the day" min={0} max={9999} value={days} show={daysSaid} read={daysTyped} shiftBy={7} className={DAYS_CHIP}
-          onChange={(n) => ((next.current = n), setDraft(n))}
-          onSettle={() => next.current !== null && save(dayKey(noon(today).add(next.current, 'day').toDate()))} />
-      </span>
-      <GoalDayChip day={day} onPick={save} />
-      <span>·</span>
-      {logs}
+    <span data-goal-mark="dated" className="inline-flex min-w-0 items-center gap-1.5">
+      {onLog ? <GoalDayChip day={day} onPick={(to) => saveDay(item, today, to)} /> : <span data-goal-day>{dayFull(day)}</span>}
+      <span aria-hidden className="text-muted-foreground/60">·</span>
+      {left < 0 ? <span className="font-medium text-foreground">Did you make it?</span> : logs}
     </span>
   )
 }
@@ -1611,7 +1708,7 @@ function GoalDue({ item, today, onLog }: { item: Item; today: string; onLog?: (i
 function GoalDayChip({ day, onPick }: { day: string; onPick: (day: string) => void }): React.JSX.Element {
   return (
     <DatePicker chip value={`${day}T12:00`} onChange={(iso) => iso && onPick(dayKey(iso))} suggest={['in 1 month', 'in 3 months', 'in 1 year']} tip="Change the day" className="m-0 p-0 hover:bg-transparent data-[state=open]:bg-transparent">
-      <span data-goal-day className="inline-flex h-6 items-center rounded-md border border-transparent px-2 text-xs tabular-nums transition-colors hover:border-input hover:bg-foreground/[0.06]">{dayFull(day)}</span>
+      <span data-goal-day className="-mx-1 inline-flex h-5 cursor-pointer items-center rounded px-1 text-xs tabular-nums transition-colors hover:bg-foreground/[0.06] hover:text-foreground">{dayFull(day)}</span>
     </DatePicker>
   )
 }

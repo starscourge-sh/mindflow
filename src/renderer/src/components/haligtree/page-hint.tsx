@@ -231,11 +231,11 @@ const ONCE: Record<string, { text: string; after?: string }> = {
   board: { text: '**Each heading is a list, each bullet under it a card.** Arrows or H J K L pick a card, X ticks it, ↵ edits it, N adds one, ⌥ and an arrow carries it, ⌫ deletes it; R renames a list, F folds it, ⌥⇧ and an arrow moves it. Right-click a card or a list for the rest.' }
 }
 
-export function OnceHint({ name, when, plain = false }: { name: string; /** Its thing is on screen. */ when: boolean; /** Over a list, among its rows: the list's own words (body size), its box on the list's box edge, never the page's serif. */ plain?: boolean }): React.JSX.Element | null {
+export function OnceHint({ name, when, plain = false, said }: { name: string; /** Its thing is on screen. */ when: boolean; /** Over a list, among its rows: the list's own words (body size), its box on the list's box edge, never the page's serif. */ plain?: boolean; /** Its words, where the line is not one of ONCE's (a list's drag line, by list). */ said?: string }): React.JSX.Element | null {
   const state = useOnboarding()
   const settings = useLive(haligtree.settings, null as Settings | null)
   const [gone, setGone] = useState(false)
-  const once = ONCE[name]
+  const once = said ? { text: said, after: undefined } : ONCE[name]
   const shown = !!once && when && !gone && !!state && !!settings && !settings.safeMode && (state.welcomed || state.sandbox) && state.pageHints
     && !state.hintsSeen.includes(name) && (!once.after || state.hintsSeen.includes(once.after))
     && !document.documentElement.hasAttribute('data-welcoming') && !document.documentElement.hasAttribute('data-touring')

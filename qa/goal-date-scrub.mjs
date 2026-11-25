@@ -22,6 +22,8 @@ const dayOf = async (id) => (await sql('select goal_at from nuggets where id = ?
 try {
   await v('settings:set', { sounds: false })
   const id = await v('goal:new', 'Swim a mile', key(30), key(0))
+  // Logged once, so it stands in the list: a goal never logged is one of the cards over it ("Needs you now").
+  await v('clue', id, 'Swam four lengths')
   await go('goals')
   const row = `[data-row][data-type="goal"][data-id="${id}"]`
   const chip = h.locator(`${row} [data-goal-days] input`)

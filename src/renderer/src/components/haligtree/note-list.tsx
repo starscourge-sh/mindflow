@@ -89,6 +89,8 @@ export type Entry = {
   bar?: ReactNode
   /** No tile at the row's start in a list: its words and its bar say it all (a goal). */
   bare?: boolean
+  /** In a bare row, a small mark at its start, level with the title's first line (a goal's flag in its colour). The row stands taller for it. */
+  mark?: ReactNode
   /** Its place in an island of rows with hairlines between them, as the Month page's "Keep or drop" draws one (a goal). */
   cell?: 'top' | 'mid' | 'end' | 'one'
   /** Shown on the row under the pointer or the keyboard only: its handle. */
@@ -755,8 +757,8 @@ function ListRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.Elem
     )
   return (
     <>
-      {entry.bare ? null : entry.lead ? <span aria-hidden className="size-9 shrink-0" /> : <Lead entry={entry} />}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      {entry.bare ? (entry.mark ? <span className="flex h-5 shrink-0 items-center self-start pt-px" style={{ marginTop: '0.375rem' }}>{entry.mark}</span> : null) : entry.lead ? <span aria-hidden className="size-9 shrink-0" /> : <Lead entry={entry} />}
+      <span className={`flex min-w-0 flex-1 flex-col ${entry.mark ? 'gap-1 py-1.5' : 'gap-0.5'}`}>
         <span className="flex items-center gap-2">
           <PaneMark id={entry.id} />
           <span
@@ -1047,7 +1049,8 @@ export function ListSearch({
   onDone,
   onStep,
   placeholder,
-  className = 'w-56'
+  className = 'w-56',
+  fold = false
 }: {
   value: string
   onChange: (value: string) => void
@@ -1056,9 +1059,33 @@ export function ListSearch({
   onStep?: (by: 1 | -1) => void
   placeholder: string
   className?: string
+  /**
+   * Where the bar is short of room (a pane under 46rem), the field folds to its magnifier, as Finder's and Mail's do:
+   * a click or ⌘F opens it, gliding wider, and it stays open while it holds words. Never squeezed to "Fi".
+   */
+  fold?: boolean
 }): React.JSX.Element {
+  const box = useRef<HTMLLabelElement>(null)
+  useEffect(() => {
+    if (!fold) return
+    const onKey = (event: KeyboardEvent): void => {
+      if (!event.metaKey || event.shiftKey || event.altKey || event.ctrlKey || event.code !== 'KeyF') return
+      const field = box.current?.querySelector('input')
+      const at = document.activeElement
+      // Only in its own pane, and never over a note's own find (an editor or a field has the keys).
+      if (!field || field.offsetParent === null || (at && at !== document.body && (at as HTMLElement).closest('[contenteditable=true], input, textarea'))) return
+      const pane = box.current!.closest('[data-pane]')
+      if (pane && at && at !== document.body && !pane.contains(at)) return
+      event.preventDefault()
+      field.focus()
+      field.select()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [fold])
   return (
-    <label className={`flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground`}>
+    <label ref={box} data-list-search={fold ? 'fold' : ''} data-typed={value ? '' : undefined}
+      className={`flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-out @max-[46rem]/page:w-7 @max-[46rem]/page:px-[0.4375rem] @max-[46rem]/page:focus-within:w-40 @max-[46rem]/page:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
       <SearchIcon className="size-3.5 shrink-0" />
       <input
         value={value}
