@@ -453,6 +453,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       return [
         ...now.calendars.map((one) => ({ name: one.name, on: now.shown(one.id), flip: () => now.toggle(one.id, !now.shown(one.id)) })),
         { name: 'Tasks', on: now.tasks, flip: () => now.toggle('tasks', !now.tasks) },
+        { name: 'Study', on: now.study, flip: () => now.toggle('study', !now.study) },
         ...now.mac.map((one) => ({ name: `${one.name} (your Mac's calendar)`, on: now.shown(one.id), flip: () => now.toggle(one.id, !now.shown(one.id)) }))
       ]
     },

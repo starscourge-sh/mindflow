@@ -22,6 +22,7 @@ import { PICKED_MARK, usePickMixed } from './pick-mixed'
 import { itemName } from '@/lib/tasks'
 import { DayBanner } from './scenery'
 import { DayBrief } from './day-brief'
+import { DayEvents } from './calendar-events'
 import { LivingCaret, PageCap, WriterLine, dayCaption, useWritingQuiet } from './day-writing'
 import { domOf, useEditorDom } from '@/lib/editor-dom'
 import { RoomFoot, useWritingRoom } from './writing-room'
@@ -277,6 +278,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
         {/* What the day is marked for, if anything: a chip each, to change it. */}
         {day !== today && <DayMarks key={`marks-${day}`} day={day} />}
         {day !== today && writing}
+        {/* The day's events, each a tap from a note about it (today's are in the brief above). */}
+        {day !== today && <DayEvents day={day} onOpen={onOpen} className="mt-8" />}
         {ahead && <DayAhead day={day} tasks={tasks} onOpen={onOpen} menuFor={(task) => (onOpen ? taskMenu(task, { open: () => onOpen('task', task.id), now: taskNow }) : [])} />}
         {/* The day as a time log: everything caught, dealt with, studied, done or dated, each at its time. */}
         {!ahead && !example && <DayLog day={day} given={data} onOpen={onOpen} lengths={lengths} className="mt-6" />}

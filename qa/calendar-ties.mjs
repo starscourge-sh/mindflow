@@ -72,6 +72,30 @@ try {
   await h.locator('[data-open] button[aria-label="More"], [data-open] [data-menu-button]').first().click(); await wait(400)
   await menuLine('Take its sessions off the Calendar').click(); await wait(700)
   check('and taken off, its calendar goes', !(await v('calendars')).some((one) => one.goal === goal.id))
+  // 5. Tasks and Study are switches apart from the calendars (25 Nov); an event is a tap from a note about it on Today
+  //    and on the Journal's day.
+  await go('calendar'); await wait(1200)
+  const apart = await h.evaluate(() => ({
+    inMine: !!document.querySelector('[data-island="My calendars"] [data-cal-layer="tasks"], [data-island="My calendars"] [data-cal-layer="study"]'),
+    also: [...document.querySelectorAll('[data-island="Also on the calendar"] [data-cal-layer] [role="switch"]')].length
+  }))
+  check('"Tasks" and "Study" sit apart from My calendars, as two switches', !apart.inMine && apart.also === 2, JSON.stringify(apart))
+  await h.locator('[data-cal-layer="tasks"] [role="switch"]').click(); await wait(500)
+  check('the Tasks switch hides the tasks', ((await v('settings')).calendarHidden ?? []).includes('tasks'))
+  await h.locator('[data-cal-layer="tasks"] [role="switch"]').click(); await wait(500)
+  const soon = new Date(Date.now() + 30 * 60_000)
+  if (soon.getDate() === new Date().getDate() && soon.getHours() < 23) {
+    const met = await v('event:add', { title: 'Coffee with Ines', start: soon.toISOString(), end: new Date(soon.getTime() + 30 * 60_000).toISOString(), calendarId: made.id })
+    await go('home'); await wait(1500)
+    const next = h.locator(`[data-next-event="${met.key}"]`)
+    check('Today shows the next event', (await next.count()) === 1 && (await next.textContent()).includes('Coffee with Ines'))
+    await next.locator('[data-event-note-for]').click(); await wait(1200)
+    const linked = (await v('events', new Date(Date.now() - 86_400_000).toISOString(), new Date(Date.now() + 86_400_000).toISOString())).find((one) => one.key === met.key)
+    check('"Write a note about it" makes a note tied to the event', linked?.noted === 1, JSON.stringify(linked))
+    await go('day', new Date().toLocaleDateString('sv')); await wait(1800)
+    const row = h.locator(`[data-day-event="${met.key}"]`)
+    check('the Journal\'s day lists the event, its note one tap away', (await row.count()) === 1 && (await row.textContent()).includes('Open its note'), await row.textContent().catch(() => 'missing'))
+  } else console.log('SKIP the next-event part: too late in the day for an event in half an hour')
 } finally {
   await close()
 }

@@ -5,23 +5,23 @@ import { byKeys, spring, still } from '@/lib/motion'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { Ban, Bell, CalendarDays, Check, ChevronRight, Clock, Copy, CopyPlus, FileText, Folder as FolderIcon, Globe, Hash, Laptop, Link2, MapPin, Plus, Repeat as RepeatIcon, Scissors, Trash2, Users, Video, X } from 'lucide-react'
+import { Ban, Bell, CalendarDays, Check, Layers, ChevronRight, Clock, Copy, CopyPlus, FileText, Folder as FolderIcon, Globe, Hash, Laptop, Link2, MapPin, Plus, Repeat as RepeatIcon, Scissors, Trash2, Users, Video, X } from 'lucide-react'
 import { folders, type Folder } from '@/lib/folders'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { chime } from '@/lib/sound'
-import { clock } from '@/lib/clock'
+import { clock, useMinute } from '@/lib/clock'
 import { moveToBin } from '@/lib/to-bin'
-import { useLive, haligtree, type Settings } from '@/lib/haligtree'
-import { calendarInk, changeEvent, events, inZone, inkOf, useCalendars, type Calendar, whenSaid, zoneGap, zoneShort, ZONES, cityOf, type Occurrence, type Repeat, type Scope, type useLayers } from '@/lib/events'
+import { unloaded, useLive, haligtree, type Settings } from '@/lib/haligtree'
+import { calendarInk, changeEvent, events, useEvents, inZone, inkOf, useCalendars, type Calendar, whenSaid, zoneGap, zoneShort, ZONES, cityOf, type Occurrence, type Repeat, type Scope, type useLayers } from '@/lib/events'
 import { readEvent } from '../../../../main/event-words'
 import { atOn, timeAlone } from '@/lib/tasks'
 import { readTask } from '../../../../main/task-words'
 import { isLast, nthOf, repeatSaid } from '../../../../main/event-repeat'
 import { remindSaid } from '../../../../main/event-said'
 import { lengthSaid } from '../../../../main/day-load'
-import { dayjs, dayKey, num } from '../../../../main/dates'
+import { dayjs, dayKey, num, plural } from '../../../../main/dates'
 import { DatePicker } from './date-picker'
 import { TimeField } from './time-field'
 import { RowMenu, copyLink, copyLinkItem, type RowItem } from './row-menu'
@@ -181,6 +181,75 @@ async function notesFor(one: Pick<Occurrence, 'key' | 'title' | 'start' | 'end' 
   chime('noted')
   toast('A note for this event, linked to it', () => void moveToBin([{ type: 'capture', id }]))
   open?.('capture', id)
+}
+
+// --- an event one tap from its note, away from the Calendar: a Journal day's events, Today's next one
+
+/** The events a span holds that are yours to write about: on a calendar that is shown, not called off, not a goal's sessions. */
+function useOwnEvents(from: string, to: string): { list: Occurrence[]; ink: (one: Occurrence) => string; read: boolean } {
+  const all = useEvents(from, to)
+  const calendars = useCalendars()
+  const tagList = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>)
+  const list = all.filter((one) => !one.readOnly && !one.cancelled && !calendars.find((cal) => cal.id === one.calendarId)?.hidden)
+  return { list, ink: (one) => (one.ink ? inkOf(one.ink) : calendarInk(calendars.find((cal) => cal.id === one.calendarId), tagList)), read: !unloaded(all) && !unloaded(calendars) }
+}
+
+/** "Write a note about it", or "Open its note" once one is linked: the same button the event's own page has. */
+function NoteFor({ one, onOpen }: { one: Occurrence; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
+  return (
+    <Button variant="ghost" size="sm" data-event-note-for={one.key} className="shrink-0 text-(--mf-muted-strong) hover:text-foreground" onClick={() => void notesFor(one, onOpen)}>
+      <FileText />{one.noted ? 'Open its note' : 'Write a note about it'}
+    </Button>
+  )
+}
+
+/** When an event is, said short: "All day", or its start and end. */
+const whenShort = (one: Occurrence): string => (one.allDay ? 'All day' : `${clock(one.start)} to ${clock(one.end)}`)
+
+/** A day's events, each with its note one tap away: on the Journal's day, under its writing. Nothing when the day has none. */
+export function DayEvents({ day, onOpen, className = '' }: { day: string; onOpen?: (type: string, id: string) => void; className?: string }): React.JSX.Element | null {
+  const from = dayjs(day).startOf('day')
+  const { list, ink } = useOwnEvents(from.toISOString(), from.add(1, 'day').toISOString())
+  if (!list.length) return null
+  return (
+    <section data-day-events className={`animate-in fade-in-0 duration-200 motion-reduce:animate-none ${className}`}>
+      <p className="text-lg leading-tight font-semibold text-foreground">On the calendar</p>
+      <ul className="mt-2 min-w-0 divide-y divide-border/50">
+        {list.map((one) => (
+          <li key={one.key} data-day-event={one.key} className="flex min-w-0 items-start gap-3 py-2">
+            <span aria-hidden className="mt-1 h-4 w-1 shrink-0 rounded-full" style={{ background: ink(one) }} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-[0.9375rem] text-foreground">{one.title || 'New event'}</span>
+              <span className="truncate text-sm text-muted-foreground tabular-nums">{whenShort(one)}{one.place ? ` · ${one.place}` : ''}</span>
+            </span>
+            <NoteFor one={one} onOpen={onOpen} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Today's next event, not yet over, with its note one tap away; nothing once the day's last has ended. */
+export function NextEvent({ onOpen, className = '' }: { onOpen?: (type: string, id: string) => void; className?: string }): React.JSX.Element | null {
+  const now = useMinute()
+  const from = dayjs(now).startOf('day')
+  const { list, ink } = useOwnEvents(from.toISOString(), from.add(1, 'day').toISOString())
+  const next = list.find((one) => !one.allDay && Date.parse(one.end) > now.getTime())
+  if (!next) return null
+  const started = Date.parse(next.start) <= now.getTime()
+  const minutes = Math.round((Date.parse(next.start) - now.getTime()) / 60000)
+  const when = started ? `now, until ${clock(next.end)}` : minutes < 60 ? `in ${plural(minutes, 'minute')}, at ${clock(next.start)}` : `at ${clock(next.start)}`
+  return (
+    <div data-next-event={next.key} className={`flex min-w-0 animate-in items-start gap-2 fade-in-0 duration-200 motion-reduce:animate-none ${className}`}>
+      <span aria-hidden className="mt-1 h-4 w-1 shrink-0 rounded-full" style={{ background: ink(next) }} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-control font-semibold text-foreground">{next.title || 'New event'}</span>
+        <span className="truncate text-meta text-muted-foreground tabular-nums">{started ? 'On ' : 'Next, '}{when}{next.place ? ` · ${next.place}` : ''}</span>
+      </span>
+      <NoteFor one={next} onOpen={onOpen} />
+    </div>
+  )
 }
 
 // --- copy, cut, paste and duplicate, on the grid and in the right-click menu
@@ -500,7 +569,8 @@ export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers
     chime('away')
     toast(`${one.name} deleted${moved.length ? `. Its ${moved.length === 1 ? 'event moved' : `${num(moved.length)} events moved`} to ${to.name}` : ''}`, () => void events.setCalendar({ id: one.id, binned: false }).then(() => void (moved.length && events.moveEvents(to.id, one.id, moved))))
   }
-  const island = useFold('calendar.calendars', { total: layers.calendars.length + 2 })
+  const island = useFold('calendar.calendars', { total: layers.calendars.length })
+  const alsoIsland = useFold('calendar.also', { total: 2 })
   const macIsland = useFold('calendar.mac', { total: layers.mac.length })
   // Each calendar a box ticked in its own colour, as Calendar on the Mac has them: ticked, its events show.
   // Its other choices (rename, colour, delete) are on the row's own right-click menu, as anywhere else.
@@ -521,10 +591,26 @@ export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers
     )
     return menu ? <RowMenu key={id} items={menu}>{li}</RowMenu> : li
   }
+  // A switch, not a calendar: what it draws, in its own colour, said in a quieter line under its name.
+  const also = (id: 'tasks' | 'study', name: string, sub: string, color: string): React.JSX.Element => {
+    const on = layers.shown(id)
+    return (
+      <li key={id} data-cal-layer={id}>
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent/60">
+          <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full transition-opacity duration-150" style={{ background: color, opacity: on ? 1 : 0.35 }} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className={`truncate text-body transition-colors duration-150 ${on ? 'text-foreground' : 'text-muted-foreground'}`}>{name}</span>
+            <span className="text-meta leading-snug text-pretty text-muted-foreground">{sub}</span>
+          </span>
+          <Switch aria-label={`Show ${name}`} className="mt-0.5 shrink-0" checked={on} onCheckedChange={(next) => (chime(next ? 'on' : 'off'), layers.toggle(id, next))} />
+        </label>
+      </li>
+    )
+  }
   return (
     <div data-cal-layers className="flex flex-col">
       {/* The Inbox's island: ticked, a calendar's events show; its own menu (right-click) renames, recolours or deletes it. */}
-      <IslandBox name="My calendars" island={island} shown={layers.calendars.length + 2} icon={<CalendarDays aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
+      <IslandBox name="My calendars" island={island} shown={layers.calendars.length} icon={<CalendarDays aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
       <ul className="flex flex-col">
         {layers.calendars.map((one) => editing === one.id
           ? <CalendarEdit key={one.id} one={one} onDone={() => setEditing(null)} />
@@ -542,8 +628,6 @@ export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers
                 return to ? [{ label: `Delete, its events go to ${to.name}`, danger: true, run: () => void deleteCalendar(one, to) }] : [{ heading: 'The last calendar stays: an event needs one' }]
               })()
             ]))}
-        {row('tasks', 'Tasks', 'var(--tt-brand-color-400)')}
-        {row('study', 'Study', STUDY_INK)}
         <li>
           <button type="button" data-cal-layer-add onClick={() => void add()}
             className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-body text-(--mf-muted-strong) outline-none transition-[background-color,scale] duration-150 hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:transition-none">
@@ -551,6 +635,13 @@ export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers
           </button>
         </li>
       </ul>
+      </IslandBox>
+      {/* Tasks and the study plan are drawn over your calendars, not kept in one: each a switch of its own, apart from them. */}
+      <IslandBox name="Also on the calendar" island={alsoIsland} shown={2} uncounted icon={<Layers aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
+        <ul className="flex flex-col">
+          {also('tasks', 'Tasks', 'Tasks with a day', 'var(--tt-brand-color-400)')}
+          {also('study', 'Study', 'Cards due, books to finish', STUDY_INK)}
+        </ul>
       </IslandBox>
       {layers.mac.length > 0 && (
         <IslandBox name="Mac calendars" island={macIsland} shown={layers.mac.length} icon={<Laptop aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>

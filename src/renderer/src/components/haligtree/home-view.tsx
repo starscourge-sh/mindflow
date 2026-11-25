@@ -45,6 +45,7 @@ import { Highlight, useChosen, useFluidHover, Weighted } from './glide'
 import { KindBack, backLine, type Returning } from './kind-back'
 import { GoalStrip } from './goals-view'
 import { NextMark } from './milestones'
+import { NextEvent } from './calendar-events'
 import { QueuePanel } from './queue-view'
 import { StillWondering } from './questions-view'
 import { GettingStarted, LINGER } from './getting-started'
@@ -1032,6 +1033,8 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           much it belongs to right now: the evening's close, Sunday's week, a
           marked day coming, what is new, then the steady ones. */}
       <NowSlot inset>
+      {/* Today's next event, not yet over: a tap from a note about it. First while one is coming, as the day turns on it. */}
+      <div data-now={0.4} className="page-column relative w-full px-3 pt-2 empty:hidden @[44rem]/page:px-6"><NextEvent onOpen={onOpen} className="rounded-md px-2 py-1.5" /></div>
       {/* The next marked day, counted down, under the goals. */}
       <div data-now={3} className="page-column relative w-full px-3 pt-1 empty:hidden @[44rem]/page:px-6"><NextMark className="w-full px-2 py-1.5 hover:bg-foreground/[0.045]" /></div>
       {/* The reading queue, small: the next few, and Start reading. */}

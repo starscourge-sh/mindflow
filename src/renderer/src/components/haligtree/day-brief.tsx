@@ -29,6 +29,7 @@ import { EventNotes } from './offers-about'
 import { DayTimeline } from './day-timeline'
 import { useSessionsSpan } from './session-span'
 import { CalendarNote } from './week-fit'
+import { DayEvents } from './calendar-events'
 import { countdown, nextOf, useMilestones } from '@/lib/milestones'
 import { ago, dayjs, dayKey, num } from '../../../../main/dates'
 import { clock, useMinute } from '@/lib/clock'
@@ -340,6 +341,8 @@ export function DayBrief({ day, onOpen, onListed, between }: {
       {day === dayjs(now).format('YYYY-MM-DD') && <EventNotes events={mac.events} now={now} onOpen={(type, id) => onOpen?.(type, id)} />}
       <CalendarNote said={mac} className="mt-5" />
       {between}
+      {/* The day's own events, each a tap from a note about it. */}
+      <DayEvents day={day} onOpen={onOpen} className="mt-8" />
       {(shown.length > 0 || rows.length > 0) && (
         <section className="@container mf-hand-ruled relative mt-8 border-t border-border/70 pt-6">
           <Rule seed={day} />
