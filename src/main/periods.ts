@@ -51,6 +51,9 @@ export function registerPeriods(): void {
   column('nuggets', 'question_pinned_at text')
   // Why a gem was kept, one line in your own words: the Feed brings it back with the gem.
   column('nuggets', 'kept_why text')
+  // When a gem was kept in Let go: it rests three months from then before it is asked about again. Apart from
+  // last_visited_at, so keeping one never moves when it comes back to you (resurfacing reads that).
+  column('nuggets', 'kept_at text')
   // A page a week and a page a month, the less detail the wider the window:
   // `week:2026-10-05` (its Monday) or `month:2026-10`.
   db.exec('create table if not exists period_pages (period text primary key, fields text, body text, updated_at text not null)')
@@ -174,21 +177,22 @@ export function registerPeriods(): void {
   // it, a reason written for keeping it, or the app showing it as a hint. Private ones are never listed.
   const QUIET = `from nuggets n where tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null
     and private = 0 and pinned_at is null and starred_at is null and coalesce(prompt, '') = '' and coalesce(kept_why, '') = ''
-    and created_at < ? and coalesce(last_visited_at, '') < ? and coalesce(updated_at, '') < ?
+    and created_at < ? and coalesce(last_visited_at, '') < ? and coalesce(updated_at, '') < ? and coalesce(kept_at, '') < ?
     and not exists (select 1 from note_opens o where o.id = n.id and o.at >= ?)
     and not exists (select 1 from glosses g where g.item_id = n.id)
     and not exists (select 1 from feed_reacts r where r.key = 'nugget:' || n.id and r.reaction = 'like')`
   handle('let-go', () => {
     const since = dayjs().subtract(90, 'day').toISOString()
-    const { n } = db.prepare(`select count(*) as n ${QUIET}`).get(since, since, since, since) as { n: number }
+    const { n } = db.prepare(`select count(*) as n ${QUIET}`).get(since, since, since, since, since) as { n: number }
     const rows = db.prepare(`select id, kind, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, attribution as who, created_at as made ${QUIET} order by created_at limit 40`)
-      .all(since, since, since, since) as { id: string; kind: string; title: string; who: string | null; made: string }[]
+      .all(since, since, since, since, since) as { id: string; kind: string; title: string; who: string | null; made: string }[]
     return { total: n, rows }
   })
-  // The ones ticked to keep count as come back to: they rest for another three months before they are asked about again.
-  handle('let-go:keep', (ids: string[]) => {
-    const at = now()
-    for (const id of ids) db.prepare('update nuggets set last_visited_at = ? where id = ?').run(at, id)
+  // The ones ticked to keep rest for another three months before they are asked about again (kept_at). `undo`
+  // takes the keeping back, so Undo leaves them as they were.
+  handle('let-go:keep', (ids: string[], undo = false) => {
+    const at = undo ? null : now()
+    for (const id of ids) db.prepare('update nuggets set kept_at = ? where id = ?').run(at, id)
     changed()
     return true
   })

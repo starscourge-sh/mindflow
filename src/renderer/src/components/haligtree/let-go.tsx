@@ -51,6 +51,7 @@ export function LetGo({ period, page }: { period: string; page: PeriodPage }): R
     setKeep(new Set())
     toast(ids.length ? `${plural(ids.length, 'gem')} moved to the Bin${kept.length ? `, ${num(kept.length)} kept` : ''}` : `${plural(kept.length, 'gem')} kept`, async () => {
       if (ids.length) await haligtree.restoreMany(ids.map((id) => ({ type: 'nugget', id })))
+      if (kept.length) await haligtree.letGoKeep(kept, true)
       await haligtree.savePeriod(period, { fields: { letGo: null } })
     })
   }
