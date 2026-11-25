@@ -75,7 +75,10 @@ export function registerInsights(aiOn: () => boolean): void {
   const rowsOf = (day: string): Row[] => (db.prepare('select * from feed_insights where day = ? order by turn').all(day) as Row[]).filter((row) => LEVELS.includes(row.level))
   const weightOf = (level: CardLevel): number => (db.prepare('select weight from feed_insight_mix where level = ?').get(level) as { weight: number } | undefined)?.weight ?? 1
   const ai = async (): Promise<boolean> => meets(await caps(), 'ai') && aiOn()
-  const shownOf = (rows: Row[], withAi: boolean): Row[] => (withAi ? rows.filter((row) => row.state !== 'failed' && row.state !== 'dismissed' && !!row.quote) : [])
+  // A Reframe kept before its check grew stricter is checked again as it is shown: one that only says the view again
+  // goes, whenever it was made (the user, 25 Nov: "pdf export looks like dogshit" still showed after the fix).
+  const stillSays = (row: Row): boolean => row.level !== 'reframe' || !row.quote || !!checkReframe(row.quote, row.words, row.quote)
+  const shownOf = (rows: Row[], withAi: boolean): Row[] => (withAi ? rows.filter((row) => row.state !== 'failed' && row.state !== 'dismissed' && !!row.quote && stillSays(row)) : [])
   const doneOf = (rows: Row[], withAi: boolean): boolean => !withAi || rows.filter((row) => row.state !== 'failed').length >= DAY_BATCH || rows.length >= TRIES
   // Typing: a key since the making began (the ⌘K search that opened the Feed is not), within the last few seconds.
   const busy = (since: number): boolean => meetingNow() || dictating() || (typedAt > since && Date.now() - typedAt < TYPED * 1000)
