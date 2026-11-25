@@ -744,6 +744,8 @@ export type Settings = typeof DEFAULTS & {
   avatars?: 'shapes' | 'initials'
   /** Pages and notes glide when scrolled (Lenis); off, they move as the Mac moves them. On unless turned off. */
   smoothScroll?: boolean
+  /** The one “What” note (⌥⌘W): a page of the few things you must remember. Unset until the key is first pressed. */
+  whatNote?: string
   /** A line about you, up to 160 letters, shown with your face. */
   bio?: string
   /** The person who is you (“This is me” on their page): they wear your photo everywhere a face is shown. Unset or '', no one. */
