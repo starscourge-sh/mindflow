@@ -244,6 +244,8 @@ const api = {
   /** How many parts of this page listen on each channel from main now (a count that climbs as notes open and close is a leak). */
   listening: (): Record<string, number> => heard.counts(),
   roomDrawn: (): void => ipcRenderer.send('window:room-drawn'),
+  /** Wrapped opened or closed: the corner's cards wait while the book is read (main's showNudge). */
+  wrapReading: (on: boolean): void => ipcRenderer.send('wrap:reading', on),
   /** When the box's draft turns into a leftover (null for no draft), told as the box goes away. */
   leftoverAt: (at: number | null): void => ipcRenderer.send('box:leftover-at', at),
   /** Main asks, before the box shows, for an old draft set aside; the page says once it has drawn the fresh box. */

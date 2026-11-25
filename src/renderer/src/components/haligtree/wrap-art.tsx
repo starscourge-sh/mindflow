@@ -57,18 +57,21 @@ export function Roll({ n, play, at = 0.3 }: { n: number; play: boolean; at?: num
 }
 
 /**
- * A woodcut initial, as an old printed book opens a chapter: the letter in the spread's wash-deep red, in a square cut
- * with fine hatching, sunk three lines into the text.
+ * A drop cap as an old printed book opens a chapter: the first letter of the paragraph itself, set large in red and
+ * sunk three lines into the text, which runs on beside it ("Y" then "ou kept…"). A faint cut vine in the same red
+ * curls behind its foot, as a woodcut initial has; no box round it.
  */
-export function DropCap({ letter, wash, play, at = 0 }: { letter: string; wash: string; play: boolean; at?: number }): React.JSX.Element {
+export function DropCap({ letter, play, at = 0 }: { letter: string; wash?: string; play: boolean; at?: number }): React.JSX.Element {
   return (
-    <motion.span aria-hidden data-wrap-dropcap className="float-left mt-[0.2em] mr-[0.45em] grid size-[3.3em] shrink-0 place-items-center"
-      initial={play ? { opacity: 0, scale: 0.86 } : false} animate={{ opacity: 1, scale: 1 }} transition={{ ...LAND, delay: at }}
-      style={{
-        background: `repeating-linear-gradient(135deg, color-mix(in srgb, ${wash} 20%, ${PAPER.page}) 0 1.5px, ${PAPER.page} 1.5px 4px)`,
-        boxShadow: `inset 0 0 0 1.5px ${PAPER.red}, inset 0 0 0 3.5px ${PAPER.page}, inset 0 0 0 4.5px color-mix(in srgb, ${PAPER.red} 60%, ${PAPER.page})`
-      }}>
-      <span className="text-[2.5em] leading-none font-bold" style={{ fontFamily: TYPE.serif, color: PAPER.red, fontVariationSettings: "'SOFT' 0, 'WONK' 1" }}>{letter}</span>
+    <motion.span aria-hidden data-wrap-dropcap className="relative isolate float-left mt-[0.06em] mr-[0.1em] -ml-[0.04em] text-[4.6em] leading-[0.82] font-bold"
+      initial={play ? { opacity: 0, y: -6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ ...LAND, delay: at }}
+      style={{ fontFamily: TYPE.serif, color: PAPER.red, fontVariationSettings: "'SOFT' 0, 'WONK' 1, 'opsz' 144", textShadow: `0.015em 0.02em 0 color-mix(in srgb, ${PAPER.red} 35%, ${PAPER.page})` }}>
+      <svg aria-hidden viewBox="0 0 60 60" className="pointer-events-none absolute top-[0.18em] -left-[0.12em] -z-10 size-[0.72em] overflow-visible" fill="none" stroke={PAPER.red} strokeWidth="1" strokeLinecap="round" opacity="0.32">
+        <path d="M6 54 C 4 36, 14 24, 30 22 C 44 20, 52 10, 48 4" />
+        <path d="M30 22 C 24 16, 26 8, 34 6 M18 30 C 10 28, 8 20, 14 16 M42 16 C 48 18, 54 14, 54 8 M12 44 C 4 44, 2 36, 8 34" />
+        <path d="M34 6 q -1 4 -4 5 M14 16 q 2 3 1 6 M54 8 q -3 1 -5 -1 M8 34 q 3 1 3 4" strokeWidth="2" />
+      </svg>
+      {letter}
     </motion.span>
   )
 }

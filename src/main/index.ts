@@ -1363,6 +1363,11 @@ const nudgeWins = new Map<NudgeSpot, { win: BrowserWindow; waiting: Nudge[] }>()
 const NUDGE_WIDTH = 360
 /** The screen locked: no card can be seen, so the Mac's own notification goes instead. */
 let screenLocked = false
+/**
+ * Wrapped is being read (wrap-story.tsx): cards that come up wait, and those up step out of the way, so nothing sits
+ * over the book; all of them come back as it closes.
+ */
+let reading: { cards: Nudge[]; hid: BrowserWindow[] } | null = null
 /** The window whose answer ⌘Z in the main window would take back (float:undoable). */
 let floatUndoFrom: Electron.WebContents | null = null
 /**
@@ -1446,6 +1451,10 @@ function offerOver(id: string): void {
 }
 function showNudge(nudge: Nudge): boolean {
   if (screenLocked) return false
+  if (reading) {
+    reading.cards.push(nudge)
+    return true
+  }
   // The sandbox keeps what it volunteers to its own window: its review reminder is said by that window's notice, never
   // by a card over your desktop (a practice's offer goes the same way, offerPractice). With its window closed, nothing.
   if (SANDBOX && nudge.kind === 'review') {
@@ -6425,6 +6434,18 @@ app.whenReady().then(() => {
   })
   // A session ended while away, said by the pill when the pill itself is not on screen (the time kept in the note).
   ipcMain.on('nudge:show', (_event, nudge: Nudge) => nudge && typeof nudge === 'object' && showNudge(nudge))
+  // Wrapped opened or closed in the main window: the corner's cards wait while the book is read, then come back.
+  ipcMain.on('wrap:reading', (_event, on: unknown) => {
+    if (on === true && !reading) {
+      reading = { cards: [], hid: [...nudgeWins.values()].map((one) => one.win).filter((win) => !win.isDestroyed() && win.isVisible()) }
+      for (const win of reading.hid) win.hide()
+    } else if (on !== true && reading) {
+      const was = reading
+      reading = null
+      for (const win of was.hid) if (!win.isDestroyed()) win.showInactive()
+      for (const card of was.cards) showNudge(card)
+    }
+  })
   ipcMain.handle('glow:waiting', () => {
     const was = glowWaiting
     glowWaiting = null

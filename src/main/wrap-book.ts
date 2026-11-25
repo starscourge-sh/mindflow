@@ -21,7 +21,7 @@ export type WrapBook = {
   words: number
   /** The longest thing you wrote in it, by words; null with nothing written. */
   longest: { title: string; words: number } | null
-  /** Your own words used most (four letters or more, common words left out), most first: at most five. */
+  /** Your own words used most (four letters or more, common words left out), most first: at most twelve. */
   used: { word: string; n: number }[]
   /** The longest run of days with anything written, and where it began and ended. */
   streak: { n: number; from: string; to: string }
@@ -38,6 +38,8 @@ export type WrapBook = {
   hands: number
   /** Lines you kept: quotes, best first (one with a thought of yours, then the shortest that still says something). */
   lines: { id: string; text: string; who: string | null; from: string | null; thought: string | null }[]
+  /** Thoughts you wrote beside a gem's passage in it (private ones counted, never shown). */
+  margins: number
   /** One thought of yours, written beside the passage that sparked it. */
   thought: { text: string; passage: string; who: string | null; from: string | null; at: string } | null
   /** Where the lines came from, as a reading list: the work, its author, how many lines kept from it. */
@@ -161,11 +163,12 @@ export function wrapBook(from: string, to: string): WrapBook {
   const journalWord = counted(journalDays.flatMap((one) => wordsIn(one.text))).find((one) => one.n >= 2) ?? null
   return {
     kept: gems.filter((one) => one.tier === 'nugget').length,
+    margins: glosses.length,
     quotes: said.length,
     hands: new Set(said.map((one) => one.who?.toLowerCase()).filter(Boolean)).size,
     words,
     longest: long && long.words ? long : null,
-    used: counted(own.filter((one) => one.open).flatMap((one) => wordsIn(one.text))).filter((one) => one.n >= 2).slice(0, 5),
+    used: counted(own.filter((one) => one.open).flatMap((one) => wordsIn(one.text))).filter((one) => one.n >= 2).slice(0, 12),
     streak: runOf(wroteOn),
     wroteOn,
     hour: total >= 8 && order[0].n > order[1].n ? order[0] : null,

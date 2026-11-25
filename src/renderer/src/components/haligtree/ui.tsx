@@ -1643,7 +1643,10 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       // A menu or a popover is stepped round by holding still and fading, never by moving: a toast that flew up over a
       // context menu opened on it, then went, read as a glitch (the user, 15 Nov 2026).
       const menus: DOMRect[] = []
+      // Wrapped's book covers the whole window: what lies under it (a composer, a hint line) is out of sight, not stepped round.
+      const book = document.querySelector('[data-wrap-story]')
       for (const one of document.querySelectorAll<HTMLElement>(PANELS)) {
+        if (book && !book.contains(one)) continue
         // A menu on its way out (a line in it was just picked, which is often what made the toast)
         // is not stepped round: the toast went over it for a moment, then dropped to the bottom.
         if (one.closest('[data-state="closed"]')) continue
@@ -1660,7 +1663,11 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
         }
         // Read through, Tidy and Decide are the page itself while they are up: only their footer and Keys count,
         // so a toast sits just above the keys, never over the header's words.
-        if (one.getAttribute('aria-label') === 'Reading' || one.hasAttribute('data-pass')) {
+        // Wrapped's book fills the window: only the book and its counter count, so a notice sits in the room left under
+        // them and never over the book (wrap-story.tsx keeps that room).
+        if (one.hasAttribute('data-wrap-story')) {
+          for (const part of one.querySelectorAll<HTMLElement>('[data-wrap-room]')) boxes.push(part.getBoundingClientRect())
+        } else if (one.getAttribute('aria-label') === 'Reading' || one.hasAttribute('data-pass')) {
           for (const part of one.querySelectorAll<HTMLElement>('footer, [aria-label="Keys"]')) boxes.push(part.getBoundingClientRect())
         } else boxes.push(at)
       }

@@ -155,24 +155,7 @@ try {
   // (Media's "Recent pictures" row is gone: Files keeps pictures by month, checked in qa/files-piles.mjs.)
   for (let n = 1; n <= 12; n++) await make([para(`Picture note ${n}`), { type: 'image', attrs: { src: await picture(n) } }])
 
-  // --- The Wrapped story: the month's pictures as tipped prints on a journal page (never a carousel).
-  await go('home'); await wait(800)
-  await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: `month:${new Date().toISOString().slice(0, 7)}` })))
-  await wait(2500)
-  let flow = null
-  for (let i = 0; i < 9 && !flow; i++) {
-    flow = await h.evaluate(() => {
-      const box = document.querySelector('[data-wrap-prints]')
-      if (!box) return null
-      const tips = box.querySelectorAll('[data-wrap-tipped], img').length
-      return { h: Math.round(box.getBoundingClientRect().height), tips, carousel: !!document.querySelector('[data-picture-row]') }
-    })
-    if (!flow) (await h.keyboard.press('ArrowRight'), await wait(1200))
-  }
-  await wait(3000)
-  check('Wrapped: pictures card shows tipped prints, never a carousel', !!flow && flow.tips >= 1 && !flow.carousel && flow.h > 80, JSON.stringify(flow))
-  await shot('wrapped-flow')
-  await h.keyboard.press('Escape'); await wait(800)
+  // (Wrapped no longer lays pictures out: it is the book itself, checked in qa/wrap-book-first.mjs.)
 
   // --- Dark: every row, and the grain on the Journal banner.
   if (shots) {
@@ -190,12 +173,6 @@ try {
     await h.evaluate(() => document.documentElement.toggleAttribute('data-awake', true))
     const banner = await h.evaluate(() => { const r = document.querySelector('[data-scene]')?.getBoundingClientRect(); return r && { x: r.x, y: r.y, width: r.width, height: r.height } })
     if (banner) await h.screenshot({ path: `${shots}/dark-grain-banner.png`, clip: banner })
-    await go('home'); await wait(800)
-    await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: `month:${new Date().toISOString().slice(0, 7)}` }))); await wait(2500)
-    for (let i = 0; i < 9 && !(await h.evaluate(() => !!document.querySelector('[data-wrap-flow]'))); i++) (await h.keyboard.press('ArrowRight'), await wait(1200))
-    await wait(3000)
-    await shot('dark-wrapped-flow')
-    await h.keyboard.press('Escape'); await wait(800)
     await dark(false); await wait(600)
   }
 

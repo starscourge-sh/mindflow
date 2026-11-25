@@ -4,7 +4,8 @@
 // Checked on the way, against the sandbox's own database: the cover names the month; the title page's "things caught"
 // is the month's count; every line copied out is a gem the book holds, with who said it; the journal's days are the
 // days its pages have words; the figures' "Things caught" and "Gems kept" are the book's counts; every spread has words
-// on both pages and none spill out of their page; the counter says where you are; the back cover closes the book.
+// on both pages and none spill out of their page; the counter says where you are; the back cover closes the book;
+// Esc on an open spread closes the covers before the book leaves.
 //   qa/run-one.sh out-x wrap-book-first [QA_SHOTS=/some/folder]
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -121,8 +122,11 @@ try {
   check('a click on the back cover opens it again; a click on a left-hand page turns back one', before === kinds.length - 2 && (await state()).at === before - 1, `${before} then ${(await state()).at}`)
   check('"Copy as picture" and "Save as picture…" are there to keep a spread', await h.locator('[data-wrap-copy]').isVisible() && await h.locator('[data-wrap-save]').isVisible())
 
+  // Esc on an open spread closes the covers first, the leaves falling back to the front cover, then the book leaves.
   await h.keyboard.press('Escape')
-  await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 }).then(() => check('Esc closes the book', true), () => check('Esc closes the book', false))
+  await wait(250)
+  const shutting = await state()
+  await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 }).then(() => check('Esc closes the covers, then the book leaves', shutting?.at === 0, JSON.stringify(shutting)), () => check('Esc closes the covers, then the book leaves', false, 'still open after 5s'))
   check('no errors in the window', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

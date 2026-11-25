@@ -1,5 +1,5 @@
 // Wrapped, a power user's journey on keys, then the book under the worst a span can hold. Three parts (each one queue turn):
-//   QA_PART=keys (the default): ⌘K "Your year, wrapped" opens the year's book; → turns every spread, each turn there at
+//   QA_PART=keys (the default): ⌘K "Your year, wrapped" opens the year's book (the 560-wide window reads it a page at a time); → turns every spread, each turn there at
 //     once (the leaf already flat on its new side the moment the key is down: keys never animate); End to the back
 //     cover, Home to the front, ← on the cover does nothing, → opens it; Esc closes. Then the month's book, light and
 //     dark, at the widest and the smallest window: every spread with words on both pages and none spilling out of its
@@ -30,14 +30,15 @@ const open = async (id, worst) => {
 const closeBook = async () => { await h.keyboard.press('Escape'); await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 }) }
 const state = () => h.evaluate(() => {
   const story = document.querySelector('[data-wrap-story]')
-  return story ? { kind: story.getAttribute('data-wrap-card'), at: Number(story.getAttribute('data-wrap-at')) } : null
+  return story ? { kind: story.getAttribute('data-wrap-card'), at: Number(story.getAttribute('data-wrap-at')), p: Number(story.getAttribute('data-wrap-p')), single: story.hasAttribute('data-wrap-single') } : null
 })
 /** How far each leaf is turned, read from its transform as the screen has it now: 1 flat on the right, -1 flat on the left. */
 const leaves = () => h.evaluate(() => [...document.querySelectorAll('[data-wrap-leaf]')].map((one) => Math.round(new DOMMatrix(getComputedStyle(one).transform).m11 * 100) / 100))
 /** The two pages facing the reader: their words, and any word past its page's edge. */
 const showing = () => h.evaluate(() => {
   const book = document.querySelector('[data-wrap-book]').getBoundingClientRect()
-  return [0.25, 0.75].map((x) => {
+  // One page at a time in a narrow window (under 900 points): that page; else the two of the spread.
+  return (document.querySelector('[data-wrap-single]') ? [0.5] : [0.25, 0.75]).map((x) => {
     const face = document.elementFromPoint(book.left + book.width * x, book.top + book.height * 0.5)?.closest('[data-wrap-leaf] > div')
     if (!face) return null
     const box = face.getBoundingClientRect()
@@ -57,15 +58,16 @@ const walk = async (tag) => {
   const kinds = []
   const spilled = []
   const bare = []
-  for (let i = 0; i < 14; i++) {
+  let was = -1
+  for (let i = 0; i < 30; i++) {
     const now = await state()
-    if (kinds.at(-1) === now.kind) break
-    kinds.push(now.kind)
+    if (now.p === was) break
+    was = now.p
+    if (kinds.at(-1) !== now.kind) kinds.push(now.kind)
     await wait(150)
     if (OUT) await h.screenshot({ path: `${OUT}/${tag}-${String(i).padStart(2, '0')}-${now.kind}.png` })
     if (now.kind !== 'cover' && now.kind !== 'back') {
-      const [left, right] = await showing()
-      for (const page of [left, right]) {
+      for (const page of await showing()) {
         if (!page || page.words.length < 12) bare.push(now.kind)
         if (page?.spill.length) spilled.push(`${now.kind}: ${page.spill.join(', ')}`)
       }

@@ -111,9 +111,6 @@ type Spread = { kind: string; label: string; left: PageFn; right: PageFn }
 /** What a book open at a spread says it is, by kind: for the counter's tip and for screen readers. */
 type Look = { cover: Painting; plate: Painting; sun: string; cloth: string; bookName: string }
 
-/** One page turn, by the pointer: the leaf lifts slowly, crosses fast and lays down soft. */
-const TURN = { duration: 0.9, ease: [0.55, 0.02, 0.22, 1] as const }
-
 function Story({ id, seed, worst, onClose }: { id: string; seed: number; worst?: Partial<Facts>; onClose: () => void }): React.JSX.Element {
   const span = spanOf(id)
   const [read, setRead] = useState<Facts | null>(null)
@@ -128,6 +125,8 @@ function Story({ id, seed, worst, onClose }: { id: string; seed: number; worst?:
     const plate = pick(rand, PAINTINGS.filter((one) => one !== cover))
     return { cover, plate, sun: pick(rand, [WASH.ochre, WASH.rose, WASH.madder]), cloth: clothOf(shelf?.color ?? 'red'), bookName: shelf?.name ?? APP_NAME }
   }, [seed, shelf?.color, shelf?.name])
+  // While the book is open, the corner's cards wait (main's showNudge), so nothing sits over it.
+  useEffect(() => (window.api.wrapReading(true), () => window.api.wrapReading(false)), [])
 
   // On a Mac with Apple Intelligence, the title page's one line (how the span went against the last) said again in the
   // book's voice (main/wrap-lines.ts); without it, the plain statement. Never a number: the pages say those.
@@ -147,29 +146,49 @@ function Story({ id, seed, worst, onClose }: { id: string; seed: number; worst?:
   // A thin span is one honest spread, the book already open at it: no cover to dress up a span with nothing in it.
   const pages = useMemo<PageFn[]>(() => facts ? [(play, at) => !facts.thin && <Cover f={facts} look={look} play={play} at={at} />, ...spreads.flatMap((one) => [one.left, one.right]), () => !facts.thin && <BackCover f={facts} look={look} />] : [], [facts, look, spreads])
   const last = spreads.length + 1
-  const kinds = ['cover', ...spreads.map((one) => one.kind), 'back']
-  const labels = ['Cover', ...spreads.map((one) => one.label), 'Back cover']
+  const lastPage = pages.length - 1
 
-  const [turned, setAt] = useState(0)
-  const at = facts?.thin ? 1 : turned
-  // How the book last moved: `n` counts the turns (each replays its pages' arrivals), `keyed` a turn by key (instant).
-  const [move, setMove] = useState({ n: 0, keyed: false, dir: 1 })
+  // A window under 900 points wide reads one page at a time, as a phone does; wider, the book lies open in spreads.
+  const view = useViewport()
+  const single = view.w < 900
+  // Where the book is open, kept as the page at the reader's left eye (`page`), so a window that changes width keeps it:
+  // a spread is the pair of pages at `at` (the cover alone at 0, the back cover alone at `last`).
+  const [shown, setShown] = useState(0)
+  const page = facts?.thin ? 1 : shown
+  const at = page === 0 ? 0 : page === lastPage ? last : Math.ceil(page / 2)
+  const spreadPage = (to: number): number => (to <= 0 ? 0 : to >= last ? lastPage : to * 2 - 1)
+  const kind = !facts ? 'loading' : page === 0 ? 'cover' : page === lastPage ? 'back' : spreads[Math.ceil(page / 2) - 1]?.kind ?? 'cover'
+  const label = page === 0 ? 'Cover' : page === lastPage ? 'Back cover' : spreads[Math.ceil(page / 2) - 1]?.label ?? ''
+  const units = single ? lastPage : last
+  const unit = single ? page : at
+
+  // How the book last moved: `n` counts the turns (each replays its pages' arrivals), `keyed` a turn by key (instant),
+  // `closing` the covers closing as it is put away.
+  const [move, setMove] = useState({ n: 0, keyed: false, dir: 1, closing: false })
   const go = (to: number, keyed = false): void => {
-    const next = Math.max(0, Math.min(last, to))
-    if (next === at || !facts || facts.thin) return
-    chime(next === last ? 'wrapped' : at === 0 ? 'riffle' : 'page')
-    setMove((was) => ({ n: was.n + 1, keyed, dir: next > at ? 1 : -1 }))
-    setAt(next)
+    if (!facts || facts.thin || move.closing) return
+    const next = Math.max(0, Math.min(units, to))
+    if (next === unit) return
+    chime(next === units ? 'wrapped' : unit === 0 ? 'riffle' : 'page')
+    setMove((was) => ({ n: was.n + 1, keyed, dir: next > unit ? 1 : -1, closing: false }))
+    setShown(single ? next : spreadPage(next))
+  }
+  // Put away: an open book closes its covers first (the leaves fall back to the front cover), then leaves.
+  const close = (): void => {
+    if (move.closing) return
+    if (!facts || facts.thin || single || at === 0 || at === last || still()) return onClose()
+    setMove((was) => ({ n: was.n + 1, keyed: false, dir: -1, closing: true }))
+    setShown(0)
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if ((event.key === 'Enter' || event.key === ' ') && (event.target as HTMLElement | null)?.closest?.('button')) return
-      if (event.key === 'Escape') onClose()
-      else if (['ArrowRight', ' ', 'Enter', 'l', 'j', 'PageDown'].includes(event.key)) go(at + 1, true)
-      else if (['ArrowLeft', 'h', 'k', 'PageUp'].includes(event.key)) go(at - 1, true)
+      if (event.key === 'Escape') close()
+      else if (['ArrowRight', ' ', 'Enter', 'l', 'j', 'PageDown'].includes(event.key)) go(unit + 1, true)
+      else if (['ArrowLeft', 'h', 'k', 'PageUp'].includes(event.key)) go(unit - 1, true)
       else if (event.key === 'Home') go(0, true)
-      else if (event.key === 'End') go(last, true)
+      else if (event.key === 'End') go(units, true)
       else return
       event.preventDefault()
       event.stopPropagation()
@@ -178,15 +197,20 @@ function Story({ id, seed, worst, onClose }: { id: string; seed: number; worst?:
     return () => window.removeEventListener('keydown', onKey, true)
   })
 
-  // The book's size: a spread three halves as wide as it is tall, as large as the window allows under the counter.
-  const view = useViewport()
-  const roomy = view.h >= 560 && view.w >= 720
-  const w = Math.round(Math.min(view.w * (roomy ? 0.84 : 0.94), (view.h - (roomy ? 150 : 92)) * 1.5, 1240))
-  const h = Math.round(w / 1.5)
+  // The book's size: a spread three halves as wide as it is tall (one page three quarters), as large as the window
+  // allows above the ribbon and the counter.
+  const roomy = view.h >= 560
+  // Room kept under the counter for a notice (ui.tsx useClearSpot steps round the book), so none sits over it.
+  const room = view.h - (roomy ? 220 : 92)
+  const across = single ? 0.75 : 1.5
+  const w = Math.round(Math.min(view.w * (single ? 0.9 : 0.84), room * across, single ? 620 : 1240))
+  const h = Math.round(w / across)
+  const pw = single ? w : w / 2
 
   // A spread kept as a picture: drawn flat, off to one side, then photographed off screen (lib/offscreen-picture.ts).
   const flat = useRef<HTMLDivElement>(null)
   const [keeping, setKeeping] = useState<'copy' | 'save' | null>(null)
+  const kept = single ? [page] : at === 0 ? [0] : at === last ? [lastPage] : [at * 2 - 1, at * 2]
   useEffect(() => {
     if (!keeping || !flat.current || !facts) return
     const save = keeping === 'save'
@@ -194,7 +218,7 @@ function Story({ id, seed, worst, onClose }: { id: string; seed: number; worst?:
       const png = await pictureOfElement(flat.current!).catch(() => null)
       setKeeping(null)
       if (!png) return refuse('Could not make the picture', 'error')
-      const name = `${titleOf(facts)}, ${labels[at].toLowerCase()}.png`
+      const name = `${titleOf(facts)}, ${label.toLowerCase()}.png`
       if (save) return void ((await window.api.savePicture(name, png)) && (chime('saved'), toast('Saved as a picture')))
       if (!(await window.api.copyPicture(png))) return refuse('Could not put the picture on the clipboard', 'error')
       chime('copy')
@@ -202,42 +226,45 @@ function Story({ id, seed, worst, onClose }: { id: string; seed: number; worst?:
     })()
   }, [keeping]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const kind = facts ? kinds[at] : 'loading'
-  const quietInk = desk.quiet
+  const button = 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-[18px] leading-none transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25'
+  const keep = 'h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-opacity hover:opacity-80 active:scale-[0.97]'
   return (
-    <motion.div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={kind} data-wrap-at={at}
+    <motion.div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={kind} data-wrap-at={at} data-wrap-p={page} data-wrap-single={single || undefined}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2, ease: EASE } }} transition={{ duration: 0.3, ease: EASE }}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden [-webkit-app-region:no-drag]" style={{ background: desk.ground }}>
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden [-webkit-app-region:no-drag]" style={{ background: desk.ground, paddingBottom: roomy ? 72 : 0 }}>
       <Tip label="Close  Esc">
-        <button type="button" aria-label="Close" onClick={onClose} className="absolute top-4 right-4 z-30 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-70 active:scale-[0.97]" style={{ color: desk.ink }}><X className="size-4" /></button>
+        <button type="button" aria-label="Close" onClick={close} className="absolute top-4 right-4 z-30 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-70 active:scale-[0.97]" style={{ color: desk.ink }}><X className="size-4" /></button>
       </Tip>
       {facts && (
-        <motion.div className="relative" style={{ width: w, height: h }}
+        <motion.div data-wrap-room className="relative" style={{ width: w, height: h }}
           initial={still() ? false : { opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 12, scale: 0.98, transition: { duration: 0.18, ease: EASE } }}
+          exit={{ opacity: 0, y: 14, scale: 0.97, transition: { duration: 0.22, ease: EASE } }}
           transition={{ type: 'spring', stiffness: 140, damping: 20, mass: 1.1 }}>
-          <Book pages={pages} at={at} move={move} w={w} h={h} look={look} onTurn={(dir) => go(at + dir)} />
+          {single
+            ? <Pages pages={pages} page={page} move={move} w={w} h={h} cloth={look.cloth} onTurn={(dir) => go(page + dir)} />
+            : <Book pages={pages} at={at} move={move} w={w} h={h} cloth={look.cloth} onTurn={(dir) => go(at + dir)} onClosed={onClose} />}
         </motion.div>
       )}
       {facts && !facts.thin && (
-        <div data-wrap-chrome className="relative z-20 flex h-9 items-center gap-3" style={{ width: w, color: desk.ink, marginTop: Math.round(h * 0.075) + 10 }}>
+        <div data-wrap-chrome data-wrap-room className="relative z-20 flex h-9 items-center gap-3" style={{ width: Math.max(w, Math.min(view.w - 32, 560)), color: desk.ink, marginTop: Math.round(h * 0.075) + 10 }}>
           <span className="min-w-0 flex-1" />
-          <Tip label="Back ←"><button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-[18px] leading-none transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25">‹</button></Tip>
-          <span data-wrap-count aria-live="polite" aria-label={`${labels[at]}, page ${num(at + 1)} of ${num(last + 1)}`} className="min-w-[5.5em] text-center text-[13px] tabular-nums" style={{ fontFamily: TYPE.serif, color: quietInk }}>{num(at + 1)} / {num(last + 1)}</span>
-          <Tip label="Next →"><button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-[18px] leading-none transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25">›</button></Tip>
+          <Tip label="Back ←"><button type="button" aria-label="Previous page" disabled={unit === 0} onClick={() => go(unit - 1)} className={button}>‹</button></Tip>
+          <span data-wrap-count aria-live="polite" aria-label={`${label}, page ${num(unit + 1)} of ${num(units + 1)}`} className="min-w-[5.5em] text-center text-[13px] tabular-nums" style={{ fontFamily: TYPE.serif, color: desk.quiet }}>{num(unit + 1)} / {num(units + 1)}</span>
+          <Tip label="Next →"><button type="button" aria-label="Next page" disabled={unit === units} onClick={() => go(unit + 1)} className={button}>›</button></Tip>
           <span className="flex flex-1 shrink-0 justify-end gap-2 whitespace-nowrap" data-wrap-keep>
-            {!facts.thin && <>
-              <button type="button" data-wrap-copy disabled={!!keeping} onClick={() => setKeeping('copy')} className="h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-opacity hover:opacity-80 active:scale-[0.97]" style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${desk.ink} 30%, transparent)` }}>Copy as picture</button>
-              <button type="button" data-wrap-save disabled={!!keeping} onClick={() => setKeeping('save')} className="h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-opacity hover:opacity-80 active:scale-[0.97]" style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${desk.ink} 30%, transparent)` }}>Save as picture…</button>
-            </>}
+            <button type="button" data-wrap-copy disabled={!!keeping} onClick={() => setKeeping('copy')} className={keep} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${desk.ink} 30%, transparent)` }}>Copy as picture</button>
+            <button type="button" data-wrap-save disabled={!!keeping} onClick={() => setKeeping('save')} className={keep} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${desk.ink} 30%, transparent)` }}>Save as picture…</button>
           </span>
         </div>
       )}
       {facts && keeping && (
         // The picture's own copy of what shows: flat, at rest, drawn where no one sees it.
         <div aria-hidden className="pointer-events-none fixed top-0 left-[-20000px]">
-          <div ref={flat} className="relative" style={{ width: at === 0 || at === last ? w / 2 : w, height: h, background: desk.ground }}>
-            <FlatSpread pages={pages} at={at} last={last} w={w} h={h} cloth={look.cloth} />
+          <div ref={flat} className="relative flex" style={{ width: pw * kept.length, height: h, fontSize: pw / 32 }}>
+            {kept.map((one) => {
+              const cloth = one === 0 || one === lastPage
+              return <div key={one} className={`${cloth ? 'mf-book-case mf-cloth ' : ''}relative h-full overflow-hidden`} style={{ width: pw, ...(cloth ? { '--mf-cloth': look.cloth, '--mf-weave': '5px' } as CSSProperties : { background: PAPER.page }) }}>{pages[one](false, 0)}</div>
+            })}
           </div>
         </div>
       )}
@@ -256,12 +283,18 @@ const opening = (f: Facts): WrapPage | null => {
   return { page: 'intro', says: `You caught ${said} last ${f.period}.`, lean, names: [], span: f.period === 'week' ? 'week' : 'month' }
 }
 
+type Move = { n: number; keyed: boolean; dir: number; closing: boolean }
+
+/** Which pieces of a page arrive as it shows: only a page uncovered by the turn builds itself; the leaf turned is printed. */
+const arriving = (shows: boolean, move: Move, under: boolean): { play: boolean; at: number } =>
+  !shows || move.keyed || move.closing || still() || (move.n > 0 && !under) ? { play: false, at: 0 } : { play: true, at: move.n === 0 ? 0.45 : 0.3 }
+
 /**
- * The book in 3D: every leaf hinged at the spine, the ones turned lying on the left. A leaf turns over its spine with
- * the light across it; the book slides so a closed cover sits in the middle. Only the leaf moving is lifted above the
- * rest. A key turns at once (nothing animates); the pointer turns the page.
+ * The book in 3D: every leaf hinged at the spine, the ones turned lying on the left. A paper leaf bends as it turns
+ * (Curl), a board turns stiff; the book slides so a closed cover sits in the middle. Only the leaf moving is lifted
+ * above the rest. A key turns at once (nothing animates); the pointer turns the page; put away, the covers close.
  */
-function Book({ pages, at, move, w, h, look, onTurn }: { pages: PageFn[]; at: number; move: { n: number; keyed: boolean; dir: number }; w: number; h: number; look: Look; onTurn: (dir: number) => void }): React.JSX.Element {
+function Book({ pages, at, move, w, h, cloth, onTurn, onClosed }: { pages: PageFn[]; at: number; move: Move; w: number; h: number; cloth: string; onTurn: (dir: number) => void; onClosed: () => void }): React.JSX.Element {
   const leaves = pages.length / 2
   const quiet = move.keyed || still()
   const last = leaves
@@ -270,64 +303,145 @@ function Book({ pages, at, move, w, h, look, onTurn }: { pages: PageFn[]; at: nu
   const lifted = move.dir > 0 ? at - 1 : at
   // The board's overhang around the pages, as a hardback's case stands proud of its leaves.
   const o = Math.round(w * 0.011)
-  // The ribbon swings a little on each turn and settles, as silk does.
-  const swing = useMotionValue(0)
-  useEffect(() => {
-    if (!move.n || quiet) return
-    const run = animate(swing, 0, { type: 'spring', stiffness: 42, damping: 4.5, velocity: move.dir * -70 })
-    return () => run.stop()
-  }, [move.n]) // eslint-disable-line react-hooks/exhaustive-deps
-  const playing = (page: number): { play: boolean; at: number } => {
-    const showsAt = page % 2 ? (page + 1) / 2 : page / 2
-    if (showsAt !== at || quiet) return { play: false, at: 0 }
-    // Revealed by the turn (the page under the leaf): early; the leaf's own face: once it has landed.
-    const under = (move.dir > 0) === (page % 2 === 0)
-    return { play: true, at: move.n === 0 ? 0.45 : under ? 0.25 : 0.5 }
-  }
+  const { sweep, open } = useRibbon(move, at > 0 && at < last, quiet)
   return (
     <motion.div data-wrap-book className="absolute inset-0 select-none" style={{ fontSize: w / 64 }}
-      initial={false} animate={{ x }} transition={quiet ? { duration: 0 } : { ...TURN, duration: 0.85 }}
+      initial={false} animate={{ x }} transition={quiet ? { duration: 0 } : { ...TURN, duration: 0.85, delay: move.closing ? 0.25 : 0 }}
+      onAnimationComplete={() => move.closing && onClosed()}
       onClick={(event) => {
+        // Only the book itself turns: a closed book leaves half of this box empty desk, and a click there does nothing.
+        if (!(event.target as Element).closest('[data-wrap-leaf], [data-wrap-ribbon]')) return
         const box = event.currentTarget.getBoundingClientRect()
         onTurn(at === 0 ? 1 : at === last ? -1 : event.clientX - box.left < box.width / 2 ? -1 : 1)
       }}>
       {/* The page block's edges under the leaves: deeper on the side with more pages. */}
       {at > 1 && <PageEdges side="left" n={Math.min(6, at - 1)} />}
       {at < last - 1 && <PageEdges side="right" n={Math.min(6, last - 1 - at)} />}
-      <Ribbon swing={swing} h={h} />
       {Array.from({ length: leaves }, (_, i) => {
-        const front = playing(i * 2)
-        const back = playing(i * 2 + 1)
+        const front = arriving(at === i, move, move.dir > 0)
+        const back = arriving(at === i + 1, move, move.dir < 0)
         const board = i === 0 || i === leaves - 1
         return (
-          <Leaf key={i} turned={at > i} quiet={quiet} z={i === lifted ? leaves * 2 : at > i ? i + 1 : leaves - i} board={board ? (i === 0 ? 'front' : 'back') : null} o={o}
+          <Leaf key={i} turned={at > i} quiet={quiet} delay={move.closing ? (at - 1 - i) * 0.05 : 0} z={i === lifted ? leaves * 2 : at > i ? i + 1 : leaves - i}
+            board={board ? (i === 0 ? 'front' : 'back') : null} o={o} cloth={cloth} width={w / 2} dir={move.dir}
             front={<div key={front.play ? `p${move.n}` : 'rest'} className="contents">{pages[i * 2](front.play, front.at)}</div>}
-            back={<div key={back.play ? `p${move.n}` : 'rest'} className="contents">{pages[i * 2 + 1](back.play, back.at)}</div>}
-            cloth={look.cloth} />
+            back={<div key={back.play ? `p${move.n}` : 'rest'} className="contents">{pages[i * 2 + 1](back.play, back.at)}</div>} />
         )
       })}
+      <Ribbon sweep={sweep} open={open} spine={w / 2} page={w / 2} h={h} />
     </motion.div>
   )
 }
 
-/** One leaf: its front a right-hand page, its back a left-hand one, turned over the spine with light across it. */
-function Leaf({ turned, quiet, z, board, o, front, back, cloth }: { turned: boolean; quiet: boolean; z: number; board: 'front' | 'back' | null; o: number; front: ReactNode; back: ReactNode; cloth: string }): React.JSX.Element {
+/**
+ * One page at a time, for a narrow window: each page a leaf hinged at its left edge; turned, it swings away over the
+ * left edge and out of the frame, and the next one is under it. The cover and back cover are the book's cloth.
+ */
+function Pages({ pages, page, move, w, h, cloth, onTurn }: { pages: PageFn[]; page: number; move: Move; w: number; h: number; cloth: string; onTurn: (dir: number) => void }): React.JSX.Element {
+  const quiet = move.keyed || still()
+  const lifted = move.dir > 0 ? page - 1 : page
+  const { sweep, open } = useRibbon(move, page > 0 && page < pages.length - 1, quiet)
+  return (
+    <>
+    <div data-wrap-book className="absolute inset-0 select-none overflow-hidden rounded-[3px]" style={{ fontSize: w / 32, boxShadow: '0 18px 40px -14px rgb(0 0 0 / 0.45), 0 4px 10px -4px rgb(0 0 0 / 0.25)' }}
+      onClick={(event) => {
+        const box = event.currentTarget.getBoundingClientRect()
+        onTurn(event.clientX - box.left < box.width / 3 ? -1 : 1)
+      }}>
+      {pages.map((one, i) => {
+        if (i < page - 1 || i > page + 1) return null
+        const face = arriving(page === i, move, move.dir > 0)
+        const cover = i === 0 || i === pages.length - 1
+        return (
+          <Leaf key={i} turned={page > i} quiet={quiet} delay={0} z={i === lifted ? pages.length * 2 : page > i ? i + 1 : pages.length - i} board={null} o={0} cloth={cloth} width={w} dir={move.dir} edge
+            clothFace={cover} front={<div key={face.play ? `p${move.n}` : 'rest'} className="contents">{one(face.play, face.at)}</div>} back={null} />
+        )
+      })}
+    </div>
+    <Ribbon sweep={sweep} open={open} spine={0} page={w} h={h} />
+    </>
+  )
+}
+
+/**
+ * The ribbon's two motions: how far through its turn the moving leaf is (0 to 1), which lifts the ribbon with it, and
+ * whether the book lies open (1) or shut (0), which lays it on the page or leaves only its tail at the spine.
+ */
+function useRibbon(move: Move, opened: boolean, quiet: boolean): { sweep: MotionValue<number>; open: MotionValue<number> } {
+  const sweep = useMotionValue(0)
+  const open = useMotionValue(opened ? 1 : 0)
+  useEffect(() => {
+    sweep.set(0)
+    if (quiet || !move.n) return void open.set(opened ? 1 : 0)
+    const runs = [animate(sweep, [0, 1], TURN), animate(open, opened ? 1 : 0, { ...TURN, duration: 0.7 })]
+    return () => runs.forEach((one) => one.stop())
+  }, [move.n]) // eslint-disable-line react-hooks/exhaustive-deps
+  return { sweep, open }
+}
+
+/** One page turn, by the pointer: the leaf lifts slowly, crosses fast and lays down soft. */
+const TURN = { duration: 0.9, ease: [0.55, 0.02, 0.22, 1] as const }
+/** How many bands a paper leaf bends in as it turns, and how far each bends from the last at the middle of the turn. */
+const BANDS = 8
+const BEND = 5
+
+/**
+ * One leaf: its front a right-hand page, its back a left-hand one, turned over the spine with light across it. While a
+ * paper leaf turns it bends: drawn as bands hinged one to the next, each turned a little further than the one before,
+ * so its free edge trails the spine and the page curves as paper does. A board turns stiff. At rest, it lies flat.
+ */
+function Leaf({ turned, quiet, delay, z, board, o, cloth, width, dir, front, back, edge = false, clothFace = false }: {
+  turned: boolean; quiet: boolean; delay: number; z: number; board: 'front' | 'back' | null; o: number; cloth: string; width: number; dir: number
+  front: ReactNode; back: ReactNode
+  /** A single page swung out of a frame at its left edge, rather than a leaf of a spread at the spine. */
+  edge?: boolean
+  /** This single page is the book's cloth (its cover or back cover). */
+  clothFace?: boolean
+}): React.JSX.Element {
   const turn = useMotionValue(turned ? -180 : 0)
+  const [moving, setMoving] = useState(false)
   useEffect(() => {
     const to = turned ? -180 : 0
-    if (quiet) return void turn.set(to)
-    const run = animate(turn, to, TURN)
+    if (quiet || turn.get() === to) return void turn.set(to)
+    setMoving(true)
+    const run = animate(turn, to, { ...TURN, delay })
+    void run.then(() => setMoving(false))
     return () => run.stop()
   }, [turned]) // eslint-disable-line react-hooks/exhaustive-deps
   // The face going away darkens as it tips from the light; the face coming down lightens as it lands.
   const shadeFront = useTransform(turn, [0, -90], [0, 0.32])
   const shadeBack = useTransform(turn, [-90, -180], [0.32, 0])
+  // Each band's bend past the one before: most at the middle of the turn, none at rest; trailing the way it turns.
+  const bend = useTransform(turn, (at) => (dir > 0 ? 1 : -1) * BEND * Math.sin((Math.PI * Math.abs(at)) / 180))
   // A board stands proud of the pages by `o` at its head, foot and fore-edge.
-  const box: CSSProperties = board ? { top: -o, bottom: -o, left: '50%', width: `calc(50% + ${o}px)` } : { top: 0, bottom: 0, left: '50%', width: '50%' }
+  const box: CSSProperties = edge ? { inset: 0 } : board ? { top: -o, bottom: -o, left: '50%', width: `calc(50% + ${o}px)` } : { top: 0, bottom: 0, left: '50%', width: '50%' }
+  const frontFace = <Face side="right" board={clothFace ? 'cover' : board === 'front' ? 'cover' : board === 'back' ? 'paste' : null} o={o} cloth={cloth} shade={shadeFront} edge={edge}>{front}</Face>
+  const backFace = <Face side="left" board={board === 'front' ? 'paste' : board === 'back' ? 'cover' : null} o={o} cloth={cloth} shade={shadeBack} edge={edge}>{back}</Face>
   return (
     <motion.div data-wrap-leaf className="absolute" style={{ ...box, zIndex: z, rotateY: turn, transformPerspective: 2600, transformOrigin: 'left center', transformStyle: 'preserve-3d' }}>
-      <Face side="right" board={board === 'front' ? 'cover' : board === 'back' ? 'paste' : null} o={o} cloth={cloth} shade={shadeFront}>{front}</Face>
-      <Face side="left" board={board === 'front' ? 'paste' : board === 'back' ? 'cover' : null} o={o} cloth={cloth} shade={shadeBack}>{back}</Face>
+      {moving && !board && !clothFace ? <Band i={0} width={width} bend={bend} front={frontFace} back={backFace} /> : <>{frontFace}{backFace}</>}
+    </motion.div>
+  )
+}
+
+/**
+ * A band of a bending leaf: its slice of the front and of the back (each face drawn whole and cut to the band), and
+ * the next band hinged at its far edge, turned `bend` further. Light catches each band by how far it is bent.
+ */
+function Band({ i, width, bend, front, back }: { i: number; width: number; bend: MotionValue<number>; front: ReactNode; back: ReactNode }): React.JSX.Element {
+  const band = width / BANDS
+  const light = useTransform(bend, (b) => Math.min(0.1, (Math.abs(b) * i) / 360))
+  const slice = (face: ReactNode, from: number, flip: boolean): React.JSX.Element => (
+    <div className="absolute inset-0 overflow-hidden" style={{ backfaceVisibility: 'hidden', transform: flip ? 'rotateY(180deg)' : undefined }}>
+      <div className="absolute inset-y-0" style={{ left: -from * band, width }}>{face}</div>
+      <motion.div aria-hidden className="pointer-events-none absolute inset-0" style={{ opacity: light, background: 'rgb(30 20 10)' }} />
+    </div>
+  )
+  return (
+    <motion.div className="absolute inset-y-0" style={{ left: i ? band : 0, width: band, transformStyle: 'preserve-3d', transformOrigin: 'left center', rotateY: i ? bend : 0 }}>
+      {slice(front, i, false)}
+      {slice(back, BANDS - 1 - i, true)}
+      {i < BANDS - 1 && <Band i={i + 1} width={width} bend={bend} front={front} back={back} />}
     </motion.div>
   )
 }
@@ -336,17 +450,17 @@ function Leaf({ turned, quiet, z, board, o, front, back, cloth }: { turned: bool
  * One face of a leaf. A page is cream paper, darker toward the spine where it curves into the gutter. A board's outside
  * is the cloth itself; its inside is cloth with the endpaper pasted on, the cloth showing round it.
  */
-function Face({ side, board, o, cloth, shade, children }: { side: 'left' | 'right'; board: 'cover' | 'paste' | null; o: number; cloth: string; shade: MotionValue<number>; children: ReactNode }): React.JSX.Element {
+function Face({ side, board, o, cloth, shade, edge = false, children }: { side: 'left' | 'right'; board: 'cover' | 'paste' | null; o: number; cloth: string; shade: MotionValue<number>; edge?: boolean; children: ReactNode }): React.JSX.Element {
   const left = side === 'left'
   const spine = left ? 'right' : 'left'
   return (
-    <div className={`${board ? 'mf-book-case mf-cloth ' : ''}absolute inset-0 overflow-hidden`} style={{ backfaceVisibility: 'hidden', transform: left ? 'rotateY(180deg)' : undefined, borderRadius: left ? '3px 0 0 3px' : '0 3px 3px 0', ...(board ? { '--mf-cloth': cloth, '--mf-weave': '5px' } as CSSProperties : {}) }}>
+    <div className={`${board ? 'mf-book-case mf-cloth ' : ''}absolute inset-0 overflow-hidden`} style={{ backfaceVisibility: 'hidden', transform: left ? 'rotateY(180deg)' : undefined, borderRadius: edge ? 0 : left ? '3px 0 0 3px' : '0 3px 3px 0', ...(board ? { '--mf-cloth': cloth, '--mf-weave': '5px' } as CSSProperties : {}) }}>
       {board === 'paste'
         ? <div className="absolute overflow-hidden" style={{ top: o, bottom: o, [left ? 'left' : 'right']: o, [spine]: 0, background: PAPER.page }}>{children}</div>
         : board === 'cover' ? children
           : <div className="absolute inset-0" style={{ background: PAPER.page }}>{children}</div>}
       {/* The gutter: the page curving down into the spine, and the light falling off it. */}
-      {board !== 'cover' && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(to ${left ? 'left' : 'right'}, rgb(60 40 20 / 0.22), rgb(60 40 20 / 0.06) 4%, transparent 11%), linear-gradient(to ${left ? 'right' : 'left'}, rgb(60 40 20 / 0.06), transparent 3%)` }} />}
+      {board !== 'cover' && !edge && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(to ${left ? 'left' : 'right'}, rgb(60 40 20 / 0.22), rgb(60 40 20 / 0.06) 4%, transparent 11%), linear-gradient(to ${left ? 'right' : 'left'}, rgb(60 40 20 / 0.06), transparent 3%)` }} />}
       {board === 'cover' && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(to ${left ? 'left' : 'right'}, rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.08) 2.5%, rgb(255 255 255 / 0.05) 5%, transparent 9%), radial-gradient(ellipse 90% 70% at 40% 30%, rgb(255 255 255 / 0.07), transparent 70%)` }} />}
       <motion.div aria-hidden className="pointer-events-none absolute inset-0" style={{ opacity: shade, background: `linear-gradient(to ${left ? 'left' : 'right'}, rgb(30 20 10 / 0.85), rgb(30 20 10 / 0.4))` }} />
     </div>
@@ -360,29 +474,28 @@ function PageEdges({ side, n }: { side: 'left' | 'right'; n: number }): React.JS
   return <div aria-hidden className={`absolute inset-y-0 w-1/2 ${side === 'left' ? 'left-0 rounded-l-[3px]' : 'right-0 rounded-r-[3px]'}`} style={{ background: PAPER.page, boxShadow: `${shadow}, 0 18px 40px -14px rgb(0 0 0 / 0.45), 0 4px 10px -4px rgb(0 0 0 / 0.25)` }} />
 }
 
-/** The silk ribbon sewn into the spine, its tail hanging out at the foot and swinging as pages turn. */
-function Ribbon({ swing, h }: { swing: MotionValue<number>; h: number }): React.JSX.Element {
+/**
+ * The silk ribbon sewn into the spine: on an open book it lies across the page it marks, from the head of the spine
+ * down over the page's foot, its tail hanging out under the book. A turn lifts it with the leaf toward the spine and
+ * lays it down on the new page; closed, only its tail shows at the foot of the spine.
+ */
+function Ribbon({ sweep, open, spine, page, h }: { sweep: MotionValue<number>; open: MotionValue<number>; spine: number; page: number; h: number }): React.JSX.Element {
+  const wide = Math.max(5, h * 0.016)
+  const tail = h * 0.075
+  const path = useTransform([sweep, open], ([s, o]: number[]) => {
+    const lift = Math.sin(Math.PI * s) * o
+    const top = { x: spine, y: (1 - o) * (h - 2) - o * 2 }
+    const end = { x: spine + page * 0.07 * o * (1 - lift * 0.6) + page * 0.25 * lift, y: h - h * 0.42 * lift }
+    const drop = tail * (1 - lift * 0.9)
+    // From the head of the spine over the page to its foot, a slight sag; then straight down off the book.
+    return `M ${top.x} ${top.y} Q ${(top.x + end.x) / 2 + o * 6} ${(top.y + end.y) / 2} ${end.x} ${end.y} L ${end.x + lift * 2} ${end.y + drop}`
+  })
   return (
-    <motion.div aria-hidden data-wrap-ribbon className="pointer-events-none absolute left-1/2 z-0" style={{ top: h - 6, width: Math.max(6, h * 0.016), height: h * 0.075, marginLeft: -Math.max(3, h * 0.008), rotate: swing, transformOrigin: 'top center' }}>
-      <div className="size-full" style={{
-        background: `linear-gradient(to right, ${RIBBON.shade}, ${RIBBON.silk} 30%, ${RIBBON.sheen} 52%, ${RIBBON.silk} 70%, ${RIBBON.shade})`,
-        clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%)',
-        filter: 'drop-shadow(0 2px 2px rgb(0 0 0 / 0.25))'
-      }} />
-    </motion.div>
-  )
-}
-
-/** The spread showing, laid flat for a picture: both pages side by side, or the one cover. */
-function FlatSpread({ pages, at, last, w, h, cloth }: { pages: PageFn[]; at: number; last: number; w: number; h: number; cloth: string }): React.JSX.Element {
-  const shown = at === 0 ? [0] : at === last ? [pages.length - 1] : [at * 2 - 1, at * 2]
-  const covers = at === 0 || at === last
-  return (
-    <div className="absolute inset-0 flex" style={{ fontSize: w / 64 }}>
-      {shown.map((page) => (
-        <div key={page} className={`${covers ? 'mf-book-case mf-cloth ' : ''}relative h-full overflow-hidden`} style={{ width: w / 2, height: h, ...(covers ? { '--mf-cloth': cloth, '--mf-weave': '5px' } as CSSProperties : { background: PAPER.page }) }}>{pages[page](false, 0)}</div>
-      ))}
-    </div>
+    <svg aria-hidden data-wrap-ribbon className="pointer-events-none absolute top-0 left-0 overflow-visible" width={spine + page} height={h} style={{ zIndex: 1000 }}>
+      <motion.path d={path} fill="none" stroke={RIBBON.shade} strokeWidth={wide + 1} strokeLinejoin="round" opacity={0.35} style={{ translateY: 1.5 }} />
+      <motion.path d={path} fill="none" stroke={RIBBON.silk} strokeWidth={wide} strokeLinejoin="round" />
+      <motion.path d={path} fill="none" stroke={RIBBON.sheen} strokeWidth={wide * 0.28} strokeLinejoin="round" opacity={0.55} />
+    </svg>
   )
 }
 
@@ -510,6 +623,10 @@ function spreadsOf(f: Facts, look: Look, epigraph: string | null): Spread[] {
             <Hand text={t.text} play={play} at={at + 0.5} className="text-[1.85em] leading-[1.22] text-pretty" />
           </div>
           </div>
+          {f.margins > 1 && <Arrive play={play} at={at + 1.6} className="text-center">
+            <Ornament className="mx-auto mb-[0.8em]" />
+            <p className="m-0 text-[0.85em] leading-[1.45] italic text-balance" style={{ color: PAPER.quiet }}>One of {plural(f.margins, 'note')} you wrote beside a passage {spanWord(f)}.</p>
+          </Arrive>}
         </Page>
       ))
     }
@@ -558,14 +675,7 @@ function spreadsOf(f: Facts, look: Look, epigraph: string | null): Spread[] {
             <Arrive play={play} at={at} className="mb-[0.7em]">
               <h2 className="m-0 text-[1.5em] leading-none font-normal italic" style={{ fontFamily: TYPE.display }}>The words you used most</h2>
             </Arrive>
-            <dl data-wrap-words className="m-0 text-[1.12em] leading-[1.5]">
-              {f.used.map((one, i) => (
-                <Arrive key={one.word} play={play} at={at + 0.25 + i * 0.12} className="mb-[0.3em] flex items-baseline gap-[0.6em]">
-                  <dt className="text-[1.25em] font-semibold" style={{ fontVariationSettings: "'opsz' 72" }}>{one.word}</dt>
-                  <dd className="m-0 italic" style={{ color: PAPER.quiet }}>{one.n === 2 ? 'twice' : `${num(one.n)} times`}</dd>
-                </Arrive>
-              ))}
-            </dl>
+            <Specimen words={f.used} wash={WASH.sap} play={play} at={at + 0.2} />
           </>}
           {f.longest && <Arrive play={play} at={at + 1} className="mt-auto">
             <Ornament className="mb-[0.9em]" />
@@ -628,7 +738,7 @@ function spreadsOf(f: Facts, look: Look, epigraph: string | null): Spread[] {
             <Arrive play={play} at={at}><p className="m-0 text-[0.66em] tracking-[0.24em] uppercase" style={{ color: PAPER.quiet }}>{j.last ? 'The first line' : 'Its one day'}, {dayFull(j.first.day)}</p></Arrive>
             <Hand text={j.first.line} play={play} at={at + 0.25} className="mt-[0.4em] text-[1.4em] leading-[1.25] text-pretty" />
           </div>}
-          {j.last && <Ornament className="mx-auto my-auto" />}
+          <JournalDays f={f} wash={c} play={play} at={at + 0.7} />
           {j.last && <div className="mb-[4%]">
             <Arrive play={play} at={at + 1.2}><p className="m-0 text-[0.66em] tracking-[0.24em] uppercase" style={{ color: PAPER.quiet }}>The last, {dayFull(j.last.day)}</p></Arrive>
             <Hand text={j.last.line} play={play} at={at + 1.45} className="mt-[0.4em] text-[1.4em] leading-[1.25] text-pretty" />
@@ -785,6 +895,55 @@ function Almanac({ f, wash, play, at }: { f: Facts; wash: string; play: boolean;
         {f.streak.n >= 2 && <p className="m-0"><span aria-hidden className="mr-[0.5em] inline-block h-[1.5px] w-[0.8em] align-middle" style={{ background: PAPER.red }} />Your longest run, {num(f.streak.n)} days.</p>}
       </Arrive>
     </div>
+  )
+}
+
+/**
+ * The words used most, set as a printer's specimen: each word in the display serif at a size by how often it was
+ * written, the most used in the wash, roman and italic in turn; one line under it says what the sizes count.
+ */
+function Specimen({ words, wash, play, at }: { words: { word: string; n: number }[]; wash: string; play: boolean; at: number }): React.JSX.Element {
+  const most = words[0]?.n ?? 1
+  // Set in a settled, seeded order (not most first), so the large ones fall through the block as type in a specimen does.
+  const order = words.map((one, i) => ({ ...one, i })).sort((a, b) => ((a.i * 7) % 5) - ((b.i * 7) % 5) || a.i - b.i)
+  return (
+    <div data-wrap-words className="my-auto">
+      <p className="m-0 flex flex-wrap items-baseline justify-center gap-x-[0.45em] gap-y-[0.1em] text-center" style={{ fontFamily: TYPE.display }}>
+        {order.map((one) => (
+          <Arrive key={one.word} play={play} at={at + one.i * 0.09} className="inline-block">
+            <span className={`leading-[1.05] ${one.i % 2 ? 'italic' : ''}`} style={{ fontSize: `${(1.05 + 2.3 * (one.n / most) ** 1.2).toFixed(2)}em`, color: one.i === 0 ? `color-mix(in srgb, ${wash} 70%, ${PAPER.ink})` : PAPER.ink }}>{one.word}</span>
+          </Arrive>
+        ))}
+      </p>
+      <Arrive play={play} at={at + 1} className="mt-[1em] text-center">
+        <p className="m-0 text-[0.8em] italic text-balance" style={{ color: PAPER.quiet }}>Each set by how often you wrote it: “{words[0].word}” most, {words[0].n === 2 ? 'twice' : `${num(words[0].n)} times`}{words[1] ? `; “${words[1].word}”, ${words[1].n === 2 ? 'twice' : `${num(words[1].n)} times`}` : ''}.</p>
+      </Arrive>
+    </div>
+  )
+}
+
+/** The journal's days as a strip of small squares, a month to a row: a day written in is filled in the wash. */
+function JournalDays({ f, wash, play, at }: { f: Facts; wash: string; play: boolean; at: number }): React.JSX.Element {
+  const wrote = new Set(f.journal.written)
+  const months = f.period === 'year' ? Array.from({ length: 12 }, (_, i) => dayjs(f.from).add(i, 'month')) : [dayjs(f.from)]
+  return (
+    <Arrive play={play} at={at} className="my-auto">
+      <p className="m-0 mb-[0.6em] text-[0.62em] tracking-[0.24em] uppercase" style={{ color: PAPER.quiet }}>The days you wrote in it</p>
+      <div data-wrap-journal-days className="grid gap-[0.28em]" style={{ gridTemplateColumns: f.period === 'year' ? 'auto 1fr' : '1fr' }}>
+        {months.map((month) => {
+          const days = Array.from({ length: f.period === 'week' ? 7 : month.daysInMonth() }, (_, d) => dayKey(f.period === 'week' ? dayjs(f.from).add(d, 'day') : month.date(d + 1)))
+          return (
+            <div key={month.format('YYYY-MM')} className="contents">
+              {f.period === 'year' && <span className="pr-[0.4em] text-[0.6em] leading-[0.8em]" style={{ color: PAPER.quiet }}>{month.format('MMM')}</span>}
+              <span className="flex gap-[0.16em]">
+                {days.map((day) => <span key={day} title={dayFull(day)} className="size-[0.62em] shrink-0 rounded-[1.5px]" style={wrote.has(day) ? { background: wash } : { boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${PAPER.rule} 70%, ${PAPER.page})` }} />)}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+      {f.period !== 'year' && <p className="m-0 mt-[0.4em] flex justify-between text-[0.62em]" style={{ color: PAPER.quiet }}><span>{dayjs(f.from).format('D MMM')}</span><span>{dayjs(f.to).format('D MMM')}</span></p>}
+    </Arrive>
   )
 }
 
