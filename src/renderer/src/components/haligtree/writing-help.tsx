@@ -8,7 +8,6 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { closeHistory } from '@tiptap/pm/history'
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Button as BarButton } from '@/components/tiptap-ui-primitive/button'
 import { ShortcutDisplay } from '@/components/tiptap-ui-primitive/button/button'
 import { menuIcon } from '@/components/ui/menu-icon-rules'
 import { chime } from '@/lib/sound'
@@ -16,7 +15,7 @@ import { call, haligtree } from '@/lib/haligtree'
 import { comboOf } from '@/lib/keys'
 import { capsNow, meets, useHas } from '@/lib/needs'
 import { byKeys, usePop } from '@/lib/motion'
-import { Kbd, refuse, toast, whyFailed } from './ui'
+import { Island, Kbd, POP_ISLANDS, refuse, toast, whyFailed } from './ui'
 import { Orb } from './orb'
 import { BarMenu } from './sub-menu'
 import { keep, originOf, placeBy } from './reword'
@@ -319,13 +318,7 @@ function Rows({ rows, pick, close }: { rows: Row[]; pick: (id: Help) => void; cl
   const [lit, setLit] = useState(() => (byKeys() ? 0 : -1))
   const shown = useRef<HTMLButtonElement | null>(null)
   // The lit row in sight, where a short window lets the menu show only some of them: the menu scrolls, nothing else.
-  useEffect(() => {
-    const row = shown.current
-    const menu = row?.parentElement
-    if (!row || !menu || menu.scrollHeight <= menu.clientHeight) return
-    if (row.offsetTop < menu.scrollTop) menu.scrollTop = row.offsetTop
-    else if (row.offsetTop + row.offsetHeight > menu.scrollTop + menu.clientHeight) menu.scrollTop = row.offsetTop + row.offsetHeight - menu.clientHeight
-  }, [lit])
+  useEffect(() => shown.current?.scrollIntoView({ block: 'nearest' }), [lit])
   useEffect(() => {
     const keys = (event: KeyboardEvent): void => {
       const combo = comboOf(event)
@@ -342,20 +335,31 @@ function Rows({ rows, pick, close }: { rows: Row[]; pick: (id: Help) => void; cl
     addEventListener('keydown', keys, true)
     return () => removeEventListener('keydown', keys, true)
   })
+  // Two islands, as the list's Display popover groups its rows: what rewords your words, then what keeps something
+  // from them. The numbers run on across both, so 1 to 7 stay the keys they were.
+  const groups = ([['Reword', rows.filter((one) => one.edits)], ['Keep from it', rows.filter((one) => !one.edits)]] as const).filter(([, list]) => list.length)
   return (
-    <>
-      {rows.map((one, n) => {
-        const Icon = menuIcon(one.label)
-        return (
-          <BarButton key={one.id} ref={n === lit ? shown : undefined} type="button" variant="ghost" role="menuitem" tabIndex={-1} className="justify-start" data-help={one.id}
-            data-highlighted={n === lit ? 'true' : undefined} onPointerMove={() => setLit(n)} onClick={() => pick(one.id)}>
-            <Icon className="tiptap-button-icon" />
-            <span className="tiptap-button-text">{one.label}</span>
-            <Kbd className="ml-auto pl-4">{String(n + 1)}</Kbd>
-          </BarButton>
-        )
-      })}
-    </>
+    <div className={`flex w-60 flex-col p-1 ${POP_ISLANDS}`}>
+      {groups.map(([title, list]) => (
+        <Island key={title} compact title={title}>
+          <div className="flex flex-col p-1">
+            {list.map((one) => {
+              const n = rows.indexOf(one)
+              const Icon = menuIcon(one.label)
+              return (
+                <button key={one.id} ref={n === lit ? shown : undefined} type="button" role="menuitem" tabIndex={-1} data-help={one.id}
+                  data-highlighted={n === lit ? 'true' : undefined} onPointerMove={() => setLit(n)} onClick={() => pick(one.id)}
+                  className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm py-1 pr-2 pl-1.5 text-left text-control text-foreground transition-colors duration-80 data-[highlighted]:bg-accent">
+                  <Icon className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{one.label}</span>
+                  <span className="shrink-0 text-key tabular-nums text-muted-foreground">{n + 1}</span>
+                </button>
+              )
+            })}
+          </div>
+        </Island>
+      ))}
+    </div>
   )
 }
 
