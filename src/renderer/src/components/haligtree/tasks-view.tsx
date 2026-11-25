@@ -62,7 +62,7 @@ import { OptionsMenu } from './options-menu'
 import { deadlineLoud, loud, loudOf } from '@/lib/loud'
 import { stickOnDesktop } from './sticky-note'
 import { TaskLog } from './task-log'
-import { LiveDot, SessionDot, TaskSpent, heldStill, useTaskTime } from './task-time'
+import { LiveDot, SessionDot, TaskSpent, heldStill, useTaskTime, type TaskTime } from './task-time'
 import { SiteBlockField } from './site-block-field'
 import { RoutineNumbers, TaskFocusNumbers } from './focus-stats'
 import { GlossButton, GlossLine } from './gloss-line'
@@ -1900,45 +1900,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                           </>
                         )}
                         {parents.has(task.id) && <span aria-hidden className="pointer-events-none absolute top-[31px] bottom-0 left-[8.5px] w-px" style={{ background: TREE_INK }} />}
-                        {/* The circle's own column: one of the day's three wears its number under it, on every width and with a
-                            task open beside the list, so it never moves into the title or leaves the row (the user, 23 Nov). */}
-                        <span className="flex shrink-0 flex-col items-center gap-1">
-                        <Tip label="Complete">
-                        <button
-                          type="button"
-                          onClick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : complete(task))}
-                          // The tick shows only over the circle, never the row.
-                          data-task-tick
-                          className="group/tick relative mt-0.5 flex size-[18px] shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
-                          style={{ borderColor: task.status === 'done' ? 'var(--tt-color-text-green)' : dayTone(task.dueAt), background: leaving(task.id) || task.status === 'done' ? 'var(--tt-color-text-green)' : undefined }}
-                        >
-                          <Check className={`size-3 transition-opacity ${leaving(task.id) || task.status === 'done' ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
-                        </button>
-                        </Tip>
-                        {/* A focus session running on it: its dot stands in the same place instead, and nothing in the row moves (task-time.tsx). */}
-                        {time.running?.taskId === task.id
-                          ? <SessionDot id={task.id} time={time} className="flex h-4 items-center" />
-                          : three.includes(task.id) && <ThreeMark n={three.indexOf(task.id) + 1} done={task.status === 'done'} className="leading-4" />}
-                        </span>
-                        {/* Its own column beside the circle, so the title and the line under it start in one place. */}
-                        {room && <span className="-mx-1 mt-[3px] flex shrink-0"><TaskPriority task={task} room className="size-3.5 shrink-0" /></span>}
-                        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                        <button type="button" data-row data-id={task.id} data-picked={several.chosen.includes(task.id) || undefined} onClick={(event) => several.click(event, task.id) || (setCursor(index), pick(task.id))} className="-my-2 flex w-full min-w-0 flex-col items-start gap-1 py-2 text-left">
-                          <span data-task-title className="flex max-w-full items-center gap-2">
-                            {task.id === frog && <FrogChip />}
-                            <span dir="auto" data-title className={`truncate ${leaving(task.id) ? 'mf-strike' : task.status === 'done' ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><AppNamed id={task.id} text={taskName(task.title).text} /></span>
-                            <TaskLength task={task} />
-                          </span>
-                          {/* Its small line folds open and shut (a link or a day taken off), never vanishing at once under the pointer. */}
-                          <AnimatePresence initial={false}>
-                          {(task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || later || subtasks.length > 0 || task.snoozedUntil || carried(task) > 0 || time.of(task.id) || task.link || task.status === 'done' || taskName(task.title).tags.length > 0 || (!project && task.projectId)) && (
-                            <motion.span key="meta" data-task-meta className="flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
-                              // The column's 4px gap goes with it (marginTop), so its last frame is not a step.
-                              initial={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} animate={{ height: 'auto', opacity: 1, marginTop: 0, transitionEnd: { overflow: 'visible' } }}
-                              exit={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} transition={{ duration: 0.18, ease: EASE }}>
-                              {task.status === 'done' && task.completedAt
-                                ? <span data-done-at className="flex items-center gap-1" style={{ color: 'var(--tt-color-text-green)' }}><Check className="size-3" />Done · {whenInLine(task.completedAt)}</span>
-                                : <TaskWhen task={task} />}
+                        {/* Tasks' own row (TaskLine), the one the Journal's "Today's tasks" and the Calendar's lists draw too. */}
+                        <TaskLine task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} room={room} frog={task.id === frog} time={time} project={!!project}
+                          picked={several.chosen.includes(task.id)}
+                          onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : complete(task))}
+                          onRow={(event) => several.click(event, task.id) || (setCursor(index), pick(task.id))}
+                          more={!!(later || subtasks.length > 0 || carried(task) > 0)}
+                          extra={<>
                               {carried(task) > 0 && !task.recurrence && (
                                 <Tip label="Times it was carried over: left undone past its day, or moved later">
                                   <span data-carried={carried(task)} className="flex items-center gap-1 tabular-nums" style={carried(task) >= carryAsk ? { color: 'var(--tt-color-text-orange)', fontWeight: 500 } : undefined}>
@@ -1947,7 +1915,6 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                                 </Tip>
                               )}
                               {later && mode !== 'later' && <Tip label="No day yet: waiting in a later list"><span className="flex items-center gap-1"><Telescope className="size-3" />{BUCKETS[later]}</span></Tip>}
-                              {task.waitingOn && <span>Waiting on {task.waitingOn}</span>}
                               {subtasks.length > 0 && (
                                 // Its steps fold out under it, hung off a tree line: the count is the fold, its chevron turning.
                                 <span role="button" tabIndex={-1} data-steps-fold={task.id} aria-expanded={stepsOpen.has(task.id)} aria-label={stepsOpen.has(task.id) ? 'Fold its steps' : 'Show its steps'}
@@ -1957,23 +1924,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                                   <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${stepsOpen.has(task.id) ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
                                 </span>
                               )}
-                              {task.blocker && (freed(task)
-                                ? <span data-freed className="truncate" style={{ color: 'var(--tt-color-text-green)' }}>Free now: {taskName(task.blockedByTitle ?? task.blocker).text} is done</span>
-                                : <span className="truncate">Blocked: {task.blockedByTitle ? taskName(task.blockedByTitle).text : task.blocker}</span>)}
-                              {/* Its linked page, as the chip the add bar showed (task-site.tsx): never its raw address. */}
-                              <TaskLink task={task} />
-                              {/* The time spent on it so far: it wraps to a line of its own before it pushes anything. */}
-                              <TaskSpent task={task} time={time} />
-                              {/* Its tags in the small line, a tag mark and the name in the tag's colour, as Todoist shows them
-                                  (the user, 25 Nov), so the title keeps its room. */}
-                              <Tags tags={taskName(task.title).tags} mark alone />
-                              {/* Which project it is in, quiet at the right, on every list that mixes projects (as Todoist's
-                                  "# Home"); never on a project's own page, where every row would say the same. */}
-                              {!project && <RowProject id={task.projectId} />}
-                            </motion.span>
-                          )}
-                          </AnimatePresence>
-                        </button>
+                          </>}>
                         {/* Grouped by note, the subtasks show under their task, tickable where they are. */}
                         {/* Grouped by note, or getting ready for its due-by day, the subtasks show under their task, tickable where they are. */}
                         {/* Or while a step is being written into it, the new one last. */}
@@ -2019,7 +1970,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         {/* In the hand a task is its own row: its steps above, this question and a thought being written fold away (.mf-held-folds). */}
                         <TaskAsk task={task} ask={carryAsk} onPick={() => pick(task.id)} className="mf-held-folds mt-1" />
                         {glossing === task.id && <GlossLine id={task.id} open onDone={() => setGlossing(null)} placeholder="A thought on it, kept with its logs" className="mf-held-folds w-full" />}
-                        </div>
+                        </TaskLine>
                         {/* A thought without opening it: on hover, in the row's own line, so it never lands on the title. */}
                         <GlossButton className="static -mt-0.5 shrink-0" onClick={() => setGlossing(task.id)} />
                       </div>
@@ -2092,6 +2043,100 @@ const notesOf = (extra: Extra): unknown => {
   const written = ((extra.notes as { content?: { type?: string; content?: unknown[] }[] } | null)?.content ?? []).filter((one) => one.type !== 'paragraph' || one.content?.length)
   const content = [...written, ...extra.links.map((one) => ({ type: 'paragraph', content: [{ type: 'text', text: one.title, marks: [{ type: 'link', attrs: { href: one.href } }] }] }))]
   return content.length ? { type: 'doc', content } : null
+}
+
+/**
+ * A task as Tasks draws it, the one row everywhere a task is listed (Tasks, the Journal's "Today's tasks", the
+ * Calendar's lists): the round tick in its own column with one of today's three numbered under it, the priority's
+ * column, the title, then the small line (its date chip, deadline, repeat, link, time spent, tags, project). The
+ * page around it keeps its own row box, menu and keys; `children` go under the title (Tasks' steps).
+ */
+export function TaskLine({ task, rank = 0, going = false, room = false, frog = false, time, project = false, more = false, extra, onTick, onRow, picked, compact = false, children }: {
+  task: Task
+  /** Its number among today's three, 0 for none. */
+  rank?: number
+  /** Ticked and on its way out: struck, the circle green. */
+  going?: boolean
+  /** The list keeps a column for priority marks. */
+  room?: boolean
+  /** Today's first task, as you picked. */
+  frog?: boolean
+  time: TaskTime
+  /** On a project's own page: no project in the small line, where every row would say the same. */
+  project?: boolean
+  /** The page adds to the small line (`extra`), so it shows even when the task has nothing of its own to say. */
+  more?: boolean
+  extra?: React.ReactNode
+  onTick: () => void
+  onRow: (event: React.MouseEvent) => void
+  picked?: boolean
+  /** A narrow side list (the Calendar's): the small line keeps to one line. */
+  compact?: boolean
+  children?: React.ReactNode
+}): React.JSX.Element {
+  const done = task.status === 'done'
+  const name = taskName(task.title)
+  const said = more || !!(task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || done || name.tags.length > 0 || (!project && task.projectId))
+  return (
+    <>
+      {/* The circle's own column: one of the day's three wears its number under it, on every width and with a task open
+          beside the list, so it never moves into the title or leaves the row (the user, 23 Nov). */}
+      <span className="flex shrink-0 flex-col items-center gap-1">
+        <Tip label={done ? 'Not done after all' : 'Complete'}>
+          <button type="button" onClick={onTick} data-task-tick role="checkbox" aria-checked={done} aria-label={name.text}
+            // The tick shows only over the circle, never the row.
+            className="group/tick relative mt-0.5 flex size-[18px] shrink-0 cursor-pointer after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
+            style={{ borderColor: done ? 'var(--tt-color-text-green)' : dayTone(task.dueAt), background: going || done ? 'var(--tt-color-text-green)' : undefined }}>
+            <Check className={`size-3 transition-opacity ${going || done ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
+          </button>
+        </Tip>
+        {/* A focus session running on it: its dot stands in the same place instead, and nothing in the row moves (task-time.tsx). */}
+        {time.running?.taskId === task.id
+          ? <SessionDot id={task.id} time={time} className="flex h-4 items-center" />
+          : rank > 0 && <ThreeMark n={rank} done={done} className="leading-4" />}
+      </span>
+      {/* Its own column beside the circle, so the title and the line under it start in one place. */}
+      {room && <span className="-mx-1 mt-[3px] flex shrink-0"><TaskPriority task={task} room className="size-3.5 shrink-0" /></span>}
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+        <button type="button" data-row data-id={task.id} data-picked={picked || undefined} onClick={onRow} className="-my-2 flex w-full min-w-0 cursor-pointer flex-col items-start gap-1 py-2 text-left">
+          <span data-task-title className="flex max-w-full items-center gap-2">
+            {frog && <FrogChip />}
+            <span dir="auto" data-title className={`truncate ${going ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><AppNamed id={task.id} text={name.text} /></span>
+            <TaskLength task={task} />
+          </span>
+          {/* Its small line folds open and shut (a link or a day taken off), never vanishing at once under the pointer. */}
+          <AnimatePresence initial={false}>
+            {said && (
+              <motion.span key="meta" data-task-meta className={`flex w-full items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground ${compact ? 'flex-nowrap overflow-hidden' : 'flex-wrap'}`}
+                // The column's 4px gap goes with it (marginTop), so its last frame is not a step.
+                initial={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} animate={{ height: 'auto', opacity: 1, marginTop: 0, transitionEnd: { overflow: compact ? 'hidden' : 'visible' } }}
+                exit={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} transition={{ duration: 0.18, ease: EASE }}>
+                {done && task.completedAt
+                  ? <span data-done-at className="flex items-center gap-1" style={{ color: 'var(--tt-color-text-green)' }}><Check className="size-3" />Done · {whenInLine(task.completedAt)}</span>
+                  : <TaskWhen task={task} />}
+                {extra}
+                {task.waitingOn && <span>Waiting on {task.waitingOn}</span>}
+                {task.blocker && (freed(task)
+                  ? <span data-freed className="truncate" style={{ color: 'var(--tt-color-text-green)' }}>Free now: {taskName(task.blockedByTitle ?? task.blocker).text} is done</span>
+                  : <span className="truncate">Blocked: {task.blockedByTitle ? taskName(task.blockedByTitle).text : task.blocker}</span>)}
+                {/* Its linked page, as the chip the add bar showed (task-site.tsx): never its raw address. */}
+                <TaskLink task={task} />
+                {/* The time spent on it so far: it wraps to a line of its own before it pushes anything. */}
+                <TaskSpent task={task} time={time} />
+                {/* Its tags in the small line, a tag mark and the name in the tag's colour, as Todoist shows them
+                    (the user, 25 Nov), so the title keeps its room. */}
+                <Tags tags={name.tags} mark alone />
+                {/* Which project it is in, quiet at the right, on every list that mixes projects (as Todoist's
+                    "# Home"); never on a project's own page, where every row would say the same. */}
+                {!project && <RowProject id={task.projectId} />}
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </button>
+        {children}
+      </div>
+    </>
+  )
 }
 
 export function TaskRows({ task }: { task: Task }): React.JSX.Element {

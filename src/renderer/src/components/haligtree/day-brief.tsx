@@ -1,5 +1,4 @@
 import { isMorning } from '../../../../main/day-parts'
-import { TaskSite } from './task-site'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useReading } from '@/lib/reads-in'
 import { byKeys } from '@/lib/motion'
@@ -7,21 +6,21 @@ import { byKeys } from '@/lib/motion'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
 import { issues, type Repeat } from '@/lib/issues'
-import { unloaded, useLive, haligtree, whenInLine, type Finished, type Item, type Settings, type Task } from '@/lib/haligtree'
-import { Rolling, Tags, Tip, quietly, toast } from './ui'
-import { Rule, Struck, Tick } from './marks'
+import { unloaded, useLive, haligtree, type Finished, type Item, type Settings, type Task } from '@/lib/haligtree'
+import { Rolling, Tip, quietly, toast } from './ui'
+import { Rule } from './marks'
 import { stickOnDesktop } from './sticky-note'
 import { AnotherPicture, CoverDrag, CoverMenu, PictureCredit, Scenery, sceneCredit, useDayScene } from './scenery'
 import { GrainFill, useCover, useCoversRead } from './grain'
 import { openPass } from './pass'
 import { KindBack, backLine, returning, type Returning } from './kind-back'
 import { NextMark } from './milestones'
-import { doneOnToday, onToday, taskName, todaySaid } from '@/lib/tasks'
-import { PriorityMark, markRoom } from './task-input'
-import { ThreeMark, dayOrder, dayThree } from './day-list'
+import { doneOnToday, onToday, todaySaid } from '@/lib/tasks'
+import { markRoom } from './task-input'
+import { dayOrder, dayThree } from './day-list'
 import { RowMenu } from './row-menu'
-import { taskMenu, useTaskNow, type TaskNow } from './tasks-view'
-import { DOT_IN_MARGIN, SessionDot, TaskSpentWords, useTaskTime, type TaskTime } from './task-time'
+import { TaskLine, taskMenu, useTaskNow, type TaskNow } from './tasks-view'
+import { useTaskTime, type TaskTime } from './task-time'
 import { TomorrowBox } from './tomorrow-lines'
 import { frogFirst, frogOn } from '@/lib/day-plan'
 import { useMacEvents } from '@/lib/mac-calendar'
@@ -33,7 +32,7 @@ import { DayEvents } from './calendar-events'
 import { countdown, nextOf, useMilestones } from '@/lib/milestones'
 import { ago, dayjs, dayKey, num } from '../../../../main/dates'
 import { clock, useMinute } from '@/lib/clock'
-import { ArrowRight, Brain, Check } from '@/components/ui/icons'
+import { ArrowRight, Brain } from '@/components/ui/icons'
 
 /**
  * The top of today's page, read like a morning paper: the day's picture with
@@ -368,7 +367,7 @@ export function DayBrief({ day, onOpen, onListed, between }: {
             </div>
             <ul className="min-w-0 divide-y divide-border/50">
               {shown.map((task) => (
-                <TaskRow key={task.id} task={task} today={today} first={task.id === frog} done={struck(task)} pen={!!ticked[task.id]?.pen} onTick={() => tick(task)} now={taskNow} time={taskTime} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : undefined} room={markRoom(shown)} />
+                <TaskRow key={task.id} task={task} first={task.id === frog} done={struck(task)} onTick={() => tick(task)} now={taskNow} time={taskTime} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : undefined} room={markRoom(shown)} />
               ))}
               {todos.length - inLine.length > shown.length && (
                 <li>
@@ -401,50 +400,19 @@ export function DayBrief({ day, onOpen, onListed, between }: {
   )
 }
 
-/** A task as a line of the list: a round tick, its title, and when it is for. */
-function TaskRow({ task, today, first, done, pen, onTick, now, time, room = false, rank }: { task: Task; today: string; first?: boolean; done: boolean; pen: boolean; onTick: () => void; now: TaskNow; time: TaskTime; room?: boolean; /** Its place among today's three, if one of them. */ rank?: number }): React.JSX.Element {
-  const due = dueDay(task)
-  const late = !!due && due < today
-  const when = late ? `From ${whenInLine(task.dueAt ?? task.deadline, !task.dueAt || !!task.allDay)}, still open`
-    : task.dueAt && !task.allDay ? `Today at ${clock(task.dueAt)}` : 'Today, any time'
-  const name = taskName(task.title)
-  const text = [done ? 'Done' : first ? `First, as you picked · ${when}` : when, task.blocker && task.blockedByStatus !== 'done' ? `In the way: ${task.blockedByTitle ?? task.blocker}` : task.waitingOn ? `Waiting on ${task.waitingOn}` : ''].filter(Boolean).join(' · ')
+/**
+ * A task as Tasks draws it (tasks-view.tsx TaskLine): the same tick, today's three numbered under it, the same small
+ * line with its date chip, priority, project and tags. A second look here (bold, "Today, any time", no numbers) read
+ * as another kind of thing (the user, 23 Nov).
+ */
+function TaskRow({ task, first, done, onTick, now, time, room = false, rank }: { task: Task; first?: boolean; done: boolean; onTick: () => void; now: TaskNow; time: TaskTime; room?: boolean; /** Its place among today's three, if one of them. */ rank?: number }): React.JSX.Element {
   // The menu every task has: a focus session, done, when (tasks-view.tsx).
+  const open = (): void => (chime('open'), window.api.openInHome('task', task.id))
   return (
-    <RowMenu items={() => taskMenu(task, { open: () => (chime('open'), window.api.openInHome('task', task.id)), complete: onTick, now })}>
-    <li className="relative flex items-start gap-3 py-3">
-      {/* A focus session running on it: the dot in the margin, as Today's rows have it. */}
-      <SessionDot id={task.id} time={time} className={`${DOT_IN_MARGIN} top-3 h-6`} />
-      {/* The circle's own column, as on Today's page: one of today's three wears its number under it. */}
-      <span className="flex shrink-0 flex-col items-center gap-1">
-      <Tip label={done ? 'Not done after all' : 'Done'}>
-        <button type="button" data-task-tick role="checkbox" aria-checked={done} aria-label={task.title} onClick={onTick}
-          className="relative mt-[0.1875rem] grid size-[1.125rem] shrink-0 place-items-center rounded-full before:absolute before:-inset-1.5 before:content-[''] border-[1.5px] transition-[background-color,border-color,scale] duration-150 ease-out outline-none active:scale-90 focus-visible:ring-2 focus-visible:ring-ring/40"
-          style={{
-            // Amber for late, as the Today list has it; green once done.
-            borderColor: done ? 'var(--tt-color-text-green)' : late ? 'var(--tt-color-text-orange)' : 'color-mix(in oklab, var(--muted-foreground) 70%, transparent)',
-            background: done ? 'var(--tt-color-text-green)' : undefined
-          }}>
-          <Check className={`mf-unmarked size-2.5 text-white transition-[opacity,scale] duration-150 ease-out ${done ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} strokeWidth={3} />
-          {/* By hand once done: the tick written as you make it. */}
-          {done && <Tick seed={task.id} draw={pen} className="size-3 text-white" />}
-        </button>
-      </Tip>
-      {rank ? <ThreeMark n={rank} className="leading-4" /> : null}
-      </span>
-      {/* The mark in a column of its own, kept only when a task here has one: the title and the line under it start in one place. */}
-      {room && <span className="-mx-1 mt-[5px] flex shrink-0"><PriorityMark level={task.priority} room /></span>}
-      <button type="button" onClick={() => (chime('open'), window.api.openInHome('task', task.id))} className="group/row min-w-0 flex-1 text-left">
-        <span className="flex min-w-0 items-center gap-2">
-        <TaskSite task={task} />
-        <span data-task-title className={`block min-w-0 truncate text-[0.9375rem] underline-offset-4 transition-colors ${done ? 'mf-hand-struck text-muted-foreground line-through decoration-foreground/40' : 'text-foreground group-hover/row:underline group-hover/row:decoration-foreground/30'}`}>
-          {done ? <Struck seed={task.id} draw={pen}>{name.text}</Struck> : name.text}
-        </span>
-        <Tags tags={name.tags} />
-        </span>
-        <span data-task-meta className="mt-0.5 block truncate text-sm text-muted-foreground">{text}{/* The time spent on it, last in its line: “so far” while it is open, its final time once done (task-time.tsx). */}<TaskSpentWords task={{ id: task.id, estimate: task.estimate, status: done ? 'done' : task.status }} time={time} /></span>
-      </button>
-    </li>
+    <RowMenu items={() => taskMenu(task, { open, complete: onTick, now })}>
+      <li data-task-row data-id={task.id} className="group relative flex items-start gap-3 rounded-md py-2">
+        <TaskLine task={task} rank={rank ?? 0} going={done && task.status !== 'done'} room={room} frog={first} time={time} onTick={onTick} onRow={open} />
+      </li>
     </RowMenu>
   )
 }

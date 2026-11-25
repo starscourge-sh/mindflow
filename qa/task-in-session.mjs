@@ -717,7 +717,8 @@ try {
     const todaysBefore = await rowIn(h, todays, lineParts)
     said = K ? await inSession(K.id) : ''
     const inTodays = await rowIn(h, todays, lineParts)
-    check('1 the Journal’s day, “Today’s tasks”: a task with no time has the dot in the page’s margin, level with its tick, nothing moved, and its time last in its small line', !!K && !!inTodays?.dot && inTodays.dot.w === 6 && inTodays.seen && inTodays.dot.x >= 2 && inTodays.dot.r <= inTodays.lead.x - 2 && Math.abs(inTodays.dot.cy - inTodays.lead.cy) < 3 && inTodays.still === todaysBefore?.still && (inTodays.spent === `${said} so far` || inTodays.spent?.startsWith(`${said} of `)) && inTodays.spentLast, JSON.stringify({ name: todaysName, inTodays, before: todaysBefore?.still, said }))
+    // The row is Tasks' own row now (tasks-view.tsx TaskLine, 25 Nov): the dot stands under the tick, where the day's numbers stand, as in Tasks.
+    check('1 the Journal’s day, “Today’s tasks”: Tasks’ row, the dot under its tick where the day’s numbers stand, nothing moved, and its time last in its small line', !!K && !!inTodays?.dot && inTodays.seen && Math.abs(inTodays.dot.x + inTodays.dot.w / 2 - (inTodays.lead.x + inTodays.lead.w / 2)) < 1.5 && inTodays.dot.y >= inTodays.lead.b - 1 && inTodays.still === todaysBefore?.still && (inTodays.spent === `${said} so far` || inTodays.spent?.startsWith(`${said} of `)) && inTodays.spentLast, JSON.stringify({ name: todaysName, inTodays, before: todaysBefore?.still, said }))
     await snap('the day, its tasks', h, todays)
     await over()
     // What was done: its line in the day's log, and its row in “Done” (or struck in the day's tasks), say its final time.
