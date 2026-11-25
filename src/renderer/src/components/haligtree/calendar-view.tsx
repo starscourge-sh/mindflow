@@ -977,11 +977,13 @@ function usePanelWidth(at: { key: string; home: number; least: number; most: num
         const up = (): void => {
           window.removeEventListener('pointermove', move)
           window.removeEventListener('pointerup', up)
+          window.removeEventListener('pointercancel', up)
           delete document.documentElement.dataset.resizing
         }
         document.documentElement.dataset.resizing = ''
         window.addEventListener('pointermove', move)
         window.addEventListener('pointerup', up)
+        window.addEventListener('pointercancel', up)
       }}>
       {/* Quick capture's grabber stood on end: a short rounded bar in muted ink, centred on the edge, never a line
           down a rounded panel's side. Faint at rest, stronger and larger when pointed at or held; the panel's own

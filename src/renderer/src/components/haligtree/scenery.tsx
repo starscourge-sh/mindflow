@@ -681,9 +681,11 @@ export function CoverDrag({ page, rounded = '' }: { page: string; rounded?: stri
     // A drag the banner's height moves the picture a third of the way: about as far as the eye expects.
     const per = 100 / Math.max(1, el.clientHeight * 3)
     const move = (ev: PointerEvent): void => setMoving({ page, y: Math.max(0, Math.min(100, was - (ev.clientY - from) * per)) })
-    const up = (): void => (el.removeEventListener('pointermove', move), el.removeEventListener('pointerup', up))
+    // Let go, or the press taken away (the window losing focus, a gesture of the system's): the drag ends either way.
+    const up = (): void => (el.removeEventListener('pointermove', move), el.removeEventListener('pointerup', up), el.removeEventListener('pointercancel', up))
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
   }
   const save = (): void => {
     const y = Math.round(moving!.y)

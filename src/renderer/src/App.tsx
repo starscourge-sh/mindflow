@@ -2332,9 +2332,10 @@ export default function App(): React.JSX.Element {
             grip.setPointerCapture(event.pointerId)
             const from = { y: event.screenY, height: grip.parentElement?.offsetHeight ?? window.innerHeight }
             const move = (moved: PointerEvent): void => void window.api.haligtree('small:height', from.height + moved.screenY - from.y)
-            const up = (): void => (grip.removeEventListener('pointermove', move), grip.removeEventListener('pointerup', up))
+            const up = (): void => (grip.removeEventListener('pointermove', move), grip.removeEventListener('pointerup', up), grip.removeEventListener('pointercancel', up))
             grip.addEventListener('pointermove', move)
             grip.addEventListener('pointerup', up)
+            grip.addEventListener('pointercancel', up)
           }} />
       )}
       {/* The pill's two ends: the kind it will be kept as (pressed, the box grows to show the kind picker) and ⌘↵.

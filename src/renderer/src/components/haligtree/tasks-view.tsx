@@ -1549,7 +1549,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       onLeave={(read) => {
         if (moving.current) return
         if (!rowsBox.current?.querySelector('[data-sortable-id]:active')) return stopWriting(true, read)
-        window.addEventListener('pointerup', () => stopLater.current(read), { once: true })
+        // The press ends, let go or taken away by the system (pointercancel): either way the line is kept once.
+        const ended = (): void => (window.removeEventListener('pointerup', ended), window.removeEventListener('pointercancel', ended), stopLater.current(read))
+        window.addEventListener('pointerup', ended)
+        window.addEventListener('pointercancel', ended)
       }}
       attrs={{ 'data-write-field': true }}
       className="w-full [&_.tiptap]:!text-[length:inherit] [&_.tiptap]:!leading-[inherit] [&_p]:!text-[length:inherit] [&_p]:!leading-[inherit]"

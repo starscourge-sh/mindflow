@@ -1744,9 +1744,10 @@ export function Flip({ over, onTurn, onLater, front, back }: { over: boolean; on
           card.setPointerCapture(moving.pointerId)
           stop()
         }
-        const stop = (): void => (removeEventListener('pointermove', keep, true), removeEventListener('pointerup', stop, true))
+        const stop = (): void => (removeEventListener('pointermove', keep, true), removeEventListener('pointerup', stop, true), removeEventListener('pointercancel', stop, true))
         addEventListener('pointermove', keep, true)
         addEventListener('pointerup', stop, true)
+        addEventListener('pointercancel', stop, true)
       }}
       onPointerMove={(event) => {
         const held = grip.current

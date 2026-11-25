@@ -142,11 +142,15 @@ export function useSectionDrag(): { carrying: string | null; at: { x: number; y:
     window.addEventListener('pointerdown', onDown, true)
     window.addEventListener('pointermove', onMove, true)
     window.addEventListener('pointerup', onUp, true)
+    // The press taken away by the system: the section goes back where it was, as Esc does.
+    const onCancel = (): void => void (down && end(false))
+    window.addEventListener('pointercancel', onCancel, true)
     window.addEventListener('keydown', onKey, true)
     return () => {
       window.removeEventListener('pointerdown', onDown, true)
       window.removeEventListener('pointermove', onMove, true)
       window.removeEventListener('pointerup', onUp, true)
+      window.removeEventListener('pointercancel', onCancel, true)
       window.removeEventListener('keydown', onKey, true)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps

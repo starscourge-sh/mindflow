@@ -1458,6 +1458,11 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       point(hit(event), event)
       home()
     }
+    // The press taken away by the system: what was held is let go where it is, never opened and never thrown.
+    const cancel = (event: PointerEvent): void => {
+      if (drag) (drag.moved = true), (flick.at = 0)
+      up(event)
+    }
     const leave = (): void => void (drag || point(null))
     const wheel = (event: WheelEvent): void => {
       // On a note's own map a plain scroll is the page's, so the panel still scrolls past it.
@@ -1488,6 +1493,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', cancel)
     el.addEventListener('pointerleave', leave)
     el.addEventListener('wheel', wheel, { passive: false })
     el.style.cursor = 'grab'
@@ -1512,6 +1518,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', cancel)
       el.removeEventListener('pointerleave', leave)
       el.removeEventListener('wheel', wheel)
     }
