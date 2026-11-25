@@ -862,6 +862,18 @@ html[data-overhang][data-blurred='on'] .app-container::after {
 :root[data-box-nodim][data-overhang][data-blurred='on'] .app-container::after {
   opacity: 0;
 }
+/* A menu line with a quiet second line under its name (lib/float.ts MENU_HINT): its drawing and its tick sit on the
+   name's line, as macOS draws it, never centred between the two lines. The drawing is 14px on an 18px line. */
+:is([role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]):has(> * > [data-menu-hint]) {
+  align-items: flex-start;
+}
+:is([role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]):has(> * > [data-menu-hint]) > :not(:has(> [data-menu-hint])):not([data-slot$='indicator']) {
+  margin-top: 0.125rem;
+}
+:is([role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]):has(> * > [data-menu-hint]) > [data-slot$='indicator'] {
+  top: 0.5rem;
+}
+
 /* Quick capture is a small box: its menus cast a lighter shadow and stop well
    short of its height, so "Turn into" or the kind picker never fill it. A
    block's own menu (a table's seven lines and its name) fits whole: at 13rem

@@ -1,4 +1,4 @@
-import { MENU_LINE } from '@/lib/float'
+import { MENU_HINT, MENU_LINE } from '@/lib/float'
 import { useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import { refuse, toast } from './ui'
@@ -19,7 +19,7 @@ export type MenuItem = { label: string; /** What it means, on a quiet line under
 export const Hinted = ({ label, hint, icon }: { label: string; hint: string; icon?: ReactNode }): React.JSX.Element => (
   <>
     {icon ?? <MenuGlyph label={label} small />}
-    <span className="flex min-w-0 flex-col"><span className={MENU_LINE}>{label}</span><span data-menu-hint className="max-w-64 text-xs leading-snug whitespace-normal text-muted-foreground">{hint}</span></span>
+    <span className="flex min-w-0 flex-col"><span className={MENU_LINE}>{label}</span><span data-menu-hint className={MENU_HINT}>{hint}</span></span>
   </>
 )
 export type RowItem = MenuItem | { label: string; items: RowItem[]; icon?: ReactNode } | { heading: string }

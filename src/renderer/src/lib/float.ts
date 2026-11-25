@@ -30,3 +30,5 @@ export const LIFT = 'drop-shadow(0 1px 1px color-mix(in oklab, var(--mf-shadow-i
 
 /** A menu line's words, cut where they run long: a note's whole title in a line ("Open …") blew the menu out across the window. */
 export const MENU_LINE = 'max-w-80 min-w-0 truncate'
+/** A line's quiet second line, as macOS Settings draws it: smaller (11px against the name's 13px) and grey, grey still on a lit row. The row puts its drawing on the name's line (main.css, [data-menu-hint]). */
+export const MENU_HINT = 'max-w-64 text-[0.6875rem] leading-[0.9375rem] whitespace-normal text-muted-foreground!'

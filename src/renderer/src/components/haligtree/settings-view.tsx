@@ -197,8 +197,8 @@ export function Setting({ title, aka, children, note, more, below, beside, keywo
             )}
           </div>
           {/* Dia's way: the lead-in in bold says it, the rest is there for whoever wants it. */}
-          <p className="mf-prose mt-1 max-w-md text-[0.8125rem] text-muted-foreground [&_strong]:font-medium [&_strong]:text-(--mf-muted-strong)"><Lead text={note} show={(words) => <Marked text={words} query={shown} />} /></p>
-          {off && <p data-setting-off className="mt-1 text-[0.8125rem] font-medium text-(--mf-muted-strong)">{off}</p>}
+          <p className="mf-prose mt-0.5 max-w-md text-meta leading-snug text-muted-foreground [&_strong]:font-medium [&_strong]:text-(--mf-muted-strong)"><Lead text={note} show={(words) => <Marked text={words} query={shown} />} /></p>
+          {off && <p data-setting-off className="mt-1 text-meta font-medium text-(--mf-muted-strong)">{off}</p>}
         </div>
         {beside && <div className="mx-auto shrink-0">{beside}</div>}
         {children && <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 text-control"><SettingName.Provider value={title}>{children}</SettingName.Provider></div>}
