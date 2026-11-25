@@ -7,6 +7,7 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import { Pressed, Tip } from './ui'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { RoomAcross } from './carry'
+import { still } from '@/lib/motion'
 import { plural } from '../../../../main/dates'
 
 /** A tab as its row draws it. `open`: `type:id` for a tab on a note, so carrying it can pin it. `pinned`: drawn small, at the left. */
@@ -120,8 +121,10 @@ function OneTab({ tab, group, actions, lifted, shift }: { tab: TabShown; group: 
         onAuxClick={(event) => event.button === 1 && (event.preventDefault(), actions.close(group.pane, tab.key))}
         onMouseDown={(event) => event.button === 1 && event.preventDefault()}
         // Never narrower than its name, up to about ten letters' room (or its icon alone, open, beside it): a short
-        // name reads whole and a long one keeps enough to know it; past that the row scrolls (10 Nov).
-        style={{ minWidth: pinned ? undefined : Math.min(54 + [...tab.label].length * 7, 124), transform: shift ? `translateX(${shift}px)` : undefined }}
+        // name reads whole and a long one keeps enough to know it; past that the row scrolls (10 Nov). The open one keeps
+        // room for about twenty, so in a narrow window what is on show still reads ("AI Engineering Buil", 25 Nov).
+        // Opening another tab, the room passes from one to the other in a glide, never a jump.
+        style={{ minWidth: pinned ? undefined : Math.min(54 + [...tab.label].length * 7, on ? 190 : 124), transform: shift ? `translateX(${shift}px)` : undefined, transition: shift === undefined && !still() ? 'min-width 180ms cubic-bezier(0.2,0,0,1)' : undefined }}
         // The open tab stands on the page, 4px under the bar's top (its shape joins the page); the others are pills the
         // arrows' and "+"'s height, on the bar's middle line with them, never low against the page (20 Nov).
         className={`group/tab relative mx-0.5 flex items-stretch ${pinned ? 'w-10 shrink-0' : 'max-w-52 flex-[1000_1_0]'} ${on ? 'z-10 mt-1 py-[3px]' : 'h-6 self-center'} ${lifted ? 'opacity-0' : ''} ${

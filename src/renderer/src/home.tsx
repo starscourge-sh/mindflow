@@ -3033,7 +3033,9 @@ export function Home(): React.JSX.Element {
         // One row at the window's top, as Dia's: the window's own controls ride the tab rows (panes.tsx), the sidebar's
         // button before the first pane's tabs, clear of the traffic lights whatever sits to the left of it; sound and
         // New after the last pane's "+ ⌄", New at the very right. Nothing here moves as tabs come and go.
-        lead={<span data-on-frame className={`flex shrink-0 items-center gap-1 self-center ${!sidebar || right ? 'pl-[76px] [:root[data-fullscreen]_&]:pl-1' : 'pl-1'}`}>
+        // A narrow window's sidebar is a slim rail under the lights, narrower than they are: the button keeps the same
+        // clear air after the green light as with no sidebar (25 Nov: it sat jammed against it).
+        lead={<span data-on-frame className={`flex shrink-0 items-center gap-1 self-center ${!sidebar || right ? 'pl-[76px] [:root[data-fullscreen]_&]:pl-1' : narrow ? 'pl-5 [:root[data-fullscreen]_&]:pl-1' : 'pl-1'}`}>
         {[
           { icon: LayoutSidebarRightIcon, flip: !right, label: sidebar ? 'Hide the sidebar' : 'Show the sidebar', keys: '⌘B', run: () => (chime(sidebar ? 'fold' : 'slide'), setSidebar(!sidebar)) },
           // With the sidebar away, its search field comes up here as a button.
