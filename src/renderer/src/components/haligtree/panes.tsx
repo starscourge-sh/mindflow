@@ -298,8 +298,16 @@ function PaneFrame({ pane, apis, split, front, hidden, least, groups, actions, s
   useLayoutEffect(() => {
     const want = pane.scroll
     const root = pageRef.current
-    if (!want?.length || !root) return
+    // A step returned to keeps every box where it was, and a box it does not name was at its top: held there too, an
+    // empty list included. Left unheld, a box the next step had scrolled (the same list, scrolled to another row) kept
+    // that scroll, or a long list brought its open row "into view" by rows it had only guessed the size of, and Back
+    // landed 114px down (back-nav, 25 Nov). A step never left yet has no list at all, and its list places its open row.
+    if (!want || !root) return
+    // The boxes scrolled since this step was left: every box heard that it does not name.
+    const tops = [...seen.current].filter(([path]) => !want.some(([one]) => one === path)).map(([, one]) => one.box)
     const place = (): void => {
+      const named = want.map(([path]) => atPath(root, path))
+      for (const box of tops) if (box instanceof HTMLElement && !named.includes(box) && root.contains(box) && !placedHere(box) && box.scrollTop > 1) jumpTo(box, 0)
       for (const [path, top, row, at] of want) {
         const box = atPath(root, path)
         // A note's own scroller (a step kept before it was left alone, or another box's path now leading to it): not this one's to move.
