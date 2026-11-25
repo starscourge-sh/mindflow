@@ -986,6 +986,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const heldGroup: [string, Task[], string?][] = !example && held.length ? [[ON_HOLD, heldShown ? held : [], 'held']] : []
   const doneList = !example && (mode === 'alltasks' || project) ? tasks.filter((task) => task.status === 'done' && !!task.completedAt && found(task)).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)).slice(0, 300) : []
   const doneGroup: [string, Task[], string?][] = doneList.length ? [[DONE, doneOpen ? doneList : [], 'done']] : []
+  // The All tab's own three, under its "Today" (and "Overdue"), kept for the day as Today's are.
+  const allThree = mode === 'alltasks' && view.group === 'when' && !example ? keptThree(live.filter((task) => task.status === 'open' && dayOf(task) < startOfDay(1) && !task.waitingOn && !task.heldAt).map((task) => task.id), tasks) : []
   const groups: [string, Task[], string?][] = [...(
     view.group === 'none'
       ? [['', [...base, ...waiting]]]
@@ -998,7 +1000,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       : mode === 'routines'
       ? [['Every so often', live], ['Waiting on someone', waiting]]
       : mode === 'alltasks'
-      ? byWhen(live)
+      ? byWhen(live).map(([heading, list]): [string, Task[]] => {
+          // Today's three stand first in their part, in their own order, as on Today: left where your order had them, a
+          // task let go between them split their band in two around it (25 Nov, "Sow seeds" between 2 and 3).
+          // (A step drawn as its own row under one of them goes with it.)
+          const rank = (task: Task): number => [task.id, task.stepOf].map((id) => (id ? allThree.indexOf(id) : -1)).find((at) => at >= 0) ?? 3
+          return [heading, allThree.length ? [...list].sort((a, b) => rank(a) - rank(b)) : list]
+        })
       : mode === 'later'
       ? [
           ...(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => [BUCKETS[which], live.filter((task) => bucket(task) === which)]),
@@ -1108,7 +1116,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   }
   // The day's three: the first three of today's tasks as the list shows them, numbered in the margin.
   // Numbered in the order the list shows them. Today's three wherever today's tasks stand under "Today": the All tab's "Today" too, so the same part never looks two ways (23 Nov).
-  const three = mode === 'today' ? threeTasks.map((task) => task.id) : mode === 'alltasks' && view.group === 'when' && !example ? ((kept: string[]) => shown.map((task) => task.id).filter((id) => kept.includes(id)))(keptThree(shown.filter((task) => task.status === 'open' && dayOf(task) < startOfDay(1) && !task.waitingOn && !task.heldAt).map((task) => task.id), tasks)) : []
+  const three = mode === 'today' ? threeTasks.map((task) => task.id) : shown.map((task) => task.id).filter((id) => allThree.includes(id))
   // Only the last pick lands: a late answer for the task before is dropped.
   const asked = useLastAsked()
   // The one asked for while it is read: its pane and name at once, never the task before (note-coming.tsx).
@@ -1351,6 +1359,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     order.splice(order.indexOf(target) + (after ? 1 : 0), 0, id)
     if (view.sort !== 'manual') setView({ ...view, sort: 'manual' })
     // Within today's three: their own order, kept for the day.
+    const wasThree = threeIds
     if (partOf.get(id) === THREE) setThree(order.filter((one) => threeIds.includes(one)))
     // Let go among a task's subtasks it is one of them; among top rows, a task of its own again (as Todoist reads a drop).
     const beside = shown.find((one) => one.id === target)
@@ -1360,7 +1369,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     chime('shift')
     const saving = place(order, also)
     // Said, as a drop in Writing is (“Moved”), with its Undo.
-    sayNow(saving, also ? (stepOf ? 'Now a subtask' : 'Now a task of its own') : 'Moved', () => void haligtree.saveTasks(was))
+    sayNow(saving, also ? (stepOf ? 'Now a subtask' : 'Now a task of its own') : 'Moved', () => {
+      // Today's three keep their own order for the day: Undo puts that back too, or a drop among them stood swapped after it.
+      if (partOf.get(id) === THREE) setThree(wasThree)
+      void haligtree.saveTasks(was)
+    })
   }
   /** A row rested on another's middle: it may become its step, unless it has steps of its own, repeats, or the other is done. */
   const nests = (id: string, target: string): true | { refused: string } | false => {
