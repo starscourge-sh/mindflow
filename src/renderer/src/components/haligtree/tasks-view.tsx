@@ -1286,6 +1286,31 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     void haligtree.saveTask(task.id, { subtasks: subtasks.map((one, index) => (index === at ? { ...one, done: !one.done } : one)) }).then(() =>
       quietly(() => void haligtree.saveTask(task.id, { subtasks })))
   }
+  // A step under its row on Today and in Tasks has the menu a subtask has on its task's page (`Step`): the same lines,
+  // the same words, the same Undo.
+  const stepMenu = (task: Task, at: number): RowItem[] => {
+    const subtasks = task.subtasks ?? []
+    const save = (next: Subtask[]): void => void haligtree.saveTask(task.id, { subtasks: next }).then(() => quietly(() => void haligtree.saveTask(task.id, { subtasks })))
+    const swap = (to: number): void => {
+      const moved = [...subtasks]
+      ;[moved[at], moved[to]] = [moved[to], moved[at]]
+      chime('shift')
+      save(moved)
+    }
+    const due = dueSaid(readTask(subtasks[at].text))
+    return [
+      { label: 'Make it a task', hint: `A task of its own${due ? `, ${due}` : ''}, made from this one`, run: () => {
+        const back = (): void => void haligtree.saveTask(task.id, { subtasks })
+        void haligtree.saveTask(task.id, { subtasks: subtasks.filter((_, other) => other !== at) })
+          .then(() => makeTask({ text: subtasks[at].text, origin: task.id }, 'Now a task', { onUndo: back }))
+          .then((made) => void (!made && back()))
+      } },
+      'separator',
+      { label: 'Move up', run: () => swap(at - 1), can: () => at > 0 },
+      { label: 'Move down', run: () => swap(at + 1), can: () => at < subtasks.length - 1 },
+      { label: 'Delete', danger: true, run: () => (chime('away'), save(subtasks.filter((_, other) => other !== at))) }
+    ]
+  }
 
   // --- dragging ------------------------------------------------------------------
   // Today's rows, and any tab in your own order: "Sort: Your order" over a list that would not drag read as a promise
@@ -1943,20 +1968,35 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         {/* Grouped by note, the subtasks show under their task, tickable where they are. */}
                         {/* Grouped by note, or getting ready for its due-by day, the subtasks show under their task, tickable where they are. */}
                         {/* Or while a step is being written into it, the new one last. */}
+                        {/* They fold open and a new step's line opens in place, gliding: the rows under them move with it, never at once. */}
+                        <AnimatePresence initial={false}>
                         {((view.group === 'note' || gettingReady(task) || stepsOpen.has(task.id)) && subtasks.length > 0 || writing?.step === task.id) && (
-                          <Branches rows="li" className="mf-held-folds w-full pt-0.5">
+                          <motion.div key="steps" className="mf-held-folds w-full overflow-hidden" initial={{ height: still() ? 'auto' : 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: still() ? 'auto' : 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
+                          <Branches rows="li" className="w-full pt-0.5">
                           <ul data-steps-of={task.id} className="w-full space-y-0.5 pl-3">
                             {subtasks.map((one, at) => (
-                              <li key={at} className="flex items-center gap-2 text-control">
+                              // Its menu, as a subtask's on its task's page (`Step`): "Make it a task", move it, delete it.
+                              <RowMenu key={at} items={() => stepMenu(task, at)}>
+                              <li data-step-row={at} className="flex items-center gap-2 text-control">
                                 <button type="button" role="checkbox" aria-checked={one.done} aria-label={one.text} onClick={() => tick(task, at)}
-                                  className="relative after:absolute after:-inset-[5px] after:rounded-full flex size-3.5 shrink-0 items-center justify-center rounded border transition-colors"
+                                  className="relative cursor-pointer after:absolute after:-inset-[5px] after:rounded-full flex size-3.5 shrink-0 items-center justify-center rounded border transition-colors"
                                   style={{ background: one.done ? 'var(--tt-brand-color-400)' : undefined, borderColor: one.done ? 'var(--tt-brand-color-400)' : undefined }}>
                                   {one.done && <Check className="size-2.5 mf-on-accent" />}
                                 </button>
                                 <span className={`truncate ${one.done ? 'text-muted-foreground line-through' : ''}`}>{one.text}</span>
                               </li>
+                              </RowMenu>
                             ))}
-                            {writing?.step === task.id && (
+                            <AnimatePresence initial={false}>
+                            {writing?.step === task.id && subtasks.length > 0 && (
+                              <motion.li key="writing" data-write-line data-step className="flex items-center gap-2 overflow-hidden text-control" initial={{ height: still() ? 'auto' : 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: still() ? 'auto' : 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
+                                <span aria-hidden className="size-3.5 shrink-0 rounded border border-dashed border-muted-foreground/60" />
+                                {writeLine(true)}
+                              </motion.li>
+                            )}
+                            </AnimatePresence>
+                            {/* The first step of all: the block itself glides open around it. */}
+                            {writing?.step === task.id && !subtasks.length && (
                               <li data-write-line data-step className="flex items-center gap-2 text-control">
                                 <span aria-hidden className="size-3.5 shrink-0 rounded border border-dashed border-muted-foreground/60" />
                                 {writeLine(true)}
@@ -1964,7 +2004,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                             )}
                           </ul>
                           </Branches>
+                          </motion.div>
                         )}
+                        </AnimatePresence>
                         {/* In the hand a task is its own row: its steps above, this question and a thought being written fold away (.mf-held-folds). */}
                         <TaskAsk task={task} ask={carryAsk} onPick={() => pick(task.id)} className="mf-held-folds mt-1" />
                         {glossing === task.id && <GlossLine id={task.id} open onDone={() => setGlossing(null)} placeholder="A thought on it, kept with its logs" className="mf-held-folds w-full" />}
