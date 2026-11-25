@@ -354,7 +354,8 @@ function Rows({ rows, pick, close }: { rows: Row[]; pick: (id: Help) => void; cl
                   className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm py-1 pr-2 pl-1.5 text-left text-control text-foreground transition-colors duration-80 data-[highlighted]:bg-accent">
                   <Icon className="size-4 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate">{one.label}</span>
-                  <span className="shrink-0 text-key tabular-nums text-muted-foreground">{n + 1}</span>
+                  {/* Its key as every menu shows one, a keycap, never a bare grey number. */}
+                  <Kbd className="shrink-0 tabular-nums">{n + 1}</Kbd>
                 </button>
               )
             })}

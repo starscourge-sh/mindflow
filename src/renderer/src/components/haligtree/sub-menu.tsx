@@ -71,11 +71,15 @@ export function BarMenu({ label, lit, icon: Shown, bare, column, text, tip, open
     const button = box.current.getBoundingClientRect()
     const { offsetWidth: width, scrollHeight: height } = panel.current
     const left = Math.min(Math.max(12, column ? button.left : button.left + button.width / 2 - width / 2), window.innerWidth - width - 12)
-    // Under the picked words rather than over them when the bar sits above them: a menu never hides what it acts on.
+    // From its button, on the side away from the picked words, so it never hides what it acts on: a bar over the words
+    // opens its menu upward, a bar under them downward. Only where that side has no room for it all does it go under
+    // the words instead (opened downward from the button, it sat on them; opened under the words, it hung detached).
     const words = getSelection()?.rangeCount ? getSelection()!.getRangeAt(0).getBoundingClientRect() : null
-    const from = words && words.bottom > button.bottom && words.bottom < window.innerHeight - 12 ? words.bottom : button.bottom
-    const below = window.innerHeight - 12 - (from + 6)
+    const over = !!words && words.height > 0 && words.top >= button.bottom - 1
     const above = button.top - 6 - 52
+    if (over && height <= above) return setAt({ left, top: button.top - 6 - height })
+    const from = over && words.bottom < window.innerHeight - 12 ? words.bottom : button.bottom
+    const below = window.innerHeight - 12 - (from + 6)
     const down = height <= below || below >= above
     const tall = Math.min(height, down ? below : above)
     setAt({ left, top: down ? from + 6 : button.top - 6 - tall, tall: tall < height ? tall : undefined })
