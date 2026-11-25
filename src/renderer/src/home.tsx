@@ -5,7 +5,7 @@ import { CardAt, CarriedCard, RoomAt } from '@/components/haligtree/carry'
 import { useRemindersInStep } from '@/lib/reminders'
 import { useBackLine } from '@/lib/back-line'
 import { toolTakes } from '@/lib/tool-keys'
-import { whatNote } from '@/lib/what-note'
+import { askCaret, whatNote } from '@/lib/what-note'
 import { keyFor } from '@/lib/keys'
 import { useToday } from '@/lib/use-today'
 import { showInList } from '@/lib/show-in-list'
@@ -1152,6 +1152,7 @@ export function Home(): React.JSX.Element {
     if (view.focus && view.focus === settings?.whatNote) return step(-1)
     void whatNote().then(({ id, made }) => {
       chime(made ? 'promote' : 'page')
+      askCaret(id)
       open('article', id)
       if (made) toast(`Made your “What” note, pinned on Home and in Writing: ${keyFor('⌥⌘W')} brings it back from anywhere in this window`)
     })

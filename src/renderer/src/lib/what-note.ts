@@ -15,3 +15,9 @@ export async function whatNote(): Promise<{ id: string; made: boolean }> {
   await haligtree.setSettings({ whatNote: id })
   return { id, made: true }
 }
+
+/** The note whose caret goes to the end of its words once its page is on show (items-view.tsx): the What note, asked for by key. */
+let caretFor: string | null = null
+export const askCaret = (id: string): void => void (caretFor = id)
+export const caretAsked = (id: string): boolean => caretFor === id
+export const caretTaken = (): void => void (caretFor = null)

@@ -13,7 +13,8 @@ import { KeptWhy } from './kept-why'
 import { FadedLine } from './feed-view'
 import { openRead } from './read-through'
 import { propertySorts } from '@/lib/property-sorts'
-import { ReadsIn } from '@/lib/reads-in'
+import { ReadsIn, useFocusWhenShown } from '@/lib/reads-in'
+import { caretAsked, caretTaken } from '@/lib/what-note'
 import { quoted } from '../../../../main/clip'
 import { UNATTRIBUTED, openSource, voiceOf, type SourceField } from '@/lib/sources'
 import { Avatar } from './avatar'
@@ -1093,6 +1094,8 @@ function NuggetDetail({ item, onOpen, top, back, board: place }: { item: ItemFul
   useOpenNote({ table: 'nuggets', type: item.tier, id: item.id, kind: item.kind, archived: !!item.archivedAt })
   // Its words seen as a board, in their place, as an Inbox note can be (board-view.tsx).
   const [ready, setReady] = useState<Editor | null>(null)
+  // Asked for by key (⌥⌘W, the What note): the caret at the end of its words once the page is truly on show, ready to type.
+  useFocusWhenShown(() => (ready?.commands.focus('end'), caretTaken()), () => (ready?.isFocused ? (caretTaken(), true) : false), !!ready && caretAsked(item.id))
   // A note opens at its top, not at the last note's scroll: the scroller outlives the note in it. Its own kept place, or Back's, is put back after this.
   useLayoutEffect(() => {
     const box = ready?.view.dom.parentElement
