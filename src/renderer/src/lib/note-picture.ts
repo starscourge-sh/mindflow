@@ -103,10 +103,12 @@ async function drawBlocks(page: HTMLElement, blocks: HTMLElement[]): Promise<Uin
     inner.style.marginTop = `${-(drawn.top - box.top)}px`
     inner.style.marginBottom = `${-(box.bottom - drawn.bottom)}px`
     const size = frame.getBoundingClientRect()
-    frame.style.position = 'absolute'
-    frame.style.left = '0'
-    frame.style.visibility = 'visible'
-    return await drawOffscreen(frame.outerHTML, Math.ceil(size.width), Math.ceil(size.height))
+    // Put in place and shown in a copy for the hidden window only: the frame here never comes into the window.
+    const copy = frame.cloneNode(true) as HTMLElement
+    copy.style.position = 'absolute'
+    copy.style.left = '0'
+    copy.style.visibility = 'visible'
+    return await drawOffscreen(copy.outerHTML, Math.ceil(size.width), Math.ceil(size.height))
   } finally {
     frame.remove()
   }
