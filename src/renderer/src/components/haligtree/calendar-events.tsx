@@ -135,9 +135,9 @@ function ScopeAsk({ verb, offerOne, onPick }: { verb: string; offerOne: boolean;
         <h2 className="px-1 pb-1 text-body font-semibold text-foreground">{verb} a repeating event</h2>
         {choices.map(([scope, label, note], at) => (
           <button key={scope} ref={at === 0 ? first : undefined} type="button" data-scope={scope} onClick={() => (chime('tap'), onPick(scope))}
-            className="flex items-center gap-3 rounded-lg px-2 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent">
+            className="flex items-start gap-3 rounded-lg px-2 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent">
             <Kbd>{at + 1}</Kbd>
-            <span className="flex min-w-0 flex-col"><span className="text-body font-medium text-foreground">{label}</span><span className="text-control text-(--mf-muted-strong)">{note}</span></span>
+            <span className="flex min-w-0 flex-col"><span className="text-body font-medium text-foreground">{label}</span><span className="text-meta text-muted-foreground">{note}</span></span>
           </button>
         ))}
         <Button variant="ghost" size="sm" className="mt-1 self-end" onClick={() => (chime('away'), onPick(null))}>Cancel <Kbd>Esc</Kbd></Button>
