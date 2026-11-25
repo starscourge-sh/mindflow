@@ -5,7 +5,7 @@
 // it (macos26: Apple Intelligence off) none is offered, ⌃⌘W says what it needs, and What Haligtree can do says so too.
 // Its keys: ⌃⌘W opens the bar's Writing help with its first row lit, ↓ moves the light, ↵ or a digit picks, and what a
 // key opened is simply there. Opened by a click, the card comes and goes as every popover does (main.css mf-pop): its
-// entrance and its way out are stopped and stepped by hand, and the card is whole (opacity 1) at every step.
+// entrance and its way out are stopped and stepped by hand: it fades and grows in, and fades and shrinks out (mf-pop-in/out).
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/writing-help.mjs
 //   LEVELS=ai runs one Mac only; SHOT=<folder> keeps light and dark pictures of the bar, the previews and the results,
 //   and of each step of the card's way in and out.
@@ -139,8 +139,9 @@ for (const level of (process.env.LEVELS ?? 'macos26,ai').split(',')) {
         await holdEntrance(h, '[data-writing-help]')
         await h.click('[data-help="plainer"]')
         const seen = await stepEntrance(h, '[data-writing-help]', STEPS, shot ? (t) => `${shot}/card-in-${look}-${String(t).padStart(3, '0')}.png` : null)
-        check(`ai: ${look}: opened by a click, the card is whole at every step of its entrance, never faded`, seen.every((one) => one && one.opacity === 1 && !one.fades), seen.map((one) => one && `${one.opacity} ${one.clip}`).join(' | '))
-        check(`ai: ${look}: and it grows out of the words' side by its clip`, seen[0]?.n > 0 && seen[0].clip !== seen.at(-1).clip, `${seen[0]?.clip} to ${seen.at(-1)?.clip}`)
+        // Since 25 Nov every popover comes in with one short fade and grow (main.css mf-pop-in), never a clip wipe.
+        check(`ai: ${look}: opened by a click, the card fades in, whole by its end`, seen[0]?.n > 0 && seen[0].opacity < 0.5 && seen.at(-1)?.opacity === 1 && seen.every((one, n) => !n || one.opacity >= seen[n - 1].opacity), seen.map((one) => one && `${one.opacity} ${one.size}`).join(' | '))
+        check(`ai: ${look}: and it grows to its size as it comes`, seen[0]?.size < 1 && seen.at(-1)?.size === 1, `${seen[0]?.size} to ${seen.at(-1)?.size}`)
         await ready()
         // Its way out, stopped as it starts (each frame until it does), as the entrance is.
         await h.evaluate(() => { window.__out = null; const t0 = performance.now(); const tick = () => { const el = document.querySelector('[data-writing-help][data-state="closed"]'); const list = el?.getAnimations() ?? []; if (list.length) (list.forEach((one) => one.pause()), (window.__out = list.length)); else if (performance.now() - t0 < 4000) requestAnimationFrame(tick); else window.__out = -1 }; requestAnimationFrame(tick) })
@@ -149,7 +150,7 @@ for (const level of (process.env.LEVELS ?? 'macos26,ai').split(',')) {
         const out = await h.evaluate((steps) => {
           const el = document.querySelector('[data-writing-help][data-state="closed"]')
           const list = el?.getAnimations() ?? []
-          return steps.map((t) => (list.forEach((one) => (one.currentTime = t)), el ? { n: list.length, opacity: Number(getComputedStyle(el).opacity), clip: getComputedStyle(el).clipPath.slice(0, 44) } : null))
+          return steps.map((t) => (list.forEach((one) => (one.currentTime = t)), el ? { n: list.length, opacity: Number(getComputedStyle(el).opacity), size: getComputedStyle(el).scale === 'none' ? 1 : Number(getComputedStyle(el).scale) } : null))
         }, [0, 33, 66, 99])
         for (const t of shot ? [0, 50] : []) {
           await h.evaluate((t) => document.querySelector('[data-writing-help][data-state="closed"]')?.getAnimations().forEach((one) => (one.currentTime = t)), t)
@@ -157,7 +158,7 @@ for (const level of (process.env.LEVELS ?? 'macos26,ai').split(',')) {
         }
         await h.evaluate(() => document.querySelector('[data-writing-help]')?.getAnimations().forEach((one) => one.finish()))
         await wait(300)
-        check(`ai: ${look}: left by a click, it goes the way it came, whole as it goes, then is gone`, out.every((one) => one && one.n > 0 && one.opacity === 1) && out[0].clip !== out.at(-1).clip && !(await card()) && (await text()) === before, out.map((one) => one && `${one.opacity} ${one.clip}`).join(' | '))
+        check(`ai: ${look}: left by a click, it goes the way it came (fades and shrinks), then is gone, the words as they were`, out.every((one) => one && one.n > 0) && out[0].opacity === 1 && out.at(-1).opacity < 0.1 && out.at(-1).size < 1 && !(await card()) && (await text()) === before, out.map((one) => one && `${one.opacity} ${one.size}`).join(' | '))
       }
       await c.look('light')
       // Its sibling, the reword card (the bar's “Capture”), comes and goes the same way, and is gone once it has gone.

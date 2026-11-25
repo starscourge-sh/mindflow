@@ -10,7 +10,7 @@ export const stepEntrance = async (on, sel, steps, pathFor = null) => {
   await on.waitForFunction(() => window.__heldN !== null, null, { timeout: 6000 }).catch(() => {})
   const seen = []
   for (const t of steps) {
-    const at = await on.evaluate(([sel, t]) => { const el = document.querySelector(sel); if (!el) return null; const list = el.getAnimations(); list.forEach((one) => { one.currentTime = t }); const style = getComputedStyle(el); return { n: list.length, opacity: Number(style.opacity), clip: style.clipPath.slice(0, 44), scale: Number(new DOMMatrixReadOnly(style.transform).a.toFixed(3)), fades: list.some((one) => one.effect?.getKeyframes?.().some((key) => 'opacity' in key)) } }, [sel, t])
+    const at = await on.evaluate(([sel, t]) => { const el = document.querySelector(sel); if (!el) return null; const list = el.getAnimations(); list.forEach((one) => { one.currentTime = t }); const style = getComputedStyle(el); return { n: list.length, opacity: Number(style.opacity), clip: style.clipPath.slice(0, 44), scale: Number(new DOMMatrixReadOnly(style.transform).a.toFixed(3)), size: style.scale === 'none' ? 1 : Number(Number(style.scale).toFixed(3)), fades: list.some((one) => one.effect?.getKeyframes?.().some((key) => 'opacity' in key)) } }, [sel, t])
     seen.push(at)
     if (pathFor) await on.screenshot({ path: pathFor(t) })
   }
