@@ -31,7 +31,6 @@ import { SandboxStamp } from '@/components/haligtree/sandbox'
 import { Frost } from './frost'
 import { Signed } from './signature'
 import { cut } from '../../../../main/clip'
-import { X } from '@/components/ui/icons'
 import { EASING, still } from '@/lib/motion'
 import { menuShowing } from '@/lib/menu-showing'
 import { ofTheWriting } from '@/lib/writing-floats'
@@ -337,15 +336,15 @@ export function useStickyMotion(card: RefObject<HTMLElement | null>, tilt: numbe
 
 /**
  * A sticky's top line: its title, and at the right its count at rest. Pointed
- * at (or asking "Take down?"), its controls slide in over the count rather
+ * at, its controls slide in over the count rather
  * than beside it, so the title keeps its room and is the last thing cut
  * short. `slot` sizes the count's place where it gives way first (All done to ✓).
  */
-export function StickyHead({ title, count, controls, open, slot = '', titleClass = '' }: { title: ReactNode; count?: ReactNode; controls: ReactNode; open: boolean; slot?: string; titleClass?: string }): React.JSX.Element {
+export function StickyHead({ title, count, controls, open = false, slot = '', titleClass = '', pad = 'px-3 pt-2' }: { title: ReactNode; count?: ReactNode; controls: ReactNode; open?: boolean; slot?: string; titleClass?: string; /** Its room inside the card: a goal's card keeps its own padding. */ pad?: string }): React.JSX.Element {
   return (
     // A control reached by Tab shows them too: focus inside this line, never a
     // :has() rule, which made every page in every window restyle whole on each change.
-    <div className="group/head flex items-center gap-1 px-3 pt-2">
+    <div className={`group/head flex items-center gap-1 ${pad}`}>
       <p className={`min-w-0 grow truncate font-medium ${titleClass}`}>{title}</p>
       {/* The practice copy's stamp steps aside while the controls are out, so the title is never cut to "To…". */}
       <span className={`flex shrink-0 group-hover:hidden group-focus-within/head:hidden ${open ? 'hidden' : ''}`}><SandboxStamp inline /></span>
@@ -356,6 +355,25 @@ export function StickyHead({ title, count, controls, open, slot = '', titleClass
         </span>
       </span>
     </div>
+  )
+}
+
+/**
+ * Every card's controls on its head, one set for a note, Today and a goal: ↗ opens it where it lives, and − takes it
+ * off the desktop at once, said where it is seen with “Put it back” (main's takeDownSticky), as ⌘W and its menu's
+ * “Take it down” do. Folding into its pill is ⌃⌥⌘H's and the menu bar's, never this button's (25 Nov: "like stickies,
+ * they will be closing it. in what world does that icon mean fold?").
+ */
+export function CardControls({ openLabel, onOpen, onDown }: { openLabel: string; onOpen: (event: React.MouseEvent) => void; onDown: () => void }): React.JSX.Element {
+  return (
+    <>
+      <button type="button" aria-label={openLabel} onClick={(event) => (chime('open'), onOpen(event))} className={STICKY_BUTTON}>
+        <AliveIcon icon={ExternalLinkIcon} size={14} />
+      </button>
+      <button type="button" aria-label="Take it off the desktop" data-sticky-close onClick={() => (chime('unstick'), onDown())} className={STICKY_BUTTON}>
+        <Minus className="size-3.5" strokeWidth={2.25} />
+      </button>
+    </>
   )
 }
 
@@ -420,33 +438,25 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
     // For the styles that keep the editor's picture controls out of a card this small.
     document.body.dataset.sticky = GLASS ? 'glass' : 'paper'
   }, [])
-  // Taking it down: the first press asks, the second peels it off, and the
-  // window in sight offers "Put it back". Moving away, or Esc, lets the question go.
-  const [asking, setAsking] = useState(false)
+  // Taken down (its −, ⌘W, its menu's line): peeled off at once, and the window in sight offers "Put it back".
   const titleNow = useRef('')
-  const takeDown = (): void => {
-    if (!asking) return (chime('tap'), setAsking(true))
-    chime('unstick')
-    window.api.takeDownSticky(titleNow.current)
-  }
-  // ⌘W does just what its X does (the window has no close of its own, so macOS would not).
-  const keyDown = useRef(takeDown)
-  keyDown.current = takeDown
-  // Its right-click menu's own lines: open it as its ↗ does, and take it down at once (choosing the line was the asking).
+  const takeDown = (): void => window.api.takeDownSticky(titleNow.current)
+  // Its right-click menu's own lines: open it as its ↗ does, and take it down as its − does.
   useStickyDo({
     open: () => (chime('open'), window.api.openSticky(note?.tier ?? type, id, titleNow.current, false)),
-    down: () => (chime('unstick'), window.api.takeDownSticky(titleNow.current))
+    down: () => (chime('unstick'), takeDown())
   })
+  // ⌘W does just what its − does (the window has no close of its own, so macOS would not).
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && asking) return (event.preventDefault(), setAsking(false))
       if (!event.metaKey || event.key.toLowerCase() !== 'w') return
       event.preventDefault()
-      keyDown.current()
+      chime('unstick')
+      window.api.takeDownSticky(titleNow.current)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [asking])
+  }, [])
   // Its note put in the Bin (or deleted for good) since it was stuck: the card
   // greys over 300ms and says so, with the way back while it can be had; four
   // seconds on, it peels off the desktop. Brought back in time, it stays.
@@ -651,7 +661,6 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
           '--tilt': GLASS ? '0deg' : `${tilt}deg`,
           ...PAPER
         } as unknown as CSSProperties}
-        onMouseLeave={() => setAsking(false)}
         className={CARD}
       >
         {/* Frosted: the desktop picture behind it, blurred, under the same paper. */}
@@ -660,7 +669,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
         {/* The strip of tape that holds it up. While the card grows out of its pill it stays hidden until the clip has cleared it. */}
         <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-20"><Tape inside={GLASS} /></div>
         <Grabber label="Move this sticky" inside={GLASS} />
-        <StickyHead title={named.tags.length ? <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{named.text}</span><Tags tags={named.tags} go={false} /></span> : title} titleClass="private-text" open={asking}
+        <StickyHead title={named.tags.length ? <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{named.text}</span><Tags tags={named.tags} go={false} /></span> : title} titleClass="private-text"
           // "All done" gives way first when the title needs the room, down to a ✓.
           slot={todos.length > 0 && !left ? 'basis-15' : ''}
           count={todos.length > 0 && (left ? (
@@ -674,21 +683,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
               <span className="@min-[3.25rem]:hidden">✓</span>
             </span>
           ))}
-          controls={<>
-            <button type="button" aria-label="Open it"
-              onClick={(event) => (chime('open'), window.api.openSticky(note?.tier ?? type, id, title, event.altKey))} className={STICKY_BUTTON}>
-              <AliveIcon icon={ExternalLinkIcon} size={14} />
-            </button>
-            <button type="button" aria-label="Fold it into its pill"
-              onClick={() => (chime('tuck'), window.api.pinSticky(false))} className={STICKY_BUTTON}>
-              <Minus className="size-3.5" strokeWidth={2.25} />
-            </button>
-            <button type="button" aria-label="Take it off the desktop" data-sticky-close onClick={takeDown}
-              className={`${STICKY_BUTTON} gap-1 ${asking ? 'w-auto px-1.5 text-xs text-foreground' : ''}`}>
-              {asking && <Rolling by="word" text="Take down?" />}
-              <X className="size-3.5" />
-            </button>
-          </>} />
+          controls={<CardControls openLabel="Open it" onOpen={(event) => window.api.openSticky(note?.tier ?? type, id, title, event.altKey)} onDown={takeDown} />} />
         {/* A long note scrolls, and fades out at the bottom as the box does, instead of stopping hard at the edge. */}
         <div ref={area} data-hide-first={(editing && hideFirst) || undefined}
           // Scrolled down, the top fades as the bottom does (see sticky-note.scss), so nothing is cut flat.

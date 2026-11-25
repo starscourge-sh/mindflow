@@ -1,13 +1,10 @@
-import { DRAG, STILL } from './sticky-note'
+import { CardControls, DRAG, STILL, StickyHead } from './sticky-note'
 import { usePillWords } from './desk-pill'
 import { Tape } from './tape'
 import { Grabber } from './grabber'
 import { useEffect, useRef, useState } from 'react'
-import { Flag, Minus } from 'lucide-react'
+import { Flag } from 'lucide-react'
 import { motion } from 'motion/react'
-import { AliveIcon } from '@/components/ui/alive-icon'
-import ExternalLinkIcon from '@/components/ui/external-link-icon'
-import XIcon from '@/components/ui/x-icon'
 import { sayNow } from './ui'
 
 import { EASE, shift, still } from '@/lib/motion'
@@ -42,7 +39,6 @@ const PAPER = GLASS
 // The stickies' own lift, in the theme's shadow ink: the panel shadow's spread would be cut off by the window's 20px of room.
 const SHADOW = GLASS ? '0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 16%, transparent)' : '0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 14%, transparent), 0 4px 10px -2px color-mix(in oklab, var(--mf-shadow-ink) 16%, transparent)'
 const CARD = `relative isolate flex h-full flex-col gap-2.5 ${GLASS ? 'rounded-[10px]' : 'rounded-xl border border-(--mf-float-ring)'} px-4 pt-3 ${FOOT} text-control text-foreground`
-const HOVER_BUTTON = 'flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-[color,background-color,scale] duration-150 ease-out active:scale-[0.97]'
 
 type Goal = ItemFull
 
@@ -172,24 +168,14 @@ function Card({ id, today, preview }: { id: string; today: string; /** A goal no
       {/* The once-only light of a full road: the goal's warmth all round the card, coming and going. */}
       <span ref={glow} aria-hidden className="pointer-events-none absolute -inset-px rounded-[inherit] opacity-0"
         style={{ boxShadow: `0 0 0 2px color-mix(in oklab, ${warm} 70%, transparent), 0 0 24px 2px color-mix(in oklab, ${warm} 45%, transparent), inset 0 0 18px color-mix(in oklab, ${warm} 22%, transparent)` }} />
-      <div data-card-head className="flex items-start gap-1.5">
-        <Flag data-goal-flag className="mt-[0.2em] size-3.5 shrink-0" style={{ color: goalInk(goal) }} />
-        {/* The whole goal, over two lines if it needs them: a goal cut short is not the goal. */}
-        <p data-card-title className="private-text line-clamp-2 min-w-0 flex-1 leading-snug font-medium text-balance">{goal.title}</p>
-        {/* Steps aside while the controls are out, so they never sit over it. */}
-        <span className="flex shrink-0 transition-opacity duration-200 group-hover:opacity-0 group-focus-within:opacity-0"><SandboxStamp inline /></span>
-        {/* Over the end of the title, only while pointed at: the title has the whole row the rest of the time. */}
-        {!preview && (
-          <span className="absolute top-2 right-2 z-10 flex items-center rounded-lg bg-popover opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-within:opacity-100" style={STILL}>
-            <button type="button" aria-label="Open it" onClick={() => (chime('open'), window.api.openInHome('goal', id))} className={HOVER_BUTTON}>
-              <AliveIcon icon={ExternalLinkIcon} size={14} />
-            </button>
-            {/* A − as on a task's sticky, not a ×: it only folds into its pill at the screen's edge, the goal kept as it is. */}
-              <button type="button" aria-label="Fold it into its pill" onClick={() => (chime('tuck'), window.api.pinSticky(false))} className={HOVER_BUTTON}>
-                <Minus className="size-3.5" strokeWidth={2.25} />
-              </button>
-          </span>
-        )}
+      {/* The head every card has (sticky-note.tsx): its name, and pointed at, ↗ to open it and − to take it off the desktop. */}
+      <div data-card-head>
+        <StickyHead pad="" titleClass="private-text"
+          title={<span className="flex min-w-0 items-center gap-1.5">
+            <Flag data-goal-flag className="size-3.5 shrink-0" style={{ color: goalInk(goal) }} />
+            <span data-card-title title={goal.title} className="truncate">{goal.title}</span>
+          </span>}
+          controls={preview ? null : <CardControls openLabel="Open it" onOpen={() => window.api.openInHome('goal', id)} onDown={() => window.api.takeDownSticky(goal.title || 'A goal')} />} />
       </div>
       {said ? (
         <div data-beacon-said className="flex flex-col gap-1">
@@ -282,35 +268,27 @@ export function GoalsSticky(): React.JSX.Element {
   const soonest = nearest ? daysLeft(nearest.goalAt!, today) : null
   usePillWords({ words: 'Goals', number: soonest === null ? undefined : leftSaid(soonest).replace(/ left$/, ''), ring: nearest ? { gone: wayThrough(nearest.goalFrom ?? dayKey(nearest.createdAt), nearest.goalAt!), ink: goalInk(nearest) } : undefined, ...(soonest !== null && soonest <= 7 ? { warm: warmth(Math.max(soonest, 0)) } : {}) })
   const [focus, setFocus] = useState<string | null>(null)
-  const [asking, setAsking] = useState(false)
   // The goal focused has ended or gone: all of them again.
   const focused = goals.find((one) => one.id === focus) ?? null
   // The goal said in the line under the lanes: the one rested on, or the nearest.
   const told = focused ?? nearest
   const focusNow = useRef(focus)
   focusNow.current = focus
-  const takeDown = useRef<() => void>(() => undefined)
-  takeDown.current = (): void => {
-    if (!asking) return (chime('tap'), setAsking(true))
-    chime('unstick')
-    window.api.takeDownSticky('All goals')
-  }
-  // Its right-click menu's own lines: open Goals as its button does, and take it down at once.
+  // Taken down (its −, ⌘W, its menu's line): peeled off at once, and the window in sight offers "Put it back".
+  const takeDown = (): void => window.api.takeDownSticky('All goals')
+  // Its right-click menu's own lines: open Goals as its ↗ does, and take it down as its − does.
   useStickyDo({
     open: () => (chime('open'), window.api.openInHome(focusNow.current ? 'goal' : 'view', focusNow.current ?? 'goals')),
-    down: () => (chime('unstick'), window.api.takeDownSticky('All goals'))
+    down: () => (chime('unstick'), takeDown())
   })
   useEffect(() => {
     const key = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        setAsking(false)
-        if (focusNow.current) (chime('off'), setFocus(null))
-        return
-      }
-      // ⌘W does just what its X does: the window has no close of its own.
+      if (event.key === 'Escape') return void (focusNow.current && (chime('off'), setFocus(null)))
+      // ⌘W does just what its − does: the window has no close of its own.
       if (!event.metaKey || event.key.toLowerCase() !== 'w') return
       event.preventDefault()
-      takeDown.current()
+      chime('unstick')
+      window.api.takeDownSticky('All goals')
     }
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
@@ -339,24 +317,16 @@ export function GoalsSticky(): React.JSX.Element {
     <Desk shown={shown}>
       <div data-goals-sticky style={{ ...DRAG, backgroundImage: PAPER, backgroundColor: GLASS ? undefined : 'Canvas', boxShadow: SHADOW }} className={CARD}>
         {!GLASS && <Frost />}
-        <div data-card-head className="flex items-center gap-1.5">
-          <Flag className="size-3.5 shrink-0 text-muted-foreground" />
-          <p data-card-title className="min-w-0 flex-1 truncate font-medium">Goals</p>
-          <span className="flex shrink-0 transition-opacity duration-200 group-hover:opacity-0 group-focus-within:opacity-0"><SandboxStamp inline /></span>
-          <span className="text-meta leading-none font-medium text-foreground tabular-nums transition-opacity duration-200 group-hover:opacity-0">
-            {goals.length === 1 ? '1 goal' : `${num(goals.length)} goals`}
-          </span>
-          <span className="absolute top-2 right-2 z-10 flex items-center rounded-lg bg-popover opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-within:opacity-100" style={STILL}>
-            <button type="button" title="Open Goals" aria-label="Open Goals" onClick={() => (chime('open'), window.api.openInHome(focused ? 'goal' : 'view', focused ? focused.id : 'goals'))} className={HOVER_BUTTON}>
-              <AliveIcon icon={ExternalLinkIcon} size={14} />
-            </button>
-            <button type="button" data-goals-takedown title={asking ? 'Press again to take it down' : 'Take it down'} aria-label="Take it down" onClick={() => takeDown.current()}
-              className={`${HOVER_BUTTON} ${asking ? 'bg-accent text-foreground' : ''}`}>
-              <AliveIcon icon={XIcon} size={14} />
-            </button>
-          </span>
+        {/* The head every card has (sticky-note.tsx): its name and count, and pointed at, ↗ and −. */}
+        <div data-card-head>
+          <StickyHead pad=""
+            title={<span className="flex min-w-0 items-center gap-1.5">
+              <Flag className="size-3.5 shrink-0 text-muted-foreground" />
+              <span data-card-title className="truncate">Goals</span>
+            </span>}
+            count={<span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{goals.length === 1 ? '1 goal' : `${num(goals.length)} goals`}</span>}
+            controls={<CardControls openLabel="Open Goals" onOpen={() => window.api.openInHome(focused ? 'goal' : 'view', focused ? focused.id : 'goals')} onDown={takeDown} />} />
         </div>
-        {asking && <p className="text-control font-medium">Take this sticky down? Press its X again. Esc keeps it.</p>}
         {!goals.length ? (
           <p className="text-control text-foreground">No open goals. Set one in Goals and it shows here.</p>
         ) : (

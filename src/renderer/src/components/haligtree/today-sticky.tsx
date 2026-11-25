@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { TaskSite } from './task-site'
 import { AnimatePresence, motion } from 'motion/react'
-import { AliveIcon } from '@/components/ui/alive-icon'
-import ExternalLinkIcon from '@/components/ui/external-link-icon'
-import { Minus } from 'lucide-react'
 
 import '@/assets/styles/_variables.scss'
 import './sticky-note.scss'
@@ -20,14 +17,14 @@ import { SandboxStamp } from '@/components/haligtree/sandbox'
 import { Frost } from './frost'
 import { Tape } from './tape'
 import { Grabber } from './grabber'
-import { CARD, DRAG, GLASS, GRACE, Grip, PAPER, STICKY_BUTTON, STILL, StickyHead, tiltOf, useStickyMotion } from './sticky-note'
+import { CARD, CardControls, DRAG, GLASS, GRACE, Grip, PAPER, STILL, StickyHead, tiltOf, useStickyMotion } from './sticky-note'
 import { doneOnToday, onToday, taskName, todaySaid } from '@/lib/tasks'
 import { PriorityMark, byPriority, markRoom } from './task-input'
 import { stickyMenu } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { SessionDot, SpentTip, useTaskTime } from './task-time'
 import { loud } from '@/lib/loud'
-import { Check, X } from '@/components/ui/icons'
+import { Check } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
 import { liftCard } from '@/lib/card-pointer'
 import { usePillWords } from './desk-pill'
@@ -59,22 +56,15 @@ export function TodaySticky(): React.JSX.Element {
     return () => clearInterval(timer)
   }, [])
   const [ticked, setTicked] = useState<Record<string, Ticked>>({})
-  const [asking, setAsking] = useState(false)
   const card = useRef<HTMLDivElement>(null)
   const tilt = GLASS ? 0 : tiltOf('today', Number(new URLSearchParams(location.search).get('nth')) || 0)
   useStickyMotion(card, tilt)
-  // Taking it down: the first press asks, the second peels it off and the window in sight offers "Put it back".
-  const takeDown = (): void => {
-    if (!asking) return (chime('tap'), setAsking(true))
-    chime('unstick')
-    window.api.takeDownSticky('Today')
-  }
-  const keyDown = useRef(takeDown)
-  keyDown.current = takeDown
-  // Its right-click menu's own lines: open Today as its ↗ does, and take it down at once (choosing the line was the asking).
+  // Taken down (its −, ⌘W, its menu's line): peeled off at once, and the window in sight offers "Put it back".
+  const takeDown = (): void => window.api.takeDownSticky('Today')
+  // Its right-click menu's own lines: open Today as its ↗ does, and take it down as its − does.
   useStickyDo({
     open: () => (chime('open'), window.api.openSticky('view', 'today', 'Today', false)),
-    down: () => (chime('unstick'), window.api.takeDownSticky('Today'))
+    down: () => (chime('unstick'), takeDown())
   })
   // A see-through window: only the card is drawn.
   useEffect(() => {
@@ -82,11 +72,11 @@ export function TodaySticky(): React.JSX.Element {
     document.body.style.background = 'transparent'
     document.body.dataset.sticky = GLASS ? 'glass' : 'paper'
     const key = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') return setAsking(false)
-      // ⌘W does just what its X does: the window has no close of its own.
+      // ⌘W does just what its − does: the window has no close of its own.
       if (!event.metaKey || event.key.toLowerCase() !== 'w') return
       event.preventDefault()
-      keyDown.current()
+      chime('unstick')
+      window.api.takeDownSticky('Today')
     }
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
@@ -148,33 +138,19 @@ export function TodaySticky(): React.JSX.Element {
 
   return (
     <div data-clear className={GLASS ? 'h-screen' : 'h-screen p-[20px]'}>
-      <div ref={card} onPointerEnter={(event) => GLASS && liftCard(event)} onPointerMove={GLASS ? liftCard : undefined} onMouseLeave={() => setAsking(false)} className={CARD}
+      <div ref={card} onPointerEnter={(event) => GLASS && liftCard(event)} onPointerMove={GLASS ? liftCard : undefined} className={CARD}
         style={{ ...DRAG, '--tilt': `${tilt}deg`, ...PAPER } as unknown as CSSProperties}>
         {!GLASS && <Frost tint="--mf-paper-tint" lift />}
         <SandboxStamp />
         <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-20"><Tape inside={GLASS} /></div>
         <Grabber label="Move this sticky" inside={GLASS} />
-        <StickyHead title="Today" open={asking}
+        <StickyHead title="Today"
           count={todos.length > 0 && (
             <span role="img" className="text-xs whitespace-nowrap tabular-nums" style={{ color: allDone ? 'var(--tt-color-text-green)' : 'var(--muted-foreground)' }} aria-label={todaySaid(todos.length - finished, finished)}>
               <Rolling text={todaySaid(todos.length - finished, finished)} by="word" />
             </span>
           )}
-          controls={<>
-            <button type="button" aria-label="Open Today"
-              onClick={(event) => (chime('open'), window.api.openSticky('view', 'today', 'Today', event.altKey))} className={STICKY_BUTTON}>
-              <AliveIcon icon={ExternalLinkIcon} size={14} />
-            </button>
-            <button type="button" aria-label="Fold it into its pill"
-              onClick={() => (chime('tuck'), window.api.pinSticky(false))} className={STICKY_BUTTON}>
-              <Minus className="size-3.5" strokeWidth={2.25} />
-            </button>
-            <button type="button" aria-label="Take it off the desktop" onClick={takeDown}
-              className={`${STICKY_BUTTON} gap-1 ${asking ? 'w-auto px-1.5 text-xs text-foreground' : ''}`}>
-              {asking && <Rolling by="word" text="Take down?" />}
-              <X className="size-3.5" />
-            </button>
-          </>} />
+          controls={<CardControls openLabel="Open Today" onOpen={(event) => window.api.openSticky('view', 'today', 'Today', event.altKey)} onDown={takeDown} />} />
         <div style={STILL} onScroll={(event) => event.currentTarget.toggleAttribute('data-scrolled', event.currentTarget.scrollTop > 0)}
           className="sticky-text min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-6 [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.75rem),transparent)]">
           {loaded && !todos.length && <p className="my-1 text-muted-foreground">Nothing due today. A task you give today's date shows up here.</p>}

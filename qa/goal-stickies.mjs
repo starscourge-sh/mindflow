@@ -198,13 +198,12 @@ try {
   }
   await v('settings:set', { stickiesGlass: false }); await wait(3000)
 
-  // --- taken down with its X twice, then put back
+  // --- taken down with its −, as every card's is (25 Nov), then put back
   const paper = await winOf('type=goals&id=all')
-  await paper.waitForSelector('[data-goals-takedown]', { timeout: 8000 })
+  await paper.waitForSelector('[data-sticky-close]', { state: 'attached', timeout: 8000 })
   await paper.locator('[data-goals-sticky]').hover({ timeout: 8000 })
-  await paper.locator('[data-goals-takedown]').click({ timeout: 8000 }); await wait(300)
-  await paper.locator('[data-goals-takedown]').click({ timeout: 8000 }); await wait(1500)
-  check('its X, pressed twice, takes the goals sticky down', !electron.windows().some((one) => one.url().includes('type=goals&')))
+  await paper.locator('[data-sticky-close]').click({ timeout: 8000 }); await wait(1500)
+  check('its −, pressed once, takes the goals sticky down', !electron.windows().some((one) => one.url().includes('type=goals&')))
   await h.evaluate(() => window.api.putStickyBack()); await wait(1500)
   check('and it can be put back', !!(await winOf('type=goals&id=all')))
 } catch (error) {
