@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { usePinchLevels } from './cal-pinch'
+import { useGridPinch } from './grid-pinch'
 import { detent } from '@/lib/haptics'
 import { createPortal } from 'react-dom'
 import { useNav, useStepped } from '@/lib/nav'
@@ -221,30 +221,11 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   const [pinched, setPinched] = useState<number | null>(null)
   const fit = Math.max(3, Math.floor((width + PICTURE_GAP) / (PICTURE + PICTURE_GAP)))
   const across = table ? 1 : pictures ? (pinched ?? fit) : kind === 'audio' ? 1 : kind === 'video' ? Math.max(1, Math.floor((width + VIDEO_GAP) / (VIDEO_TILE + VIDEO_GAP))) : Math.max(1, Math.floor((width + GAP) / (TILE + GAP)))
-  // The picture under the fingers stays where it was as the grid changes step: its place on screen before, put back after.
-  const anchor = useRef<{ src: string; top: number } | null>(null)
-  usePinchLevels(box, (_el, way) => {
-    if (!pictures || !box.current) return null
-    // The mosaics are the pictures' own shelf's: a mixed page of files keeps to the grid's steps.
-    const steps = kind === 'picture' ? PINCH_STEPS : PINCH_STEPS.filter((n) => n < DENSE.months)
-    const to = way === 'closer' ? steps.find((n) => n < across) : [...steps].reverse().find((n) => n > across)
-    return to ? { body: box.current, to } : null
-  }, () => undefined, (_way, to, at, release) => {
-    const under = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>('[data-src]')
-    anchor.current = under ? { src: under.dataset.src!, top: under.getBoundingClientRect().top } : null
-    release()
-    detent()
-    setPinched(to === fit ? null : to)
-  })
-  useLayoutEffect(() => {
-    const was = anchor.current
-    anchor.current = null
-    const now = was && box.current?.querySelector<HTMLElement>(`[data-src="${CSS.escape(was.src)}"]`)
-    if (!was || !now) return
-    let scroller: HTMLElement | null = now.parentElement
-    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
-    if (scroller) scroller.scrollTop += now.getBoundingClientRect().top - was.top
-  }, [across])
+  // Pinched, the grid follows the fingers and settles on the nearest of Photos' counts (grid-pinch.ts). The mosaics
+  // are the pictures' own shelf's: a mixed page of files keeps to the grid's steps.
+  const pinchBody = useRef<HTMLDivElement>(null)
+  const steps = pictures ? [...new Set([...(kind === 'picture' ? PINCH_STEPS : PINCH_STEPS.filter((n) => n < DENSE.months)), fit])] : null
+  useGridPinch(box, pinchBody, steps, across, (to) => setPinched(to === fit ? null : to))
   // ⌘0: as many across as fit again, before it reaches the app's own size (⌘0 there).
   useEffect(() => {
     if (pinched === null) return
@@ -499,9 +480,9 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
               <RecentGrid files={recent} across={recentAcross} when={recentWhen} more={recentAll.length > recent.length} onShowAll={showAllRecent} onOpen={openFrom} menuFor={menuFor} />
             </div>
           ) : mixed ? (
-            <UnlinkedDays files={shown} across={across} books={booksAcross} cursor={cursor} chosen={chosen} keyOf={keyOf} menuFor={menuFor} onClick={clickTile} onUse={(use, src) => openUse(use, src, onOpen)} />
+            <div ref={pinchBody} data-pinch-body><UnlinkedDays files={shown} across={across} books={booksAcross} cursor={cursor} chosen={chosen} keyOf={keyOf} menuFor={menuFor} onClick={clickTile} onUse={(use, src) => openUse(use, src, onOpen)} /></div>
           ) : kind === 'picture' ? (
-            <PictureMonths files={shown} across={across} cursor={cursor} chosen={chosen} keyOf={keyOf} menuFor={menuFor} onClick={clickTile} />
+            <div ref={pinchBody} data-pinch-body><PictureMonths files={shown} across={across} cursor={cursor} chosen={chosen} keyOf={keyOf} menuFor={menuFor} onClick={clickTile} /></div>
           ) : kind === 'audio' ? (
             <AudioDays files={shown} cursor={cursor} chosen={chosen} keyOf={keyOf} menuFor={menuFor} onClick={clickTile} onUse={(use, src) => openUse(use, src, onOpen)} />
           ) : kind === 'video' ? (

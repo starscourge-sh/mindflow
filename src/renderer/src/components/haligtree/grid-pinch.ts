@@ -1,0 +1,159 @@
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { still } from '@/lib/motion'
+import { detent } from '@/lib/haptics'
+import { rubber, spring } from '@/lib/snap'
+import { frameLoop } from './year-zoom'
+
+/**
+ * A grid of pictures pinched as Photos does it: the grid follows the fingers the whole way, growing or shrinking
+ * about the point under them, with no steps while they move. When they lift, the grid settles on the column count
+ * nearest the size it was left at, and springs there from exactly what was on screen: the picture that was under
+ * the fingers stays under them. Only transform is changed while the fingers move, with no `will-change`, so the
+ * pictures are drawn again at each size and stay sharp. With Reduce motion or Motion off the grid simply takes the
+ * nearest count when the fingers lift.
+ */
+
+/** No pinch event for this long: the fingers lifted, or stopped. A pinch sends one a frame while they move. */
+const REST = 90
+/** The spring that lands the grid on its new count: firm, no bounce. */
+const STIFF = 900
+/** How far past the first and last counts the grid still follows, before it pulls back harder (in log units). */
+const GIVE = 0.35
+
+type Held = { lz: number; at: { x: number; y: number }; origin: { x: number; y: number } }
+type Landing = { src: string; rect: DOMRect }
+
+/**
+ * `body` is the grid itself (what grows); `box` is where a pinch is heard. `steps` are the counts across it may
+ * land on, any order; `across` the count drawn now; `land(n)` draws `n` across. Null `steps`: no pinch here.
+ */
+export function useGridPinch(box: RefObject<HTMLElement | null>, body: RefObject<HTMLElement | null>, steps: number[] | null, across: number, land: (n: number) => void): void {
+  const ask = useRef({ steps, across, land })
+  ask.current = { steps, across, land }
+  const landing = useRef<Landing | null>(null)
+  const settle = useRef<(() => void) | null>(null)
+  // The spring back to rest, shared by the pinch and the landing after a count changed.
+  const shown = useRef({ k: 1, tx: 0, ty: 0 })
+  useEffect(() => {
+    let held: Held | null = null
+    let last = 0
+    let then = 0
+    let q = 0
+    let qs = 0
+    let from = { k: 1, tx: 0, ty: 0 }
+    const paint = (k: number, tx: number, ty: number): void => {
+      const el = body.current
+      shown.current = { k, tx, ty }
+      if (!el) return
+      const rest = Math.abs(k - 1) < 0.0005 && Math.abs(tx) < 0.3 && Math.abs(ty) < 0.3
+      el.style.transformOrigin = rest ? '' : '0 0'
+      el.style.transform = rest ? '' : `translate(${tx}px, ${ty}px) scale(${k})`
+    }
+    // From `from` back to rest, along one spring (q goes from 1 to 0).
+    const frames = frameLoop((now) => {
+      if (held) {
+        if (now - last < REST) return true
+        lift()
+      }
+      const dt = then ? (now - then) / 1000 : 1 / 60
+      then = now
+      ;[q, qs] = spring(q, qs, 0, dt, STIFF)
+      const done = Math.abs(q) < 0.001 && Math.abs(qs) < 0.01
+      if (done) (q = 0), (qs = 0), (then = 0)
+      paint(1 + (from.k - 1) * q, from.tx * q, from.ty * q)
+      return !done
+    })
+    settle.current = () => {
+      from = { ...shown.current }
+      q = 1
+      qs = 0
+      then = 0
+      frames.again()
+    }
+    // The fingers lifted: the nearest count to the size the grid was left at.
+    const lift = (): void => {
+      const was = held
+      held = null
+      if (!was) return
+      const { steps, across, land } = ask.current
+      const el = body.current
+      if (!steps?.length || !el) return paint(1, 0, 0)
+      const wanted = across / Math.exp(was.lz)
+      const to = steps.reduce((best, one) => (Math.abs(Math.log(one / wanted)) < Math.abs(Math.log(best / wanted)) ? one : best), steps[0])
+      if (to === across) return void (still() ? paint(1, 0, 0) : settle.current?.())
+      // The picture under the fingers, or the nearest one (they may be over a gap or a month's heading).
+      const near = (one: HTMLElement): number => ((r) => Math.hypot(Math.max(r.left - was.at.x, 0, was.at.x - r.right), Math.max(r.top - was.at.y, 0, was.at.y - r.bottom)))(one.getBoundingClientRect())
+      const under = [...el.querySelectorAll<HTMLElement>('[data-src]')].reduce<HTMLElement | null>((best, one) => (!best || near(one) < near(best) ? one : best), null)
+      landing.current = under ? { src: under.dataset.src!, rect: under.getBoundingClientRect() } : null
+      if (!under) paint(1, 0, 0)
+      detent()
+      land(to)
+    }
+    const wheel = (event: WheelEvent): void => {
+      if (!event.ctrlKey || !ask.current.steps || !(event.target instanceof Node) || !box.current?.contains(event.target) || !body.current) return
+      event.preventDefault()
+      last = event.timeStamp
+      if (still()) {
+        // No growing: the count changes once a pinch has gone far enough, as a step.
+        held ??= { lz: 0, at: { x: event.clientX, y: event.clientY }, origin: { x: 0, y: 0 } }
+        held.lz += -Math.max(-40, Math.min(40, event.deltaY)) * 0.01
+        then = 0
+        return void frames.again()
+      }
+      if (!held) {
+        // Caught mid-spring: carry on from what is on screen.
+        const now = shown.current
+        const el = body.current
+        // Its own corner on screen as it would be with no transform: grown from that corner, then moved by (tx, ty).
+        const frame = el.getBoundingClientRect()
+        held = { lz: Math.log(now.k), at: { x: event.clientX, y: event.clientY }, origin: { x: frame.left - now.tx, y: frame.top - now.ty } }
+        q = 0
+        qs = 0
+      }
+      held.at = { x: event.clientX, y: event.clientY }
+      const { steps, across } = ask.current
+      held.lz += -Math.max(-40, Math.min(40, event.deltaY)) * 0.01
+      // Past the smallest and largest counts it gives, and holds harder the further it goes.
+      const most = Math.log(across / Math.min(...steps!))
+      const least = Math.log(across / Math.max(...steps!))
+      const lz = held.lz > most ? most + rubber(held.lz - most, GIVE) : held.lz < least ? least - rubber(least - held.lz, GIVE) : held.lz
+      // About the point under the fingers, wherever they are now: it stays where it is as everything round it grows.
+      const was = shown.current
+      const m = Math.exp(lz) / was.k
+      const fx = held.at.x - held.origin.x
+      const fy = held.at.y - held.origin.y
+      paint(was.k * m, fx - m * (fx - was.tx), fy - m * (fy - was.ty))
+      then = 0
+      frames.again()
+    }
+    window.addEventListener('wheel', wheel, { passive: false })
+    return () => (window.removeEventListener('wheel', wheel), frames.stop(), paint(1, 0, 0))
+  }, [box, body])
+  // The new count is laid out: the picture that was under the fingers is put back where it was seen, at the size it
+  // was seen, and the spring takes the grid from there to rest. The page scrolls first so the spring has least to do.
+  useLayoutEffect(() => {
+    const was = landing.current
+    landing.current = null
+    const el = body.current
+    if (!was || !el) return
+    el.style.transform = ''
+    el.style.transformOrigin = ''
+    shown.current = { k: 1, tx: 0, ty: 0 }
+    const now = el.querySelector<HTMLElement>(`[data-src="${CSS.escape(was.src)}"]`)
+    if (!now) return
+    let scroller: HTMLElement | null = el.parentElement
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+    if (scroller) scroller.scrollTop += now.getBoundingClientRect().top - was.rect.top
+    if (still()) return
+    const frame = el.getBoundingClientRect()
+    const rect = now.getBoundingClientRect()
+    const k = was.rect.width / rect.width
+    // Where its corner is drawn, with the grid grown by k from its own corner, is where it was seen.
+    const tx = was.rect.left - frame.left - k * (rect.left - frame.left)
+    const ty = was.rect.top - frame.top - k * (rect.top - frame.top)
+    shown.current = { k, tx, ty }
+    el.style.transformOrigin = '0 0'
+    el.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`
+    settle.current?.()
+  }, [across, body])
+}
