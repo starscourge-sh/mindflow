@@ -18,14 +18,15 @@
 //   npx electron-vite build --outDir out-onedrag
 //   QA_ARGS=--sandbox QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-onedrag/main/index.js HALIGTREE_QA_AWAY=1 [SHOTS=<dir>] node qa/one-drag.mjs
 import { mkdirSync } from 'fs'
-import { sandbox } from './sandbox-lib.mjs'
+import { CALM_HOUR, sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const SHOTS = process.env.SHOTS ?? ''
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 const { check, done } = checks()
-const c = await sandbox({ width: 1200, height: 900 })
+// At a calm hour: after the evening the "For tomorrow" box stands under Today's list and catches a row carried to its foot.
+const c = await sandbox({ width: 1200, height: 900, at: CALM_HOUR })
 const { h, v, electron } = c
 // CONSOLE=1: every error the page reports as it comes (in a dev-mode build, React's own words and where it broke).
 if (process.env.CONSOLE) {
