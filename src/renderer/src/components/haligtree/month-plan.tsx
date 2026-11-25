@@ -460,13 +460,13 @@ const monthAt = (index: number): Dayjs => weekAt(index).add(6, 'day').startOf('m
  * One week of the run, drawn again only when what it shows changed (the month's data, the month named, its height),
  * never because the run scrolled: a fling draws just the weeks coming into sight.
  */
-const RunWeek = memo(function RunWeek({ index, row, room, bars, week }: { index: number; row: number; room: number; bars: Bar[]; week: WeekDraw; said: unknown[] }): React.JSX.Element {
-  const monday = weekAt(index)
+const RunWeek = memo(function RunWeek({ index, row, room, laid, week }: { index: number; row: number; room: number; laid: Laid; week: WeekDraw; said: unknown[] }): React.JSX.Element {
   // One pixel of the grid's line under each week, as between days. The month named dims the days outside it by a
   // rule the run writes (WeekRun), so a new month at the top draws no week again.
-  return week(monday, room, layBars(bars, dayKey(monday), dayKey(monday.add(6, 'day'))), null, false, { top: index * row, height: row - 1 })
+  return week(weekAt(index), room, laid, null, false, { top: index * row, height: row - 1 })
 }, (a, b) => a.index === b.index && a.row === b.row && a.room === b.room && a.said.length === b.said.length && a.said.every((one, at) => one === b.said[at]))
-type WeekDraw = (monday: Dayjs, room: number, laid: ReturnType<typeof layBars>, shown: Dayjs | null, edge: boolean, place?: React.CSSProperties) => React.JSX.Element
+type Laid = ReturnType<typeof layBars>
+type WeekDraw = (monday: Dayjs, room: number, laid: Laid, shown: Dayjs | null, edge: boolean, place?: React.CSSProperties) => React.JSX.Element
 /** The month at the top of the Calendar's run while it scrolls, for its heading alone to follow; null when no run is up. */
 const passing = (() => {
   let now: Dayjs | null = null
@@ -530,7 +530,8 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
     if (tap) edge()
   }
   // At rest, the page above is told the month: its reads, its arrows and Today follow from there.
-  const rest = (): void => void (named.current !== heldKey && onShown(dayjs(`${named.current}-01`)))
+  const resting = useRef<() => void>(() => {})
+  resting.current = (): void => void (named.current !== heldKey && onShown(dayjs(`${named.current}-01`)))
   // Gone, the heading goes back to the page's own month.
   useEffect(() => () => passing.set(null), [])
   // Placed before the first paint, and kept on its week when the box changes height.
@@ -716,7 +717,7 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
       moving.current = false
       if (shield.current) shield.current.hidden = true
       settle(el, false)
-      rest()
+      resting.current()
       // (A month's first week has had its firm tap on the way.)
       if (tap) detent()
     }
@@ -727,22 +728,37 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
     el.addEventListener('wheel', wheel, { passive: true })
     return () => (el.removeEventListener('scroll', scrolled), el.removeEventListener('scrollend', scrollEnded), el.removeEventListener('wheel', wheel),
       window.removeEventListener('haligtree:swipe-phase', probed), unhear?.())
-  })
-  // Each day drawn is marked when it is outside the month named, straight on the page: naming another month restyles
-  // only the days that change, never the window.
-  useLayoutEffect(() => {
-    for (const cell of body.current?.querySelectorAll<HTMLElement>('[data-day]') ?? []) {
-      const out = !cell.dataset.day?.startsWith(`${dim}-`)
-      if (out !== cell.hasAttribute('data-outside')) cell.toggleAttribute('data-outside', out)
-    }
-  })
+    // Heard once for the run's week height: put back on every draw (each week the run passed), the scroll, the wheel
+    // and the Mac's touch word were let go of and heard again mid-fling. What changes between draws is read from refs.
+  }, [row]) // eslint-disable-line react-hooks/exhaustive-deps
   const room = lines(row)
   // Drawn in steps of two weeks, so a fling commits a new set of weeks every other week rather than every week.
   const base = top - (top % 2)
   const far = toward === null ? base : toward - (toward % 2)
   const firstDrawn = Math.max(0, Math.min(base, far) - OVER)
   const lastDrawn = Math.min(WEEKS - 1, Math.max(base, far) + SCREEN + OVER)
-  useLayoutEffect(() => void (drawn.current = [firstDrawn, lastDrawn]))
+  useLayoutEffect(() => void (drawn.current = [firstDrawn, lastDrawn]), [firstDrawn, lastDrawn])
+  // Each day drawn is marked when it is outside the month named, straight on the page: naming another month restyles
+  // only the days that change, never the window. Only when the month named or the weeks drawn change: run on every
+  // draw (each week the run passed), it looked through every day drawn for nothing.
+  useLayoutEffect(() => {
+    for (const cell of body.current?.querySelectorAll<HTMLElement>('[data-day]') ?? []) {
+      const out = !cell.dataset.day?.startsWith(`${dim}-`)
+      if (out !== cell.hasAttribute('data-outside')) cell.toggleAttribute('data-outside', out)
+    }
+  }, [dim, firstDrawn, lastDrawn, bars, body])
+  // Each week's bars, laid out once for the bars as they are: drawn again as the run passed, every week was laid out twice.
+  const laidFor = useMemo(() => ({ bars, weeks: new Map<number, { laid: Laid; said: string }>() }), [bars])
+  const laidAt = (index: number): { laid: Laid; said: string } => {
+    const known = laidFor.weeks.get(index)
+    if (known) return known
+    if (laidFor.weeks.size > 400) laidFor.weeks.clear()
+    const monday = weekAt(index)
+    const laid = layBars(bars, dayKey(monday), dayKey(monday.add(6, 'day')))
+    const one = { laid, said: laid.placed.map(({ bar, from, to, lane }) => `${bar.key}:${from}:${to}:${lane}`).join() }
+    laidFor.weeks.set(index, one)
+    return one
+  }
   return (
     <div ref={body} data-month-scroll data-month-run={dim} data-cal-body data-unfaded className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]">
       {/* The days outside the month named, dimmed as on Home's month. A rule that never changes: rewritten for each month, it made the whole window restyle. */}
@@ -750,9 +766,8 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
       <div ref={shield} hidden aria-hidden className="sticky top-0 z-20" style={{ height: row * SCREEN, marginBottom: -row * SCREEN }} />
       <div style={{ height: WEEKS * row }} className="relative">
         {row > 0 && Array.from({ length: lastDrawn - firstDrawn + 1 }, (_, at) => {
-          const monday = weekAt(firstDrawn + at)
-          const laid = layBars(bars, dayKey(monday), dayKey(monday.add(6, 'day'))).placed.map(({ bar, from, to, lane }) => `${bar.key}:${from}:${to}:${lane}`).join()
-          return <RunWeek key={firstDrawn + at} index={firstDrawn + at} row={row} room={room} bars={bars} week={week} said={[laid, ...sign(monday)]} />
+          const one = laidAt(firstDrawn + at)
+          return <RunWeek key={firstDrawn + at} index={firstDrawn + at} row={row} room={room} laid={one.laid} week={week} said={[one.said, ...sign(weekAt(firstDrawn + at))]} />
         })}
       </div>
     </div>
