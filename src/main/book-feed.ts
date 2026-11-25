@@ -15,7 +15,7 @@ import type { FeedPost, FeedSide, Reaction } from './feed'
  * it may show, when each was last in front of you, the day's set picked and
  * each post as it now reads. What comes back is picked as the insights are
  * (insight-pick.ts, from book-insights.ts's one pool): one way things come
- * back, by shares of new and old leaning on what mattered to you, each resting 14 days once shown. It reads every gem, quote and page, and to find
+ * back, by shares of new and old leaning on what mattered to you, each resting 14 days once shown (7 once liked). It reads every gem, quote and page, and to find
  * a pair every note of the book, so it is asked of the reading thread
  * (reader.ts) and never holds main; main (feed.ts) keeps the day's set,
  * marks restacks shown, and makes the day's poll and quiz, which are
@@ -35,6 +35,8 @@ export type FeedRead = { keys: string; picked: boolean; pooled: number; posts: (
 /** How old a note linked to nothing must be, in months, to come up as one never linked. */
 const UNLINKED_AFTER = 3
 const SIZE = 24
+/** Days a liked note rests once shown, against REST_DAYS for the rest (the owner, 25 Nov: "a shorter rest for liked things"). */
+export const LIKED_REST_DAYS = 7
 /** How much less often "Less of this" makes it come up: the same step as a hint's thumbs down. */
 export const LESS = 1 / 1.5
 /** Times faded, from its weight: each "Less of this" is one step of LESS. */
@@ -76,7 +78,7 @@ export function bookFeed(db: DatabaseSync) {
     const type = key.slice(0, key.indexOf(':'))
     const id = key.slice(key.indexOf(':') + 1)
     if (type === 'day') return db.prepare("select 'day' as type, day as id, 'day' as kind, day as title, body, null as who, day as made, null as visited, 1 as weight, null as fields from day_pages where day = ?").get(id) as Row | undefined
-    if (type === 'capture') return db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, attribution as who, captured_at as made, surfaced_at as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields from captures where id = ? and private = 0 and status != 'discarded'`).get(id) as Row | undefined
+    if (type === 'capture') return db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, attribution as who, captured_at as made, surfaced_at as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields from captures where id = ? and private = 0 and status != 'discarded' and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id)`).get(id) as Row | undefined
     if (type === 'nugget' || type === 'question' || type === 'article') return db.prepare(`select ? as type, id, kind, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, body, attribution as who, created_at as made, last_visited_at as visited, surfacing_weight as weight, fields from nuggets where id = ? and private = 0 and binned_at is null and superseded_by is null`).get(type, id) as Row | undefined
     if (type === 'highlight') {
       const one = db.prepare('select * from pdf_highlights where id = ?').get(id) as { id: string; src: string; page: number; quote: string; note: string | null; created_at: string; surfacing_weight?: number | null } | undefined
@@ -225,6 +227,7 @@ export function bookFeed(db: DatabaseSync) {
     const rows = pool(takes)
     const pooled = rows.length
     const byKey = new Map<string, Row>(rows.map((row) => [`${row.type}:${row.id}`, row]))
+    const byId = new Map(rows.map((row) => [row.id, row]))
     const { seen, times } = seenOf()
     const lastSeen = (row: Row): string | null => [row.visited, seen.get(row.id)].filter(Boolean).sort().at(-1) ?? null
     const filing = filingTags(takes, rows)
@@ -237,7 +240,10 @@ export function bookFeed(db: DatabaseSync) {
       const stacked = (db.prepare('select id from feed_restacks where made_day < ? and (shown_day is null or shown_day = ?) order by made_day').all(today, today) as { id: string }[])
         .map((one) => byKey.get(`nugget:${one.id}`)).filter((one): one is Kept => !!one && !askedIds.has(one.id))
       // Shown in the Feed or used in an insight in the last fortnight, today's insights too: it rests (insight-pick.ts).
-      const rested = shownSince(db, dayKey(dayjs(today).subtract(REST_DAYS - 1, 'day')), today)
+      // A note you liked rests a shorter while (LIKED_REST_DAYS): what you loved comes round again sooner.
+      const recent = shownSince(db, dayKey(dayjs(today).subtract(LIKED_REST_DAYS - 1, 'day')), today)
+      const rested = new Set([...shownSince(db, dayKey(dayjs(today).subtract(REST_DAYS - 1, 'day')), today)]
+        .filter((id) => recent.has(id) || !likedSteps(byId.get(id)?.weight)))
       // Never twice in a day: what is asked, restacked, or in one of today's insights is not also a post.
       const taken = new Set([...askedIds, ...stacked.map((one) => one.id), ...shownSince(db, today, today)])
       // One "Two subjects, one thread" a day at most, where an honest pair exists, from notes not resting.
@@ -246,7 +252,6 @@ export function bookFeed(db: DatabaseSync) {
       const room = Math.max(0, SIZE - asks.length - stacked.length - (pair ? 1 : 0))
       // The day's notes, one pick a turn, as the insights pick: by shares of new and old, what mattered to you (hearts,
       // thoughts, opens, edits, links) drawn more and about a third of the day its own, never one resting.
-      const byId = new Map(rows.map((row) => [row.id, row]))
       const never = new Set([...rested, ...taken])
       const voices = new Map<string, number>()
       const picked: Kept[] = []
@@ -350,7 +355,7 @@ export function bookFeed(db: DatabaseSync) {
     // Every note of yours that may be shown, not only those the Feed picks from.
     const notes = [
       ...db.prepare("select case when tier = 'question' then 'question' else 'nugget' end as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, body, attribution as who, created_at as made, last_visited_at as visited, fields from nuggets where private = 0 and archived_at is null and superseded_by is null and binned_at is null and tier in ('nugget', 'question', 'article')").all(),
-      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, body, attribution as who, captured_at as made, surfaced_at as visited, fields from captures where private = 0 and status != 'discarded' and archived_at is null and kind != 'task' and id not in (select capture_id from nuggets where capture_id is not null)`).all()
+      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, body, attribution as who, captured_at as made, surfaced_at as visited, fields from captures where private = 0 and status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) and id not in (select capture_id from nuggets where capture_id is not null)`).all()
     ] as Row[]
     for (const row of notes) {
       if (/(^|\s)#bit\b/i.test(`${row.title} ${row.body ?? ''}`)) continue
