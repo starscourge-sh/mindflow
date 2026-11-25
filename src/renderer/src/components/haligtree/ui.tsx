@@ -1614,7 +1614,9 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
         // hidden, its Undo out of reach while the popover held words.
         const at = (one.classList.contains('mf-pop-hold') ? one.querySelector(':scope > .mf-pop-card') ?? one : one).getBoundingClientRect()
         if (!at.width || !at.height) continue
-        if (one.matches('[role="menu"],[data-slot="popover-content"]')) {
+        // A popover you are writing in (the Calendar's new event, `data-takes-keys`) is stepped round like a panel, never
+        // faded under: hidden under it, the notice of what was just made took its Undo out of reach while you wrote the next.
+        if (one.matches('[role="menu"],[data-slot="popover-content"]:not([data-takes-keys])')) {
           menus.push(at)
           continue
         }
