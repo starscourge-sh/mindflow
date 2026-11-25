@@ -188,6 +188,10 @@ const scene = async (layout) => {
   await h.evaluate(() => localStorage.setItem('view:article', JSON.stringify({ sort: 'manual', group: 'none', filter: {}, density: 'list' })))
   await c.go('articles')
   await wait(700)
+  // The last group in the middle of the window: left at its foot (seven rows above it), "below it" was under the window's
+  // edge, and a row lifted there scrolled the list by itself, carrying the group away from where it was measured.
+  await h.evaluate(() => document.querySelector('[data-group-block="last"]')?.scrollIntoView({ block: 'center' }))
+  await wait(300)
 }
 const lift = async (locator) => {
   const a = await locator.boundingBox()
@@ -358,6 +362,9 @@ await h.evaluate(() => delete document.documentElement.dataset.motion)
 })
 // --- 3. Sidebar folders ---
 await part('Sidebar folders', async () => {
+// The sandbox's folders live in their own table (lib/folders.ts), which the clean start's groups:delete never touched: one
+// stood right under "Money", so "Two" carried just below it went into that folder ("Move into Films and books").
+for (const one of await v('folders')) await v('folders:remove', one.id).catch(() => {})
 const money = 'f-money', sub1 = 'f-one', sub2 = 'f-two'
 await v('groups:arrange', 'article', { top: [`g:${money}`, ids.Ash], groups: { [money]: [ids.Birch, `g:${sub1}`, `g:${sub2}`], [sub1]: [ids.Cedar], [sub2]: [ids.Elm] }, revive: [{ id: money, name: 'Money', icon: null, color: null, folded: 0, folder: 1 }, { id: sub1, name: 'One', icon: null, color: null, folded: 0, folder: 1 }, { id: sub2, name: 'Two', icon: null, color: null, folded: 0, folder: 1 }] })
 await c.go('articles'); await wait(800)
@@ -922,7 +929,9 @@ await part('One look: the sidebar', async () => {
     // Over Pinned, which takes no page: said on the card, the pointer says no, no line, and letting go moves nothing.
     // Pinned stands under the window's fold (the sandbox's folders in Writing above it): brought into sight first, and
     // the page carried is the lowest one still in sight with it.
-    await h.evaluate(() => document.querySelector('aside nav [data-side-drop="pinned"]')?.scrollIntoView({ block: 'end' }))
+    // In the middle: at the window's foot the sidebar scrolls itself under a carried row (as every list does near its edge),
+    // and by the time it is read the pointer is over Recent, where a page may go.
+    await h.evaluate(() => document.querySelector('aside nav [data-side-drop="pinned"]')?.scrollIntoView({ block: 'center' }))
     await wait(400)
     const pinned = await h.evaluate(() => { const r = document.querySelector('aside nav [data-side-drop="pinned"]')?.getBoundingClientRect(); return r && r.height > 0 && r.top + r.height / 2 < innerHeight - 8 ? r.top + r.height / 2 : null })
     const seenPage = await h.evaluate(() => [...document.querySelectorAll('aside nav [data-drop-list] [data-sortable-id]')].map((one) => one.getBoundingClientRect()).filter((r) => r.height > 0 && r.top > 40 && r.bottom < innerHeight - 8).map((r) => ({ x: r.x, y: r.y, h: r.height })).at(-1))
@@ -982,7 +991,14 @@ await part('One look: the sidebar', async () => {
     check('The sidebar, a section carried: no faded copy of it, no second line', !(await h.locator('[data-side-section-line]').count()) && (await h.evaluate(() => [...document.querySelectorAll('aside nav [data-side-section]')].every((one) => +getComputedStyle(one).opacity > 0.95))), '')
     await putBack('The sidebar, a section', was)
     for (let i = 0; i < 40 && (await notices()).length; i++) await wait(250)
-    at = await hold(grab, { x: grab.x, y: last.bottom - 4 }); await wait(400)
+    // The first carry ran near the window's foot and the sidebar scrolled itself: brought back and read again, so the
+    // press lands on Library's heading once more.
+    await h.evaluate(() => document.querySelector('aside nav [data-side-section-handle="library"]')?.scrollIntoView({ block: 'start' }))
+    await wait(400)
+    const handle2 = await h.locator('aside nav [data-side-section-handle="library"]').first().boundingBox()
+    const last2 = (await sections()).find((one) => one.id === last.id)
+    const grab2 = { x: handle2.x + 30, y: handle2.y + handle2.height / 2 }
+    at = await hold(grab2, { x: grab2.x, y: last2.bottom - 4 }); await wait(400)
     await h.mouse.up(); await wait(1300)
     const after = (await sections()).map((one) => one.id)
     const said = await notices()
