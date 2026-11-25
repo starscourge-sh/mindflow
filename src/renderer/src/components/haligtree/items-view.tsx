@@ -2143,7 +2143,10 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
   const onShow = (one: { parts?: Part[] }): Item[] => (one.parts ?? []).flatMap((part) => ('item' in part ? [part.item] : isOpen(part.sub) ? onShow(part) : []))
   // A hand-made group folded shows its heading alone: its notes are not rows until it is unfolded.
   // A list of another kind (Goals' tabs) shows a group only where it holds some of what is on show.
-  const level = (from: Layout, own = ordered): Block[] => blocks(from, undefined, undefined, own).filter((one) => (one.group ? (!kind && !onlyFilled) || one.items.length : true))
+  // A group (a panel, not a folder) stands only where some of its notes are: one whose notes all live in a folder shows
+  // on that folder's page, never as an empty box at the top of Writing (25 Nov, groups the folders' move lifted out).
+  const stands = (one: Block): boolean => (one.group ? (!kind && !onlyFilled && folders.has(one.group)) || one.items.length > 0 : true)
+  const level = (from: Layout, own = ordered): Block[] => blocks(from, undefined, undefined, own).filter(stands)
   const rowsOf = (from: Layout): Item[] => level(from).flatMap((one) => (!one.group ? one.items : isOpen(one.group) ? onShow(one) : []))
   // The rows on show, in order, groups' own rows too: what the list draws, and what a drop's preview says it will draw.
   const keysOf = (from: Block[]): string[] => from.flatMap((one) => (one.group
@@ -2441,7 +2444,7 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
     list: tier,
   })
   const tiles = (list: Item[]): ({ group: NoteGroup; items: Item[] } | { item: Item })[] =>
-    blocks(layout, list).flatMap((one): ({ group: NoteGroup; items: Item[] } | { item: Item })[] => (one.group && info.get(one.group) ? [{ group: info.get(one.group)!, items: one.items }] : one.items.map((item) => ({ item }))))
+    blocks(layout, list).filter(stands).flatMap((one): ({ group: NoteGroup; items: Item[] } | { item: Item })[] => (one.group && info.get(one.group) ? [{ group: info.get(one.group)!, items: one.items }] : one.items.map((item) => ({ item }))))
   // The open note's group (and subgroup) opened for now, quietly, when it is shut: its row is never out of sight.
   const reveal = (id: string): boolean => {
     const one = blocks(layout).find((block) => block.group && block.items.some((item) => item.id === id))

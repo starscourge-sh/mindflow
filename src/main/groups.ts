@@ -41,8 +41,73 @@ export function dropEmptyGroups(ids: string[]): void {
   })
 }
 
+/**
+ * Writing's and Gems' groups (panels of notes, not folders) that hold fewer than two notes come apart: a lone note
+ * stays loose where it was, and an empty group goes. `ids`: only these (what a move or the Bin just touched); none:
+ * every one, as each book opens (25 Nov: three empty boxes stood in Writing after the folders' move). Each is kept in
+ * group_gone with its notes, so the Undo that brings a note back (`reviveGroups`) brings its group back too. Gives
+ * back the ids that went.
+ */
+export function dissolveSmallGroups(ids?: (string | null | undefined)[]): string[] {
+  const db = database()
+  const wanted = ids ? [...new Set(ids.filter((one): one is string => !!one))] : null
+  if (wanted && !wanted.length) return []
+  const rows = db.prepare(`select id, list, name, icon, color, folded, created_at as made, parent_id as parent from note_groups
+    where folder = 0 and list in ('article', 'nugget')${wanted ? ` and id in (${wanted.map(() => '?').join(', ')})` : ''}`).all(...(wanted ?? [])) as { id: string; parent: string | null; list: string }[]
+  const gone: string[] = []
+  atomically(() => {
+    for (const row of rows) {
+      if (db.prepare('select 1 from note_groups where parent_id = ? limit 1').get(row.id)) continue
+      const notes = db.prepare('select id, group_order as "order" from nuggets where group_id = ? and binned_at is null order by group_order').all(row.id) as { id: string; order: number | null }[]
+      if (notes.length >= 2) continue
+      db.prepare('insert or replace into group_gone (id, was, notes) values (?, ?, ?)').run(row.id, JSON.stringify(row), JSON.stringify(notes))
+      // Its lone note goes into whatever held the group (a group in a group), or loose in the list.
+      db.prepare('update nuggets set group_id = ?, group_order = null where group_id = ? and binned_at is null').run(row.parent, row.id)
+      db.prepare('delete from note_order where list = ? and id = ?').run(row.list, KEY + row.id)
+      db.prepare('delete from note_groups where id = ?').run(row.id)
+      gone.push(row.id)
+    }
+  })
+  if (gone.length) changed()
+  return gone
+}
+
+/** Groups that came apart (`dissolveSmallGroups`) back as they were, with their notes, now one of theirs is back: the Undo of a Bin or a move. */
+export function reviveGroups(noteIds: string[]): void {
+  const db = database()
+  if (!noteIds.length) return
+  const asked = db.prepare(`select distinct group_id as id from nuggets where id in (${noteIds.map(() => '?').join(', ')}) and group_id is not null`).all(...noteIds) as { id: string }[]
+  let back = false
+  atomically(() => {
+    for (const { id } of asked) {
+      if (db.prepare('select 1 from note_groups where id = ?').get(id)) continue
+      const kept = db.prepare('select was, notes from group_gone where id = ?').get(id) as { was: string; notes: string } | undefined
+      if (!kept) continue
+      const was = JSON.parse(kept.was) as { id: string; list: string; name: string; icon: string | null; color: string | null; folded: number; made: string; parent: string | null }
+      db.prepare('insert or replace into note_groups (id, list, name, icon, color, folded, created_at, parent_id, folder) values (?, ?, ?, ?, ?, ?, ?, ?, 0)')
+        .run(was.id, was.list, was.name, was.icon, was.color, was.folded, was.made, was.parent)
+      for (const one of JSON.parse(kept.notes) as { id: string; order: number | null }[])
+        db.prepare('update nuggets set group_id = ?, group_order = ? where id = ? and coalesce(group_id, \'\') = coalesce(?, \'\')').run(id, one.order, one.id, was.parent)
+      // Back where its first note stands in the list's own order.
+      const first = db.prepare('select min(o.position) as at from note_order o join nuggets n on n.id = o.id where o.list = ? and n.group_id = ?').get(was.list, id) as { at: number | null }
+      if (first.at !== null) db.prepare('insert or replace into note_order (list, id, position) values (?, ?, ?)').run(was.list, KEY + id, first.at - 0.5)
+      db.prepare('delete from group_gone where id = ?').run(id)
+      back = true
+    }
+  })
+  if (back) changed()
+}
+
+/** The groups these notes are in, read before they move or go to the Bin. */
+export function groupsOf(noteIds: string[]): string[] {
+  if (!noteIds.length) return []
+  return (database().prepare(`select distinct group_id as id from nuggets where id in (${noteIds.map(() => '?').join(', ')}) and group_id is not null`).all(...noteIds) as { id: string }[]).map((one) => one.id)
+}
+
 export function registerGroups(): void {
   const db = database()
+  // Groups that came apart, kept so an Undo can bring them back (`dissolveSmallGroups`).
+  db.exec('create table if not exists group_gone (id text primary key, was text not null, notes text not null)')
   const column = (name: string, definition: string): void => {
     try {
       db.exec(`alter table ${name} add column ${definition}`)

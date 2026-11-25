@@ -17,6 +17,7 @@ import { createEmptyCard, default_w, forgetting_curve, fsrs, generatorParameters
 
 import { rollOver } from './held'
 import { LABEL, LIST, atomically, bookStamp, changed, database, movedOn, owedNoMore, quietly, type Change } from './captures'
+import { dissolveSmallGroups, groupsOf, reviveGroups } from './groups'
 import { ask as askReader, left as leftReader } from './reader'
 import { named as timed } from './stalls'
 import { docList, tasksSaid } from './day-lines'
@@ -2473,24 +2474,31 @@ export function registerHaligtree(): void {
     else if (type === 'media') mediaFromBin(id)
     else db.prepare("update nuggets set binned_at = null, archived_at = json_extract(binned_was, '$.archived_at'), pinned_at = coalesce(pinned_at, json_extract(binned_was, '$.pinned_at')), binned_was = null where id = ?").run(id)
   }
+  // A note's group left with fewer than two notes comes apart as the note goes to the Bin, and is back with it (groups.ts).
   handle('bin:put', (id: string) => {
+    const groups = groupsOf([id])
     const done = write(putInBin(id))
+    dissolveSmallGroups(groups)
     goalsTold()
     return done
   })
   handle('bin:restore', (type: string, id: string) => {
     outOfBin(type, id)
+    reviveGroups([id])
     if (type !== 'capture' && type !== 'task' && type !== 'media') goalsTold()
     return write(true)
   })
   // Many at once, picked rows of a list and their Undo: one write and one telling for the lot.
   handle('bin:put-many', (ids: string[]) => {
+    const groups = groupsOf(ids)
     atomically(() => ids.forEach((id) => putInBin(id, `${num(ids.length)} at once`)))
+    dissolveSmallGroups(groups)
     goalsTold()
     return write(true)
   })
   handle('bin:restore-many', (list: { type: string; id: string }[]) => {
     atomically(() => list.forEach((one) => outOfBin(one.type, one.id)))
+    reviveGroups(list.map((one) => one.id))
     if (list.some((one) => one.type !== 'capture' && one.type !== 'task')) goalsTold()
     return write(true)
   })

@@ -8,6 +8,7 @@ import { backupDir } from './backup'
 import { copyBook } from './books'
 import { dayKey } from './dates'
 import { AWAY, freshTable } from './start-fresh'
+import { dissolveSmallGroups, reviveGroups } from './groups'
 
 /**
  * Folders: one tree for the whole book, where a thing lives, of any kind (a page, a gem, a note from the Inbox, a
@@ -26,7 +27,7 @@ export const FOLDER_DEPTH = 6
 export type Kind = 'article' | 'nugget' | 'question' | 'capture' | 'task'
 export type Thing = { type: Kind; id: string }
 /** Where a thing was, for Undo to put it back. */
-export type Was = Thing & { folder: string | null; status?: string }
+export type Was = Thing & { folder: string | null; status?: string; /** A note's group, left as it moved to another place. */ group?: string | null; order?: number | null }
 export type Folder = {
   id: string; name: string; icon: string | null; color: string | null; parent: string | null; starred: number; archived: number
   /** Put away by Start fresh, inside “From Obsidian”, until brought back. */
@@ -149,6 +150,10 @@ export function makeFolder(name: string, parent: string | null = null, starred =
 export function fileThings(things: Thing[], folder: string | null): Was[] {
   const db = database()
   const was: Was[] = []
+  // A note moved to another place leaves its group (a panel stands in one place), unless every note of the group goes
+  // with it; a group left with fewer than two notes then comes apart (groups.ts), and Undo (`unfile`) brings it back.
+  const going = new Set(things.map((one) => one.id))
+  const left = new Set<string>()
   atomically(() => {
     for (const thing of things) {
       // Tasks live in projects (projects.ts), never in folders: one is only ever taken out of a folder, never put in.
@@ -162,8 +167,17 @@ export function fileThings(things: Thing[], folder: string | null): Was[] {
       if (table === 'captures') db.prepare(`update captures set status = ? where id = ? and status = ?`).run(folder ? 'filed' : 'open', thing.id, folder ? 'open' : 'filed')
       // An imported page moved into a folder is sorted: it has a place now.
       if (table === 'nuggets' && folder) db.prepare('update nuggets set unsorted = 0 where id = ?').run(thing.id)
+      if (table !== 'nuggets' || row.folder === folder) continue
+      const grouped = db.prepare('select group_id as "group", group_order as "order" from nuggets where id = ?').get(thing.id) as { group: string | null; order: number | null }
+      if (!grouped.group) continue
+      const rest = db.prepare('select id from nuggets where group_id = ? and binned_at is null').all(grouped.group) as { id: string }[]
+      if (rest.every((one) => going.has(one.id))) continue
+      Object.assign(was[was.length - 1], grouped)
+      db.prepare('update nuggets set group_id = null, group_order = null where id = ?').run(thing.id)
+      left.add(grouped.group)
     }
   })
+  dissolveSmallGroups([...left])
   changed()
   return was
 }
@@ -176,8 +190,10 @@ export function unfile(was: Was[]): void {
       const table = tableOf(one.type)
       db.prepare(`update ${table} set folder_id = ? where id = ?`).run(one.folder, one.id)
       if (table === 'captures' && one.status) db.prepare('update captures set status = ? where id = ?').run(one.status, one.id)
+      if (one.group) db.prepare('update nuggets set group_id = ?, group_order = ? where id = ?').run(one.group, one.order ?? null, one.id)
     }
   })
+  reviveGroups(was.filter((one) => one.group).map((one) => one.id))
   changed()
 }
 
@@ -454,7 +470,10 @@ export function registerFolders(): void {
   // A move that could not be made says why, there, each start until it is made.
   let failed: string | null = null
   // Asked by the first window as it opens: answered once the move (its backup copy first) has run.
+  // Then, each time a book opens, Writing's and Gems' groups holding fewer than two notes come apart (groups.ts): the
+  // move lifted groups out of their folders, and three that held nothing stood as empty boxes in Writing (25 Nov).
   const moving = moveFolders().then((done) => void (!done.moved && done.why !== 'nothing to move' && (failed = done.why)), (error) => void (failed = `The folders could not be moved: ${(error as Error)?.message}`))
+    .then(() => void dissolveSmallGroups())
   handle('folders:moved', async () => {
     await moving
     if (failed) return { failed }
