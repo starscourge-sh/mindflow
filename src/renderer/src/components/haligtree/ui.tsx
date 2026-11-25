@@ -2282,10 +2282,14 @@ export function glideTo(box: HTMLElement, top: number): void {
   let to = Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight))
   const far = Math.abs(to - from)
   if (far < 1) return
-  const time = Math.min(650, Math.max(280, far * 0.8))
-  const start = performance.now()
+  let time = Math.min(650, Math.max(280, far * 0.8))
+  let start = performance.now()
   let wrote = from
   let frame = 0
+  // Sent to the foot (G): the foot wherever it is by then. A page whose lower parts are drawn as they come into view
+  // (Home) grows on the way down, and a glide to where the foot was stopped halfway.
+  const toFoot = top >= box.scrollHeight - box.clientHeight - 1
+  let more = 3
   const stop = (): void => {
     cancelAnimationFrame(frame)
     gliding.delete(box)
@@ -2295,11 +2299,13 @@ export function glideTo(box: HTMLElement, top: number): void {
     // Rows above measured mid-glide moved the scroll by as much to keep the view still: the glide moves with them.
     const shift = box.scrollTop - wrote
     from += shift
-    to += shift
+    to = toFoot ? box.scrollHeight - box.clientHeight : to + shift
     const done = Math.min(1, (now - start) / time)
     box.scrollTop = from + (to - from) * (0.5 - Math.cos(Math.PI * done) / 2)
     wrote = box.scrollTop
     if (done < 1) frame = requestAnimationFrame(step)
+    // Grew again as the glide landed: on to the new foot, a short glide on from here (a few times at most).
+    else if (toFoot && more-- > 0 && box.scrollHeight - box.clientHeight - box.scrollTop > 2) (from = box.scrollTop), (start = now), (time = 280), (frame = requestAnimationFrame(step))
     else stop()
   }
   // The person's own scroll or press takes over at once.
