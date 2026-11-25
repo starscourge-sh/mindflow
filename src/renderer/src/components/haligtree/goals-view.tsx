@@ -417,7 +417,6 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
     menu
   }
   const left = daysLeft(item.goalAt ?? today, today)
-  const way = wayThrough(item.goalFrom ?? today, item.goalAt ?? today)
   return {
     id: item.id,
     type: 'goal',
@@ -431,13 +430,8 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
       // sideways to move the day. Then the day itself, picked from the calendar, and its last log or a way to log one.
       : <GoalDue item={item} today={today} onLog={onLog} />,
     marks: item.private ? <EyeOff className="size-3 shrink-0 text-muted-foreground" aria-label="Private" /> : null,
-    // A thin line of the time gone, plain whatever Settings draws bars as, warming as the day comes; said as time, not progress.
-    bar: item.closedAt ? undefined : (
-      <span data-goal-time-gone className="flex items-center gap-2">
-        <GoalBar left={left} way={way} className="min-w-0 flex-1" />
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{percent(way)} of the time gone</span>
-      </span>
-    ),
+    // One goal row drawn one way everywhere, as the Month page's "Keep or drop" draws it: its name and one quiet line
+    // under it. The time gone is the goal's own page's to show (the owner, 25 Nov: "i lean more towards the one on the left").
     dim: !!item.closedAt,
     private: !!item.private,
     bare: true,
@@ -1531,7 +1525,8 @@ const HELD = {
 /** The days chip on a goal's row: the days left, bold, in the goal's warmth, a field you drag (Figma's number fields). */
 // A box you can see is a control (the owner, 24 Nov: "a box holding the day count"): the days and the date each a small
 // field of the app's own, side by side, the same height and corner.
-const DAYS_CHIP = 'h-6 w-full rounded-md border border-input bg-foreground/[0.04] px-2 text-center text-xs font-semibold tabular-nums outline-none transition-colors hover:bg-foreground/[0.08] focus:cursor-text focus:border-ring focus:bg-input/20'
+// Quiet words at rest, as the line's other words are; a chip only under the pointer or while typed in, so it still drags and takes a number.
+const DAYS_CHIP = 'h-6 w-full rounded-md border border-transparent px-2 text-left text-xs font-semibold tabular-nums outline-none transition-colors hover:border-input hover:bg-foreground/[0.06] focus:cursor-text focus:border-ring focus:bg-input/20'
 const daysSaid = (n: number): string => (n === 0 ? 'Today' : plural(n, 'day'))
 /** A number typed in the days chip: "30", "30 days"; else null, and the words are worked out as a sum ("+7"). */
 const daysTyped = (typed: string): number | null => (/^\s*[\d,]+\s*(days?)?\s*$/i.test(typed) ? Number(typed.replace(/\D/g, '')) : null)
@@ -1583,7 +1578,7 @@ function GoalDue({ item, today, onLog }: { item: Item; today: string; onLog?: (i
     <span data-goal-mark="dated" className="inline-flex items-center gap-1.5">
       <span data-goal-days {...HELD} {...loud(leftLoud(days), 'inline-flex shrink-0 font-semibold')}
         // On the title's own left edge, and one width for every row's days ("9,999 days"), so the dates line up.
-        style={{ color: days > 30 ? 'var(--foreground)' : undefined, width: 'calc(10ch + 1.25rem)' }}>
+        style={{ color: days > 30 ? 'var(--foreground)' : undefined, width: 'calc(10ch + 1.25rem)', marginLeft: '-0.5rem' }}>
         <ScrubField label="Days to go: drag to move the day" min={0} max={9999} value={days} show={daysSaid} read={daysTyped} shiftBy={7} className={DAYS_CHIP}
           onChange={(n) => ((next.current = n), setDraft(n))}
           onSettle={() => next.current !== null && save(dayKey(noon(today).add(next.current, 'day').toDate()))} />
@@ -1599,7 +1594,7 @@ function GoalDue({ item, today, onLog }: { item: Item; today: string; onLog?: (i
 function GoalDayChip({ day, onPick }: { day: string; onPick: (day: string) => void }): React.JSX.Element {
   return (
     <DatePicker chip value={`${day}T12:00`} onChange={(iso) => iso && onPick(dayKey(iso))} suggest={['in 1 month', 'in 3 months', 'in 1 year']} tip="Change the day" className="m-0 p-0 hover:bg-transparent data-[state=open]:bg-transparent">
-      <span data-goal-day className="inline-flex h-6 items-center rounded-md border border-input bg-foreground/[0.04] px-2 text-xs tabular-nums text-foreground transition-colors hover:bg-foreground/[0.08]">{dayFull(day)}</span>
+      <span data-goal-day className="inline-flex h-6 items-center rounded-md border border-transparent px-2 text-xs tabular-nums transition-colors hover:border-input hover:bg-foreground/[0.06]">{dayFull(day)}</span>
     </DatePicker>
   )
 }
