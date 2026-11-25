@@ -922,7 +922,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // and its tags, what its row shows. Every list (Today, Upcoming, All...) and the buttons act on what it leaves.
   const found = (task: Task): boolean => !typed.trim() || task.title.toLowerCase().includes(typed.trim().toLowerCase())
   const open_ = chosenTasks.filter((task) => task.status === 'open' && found(task))
-  const live = mode === 'alltasks' ? open_ : open_.filter((task) => !task.waitingOn && (homeOf(task) === home || (mode === 'today' && !!task.recurrence && dayOf(task) < startOfDay(1))))
+  // Someday is put away on purpose: Later holds it, never the All tab's list of what is still to do (the user, 25 Nov).
+  const live = mode === 'alltasks' ? open_.filter((task) => bucket(task) !== 'someday') : open_.filter((task) => !task.waitingOn && (homeOf(task) === home || (mode === 'today' && !!task.recurrence && dayOf(task) < startOfDay(1))))
   const waiting = mode === 'alltasks' ? [] : open_.filter((task) => task.waitingOn && homeOf(task) === home)
   // Late lives on Today alone: every other tab says it in one quiet line that leads there, never a red group of its own.
   const lateHere = mode === 'upcoming' || mode === 'later' || mode === 'routines' ? open_.filter((task) => dayOf(task) < startOfDay() && homeOf(task) !== home) : []
