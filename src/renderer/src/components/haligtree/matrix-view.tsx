@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { dragWords } from '@/lib/drag-words'
 import { moveToBin } from '@/lib/to-bin'
 import { motion } from 'motion/react'
-import { byKeys, glideWay } from '@/lib/motion'
+import { byKeys } from '@/lib/motion'
 import { useFluidHover } from './glide'
 import { DndContext, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection } from '@dnd-kit/core'
 
@@ -16,7 +16,7 @@ import { Example } from './example'
 import { useOpened } from '@/lib/nav'
 import { readFresh, readNow } from '@/lib/early-read'
 import { isUrgent, quadrantOf, type Quadrant } from '../../../../main/task-words'
-import { dayjs, num } from '../../../../main/dates'
+import { dayjs } from '../../../../main/dates'
 import { Page, Pressed, Rolling, Tags, listEnd, toast, typing } from './ui'
 import { markRoom } from './task-input'
 import { TaskDetail, TaskPriority, TaskWhen, completeTask, taskMenu, useTaskNow } from './tasks-view'
@@ -324,7 +324,7 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
                     <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => push(null)}>Cancel <Pressed keys="Esc" /></Button>
                   </div>
                 )}
-                <BoxList undrawn={Math.max(0, boxes[q].length - capOf(q))} className="mf-fade-end mf-fade-tall -mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-1 pb-0.5">
+                <BoxList className="mf-fade-end mf-fade-tall -mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-1 pb-0.5">
                   {boxes[q].slice(0, capOf(q)).map((task) => (
                     <motion.div key={task.id} className="relative"
                       // Just dropped here: it settles in from the chip's tilt. Sent by a key (1 to 4) it is simply there: the ring and the chime answer.
@@ -424,40 +424,13 @@ function Card({ task, at, open, picked, room, time, onClick }: { task: Task; at:
  * A box's cards: the one nearest the pointer is lit, so moving down the box
  * through the gap between two cards never goes dark (glide.tsx). The cards are
  * opaque, so the light is each card's own fill rather than one gliding under them.
+ * A full box says so by its fading foot and its "Show more", not a "+N more" arrow pill: that arrow is for side
+ * panels and the sidebar, never full pages (the user, 25 Nov).
  */
-function BoxList({ className, undrawn = 0, children }: { className: string; /** Tasks past the ones drawn, waiting under "Show more": counted in what is below. */ undrawn?: number; children: ReactNode }): React.JSX.Element {
+function BoxList({ className, children }: { className: string; children: ReactNode }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   const hover = useFluidHover(box, { items: '[data-row]' })
-  // How many cards sit below the box's edge: said under it, so a full box reads as one that scrolls.
-  const [below, setBelow] = useState(0)
-  // Counted before the first paint, from where each card is laid out rather
-  // than where it is drawn: a card still easing in sits lower for a moment,
-  // and the count read then said one more and changed a beat later.
-  useLayoutEffect(() => {
-    const list = box.current
-    if (!list) return
-    const count = (): void => {
-      const edge = list.scrollTop + list.offsetHeight - list.clientTop
-      setBelow([...list.children].filter((one) => !one.matches('[data-show-more]') && (one as HTMLElement).offsetTop + 12 > edge).length)
-    }
-    count()
-    const watch = new ResizeObserver(count)
-    watch.observe(list)
-    for (const one of list.children) watch.observe(one)
-    list.addEventListener('scroll', count, { passive: true })
-    return () => (watch.disconnect(), list.removeEventListener('scroll', count))
-  })
-  return (
-    <>
-      <div ref={box} data-matrix-list {...hover.handlers} className={`relative ${className}`}>{children}</div>
-      {below + (below > 0 ? undrawn : 0) > 0 && (
-        <button type="button" data-more-below className="mx-auto -mt-1 flex h-6 shrink-0 items-center rounded-full px-2.5 text-control font-medium text-foreground hover:bg-accent"
-          onClick={() => box.current?.scrollBy({ top: box.current.clientHeight * 0.8, behavior: glideWay() })}>
-          +{num(below + undrawn)} more ↓
-        </button>
-      )}
-    </>
-  )
+  return <div ref={box} data-matrix-list {...hover.handlers} className={`relative ${className}`}>{children}</div>
 }
 
 /** A box a task can be dropped in. */
