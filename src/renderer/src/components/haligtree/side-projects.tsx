@@ -117,9 +117,6 @@ export function projectMenu(project: Project, all: Project[], { onOpen, onRename
     'separator',
     { label: 'Rename…', keys: 'F2', run: onRename },
     { label: 'Change icon…', run: onIcon },
-    // Colours inline, under their heading: never a submenu of one row.
-    { heading: 'Colour' },
-    { swatches: GROUP_COLORS.map((color) => ({ color, label: color, on: project.color === color, run: () => set({ color: project.color === color ? null : color }, { color: project.color }, `Changed ${project.name}’s colour`, 'tap') })) },
     'separator',
     level < PROJECT_DEPTH && { label: 'New sub-project', run: () => void newProjectHere(project.id) },
     { label: 'Move to…', run: () => askProjectFor(project) },
