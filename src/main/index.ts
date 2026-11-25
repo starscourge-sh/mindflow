@@ -2192,15 +2192,20 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   // straightens). Any move of Haligtree's own (a lift on hover, a glide) stops
   // there, so nothing pulls against your hand.
   win.on('will-move', () => {
-    if (win.isDestroyed()) return
+    // Our own step of a drag by hand (carry's setPosition) is no new pick-up: taking the guides again from the card's
+    // place on each step is what made them move while lining up (the user, 25 Nov).
+    if (win.isDestroyed() || hold) return
     unlift.get(win)?.()
     grab(win)
     // Watched from the start on a Mac: picked up and put down without moving,
     // it is set down too. Elsewhere 'moved' comes once, at the end (hand.ts).
     // Picked up already on a line, it is held there without a tick.
     if (process.platform === 'darwin') {
-      drag = dragGuides(others, CARRIED)
-      drag.from(cardOf(win.getBounds(), insetOf(key)))
+      // Its guides are taken once, as it is first picked up; a later 'will-move' in the same carry keeps them.
+      if (!drag || !held.has(win)) {
+        drag = dragGuides(others, CARRIED)
+        drag.from(cardOf(win.getBounds(), insetOf(key)))
+      }
       whenLetGo(win, letGo, lining)
     }
     if (held.has(win)) return
