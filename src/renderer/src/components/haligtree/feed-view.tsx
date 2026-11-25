@@ -101,7 +101,7 @@ export const written = (at: string, years = false): string => {
 }
 
 /** The line over a post, when there is one: one you restacked, or one from long ago. */
-const contextOf = (post: FeedPost): string => {
+const contextOf = (post: FeedPost): string | null => {
   if (post.restack) return 'You said it again'
   // Kept long ago and linked to nothing: opened, an @ in it links it.
   if (post.unlinked) return `From the archives: you kept this ${num(post.unlinked)} months ago and never linked it.`
@@ -112,7 +112,10 @@ const contextOf = (post: FeedPost): string => {
   const made = dayjs(post.made)
   if (made.format('MM-DD') === dayjs().format('MM-DD') && made.year() < dayjs().year()) return dayjs().year() - made.year() === 1 ? 'A year ago today' : `${dayjs().year() - made.year()} years ago today`
   if (dayjs().diff(dayjs(last), 'day') >= 365) return 'From the archives'
-  return whyHere(post)
+  // Its first time here says nothing the post's own line ("You Note · 16 Oct") does not: said over nearly every post, the
+  // same sentence 13 times down one Feed read as filler (the user, 25 Nov: "whats wrong with this feed?"). Only a line
+  // that tells you something stays: back after how long, from the archives, a year ago today.
+  return post.seen ? whyHere(post) : null
 }
 
 /**
@@ -836,7 +839,6 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
                 <Repeat2 className="size-4 shrink-0" /> <span className="hidden @[26rem]/actions:inline">Say it again</span>
               </button>
             </Tip>
-            {note && post.type !== 'poll' && post.type !== 'quiz' && <ReadLaterLabelled id={post.id} wordsClassName="hidden @[26rem]/actions:grid" />}
             {/* The like, where the thumb looks for it (a Journal day too: liked, it comes back sooner); the rest are in ⋯. Chosen, it fills in red and nothing moves. */}
             {/* Right-clicked, the heart's own menu: like or unlike, and every post you liked. */}
             <RowMenu items={[{ id: 'like', label: chosen === 'like' ? 'Unlike' : 'Like', icon: <Heart className="size-4" />, run: () => (onUnlike ? onUnlike() : choose('like')) }, { id: 'see-liked', label: 'See everything you liked', hint: 'Liked, in the Feed', icon: <ArrowUpRight className="size-4" />, run: () => (chime('page'), showLiked()) }]}>
@@ -849,6 +851,8 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
                 </Tip>
               </span>
             </RowMenu>
+            {/* Read later last of the row: a Journal day, which has none, keeps every other control where a note has it. */}
+            {note && post.type !== 'poll' && post.type !== 'quiz' && <ReadLaterLabelled id={post.id} wordsClassName="hidden @[26rem]/actions:grid" />}
             <span className="flex-1" />
             <MenuButton small label="More" name="post" items={menu} />
           </div>
@@ -1286,12 +1290,12 @@ function Linked({ text, links, onOpen }: { text: string; links?: FeedPost['links
     const at = text.lastIndexOf(link.label)
     if (at >= 0 && !spots.some((one) => at < one.at + one.label.length && one.at < at + link.label.length)) spots.push({ at, ...link })
   }
-  if (!spots.length) return <>{text}</>
+  if (!spots.length) return <Webbed text={text} />
   const parts: React.ReactNode[] = []
   let from = 0
   for (const spot of spots.sort((a, b) => a.at - b.at)) {
     const [type, id] = spot.to.includes(':') ? [spot.to.slice(0, spot.to.indexOf(':')), spot.to.slice(spot.to.indexOf(':') + 1)] : ['capture', spot.to]
-    parts.push(text.slice(from, spot.at))
+    parts.push(<Webbed key={`w${spot.at}`} text={text.slice(from, spot.at)} />)
     parts.push(
       <button key={spot.at} type="button" data-feed-link={spot.to} {...hoverNote(type, id)}
         onClick={(event) => (event.stopPropagation(), chime('page'), event.altKey ? openAside(type, id) : onOpen(type, id))}
@@ -1299,6 +1303,30 @@ function Linked({ text, links, onOpen }: { text: string; links?: FeedPost['links
     )
     from = spot.at + spot.label.length
   }
+  parts.push(<Webbed key="end" text={text.slice(from)} />)
+  return <>{parts}</>
+}
+
+const WEB = /https?:\/\/[^\s<>"')\]]+/g
+/**
+ * A web address in a post's words, as a link that says where it goes ("davrous.com/2013/06/13/tutorial…"): a bare
+ * address ran two lines of plain white text that could not be clicked (the user's Feed, 25 Nov). Opens in the browser.
+ */
+function Webbed({ text }: { text: string }): React.JSX.Element {
+  const parts: React.ReactNode[] = []
+  let from = 0
+  for (const hit of text.matchAll(WEB)) {
+    const url = hit[0].replace(/[.,;:!?]+$/, '')
+    const at = hit.index!
+    parts.push(text.slice(from, at))
+    const short = url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
+    parts.push(
+      <a key={at} href={url} target="_blank" rel="noreferrer" data-feed-web onClick={(event) => (event.stopPropagation(), chime('open'))}
+        className="cursor-pointer rounded-sm text-primary underline-offset-2 hover:underline">{short.length > 48 ? `${short.slice(0, 47)}…` : short}</a>
+    )
+    from = at + url.length
+  }
+  if (!parts.length) return <>{text}</>
   parts.push(text.slice(from))
   return <>{parts}</>
 }
