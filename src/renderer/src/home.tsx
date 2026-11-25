@@ -2225,6 +2225,11 @@ export function Home(): React.JSX.Element {
             // The starter lists, found by name too ("Start a list: Overheard"), not only from Gems' right-click.
             ...STARTER_LISTS.map(([icon, name]) => ({ label: `Start a list: ${name}`, hint: `${icon} A folder for what you keep`, cue: null, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })),
             // Writing's folders: the open note kept in one, or a new one.
+            // The page open in the reader: its link, as the reader's own link button and ⇧⌘C copy it (web-reader.tsx copyLink).
+            ...(view.id === 'web' && view.focus ? [{ label: 'Copy link', hint: `The link to ${URL.parse(view.focus)?.hostname.replace(/^www\./, '') || 'this page'}, to paste anywhere`, words: 'url address share reader web page', keys: '⇧⌘C', first: true, cue: null, run: () => {
+              const href = view.focus!
+              void navigator.clipboard.writeText(href).then(() => (chime('copy'), toast('Link copied')), () => refuse('Could not copy the link'))
+            } }] : []),
             ...(noteNow && ['capture', 'article', 'nugget', 'question'].includes(noteNow.type) ? [{ label: 'Keep in folder…', hint: 'The open note, in a folder you pick or make', cue: null, run: () => askFolder([{ type: noteNow.type as FolderKind, id: noteNow.id }]) }] : []),
             { label: 'New folder', hint: 'In Writing, named as it is made', keys: '⌃⌘N', cue: null, run: () => newFolderHere(null) },
             // Projects: the open task moved to one, a new one, every one. Tasks live in projects, never in folders.
