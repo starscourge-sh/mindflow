@@ -17,7 +17,7 @@ import { useOpened } from '@/lib/nav'
 import { readFresh, readNow } from '@/lib/early-read'
 import { isUrgent, quadrantOf, type Quadrant } from '../../../../main/task-words'
 import { dayjs } from '../../../../main/dates'
-import { Page, Pressed, Rolling, Tags, listEnd, toast, typing } from './ui'
+import { Page, Pressed, Rolling, Tags, Tip, listEnd, toast, typing } from './ui'
 import { markRoom } from './task-input'
 import { TaskDetail, TaskPriority, TaskWhen, completeTask, taskMenu, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, TaskSpent, useTaskTime, type TaskTime } from './task-time'
@@ -392,7 +392,10 @@ function TodayLine({ left, done, ready, onAll }: { left: number; done: number; r
         <span className="font-medium text-foreground"><Rolling text={said} by="word" /></span>
         {ready && !left && !done && <span className="text-muted-foreground">Add one from the list, or see every task in four boxes.</span>}
       </div>
-      <Button data-all-matrix variant="ghost" size="sm" className="h-7 shrink-0 gap-2 px-2 text-sm" onClick={onAll}>Every task <Pressed keys="G Q" /></Button>
+      {/* Its keys said on pointing, never boxed letters beside the words (the user, 23 Nov: Journal's lone "T"). */}
+      <Tip label={<span className="flex items-center gap-1.5">Every task, in four boxes <Pressed keys="G Q" /></span>}>
+        <Button data-all-matrix variant="ghost" size="sm" className="h-7 shrink-0 px-2 text-sm" onClick={onAll}>Every task</Button>
+      </Tip>
     </div>
   )
 }

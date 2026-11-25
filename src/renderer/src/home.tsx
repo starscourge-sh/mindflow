@@ -3070,13 +3070,15 @@ export function Home(): React.JSX.Element {
           <SoundToggle className={TOOL} />
         </span>
         {/* The one thing the window is for, so the one with an edge: the same pill as back and forward, its key beside it. */}
-        <Tip label={keyed(inFolderRef.current ? (inFolderRef.current.tier === 'folder' ? 'A new page in this folder' : 'A new note in this group') : newPage ? 'A blank page' : 'New capture, in quick capture', '⌘N')}>
+        {/* Its keys said on pointing: a lone "C" boxed beside "New" read as a stray mark, as Journal's "T" did (the user, 23 Nov). */}
+        <Tip label={!newPage && !inFolderRef.current
+          ? <span className="flex items-center gap-1.5">New capture, in quick capture <Pressed keys="⌘N" /> or <Pressed keys="C" /></span>
+          : keyed(inFolderRef.current ? (inFolderRef.current.tier === 'folder' ? 'A new page in this folder' : 'A new note in this group') : 'A blank page', '⌘N')}>
           <button type="button" data-new={inFolderRef.current ? 'folder' : newPage ? 'page' : 'capture'} onClick={makeNew}
             style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
-            className={`flex h-6 items-center overflow-hidden rounded-full border ml-1.5 shrink-0 gap-1.5 ${!newPage && !inFolderRef.current ? 'pr-1' : 'pr-2.5'} pl-2.5 text-[0.8125rem] font-medium text-foreground/90 transition-colors hover:bg-accent/60 hover:text-foreground`}>
+            className="ml-1.5 flex h-6 shrink-0 items-center gap-1.5 overflow-hidden rounded-full border pr-2.5 pl-2.5 text-[0.8125rem] font-medium text-foreground/90 transition-colors hover:bg-accent/60 hover:text-foreground">
             <AliveIcon icon={PenIcon} size={14} />
             New
-            {!newPage && !inFolderRef.current && <Pressed keys="C" className="ml-1 h-4 min-w-4 rounded-[4px]" />}
           </button>
         </Tip>
         </span>}
