@@ -3080,10 +3080,12 @@ function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
         if (last && r.top - last.at(-1)!.bottom < 8) last.push(r)
         else runs.push([r])
       }
+      // One gap on every side (the user, 25 Nov: a lit row showed 1px of band on top and 3px at the sides).
+      const GAP = 4
       const next = runs.map((run) => {
-        const top = run[0].top - box.top - 2
-        const left = Math.min(...run.map((r) => r.left)) - box.left - 4
-        return { top, height: run.at(-1)!.bottom - box.top + 2 - top, left, width: Math.max(...run.map((r) => r.right)) - box.left + 4 - left }
+        const top = run[0].top - box.top - GAP
+        const left = Math.min(...run.map((r) => r.left)) - box.left - GAP
+        return { top, height: run.at(-1)!.bottom - box.top + GAP - top, left, width: Math.max(...run.map((r) => r.right)) - box.left + GAP - left }
       })
       setAt((now) => (now.length === next.length && now.every((one, n) => (Object.keys(one) as (keyof Piece)[]).every((key) => Math.abs(one[key] - next[n][key]) < 0.5)) ? now : next))
     }
