@@ -1689,15 +1689,16 @@ export function Toaster(): React.JSX.Element | null {
   const shownNow = useRef(shown)
   shownNow.current = shown
   // The steps ⌘Z holds besides the notice's own, oldest first: changes made quietly, and the Undo of each notice a
-  // newer one took the place of, so ⌫ twice then ⌘Z twice brings both back, newest first. Kept a while after the last.
+  // newer one took the place of, so ⌫ twice then ⌘Z twice brings both back, newest first. No clock: like any Mac app,
+  // ⌘Z still takes a step back long after its notice went (the user, 25 Nov: "why is there a time limit on undo?").
+  // The newest 50 are kept.
   const [held, setHeld] = useState<{ undo: () => void; key: number; nudge?: boolean }[]>([])
-  const heldClock = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const keepHeld = (): void => (clearTimeout(heldClock.current), void (heldClock.current = setTimeout(() => setHeld([]), 10000)))
-  /** The notice's time is up: it goes, and with its Undo every older step held (⌘Z never takes one back out of turn). */
+  const keep = (was: typeof held, one: (typeof held)[number]): typeof held => [...was, one].sort((a, b) => a.key - b.key).slice(-50)
+  /** The notice's time is up: it goes, and its Undo joins the steps ⌘Z holds, in turn. */
   const expire = (): void => {
     const gone = shownNow.current
     void setShown(null)
-    if (gone?.undo) setHeld((was) => was.filter((one) => one.key > gone.key))
+    if (gone?.undo) setHeld((was) => keep(was, { undo: gone.undo!, key: gone.key }))
     // News that waited for this one (`news`): its turn now.
     const next = waiting.current.shift()
     if (next) window.dispatchEvent(new CustomEvent('haligtree:toast', { detail: { ...next, news: false } }))
@@ -1850,7 +1851,7 @@ export function Toaster(): React.JSX.Element | null {
   }, [])
   // A change made without a toast (quietly), or a notice's Undo a newer notice took the place of: held out of sight, for ⌘Z.
   useEffect(() => {
-    const hold = (one: { undo: () => void; key: number; nudge?: boolean }): void => (setHeld((was) => [...was, one].sort((a, b) => a.key - b.key)), keepHeld())
+    const hold = (one: { undo: () => void; key: number; nudge?: boolean }): void => setHeld((was) => keep(was, one))
     const onHeld = (event: Event): void => {
       const { undo, at } = (event as CustomEvent<{ undo: () => void; at?: number }>).detail
       hold({ undo, key: at ?? Date.now() })
@@ -1862,7 +1863,7 @@ export function Toaster(): React.JSX.Element | null {
       if (!words) return setHeld((was) => was.filter((one) => !one.nudge))
       hold({ undo: () => window.api.floatUndo(), key: Date.now(), nudge: true })
     })
-    return () => (clearTimeout(heldClock.current), offNudge?.(), window.removeEventListener('haligtree:undoable', onHeld))
+    return () => (offNudge?.(), window.removeEventListener('haligtree:undoable', onHeld))
   }, [])
   // The toast's next step on its own key, while it is up and you are not writing: a tool's key
   // (lib/tool-keys.ts), asked before the app's own, so a toast's C is never also a new capture.
@@ -1887,7 +1888,6 @@ export function Toaster(): React.JSX.Element | null {
       undone()
       if (back === top) setHeld((was) => was.filter((one) => one !== top))
       else void setShown(null)
-      keepHeld()
     }
     const onKey = (event: KeyboardEvent): void => {
       // Reading full screen counts as a list, not as typing, unless writing in it.
@@ -2033,7 +2033,6 @@ export function Toaster(): React.JSX.Element | null {
             shown.undo?.()
             undone()
             void setShown(null)
-            keepHeld()
           }}
         >
           Undo <kbd className="ml-0.5 font-sans text-key text-muted-foreground">⌘Z</kbd>
