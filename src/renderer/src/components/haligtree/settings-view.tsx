@@ -158,6 +158,48 @@ function BoxPanelSetting({ oneLine }: { oneLine: boolean }): React.JSX.Element {
 /** A slider's value beside it: one width for every slider, so the sliders line up down a section. */
 const SLIDER_VALUE = 'w-24 text-right tabular-nums'
 
+/** A page's address said short: its site, then as much of its path as fits. */
+const shortPage = (url: string): string => {
+  try {
+    const { hostname, pathname } = new URL(url)
+    return `${hostname.replace(/^www\./, '')}${pathname === '/' ? '' : pathname}`
+  } catch {
+    return url
+  }
+}
+
+/** The apps and pages notes came from, most first: shown under "Where your notes come from" while it is on. */
+function FromStat(): React.JSX.Element {
+  const stat = useLive(haligtree.captureFromStat, null as { apps: { name: string; n: number }[]; pages: { url: string; n: number }[] } | null, [], ['capture'])
+  if (!stat) return <div className="h-6" />
+  if (!stat.apps.length && !stat.pages.length) {
+    return <p data-from-stat="empty" className="animate-in fade-in text-meta text-muted-foreground">No note has an app or page kept with it yet. The next one saved in quick capture counts here.</p>
+  }
+  const column = (title: string, rows: { key: string; label: string; n: number; href?: string }[]): React.JSX.Element => (
+    <div className="min-w-0">
+      <div className="mb-1 text-meta font-medium text-(--mf-muted-strong)">{title}</div>
+      {rows.length ? (
+        <ol className="flex flex-col">
+          {rows.map((row) => (
+            <li key={row.key} className="flex items-baseline justify-between gap-3 py-0.5">
+              <span className="min-w-0 truncate text-body text-foreground" title={row.href ?? row.label}>{row.label}</span>
+              <span className="shrink-0 text-meta tabular-nums text-muted-foreground">{row.n.toLocaleString()} {row.n === 1 ? 'note' : 'notes'}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-meta text-muted-foreground">None yet: a page is kept only from a browser you let quick capture read.</p>
+      )}
+    </div>
+  )
+  return (
+    <div data-from-stat className="animate-in fade-in grid gap-x-8 gap-y-4 sm:grid-cols-2">
+      {column('Apps', stat.apps.map((app) => ({ key: app.name, label: app.name, n: app.n })))}
+      {column('Pages', stat.pages.map((page) => ({ key: page.url, label: shortPage(page.url), n: page.n, href: page.url })))}
+    </div>
+  )
+}
+
 export function Setting({ title, aka, children, note, more, below, beside, keywords = '', under = false, off, anchor }: {
   title: string
   /** A name for its row on the page (data-setting-anchor), to bring it into view when it is asked for from elsewhere. */
@@ -1339,6 +1381,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         <Group section="Writing" title="With each capture">
           <Setting title="Weather" note="Each capture keeps the weather when you caught it, like 12°C, light rain." more="Today's report shows it now. It asks wttr.in, which guesses your town from your connection with no account or location permission; left out when offline.">
             <Switch checked={settings.weather} onCheckedChange={(weather) => set({ weather })} />
+          </Setting>
+          <Setting title="Where your notes come from" note="Counts, here, which app you were in and which web page was in front for each note saved in quick capture." more="Off to start. Each note keeps the app and page on its chip already, and × in quick capture leaves them off that note. A private browser window is never read, so its pages are never kept or counted. Nothing leaves this Mac." keywords="apps links pages websites sites stat statistics source from capture where browser private incognito count"
+            below={settings.captureApps === true && <FromStat />}>
+            <Switch checked={settings.captureApps === true} onCheckedChange={(captureApps) => set({ captureApps })} />
           </Setting>
         </Group>
 

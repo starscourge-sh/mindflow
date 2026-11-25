@@ -1589,8 +1589,9 @@ export function registerHaligtree(): void {
   handle('captures:from-stat', () => {
     if (!settings().captureApps) return { apps: [], pages: [] }
     const db = database()
-    const apps = db.prepare("select source as name, count(*) as n from captures where ifnull(source, '') != '' and status != 'discarded' group by source order by n desc limit 8").all() as { name: string; n: number }[]
-    const pages = db.prepare("select page_url as url, count(*) as n from captures where ifnull(page_url, '') != '' and status != 'discarded' group by page_url order by n desc limit 8").all() as { url: string; n: number }[]
+    // Imports keep their file or service in `source` too (imported_at set): only notes caught in an app count.
+    const apps = db.prepare("select source as name, count(*) as n from captures where ifnull(source, '') != '' and imported_at is null and status != 'discarded' group by source order by n desc limit 8").all() as { name: string; n: number }[]
+    const pages = db.prepare("select page_url as url, count(*) as n from captures where ifnull(page_url, '') != '' and imported_at is null and status != 'discarded' group by page_url order by n desc limit 8").all() as { url: string; n: number }[]
     return { apps, pages }
   })
   // The welcome's Permissions step: alerts turned on, one sample sent at once, so macOS asks now (it asks on an app's
