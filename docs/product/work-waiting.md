@@ -21,7 +21,7 @@ Split 23 Nov, so another agent can carry on. "Any agent" means a general-purpose
 - Prove backup and export on copies of your real books.
 - Calendars that earn their place; the ideas from the Obsidian video and the "deleted everything" essay.
 
-**Needs you** (a choice or an OK first): the new name for Apple Intelligence; deleting the stray "Nebulous" review from your book; fetching Fandom pictures; Mac-only or a phone for sync.
+**Needs you** (a choice or an OK first): repairing imported notes whose Obsidian picture embeds and YouTube links were stored broken ("Exam Cliff Notes" holds 550 such links; the export now writes them as plain words, but the note itself is unchanged until you OK a one-off repair, which writes your data); the new name for Apple Intelligence; deleting the stray "Nebulous" review from your book; fetching Fandom pictures; Mac-only or a phone for sync.
 
 **Any agent** (clear, self-contained, checked against the handbook):
 
