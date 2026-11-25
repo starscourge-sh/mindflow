@@ -5,12 +5,14 @@ export type { MacEvent, MacCalendar }
 
 /**
  * Your Mac's calendar, read only (src/main/mac-calendar.ts): the events of a
- * span of days, when Settings has it on. Read again every five minutes.
+ * span of days, when Settings has it on. Read again every five minutes, and
+ * afresh whenever the window comes back to the front: an event just deleted or
+ * moved in Calendar is gone or moved here by the time you look.
  */
 const NONE: MacCalendar = { status: 'none', events: [] }
 
 export const calendar = {
-  events: (from: string, to: string) => window.api.haligtree<MacCalendar>('calendar:events', from, to),
+  events: (from: string, to: string, fresh = false) => window.api.haligtree<MacCalendar>('calendar:events', from, to, fresh),
   ask: (from: string, to: string) => window.api.haligtree<MacCalendar>('calendar:ask', from, to)
 }
 
@@ -25,10 +27,12 @@ export function useMacEvents(from: Date, to: Date): MacCalendar {
     if (!settings) return
     if (!on) return void setSaid(NONE)
     let live = true
-    const read = (): void => void calendar.events(a, b).then((got) => live && setSaid(got), () => undefined)
+    const read = (fresh = false): void => void calendar.events(a, b, fresh).then((got) => live && setSaid(got), () => undefined)
+    const back = (): void => read(true)
     read()
     const every = setInterval(read, 5 * 60_000)
-    return () => ((live = false), clearInterval(every))
+    window.addEventListener('focus', back)
+    return () => ((live = false), clearInterval(every), window.removeEventListener('focus', back))
   }, [!!settings, on, a, b])
   return said
 }

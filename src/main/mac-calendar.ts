@@ -41,9 +41,14 @@ function run(argv) {
 }
 `
 
+// Kept five minutes so the views that show the same days share one read. A read
+// asked for `fresh` (the window coming back to the front, where the person has
+// often just changed something in Calendar) skips it, so a deleted or moved
+// event never lingers. Reads of the same days already under way are shared.
 const cache = new Map<string, { at: number; said: MacCalendar }>()
+const reading = new Map<string, Promise<MacCalendar>>()
 
-function read(from: string, to: string, ask: boolean): Promise<MacCalendar> {
+function read(from: string, to: string, ask: boolean, fresh = false): Promise<MacCalendar> {
   // A QA run can stand in a refusal too: HALIGTREE_QA_CALENDAR=denied.
   if (process.env.HALIGTREE_QA_CALENDAR === 'denied') return Promise.resolve({ status: 'denied', events: [] })
   if (process.env.HALIGTREE_QA_CALENDAR) {
@@ -53,8 +58,10 @@ function read(from: string, to: string, ask: boolean): Promise<MacCalendar> {
   if (process.platform !== 'darwin') return Promise.resolve({ status: 'none', events: [] })
   const key = `${from}|${to}`
   const kept = cache.get(key)
-  if (!ask && kept && Date.now() - kept.at < 5 * 60_000) return Promise.resolve(kept.said)
-  return new Promise((done) => {
+  if (!ask && !fresh && kept && Date.now() - kept.at < 5 * 60_000) return Promise.resolve(kept.said)
+  const under = reading.get(key)
+  if (under && !ask) return under
+  const now = new Promise<MacCalendar>((done) => {
     execFile('osascript', ['-l', 'JavaScript', '-e', SCRIPT, from, to, ask ? 'ask' : 'read'], { timeout: ask ? 130_000 : 15_000 }, (error, out) => {
       let said: MacCalendar = { status: 'denied', events: [] }
       try {
@@ -64,13 +71,16 @@ function read(from: string, to: string, ask: boolean): Promise<MacCalendar> {
       }
       said.events.sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start))
       cache.set(key, { at: Date.now(), said })
+      reading.delete(key)
       done(said)
     })
   })
+  reading.set(key, now)
+  return now
 }
 
 export function registerMacCalendar(): void {
-  ipcMain.handle('haligtree:calendar:events', (_event, from: unknown, to: unknown) => read(String(from), String(to), false))
+  ipcMain.handle('haligtree:calendar:events', (_event, from: unknown, to: unknown, fresh: unknown) => read(String(from), String(to), false, fresh === true))
   // Turned on in Settings: macOS asks, once, in its own words.
   ipcMain.handle('haligtree:calendar:ask', (_event, from: unknown, to: unknown) => (cache.clear(), read(String(from), String(to), true)))
   ipcMain.handle('haligtree:calendar:privacy', () => void shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars'))
