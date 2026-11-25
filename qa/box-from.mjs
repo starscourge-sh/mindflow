@@ -99,6 +99,24 @@ try {
   const three = await kept('Geneva in a wet summer')
   check('and the note keeps nothing of where it was written', three && !three.source && !three.pageUrl && !three.windowTitle, JSON.stringify({ source: three?.source, url: three?.pageUrl }))
 
+  // 3b. Begun on one page, finished on another: the later tab is the one kept.
+  await fake(safari)
+  await h.evaluate(() => window.api.showPrompt())
+  await page.waitForSelector(EDITOR, { state: 'visible' })
+  await page.click(EDITOR)
+  await page.keyboard.type('started on Frankenstein', { delay: 12 })
+  await page.waitForTimeout(400)
+  await page.evaluate(() => window.api.hidePrompt())
+  await page.waitForTimeout(300)
+  await fake({ ...safari, url: 'https://en.wikipedia.org/wiki/Mary_Shelley', page: 'Mary Shelley - Wikipedia' })
+  await h.evaluate(() => window.api.showPrompt())
+  await page.waitForFunction(() => document.querySelector('[data-box-from]')?.textContent?.includes('Mary Shelley'), null, { timeout: 5000 }).catch(() => {})
+  const laterChip = await chip()
+  check('the chip follows the tab you finished on', laterChip.includes('Mary Shelley'), laterChip)
+  await sendIt('started on Frankenstein')
+  const laterNote = await kept('started on Frankenstein')
+  check('the note keeps the tab you saved on, not the one you started on', laterNote?.windowTitle === 'Mary Shelley - Wikipedia' && String(laterNote?.pageUrl).includes('Mary_Shelley'), JSON.stringify({ title: laterNote?.windowTitle, url: laterNote?.pageUrl }))
+
   // 4. A browser that says no: said, with the way to allow it.
   await open({ app: 'com.google.Chrome', name: 'Google Chrome', title: '', denied: true }, 'a refused page')
   await page.click('[data-box-from-ask]')

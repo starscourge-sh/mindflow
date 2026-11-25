@@ -366,6 +366,8 @@ const DEFAULTS = {
   // user who does not know Esc or the key is never left with a window that will not go (it has no
   // traffic lights). Off, it stays up beside what you are reading until Esc or the key.
   boxAutoHide: true,
+  // Which apps and pages notes came from, counted in Settings. Off until asked. A private window is never in it.
+  captureApps: false,
   // A folder kept as plain Markdown, one file a note, as they change (null: none). Settings' "Keep a Markdown copy".
   markdownCopy: null as string | null,
   // Left for another app, the box dims as every window does; off, it stays at full strength.
@@ -1583,6 +1585,14 @@ export function registerHaligtree(): void {
 
   // --- settings and privacy
   handle('settings', () => settings())
+  /** Which apps and pages notes came from. Empty until the switch is on. A private window never has a page stored. */
+  handle('captures:from-stat', () => {
+    if (!settings().captureApps) return { apps: [], pages: [] }
+    const db = database()
+    const apps = db.prepare("select source as name, count(*) as n from captures where ifnull(source, '') != '' and status != 'discarded' group by source order by n desc limit 8").all() as { name: string; n: number }[]
+    const pages = db.prepare("select page_url as url, count(*) as n from captures where ifnull(page_url, '') != '' and status != 'discarded' group by page_url order by n desc limit 8").all() as { url: string; n: number }[]
+    return { apps, pages }
+  })
   // The welcome's Permissions step: alerts turned on, one sample sent at once, so macOS asks now (it asks on an app's
   // first notification) rather than in the middle of a task's time. A test run sends none to the screen: it counts it.
   let samples = 0

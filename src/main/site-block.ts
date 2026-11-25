@@ -150,6 +150,10 @@ function from(kinds) {
     var tab = kind === 'safari' ? Application(id).windows[0].currentTab : Application(id).windows[0].activeTab
     said.url = tab.url()
     said.page = kind === 'safari' ? tab.name() : tab.title()
+    // A private window is never recorded: Chromium says so, and Safari's private start page says so.
+    try {
+      said.private = kind === 'safari' ? /private browsing/i.test(said.page || '') : String(Application(id).windows[0].mode()) === 'incognito'
+    } catch (e2) { said.private = false }
   } catch (e) {
     said.denied = e.errorNumber === -1743 || e.errorNumber === -1744
   }
@@ -222,7 +226,7 @@ const realLayer: Layer = {
   from: (browsers, patient) => ask(['from', browsers], patient ? 90_000 : 2500)
 }
 /** `win`, `tab`: which tab is in front; `back`: what putting a tab back finds, by default its tab still blank (restored). */
-type Fake = { app: string; url?: string | null; denied?: boolean; win?: number; tab?: number; back?: Back; name?: string; title?: string; page?: string; wins?: SeenWindow[] }
+type Fake = { app: string; url?: string | null; denied?: boolean; win?: number; tab?: number; back?: Back; name?: string; title?: string; page?: string; private?: boolean; wins?: SeenWindow[] }
 const fake = (): Fake | null => (globalThis as { siteBlockFake?: Fake | null }).siteBlockFake ?? null
 const fakeLayer: Layer = {
   // Each look counted, so a test can see one run a tick.
@@ -260,7 +264,7 @@ const fakeLayer: Layer = {
       app: now.app, name: now.name ?? '', pid: 0, displays: [{ x: 0, y: 0, w: 1440, h: 900 }],
       wins: now.wins ?? [{ layer: 0, alpha: 1, x: 100, y: 60, w: 900, h: 700, name: now.title ?? '' }]
     }
-    return now.app in JSON.parse(browsers) ? { ...said, ...(now.denied ? { denied: true } : { url: now.url ?? '', page: now.page ?? '' }) } : said
+    return now.app in JSON.parse(browsers) ? { ...said, ...(now.denied ? { denied: true } : { url: now.private ? '' : (now.url ?? ''), page: now.private ? '' : (now.page ?? ''), private: !!now.private }) } : said
   }
 }
 const layer = TEST ? fakeLayer : realLayer
@@ -294,18 +298,19 @@ export async function boxFrom(asking: boolean): Promise<BoxFrom | null> {
   if (title === null) return null
   const browser = BROWSERS[id]
   if (asking && browser && !allowed.includes(id)) said = (await layer.from(kindsOf([id]), true)) ?? said
-  const url = typeof said.url === 'string' && /^https?:\/\//i.test(said.url) ? said.url : ''
+  const hidden = said.private === true
+  const url = hidden ? '' : (typeof said.url === 'string' && /^https?:\/\//i.test(said.url) ? said.url : '')
   // Answered: read unasked from now on. Refused since: asked again only from the chip.
   if (browser && url && !allowed.includes(id)) pageFrom.write([...allowed, id])
   if (browser && said.denied && allowed.includes(id)) pageFrom.write(allowed.filter((one) => one !== id))
   const text = (value: unknown): string => (typeof value === 'string' ? value.trim().slice(0, 300) : '')
   return {
     app: text(said.name) || browser?.name || '',
-    title: text(title),
+    title: hidden ? '' : text(title),
     url,
-    page: url ? text(said.page) : '',
+    page: hidden ? '' : (url ? text(said.page) : ''),
     browser: browser?.name ?? '',
-    ask: !browser || url ? '' : said.denied ? 'denied' : allowed.includes(id) ? '' : 'ask'
+    ask: hidden || !browser || url ? '' : said.denied ? 'denied' : allowed.includes(id) ? '' : 'ask'
   }
 }
 

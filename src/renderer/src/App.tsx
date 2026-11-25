@@ -753,14 +753,23 @@ export default function App(): React.JSX.Element {
   }, [setCreateMore])
   // When the box was opened, for how long a capture took to write.
   const openedAt = useRef(Date.now())
-  // What you were in as the box came up (main's boxFrom): kept with the capture, said on its chip first, × leaves it off.
+  // What you were in (main's boxFrom): said on the chip, × leaves it off this note. The tab you save on wins.
   const [from, setFrom] = useState<BoxFrom | null>(null)
   const [fromOff, setFromOff] = useState(false)
+  const fromNow = useRef(from)
+  fromNow.current = from
+  const fromOffNow = useRef(fromOff)
+  fromOffNow.current = fromOff
   useEffect(() => window.api.onShown(() => {
-    // Asked again only for a new note: words already begun keep where they were begun.
-    if (latestEditing.current || (editorRef.current && !editorRef.current.isEmpty)) return
-    setFromOff(false)
-    void window.api.haligtree<BoxFrom | null>('box:from', false).then(setFrom, () => setFrom(null))
+    if (latestEditing.current) return
+    const begun = !!(editorRef.current && !editorRef.current.isEmpty)
+    // A fresh box starts clean. A note already under way keeps × if you took the chip off.
+    if (!begun) setFromOff(false)
+    if (begun && fromOffNow.current) return
+    void window.api.haligtree<BoxFrom | null>('box:from', false).then((said) => {
+      if (said?.app) setFrom(said)
+      else if (!begun) setFrom(null)
+    }, () => { if (!begun) setFrom(null) })
   }), [])
   // "Add the page": the browser asked once (the Mac's own question), read unasked after that.
   const askPage = (): void => {
@@ -776,6 +785,15 @@ export default function App(): React.JSX.Element {
   }
   const fromKept = (): BoxFrom | undefined => (from?.app && !fromOff && !SMALL ? from : undefined)
   const fromSaid = (one: BoxFrom): { app: string; title: string; url: string; page: string } => ({ app: one.app, title: one.title, url: one.url, page: one.page })
+  /** The page in front as the note is saved. × leaves this note with none. A read that sees nothing keeps the chip's page. */
+  const sourceNow = async (): Promise<ReturnType<typeof fromSaid> | undefined> => {
+    if (fromOffNow.current || SMALL) return undefined
+    const said = await window.api.haligtree<BoxFrom | null>('box:from', false).catch(() => null)
+    const one = said?.app ? said : fromNow.current
+    if (!one?.app) return undefined
+    if (said?.app) setFrom(said)
+    return fromSaid(one)
+  }
   // Each time the window comes up, the box has the caret, ready to type, not
   // whichever button the focus was last left on.
   useEffect(() => {
@@ -1790,7 +1808,7 @@ export default function App(): React.JSX.Element {
     setSending(true)
     try {
       const id = await window.api.captures.create({ kind: chosen && kind !== 'todo' ? kind : 'note', elapsedMs: Date.now() - openedAt.current, body: doc,
-        markdown: editor ? toMarkdown(editor) : undefined, attribution: attribution.trim(), medium: medium || undefined, private: secret, from: fromKept() && fromSaid(fromKept()!) })
+        markdown: editor ? toMarkdown(editor) : undefined, attribution: attribution.trim(), medium: medium || undefined, private: secret, from: await sourceNow() })
       await haligtree.linkSession(id)
       localStorage.removeItem('capture-draft')
       // A new capture kept: the draft from earlier is not offered again.
@@ -2042,9 +2060,9 @@ export default function App(): React.JSX.Element {
       // 180 ms still slipped to 0.4 to 1.1 s behind the box's own redraw. Cleared as it hides (`clearOnHide`).
       clearOnHide.current = true
     }
-    void window.api.captures
+    void sourceNow().then((from) => window.api.captures
       .create({ title: plan?.card && !plan.card.loading ? plan.card.title : '', kind: page ? 'note' : sorted, elapsedMs: Date.now() - openedAt.current, body: hasContent(doc) ? doc : null, markdown,
-        attribution: attribution.trim(), medium: where || undefined, private: secret, plainTags: plan?.plainTags.length ? plan.plainTags : undefined, from: fromKept() && fromSaid(fromKept()!) })
+        attribution: attribution.trim(), medium: where || undefined, private: secret, plainTags: plan?.plainTags.length ? plan.plainTags : undefined, from }))
       .then(async (id) => {
         land?.()
         await haligtree.linkSession(id)

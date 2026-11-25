@@ -10,12 +10,17 @@
   width: 100%;
 }
 
-/* Two pages side by side, as a book lies open: a row of two, rows one under another. */
+/* Two pages side by side, as a book lies open. A zoom past the pane keeps the pair and scrolls sideways, as Preview does. */
 .pdf-pages.is-spread {
-  flex-direction: row;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: max-content max-content;
   justify-content: center;
-  align-items: flex-start;
+  align-items: start;
+  column-gap: 0.75rem;
+  row-gap: 0.75rem;
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
 }
 
 /* Two pages: the room where a page before the cover would be, so the cover lies alone on the right. */
@@ -419,6 +424,13 @@
 .pdf-reader .pdf-pages {
   max-width: 56rem;
   margin-inline: auto;
+}
+/* The 56rem cap is for one column. Two pages stay two pages when zoomed, wider than the pane, scrolled sideways. */
+.pdf-reader .pdf-pages.is-spread {
+  max-width: none;
+  width: max-content;
+  min-width: 100%;
+  margin-inline: 0;
 }
 
 /* Kept words: a soft band under them, in the app's own accent. */
