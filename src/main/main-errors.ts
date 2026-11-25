@@ -23,4 +23,11 @@ const kept = (kind: string, error: unknown): void => {
 if (!process.env.HALIGTREE_QA_AWAY || process.env.HALIGTREE_QA_MAIN_ERRORS) {
   process.on('uncaughtException', (error) => kept('Uncaught exception', error))
   process.on('unhandledRejection', (reason) => kept('Unhandled rejection', reason))
+  // A window's page that breaks (React's "the above error occurred in <X>", with the parts it broke in) is kept
+  // too: its own error screen shows only one line, which never says where a loop like "Maximum update depth" began.
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('console-message', (_message, details) => {
+      if (details.level === 'error' && /occurred in the <|Maximum update depth|Uncaught/.test(details.message)) kept(`Window error (${contents.getURL().split('?')[1] ?? 'main'})`, details.message)
+    })
+  })
 }
