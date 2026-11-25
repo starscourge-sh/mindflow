@@ -69,8 +69,8 @@ function PopoverContent({
           ? cn("mf-pop-hold pointer-events-none z-50 flex max-h-(--radix-popover-content-available-height) flex-col outline-hidden", className)
           : cn(
           FLOAT,
-          // Its entrance and exit are `mf-pop` (main.css): grown out of the trigger's side by a clip, the surface whole from
-          // its first frame, never faded (a frosted surface fading in shows the page sharp through it until the fade ends).
+          // Its entrance and exit are `mf-pop` (main.css): a short fade and grow out of the trigger's side, opacity
+          // and scale only, so the compositor draws it smoothly.
           "mf-pop z-50 flex max-h-(--radix-popover-content-available-height) w-72 flex-col gap-4 overflow-y-auto rounded-float p-2.5 text-xs outline-hidden",
           className
         )}

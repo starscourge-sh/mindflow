@@ -369,7 +369,7 @@ export function PdfPeek(): React.JSX.Element | null {
       <div
         role="button"
         aria-label={`Open ${peek.name || "the PDF"} at page ${peek.page}`}
-        // In by `mf-pop` (main.css), as a popover is: grown out of the link's side by a clip, never faded (it is frosted).
+        // In by `mf-pop` (main.css), as a popover is: grown out of the link's side by a short fade and grow.
         data-state="open" data-side={above ? "top" : "bottom"}
         className={cn(FLOAT, "pdf-peek-face", paper && "is-paper !bg-[#f4ecdb]", "mf-pop relative size-full cursor-pointer overflow-hidden rounded-float")}
         // A page is paper, never frosted glass: the frost's see-through fill would show through it.
