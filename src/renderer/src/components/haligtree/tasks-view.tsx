@@ -753,6 +753,7 @@ export const homeOf = (task: Task): 'today' | 'upcoming' | 'later' | 'routines' 
 const ON_HOLD = 'On hold'
 /** Today's three, a part of Today of their own. */
 const THREE = "Today's three"
+const DONE = 'Done'
 /** The parts of a list a dropped task is put on the day of: how many days from today. */
 const DAY_PARTS: Record<string, number> = { Today: 0, Tomorrow: 1 }
 /** A task put on a day by a drop: its day, and a deadline already gone by moved to that day too; with what it was, for Undo. */
@@ -818,6 +819,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Only its own on a project's page, as its list is (a fresh start held every project's there).
   const held = allHeld.filter((task) => (mode === 'alltasks' || homeOf(task) === home) && (!keep || keep(task)))
   const [heldOpen, setHeldOpen] = useState(false)
+  // What was ticked off, folded at the foot of All and a project's page, newest first, drawn as the Journal draws a
+  // day's done ones: the green tick, the words struck, when it was done (the user, 25 Nov: "why isnt there a way to view
+  // ticked/completed tasks").
+  const [doneOpen, setDoneOpen] = useState(false)
   // Grouped by tag, each tag folds on its own, kept per tab: a long Later reads as a few interests, not one pile.
   const [folds, setFoldsRaw] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(`tasks.folds.${mode}`) ?? '[]') } catch { return [] } })
   const setFolds = (next: string[]): void => (setFoldsRaw(next), void (() => { try { localStorage.setItem(`tasks.folds.${mode}`, JSON.stringify(next)) } catch { /* Not kept: fine. */ } })())
@@ -954,7 +959,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const [threeTick, setThreeTick] = useState(0)
   void threeTick
   const threeIds = mode === 'today' && view.group === 'when' && !example && !typed.trim()
-    ? keptThree([...base.filter((task) => dayOf(task) < startOfDay()), ...today].filter((task) => task.id !== frog && !task.waitingOn && !task.heldAt).map((task) => task.id), tasks)
+    ? keptThree([...base.filter((task) => dayOf(task) < startOfDay()), ...today].filter((task) => task.id !== frog && !task.waitingOn && !task.heldAt && !(task.stepOf && real.some((one) => one.id === task.stepOf && one.status === 'open'))).map((task) => task.id), tasks)
     : []
   const setThree = (ids: string[]): void => (saveThree(ids), setThreeTick((n) => n + 1))
   const threeTasks = threeIds.map((id) => tasks.find((task) => task.id === id && (task.status === 'open' || (!!task.completedAt && dayKey(task.completedAt) === dayKey())))).filter((task): task is Task => !!task)
@@ -964,6 +969,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const heldShown = heldOpen
   const onlyHeld = !open_.some((task) => !task.heldAt && (mode === 'alltasks' || homeOf(task) === home))
   const heldGroup: [string, Task[], string?][] = !example && held.length ? [[ON_HOLD, heldShown ? held : [], 'held']] : []
+  const doneList = !example && (mode === 'alltasks' || project) ? tasks.filter((task) => task.status === 'done' && !!task.completedAt && found(task)).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)).slice(0, 300) : []
+  const doneGroup: [string, Task[], string?][] = doneList.length ? [[DONE, doneOpen ? doneList : [], 'done']] : []
   const groups: [string, Task[], string?][] = [...(
     view.group === 'none'
       ? [['', [...base, ...waiting]]]
@@ -1009,7 +1016,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
             .map(([day, list]): [string, Task[]] => [when(new Date(Number(day)).toISOString()), list]),
           // Chasing is not doing: what you are waiting on gets its own place.
           ['Waiting on someone', waiting]
-        ]) as [string, Task[], string?][], ...heldGroup]
+        ]) as [string, Task[], string?][], ...heldGroup, ...doneGroup]
   // A task waiting on another task gets a place of its own at the foot of the
   // day lists, so blocking one never makes it seem gone: the notice names it.
   if (view.group === 'when' && (mode === 'today' || mode === 'tomorrow' || mode === 'upcoming')) {
@@ -1033,16 +1040,23 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // A subtask sits right under its task, indented, a full row of its own (as Todoist draws one): wherever both are in one part.
   const nested = new Map<string, 'mid' | 'last'>()
   const parents = new Set<string>()
-  for (const group of groups) {
-    const ids = new Set(group[1].map((task) => task.id))
-    const under = (task: Task): boolean => !!task.stepOf && task.stepOf !== task.id && ids.has(task.stepOf)
-    if (!group[1].some(under)) continue
-    group[1] = group[1].filter((task) => !under(task)).flatMap((task) => {
-      const kids = group[1].filter((one) => under(one) && one.stepOf === task.id)
-      if (kids.length) parents.add(task.id)
-      kids.forEach((kid, k) => nested.set(kid.id, k === kids.length - 1 ? 'last' : 'mid'))
-      return [task, ...kids]
-    })
+  {
+    // Wherever its task stands in this list (a subtask due today under a task in today's three, say), the subtask
+    // stands under it: sorted by its own day it was drawn in another part, flat, as if it had no task (25 Nov). Never
+    // into or out of "On hold", which a fresh start keeps apart.
+    const live = groups.filter((group) => group[2] !== 'held')
+    const ids = new Set(live.flatMap(([, list]) => list.map((task) => task.id)))
+    const top = new Map(live.flatMap(([, list]) => list).map((task) => [task.id, task]))
+    const under = (task: Task): boolean => !!task.stepOf && task.stepOf !== task.id && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf
+    const kids = live.flatMap(([, list]) => list).filter(under)
+    if (kids.length)
+      for (const group of live)
+        group[1] = group[1].filter((task) => !under(task)).flatMap((task) => {
+          const mine = kids.filter((one) => one.stepOf === task.id)
+          if (mine.length) parents.add(task.id)
+          mine.forEach((kid, k) => nested.set(kid.id, k === mine.length - 1 ? 'last' : 'mid'))
+          return [task, ...mine]
+        })
   }
   const foldedCount = [...tagCounts].reduce((sum, [tag, n]) => sum + (folds.includes(tag) ? n : 0), 0)
     + taskGroups.reduce((sum, one) => sum + (one.folded ? groupCounts.get(one.id) ?? 0 : 0), 0)
@@ -1064,7 +1078,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     let at = 0
     return rows.map((row) => ('id' in row ? order[at++] ?? row : row))
   }
-  const rows: Row[] = groups.flatMap(([heading, list, key]) => (key === 'held' ? [{ heading, count: held.length, key }, ...list] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : list.length ? [{ heading, count: list.length, key: key ?? heading }, ...list] : []))
+  const rows: Row[] = groups.flatMap(([heading, list, key]) => (key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.length, key: key ?? heading }, ...list] : []))
   // The line being written, right under the task it follows (a step is written inside its task's row), or at the end of the day's own tasks.
   if (writing && !writing.step && !example) {
     const above = writing.before ? rows.findIndex((row) => 'id' in row && row.id === writing.before) : -1
@@ -1228,6 +1242,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       else setOpen(null)
     }
     tickOff(task)
+    // Its open subtasks are done with it, as Todoist does, said once with one Undo for them all.
+    const kids = task.status === 'open' ? real.filter((one) => one.stepOf === task.id && one.status === 'open') : []
+    if (kids.length)
+      void haligtree.doneTasks(kids.map((one) => one.id)).then((was) =>
+        toast(kids.length === 1 ? 'Its subtask is done too' : `Its ${num(kids.length)} subtasks are done too`, () => void haligtree.undoneTasks(kids.map((one, n) => ({ id: one.id, was: was[n] })))))
   }
   // The circle fills first, then the row goes: the click is answered before
   // the list changes under you.
@@ -1702,7 +1721,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           <Example on={example} tryIt={TRY_TASKS[mode]}>
           <div ref={rowsBox} {...rowsHover.handlers} className="relative isolate">
           <Highlight light={rowsHover.light} className="bg-accent/25" />
-          {three.length > 0 && <ThreeBand three={three} />}
+          {three.length > 0 && <ThreeBand three={[...three, ...shown.filter((task) => nested.has(task.id) && three.includes(task.stepOf ?? '')).map((task) => task.id)]} />}
           {/* On Today, a row is dragged into your own order, or onto the Upcoming or Later tab. */}
           {/* On every list, a row rested on another's middle becomes its step. */}
           <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} onNest={example || several.chosen.length ? undefined : project ? groupRow : nestRow} nests={nests} nestSays={project ? undefined : (title) => `Make it a subtask of “${title}”`}
@@ -1712,7 +1731,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           <VirtualList
             items={inOrder(order)}
             keyOf={(row) => ('writer' in row ? 'writer' : 'id' in row ? row.id : `heading-${row.key}`)}
-            cursor={shown[cursor] ? rows.indexOf(shown[cursor]) : undefined}
+            // While a line is written in the list, the list keeps it in view: "Write out my day" put it at the end of a
+            // long Today, below the rows drawn, so choosing it looked like nothing happened (the user, 25 Nov).
+            cursor={writing && !writing.step ? rows.findIndex((row) => 'writer' in row) : shown[cursor] ? rows.indexOf(shown[cursor]) : undefined}
             className="list-edge mb-6"
           >
             {(row) => {
@@ -1726,7 +1747,15 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                   </div>
                 )
               if (!('id' in row))
-                return row.key === 'held' ? (
+                return row.key === 'done' ? (
+                  // What was done, folded at the foot as "On hold" is: one click opens it, newest first.
+                  <h2 data-row-part={DONE} className="list-ink mt-6 mb-1 border-b pb-1.5 text-meta font-medium text-muted-foreground">
+                    <button type="button" data-done-fold aria-expanded={doneOpen} onClick={() => (chime(doneOpen ? 'off' : 'tap'), doneOpen || unfold(doneList.slice(0, 12)), setDoneOpen(!doneOpen))} className="flex w-full cursor-pointer items-center gap-1 text-left">
+                      {row.heading} <span className="font-normal"><Rolling text={row.count} /></span>
+                      <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${doneOpen ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
+                    </button>
+                  </h2>
+                ) : row.key === 'held' ? (
                   // A fresh start's tasks, folded and quiet at the foot of their own tab: one click (or opening one) brings them out.
                   <h2 data-row-part={ON_HOLD} className="list-ink mt-6 mb-1 border-b pb-1.5 text-meta font-medium text-muted-foreground">
                     {/* The words on the same edge as every heading; the fold's chevron after the count. */}
@@ -1793,6 +1822,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''}`}
                         style={fresh(task.id) > 0 ? { animationDelay: `${Math.min(fresh(task.id), 8) * 30}ms` } : undefined}
                       >
+                        {/* Rested on as a drop's target: where the task will land, one step in, under it, drawn as every drop's
+                            line is (carry.tsx DropLine), as Todoist shows the indent before you let go. */}
+                        {!project && <span aria-hidden data-nest-preview className="pointer-events-none absolute right-2 bottom-0 left-[36px] hidden h-0.5 rounded-full bg-(--tt-brand-color-400) before:absolute before:-top-[3px] before:-left-2 before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background in-data-[nest-hot]:block" />}
                         {/* A subtask hangs off its task's tree line: the trunk runs down from the task's circle, a curved twig to each. */}
                         {nested.has(task.id) && (
                           <>
@@ -1832,12 +1864,14 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                           </span>
                           {/* Its small line folds open and shut (a link or a day taken off), never vanishing at once under the pointer. */}
                           <AnimatePresence initial={false}>
-                          {(task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || later || subtasks.length > 0 || task.snoozedUntil || carried(task) > 0 || time.of(task.id) || task.link || taskName(task.title).tags.length > 0 || (!project && task.projectId)) && (
+                          {(task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || later || subtasks.length > 0 || task.snoozedUntil || carried(task) > 0 || time.of(task.id) || task.link || task.status === 'done' || taskName(task.title).tags.length > 0 || (!project && task.projectId)) && (
                             <motion.span key="meta" data-task-meta className="flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
                               // The column's 4px gap goes with it (marginTop), so its last frame is not a step.
                               initial={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} animate={{ height: 'auto', opacity: 1, marginTop: 0, transitionEnd: { overflow: 'visible' } }}
                               exit={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} transition={{ duration: 0.18, ease: EASE }}>
-                              <TaskWhen task={task} />
+                              {task.status === 'done' && task.completedAt
+                                ? <span data-done-at className="flex items-center gap-1" style={{ color: 'var(--tt-color-text-green)' }}><Check className="size-3" />Done · {whenInLine(task.completedAt)}</span>
+                                : <TaskWhen task={task} />}
                               {carried(task) > 0 && !task.recurrence && (
                                 <Tip label="Times it was carried over: left undone past its day, or moved later">
                                   <span data-carried={carried(task)} className="flex items-center gap-1 tabular-nums" style={carried(task) >= carryAsk ? { color: 'var(--tt-color-text-orange)', fontWeight: 500 } : undefined}>
