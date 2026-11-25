@@ -181,6 +181,9 @@ const blockBox = (id) => h.evaluate((g) => { const r = document.querySelector(`[
 const inGroup = async (id) => (await v('groups', 'article')).find((one) => one.members.includes(id))?.id ?? null
 /** Loose rows, then a group last in the list holding three rows and a subgroup of two. */
 const scene = async (layout) => {
+  // From no groups or folders but the ones named: the Esc part's empty folder "Side" stayed, stood first in Writing sorted
+  // A to Z, and its "a page carried between two others" carried that folder instead of a page.
+  for (const one of await v('groups', 'article')) await v('groups:delete', one.id)
   // Loose rows stand after groups in a list, so a group is last only when every other page is in a group before it.
   const held = layout?.groups ?? { last: [ids.Cedar, ids.Elm, ids.Fir] }
   const named = new Set([...(layout?.top ?? []), ...Object.values(held).flat()])
