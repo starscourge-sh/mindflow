@@ -17,14 +17,12 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 
 ## Known failures (not caused by the newest work)
 
-- `qa/back-nav.mjs` "Home: a filter chip, then a section" (25 Nov): with Home scrolled to 600, the Back button after ⌘] lands at 716.5 (⌘[ lands right). Fails the same before the corner "New" and the Back fix; most likely began with the richer sandbox (Home is longer). The probe reads the largest scroll inside the page, so a second scrolled box could also give it. Not fixed.
 
-- `qa/cal-add.mjs` (25 Nov): "the open event's and task's rows sit in headed islands…" finds no Inbox Sort popover to compare against (star undefined).
 - `qa/one-drag.mjs` (25 Nov): 19 of 216 checks fail on main, all older than 25 Nov (this morning's a0a501fb9 failed 24): a group last in the list, sidebar pins and section headings carried (no card shows; the pin sits below the fold at y 1362), "sidebar: past its folder's edge", queue row Esc, and Tasks/Inbox Undo after a drop (a "#tags moved out of the names of 66 notes" notice from the sandbox's own tidy-up shows at the same time and takes the Undo).
 - A test seed laid down by an older build makes today's build tidy it on open and show its own notices mid-probe: delete `qa/local.noindex/seed` after any day of merges.
 
 - Windows that break now write where they broke to `~/Library/Logs/Haligtree/main-errors.log` (25 Nov): read it first for a "Maximum update depth" report.
-- `qa/task-in-session.mjs`: 5 of 63 checks fail (the running session's time, the task's page).
+- `qa/task-in-session.mjs`: 5 of 63 checks fail (the running session's time, the task's page); "2 Everything" fixed 25 Nov (the probe scrolls to its task).
 - `qa/tasks-drag.mjs`: stops at its last step ("A tab's menu"); same on older code.
 - `qa/drag-hint-still.mjs`: on Today with "Write out my day" open, starting a drag moves "For tomorrow" down 19px (the write line closes on the drag and the list's height catches up late). Real; not fixed.
 - Unit tests: 3 fail in the Wrapped files (`wrap-art.tsx`, `wrap-story.tsx`: see-through words, a count not through num(), round dots that squash), from the Wrapped work in progress.

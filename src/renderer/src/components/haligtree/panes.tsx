@@ -336,6 +336,19 @@ function PaneFrame({ pane, apis, split, front, hidden, least, groups, actions, s
       root.removeEventListener('scroll', moved, true)
       delete root.dataset.placing
     }
+    // Let go by your own wheel, press or key while still held: each box is read again as it stands now, its row at the top
+    // and all. Heard while it was being put back, a box kept the row at its top from a moment the page above it had not
+    // yet grown (Home's cards filling in), so the next Back put that row back and landed 116px down (back-nav, 25 Nov).
+    const release = (): void => {
+      if (landing.current === want) for (const [path] of want) {
+        const box = atPath(root, path)
+        if (!box || placedHere(box)) continue
+        const now = { top: box.scrollTop, row: rowAtTop(box) ?? undefined, width: box.clientWidth }
+        seen.current.set(path, { box, ...now })
+        heard.current.set(path, now)
+      }
+      letGo()
+    }
     landing.current = want
     root.dataset.placing = ''
     watch()
@@ -343,14 +356,14 @@ function PaneFrame({ pane, apis, split, front, hidden, least, groups, actions, s
     // Rows drawn or taken away, and anything that grows by its style (a group unfolding, a row measured).
     changed.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] })
     root.addEventListener('scroll', moved, true)
-    root.addEventListener('wheel', letGo, { passive: true, capture: true })
-    root.addEventListener('pointerdown', letGo, true)
-    window.addEventListener('keydown', letGo, true)
+    root.addEventListener('wheel', release, { passive: true, capture: true })
+    root.addEventListener('pointerdown', release, true)
+    window.addEventListener('keydown', release, true)
     return () => {
       letGo()
-      root.removeEventListener('wheel', letGo, true)
-      root.removeEventListener('pointerdown', letGo, true)
-      window.removeEventListener('keydown', letGo, true)
+      root.removeEventListener('wheel', release, true)
+      root.removeEventListener('pointerdown', release, true)
+      window.removeEventListener('keydown', release, true)
     }
   }, [pane.at])
   const width = useMemo(() => ({ width: pane.width, set: (next: PaneWidth) => onWidth(pane.key, next) }), [pane.width, pane.key, onWidth])
