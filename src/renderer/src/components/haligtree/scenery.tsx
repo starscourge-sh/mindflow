@@ -192,7 +192,7 @@ const veil = (strength: number): string => `color-mix(in srgb, var(--background)
  * Dimness. `fade` lets the picture melt away at the bottom into whatever is
  * behind, the frosted desktop included.
  */
-export function Scenery({ place, seed, mood, text = 'none', fade = false, wide = true, soft = false, cloudy = false, className = '', rounded = '' }: {
+export function Scenery({ place, seed, mood, text = 'none', fade = false, wide = true, soft = false, className = '', rounded = '' }: {
   place: Place
   seed: string
   /** The moods that fit, over the hour's. */
@@ -202,8 +202,6 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
   wide?: boolean
   /** Nothing written over it: only a touch of the Dimness, so the painting shows. */
   soft?: boolean
-  /** The sky is overcast: a faint cloud shadow passes over now and then, not the warm light. */
-  cloudy?: boolean
   className?: string
   rounded?: string
 }): React.JSX.Element | null {
@@ -301,7 +299,6 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
       </div>
       {/* Film grain over the painting, under the veil and every word. */}
       {shown && settings?.sceneryGrain !== false && <FilmGrain />}
-      {shown && <div data-wash={cloudy ? 'cloud' : 'light'} className="mf-wash absolute inset-0" />}
       {/* The veil for the words, with the painting only: alone on the empty box it was a dark gradient, the flash. */}
       {shown && <div className="absolute inset-0" style={{ background: over }} />}
     </div>
