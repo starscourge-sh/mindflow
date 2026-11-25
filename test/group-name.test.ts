@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cleanName, sharedWords } from '../src/renderer/src/lib/group-name.ts'
+import { cleanName, namesOf, sharedWords } from '../src/renderer/src/lib/group-name.ts'
 
 test('the words every title shares', () => {
   assert.equal(sharedWords(['NumPy Deep Dive', 'Pandas deep dive']), 'Deep Dive')
@@ -44,4 +44,9 @@ test('what the model says becomes a name only if it is one', () => {
   assert.equal(cleanName('Here is a name for your new group', titles, taken), null)
   assert.equal(cleanName('Notes from titles', titles, taken), null)
   assert.equal(cleanName('A very very very long name that runs on', titles, taken), null)
+})
+
+test('nothing shared and no model: the main word of each note (the owner\'s "Group 3", 17 Nov)', () => {
+  assert.equal(namesOf(['On ambition and failure', 'On habits and addiction']), 'Ambition and Habits')
+  assert.equal(namesOf(['Row one', 'Row two']), null)
 })
