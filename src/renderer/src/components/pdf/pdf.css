@@ -703,16 +703,18 @@
   initial-value: 0px;
 }
 
-/* A note's measure, about 70 characters a line (a note's column, 36em, main.css), of the article's own size, so
-   Smaller and Larger keep a line's length. (It was a book's 28.5em, about 60: "maybe we made the content width a
-   little too narrow", 17 Nov 2026.) Each side of the words, 30% of the room the pane has beyond them (up to
-   20em) is margin, then the page's edge, a hairline in the theme's own ink at 10% down the reader's whole height,
-   and the rest of the room outside it. */
+/* A note's measure, the very column a note's words keep (--mf-col-note, main.css: 36em at Page width, 52em at Wide),
+   of the article's own size, so Smaller and Larger keep a line's length. (It was a book's 28.5em: "maybe we made the
+   content width a little too narrow", 17 Nov 2026; then the editor's whole 54 to 72rem, wider than any note's words.)
+   Each side of the words, 30% of the room the pane has beyond them (up to 20em) is margin, then the page's edge, a
+   hairline in the theme's own ink at 10% down the reader's whole height, and the rest of the room outside it. */
 .web-reader-column {
-  --web-measure: 36em;
-  /* As wide as a note's words (Settings › Page width), the usual: the room either side was dark and empty. */
+  /* A book's width (Settings › Articles in the reader): about 60 letters a line. */
+  --web-measure: 30em;
+  /* As wide as a note's words (Settings › Page width), the usual. Full width lets a note run edge to edge; an article
+     keeps Wide's measure there, as a page meant to be read. */
   :root:not([data-reader-width='book']) & {
-    --web-measure: var(--mf-col-editor, 72rem);
+    --web-measure: var(--mf-col-note, 52em);
   }
   /* The page's own marks (the site over the title, its rule, the drop cap): the theme's accent, a quarter of the way to
      its ink so the small line reads at 4.5:1 or more on every theme's page (the Dark theme's own accent read 2.6:1). */

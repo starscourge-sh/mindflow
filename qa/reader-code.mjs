@@ -60,6 +60,11 @@ try {
   check('item 16: a long line stays one line and scrolls inside its block, within the page', seen.wrap === 'pre' && seen.scrolls && seen.inPage, JSON.stringify({ wrap: seen.wrap, scrolls: seen.scrolls, inPage: seen.inPage }))
   check('item 16: the site\'s live example is not left as loose lines', !seen.loose, '')
   check('item 17: the column is a note\'s measure (36em, about 70 characters)', seen.measure >= 35.5 && seen.measure <= 36.5, `${seen.measure}em`)
+  // And at Wide, as wide as a note's words there (52em), not the editor's whole 72rem.
+  await v('settings:set', { pageWidth: 'wide' }); await h.waitForTimeout(500)
+  const wide = await h.evaluate(() => { const body = document.querySelector('.web-reader-body'); const p = body?.querySelector('p'); return body && p ? Math.round((body.getBoundingClientRect().width / parseFloat(getComputedStyle(p).fontSize)) * 10) / 10 : 0 })
+  check('item 17: at Wide, as wide as a note\'s words there (52em), or the pane less its margins', (wide >= 51.5 && wide <= 52.5) || (wide > 36 && wide < 52), `${wide}em`)
+  await v('settings:set', { pageWidth: 'narrow' }); await h.waitForTimeout(300)
   if (shots) {
     await h.evaluate(() => document.querySelector('.web-reader-body pre')?.scrollIntoView({ block: 'center' }))
     await h.waitForTimeout(300)
