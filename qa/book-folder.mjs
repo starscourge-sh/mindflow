@@ -6,7 +6,7 @@
 // more is written.
 // The folder is a throwaway one (HALIGTREE_BOOK_FOLDER); the app refuses the real ~/Documents/Haligtree under test.
 //   qa/run-one.sh out-gate book-folder                  (QA_SHOTS=<folder> for a picture of the Settings row)
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sandbox } from './sandbox-lib.mjs'
@@ -66,6 +66,17 @@ try {
   await v('bin:put', page)
   check('a page in the Bin leaves the folder', await until(() => !existsSync(at('Stoics/Seneca, letters.md'))), null)
   check('the folder it emptied goes with it', await until(() => !existsSync(at('Stoics'))), null)
+
+  // Their own file already there (an Obsidian note called "Meditations.md"): a page of the same name never writes
+  // over it; the page lands beside it as "Meditations (Haligtree).md", and stays there as it changes.
+  writeFileSync(at('Meditations.md'), 'My own notes on Marcus.\n')
+  const theirs = statSync(at('Meditations.md')).mtimeMs
+  const same = await v('article:new')
+  await v('item:save', same, { title: 'Meditations', body: body('Waste no more time arguing.') })
+  check('a page named like their own file lands beside it, under a name of its own', await until(() => read('Meditations (Haligtree).md').includes('Waste no more time arguing.')), read('Meditations (Haligtree).md'))
+  await v('item:save', same, { body: body('Waste no more time arguing what a good man should be. Be one.') })
+  check('and is kept there as it changes', await until(() => read('Meditations (Haligtree).md').includes('Be one.')), read('Meditations (Haligtree).md'))
+  check('their own file is never written over', read('Meditations.md') === 'My own notes on Marcus.\n' && statSync(at('Meditations.md')).mtimeMs === theirs, read('Meditations.md'))
 
   // "Change…": the book kept in a folder they pick (an empty one is used as it is). The pick is stood in for Finder's.
   await c.electron.evaluate(({ dialog }, folder) => void (dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })), picked)

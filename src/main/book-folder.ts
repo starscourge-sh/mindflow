@@ -59,6 +59,36 @@ const inside = (dir: string, name: string): string | null => {
   return at.startsWith(resolve(dir) + sep) ? at : null
 }
 
+/** A name taken by someone else's file, made our own: "Foo.md" to "Foo (Haligtree).md", then "Foo (Haligtree 2).md". */
+const ownName = (name: string, k: number): string => {
+  const dot = name.toLowerCase().endsWith('.md') ? name.length - 3 : name.length
+  return `${name.slice(0, dot)} (Haligtree${k > 1 ? ` ${k}` : ''})${name.slice(dot)}`
+}
+
+/**
+ * The layout with every path that would land on a file this app did not write (in neither its list nor this run's)
+ * moved to a name of its own beside it. An Obsidian note that happens to be called "Foo.md" is never written over.
+ */
+function besideOthers(dir: string, files: Map<string, string>, owners: Map<string, string>, ours: Set<string>): { files: Map<string, string>; owners: Map<string, string> } {
+  const taken = (name: string): boolean => !ours.has(name) && existsSync(inside(dir, name) ?? '')
+  if (![...files.keys()].some(taken)) return { files, owners }
+  const nextFiles = new Map<string, string>()
+  const nextOwners = new Map<string, string>()
+  for (const [name, text] of files) {
+    let at = name
+    if (taken(name)) {
+      for (let k = 1; k < 100; k++) {
+        at = ownName(name, k)
+        if (ours.has(at) || (!files.has(at) && !nextFiles.has(at) && !taken(at))) break
+      }
+    }
+    nextFiles.set(at, text)
+    const id = owners.get(name)
+    if (id) nextOwners.set(at, id)
+  }
+  return { files: nextFiles, owners: nextOwners }
+}
+
 /** Written under a temporary name beside it, then renamed into place in one step. */
 async function put(at: string, text: string | { from: string }): Promise<void> {
   await mkdir(dirname(at), { recursive: true })
@@ -96,6 +126,7 @@ export async function keepFolder(dir: string, files: Map<string, string>, owners
     // Its first pass.
   }
   const before = manifest.files ?? []
+  ;({ files, owners } = besideOthers(dir, files, owners, new Set([...before, ...state.written.keys()])))
   // Where each note's file was last: this run's own knowledge first, then the list left by an earlier run.
   const wasAt = new Map<string, string>()
   for (const [path, id] of Object.entries(manifest.ids ?? {})) wasAt.set(id, path)
