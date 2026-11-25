@@ -28,8 +28,12 @@ export const isLong = (name: string): boolean => {
 
 export type Long = { kind: 'capture' | 'task'; id: string; name: string }
 export type Renamed = Long & { to: string }
-/** As it was, for Undo; `heading`: the name its heading was given (a note named for itself), put back alone. */
-type Was = { kind: 'capture' | 'task'; id: string; title: string; body: string | null; aliases: string | null; named: number; heading?: string }
+/**
+ * As it was, for Undo; `heading`: the name its heading was given (a note named for itself), put back alone. `to`: the
+ * short name given, and `wrote`: the body (or a task's description) as the rename left it, so Undo can tell what was
+ * changed since and never writes over it.
+ */
+type Was = { kind: 'capture' | 'task'; id: string; title: string; body: string | null; aliases: string | null; named: number; heading?: string; to?: string; wrote?: string }
 
 type Doc = { type: 'doc'; content?: { type: string; attrs?: Record<string, unknown>; content?: unknown[] }[] }
 const text = (words: string): { type: 'text'; text: string } => ({ type: 'text', text: words })
@@ -57,8 +61,9 @@ function rename(one: Renamed): Was | null {
     // The long words open its description, above what it held.
     const notes = JSON.parse(row.notes || 'null') as Doc | null
     const kept = (notes?.content ?? []).filter((block) => block.content?.length)
-    db.prepare('update tasks set title = ?, notes = ? where id = ?').run(one.to, JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [text(row.title)] }, ...kept] }), one.id)
-    return { kind: 'task', id: one.id, title: row.title, body: row.notes, aliases: null, named: 0 }
+    const wrote = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [text(row.title)] }, ...kept] })
+    db.prepare('update tasks set title = ?, notes = ? where id = ?').run(one.to, wrote, one.id)
+    return { kind: 'task', id: one.id, title: row.title, body: row.notes, aliases: null, named: 0, to: one.to, wrote }
   }
   const row = db.prepare(`select number, title, body, named, aliases, ${LABEL} as name from captures where id = ?`).get(one.id) as { number: number; title: string; body: string | null; named: number; aliases: string | null; name: string } | undefined
   if (!row || row.name !== one.name) return null
@@ -66,6 +71,7 @@ function rename(one: Renamed): Was | null {
   try { aliases = JSON.parse(row.aliases || '[]') as string[] } catch { /* none readable: started afresh */ }
   const also = JSON.stringify([...new Set([...aliases, one.name])])
   let heading: string | undefined
+  let wrote: string | undefined
   if (row.named) {
     db.prepare('update captures set title = ?, aliases = ? where id = ?').run(one.to, also, one.id)
     // A note named for itself whose heading says that name (a meeting's): the heading says the new one too.
@@ -82,29 +88,62 @@ function rename(one: Renamed): Was | null {
     const doc = (JSON.parse(row.body || 'null') as Doc | null) ?? { type: 'doc', content: [] }
     const content = (doc.content ?? []).map((block, at) => (at === 0 && block.type === 'heading' ? { type: 'paragraph', content: block.content } : block))
     const named = { ...doc, content: [{ type: 'heading', attrs: { level: 1 }, content: [text(one.to)] }, ...content] }
-    db.prepare('update captures set body = ?, aliases = ? where id = ?').run(JSON.stringify(named), also, one.id)
+    wrote = JSON.stringify(named)
+    db.prepare('update captures set body = ?, aliases = ? where id = ?').run(wrote, also, one.id)
     // Its Markdown copy at once, as a save writes it: no editor writes it for words put in from here.
     void writeMarkdown(row.number, markdown(named))
   }
-  return { kind: 'capture', id: one.id, title: row.title, body: row.body, aliases: row.aliases, named: row.named, ...(heading ? { heading } : {}) }
+  return { kind: 'capture', id: one.id, title: row.title, body: row.body, aliases: row.aliases, named: row.named, to: one.to, ...(heading ? { heading } : {}), ...(wrote ? { wrote } : {}) }
+}
+
+/** Its other names as they are now, less the long name the rename added (kept if it was there before). */
+const aliasesBack = (now: string | null, was: string | null, added: string): string | null => {
+  const read = (json: string | null): string[] => { try { return JSON.parse(json || '[]') as string[] } catch { return [] } }
+  if (read(was).includes(added)) return now
+  const left = read(now).filter((one) => one !== added)
+  return left.length ? JSON.stringify(left) : was
 }
 
 function putBack(list: Was[]): void {
   const db = database()
+  // Each goes back only as far as it still stands as the rename left it (25 Nov: background renames "overwrite without
+  // checking what is there now"): a name typed since, or words written since, stay.
   for (const one of list) {
-    if (one.kind === 'task') db.prepare('update tasks set title = ?, notes = ? where id = ?').run(one.title, one.body, one.id)
-    else if (one.named) {
+    if (one.kind === 'task') {
+      const now = db.prepare('select title, notes from tasks where id = ?').get(one.id) as { title: string; notes: string | null } | undefined
+      if (!now || (one.to !== undefined && now.title !== one.to)) continue
+      // Its description goes back only if untouched since; else the long words stay in it, above what was added.
+      const notes = one.wrote === undefined || now.notes === one.wrote ? one.body : now.notes
+      db.prepare('update tasks set title = ?, notes = ? where id = ?').run(one.title, notes, one.id)
+    } else if (one.named) {
       // A note named for itself (a meeting's): its name and heading go back, and whatever was written in it since stays.
-      const now = db.prepare('select number, body from captures where id = ?').get(one.id) as { number: number; body: string | null } | undefined
-      const doc = JSON.parse(now?.body || 'null') as Doc | null
+      const now = db.prepare('select number, title, body, aliases from captures where id = ?').get(one.id) as { number: number; title: string; body: string | null; aliases: string | null } | undefined
+      if (!now || (one.to !== undefined && now.title !== one.to)) continue
+      const doc = JSON.parse(now.body || 'null') as Doc | null
       const head = doc?.content?.[0]
       const body = doc && head?.type === 'heading' && one.heading && headingWords(head) === one.heading ? { ...doc, content: [{ ...head, content: [text(one.title)] }, ...(doc.content ?? []).slice(1)] } : null
-      db.prepare('update captures set title = ?, aliases = ?, body = coalesce(?, body) where id = ?').run(one.title, one.aliases, body && JSON.stringify(body), one.id)
-      if (now && body) void writeMarkdown(now.number, markdown(body))
+      db.prepare('update captures set title = ?, aliases = ?, body = coalesce(?, body) where id = ?').run(one.title, aliasesBack(now.aliases, one.aliases, one.title), body && JSON.stringify(body), one.id)
+      if (body) void writeMarkdown(now.number, markdown(body))
     } else {
-      db.prepare('update captures set title = ?, body = ?, aliases = ?, named = ? where id = ?').run(one.title, one.body, one.aliases, one.named, one.id)
-      const number = (db.prepare('select number from captures where id = ?').get(one.id) as { number: number } | undefined)?.number
-      if (number !== undefined && one.body) void writeMarkdown(number, markdown(JSON.parse(one.body)))
+      const now = db.prepare('select number, body, aliases from captures where id = ?').get(one.id) as { number: number; body: string | null; aliases: string | null } | undefined
+      if (!now) continue
+      if (one.wrote === undefined || now.body === one.wrote) {
+        db.prepare('update captures set title = ?, body = ?, aliases = ?, named = ? where id = ?').run(one.title, one.body, one.aliases, one.named, one.id)
+        if (one.body) void writeMarkdown(now.number, markdown(JSON.parse(one.body)))
+        continue
+      }
+      // Written in since: only the short name over it goes, if it is still there; whatever was written stays.
+      const doc = JSON.parse(now.body || 'null') as Doc | null
+      const head = doc?.content?.[0]
+      if (!doc || head?.type !== 'heading' || headingWords(head) !== one.to) continue
+      const was = JSON.parse(one.body || 'null') as Doc | null
+      const long = was?.content?.[0] ? headingWords(was.content[0]) : ''
+      const first = doc.content?.[1]
+      // Its first line was a heading before the short name came over it: a heading again.
+      const back = was?.content?.[0]?.type === 'heading' && first?.type === 'paragraph' ? [{ ...was.content[0], content: first.content }] : first ? [first] : []
+      const body = { ...doc, content: [...back, ...(doc.content ?? []).slice(2)] }
+      db.prepare('update captures set body = ?, aliases = ? where id = ?').run(JSON.stringify(body), long ? aliasesBack(now.aliases, one.aliases, long) : now.aliases, one.id)
+      void writeMarkdown(now.number, markdown(body))
     }
   }
   changed()

@@ -52,9 +52,13 @@ try {
   check('a long task is renamed too', renamedTask && renamedTask.title !== otherName, renamedTask?.title)
   const toast = h.locator('[role="status"]', { hasText: 'Renamed' })
   check('one notice says so', (await toast.count()) === 1, await toast.first().textContent().catch(() => ''))
+  // The person keeps writing in the note before thinking better of the rename: Undo takes the name off, never the line.
+  const written = { ...row.body, content: [...row.body.content, { type: 'paragraph', content: [{ type: 'text', text: 'Written after the rename.' }] }] }
+  await cap('save', note, { body: written })
   await toast.locator('button', { hasText: 'Undo' }).click(); await wait(900)
   const back = await cap('get', note)
-  check('Undo puts the note back as it was', !JSON.stringify(back?.body ?? '').includes('Build a database in Go'), JSON.stringify(back?.body ?? '').slice(0, 160))
+  check('Undo takes the short name off the note', !JSON.stringify(back?.body ?? '').includes('Build a database in Go'), JSON.stringify(back?.body ?? '').slice(0, 160))
+  check('and keeps the line written after the rename', JSON.stringify(back?.body ?? '').includes('Written after the rename.'), JSON.stringify(back?.body ?? '').slice(-200))
   const backTask = (await v('tasks')).find((one) => one.id === other.id)
   check('and the task', backTask?.title === otherName, backTask?.title)
 } finally {
