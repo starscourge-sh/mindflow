@@ -15,15 +15,19 @@ import { FOLDER_DEPTH, LIST, offerArchive } from './folders'
  * it, as deep as groups go.
  */
 
+/** Where every import of a kind lands, at the top of Folders: one folder named after where things came from. */
+export type ImportKind = 'Obsidian' | 'Notion' | 'Markdown' | 'Apple Notes' | 'Anki' | 'Files'
+
 /**
- * Put these imported notes into Folders, under one "Imports" folder: a folder of the import's own ("Obsidian:
- * Engineering Codex", "Apple Notes"), and inside it the source's folders at their own paths, as deep as folders go
- * (deeper ones come into the last level, named by the rest of their path, "Acme / 2024"). A folder of that name
- * already in the same place (from an earlier import) takes them in. "Imports" is starred, so the sidebar shows one
- * line per import, never a source's whole tree. A page stays a page in Writing, kept in its folder.
+ * Put these imported things into Folders, in one folder named after where they came from ("Obsidian", "Notion",
+ * "Apple Notes", "Anki", "Markdown", "Files"), and inside it the source's own folders at their own paths, as deep as
+ * folders go (deeper ones come into the last level, named by the rest of their path, "Acme / 2024"). A second import
+ * of the same kind goes into the same folder: a folder of that name already in the same place takes them in. A path
+ * of [] is the kind's folder itself, for things at the source's top. `ids` are pages and gems (nuggets); `captures`
+ * are notes from the Inbox, which leave it for their folder, as filing one by hand does (folders.ts `fileThings`).
  */
 /** `made`: given, the folders it had to make are added to it, outermost first. */
-export function fileIntoGroups(folders: { path: string[]; ids: string[] }[], made?: string[], source = 'Notes'): { name: string; count: number }[] {
+export function fileIntoGroups(folders: { path: string[]; ids: string[]; captures?: string[] }[], made?: string[], source: ImportKind = 'Markdown'): { name: string; count: number }[] {
   const db = database()
   const named: { name: string; count: number }[] = []
   atomically(() => {
@@ -32,12 +36,14 @@ export function fileIntoGroups(folders: { path: string[]; ids: string[] }[], mad
     const end = db.prepare(`select max(position) as at from note_order where list = '${LIST}'`)
     const order = db.prepare(`insert or replace into note_order (list, id, position) values ('${LIST}', ?, ?)`)
     const put = db.prepare('update nuggets set folder_id = ? where id = ?')
-    // Imports, then the import's own, then the source's: two levels are taken before its folders start.
-    const room = FOLDER_DEPTH - 2
+    const putCapture = db.prepare(`update captures set folder_id = ?, status = case when status = 'open' then 'filed' else status end where id = ?`)
+    // The kind's own folder takes one level before the source's folders start.
+    const room = FOLDER_DEPTH - 1
     for (const one of folders) {
-      if (!one.ids.length) continue
+      const captures = one.captures ?? []
+      if (!one.ids.length && !captures.length) continue
       const inner = one.path.length > room ? [...one.path.slice(0, room - 1), one.path.slice(room - 1).join(' / ')] : one.path
-      const path = ['Imports', source, ...inner]
+      const path = [source, ...inner]
       let id: string | null = null
       for (const [at, name] of path.entries()) {
         const parent: string | null = id
@@ -45,23 +51,24 @@ export function fileIntoGroups(folders: { path: string[]; ids: string[] }[], mad
         if (!id) {
           make.run((id = randomUUID()), name, parent, at === 0 ? 1 : 0, new Date().toISOString())
           // A source's "Archive" (Obsidian boards make one): offered once to be archived instead (folders.ts `offers`).
-          if (at > 1 && /^archived?$/i.test(name.trim())) offerArchive(id)
+          if (at > 0 && /^archived?$/i.test(name.trim())) offerArchive(id)
           order.run('g:' + id, ((end.get() as { at: number | null }).at ?? -1) + 1)
           made?.push(id)
         }
       }
       for (const note of one.ids) put.run(id, note)
-      named.push({ name: path.join(' › '), count: one.ids.length })
+      for (const note of captures) putCapture.run(id, note)
+      named.push({ name: path.join(' › '), count: one.ids.length + captures.length })
     }
   })
   changed()
   return named
 }
 
-/** The import's own folder ("Imports › Obsidian: Engineering Codex"), for its closing card to open. */
-export function importFolder(source: string): { id: string; name: string } | null {
+/** The folder a kind of import lands in ("Obsidian"), for its closing card to open. */
+export function importFolder(source: ImportKind): { id: string; name: string } | null {
   const db = database()
-  const row = db.prepare(`select g.id, g.name from note_groups g join note_groups p on p.id = g.parent_id where g.list = '${LIST}' and p.name = 'Imports' and p.parent_id is null and g.name = ? order by g.created_at desc limit 1`).get(source) as { id: string; name: string } | undefined
+  const row = db.prepare(`select id, name from note_groups where list = '${LIST}' and parent_id is null and name = ? order by created_at limit 1`).get(source) as { id: string; name: string } | undefined
   return row ?? null
 }
 
@@ -75,7 +82,7 @@ export function filedSaid(groups: { name: string; count: number }[], made: numbe
   const grouped = groups.reduce((sum, one) => sum + one.count, 0)
   const loose = made - grouped
   const they = made === 1 ? 'It is' : 'They are'
-  const where = groups.length === 1 ? `“${groups[0].name}”` : `${groups.length.toLocaleString()} folders under “${groups[0].name.split(' › ').slice(0, 2).join(' › ')}”, one for each of its folders`
+  const where = groups.length === 1 ? `“${groups[0].name}”` : `${groups.length.toLocaleString()} folders under “${groups[0].name.split(' › ')[0]}”, one for each of its folders`
   if (!groups.length) return `${they} in Writing, marked not yet sorted.`
   // Pages in Writing and the odd quote or word in Gems: said by where they are kept, true of both.
   if (loose <= 0) return `${they} kept in ${where}, marked not yet sorted.`
