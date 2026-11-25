@@ -421,7 +421,9 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
       />
       {/* One toolbar on the rows' own edges: the kinds as chips on the left; the words, the order and List or Stream on the right. */}
       <div data-tag-toolbar className="list-words @container/band flex flex-wrap items-center gap-2 pt-2 pb-1">
-        <FilterChips view={display} onChange={setDisplay} facets={facets} className="flex-1" />
+        {/* Never squeezed past its first chips: short of room, the field, order and views go to the next line (25 Nov:
+            at 520 wide the chips were cut to a sliver). */}
+        <FilterChips view={display} onChange={setDisplay} facets={facets} className="min-w-[min(100%,14rem)] flex-1" />
         {/* How many a filter leaves, in the toolbar's own line: a line of its own pushed every row down as you typed. */}
         {narrowed && shown.length > 0 && <span data-tag-narrowed className="text-control whitespace-nowrap text-muted-foreground tabular-nums">{`${num(shown.length)} of ${num(all.length)} shown`}</span>}
         {/* On a narrow window the field gives way first, so the order and List or Stream stay on the line. */}
