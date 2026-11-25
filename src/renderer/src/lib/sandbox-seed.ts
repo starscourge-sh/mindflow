@@ -63,6 +63,7 @@ import ninthWaveUrl from '@/assets/scenery/ninth-wave.webp'
 import oxbowUrl from '@/assets/scenery/the-oxbow.webp'
 import { clip } from '../../../main/clip'
 import { call } from '@/lib/haligtree'
+import { saveThree } from '@/components/haligtree/day-list'
 import { APP_NAME } from '../../../main/name'
 
 /**
@@ -379,7 +380,8 @@ What you keep, rather than what you read, is what returns: ${link(petrichor, 'Pe
   await call('task:save', wall, { estimate: 150 })
   await call('task:save', losAlamos, { estimate: 180 })
   // One already done this morning, struck through on Today's page.
-  await call('task:done', await task('Water the potatoes today 8am'))
+  const potatoes = await task('Water the potatoes today 8am #mars')
+  await call('task:done', potatoes)
   const kick = await task('Plan the kick tomorrow')
   await call('task:save', kick, { subtasks: [{ text: 'Music cue: one minute before', done: true }, { text: 'Fill the bathtub', done: false }, { text: 'Get the van off the bridge', done: false }] })
   const django = await task('Rewatch Django Unchained on Saturday 8pm')
@@ -424,6 +426,45 @@ A focus session is a timer on one task: a goal, how long, and a small clock that
     { type: 'bulletList', content: ['Return the hired tuxedo', 'Get the piano tuned', 'Collect the photos'].map((text) => ({ type: 'listItem', content: [line(text)] })) },
     { type: 'paragraph', content: [{ type: 'text', marks: [{ type: 'bold' }], text: 'Try it:' }, { type: 'text', text: ' select the three plain lines and choose “3 tasks” in the bar that comes up.' }] }
   ] } })
+
+  // --- projects, as Todoist keeps them: where a task lives, each with a colour and an icon, one inside another ----------
+  const project = async (name: string, icon: string, color: string, parent: string | null = null): Promise<string> => {
+    const id = await call<string>('projects:make', name, parent)
+    await call('projects:set', id, { icon, color })
+    return id
+  }
+  const habProject = await project('The Hab', '🥔', 'orange')
+  const readingProject = await project('Reading', '📚', 'blue')
+  const clubProject = await project('Book club', '☕', 'purple', readingProject)
+  // Subtasks as full rows under their task: each a task of its own, with its own day and tick.
+  const sub = async (parent: string, text: string, done = false): Promise<string> => {
+    const id = await task(text)
+    await call('task:save', id, { stepOf: parent })
+    if (done) await call('task:done', id)
+    return id
+  }
+  const crop = await task('Grow a second potato crop this week #mars')
+  const cropSteps = [await sub(crop, 'Mix the soil with the crew’s leftovers', true), await sub(crop, 'Cut the seed potatoes into quarters'), await sub(crop, 'Rig the water reclaimer to drip')]
+  await call('projects:file', [potatoes, oxygenator, crop, ...cropSteps], habProject)
+  // Tagged as a person types them (#reading), shown on the row as Todoist shows labels.
+  const circe = await task('Read Book 10 of the Odyssey today #reading')
+  const duneThree = await task('Finish Dune, Book Three, before film night #reading')
+  await call('task:save', duneThree, { due: at(2, '21:00') })
+  // Carried over: left undone past its day twice, and the row says so.
+  await call('task:save', tablets, { rollovers: 2 })
+  await call('projects:file', [circe, duneThree, tablets, cuneiform], readingProject)
+  const room = await task('Book the upstairs room at The Lamb #bookclub')
+  await call('task:done', room)
+  const nextPick = await task('Put three books up for next month’s vote #bookclub')
+  await call('task:save', nextPick, { due: at(3, '18:00') })
+  await call('projects:file', [room, nextPick], clubProject)
+  // A task that grew into a goal ("Turn into a goal…"): the goal kept, the task gone from Tasks.
+  const sourdough = await task('Bake a loaf of sourdough with real holes #cooking')
+  const breadGoal = await call<string>('goal:new', 'Bake a loaf of sourdough with real holes', day(45), day(-1), 'Began as a task, and turned out bigger than one.')
+  await call('gloss', breadGoal, 'Starter fed twice today. It smells like apples, which the internet says is good.')
+  await call('task:save', sourdough, { status: 'dropped' })
+  tasks--
+  nuggets++
 
   // --- the notes themselves ------------------------------------------------------------
   await write(start, `
@@ -2286,13 +2327,24 @@ Frankenstein book club: my three questions
 My notes for it: ${link(creatureReads, "The creature's three books", 'article')}.
 `)
   await call('event:note:link', club, clubNote)
+  // Something still to come today, whatever the hour it is set out (an hour or so ahead, on the half hour), and two
+  // tomorrow: Home says what is next, and the Journal's day lists them.
+  const soon = new Date(Math.ceil((Date.now() + 60 * 60_000) / 1_800_000) * 1_800_000)
+  if (soon.getDate() === new Date().getDate() && soon.getHours() < 23) {
+    const ends = new Date(soon.getTime() + 45 * 60_000)
+    await call('event:add', { title: 'Call Mum about Sunday lunch', start: soon.toISOString(), end: ends.toISOString(), place: '', calendarId: 'personal', notes: 'Ask for the lentil soup, cumin first.' })
+  }
+  await event(1, '09:30', '10:30', 'Coffee with Sam: swap books', 'The bakery on the corner', 'personal', 'Bring Dorian Gray back. Ask for Middlemarch.')
+  await event(1, '18:30', '19:30', 'Library talk: reading the Rosetta Stone', 'The library, ground floor', 'uni')
 
   // --- tasks with steps, for the evenings ahead -----------------------------------------
-  const stepped = async (text: string, due: string, steps: [string, boolean][]): Promise<void> => {
+  const stepped = async (text: string, due: string, steps: [string, boolean][]): Promise<string> => {
     const id = await task(text)
     await call('task:save', id, { due, subtasks: steps.map(([words, done]) => ({ text: words, done })) })
+    return id
   }
-  await stepped('Get ready for the Frankenstein book club', at(4, '18:00'), [['Reread chapters 11 to 16', true], ['Write three questions', true], ['Find the 1818 and 1831 differences', false], ['Bring the Penguin with the tabs', false]])
+  const clubReady = await stepped('Get ready for the Frankenstein book club', at(4, '18:00'), [['Reread chapters 11 to 16', true], ['Write three questions', true], ['Find the 1818 and 1831 differences', false], ['Bring the Penguin with the tabs', false]])
+  await call('projects:file', [clubReady], clubProject)
   await stepped('Plan the National Gallery visit', at(8, '20:00'), [['Check the Botticelli room is open', false], ['Pick five paintings to sit with', false], ['Pack the small sketchbook', false]])
   await stepped('Make the physics deck to twenty cards', at(10, '21:00'), [['Entropy, again, in fewer words', false], ['A card on why ice floats', false], ['One on black holes for the exam', false]])
 
@@ -2369,6 +2421,80 @@ My notes for it: ${link(creatureReads, "The creature's three books", 'article')}
     if (!listed.has(where)) continue
     await call('work:save', { title: where, authors: author, year, what, publisher: '', doi: '', isbn: '', url: '' })
     await call('source:bio', 'medium', where, line, '')
+  }
+
+  // --- brought in from Obsidian: a vault's notes, filed in a folder of their own, the folder given a cover ----------
+  const imported = async (title: string, markdown: string, extra: JSONContent[] = []): Promise<string> => {
+    const id = await call<string>('article:new')
+    const body = doc(markdown)
+    await call('item:save', id, { title, body: { ...body, content: [...(body.content ?? []), ...extra] } })
+    nuggets++
+    return id
+  }
+  // A code block names its file in its header and numbers its lines.
+  const script = [
+    '# How many words I kept each month, from the notes folder.',
+    'from collections import Counter',
+    'from pathlib import Path',
+    '',
+    'months = Counter()',
+    'for note in Path("notes").glob("*.md"):',
+    '    month = note.stem[:7]  # names start 2025-03-14',
+    '    months[month] += len(note.read_text().split())',
+    '',
+    'for month, words in sorted(months.items()):',
+    '    print(month, words)'
+  ].join('\n')
+  const wordCount = await imported('Words per month', `
+Brought in from my old Obsidian vault, with the rest of this folder. A little script from the year I tried to count everything.
+
+The code block says which file it is in its header, and numbers its lines.
+`, [{ type: 'codeBlock', attrs: { language: 'python', fileName: 'words_per_month.py', lineNumbers: true }, content: [{ type: 'text', text: script }] }])
+  const commonplace = await imported('What a commonplace book is', `
+Locke kept one, and wrote a whole method for indexing it in 1685: a heading for each subject, a page for each heading, and an index of two letters at the front.
+
+The idea is old and simple. You copy out what is worth keeping, under a heading, and you add your own line beside it. Then you read it back.
+`)
+  const reading2024 = await imported('Reading list, the year before', `
+- Pride and Prejudice, Jane Austen
+- Frankenstein, Mary Shelley
+- Hamlet, William Shakespeare
+- Meditations, Marcus Aurelius, in George Long's English
+`)
+  const obsidian = await call<string>('folders:make', 'Obsidian', null)
+  await call('folders:set', obsidian, { icon: '🪨', color: 'purple', cover: await picture(hayWainUrl) })
+  const vaultOld = await call<string>('folders:make', 'Old reading notes', obsidian)
+  await call('folders:file', [wordCount, commonplace].map((id) => ({ type: 'article', id })), obsidian)
+  await call('folders:file', [{ type: 'article', id: reading2024 }], vaultOld)
+
+  // --- recordings in Files: a few short ones, so the crate of records shows. Silence: they are never played here ------
+  const silence = (seconds: number): Uint8Array => {
+    const rate = 8000
+    const size = rate * seconds * 2
+    const bytes = new Uint8Array(44 + size)
+    const view = new DataView(bytes.buffer)
+    const text = (at: number, words: string): void => [...words].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)))
+    text(0, 'RIFF'), view.setUint32(4, 36 + size, true), text(8, 'WAVE'), text(12, 'fmt ')
+    view.setUint32(16, 16, true), view.setUint16(20, 1, true), view.setUint16(22, 1, true), view.setUint32(24, rate, true)
+    view.setUint32(28, rate * 2, true), view.setUint16(32, 2, true), view.setUint16(34, 16, true), text(36, 'data'), view.setUint32(40, size, true)
+    return bytes
+  }
+  await call('media:add', [
+    { name: 'Book club, the first ten minutes.wav', bytes: silence(6) },
+    { name: 'An idea on the bus home.wav', bytes: silence(3) },
+    { name: 'Reading Ozymandias aloud.wav', bytes: silence(4) }
+  ])
+
+  // --- the Journal's page for today wears a cover chosen for it (“Change cover”), moved up to show the ship ---------
+  const covers = (await call<{ pageCovers?: Record<string, unknown> }>('settings'))?.pageCovers ?? {}
+  await call('settings:set', { pageCovers: { ...covers, [`day:${day(0)}`]: { url: await picture(temeraireUrl), y: 68 } } })
+
+  // Today's three, chosen: the briefcase, the test, the wall. Dim all but the current line stays off here.
+  if (briefcase) saveThree([briefcase.id, voightKampff, wall])
+  try {
+    localStorage.setItem('dim-line', 'off')
+  } catch {
+    // Off already, unless said otherwise.
   }
 
   // On a developer's own Mac, a few of their books and paintings as well; never in a packaged app.
