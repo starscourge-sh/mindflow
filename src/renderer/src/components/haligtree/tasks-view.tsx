@@ -1651,7 +1651,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           // A place to type, not furniture (the user, 25 Nov: "very easy to miss"): a faint fill of its own, the + in the
           // accent, the edge firming under the pointer and the caret; a click anywhere on it puts the caret in.
           // Right under a project's head (its name, counts, sub-projects); 32px down on the tabs, where nothing heads it.
-          className={`list-box ${said ? 'mt-5' : 'mt-8'} flex cursor-text flex-col rounded-md border bg-foreground/[0.035] py-1.5 pr-2 transition-colors hover:border-foreground/20 focus-within:border-foreground/30 focus-within:bg-foreground/[0.05]`}
+          className={`list-box ${said ? 'mt-3' : 'mt-8'} flex cursor-text flex-col rounded-md border bg-foreground/[0.035] py-1.5 pr-2 transition-colors hover:border-foreground/20 focus-within:border-foreground/30 focus-within:bg-foreground/[0.05]`}
           onClick={(event) => void (!(event.target as HTMLElement).closest('button, input, textarea, [contenteditable="true"]') && addRef.current?.focus())}
           // A pasted list is a task a line, its indented lines their steps; one Undo for all.
           onPasteCapture={(event) => {
@@ -1939,11 +1939,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         {/* A subtask hangs off its task's tree line: the trunk runs down from the task's circle, a curved twig to each. */}
                         {nested.has(task.id) && (
                           <>
-                            <svg aria-hidden className="pointer-events-none absolute -top-2 -left-[19.5px] h-[28px] w-[16px] overflow-visible"><path d="M 0.5 0 V 22 A 5 5 0 0 0 5.5 27 H 15.5" fill="none" strokeWidth={1} stroke={TREE_INK} strokeLinecap="round" /></svg>
-                            {nested.get(task.id) === 'mid' && <span aria-hidden className="pointer-events-none absolute top-0 bottom-0 -left-[19px] w-px" style={{ background: TREE_INK }} />}
+                            <svg aria-hidden className="pointer-events-none absolute -top-2 left-[calc(var(--list-ink)-var(--list-edge)+8.5px-1.75rem)] h-[28px] w-[16px] overflow-visible"><path d="M 0.5 0 V 22 A 5 5 0 0 0 5.5 27 H 15.5" fill="none" strokeWidth={1} stroke={TREE_INK} strokeLinecap="round" /></svg>
+                            {nested.get(task.id) === 'mid' && <span aria-hidden className="pointer-events-none absolute top-0 bottom-0 left-[calc(var(--list-ink)-var(--list-edge)+8.5px-1.75rem)] w-px" style={{ background: TREE_INK }} />}
                           </>
                         )}
-                        {parents.has(task.id) && <span aria-hidden className="pointer-events-none absolute top-[31px] bottom-0 left-[8.5px] w-px" style={{ background: TREE_INK }} />}
+                        {parents.has(task.id) && <span aria-hidden className="pointer-events-none absolute top-[31px] bottom-0 left-[calc(var(--list-ink)-var(--list-edge)+8.5px)] w-px" style={{ background: TREE_INK }} />}
                         {/* Tasks' own row (TaskLine), the one the Journal's "Today's tasks" and the Calendar's lists draw too. */}
                         <TaskLine task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} room={room} frog={task.id === frog} time={time} project={!!project}
                           picked={several.chosen.includes(task.id)}

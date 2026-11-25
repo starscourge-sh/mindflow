@@ -78,8 +78,24 @@ try {
   check('⌘Z takes it back out of "Doing"', await until(async () => !(await task(ids[0]))?.taskSection))
   check('and the card stands in "No section" again', await until(async () => (await h.locator('[data-project-board] [data-lane]').nth(0).locator(`[data-task-card="${ids[0]}"]`).count()) === 1))
 
-  // A card carried onto "Done" is ticked off; ⌘Z opens it again.
-  await carry(h.locator(`[data-task-card="${ids[1]}"]`), h.locator('[data-project-board] [data-lane]').nth(4))
+  // A card carried onto "Done" is ticked off; ⌘Z opens it again. "Done" is past the board's right edge: the card is held
+  // there until the columns scroll along, as a person waits at the edge, then let go over "Done".
+  {
+    const strip = await h.locator('[data-board-strip]').boundingBox()
+    const a = await h.locator(`[data-task-card="${ids[1]}"]`).boundingBox()
+    await h.mouse.move(a.x + 40, a.y + 14)
+    await h.mouse.down()
+    const [ex, ey] = [strip.x + strip.width - 12, a.y + 40]
+    for (let i = 1; i <= 14; i++) await (h.mouse.move(a.x + 40 + (ex - a.x - 40) * (i / 14), a.y + 14 + (ey - a.y - 14) * (i / 14)), wait(30))
+    for (let i = 0; i < 30 && !(await h.locator('[data-project-board] [data-lane]').nth(4).isVisible()); i++) await wait(100)
+    await wait(900)
+    const done = await h.locator('[data-project-board] [data-lane]').nth(4).boundingBox()
+    for (let i = 1; i <= 8; i++) await (h.mouse.move(ex + (done.x + 60 - ex) * (i / 8), ey + (done.y + 30 - ey) * (i / 8)), wait(30))
+    await wait(250)
+    if (shots) await h.screenshot({ path: `${shots}/carry-done.png` })
+    await h.mouse.up()
+    await wait(700)
+  }
   check('carried onto "Done", it is done', await until(async () => (await task(ids[1]))?.status === 'done'))
   check('it shows in the Done column', await until(async () => (await h.locator('[data-project-board] [data-lane]').nth(4).locator(`[data-task-card="${ids[1]}"]`).count()) === 1))
   await h.keyboard.press('Meta+z')

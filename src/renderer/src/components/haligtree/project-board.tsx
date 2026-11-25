@@ -42,6 +42,14 @@ const keyOfLane = (id: string): string | null => (id.startsWith('lane:') ? id.re
 const TINT = 'var(--tt-color-text-gray)'
 /** A note's card or chip, named apart from tasks' (a task's id is never one of these). */
 const NOTE = 'note:'
+/**
+ * A note in the island, carried by a name of its own: once it is over a column its card is drawn there as NOTE + id, and
+ * a chip and a card carried by one name were two draggables of one id, so the drag lost what it was over and let go
+ * over nothing (qa/project-folder.mjs, 25 Nov).
+ */
+const LOOSE = 'loose:'
+/** What is carried, by the name its card has in the columns. */
+const cardOf = (id: string): string => (id.startsWith(LOOSE) ? NOTE + id.slice(LOOSE.length) : id)
 const DONE_TINT = 'var(--tt-color-text-green)'
 
 type Lane = { key: string; title: string; section?: TaskSection }
@@ -161,7 +169,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const onDragOver = ({ active, over }: DragOverEvent): void => {
     ticks(over ? (keyOfLane(String(over.id)) ?? String(over.id)) : null)
     if (!over) return setDraft(null)
-    const from = String(active.id)
+    const from = cardOf(String(active.id))
     if (from.startsWith('lane:')) return
     const to = String(over.id)
     const [a, b] = [laneOf(from), laneOf(to)]
@@ -171,7 +179,9 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
     const at = next[b].indexOf(to)
     next[b].splice(at < 0 ? next[b].length : at, 0, from)
     moved.current = true
-    lastOver.current = active.id
+    // A card is over itself in its new column. A note from the island has no card there until that column is drawn, so it
+    // stays over what it came over: "over itself" then was over nothing, which put it back in the island (25 Nov).
+    lastOver.current = String(active.id) === from ? from : to
     setDraft(next)
   }
   /** The project's open tasks in the order the columns now show them (No section, then each section). */
@@ -180,7 +190,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const onDragEnd = ({ active, over }: DragEndEvent): void => {
     const title = lifted?.title ?? ''
     setLifted(null)
-    const from = String(active.id)
+    const from = cardOf(String(active.id))
     const to = over ? String(over.id) : null
     if (from.startsWith('lane:')) {
       setDraft(null)
@@ -399,7 +409,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
             <Overlay dropAnimation={still() ? null : SETTLE}>
               {lifted && (
                 <Hand grab={lifted.grab} from={null} at={lifted.top}>
-                  <BoardCard lifted={lifted} aimOf={(over) => aimOf(lifted.id, over)} />
+                  <BoardCard lifted={lifted} aimOf={(over) => aimOf(cardOf(lifted.id), over)} />
                 </Hand>
               )}
             </Overlay>
@@ -490,9 +500,9 @@ function NoteCard({ note, lane, home, here, onOpen, menu }: { note: FolderItem; 
 
 /** A note waiting in the island over the board: a press opens it, a drag carries it onto a column. */
 function LooseNote({ note, onOpen }: { note: FolderItem; onOpen: () => void }): React.JSX.Element {
-  const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: NOTE + note.id })
+  const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: LOOSE + note.id })
   return (
-    <button ref={setNodeRef} type="button" data-loose-note={note.id} data-sortable-id={NOTE + note.id} {...attributes} {...listeners} onClick={onOpen}
+    <button ref={setNodeRef} type="button" data-loose-note={note.id} data-sortable-id={LOOSE + note.id} {...attributes} {...listeners} onClick={onOpen}
       className={`flex max-w-56 cursor-pointer touch-none items-center gap-1.5 rounded-[6px] px-2 py-1 text-control transition-[background-color,scale] duration-150 active:scale-[0.97] ${isDragging ? 'opacity-40' : CARD_REST}`}>
       <FileText aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="truncate">{note.title || 'Untitled'}</span>

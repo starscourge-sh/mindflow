@@ -127,13 +127,13 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
   const done = tasks.filter((task) => task.projectId === id && task.status === 'done' && !!task.completedAt && task.completedAt >= week).length
   const counts = [project.open > 0 && `${num(project.open)} open`, done > 0 && `${num(done)} done this week`].filter(Boolean).join(' · ') || 'No tasks yet'
   return (
-    <div data-project-head={id} className="flex flex-col">
+    <div data-project-head={id} className="@container/head flex flex-col">
       {/* The project itself, apart from its list and larger: its mark (a press changes it), its name (a press renames it). */}
       <Popover open={picking} onOpenChange={setPicking}>
         <RowMenu items={menu}>
           <div className="group/head -ml-1.5 flex min-w-0 items-center gap-1.5">
             <PopoverAnchor asChild>
-              <button type="button" data-project-mark="" aria-label="Change its icon and colour" onClick={() => (chime('open'), setPicking(true))} className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-accent">
+              <button type="button" data-project-mark="" aria-label="Change its icon and colour" onClick={() => (chime('open'), setPicking(true))} className="flex size-8 shrink-0 cursor-pointer items-center justify-start rounded-md px-1.5 hover:bg-accent">
                 <ProjectMark project={project} className="size-5" />
               </button>
             </PopoverAnchor>
@@ -172,7 +172,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
         </PopoverContent>
       </Popover>
       {/* Under its name, on the name's edge: where it sits (a way back up) and what it holds, quieter and smaller. */}
-      <p data-project-said="" className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 pl-[2.125rem] text-meta text-muted-foreground tabular-nums">
+      <p data-project-said="" className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 pl-8 text-meta text-muted-foreground tabular-nums">
         {parent && (
           <>
             <span>In</span>
@@ -205,7 +205,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
       {/* Its folder's notes beside its tasks; on the board they are carried onto its columns from there instead. */}
       {folder && !board && <FolderNotes folder={folder} onOpen={onOpen} />}
       {/* The first project: how it differs from a folder, once, where it was made. */}
-      <div className="mt-3 empty:hidden"><OnceHint name="projects-folders" when plain /></div>
+      <div data-project-hint="" className="mt-2 -mb-2 empty:hidden @max-[46rem]/head:hidden" style={{ marginInline: 'calc(var(--list-edge) - var(--list-ink))' }}><OnceHint name="projects-folders" when plain /></div>
     </div>
   )
 }
