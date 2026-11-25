@@ -86,6 +86,9 @@ const binsSince = async () => {
 // BOOK=1: a copy of a real book, where nothing is seeded, binned or taken apart: only the part that carries what is there runs.
 const BOOK = !!process.env.BOOK
 if (!BOOK) for (const list of ['article', 'nugget']) for (const group of await v('groups', list)) await v('groups:delete', group.id)
+// The sandbox's own folders too (their own table, lib/folders.ts): left in, they stood first in Writing, so "a page
+// carried between two others" carried a folder, and a folder held on a folder forms no group.
+if (!BOOK) for (const one of await v('folders')) await v('folders:remove', one.id).catch(() => {})
 const wait = (ms) => h.waitForTimeout(ms)
 h.setDefaultTimeout(4000)
 // QA_TRACE: every call that scrolls a box of the sidebar, with where it came from, each scroll the sidebar hears, Esc,
@@ -362,9 +365,6 @@ await h.evaluate(() => delete document.documentElement.dataset.motion)
 })
 // --- 3. Sidebar folders ---
 await part('Sidebar folders', async () => {
-// The sandbox's folders live in their own table (lib/folders.ts), which the clean start's groups:delete never touched: one
-// stood right under "Money", so "Two" carried just below it went into that folder ("Move into Films and books").
-for (const one of await v('folders')) await v('folders:remove', one.id).catch(() => {})
 const money = 'f-money', sub1 = 'f-one', sub2 = 'f-two'
 await v('groups:arrange', 'article', { top: [`g:${money}`, ids.Ash], groups: { [money]: [ids.Birch, `g:${sub1}`, `g:${sub2}`], [sub1]: [ids.Cedar], [sub2]: [ids.Elm] }, revive: [{ id: money, name: 'Money', icon: null, color: null, folded: 0, folder: 1 }, { id: sub1, name: 'One', icon: null, color: null, folded: 0, folder: 1 }, { id: sub2, name: 'Two', icon: null, color: null, folded: 0, folder: 1 }] })
 await c.go('articles'); await wait(800)
@@ -407,16 +407,13 @@ await v('groups:delete', 'last').catch(() => {}); await v('groups:delete', 'sub'
 await c.go('articles'); await wait(700)
 await c.go('queue'); await wait(700)
 a = await lift(h.locator('main [data-sortable-id], [data-pane] [data-sortable-id]').first())
-pads.plain = await card()
+// A list that only reorders carries the row itself, never a card (23 Nov), so it is not one of the cards compared below.
+const plainSelf = await h.evaluate(() => document.querySelectorAll('[data-sortable-id][data-held] > [data-carried-self]').length)
+check('a plain list (the Queue): the row itself in hand, no card', plainSelf === 1 && !(await card()), JSON.stringify({ self: plainSelf, card: await card() }))
 await shot('plain-row-carried')
 await h.keyboard.press('Escape'); await wait(300)
 await h.mouse.up()
-const tab = h.locator('[data-tab]').first()
-const tb = await tab.boundingBox()
-await h.mouse.move(tb.x + 20, tb.y + 10); await h.mouse.down(); await h.mouse.move(tb.x + 60, tb.y + 16, { steps: 6 }); await wait(160)
-pads.tab = await card()
-await shot('tab-carried')
-await h.keyboard.press('Escape'); await wait(200); await h.mouse.up(); await wait(300)
+// (A tab carried is the tab itself, never a card (34071cd58): qa/tab-lift.mjs walks it.)
 
 })
 // --- 5. Today's list: a row carried into your own order, onto the Later and Upcoming tabs, and put back with Esc ---
