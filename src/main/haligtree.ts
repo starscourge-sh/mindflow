@@ -66,7 +66,7 @@ import { withAlways } from './site-hosts'
 import { dueAt } from './session-log'
 import { SIDEBAR_SHAPE } from './sidebar-shape'
 import { linkOf, resolveWaiting, watchName } from './renames'
-import { APP_NAME, NOTE_KEY } from './name'
+import { APP_NAME, NOTE_KEY, OLDER_CAPTURES } from './name'
 import { cleanTitle } from './clean-title'
 import { broughtBack } from './start-fresh'
 
@@ -2287,20 +2287,23 @@ export function registerHaligtree(): void {
     and not exists (select 1 from task_links where item_id = captures.id)
     and not exists (select 1 from glosses where item_id = captures.id)
     and not (exists (select 1 from json_tree(case when json_valid(captures.fields) then captures.fields else '{}' end) where type = 'text' and atom glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'))`
+  // The captures untouched for `days` that a run would put away now.
+  const oldOnes = (days: number): string[] =>
+    (db.prepare(`select id from captures where status = 'open' and archived_at is null and pinned_at is null and remind_at is null and max(${AGED}, coalesce(edited_at, ''), coalesce(snoozed_until, '')) < ? and ${KEPT_OUT}`).all(ago(days)) as { id: string }[]).map((row) => row.id)
   // `chosen`: picked in Settings just now, so it runs again today with the new days.
   const putAwayOld = (chosen = false): void => {
     const days = Number(settings().autoArchive ?? 0)
     const day = dayKey()
-    // Never in the sandbox: its lived-in Inbox is there to be looked through.
-    if (SANDBOX || !days || (!chosen && (db.prepare("select day from nudges where key = 'put-away'").get() as { day: string } | undefined)?.day === day)) return
+    // Never in the sandbox: its lived-in Inbox is there to be looked through (unless a probe asks, qa/older-captures.mjs).
+    if ((SANDBOX && !process.env.HALIGTREE_QA_PUTAWAY) || !days || (!chosen && (db.prepare("select day from nudges where key = 'put-away'").get() as { day: string } | undefined)?.day === day)) return
     db.prepare("insert or replace into nudges (key, day) values ('put-away', ?)").run(day)
-    const ids = (db.prepare(`select id from captures where status = 'open' and archived_at is null and pinned_at is null and remind_at is null and max(${AGED}, coalesce(edited_at, ''), coalesce(snoozed_until, '')) < ? and ${KEPT_OUT}`).all(ago(days)) as { id: string }[]).map((row) => row.id)
+    const ids = oldOnes(days)
     if (!ids.length) return
     const at = now()
     atomically(() => {
       for (const id of ids) {
         db.prepare("update captures set archived_at = ?, archived_was = json_object('pinned_at', pinned_at, 'remind_at', remind_at) where id = ?").run(at, id)
-        db.prepare('insert or replace into put_away (id, at) values (?, ?)').run(id, at)
+        db.prepare('insert or replace into put_away (id, at, folder) values (?, ?, ?)').run(id, at, OLDER_CAPTURES)
       }
     })
     changed()
@@ -2317,6 +2320,8 @@ export function registerHaligtree(): void {
   setInterval(tryPutAway, 15 * 60_000)
   // Chosen in Settings: the old ones go now, not at the next quarter hour.
   handle('putaway:now', () => tryPutAway(true))
+  // How many would go now, for each choice Settings offers, before one is picked.
+  handle('putaway:would', (choices: number[]) => Object.fromEntries((Array.isArray(choices) ? choices : []).map((days) => [days, Number(days) > 0 ? oldOnes(Number(days)).length : 0])))
   // Put away by hand: every open capture from before a day, into one folder
   // named for that day, in Archived and still found by search. Never sorted,
   // never deleted; Undo (putaway:undo with the run's time) brings them back.

@@ -4,7 +4,7 @@ import { showMediaKind } from './media-view'
 import { useResumeCards, WelcomeBack } from './resume-cards'
 import { useReadsIn } from '@/lib/reads-in'
 import { TimeGone } from './time-gone'
-import { Children, isValidElement, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
 import { useCaptures } from '@/components/capture-list'
@@ -16,6 +16,7 @@ import { useDecoded } from '@/lib/decoded'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { backSaid, placed, taskName } from '@/lib/tasks'
 import { dayKey, dayjs, num, plural, startOfDay } from '../../../../main/dates'
+import { OLDER_CAPTURES } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 import { splitTags, unloaded, unread, useLive, haligtree, whenInLine, type Pin as Pinned, type Settings, type Task } from '@/lib/haligtree'
 import { useKept } from '@/lib/nav'
@@ -586,14 +587,29 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
 
 /** Kept words, set as quotes in a few columns: a row's cards share one height, their line about why at the foot. */
 /** Home's own shelves, filled from lib/examples.ts, for a first start with nothing in it. */
-/** The Inbox, said plainly on Home: how many captures wait to be sorted, and the way in. */
-function InboxLine({ count, onOpen }: { count: number | null; onOpen: () => void }): React.JSX.Element {
+/**
+ * The Inbox, said plainly on Home: what came in this week, what older still waits, and what rests in Older captures
+ * (put away on its own, in Archived), each counted apart: "12 new this week · 129 resting in Older captures", never
+ * one "141 wait" that grows for ever.
+ */
+function InboxLine({ onOpen, onResting }: { onOpen: () => void; onResting: () => void }): React.JSX.Element {
+  const every = useCaptures(true)
+  const week = dayjs().subtract(7, 'day').toISOString()
+  const open = every.filter((one) => one.status === 'open')
+  const fresh = open.filter((one) => !one.archivedAt && one.capturedAt >= week).length
+  const older = open.filter((one) => !one.archivedAt && one.capturedAt < week).length
+  const resting = open.filter((one) => !!one.archivedAt && one.folder === OLDER_CAPTURES).length
+  const parts = [
+    fresh > 0 && <><strong className="font-semibold tabular-nums">{num(fresh)}</strong> new this week</>,
+    older > 0 && <>{fresh > 0 ? <span className="tabular-nums">{num(older)}</span> : <strong className="font-semibold tabular-nums">{num(older)}</strong>} {fresh > 0 ? 'older' : older === 1 ? 'older capture' : 'older captures'} {older === 1 ? 'waits' : 'wait'}</>,
+    resting > 0 && <><span className="tabular-nums">{num(resting)}</span> resting in <button type="button" data-home-resting className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60" onClick={() => (chime('open'), onResting())}>{OLDER_CAPTURES}</button></>
+  ].filter(Boolean)
   return (
     <section data-home-inbox className="flex flex-col gap-2">
       <Heading title="Inbox" />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="text-body text-foreground">
-          {count === null ? ' ' : count ? <><strong className="font-semibold tabular-nums">{num(count)}</strong> {count === 1 ? 'capture waits' : 'captures wait'} to be sorted.</> : 'Nothing waits to be sorted. What you catch with ⌘. lands here.'}
+        <p data-home-inbox-line className="text-body text-foreground">
+          {unloaded(every) ? ' ' : parts.length ? parts.map((part, at) => <Fragment key={at}>{at > 0 && ' · '}{part}</Fragment>) : 'Nothing waits to be sorted. What you catch with ⌘. lands here.'}
         </p>
         <Button variant="secondary" size="sm" data-open-inbox onClick={() => (chime('open'), onOpen())}><Inbox /> Open the Inbox</Button>
       </div>
@@ -1064,7 +1080,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
         {settings?.homeTimeGone === true && <TimeGone heading={<Heading title="Time gone" />} />}
         {settings?.homeCalendar === true && <MonthPlan tasks={tasks} onDay={(day) => onView('day', day)} onOpen={onOpen} onWeek={(monday) => onView('weekpage', monday)} onMonth={(month) => onView('monthpage', month)} />}
         <div className="grid gap-x-8 gap-y-6 @[44rem]/page:grid-cols-[minmax(0,1fr)_auto]">
-          <InboxLine count={unloaded(captures) ? null : captures.filter((one) => one.status === 'open' && !one.archivedAt).length} onOpen={() => onView('inbox')} />
+          <InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} />
         </div>
       </div>
       {empty && starting ? null : empty ? (

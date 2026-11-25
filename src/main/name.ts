@@ -14,3 +14,6 @@ export const LEARN_TAG = `learn-${APP_NAME.toLowerCase()}`
 
 /** The tag on the example deck a beginner can try from Review (main/example-deck.ts): plain words, as it shows as a deck. */
 export const EXAMPLE_TAG = 'how-remembering-works'
+
+/** The folder in Archived that captures put away on their own go into (Settings' "Put away captures I haven't sorted after"). */
+export const OLDER_CAPTURES = 'Older captures'

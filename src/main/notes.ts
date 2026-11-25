@@ -336,7 +336,8 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     const back = db.prepare(`update ${at} set archived_at = null, pinned_at = coalesce(pinned_at, ?), remind_at = coalesce(remind_at, ?), archived_was = null where id = ?`)
     for (const id of ids) {
       if (on) {
-        away.run(now(), id)
+        // Archived by hand: outside any folder a run put it in before (Older captures holds only what went on its own).
+        if (away.run(now(), id).changes && at === 'captures') db.prepare('delete from put_away where id = ?').run(id)
         continue
       }
       const was = parse((db.prepare(`select archived_was from ${at} where id = ?`).get(id) as { archived_was: string | null } | undefined)?.archived_was) as { pinned_at?: string | null; remind_at?: string | null } | null

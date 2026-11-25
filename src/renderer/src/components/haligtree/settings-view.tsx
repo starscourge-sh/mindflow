@@ -95,7 +95,7 @@ import { LongNamesSetting, RecordingNames } from './long-names'
 import { StepAsideSample, BarWordsSample, BlurSample, DatesSample, OffersSample, CentredSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, HomeMonthSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, TuckSample, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
-import { APP_NAME } from '../../../../main/name'
+import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
 import { forgives } from '@/lib/slash-rank'
 import { quoted } from '../../../../main/clip'
 
@@ -2784,12 +2784,15 @@ function InboxShowsSetting({ days, set }: { days: number; set: (days: number) =>
 function PutAwaySetting({ days }: { days: number }): React.JSX.Element {
   const pick = (id: string): void => void haligtree.setSettings({ autoArchive: Number(id) }).then(() => call('putaway:now'))
   const since = dayjs().subtract(days, 'day').format('dddd D MMMM')
+  // How many each choice would move now, said before it is picked: on the line for the one chosen, and over each chip.
+  const would = useLive(() => call<Record<string, number>>('putaway:would', [1, 7, 30]), {} as Record<string, number>, [days], ['capture'])
+  const many = (n: number | undefined): string => (n === undefined ? '' : n === 1 ? '1 capture' : `${num(n)} captures`)
   return (
-    <Setting title="Put away captures I haven't sorted after" note="Untouched captures go to Archived, **never favorites or any with a reminder, a date or a thought**." more="Nor a task's source. At the start of a day, as Arc tidies old tabs. The Inbox says how many went, with Undo, and Archived keeps them all; nothing is deleted. Archived ones no longer come back as hints or memories." keywords="archive auto old captures inbox tidy put away stale untouched sorted"
+    <Setting title="Put away captures I haven't sorted after" note={`Untouched captures go to “${OLDER_CAPTURES}”, a folder in Archived, **never favorites or any with a reminder, a date or a thought**.`} more="Nor a task's source. At the start of a day, as Arc tidies old tabs. The Inbox says how many went, with Undo; each one has “Bring back”, and nothing is deleted. Search still finds them, and the Feed still offers them. One you archive yourself stays outside the folder." keywords="archive auto old captures inbox tidy put away stale untouched sorted older resting folder"
       below={<p data-put-away-preview className="text-body text-(--mf-muted-strong)">
-        {days ? <>Captures untouched since <strong className="font-semibold text-foreground">{since}</strong> go next, at the start of a day.</> : <>Nothing goes on its own. “Put away everything before” does it by hand.</>}
+        {days ? <>Captures untouched since <strong className="font-semibold text-foreground">{since}</strong> go next, at the start of a day{would[days] === undefined ? '.' : would[days] ? <>: <strong data-put-away-would className="font-semibold text-foreground tabular-nums">{many(would[days])}</strong> would move now.</> : ': none would move now.'}</> : <>Nothing goes on its own. “Put away everything before” does it by hand.</>}
       </p>}>
-      <Chips className="shrink-0" options={[{ id: '1', label: '1 day' }, { id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: '0', label: 'Never' }]}
+      <Chips className="shrink-0" options={[{ id: '1', label: '1 day' }, { id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: '0', label: 'Never' }].map((one) => ({ ...one, tip: one.id === '0' ? 'Nothing moves on its own' : would[one.id] === undefined ? undefined : would[one.id] ? `${many(would[one.id])} would move now` : 'None would move now' }))}
         on={(id) => Number(id) === days} pick={pick} />
     </Setting>
   )

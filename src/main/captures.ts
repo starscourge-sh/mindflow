@@ -29,6 +29,7 @@ import { registerRenames, resolveWaiting, watchName } from './renames'
 import { LABEL, LIST, bookFunctions } from './book-words'
 import { makeFindTables } from './find-files'
 import { ask, endReader, forgetWords, startReader } from './reader'
+import { OLDER_CAPTURES } from './name'
 
 export { KEPT_IN, LABEL, LIST, like } from './book-words'
 
@@ -414,6 +415,8 @@ export function registerCaptures(): void {
   } catch {
     // Already there.
   }
+  // Put away on their own before they had a folder: into the one such runs fill now (a run by hand always named its own).
+  db.prepare('update put_away set folder = ? where folder is null').run(OLDER_CAPTURES)
   // A nugget: a capture worth keeping, copied out of it. The capture stays as
   // it was; promotion never moves or consumes it. The weight is how often hints
   // pick it, raised and lowered by the hint's up and down.

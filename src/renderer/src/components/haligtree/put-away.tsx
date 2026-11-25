@@ -6,6 +6,7 @@ import { shift, spring } from '@/lib/motion'
 import { call, useLive } from '@/lib/haligtree'
 import { toast } from './ui'
 import { dayjs, num, plural } from '../../../../main/dates'
+import { OLDER_CAPTURES } from '../../../../main/name'
 
 type Run = { at: string; moved: number; still: number; days: number }
 
@@ -25,7 +26,7 @@ export function PutAwayLine({ onSee }: { onSee: () => void }): React.JSX.Element
   return (
     <OwnLine seenKey="put-away:seen" at={run.at} onUndo={undo} onSee={onSee} mark="data-put-away"
       lead={run.still === 1 ? '1 old capture was put away today,' : `${num(run.still)} old captures were put away today,`}
-      rest={`untouched for ${run.days === 1 ? 'a day' : `${run.days} days`}. ${run.still === 1 ? 'It waits' : 'They wait'} in Archived.`} />
+      rest={`untouched for ${run.days === 1 ? 'a day' : `${run.days} days`}. ${run.still === 1 ? 'It rests' : 'They rest'} in “${OLDER_CAPTURES}”, in Archived.`} />
   )
 }
 

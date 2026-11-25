@@ -3,7 +3,7 @@ import { LABEL } from './book-words'
 import { cardWords, plain } from './card-words'
 import { noteTags } from './book-tags'
 import { mentionsIn } from './links-in'
-import { LEARN_TAG } from './name'
+import { LEARN_TAG, OLDER_CAPTURES } from './name'
 import { dayKey, dayjs } from './dates'
 import { pickPassages, type Level, type Passage, type Picked, type Signal } from './insight-pick'
 import { forInsights, isDecision, sharedWord } from './insight-checks'
@@ -68,10 +68,11 @@ export function bookInsights(db: DatabaseSync) {
       ...db.prepare(`select case when tier = 'question' then 'question' when tier = 'article' then 'article' else 'nugget' end as type, id, kind, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, body, created_at as made,
           attribution as who, last_visited_at as visited, surfacing_weight as weight, (coalesce(source, '') != '') as archive, updated_at as edited, fields, private
         from nuggets where tier in ('nugget', 'question', 'article') ${kept} and suspended = 0 and binned_at is null and superseded_by is null and archived_at is null and (tier != 'question' or closed_at is null)`).all(),
+      // Put away on its own (Older captures, in Archived), it still comes back here: only what you archived yourself stays out.
       // A capture already kept as a gem comes as the gem. A to-do, or a note made into a task, is work to do, not a
       // note: it lives on as its task in Tasks (captures say 'todo', never 'task', so the old test let every one in).
       ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, captured_at as made, attribution as who, surfaced_at as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields, private from captures
-        where kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) ${kept} and status != 'discarded' and archived_at is null and id not in (select capture_id from nuggets where capture_id is not null)`).all(),
+        where kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) ${kept} and status != 'discarded' and (archived_at is null or id in (select id from put_away where folder = ?)) and id not in (select capture_id from nuggets where capture_id is not null)`).all(OLDER_CAPTURES),
       ...days
     ] as Row[]
     const signals = signalsOf(rows)
