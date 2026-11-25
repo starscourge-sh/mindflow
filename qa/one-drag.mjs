@@ -137,7 +137,7 @@ if (process.env.QA_TRACE) {
 /** A part of the probe: a part that cannot even run on old code is a fail, and the rest still runs. */
 /** The probe in four runs (QA_PART): each part's name starts with one of its run's. */
 const QA_PARTS = {
-  1: ['Groups', "The panel's overshoot", 'Sidebar folders', 'A plain list, a tab', "Today's list", 'A task onto a task makes a step', 'Esc ends the whole press'],
+  1: ['Groups', "The panel's overshoot", 'Sidebar folders', 'A plain list, a tab', "Today's list", 'A task onto a task makes a subtask', 'Esc ends the whole press'],
   2: ['One look: Tasks', 'One look: the Queue', 'One look: the Inbox', 'One look: the sidebar', 'One look: the board', 'A drop is said'],
   3: ['One look: the Matrix', 'One look: quick capture', 'One look: the main book', 'One look: 560 x 400', 'One look: Writing, the reference', `One look: ${Number(process.env.LONG) > 1 ? Number(process.env.LONG) : 500} rows`],
   4: ['The Bin, traced', 'One look, kept in order', 'One card', "A term's row", 'Frames'],
@@ -465,8 +465,9 @@ await part("Today's list", async () => {
   const tomorrow = new Date(c.now()); tomorrow.setDate(tomorrow.getDate() + 1)
   check('dropped on the Upcoming tab: off Today, due tomorrow', !(await order()).includes(lineIds.post) && !!post?.dueAt && new Date(post.dueAt).toDateString() === tomorrow.toDateString(), JSON.stringify({ due: post?.dueAt }))
 })
-// --- 5b. A task rested on another's middle becomes its step, on Today and on Later: lit while it waits, edges still
-// reorder, Esc cancels, the notice and ⌘Z undo it, the steps unfold under their task on a tree line. Filmed every 50ms.
+// --- 5b. A task rested on another's middle becomes its subtask, on Today and on Later: lit while it waits, edges still
+// reorder, Esc cancels, the notice and ⌘Z undo it. The subtask stays a whole task (its day, priority, tags kept), drawn
+// as a full row indented under its task (25 Nov, "very unlike todoist": it used to become a bare checkbox). Filmed every 50ms.
 const sortBox = (id) => h.evaluate((one) => { const r = document.querySelector(`[data-sortable-id="${one}"]`)?.getBoundingClientRect(); return r && { x: r.x, y: r.y, h: r.height } }, id)
 /** Carried from one row until the pointer sits on another's middle (or `at` of its height), as Writing reads a row rested on, filmed. */
 const onto = async (id, target, { name, at = 0.5, rest = 900 } = {}) => {
@@ -481,8 +482,8 @@ const onto = async (id, target, { name, at = 0.5, rest = 900 } = {}) => {
 }
 const lit = () => h.evaluate(() => document.querySelector('[data-nest-hot]')?.getAttribute('data-sortable-id') ?? null)
 const toastSaid = () => h.evaluate(() => [...document.querySelectorAll('[role=status]')].map((one) => one.textContent).join(' | '))
-const stepsOf = async (id) => (await task(id))?.subtasks?.map((one) => one.text) ?? []
-await part('A task onto a task makes a step', async () => {
+const stepsOf = async (id) => (await v('tasks')).filter((one) => one.status === 'open' && one.stepOf === id).map((one) => one.title)
+await part('A task onto a task makes a subtask', async () => {
   for (const look of ['light', 'dark']) {
     await c.look(look); await wait(150)
     for (const old of await v('tasks')) if (old.status === 'open') await v('task:save', old.id, { status: 'dropped' })
@@ -491,34 +492,38 @@ await part('A task onto a task makes a step', async () => {
     // Esc while lit: nothing changes.
     await onto(ids.pots, ids.water, { name: `nest-esc-${look}` })
     check(`${look}: rested on a task's middle, that task is lit`, (await lit()) === ids.water, String(await lit()))
-    check(`${look}: the card says whose step it would be`, (await said()) === 'Make it a step of “Water the plants”', await said())
+    check(`${look}: the card says whose subtask it would be`, (await said()) === 'Make it a subtask of “Water the plants”', await said())
     await h.keyboard.press('Escape'); await wait(300); await h.mouse.up(); await wait(900)
-    check(`${look}: Esc puts it back: still a task, no step, nothing lit`, (await task(ids.pots))?.status === 'open' && !(await stepsOf(ids.water)).length && !(await lit()), JSON.stringify(await stepsOf(ids.water)))
+    check(`${look}: Esc puts it back: still a task, no subtask, nothing lit`, (await task(ids.pots))?.status === 'open' && !(await stepsOf(ids.water)).length && !(await lit()), JSON.stringify(await stepsOf(ids.water)))
     // Let go while lit: a step.
     await onto(ids.pots, ids.water, { name: `nest-drop-${look}` })
     await wait(100); await h.mouse.up(); await wait(1200)
     if (FILM) for (let i = 0; i < 8; i++) { await h.screenshot({ path: `${FILM}/nest-after-${look}-${i}.png` }); await wait(50) }
     const pots = await task(ids.pots)
-    check(`${look}: let go, it is a step of that task and gone from the list`, (await stepsOf(ids.water)).join() === 'Buy pots' && pots?.status === 'dropped' && !(await order()).includes(ids.pots), JSON.stringify({ steps: await stepsOf(ids.water), status: pots?.status }))
-    check(`${look}: the notice says so, with Undo`, (await toastSaid()).includes('Now a step of Water the plants') && (await toastSaid()).includes('Undo'), await toastSaid())
-    const tree = await h.evaluate((id) => { const ul = document.querySelector(`[data-steps-of="${id}"]`); return { steps: ul ? [...ul.querySelectorAll('li')].map((li) => li.textContent) : [], lines: ul?.parentElement?.querySelectorAll('svg path').length ?? 0, fold: document.querySelector(`[data-steps-fold="${id}"]`)?.getAttribute('aria-expanded') } }, ids.water)
-    check(`${look}: its steps unfold under it on a tree line, the fold open`, tree.steps.join() === 'Buy pots' && tree.lines >= 2 && tree.fold === 'true', JSON.stringify(tree))
-    await h.locator(`[data-steps-fold="${ids.water}"]`).click(); await wait(400)
-    check(`${look}: the fold folds the steps away`, !(await h.locator(`[data-steps-of="${ids.water}"]`).count()), '')
-    await h.locator(`[data-steps-fold="${ids.water}"]`).click(); await wait(400)
-    // ⌘Z: a task again, its step gone.
+    check(`${look}: let go, it is a subtask of that task, still open, still on the list`, (await stepsOf(ids.water)).join() === 'Buy pots' && pots?.status === 'open' && (await order()).includes(ids.pots), JSON.stringify({ kids: await stepsOf(ids.water), status: pots?.status }))
+    check(`${look}: the notice says so, with Undo`, (await toastSaid()).includes('Now a subtask of Water the plants') && (await toastSaid()).includes('Undo'), await toastSaid())
+    // A full row of its own, right under its task and indented, its day kept on its small line.
+    const tree = await h.evaluate(([kid, parent]) => {
+      const rowOf = (id) => document.querySelector(`[data-task-row][data-id="${id}"]`)
+      const [k, p] = [rowOf(kid), rowOf(parent)]
+      const rows = [...document.querySelectorAll('[data-task-row]')].map((one) => one.dataset.id)
+      return { under: rows.indexOf(kid) === rows.indexOf(parent) + 1, of: k?.dataset.subtaskOf, indent: k && p ? Math.round(k.getBoundingClientRect().left - p.getBoundingClientRect().left) : 0, day: !!k?.querySelector('[data-task-meta]')?.textContent?.includes('Today') }
+    }, [ids.pots, ids.water])
+    check(`${look}: drawn as a full row under its task, indented, its day kept`, tree.under && tree.of === ids.water && tree.indent >= 20 && tree.day, JSON.stringify(tree))
+    // ⌘Z: a task of its own again.
     await h.mouse.click(5, 450); await h.keyboard.press('Meta+z'); await wait(1200)
-    check(`${look}: ⌘Z makes it a task again`, (await task(ids.pots))?.status === 'open' && !(await stepsOf(ids.water)).length && (await order()).includes(ids.pots), JSON.stringify({ steps: await stepsOf(ids.water), status: (await task(ids.pots))?.status }))
+    check(`${look}: ⌘Z makes it a task of its own again`, (await task(ids.pots))?.status === 'open' && !(await stepsOf(ids.water)).length && (await order()).includes(ids.pots), JSON.stringify({ kids: await stepsOf(ids.water), status: (await task(ids.pots))?.status }))
     // An edge still reorders: to just above another's top edge it goes before it, no step made.
     const before = await order()
     await onto(ids.soil, ids.water, { at: 0.05, rest: 700 })
     check(`${look}: on a task's edge nothing is lit`, !(await lit()), String(await lit()))
     await h.mouse.up(); await wait(1200)
     const after = await order()
-    check(`${look}: let go on the edge, it is moved, not a step`, after.indexOf(ids.soil) < after.indexOf(ids.water) && !(await stepsOf(ids.water)).length, `${before.join(',')} -> ${after.join(',')}`)
-    // A task with steps of its own stays a task, said in words.
+    check(`${look}: let go on the edge, it is moved, not a subtask`, after.indexOf(ids.soil) < after.indexOf(ids.water) && !(await stepsOf(ids.water)).length, `${before.join(',')} -> ${after.join(',')}`)
+    // A task with subtasks of its own stays at the top, said in words (one level, as Todoist's lists read).
+    await v('task:save', ids.soil, { stepOf: ids.seeds }); await wait(600)
     await onto(ids.seeds, ids.water, { name: `nest-refused-${look}` })
-    check(`${look}: a task with steps of its own is refused, in words`, (await said()).includes('steps of its own') && !(await lit()), await said())
+    check(`${look}: a task with subtasks of its own is refused, in words`, (await said()).includes('subtasks of its own') && !(await lit()), await said())
     await h.mouse.up(); await wait(1000)
     check(`${look}: refused, nothing changed`, (await task(ids.seeds))?.status === 'open' && !(await stepsOf(ids.water)).length, '')
   }
@@ -530,7 +535,7 @@ await part('A task onto a task makes a step', async () => {
   await onto(later.nails, later.box, { name: 'nest-later' })
   check('Later: rested on a task\'s middle, it is lit', (await lit()) === later.box, String(await lit()))
   await h.mouse.up(); await wait(1200)
-  check('Later: let go, a step of it', (await stepsOf(later.box)).join() === 'Buy nails' && (await task(later.nails))?.status === 'dropped', JSON.stringify(await stepsOf(later.box)))
+  check('Later: let go, a subtask of it, still open', (await stepsOf(later.box)).join() === 'Buy nails' && (await task(later.nails))?.status === 'open', JSON.stringify(await stepsOf(later.box)))
   await h.mouse.click(5, 450); await h.keyboard.press('Meta+z'); await wait(1200)
   check('Later: ⌘Z makes it a task again', (await task(later.nails))?.status === 'open' && !(await stepsOf(later.box)).length, '')
 })
