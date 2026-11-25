@@ -113,10 +113,14 @@ try {
   const noAddress = async (page) => !(await page.evaluate(() => [...document.querySelectorAll('[data-task-title], [data-title], [data-cal-untimed], [data-cal-loose]')].some((el) => /https?:\/\//.test(el.textContent ?? ''))))
   await go('calendar')
   await wait(1200)
+  // The day's own page: a week's all-day lane shows a few rows, then "+N more", and the sandbox's today fills it.
+  await h.locator('[data-chips="calendar-view"] [data-chip="day"]').click()
+  await wait(1200)
   check('7 Calendar: the task shows with its icon', (await h.locator(`[data-cal-untimed] [data-task-site="${YT}"], [data-cal-loose] [data-task-site="${YT}"], [data-cal-loose] [data-task-link="${YT}"], [data-cal-block] [data-task-site="${YT}"]`).count()) >= 1 && await noAddress(h))
   if (process.env.SHOTS) await both(`${process.env.SHOTS}/bm3-calendar`)
-  // The Journal lists the day's first five by priority: this one made Urgent, so it is among them.
-  await sql('update tasks set priority = 1, important = 1 where link = ?', YT)
+  // The Journal lists the day's first five in Today's order (today's three, then the rest; day-brief.tsx): this one moved
+  // to the top of your own order, so it is among them, as a person dragging it up on Today puts it.
+  await sql('update tasks set sort_order = -1 where link = ?', YT)
   await go('day')
   await wait(1500)
   await h.locator(`[data-task-site="${YT}"]`).first().scrollIntoViewIfNeeded().catch(() => {})
