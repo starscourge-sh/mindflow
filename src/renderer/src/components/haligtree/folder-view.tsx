@@ -4,17 +4,18 @@ import type { JSONContent } from '@tiptap/react'
 import { HaligtreeEditor } from './haligtree-editor'
 import { saveImage } from '@/extensions/image-drop'
 import { quietly, sayNow } from './ui'
-import { ChevronRight, FileText, FolderPlus, ImagePlus, ListTodo, PenLine, Text } from 'lucide-react'
+import { ChevronRight, FileText, FolderPlus, ImagePlus, ListTodo, MoreHorizontal, PenLine, Text } from 'lucide-react'
 import { folderProjectItem, useProjects } from '@/lib/projects'
 import { OnceHint } from './page-hint'
-import { FolderGems, FolderGemsOffer } from './folder-gems'
+import { FolderGems, FolderGemsOffer, useGemsOfferItem } from './folder-gems'
 import { CoverDrag, CoverMenu, useCoverY } from './scenery'
 import { Empty, Grows, Island, Page, Tip } from './ui'
 import { FolderCue, ItemsView, itemEntry } from './items-view'
 import { NoteList, type Entry } from './note-list'
 import { CapturesView } from './captures-view'
 import { TabChips } from './tab-chips'
-import { GroupIcon } from './kept-groups'
+import { FolderIcon } from './kept-groups'
+import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { cn } from '@/lib/cn'
 import { openItems } from '@/lib/split'
 import { chime } from '@/lib/sound'
@@ -103,19 +104,34 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
   // Asked for, never offered as chips: quiet icons in the head's actions, seen while the head is pointed at (the user,
   // 21 Nov: "Add a cover" over the path and "Add words" under it read as bolted on). Their room is kept, so nothing moves.
   const quiet = 'flex size-6 cursor-pointer items-center justify-center rounded-md opacity-0 transition-opacity duration-150 group-hover/head:opacity-100 focus-within:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-foreground'
+  // In a narrow list (beside an open page) the head is one line: the path, then one "…" holding what the wide head
+  // shows as buttons (the owner, 25 Nov: four stacked rows over a narrow list). Narrow is the head's own width (@container).
+  const projects = useProjects()
+  const gemsItem = useGemsOfferItem(folder, () => setGemsOpen(true))
+  const narrowMenu = (): RowItem[] => {
+    const project = folder ? folderProjectItem(folder, projects, (one) => onOpen('project', one)) : null
+    return [
+      gemsItem && { label: gemsItem.label, hint: gemsItem.hint, run: gemsItem.run },
+      gemsItem && 'separator',
+      folder && { label: 'Write from this folder', run: () => void writeFrom(folder) },
+      project && { label: project.label, hint: project.hint, run: project.run },
+      path.length < 6 && { label: 'New folder', run: () => newFolderHere(top ? null : id) }
+    ]
+  }
   const said = (
-    <div data-folder-head="" className="group/head">
+    <div data-folder-head="" className="group/head @container/head">
       {/* Over its name, its cover, as a Notion page's. */}
       {folder?.cover && <FolderFront key={`${folder.id}:cover`} folder={folder} part="cover" />}
-      <FolderPath trail={top ? null : path.slice(0, -1)} onPlace={onPlace} here={<>{folder && <GroupIcon icon={folder.icon} color={folder.color} className="size-3.5" />}<span className="min-w-0 truncate">{name}</span></>}>
-        {/* Lines in its notes that could be gems: offered once, here on the head's own line, so it moves nothing in. */}
-        {folder && <FolderGemsOffer key={`${folder.id}:offer`} folder={folder} onSee={() => setGemsOpen(true)} />}
+      <FolderPath trail={top ? null : path.slice(0, -1)} onPlace={onPlace} here={<>{folder && <FolderIcon folder={folder} />}<span className="min-w-0 truncate">{name}</span></>}
+        more={<RowMenu items={narrowMenu}><span className="flex"><Tip label="More"><button type="button" data-folder-head-more="" aria-label={`${name} menu`} onClick={openFromGrip} className="flex size-6 cursor-pointer items-center justify-center rounded-md hover:bg-accent hover:text-foreground"><MoreHorizontal className="size-3.5" /></button></Tip></span></RowMenu>}>
         {folder && !folder.cover && (
           <Tip label="Add a cover"><CoverPick folder={folder} data-folder-cover-add="" aria-label="Add a cover" className={quiet}><ImagePlus aria-hidden className="size-3.5" /></CoverPick></Tip>
         )}
         {folder && !folder.front && !writing && (
           <Tip label="Add words"><button type="button" data-folder-words-add="" aria-label="Add words" onClick={() => (chime('tap'), setWriting(true))} className={quiet}><Text aria-hidden className="size-3.5" /></button></Tip>
         )}
+        {/* Lines in its notes that could be gems: offered once, with the other actions at the right, so it moves nothing in. */}
+        {folder && <FolderGemsOffer key={`${folder.id}:offer`} folder={folder} onSee={() => setGemsOpen(true)} />}
         {/* A page in Writing with what this folder keeps beside it to quote from; the folder stays a folder. */}
         {folder && (
           <button type="button" data-folder-write-from="" onClick={() => void writeFrom(folder)} className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground"><PenLine className="size-3.5" />Write from this folder</button>
@@ -126,8 +142,9 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
           <button type="button" data-folder-new-inside={top ? undefined : ''} data-folders-new-page={top ? '' : undefined} onClick={() => newFolderHere(top ? null : id)} className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground"><FolderPlus className="size-3.5" />New folder</button>
         )}
       </FolderPath>
-      {/* The first folder: how it differs from a project, once, where folders are made. */}
-      {folder && <div className="mt-2 empty:hidden"><OnceHint name="projects-folders" when /></div>}
+      {/* The first folder: how it differs from a project, once, where folders are made; never in a narrow list. On the
+          list's box edge, as the rows' lit fill is, its words on their ink edge. */}
+      {folder && <div className="mt-2 empty:hidden @max-[36rem]/head:hidden" style={{ marginInline: 'calc(var(--list-edge) - var(--list-ink))' }}><OnceHint name="projects-folders" when plain /></div>}
       {/* Under its name, its words and link cards, as a Notion page's sit under its title. */}
       {/* Its words glide open under the name and away again, never popped in (smooth-not-jump). Already there as the
           folder opens, they are simply there. */}
@@ -246,20 +263,22 @@ function RecentList({ lead, said, onOpen }: { lead?: React.ReactNode; said: Reac
  * nothing (the user, 21 Nov: the page "kinda moves between pages"; qa/folder-head.mjs measures it). Each step of the
  * way back takes a folder carried onto it (into that folder; "Writing": to the top) and a page, note or gem (kept there).
  */
-function FolderPath({ trail, here, onPlace, children }: { /** The folders above this one; null on Writing's top level itself. */ trail: Folder[] | null; here: React.ReactNode; onPlace: (id: string | null) => void; children?: React.ReactNode }): React.JSX.Element {
+function FolderPath({ trail, here, onPlace, children, more }: { /** The folders above this one; null on Writing's top level itself. */ trail: Folder[] | null; here: React.ReactNode; onPlace: (id: string | null) => void; children?: React.ReactNode; /** In a narrow head, in the actions' place: one "…" holding them. */ more?: React.ReactNode }): React.JSX.Element {
   const step = 'cursor-pointer rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground data-[drop-hot]:bg-accent data-[drop-hot]:text-foreground data-[queue-hot]:bg-accent data-[queue-hot]:text-foreground'
   return (
     // Short of room (a narrow list beside an open page), its actions go to a line of their own under the path, at the
     // right, rather than off the column's edge ("New f…", 25 Nov); the path keeps its line.
-    <nav aria-label={trail ? 'Where this folder is' : 'Writing'} data-folder-path="" className="-ml-1.5 flex min-h-7 min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-control text-muted-foreground">
-      {trail && <button type="button" data-path-top="" data-row-drop={TOP_DROP} data-keep-drop="none" onClick={() => (chime('page'), onPlace(null))} className={step}>Writing</button>}
+    <nav aria-label={trail ? 'Where this folder is' : 'Writing'} data-folder-path="" className="-ml-1.5 flex min-h-7 min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-control text-muted-foreground @max-[36rem]/head:flex-nowrap">
+      {trail && <button type="button" data-path-top="" data-row-drop={TOP_DROP} data-keep-drop="none" onClick={() => (chime('page'), onPlace(null))} className={cn(step, 'min-w-0 truncate')}>Writing</button>}
       {trail?.map((one) => (
         <span key={one.id} className="flex min-w-0 items-center gap-1"><ChevronRight className="size-3 shrink-0" /><button type="button" data-row-drop={folderDrop(one.id)} data-keep-drop={one.id} data-folder-name={one.name} onClick={() => (chime('page'), onPlace(one.id))} className={cn(step, 'truncate')}>{one.name}</button></span>
       ))}
       {trail && <ChevronRight className="size-3 shrink-0" />}
       {/* On Writing's top level its word sits where the way back to it sits on a folder's (the same 6px in). */}
-      <h1 {...(trail ? { 'data-folder-title': '' } : { 'data-folders-title': '' })} className={cn('flex h-7 min-w-0 items-center gap-1.5 text-control font-medium text-foreground', trail ? 'px-1' : 'px-1.5')}>{here}</h1>
-      <span data-folder-actions="" className="ml-auto flex min-h-7 min-w-0 flex-wrap items-center justify-end gap-1">{children}</span>
+      {/* Its own name whole: the way back gives way first (each step truncates), never the folder you are in. */}
+      <h1 {...(trail ? { 'data-folder-title': '' } : { 'data-folders-title': '' })} className={cn('flex h-7 max-w-full shrink-0 items-center gap-1.5 text-control font-medium text-foreground', trail ? 'px-1' : 'px-1.5')}>{here}</h1>
+      <span data-folder-actions="" className="ml-auto flex min-h-7 min-w-0 flex-wrap items-center justify-end gap-1 @max-[36rem]/head:hidden">{children}</span>
+      {more && <span data-folder-actions-more="" className="ml-auto flex shrink-0 items-center @[36rem]/head:hidden">{more}</span>}
     </nav>
   )
 }

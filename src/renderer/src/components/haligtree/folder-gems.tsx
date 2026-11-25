@@ -17,6 +17,14 @@ const readBy = (by: string): string => (by === 'ai' ? 'Read by Apple Intelligenc
  * under it (the user, 21 Nov: a line stacked over the list, and the page shifting between folders as it came in).
  * "See them" opens the lines under the head (FolderGems); × puts the offer away. Labelled with what read them.
  */
+/** The same offer as a line of the head's "…" in a narrow list: "1 line here could be gems", or nothing. */
+export function useGemsOfferItem(folder: Folder | undefined, onSee: () => void): { label: string; hint: string; run: () => void } | null {
+  const ideas = useLive(() => (folder ? folders.gemIdeas(folder.id) : Promise.resolve(null)), null as Ideas | null, [folder?.id], undefined, folder ? `folders:gem-ideas:${folder.id}` : undefined)
+  const n = ideas?.lines.length ?? 0
+  if (!folder || !ideas || ideas.offered || !n) return null
+  return { label: `${plural(n, 'line')} here could be gems`, hint: readBy(ideas.by), run: () => (chime('open'), void folders.gemsOffered(folder.id), onSee()) }
+}
+
 export function FolderGemsOffer({ folder, onSee }: { folder: Folder; onSee: () => void }): React.JSX.Element | null {
   const ideas = useIdeas(folder)
   // Answered here (seen, or put away): it goes at once, before the book says so.

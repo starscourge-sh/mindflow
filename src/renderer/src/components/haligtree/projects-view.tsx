@@ -12,7 +12,7 @@ import { NameInPlace } from './name-in-place'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { pathSaid, useFolders } from '@/lib/folders'
 import { OnceHint } from './page-hint'
-import { GroupIcon } from './kept-groups'
+import { FolderIcon } from './kept-groups'
 import { FileText } from '@/components/ui/icons'
 import { whenInLine } from '@/lib/haligtree'
 import { DROP_LIT } from './sortable'
@@ -191,7 +191,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
             Folder:
             <button type="button" onClick={() => (chime('page'), onOpen('folder', `article:${folder.id}`))}
               className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">
-              <GroupIcon icon={folder.icon} color={folder.color} className="size-3" />{folder.name}
+              <FolderIcon folder={folder} className="size-3" />{folder.name}
             </button>
           </span>
         ) : (
@@ -205,7 +205,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
       {/* Its folder's notes beside its tasks; on the board they are carried onto its columns from there instead. */}
       {folder && !board && <FolderNotes folder={folder} onOpen={onOpen} />}
       {/* The first project: how it differs from a folder, once, where it was made. */}
-      <div className="mt-3 empty:hidden"><OnceHint name="projects-folders" when /></div>
+      <div className="mt-3 empty:hidden"><OnceHint name="projects-folders" when plain /></div>
     </div>
   )
 }

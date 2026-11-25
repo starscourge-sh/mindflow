@@ -102,7 +102,7 @@ import { cleanName, sharedWords } from '@/lib/group-name'
 import { DEPTH, dropMany, flatten, gather, groupId, groupOf, isGroup, KEY, layoutOf, moveMany, reorderAs, sameLayout, step as stepLayout, tidy, type Layout } from '@/lib/group-layout'
 import type { Cue } from '@/lib/sound'
 import { SECTIONS } from './places'
-import { GroupIcon, SectionHeads, type Bundle, type Folds, type GroupView, type Part as KeptPart } from './kept-groups'
+import { FolderIcon, GroupIcon, SectionHeads, type Bundle, type Folds, type GroupView, type Part as KeptPart } from './kept-groups'
 import { openItems, useHere } from '@/lib/split'
 import { queueMenu } from '@/lib/reading-queue'
 import { Apart } from '@/lib/apart'
@@ -139,7 +139,7 @@ const NO_GROUPS: NoteGroup[] = []
 export function FolderCue({ home }: { home: Folder }): React.JSX.Element {
   return (
     <span data-row-folder={home.id} className="inline-flex min-w-0 items-center gap-1 text-muted-foreground">
-      <GroupIcon icon={home.icon} color={home.color} className="size-3 shrink-0" /><span className="truncate">{home.name}</span>
+      <FolderIcon folder={home} className="size-3" /><span className="truncate">{home.name}</span>
     </span>
   )
 }
@@ -728,7 +728,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
       // The chip names the list ↓ ↑ step through: the folder on its own page, else Writing or Gems; where it is kept is said
       // in its menu (one chip naming a folder while stepping through all of Writing read as a contradiction, 20 Nov).
       <PlaceChip label={inFolder && folder ? folder.name : section.label} tip={folder ? `In ${folder.name}` : 'Keep in folder'}
-        icon={inFolder && folder ? <GroupIcon icon={folder.icon} color={folder.color} className="size-3.5" /> : <section.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--mf-icon-tint, var(--tt-color-text-${section.tint}))` }} />}
+        icon={inFolder && folder ? <FolderIcon folder={folder} /> : <section.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--mf-icon-tint, var(--tt-color-text-${section.tint}))` }} />}
         items={[
           folder && !inFolder && { heading: `Kept in ${folder.name}` },
           { label: folder ? 'Move to another folder…' : 'Keep in folder…', run: () => askFolder([thing]) },

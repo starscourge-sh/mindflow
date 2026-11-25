@@ -231,7 +231,7 @@ const ONCE: Record<string, { text: string; after?: string }> = {
   board: { text: '**Each heading is a list, each bullet under it a card.** Arrows or H J K L pick a card, X ticks it, ↵ edits it, N adds one, ⌥ and an arrow carries it, ⌫ deletes it; R renames a list, F folds it, ⌥⇧ and an arrow moves it. Right-click a card or a list for the rest.' }
 }
 
-export function OnceHint({ name, when }: { name: string; /** Its thing is on screen. */ when: boolean }): React.JSX.Element | null {
+export function OnceHint({ name, when, plain = false }: { name: string; /** Its thing is on screen. */ when: boolean; /** Over a list, among its rows: the list's own words (body size), its box on the list's box edge, never the page's serif. */ plain?: boolean }): React.JSX.Element | null {
   const state = useOnboarding()
   const settings = useLive(haligtree.settings, null as Settings | null)
   const [gone, setGone] = useState(false)
@@ -248,7 +248,7 @@ export function OnceHint({ name, when }: { name: string; /** Its thing is on scr
   return (
     <AnimatePresence initial={false}>
       {shown && (
-        <Line key={name} name={name} onDone={done} done="Got it">
+        <Line key={name} name={name} onDone={done} done="Got it" plain={plain}>
           <strong>{lead}</strong> <Typed text={rest} delay={0} within={220} />
         </Line>
       )}
@@ -256,7 +256,7 @@ export function OnceHint({ name, when }: { name: string; /** Its thing is on scr
   )
 }
 
-function Line({ name, children, onDone, done, learned = false }: { name: string; children: React.ReactNode; onDone: () => void; done: string; /** Just done for the first time: the line says so, with no button. */ learned?: boolean }): React.JSX.Element {
+function Line({ name, children, onDone, done, learned = false, plain = false }: { name: string; children: React.ReactNode; onDone: () => void; done: string; /** Just done for the first time: the line says so, with no button. */ learned?: boolean; plain?: boolean }): React.JSX.Element {
   // A beat after the page, every time: there with the first paint it read as
   // part of the furniture, and was skipped. Its room is kept from the start, so
   // nothing moves when it comes; with Motion off it is simply there.
@@ -269,14 +269,14 @@ function Line({ name, children, onDone, done, learned = false }: { name: string;
     // and a clip or a scale would leave the room and close it with a jump.
     // A short window keeps its height for the page: the line is two lines at most, and below 480px tall
     // it waits for a taller window (shown again there, not put away), so the page is never squeezed for it.
-    <motion.div className="shrink-0 overflow-hidden px-1 pt-2 pb-2 [@media(max-height:480px)]:hidden" exit={{ opacity: 0, height: 0, transition: { opacity: { duration: 0.12, ease: EASE }, height: { duration: 0.2, delay: 0.06, ease: EASE } } }}>
+    <motion.div className={`shrink-0 overflow-hidden ${plain ? '' : 'px-1'} pt-2 pb-2 [@media(max-height:480px)]:hidden`} exit={{ opacity: 0, height: 0, transition: { opacity: { duration: 0.12, ease: EASE }, height: { duration: 0.2, delay: 0.06, ease: EASE } } }}>
     <motion.div role="note" data-hint-line={name}
       initial={enter ? { opacity: 0, transform: shift(first ? 'translateY(-4px)' : 'translateY(0px)') } : false}
       animate={{ opacity: 1, transform: shift('translateY(0px)') }}
       transition={{ duration: 0.2, ease: EASE }}
-      className="flex shrink-0 items-start gap-3 overflow-hidden rounded-xl border border-foreground/[0.07] bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] py-1.5 pr-1.5 pl-3 text-control text-muted-foreground">
-      <Lightbulb aria-hidden className="mt-[0.4rem] size-3.5 shrink-0 text-primary" strokeWidth={2} />
-      <p className="mf-prose min-w-0 flex-1 py-px text-[0.875rem] [@media(max-height:720px)]:line-clamp-2">{children}</p>
+      className={`flex shrink-0 items-start gap-3 overflow-hidden border border-foreground/[0.07] bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] py-1.5 pr-1.5 text-control text-muted-foreground ${plain ? 'rounded-md pl-[calc(var(--list-ink)-var(--list-edge)-1px)]' : 'rounded-xl pl-3'}`}>
+      <Lightbulb aria-hidden className={`${plain ? 'mt-[0.3rem]' : 'mt-[0.4rem]'} size-3.5 shrink-0 text-primary`} strokeWidth={2} />
+      <p className={`min-w-0 flex-1 py-px [@media(max-height:720px)]:line-clamp-2 ${plain ? 'text-control leading-6 [&_strong]:font-medium [&_strong]:text-foreground' : 'mf-prose text-[0.875rem]'}`}>{children}</p>
       {learned ? <span aria-hidden className="h-7" /> : (
       <button type="button" onClick={onDone} className="flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 font-medium text-foreground/85 transition-colors hover:bg-foreground/[0.07] hover:text-foreground">
         {done}

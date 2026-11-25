@@ -1896,11 +1896,13 @@ A whole town painted with nobody in it. I stood in front of it for twenty minute
   // Begun a month ago, so it sits under the newer pages.
   threadAges.push({ createdAt: at(-34, '21:00'), nuggetId: shelf })
 
-  // Folders in Writing and Gems, as the sidebar shows them: an icon each, one three deep, one still empty.
-  const folder = async (list: string, name: string, icon: string, ids: string[], parent: string | null = null): Promise<string> => {
-    const id = await call<string>('groups:make', list, name, parent)
-    await call('groups:set', id, { icon })
-    if (ids.length) await call('groups:place', ids.map((one) => ({ id: one, group: id })))
+  // Folders in Writing and Gems, as the sidebar shows them: an icon each, one three deep, one still empty. Made as
+  // folders are made now (folders.ts), never the old folder-shaped groups: those only became folders at the next start,
+  // so a fresh sandbox showed two kinds side by side, the old ones opening inside Writing's list (the owner, 25 Nov).
+  const folder = async (list: 'article' | 'nugget', name: string, icon: string, ids: string[], parent: string | null = null): Promise<string> => {
+    const id = await call<string>('folders:make', name, parent)
+    await call('folders:set', id, { icon })
+    if (ids.length) await call('folders:file', ids.map((one) => ({ type: list, id: one })), id)
     return id
   }
   await folder('article', 'Films and books', '🎬', [matrix, timeGiven, hermione, shelf])

@@ -682,6 +682,14 @@ function PanelTile({ group, onIcon, ...rest }: { group: GroupView; onIcon?: () =
  * it is as crisp at 28px as larger. The SVG carries its own ink and shades (`data-folder-mark`), so a copy of it alone
  * (the carried card's icon, sortable.tsx `carriedOf`) draws the same, never a black square.
  */
+/**
+ * A folder's small sign wherever it is named (its path, its chip, "Folder: Thesis" on a project, the folder picker):
+ * the icon you gave it, else the app's folder drawing, never the layers sign a group wears (the owner, 25 Nov).
+ */
+export function FolderIcon({ folder, className = 'size-3.5' }: { folder: { icon: string | null; color: string | null }; className?: string }): React.JSX.Element {
+  return folder.icon ? <GroupIcon icon={folder.icon} color={folder.color} className={className} /> : <FolderMark icon={null} color={folder.color} className="h-[0.6875rem] w-3.5 shrink-0" />
+}
+
 export function FolderMark({ icon, color, className, empty = false }: { icon: string | null; color: string | null; className?: string; /** Nothing in it: its front fallen open toward you, the inside in shadow, so an empty folder reads as empty at a glance. */ empty?: boolean }): React.JSX.Element {
   // As Finder draws a folder (the owner's reference, 24 Nov): no outlines; the back a deeper shade with a soft tab at its
   // top-left; a sheet of paper peeking over the front; the front large and lighter, a gentle fall of light down it and a
