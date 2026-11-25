@@ -1613,7 +1613,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           // A place to type, not furniture (the user, 25 Nov: "very easy to miss"): a faint fill of its own, the + in the
           // accent, the edge firming under the pointer and the caret; a click anywhere on it puts the caret in.
           className="list-box mt-8 flex cursor-text flex-col rounded-md border bg-foreground/[0.035] py-1.5 pr-2 transition-colors hover:border-foreground/20 focus-within:border-foreground/30 focus-within:bg-foreground/[0.05]"
-          onClick={(event) => void (event.target === event.currentTarget && addRef.current?.focus())}
+          onClick={(event) => void (!(event.target as HTMLElement).closest('button, input, textarea, [contenteditable="true"]') && addRef.current?.focus())}
           // A pasted list is a task a line, its indented lines their steps; one Undo for all.
           onPasteCapture={(event) => {
             // Into the details: the description's own editor takes it, as on the task's page.
@@ -1680,7 +1680,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           }}
         >
           <div className="flex items-center gap-2">
-          <Plus className="list-plus size-4 shrink-0" strokeWidth={2.25} style={{ color: 'var(--tt-brand-color-400)' }} />
+          <Plus className="list-plus size-4 shrink-0 cursor-text" strokeWidth={2.25} style={{ color: 'var(--tt-brand-color-400)' }} />
           <TaskInput
             inputRef={addRef}
             value={draft}
