@@ -70,7 +70,7 @@ function OwnLine({ seenKey, at, lead, rest, onSee, onUndo, mark }: { seenKey: st
   }
   const link = 'font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60'
   return (
-    <motion.div role="status" {...{ [mark]: '' }}
+    <motion.div role="note" {...{ [mark]: '' }}
       initial={{ opacity: 0, transform: shift('translateY(-4px)') }} animate={{ opacity: 1, transform: shift('translateY(0px)') }} transition={spring.moderate}
       className="mx-5 mt-2 flex items-start gap-3 rounded-xl border bg-background py-2 pr-1.5 pl-3.5 text-body text-(--mf-muted-strong)">
       <p className="min-w-0 flex-1 py-1">
