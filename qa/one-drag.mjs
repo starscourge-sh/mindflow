@@ -546,11 +546,13 @@ await part('Esc ends the whole press', async () => {
   }
   await h.reload(); await wait(1500); await c.go('today'); await wait(900)
   // Esc while held, moving on: one Esc ends the whole press, for every drag that has Esc.
-  const clean = () => h.evaluate(() => ({ cards: [...document.querySelectorAll('[data-carried-card], [data-ghost], [data-lifted], [data-folder-ghost], [data-split-card], [data-cal-carried]')].filter((one) => one.getClientRects().length).length, strips: document.querySelectorAll('[data-split-zone]').length, split: 'splitDrag' in document.documentElement.dataset, dragging: 'dragging' in document.documentElement.dataset }))
+  const clean = () => h.evaluate(() => ({ cards: [...document.querySelectorAll('[data-carried-card], [data-ghost], [data-lifted], [data-folder-ghost], [data-split-card], [data-cal-carried]')].filter((one) => one.getClientRects().length).length, strips: document.querySelectorAll('[data-split-zone]').length, split: 'splitDrag' in document.documentElement.dataset, dragging: 'dragging' in document.documentElement.dataset, self: document.querySelectorAll('[data-sortable-id][data-held] > [data-carried-self]').length }))
   const pageEdges = () => h.evaluate(() => { const r = document.querySelector('[data-split-area]').getBoundingClientRect(); return { left: r.left + 16, right: r.right - 16, mid: r.top + r.height / 2 } })
   const esc = async (name, spot, { lifts = true, far = 14 } = {}) => {
     const at = await spot()
     if (!at) return console.log(`SKIP  Esc: ${name} (not on this page)`)
+    // Under the window's fold (the sidebar's pins, below the sandbox's folders), a press there reaches nothing.
+    if (at.y > (await h.evaluate(() => innerHeight)) - 8) return check(`Esc: ${name}: in sight to press`, false, `at y ${Math.round(at.y)}`)
     await h.mouse.move(at.x, at.y); await h.mouse.down()
     await h.mouse.move(at.x + 4, at.y + far, { steps: 4 }); await wait(160)
     const held = await clean()
@@ -566,10 +568,11 @@ await part('Esc ends the whole press', async () => {
     }
     if (SHOTS) await h.screenshot({ path: `${SHOTS}/esc-${name.replace(/\W+/g, '-')}.png` })
     await h.mouse.up(); await wait(250)
-    if (lifts) check(`Esc: ${name}: while it was held, one card`, held.cards === 1, JSON.stringify(held))
+    // A list that only reorders (the Queue, the sidebar's pins) carries the row itself, with no card (23 Nov): that row held is the one thing in the hand.
+    if (lifts) check(`Esc: ${name}: while it was held, one card (or the row itself)`, held.cards + held.self === 1, JSON.stringify(held))
     check(`Esc: ${name}: nothing carried, and moving on while held starts nothing`, !first.cards && !first.dragging && !moved.cards && !moved.strips && !moved.split && !moved.dragging, JSON.stringify({ first, moved }))
   }
-  const centreOf = (loc, dx = 200) => async () => { const r = (await loc.count()) ? await loc.first().boundingBox() : null; return r && { x: r.x + Math.min(dx, r.width / 2), y: r.y + r.height / 2 } }
+  const centreOf = (loc, dx = 200) => async () => { if (await loc.count()) await loc.first().scrollIntoViewIfNeeded().catch(() => {}); const r = (await loc.count()) ? await loc.first().boundingBox() : null; return r && { x: r.x + Math.min(dx, r.width / 2), y: r.y + r.height / 2 } }
   await esc('a row on Today', centreOf(rowOf(lineIds.call), 220))
   await c.go('articles'); await wait(700)
   await scene()
@@ -898,6 +901,9 @@ await part('One look: the sidebar', async () => {
   await c.go('articles'); await wait(900)
   const pins = await h.evaluate(() => [...document.querySelectorAll('aside nav [data-side-drop="pinned"] [data-sortable-id]')].filter((one) => one.getClientRects().length).map((one) => one.dataset.sortableId))
   if (pins.length >= 2) {
+    // In sight first: the sandbox's folders stand above Pinned, so the pins sit under the window's fold.
+    for (const one of [pins[1], pins[0]]) await h.locator(`aside nav [data-side-drop="pinned"] [data-sortable-id="${one}"]`).scrollIntoViewIfNeeded().catch(() => {})
+    await wait(300)
     was = await boxes()
     const [a, b] = [await sortRow(pins[0]), await sortRow(pins[1])]
     at = await hold({ x: a.x + 40, y: a.y + a.h / 2 }, { x: a.x + 40, y: b.y + b.h * 0.86 })
@@ -914,9 +920,16 @@ await part('One look: the sidebar', async () => {
     await oneLook('The sidebar, a page carried down', at, { words: 'Move here' })
     await putBack('The sidebar, a page', was)
     // Over Pinned, which takes no page: said on the card, the pointer says no, no line, and letting go moves nothing.
-    const pinned = await h.evaluate(() => { const r = document.querySelector('aside nav [data-side-drop="pinned"]')?.getBoundingClientRect(); return r && r.height > 0 ? r.top + r.height / 2 : null })
-    if (pinned !== null) {
-      at = await hold({ x: a.x + 40, y: a.y + a.h / 2 }, { x: a.x + 40, y: pinned })
+    // Pinned stands under the window's fold (the sandbox's folders in Writing above it): brought into sight first, and
+    // the page carried is the lowest one still in sight with it.
+    await h.evaluate(() => document.querySelector('aside nav [data-side-drop="pinned"]')?.scrollIntoView({ block: 'end' }))
+    await wait(400)
+    const pinned = await h.evaluate(() => { const r = document.querySelector('aside nav [data-side-drop="pinned"]')?.getBoundingClientRect(); return r && r.height > 0 && r.top + r.height / 2 < innerHeight - 8 ? r.top + r.height / 2 : null })
+    const seenPage = await h.evaluate(() => [...document.querySelectorAll('aside nav [data-drop-list] [data-sortable-id]')].map((one) => one.getBoundingClientRect()).filter((r) => r.height > 0 && r.top > 40 && r.bottom < innerHeight - 8).map((r) => ({ x: r.x, y: r.y, h: r.height })).at(-1))
+    if (pinned === null || !seenPage) check('The sidebar: Pinned and a page in sight together, to carry one over the other', false, JSON.stringify({ pinned, seenPage }))
+    else {
+      was = await boxes()
+      at = await hold({ x: seenPage.x + 40, y: seenPage.y + seenPage.h / 2 }, { x: seenPage.x + 40, y: pinned })
       await oneLook('The sidebar, a page carried over Favorites', at, { words: /can’t go in Favorites/, refused: true })
       await h.mouse.up(); await wait(700)
       const now = await boxes()
@@ -953,6 +966,10 @@ await part('One look: the sidebar', async () => {
   // A section carried by its heading (Library below Pinned): the same card with its words, the same room and line, Esc, Undo.
   await sideTop(); await wait(300)
   const sections = () => h.evaluate(() => [...document.querySelectorAll('aside nav [data-side-section]')].filter((one) => one.offsetHeight > 0).map((one) => ({ id: one.dataset.sideSection, top: one.getBoundingClientRect().top, bottom: one.getBoundingClientRect().bottom })).sort((x, y) => x.top - y.top))
+  // Library's heading at the top of the sidebar, so Pinned's foot under it is in sight too (the sandbox's folders in
+  // Writing push both under the window's fold).
+  await h.evaluate(() => document.querySelector('aside nav [data-side-section-handle="library"]')?.scrollIntoView({ block: 'start' }))
+  await wait(400)
   const before = await sections()
   // Below Pinned, a gap in sight (the last section can run on past the window's foot).
   const lib = before.find((one) => one.id === 'library'), last = before.find((one) => one.id === 'pinned') ?? before.at(-1)
