@@ -411,7 +411,7 @@ export function GlossComposer({ id, keys = ';', className, field: withField = tr
           handle={field}
           vimStart="insert"
           value={words}
-          placeholder="Add a thought…"
+          placeholder="A thought for later…"
           label="Add a thought"
           onChange={setWords}
           onKey={(event) => {

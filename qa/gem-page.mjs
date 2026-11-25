@@ -35,11 +35,15 @@ try {
   await c.send('nugget', gem.id); await h.waitForTimeout(1600)
   const look = await h.evaluate(() => {
     const top = (sel) => { const one = document.querySelector(`.note-pane[data-open] ${sel}`); return one ? Math.round(one.getBoundingClientRect().top) : null }
-    const hints = [...document.querySelectorAll('.note-pane[data-open] [data-placeholder]')].map((one) => getComputedStyle(one, '::before').content).filter((one) => one && one !== 'none' && one !== '""')
-    return { quote: top('.tiptap.ProseMirror > :first-child'), caption: top('[data-gem-caption]'), hint: top('[data-body-hint]'), hints, writeOn: !!document.querySelector('[data-write-on]'), heading: document.querySelector('[data-source-links] h3')?.textContent, links: [...document.querySelectorAll('[data-open-source]')].every((one) => !!one.closest('[data-source-foot]')) }
+    const hints = [...document.querySelectorAll('.note-pane[data-open] [data-placeholder]:not([data-composer] *, [data-gloss] *)')].map((one) => getComputedStyle(one, '::before').content).filter((one) => one && one !== 'none' && one !== '""')
+    const bar = document.querySelector('[data-composer]')
+    const barHint = bar?.querySelector('[data-placeholder]')
+    return { bar: bar && { words: barHint && getComputedStyle(barHint, '::before').content, shadow: getComputedStyle(bar.firstElementChild).boxShadow }, quote: top('.tiptap.ProseMirror > :first-child'), caption: top('[data-gem-caption]'), hint: top('[data-body-hint]'), hints, writeOn: !!document.querySelector('[data-write-on]'), heading: document.querySelector('[data-source-links] h3')?.textContent, links: [...document.querySelectorAll('[data-open-source]')].every((one) => !!one.closest('[data-source-foot]')) }
   })
   check('the caption (who said it, the page) sits right under the quote, before where the words go', look.quote !== null && look.caption > look.quote && look.hint > look.caption, JSON.stringify(look))
-  check('one quiet line says where your words go, and only one', look.hints.length === 1 && /your own words/.test(look.hints[0]) && !look.writeOn, JSON.stringify(look.hints))
+  // The page's own place to write; the thought bar at its foot is another act ("A thought for later…", flat until taken).
+  check('one quiet line says where your words go in the page, and only one', look.hints.length === 1 && /your own words/.test(look.hints[0]) && !look.writeOn, JSON.stringify(look.hints))
+  check('the thought bar at the foot says it is a thought for later, another act', look.bar?.words === '"A thought for later…"', JSON.stringify(look.bar))
   check('the foot names its rows "More from this source"', look.heading === 'More from this source' && look.links, JSON.stringify(look))
   if (shots) await c.both(`${shots}/gem-page`)
   const quoteBefore = (await blocks())[0]

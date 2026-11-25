@@ -140,7 +140,9 @@ export function ThoughtBar({ id, clue = false, className }: {
       onClick={(event) => event.stopPropagation()}
       className={cn('mf-composer relative z-10 mx-auto w-full max-w-[40rem] text-control', className)}
     >
-      <div className="group/composer overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_6%,transparent),0_8px_24px_-10px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)] transition-[border-color] duration-150 focus-within:border-foreground/25">
+      {/* At rest it lies flat and quiet, a place for a thought for later, never the page's own place to write (25 Nov, the
+          owner on a gem's page: where do I start writing?); taken, it lifts with its shadow. */}
+      <div className="group/composer overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-none transition-[border-color,box-shadow] duration-150 focus-within:border-foreground/25 focus-within:shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_6%,transparent),0_8px_24px_-10px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]">
         {open && past.length > 0 && (
           <ol ref={list} aria-label={clue ? 'Clues so far' : 'Thoughts so far'} className="max-h-[min(18rem,40vh)] overflow-y-auto border-b px-2 py-2">
             {glosses.length > 20 && <li><ShowMore total={glosses.length} shown={past.length} few={20} onMore={showEarlier} onFewer={few.onFewer} /></li>}
@@ -185,7 +187,7 @@ export function ThoughtBar({ id, clue = false, className }: {
             handle={field}
             value={words}
             vimStart="insert"
-            placeholder={editing ? `Reword your ${name}` : clue ? 'Add a clue…' : 'Add a thought…'}
+            placeholder={editing ? `Reword your ${name}` : clue ? 'Add a clue…' : 'A thought for later…'}
             label={clue ? 'Add a clue' : 'Add a thought'}
             onChange={setWords}
             onKey={(event) => {
