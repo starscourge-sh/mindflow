@@ -4848,6 +4848,14 @@ html[data-block-carry] .mf-lines {
   visibility: hidden;
 }
 
+// And a picked picture's bar (or the words' bar) fades while a block is carried: it stood over the room opening above
+// the picture, beside the card (25 Nov).
+html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms var(--mf-ease);
+}
+
 // A column's own grip (lib/block-carry.tsx): six dots lying down, over the middle of the column's top, while the
 // pointer is in that column. Carried by it, the whole column goes, all its blocks, as one.
 .mf-column-grip {

@@ -253,11 +253,28 @@ function aimOf(one: Held): Aim | null {
   if (!into) one.rest.undwell()
   else if (one.rest.rested(into.key)) return into
   const key = String(over.piece.pos)
-  const how = sideOf(one.kept, key, (y - over.box.top) / Math.max(1, over.box.height))
+  const how = sideOf(one.kept, key, crossed(one, laid.indexOf(over), over.box, y))
   one.kept = { key, how }
   const index = laid.indexOf(over)
   const at = how === 'before' ? over.piece.pos : over.piece.end
   return { kind: 'line', gap: how === 'before' ? index - 1 : index, at, by: over.piece, key: `line:${at}`, holds: holderOf(view, at) }
+}
+
+/**
+ * How far down a block the pointer is, 0 at its top and 1 at its foot, as the side it would land on reads it. A block
+ * much taller than the one carried (a picture over a line) is passed once the pointer is 24px past its
+ * near edge, not at its middle: carried up from under a picture, the line's card sat over the picture with only its own
+ * empty place open below until the pointer was past the picture's middle (the user, 25 Nov). Now the picture glides
+ * down out of the way and the room opens above it as soon as the card is into it.
+ */
+function crossed(one: Held, index: number, box: { top: number; height: number }, y: number): number {
+  const at = (y - box.top) / Math.max(1, box.height)
+  const me = one.laid.findIndex((each) => each.piece.el === one.me)
+  if (index < 0 || me < 0 || index === me || box.height < one.tall * 2) return at
+  const into = Math.min(box.height / 2, 24)
+  // Coming up from under it: before it, unless still within its foot; coming down from over it: after it, unless still within its head.
+  if (me > index) return y > box.top + box.height - into ? 0.9 : 0.1
+  return y < box.top + into ? 0.1 : 0.9
 }
 
 /**
