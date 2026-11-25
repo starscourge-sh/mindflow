@@ -1457,7 +1457,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const dropOnTab = (id: string, place: string): void => {
     const task = shown.find((one) => one.id === id)
     if (!task) return
-    if (place === 'upcoming') return void moveTo(task, 1)
+    // The Upcoming tab and the "For tomorrow" box under the list (tomorrow-lines.tsx) both mean tomorrow; only Later is someday.
+    if (place === 'upcoming' || place === 'tomorrow') return void moveTo(task, 1)
     const was = { due: task.dueAt ?? null, plan: task.planFor ?? null }
     chime('later')
     sayNow(haligtree.saveTask(id, { due: null, plan: 'someday' }), 'Moved to Later, someday', () => void haligtree.saveTask(id, was))
@@ -1797,7 +1798,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {/* On Today, a row is dragged into your own order, or onto the Upcoming or Later tab. */}
           {/* On every list, a row rested on another's middle becomes its step. */}
           <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} onNest={example || several.chosen.length ? undefined : project ? groupRow : nestRow} nests={nests} nestSays={project ? undefined : (title) => `Make it a subtask of “${title}”`}
-            places={sortable ? { drop: dropOnTab, said: (place) => (place === 'upcoming' ? 'Move to tomorrow' : 'Move to Later, someday') } : undefined}
+            places={sortable ? { drop: dropOnTab, said: (place) => (place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Later, someday') } : undefined}
             parts={sortable ? { of: (id) => partOf.get(id), take: takenBy, drop: dropInPart } : undefined}>
           {(order) => (
           <VirtualList
