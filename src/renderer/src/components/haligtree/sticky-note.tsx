@@ -353,7 +353,9 @@ export function StickyHead({ title, count, controls, open = false, slot = '', ti
       <span className={`grid min-h-6 min-w-4 grid-cols-[100%] items-center justify-items-end [grid-template-areas:'slot'] ${open ? 'shrink-0' : `shrink-[1000] group-hover:shrink-0 group-hover:basis-auto group-focus-within/head:shrink-0 group-focus-within/head:basis-auto ${slot}`}`} style={STILL}>
         {count && <span className={`flex min-w-0 justify-end justify-self-stretch pl-1 transition-opacity duration-200 ease-out [grid-area:slot] group-hover:opacity-0 group-focus-within/head:opacity-0 ${open ? 'opacity-0' : ''}`}>{count}</span>}
         <span className={`grid [grid-area:slot] group-hover:grid-cols-[1fr] group-focus-within/head:grid-cols-[1fr] motion-reduce:transition-none ${open ? 'grid-cols-[1fr]' : 'grid-cols-[0fr]'}`}>
-          <span className={`flex min-w-0 items-center justify-end overflow-hidden transition-[opacity,translate] duration-150 ease-(--mf-ease) group-hover:translate-x-0 group-hover:opacity-100 group-focus-within/head:translate-x-0 group-focus-within/head:opacity-100 motion-reduce:transition-none ${open ? 'translate-x-0 opacity-100' : 'translate-x-2 opacity-0'}`}>{controls}</span>
+          {/* Its clip reaches 8 points past the buttons up and right (taken back by the margins), so the last
+              button's target can run into the card's corner (CardControls). */}
+          <span className={`-mt-2 -mr-2 flex min-w-0 items-center justify-end overflow-hidden pt-2 pr-2 transition-[opacity,translate] duration-150 ease-(--mf-ease) group-hover:translate-x-0 group-hover:opacity-100 group-focus-within/head:translate-x-0 group-focus-within/head:opacity-100 motion-reduce:transition-none ${open ? 'translate-x-0 opacity-100' : 'translate-x-2 opacity-0'}`}>{controls}</span>
         </span>
       </span>
     </div>
@@ -372,7 +374,9 @@ export function CardControls({ openLabel, onOpen, onDown }: { openLabel: string;
       <button type="button" aria-label={openLabel} onClick={(event) => (chime('open'), onOpen(event))} className={STICKY_BUTTON}>
         <AliveIcon icon={ExternalLinkIcon} size={14} />
       </button>
-      <button type="button" aria-label="Take it off the desktop" data-sticky-close onClick={() => (chime('unstick'), onDown())} className={STICKY_BUTTON}>
+      {/* Its target runs 8 points further up and right, into the card's corner, where a pointer heading for it lands. */}
+      <button type="button" aria-label="Take it off the desktop" data-sticky-close onClick={() => (chime('unstick'), onDown())}
+        className={`${STICKY_BUTTON} relative after:absolute after:-top-2 after:-right-2 after:bottom-0 after:left-0`}>
         <Minus className="size-3.5" strokeWidth={2.25} />
       </button>
     </>
