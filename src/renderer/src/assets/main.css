@@ -3416,13 +3416,12 @@ html[data-book-hue] [data-book-tint] {
 /* One of today's three, ticked today and kept on its band: done, so nothing on it is late or loud. */
 [data-done-today] [data-task-meta], [data-done-today] [data-task-meta] * { color: var(--muted-foreground) !important; }
 [data-set-aside] [data-task-tick] { border-color: color-mix(in oklab, var(--muted-foreground) 70%, transparent) !important; }
-/* Today's three in Tasks (tasks-view.tsx, ThreeBand): the same paper, tinted with the accent and edged faintly, so
-   the three places read as one band of their own and not as the calendar's all-day lane. */
+/* Today's three in Tasks (tasks-view.tsx, ThreeBand): a plain tint of the accent, edged faintly, so the three places
+   read as one band of their own. No grid paper under it (the user, 25 Nov: "try this without the grid background"). */
 [data-three-band] {
   background-color: color-mix(in oklab, var(--tt-brand-color-500) 7%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tt-brand-color-500) 22%, transparent);
 }
-[data-three-band],
 [data-cal-allday],
 :is(span, div):has(+ [data-cal-allday-lane]) {
   background-image:
