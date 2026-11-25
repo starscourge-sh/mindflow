@@ -135,7 +135,7 @@ const BUTTON = 'flex h-8 items-center gap-1.5 rounded-md px-2 text-control text-
  * table, or lines of numbers set out in columns (spaced or tabbed). Anywhere else a picture of one word's paragraph
  * only puzzled ("Scaling" copied its whole paragraph), so it is not offered.
  */
-export function shapeMatters(editor: Editor): boolean {
+function shapeMatters(editor: Editor): boolean {
   const { from, to } = editor.state.selection
   let found = false
   editor.state.doc.nodesBetween(from, to, (node) => {
@@ -153,7 +153,7 @@ export function shapeMatters(editor: Editor): boolean {
  * "Copy as picture": the whole block the words are in (code, a table, lined-up numbers), drawn on the note's own
  * paper, off screen (lib/note-picture.ts). Offered only where shape matters (shapeMatters), named in words.
  */
-export function CopyAsPicture({ editor, always = false }: { editor: Editor; always?: boolean }): React.JSX.Element | null {
+function CopyAsPicture({ editor, always = false }: { editor: Editor; always?: boolean }): React.JSX.Element | null {
   const [fits, setFits] = useState(() => always || shapeMatters(editor))
   useEffect(() => {
     if (always) return

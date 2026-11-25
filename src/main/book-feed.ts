@@ -36,7 +36,7 @@ export type FeedRead = { keys: string; picked: boolean; pooled: number; posts: (
 const UNLINKED_AFTER = 3
 const SIZE = 24
 /** Days a liked note rests once shown, against REST_DAYS for the rest (the owner, 25 Nov: "a shorter rest for liked things"). */
-export const LIKED_REST_DAYS = 7
+const LIKED_REST_DAYS = 7
 /** How much less often "Less of this" makes it come up: the same step as a hint's thumbs down. */
 export const LESS = 1 / 1.5
 /** Times faded, from its weight: each "Less of this" is one step of LESS. */

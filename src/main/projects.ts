@@ -46,7 +46,7 @@ export function projectColumns(): void {
  * under its top project. Only its parent changes; nothing is deleted, its tasks stay in it. Each pass lifts every
  * project whose parent has a parent by one step; capped, as a tree can never be deeper than that.
  */
-export function liftDeepProjects(): number {
+function liftDeepProjects(): number {
   const db = database()
   let lifted = 0
   for (let pass = 0; pass < 12; pass++) {

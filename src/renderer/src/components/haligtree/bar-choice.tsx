@@ -20,7 +20,7 @@ type Part = { id: string; label: string; icon: React.ComponentType<{ className?:
 const on = (part: Part): string => BAR_BUTTONS[part.id]
 type Group = { title: string; parts: Part[] }
 
-export const BAR_GROUPS: Group[] = [
+const BAR_GROUPS: Group[] = [
   { title: 'Format', parts: [
     { id: 'bold', label: 'Bold', icon: Bold },
     { id: 'italic', label: 'Italic', icon: Italic },
@@ -45,7 +45,7 @@ export const BAR_GROUPS: Group[] = [
 const PARTS = BAR_GROUPS.flatMap((group) => group.parts)
 
 /** The buttons switched off, kept in Settings (worn on the page by lib/haligtree.ts as they load). */
-export function useBarHidden(): string[] {
+function useBarHidden(): string[] {
   const settings = useLive(haligtree.settings, null as Settings | null)
   const hidden = settings?.selectionBarHidden ?? []
   return hidden

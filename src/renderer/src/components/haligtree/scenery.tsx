@@ -538,7 +538,7 @@ export function FocusScenery(): React.JSX.Element | null {
  * "Reposition" drags it up or down until "Save position". Your own picture is stored as a note's pictures are
  * (window.api.saveImage), so it travels with the book.
  */
-export function ownScene(settings: Settings | null | undefined, scenes: Scene[], page: string): Scene | null {
+function ownScene(settings: Settings | null | undefined, scenes: Scene[], page: string): Scene | null {
   const own = settings?.pageCovers?.[page]
   if (!own) return null
   if (own.painting) return scenes.find((one) => one.id === own.painting) ?? null
