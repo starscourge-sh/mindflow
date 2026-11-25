@@ -7,7 +7,7 @@ import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './mee
 import { awayDays } from './away'
 import { Notification, app, dialog, ipcMain, net, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
-import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'fs/promises'
+import { copyFile, cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'fs/promises'
 import { begin, end as endJob } from './jobs'
 import type { DatabaseSync } from 'node:sqlite'
 import { existsSync, readFileSync } from 'fs'
@@ -24,9 +24,10 @@ import { docList, tasksSaid } from './day-lines'
 import { advance, dateIn, leadingTag, readTask } from './task-words'
 import { linkName, linkOut, wordsLeft } from './task-links'
 import { clock, dayKey, dayMonth, dayjs, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
-import { backUpWatched, backupBase, backupDir, backupStatus, checkMarkdown, chooseFolder, writeMarkdown } from './backup'
+import { backUpWatched, backupBase, backupDir, backupStatus, checkMarkdown, chooseFolder, why, writeMarkdown } from './backup'
+import { copyBook } from './books'
 import { SANDBOX, bookRoot, handedOff, readShelf, writeShelf } from './sandbox'
-import { listDeleted, listSnapshots, pruneDeleted, safeFolder, saidDay, snapshotRow, snapshotRows, snapshotText } from './snapshots-read'
+import { differences, listDeleted, listSnapshots, pruneDeleted, safeFolder, saidDay, snapshotRow, snapshotRows, snapshotText } from './snapshots-read'
 import { openOutside } from './app-folder'
 import { retireKinds, tagged as hasTag } from './kinds'
 import { cardWords, plain } from './card-words'
@@ -1708,7 +1709,9 @@ export function registerHaligtree(): void {
     const dir = copiesDir()
     await mkdir(dir, { recursive: true })
     const today = join(dir, `haligtree-${dayKey()}.db`)
-    if (!existsSync(today)) database().exec(`vacuum into '${today.replaceAll("'", "''")}'`)
+    // As every daily copy is made (books.ts `copyBook`): under a passing name, read back and counted, then renamed in.
+    // Written straight to its own name here, a quit mid-copy left a half copy standing as the day's.
+    if (!existsSync(today)) await copyBook(join(app.getPath('userData'), 'haligtree.db'), today)
     return listSnapshots(dir)
   })
   handle('snapshots:list', () => listSnapshots(copiesDir()))
@@ -1767,7 +1770,19 @@ export function registerHaligtree(): void {
     const id = `b-${randomBytes(5).toString('hex')}`
     const folder = bookRoot(id)
     await mkdir(folder, { recursive: true })
-    await copyFile(file, join(folder, 'haligtree.db'))
+    // Copied under a passing name and counted against the copy, table by table, before it is renamed in and put on
+    // the shelf: a quit or a full disk mid-restore leaves no half book standing, and nothing goes on the shelf unproven.
+    const part = join(folder, `haligtree.db.${process.pid}.part`)
+    try {
+      await copyFile(file, part)
+      const short = differences(file, part)
+      if (short.length) throw new Error(`the restored book did not match its copy (${short.slice(0, 3).join(', ')})`)
+      await rename(part, join(folder, 'haligtree.db'))
+    } catch (error) {
+      await rm(folder, { recursive: true, force: true }).catch(() => undefined)
+      console.error('Restore failed:', error)
+      return null
+    }
     const shelf = readShelf()
     writeShelf({ ...shelf, books: [...shelf.books, { id, name: `Book from ${saidDay(String(day))}`, createdAt: new Date().toISOString() }] })
     return id
@@ -5436,26 +5451,54 @@ export function registerHaligtree(): void {
       const named = join(filePaths[0], SANDBOX ? `${APP_NAME} sandbox export ${dayKey()}` : `${APP_NAME.toLowerCase()}-${dayKey()}`)
       let folder = named
       for (let k = 2; await readdir(folder).then(() => true, () => false); k++) folder = `${named} ${k}`
-      await mkdir(folder, { recursive: true })
+      // Written under a name that says it is not done, and renamed to its own name only once every file is in and
+      // counted: Haligtree quit or the Mac losing power mid-export leaves "… (unfinished)", never a folder that looks
+      // whole. One an earlier export left in this folder is taken away first.
+      for (const name of await readdir(filePaths[0]).catch(() => [] as string[]))
+        if (/ \(unfinished \d+\)$/.test(name) && !name.endsWith(` (unfinished ${process.pid})`)) await rm(join(filePaths[0], name), { recursive: true, force: true }).catch(() => undefined)
+      const part = `${folder} (unfinished ${process.pid})`
       const stopped = async (): Promise<{ stopped: true }> => {
-        await rm(folder, { recursive: true, force: true }).catch(() => undefined)
+        await rm(part, { recursive: true, force: true }).catch(() => undefined)
         return { stopped: true }
       }
-      // Every table, so nothing stays behind in the app: sessions, settings and all.
-      const tables = (db.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'").all() as { name: string }[]).map((row) => row.name)
-      const data = Object.fromEntries(tables.map((table) => [table, db.prepare(`select * from ${table}`).all()]))
-      await writeFile(join(folder, 'haligtree.json'), JSON.stringify(data, null, 2))
-      for (const [name, text] of bookCopy().files) {
+      try {
+        await rm(part, { recursive: true, force: true })
+        await mkdir(part, { recursive: true })
+        // Every table, so nothing stays behind in the app: sessions, settings and all.
+        const tables = (db.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'").all() as { name: string }[]).map((row) => row.name)
+        const data = Object.fromEntries(tables.map((table) => [table, db.prepare(`select * from ${table}`).all()]))
+        await writeFile(join(part, 'haligtree.json'), JSON.stringify(data, null, 2))
+        const { files, preview } = bookCopy()
+        for (const [name, text] of files) {
+          if (signal.aborted) return stopped()
+          const at = join(part, name)
+          await mkdir(dirname(at), { recursive: true })
+          await writeFile(at, text)
+        }
+        // The pictures and files the notes point at, one by one, so “Stop” ends it between two.
+        // None kept yet is not a failure; a full disk or a folder that refuses is said, as for the notes.
+        const assets = join(app.getPath('userData'), 'assets')
+        const pictures = await cp(assets, join(part, 'assets'), { recursive: true, filter: () => !signal.aborted }).then(() => true, (error: NodeJS.ErrnoException) => {
+          if (error?.code === 'ENOENT') return true
+          if (/^(ENOSPC|EDQUOT|EACCES|EPERM|EROFS)$/.test(error?.code ?? '')) throw error
+          return false
+        })
         if (signal.aborted) return stopped()
-        const at = join(folder, name)
-        await mkdir(dirname(at), { recursive: true })
-        await writeFile(at, text)
+        // Counted before it is called done: every note file there, and every picture the book keeps.
+        const written = (await readdir(part, { recursive: true })).map(String)
+        const notes = written.filter((name) => name.endsWith('.md')).length
+        const want = [...files.keys()].filter((name) => name.endsWith('.md')).length
+        const kept = existsSync(assets) ? (await readdir(assets)).filter((name) => !/\.(tmp|part)$/.test(name)).length : 0
+        const copied = existsSync(join(part, 'assets')) ? (await readdir(join(part, 'assets'))).length : 0
+        if (notes !== want) throw Object.assign(new Error(`only ${notes} of ${want} notes were written`), { code: 'EBADCOPY' })
+        await rename(part, folder)
+        const checked = { files: notes, pictures: copied, notes: preview.notes, pages: preview.pages, gems: preview.gems, decks: preview.decks }
+        return pictures && copied >= kept ? { folder, checked } : { folder, pictures: false, checked }
+      } catch (error) {
+        await rm(part, { recursive: true, force: true }).catch(() => undefined)
+        console.error('Export failed:', error)
+        return { failed: why(error, 'the folder you chose', 'the export') }
       }
-      // The pictures and files the notes point at, one by one, so “Stop” ends it between two.
-      // None kept yet is not a failure; any other is said, not dropped.
-      const pictures = await cp(join(app.getPath('userData'), 'assets'), join(folder, 'assets'), { recursive: true, filter: () => !signal.aborted }).then(() => true, (error: NodeJS.ErrnoException) => error?.code === 'ENOENT')
-      if (signal.aborted) return stopped()
-      return pictures ? folder : { folder, pictures: false }
     }).finally(() => endJob('export', signal))
   })
 

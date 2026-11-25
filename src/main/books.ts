@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { Worker } from 'node:worker_threads'
 import { join } from 'path'
 import copyThread from './copy-worker?modulePath'
+import type { Checked } from './copy-worker'
 
 import { atomically, changed, database } from './captures'
 import { dayKey } from './dates'
@@ -273,23 +274,44 @@ export async function nextImport(): Promise<{ what: 'vault' | 'files'; root?: st
  * A whole copy of a book's file at `to` (`vacuum into`), written on a thread of its own (copy-worker.ts): made on
  * main, the first start of each day held every window while the books were copied, the longest hold of that start
  * on the user's book (qa/start-time.mjs, 16 Nov). Fails with SQLite's own words, as a copy made on main did.
+ * The thread reads the copy back and counts it against the book before it is renamed in; what it proved is kept
+ * beside the copy (`<copy>.checked.json`, `checkOf`), so Settings says when the last copy was checked, not only made.
  */
 export function copyBook(from: string, to: string): Promise<void> {
   // Written beside its name and renamed in once whole: Haligtree quit while a copy is under way leaves no half copy
   // standing for the day (`clearCutCopies` takes it away at the next start).
   const part = `${to}.${process.pid}.part`
-  return new Promise<void>((done, failed) => {
+  return new Promise<Checked>((done, failed) => {
     const thread = new Worker(copyThread, { workerData: { from, to: part }, name: 'haligtree-copy' })
-    thread.once('message', (fault: { message: string; code?: unknown } | null) => (fault ? failed(Object.assign(new Error(fault.message), { code: fault.code })) : done()))
+    thread.once('message', (said: { checked: Checked } | { message: string; code?: unknown }) => ('checked' in said ? done(said.checked) : failed(Object.assign(new Error(said.message), { code: said.code }))))
     thread.once('error', failed)
     thread.once('exit', (code) => failed(new Error(`the copy stopped (its thread ended with code ${code})`)))
-  }).then(() => rename(part, to), (error) => rm(part, { force: true }).then(() => Promise.reject(error)))
+  }).then(
+    async (checked) => {
+      // The record first, then the copy: a quit between the two leaves a copy without a record ("not checked"), never a record without its copy.
+      const record = `${to}.checked.json`
+      await writeFile(`${record}.${process.pid}.part`, JSON.stringify(checked))
+      await rename(`${record}.${process.pid}.part`, record)
+      await rename(part, to)
+    },
+    (error) => rm(part, { force: true }).then(() => Promise.reject(error))
+  )
+}
+
+/** What was proven about a copy when it was made (`copyBook`), or null for a copy made before copies were checked. */
+export function checkOf(copy: string): Checked | null {
+  try {
+    const kept = JSON.parse(readFileSync(`${copy}.checked.json`, 'utf8')) as Checked
+    return kept?.ok ? kept : null
+  } catch {
+    return null
+  }
 }
 
 /** Copies a quit cut short in a backup folder (never this run's): gone, so they never fill it. */
 export async function clearCutCopies(dir: string): Promise<void> {
   for (const name of await readdir(dir)) {
-    const pid = /\.db\.(\d+)\.part$/.exec(name)?.[1]
+    const pid = /\.(?:db|json)\.(\d+)\.part$/.exec(name)?.[1]
     if (pid && Number(pid) !== process.pid) await rm(join(dir, name), { force: true })
   }
 }

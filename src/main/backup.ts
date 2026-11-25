@@ -7,7 +7,8 @@ import { join } from 'path'
 
 import { database, setting } from './captures'
 import { dayKey } from './dates'
-import { backUpOthers, clearCutCopies, copyBook } from './books'
+import { backUpOthers, checkOf, clearCutCopies, copyBook } from './books'
+import type { Checked } from './copy-worker'
 import { keepNewest } from './keep-days'
 import { BOOK, SANDBOX, apart, readShelf, realRoot, writeShelf, type Shelf } from './sandbox'
 import { NOTE_KEY } from './name'
@@ -57,13 +58,17 @@ export const backupDir = (): string => (SANDBOX ? join(app.getPath('userData'), 
  */
 let last: { at: number | null; failures: number; reason: string } = { at: null, failures: 0, reason: '' }
 
-/** Why a backup failed, in plain words. */
-const why = (error: unknown): string => {
+/** Why a backup (or an export, into `folder`) failed, in plain words. */
+export const why = (error: unknown, folder = 'the backup folder', what = 'the backup'): string => {
   const code = (error as NodeJS.ErrnoException | undefined)?.code ?? ''
-  if (code === 'ENOSPC') return 'the disk the backup folder is on is full'
-  if (code === 'ENOENT') return 'the backup folder is gone (a drive unplugged, or the folder moved)'
-  if (/^(EACCES|EPERM|EROFS|ENOTDIR|EEXIST|EISDIR)$/.test(code)) return "the backup folder can't be written to"
-  return "the backup couldn't be written"
+  // SQLite says it in its own words (copy-worker.ts): a full disk, or a folder it may not write in.
+  const said = error instanceof Error ? error.message : ''
+  if (code === 'ENOSPC' || code === 'EDQUOT' || /disk is full|SQLITE_FULL/i.test(said)) return `the disk ${folder} is on is full`
+  if (/unable to open database file|readonly|read-only/i.test(said)) return `${folder} can't be written to`
+  if (code === 'EBADCOPY') return `the copy failed its check: ${said}`
+  if (code === 'ENOENT') return `${folder} is gone (a drive unplugged, or the folder moved)`
+  if (/^(EACCES|EPERM|EROFS|ENOTDIR|EEXIST|EISDIR)$/.test(code)) return `${folder} can't be written to`
+  return `${what} couldn't be written`
 }
 
 /** Tells the main window, the only one that warns. */
@@ -93,15 +98,17 @@ export function backUpWatched(): Promise<void> {
   return run
 }
 
-/** When the last copy was made (this run's last success, or the newest copy in the folder), and whether it is failing now. */
-export async function backupStatus(): Promise<{ at: number | null; failing: string | null; chosen: boolean }> {
+/**
+ * When the last copy was made (this run's last success, or the newest copy in the folder), whether it is failing now,
+ * and what was proven about the newest copy when it was made (books.ts `copyBook`): null when it was never checked.
+ */
+export async function backupStatus(): Promise<{ at: number | null; failing: string | null; chosen: boolean; checked: Checked | null }> {
   let at = last.at
-  if (!at) {
-    const dir = join(backupDir(), 'database')
-    const copies = existsSync(dir) ? (await readdir(dir).catch(() => [])).filter((name) => /^haligtree-\d{4}-\d{2}-\d{2}\.db$/.test(name)).sort() : []
-    if (copies.length) at = (await stat(join(dir, copies.at(-1)!)).catch(() => null))?.mtimeMs ?? null
-  }
-  return { at, failing: last.failures ? last.reason : null, chosen: !!chosenFolder() && !SANDBOX }
+  const dir = join(backupDir(), 'database')
+  const copies = existsSync(dir) ? (await readdir(dir).catch(() => [])).filter((name) => /^haligtree-\d{4}-\d{2}-\d{2}\.db$/.test(name)).sort() : []
+  const newest = copies.at(-1)
+  if (!at && newest) at = (await stat(join(dir, newest)).catch(() => null))?.mtimeMs ?? null
+  return { at, failing: last.failures ? last.reason : null, chosen: !!chosenFolder() && !SANDBOX, checked: newest ? checkOf(join(dir, newest)) : null }
 }
 
 /** Today's copy of the database, if there is none yet, and any new assets. */
@@ -114,7 +121,9 @@ async function backUp(): Promise<void> {
   // the file, which copying the file itself does not promise; on a thread of
   // its own (books.ts `copyBook`). Local date, so a day is the day you lived: 2026-10-02.
   const today = join(dir, `haligtree-${dayKey()}.db`)
-  if (!existsSync(today)) await copyBook(join(app.getPath('userData'), 'haligtree.db'), today)
+  // Made again when today's was never checked (made by an older build, or its check cut short), so the copy Settings
+  // stands behind is always one that was read back and counted.
+  if (!existsSync(today) || !checkOf(today)) await copyBook(join(app.getPath('userData'), 'haligtree.db'), today)
 
   await keepNewest(dir)
 

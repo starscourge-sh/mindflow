@@ -25,6 +25,13 @@ export type { GiphyMedia, GiphyPin, LogEntry, MomentKind, Mood, Scene, Settings 
 export const call = <T>(channel: string, ...args: unknown[]): Promise<T> => window.api.haligtree<T>(channel, ...args)
 
 /** Something made in the last few days, for the Recent panel. */
+/** How the backups stand; `checked`: what was proven about the newest copy when it was made (main/copy-worker.ts), null when never checked. */
+export type BackupStatus = {
+  at: number | null
+  failing: string | null
+  chosen: boolean
+  checked: { at: number; matched: boolean; rows: number; tables: number; notes: number; pages: number; gems: number; cards: number } | null
+}
 export type Recent = { type: string; id: string; title: string; kind: string; status: string; private: number; at: string }
 /** A page a week (`week:` and its Monday) or a month (`month:2026-10`). */
 export type PeriodPage = { period: string; exists: boolean; fields: Record<string, string>; body: unknown }
@@ -328,11 +335,11 @@ export const haligtree = {
   spellingLanguages: () => call<{ all: string[]; on: string[] }>('spelling:languages'),
   backupsWhere: () => call<string>('backups:where'),
   /** When the last backup was made (ms), why backups are failing now if they are, and whether a folder of your own is in use. */
-  backupStatus: () => call<{ at: number | null; failing: string | null; chosen: boolean }>('backups:status'),
+  backupStatus: () => call<BackupStatus>('backups:status'),
   /** A backup made now, and how they stand after it. */
-  backupNow: () => call<{ at: number | null; failing: string | null; chosen: boolean }>('backups:now'),
+  backupNow: () => call<BackupStatus>('backups:now'),
   /** Pick another folder for the backups, or go back to the usual place: a backup runs there at once. Null when the picker was closed. */
-  chooseBackups: (usual = false) => call<{ at: number | null; failing: string | null; chosen: boolean } | null>('backups:choose', usual),
+  chooseBackups: (usual = false) => call<BackupStatus | null>('backups:choose', usual),
   /** Today's whole copy, then the daily copies with what each held. */
   snapshotCopy: () => call<{ day: string; notes: number; pages: number; said: string }[]>('snapshots:copy'),
   snapshots: () => call<{ day: string; notes: number; pages: number; said: string }[]>('snapshots:list'),
@@ -521,7 +528,8 @@ export const haligtree = {
   stats: () => call<Stats>('stats'),
   /** The folder written to; with `pictures: false` when the notes went but their pictures and files could not be copied. */
   defineWord: (word: string) => call<{ word: string; senses: { pos: string; gloss: string; synonyms: string[]; broader: string[]; narrower: string[] }[] } | null>('wordnet:define', word),
-  exportAll: () => call<string | { folder: string; pictures: false } | { stopped: true } | null>('export'),
+  /** `checked`: what was counted in the folder before it was given its name (main/haligtree.ts 'export'). */
+  exportAll: () => call<{ folder: string; pictures?: false; checked: { files: number; pictures: number; notes: number; pages: number; gems: number; decks: number } } | { stopped: true } | { failed: string } | null>('export'),
   exportPreview: () => call<{ pages: number; gems: number; notes: number; decks: number; highlights: number; files: number; sample: { path: string; text: string }[] }>('export:preview'),
   /** Stored pictures and files no note points at; `extra` is text only a window holds, like the box's draft. Null when stopped, or overtaken by a newer look. */
   unusedFind: (extra: string[]) => call<{ name: string; size: number; image: boolean; at: number }[] | { error: string } | null>('unused:find', extra),

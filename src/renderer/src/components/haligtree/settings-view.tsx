@@ -31,7 +31,7 @@ import { Switch as PlainSwitch } from '@/components/ui/switch'
 import { FitToMe } from './study'
 import { onboarding, tryWelcome, useOnboarding } from '@/lib/onboarding'
 import { useCaptures, inInboxWindow } from '../capture-list'
-import { appSizeOf, call, unloaded, useLive, haligtree, windowRootSize, type GiphyMedia, type GiphyPin, type Item, type MomentKind, type Settings } from '@/lib/haligtree'
+import { appSizeOf, call, unloaded, useLive, haligtree, windowRootSize, type BackupStatus, type GiphyMedia, type GiphyPin, type Item, type MomentKind, type Settings } from '@/lib/haligtree'
 import { wearFinish } from './review-toolbar'
 import { Chips } from './display'
 import { AS_YOU_TYPE } from '@/lib/free-sites'
@@ -1833,9 +1833,13 @@ function HoldAway({ label, onDone }: { label: string; onDone: () => void }): Rea
   )
 }
 
+/** What a checked copy held: "137 notes, 20 pages, 12 gems, 40 cards". */
+const heldIn = (held: NonNullable<BackupStatus['checked']>): string =>
+  ([[held.notes, 'note'], [held.pages, 'page'], [held.gems, 'gem'], [held.cards, 'card']] as const).map(([n, word]) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`).join(', ').replace(/^./, (first) => first.toUpperCase())
+
 function BackupPlace(): React.JSX.Element {
   const [where, setWhere] = useState('')
-  const [status, setStatus] = useState<{ at: number | null; failing: string | null; chosen: boolean } | null>(null)
+  const [status, setStatus] = useState<BackupStatus | null>(null)
   const moveState = useLive(folders.moveState, null as 'moved' | 'undone' | null, [], undefined, 'folders:move-state')
   // Read again when a backup is chosen elsewhere or main says how they are going, and each minute for the "ago".
   const [, setTick] = useState(0)
@@ -1863,6 +1867,14 @@ function BackupPlace(): React.JSX.Element {
       )}
       {!status?.failing && (
         <p className="text-sm text-foreground">{status?.at ? <><b className="font-semibold">Last backup {backedUpAgo(status.at)}.</b> </> : status ? <b className="font-semibold">No backup yet. The first one is on its way. </b> : null}</p>
+      )}
+      {/* Only what was proven: the newest copy read back and counted when it was made (main/copy-worker.ts). */}
+      {status?.at && (
+        <p className="text-sm text-foreground" data-backup-checked={status.checked ? (status.checked.matched ? 'matched' : 'whole') : 'no'}>
+          {status.checked
+            ? `Checked ${backedUpAgo(status.checked.at)}: it opens, and ${status.checked.matched ? 'holds every row the book had' : 'is whole (the book was being written to, so it was not counted row for row)'}. ${heldIn(status.checked)}.`
+            : 'Not checked: this copy was made before copies were read back. The next backup makes one and checks it.'}
+        </p>
       )}
       <p className="text-xs text-muted-foreground">Backups go to <span className="font-mono break-all text-(--mf-muted-strong)">{where.includes('CloudDocs') ? 'iCloud Drive › haligtree' : where || '…'}</span></p>
       {!SANDBOX && (
@@ -2572,12 +2584,14 @@ function MarkdownCopy(): React.JSX.Element {
 export const exportEverything = (inPlace = false): Promise<void> => (inPlace ? haligtree.exportAll() : waiting('Exporting…', 'working', haligtree.exportAll(), 'export')).then((done) => {
   if (!done) return
   // “Stop”: the folder it had begun is gone again (main/haligtree.ts).
-  if (typeof done !== 'string' && 'stopped' in done) return toast('Stopped: nothing was exported', undefined, 'info')
-  const folder = typeof done === 'string' ? done : done.folder
-  const where = folder.split('/').slice(-2).join('/')
-  if (typeof done !== 'string') return refuse(`Exported to ${where}, but the pictures and files could not be copied`)
+  if ('stopped' in done) return toast('Stopped: nothing was exported', undefined, 'info')
+  // A full disk or a folder that refuses: said plainly, and nothing half-written left behind (main took it away).
+  if ('failed' in done) return refuse(`Nothing was exported: ${done.failed}`, 'error')
+  const where = done.folder.split('/').slice(-2).join('/')
+  if (done.pictures === false) return refuse(`Exported to ${where}, but the pictures and files could not all be copied`)
   chime('send')
-  toast(`Exported to ${where}`)
+  // Said only once the folder was counted: every note file there before it got its name.
+  toast(`Exported to ${where}: ${done.checked.files.toLocaleString("en")} Markdown files and ${done.checked.pictures.toLocaleString("en")} pictures and files, all there`)
 })
 
 /** Who has read this book since other apps were allowed, newest first. */

@@ -1,6 +1,6 @@
 import { refuse, toast } from '@/components/haligtree/ui'
 import { chime } from '@/lib/sound'
-import { haligtree } from '@/lib/haligtree'
+import { haligtree, type BackupStatus } from '@/lib/haligtree'
 import { ago, plural } from '../../../main/dates'
 
 /** "just now", "12 minutes ago", "2 hours ago", then by the calendar: "yesterday", "3 days ago". */
@@ -18,7 +18,7 @@ export const backedUpAgo = (at: number): string => {
  * the usual place: a backup runs there at once and says whether it worked.
  * Settings and the "Backups have stopped" toast both come here.
  */
-export async function chooseBackupFolder(usual = false): Promise<{ at: number | null; failing: string | null; chosen: boolean } | null> {
+export async function chooseBackupFolder(usual = false): Promise<BackupStatus | null> {
   const status = await haligtree.chooseBackups(usual)
   if (!status) return null
   if (status.failing) refuse(`That folder didn't work either: ${status.failing}. Choose another`, 'error')

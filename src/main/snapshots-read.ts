@@ -9,6 +9,36 @@ export type Snapshot = { day: string; notes: number; pages: number; said: string
 const COPY = /^haligtree-(\d{4}-\d{2}-\d{2})\.db$/
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
+/**
+ * Two book files compared table by table: the tables whose rows differ in number, or whose rows differ at all when
+ * `deep` (every row read, in order of its id): empty when they hold the same book. Both opened only to look.
+ */
+export function differences(a: string, b: string, deep = false): string[] {
+  const one = openCopy(a)
+  const two = openCopy(b)
+  try {
+    const tables = (db: DatabaseSync): string[] => (db.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and coalesce(sql, '') not like 'create virtual%' order by name").all() as { name: string }[]).map((row) => row.name)
+    const left = tables(one)
+    const right = new Set(tables(two))
+    const out = left.filter((name) => !right.has(name)).map((name) => `${name}: missing`)
+    for (const name of left.filter((name) => right.has(name))) {
+      const quoted = `"${name.replace(/"/g, '""')}"`
+      const count = (db: DatabaseSync): number => Number((db.prepare(`select count(*) as n from ${quoted}`).get() as { n: number }).n)
+      const [x, y] = [count(one), count(two)]
+      if (x !== y) out.push(`${name}: ${y} of ${x} rows`)
+      // Sorted as text, not by rowid: a copy made by `vacuum into` may number a table's rows afresh.
+      else if (deep) {
+        const rows = (db: DatabaseSync): string => (db.prepare(`select * from ${quoted}`).all() as unknown[]).map((row) => JSON.stringify(row, (_, value) => (typeof value === 'bigint' ? String(value) : value instanceof Uint8Array ? Buffer.from(value).toString('base64') : value))).sort().join('\n')
+        if (rows(one) !== rows(two)) out.push(`${name}: rows differ`)
+      }
+    }
+    return out
+  } finally {
+    one.close()
+    two.close()
+  }
+}
+
 /** "21 Nov", from a day key. */
 export function saidDay(day: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
