@@ -103,7 +103,7 @@ try {
   }
   const shownReframe = h.locator('[data-feed-post="insight"][data-insight="reframe"]').first()
   if (await shownReframe.count()) {
-    check('a Reframe card reads "Your note says" first, then "The other side"', /^Your note says: “.+”/.test((await shownReframe.locator('[data-insight-quote]').innerText()).trim()) && /^The other side: /.test((await shownReframe.locator('[data-insight-words]').innerText()).trim()))
+    check('a Reframe card reads "Your note says" first, then "Seen the other way"', /^Your note says: “.+”/.test((await shownReframe.locator('[data-insight-quote]').innerText()).trim()) && /^Seen the other way: /.test((await shownReframe.locator('[data-insight-words]').innerText()).trim()))
   }
   const tried = await sql(s, "select state, words from feed_insights where level = 'reframe' and sources != '[]' and day = ?", full.day)
   check('the vague other side is dropped, never shown', !full.cards.some((one) => /silence broke/i.test(one.words)) && (tried.length < 2 || tried.some((one) => one.state === 'failed')), `${tried.length} Reframes tried, ${tried.filter((one) => one.state === 'failed').length} dropped`)

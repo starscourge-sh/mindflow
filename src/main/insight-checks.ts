@@ -14,7 +14,8 @@ const STOP = new Set(('also about after again against always another anything be
 export const flat = (said: string): string => said.toLowerCase().replace(/['’`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 const wordsOf = (said: string): string[] => flat(said).split(' ').filter(Boolean)
 /** A word's root, near enough: "silence" and "silent", "friend" and "friends" count as one. */
-const root = (word: string): string => (word.length > 5 ? word.slice(0, 5) : word.replace(/s$/, ''))
+// The plural's s goes first, so "looks" and "look" count as one too (cut to five letters first, "looks" kept its s).
+const root = (word: string): string => word.replace(/s$/, '').slice(0, 5)
 /** The words that say what a line is about: four letters or more, not a stop word. */
 export const meaningful = (said: string): Set<string> => new Set(wordsOf(said).filter((word) => word.length >= 4 && !STOP.has(word)).map(root))
 const shares = (a: Set<string>, b: Set<string>): boolean => [...a].some((word) => b.has(word))
@@ -48,8 +49,9 @@ export const checkReframe = (view: string, other: string, note: string): Reframe
   // Only the view said again: its words, or the view whole inside it.
   if (quotedIn(v, o)) return null
   const fromView = meaningful(v)
-  // The view said again in other words, question or not: most of what it says is the view's own words.
-  if ([...said].filter((word) => fromView.has(word)).length >= Math.max(1, said.size * 0.6)) return null
+  // The view said again in other words, question or not: half or more of what it says is the view's own words, so it
+  // says nothing new ("pdf export looks like dogshit" turned "The pdf export is a mess, it does not look right").
+  if ([...said].filter((word) => fromView.has(word)).length >= Math.max(1, said.size * 0.5)) return null
   return { view: v, other: o }
 }
 

@@ -189,12 +189,12 @@ export function registerInsights(aiOn: () => boolean): void {
       : { type: 'noteLink', attrs: { id: one.type === 'capture' ? one.id : one.type === 'day' ? `day:${one.id}` : `nugget:${one.id}`, label: one.title } }
     const from: Node[] = sources.flatMap((one, at) => [...(at ? [{ type: 'text', text: ', ' }] : [{ type: 'text', text: 'From ' }]), linkOf(one)])
     // Both lines, as the card said them: what it is about, quoted, then the other side (or why the two belong).
-    const [lead, rest] = row.level === 'reframe' ? ['Your note says: ', 'The other side: '] : ['Both notes say: ', '']
+    const [lead, rest] = row.level === 'reframe' ? ['Your note says: ', 'Seen the other way: '] : ['Both notes say: ', '']
     const line = (text: string): Node => ({ type: 'paragraph', content: [{ type: 'text', text }] })
     const doc: Node = { type: 'doc', content: [...(row.quote ? [line(`${lead}“${row.quote}”`)] : []), line(`${rest}${row.words}`), { type: 'paragraph', content: from }] }
     const gem = randomUUID()
     const at = new Date().toISOString()
-    db.prepare("insert into nuggets (id, kind, title, body, created_at, updated_at) values (?, 'note', ?, ?, ?, ?)").run(gem, cut(row.level === 'reframe' && row.quote ? `The other side of “${row.quote}”` : row.words, 160), JSON.stringify(doc), at, at)
+    db.prepare("insert into nuggets (id, kind, title, body, created_at, updated_at) values (?, 'note', ?, ?, ?, ?)").run(gem, cut(row.level === 'reframe' && row.quote ? `“${row.quote}”, seen the other way` : row.words, 160), JSON.stringify(doc), at, at)
     db.prepare("update feed_insights set state = 'kept', gem_id = ? where id = ?").run(gem, row.id)
     changed({ kind: 'item', id: gem })
     return gem

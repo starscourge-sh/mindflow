@@ -23,6 +23,8 @@ test('a vague other side, sharing no word that means something with the note, is
   // Too long, or a question that only says the view again, is dropped too.
   assert.equal(checkReframe('I notice more when I walk without headphones', 'With headphones on the walk is yours and the street can wait while you think about everything else you carry each day', walking), null)
   assert.equal(checkReframe('I notice more when I walk without headphones', 'Do you notice more when you walk without headphones?', walking), null)
+  // A turn that only says the view again in other words says nothing new: dropped (the owner's Feed, 25 Nov).
+  assert.equal(checkReframe('pdf export looks like dogshit', 'The pdf export is a mess, it does not look right', 'pdf export looks like dogshit'), null)
   // Connect: the words both notes say must be in both, and why must touch each.
   const bread = 'Sourdough on Sundays\nThe starter needs feeding every morning, like a pet that smells of bread.'
   assert.ok(checkConnect('bread', 'Both notes listen to the street and the bread, one on a walk, one at the starter.', [walking, bread]))
