@@ -2342,7 +2342,8 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
     const check = (): void => {
       const on = box.scrollTop > height * 1.5
       if (on && !was) {
-        const fab = document.querySelector('[data-new-float]')?.getBoundingClientRect()
+        // The button's own box: the page root wears data-new-float too (main.css), and measured as the whole window it never lifted.
+        const fab = document.querySelector('div[data-new-float]')?.getBoundingClientRect()
         const mine = strip.current?.getBoundingClientRect()
         setLift(fab && mine && mine.right > fab.left && mine.left < fab.right && Math.abs(mine.bottom - fab.bottom) < 48 ? fab.height + 8 : 0)
       }

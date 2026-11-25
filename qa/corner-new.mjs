@@ -20,9 +20,10 @@ try {
   await v('settings:set', { sounds: false })
   // 1. New in the corner, not in the top bar.
   await go('articles'); await wait(900)
-  const win = await h.evaluate(() => ({ w: innerWidth, h: innerHeight }))
+  // The page's own bottom right: the "Got it" hint bar, when up, sits under the page, so New is measured from the page.
+  const page = await rect('[role="main"]')
   const fab = await rect('[data-new-float] [data-new]')
-  check('New floats at the bottom right', !!fab && win.w - fab.right < 40 && win.h - fab.bottom < 48, JSON.stringify(fab))
+  check('New floats at the bottom right of the page', !!fab && !!page && page.right - fab.right < 40 && page.bottom - fab.bottom < 48, JSON.stringify({ fab, page }))
   check('The top bar has no "New" pill', !(await h.evaluate(() => [...document.querySelectorAll('[data-on-frame] button')].some((one) => one.textContent?.trim() === 'New'))))
   // 2. A list scrolled to its end: its last row clear of New; Top just over New, never on it.
   const end = await h.evaluate(async () => {
@@ -60,7 +61,7 @@ try {
   check('The handle brings the sidebar back', (await h.locator('aside[data-chrome]').count()) > 0 && !(await h.locator('[data-side-handle]').count()))
   // 5. Settings hides New.
   await v('settings:set', { newButton: false }); await wait(800)
-  check('Settings › Appearance hides New', !(await h.locator('[data-new-float]').count()))
+  check('Settings › Appearance hides New', !(await h.locator('div[data-new-float]').count()))
   await v('settings:set', { newButton: true }); await wait(600)
   // 6. The reader: ⌘K offers Copy link; a return visit shows the ribbon where you were.
   const para = (n) => `<p>${Array.from({ length: n }, (_, i) => ['the', 'river', 'keeps', 'its', 'own', 'counsel'][i % 6]).join(' ')}.</p>`
