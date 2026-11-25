@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { folderProjectItem, projects } from '@/lib/projects'
 import { ArrowRight, CalendarDays, Check, ChevronRight, CircleCheck, FileText, HelpCircle, ListTodo, MoreHorizontal, Plus, StickyNote } from 'lucide-react'
 import type { Places } from './carry'
 import { Gem } from '@/components/ui/icons'
@@ -260,6 +261,8 @@ export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, on
     { label: 'Rename…', run: onRename },
     // Into another folder, found in the one folder picker (folder-picker.tsx), as things are kept in one.
     { label: 'Move to…', run: () => askFolderFor(folder) },
+    // The project that works from this folder, as the folder's own page offers it (lib/projects.ts folderProjectItem).
+    { label: 'Make a project for this folder', hint: 'Or open the one already working from it', run: () => void projects.list().then((all) => folderProjectItem(folder, all, (id) => window.api.openInHome('project', id)).run()) },
     // A page in Writing with the folder's gems and highlights beside it; the folder stays a folder.
     { label: 'Write from this folder', run: () => void writeFrom(folder) },
     level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id) },
