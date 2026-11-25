@@ -346,9 +346,12 @@ function Rows<T>({ items, keyOf, onMove, onNest, nests, nestSays, places, parts,
     const part = targets.part(id, target, lift.within)
     if (part && part.refused) return (slideHeads(null, 0), point(part))
     if (part) {
+      // Into another part, the half of the row under the pointer says which side it lands: its top half, before it, even
+      // coming from above (25 Nov: a Today task let go on the top edge of Tomorrow's first row landed after it).
+      const after = at >= 0.5
       targets.dim()
-      slideHeads(over.top + (from < to ? over.height : 0), lift.folded || lift.tall)
-      return point({ ...part, part: part.target, target, how: from < to ? 'after' : 'before', into: null, gap, around: [] })
+      slideHeads(over.top + (after ? over.height : 0), lift.folded || lift.tall)
+      return point({ ...part, part: part.target, target, how: after ? 'after' : 'before', into: null, gap: after ? to : to - 1, around: [] })
     }
     slideHeads(null, 0)
     targets.dim()
