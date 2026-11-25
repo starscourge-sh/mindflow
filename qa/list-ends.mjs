@@ -1,4 +1,5 @@
-// G and g g in every list with keys of its own (the user, 5 Nov: "no G or gg to navigate"): G goes to
+// G and g g in every list with keys of its own (the user, 5 Nov: "no G or gg to navigate"), and on every page that
+// scrolls (25 Nov: the Feed had none): G goes to
 // the last row, g g to the first, as useListKeys does (ui.tsx listEnd). Each surface: open it, step in
 // with j, press G (the cursor on the last row), then g g (the first).
 //
@@ -62,6 +63,27 @@ try {
   await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:fits'))); await wait(1200)
   await ends('What fits', '[data-fit-row]', '[data-fit-at]')
   await settle()
+
+  // Pages with no list of their own take the same keys (ui.tsx useScrollEnds, the user 25 Nov: "gg and G
+  // everywhere", the Feed had none): G glides the page to its foot, g g back to its top. A power user on keys,
+  // walking the scrolling pages one after another without touching the mouse.
+  const scroller = () => h.evaluate(() => {
+    const box = [...document.querySelectorAll('main *, [data-pane] *')].filter((one) => one.scrollHeight > one.clientHeight + 40 && one.clientHeight > 200 && /auto|scroll/.test(getComputedStyle(one).overflowY) && one.checkVisibility())
+      .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]
+    return box ? { top: Math.round(box.scrollTop), end: box.scrollHeight - box.clientHeight } : null
+  })
+  for (const page of ['feed', 'home', 'powers', 'stats', 'tags', 'sources']) {
+    await c.go(page); await wait(1200)
+    await h.mouse.move(640, 450)
+    const before = await scroller()
+    if (!before) { console.log(`(${page}: the page does not scroll at this size, skipped)`); continue }
+    await h.keyboard.press('Shift+G'); await wait(1000)
+    const foot = await scroller()
+    await h.keyboard.press('g'); await h.keyboard.press('g'); await wait(1000)
+    const top = await scroller()
+    check(`${page}: G glides the page to its foot`, !!foot && foot.end - foot.top < 4, JSON.stringify(foot))
+    check(`${page}: g g glides it back to its top`, !!top && top.top < 4, JSON.stringify(top))
+  }
 
   check('no errors', c.errors.length === 0, c.errors.slice(0, 2).join(' | '))
 } finally {

@@ -31,7 +31,7 @@ import { TaskPriority, TaskWhen, completeTask, taskMenu, useTaskNow } from './ta
 import { SessionDot, SpentTip, useTaskTime, type TaskTime } from './task-time'
 import { sideMenu, useFullMenu } from './side-menu'
 import { byPriority, markRoom } from './task-input'
-import { Tags, Tip, pin, sayNow } from './ui'
+import { Tags, Tip, pin, sayNow, useScrollEnds } from './ui'
 import { NowSlot } from './now-slot'
 import { Example } from './example'
 import { Button } from '@/components/ui/button'
@@ -953,6 +953,8 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
 
   // Arrows move to the nearest card that way, ↵ opens: each card is a button.
   const root = useRef<HTMLDivElement>(null)
+  // G and g g: the foot of Home and its top, as on every page.
+  useScrollEnds(root)
   // Split, only the pane in front answers keys.
   const ours = useHere()
   useEffect(() => {

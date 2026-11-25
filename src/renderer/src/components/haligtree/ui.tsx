@@ -1010,6 +1010,30 @@ export function listEnd(event: KeyboardEvent | React.KeyboardEvent): 'first' | '
   return said
 }
 
+/**
+ * G and g g on a page that scrolls: its foot and its top, gliding, as a list's own keys go to its last and first row.
+ * Every page drawn by `Page` has it (SmoothScroll); a page with a scroller of its own (the Feed, Powers) makes the one
+ * call. A list on the page that took the keys first (useListKeys, a board) keeps them: the page moves only when nothing
+ * else did, read once the key has been heard by everything (the user, 25 Nov: "gg and G everywhere").
+ */
+export function useScrollEnds(target: HTMLElement | null | React.RefObject<HTMLElement | null>): void {
+  const here = useHere()
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || typing() || !here()) return
+      const end = listEnd(event)
+      if (!end) return
+      const box = target && 'current' in target ? target.current : target
+      setTimeout(() => {
+        if (event.defaultPrevented || !box?.isConnected || box.scrollHeight - box.clientHeight < 2) return
+        glideTo(box, end === 'first' ? 0 : box.scrollHeight - box.clientHeight)
+      })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [target]) // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export function useListKeys(count: number, { onOpen, onEscape, enabled = true, opened = -1, onExtend, across = 1, upDown }: {
   onOpen?: (index: number) => void
   /** Where ↑ and ↓ go from a row, where lines are not all `across` long (a grid cut into months): by `across` otherwise. */
@@ -2065,6 +2089,7 @@ export function Toaster(): React.JSX.Element | null {
 export function Docked({ side, children }: { side: ReactNode; children: ReactNode }): React.JSX.Element {
   const [box, setBox] = useState<HTMLDivElement | null>(null)
   useSmooth(box)
+  useScrollEnds(box)
   return (
     <div className="page-dock" data-page-dock>
       <div className="page-dock-main">
@@ -2081,6 +2106,7 @@ export function Docked({ side, children }: { side: ReactNode; children: ReactNod
 export function SmoothScroll({ children, wide = false, fit = false, beside }: { children: ReactNode; wide?: boolean; fit?: boolean | 'columns'; /** Drawn over the box, not in it, given the box: a page's contents. */ beside?: (box: HTMLDivElement | null) => ReactNode }): React.JSX.Element {
   const [box, setBox] = useState<HTMLDivElement | null>(null)
   useSmooth(box)
+  useScrollEnds(box)
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {beside?.(box)}

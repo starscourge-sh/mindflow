@@ -16,7 +16,7 @@ import { useOnboarding } from '@/lib/onboarding'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { DEMOS, DemoLive } from './power-demos'
 import { PlaceIcon, SECTIONS, type Place } from './places'
-import { BackToTop, Pressed, toast, useSmooth } from './ui'
+import { BackToTop, Pressed, toast, useScrollEnds, useSmooth } from './ui'
 import { ProgressBar } from './progress-bar'
 import { LearnOffer } from './study'
 import './powers.css'
@@ -76,6 +76,7 @@ export function PowersView({ onView }: { onView: (id: string, focus?: string) =>
   })
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   useSmooth(scroller)
+  useScrollEnds(scroller)
   // Back and Forward bring a tab with their own sound; a click or key plays its note too.
   const showTab = (title: string): void => {
     setTabState(title)
