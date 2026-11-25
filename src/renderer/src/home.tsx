@@ -60,7 +60,7 @@ import { PowersView } from './components/haligtree/powers-view'
 import { TagsView } from './components/haligtree/tags-view'
 import { RailFolders, SideFolders } from './components/haligtree/side-folders'
 import { TOP_DROP, WritingFolders, newFolderHere } from './components/haligtree/side-folder-section'
-import { ProjectsTree } from './components/haligtree/side-projects'
+import { PROJECTS_TOP, ProjectsTree } from './components/haligtree/side-projects'
 import { ProjectView, ProjectsView } from './components/haligtree/projects-view'
 import { askProject, newProjectHere, useProjects } from '@/lib/projects'
 import { WritingPages } from './components/haligtree/side-writing'
@@ -2287,6 +2287,8 @@ export function Home(): React.JSX.Element {
             ...(noteNow?.type === 'task' ? [{ label: 'Move to project…', hint: 'The open task, into a project you pick or make', keys: '⇧⌘M', cue: null, run: () => askProject([noteNow.id]) }] : []),
             { label: 'New project', hint: 'Under Tasks, named as it is made', cue: null, run: () => void newProjectHere(null) },
             { label: 'All projects', hint: 'Every project, in Tasks', cue: null, run: () => setView({ id: 'projects' }) },
+            // Each project by its name, once something is typed: with 30 of them, typing beats scrolling the sidebar.
+            ...everyProject.map((one) => ({ label: one.name, hint: one.archived ? 'An archived project, in Tasks' : `A project in Tasks${one.open ? `, ${num(one.open)} open` : ''}`, words: 'project', typed: true, cue: null, run: () => setView({ id: 'project', folder: one.id }) })),
             ...(settings?.safeMode || desk?.hidden ? [] : [{ label: 'Bring sticky notes here', hint: 'Every sticky note, fanned out at the top right of this screen', cue: null, run: () => window.api.gatherStickies() }]),
             ...(settings?.safeMode || !stickiesOut ? [] : [{ label: 'Tidy stickies', hint: 'Line the sticky notes up in a neat column', keys: '⌃⌥⌘T', cue: null, run: () => window.api.tidyStickies() }]),
             { label: 'reveal' in document.documentElement.dataset ? 'Blur private titles again' : 'Show private titles', hint: 'For now', cue: 'reveal' in document.documentElement.dataset ? 'off' : 'on', run: () => {
@@ -2538,7 +2540,7 @@ export function Home(): React.JSX.Element {
                 // Writing's top: a page, note or gem carried here leaves its folder (split-drop.tsx `keepDrop`), a
                 // folder carried here goes to the top (side-folder-section.tsx `useFolderMoves`).
                 data-keep-drop={section.id === 'articles' ? 'none' : undefined}
-                data-row-drop={section.id === 'articles' ? TOP_DROP : undefined}
+                data-row-drop={section.id === 'articles' ? TOP_DROP : section.id === 'today' ? PROJECTS_TOP : undefined}
                 aria-label={section.label}
                 aria-current={here ? 'page' : undefined}
                 onClick={() => open('view', section.id)}
