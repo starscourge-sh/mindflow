@@ -33,6 +33,23 @@ export function sharedWords(titles: string[]): string | null {
   return best?.run ?? null
 }
 
+/**
+ * A name on any Mac, when the titles share no words and the model gave none (no Apple Intelligence, or no answer): the
+ * main word of each of the first notes, as a person would label a pile ("Ambition and Habits" for "On ambition and
+ * failure" and "On habits and addiction"), never "Group 3" (17 Nov: "group renaming still does not work"). The main
+ * word is a title's first of four letters or more that is not a little word. Null with fewer than two such words.
+ */
+export function namesOf(titles: string[]): string | null {
+  const main: string[] = []
+  for (const title of titles) {
+    const word = wordsOf(title).find((one) => /\p{L}/u.test(one) && one.length >= 4 && !LITTLE.has(one.toLowerCase()))
+    if (word && !main.some((one) => one.toLowerCase() === word.toLowerCase())) main.push(word[0].toUpperCase() + word.slice(1))
+  }
+  if (main.length < 2) return null
+  const three = `${main.slice(0, 2).join(', ')} and ${main[2]}`
+  return main.length >= 3 && three.length <= 32 ? three : `${main[0]} and ${main[1]}`
+}
+
 /** Words that name no topic: the model saying what the things are ("Notes from titles"), not what they share. */
 const EMPTY = /\b(notes?|titles?|groups?|things?|items?|folders?|misc|miscellaneous|various)\b/i
 

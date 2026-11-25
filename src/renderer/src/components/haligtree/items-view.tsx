@@ -98,7 +98,7 @@ import { moment, when } from '@/lib/clock'
 import { Signed } from './signature'
 import { groups as noteGroupsApi, isFolder, useGroups, type NoteGroup } from '@/lib/groups'
 import { useReveal } from './islands'
-import { cleanName, sharedWords } from '@/lib/group-name'
+import { cleanName, namesOf, sharedWords } from '@/lib/group-name'
 import { DEPTH, dropMany, flatten, gather, groupId, groupOf, isGroup, KEY, layoutOf, moveMany, reorderAs, sameLayout, step as stepLayout, tidy, type Layout } from '@/lib/group-layout'
 import type { Cue } from '@/lib/sound'
 import { SECTIONS } from './places'
@@ -2130,6 +2130,8 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
   // when the list opens are named for good, quietly: before, a group clicked away from, or made earlier, stayed
   // "Group 1" (10 Nov).
   const AUTO = /^(Group|Folder) \d+$/
+  const namedNow = useRef<{ id: string; name: string; was: string }[]>([])
+  const namedSay = useRef<ReturnType<typeof setTimeout>>(undefined)
   const live = useRef({ list, renaming })
   live.current = { list, renaming }
   const offerName = (group: { id: string; name: string; folder?: boolean }, members: string[], loud = true): void => {
@@ -2144,17 +2146,34 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
       // kept while the answer was on its way reaches main first, and this one is then dropped (22 Nov, qa/groups.mjs).
       namedByApp(group.id, name)
       void noteGroupsApi.set(group.id, { name, ifName: now.name })
+      // Named while you were elsewhere: said once, with Undo, for every group named in the same moment.
+      namedNow.current.push({ id: group.id, name, was: now.name })
+      clearTimeout(namedSay.current)
+      namedSay.current = setTimeout(() => {
+        const all = namedNow.current.splice(0)
+        if (!all.length) return
+        toast(all.length === 1 ? `Named “${all[0].name}” from its notes` : `${all.length} groups named from their notes`, () => {
+          // Back only where the name is still the one given here: a name typed since stays.
+          for (const one of all) void noteGroupsApi.set(one.id, { name: one.was, ifName: one.name })
+          chime('undo')
+        })
+      }, 400)
     }
     const local = naming(members, !!group.folder)
     if (!AUTO.test(local)) return apply(local)
     const titles = members.flatMap((id) => (byId.has(id) ? [titleOf(byId.get(id)!)] : [])).filter((one) => one.trim() && one !== 'Untitled')
     if (titles.length < 2) return
+    const taken = (): Set<string> => new Set(live.current.list.map((one) => one.name.toLowerCase()))
+    // No model on this Mac, or no answer from it: the main word of each note, never left at "Group 3".
+    const fallback = (): void => {
+      const name = namesOf(titles)
+      if (name && !taken().has(name.toLowerCase())) apply(name)
+    }
     void window.api.haligtree<string | null>('ai:group-name', titles).then((said) => {
-      const name = cleanName(said, titles, new Set(live.current.list.map((one) => one.name.toLowerCase())))
+      const name = cleanName(said, titles, taken())
       if (name) apply(name)
-    }, () => {
-      // Only ever a better name: no answer of any kind leaves the one it has.
-    })
+      else fallback()
+    }, fallback)
   }
   // Groups still called "Group 3" when the list opens are named quietly, each once ever: a name you give it, even
   // "Group 4", is yours and left alone.
