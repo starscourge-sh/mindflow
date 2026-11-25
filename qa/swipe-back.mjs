@@ -45,6 +45,22 @@ await go('questions'); await go('settings'); await go('articles'); await go('nug
 const start = await title()
 console.log('trail ends on', start)
 
+// A first-timer swipes Forward at the end of the trail: there is nowhere to go, and it says so, as Safari does. The
+// arrow comes in a little, quiet, however far the fingers go; let go, it springs back out, and the page stays.
+{
+  // How far in the arrow was drawn, as the swipe's own log says it (110 is the tap that arms a real swipe).
+  const arrowIn = () => h.evaluate(() => (window.__swipeLog ?? []).filter((one) => one.stuck).at(-1)?.pull ?? 0)
+  await swipe(6, -12 * R); await pause(60)
+  const little = await arrowIn()
+  await swipe(20, -12 * R); await pause(60)
+  const far = await arrowIn()
+  check('Forward with nowhere to go: the arrow comes in a little and stops', (await arrow()) === 'nowhere' && little > 0 && far < 110 * 0.6 && far >= little, `${little}px then ${far}px of pull`)
+  await lift(); await pause(60)
+  check('...let go, it springs back', (await arrow()) === 'springing back')
+  await pause(500)
+  check('...and is gone, the page where it was', !(await arrow()) && (await title()) === start, await title())
+}
+
 await swipe(5); await pause(60)
 check('the arrow follows the fingers in', (await arrow()) === 'pulling')
 await lift(); await pause(400)

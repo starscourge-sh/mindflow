@@ -45,11 +45,15 @@ export function placesFrom(trail: Trail, way: -1 | 1, nameOf: Props['nameOf']): 
 const LINE = 110 // px of fingers to the tap
 const SIZE = 56
 const HOLD = 450 // ms resting past the tap before the list opens
-type G = { key: string; way: -1 | 1; pull: number; armed: boolean; steps: number[]; rect: DOMRect }
+/** How far the arrow comes in when there is nowhere to go, as Safari does: a little, slower the further, never armed. */
+const STUCK = LINE * 0.55
+const BACK_MS = 320
+/** `stuck`: no page that way; `fingers`: how far they went, of which the arrow shows a little. */
+type G = { key: string; way: -1 | 1; pull: number; armed: boolean; steps: number[]; rect: DOMRect; stuck?: boolean; fingers?: number }
 type List = { key: string; way: -1 | 1; rect: DOMRect; rows: { index: number; name: SwipeName }[]; pick: number; moved: boolean }
 
 export function SwipeBack({ front, trailOf, nameOf, go }: Props): React.JSX.Element {
-  const [shown, setShown] = useState<{ way: -1 | 1; rect: DOMRect; pull: number; armed: boolean } | null>(null)
+  const [shown, setShown] = useState<{ way: -1 | 1; rect: DOMRect; pull: number; armed: boolean; stuck?: boolean; back?: boolean } | null>(null)
   const [list, setList] = useState<List | null>(null)
   const listRef = useRef<List | null>(null)
   listRef.current = list
@@ -88,7 +92,8 @@ export function SwipeBack({ front, trailOf, nameOf, go }: Props): React.JSX.Elem
     // Whether the fingers are on the trackpad, once the Mac has said. The glide after they lift still sends the
     // wheel: it never starts a swipe nor opens the list, which is only for fingers resting past the tap.
     let touching = false
-    const draw = (): void => setShown(g ? { way: g.way, rect: g.rect, pull: g.pull, armed: g.armed } : null)
+    let springing = 0
+    const draw = (): void => (clearTimeout(springing), setShown(g ? { way: g.way, rect: g.rect, pull: g.pull, armed: g.armed, stuck: g.stuck } : null))
     // The page never moves under a swipe or under the list. The wheel itself is not stopped for that (below): every
     // box under the pointer that scrolls up and down is held still instead, for as long as the swipe or its list
     // lasts, by taking its scrolling away (its bar keeps its room, so nothing in it is laid out again; a page that
@@ -113,10 +118,17 @@ export function SwipeBack({ front, trailOf, nameOf, go }: Props): React.JSX.Elem
       note({ end: why, pull: g ? Math.round(g.pull) : null, armed: g?.armed ?? null })
       clearTimeout(hold)
       clearTimeout(rest)
+      const was = g
       g = null
       spent = true
       move()
       draw()
+      // Nowhere to go: the arrow springs back out past the edge it came from, then is gone (the user, 25 Nov: a swipe
+      // that does nothing at all reads as broken).
+      if (was?.stuck && was.pull > 0) {
+        setShown({ way: was.way, rect: was.rect, pull: 0, armed: false, stuck: true, back: true })
+        springing = window.setTimeout(() => setShown(null), BACK_MS)
+      }
     }
     // `back`: the swipe went Back. `to` is the trail's place to go to (its index, not a direction: read as one, the open
     // item never closed first).
@@ -154,6 +166,7 @@ export function SwipeBack({ front, trailOf, nameOf, go }: Props): React.JSX.Elem
       }
       // Lifted before any swipe began: the glide that follows is the same sequence, and is swallowed with it.
       if (!g) return void (spent = true)
+      if (g.stuck) return end(`nowhere to go: ${why}`)
       const { key, way, armed } = g
       const trail = props.current.trailOf(key)
       end(armed ? `go: ${why}` : `cancel: ${why} short of the tap`)
@@ -179,10 +192,10 @@ export function SwipeBack({ front, trailOf, nameOf, go }: Props): React.JSX.Elem
       // An item open beside its list is one step back on its own, history or not (the owner, 24 Nov: a task opened
       // from a project's list could only be closed with Esc).
       const shut = way === -1 && !!(paneEl ?? document).querySelector('[data-close-beside]')
-      if (!shut && (!trail || !placesFrom(trail, way, props.current.nameOf).length)) return null
+      const stuck = !shut && (!trail || !placesFrom(trail, way, props.current.nameOf).length)
       // The page's card, not the pane around it (which takes in the gap beside it): the arrow and the list sit inside the page.
       const rect = (paneEl?.querySelector('[data-pane-card]') ?? paneEl ?? document.querySelector('[data-pane]') ?? document.body).getBoundingClientRect()
-      return { key, way, pull: 0, armed: false, steps: [], rect }
+      return { key, way, pull: 0, armed: false, steps: [], rect, ...(stuck ? { stuck, fingers: 0 } : {}) }
     }
     const onWheel = (event: WheelEvent): void => {
       const now = performance.now()
@@ -220,10 +233,20 @@ export function SwipeBack({ front, trailOf, nameOf, go }: Props): React.JSX.Elem
         if (!sideways) return void note({ skip: 'still reading its way', dx: event.deltaX, dy: event.deltaY })
         if (phases && !touching) return void ((ignored = true), note({ skip: 'the glide after the fingers lifted', dx: event.deltaX }))
         g = startable(event)
-        if (!g) return void ((ignored = true), note({ skip: 'a scroller, the Map or nowhere to go', dx: event.deltaX }))
+        if (!g) return void ((ignored = true), note({ skip: 'a scroller or the Map', dx: event.deltaX }))
         holdStill(event.target instanceof Element ? event.target : null)
       }
       const fingers = fingersX(event) * -g.way // toward the middle of the page from the edge it came from
+      if (g.stuck) {
+        // Nowhere to go: the arrow comes in a little, each px of the fingers worth less than the last, and never arms.
+        g.fingers = Math.max(0, (g.fingers ?? 0) + fingers)
+        g.pull = STUCK * (1 - Math.exp(-g.fingers / LINE))
+        note({ dx: event.deltaX, pull: Math.round(g.pull), stuck: true })
+        draw()
+        clearTimeout(rest)
+        if (!phases) rest = window.setTimeout(() => g && end('nowhere to go: quiet'), 700)
+        return
+      }
       g.pull = Math.max(0, g.pull + fingers)
       g.steps.push(Math.abs(event.deltaX))
       note({ dx: event.deltaX, dy: event.deltaY, pull: Math.round(g.pull), armed: g.armed })
@@ -327,16 +350,18 @@ export function SwipeBack({ front, trailOf, nameOf, go }: Props): React.JSX.Elem
   return (
     <>
       {shown && !list && (
-        <div data-swipe-arrow={shown.armed ? 'armed' : 'pulling'} aria-hidden
+        <div data-swipe-arrow={shown.back ? 'springing back' : shown.stuck ? 'nowhere' : shown.armed ? 'armed' : 'pulling'} aria-hidden
           className="pointer-events-none fixed z-50 flex items-center justify-center rounded-full border bg-popover text-popover-foreground shadow-(--mf-panel-shadow)"
           style={{
             top: mid - SIZE / 2, width: SIZE, height: SIZE,
             ...(calm ? side(shown.rect, shown.way, 8) : side(shown.rect, shown.way, 0)),
             transform: calm ? undefined : `translateX(${shown.way === -1 ? slid : -slid}px) scale(${shown.armed ? 1.06 : 1})`,
             opacity: calm ? Math.min(1, shown.pull / LINE) : 1,
-            transition: `transform 120ms cubic-bezier(${EASE.join(',')})`
+            // Springing back from nowhere to go: a little past where it rests, then home, as Safari's arrow does.
+            transition: shown.back ? `transform ${BACK_MS}ms cubic-bezier(0.34, 1.4, 0.64, 1), opacity ${BACK_MS}ms` : `transform 120ms cubic-bezier(${EASE.join(',')})`
           }}>
-          <Arrow className="size-6" strokeWidth={shown.armed ? 2.6 : 2} />
+          {/* With nowhere to go the arrow is quieter: there is no page that way. */}
+          <Arrow className={`size-6 ${shown.stuck ? 'text-muted-foreground' : ''}`} strokeWidth={shown.armed ? 2.6 : 2} />
         </div>
       )}
       <AnimatePresence>
