@@ -142,7 +142,8 @@ try {
   // Its last reading still growing: once grown it is pinned, the card alone in its window.
   const opened = [...seenOpen].reverse().find((one) => one?.open) ?? seenOpen.at(-1)
   check('clicked, its card opens out of the pill', opened?.open && opened.card && opened.card.w > 200, JSON.stringify(opened?.card))
-  check('while it grows and stands open, no blur under the card: every shape told is the pill\'s', seenOpen.every((one) => one.told.every((shape) => shape[3] <= 30)), JSON.stringify([...new Set(seenOpen.map((one) => JSON.stringify(one.told)))]))
+  // While it grows out of the pill (data-pill-open); once grown it is pinned and wears its glass (checked below).
+  check('while it grows, no blur under the card: every shape told is the pill\'s', seenOpen.filter((one) => one.open).every((one) => one.told.every((shape) => shape[3] <= 30)), JSON.stringify([...new Set(seenOpen.map((one) => JSON.stringify(one.told)))]))
   check('and the card is solid meanwhile (its paper whole: no wash let through)', seenOpen.filter((one) => one.open).every((one) => one.wash === '100%'), JSON.stringify([...new Set(seenOpen.map((one) => one.wash))]))
   const centre = opened?.card ? await over(opened, [[opened.card.x + opened.card.w / 2, opened.card.y + 40]]) : null
   check('the open card\'s ground is opaque', centre?.alpha[0] === 255, JSON.stringify(centre?.alpha))
@@ -170,10 +171,11 @@ try {
   // showed Settings through it), and stays so once pinned.
   await paper.mouse.click(s.pill.x + s.pill.w / 2, s.pill.y + s.pill.h / 2)
   let out = null
-  for (let n = 0; n < 30 && !(out?.open && out.card?.w > 200); n++) (out = await state(goal.id)), await wait(50)
+  // Read once grown and pinned: early in the spring most of the card is still cut away by its clip.
+  for (let n = 0; n < 40 && !(out?.card?.w > 200 && !out.open && !out.pill); n++) (out = await state(goal.id)), await wait(50)
   const spots = out?.card ? [[0.1, 0.1], [0.5, 0.15], [0.9, 0.5], [0.5, 0.5], [0.15, 0.85], [0.85, 0.9]].map(([fx, fy]) => [out.card.x + out.card.w * fx, out.card.y + out.card.h * fy]) : []
   const ground = out?.card ? await over(out, spots) : null
-  check('a paper card grown out of its pill is opaque all over, its pill hidden', !!ground && ground.alpha.every((a) => a === 255) && !!out.pill?.hidden, JSON.stringify({ alpha: ground?.alpha, hidden: out?.pill?.hidden, card: out?.card }))
+  check('a paper card grown out of its pill is opaque all over, its pill gone', !!ground && ground.alpha.every((a) => a === 255) && !out.pill, JSON.stringify({ alpha: ground?.alpha, pill: out?.pill, card: out?.card }))
   if (out) await frame(out, '#ffffff', 'desk-pill-paper-open-over-white.png')
 } catch (error) {
   check('ran to the end', false, String(error?.message ?? error).split('\n')[0])

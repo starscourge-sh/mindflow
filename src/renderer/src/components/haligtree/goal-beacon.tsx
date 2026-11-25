@@ -170,10 +170,12 @@ function Card({ id, today, preview }: { id: string; today: string; /** A goal no
         style={{ boxShadow: `0 0 0 2px color-mix(in oklab, ${warm} 70%, transparent), 0 0 24px 2px color-mix(in oklab, ${warm} 45%, transparent), inset 0 0 18px color-mix(in oklab, ${warm} 22%, transparent)` }} />
       {/* The head every card has (sticky-note.tsx): its name, and pointed at, ↗ to open it and − to take it off the desktop. */}
       <div data-card-head>
-        <StickyHead pad="" titleClass="private-text"
-          title={<span className="flex min-w-0 items-center gap-1.5">
-            <Flag data-goal-flag className="size-3.5 shrink-0" style={{ color: goalInk(goal) }} />
-            <span data-card-title title={goal.title} className="truncate">{goal.title}</span>
+        {/* Set where Today's head sits on its card (12 points in, 8 down), so the two read as one design. */}
+        <StickyHead pad="-mx-1 -mt-1" titleClass="private-text"
+          // The whole goal, over two lines if it needs them: a goal cut short is not the goal (its pill has one line).
+          title={<span className="flex min-w-0 items-start gap-1.5 whitespace-normal">
+            <Flag data-goal-flag className="mt-[0.2em] size-3.5 shrink-0" style={{ color: goalInk(goal) }} />
+            <span data-card-title className="line-clamp-2 min-w-0 leading-snug text-balance">{goal.title}</span>
           </span>}
           controls={preview ? null : <CardControls openLabel="Open it" onOpen={() => window.api.openInHome('goal', id)} onDown={() => window.api.takeDownSticky(goal.title || 'A goal')} />} />
       </div>
@@ -319,7 +321,7 @@ export function GoalsSticky(): React.JSX.Element {
         {!GLASS && <Frost />}
         {/* The head every card has (sticky-note.tsx): its name and count, and pointed at, ↗ and −. */}
         <div data-card-head>
-          <StickyHead pad=""
+          <StickyHead pad="-mx-1 -mt-1"
             title={<span className="flex min-w-0 items-center gap-1.5">
               <Flag className="size-3.5 shrink-0 text-muted-foreground" />
               <span data-card-title className="truncate">Goals</span>
