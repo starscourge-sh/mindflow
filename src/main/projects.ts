@@ -38,7 +38,12 @@ export function projectColumns(): void {
     db.prepare(`update note_groups set list = '${LIST}' where id = ?`).run(one.id)
     db.prepare("delete from note_order where list = 'folders' and id = ?").run('g:' + one.id)
   }
-  liftDeepProjects()
+  // Once a book: projects made deeper than one level before that rule move up. How many is kept to be said once.
+  if (!setting<boolean>('projectsLifted', false)) {
+    const n = liftDeepProjects()
+    db.prepare("insert or replace into settings (key, value) values ('projectsLifted', 'true')").run()
+    if (n) db.prepare("insert or replace into settings (key, value) values ('projectsLiftedSay', ?)").run(JSON.stringify(n))
+  }
 }
 
 /**
@@ -169,6 +174,12 @@ export function registerProjects(): void {
     void ipcMain.handle(`haligtree:${channel}`, (_event, ...args) => run(...(args as never[])))
   const moved = moveTasksToProjects()
   handle('projects', () => listProjects())
+  // How many the one-time lift moved, told the first time it is asked and never again.
+  handle('projects:lifted', () => {
+    const n = setting<number>('projectsLiftedSay', 0)
+    if (n) db.prepare("delete from settings where key = 'projectsLiftedSay'").run()
+    return n
+  })
   handle('projects:make', (name: string, parent: string | null = null) => makeProject(name, parent))
   handle('projects:file', (ids: string[], project: string | null) => fileTasks(ids, project))
   handle('projects:unfile', (was: Was[]) => unfileTasks(was))

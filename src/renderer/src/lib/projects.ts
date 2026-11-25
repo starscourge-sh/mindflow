@@ -20,6 +20,8 @@ type Ungrouped = { was: Was[]; gone: Record<string, string | number | null>[] }
 
 export const projects = {
   list: () => call<Project[]>('projects'),
+  /** How many projects the one-time lift moved up a level, said once: 0 after that. */
+  lifted: () => call<number>('projects:lifted'),
   make: (name: string, parent: string | null = null) => call<string>('projects:make', name, parent),
   file: (ids: string[], project: string | null) => call<Was[]>('projects:file', ids, project),
   unfile: (was: Was[]) => call<void>('projects:unfile', was),

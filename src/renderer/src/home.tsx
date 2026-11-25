@@ -62,7 +62,7 @@ import { RailFolders, SideFolders } from './components/haligtree/side-folders'
 import { TOP_DROP, WritingFolders, newFolderHere } from './components/haligtree/side-folder-section'
 import { PROJECTS_TOP, ProjectsTree } from './components/haligtree/side-projects'
 import { ProjectView, ProjectsView } from './components/haligtree/projects-view'
-import { askProject, newProjectHere, useProjects } from '@/lib/projects'
+import { askProject, newProjectHere, projects, useProjects } from '@/lib/projects'
 import { WritingPages } from './components/haligtree/side-writing'
 import { useEveryFold, useFold, type FoldKey } from '@/lib/side-folds'
 import { askFolder, folders, useFolderOf, useFolders, type FolderKind } from '@/lib/folders'
@@ -619,6 +619,8 @@ export function Home(): React.JSX.Element {
   }, [view.id, view.focus])
   // Sent from another window or a notification: told how just before (main's sendHome).
   useEffect(() => window.api.onUsageVia((way) => via(way as Via)), [])
+  // Projects nested too deep, moved up a level once a book (main/projects.ts `liftDeepProjects`): said once, here.
+  useEffect(() => void projects.lifted().then((n) => n > 0 && toast(`${n === 1 ? '1 project' : `${n} projects`} moved up a level: a sub-project can't hold its own`)), [])
   // Said before anything in the panes listens for keys, so the right one answers.
   useLayoutEffect(() => setPanes(front.key, split.panes.length), [front.key, split.panes.length])
   // Which note each pane has open, so a list can mark its row L, M or R.
