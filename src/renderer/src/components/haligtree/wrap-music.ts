@@ -226,7 +226,7 @@ export function WrapMusic({ page, at, of }: { page: string; at: number; of: numb
         // Not remembered: it still turns.
       }
     },
-    className: 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25'
+    className: 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full transition-colors hover:text-foreground active:scale-[0.97] disabled:cursor-default disabled:opacity-25'
   }, createElement(on && allowed ? Volume2 : VolumeX, { className: 'size-4', strokeWidth: 1.8 }))
   return createElement(Tip, { label, side: 'bottom', children: button })
 }
