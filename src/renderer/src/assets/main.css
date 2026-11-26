@@ -4434,6 +4434,9 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
 
 /* Wrapped: one page over the dimmed app; on a small window, the whole window, as on a phone (wrap-story.tsx). */
 .wrap-card { width: 100vw; height: 100vh; border-radius: 0; }
+/* Wrapped's mark (wrap-story.tsx): never on screen, only in a picture of the page, where the copy sits in its shells. */
+.wrap-card [data-wrap-mark] { display: none; }
+[data-picture-shell] .wrap-card [data-wrap-mark] { display: flex; }
 @media (min-width: 640px) and (min-height: 560px) {
   .wrap-card { width: min(960px, 86vw); height: min(620px, 84vh); border-radius: 6px; }
 }

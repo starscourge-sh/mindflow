@@ -12,8 +12,8 @@ export const PAPER = { page: '#f4eee1', edge: '#e6dcc6', ink: '#2b2622', quiet: 
  * paper it is laid on as body colour, or it would vanish).
  */
 export const PAGES = {
-  light: { desk: '#e6dfd1', page: '#f7f2e7',ink: PAPER.ink, quiet: PAPER.quiet, rule: PAPER.rule, red: PAPER.red, blend: 'multiply', grain: 'var(--wrap-paper-grain)', grainBlend: 'multiply', grainOpacity: 0.55 },
-  dark: { desk: '#1a1815', page: '#27231e',ink: '#efe7d8', quiet: '#b0a595', rule: '#5a5248', red: '#e08a70', blend: 'normal', grain: 'var(--frame-grain)', grainBlend: 'normal', grainOpacity: 0.7 }
+  light: { desk: '#e6dfd1', page: '#f7f2e7', print: '#fdfbf6', ink: PAPER.ink, quiet: PAPER.quiet, rule: PAPER.rule, red: PAPER.red, blend: 'multiply', grain: 'var(--wrap-paper-grain)', grainBlend: 'multiply', grainOpacity: 0.55 },
+  dark: { desk: '#1a1815', page: '#27231e', print: '#3b352d', ink: '#efe7d8', quiet: '#b0a595', rule: '#5a5248', red: '#e08a70', blend: 'normal', grain: 'var(--frame-grain)', grainBlend: 'normal', grainOpacity: 0.7 }
 } as const
 export type PageInk = (typeof PAGES)[keyof typeof PAGES]
 
@@ -27,9 +27,13 @@ export const STAGE = {
 /** One wash per page, watercolour over ink, each fitted to what its drawing shows: a flame is ochre, a sprig sap green. */
 export const WASH = { ochre: '#e0a24e', madder: '#c2573f', sap: '#86a06a', indigo: '#5f84ab', rose: '#c98390', sienna: '#b9744a' } as const
 
-/** The three faces pages are set in: a text serif, a display serif for titles, and the pen's hand for anything copied out. */
+/**
+ * The four faces pages are set in, one to a job (wrap-story.tsx's ROLE says the sizes): a display serif for the heroes,
+ * a text serif for everything read, the Mac's own sans for the small labels, and the pen's hand for the person's words.
+ */
 export const TYPE = {
   serif: "'Fraunces Variable', Georgia, serif",
   display: "'Instrument Serif', 'Fraunces Variable', Georgia, serif",
+  label: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif",
   hand: "'Haligtree Signature', 'Fraunces Variable', Georgia, serif"
 } as const
