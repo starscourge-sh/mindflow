@@ -5656,7 +5656,9 @@ export function registerHaligtree(): void {
       .map((row) => {
         const text = cardWords(row.body ?? '')
         // A few words after the name, tags out: the card names them below.
-        const excerpt = cut(withoutTags(text, ' ').split('\n').map((line) => line.trim()).filter((line) => line && line !== row.title.trim()).join(' '), 220)
+        // Nothing after the name (a card whose words are its name): its words all the same, never an empty box (26 Nov).
+        const lines = withoutTags(text, ' ').split('\n').map((line) => line.trim()).filter(Boolean)
+        const excerpt = cut((lines.some((line) => line !== row.title.trim()) ? lines.filter((line) => line !== row.title.trim()) : lines).join(' '), 220)
         // Rarest first, the ones that say the most.
         const shared = (JSON.parse(row.shared) as [string, number][]).sort((a, b) => a[1] - b[1]).map(([tag]) => tag)
         return { type: row.type, id: row.id, title: row.title, excerpt, private: !!row.private, at: row.at, shared }
