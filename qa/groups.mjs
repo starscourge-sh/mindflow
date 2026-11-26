@@ -129,6 +129,10 @@ if (c) try {
   }
   await articles(c)
   check('the list is in your own order, with no groups yet', (await groupsNow(c)).length === 0)
+  // The hint, once, the first time the list is in your own order: the app's quiet line at the list's foot. Shown, it
+  // counts as seen (kept-groups.tsx `seenOnShow`, the owner, 26 Nov: never again on the next list or folder).
+  for (let i = 0; i < 20 && !(await c.h.locator('[data-hint-line="own-order"]').count()); i++) await c.h.waitForTimeout(100)
+  check('a one-time hint says rows can be carried', (await c.h.locator('[data-hint-line="own-order"]').count()) === 1)
 
   // 1. Rested on the middle of a row: it lifts, a panel opens around it with room for the carried one, and the label says New folder.
   await carry(c, row(c, 'How memory palaces work'), row(c, 'Spaced repetition, a primer'), 0.5, {
@@ -725,12 +729,8 @@ try {
   await c.h.mouse.move(900, 700)
   await c.h.waitForTimeout(400)
   await frames(c, 'u-filtered-light', 1, 0)
-  // The hint, once, the first time the list is in your own order: the app's quiet line at the list's foot.
-  const ownLine = c.h.locator('[data-hint-line="own-order"]')
-  check('a one-time hint says rows can be carried', (await ownLine.count()) === 1)
-  await ownLine.locator('button').click()
-  await c.h.waitForTimeout(500)
-  check('and Got it puts it away', (await ownLine.count()) === 0)
+  // Seen once at the start, the hint is not said again, here or after a restart.
+  check('and once seen, the hint is not said again', (await c.h.locator('[data-hint-line="own-order"]').count()) === 0)
   // Renamed, the new name shows at once and the old never flashes back.
   const old = (await c.h.locator('[data-group-row]').first().textContent()).trim()
   // A click on a folder row opens it now (Finder's list view): F2 renames it in place.

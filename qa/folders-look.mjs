@@ -133,7 +133,10 @@ try {
   // A folder with folders in it: its page lists them first, each in the same picture.
   const parent = all.find((one) => all.some((kid) => kid.parent === one.id))
   if (parent) {
-    await h.locator(`[data-folder-open="${parent.id}"]`).click()
+    // Back on Writing's own list with nothing open beside it (the page above was opened in place), the folder in sight.
+    await c.go('articles'); await wait(1000)
+    await h.locator(`[data-folder-open="${parent.id}"]`).first().evaluate((one) => one.scrollIntoView({ block: 'center' }))
+    await h.locator(`[data-folder-open="${parent.id}"]`).first().click()
     await wait(1500)
     const subs = await h.evaluate(() => [...document.querySelectorAll('[data-folder-rows] [data-folder-open]')].map((one) => !!one.querySelector('[data-group-tile] [data-folder-mark]')))
     check(`${parent.name}'s page draws its folders as folders`, subs.length > 0 && subs.every(Boolean), JSON.stringify(subs))

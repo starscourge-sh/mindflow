@@ -1935,6 +1935,14 @@ export function Home(): React.JSX.Element {
   const keptNuggets = useFolderOf()
   const keptCaptures = useLive(() => folders.of('captures'), {} as Record<string, string>, [], undefined, 'folders:of:captures')
   const keptFolder = noteNow && noteNow.type !== 'task' ? (noteNow.type === 'capture' ? keptCaptures[noteNow.id] : keptNuggets[noteNow.id]) : undefined
+  // A page pressed under a folder in the sidebar while Writing's list (or a folder's) shows it, under a folder unfolded
+  // there: it opens beside that list, which keeps its place and path (the owner, 27 Nov: "when opened from collapsed
+  // note, open in place"). Shown nowhere on the list, it opens in its own folder's page, as before.
+  const inPlace = (id: string): string | undefined => {
+    if (view.id !== 'articles' && view.id !== 'folders') return undefined
+    if (!document.querySelector(`[data-page] [data-folder-rows] button[data-row][data-id="${CSS.escape(id)}"]`)) return undefined
+    return view.id === 'folders' && view.folder && view.folder !== 'all' ? view.folder : 'unfiled'
+  }
   const foldersOn = (list: 'article' | 'nugget'): boolean => !narrow && settings?.sidebarFolders?.[list] !== false
   const recentOn = !(settings?.sidebarGroupsOff ?? []).includes(SIDE_GROUPS[1].id) && !quiet && !narrow
   const pinsOn = !(settings?.sidebarGroupsOff ?? []).includes(SIDE_GROUPS[0].id) && !quiet && !narrow
@@ -2643,7 +2651,7 @@ export function Home(): React.JSX.Element {
                 <div data-own-press="">
                   <WritingFolders open={unfolded} counted={countsOn} noteIn={keptFolder} noteKey={keptFolder ? noteNow?.id : undefined} noteRow={keptFolder && light.startsWith('kept:') ? noteRow : undefined}
                     here={view.id === 'folders' && view.folder !== 'all' && view.folder !== 'unfiled' ? view.folder : undefined} onUnfold={() => setUnfolded(true)}
-                    onOpen={(place) => setView(place ? { id: 'folders', folder: place } : { id: 'articles' })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={light.startsWith('kept:') ? noteNow?.id : undefined} />
+                    onOpen={(place) => setView(place ? { id: 'folders', folder: place } : { id: 'articles' })} onOpenItem={(type, id, folder) => open(type, id, undefined, inPlace(id) ?? folder)} lit={light.startsWith('kept:') ? noteNow?.id : undefined} />
                 </div>
               )}
               {folders && list && (
