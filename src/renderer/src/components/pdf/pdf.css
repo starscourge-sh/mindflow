@@ -839,13 +839,19 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   display: block;
   max-width: 100% !important;
   max-height: max(10rem, min(80vh, 100vh - 18rem));
-  width: auto;
   height: auto;
   margin: 1.75em auto;
   padding: 0 !important;
   border-radius: 0.5rem !important;
   background: none !important;
   box-shadow: none !important;
+}
+
+/* With no width from the site, a picture at its own size (the column caps it); one the site sized takes that width
+   (article-clean.ts writes it, never past its file), as the page showed it, where width: auto blew a 300px figure
+   up to the column. */
+.web-reader-body img:not([width]) {
+  width: auto;
 }
 
 /* A picture still coming (main/web-articles.ts): no place until it is here, so no broken picture and no empty box. */

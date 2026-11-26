@@ -148,3 +148,10 @@ test("code keeps its lines, indents and spaces as written, and a site's live exa
   assert.equal([...body.querySelectorAll('p')].filter((one) => /Erin|Product/.test(one.textContent ?? '')).length, 0)
   assert.match(body.textContent ?? '', /fully responsive/)
 })
+
+test('a picture keeps the width the site gave it, never past its own file, and no declared height to squeeze it (15 Nov, "pictures true")', async () => {
+  const files: Record<string, [number, number]> = { 'https://example.com/figure.png': [1200, 800], 'https://example.com/small.png': [640, 400] }
+  const html = await cleanArticle('<p>A diagram the site sets small beside its words, and enough words to read as a paragraph of an article.</p><figure><img src="/figure.png" width="300" height="100" alt="A diagram"><figcaption>The diagram</figcaption></figure><figure><img src="/small.png" width="2000" alt="A photo"><figcaption>The photo</figcaption></figure>', new URL('https://example.com/'), 'Example', async (src) => ({ kept: `haligtree://assets/${encodeURIComponent(src)}`, size: { width: files[src][0], height: files[src][1], type: 'png' } }))
+  const pictures = [...parseHTML(`<!doctype html><html><body>${html}</body></html>`).document.querySelectorAll('img')]
+  assert.deepEqual(pictures.map((one) => [one.getAttribute('alt'), one.getAttribute('width'), one.getAttribute('height')]), [['A diagram', '300', null], ['A photo', '640', null]])
+})

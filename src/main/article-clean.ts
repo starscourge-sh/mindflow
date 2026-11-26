@@ -486,6 +486,10 @@ export function cleanInParts(content: string, base: URL, site: string, title = '
     }
     shown.add(kept)
     one.setAttribute('src', kept)
+    // Shown at the size the site gave it (pdf.css lets a width through, never past the column), never past what its
+    // file holds; its height follows from its own shape, so a declared height never squeezes it.
+    if (!icon && Number(one.getAttribute('width')) > 0) one.setAttribute('width', String(Math.round(w)))
+    one.removeAttribute('height')
     return one
   }
   return { html: tidy(clean, buttons), pictures, judge: (at, got) => judge(at, got)?.outerHTML ?? '', finish: () => tidy(clean, buttons) }
