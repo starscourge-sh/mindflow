@@ -188,7 +188,7 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
     )} lead={
       // Four or five parts at a glance; the rest a chip away, by the month and by the year. On the
       // bar's left, where every page keeps its tabs, in one place whichever is picked.
-      <TabChips name="stats" tabs={[{ value: 'now', label: 'At a glance' }, { value: 'month', label: 'Your month' }, { value: 'year', label: 'Your year' }] as { value: Part; label: string }[]} value={part} onChange={setPart} />
+      <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}><TabChips name="stats" tabs={[{ value: 'now', label: 'At a glance' }, { value: 'month', label: 'Your month' }, { value: 'year', label: 'Your year' }] as { value: Part; label: string }[]} value={part} onChange={setPart} /></div>
     }>
       <div ref={setColumn} className="max-w-[calc(62ch+2.5rem)] px-5 pb-20">
         {/* Each page of Stats drawn whole once its parts are read, never a part popping in after the rest. */}
