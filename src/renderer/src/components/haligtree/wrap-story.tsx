@@ -1266,6 +1266,16 @@ export function WrapOffer(): React.JSX.Element | null {
       </div>
     </MemoryPostcard>
   )
+  // While it shows, notices make room for it: their lane ends left of the card (ui.tsx Toaster reads --wrap-offer-room),
+  // so a reminder never lies under or beside it at the same height.
+  const shows = !!(offer && due && place)
+  const room = shows && place ? Math.round(place.right + 288 + 12) : 0
+  useEffect(() => {
+    const root = document.documentElement
+    if (room) root.style.setProperty('--wrap-offer-room', `${room}px`)
+    else root.style.removeProperty('--wrap-offer-room')
+    return () => void root.style.removeProperty('--wrap-offer-room')
+  }, [room])
   return (
     // Over notices (z-60), so none lies on its buttons; it steps away while a menu or dialog is open (blocked).
     <div data-wrap-offer-corner className="pointer-events-none fixed z-[61] w-72 max-w-[calc(100vw-2rem)]" style={{ right: place?.right ?? EDGE, bottom: place?.bottom ?? EDGE }}>
