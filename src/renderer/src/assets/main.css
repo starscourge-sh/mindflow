@@ -4449,7 +4449,7 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
 .wrap-card [data-wrap-mark] { display: none; }
 [data-picture-shell] .wrap-card [data-wrap-mark] { display: flex; }
 @media (min-width: 640px) and (min-height: 560px) {
-  .wrap-card { width: min(960px, 86vw); height: min(620px, 84vh); border-radius: 6px; }
+  .wrap-card { width: min(960px, 86vw); height: min(620px, 84vh); border-radius: 14px; }
 }
 
 /* Where two notes were made one (extensions/joined-from.ts): a hairline either side of its words, in the quiet ink at

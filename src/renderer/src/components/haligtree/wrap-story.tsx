@@ -14,9 +14,8 @@ import { taskName } from '@/lib/tasks'
 import { Button } from '@/components/ui/button'
 import { X } from '@/components/ui/icons'
 import markLeaves from '@/assets/mark-gold-leaves.png'
-import { Postmark } from './memory-postcard'
 import { usePicturesFrom } from './recap-view'
-import { Arrive, DropCap, Drawing, Gull, Hand, InkStamp, Ornament, Roll, WrapPace, type DrawingKind } from './wrap-art'
+import { Arrive, DateStamp, DropCap, Drawing, Gull, Hand, Ornament, Roll, WrapPace, type DrawingKind } from './wrap-art'
 import { WrapMusic } from './wrap-music'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { Tip, refuse, sayNow, toast } from './ui'
@@ -289,15 +288,18 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
     // Once a line is on the page it stays: a voiced one that comes later never swaps under the reader.
     else if (!leftIntro.current) setLead((was) => was ?? voiced ?? epigraph?.says ?? null)
   }, [at, voiced, epigraph])
-  const [byKey, setByKey] = useState(false)
-  const [dir, setDir] = useState(1)
+  // A key turns the page as ‹ › do, animated; one pressed while a turn is still under way ends that turn at once (the
+  // page leaving goes in the same frame) and starts the next, so a key is never kept waiting.
+  const [turn, setTurn] = useState({ dir: 1, quick: false })
+  const turnedAt = useRef(0)
   const last = kinds.length - 1
-  const go = (to: number, key = false): void => {
+  const go = (to: number): void => {
     const next = Math.max(0, Math.min(last, to))
     if (next === at) return
     chime(next === last ? 'wrapped' : 'page')
-    setByKey(key)
-    setDir(next > at ? 1 : -1)
+    const now = performance.now()
+    setTurn({ dir: next > at ? 1 : -1, quick: now - turnedAt.current < 380 })
+    turnedAt.current = now
     setAt(next)
   }
   useEffect(() => {
@@ -305,10 +307,10 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if ((event.key === 'Enter' || event.key === ' ') && (event.target as HTMLElement | null)?.closest?.('button')) return
       if (event.key === 'Escape') onClose()
-      else if (['ArrowRight', ' ', 'Enter', 'l', 'j', 'PageDown'].includes(event.key)) go(at + 1, true)
-      else if (['ArrowLeft', 'h', 'k', 'PageUp'].includes(event.key)) go(at - 1, true)
-      else if (event.key === 'Home') go(0, true)
-      else if (event.key === 'End') go(last, true)
+      else if (['ArrowRight', ' ', 'Enter', 'l', 'j', 'PageDown'].includes(event.key)) go(at + 1)
+      else if (['ArrowLeft', 'h', 'k', 'PageUp'].includes(event.key)) go(at - 1)
+      else if (event.key === 'Home') go(0)
+      else if (event.key === 'End') go(last)
       else return
       event.preventDefault()
       event.stopPropagation()
@@ -324,7 +326,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
   const keep = async (save: boolean): Promise<void> => {
     if (!card.current || !facts || keeping) return
     setKeeping(true)
-    const png = await pictureOfElement(card.current, '[data-wrap-chrome], [data-wrap-foot]').catch(() => null)
+    const png = await pictureOfElement(card.current, '[data-wrap-controls]').catch(() => null)
     setKeeping(false)
     if (!png) return refuse('Could not make the picture', 'error')
     const name = `${titleOf(facts)}, ${LABEL[kind].toLowerCase()}.png`
@@ -340,8 +342,8 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
   const downOnDim = useRef(false)
   const settings = useLive(haligtree.settings, null as Settings | null)
   const grain = settings?.frameGrain !== false
-  // A page that has just come into view sets its pieces down one at a time; turned to by a key, it is simply there.
-  const play = !byKey && !still()
+  // A page that has just come into view sets its pieces down one at a time; with Reduce motion it is simply there.
+  const play = !still()
   const button = 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25'
   const keepButton = 'h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-opacity hover:opacity-80 active:scale-[0.97] disabled:cursor-default disabled:opacity-50'
   return (
@@ -355,24 +357,25 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
         initial={still() ? false : { opacity: 1, scale: 0.94, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
         transition={{ type: 'spring', stiffness: 260, damping: 28 }}
         className="wrap-card @container relative flex cursor-default flex-col overflow-hidden"
-        style={{ background: ink.desk, color: ink.ink, boxShadow: STAGE.shadow, perspective: '1400px', fontFamily: TYPE.serif, ...vars(ink), ...(grain ? {} : { '--wp-grain': 'none' }) } as CSSProperties}>
+        style={{ background: ink.tray, color: ink.ink, boxShadow: STAGE.shadow, perspective: '1400px', fontFamily: TYPE.serif, ...vars(ink), ...(grain ? {} : { '--wp-grain': 'none' }) } as CSSProperties}>
         {/* A click on the page does nothing: its drawings take their own clicks. Pages turn by ‹ › and the arrow keys. */}
-        <div className="relative z-[2] min-h-0 flex-1">
+        {/* One card: the page on top, its own rounded foot over the tray under it (as Dia's ask bar sits on its tray). */}
+        <div data-wrap-page-area className={`relative z-[2] min-h-0 flex-1 overflow-hidden ${facts?.thin ? '' : 'rounded-b-[12px]'}`} style={{ background: ink.page, boxShadow: facts?.thin ? undefined : `0 1px 0 color-mix(in srgb, ${ink.ink} 10%, transparent), 0 6px 14px -8px rgb(0 0 0 / 0.28)` }}>
           {/* The next page comes up from under this one, the last pushes past: never a sideways slideshow. */}
-          {/* Turned by a key or with Reduce motion: the new page simply replaces the old, in the same frame. */}
+          {/* With Reduce motion: the new page simply replaces the old, in the same frame. */}
           {facts && kind && !play && (
-            <div key={`at${at}`} className="absolute inset-0" style={{ background: ink.desk }}>
+            <div key={`at${at}`} className="absolute inset-0" style={{ background: ink.page }}>
               <PageOf kind={kind} f={facts} play={false} lead={lead} bookName={shelf?.name ?? APP_NAME} />
             </div>
           )}
           <WrapPace.Provider value={0.3}>
-          {play && <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+          {play && <AnimatePresence mode="popLayout" initial={false} custom={turn}>
             {facts && kind && (
-              <motion.div key={at} className="absolute inset-0 origin-center" style={{ transformStyle: 'preserve-3d', background: ink.desk }}
-                initial={byKey || still() ? false : { x: dir > 0 ? '9%' : '-9%', boxShadow: '-24px 0 32px -26px rgb(0 0 0 / 0.55)' }}
+              <motion.div key={at} data-wrap-turning className="absolute inset-0 origin-center" style={{ transformStyle: 'preserve-3d', background: ink.page }}
+                initial={{ x: turn.dir > 0 ? '9%' : '-9%', boxShadow: '-24px 0 32px -26px rgb(0 0 0 / 0.55)' }}
                 animate={{ x: '0%', boxShadow: '0 0 0 0 rgb(0 0 0 / 0)', transition: { type: 'spring', stiffness: 460, damping: 42, mass: 0.9 } }}
-                custom={dir}
-                variants={{ gone: (to: number) => ({ x: to > 0 ? '-3%' : '3%', opacity: 0, transition: { duration: byKey ? 0 : 0.2, ease: EASE } }) }}
+                custom={turn}
+                variants={{ gone: (to: { dir: number; quick: boolean }) => ({ x: to.dir > 0 ? '-3%' : '3%', opacity: 0, transition: { duration: to.quick ? 0 : 0.2, ease: EASE } }) }}
                 exit="gone">
                 <PageOf kind={kind} f={facts} play={play} lead={lead} bookName={shelf?.name ?? APP_NAME} />
               </motion.div>
@@ -381,25 +384,27 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
           </WrapPace.Provider>
         </div>
         {facts && !facts.thin && (
-          <div data-wrap-foot className="absolute inset-x-0 bottom-0 z-20 flex h-14 items-center gap-2 px-[5%] pb-1" style={{ color: ink.ink }}>
+          <div data-wrap-foot className="relative z-[1] flex h-14 shrink-0 items-center px-[3.5%]" style={{ color: ink.ink }}>
+            <div data-wrap-controls className="flex min-w-0 flex-1 items-center gap-2">
             <span data-wrap-brand={hint ? undefined : ''} data-wrap-close-hint={hint ? '' : undefined} className={`mr-2 whitespace-nowrap ${hint ? 'text-[12.5px] font-medium' : 'text-[11px] font-semibold tracking-[0.12em] uppercase'}`} style={{ color: hint ? ink.ink : ink.quiet, fontFamily: TYPE.label }}>{hint ? 'Esc or click outside to close' : APP_NAME}</span>
-            <Tip label="Back ←"><button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[18px]`}>‹</button></Tip>
+            <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[18px]`}>‹</button>
             <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="min-w-[3.6em] text-center text-[13px] tabular-nums" style={{ color: ink.quiet }}>{num(at + 1)} / {num(kinds.length)}</span>
-            <Tip label="Next →"><button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[18px]`}>›</button></Tip>
+            <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[18px]`}>›</button>
             <Thread at={at} of={kinds.length} play={play} ink={ink.ink} />
             <WrapMusic page={kind} at={at} of={kinds.length} />
             <span data-wrap-keep className="flex shrink-0 gap-2">
               <button type="button" data-wrap-copy disabled={keeping} onClick={() => void keep(false)} className={keepButton} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ink.ink} 30%, transparent)` }}>Copy as picture</button>
               <button type="button" data-wrap-save disabled={keeping} onClick={() => void keep(true)} className={keepButton} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ink.ink} 30%, transparent)` }}>Save as picture…</button>
             </span>
+            </div>
+            {/* Drawn only into a picture of the page (main.css shows it under [data-picture-shell]), where the controls are
+                left out: the tray then carries the mark in its corner, so a page pasted anywhere says where it came from. */}
+            <div data-wrap-mark aria-hidden className="ml-auto items-center gap-[7px]" style={{ color: ink.quiet }}>
+              <img src={markLeaves} alt="" className="size-[15px] opacity-90" />
+              <span className="text-[10.5px] font-semibold tracking-[0.2em] uppercase" style={{ fontFamily: TYPE.label }}>{APP_NAME}</span>
+            </div>
           </div>
         )}
-        {/* Drawn only into a picture of the page (main.css shows it under [data-picture-shell]): the mark in the foot's
-            corner, so a page pasted anywhere says where it came from. */}
-        <div data-wrap-mark aria-hidden className="absolute right-[5%] bottom-0 z-20 h-14 items-center gap-[7px]" style={{ color: ink.quiet }}>
-          <img src={markLeaves} alt="" className="size-[15px] opacity-90" />
-          <span className="text-[10.5px] font-semibold tracking-[0.2em] uppercase" style={{ fontFamily: TYPE.label }}>{APP_NAME}</span>
-        </div>
       </motion.div>
     </motion.div>
   )
@@ -409,7 +414,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
 const CLOSE_HINT = 'haligtree:wrap-close-hint'
 
 /** The page's inks as CSS names, so the drawn pieces (wrap-art.tsx) take the page's own. */
-const vars = (ink: PageInk): CSSProperties => ({ '--wp-page': ink.page, '--wp-print': ink.print, '--wp-ink': ink.ink, '--wp-quiet': ink.quiet, '--wp-rule': ink.rule, '--wp-red': ink.red, '--wp-blend': ink.blend, '--wp-grain': ink.grain, '--wp-grain-blend': ink.grainBlend, '--wp-grain-opacity': ink.grainOpacity } as CSSProperties)
+const vars = (ink: PageInk): CSSProperties => ({ '--wp-page': ink.page, '--wp-ink': ink.ink, '--wp-quiet': ink.quiet, '--wp-rule': ink.rule, '--wp-red': ink.red, '--wp-blend': ink.blend, '--wp-grain': ink.grain, '--wp-grain-blend': ink.grainBlend, '--wp-grain-opacity': ink.grainOpacity } as CSSProperties)
 
 /** "Your November, wrapped", "Your 2026, wrapped", "Your week, wrapped". */
 const titleOf = (f: Facts): string => (f.period === 'week' ? 'Your week, wrapped' : `Your ${f.name}, wrapped`)
@@ -501,12 +506,10 @@ function Said({ who, from, className = '' }: { who: string | null; from: string 
 type SheetProps = {
   head: string; date: string; tab: string; play: boolean
   a: ReactNode; b?: ReactNode; drawing?: ReactNode; ratio?: string
-  /** The page's one key figure, inked in a ring with what it counts under it. */
-  stamp?: { n: number; says: string }
   /** Squared paper or dotted. */
   grid?: 'quad' | 'dot'
 }
-function Sheet({ head, date, tab, play, a, b, drawing, ratio = '1.05fr 1fr', stamp, grid = 'dot' }: SheetProps): React.JSX.Element {
+function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'dot' }: SheetProps): React.JSX.Element {
   const field = grid === 'quad'
     ? { backgroundImage: 'linear-gradient(color-mix(in srgb, var(--wp-ink) 8%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--wp-ink) 8%, transparent) 1px, transparent 1px)', backgroundSize: '16px 16px' }
     : { backgroundImage: 'radial-gradient(circle, color-mix(in srgb, var(--wp-ink) 16%, transparent) 0.85px, transparent 1px)', backgroundSize: '13px 13px' }
@@ -514,11 +517,8 @@ function Sheet({ head, date, tab, play, a, b, drawing, ratio = '1.05fr 1fr', sta
   const ruled = 'linear-gradient(90deg, black 0, black 9.5%, rgb(0 0 0 / 0.38) 14%, rgb(0 0 0 / 0.38) 100%)'
   return (
     <div data-wrap-sheet className="absolute inset-0 overflow-hidden">
-      <div aria-hidden data-wrap-paper-grain className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'var(--wp-grain-opacity)' as unknown as number }} />
-      {/* The notebook page laid on the card: its own paper, squared or dotted, a red margin rule, the lamp across it. */}
-      {/* Set in a print's border, as the welcome's postcard is: a pale frame round the page, its two soft shadows under. */}
-      <div data-wrap-paper className="absolute inset-x-[4.5%] top-[clamp(20px,4.2%,34px)] bottom-14 overflow-hidden rounded-[10px] border-[6px] bg-clip-padding text-[clamp(12px,1.55cqi,16.5px)]"
-        style={{ background: 'var(--wp-page)', borderColor: 'var(--wp-print)', boxShadow: '0 2px 3px rgb(0 0 0 / 0.14), 0 22px 44px -16px rgb(0 0 0 / 0.42)' }}>
+      {/* The notebook page is the card itself, edge to edge: its own paper, squared or dotted, a red margin rule, the lamp across it. */}
+      <div data-wrap-paper className="absolute inset-0 overflow-hidden text-[clamp(12px,1.55cqi,16.5px)]" style={{ background: 'var(--wp-page)' }}>
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ ...field, backgroundPosition: '10px 8px', opacity: 0.8, maskImage: ruled }} />
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'calc(var(--wp-grain-opacity) * 0.6)' as unknown as number }} />
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 55% at 22% 12%, rgb(255 248 230 / 0.14), transparent 62%), radial-gradient(ellipse 90% 70% at 50% 115%, rgb(60 40 20 / 0.10), transparent 60%)' }} />
@@ -528,19 +528,15 @@ function Sheet({ head, date, tab, play, a, b, drawing, ratio = '1.05fr 1fr', sta
         <div data-wrap-stage className="absolute top-[5.5%] right-[4%] bottom-[5%] left-[13%] flex flex-col">
           <div className="mb-[1.1em] flex items-start justify-between gap-4">
             <Label className="pt-[0.3em]">{head}</Label>
-            {/* The page's figure inked in its ring, and the postcard's postmark franked with the day. */}
-            <div className="flex shrink-0 items-start gap-[0.8em]">
-              {stamp && <InkStamp n={stamp.n} says={stamp.says} color="var(--wp-red)" play={play} />}
-              <span aria-hidden data-wrap-date={date} className="block" style={{ color: 'var(--wp-red)' }}><Postmark at={date} className="!text-current block h-[2.8em] w-[7.35em] opacity-90" /></span>
-            </div>
+            <DateStamp label={dayjs(date).format('MMM D').toUpperCase()} color="var(--wp-red)" className="shrink-0" />
           </div>
-          <div className={`grid min-h-0 flex-1 gap-[2.2em] @2xl:grid-cols-[var(--wrap-cols)] ${stamp ? '-mt-[3.4em]' : '-mt-[1.6em]'}`} style={{ '--wrap-cols': ratio } as CSSProperties}>
+          <div className="-mt-[1em] grid min-h-0 flex-1 gap-[2.2em] @2xl:grid-cols-[var(--wrap-cols)]" style={{ '--wrap-cols': ratio } as CSSProperties}>
             <div className="flex min-h-0 min-w-0 flex-col">
               {a}
               {drawing && b && <div className="mt-auto hidden pt-[1em] @2xl:block">{drawing}</div>}
             </div>
             {/* With nothing for the second column, the page's drawing has it, larger, so no half of the page stands empty. */}
-            {b ? <div className={`flex min-h-0 min-w-0 flex-col ${stamp ? 'pt-[3.4em]' : 'pt-[1.6em]'}`}>{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&>[data-wrap-drawing]]:!w-[62%]">{drawing}</div>}
+            {b ? <div className="flex min-h-0 min-w-0 flex-col pt-[1em]">{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&>[data-wrap-drawing]]:!w-[62%]">{drawing}</div>}
           </div>
         </div>
       </div>
@@ -650,7 +646,6 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       const more = fitted(rest, 240, 2)
       return sheet({
         grid: 'quad',
-        stamp: { n: b.quotes, says: b.quotes === 1 ? 'line kept' : 'lines kept' },
         a: <>
           <Heading title="Lines you will want again" play={play} wash={WASH.indigo} />
           <Arrive play={play} at={0.9} rise={0} className="text-pretty" style={{ ...ROLE.body, lineHeight: 1.55, color: 'var(--wp-quiet)' }}>
@@ -710,7 +705,6 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       const { total, finished, left } = f.reads
       return sheet({
         grid: 'quad',
-        ...(b.sources.length ? { stamp: { n: b.sources.length, says: b.sources.length === 1 ? 'work read' : 'works read' } } : {}),
         a: <>
           <Heading lead title="Where your lines came from" note={b.sources.length ? 'Each work you kept lines from, and how many.' : undefined} play={play} wash={WASH.madder} />
           {b.sources.length > 0 && <ol data-wrap-sources className="m-0 list-none p-0 text-[1em] leading-[1.4]">
@@ -742,7 +736,6 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       return sheet({
         ratio: '0.8fr 1.2fr',
         grid: 'quad',
-        stamp: { n: b.themes.length, says: 'themes' },
         a: <Heading lead title="What you kept coming back to" note="An index of your tags, and how many notes and gems carried each." play={play} wash={WASH.sap} />,
         drawing: ink('sprig', WASH.sap, play, 'w-[60%]', 0.8),
         b: <ul data-wrap-index className="m-0 my-auto list-none columns-2 gap-x-[1.8em] p-0 text-[1em] leading-[1.75]">
@@ -772,7 +765,6 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       return sheet({
         ratio: '0.75fr 1.25fr',
         grid: 'quad',
-        stamp: { n, says: n === 1 ? 'picture' : 'pictures' },
         a: <Heading title="What you saw" note={`${n === 1 ? 'A picture' : `${num(n)} of the pictures`} you kept ${spanWord(f)}: photos and paintings, never a screenshot.`} play={play} wash={WASH.rose} />,
         b: <div data-wrap-prints className={`my-auto grid gap-[1em] ${n > 1 ? 'grid-cols-2' : ''}`}>
           {f.pictures.map((one, i) => (
@@ -786,7 +778,6 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
     case 'journal': {
       const j = b.journal
       return sheet({
-        stamp: { n: j.days, says: j.days === 1 ? 'day written' : 'days written' },
         a: <>
           <Heading title="The journal, first line to last" play={play} wash={WASH.ochre} />
           <Arrive play={play} at={0.9} rise={0} className="text-pretty" style={{ ...ROLE.body, lineHeight: 1.55, color: 'var(--wp-quiet)' }}>

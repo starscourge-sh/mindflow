@@ -1,7 +1,7 @@
 // Wrapped, a power user's journey on keys, then the pages under the worst a span can hold. Three parts (each one queue turn):
-//   QA_PART=keys (the default): ⌘K "Your year, wrapped" opens the year on its title page; ← there does nothing; → steps
-//     every page, each one there at once (keys never animate: the page it left is gone in the same frame) and the
-//     counter saying where you are; End to the figures, Home back to the title; Esc closes. Then the month, light and
+//   QA_PART=keys (the default): ⌘K "Your year, wrapped" opens the year on its title page; ← there does nothing; → turns
+//     the page as ‹ › do, animated (the new page slides in over the one leaving), the counter moving at once; → pressed
+//     fast through every page never waits and never stacks more than the two pages of one turn; End to the figures, Home back to the title; Esc closes. Then the month, light and
 //     dark, at 1440, 900 and the smallest window (560): every page with words; at 1440 and 900 none past the page or
 //     under the counter and picture buttons at its foot; every number said with what it
 //     counts (a figure alone on its line is a fail). Then with Reduce motion on: › turns the page with nothing played.
@@ -92,7 +92,16 @@ try {
     check('⌘K "Your year, wrapped" opens the year on its title page', (await h.locator('[data-wrap-story]').getAttribute('data-wrap-story')) === ids.year)
     await h.keyboard.press('ArrowLeft')
     check('← on the title page does nothing', (await state())?.at === 0)
-    // Each → is there at once: the page it left is gone in the same frame, and the counter has moved.
+    // One → at rest: the turn plays (the new page moving in, the old still leaving a moment after), the counter at once.
+    await wait(800)
+    await h.keyboard.press('ArrowRight')
+    const turning = await h.evaluate(() => { const one = document.querySelector('[data-wrap-turning]'); return { sheets: document.querySelectorAll('[data-wrap-sheet]').length, moving: one ? getComputedStyle(one).transform !== 'none' : false } })
+    const moved = await state()
+    check('→ turns the page as › does, animated, the counter moving at once', moved.at === 1 && moved.count.startsWith('2 /') && (turning.sheets === 2 || turning.moving), JSON.stringify(turning))
+    await wait(800)
+    await h.keyboard.press('ArrowLeft')
+    await wait(800)
+    // Pressed fast: never kept waiting, never more than the two pages of one turn on screen.
     const slow = []
     let total = 0
     for (let i = 0; i < 16; i++) {
@@ -101,9 +110,10 @@ try {
       const now = await state()
       if (now.at === was.at) break
       total = Number(now.count.split('/')[1])
-      if (now.sheets !== 1 || !now.count.startsWith(`${now.at + 1} /`)) slow.push(`${now.kind}: ${now.sheets} pages drawn, counter ${now.count}`)
+      if (now.sheets > 2 || !now.count.startsWith(`${now.at + 1} /`)) slow.push(`${now.kind}: ${now.sheets} pages drawn, counter ${now.count}`)
     }
-    check('every → shows the next page at once, alone, the counter saying where you are', !slow.length, slow.join('; '))
+    await wait(800)
+    check('→ pressed fast moves at once every time, never more than one turn on screen', !slow.length && (await state()).sheets === 1, slow.join('; '))
     const end = await state()
     check('→ reaches the figures, last', end?.kind === 'figures' && end.count === `${total} / ${total}`, JSON.stringify(end))
     await h.keyboard.press('Home')
