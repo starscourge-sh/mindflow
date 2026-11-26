@@ -358,7 +358,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
             <Fragment key={day}>
             {monday && <WeekNo week={fact.week} />}
             <DayMarkMenu day={day} all={all} onOpenDay={onOpenDay}>
-              <button type="button" data-grid-day={day} data-page={page || undefined} data-reviews={reviews || undefined} data-due={due || undefined} aria-current={now ? 'date' : undefined}
+              <button type="button" data-grid-day={day} data-day-in={calendar || undefined} data-page={page || undefined} data-reviews={reviews || undefined} data-due={due || undefined} aria-current={now ? 'date' : undefined}
                 aria-label={`${fact.name}${said.length ? `, ${said.join(', ')}` : ''}`}
                 onClick={() => (chime('tap'), onOpenDay ? onOpenDay(day) : void markDay(day, here[0]))}
                 className={calendar
