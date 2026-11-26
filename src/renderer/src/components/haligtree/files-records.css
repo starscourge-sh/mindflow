@@ -1,23 +1,23 @@
-/* A recording as a record in its paper sleeve (files-records.tsx): the sleeve square, cream card with the paper's grain
-   and a hairline edge, one small ink drawing with one wash on it; the record behind it, matte soft black with a paper
-   label, peeking out at its right side. The same paper in a dark room, a little dimmed, as Wrapped's pages are.
-   Transform and opacity alone move. */
+/* A recording as a record in its sleeve (files-records.tsx): the sleeve square, cream card with the paper's grain and
+   a hairline edge, printed with a fine ink whorl grown from its name, its name set small at the top; the record behind
+   it clear vinyl, grey and see-through with fine grooves and a cream label, peeking out at its right side. In a dark
+   room the card stays cream, a little dimmed, as Wrapped's pages are. Transform and opacity alone move. */
 .files-record {
-  --rec-paper: #fbf3e2;
+  --rec-paper: #f3ecdb;
   --rec-ink: #2b2622;
   position: relative;
   display: block;
   aspect-ratio: 1;
 }
 .dark .files-record {
-  filter: brightness(0.9) saturate(0.92);
+  filter: brightness(0.88);
 }
 .files-record-sleeve {
   position: absolute;
   inset: 0;
   z-index: 1;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: 1px;
   background: var(--mf-wrap-fiber) 0 0 / 160px 160px, var(--rec-paper);
   box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.28), 0 1px 2px rgb(40 30 20 / 0.12), 0 6px 14px -8px rgb(40 30 20 / 0.35);
 }
@@ -29,42 +29,41 @@
   pointer-events: none;
   background: linear-gradient(to left, rgb(60 45 30 / 0.1), transparent 5%);
 }
-/* The drawing sits in the upper part of the face, with paper round it, as still1's sun over the sea does. */
-.files-record-art {
+/* The whorl: one fine pen line in ink, the same weight at every size, so a row's small sleeve still reads as lines. */
+.files-record-whorl {
   position: absolute;
-  inset: 14% 14% 30%;
-  display: grid;
-  place-items: center;
-}
-.files-record[data-size='small'] .files-record-art {
-  inset: 16%;
-}
-.files-record-drawing {
+  inset: 0;
   width: 100%;
-  max-height: 100%;
+  height: 100%;
 }
-/* The pen at the size it is shown: a fine line, never a hair so thin it vanishes on a row's small sleeve. */
-.files-record-drawing > g:last-of-type path {
+.files-record-whorl path {
+  fill: none;
+  stroke: var(--rec-ink);
+  stroke-width: 0.45px;
+  stroke-linecap: round;
   vector-effect: non-scaling-stroke;
-  stroke-width: 0.9px;
+  opacity: 0.85;
 }
-.files-record[data-size='small'] .files-record-drawing > g:last-of-type path {
-  stroke-width: 0.7px;
+.files-record[data-size='small'] .files-record-whorl path {
+  stroke-width: 0.35px;
 }
-/* Its name set small in the book serif at the face's foot, in ink. */
+/* Its name set small at the top, as a back cover's line of type: lower case, a typewriter's letters, on a strip of the
+   card so the whorl never runs through it. */
 .files-record-title {
   position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: 9%;
+  top: 6%;
+  right: 9%;
+  max-width: 68%;
   overflow: hidden;
+  padding: 1px 0 1px 4px;
+  background: var(--rec-paper);
   color: var(--rec-ink);
-  font-family: 'Fraunces Variable', Georgia, serif;
-  font-size: 11px;
-  font-style: italic;
-  font-weight: 450;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 7.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   line-height: 1.2;
-  text-align: center;
+  text-transform: lowercase;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -92,7 +91,8 @@
 .files-record[data-playing] .files-record-disc {
   transform: translateX(42%);
 }
-/* Matte soft black: grooves only just there, a dull light, no sheen. */
+/* Clear vinyl: grey and see-through, the page showing through it, fine grooves catching the light, a darker band
+   of pressed vinyl round the label and a bright hair at its rim. */
 .files-record-spin {
   position: absolute;
   inset: 0;
@@ -100,10 +100,18 @@
   place-items: center;
   border-radius: 999px;
   background:
-    radial-gradient(circle at 38% 34%, rgb(255 250 240 / 0.06), transparent 60%),
-    repeating-radial-gradient(circle, rgb(255 250 240 / 0.025) 0 1px, transparent 1px 3px),
-    #2a2622;
-  box-shadow: 0 1px 3px rgb(40 30 20 / 0.3);
+    radial-gradient(circle, transparent 0 19%, rgb(60 58 54 / 0.32) 19.5% 30%, transparent 30.5%),
+    repeating-radial-gradient(circle, rgb(255 255 255 / 0.16) 0 0.5px, transparent 0.5px 2px, rgb(40 38 34 / 0.08) 2px 2.5px, transparent 2.5px 3px),
+    radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.22), transparent 55%),
+    rgb(128 126 120 / 0.42);
+  box-shadow: inset 0 0 0 0.5px rgb(40 38 34 / 0.35), inset 0 0 0 1.5px rgb(255 255 255 / 0.18), 0 1px 3px rgb(40 30 20 / 0.18);
+}
+.dark .files-record-spin {
+  background:
+    radial-gradient(circle, transparent 0 19%, rgb(20 19 18 / 0.35) 19.5% 30%, transparent 30.5%),
+    repeating-radial-gradient(circle, rgb(255 255 255 / 0.1) 0 0.5px, transparent 0.5px 2px, rgb(0 0 0 / 0.1) 2px 2.5px, transparent 2.5px 3px),
+    radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.14), transparent 55%),
+    rgb(150 148 142 / 0.3);
 }
 /* Playing, it turns slowly, as a record does. */
 .files-record[data-playing] .files-record-spin {
@@ -118,6 +126,7 @@
   display: flex;
   width: 38%;
   height: 38%;
+  box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.2);
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -125,10 +134,10 @@
   overflow: hidden;
   padding: 0 6%;
   border-radius: 999px;
-  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, #ece2cd;
+  background: #efe8d6;
   color: var(--rec-ink);
   text-align: center;
-  font-family: 'Fraunces Variable', Georgia, serif;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 .files-record-label::after {
   content: '';
@@ -149,8 +158,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 6.5px;
+  font-size: 5.5px;
   line-height: 1.15;
+  text-transform: lowercase;
 }
 .files-record-label-name {
   font-weight: 600;
