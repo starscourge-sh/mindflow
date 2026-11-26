@@ -19,11 +19,18 @@ const shot = async (name) => shots && c.both(`${shots}/${name}`)
 const shown = () => h.evaluate(() => { const one = document.querySelector('[data-folder-front="cover"] .mf-over'); return one ? Number(getComputedStyle(one).opacity) : -1 })
 try {
   // A painting the sandbox already holds, as the folder's cover.
-  await c.go('media')
-  await wait(1200)
-  const src = await h.evaluate(() => [...document.querySelectorAll('img')].map((one) => one.currentSrc || one.src).find((one) => one && !one.startsWith('data:')))
+  let src
+  for (const view of ['files', 'media', 'day', 'feed', 'home']) {
+    await c.go(view)
+    await wait(1500)
+    src = await h.evaluate(() => [...document.querySelectorAll('img')].filter((one) => one.naturalWidth >= 300).map((one) => one.currentSrc || one.src).find((one) => one && !one.startsWith('data:')))
+    if (src) break
+  }
   const space = (await c.v('folders')).find((one) => one.name === 'Space')
-  await c.v('folders:set', space.id, { cover: src })
+  const set = await c.v('folders:set', space.id, { cover: src })
+  check('the folder takes a cover', set === true)
+  await h.reload()
+  await wait(2500)
   await h.locator(`[data-side-folder="${space.id}"]`).click()
   await wait(1500)
   const cover = h.locator('[data-folder-cover]')
@@ -34,6 +41,21 @@ try {
   // 50ms frames of one pop-in.
   const box = await cover.boundingBox()
   const clip = { x: box.x + box.width - 90, y: box.y + box.height - 70, width: 90, height: 70 }
+  await h.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  // What it does as it comes, read in the page itself (a screenshot takes longer than the pop): the shared pop-in, and
+  // its opacity sampled each frame.
+  const pop = await h.evaluate(async () => {
+    const one = document.querySelector('[data-folder-front="cover"] .mf-over')
+    const names = one.getAnimations().map((a) => a.animationName ?? a.transitionProperty)
+    const seen = []
+    const t0 = performance.now()
+    while (performance.now() - t0 < 260) { await new Promise((r) => requestAnimationFrame(r)); seen.push([Math.round(performance.now() - t0), Number(getComputedStyle(one).opacity).toFixed(2), getComputedStyle(one).scale]) }
+    return { names, seen }
+  })
+  console.log('pop', JSON.stringify(pop))
+  check('it comes with the shared pop-in, from nothing to whole', pop.names.includes('mf-pop-in') && Number(pop.seen.at(-1)[1]) === 1, JSON.stringify(pop.names))
+  await h.mouse.move(5, 400)
+  await wait(400)
   await h.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   for (let i = 0; i < 6; i++) { shots && (await h.screenshot({ path: `${shots}/pop-${i * 50}ms.png`, clip })); await wait(50) }
   await wait(300)
