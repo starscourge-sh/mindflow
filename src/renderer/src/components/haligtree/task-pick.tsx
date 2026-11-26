@@ -54,6 +54,13 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
   useEffect(() => {
     if (off) return
     const onKey = (event: KeyboardEvent): void => {
+      // ⇧⌘M with tasks picked: every one picked goes to the project chosen, not only the rows drawn on screen (the page
+      // finder reads drawn rows, and a long list draws few: after ⌘A, ⇧⌘M moved nothing, 25 Nov).
+      if (event.shiftKey && event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyM' && now.current.live.length && here() && !typing() && !event.defaultPrevented) {
+        event.preventDefault()
+        event.stopPropagation()
+        return askProject(now.current.live)
+      }
       if (!here() || typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       // An open menu takes its own Escape: closing it keeps what is picked.
       if (event.key === 'Escape' && now.current.live.length && !menuOpen()) {

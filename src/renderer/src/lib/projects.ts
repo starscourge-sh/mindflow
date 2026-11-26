@@ -16,6 +16,8 @@ export { PROJECT_DEPTH, TOO_DEEP } from '../../../main/project-shapes'
  */
 
 type Removed = { row: Record<string, string | number | null>; was: Was[]; subs: string[] }
+/** What a merge gives back for its Undo: the project as it was, its tasks and what it held. */
+type Merged = { row: Record<string, string | number | null>; tasks: string[]; kept: string[] }
 type NoteWas = { type: string; section: string | null; position: number }
 type SectionGone = { row: Record<string, string | null>; order: string[]; tasks: string[] }
 type Ungrouped ={ was: Was[]; gone: Record<string, string | number | null>[] }
@@ -33,6 +35,9 @@ export const projects = {
   arrange: (id: string, was: { ids: string[]; parent: string | null }) => call<boolean>('projects:arrange', id, was),
   remove: (id: string) => call<Removed | null>('projects:remove', id),
   restore: (was: Removed) => call<boolean>('projects:restore', was),
+  /** One project into another, everything it holds with it; null when either is gone. */
+  merge: (id: string, into: string) => call<Merged | null>('projects:merge', id, into),
+  unmerge: (back: Merged) => call<boolean>('projects:unmerge', back),
   groups: () => call<TaskGroup[]>('projects:groups'),
   group: (ids: string[], name: string) => call<{ id: string; was: Was[] }>('projects:group', ids, name),
   join: (ids: string[], group: string) => call<Was[]>('projects:join', ids, group),
@@ -102,6 +107,8 @@ export async function moveToNewProject(ids: string[], name: string, parent: stri
 /** Asks the one picker (folder-picker.tsx) to open for these tasks: "Move to project…". */
 export const askProject = (ids: string[], at?: Element | null): void => void window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things: ids.map((id) => ({ type: 'task', id })), at } }))
 /** The picker asked to move a project into another (its "Move to…"). */
+/** "Merge into…": the one picker, its projects the places this one can be merged into. */
+export const askMergeFor = (project: Project, at?: Element | null): void => void window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things: [], merging: project, at } }))
 export const askProjectFor = (project: Project, at?: Element | null): void => void window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things: [], movingProject: project, at } }))
 
 /** A new project (in `parent`, opened to show it), named in place where it appears, as Finder names a new folder; ⌘Z takes it back. */

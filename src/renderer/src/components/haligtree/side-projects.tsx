@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn'
 import { chime } from '@/lib/sound'
 import { openItems } from '@/lib/split'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
-import { PROJECT_DEPTH, TOO_DEEP, asFolders, askProjectFor, newProjectHere, openIn, projectPath, projects, useProjects, type Project } from '@/lib/projects'
+import { PROJECT_DEPTH, TOO_DEEP, asFolders, askMergeFor, askProjectFor, newProjectHere, openIn, projectPath, projects, useProjects, type Project } from '@/lib/projects'
 
 /**
  * Projects, where tasks live, as a tree: under Tasks in the sidebar (the starred ones, and the way down to the one you
@@ -238,6 +238,8 @@ export function projectMenu(project: Project, all: Project[], { onOpen, onRename
     'separator',
     level < PROJECT_DEPTH && { label: 'New sub-project', run: () => void newProjectHere(project.id) },
     { label: 'Move to…', run: () => askProjectFor(project) },
+    // Two projects that are one: its tasks, groups, sections and sub-projects into the one picked, with Undo.
+    all.some((one) => one.id !== project.id && !one.archived) && { label: 'Merge into…', hint: 'Its tasks go with it', run: () => askMergeFor(project) },
     !!parent && { label: `Move out of ${parent.name}`, run: () => void projects.nest(project.id, parent.parent).then((done) => done === true && (chime('gather'), toast(`Moved ${project.name} out of ${parent.name}`, () => void projects.nest(project.id, parent.id)))) },
     { label: project.archived ? 'Bring back from the archive' : 'Archive project', hint: project.archived ? undefined : 'Kept with its tasks, out of sight',
       run: () => set({ archived: !project.archived }, { archived: !!project.archived }, project.archived ? `Brought back ${project.name}` : `Archived ${project.name}: kept, out of sight`, 'tuck') },

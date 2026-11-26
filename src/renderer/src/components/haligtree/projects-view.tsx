@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronRight, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, MoreHorizontal, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { EASING } from '@/lib/motion'
@@ -34,9 +34,20 @@ export function ProjectsView({ onOpen }: { onOpen: (type: string, id: string) =>
   const live = all.filter((one) => !one.archived)
   const archived = all.length - live.length
   const open = (id: string): void => onOpen('project', id)
+  // Every project that holds others folds or opens in one press, as ⌥ on one fold does (side-projects.tsx `foldAll`).
+  const holders = live.filter((one) => live.some((kid) => kid.parent === one.id))
+  const anyOpen = holders.some((one) => !one.folded)
+  const foldAll = (): void => (chime(anyOpen ? 'fold' : 'slide'), void Promise.all(holders.filter((one) => !one.folded === anyOpen).map((one) => projects.set(one.id, { folded: anyOpen }))))
   return (
     <Page title="projects" lead={<TasksTabs mode="projects" onOpen={onOpen} />} count={live.length} unit={['project', 'projects']}
-      actions={live.length > 0 && <Button variant="ghost" size="sm" data-projects-new="" onClick={() => void newProjectHere(null)}><Plus className="size-3.5" />New project</Button>}>
+      actions={live.length > 0 && <>
+        {holders.length > 0 && (
+          <Tip label={anyOpen ? 'Fold every project that holds others' : 'Open every project that holds others'}>
+            <Button variant="ghost" size="sm" data-projects-fold-all={anyOpen ? 'fold' : 'open'} onClick={foldAll}>{anyOpen ? <ChevronsDownUp className="size-3.5" /> : <ChevronsUpDown className="size-3.5" />}{anyOpen ? 'Fold all' : 'Open all'}</Button>
+          </Tip>
+        )}
+        <Button variant="ghost" size="sm" data-projects-new="" onClick={() => void newProjectHere(null)}><Plus className="size-3.5" />New project</Button>
+      </>}>
       <div data-projects-page="" className="list-edge mt-4 mb-6 flex flex-col">
         {/* Nothing yet: the app's own empty page and the one thing to do. */}
         {!live.length && (

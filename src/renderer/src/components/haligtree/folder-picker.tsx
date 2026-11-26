@@ -24,7 +24,7 @@ const ROW = '1.875rem'
 
 export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the move's notice: the Folders page. */ onFolders: () => void; /** "Show me" on the tasks' move into projects: Tasks. */ onProjects: () => void }): React.JSX.Element | null {
   // `moving`: a folder's own "Move to…": the same picker, each row a folder it may go into.
-  const [asked, setAsked] = useState<{ things: Thing[]; at: DOMRect; moving?: Folder; movingProject?: Project } | null>(null)
+  const [asked, setAsked] = useState<{ things: Thing[]; at: DOMRect; moving?: Folder; movingProject?: Project; merging?: Project } | null>(null)
   const things = asked?.things ?? null
   const [typed, setTyped] = useState('')
   const before = useRef<HTMLElement | null>(null)
@@ -32,18 +32,19 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
   const allProjects = useProjects()
   useEffect(() => {
     const ask = (event: Event): void => {
-      const { things: these, at, moving, movingProject } = (event as CustomEvent<{ things: Thing[]; at?: Element | null; moving?: Folder; movingProject?: Project }>).detail
-      if (!these.length && !moving && !movingProject) return
+      const { things: these, at, moving, movingProject, merging } = (event as CustomEvent<{ things: Thing[]; at?: Element | null; moving?: Folder; movingProject?: Project; merging?: Project }>).detail
+      if (!these.length && !moving && !movingProject && !merging) return
       chime('open')
       setTyped('')
       // Given back on closing, so the list (and ⌘Z for the move) has the keys again, as before it opened.
       before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      setAsked({ things: these, at: placeFor(at), moving, movingProject })
+      setAsked({ things: these, at: placeFor(at), moving, movingProject, merging })
     }
     // ⇧⌘M in any list the lists of Writing and Gems have not taken (items-view.tsx): the Inbox's, Tasks', a folder's.
     // The rows picked, or the one the cursor is on, each by what its row says it is.
     const key = (event: KeyboardEvent): void => {
-      if (!(event.shiftKey && event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyM') || typing()) return
+      // Taken already by a list that knows its picked rows whole (Tasks, task-pick.tsx): nothing more here.
+      if (!(event.shiftKey && event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyM') || typing() || event.defaultPrevented) return
       const picked = [...document.querySelectorAll<HTMLElement>('[data-row][data-picked]')]
       const rows = picked.length ? picked : [...document.querySelectorAll<HTMLElement>('[data-cursor]')].slice(0, 1)
       const kinds = ['article', 'nugget', 'question', 'capture', 'task']
@@ -96,14 +97,14 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
   if (!asked || !things) return null
   const close = (): void => (setAsked(null), before.current?.isConnected ? before.current.focus({ preventScroll: true }) : (document.activeElement as HTMLElement | null)?.blur())
   // Tasks alone, or a project moved: projects, never folders. Each project read as a folder is (name, icon, path).
-  const forProjects = !!asked.movingProject || (!asked.moving && things.length > 0 && things.every((one) => one.type === 'task'))
+  const forProjects = !!asked.movingProject || !!asked.merging || (!asked.moving && things.length > 0 && things.every((one) => one.type === 'task'))
   const all = forProjects ? asFolders(allProjects) : allFolders
   const moving = (asked.moving ?? asked.movingProject) as Folder | undefined
   const word = forProjects ? 'project' : 'folder'
   // Moving a folder: never into itself or a folder inside it, nor where it already is.
   const inside = (id: string | null): boolean => { for (let at = id; at; at = all.find((one) => one.id === at)?.parent ?? null) if (at === moving?.id) return true; return false }
   // A project goes into a top-level project only: projects nest one level (main/project-shapes.ts PROJECT_DEPTH).
-  const shown = all.filter((one) => !one.archived && !(moving && (inside(one.id) || one.id === moving.parent)) && !(asked.movingProject && one.parent))
+  const shown = all.filter((one) => !one.archived && !(moving && (inside(one.id) || one.id === moving.parent)) && !(asked.movingProject && one.parent) && one.id !== asked.merging?.id)
   const name = typed.trim()
   // Into the folder picked, with its notice and Undo; a refusal says why (too deep).
   const moveInto = async (to: Folder): Promise<void> => {
@@ -113,6 +114,15 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
     chime('gather')
     toast(`Moved “${moving.name}” into “${to.name}”`, () => void (forProjects ? projects : folders).nest(moving.id, moving.parent).then(() => chime('undo')))
   }
+  // One project merged into the one picked: its tasks, groups, sections and sub-projects go there, and it goes; Undo brings it back.
+  const mergeInto = async (to: Folder): Promise<void> => {
+    const from = asked.merging
+    if (!from) return
+    const back = await projects.merge(from.id, to.id)
+    if (!back) return refuse(`“${from.name}” could not be merged: it or “${to.name}” is gone`)
+    chime('gather')
+    toast(`Merged “${from.name}” into “${to.name}”`, () => void projects.unmerge(back).then(() => chime('undo')))
+  }
   const exact = shown.some((one) => one.name.toLowerCase() === name.toLowerCase())
   const what = things.length === 1 ? 'it' : `these ${num(things.length)}`
   const ids = things.map((one) => one.id)
@@ -121,7 +131,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
   // Before typing, the folders kept in most and most lately first (frecency); typing, the best match first (lib/folders.ts).
   const found = matchFolders(all, name, shown)
   return (
-    <PickerAt at={asked.at} label={moving ? `Move ${word}` : forProjects ? 'Move to project' : 'Keep in folder'} onClose={close}>
+    <PickerAt at={asked.at} label={asked.merging ? 'Merge into project' : moving ? `Move ${word}` : forProjects ? 'Move to project' : 'Keep in folder'} onClose={close}>
       <div data-folder-picker="" data-project-picker={forProjects ? '' : undefined}>
         <Command loop shouldFilter={false} onKeyDown={(event) => {
           event.stopPropagation()
@@ -134,7 +144,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
             {found.length > 100 && <p className="px-3 py-1.5 text-xs text-muted-foreground">{num(found.length - 100)} more: type more of the name</p>}
             {found.slice(0, 100).map(({ one, path }) => {
               return (
-                <CommandItem key={one.id} data-folder-pick={one.id} value={one.id} keywords={[one.name, path]} onSelect={() => (close(), void (moving ? moveInto(one) : forProjects ? moveToProject(ids, one) : keepIn(things, one)))}>
+                <CommandItem key={one.id} data-folder-pick={one.id} value={one.id} keywords={[one.name, path]} onSelect={() => (close(), void (asked.merging ? mergeInto(one) : moving ? moveInto(one) : forProjects ? moveToProject(ids, one) : keepIn(things, one)))}>
                   {/* A project's own mark and colour, as the sidebar draws it: drawn as a folder, every project in the list looked
                       the same (26 Nov, "project icons"). */}
                   {forProjects ? <ProjectMark project={one} /> : <FolderIcon folder={one} />}
@@ -147,7 +157,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
               )
             })}
             {/* Always last, whatever the filter: the folder made and filled in one step. */}
-            {name && !exact && (
+            {name && !exact && !asked.merging && (
               <CommandItem forceMount data-folder-new-pick="" value="new-folder" keywords={[name]} onSelect={() => (close(), void (moving ? (forProjects ? projects : folders).make(name).then((id) => moveInto({ ...moving, id, name, parent: null })) : forProjects ? moveToNewProject(ids, name) : keepInNew(things, name)))}>
                 <FolderPlus className="size-3.5" />
                 <span className="min-w-0 flex-1 truncate">New {word} “{name}”</span>
@@ -157,7 +167,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
         </Command>
         {/* The sidebar card's foot (peek.tsx `PeekCard`): what it is for, its words bold first, and its key. */}
         <div className="flex items-end gap-2 px-1.5 pt-2 pb-1">
-          <p className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground"><strong className="font-semibold text-foreground">{moving ? `Move ${moving.name} into a ${word}.` : forProjects ? `Move ${what} to a project.` : `Keep ${what} in a folder.`}</strong> Type to find one, or a new name to make it.</p>
+          <p className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground"><strong className="font-semibold text-foreground">{asked.merging ? `Merge ${asked.merging.name} into another project.` : moving ? `Move ${moving.name} into a ${word}.` : forProjects ? `Move ${what} to a project.` : `Keep ${what} in a folder.`}</strong> Type to find one, or a new name to make it.</p>
           <span className="flex shrink-0 gap-0.5 pb-px"><Pressed keys="↵" /></span>
         </div>
       </div>

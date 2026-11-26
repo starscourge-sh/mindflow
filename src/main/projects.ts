@@ -308,6 +308,32 @@ export function registerProjects(): void {
     changed()
     return true
   })
+  // One project merged into another: its tasks (done ones too), groups, sections and sub-projects go to `into`, each
+  // keeping its group and section, and it goes. Gives back what Undo needs (`projects:unmerge`).
+  handle('projects:merge', (id: string, into: string) => {
+    if (id === into) return null
+    const row = db.prepare('select id, name, icon, color, parent_id as parent, starred, created_at as made from note_groups where id = ?').get(id) as Record<string, string | number | null> | undefined
+    if (!row || !db.prepare(`select 1 from note_groups where id = ? and list = '${LIST}'`).get(into)) return null
+    const tasks = (db.prepare('select id from tasks where project_id = ?').all(id) as { id: string }[]).map((one) => one.id)
+    const kept = (db.prepare(`select id from note_groups where parent_id = ? and list in ('${LIST}', '${GROUPS}', '${SECTIONS}')`).all(id) as { id: string }[]).map((one) => one.id)
+    atomically(() => {
+      db.prepare('update tasks set project_id = ? where project_id = ?').run(into, id)
+      db.prepare(`update note_groups set parent_id = ? where parent_id = ? and list in ('${LIST}', '${GROUPS}', '${SECTIONS}')`).run(into, id)
+      db.prepare('delete from note_groups where id = ?').run(id)
+    })
+    changed()
+    return { row, tasks, kept }
+  })
+  handle('projects:unmerge', (back: { row: Record<string, string | number | null>; tasks: string[]; kept: string[] }) => {
+    const { id, name, icon, color, parent, starred, made } = back.row
+    atomically(() => {
+      db.prepare(`insert or replace into note_groups (id, list, name, icon, color, parent_id, folder, starred, created_at) values (?, '${LIST}', ?, ?, ?, ?, 1, ?, ?)`).run(id, name, icon, color, parent, starred, made)
+      for (const task of back.tasks) db.prepare('update tasks set project_id = ? where id = ?').run(id, task)
+      for (const one of back.kept) db.prepare('update note_groups set parent_id = ? where id = ?').run(id, one)
+    })
+    changed()
+    return true
+  })
   // Groups inside a project: these tasks gathered under a new one (in the project of the first), named; Undo ungroups.
   handle('projects:groups', () => db.prepare(`select id, name, parent_id as project, folded from note_groups where list = '${GROUPS}' order by created_at`).all())
   handle('projects:group', (ids: string[], name: string) => {

@@ -5,6 +5,8 @@
 // Projects tab. Projects nest one level: the parent page lists its sub-project as a row, "Move to…" never offers a
 // sub-project, and a project holding one, put in another, is refused with the reason. ⌘Z along the way. Frames go to QA_SHOTS.
 //
+// Then a power user with thirty projects: ⌘A ⇧⌘M on a project's page moves all, "Merge into…", "Fold all".
+//
 //   cp -cR <seeded sandbox> <copy>
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/task-projects.mjs
 import { loadavg } from 'os'
@@ -186,6 +188,45 @@ try {
   await wait(250)
   check('a task offers "Move to project…" and not "Keep in folder…"', (await h.getByRole('menuitem', { name: 'Move to project…' }).count()) === 1 && (await h.getByRole('menuitem', { name: 'Keep in folder…' }).count()) === 0)
   await h.keyboard.press('Escape')
+
+  // A power user with thirty projects (25 Nov, "projects at scale"): on a project's page of 30 tasks, ⌘A then ⇧⌘M moves
+  // every one, not only the rows drawn on screen (it moved nothing); the picker finds a project among thirty by typing;
+  // one notice with Undo. Then "Merge into…" from a project's menu, and "Fold all" on the Projects tab.
+  const many = []
+  for (let i = 1; i <= 30; i++) many.push(await c.v('projects:make', `Area ${String(i).padStart(2, '0')}`, null))
+  const errands = await c.v('projects:make', 'Errands', null)
+  const chores = []
+  for (let i = 1; i <= 30; i++) chores.push((await c.v('task:add', `Errand number ${i}`)).id)
+  await c.v('projects:file', chores, errands)
+  await c.send('project', errands); await wait(1500)
+  await h.locator(`[data-task-row][data-id="${chores[0]}"] [data-title]`).first().click(); await wait(400)
+  await h.keyboard.press('Escape'); await wait(200)
+  await h.keyboard.press('Meta+a'); await wait(400)
+  await h.keyboard.press('Shift+Meta+m'); await wait(500)
+  check('⌘A then ⇧⌘M on a project\'s page opens "Move to project"', await h.locator('[data-project-picker]').isVisible())
+  await h.keyboard.type('Area 27', { delay: 20 }); await wait(400)
+  const first = await h.evaluate(() => document.querySelector('[data-project-picker] [data-folder-pick]')?.getAttribute('data-folder-pick'))
+  check('typing finds one project among thirty, first', first === many[26], `first ${first}`)
+  await h.keyboard.press('Enter')
+  const inArea = async () => (await c.v('tasks')).filter((one) => one.projectId === many[26]).length
+  check('all 30 picked tasks move, not only those drawn', await until(async () => (await inArea()) === 30), `${await inArea()} moved`)
+  check('one notice, with Undo', /30/.test(await said()) && (await h.getByRole('button', { name: /^Undo/ }).count()) >= 1, await said())
+  // Merge: "Area 27" into "Area 28" from its menu; its tasks go too; Undo brings it back with them.
+  await c.go('alltasks'); await h.locator('[data-list-tabs]').getByText('Projects', { exact: true }).click(); await wait(900)
+  await menu(h.locator(`[data-projects-page] [data-project-row="${many[26]}"]`).first(), 'Merge into…')
+  check('"Merge into…" opens the picker for projects', await h.locator('[data-project-picker]').isVisible())
+  await h.keyboard.type('Area 28', { delay: 20 }); await wait(400)
+  await h.keyboard.press('Enter')
+  check('merged: its 30 tasks are in the other, and it is gone', await until(async () => (await c.v('tasks')).filter((one) => one.projectId === many[27]).length === 30 && !(await c.v('projects')).some((one) => one.id === many[26])))
+  await h.getByRole('button', { name: /^Undo/ }).first().click()
+  check('Undo brings it back with its tasks', await until(async () => (await inArea()) === 30 && (await c.v('projects')).some((one) => one.id === many[26])))
+  // Fold all: a project holding another folds, and opens again.
+  await c.v('projects:nest', many[1], many[0]); await wait(600)
+  const fold = h.locator('[data-projects-fold-all]')
+  await fold.click(); await wait(500)
+  check('"Fold all" folds every project that holds others', await until(async () => !!(await c.v('projects')).find((one) => one.id === many[0])?.folded))
+  await fold.click(); await wait(500)
+  check('pressed again, it opens them', await until(async () => !(await c.v('projects')).find((one) => one.id === many[0])?.folded))
   const errors = c.errors.filter((one) => !/ERR_FILE_NOT_FOUND|status of 404/.test(one))
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } finally {
