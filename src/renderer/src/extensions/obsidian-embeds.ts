@@ -60,9 +60,22 @@ const plainText = (node: ProseMirrorNode): boolean =>
  * for each embed, or null when it has none. A line that is only a path is
  * one waiting picture.
  */
+/**
+ * The pictures the pasted words themselves name, as Obsidian writes them: `![[name.png]]` as it is, never one written
+ * as words (`!\[\[name.png\]\]`, as a note's own copy writes a name it holds only as words). Both read as the same
+ * words once parsed, so they are told apart here, from what was pasted; null when the paste brought no words to read.
+ * (A note holding "![[Pasted image 20260326224214.png]]" as words, copied whole and pasted back, lost those words: they
+ * were taken for a picture to bring, which was nowhere.)
+ */
+let named: Set<string> | null = null
+const namedIn = (text: string): Set<string> =>
+  new Set([...embedsIn(text), ...text.split("\n").flatMap((line) => onlyEmbeds(line.trim()) ?? [])].map((one) => one.ref))
+const meant = (embed: EmbedAt): boolean => !named || named.has(embed.ref)
+
 function cut(paragraph: ProseMirrorNode, schema: Schema): ProseMirrorNode[] | null {
   const allText = paragraph.childCount > 0 && paragraph.content.content.every(plainText)
-  const whole = allText ? onlyEmbeds(paragraph.textContent) : null
+  const only = allText ? onlyEmbeds(paragraph.textContent) : null
+  const whole = only && only.every(meant) ? only : null
   if (whole) return whole.map((embed) => waiting(schema, embed))
   const blocks: ProseMirrorNode[] = []
   let line: ProseMirrorNode[] = []
@@ -74,7 +87,7 @@ function cut(paragraph: ProseMirrorNode, schema: Schema): ProseMirrorNode[] | nu
     line = []
   }
   paragraph.forEach((child) => {
-    const embeds = plainText(child) ? embedsIn(child.text ?? "") : []
+    const embeds = plainText(child) ? embedsIn(child.text ?? "").filter(meant) : []
     if (!embeds.length) return void line.push(child)
     any = true
     let from = 0
@@ -261,10 +274,12 @@ export const ObsidianEmbeds = Extension.create({
         },
         props: {
           handleDOMEvents: {
-            paste: (view) => {
+            paste: (view, event) => {
               // Shift pastes anything as it is, paths too.
               pasting = !(view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey
-              setTimeout(() => (pasting = false))
+              const words = event.clipboardData?.getData("text/plain") ?? ""
+              named = words ? namedIn(words) : null
+              setTimeout(() => ((pasting = false), (named = null)))
               return false
             },
           },
