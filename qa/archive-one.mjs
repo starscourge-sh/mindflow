@@ -43,7 +43,8 @@ try {
   await check('loose things and decks have their own groups', (await h.locator('[data-archive-group="loose"], [data-archive-group="deck"]').count()) > 0)
   // An everyday user points at the heading and presses its “Bring back”.
   await heading.hover(); await wait(300)
-  await heading.locator('[data-archive-back]').click(); await wait(900)
+  // The heading's own "Bring back", the first in its section (the rows' come after it).
+  await h.locator(`[data-archive-section="f:${folder.id}"] [data-archive-back]`).first().click(); await wait(900)
   await check('it says it was brought back, with Undo', /Brought back/.test(await notice()) && /Undo/i.test(await notice()), await notice())
   await check('the folder and every page in it are back in sight',
     n('select count(*) from note_groups where id = ? and archived_at is null', folder.id) === 1 && pages.every((id) => n('select count(*) from nuggets where id = ? and archived_at is null', id) === 1))
