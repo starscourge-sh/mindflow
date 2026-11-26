@@ -72,7 +72,7 @@ async function restore(): Promise<void> {
 
 /** A tiny bar for the "Icons" and "Icons and text" choice: what the real bar's buttons look like either way. */
 function TinyBar({ words }: { words: boolean }): React.JSX.Element {
-  const parts = PARTS.filter((part) => ['bold', 'italic', 'task', 'sync'].includes(part.id))
+  const parts = PARTS.filter((part) => ['bold', 'italic', 'task'].includes(part.id))
   return (
     <span className="absolute inset-0 grid place-items-center">
       <span className="flex items-center gap-0.5 rounded-md border px-1 py-0.5 text-[11px] leading-none text-muted-foreground shadow-xs" style={{ background: 'color-mix(in srgb, var(--accent) 55%, var(--background))' }}>
@@ -92,10 +92,10 @@ function TinyBar({ words }: { words: boolean }): React.JSX.Element {
 export function BarCustomize({ words, setWords }: { words: boolean; setWords: (words: boolean) => void }): React.JSX.Element {
   const { hidden, order } = useBar()
   return (
-    <div data-bar-customize-settings className="flex flex-col gap-3">
+    <div data-bar-customize-settings className="@container flex flex-col gap-3">
       <Choices label="Buttons show" min="9rem" options={[{ id: 'icons', label: 'Icons', show: <TinyBar words={false} /> }, { id: 'words', label: 'Icons and text', show: <TinyBar words /> }]}
         on={(id) => (id === 'words') === words} pick={(id) => setWords(id === 'words')} />
-      <div data-bar-live role="toolbar" aria-label="The selection bar" className="flex w-full items-center gap-0.5 overflow-x-auto rounded-xl border p-1 text-control text-muted-foreground shadow-xs" style={{ background: 'color-mix(in srgb, var(--accent) 55%, var(--background))' }}>
+      <div data-bar-live role="toolbar" aria-label="The selection bar" className="@container/bar flex w-full items-center gap-0.5 overflow-x-auto rounded-xl border p-1 text-control text-muted-foreground shadow-xs" style={{ background: 'color-mix(in srgb, var(--accent) 55%, var(--background))' }}>
         <SortableList axis="x" items={ordered(order)} keyOf={(part) => part.id} onMove={dropOrder('selectionBarOrder', USUAL, nameOf)}>
           {(row) => row.map((part) => {
             const off = hidden.includes(part.id)
@@ -105,7 +105,7 @@ export function BarCustomize({ words, setWords }: { words: boolean; setWords: (w
                   <button type="button" data-bar-live-button={part.id} aria-pressed={!off} aria-label={part.label} onClick={() => void flip(part.id, off)}
                     className="relative flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-foreground transition-[opacity,background-color] duration-150 hover:bg-foreground/[0.07]"
                     style={{ opacity: off ? 0.4 : 1 }}>
-                    <part.icon className="size-4 shrink-0" />{part.word && <span>{part.label}</span>}
+                    <part.icon className="size-4 shrink-0" />{part.word && <span className="hidden @[34rem]/bar:inline">{part.label}</span>}
                     {/* A hidden one is struck through, as a muted bell is. */}
                     {off && <span aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 h-[1.5px] w-6 -translate-x-1/2 -translate-y-1/2 -rotate-45 rounded-full bg-current" />}
                   </button>

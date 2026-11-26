@@ -831,17 +831,6 @@ export const boxScreenChoices = [
   { id: 'same', label: 'Where it was', show: <TwoScreens on="left" /> }
 ]
 
-/** Quick capture with its side panel open: grown on both sides about its middle, or to the right. */
-export const CentredSample = ({ on }: { on: boolean }): React.JSX.Element => (
-  <span data-preview="centred" className="relative block h-9 w-28 overflow-hidden rounded-md border bg-accent/40">
-    {/* Where it was before the panel opened, and the middle of the screen. */}
-    <span className="absolute inset-y-1 left-1/2 w-px border-l border-dashed border-foreground/30" />
-    <span className={`absolute top-1/2 flex h-5 -translate-y-1/2 overflow-hidden rounded-[4px] border border-foreground/30 bg-popover shadow-sm left-[36px] transition-transform duration-300 ${on ? '-translate-x-4' : ''}`}>
-      <span className="flex w-10 items-center border-r border-foreground/15"><span className="ml-1.5 block h-[2px] w-5 rounded-full bg-foreground/50" /></span>
-      <span className="block w-8 bg-[color-mix(in_oklab,var(--tt-brand-color-400)_22%,transparent)]" />
-    </span>
-  </span>
-)
 
 /** A window with a note in it, and where the session's time shows: the bubble above, a line at the note's foot, or both. */
 const NoteWindow = ({ bubble, foot }: { bubble: boolean; foot: boolean }): React.JSX.Element => (

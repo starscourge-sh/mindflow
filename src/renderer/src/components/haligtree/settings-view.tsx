@@ -58,6 +58,7 @@ import { ReaderCard, ShelfCover, sinceSaid, type Facts } from './reader-card'
 import { DeckFace } from './deck-shelf'
 import { BringBack, StartFresh } from './start-fresh'
 import { BarCustomize } from './bar-choice'
+import { BoxDimPreview, CentredPreview, GlancePreview, HideButtonsPreview, OneLinePreview, SidePanelPreview } from './capture-previews'
 import { CoverChoice, DimPreview, FolderStrips, InFinder, isBuiltInScenery } from './settings-looks'
 import { builtInScenery } from '@/lib/built-in-scenery'
 import { sourceOf } from '../../../../main/moment-source'
@@ -92,7 +93,7 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
-import { StepAsideSample, BlurSample, DatesSample, OffersSample, CentredSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, TuckSample, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample } from './settings-show'
+import { StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, TuckSample, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -155,9 +156,8 @@ function AeroSpaceSetting(): React.JSX.Element | null {
 function BoxPanelSetting({ oneLine }: { oneLine: boolean }): React.JSX.Element {
   const [on, setOn] = useStoredFlag('boxPanel', false, ['open', 'closed'])
   return (
-    <Setting title="Side panel in quick capture" note="Quick capture opens with your Inbox, Tasks, Review and Saved beside the writing." more="Off to start: quick capture is the box alone. ⌘\ in quick capture shows or hides it too." off={oneLine && '“One line to start” is on, so the panel waits for ⌘\\ for now.'} keywords="side panel inbox tasks review saved recent lists beside quick capture box window wide">
-      {/* The sample: the box, with the panel's strip beside it when on. */}
-      <span aria-hidden className="flex h-7 w-16 items-stretch gap-1 rounded-md border border-border bg-popover p-1"><span className="flex flex-1 flex-col justify-center gap-1"><span className="h-1 w-full rounded-full bg-foreground/50" /><span className="h-1 w-6 rounded-full bg-foreground/30" /></span>{on && <span className="w-4 rounded-sm bg-foreground/15" />}</span>
+    <Setting title="Side panel in quick capture" note="Your Inbox, Tasks, Review and Saved beside the writing." more="Off to start: quick capture is the box alone. ⌘\ in quick capture shows or hides it too." off={oneLine && 'With “One line to start” on, the panel opens with ⌘\\.'} keywords="side panel inbox tasks review saved recent lists beside quick capture box window wide">
+      <SidePanelPreview on={on} />
       <Switch checked={on} onCheckedChange={setOn} />
     </Setting>
   )
@@ -248,7 +248,7 @@ export function Setting({ title, aka, children, note, more, below, beside, keywo
           </div>
           {/* Dia's way: the lead-in in bold says it, the rest is there for whoever wants it. */}
           <p className="mf-prose mt-0.5 max-w-md text-meta leading-snug text-muted-foreground [&_strong]:font-medium [&_strong]:text-(--mf-muted-strong)"><Lead text={note} show={(words) => <Marked text={words} query={shown} />} /></p>
-          {off && <p data-setting-off className="mt-1 text-meta font-medium text-(--mf-muted-strong)">{off}</p>}
+          {off && <p data-setting-off className="mt-1 text-meta text-muted-foreground">{off}</p>}
         </div>
         {beside && <div className="mx-auto shrink-0">{beside}</div>}
         {children && <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 text-control"><SettingName.Provider value={title}>{children}</SettingName.Provider></div>}
@@ -464,6 +464,20 @@ function NumberSetting({ value, onSave, label }: { value: number; onSave: (value
 }
 
 /** Said on a bubble setting while the session timer shows in the note alone: it has no bubble to change until it does. */
+/**
+ * What a setting waits on, said quietly with the one click that turns it on in place: “Needs “Blurring”. Turn on
+ * Blurring”. Never an error's look: nothing is wrong, one thing is just off.
+ */
+function Needs({ what, turnOn }: { what: string; turnOn: () => void }): React.JSX.Element {
+  return (
+    <span data-needs={what}>
+      Works with “{what}”, now off.{' '}
+      <button type="button" data-needs-on className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-2 transition-colors hover:decoration-foreground/60"
+        onClick={() => (chime('on'), turnOn())}>Turn on {what}</button>
+    </span>
+  )
+}
+
 function BubbleOff({ set }: { set: (patch: Partial<Settings>) => void }): React.JSX.Element {
   return (
     <span data-bubble-off className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -665,11 +679,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Dark frame" note="The strip round the sidebar and the page goes dark, in your theme’s own colour, so the page stands out." keywords="frame backdrop border window dark edge">
             <Switch aria-label="Dark frame" checked={settings.darkFrame !== false} onCheckedChange={(darkFrame) => set({ darkFrame })} />
           </Setting>
-          <Setting under off={settings.darkFrame === false && 'Shows once “Dark frame” is on.'} title="How dark" note="From a deep shade of your theme to all but black." keywords="frame backdrop dark darkness depth black">
+          <Setting under off={settings.darkFrame === false && <Needs what="Dark frame" turnOn={() => set({ darkFrame: true })} />} title="How dark" note="From a deep shade of your theme to all but black." keywords="frame backdrop dark darkness depth black">
             <SettingSlider min={0} max={100} step={5} rest={75} value={settings.frameDepth ?? 75} onSave={(frameDepth) => set({ frameDepth })}
               onLive={(depth) => document.querySelector<HTMLElement>('[data-frame]')?.style.setProperty('--mf-frame-depth', String(depth))} />
           </Setting>
-          <Setting under off={settings.darkFrame === false && 'Shows once “Dark frame” is on.'} title="Grain" note="A fine grain on the dark frame, like a notebook’s cover; the pages stay clean." keywords="frame grain texture noise paper notebook cover film">
+          <Setting under off={settings.darkFrame === false && <Needs what="Dark frame" turnOn={() => set({ darkFrame: true })} />} title="Grain" note="A fine grain on the dark frame, like a notebook’s cover; the pages stay clean." keywords="frame grain texture noise paper notebook cover film">
             <Switch aria-label="Grain" checked={settings.frameGrain !== false} onCheckedChange={(frameGrain) => set({ frameGrain })} />
           </Setting>
           <Setting title="Style" note="How things are drawn in any theme: shape, lines, shadows and type." more="“Soft” is rounded and lifted on soft shadows. “Brutal” is square, outlined in the theme's ink, and stands on hard shadows. “Paper” is square, ruled with fine lines, with no shadows and serif headings." keywords="style brutal soft paper neobrutalism editorial grid serif square corners outline hard shadow">
@@ -729,7 +743,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <PictureSample caption={null} frame={settings.postcards ? POSTCARD_BORDERS[settings.postcardBorder ?? 'auto']() : undefined} />
             <Switch checked={!!settings.postcards} onCheckedChange={(postcards) => set({ postcards })} />
           </Setting>
-          <Setting under off={!settings.postcards && 'Shows once “Postcards” is on.'} title="Postcard border" note="The border's colour, where “Auto” follows your theme." keywords="postcard border frame colour color white cream black accent paper print"
+          <Setting under off={!settings.postcards && <Needs what="Postcards" turnOn={() => set({ postcards: true })} />} title="Postcard border" note="The border's colour, where “Auto” follows your theme." keywords="postcard border frame colour color white cream black accent paper print"
             below={<Choices label="Postcard border" min="5.5rem" options={postcardChoices()} on={(id) => id === (settings.postcardBorder ?? 'auto')} pick={(postcardBorder) => set({ postcardBorder: postcardBorder as Settings['postcardBorder'] })} />} />
           <Setting title="Tilt pictures in notes" note="A picture leans toward the pointer; point at this one to see." keywords="tilt picture image photo hover move 3d motion">
             <PictureSample tilt={!!settings.tiltPictures} caption={null} />
@@ -760,7 +774,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<Choices label="Bubble sits" options={pillSitsChoices} on={(id) => id === (settings.pillSits ?? 'free')} pick={(pillSits) => set({ pillSits: pillSits as Settings['pillSits'] })} />} />
           </>}
           {/* The bubble and the corner's cards get out of the way of a pointer at rest (main/step-aside.ts): shown on the small screen as the switch turns. */}
-          <Setting title="Steps aside for the pointer" note="When the pointer comes to rest beside the session bubble or a card in the corner, it glides clear and stays there: the bubble along the top of the screen, a card to another corner." more="Point at it and it stays. Drag the bubble and it stays where you put it for that session. It is back in its place at the next session, or from “Back to its place” in its right-click menu." keywords="pill bubble card corner move out of the way step aside yield pointer cursor mouse rest dodge glide typing cover covers hide">
+          <Setting title="Steps aside for the pointer" note="When the pointer rests beside the session bubble or a corner card, it glides out of the way." more="Point at it and it stays. Drag the bubble and it stays where you put it for that session. It is back in its place at the next session, or from “Back to its place” in its right-click menu." keywords="pill bubble card corner move out of the way step aside yield pointer cursor mouse rest dodge glide typing cover covers hide">
             <StepAsideSample on={settings.pillYields !== false} />
             <Switch checked={settings.pillYields !== false} onCheckedChange={(pillYields) => set({ pillYields })} />
           </Setting>
@@ -773,7 +787,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <span data-deck-shapes-sample className="flex items-center gap-1.5"><DeckFace name="Biology" due={12} fresh={30} shapes={settings.deckShapes === true} small /></span>
             <Switch aria-label="Shapes on decks" checked={settings.deckShapes === true} onCheckedChange={(deckShapes) => set({ deckShapes })} />
           </Setting>
-          <Setting title="Your photo" note="Your face in the Feed, on your replies and wherever you are shown, and on the person in People who is you; without one, you wear your shape." more="Choose who you are here, or with “This is me” on their page." keywords="profile photo picture avatar face me you owner portrait upload this is me shown as person myself"
+          <Setting title="Your photo" note="Your face in the Feed, on your replies and on your own card in People." more="Choose who you are here, or with “This is me” on their page." keywords="profile photo picture avatar face me you owner portrait upload this is me shown as person myself"
             below={<YourProfile bio={settings.bio ?? ''} setBio={(bio) => set({ bio })} />} />
           <Setting title="Avatars" note="The face a source, or you, wears in the Feed and on a source's page until it has a picture." more="“Initials” sets them on a darkened corner of an engraving by Giacomo Franco (about 1600). “Shapes” gives each name its own shape from Coolshapes, tinted by your theme; the same name always wears the same one." keywords="avatars faces initials shapes coolshapes circles people sources feed accounts"
             below={<Choices label="Avatars" options={(['shapes', 'initials'] as const).map((look) => ({ id: look, label: look === 'shapes' ? 'Shapes' : 'Initials', show: <AvatarSample look={look} /> }))}
@@ -785,38 +799,28 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<BarCustomize words={!!settings.barWords} setWords={(barWords) => set({ barWords })} />} />
         </Group>
         <Group section="Appearance" title="Window placement">
-          <Setting title="Keep quick capture centred" note="Quick capture grows on both sides when its panel opens, so it stays centred." more="Off, it grows to the right." keywords="box window centre center grow panel expand position place">
-            <CentredSample on={settings.boxCentred !== false} />
+          <Setting title="Keep quick capture centred" note="When its panel opens, quick capture grows on both sides and stays centred." more="Off, it grows to the right." keywords="box window centre center grow panel expand position place">
+            <CentredPreview on={settings.boxCentred !== false} />
             <Switch checked={settings.boxCentred !== false} onCheckedChange={(boxCentred) => set({ boxCentred })} />
           </Setting>
           <Setting title="Auto-close quick capture" note="Quick capture puts itself away when you click into another app." more="Like Raycast. What you wrote is kept. On to start; off, it stays open and steps aside when you click near it, until Esc or the key again. Also in quick capture's gear menu, as “Close when you click away”." keywords="close when you click away box window close hide blur focus click away raycast auto">
             <Switch checked={settings.boxAutoHide !== false} onCheckedChange={(boxAutoHide) => set({ boxAutoHide })} />
           </Setting>
-          <Setting title="Dim quick capture" note="Quick capture fades to half strength when you click into another app." more="So the window you are in is clear. Off, it stays as bright as when you write in it." off={settings.blur === false && '“Blurring” is off, so no window dims for now.'} keywords="dim when you click away box window dim fade faded transparent opacity blur focus click away lose">
-            <span aria-hidden className="flex h-7 w-16 items-center gap-1 rounded-md border border-border bg-popover px-2 transition-opacity duration-200" style={{ opacity: settings.boxDim !== false && settings.blur !== false ? 0.55 : 1 }}><span className="h-1 flex-1 rounded-full bg-foreground/50" /><span className="h-1 w-3 rounded-full bg-foreground/30" /></span>
+          <Setting title="Dim quick capture" note="Quick capture fades to half strength when you click into another app." more="So the window you are in is clear. Off, it stays as bright as when you write in it." off={settings.blur === false && <Needs what="Blurring" turnOn={() => set({ blur: true })} />} keywords="dim when you click away box window dim fade faded transparent opacity blur focus click away lose">
+            <BoxDimPreview on={settings.boxDim !== false} blur={settings.blur !== false} />
             <Switch disabled={settings.blur === false} checked={settings.boxDim !== false} onCheckedChange={(boxDim) => set({ boxDim })} />
           </Setting>
           <Setting title="Hide capture buttons" note="Quick capture's buttons stay hidden until you point at them." more="⌥⌘, switches it from quick capture. Either way, they fade while you type." keywords="hide buttons in quick capture box window hide buttons zen quiet minimal clean distraction free chrome toolbar footer format raycast">
-            {/* The sample: a line of words, and the button beside it fading away when on. */}
-            <span aria-hidden className="flex h-7 w-16 items-center gap-1 rounded-md border border-border bg-popover px-2"><span className="h-1 flex-1 rounded-full bg-foreground/50" /><span className="h-3 w-3 rounded-sm border border-foreground/40 transition-opacity duration-200" style={{ opacity: settings.boxHideButtons ? 0.12 : 1 }} /></span>
+            <HideButtonsPreview on={settings.boxHideButtons === true} />
             <Switch checked={settings.boxHideButtons === true} onCheckedChange={(boxHideButtons) => set({ boxHideButtons })} />
           </Setting>
           <BoxPanelSetting oneLine={settings.boxOneLine === true} />
-          <Setting title="One line to start" note="Quick capture opens as one line, like Spotlight, and grows only once there is more to show." more="Off to start: quick capture opens as the whole box. On, a second line, what sending it will do, or the kind picker (its icon on the left) grows it, and Esc folds a grown one back. No side panel while it is on." keywords="one line pill minimal minimalist small compact single line spotlight raycast grow box window">
-            {/* The sample: the pill, or the whole box with its row under the writing. */}
-            <span aria-hidden className={cn('flex w-16 flex-col justify-center gap-1 border border-border bg-popover px-2 transition-[height,border-radius] duration-200 ease-out motion-reduce:transition-none', settings.boxOneLine ? 'h-4 rounded-full' : 'h-7 rounded-md')}><span className="h-1 w-full rounded-full bg-foreground/50" />{!settings.boxOneLine && <span className="h-1 w-6 self-end rounded-full bg-foreground/30" />}</span>
+          <Setting title="One line to start" note="Quick capture opens as one line, like Spotlight, and grows when it needs to." more="Off to start: quick capture opens as the whole box. On, a second line, what sending it will do, or the kind picker (its icon on the left) grows it, and Esc folds a grown one back. No side panel while it is on." keywords="one line pill minimal minimalist small compact single line spotlight raycast grow box window">
+            <OneLinePreview on={settings.boxOneLine === true} />
             <Switch checked={settings.boxOneLine === true} onCheckedChange={(boxOneLine) => set({ boxOneLine })} />
           </Setting>
-          <Setting title="Glance tabs" note="Small tabs on the one line: Write, Notes and Today, the last two each with a glance under the line." more="On to start. Notes finds a note by name or starts one; Today shows today’s events and tasks, and its line adds a task for today. ⇧⌘] and ⇧⌘[ step through the tabs, ⌃⌥1 to ⌃⌥3 pick one, and Esc goes back to Write." off={settings.boxOneLine !== true && '“One line to start” is off, so there is no line for the tabs to stand on for now.'} keywords="glance tabs at a glance quick look notes today tasks events one line pill launcher peek">
-            {/* The sample: the pill, with its tabs standing on it when on, the chosen one joined to it. */}
-            <span aria-hidden data-glance-sample className="flex h-7 w-16 flex-col justify-end pb-1.5">
-              <span className="flex items-end gap-0.5 pl-2 transition-opacity duration-200 ease-out motion-reduce:transition-none" style={{ opacity: settings.boxOneLine === true && settings.boxGlance !== false ? 1 : 0 }}>
-                <span className="relative z-10 -mb-px h-[7px] w-3.5 rounded-t-[3px] border border-b-0 border-border bg-popover" />
-                <span className="mb-0.5 h-1 w-3 rounded-full bg-foreground/30" />
-                <span className="mb-0.5 h-1 w-3 rounded-full bg-foreground/30" />
-              </span>
-              <span className="flex h-4 items-center rounded-full border border-border bg-popover px-2"><span className="h-1 w-full rounded-full bg-foreground/50" /></span>
-            </span>
+          <Setting title="Glance tabs" note="Write, Notes and Today as tabs on the one line, with a glance under it." more="On to start. Notes finds a note by name or starts one; Today shows today’s events and tasks, and its line adds a task for today. ⇧⌘] and ⇧⌘[ step through the tabs, ⌃⌥1 to ⌃⌥3 pick one, and Esc goes back to Write." off={settings.boxOneLine !== true && <Needs what="One line to start" turnOn={() => set({ boxOneLine: true })} />} keywords="glance tabs at a glance quick look notes today tasks events one line pill launcher peek">
+            <GlancePreview on={settings.boxGlance !== false} oneLine={settings.boxOneLine === true} />
             <Switch disabled={settings.boxOneLine !== true} checked={settings.boxGlance !== false} onCheckedChange={(boxGlance) => set({ boxGlance })} />
           </Setting>
           <Setting title="Where quick capture appears"note="Where quick capture opens when you call it up." more="⌃⌘C puts it in the middle of the screen whenever it is up." keywords="box window summon open position place top middle centre center last shortcut"
@@ -882,7 +886,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.scenery} onCheckedChange={(scenery) => set({ scenery })} />
           </Setting>
           <SceneryFolders folders={settings.sceneryFolders} on={settings.scenery} onSave={(sceneryFolders) => set({ sceneryFolders })} />
-          <Setting off={!settings.scenery && 'Turn “Scenery” on to change this.'} title="Show another" note="A different picture in every place at once." more="Otherwise they stay put: one a day, the same all day." keywords="shuffle next change picture random">
+          <Setting off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title="Show another" note="A different picture in every place at once." more="Otherwise they stay put: one a day, the same all day." keywords="shuffle next change picture random">
             <Button variant="outline" size="sm" disabled={!settings.scenery} onClick={() => {
               const was = settings.sceneryShuffle ?? 0
               set({ sceneryShuffle: was + 1 })
@@ -907,17 +911,17 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             ['sceneryRecap', 'Recaps', 'Each page of a month or year recap over its own picture.', 'wrapped month year'],
             ['sceneryFocus', 'Focus', 'Behind ⇧⌘F Focus, dimmed so the words read as well as on a plain page.', 'read mode focus backdrop']
           ] as const).map(([key, title, note, keywords]) => (
-            <Setting key={key} off={!settings.scenery && 'Turn “Scenery” on to change this.'} title={title} note={note} keywords={`scenery pictures ${keywords}`}>
+            <Setting key={key} off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title={title} note={note} keywords={`scenery pictures ${keywords}`}>
               <Switch disabled={!settings.scenery} checked={settings[key] !== false} onCheckedChange={(on) => set({ [key]: on })} />
             </Setting>
           ))}
         </Group>
         <Group section="Scenery" title="How they look">
-          <Setting off={!settings.scenery && 'Turn “Scenery” on to change this.'} title="Match the hour" note="Pictures follow the hour: golden by day, dusk in the evening, candlelight after dark." more="Where you rest and behind Focus. Off, any picture at any hour. The Journal keeps one picture all day, and recaps pick their own." keywords="match the time of day scenery morning evening night dusk golden hour mood">
+          <Setting off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title="Match the hour" note="Pictures follow the hour: golden by day, dusk in the evening, candlelight after dark." more="Where you rest and behind Focus. Off, any picture at any hour. The Journal keeps one picture all day, and recaps pick their own." keywords="match the time of day scenery morning evening night dusk golden hour mood">
             <Switch disabled={!settings.scenery} checked={settings.sceneryTime} onCheckedChange={(sceneryTime) => set({ sceneryTime })} />
           </Setting>
           <DimSetting settings={settings} set={set} />
-          <Setting off={!settings.scenery && 'Turn “Scenery” on to change this.'} title="Film grain" note="A fine moving grain over the pictures, as on a film still." more="Over the picture only, never the words. It holds still with Motion off." keywords="scenery grain noise film texture analog"
+          <Setting off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title="Film grain" note="A fine moving grain over the pictures, as on a film still." more="Over the picture only, never the words. It holds still with Motion off." keywords="scenery grain noise film texture analog"
             below={<DimPreview dim={settings.sceneryDim} on={settings.scenery} folders={settings.sceneryFolders} grain={settings.sceneryGrain !== false} words={false} height="h-20" />}>
             <Switch disabled={!settings.scenery} checked={settings.sceneryGrain !== false} onCheckedChange={(sceneryGrain) => set({ sceneryGrain })} />
           </Setting>
@@ -940,7 +944,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.lineNumbers !== false} onCheckedChange={(lineNumbers) => set({ lineNumbers })} />
           </Setting>
           {settings.lineNumbers !== false && (
-            <Setting under title="Relative" note="The line you are on keeps its number; the others show how far away they are, as Vim's relative numbers do. It starts as “Vim keys” are, on or off, and stays where you put it." keywords="relative line numbers relativenumber distance vim count away">
+            <Setting under title="Relative" note="The line you are on keeps its number; the others show how far away they are, as in Vim." keywords="relative line numbers relativenumber distance vim count away">
               <LineNumbersSample on both relative={settings.relativeLineNumbers ?? vim} />
               <Switch aria-label="Relative" checked={settings.relativeLineNumbers ?? vim} onCheckedChange={(relativeLineNumbers) => set({ relativeLineNumbers })} />
             </Setting>
@@ -963,7 +967,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.spellcheck !== false} onCheckedChange={(spellcheck) => set({ spellcheck })} />
           </Setting>
           {([['spellJournal', 'Spellcheck in the Journal', 'Squiggles and the suggestion under a word on your day pages.', 'Dear jornal'], ['spellWriting', 'Spellcheck in Writing', 'Squiggles on the pages you write in Writing.', 'Chapter ownee']] as const).map(([key, title, note, sample]) => (
-            <Setting key={key} off={settings.spellcheck === false && 'Turn “Spellcheck” on to change this.'} title={title} note={note} keywords="spelling spell check squiggle journal day writing article">
+            <Setting key={key} off={settings.spellcheck === false && <Needs what="Spellcheck" turnOn={() => set({ spellcheck: true })} />} title={title} note={note} keywords="spelling spell check squiggle journal day writing article">
               <SpellSample on={settings.spellcheck !== false && settings[key] !== false} words={sample} />
               <Switch disabled={settings.spellcheck === false} checked={settings[key] !== false} onCheckedChange={(on) => set({ [key]: on })} />
             </Setting>
@@ -992,7 +996,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Look things up as I search" note="In ⌘K, under your own results, each site ticked below says what it found as you type." more="Off at first: while it is on, the words typed in ⌘K go to those sites, and nothing of your notes. Only sites whose terms let an app search them as you type can be ticked; Project Gutenberg and the Stanford Encyclopedia keep their “Search … for” lines." keywords="wikipedia wiktionary look up lookup online web internet as you type fandom gutenberg stanford results">
             <Switch checked={settings.lookAsYouSearch === true} onCheckedChange={(lookAsYouSearch) => set({ lookAsYouSearch })} />
           </Setting>
-          <Setting under off={!settings.lookAsYouSearch && 'Turn on “Look things up as I search” to change this.'} title="Sites asked" note="Each one that found something shows as one folded row: “Wikipedia · 5 results”." keywords="look things up as i search wikipedia wiktionary sites sources">
+          <Setting under off={!settings.lookAsYouSearch && <Needs what="Look things up as I search" turnOn={() => set({ lookAsYouSearch: true })} />} title="Sites asked" note="Each one that found something shows as one folded row: “Wikipedia · 5 results”." keywords="look things up as i search wikipedia wiktionary sites sources">
             <div inert={!settings.lookAsYouSearch} className={settings.lookAsYouSearch ? '' : 'opacity-50'}>
               <Chips className="shrink-0" options={AS_YOU_TYPE.map((site) => ({ id: site.id, label: site.word }))} on={(id) => (settings.lookSources ?? []).includes(id)}
                 pick={(id) => set({ lookSources: (settings.lookSources ?? []).includes(id) ? (settings.lookSources ?? []).filter((one) => one !== id) : [...(settings.lookSources ?? []), id] })} />
@@ -1012,25 +1016,25 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.haptics} onCheckedChange={(haptics) => set({ haptics })} />
           </Setting>
           {/* Shown with sounds off too, greyed, so a search still finds them. */}
-          <Setting off={!settings.sounds && 'Turn “Sounds” on to change this.'} title="Volume" note="How loud every sound is; let go of the slider to hear it.">
+          <Setting off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />} title="Volume" note="How loud every sound is; let go of the slider to hear it.">
             <SettingSlider disabled={!settings.sounds} min={0} max={1} step={0.05} value={settings.volume} onSave={(volume) => set({ volume })} sample={(volume) => (setVolume(volume), chime('tap'))} />
           </Setting>
-          <Setting off={!settings.sounds && 'Turn “Sounds” on to change this.'} title="While you write" note="A soundscape on today's page and in the writing room; pick one to hear it." more="It comes in slowly once you start writing and goes when you leave or stop for two minutes. Never the same twice. Also under “Sound” at the foot of the page." keywords="soundscape ambience ambient writing sound shore sea surf rain hearth fire crackle chord">
+          <Setting off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />} title="While you write" note="A soundscape on today's page and in the writing room; pick one to hear it." more="It comes in slowly once you start writing and goes when you leave or stop for two minutes. Never the same twice. Also under “Sound” at the foot of the page." keywords="soundscape ambience ambient writing sound shore sea surf rain hearth fire crackle chord">
             <div inert={!settings.sounds} className={settings.sounds ? '' : 'opacity-50'}>
               <Chips className="shrink-0" options={SCAPES} on={(id) => id === (settings.writingSound ?? 'off')} pick={(id) => (scapeSample(id as Scape), set({ writingSound: id as Scape }))} />
             </div>
           </Setting>
           {focus && <>
-          <Setting off={!settings.sounds && 'Turn “Sounds” on to change this.'} title="Session ticking" note="A clock ticks quietly while you focus, and goes quiet for breaks." more="A little tenser in the last ten seconds. The alarm rings at the end either way. Also in the bubble's right-click menu." keywords="tick while a session runs tick ticking clock focus session timer countdown alarm">
+          <Setting off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />} title="Session ticking" note="A clock ticks quietly while you focus, and goes quiet for breaks." more="A little tenser in the last ten seconds. The alarm rings at the end either way. Also in the bubble's right-click menu." keywords="tick while a session runs tick ticking clock focus session timer countdown alarm">
             <Switch disabled={!settings.sounds} checked={settings.sessionTick === true} onCheckedChange={(sessionTick) => {
               if (sessionTick) tickSample(settings.sessionTickSound ?? 'wall', settings.sessionTickVolume ?? 0.5)
               set({ sessionTick })
             }} />
           </Setting>
-          <Setting under off={!settings.sounds ? 'Turn “Sounds” on to change this.' : !settings.sessionTick && 'Turn on “Session ticking” to change this.'} title="Session sound volume" note="How loud the session's sound is; let go to hear it.">
+          <Setting under off={!settings.sounds ? <Needs what="Sounds" turnOn={() => set({ sounds: true })} /> : !settings.sessionTick && <Needs what="Session ticking" turnOn={() => set({ sessionTick: true })} />} title="Session sound volume" note="How loud the session's sound is; let go to hear it.">
             <SettingSlider disabled={!settings.sounds || !settings.sessionTick} min={0} max={1} step={0.05} value={settings.sessionTickVolume ?? 0.5} onSave={(sessionTickVolume) => set({ sessionTickVolume })} sample={(level) => tickSample(settings.sessionTickSound ?? 'wall', level)} />
           </Setting>
-          <Setting under off={!settings.sounds ? 'Turn “Sounds” on to change this.' : !settings.sessionTick && 'Turn on “Session ticking” to change this.'} title="Session sound" note="A clock, or something tenser, while you focus; pick one to hear it." keywords="tick ticking clock sound watch wall desk focus session heartbeat drone tense pulse ominous braam grandfather mantel">
+          <Setting under off={!settings.sounds ? <Needs what="Sounds" turnOn={() => set({ sounds: true })} /> : !settings.sessionTick && <Needs what="Session ticking" turnOn={() => set({ sessionTick: true })} />} title="Session sound" note="A clock, or something tenser, while you focus; pick one to hear it." keywords="tick ticking clock sound watch wall desk focus session heartbeat drone tense pulse ominous braam grandfather mantel">
             <div inert={!settings.sounds || !settings.sessionTick} className={settings.sounds && settings.sessionTick ? '' : 'opacity-50'}>
               <SessionSounds chosen={settings.sessionTickSound ?? 'wall'} pick={(sessionTickSound) => {
                 tickSample(sessionTickSound, settings.sessionTickVolume ?? 0.5)
@@ -1048,7 +1052,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           </>}
           <Setting
-            off={!settings.sounds && 'Turn “Sounds” on to change this.'}
+            off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />}
             title="Sound pack"
             note="Ten characters for the same sounds; point at one to hear it." more="Click to make it yours; the pieces on the right play the one you have."
             keywords={Object.values(PACKS).map((one) => `${one.label} ${one.feel}`).join(' ')}
@@ -1168,12 +1172,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title={WRAP_SETTING.title} note={WRAP_SETTING.note} more={WRAP_SETTING.more} keywords="wrapped month recap story spotify review cards end of month offer"
             below={<Button size="sm" variant="ghost" className="h-7 px-2 text-control" onClick={() => openWrap(monthToWrap())}>Show it now</Button>}>
             <Switch checked={settings.wrapOffer !== false} onCheckedChange={(wrapOffer) => set({ wrapOffer })} />
-          </Setting>
-          <Setting title={`Days you opened ${APP_NAME}`} note={`Home's month calendar marks each day you opened ${APP_NAME}, greener on busier days.`} more="The same as “Days opened” above the calendar." keywords="days opened heat map heatmap streak calendar month home marks">
-            <Switch checked={settings.monthOpened === true} onCheckedChange={(monthOpened) => set({ monthOpened })} />
-          </Setting>
-          <Setting title="Captures each day" note="The same calendar marks how much you captured each day, bluer on fuller days, and outlines the days with none." more="The same as “Captures” above the calendar. Both marks can show at once." keywords="captures heat map heatmap gaps calendar month home marks per day">
-            <Switch checked={settings.monthCaptures === true} onCheckedChange={(monthCaptures) => set({ monthCaptures })} />
           </Setting>
           <Setting title="Morning sort" note="Each morning, Home offers about ten minutes sorting your Inbox." more="“Sort this out” over the Inbox, a line a capture, with a gentle ten-minute timer. Stop any time: what is left waits. ⌘K has it any time." keywords="morning sort inbox ten minutes triage process daily timer">
             <Switch checked={settings.morningSort !== false} onCheckedChange={(morningSort) => set({ morningSort })} />
@@ -1401,7 +1399,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Weather" note="Each capture keeps the weather when you caught it, like 12°C, light rain." more="Today's report shows it now. It asks wttr.in, which guesses your town from your connection with no account or location permission; left out when offline.">
             <Switch checked={settings.weather} onCheckedChange={(weather) => set({ weather })} />
           </Setting>
-          <Setting title="Where your notes come from" note="Counts, here, which app you were in and which web page was in front for each note saved in quick capture." more="Off to start. Each note keeps the app and page on its chip already, and × in quick capture leaves them off that note. A private browser window is never read, so its pages are never kept or counted. Nothing leaves this Mac." keywords="apps links pages websites sites stat statistics source from capture where browser private incognito count"
+          <Setting title="Where your notes come from" note="Counts which app and web page each note saved in quick capture came from." more="Off to start. Each note keeps the app and page on its chip already, and × in quick capture leaves them off that note. A private browser window is never read, so its pages are never kept or counted. Nothing leaves this Mac." keywords="apps links pages websites sites stat statistics source from capture where browser private incognito count"
             below={settings.captureApps === true && <FromStat />}>
             <Switch checked={settings.captureApps === true} onCheckedChange={(captureApps) => set({ captureApps })} />
           </Setting>
@@ -2079,7 +2077,7 @@ function DimSetting({ settings, set }: { settings: Settings; set: (patch: Partia
   useEffect(() => setLive(null), [settings.sceneryDim])
   const dim = live ?? settings.sceneryDim
   return (
-    <Setting off={!settings.scenery && 'Turn “Scenery” on to change this.'} title="Dimness" note="How far the pictures fade toward the page colour." more="Under words they fade further, as below." keywords="scenery dim darken fade brightness opacity preview"
+    <Setting off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title="Dimness" note="How far the pictures fade toward the page colour." more="Under words they fade further, as below." keywords="scenery dim darken fade brightness opacity preview"
       below={<DimPreview dim={dim} on={settings.scenery} folders={settings.sceneryFolders} grain={settings.sceneryGrain !== false} />}>
       <SettingSlider disabled={!settings.scenery} min={0} max={0.9} step={0.05} rest={0.5} value={settings.sceneryDim} onLive={setLive} onSave={(sceneryDim) => set({ sceneryDim })} />
       <span className={SLIDER_VALUE}><Rolling text={`${Math.round(dim * 100)}%`} /></span>
@@ -2741,7 +2739,7 @@ function SiteBlockGroup({ settings, set }: { settings: Settings; set: (patch: Pa
       </Setting>
       <Setting under title="Block the big three" note="YouTube, X and LinkedIn, blocked in every session whatever the list below says."
         more="For the three that pull hardest. Off, they are blocked only if they are in the list below."
-        off={!on && 'Turn on “Block websites in focus sessions” to change this.'}
+        off={!on && <Needs what="Block websites in focus sessions" turnOn={() => set({ siteBlock: true })} />}
         keywords="always block youtube x twitter linkedin worst sites every session default">
         <Switch disabled={!on} checked={settings.alwaysBlock === true} onCheckedChange={(alwaysBlock) => set({ alwaysBlock })} />
       </Setting>
