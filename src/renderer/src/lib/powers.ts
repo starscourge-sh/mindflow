@@ -118,7 +118,7 @@ export const POWERS: Power[] = [
     show: { view: 'day', text: 'Write the same idea three times in much the same words, and it turns up in the Journal, under its tasks.' } },
   { id: 'picturewords', group: 'Catching', name: 'Words in your pictures', needs: 'every', tryIt: 'Press ⌘K and type a word written in one of your pictures.', line: 'Your Mac reads every screenshot, slide and photo of handwriting, so ⌘K finds a picture by what it says.', keys: ['⌘K'],
     show: { view: 'media', focus: shelf('picture'), at: '[data-media="picture"]', text: 'Right-click a picture: “Copy text from image”, “Make it a note” or “Find this in my notes”.' } },
-  { id: 'videotext', group: 'Catching', name: 'Words in a paused video', needs: 'every', tryIt: 'Open a video in Files, pause it, and choose “Live Text” at the frame’s top corner.', line: 'Pause a video and the words in its frame can be picked, to copy them or look them up.',
+  { id: 'videotext', group: 'Catching', name: 'Words in a paused video', needs: 'every', tryIt: 'Open a video in Files, pause it, and choose “Live Text” at the frame’s top corner.', line: 'Pause a video, your own or a YouTube one in a note, and the words in its frame can be picked, to copy them or look them up.',
     show: { view: 'media', text: 'Open a video and pause it: “Live Text” sits at the frame’s top corner.' } },
   { id: 'pinch', group: 'Catching', name: 'Pinch Files, as in Photos', tryIt: 'In Files, pinch the pictures in or out with two fingers on your trackpad.', line: 'Pinch the pictures in Files to see fewer and larger or more and smaller, down to a mosaic of every one.',
     show: { view: 'media', focus: shelf('picture'), at: '[data-media="picture"]', text: 'Pinch the grid with two fingers on your trackpad.' } },

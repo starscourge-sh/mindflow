@@ -1,7 +1,12 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react"
 import { Play } from "lucide-react"
+import { VideoText } from "@/components/image/video-text"
 import { idThumbs, videoId } from "../../../../main/video-thumbs"
+import "./sound-player.css"
+
+/** What a YouTube player says of itself (its iframe API, `enablejsapi=1`): paused, and where in the film. */
+type PlayerSays = { event?: string; info?: number | { playerState?: number; currentTime?: number } }
 
 /**
  * A YouTube video in a note: its picture with a play button, not a blank
@@ -23,7 +28,8 @@ export function YoutubeView({ node, editor, getPos }: NodeViewProps): React.JSX.
   // A time clicked in the note ("[13:03]", extensions/line-cards.ts) plays from there.
   const [from, setFrom] = useState<number | null>(null)
   const start = from ?? (Number(node.attrs.start) || 0)
-  const player = id ? `https://www.youtube-nocookie.com/embed/${id}?autoplay=1${start ? `&start=${start}` : ""}` : src
+  // `enablejsapi`: the player tells the page when it pauses and where, so a paused frame's words can be picked (Live Text).
+  const player = id ? `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&enablejsapi=1${start ? `&start=${start}` : ""}` : src
   const watch = id ? `https://www.youtube.com/watch?v=${id}${start ? `&t=${start}s` : ""}` : src
   const play = (): void => {
     if (!navigator.onLine) return setOffline(true)
@@ -53,6 +59,35 @@ export function YoutubeView({ node, editor, getPos }: NodeViewProps): React.JSX.
     window.addEventListener("haligtree:video-at", onTime)
     return () => window.removeEventListener("haligtree:video-at", onTime)
   })
+  // Live Text on a paused YouTube film (image/video-text.tsx): the player's pauses, and its time while paused, heard from
+  // its own messages. A YouTube film only pauses when the person pauses it, so it is always touched.
+  const frame = useRef<HTMLIFrameElement>(null)
+  const touched = useRef(true)
+  const letGo = useRef<(() => boolean) | null>(null)
+  const [paused, setPaused] = useState<number | null>(null)
+  useEffect(() => {
+    if (!playing) return void setPaused(null)
+    const hear = (event: MessageEvent): void => {
+      if (!frame.current || event.source !== frame.current.contentWindow || typeof event.data !== "string") return
+      let says: PlayerSays
+      try {
+        says = JSON.parse(event.data) as PlayerSays
+      } catch {
+        return
+      }
+      const info = says.info
+      const state = typeof info === "number" && says.event === "onStateChange" ? info : typeof info === "object" ? info?.playerState : undefined
+      const time = typeof info === "object" && typeof info?.currentTime === "number" ? Math.round(info.currentTime * 10) / 10 : undefined
+      // 2 is paused; any other state (playing, buffering, ended) lets the words go.
+      if (state !== undefined && state !== 2) setPaused(null)
+      else if (state === 2) setPaused((was) => time ?? was ?? 0)
+      else if (time !== undefined) setPaused((was) => (was === null ? null : time))
+    }
+    window.addEventListener("message", hear)
+    return () => window.removeEventListener("message", hear)
+  }, [playing])
+  // Asked to tell the page what it does once its page is up: the iframe API's own "listening" handshake.
+  const listen = (): void => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")
   return (
     <NodeViewWrapper data-youtube-video="" data-from={from ?? undefined} data-state={playing ? "playing" : offline ? "offline" : refused ? "refused" : noPicture ? "no-picture" : "ready"}>
       {playing ? (
@@ -60,8 +95,9 @@ export function YoutubeView({ node, editor, getPos }: NodeViewProps): React.JSX.
         // never goes blank (the user, 22 Nov: "when you press play, it first disappears").
         <div className="mf-video-stage" contentEditable={false}>
           {!noPicture && id && <img src={idThumbs(id)[0]} alt="" draggable={false} onError={(event) => (event.currentTarget.src = idThumbs(id)[1])} />}
-          <iframe key={player} src={player} title={title ?? "YouTube video"} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
-            data-loaded={loaded || undefined} onLoad={() => setLoaded(true)} />
+          <iframe ref={frame} key={player} src={player} title={title ?? "YouTube video"} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
+            data-loaded={loaded || undefined} onLoad={() => (setLoaded(true), listen())} />
+          {loaded && <VideoText media={frame} paused={paused !== null} at={paused ?? undefined} touched={touched} onPicked={letGo} />}
         </div>
       ) : (
         <div className="mf-video-face" contentEditable={false}>

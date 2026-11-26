@@ -12,8 +12,26 @@ import { num } from "../../../../main/dates"
 /** The longest side a frame is read at: a 4K screen recording's words are read as well at this, and sent in a quarter of the bytes. */
 const LONGEST = 2400
 
+/** A film the app plays itself, or a YouTube player: a page from elsewhere, whose frame only the window's own picture holds. */
+type Film = HTMLVideoElement | HTMLIFrameElement
+const ownFilm = (film: Film): film is HTMLVideoElement => film instanceof HTMLVideoElement
+
+/**
+ * A YouTube player's paused frame, as the window shows it (main's picture-of-rect, as fly-home takes a row): its page
+ * is from elsewhere, so no canvas can draw it. Only when it is whole on screen: a frame cut by the window's edge is not
+ * read. Its own title along the top and its control bar along the foot are left out of the words (`playerChrome`).
+ */
+async function playerFrame(player: HTMLIFrameElement): Promise<Uint8Array | null> {
+  const at = player.getBoundingClientRect()
+  if (at.width < 40 || at.height < 40 || at.top < 0 || at.left < 0 || at.bottom > innerHeight || at.right > innerWidth) return null
+  return (await window.api?.pictureOfRect?.({ x: at.left, y: at.top, width: at.width, height: at.height }).catch(() => null)) ?? null
+}
+/** The bands of a YouTube player its own words sit in when paused (title and buttons above, the bar and "More videos" below), as shares of its height. */
+const playerChrome = (line: PictureLine): boolean => line.y < 0.11 || line.y + line.h > 0.86
+
 /** The paused frame as a PNG's bytes, drawn from the video itself; null when it cannot be read (a film from another origin). */
-async function frameOf(media: HTMLVideoElement): Promise<Uint8Array | null> {
+async function frameOf(media: Film): Promise<Uint8Array | null> {
+  if (!ownFilm(media)) return playerFrame(media)
   const { videoWidth: w, videoHeight: h } = media
   if (!w || !h) return null
   const scale = Math.min(1, LONGEST / Math.max(w, h))
@@ -30,7 +48,9 @@ async function frameOf(media: HTMLVideoElement): Promise<Uint8Array | null> {
 }
 
 /** Where the frame is drawn inside the video's box (object-fit: contain), in pixels from its top left. */
-function drawnBox(media: HTMLVideoElement): { left: number; top: number; width: number; height: number } | null {
+function drawnBox(media: Film): { left: number; top: number; width: number; height: number } | null {
+  // A player's frame fills it: the window's picture of it is the whole box.
+  if (!ownFilm(media)) return media.clientWidth && media.clientHeight ? { left: 0, top: 0, width: media.clientWidth, height: media.clientHeight } : null
   const { videoWidth: w, videoHeight: h, clientWidth: boxW, clientHeight: boxH } = media
   if (!w || !h || !boxW || !boxH) return null
   const scale = Math.min(boxW / w, boxH / h)
@@ -42,12 +62,15 @@ function drawnBox(media: HTMLVideoElement): { left: number; top: number; width: 
  * drawn on a canvas and read by the Mac (picture-words.ts readFrameLines), and its words are laid over it as a
  * picture's are (picture-text.tsx): lit under the pointer, picked by a drag, a double- or triple-click, copied with
  * ⌘C, looked up from the right-click menu. Found words bring the Live Text button to the frame's top corner, which
- * lights every word and picks them all. Playing again, the words go. A YouTube film is a page from elsewhere whose
- * frames the app cannot read, so it has none of this (youtube-view).
+ * lights every word and picks them all. Playing again, the words go. A YouTube film (youtube-view) is a page from
+ * elsewhere: its pauses are heard from its player, its frame is the window's picture of it, and `at` moving while
+ * paused reads the new frame, as `seeked` does for the app's own.
  */
-export function VideoText({ media, paused, touched, onPicked }: {
-  media: React.RefObject<HTMLVideoElement | null>
+export function VideoText({ media, paused, touched, onPicked, at }: {
+  media: React.RefObject<Film | null>
   paused: boolean
+  /** A YouTube player's time, as it reports it: moved along while paused, the frame is read again. */
+  at?: number
   /** Played or moved along by the person: a note full of films reads none of them just for being opened. */
   touched: React.RefObject<boolean>
   /** Handed a way to let go of picked words: a click on the frame lets go of them first, rather than playing. */
@@ -68,18 +91,21 @@ export function VideoText({ media, paused, touched, onPicked }: {
     // Only the newest reading counts: moved along twice quickly, the first frame's words never land on the second.
     let asked = 0
     const read = async (): Promise<void> => {
-      if (!film.paused || film.readyState < 2) return
+      if (ownFilm(film) && (!film.paused || film.readyState < 2)) return
       const mine = ++asked
       const png = await frameOf(film)
-      const found = png ? await ask(png).catch(() => null) : null
-      if (!live || !film.paused || mine !== asked) return
+      const read = png ? await ask(png).catch(() => null) : null
+      if (!live || (ownFilm(film) && !film.paused) || mine !== asked) return
+      const found = ownFilm(film) ? read : read?.filter((line) => !playerChrome(line))
       setBox(drawnBox(film))
       setLines(found?.length ? found : null)
     }
     // Moved along: the old frame's words go at once.
     const moved = (): void => (setLines(null), setLit(false))
     const settled = (): void => void (touched.current && read())
-    // Just paused (this runs once the player has seen the pause), or moved along while paused.
+    // Just paused (this runs once the player has seen the pause), or moved along while paused. A YouTube player moved
+    // along while paused (`at`) lets the old frame's words go first, as `seeking` does for the app's own.
+    if (!ownFilm(film)) moved()
     settled()
     film.addEventListener("seeking", moved)
     film.addEventListener("seeked", settled)
@@ -95,7 +121,7 @@ export function VideoText({ media, paused, touched, onPicked }: {
       film.removeEventListener("seeked", settled)
       resize.disconnect()
     }
-  }, [media, paused, touched])
+  }, [media, paused, touched, at])
 
   const words = paused && lines && box ? lines : null
 
