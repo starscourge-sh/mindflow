@@ -18,7 +18,7 @@ import { useGrades } from './review-view'
 import { backIn } from '@/lib/back-in'
 import { openSource, sources, type SourceSummary } from '@/lib/sources'
 import { distinctInitials } from '@/lib/people'
-import { MenuRows, Kbd, Page, SectionHead, Tip, jumpTo, openTag, quietly, toast, typing } from './ui'
+import { MenuRows, Kbd, Page, SectionHead, Tip, askSure, jumpTo, openTag, quietly, toast, typing } from './ui'
 import { sameAnswer } from '../../../../main/study'
 import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
 import { ListSearch, matches } from './note-list'
@@ -669,15 +669,18 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     post.type !== 'highlight' && copyLinkItem(link, post.type === 'day' ? dayLinkName(post.id) : post.title),
     // A private one (shown by "Private too") is never made a picture or shared: those lines are not offered for it.
     !post.private && 'separator',
-    !post.private && { id: 'save-image', label: 'Save as image', hint: 'A picture of this post, in the current theme', icon: <ImageDown className="size-4" />, run: () => void saveImage() },
+    !post.private && { id: 'save-image', label: 'Save as image…', hint: 'A picture of this post, in the current theme, shown before it is saved', icon: <ImageDown className="size-4" />, run: () => void saveImage() },
     !post.private && { id: 'share-x', label: 'Share to X', hint: 'Its words in X, its picture copied to paste in', icon: <Share className="size-4" />, run: () => void shareX() },
     // Housekeeping last: the note, gem, question or writing behind it to the Bin, the post gone at once and back with Undo. A day is not a thing to bin.
     note && 'separator',
     note && binItem
   ]
   const cardOf = (): CardPost => ({ account, said: `${kindWord(post)} · ${written(post.made, true)}`, title, text: quote ? words : text, quote, who: post.who, picture: broken ? undefined : picture })
+  // The picture shown first, as it will be saved (its theme, its words, its picture), so nothing is saved unseen.
   const saveImage = async (): Promise<void> => {
     const data = await drawCard(cardOf(), self.current)
+    const seen = await askSure('Save this picture?', <span data-feed-save-preview className="mt-2 block"><img src={data} alt="The post as a picture" className="block max-h-[min(24rem,55vh)] w-full rounded-md object-contain shadow-[0_0_0_1px_var(--border)]" /><span className="mt-2 block">A PNG of this post in the current theme. You pick where it goes next.</span></span>, 'Save…')
+    if (!seen) return
     if (await call<boolean>('feed:save-image', title, data)) (chime('saved'), toast('Saved as a picture'))
   }
   const shareX = async (): Promise<void> => {
