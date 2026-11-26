@@ -38,8 +38,14 @@ try {
   await h.keyboard.press('Enter'); await h.waitForTimeout(300)
   await h.keyboard.type('wash'); await h.keyboard.press('Enter'); await h.waitForTimeout(500)
   check('item 37: ↵ in a subtask opens a new row under it', (await steps(made.id)).join('|') === 'exercise|wash|shake|shower' && (await focused()) === 'new', `${(await steps(made.id)).join('|')}, caret in ${await focused()}`)
+  // ⇧↵ in the new row, mid-words: the words before the caret are a subtask, the rest wait in the row for the next.
+  await h.keyboard.type('dry fold')
+  for (let i = 0; i < ' fold'.length; i++) await h.keyboard.press('ArrowLeft')
+  await h.keyboard.press('Shift+Enter'); await h.waitForTimeout(500)
+  const left = await h.evaluate(() => document.querySelector('[data-subtask-new]')?.value ?? '')
+  check('item 37: ⇧↵ in the new row makes what is before the caret a subtask, the rest stays to write on', (await steps(made.id)).join('|') === 'exercise|wash|dry|shake|shower' && left === 'fold' && (await focused()) === 'new', `${(await steps(made.id)).join('|')}, left "${left}", caret in ${await focused()}`)
   await h.keyboard.press('Escape'); await h.waitForTimeout(200)
-  const look = await h.evaluate(() => {
+  const look =await h.evaluate(() => {
     const tick = document.querySelector('[data-subtasks] [role="checkbox"]')
     const rows = [...document.querySelectorAll('[data-subtasks] [role="listitem"]')].map((one) => Math.round(one.getBoundingClientRect().height))
     return { round: tick ? getComputedStyle(tick).borderRadius : '', size: tick ? Math.round(tick.getBoundingClientRect().width) : 0, rows }

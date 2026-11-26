@@ -2991,9 +2991,15 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
           if (event.key === 'Backspace' && !draft && at !== null) return (event.preventDefault(), (caret.current = { row: place - 1 }), setAt(null))
           if (event.key !== 'Enter' || !draft.trim()) return
           event.preventDefault()
+          // ⇧↵ in the middle of the words: those before the caret are a subtask, those after stay here for the next one,
+          // as ⇧↵ splits a subtask already made ("i can even hit shift+enter to seperate here", 17 Nov).
+          const cut = event.shiftKey ? event.currentTarget.selectionStart ?? draft.length : draft.length
+          const [head, tail] = [draft.slice(0, cut).trim(), draft.slice(cut).trim()]
+          if (!head) return chime('nope')
           chime('tap')
-          save([...items.slice(0, place), { text: draft.trim(), done: false }, ...items.slice(place)])
-          setDraft('')
+          save([...items.slice(0, place), { text: head, done: false }, ...items.slice(place)])
+          setDraft(tail)
+          if (tail) return void ((caret.current = { row: 'new', at: 0 }), at !== null && setAt(place + 1))
           // The next row opens under the one just made, ready for the next.
           if (at !== null) setAt(place + 1)
           caret.current = { row: 'new' }
@@ -3122,7 +3128,8 @@ function Step({ item, index, count, onTick, onMove, onRemove, onGraduate, onWord
           aria-label={item.text}
           onClick={onTick}
           className={`${STEP_TICK} cursor-pointer`}
-          style={{ background: item.done ? 'var(--tt-brand-color-400)' : undefined, borderColor: item.done ? 'var(--tt-brand-color-400)' : undefined }}
+          // Done, filled green as a task's circle in Today's list is: a step reads as a small task.
+          style={{ background: item.done ? 'var(--tt-color-text-green)' : undefined, borderColor: item.done ? 'var(--tt-color-text-green)' : undefined }}
         >
           {item.done && <Check className="size-3 mf-on-accent" />}
         </button>
