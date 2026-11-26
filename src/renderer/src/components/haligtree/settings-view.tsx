@@ -111,6 +111,13 @@ function Switch(props: React.ComponentProps<typeof PlainSwitch>): React.JSX.Elem
   return <PlainSwitch aria-label={name} {...props} />
 }
 // A slip of the keys still finds it, as in the / menu: "apperance" is Appearance.
+/**
+ * Whether Settings is being browsed, not searched. A search draws every page
+ * at once, so the Celebrations rows wait until their page is opened before
+ * reading your folder and files: typing never reads them, and never asks
+ * macOS for leave to. (Scenery's folders are read by Scenery itself anyway.)
+ */
+const useBrowsing = (): boolean => !useContext(Query).query.trim()
 const matches = (query: string, ...texts: string[]): boolean => !query.trim() || texts.join(' ').toLowerCase().includes(query.trim().toLowerCase()) || forgives(query, texts.join(' '))
 
 /**
@@ -2093,7 +2100,8 @@ function DimSetting({ settings, set }: { settings: Settings; set: (patch: Partia
  * copied: the files are played as they are, so a GIF keeps moving.
  */
 function CelebrationsFolder({ folder, on, onSave }: { folder: string; on: boolean; onSave: (folder: string) => void }): React.JSX.Element {
-  const found = useLive(() => (on && folder ? haligtree.celebrations(folder) : Promise.resolve(null)), null as Awaited<ReturnType<typeof haligtree.celebrations>> | null, [on, folder])
+  const browsing = useBrowsing()
+  const found = useLive(() => (browsing && on && folder ? haligtree.celebrations(folder) : Promise.resolve(null)), null as Awaited<ReturnType<typeof haligtree.celebrations>> | null, [browsing, on, folder])
   return (
     <Setting
       off={!on && 'Turn “Celebrate milestones” on to change this.'}
@@ -2199,11 +2207,13 @@ function CelebrationPicks({ settings, on, set }: { settings: Settings; on: boole
   const picks: Picks = settings.celebrationPicks ?? {}
   const pins: Pins = settings.giphyPins ?? {}
   const sources = settings.celebrationSources ?? {}
-  const found = useLive(() => haligtree.celebrationPicks(), {} as Awaited<ReturnType<typeof haligtree.celebrationPicks>>, [JSON.stringify(picks)])
+  // Searching, nothing is read from disk (useBrowsing): the rows say what is saved, unchecked.
+  const browsing = useBrowsing()
+  const found = useLive(() => (browsing ? haligtree.celebrationPicks() : Promise.resolve(null)), null as Awaited<ReturnType<typeof haligtree.celebrationPicks>> | null, [browsing, JSON.stringify(picks)])
   // Each pinned GIF ready to show: from the cache, downloaded again if it went missing.
   const pinned = useLive(async () => Object.fromEntries(await Promise.all((Object.keys(pins) as MomentKind[]).map(async (kind) => [kind, await haligtree.giphyPinned(kind).catch(() => null)] as const))),
     {} as Partial<Record<MomentKind, GiphyMedia | null>>, [JSON.stringify(pins)])
-  const folder = useLive(() => (settings.celebrationsFolder ? haligtree.celebrations() : Promise.resolve([])), [] as Awaited<ReturnType<typeof haligtree.celebrations>>, [settings.celebrationsFolder])
+  const folder = useLive(() => (browsing && settings.celebrationsFolder ? haligtree.celebrations() : Promise.resolve([])), [] as Awaited<ReturnType<typeof haligtree.celebrations>>, [browsing, settings.celebrationsFolder])
   // A moment playing a random GIF shows one of today's, so its picture is a real one.
   const anyRandom = MOMENT_NAMES.some(([kind]) => sourceOf(kind, settings) === 'giphy' && !pins[kind])
   const today = useLive(() => (on && anyRandom ? haligtree.giphyList() : Promise.resolve(null)), null as Awaited<ReturnType<typeof haligtree.giphyList>> | null, [on, anyRandom, settings.giphyWords])
@@ -2223,9 +2233,9 @@ function CelebrationPicks({ settings, on, set }: { settings: Settings; on: boole
           {MOMENT_NAMES.map(([kind, label]) => {
             const source = sourceOf(kind, settings) as Source
             const paths = picks[kind] ?? []
-            const media = found[kind] ?? []
+            const media = found?.[kind] ?? []
             const pin = pins[kind]
-            const missing = paths.filter((path) => !media.some((one) => one.path === path)).length
+            const missing = found ? paths.filter((path) => !media.some((one) => one.path === path)).length : 0
             const tick = kind === 'taskDone' && source === 'drawing'
             const choose = (next: Source, says: string): void => {
               if (next !== source) {
@@ -2249,7 +2259,8 @@ function CelebrationPicks({ settings, on, set }: { settings: Settings; on: boole
               : source === 'drawing' ? `${APP_NAME}’s paper drawing`
                 : source === 'file'
                   ? media.length ? `${media.length === 1 ? media[0].name : `${num(media.length)} files, one at random`}${missing ? `, ${missing} not found` : ''}`
-                    : folder.length ? 'Any from your Celebrations folder' : paths.length ? `Not found, so ${APP_NAME}’s drawing` : `No file yet, so ${APP_NAME}’s drawing`
+                    : !found && paths.length ? (paths.length === 1 ? paths[0].split('/').pop()! : `${num(paths.length)} files, one at random`)
+                    : folder.length || (!browsing && settings.celebrationsFolder) ? 'Any from your Celebrations folder' : paths.length ? `Not found, so ${APP_NAME}’s drawing` : `No file yet, so ${APP_NAME}’s drawing`
                   : pin ? `${quoted(pin.title || 'A GIF', 80)}, pinned from Giphy` : `A random GIF for ${quoted(words, 80)}`
             return (
               <div key={kind} data-moment={kind} data-source={source} className="rounded-md border text-control">
