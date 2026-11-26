@@ -198,7 +198,11 @@ try {
         const list = document.querySelector('.tiptap-toc-list')
         const r = (el) => { if (!el) return 'none'; const b = el.getBoundingClientRect(); return `${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}` }
         const items = [...document.querySelectorAll('.tiptap-toc-item')]
-        return `rail ${r(toc)}, list ${r(list)}, ${items.length} strokes (${items.filter((one) => one.getBoundingClientRect().height).length} with a height), window ${innerWidth}x${innerHeight}`
+        const box = list?.getBoundingClientRect()
+        const inside = box ? items.filter((one) => { const b = one.getBoundingClientRect(); return b.height && b.top >= box.top + 2 && b.bottom <= box.bottom - 2 }) : []
+        const named = new Map()
+        window.__held.ed().editor.state.doc.forEach((node, _offset, index) => { if (node.type.name === 'heading') named.set(node.textContent.trim(), named.has(node.textContent.trim()) ? -1 : index) })
+        return `rail ${r(toc)}, list ${r(list)}, ${items.length} strokes (${items.filter((one) => one.getBoundingClientRect().height).length} with a height, ${inside.length} inside the list); the first inside: ${inside.slice(0, 4).map((one) => `"${(one.title || one.textContent || '').trim().slice(0, 30)}" ${r(one)} block ${named.get((one.title || one.textContent || '').trim()) ?? 'not a heading of the note'}`).join('; ')}; window ${innerWidth}x${innerHeight}`
       })
       asked = item ? `the heading "${item.text}" pressed in the contents rail (block ${item.index}, ${Math.abs(item.index - left.index)} blocks from the place kept)` : `a heading pressed in the contents rail (NO stroke on show to press: ${why})`
       if (item) await h.mouse.click(item.x, item.y)
