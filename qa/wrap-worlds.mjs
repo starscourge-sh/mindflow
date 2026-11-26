@@ -3,8 +3,8 @@
 //     every page, each one there at once (keys never animate: the page it left is gone in the same frame) and the
 //     counter saying where you are; End to the figures, Home back to the title; Esc closes. Then the month, light and
 //     dark, at 1440, 900 and the smallest window (560): every page with words; at 1440 and 900 none past the page or
-//     under the run of pages at its head or the counter and picture buttons at its foot; every number said with what it
-//     counts (a figure alone on its line is a fail). Then with Reduce motion on: a click turns the page with nothing played.
+//     under the counter and picture buttons at its foot; every number said with what it
+//     counts (a figure alone on its line is a fail). Then with Reduce motion on: › turns the page with nothing played.
 //   QA_PART=worst: break-ui facts laid over the month's (long lines, huge counts, a dozen long themes): nothing past its
 //     page at 1440 and 900; and an empty month: one honest page saying there is not much yet, nothing offered to keep.
 //   QA_PART=stats: Stats' "Sites it kept you off": its line, its big number and its labelled bars, by week and by
@@ -40,7 +40,7 @@ const showing = () => h.evaluate(() => {
   const sheet = [...card.querySelectorAll('[data-wrap-sheet]')].at(-1)
   if (!sheet) return null
   const box = card.getBoundingClientRect()
-  const lanes = [...card.querySelectorAll('[data-wrap-chrome], [data-wrap-foot]')].map((one) => one.getBoundingClientRect())
+  const lanes = [...card.querySelectorAll('[data-wrap-foot]')].map((one) => one.getBoundingClientRect())
   const spill = []
   const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -135,11 +135,10 @@ try {
     await h.emulateMedia({ reducedMotion: 'reduce' })
     await open(ids.month)
     await wait(400)
-    const box = await h.locator('[data-wrap-page-card]').boundingBox()
-    await h.mouse.click(box.x + box.width * 0.7, box.y + box.height / 2)
+    await h.locator('button[aria-label="Next page"]').click()
     await wait(60)
     const turned = await state()
-    check('with Reduce motion, a click turns the page at once', turned?.at === 1 && turned.sheets === 1, JSON.stringify(turned))
+    check('with Reduce motion, › turns the page at once', turned?.at === 1 && turned.sheets === 1, JSON.stringify(turned))
     await closeIt()
     await h.emulateMedia({ reducedMotion: 'no-preference' })
   }

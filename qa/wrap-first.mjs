@@ -1,6 +1,9 @@
 // Wrapped, a first-timer's journey with the mouse: someone finds "Your month in notes, wrapped" in ⌘K, gets the title
 // page, clicks the wrong things first (the greyed ‹, then the dim round the page, which closes it), opens it again,
-// turns every page by clicking it, clicks the left third once to look back, and closes with Esc.
+// clicks on the page itself (which does nothing: pages turn only by ‹ › and the keys), turns every page with ›, goes
+// back once with ‹, and closes with Esc.
+// There is no close button and no run of dashes at the head: the first time, the foot says "Esc or click outside to
+// close", the dim round the page shows the hand; opened again, the foot no longer says it.
 // Checked on the way, against the sandbox's own database: the title page names the month and says the month's
 // "things caught"; every line copied out is a gem the book holds; the journal page says its days; the figures say
 // "Things caught" and "Gems kept" as the book counts them; every page has words, none past the page or under its
@@ -29,7 +32,7 @@ const showing = () => h.evaluate(() => {
   const sheet = sheets.at(-1)
   if (!sheet) return null
   const box = card.getBoundingClientRect()
-  const lanes = [...card.querySelectorAll('[data-wrap-chrome], [data-wrap-foot]')].map((one) => one.getBoundingClientRect())
+  const lanes = [...card.querySelectorAll('[data-wrap-foot]')].map((one) => one.getBoundingClientRect())
   const spill = []
   const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -72,6 +75,16 @@ try {
   check(`the title page names the month (${month.name})`, (title?.words ?? '').includes(month.name), title?.words.slice(0, 120))
   check(`the title page says the month's ${recap.captures} things caught`, recap.captures > 0 && (title?.words ?? '').includes(`${recap.captures.toLocaleString('en')} things caught`), title?.words.slice(0, 200))
 
+  // The first time: no close button and no dashes at the head; the foot says how to close; the dim shows the hand.
+  const first = await h.evaluate(() => ({
+    x: !!document.querySelector('[data-wrap-story] button[aria-label="Close"]'),
+    dashes: !!document.querySelector('[data-wrap-story] [aria-current], [data-wrap-chrome]'),
+    hint: document.querySelector('[data-wrap-close-hint]')?.textContent?.trim() ?? '',
+    hand: getComputedStyle(document.querySelector('[data-wrap-story]')).cursor
+  }))
+  check('no close button and no run of dashes at the head', !first.x && !first.dashes, JSON.stringify(first))
+  check('the first time, the foot says "Esc or click outside to close" and the dim shows the hand', first.hint === 'Esc or click outside to close' && first.hand === 'pointer', JSON.stringify(first))
+
   // The wrong things first: the greyed back arrow does nothing; a click on the dim round the page puts it away.
   await h.locator('button[aria-label="Previous page"]').click({ force: true })
   await wait(300)
@@ -79,12 +92,18 @@ try {
   await h.mouse.click(12, 400)
   await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 }).then(() => check('a click on the dim round the page closes it', true), () => check('a click on the dim round the page closes it', false, 'still open'))
   await open()
+  check('opened again, the foot no longer says how to close', !(await h.locator('[data-wrap-close-hint]').count()))
 
-  // Every page, by clicking its right side.
+  // A click on the page, as a newcomer taps it to go on: nothing turns.
+  const sheet = await h.locator('[data-wrap-page-card]').boundingBox()
+  await h.mouse.click(sheet.x + sheet.width * 0.8, sheet.y + sheet.height * 0.5)
+  await wait(600)
+  check('a click on the page itself turns nothing', (await state())?.at === 0)
+
+  // Every page, by ›.
   const kinds = ['intro']
   for (let i = 0; i < 16; i++) {
-    const card = await h.locator('[data-wrap-page-card]').boundingBox()
-    await h.mouse.click(card.x + card.width * 0.8, card.y + card.height * 0.5)
+    await h.locator('button[aria-label="Next page"]').click({ force: true })
     await wait(1800)
     now = await state()
     if (now.kind === kinds.at(-1)) break
@@ -106,12 +125,11 @@ try {
   check('the last page is the figures, the › greyed', kinds.at(-1) === 'figures' && await h.locator('button[aria-label="Next page"]').isDisabled(), kinds.join(' > '))
   check('lines, the journal and the figures are among the pages (the sandbox month holds all three)', ['lines', 'journal', 'figures'].every((one) => kinds.includes(one)), kinds.join(' > '))
 
-  // Back once, by clicking the page's left third.
+  // Back once, by ‹.
   const before = (await state()).at
-  const card = await h.locator('[data-wrap-page-card]').boundingBox()
-  await h.mouse.click(card.x + card.width * 0.15, card.y + card.height * 0.5)
+  await h.locator('button[aria-label="Previous page"]').click()
   await wait(1200)
-  check('a click on the left third turns back one page', (await state()).at === before - 1, `${before} then ${(await state()).at}`)
+  check('‹ turns back one page', (await state()).at === before - 1, `${before} then ${(await state()).at}`)
 
   await h.keyboard.press('Escape')
   await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 }).then(() => check('Esc closes it', true), () => check('Esc closes it', false, 'still open after 5s'))
