@@ -17,6 +17,8 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 
 ## Known failures (not caused by the newest work)
 
+- `qa/flex-rows.mjs` ("Media's PDF shelf opens on the same covers row", "Continue reading's Show all… in view", then a click timeout) and `qa/first-week.mjs` (8 s timeout on `[data-now-more]`, line 69): fail the same on main before and after the 26 Nov Wrapped work. Not traced.
+
 
 - `qa/one-drag.mjs` (25 Nov): 19 of 216 checks fail on main, all older than 25 Nov (this morning's a0a501fb9 failed 24): a group last in the list, sidebar pins and section headings carried (no card shows; the pin sits below the fold at y 1362), "sidebar: past its folder's edge", queue row Esc, and Tasks/Inbox Undo after a drop (a "#tags moved out of the names of 66 notes" notice from the sandbox's own tidy-up shows at the same time and takes the Undo).
 - A test seed laid down by an older build makes today's build tidy it on open and show its own notices mid-probe: delete `qa/local.noindex/seed` after any day of merges.
