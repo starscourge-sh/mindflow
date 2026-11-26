@@ -29,7 +29,7 @@ export function Tour(): React.JSX.Element | null {
   const [at, setAt] = useState(-1)
   // Each stop reached by a key is simply there; by a click it rises in.
   const keyed = useByKeys(at)
-  // The three stops, or one thing pointed at from elsewhere (What Haligtree can do's Show me).
+  // The three stops, or one thing pointed at from elsewhere (What Haligtree can do's Try it, What's new's Show me).
   const [stops, setStops] = useState(STOPS)
   useEffect(() => {
     // Only the stops there to point at: Getting started, once gone, or away from Home, is left out.

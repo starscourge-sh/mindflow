@@ -16,7 +16,7 @@ import { useOnboarding } from '@/lib/onboarding'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { DEMOS, DemoLive } from './power-demos'
 import { PlaceIcon, SECTIONS, type Place } from './places'
-import { BackToTop, Pressed, toast, useScrollEnds, useSmooth } from './ui'
+import { BackToTop, Pressed, Tip, toast, useScrollEnds, useSmooth } from './ui'
 import { ProgressBar } from './progress-bar'
 import { LearnOffer } from './study'
 import './powers.css'
@@ -45,7 +45,7 @@ const TAB_KEY = 'powers:tab'
  * a second to open and stalled its scrolling (qa/powers-speed.mjs). The tab on
  * show is remembered, and each change of tab is a step Back and Forward find.
  * Each card shows its power working, in miniature, says in a line what it
- * gives you, shows its keys, and has Show me: in the sandbox it opens the real
+ * gives you, shows its keys, and has Try it: in the sandbox it opens the real
  * place and points at it (the tour's spotlight); in your own notes it opens
  * the place, and where there is nothing yet to point at, offers the sandbox.
  * A soft tick marks what your own notes say you have already used.
@@ -119,9 +119,9 @@ export function PowersView({ onView }: { onView: (id: string, focus?: string) =>
       <SectionSearch query={query} setQuery={setQuery} className="col-start-2 row-start-1 mx-5 mt-4 mb-2 @[44rem]/page:col-start-1 @[44rem]/page:mx-2" />
       <div className="relative col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col @[44rem]/page:row-span-2 @[44rem]/page:row-start-1">
         <div ref={setScroller} className="mf-more min-h-0 flex-1 overflow-y-auto">
-          <div data-powers-tab={searching ? '' : tab} className="@container/powers w-full max-w-2xl px-6 pt-4 pb-16">
+          <div data-powers-tab={searching ? '' : tab} className="@container/powers w-full max-w-[52rem] px-6 pt-4 pb-16">
             <header className="px-1">
-              {!searching && <h2 className="text-lg font-semibold text-foreground">{tab}</h2>}
+              {!searching && <h2 className="text-xl font-semibold text-foreground">{tab}</h2>}
               {searching ? (
                 <p className="text-body text-muted-foreground">{shown.length ? `${plural(shown.length, 'card holds', 'cards hold')} “${query.trim()}”.` : `Nothing here matches “${query.trim()}”. Try fewer letters, or what it does.`}</p>
               ) : (
@@ -161,8 +161,8 @@ export function PowersView({ onView }: { onView: (id: string, focus?: string) =>
               )}
             </header>
             {tab === EVERY_PAGE && !searching ? <Pages onView={onView} /> : (
-              // One column: each card its picture beside its words, read down like a list.
-              <div className="mt-6 flex flex-col gap-3">
+              // Two across where there is room, as Tips lays its tips out; one in a narrow window.
+              <div className="mt-6 grid grid-cols-1 gap-3 @[40rem]/powers:grid-cols-2">
                 {shown.map((power, at) => (
                   <Card key={power.id} power={power} used={!!used?.has(power.id)} caps={caps} onView={onView} first={at < FIRST} />
                 ))}
@@ -197,9 +197,7 @@ function ThisMac({ caps, missing }: { caps: Caps | null; missing: number }): Rea
       {caps && (
         <>
           <strong className="font-semibold text-foreground">On this Mac{caps.major ? ` (macOS ${caps.macos.replace(/\.0$/, '')})` : ''}.</strong>{' '}
-          {missing ? `${plural(missing, 'feature needs', 'features need')} a newer Mac, and ${missing === 1 ? 'says' : 'say'} so on ${missing === 1 ? 'its card' : 'their cards'}; the rest work here.` : 'Everything here works.'}{' '}
-          <span data-not-yet>Not on any Mac yet: Siri and Shortcuts, a widget, and keeping quiet in a Focus, which need parts this build of {APP_NAME} cannot carry.</span>
-        </>
+          {missing ? `${plural(missing, 'feature needs', 'features need')} a newer Mac, and ${missing === 1 ? 'says' : 'say'} so on ${missing === 1 ? 'its card' : 'their cards'}; the rest work here.` : 'Everything here works.'}</>
       )}
     </p>
   )
@@ -269,8 +267,10 @@ function Card({ power, used, caps, onView, first }: { power: Power; used: boolea
   const calm = useStill()
   const Demo = DEMOS[power.id]
   return (
-    <article data-power={power.id} data-mac-needs={power.needs ?? 'every'} data-mac-lacking={has ? undefined : ''} className="flex flex-col rounded-2xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] p-1.5 @[34rem]/powers:flex-row">
-      <div className="relative @[34rem]/powers:w-[20rem] @[34rem]/powers:shrink-0">
+    // As Apple's Tips: the power working on top, then its name, one sentence, its keys and “Try it”.
+    // Every card is one shape: the grid's rows stretch them to the tallest beside them.
+    <article data-power={power.id} data-mac-needs={power.needs ?? 'every'} data-mac-lacking={has ? undefined : ''} className="flex flex-col rounded-2xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] p-1.5">
+      <div className="relative">
         {/* 9px: the card's 16px corner less its 6px edge and 1px line, so the corners nest. */}
         {/* Held to itself (contain): a demo's fold grows its card by height,
             which a fold has to (a clip would leave the card's edge where it
@@ -280,30 +280,32 @@ function Card({ power, used, caps, onView, first }: { power: Power; used: boolea
         </div>
         {used && <span className="absolute top-2.5 right-2.5" title="You have used this"><Tick /><span className="sr-only">You have used this</span></span>}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col px-3 pt-3.5 pb-2 @[34rem]/powers:px-4 @[34rem]/powers:pt-3">
-        {/* Dia's way: the name, bold, is the sentence's start; the rest only for whoever wants it. */}
-        <div className="mf-prose text-[0.9375rem] text-muted-foreground">
-          <h3 className="inline font-semibold text-foreground">{power.name}.</h3> {power.line}
-        </div>
-        {/* The instruction, so it leads at full ink: a skimmer finds it. */}
-        <p className="mt-2 text-control text-muted-foreground"><strong className="font-semibold text-foreground">Try it.</strong> {upper(power.tryIt ?? power.show.text)}</p>
-        <div className="mt-auto flex items-center gap-1.5 pt-4">
+      <div className="flex min-w-0 flex-1 flex-col px-3 pt-3 pb-1.5">
+        {/* A short bold name, then one plain sentence, smaller and quieter: the macOS pair. */}
+        <h3 className="text-[0.9375rem] leading-snug font-semibold text-foreground">{power.name}</h3>
+        <p className="mt-1 text-control leading-snug text-muted-foreground">{power.line}</p>
+        <div className="mt-auto flex min-h-7 items-center gap-1.5 pt-3">
           {power.keys?.map((keys) => <span key={keys} className="flex gap-0.5"><Pressed keys={keys} each={!keys.includes(' ')} /></span>)}
-          {/* Which Macs, quietly, where it works; where it does not, what it needs, at full ink, in Show me's place. */}
-          {has && <span data-which className="ml-1 text-meta text-muted-foreground">{WHICH[power.needs ?? 'every']}</span>}
+          {/* Only a Mac it is limited to is named: “Every Mac” on most cards said nothing. */}
+          {has && power.needs && power.needs !== 'every' && <span data-which className="ml-1 truncate text-meta text-muted-foreground">{WHICH[power.needs]}</span>}
           {!has ? (
             <span data-needs={power.needs} className="ml-auto flex h-7 items-center text-control font-medium text-foreground">{lacks(caps, power.needs!)}</span>
-          ) : <button type="button" onClick={() => void showMe(power, onView)}
-            className="group/show -mr-1 ml-auto flex h-7 items-center gap-1 rounded-md pr-1.5 pl-2.5 text-control font-medium text-foreground/85 transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.97]">
-            Show me <AliveIcon icon={ArrowNarrowRightIcon} size={14} className="text-muted-foreground transition-transform duration-150 group-hover/show:translate-x-0.5" />
-          </button>}
+          ) : (
+            // Takes you there and points at it; how to do it yourself is its tip.
+            <Tip label={upper(power.tryIt ?? power.show.text)}>
+              <button type="button" aria-label="Try it" onClick={() => void showMe(power, onView)}
+                className="group/show -mr-1 ml-auto flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md pr-1.5 pl-2.5 text-control font-medium text-foreground/85 transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.97]">
+                Try it <AliveIcon icon={ArrowNarrowRightIcon} size={14} className="text-muted-foreground transition-transform duration-150 group-hover/show:translate-x-0.5" />
+              </button>
+            </Tip>
+          )}
         </div>
       </div>
     </article>
   )
 }
 
-/** The page card, where what Show me points at lives. */
+/** The page card, where what Try it points at lives. */
 const page = (): Element | null => document.querySelector('.\\@container\\/page')
 
 /** What to point at, once the page has come in: the first match, or the first holding the words asked for. */
@@ -327,7 +329,7 @@ const waitFor = (at: string, words?: string): Promise<Element | null> => new Pro
   setTimeout(look, 250)
 })
 
-/** Take you there and point at it: What Haligtree can do's Show me, and What's new's. */
+/** Take you there and point at it: What Haligtree can do's Try it, and What's new's. */
 export async function showMe(power: Pick<Power, 'name' | 'keys' | 'show'>, onView: (id: string, focus?: string) => void): Promise<void> {
   const show = power.show
   chime('tap')
@@ -358,23 +360,24 @@ export async function showMe(power: Pick<Power, 'name' | 'keys' | 'show'>, onVie
 /** Each page, a line on what it is for. */
 const PAGE_LINES: Record<string, string> = {
   home: 'What comes back to you, and shelves of what you kept.',
-  day: 'The day\'s writing on top, its tasks under it.',
-  articles: 'What you write, and the questions you hold open.',
-  inbox: 'Everything you catch, waiting to be looked at; “Show dealt with too” lists the rest.',
+  day: 'The Journal: the day\'s writing on top, its tasks under it.',
+  articles: 'What you write, in folders of your own.',
+  questions: 'The questions you hold open, each gathering clues.',
+  inbox: 'Everything you catch, waiting to be looked at.',
   nuggets: 'What you kept, in your own words.',
   review: 'Gems asking to be remembered, a few a day.',
-  today: 'Today, Upcoming, Later and Routines, as tabs.',
+  today: 'Today, Upcoming, Later, Routines and your projects, as tabs.',
   calendar: 'Your days by the hour.',
   weekpage: 'The week in a few lines, then its tasks.',
   monthpage: 'The month, and the season of life it was.',
-  lookups: 'Words and terms waiting for a meaning.',
-  goals: 'Days you are working toward.',
+  goals: 'Days you are working toward, and the road there.',
+  feed: 'The day’s twenty or so of your own things, as a timeline that ends.',
   queue: 'What you mean to read next.',
   tags: 'Every tag, and what some of them do.',
   sources: 'The people and works your notes come from.',
   stats: `How you have been using ${APP_NAME}.`,
   map: 'Your linked notes as dots and lines.',
-  media: 'Every picture, GIF, PDF and recording in your book, in one grid. Add more with “Add”, no note needed.',
+  media: 'Every picture, video, PDF and recording in your book, on shelves; pinch the pictures to see more.',
   discarded: 'What you moved to the Bin, still there to bring back.',
   archived: 'Kept, out of sight. Find it again here.'
 }
