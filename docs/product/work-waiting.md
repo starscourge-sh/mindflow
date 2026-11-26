@@ -22,7 +22,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 11. The sun glows | **on main, not seen** (frames being taken)
 - 12. Settings crash "Rendered more hooks" | **done** 26 Nov, 25c482c2a
 - 13. "More from this source" narrower than the links above | **done** 26 Nov, 837bd65cc
-- 14. A page opened from under an unfolded folder opens in place | **branch** fold-continuity (F); the sidebar half not done
+- 14. A page opened from under an unfolded folder opens in place | **branch** fold-continuity: list and sidebar halves both built
 - 15. "Pop in rule" on the folder cover's picture button | **on main, not seen in your setup** (qa/cover-popin 7/7 passes; your screenshot's state not reproduced)
 - 16. Table menu: stray dots, "Toggle" | **done** 26 Nov, cd692e028
 - 17. Tables full width until changed | **done** 26 Nov, 50b4e636b
@@ -42,7 +42,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 116. Calendar week: the all-day lane's grain sits over the "00:00" now-line label | **done, not seen** 27 Nov, bc6e239dd
 - 117. Calendar: "controls being centred on a page like this feels unnatural" (toolbar centred) | **done, not seen** 27 Nov (27 Nov): the bar spans the grid, tabs left, "New event" right
 - 118. Month grids: the grain belongs on the current month's days, not the other months' | **done, not seen** 27 Nov, 67194ab8f
-- 119. "When opened from a collapsed note, open in place" (repeat of 14: "we spoke about this") | **branch** fold-continuity, rebase conflicts to resolve
+- 119. "When opened from a collapsed note, open in place" (repeat of 14: "we spoke about this") | **branch** fold-continuity: list and sidebar halves both built
 - 120. PDF reader: the "New" button and the ↓ arrow sit over the info panel's rows | **done, not seen** 27 Nov, d8e82c4b5 ("New" kept off the PDF reader)
 - 121. Wrapped: "card in card": the moving backdrop inside an outer card (the slider), the paper page inside it | **working** (Wrapped helper)
 - 122. Wrapped arrives, never pops in: "similar to onboarding, it should start with a user being able to see the background, full screen, doesn't even realise it's there, then something arrives", as Arc does | **working** (Wrapped helper, with 121; also the window behind dimmed and blurred again)
@@ -66,28 +66,28 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 ## The older queue, still open
 
 Tasks
-- 38. Board cards carried in the one drag look (12 Nov) | **working** (queued-batch helper)
-- 39. "Write out my day" and the list as one (8 Nov) | **working** (queued-batch helper)
-- 40. The ticked-task flicker; "Make it a task" lag (210-244 ms vs 100) | **working** (queued-batch helper)
+- 38. Board cards carried in the one drag look (12 Nov) | **done** before (df1cca559, 13 Nov): board cards already use carry.tsx's card
+- 39. "Write out my day" and the list as one (8 Nov) | **branch** worktree-agent-a1a04f5f3c95ddabb: ⌥↑ ⌥↓ move the line being written; ↵ and ⇥ already worked
+- 40. The ticked-task flicker; "Make it a task" lag (210-244 ms vs 100) | **branch** worktree-agent-a1a04f5f3c95ddabb: a new 2 px jump on ticking fixed; "Make it a task" 211 ms from press, 160 ms of it the menu's macOS blink, 49 ms after it
 
 Editor (H2 working)
 - 41. React blocks drawn twice on open | **done** 27 Nov: each of the nine blocks renders once (qa/blocks-drawn-once 20/20), branch worktree-agent-ac393b1a1ed07a8f4
-- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **queued** (needs a first-screen build and quiet timings)
+- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **working** (editor helper)
 - 43. Every slash command validated | **branch** worktree-agent-ac393b1a1ed07a8f4 (journey written, not run)
 - 44. Break the editor as an Obsidian user would | **branch** worktree-agent-ac393b1a1ed07a8f4 (journey written, not run)
 - 45. Properties beside the page / above the text, a setting | **branch** worktree-agent-ac393b1a1ed07a8f4 (built, not seen)
 - 46. Blocks side by side, columns | **branch** worktree-agent-ac393b1a1ed07a8f4 (columns exist; resize/delete journey written, not run)
-- 47. "nugget" still in about 174 files: one name per thing in code | **queued**
-- 48. Typing sounds ("a deep full thock") and a session target line on Today | **queued**
+- 47. "nugget" still in about 174 files: one name per thing in code | **working** (editor helper)
+- 48. Typing sounds ("a deep full thock") and a session target line on Today | **working** (editor helper)
 - 49. Citations: Zotero, CSL styles, footnote modes, Word export with live fields | **queued**
 - 50. Kinds and dates: custom kinds from tags, date ranges, "Dated this day", "@" makes a page of a kind, scrapbook look | **queued**
 - 51. Obsidian CEO video: a 1 to 7 rating and its page, a random note button, rhythm pages, unwritten links | **queued**
 - 52. "How I got here" trail | **queued**
 - 53. The essay: a monthly "let go", one pinned "what" note | **queued**
-- 54. Copy text from paused videos (Live Text) | **queued**
+- 54. Copy text from paused videos (Live Text) | **working** (editor helper)
 
 Review and study
-- 55. A question asked from a deck opens far from it | **working** (queued-batch helper)
+- 55. A question asked from a deck opens far from it | **not reproduced** (27 Nov); "Delete deck…" sheet now hangs from the deck however opened (branch worktree-agent-a1a04f5f3c95ddabb)
 - 56. Review skills pass | **queued**
 
 Calendar and Journal (H4 working)
@@ -115,11 +115,11 @@ Files, PDF and reader (H3 working)
 - 74. Anki decks into "Anki" | **working** H3
 - 75. Web reader keeps links whole and pictures true | **working** H3
 - 76. Clear saved pages' pictures (setting) | **working** H3; fetching Fandom pictures **needs your OK**
-- 77. ⌘K "Copy link" for the reader | **working** (queued-batch helper)
+- 77. ⌘K "Copy link" for the reader | **branch** worktree-agent-a1a04f5f3c95ddabb
 - 78. Article ribbon on the section you were reading | **queued**
 
 Wrapped
-- 79. Hand-written pulp lines when the model fails or is missing | **queued**
+- 79. Hand-written pulp lines when the model fails or is missing | **working** (editor helper)
 
 Stickies and floating windows (H4 working)
 - 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **queued**
@@ -132,35 +132,35 @@ Stickies and floating windows (H4 working)
 
 Settings
 - 87. Settings skills pass | **queued**
-- 88. Choose what the selection bar shows, from ⌘K | **working** (queued-batch helper)
+- 88. Choose what the selection bar shows, from ⌘K | **branch** worktree-agent-a1a04f5f3c95ddabb
 
 Onboarding and sandbox
 - 89. Rebuild the test book from all your books | **queued**
 - 90. Own keycaps in the welcome | **queued** (may be moot after 23)
 
 Look, app-wide
-- 91. Every menu, context menu and popover for relevance | **queued**
-- 92. Continuity pass: one tab bar (Review, Stats), the strip walk | **queued**
-- 93. One-app pass: one type rule, one card material, one tab switch, one time-chart | **queued**
-- 94. Animation audit, then narrow windows at 390, 560, 820 | **queued**
+- 91. Every menu, context menu and popover for relevance | **working** (look helper)
+- 92. Continuity pass: one tab bar (Review, Stats), the strip walk | **working** (look helper)
+- 93. One-app pass: one type rule, one card material, one tab switch, one time-chart | **working** (look helper)
+- 94. Animation audit, then narrow windows at 390, 560, 820 | **working** (look helper)
 - 95. The painting breathes, a slow drift | **queued**
 - 96. Share spread, colours from a picture | **queued**
 - 97. Progressive blur at a view's foot | **queued**
-- 98. "Another picture" does nothing on a page with its own cover | **working** (queued-batch helper)
-- 99. Goals rows as one island like Month's | **working** (queued-batch helper)
-- 100. The sidebar toggle somewhere that suits a phone too | **working** (queued-batch helper)
+- 98. "Another picture" does nothing on a page with its own cover | **done** before (4416d2366, 25 Nov): hidden on a page with its own cover
+- 99. Goals rows as one island like Month's | **branch** worktree-agent-a1a04f5f3c95ddabb (the island came back; 300..1227 like the cards)
+- 100. The sidebar toggle somewhere that suits a phone too | **done** before (ea1c823d5): the toggle sits on the sidebar's own top edge, ⌘B
 
 Other
-- 101. The popover freeze (floating-ui walking scroll parents) | **queued**
+- 101. The popover freeze (floating-ui walking scroll parents) | **working** (look helper)
 - 102. Your own handbook, after the rule clean-up | **queued**
 - 103. Backup: a full iCloud, pictures in backups and exports, proven | **queued**
 - 104. The Mac's powers: "Who said it", context on capture | **queued**
 - 105. Meetings: same person, live line highlight, mic switch | **queued**
 - 106. The Map at 10,000 notes | **queued**
-- 107. "What Haligtree can do" feels sluggish | **queued**
+- 107. "What Haligtree can do" feels sluggish | **working** (look helper)
 - 108. Three transcripts: insights, then an artifact | **queued**
 - 109. 20 more public-domain landscapes | **queued**
-- 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **working** (queued-batch helper)
+- 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **partly done** before: word stays lit, quick capture closes on click-away, fold-all by the search; still queued: windows left after a hard quit, three code simplifications
 - 111. Old test checks to update; probes known to fail (one-drag's 10, gestures' 2, no-flash's 1) | **queued**
 - 112. Imported notes with broken picture and YouTube links ("Exam Cliff Notes") | **needs your OK** (writes your data)
 
