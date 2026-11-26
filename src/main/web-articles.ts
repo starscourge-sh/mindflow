@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto'
 import { join } from 'path'
 import { Worker } from 'node:worker_threads'
 import { imageSizeFromFile } from 'image-size/fromFile'
-import { database } from './captures'
+import { atomically, database } from './captures'
 import { fetchOutside } from './outside'
 import { begin, end } from './jobs'
 import { WEB_ARTICLES as TABLE } from './find-files'
@@ -11,6 +11,9 @@ import type { Kept, Missed } from './article-clean'
 import type { NoArticle, Read } from './article-read'
 import threadFile from './article-worker?modulePath'
 import { assetsDir } from './pictures'
+import { stat } from 'fs/promises'
+import { shell } from 'electron'
+import { namesInUse } from './unused'
 
 /** An article kept from the web: its words and pictures, read offline in the reader. */
 export type Article = { id: string; href: string; title: string; byline: string; site: string; published: string; html: string; savedAt: string }
@@ -196,6 +199,47 @@ export function registerWebArticles(keep: (src: string, stop: AbortSignal) => Pr
         return bytes.length ? `data:${type.split(';')[0]};base64,${bytes.toString('base64')}` : null
       }).catch(() => null))
     return icons.get(at.origin)!
+  })
+  // "Saved pages' pictures" in Settings: how much room the pictures kept with saved pages take, and clearing them. A
+  // cleared picture leaves the app's quiet line in its place, and the page is read afresh from the site the next time
+  // it is opened online (the copy marked as an earlier reader's), so its pictures come back if wanted. A file a note
+  // also uses stays; the rest go to the Mac's Bin, never deleted outright, as Unused files does.
+  const KEPT = /<img\b[^>]*\bsrc="haligtree:\/\/assets\/([a-f0-9]{64}\.[a-z0-9]+)"[^>]*>/gi
+  const pictured = (): { href: string; html: string; files: string[] }[] =>
+    (db.prepare("select href, html from web_articles where html like '%haligtree://assets/%'").all() as { href: string; html: string }[])
+      .map((one) => ({ ...one, files: [...one.html.matchAll(KEPT)].map((found) => found[1]) }))
+      .filter((one) => one.files.length)
+  const sizeOf = async (files: Iterable<string>): Promise<number> => {
+    let bytes = 0
+    for (const file of files) bytes += (await stat(join(assetsDir(), file)).catch(() => null))?.size ?? 0
+    return bytes
+  }
+  ipcMain.handle('haligtree:web:pictures', async () => {
+    const pages = pictured()
+    const files = new Set(pages.flatMap((one) => one.files))
+    return { pages: pages.length, pictures: files.size, bytes: await sizeOf(files) }
+  })
+  ipcMain.handle('haligtree:web:pictures:clear', async () => {
+    const pages = pictured()
+    const files = new Set(pages.flatMap((one) => one.files))
+    const write = db.prepare('update web_articles set html = ? where href = ?')
+    atomically(() => {
+      for (const one of pages) {
+        const html = one.html.replace(CLEANING, '').replace(KEPT, (tag) => {
+          const alt = /\balt="([^"]*)"/i.exec(tag)?.[1]?.trim()
+          return `<span data-missed="">Picture cleared to save room${alt ? `: ${alt}` : ''}</span>`
+        })
+        write.run(html, one.href)
+      }
+    })
+    const inUse = await namesInUse().catch(() => null)
+    // The database could not be read through: nothing is moved, the pages are only marked to be read again.
+    if (!inUse) return { pages: pages.length, pictures: 0, bytes: 0 }
+    const gone = [...files].filter((file) => !inUse.has(file.slice(0, 64)))
+    const bytes = await sizeOf(gone)
+    let moved = 0
+    for (const file of gone) if (await shell.trashItem(join(assetsDir(), file)).then(() => true, () => false)) moved++
+    return { pages: pages.length, pictures: moved, bytes }
   })
   // A page read once is read from the book after that: offline, or after the site changes, it reads as it did.
   // `again` (the reader's "Read again", ⌘R) reads it from the site once more; failing, the copy kept shows, with why.

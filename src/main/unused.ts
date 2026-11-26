@@ -63,6 +63,9 @@ async function used(extra: string[], mine: number): Promise<Set<string>> {
   return found
 }
 
+/** Every stored name anything still mentions, for a clearing that must leave what a note uses (web-articles.ts). */
+export const namesInUse = (): Promise<Set<string>> => used([], ++scan)
+
 /** The files nothing uses, biggest first. */
 async function find(extra: string[]): Promise<Unused[] | { error: string } | null> {
   const mine = ++scan

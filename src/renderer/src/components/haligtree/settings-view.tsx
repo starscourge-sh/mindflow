@@ -1480,6 +1480,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch aria-label="Let other apps read this book" checked={!!settings.mcp} onCheckedChange={(mcp) => set({ mcp })} />
           </Setting>
           {settings.mcp && <McpReads />}
+          <SavedPagePictures />
           <Setting title="Unused pictures and files" note="Pictures and files no note points at any more and not added to Files, to move to the Bin." more="Nor any old version or page. You see them first and keep any you like; the rest go to the Bin, never deleted outright." keywords="clear clean space disk images attachments trash bin">
             <Button variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('haligtree:unused'))}>Find them</Button>
           </Setting>
@@ -2998,5 +2999,34 @@ function TabLookSample({ look }: { look: 'plain' | 'boxed' }): React.JSX.Element
         <span key={word} className={cn('px-1.5 py-0.5', look === 'boxed' ? 'rounded' : 'rounded-full', n === 0 ? (look === 'boxed' ? 'border border-foreground/15 bg-background text-foreground shadow-sm' : 'bg-accent text-foreground') : 'text-muted-foreground')}>{word}</span>
       ))}
     </span>
+  )
+}
+
+/**
+ * "Saved pages' pictures": the room the pictures kept with pages read in the reader take, and clearing them. Each
+ * cleared picture leaves a quiet line in its place, and the page brings its pictures back the next time it is read
+ * online. Pictures a note also uses stay; the rest go to the Bin.
+ */
+function SavedPagePictures(): React.JSX.Element {
+  const [room, setRoom] = useState<{ pages: number; pictures: number; bytes: number } | null>(null)
+  const [clearing, setClearing] = useState(false)
+  const read = (): void => void call<{ pages: number; pictures: number; bytes: number }>('web:pictures').then(setRoom, () => setRoom(null))
+  useEffect(read, [])
+  const mb = (bytes: number): string => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`)
+  const clear = async (): Promise<void> => {
+    setClearing(true)
+    const done = await call<{ pages: number; pictures: number; bytes: number }>('web:pictures:clear').catch(() => null)
+    setClearing(false)
+    read()
+    if (!done) return toast('The pictures could not be cleared', undefined, 'error')
+    chime('away')
+    toast(done.pictures ? `${plural(done.pictures, 'picture')} moved to the Bin, ${mb(done.bytes)} freed. Each page brings its pictures back when read again online` : 'Cleared from the pages. The pictures are still used by your notes, so they stay')
+  }
+  return (
+    <Setting title="Saved pages’ pictures" note={room?.pictures ? `${plural(room.pictures, 'picture')} kept with ${plural(room.pages, 'saved page')}, ${mb(room.bytes)}.` : 'Pages read in the reader keep their pictures here, to read offline.'}
+      more="Cleared, each picture leaves a quiet line in its place, and the page brings its pictures back the next time you read it online. A picture a note also uses stays. The rest go to the Bin, never deleted outright."
+      keywords="clear saved pages pictures images reader articles web space disk offline fandom wiki">
+      <Button variant="outline" size="sm" disabled={!room?.pictures || clearing} onClick={() => void clear()}>{clearing ? 'Clearing…' : 'Clear'}</Button>
+    </Setting>
   )
 }
