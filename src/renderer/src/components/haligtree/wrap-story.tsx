@@ -65,11 +65,21 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
  *                                                Figures); the title page's stamp
  *   rest        the gull flies to its place,     then the living drawing comes in             the gull never moves during a turn
  *               a short run of beats
- *   closing     everything                       one fade, 0.2                                plainer and faster than the opening
+ *   closing     the page and foot, then the      each a short fade, 0.35 in all (CLOSE)       the room clears last: nothing
+ *               slider, then the room                                                         sharp shows under a fading page
  * The light in the slider changes to the new page's wash only once the page has come to rest. The music is its own
  * (wrap-music.ts). Reduce motion: the slider stands set, the page fades in, pages are simply replaced, nothing is alive.
  */
 const OPEN = { room: 0.55, settle: 0.7, page: 0.45, land: 0.2, accent: 0.6, rest: 1.2 } as const
+/**
+ * Closing, the opening in reverse and quicker, all in 0.35 s: the page and its foot go first, then the slider, then the
+ * room (the frost and the dim) last, so the window behind is never seen sharp under a page still fading.
+ */
+const CLOSE = {
+  page: { duration: 0.12, ease: 'easeIn' },
+  slider: { duration: 0.12, delay: 0.1, ease: 'easeIn' },
+  room: { duration: 0.15, delay: 0.2, ease: 'easeOut' }
+} as const
 /** The page coming up inside the slider: from 12 px low and nothing, eased in, never scaled. */
 const ARRIVE = { duration: OPEN.page, ease: [0.22, 1, 0.36, 1] } as const
 const TURN = { fade: 0.22, drift: 5, accent: 0.25, rest: 0.25, resolve: 0.45 } as const
@@ -449,24 +459,24 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
         still reads as Haligtree, soft. A layer of its own beside the dialog, never inside it: the dialog fades in and
         out, and a blur inside a fading parent sees nothing and shows the window sharp until the fade ends. */}
     <motion.div aria-hidden data-wrap-frost className="mf-frost pointer-events-none fixed inset-0 z-[49]" style={{ '--mf-frost-fill': '0%' } as CSSProperties}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: still() ? 0.2 : OPEN.room, ease: 'easeOut' }} />
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: still() ? 0.2 : OPEN.room, ease: 'easeOut' }} />
     <motion.div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={rise ? (kind ?? 'loading') : 'loading'} data-wrap-at={at} data-wrap-stage={stage}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: still() ? 0.2 : OPEN.room, ease: 'easeOut' }}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: still() ? 0.2 : OPEN.room, ease: 'easeOut' }}
       className="fixed inset-0 z-50 cursor-pointer overflow-hidden [-webkit-app-region:no-drag]" style={{ background: STAGE.dim }}
       // Closed by a click that began and ended on the dim, never by a drag let go over it.
       onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && close()}>
       {/* The slider's shadow on the dimmed room, once it has drawn in. */}
       <motion.div aria-hidden data-wrap-slider-shadow className="wrap-slot wrap-slot-shadow pointer-events-none" data-stage={stage}
-        initial={false} animate={{ opacity: stage === 'set' ? 1 : 0 }} transition={{ duration: OPEN.settle, ease: 'easeOut' }} />
+        initial={false} animate={{ opacity: stage === 'set' ? 1 : 0 }} exit={{ opacity: 0, transition: CLOSE.slider }} transition={{ duration: OPEN.settle, ease: 'easeOut' }} />
       {/* The slider: the span's moving light, over the whole view at first, then drawn in to a rounded card (its
           clip-path, main.css .wrap-slider), holding the page and the foot. A click outside it falls to the dim. */}
       <motion.div data-wrap-slider data-stage={stage} className="wrap-slider absolute inset-0 cursor-default"
-        initial={false} animate={{ clipPath: stage === 'set' ? box : 'inset(0px 0px 0px 0px round 0px)' }} transition={{ duration: still() ? 0 : OPEN.settle, ease: [0.22, 1, 0.36, 1] }}>
+        initial={false} animate={{ clipPath: stage === 'set' ? box : 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.slider }} transition={{ duration: still() ? 0 : OPEN.settle, ease: [0.22, 1, 0.36, 1] }}>
         <WrapBackdrop period={spanOf(id).period} wash={WASH_OF[litKind]} first={litKind === 'intro'} />
         <div className="wrap-slot">
       {settled && !facts && slow && <div className="pointer-events-none absolute inset-0 grid place-items-center text-white/80"><Orb label="Gathering your pages…" /></div>}
       <motion.div ref={card} data-wrap-room data-wrap-page-card={kind ?? 'loading'} data-wrap-grain={grain ? '' : undefined}
-        initial={still() ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={rise ? { opacity: 1, y: 0 } : undefined} exit={{ opacity: 0, transition: { duration: 0.2 } }}
+        initial={still() ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={rise ? { opacity: 1, y: 0 } : undefined} exit={{ opacity: 0, transition: CLOSE.page }}
         transition={still() ? { duration: 0.25 } : ARRIVE}
         className="wrap-card @container flex cursor-default flex-col overflow-hidden"
         style={{ background: ink.page, color: ink.ink, boxShadow: STAGE.shadow, perspective: '1400px', fontFamily: TYPE.serif, ...vars(ink), ...(grain ? {} : { '--wp-grain': 'none' }) } as CSSProperties}>
@@ -502,7 +512,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
         {/* The foot under the page, the slider's own: a tray floating on the moving light, as Dia's ask card sits on its painting. */}
         {facts && !facts.thin && rise && (
           <motion.div data-wrap-foot className="wrap-foot flex items-center px-[2.5%]" style={{ color: ink.ink, background: ink.tray, boxShadow: STAGE.shadow }}
-            initial={still() ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={rise ? { opacity: 1, y: 0 } : undefined} transition={still() ? { duration: 0.25 } : ARRIVE}>
+            initial={still() ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={rise ? { opacity: 1, y: 0 } : undefined} exit={{ opacity: 0, transition: CLOSE.page }} transition={still() ? { duration: 0.25 } : ARRIVE}>
             <div data-wrap-controls className="flex min-w-0 flex-1 items-center gap-2">
             <span data-wrap-brand={hint ? undefined : ''} data-wrap-close-hint={hint ? '' : undefined} className={`mr-2 whitespace-nowrap ${hint ? 'text-[12.5px] font-medium' : 'text-[11px] font-semibold tracking-[0.12em] uppercase'}`} style={{ color: hint ? ink.ink : ink.quiet, fontFamily: TYPE.label }}>{hint ? 'Esc or click outside to close' : APP_NAME}</span>
             <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[18px]`}>‹</button>
