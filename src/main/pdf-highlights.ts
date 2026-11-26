@@ -162,16 +162,25 @@ export function registerPdfHighlights(): void {
   const coverColumns = (db.prepare('pragma table_info(pdf_covers)').all() as { name: string }[]).map((one) => one.name)
   if (!coverColumns.includes('author')) db.exec("alter table pdf_covers add column author text not null default ''")
   if (!coverColumns.includes('pages')) db.exec('alter table pdf_covers add column pages integer')
-  ipcMain.handle('haligtree:pdf:cover', async (_event, src: unknown) => {
+  // With "Dark pages" on, the cover drawn as a dark page, kept beside the true one.
+  const darkFile = (file: string): string => file.replace(/\.cover\.jpg$/, '.cover-dark.jpg')
+  ipcMain.handle('haligtree:pdf:cover', async (_event, src: unknown, dark: unknown) => {
     const row = db.prepare('select c.file, t.title from pdf_covers c left join pdf_titles t on t.src = c.src where c.src = ?').get(String(src)) as { file: string; title: string | null } | undefined
-    const image = row ? await readFile(join(assetsDir(), row.file)).catch(() => null) : null
+    const image = row ? await readFile(join(assetsDir(), dark === true ? darkFile(row.file) : row.file)).catch(() => null) : null
     return image ? { image: `data:image/jpeg;base64,${image.toString('base64')}`, title: row?.title ?? null } : null
   })
-  ipcMain.handle('haligtree:pdf:cover:set', async (_event, src: unknown, image: unknown, about: unknown) => {
+  ipcMain.handle('haligtree:pdf:cover:set', async (_event, src: unknown, image: unknown, about: unknown, dark: unknown) => {
     const { author, pages } = (about ?? {}) as { author?: string; pages?: number }
     const name = /assets\/([a-f0-9]{64})\.pdf$/i.exec(String(src))?.[1]
     const data = /^data:image\/jpeg;base64,(.+)$/.exec(String(image))?.[1]
     if (!name || !data) return false
+    // The dark one only beside a true one already kept: it is found through the true one's row.
+    if (dark === true) {
+      const row = db.prepare('select file from pdf_covers where src = ?').get(String(src)) as { file: string } | undefined
+      if (!row) return false
+      await writeFile(join(assetsDir(), darkFile(row.file)), Buffer.from(data, 'base64'))
+      return true
+    }
     const file = `${name}.cover.jpg`
     await writeFile(join(assetsDir(), file), Buffer.from(data, 'base64'))
     db.prepare('insert or replace into pdf_covers (src, file, author, pages) values (?, ?, ?, ?)').run(String(src), file, String(author ?? ''), Number.isInteger(pages) ? pages! : null)

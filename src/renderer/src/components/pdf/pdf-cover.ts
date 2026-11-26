@@ -3,6 +3,7 @@ import { call } from "@/lib/haligtree"
 import { cleanTitle } from "@/lib/clean-title"
 import { loadPdf, pdfAuthor, pdfTitle } from "./pdf-pages"
 import { learnTitle } from "./pdf-reader"
+import { DARK_PAGE } from "./paper"
 
 /** A PDF's cover and its own title, as every card of it shows them. */
 export type PdfCover = { image: string; title: string; /** Width over height, read once the picture is decoded: a box sized by it never changes shape as it draws. */ aspect: number }
@@ -30,31 +31,48 @@ const WIDE = 520
  * so after that it is there at once, on every card and in every window.
  */
 export function pdfCover(src: string, name = ""): Promise<PdfCover | null> {
-  // Always in its own colours, "Dark pages" or not: drawn with the dark pages' two colours, a cover of
-  // lines and type came out black and white.
-  const key = src
+  // With "Dark pages" on, a cover is the dark page its book opens on: its paper dark and its type light, as the reader
+  // draws page 1, while anything in colour (a painting, a coloured title) keeps its own colours (two drawings, the true
+  // one wherever it has colour). Drawn in the dark pages' two colours alone, a cover of lines and type came out black and white.
+  const dark = darkPages()
+  const key = dark ? `${src}|dark` : src
   let made = covers.get(key)
   if (!made) {
     made = (async () => {
-      const kept = await call<{ image: string; title: string | null } | null>("pdf:cover", src).catch(() => null)
+      const kept = await call<{ image: string; title: string | null } | null>("pdf:cover", src, dark).catch(() => null)
       // A title kept before titles were cleaned ("The Project Gutenberg eBook #38769: …") is cleaned as it is read.
       if (kept) return { image: kept.image, title: (kept.title && cleanTitle(kept.title)) || fallback(name), aspect: await shapeOf(kept.image) }
       const doc = await loadPdf(src)
       const page = await doc.getPage(1)
       const flat = page.getViewport({ scale: 1 })
       const viewport = page.getViewport({ scale: WIDE / flat.width })
-      const canvas = document.createElement("canvas")
-      canvas.width = Math.round(viewport.width)
-      canvas.height = Math.round(viewport.height)
-      const ink = canvas.getContext("2d")
-      if (!ink) return null
-      // White under the page, as paper: a page with no background of its own is never drawn on black.
-      ink.fillStyle = "#fff"
-      ink.fillRect(0, 0, canvas.width, canvas.height)
-      await page.render({ canvasContext: ink, viewport, canvas }).promise
-      const image = canvas.toDataURL("image/jpeg", 0.82)
+      const draw = async (colours: boolean): Promise<HTMLCanvasElement | null> => {
+        const canvas = document.createElement("canvas")
+        canvas.width = Math.round(viewport.width)
+        canvas.height = Math.round(viewport.height)
+        const ink = canvas.getContext("2d", { willReadFrequently: dark })
+        if (!ink) return null
+        // White under the page, as paper: a page with no background of its own is never drawn on black.
+        ink.fillStyle = colours ? DARK_PAGE.background : "#fff"
+        ink.fillRect(0, 0, canvas.width, canvas.height)
+        await page.render({ canvasContext: ink, viewport, canvas, ...(colours ? { pageColors: DARK_PAGE } : {}) }).promise
+        return canvas
+      }
+      const canvas = await draw(false)
+      if (!canvas) return null
       const title = await pdfTitle(doc, name)
       learnTitle(src, title)
+      if (dark) {
+        const night = await draw(true)
+        if (!night) return null
+        // The true cover kept too (the dark one is kept beside it), for when "Dark pages" is turned off.
+        await call("pdf:cover:set", src, canvas.toDataURL("image/jpeg", 0.82), { author: await pdfAuthor(doc), pages: doc.numPages }).catch(() => null)
+        keepColour(canvas, night)
+        const image = night.toDataURL("image/jpeg", 0.82)
+        void call("pdf:cover:set", src, image, {}, true)
+        return { image, title, aspect: night.width / night.height }
+      }
+      const image = canvas.toDataURL("image/jpeg", 0.82)
       void call("pdf:cover:set", src, image, { author: await pdfAuthor(doc), pages: doc.numPages })
       return { image, title, aspect: canvas.width / canvas.height }
     })()
@@ -63,6 +81,25 @@ export function pdfCover(src: string, name = ""): Promise<PdfCover | null> {
     covers.set(key, made)
   }
   return made
+}
+
+/** "Dark pages" is on (paper.ts marks the page). */
+const darkPages = (): boolean => document.documentElement.classList.contains("dark-pages")
+
+/** Onto the dark drawing, the true one's pixels wherever they have colour, eased in by how much, so no edge shows. */
+function keepColour(day: HTMLCanvasElement, night: HTMLCanvasElement): void {
+  const light = day.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, day.width, day.height)
+  const ink = night.getContext("2d", { willReadFrequently: true })!
+  const out = ink.getImageData(0, 0, night.width, night.height)
+  const [a, b] = [light.data, out.data]
+  for (let i = 0; i < a.length; i += 4) {
+    const chroma = Math.max(a[i], a[i + 1], a[i + 2]) - Math.min(a[i], a[i + 1], a[i + 2])
+    // Greys (paper, type, rules) take the dark drawing; from a little colour up, the true one.
+    const take = Math.min(1, Math.max(0, (chroma - 24) / 40))
+    if (!take) continue
+    for (let c = 0; c < 3; c++) b[i + c] = Math.round(b[i + c] * (1 - take) + a[i + c] * take)
+  }
+  ink.putImageData(out, 0, 0)
 }
 
 /** The pages' paper, as pdf.css lays it under every page and cover. */
@@ -76,7 +113,7 @@ const papered = new Map<string, Promise<string>>()
  * pages" off, the picture as it is.
  */
 export function coverOnPaper(image: string): Promise<string> {
-  if (!document.documentElement.classList.contains("paper-pages")) return Promise.resolve(image)
+  if (!document.documentElement.classList.contains("paper-pages") || darkPages()) return Promise.resolve(image)
   let made = papered.get(image)
   if (!made) {
     made = new Promise<string>((done) => {
@@ -106,13 +143,21 @@ const fallback = (name: string): string => cleanTitle(name.replace(/\.pdf$/i, ""
 /** A PDF's cover for a card: null until it is ready, then the picture and the title. One already drawn is there in the first frame, a new book's too. */
 export function usePdfCover(src: string | null | undefined, name = ""): PdfCover | null | undefined {
   const [got, setGot] = useState<{ src: string; cover: PdfCover | null } | null>(null)
-  const key = src
+  // Drawn again when "Dark pages" is turned on or off, so every card follows the reader at once.
+  const [dark, setDark] = useState(darkPages)
+  useEffect(() => {
+    const read = (): void => setDark(darkPages())
+    window.addEventListener("haligtree:pdf-dark", read)
+    window.addEventListener("storage", read)
+    return () => (window.removeEventListener("haligtree:pdf-dark", read), window.removeEventListener("storage", read))
+  }, [])
+  const key = src && (dark ? `${src}|dark` : src)
   useEffect(() => {
     if (!src || !key) return
     let live = true
     void pdfCover(src, name).then((made) => live && setGot({ src: key, cover: made }))
     return () => void (live = false)
-  }, [src, name, key])
+  }, [src, name, key, dark])
   if (!src || !key) return undefined
   return got?.src === key ? got.cover : ready.has(key) ? ready.get(key) : undefined
 }
