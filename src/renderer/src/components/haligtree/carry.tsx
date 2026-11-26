@@ -73,7 +73,11 @@ export type Aim = {
   refused?: boolean
   /** What letting go does, for a list that works it out itself. */
   act?: unknown
+  /** Over a place that trades (a full slot of today's three): what comes out of it, drawn faded in the carried row's own place. */
+  stands?: Stands
 }
+/** The row a place gives up for the carried one: its id (where it glides in from) and its words; `tick`, a task's circle with them. */
+export type Stands = { id: string; title: string; tick?: boolean }
 /** How far a group's panel's top and bottom edges move while something is carried, in pixels: down is more. */
 export type Shape = { top: number; bottom: number }
 export type Carry = {
@@ -291,6 +295,33 @@ export const roomWait = (): string | undefined => (still() || scrolled ? undefin
 const ROOM = 'pointer-events-none absolute inset-x-1 rounded-md bg-[color-mix(in_srgb,var(--tt-brand-color-400)_6%,transparent)]'
 /** A carried thing's own place, while nothing else is open for it: the same quiet band, never a faded copy of it. */
 export const OwnRoom = (): React.JSX.Element => <span aria-hidden data-own-room="" className={cn(ROOM, 'inset-y-0')} />
+/**
+ * The carried row's own place while it is aimed at a place that trades (a full slot of today's three): the row that
+ * place gives up, faded, gliding in from where it stands now, so the trade is seen before letting go. An empty band
+ * there read as broken (the owner, 26 Nov: "send 2 month notice" over slot 2).
+ */
+function StandIn({ stands }: { stands: Stands }): React.JSX.Element {
+  const self = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const el = self.current
+    const from = document.querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(stands.id)}"]`)?.getBoundingClientRect()
+    if (!el || still()) return
+    const here = el.getBoundingClientRect()
+    const dy = from ? from.top - here.top : -8
+    const anim = el.animate([{ translate: `0 ${dy}px`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 240, easing: OUT })
+    return () => anim.cancel()
+  }, [stands.id])
+  return (
+    <span ref={self} aria-hidden data-stand-in={stands.id} className="pointer-events-none absolute inset-0 z-10 flex items-start gap-3 py-2">
+      <span className={cn(ROOM, 'inset-y-0')} />
+      <span className="relative flex min-w-0 items-start gap-3 opacity-50">
+        {stands.tick && <span className="mt-0.5 size-[18px] shrink-0 rounded-full border-[1.5px] border-muted-foreground/60" />}
+        <span className="private-text truncate text-foreground">{stands.title}</span>
+      </span>
+    </span>
+  )
+}
+
 /** What holds that band where the thing is not a list's row (a tab, a Matrix card): everything in it but the band goes out of sight. */
 export const HELD = 'relative [&>*:not([data-own-room])]:opacity-0'
 /**
@@ -599,7 +630,8 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, grip = 
         </Fragment>
       )}
       {/* Its own place, while nothing else is open for it: the same quiet room, never a faded copy of it. */}
-      {isDragging && !itself && !room && !aim?.make && <OwnRoom />}
+      {/* Aimed at a place that trades, the row it gives up stands there instead, faded, gliding in from that place. */}
+      {isDragging && !itself && !room && !aim?.make && (aim?.stands ? <StandIn key={aim.stands.id} stands={aim.stands} /> : <OwnRoom />)}
       <AnimatePresence>
         {forming && (
           <motion.div
@@ -895,7 +927,7 @@ export function useRest(again: () => void): { rested: (key: string) => boolean; 
  * `data-row-drop` with what it is. Lit while the row is over one, and the card says what letting go there does
  * (`said`; null: that place takes nothing from this row, and stays unlit).
  */
-export type Places = { drop: (id: string, place: string) => void; said: (place: string, id: string) => string | null }
+export type Places = { drop: (id: string, place: string) => void; said: (place: string, id: string) => string | null; /** A place that trades: the row it gives up, shown where the carried one was. */ stands?: (place: string, id: string) => Stands | null }
 /**
  * Rows standing in parts under a heading each (Overdue, Today; a goal's day), where a rule of the part's own says
  * what is in it. Carried over another part's rows, nothing opens: that part's heading (`data-row-part`) lights and
@@ -970,7 +1002,7 @@ export function useTargets(places: Places | undefined, parts: Parts | undefined,
       const said = spot ? places.said(name, id) : null
       if (!spot || said === null) return null
       light(spot)
-      return { target: name, how: 'join', into: name, label: said, gap: null, around: [], act: 'place' }
+      return { target: name, how: 'join', into: name, label: said, gap: null, around: [], act: 'place', stands: places.stands?.(name, id) ?? undefined }
     },
     part: (id, target, within, row) => {
       const to = parts?.of(target)

@@ -5,6 +5,7 @@ import { ProjectMark } from './side-folder-section'
 import { GroupHeading, SectionHeading } from './projects-view'
 import { LengthMark } from './length-mark'
 import { DROP_LIT, SortableList, SortableRow } from './sortable'
+import type { Stands } from './carry'
 import { Branches } from './branches'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { showIn } from '@/lib/same-words'
@@ -1513,6 +1514,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     if (!there) return threeIds.includes(id) ? 'Move to this slot' : 'Make it one of today’s three'
     return threeIds.includes(id) ? `Change places with ${name(there)}` : `Swap with ${name(there)}`
   }
+  /** The task a full slot gives up for the one carried onto it: drawn faded where the carried one was, so the trade shows. */
+  const slotGives = (id: string, n: number): Stands | null => {
+    const there = threeIds[n]
+    const task = there && there !== id ? tasks.find((one) => one.id === there) : undefined
+    return task ? { id: task.id, title: splitTags(task.title).text, tick: true } : null
+  }
   const dropOnSlot = (id: string, n: number): void => {
     const was = threeIds
     const from = threeIds.indexOf(id)
@@ -1877,7 +1884,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {/* A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches). */}
           <Branches kids>
           <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} onNest={example || several.chosen.length ? undefined : project ? groupRow : nestRow} nests={nests} nestSays={project ? undefined : (title) => `Make it a subtask of “${title}”`}
-            places={sortable ? { drop: (id, place) => (place.startsWith('three:') ? dropOnSlot(id, Number(place.slice(6))) : dropOnTab(id, place)), said: (place, id) => (place.startsWith('three:') ? slotSays(id, Number(place.slice(6))) : place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Later, someday') } : undefined}
+            places={sortable ? { drop: (id, place) => (place.startsWith('three:') ? dropOnSlot(id, Number(place.slice(6))) : dropOnTab(id, place)), stands: (place, id) => (place.startsWith('three:') ? slotGives(id, Number(place.slice(6))) : null), said: (place, id) => (place.startsWith('three:') ? slotSays(id, Number(place.slice(6))) : place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Later, someday') } : undefined}
             anchored={threeOn ? threeIds : undefined}
             parts={sortable ? { of: (id) => partOf.get(id), take: takenBy, drop: dropInPart } : undefined}>
           {(order) => (

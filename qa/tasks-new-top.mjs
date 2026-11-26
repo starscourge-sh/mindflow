@@ -87,7 +87,9 @@ try {
     const head = [...document.querySelectorAll('[data-row-part]')].find((one) => one.dataset.rowPart === 'Today')?.getBoundingClientRect()
     const three = [...document.querySelectorAll('[data-task-row][data-row-drop]')].map((one) => one.getBoundingClientRect())
     const card = document.querySelector('[data-carried-card], [data-lifted]')?.textContent ?? ''
-    return { tall: Math.round(bands.reduce((n, one) => n + one.height, 0)), bottom: Math.max(...bands.map((one) => one.bottom)), head: head?.top ?? null, over: !!head && three.some((r) => r.bottom > head.top + 1 && r.top < head.bottom - 1), card }
+    // The carried row's own place: over a full slot, the task that slot gives up stands there, faded (26 Nov).
+    const stand = document.querySelector('[data-stand-in]')
+    return { stand: stand ? { id: stand.getAttribute('data-stand-in'), text: stand.textContent ?? '' } : null, tall: Math.round(bands.reduce((n, one) => n + one.height, 0)), bottom: Math.max(...bands.map((one) => one.bottom)), head: head?.top ?? null, over: !!head && three.some((r) => r.bottom > head.top + 1 && r.top < head.bottom - 1), card }
   })
   const carry = async (name, fromSel, toSel) => {
     const a = await box(fromSel); const b = await box(toSel)
@@ -103,12 +105,17 @@ try {
     return seen
   }
   // In: a Today task onto the empty slot.
-  await carry('in', `[data-task-row][data-id="${ids[3]}"] [data-title]`, '[data-three-slot]')
+  const into = await carry('in', `[data-task-row][data-id="${ids[3]}"] [data-title]`, '[data-three-slot]')
+  check('in: onto an empty slot, nothing stands in the carried row\'s place', into.every((one) => !one.stand), JSON.stringify(into.find((one) => one.stand)))
   check('in: the empty slot takes it', JSON.parse(await h.evaluate(() => localStorage.getItem(`three:${new Date().toLocaleDateString('en-CA')}`))).includes(ids[3]))
   await wait(500)
-  // Swap: with the three full, another Today task onto slot 2; the card says "Swap with".
+  // Swap: with the three full, another Today task onto slot 2; the card says "Swap with", and the gap it left in Today
+  // holds the task slot 2 gives up, faded, so the trade shows (the owner, 26 Nov: an empty tinted band read as broken).
+  const given = await h.evaluate(() => document.querySelector('[data-row-drop="three:1"]')?.getAttribute('data-id'))
+  const givenTitle = await h.locator(`[data-row-drop="three:1"] [data-title]`).innerText()
   const swap = await carry('swap', `[data-task-row][data-id="${ids[4]}"] [data-title]`, `[data-row-drop="three:1"]`)
   check('swap: the card says "Swap with …" over a full slot', swap.some((one) => /Swap with/.test(one.card)), JSON.stringify(swap.map((one) => one.card).filter(Boolean).slice(0, 2)))
+  check('swap: the gap holds the swapped-out task\'s title while aiming', swap.some((one) => one.stand?.id === given && one.stand.text.includes(givenTitle)), JSON.stringify({ given, givenTitle, stands: swap.map((one) => one.stand).filter(Boolean).slice(0, 2) }))
   await wait(500)
   // Reorder: slot 1 onto slot 3.
   await carry('reorder', '[data-row-drop="three:0"] [data-title]', '[data-row-drop="three:2"]')
