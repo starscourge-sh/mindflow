@@ -8,7 +8,7 @@
 //    for that time.
 // 3. A line the wording's rules read nothing in ("Claude references for the right reddit groups to market to") is read
 //    by the Mac's model as a task once the words rest: the kind chip says Task, the line says "A task" and that it was
-//    read on this Mac; pressing that part keeps it a note, and nothing asks again over that.
+//    marked Hal AI's guess; pressing that part keeps it a note, and nothing asks again over that.
 // Real keys only. QA_SHOTS films each, every 50ms.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-q2/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/box-reads.mjs
 import { mkdirSync } from 'fs'
@@ -87,7 +87,7 @@ try {
   await page.waitForFunction(() => /task/i.test(document.querySelector('[data-kind-chip]')?.textContent ?? ''), null, { timeout: 6000 }).catch(() => {})
   check('rested, the Mac reads it as a task: the kind chip says so', /task/i.test(await chip()), await chip())
   const will = await line()
-  check('the line under the box says a task, read on this Mac', /^A task/.test(will) && /read on this Mac/.test(will), will)
+  check('the line under the box says a task, Hal AI's guess', /^A task/.test(will) && /Hal AI's guess/.test(will), will)
   await page.locator('[data-will="task"] [data-will-off]').click()
   await wait(500)
   check('pressing it keeps it a note', /note/i.test(await chip()), await chip())

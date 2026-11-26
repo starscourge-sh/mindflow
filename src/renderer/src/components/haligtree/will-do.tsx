@@ -139,8 +139,8 @@ export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotT
           {item.key === 'when' && !when!.recurrence && <Around due={when!.due} allDay={when!.allDay} />}
           {/* Read by the Mac's own model, not by the wording's rules: said so, as a date read as a guess is. */}
           {plan?.readBy && (item.key === 'task' || item.key === 'quote') && (
-            <Tip label="Read by Hal AI on this Mac, from your words. Check it, or press it to keep it a note.">
-              <span data-will-read {...loud('warn', 'ml-1.5 shrink-0 cursor-default')}>read on this Mac</span>
+            <Tip label="Hal AI read this from your words, on this Mac. Check it, or press it to keep it a note.">
+              <span data-will-read {...loud('warn', 'ml-1.5 shrink-0 cursor-default')}>Hal AI's guess</span>
             </Tip>
           )}
           {item.tokens.find((one) => one.guess) && (
