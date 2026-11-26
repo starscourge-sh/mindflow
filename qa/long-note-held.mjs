@@ -181,12 +181,22 @@ try {
       const item = await h.evaluate((from) => {
         const box = document.querySelector('.tiptap-toc-list')?.getBoundingClientRect()
         if (!box) return null
-        const where = new Map()
-        window.__held.ed().editor.state.doc.forEach((node, _offset, index) => { if (node.type.name !== 'heading') return; const text = node.textContent.trim(); where.set(text, where.has(text) ? -1 : index) })
+        // Each stroke is the rail's nth heading (its id, toc-n), counted as the rail counts them (components/toc/
+        // headings.ts): every heading and folded section in the note, nested ones too. Matched by their words, a
+        // heading said twice in the note, or one inside a list or a fold, was never pressed.
+        const { doc } = window.__held.ed().editor.state
+        const blocks = []
+        doc.descendants((node, pos) => {
+          const rank = node.type.name === 'heading' ? node.attrs.level : node.type.name === 'details' && node.childCount > 1 ? node.child(1).attrs.level ?? null : null
+          if (rank == null) return !node.isTextblock
+          const folded = node.type.name === 'details'
+          if ((folded ? node.child(0) : node).textContent.trim()) blocks.push(doc.resolve(pos).index(0))
+          return folded
+        })
         let best = null
         for (const one of document.querySelectorAll('.tiptap-toc-item')) {
           const r = one.getBoundingClientRect()
-          const index = where.get((one.title || one.textContent || '').trim()) ?? -1
+          const index = blocks[Number(/^toc-(\d+)$/.exec(one.id)?.[1] ?? -1)] ?? -1
           if (!r.height || r.top < box.top + 2 || r.bottom > box.bottom - 2 || index < 0) continue
           if (!best || Math.abs(index - from) > Math.abs(best.index - from)) best = { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), index, text: (one.title || one.textContent || '').trim() }
         }
@@ -240,6 +250,8 @@ try {
     const ok = there && still && !back
     results.push(ok)
     console.log(`\n[${ok ? 'ok' : 'FAIL'}] ${asked}  (${load()})`)
+    // The line qa/run-one.sh counts.
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${asked}: lands where it was sent and stays`)
     console.log(`  left at ${say(left)}${held ? `; opened again at ${say(held)} (${held.index === left.index && Math.abs(held.at - left.at) <= 8 ? 'held there' : 'NOT where it was left'})` : ''}`)
     console.log(`  then: ${samples.map(([ms, one, shown]) => `+${ms}ms ${say(one)}${way === 'find' ? (shown ? ', the match on screen' : ', NO match on screen') : ''}`).join('; ')}`)
     console.log(`  ${there ? 'landed where it was sent' : 'NOT where it was sent'}${way === 'top' || way === 'cmdup' || way === 'rail' || other ? '' : heading ? ` (block ${heading.index})` : ''}, ${still ? 'stayed' : 'moved after'}${back ? ', and is BACK at the kept place' : ''}`)
