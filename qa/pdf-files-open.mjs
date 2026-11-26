@@ -52,9 +52,8 @@ try {
   await h.locator('[data-page=media] [data-media-kinds] button', { hasText: 'Books' }).first().click()
   await h.waitForTimeout(1200)
   const tile = h.locator(`[data-library] [data-book="${book.src}"]`)
-  // Picked on the shelf, then "Start reading" in its panel: the way a first-time reader opens a book from Files.
+  // A plain click on its cover on the shelf opens it.
   await tile.click()
-  await h.locator('.pdf-inspector-open').click()
   // Every frame for the first second: where the pages, the scroller and the panels are, and which thumbnails are drawn.
   const frames = await h.evaluate(() => new Promise((resolve) => {
     const out = []
