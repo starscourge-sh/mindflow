@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { num } from '../../../../main/dates'
 import { awakeFrames, useStill } from '@/lib/motion'
@@ -23,43 +23,9 @@ export const WrapPace = createContext(1)
  */
 export const WrapRest = createContext(0)
 
-/** How a piece lands: a short drop with weight, settling on a soft spring; never a bounce back past its place. */
-const LAND = { type: 'spring', stiffness: 170, damping: 22, mass: 1.1 } as const
-
-/** Something set on the page at `at` seconds after the page shows: lowered onto it from a hair above. */
-export function Arrive({ play, at: when = 0, children, className, style, rise = 10 }: { play: boolean; at?: number; children: ReactNode; className?: string; style?: CSSProperties; rise?: number }): React.JSX.Element {
-  const pace = useContext(WrapPace)
-  const at = when * pace
-  const land = pace < 1 ? { type: 'spring', stiffness: 420, damping: 36 } as const : LAND
-  return (
-    <motion.div className={className} style={style}
-      initial={play ? { opacity: 0, y: -rise, scale: rise ? 1.015 : 1 } : false}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ ...land, delay: at, opacity: { duration: 0.35 * Math.max(pace, 0.6), delay: at, ease: 'easeOut' } }}>
-      {children}
-    </motion.div>
-  )
-}
-
-/**
- * A line copied out in the pen's hand, word by word in the rhythm it would be written, starting at `at`. The words are
- * there from the first frame for a screen reader; only their ink comes in.
- */
-export function Hand({ text, play, at: when = 0, className = '', style }: { text: string; play: boolean; at?: number; className?: string; style?: CSSProperties }): React.JSX.Element {
-  const pace = useContext(WrapPace)
-  const at = when * pace
-  const words = text.split(/(\s+)/)
-  // A longer line is written a little faster per word, so no line takes more than about two seconds (at its pace).
-  const step = Math.min(0.07, (pace < 1 ? 1.2 : 1.8) / Math.max(1, words.length / 2)) * pace
-  let n = 0
-  return (
-    <p data-wrap-hand className={`m-0 ${className}`} style={{ fontFamily: TYPE.hand, color: `var(--wp-ink, ${PAPER.ink})`, ...style }} aria-label={text}>
-      {words.map((word, i) => /\s/.test(word) ? word : (
-        <motion.span key={i} aria-hidden className="inline-block" initial={play ? { opacity: 0, y: 1.5, filter: 'blur(1.2px)' } : false}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: pace < 1 ? 0.2 : 0.28, delay: at + n++ * step, ease: 'easeOut' }}>{word}</motion.span>
-      ))}
-    </p>
-  )
+/** A line copied out in the pen's hand: the person's own words and the lines they kept, set whole. */
+export function Hand({ text, className = '', style }: { text: string; className?: string; style?: CSSProperties }): React.JSX.Element {
+  return <p data-wrap-hand className={`m-0 ${className}`} style={{ fontFamily: TYPE.hand, color: `var(--wp-ink, ${PAPER.ink})`, ...style }}>{text}</p>
 }
 
 /** A number counted up into place once, as the page shows it; at rest it is simply the number. */
@@ -81,11 +47,9 @@ export function Roll({ n, play, at: when = 0.3, takes }: { n: number; play: bool
  * sunk three lines into the text, which runs on beside it ("Y" then "ou kept…"). A faint cut vine in the same red
  * curls behind its foot, as a woodcut initial has; no box round it.
  */
-export function DropCap({ letter, play, at: when = 0 }: { letter: string; wash?: string; play: boolean; at?: number }): React.JSX.Element {
-  const at = when * useContext(WrapPace)
+export function DropCap({ letter }: { letter: string }): React.JSX.Element {
   return (
-    <motion.span aria-hidden data-wrap-dropcap className="relative isolate float-left mt-[0.06em] mr-[0.1em] -ml-[0.04em] text-[4.6em] leading-[0.82] font-bold"
-      initial={play ? { opacity: 0, y: -6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ ...LAND, delay: at }}
+    <span aria-hidden data-wrap-dropcap className="relative isolate float-left mt-[0.06em] mr-[0.1em] -ml-[0.04em] text-[4.6em] leading-[0.82] font-bold"
       style={{ fontFamily: TYPE.serif, color: RED, fontVariationSettings: "'SOFT' 0, 'WONK' 1, 'opsz' 144", textShadow: `0.015em 0.02em 0 color-mix(in srgb, ${RED} 35%, var(--wp-page, ${PAPER.page}))` }}>
       <svg aria-hidden viewBox="0 0 60 60" className="pointer-events-none absolute top-[0.18em] -left-[0.12em] -z-10 size-[0.72em] overflow-visible" fill="none" style={{ stroke: RED }} strokeWidth="1" strokeLinecap="round" opacity="0.32">
         <path d="M6 54 C 4 36, 14 24, 30 22 C 44 20, 52 10, 48 4" />
@@ -93,7 +57,7 @@ export function DropCap({ letter, play, at: when = 0 }: { letter: string; wash?:
         <path d="M34 6 q -1 4 -4 5 M14 16 q 2 3 1 6 M54 8 q -3 1 -5 -1 M8 34 q 3 1 3 4" strokeWidth="2" />
       </svg>
       {letter}
-    </motion.span>
+    </span>
   )
 }
 
@@ -285,7 +249,7 @@ function Living({ kind, wash, play, at, pace, className, ink, id }: { kind: Draw
   const calm = useStill()
   const rest = useContext(WrapRest)
   // Drawn in full by then (the last stroke and the wash both down), and never before the page's whole entrance settles.
-  const settle = play ? Math.max(at + Math.max(0.7 * pace + 0.55 * Math.max(pace, 0.5), 0.75 * pace + 0.9 * pace) + 0.2, rest) : 0
+  const settle = Math.max(play ? at + Math.max(0.7 * pace + 0.55 * Math.max(pace, 0.5), 0.75 * pace + 0.9 * pace) + 0.2 : 0, rest)
   const pointer = useRef<{ x: number; y: number } | null>(null)
   useEffect(() => {
     if (kind !== 'lamp' || calm) return
@@ -295,7 +259,7 @@ function Living({ kind, wash, play, at, pace, className, ink, id }: { kind: Draw
     document.documentElement.addEventListener('pointerleave', gone)
     return () => (removeEventListener('pointermove', move), document.documentElement.removeEventListener('pointerleave', gone))
   }, [kind, calm])
-  const state = useRef({ flame: 0, near: 0, lean: 0, leaves: [] as Leaf[], next: -1, water: null as Water | null })
+  const state = useRef({ flame: 0, near: 0, lean: 0, leaves: [] as Leaf[], next: -1, water: null as Water | null, wind: null as Wind | null })
   useLiving(settle, (t, come, dt) => {
     const n = nodes.current
     const s = state.current
@@ -322,9 +286,7 @@ function Living({ kind, wash, play, at, pace, className, ink, id }: { kind: Draw
       put(n.flame, `skewX(${skew.toFixed(2)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`)
       put(n.glow, `scale(${(1 + come * (0.04 * drift(f * 0.9, 6) + s.near * 0.08)).toFixed(3)})`, 1 - come * clamp(0.17 + 0.12 * drift(f * 1.4, 5) - s.near * 0.15))
     } else if (kind === 'sprig') {
-      // The wind comes and goes in gusts; the sprig bends with it from where it is held and comes back.
-      const gust = 0.55 + 0.45 * drift(t * 0.06, 7)
-      put(n.base, `rotate(${(come * gust * (1.1 * drift(t * 0.17, 1) + 0.3 * drift(t * 0.55, 2))).toFixed(3)}deg)`)
+      sway(s, t, come, dt, n)
       leaves(s, t, come, room.current, n)
     } else if (kind === 'horizon') {
       put(n.sun, `scale(${(1 + come * 0.03 * drift(t * 0.09, 2)).toFixed(3)})`, come * (0.62 + 0.3 * drift(t * 0.11, 1)))
@@ -385,6 +347,9 @@ function Living({ kind, wash, play, at, pace, className, ink, id }: { kind: Draw
             backgroundSize: `4px 7px, 4px 11px`, backgroundPosition: '0 0, 0.5px 3px'
           }} />
         </span>
+      )}
+      {kind === 'sprig' && !calm && (
+        <span className="absolute inset-0 cursor-pointer" onPointerDown={() => void (state.current.wind && (state.current.wind.kick = 1))} onClick={(event) => event.stopPropagation()} />
       )}
       {kind === 'horizon' && !calm && (
         <span className="absolute top-[66%] left-[30%] h-[18%] w-[64%] cursor-pointer" onPointerDown={ripple} onClick={(event) => event.stopPropagation()} />
@@ -454,6 +419,57 @@ function water(s: { water: Water | null }, t: number, come: number, dt: number, 
   }
 }
 
+/**
+ * The wind on the sprig: a gust comes (a slow lean of four to six degrees from where it is held, over a second or
+ * two), holds, eases back, and rests a while; each part of it a different length, so it never swings on a beat. The
+ * leaves trail the stem a beat later, and each flutters a little on its own; the wash on three of them moves with
+ * them. Moved by transforms alone: the whole sprig on its layer, each leaf on its own path.
+ */
+type Wind = { phase: 'rest' | 'lean' | 'hold' | 'back'; until: number; target: number; bend: number; speed: number; lag: number; /** A click's rustle, 1 as it is clicked, dying away. */ kick: number; leaves: { ink: SVGPathElement; wash?: SVGPathElement; at: [number, number] }[] | null }
+function sway(s: { wind: Wind | null }, t: number, come: number, dt: number, n: Nodes): void {
+  const w = (s.wind ??= { phase: 'rest', until: t + 0.5, target: 0, bend: 0, speed: 0, lag: 0, kick: 0, leaves: null })
+  if (!w.leaves) {
+    const base = n.base
+    const inks = [...(base?.querySelectorAll<SVGPathElement>('g[fill="none"] > path') ?? [])]
+    const washes = [...(base?.querySelectorAll<SVGPathElement>('g[filter] > path[fill]') ?? [])]
+    w.leaves = inks.slice(1).map((ink, i) => {
+      const { x, y } = onStem(0.08 + i * 0.09)
+      const wash = washes[LEAF_WASH.indexOf(i + 1)]
+      for (const one of [ink, wash]) if (one) (one.style.transformBox = 'view-box'), (one.style.transformOrigin = `${x.toFixed(1)}px ${y.toFixed(1)}px`)
+      return { ink, wash, at: [x, y] }
+    })
+  }
+  if (come <= 0) {
+    put(n.base, '')
+    for (const leaf of w.leaves) (leaf.ink.style.transform = ''), leaf.wash && (leaf.wash.style.transform = '')
+    return
+  }
+  if (t >= w.until) {
+    const next = { rest: 'lean', lean: 'hold', hold: 'back', back: 'rest' } as const
+    w.phase = next[w.phase]
+    if (w.phase === 'lean') (w.target = 4 + Math.random() * 2), (w.until = t + 1.2 + Math.random() * 1.3)
+    else if (w.phase === 'hold') w.until = t + 0.8 + Math.random() * 1.4
+    else if (w.phase === 'back') (w.target = 0.3 + Math.random() * 0.6), (w.until = t + 2 + Math.random() * 1.2)
+    else w.until = t + 1 + Math.random() * 3
+  }
+  // A soft spring toward where the wind has it, a little uneven while it holds.
+  const want = w.target + (w.phase === 'hold' ? 0.6 * drift(t * 0.9, 9) : 0)
+  w.speed += ((want - w.bend) * 4 - w.speed * 3.2) * dt
+  w.bend += w.speed * dt
+  w.lag += (w.bend - w.lag) * clamp(dt * 2.2)
+  put(n.base, `rotate(${(come * w.bend).toFixed(3)}deg)`)
+  // A click shakes it: the stem is pushed, and every leaf rustles hard for a moment, then settles.
+  if (w.kick >= 1) (w.speed += 26), (w.kick = 0.999)
+  w.kick = Math.max(0, w.kick - dt * 0.9)
+  const strength = clamp(Math.abs(w.bend) / 5) + 3 * w.kick
+  w.leaves.forEach((leaf, i) => {
+    const flutter = (0.6 + 2.2 * strength) * drift(t * (1.1 + i * 0.07), 30 + i)
+    const turn = come * ((w.lag - w.bend) * (0.8 + i * 0.05) + flutter)
+    leaf.ink.style.transform = `rotate(${turn.toFixed(2)}deg)`
+    if (leaf.wash) leaf.wash.style.transform = leaf.ink.style.transform
+  })
+}
+
 /** One period of the sand's grains (both their spacings, 7 and 11, fit it whole), so the stream runs on without a seam. */
 const SAND = 77
 
@@ -494,19 +510,23 @@ function leaves(s: { leaves: Leaf[]; next: number }, t: number, come: number, ro
  * sinking slowly; now and then a slight bank, one way, and level again. Never a sine flap, never on a count. As a page
  * turns (`beat` changes, with `play`) a short run carries it to its place. Still with Reduce motion or Motion off.
  */
-export function Gull({ beat, play, color, arriving = false }: { beat: number; play: boolean; color: string; /** It is flying in along the line as the pages open: wings beating from the first frame. */ arriving?: boolean }): React.JSX.Element {
+export function Gull({ beat, play, color, rest }: { beat: number; play: boolean; color: string; /** Seconds after a turn (or the opening) before it may move: the page has landed and its accent is done. */ rest: number }): React.JSX.Element {
   const body = useRef<SVGSVGElement>(null)
   const left = useRef<SVGPathElement>(null)
   const right = useRef<SVGPathElement>(null)
-  const state = useRef<Flight>({ beats: arriving ? 5 : 0, glide: arriving ? 0 : 1.5 + Math.random() * 2, p: 0, period: 0.33, wing: GLIDE, y: 0, vy: 0, bank: 0, banking: 0, nextBank: 4 + Math.random() * 6, beat })
+  const state = useRef<Flight>({ beats: 0, glide: 1.5 + Math.random() * 2, p: 0, period: 0.33, wing: GLIDE, y: 0, vy: 0, bank: 0, banking: 0, nextBank: 4 + Math.random() * 6, beat, hold: rest, t: 0, asked: false })
   useEffect(() => {
-    // A page turned: it flies to its place with a short run of beats, from wherever it is in the glide.
-    if (state.current.beat !== beat && play && state.current.beats === 0) (state.current.beats = 3), (state.current.p = fromHold(state.current.wing))
+    // A page turned: it holds still while the page lands and its accent plays, then flies to its place with a short run.
+    if (state.current.beat !== beat && play) (state.current.hold = state.current.t + rest), (state.current.asked = true)
     state.current.beat = beat
-  }, [beat, play])
-  useLiving(0, (t, come, dt) => {
+  }, [beat, play, rest])
+  // Its life comes in once, after the opening; a turn only holds it a moment (`hold`), never starts it afresh.
+  const [settle] = useState(rest)
+  useLiving(settle, (t, come, dt) => {
     const s = state.current
-    const awake = Math.max(come, s.beats > 0 && arriving ? 1 : 0)
+    s.t = t
+    if (t < s.hold) return
+    const awake = come
     let target = GLIDE + 1.2 * drift(t * 0.35, 23)
     if (s.beats > 0) {
       // One beat: a quick, strong downstroke (two fifths of it), then a slower recovery up.
@@ -527,8 +547,10 @@ export function Gull({ beat, play, color, arriving = false }: { beat: number; pl
       s.wing += (target - s.wing) * clamp(dt * 3)
       s.vy += 0.5 * dt
       s.glide -= dt
+      // A page turned: a short run of three carries it to its place, beside a living drawing too.
+      if (s.asked) (s.asked = false), (s.glide = 0), (s.beats = 3), (s.p = fromHold(s.wing))
       // A run begins from where the wings are, on the way up into its first downstroke: never a snap to the top.
-      if (s.glide <= 0) (s.beats = 3 + Math.floor(Math.random() * 4)), (s.p = fromHold(s.wing))
+      else if (s.glide <= 0) (s.beats = 3 + Math.floor(Math.random() * 4)), (s.p = fromHold(s.wing))
     }
     s.vy *= 1 - clamp(dt * 2.5)
     s.y = clamp(s.y + s.vy * dt, -1.6, 1.6)
@@ -555,7 +577,7 @@ export function Gull({ beat, play, color, arriving = false }: { beat: number; pl
 
 /** The gull's flight: beats left in this run, the glide's time left, where it is in a beat and how long the beat is,
  * the wings' angle, the body's height and its drift, and its bank. */
-type Flight = { beats: number; glide: number; p: number; period: number; wing: number; y: number; vy: number; bank: number; banking: number; nextBank: number; beat: number }
+type Flight = { beats: number; glide: number; p: number; period: number; wing: number; y: number; vy: number; bank: number; banking: number; nextBank: number; beat: number; hold: number; t: number; asked: boolean }
 /** Wing angles (up is positive): the top of a beat, its bottom, the glide's hold; and the downstroke's share of a beat. */
 const [UP, LOW, GLIDE, DOWN] = [11, -9, 3, 0.4]
 const inOut = (n: number): number => (n = clamp(n), n < 0.5 ? 2 * n * n : 1 - (-2 * n + 2) ** 2 / 2)
@@ -584,11 +606,8 @@ const sprig = (): string[] => Array.from({ length: 10 }, (_, i) => {
   const f = (n: number): string => n.toFixed(1)
   return `M${f(x)} ${f(y)} Q${f(mx + px * wide)} ${f(my + py * wide)} ${f(x + dx * long)} ${f(y + dy * long)} Q${f(mx - px * wide)} ${f(my - py * wide)} ${f(x)} ${f(y)}`
 })
-const berry = (t: number, off: number): string => {
-  const { x, y, angle } = onStem(t)
-  const [bx, by] = [x + Math.cos(angle + Math.PI / 2) * off, y + Math.sin(angle + Math.PI / 2) * off]
-  return `M${(bx - 3).toFixed(1)} ${by.toFixed(1)} a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0`
-}
+/** The leaves (indices into sprig()) the green wash is laid on. */
+const LEAF_WASH = [1, 4, 7]
 
 /** Each drawing: its box, its ink strokes (the first `heavy` drawn a little heavier) and its wash. */
 type Art = { box: string; heavy: number; ink: string[]; wash: string[] }
@@ -649,7 +668,8 @@ const ART: Record<DrawingKind, Art> = {
   sprig: {
     box: '0 0 160 110', heavy: 1,
     ink: ['M20 100 C 50 84, 96 56, 146 16', ...sprig()],
-    wash: [berry(0.3, 6), berry(0.55, -6), berry(0.78, 5)]
+    // The wash laid on three of the leaves themselves, so it moves with them and never floats beside them.
+    wash: LEAF_WASH.map((i) => sprig()[i])
   },
   hourglass: {
     box: '0 0 120 140', heavy: 4,
@@ -684,25 +704,3 @@ export function DateStamp({ label, color, className = '', thump }: { label: stri
   )
 }
 
-/**
- * An inked ring round the page's one key figure, pressed on the page like a stamp, with what it counts set small
- * under it: never a number standing alone.
- */
-export function InkStamp({ n, says, color, play, at: when = 0.5 }: { n: number; says: string; color: string; play: boolean; at?: number }): React.JSX.Element {
-  const at = when * useContext(WrapPace)
-  return (
-    <motion.span data-wrap-stamp className="inline-flex flex-col items-center" initial={play ? { opacity: 0, scale: 1.3, y: -4 } : false} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 520, damping: 22, delay: at }}>
-      <span className="relative grid size-[3.1em] place-items-center text-[1.1em] font-bold tabular-nums"
-        style={{ color, background: `radial-gradient(circle at 38% 32%, color-mix(in srgb, ${color} 14%, transparent), transparent 60%)`, borderRadius: '50%', transform: `rotate(${lean(says, 16).toFixed(1)}deg)` }}>
-        {/* The ring, inked round as the stamp lands. */}
-        <svg aria-hidden viewBox="0 0 40 40" className="absolute inset-0 size-full -rotate-90 overflow-visible">
-          <motion.circle cx="20" cy="20" r="18.6" fill="none" style={{ stroke: color }} strokeWidth="1.5" strokeLinecap="round" opacity={0.85}
-            initial={play ? { pathLength: 0 } : false} animate={{ pathLength: 1 }} transition={{ duration: 0.32, delay: at + 0.06, ease: [0.45, 0, 0.25, 1] }} />
-          <circle cx="20" cy="20" r="16.4" fill="none" style={{ stroke: color }} strokeWidth="3" opacity={0.1} />
-        </svg>
-        <span className="relative">{num(n)}</span>
-      </span>
-      <span className="mt-[0.35em] text-[0.58em] font-bold tracking-[0.16em] whitespace-nowrap uppercase" style={{ color }}>{says}</span>
-    </motion.span>
-  )
-}

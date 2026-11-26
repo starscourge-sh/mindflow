@@ -113,7 +113,7 @@ try {
     check(`${now.kind}: words on the page, none past it or under its controls`, (page?.words.length ?? 0) > 30 && !page.spill.length, JSON.stringify({ words: page?.words.slice(0, 80), spill: page?.spill }))
     check(`${now.kind}: the counter says ${i + 2}`, now.count.startsWith(`${i + 2} /`), now.count)
     if (now.kind === 'lines') {
-      const said = await h.evaluate(() => [...[...document.querySelectorAll('[data-wrap-sheet]')].at(-1).querySelectorAll('[data-wrap-hand]')].map((one) => one.getAttribute('aria-label')))
+      const said = await h.evaluate(() => [...[...document.querySelectorAll('[data-wrap-sheet]')].at(-1).querySelectorAll('[data-wrap-hand]')].map((one) => one.getAttribute('aria-label') ?? one.textContent))
       const kept = new Set(gems.map((one) => (one.title ?? '').replace(/\s+/g, ' ').trim()))
       const known = said.filter((line) => [...kept].some((title) => title && (line.startsWith(title.slice(0, 40)) || title.startsWith(line.slice(0, 40)))))
       check('every line copied out is a gem the book holds', said.length > 0 && known.length === said.length, JSON.stringify(said))

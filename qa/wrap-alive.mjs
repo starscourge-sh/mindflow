@@ -22,8 +22,8 @@ const open = async () => {
   await wait(600)
   await h.keyboard.press('Enter')
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
-  // The window is parked off screen: say it is looked at, as it is when read (progress-bar.tsx's data-awake).
-  await h.evaluate(() => document.documentElement.setAttribute('data-awake', ''))
+  // Looked at as a reader looks: the pointer over the window wakes it (lib/motion.ts watchAwake), never set by hand.
+  await h.mouse.move(640, 760)
 }
 /** What moves at rest, read every 100 ms for two seconds: the gull's wings and body, and every living layer of the page showing. */
 const watch = () => h.evaluate(async () => {

@@ -46,12 +46,36 @@ export const still = (): boolean => motionOff() || reduced()
 export const motionNow = (): 'none' | 'fade' | 'all' => (document.documentElement.dataset.motion === 'off' ? 'none' : reduced() ? 'fade' : 'all')
 
 /**
+ * Keeps `data-awake` true to the window, from whatever first asks for a frame loop: shown, and focused or pointed at.
+ * progress-bar.tsx sets it the same way; this makes sure it is kept even where nothing has loaded that module, and a
+ * key or a pointer moving in the window counts as looked at, so a focus event missed (a reload while the window was
+ * already in front) never leaves every living thing asleep.
+ */
+let watching = false
+function watchAwake(): void {
+  if (watching) return
+  watching = true
+  const root = document.documentElement
+  let over = false
+  const wake = (): void => void root.toggleAttribute('data-awake', document.visibilityState === 'visible' && (document.hasFocus() || over))
+  addEventListener('focus', wake)
+  addEventListener('blur', wake)
+  document.addEventListener('visibilitychange', wake)
+  root.addEventListener('pointerenter', () => ((over = true), wake()))
+  root.addEventListener('pointerleave', () => ((over = false), wake()))
+  addEventListener('pointermove', () => void (!root.hasAttribute('data-awake') && ((over = true), wake())), { passive: true })
+  addEventListener('keydown', () => void (!root.hasAttribute('data-awake') && wake()), { capture: true })
+  wake()
+}
+
+/**
  * A frame loop that runs only while the window is looked at (`data-awake`,
  * progress-bar.tsx): away, hidden or behind another window, it holds still and
  * picks up again on return. `tick` returns false to stop until `again()`.
  */
 export function awakeFrames(tick: (now: number) => boolean | void): { again: () => void; stop: () => void } {
   const root = document.documentElement
+  watchAwake()
   let frame = 0
   const run = (now: number): void => {
     frame = 0
