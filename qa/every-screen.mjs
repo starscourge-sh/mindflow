@@ -121,7 +121,9 @@ const audit = (win, { lights, overlay, edges = true }) => win.evaluate(({ lights
   // part, a list scrolled under the sidebar's foot). Null when none of it shows.
   const seenRect = (el, r) => {
     let [l, t, rr, b] = [r.left, r.top, r.right, r.bottom]
-    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+    // From the box itself: a line's own box that cuts it (a name ending in "…") shows only its own width, so its laid
+    // out words past that were read as words drawn over the next thing in the row.
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
       const s = css(n)
       if (s.overflowX === 'visible' && s.overflowY === 'visible') continue
       const c = n.getBoundingClientRect()

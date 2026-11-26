@@ -310,8 +310,9 @@ export function StrugglingShelf(): React.JSX.Element | null {
       <p className="text-sm text-muted-foreground">Missed four times or more. Rewrite or split each to make it stick, or pause it for now.</p>
       <ul className="flex flex-col">
         {rows.map((item) => (
-          <li key={item.id} className="flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-accent/40" data-private={item.private ? '' : undefined}>
-            <button type="button" onClick={() => open(item)} className="private-text -my-0.5 min-w-0 flex-1 truncate py-0.5 text-left text-sm">{asked(item)}</button>
+          // Too narrow for the question and its four actions on one line, the actions wrap under it, never over its words.
+          <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-2 py-1.5 hover:bg-accent/40" data-private={item.private ? '' : undefined}>
+            <button type="button" onClick={() => open(item)} className="private-text -my-0.5 min-w-48 flex-1 basis-0 cursor-pointer truncate py-0.5 text-left text-sm">{asked(item)}</button>
             <span className={`shrink-0 text-sm tabular-nums ${item.suspended ? 'text-muted-foreground' : 'text-[var(--tt-color-text-orange)]'}`}>
               {item.suspended ? 'Paused' : `Missed ${num(item.lapses)} times`}
             </span>
