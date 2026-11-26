@@ -400,7 +400,7 @@ function Row({ title, over, lead, onAll, menu, children }: { title: ReactNode; /
   return (
     <section className="group/shelf flex flex-col gap-1 [--card:9rem] @[44rem]/page:[--card:10.5rem]">
       {/* ‹ and › beside Show all, never over a card's words. */}
-      <div className={lead ? 'flex flex-col gap-3 @[44rem]/page:flex-row @[44rem]/page:gap-6 @[44rem]/page:pl-8' : ''}>
+      <div className={lead ? 'flex flex-col gap-3 @[44rem]/page:flex-row @[44rem]/page:gap-6 @[44rem]/page:pl-5' : ''}>
       {lead && (
         <div className="flex min-w-0 shrink-0 flex-col gap-1 px-5 @[44rem]/page:w-[50%] @[44rem]/page:px-0">
           <p className="text-xs text-muted-foreground">{lead.over}</p>
@@ -410,7 +410,7 @@ function Row({ title, over, lead, onAll, menu, children }: { title: ReactNode; /
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <div className={lead ? 'px-5 @[44rem]/page:pr-8 @[44rem]/page:pl-0' : 'px-5 @[44rem]/page:px-8'}>
+      <div className={lead ? 'px-5 @[44rem]/page:pr-5 @[44rem]/page:pl-0' : 'px-5'}>
         {over && <p className="text-xs text-muted-foreground">{over}</p>}
         <Heading title={title} onAll={onAll} extra={(edges.left || edges.right || menu) && (
           <span className="flex shrink-0 items-center gap-1 self-center">
@@ -426,8 +426,8 @@ function Row({ title, over, lead, onAll, menu, children }: { title: ReactNode; /
           </span>
         )} />
       </div>
-      <div className={lead ? 'relative min-w-0 flex-1 @[44rem]/page:-ml-6.5' : 'relative min-w-0 flex-1'}>
-        <div ref={scroller} onScroll={measure} className="flex snap-x scroll-px-3.5 items-stretch gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-3.5 py-1 [scrollbar-width:none] @[44rem]/page:scroll-px-6.5 @[44rem]/page:px-6.5 [&::-webkit-scrollbar]:hidden"
+      <div className={lead ? 'relative min-w-0 flex-1 @[44rem]/page:-ml-3.5' : 'relative min-w-0 flex-1'}>
+        <div ref={scroller} onScroll={measure} className="flex snap-x scroll-px-3.5 items-stretch gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-3.5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={{ maskImage: mask, WebkitMaskImage: mask }}>
           {children}
         </div>
@@ -538,7 +538,7 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
   const [leaving, left] = useLeaving(real ? src : undefined, card.id, picture)
   return (
     <RowMenu items={() => menuFor(card, actions, [card], 0)}>
-      <div data-home-feature className="relative mx-5 overflow-hidden rounded-xl @[44rem]/page:mx-8" data-private={card.private ? '' : undefined}>
+      <div data-home-feature className="relative mx-5 overflow-hidden rounded-xl" data-private={card.private ? '' : undefined}>
         <div aria-hidden className="absolute inset-0" style={{ background: `color-mix(in oklab, ${tint} 12%, var(--background))` }} />
         {picture && <img aria-hidden src={backdrop} alt="" className="absolute inset-0 size-full scale-125 object-cover opacity-40 blur-2xl saturate-150" />}
         <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-background/70 via-background/45 to-background/10" />
@@ -626,10 +626,10 @@ function ExampleHome(): React.JSX.Element {
   const held = exampleQuestions().filter((one) => !one.closedAt).slice(0, 3).map((one) => card(one, 'question', one.title, one.createdAt, { clue: null }))
   return (
     <div className="flex flex-col gap-8 pt-2 pb-10">
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2 px-5 @[44rem]/page:px-8">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2 px-5">
         {tiles.map((one) => <Tile key={one.id} card={one} pinned={false} actions={none} onHover={() => undefined} />)}
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2 @[44rem]/page:px-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2">
         <List title="Next up">{exampleTasks().slice(0, 3).map((task, _, all) => <TaskRow key={task.id} task={task} actions={none} room={markRoom(all)} />)}</List>
         <List title="Questions you're holding">
           {held.map((one) => (
@@ -792,7 +792,7 @@ function useOpened(): { opened: Opened | null; fresh: boolean } {
 
 function BookOpened({ opened }: { opened: Opened }): React.JSX.Element {
   return (
-    <div data-book-opened="" className="page-column relative w-full px-5 pt-6 @[44rem]/page:px-8">
+    <div data-book-opened="" className="page-column relative w-full px-5 pt-6">
       <p className="font-heading text-title font-light tracking-[-0.01em] text-foreground">Your book, opened {opened.on}.</p>
       {opened.first && <p className="mt-1 text-reading text-(--mf-muted-strong)">The first thing in it: <span className="font-heading italic">{quoted(opened.first)}</span></p>}
     </div>
@@ -1033,7 +1033,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {/* What is picked, and what can be done with it all: held at the top while you scroll. Opaque, never over the cards see-through. */}
       {several.bar && (
         <div data-pick-bar className="sticky top-0 z-30 w-full border-b bg-background">
-          <div className="page-column flex min-h-11 items-center px-5 py-1.5 @[44rem]/page:px-8">{several.bar}</div>
+          <div className="page-column flex min-h-11 items-center px-5 py-1.5">{several.bar}</div>
         </div>
       )}
       {/* The band: the colour of the tile you point at, run down behind the top and faded into the page. */}
@@ -1043,38 +1043,38 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {/* Back after a long absence: the one thing you were last in, one click back. */}
       <WelcomeBack onOpen={onOpen} onView={onView} />
       {/* Your goals, quiet, above everything else, once asked for: the nearest few or the ones chosen (Settings, “Goals on Home”; a goal's “Show on Home”). */}
-      <GoalStrip onOpen={(type, id) => (type === 'view' ? onView(id) : onOpen(type, id))} className="page-column relative w-full px-3 pt-3 @[44rem]/page:px-6" />
+      <GoalStrip onOpen={(type, id) => (type === 'view' ? onView(id) : onOpen(type, id))} className="page-column relative w-full px-3 pt-3" />
       {/* Now: the one card that fits the moment on top, the rest behind "2
           more" (now-slot.tsx). Each keeps its own moment; ranked here by how
           much it belongs to right now: the evening's close, Sunday's week, a
           marked day coming, what is new, then the steady ones. */}
       <NowSlot inset>
       {/* Today's next event, not yet over: a tap from a note about it. First while one is coming, as the day turns on it. */}
-      <div data-now={0.4} className="page-column relative w-full px-3 pt-2 empty:hidden @[44rem]/page:px-6"><NextEvent onOpen={onOpen} className="rounded-md px-2 py-1.5" /></div>
+      <div data-now={0.4} className="page-column relative w-full px-3 pt-2 empty:hidden"><NextEvent onOpen={onOpen} className="rounded-md px-2 py-1.5" /></div>
       {/* The next marked day, counted down, under the goals. */}
-      <div data-now={3} className="page-column relative w-full px-3 pt-1 empty:hidden @[44rem]/page:px-6"><NextMark className="w-full px-2 py-1.5 hover:bg-foreground/[0.045]" /></div>
+      <div data-now={3} className="page-column relative w-full px-3 pt-1 empty:hidden"><NextMark className="w-full px-2 py-1.5 hover:bg-foreground/[0.045]" /></div>
       {/* The reading queue, small: the next few, and Start reading. */}
-      <div data-now={5} className="page-column relative w-full px-3 pt-2 empty:hidden @[44rem]/page:px-6"><QueuePanel onView={(id) => onView(id)} /></div>
+      <div data-now={5} className="page-column relative w-full px-3 pt-2 empty:hidden"><QueuePanel onView={(id) => onView(id)} /></div>
       {/* Once a week, the oldest question still held: an old question should not look like a new one. */}
-      <div data-now={4.5} className="page-column relative w-full px-3 pt-2 empty:hidden @[44rem]/page:px-6"><StillWondering onOpen={onOpen} /></div>
+      <div data-now={4.5} className="page-column relative w-full px-3 pt-2 empty:hidden"><StillWondering onOpen={onOpen} /></div>
       {/* After the welcome: the firsts, ticking themselves, until they are done. */}
-      <div className="page-column relative w-full px-5 pt-4 empty:hidden @[44rem]/page:px-8"><GettingStarted onOpen={onOpen} onView={onView} /></div>
-      <div data-now={6} className="page-column relative w-full px-3 pt-3 empty:hidden @[44rem]/page:px-6"><PowersLine onView={onView} /></div>
+      <div className="page-column relative w-full px-5 pt-4 empty:hidden"><GettingStarted onOpen={onOpen} onView={onView} /></div>
+      <div data-now={6} className="page-column relative w-full px-3 pt-3 empty:hidden"><PowersLine onView={onView} /></div>
       {/* A practice at its time: asked here while this window is in front, and waiting here once the corner's card has let it go. */}
-      <div data-now={0.5} className="page-column relative w-full px-3 pt-3 empty:hidden @[44rem]/page:px-6"><PracticeNow /></div>
+      <div data-now={0.5} className="page-column relative w-full px-3 pt-3 empty:hidden"><PracticeNow /></div>
       {/* In the evening, once: the offer to close the day. */}
-      <div data-now={1} className="page-column relative w-full px-3 pt-3 empty:hidden @[44rem]/page:px-6"><CloseDayOffer /></div>
+      <div data-now={1} className="page-column relative w-full px-3 pt-3 empty:hidden"><CloseDayOffer /></div>
       {/* In the morning, once: the offer to sort the Inbox in about ten minutes. */}
-      <div data-now={1} className="page-column relative w-full px-3 pt-3 empty:hidden @[44rem]/page:px-6"><MorningSortOffer /></div>
+      <div data-now={1} className="page-column relative w-full px-3 pt-3 empty:hidden"><MorningSortOffer /></div>
       {/* On Sundays: the week in four numbers. */}
-      <div data-now={2} className="page-column relative w-full px-3 pt-3 empty:hidden @[44rem]/page:px-6"><WeeklyDigest onView={onView} /></div>
+      <div data-now={2} className="page-column relative w-full px-3 pt-3 empty:hidden"><WeeklyDigest onView={onView} /></div>
       {/* After an update, once: what is new since you last looked. */}
-      <div data-now={4} className="page-column relative w-full px-3 pt-3 empty:hidden @[44rem]/page:px-6"><WhatsNewCard onView={onView} /></div>
+      <div data-now={4} className="page-column relative w-full px-3 pt-3 empty:hidden"><WhatsNewCard onView={onView} /></div>
       {/* The day's Feed, until you reach its end. */}
-      <div data-now={4.6} className="page-column relative w-full px-3 pt-3 empty:hidden @[44rem]/page:px-6"><TodaysFeedCard onView={onView} /></div>
+      <div data-now={4.6} className="page-column relative w-full px-3 pt-3 empty:hidden"><TodaysFeedCard onView={onView} /></div>
       </NowSlot>
       {/* On Home: the month, once turned on in Settings, and what waits in the Inbox. */}
-      <div data-home-plan className="page-column relative flex w-full flex-col gap-6 px-5 pt-4 @[44rem]/page:px-8">
+      <div data-home-plan className="page-column relative flex w-full flex-col gap-6 px-5 pt-4">
         {/* The first week of a month: last month, card by card, Wrapped's way. */}
         {dayjs().date() <= 7 && <p data-home-your-month className="text-body text-(--mf-muted-strong)"><button type="button" className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60" onClick={() => (chime('slide'), onView('stats', 'yourmonth'))}>Your {dayjs().subtract(1, 'month').format('MMMM')} is ready</button>, card by card.</p>}
         {settings?.homeTimeGone === true && <TimeGone heading={<Heading title="Time gone" />} />}
@@ -1094,7 +1094,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
         <div className={`page-column relative flex flex-col gap-8 pt-8 pb-10 @[44rem]/page:pt-9 ${enter ? 'mf-stagger' : ''}`}>
           <div className="flex flex-col gap-4">
             {/* What the page holds: first, so nothing above it changes as a chip is picked. */}
-            <div ref={chipRow} {...chipHover.handlers} role="tablist" aria-label="Show" className="relative isolate flex flex-wrap gap-1.5 px-5 @[44rem]/page:px-8">
+            <div ref={chipRow} {...chipHover.handlers} role="tablist" aria-label="Show" className="relative isolate flex flex-wrap gap-1.5 px-5">
               <Highlight chosen={chipChosen} travel={spring.moderate} className="rounded-full bg-foreground" />
               <Highlight light={chipHover.light} className="rounded-full bg-foreground/[0.05]" />
               {CHIPS.map((one) => (
@@ -1111,9 +1111,9 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           <div className="flex flex-col gap-4 empty:hidden">
             {/* What the tiles are, said once: a newcomer should not have to guess. Under the
                 chips, so a chip with no tiles never moves the chips under the pointer. */}
-            {shownTiles.length > 0 && <div className="px-5 @[44rem]/page:px-8"><Heading title={pins.length ? 'Favorites, and what you opened lately' : 'What you opened lately'} /></div>}
+            {shownTiles.length > 0 && <div className="px-5"><Heading title={pins.length ? 'Favorites, and what you opened lately' : 'What you opened lately'} /></div>}
             {shownTiles.length > 0 && (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2 px-5 @[44rem]/page:px-8">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2 px-5">
                 {shownTiles.map((card) => <Tile key={card.id} card={card} pinned={pinned.has(card.id)} actions={actions} onHover={(look) => startTransition(() => setHover(look))} />)}
               </div>
             )}
@@ -1123,7 +1123,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           <ContinueReading extra={resume} heading={() => <Heading title="Continue reading" onAll={() => (showMediaKind('pdf'), onView('media'))} />} />
 
           {(nextUp.length > 0 || questions.length > 0) && (
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2 @[44rem]/page:px-6">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2">
               {nextUp.length > 0 && (
                 <List title="Next up" onAll={() => onView(nextUp.some((task) => (placed(task) ?? Infinity) < startOfDay(1)) ? 'today' : 'upcoming')}>
                   {nextUp.map((task) => <TaskRow key={task.id} task={task} actions={actions} room={markRoom(nextUp)} time={taskTime} />)}
@@ -1154,7 +1154,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           <SourcesRow onAll={() => onView('sources')} />
 
           {(tidy.length > 0 || again.length > 0) && (
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2 @[44rem]/page:px-6">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2">
               {tidy.length > 0 && (
                 <List title="Old captures to tidy" onAll={() => onView('inbox')}>
                   {tidy.map((card) => (
@@ -1195,11 +1195,11 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           )}
 
           {nothing && (
-            <p className="px-5 text-control text-muted-foreground @[44rem]/page:px-8">
+            <p className="px-5 text-control text-muted-foreground">
               {chip === 'all' ? 'Nothing is waiting to come back yet. It will, as you open and keep things.' : `No ${CHIPS.find((one) => one.id === chip)!.label.toLowerCase()} to bring back yet.`}
             </p>
           )}
-          {settings?.safeMode && <p data-safe-note className="px-5 text-body text-foreground @[44rem]/page:px-8"><strong className="font-semibold">Safe mode is on</strong>, so nothing comes back on its own.</p>}
+          {settings?.safeMode && <p data-safe-note className="px-5 text-body text-foreground"><strong className="font-semibold">Safe mode is on</strong>, so nothing comes back on its own.</p>}
         </div>
       )}
       {reading && <ReadThrough items={reading.items} start={reading.start} onClose={() => setReading(null)} />}

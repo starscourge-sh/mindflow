@@ -44,7 +44,7 @@ export function NowSlot({ children, inset = false }: { children: ReactNode; /** 
     <div data-now-slot className="contents">
       <div ref={box} className="flex flex-col [&>[data-now-later]]:hidden">{children}</div>
       {more > 0 && (
-        <div className={inset ? 'page-column relative w-full px-3 pt-1.5 @[44rem]/page:px-6' : 'relative w-full pt-1.5'}>
+        <div className={inset ? 'page-column relative w-full px-3 pt-1.5' : 'relative w-full pt-1.5'}>
           <button type="button" data-now-more aria-expanded={open}
             onClick={() => (chime(open ? 'fold' : 'slide'), setOpen(!open))}
             className={`${inset ? '' : '-ml-2 '}flex items-center gap-1 rounded-md px-2 py-1 text-control font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground`}>
