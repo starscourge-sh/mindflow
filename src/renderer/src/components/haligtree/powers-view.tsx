@@ -20,6 +20,14 @@ import { BackToTop, Pressed, SectionHead, Tip, toast, useScrollEnds, useSmooth }
 import { ProgressBar } from './progress-bar'
 import { LearnOffer } from './study'
 import './powers.css'
+import rainSteamSpeed from '@/assets/scenery/rain-steam-speed.webp'
+import ninthWave from '@/assets/scenery/ninth-wave.webp'
+import salisbury from '@/assets/scenery/salisbury-cathedral.webp'
+import hayWain from '@/assets/scenery/hay-wain.webp'
+import temeraire from '@/assets/scenery/fighting-temeraire.webp'
+import wivenhoe from '@/assets/scenery/wivenhoe-park.webp'
+import rye from '@/assets/scenery/rye.webp'
+import jungfrau from '@/assets/scenery/jungfrau.webp'
 import { APP_NAME } from '../../../../main/name'
 import { num, plural } from '../../../../main/dates'
 
@@ -174,6 +182,25 @@ export function PowersView({ onView }: { onView: (id: string, focus?: string) =>
   )
 }
 
+/**
+ * The painted canvases under the demos: public-domain paintings the app already ships (assets/scenery), each card
+ * cropped deep into one, so it reads as brushwork rather than a picture. The same crop for a card every time.
+ */
+const CANVASES = [rainSteamSpeed, ninthWave, salisbury, hayWain, temeraire, wivenhoe, rye, jungfrau]
+const seedOf = (id: string): number => [...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7)
+const canvasOf = (id: string): React.CSSProperties => {
+  const seed = seedOf(id)
+  return {
+    // By its place in the list, so cards side by side never share a painting.
+    backgroundImage: `url(${CANVASES[Math.max(0, POWERS.findIndex((one) => one.id === id)) % CANVASES.length]})`,
+    // Into the lower half, where the land and water carry the brushwork; the skies are too smooth to read as canvas.
+    backgroundSize: `${220 + (seed % 3) * 30}%`,
+    backgroundPosition: `${15 + ((seed >>> 3) % 70)}% ${55 + ((seed >>> 9) % 35)}%`
+  }
+}
+/** The sheet lies a degree off true, one way or the other, as paper put down by hand does. */
+const tiltOf = (id: string): string => ['-rotate-1', 'rotate-[0.6deg]', '-rotate-[0.4deg]', 'rotate-1'][seedOf(id) % 4]
+
 /** A sentence of its own after "Try it.": its first letter a capital. */
 const upper = (text: string): string => text[0].toUpperCase() + text.slice(1)
 
@@ -268,14 +295,22 @@ function Card({ power, used, caps, onView, first }: { power: Power; used: boolea
     // As Apple's Tips: the power working on top, then its name, one sentence, its keys and “Try it”.
     // Every card is one shape: the grid's rows stretch them to the tallest beside them.
     <article data-power={power.id} data-mac-needs={power.needs ?? 'every'} data-mac-lacking={has ? undefined : ''} className="flex flex-col rounded-2xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] p-1.5">
-      <div className="relative">
-        {/* 9px: the card's 16px corner less its 6px edge and 1px line, so the corners nest. */}
+      {/* A painted canvas, as Dia's tours set theirs: a crop of a public-domain painting, the power working on a sheet of
+          paper laid on it a degree off true, and what to do, as a card floating at its foot. 9px: the card's 16px corner
+          less its 6px edge and 1px line, so the corners nest. */}
+      <div data-power-canvas className="relative h-[17rem] overflow-hidden rounded-[9px] bg-foreground/[0.06] bg-no-repeat" style={canvasOf(power.id)}>
         {/* Held to itself (contain): a demo's fold grows its card by height,
             which a fold has to (a clip would leave the card's edge where it
             was), and contained, each frame of it lays out only this stage. */}
-        <div ref={stage} aria-hidden className="pw-stage relative flex h-44 items-center justify-center overflow-hidden rounded-[9px] border border-border/50 bg-background px-5 [contain:strict]">
+        <div ref={stage} aria-hidden className={`pw-stage absolute inset-x-6 top-6 flex h-44 items-center justify-center overflow-hidden rounded-[6px] bg-background px-5 shadow-[0_10px_28px_-10px_rgb(0_0_0/0.45),0_0_0_1px_rgb(0_0_0/0.06)] [contain:strict] ${tiltOf(power.id)}`}>
           {Demo && drawn && <DemoLive.Provider value={seen && !calm}><Demo live={seen && !calm} /></DemoLive.Provider>}
         </div>
+        {/* What to do, said once on the canvas: the words “Try it” takes you to. */}
+        {has && (
+          <div data-power-prompt className="absolute inset-x-8 bottom-3 rounded-lg bg-background px-3 py-2 shadow-[0_8px_22px_-8px_rgb(0_0_0/0.5),0_0_0_1px_rgb(0_0_0/0.06)]">
+            <p className="line-clamp-2 text-control leading-snug text-foreground">{upper(power.tryIt ?? power.show.text)}</p>
+          </div>
+        )}
         {used && <span className="absolute top-2.5 right-2.5" title="You have used this"><Tick /><span className="sr-only">You have used this</span></span>}
       </div>
       <div className="flex min-w-0 flex-1 flex-col px-3 pt-3 pb-1.5">
