@@ -93,8 +93,8 @@ export function lookAtPicture(img: HTMLImageElement | null | undefined): void {
   mountLook(all.map(pictureOf), all.indexOf(img))
 }
 
-/** What a picture that opens the viewer wears: the zoom cursor, and a small press as it is clicked. */
-export const LOOKABLE = "cursor-zoom-in! transition-transform duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none"
+/** What a picture that opens the viewer wears: the hand, as every pressable thing shows (zoom-in is kept for the viewer itself, where a click zooms), and a small press as it is clicked. */
+export const LOOKABLE = "cursor-pointer! transition-transform duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none"
 
 /** A note's pictures in reading order: image blocks only, never an emoji or a card's thumbnail. */
 function picturesOf(editor: Editor): HTMLImageElement[] {
