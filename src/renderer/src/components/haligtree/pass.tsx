@@ -13,7 +13,7 @@ import { makeTask } from '@/lib/tasks'
 import { archive, changeKind } from '@/lib/notes'
 import { useLive, haligtree, type PassItem, type Settings } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
-import { Rolling, Tip, Typed, toast, Remembered, quietly, askClearWho, listEnd } from './ui'
+import { AskKey, Island, POP_ISLANDS, Rolling, Tip, Typed, toast, Remembered, quietly, askClearWho, listEnd } from './ui'
 import { CAPTURE_TYPES, asksFor, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { Term } from './term'
 import { HashField } from './hash-field'
@@ -349,24 +349,35 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
   const deciding = settings?.weeklyReview !== false && dayjs().day() === settings?.weeklyDay
   const lead = tidy
     ? 'Make each one easy to find again: add a tag, bold the line that matters, fold the rest. Nothing to decide today.'
-    : `${deciding ? 'Deciding day. ' : ''}For each one: keep it, act on it, or move it to the Bin. Leaving it open is fine too.`
+    : `${deciding ? 'Deciding day. ' : ''}Keep each one, act on it, or let it go. Leaving it open is fine too.`
   const kind = item ? kinds[item.id] ?? item.kind : 'note'
   const setKind = (id: string, from: string): void =>
     void changeKind('captures', id, from).then(() => window.api.captures.get(id)).then((now) => now && setKinds((all) => ({ ...all, [id]: now.kind })))
 
   return (
     <div data-pass role="dialog" aria-label={tidy ? 'Tidy' : 'Deciding'} tabIndex={-1} className="fixed inset-0 z-[55] isolate flex flex-col bg-background outline-none">
-      {/* Held by its top as the window's title bar is; only the Close button is a button there. */}
-      <header data-drag-strip="" className="flex shrink-0 items-center gap-2 px-4 pt-3 text-sm [-webkit-app-region:drag]">
+      {/* Held by its top as the window's title bar is; only the Close button is a button there. Set past the traffic
+          lights as every full-window view's bar is (84px, the drawing window's), and level with them; in the Mac's
+          full screen there are none, so the room closes up. */}
+      <header data-drag-strip="" data-pass-bar className="flex h-[52px] shrink-0 items-center gap-3 pr-3 pl-[84px] text-sm [-webkit-app-region:drag] [:root[data-fullscreen]_&]:pl-4">
         <span className="flex items-center gap-1.5 rounded-full border bg-accent/40 px-2.5 py-1 font-medium">
           <Icon className="size-3.5" style={{ color: `var(--tt-color-text-${tidy ? 'green' : 'purple'})` }} />
           <Term>{tidy ? 'Tidy' : 'Decide'}</Term>
         </span>
-        <span data-pass-lead className="min-w-0 flex-1 text-pretty text-foreground"><Typed key={mode} text={lead} step={28} delay={300} /></span>
+        <span className="flex-1" />
+        {items && !finished && items.length > 0 && (
+          <span data-pass-progress className="text-body font-medium text-foreground tabular-nums">{num(at + 1)} <span className="text-muted-foreground">of {num(items.length)}</span></span>
+        )}
         <Tip label="Close  Esc">
           <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose} className="[-webkit-app-region:no-drag]"><X className="size-3.5" /></Button>
         </Tip>
       </header>
+      {/* What this pass asks, on a line of its own over the card: a whole sentence that wraps, never cut. */}
+      {!(items && (finished || !items.length)) && (
+        <p data-pass-lead className="mx-auto w-full max-w-[40rem] shrink-0 px-8 pt-1 text-center text-body text-pretty text-foreground">
+          <Typed key={mode} text={lead} step={28} delay={300} within={900} />
+        </p>
+      )}
 
       {/* Each capture taken with its key (K, A, D...) gives way to the next at
           once; with a click, the next one rises into its place. */}
@@ -379,7 +390,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
           animate="here"
           exit="gone"
           transition={{ duration: 0.16, ease: EASE }}
-          className="mx-auto flex min-h-0 w-full max-w-[40rem] flex-1 flex-col overflow-y-auto px-8 pt-8 pb-6 [--mf-padding:0] [&_.tiptap-word-count]:hidden [&_.tiptap.ProseMirror]:text-[1.1rem] [&_.tiptap.ProseMirror]:leading-[1.65]"
+          className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-8 pt-5 pb-5 [--mf-padding:0] [&_.tiptap-word-count]:hidden [&_.tiptap.ProseMirror]:text-[1.1rem] [&_.tiptap.ProseMirror]:leading-[1.65]"
         >
           {items && (finished || !items.length) ? (
             <div className="m-auto max-w-sm text-center">
@@ -396,7 +407,8 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
               </div>
             </div>
           ) : item && (
-            <>
+            // The one in front of you as a card, drawn as the app's sheets are (Sort this out), centred in the room.
+            <div data-pass-card className="m-auto w-full max-w-[40rem] rounded-xl border bg-background px-6 pt-5 pb-4 shadow-(--mf-panel-shadow)">
               <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span>{moment(item.capturedAt, 'dddd')}</span>
                 <KindChip kind={kind} onChange={() => setKind(item.id, kind)} />
@@ -453,44 +465,70 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
                   </Button>
                 </Tip>
               )}
-            </>
+            </div>
           )}
         </motion.article>
       </AnimatePresence>
 
-      {/* The only furniture: what can be done here, as plain buttons. Their keys still work, unsaid. */}
+      {/* What can be done here, each with its key. Deciding groups its ways by what they mean, as islands: keep it,
+          let it go, or later; moving on and stopping stand apart at the end. */}
       {items && !finished && items.length > 0 && (
-        <footer className="flex shrink-0 flex-wrap items-center justify-center gap-1 px-4 pb-3 text-xs text-muted-foreground">
+        <footer data-pass-actions className={`flex shrink-0 flex-wrap items-end justify-center gap-x-4 gap-y-3 px-6 pt-1 pb-5 ${POP_ISLANDS}`}>
           {tidy ? (
-            <>
-              <Action label="Tag" tip="Add a tag; ⌫ in the empty field takes the last one off" run={() => tagField.current?.focus()} />
-            </>
+            <span className="flex items-center gap-1">
+              <Action label="Tag" keycap="T" tip="Add a tag; ⌫ in the empty field takes the last one off" run={() => tagField.current?.focus()} />
+              {item && <Action label={back[item.id] ? `Back on ${day}` : `Come back ${day}`} keycap="C" tip={back[item.id] ? 'Set aside: it waits for deciding day. Press again to take the mark off' : `Set it aside until deciding day, ${day}, and let it go until then`} tint="orange" on={!!back[item.id]} run={() => comeBack(item.id)} />}
+            </span>
           ) : (
             <>
-              {EXITS.map((one) => <Action key={one.key} label={one.label} tip={one.what} tint={one.tint} run={() => decide(one.status)} />)}
-              <Action label="Task" tip="Make it a task: it goes into your tasks, linked to this note. A list makes a task a line" tint="blue" run={() => decide('task')} />
-              <Action label="Archive" tip="Kept, out of sight: find it in Archived" tint="brown" run={() => decide('archive')} />
-              <Action label="Leave open" tip="Findable is enough: it stops asking" run={() => decide('keep')} />
+              <Ways title="Keep">
+                <Action label="Gem" keycap="P" tip={exitWhat('promoted')} tint="purple" run={() => decide('promoted')} />
+                <Action label="Writing" keycap="W" tip={exitWhat('writing')} tint="brown" run={() => decide('writing')} />
+                <Action label="Task" keycap="T" tip="Make it a task: it goes into your tasks, linked to this note. A list makes a task a line" tint="blue" run={() => decide('task')} />
+                <Action label="Question" keycap="H" tip={exitWhat('question')} run={() => decide('question')} />
+              </Ways>
+              <Ways title="Let go">
+                <Action label="Resolve" keycap="R" tip={exitWhat('resolved')} tint="green" run={() => decide('resolved')} />
+                <Action label="Archive" keycap="A" tip="Kept, out of sight: find it in Archived" tint="brown" run={() => decide('archive')} />
+                <Action label="Bin" keycap="⌫" keyName="Delete" tip={exitWhat('discarded')} tint="red" run={() => decide('discarded')} />
+              </Ways>
+              <Ways title="Later">
+                {item && <Action label="Next week" keycap="C" tip="Not this week: it comes round again next week" tint="orange" run={() => nextWeek(item.id)} />}
+                <Action label="Leave open" keycap="O" tip="Findable is enough: it stops asking" run={() => decide('keep')} />
+              </Ways>
             </>
           )}
-          {item && tidy && <Action label={back[item.id] ? `Back on ${day}` : `Come back ${day}`} tip={back[item.id] ? 'Set aside: it waits for deciding day. Press again to take the mark off' : `Set it aside until deciding day, ${day}, and let it go until then`} tint="orange" on={!!back[item.id]} run={() => comeBack(item.id)} />}
-          {item && !tidy && <Action label="Next week" tip="Not this week: it comes round again next week" tint="orange" run={() => nextWeek(item.id)} />}
-          <Action label="Next" tip={`${tidy ? 'Tidied: on to the next' : 'On to the next'}. Back is ${vim ? 'K' : '⇧↵'}`} run={() => go(at + 1)} />
-          <Action label="Done" tip={tidy ? 'Stop for now: what is left waits for next time' : 'Close'} run={onClose} />
+          <span className="flex items-center gap-1">
+            <Action label="Next" keycap="↵" keyName="Return" tip={`${tidy ? 'Tidied: on to the next' : 'On to the next'}. Back is ${vim ? 'K' : '⇧↵'}`} run={() => go(at + 1)} />
+            <Action label="Done" keycap="Esc" keyName="Escape" tip={tidy ? 'Stop for now: what is left waits for next time' : 'Close'} run={onClose} />
+          </span>
         </footer>
       )}
     </div>
   )
 }
 
-/** One thing the pass can do, as a quiet button; its key works, unsaid, and the tip says what it does. */
-function Action({ label, tip, tint, on, run }: { label: string; tip: string; tint?: string; on?: boolean; run: () => void }): React.JSX.Element {
+/** What an exit does, said in its tip. */
+const exitWhat = (status: string): string => EXITS.find((one) => one.status === status)?.what ?? ''
+
+/** A group of the deciding pass's ways, under its name, in an island: its buttons side by side on one row. */
+function Ways({ title, children }: { title: string; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <Island compact title={title} className="mt-0" name={`pass-${title}`}>
+      <div data-pass-ways={title} className="flex items-center gap-0.5 p-0.5">{children}</div>
+    </Island>
+  )
+}
+
+/** One thing the pass can do, as a quiet button: its word, then its key, and the tip says what it does. */
+function Action({ label, keycap, keyName, tip, tint, on, run }: { label: string; keycap: string; keyName?: string; tip: string; tint?: string; on?: boolean; run: () => void }): React.JSX.Element {
   return (
     <Tip label={tip}>
       <Button variant="ghost" size="sm" onMouseDown={(event) => event.preventDefault()} onClick={run} aria-pressed={on}
-        className={`font-medium text-foreground/85 transition-colors hover:text-[var(--tint)] ${on ? 'bg-accent text-[var(--tint)]' : ''}`}
+        className={`cursor-pointer font-medium text-foreground/85 transition-colors hover:text-[var(--tint)] ${on ? 'bg-accent text-[var(--tint)]' : ''}`}
         style={{ '--tint': tint ? `var(--tt-color-text-${tint})` : 'var(--foreground)' } as React.CSSProperties}>
         <Rolling text={label} by="word" />
+        <AskKey label={keyName ?? keycap}>{keycap}</AskKey>
       </Button>
     </Tip>
   )
