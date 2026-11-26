@@ -14,7 +14,7 @@ import { taskName } from '@/lib/tasks'
 import { Button } from '@/components/ui/button'
 import { X } from '@/components/ui/icons'
 import { usePicturesFrom } from './recap-view'
-import { Arrive, DateStamp, DropCap, Drawing, Hand, InkStamp, Ornament, Roll, WrapPace, type DrawingKind } from './wrap-art'
+import { Arrive, DateStamp, DropCap, Drawing, Gull, Hand, InkStamp, Ornament, Roll, WrapPace, type DrawingKind } from './wrap-art'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { Tip, refuse, sayNow, toast } from './ui'
 import { plannedVsDid } from './planned-did'
@@ -512,7 +512,7 @@ function Sheet({ head, date, tab, play, a, b, drawing, ratio = '1.05fr 1fr', sta
               {drawing && b && <div className="mt-auto hidden pt-[1em] @2xl:block">{drawing}</div>}
             </div>
             {/* With nothing for the second column, the page's drawing has it, larger, so no half of the page stands empty. */}
-            {b ? <div className={`flex min-h-0 min-w-0 flex-col ${stamp ? 'pt-[4.2em]' : 'pt-[1em]'}`}>{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&_svg]:!w-[62%]">{drawing}</div>}
+            {b ? <div className={`flex min-h-0 min-w-0 flex-col ${stamp ? 'pt-[4.2em]' : 'pt-[1em]'}`}>{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&>[data-wrap-drawing]]:!w-[62%]">{drawing}</div>}
           </div>
         </div>
       </div>
@@ -544,18 +544,14 @@ function Thread({ at, of, play, ink: color }: { at: number; of: number; play: bo
         <path d="M0 3 C 40 2.2, 90 3.8, 140 2.8 S 190 3.2, 200 3" fill="none" style={{ stroke: color }} strokeWidth="0.9" vectorEffect="non-scaling-stroke" opacity={0.35} />
       </svg>
       <motion.span className="absolute top-0 block h-full w-0" initial={false} animate={{ left: `${to * 100}%` }} transition={play ? { type: 'spring', stiffness: 170, damping: 24 } : { duration: 0 }}>
-        <svg viewBox="0 0 24 12" className="absolute -top-[3px] -left-[11px] h-[12px] w-[22px] overflow-visible">
-          <motion.path key={at} fill="none" style={{ stroke: color }} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"
-            initial={false} animate={play ? { d: ['M2 7 Q 7 2, 12 7 Q 17 2, 22 7', 'M2 3 Q 7 9, 12 7 Q 17 9, 22 3', 'M2 7 Q 7 2, 12 7 Q 17 2, 22 7'] } : { d: 'M2 7 Q 7 2, 12 7 Q 17 2, 22 7' }}
-            transition={{ duration: 0.5, ease: 'easeInOut' }} />
-        </svg>
+        <Gull beat={at} play={play} color={color} />
       </motion.span>
     </span>
   )
 }
 
 /** A drawing for a page's foot, in the page's own ink. */
-const ink = (kind: DrawingKind, wash: string, play: boolean, className: string, at = 0.6): React.JSX.Element => <Drawing kind={kind} wash={wash} play={play} at={at} ink="currentColor" className={className} />
+const ink = (kind: DrawingKind, wash: string, play: boolean, className: string, at = 0.6): React.JSX.Element => <Drawing kind={kind} wash={wash} play={play} at={at} ink="currentColor" className={className} live />
 
 /** One page of the story. */
 function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play: boolean; lead: string | null; bookName: string }): React.JSX.Element {

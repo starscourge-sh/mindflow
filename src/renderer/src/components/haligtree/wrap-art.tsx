@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useId, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { num } from '../../../../main/dates'
+import { awakeFrames, useStill } from '@/lib/motion'
 import { PAPER, TYPE } from './wrap-look'
 
 /**
@@ -112,13 +113,28 @@ export type DrawingKind = 'horizon' | 'quill' | 'lamp' | 'books' | 'sprig' | 'ho
  * under the ink. Each drawing is a few hand-set strokes, made a little uneven by a fixed ripple so they read as pen
  * work, not vector art.
  */
-export function Drawing({ kind, wash, play, at: when = 0.4, className = '', ink = PAPER.ink }: { kind: DrawingKind; wash?: string; play: boolean; at?: number; className?: string; /** Another ink: `currentColor` takes the page's own (Wrapped's dark paper). */ ink?: string }): React.JSX.Element {
+export function Drawing({ kind, wash, play, at: when = 0.4, className = '', ink = PAPER.ink, live = false }: { kind: DrawingKind; wash?: string; play: boolean; at?: number; className?: string; /** Another ink: `currentColor` takes the page's own (Wrapped's dark paper). */ ink?: string; /** Wrapped's own page: once drawn, its most familiar part goes on living (Living). Files' sleeves stay still. */ live?: boolean }): React.JSX.Element {
   const id = useId().replace(/:/g, '')
   const pace = useContext(WrapPace)
   const at = when * pace
   const art = ART[kind]
+  if (live && LIVE[kind]) return <Living kind={kind} wash={wash} play={play} at={at} pace={pace} className={className} ink={ink} id={id} />
   return (
     <svg aria-hidden data-wrap-drawing={kind} viewBox={art.box} className={`block overflow-visible ${className}`}>
+      <Strokes art={art} id={id} wash={wash} ink={ink} play={play} at={at} pace={pace} />
+    </svg>
+  )
+}
+
+/**
+ * A drawing's ink and wash, or the part of them in `only` (indices into its ink and wash): the pen's and the wash's
+ * own roughening, the wash laid under the ink, each stroke drawn in turn as the page shows.
+ */
+function Strokes({ art, id, wash, ink, play, at, pace, only }: { art: Art; id: string; wash?: string; ink: string; play: boolean; at: number; pace: number; only?: { ink: number[]; wash: number[] } }): React.JSX.Element {
+  const inks = art.ink.map((d, i) => [d, i] as const).filter(([, i]) => !only || only.ink.includes(i))
+  const washes = art.wash.map((d, i) => [d, i] as const).filter(([, i]) => !only || only.wash.includes(i))
+  return (
+    <>
       <defs>
         <filter id={`pen${id}`} x="-5%" y="-5%" width="110%" height="110%">
           <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" />
@@ -131,17 +147,290 @@ export function Drawing({ kind, wash, play, at: when = 0.4, className = '', ink 
         </filter>
       </defs>
       {/* The wash first, under the ink: a body of colour and its darker, pooled edge. */}
-      {wash && <motion.g filter={`url(#wash${id})`} style={{ mixBlendMode: 'var(--wp-blend, multiply)' as 'multiply' }}
+      {wash && washes.length > 0 && <motion.g filter={`url(#wash${id})`} style={{ mixBlendMode: 'var(--wp-blend, multiply)' as 'multiply' }}
         initial={play ? { opacity: 0, scale: 0.9 } : false} animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.9 * pace, delay: at + 0.75 * pace, ease: [0.16, 1, 0.3, 1] }}>
-        {art.wash.map((d, i) => <path key={i} d={d} fill={wash} fillOpacity={0.5} stroke={wash} strokeOpacity={0.55} strokeWidth={1.4} />)}
+        {washes.map(([d, i]) => <path key={i} d={d} fill={wash} fillOpacity={0.5} stroke={wash} strokeOpacity={0.55} strokeWidth={1.4} />)}
       </motion.g>}
-      <g filter={`url(#pen${id})`} fill="none" style={{ stroke: ink }} strokeLinecap="round" strokeLinejoin="round">
-        {art.ink.map((d, i) => (
+      {inks.length > 0 && <g filter={`url(#pen${id})`} fill="none" style={{ stroke: ink }} strokeLinecap="round" strokeLinejoin="round">
+        {inks.map(([d, i]) => (
           <motion.path key={i} d={d} strokeWidth={i < art.heavy ? 1.35 : 0.85}
             initial={play ? { pathLength: 0, opacity: 0 } : false} animate={{ pathLength: 1, opacity: 1 }}
             transition={{ pathLength: { duration: 0.55 * Math.max(pace, 0.5), delay: at + Math.min(0.7, i * 0.05) * pace, ease: [0.45, 0, 0.25, 1] }, opacity: { duration: 0.05, delay: at + Math.min(0.7, i * 0.05) * pace } }} />
         ))}
+      </g>}
+    </>
+  )
+}
+
+/**
+ * Slow, uneven drift, -1 to 1: smoothed value noise in two octaves, so nothing alive on a page ever swings like a
+ * pendulum or repeats on a beat. `seed` gives each moving part its own.
+ */
+const lattice = (i: number, seed: number): number => {
+  const x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453
+  return (x - Math.floor(x)) * 2 - 1
+}
+const smooth = (t: number, seed: number): number => {
+  const i = Math.floor(t)
+  const f = t - i
+  const u = f * f * (3 - 2 * f)
+  return lattice(i, seed) * (1 - u) + lattice(i + 1, seed) * u
+}
+const drift = (t: number, seed: number): number => smooth(t, seed) * 0.7 + smooth(t * 2.3 + 11, seed + 5) * 0.3
+const clamp = (n: number, low = 0, high = 1): number => Math.min(high, Math.max(low, n))
+const ease = (n: number): number => (n = clamp(n), n * n * (3 - 2 * n))
+
+/**
+ * A frame loop for something that goes on living once it is drawn: it starts `settle` seconds in (the entrance done)
+ * and comes in over a second and a half, so it never jumps into motion. It runs only while the window is looked at
+ * (awakeFrames: hidden or behind another window, it holds), never with Reduce motion or the app's Motion off, and
+ * ends with the page. `tick` is told the time it has run, how far in it has come (0 to 1) and the frame's step; told
+ * 0 as it stops, it puts everything back as drawn.
+ */
+function useLiving(settle: number, tick: (t: number, come: number, dt: number) => void): void {
+  const calm = useStill()
+  const latest = useRef(tick)
+  useEffect(() => void (latest.current = tick))
+  useEffect(() => {
+    if (calm) return
+    let t = 0
+    let last = -1
+    const loop = awakeFrames((now) => {
+      const dt = last < 0 ? 0 : Math.min(0.05, (now - last) / 1000)
+      last = now
+      t += dt
+      latest.current(t, ease((t - settle) / 1.5), dt)
+    })
+    return () => (loop.stop(), latest.current(t, 0, 0))
+  }, [calm, settle])
+}
+
+/** Where a part turns from, as a CSS origin on a layer laid over the whole drawing. */
+const originAt = (art: Art, [x, y]: readonly [number, number]): string => {
+  const [, , w, h] = art.box.split(' ').map(Number)
+  return `${((x / w) * 100).toFixed(2)}% ${((y / h) * 100).toFixed(2)}%`
+}
+
+/**
+ * The parts of a drawing that move, each on a layer of its own laid exactly over the drawing, so a part moves by its
+ * layer's transform and opacity alone and nothing is drawn again. `glow`: a soft light of the wash, not a stroke.
+ */
+type Part = { name: string; ink?: number[]; wash?: number[]; behind?: boolean; origin?: readonly [number, number]; glow?: readonly [number, number, number] }
+const range = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i)
+const LIVE: Partial<Record<DrawingKind, Part[]>> = {
+  // The sun's warmth behind it; the water's strokes in two sets that catch the light by turns; the reeds on the bank.
+  horizon: [
+    { name: 'sun', behind: true, glow: [150, 74, 34], origin: [150, 74] },
+    { name: 'water', ink: [11, 13, 15, 17], wash: [1] },
+    { name: 'water2', ink: [12, 14, 16] },
+    { name: 'reeds', ink: range(19, 31), origin: [44, 104] }
+  ],
+  // The flame and its pool of light.
+  lamp: [
+    { name: 'glow', wash: [1], behind: true, origin: [134, 36] },
+    { name: 'flame', ink: [6], wash: [0], origin: [134, 46] }
+  ],
+  // The sprig moves whole, from where it is held; its drifting leaves are drawn apart (Leaves).
+  sprig: [],
+  // The stream between the bulbs, quieter while the sand runs down it.
+  hourglass: [{ name: 'stream', ink: [6] }]
+}
+
+type Nodes = Record<string, HTMLElement | SVGSVGElement | null>
+const put = (node: Element | null | undefined, transform: string, opacity?: number): void => {
+  if (!(node instanceof HTMLElement || node instanceof SVGElement)) return
+  node.style.transform = transform
+  if (opacity !== undefined) node.style.opacity = opacity.toFixed(3)
+}
+
+/**
+ * A drawing on Wrapped's page that goes on living once drawn, by its most familiar part and only that: the lamp's
+ * flame flickers and glows (and leans from the pointer as it comes near), the sprig bends in the wind with a leaf
+ * now and then drifting past, the water by the low sun glints (a ripple where it is clicked), its reeds sway and the
+ * sun glows, the hourglass's sand runs. Small and slow, on uneven noise; moved by transform and opacity alone.
+ */
+function Living({ kind, wash, play, at, pace, className, ink, id }: { kind: DrawingKind; wash?: string; play: boolean; at: number; pace: number; className: string; ink: string; id: string }): React.JSX.Element {
+  const art = ART[kind]
+  const parts = LIVE[kind] ?? []
+  const nodes = useRef<Nodes>({})
+  const room = useRef<HTMLSpanElement>(null)
+  const calm = useStill()
+  // Drawn in full by then: the last stroke and the wash both down.
+  const settle = play ? at + Math.max(0.7 * pace + 0.55 * Math.max(pace, 0.5), 0.75 * pace + 0.9 * pace) + 0.2 : 0
+  const pointer = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (kind !== 'lamp' || calm) return
+    const move = (event: PointerEvent): void => void (pointer.current = { x: event.clientX, y: event.clientY })
+    const gone = (): void => void (pointer.current = null)
+    addEventListener('pointermove', move, { passive: true })
+    document.documentElement.addEventListener('pointerleave', gone)
+    return () => (removeEventListener('pointermove', move), document.documentElement.removeEventListener('pointerleave', gone))
+  }, [kind, calm])
+  const state = useRef({ flame: 0, near: 0, lean: 0, leaves: [] as Leaf[], next: -1 })
+  useLiving(settle, (t, come, dt) => {
+    const n = nodes.current
+    const s = state.current
+    if (kind === 'lamp') {
+      // Near the pointer the flame quickens and leans away from it, as from a breath; far off, it is its own.
+      let near = 0
+      let lean = 0
+      const flame = n.flame
+      if (pointer.current && flame && come > 0) {
+        const box = flame.getBoundingClientRect()
+        const [cx, cy] = [box.left + box.width * (134 / 150), box.top + box.height * (36 / 110)]
+        const [dx, dy] = [cx - pointer.current.x, cy - pointer.current.y]
+        near = clamp(1 - Math.hypot(dx, dy) / 150)
+        lean = near * clamp(dx / 70, -1, 1)
+      }
+      const follow = clamp(dt * 3)
+      s.near += (near - s.near) * follow
+      s.lean += (lean - s.lean) * follow
+      s.flame += dt * (1 + s.near * 1.3)
+      const f = s.flame
+      const sy = 1 + come * (0.07 * drift(f * 1.9, 1) + 0.03 * drift(f * 5.3, 2) + s.near * 0.05)
+      const sx = 1 - come * 0.04 * drift(f * 2.3, 3)
+      const skew = come * (2.4 * drift(f * 1.1, 4) + s.lean * 9)
+      put(n.flame, `skewX(${skew.toFixed(2)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`)
+      put(n.glow, `scale(${(1 + come * (0.04 * drift(f * 0.9, 6) + s.near * 0.08)).toFixed(3)})`, 1 - come * clamp(0.17 + 0.12 * drift(f * 1.4, 5) - s.near * 0.15))
+    } else if (kind === 'sprig') {
+      // The wind comes and goes in gusts; the sprig bends with it from where it is held and comes back.
+      const gust = 0.55 + 0.45 * drift(t * 0.06, 7)
+      put(n.base, `rotate(${(come * gust * (1.1 * drift(t * 0.17, 1) + 0.3 * drift(t * 0.55, 2))).toFixed(3)}deg)`)
+      leaves(s, t, come, room.current, n)
+    } else if (kind === 'horizon') {
+      put(n.sun, `scale(${(1 + come * 0.03 * drift(t * 0.09, 2)).toFixed(3)})`, come * (0.62 + 0.3 * drift(t * 0.11, 1)))
+      put(n.water, `translateX(${(come * 1.1 * drift(t * 0.22, 3)).toFixed(2)}px)`, 1 - come * (0.24 + 0.2 * drift(t * 0.5, 4)))
+      put(n.water2, `translateX(${(come * 1.1 * drift(t * 0.2, 5)).toFixed(2)}px)`, 1 - come * (0.24 + 0.2 * drift(t * 0.47, 6)))
+      const gust = 0.55 + 0.45 * drift(t * 0.07, 7)
+      put(n.reeds, `rotate(${(come * gust * (0.35 + 0.9 * drift(t * 0.21, 8))).toFixed(3)}deg)`)
+    } else if (kind === 'hourglass') {
+      // The sand falls at an even rate, as sand does; its grains are set unevenly, so the stream never reads as a belt.
+      put(n.stream, '', 1 - come * 0.6)
+      put(n.sand, `translateY(${((t * 13) % SAND).toFixed(2)}px)`, come * 0.9)
+    }
+  })
+
+  // Clicked water ripples out from where it was touched, and the page stays where it is.
+  const ripple = (event: React.PointerEvent<HTMLSpanElement>): void => {
+    const box = room.current?.getBoundingClientRect()
+    if (!box || !room.current) return
+    for (const [delay, reach, strength] of [[0, 1, 0.55], [260, 0.62, 0.35]] as const) {
+      const ring = document.createElement('span')
+      ring.style.cssText = `position:absolute;left:${event.clientX - box.left}px;top:${event.clientY - box.top}px;width:24%;aspect-ratio:5/1;border:1px solid currentColor;border-radius:50%;pointer-events:none;opacity:0`
+      room.current.append(ring)
+      ring.animate([{ transform: 'translate(-50%, -50%) scale(0.12)', opacity: strength }, { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0 }], { duration: 1600, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }).onfinish = () => ring.remove()
+    }
+  }
+
+  const all = new Set(parts.flatMap((part) => part.ink ?? []))
+  const washed = new Set(parts.flatMap((part) => part.wash ?? []))
+  const base = { ink: art.ink.map((_, i) => i).filter((i) => !all.has(i)), wash: art.wash.map((_, i) => i).filter((i) => !washed.has(i)) }
+  const layer = (part: Part): React.JSX.Element => (
+    <svg key={part.name} ref={(node) => void (nodes.current[part.name] = node)} data-wrap-live={part.name} viewBox={art.box}
+      className="pointer-events-none absolute inset-0 size-full overflow-visible" style={{ transformOrigin: part.origin ? originAt(art, part.origin) : undefined, willChange: calm ? undefined : 'transform, opacity', opacity: part.glow ? 0 : undefined }}>
+      {part.glow ? (
+        <>
+          <defs><radialGradient id={`glow${id}`}><stop offset="0" stopColor={wash ?? 'currentColor'} stopOpacity="0.32" /><stop offset="1" stopColor={wash ?? 'currentColor'} stopOpacity="0" /></radialGradient></defs>
+          <circle cx={part.glow[0]} cy={part.glow[1]} r={part.glow[2]} fill={`url(#glow${id})`} />
+        </>
+      ) : <Strokes art={art} id={`${id}${part.name}`} wash={wash} ink={ink} play={play} at={at} pace={pace} only={{ ink: part.ink ?? [], wash: part.wash ?? [] }} />}
+    </svg>
+  )
+  return (
+    <span ref={room} aria-hidden data-wrap-drawing={kind} className={`relative block ${className}`} style={{ color: ink }}>
+      {parts.filter((part) => part.behind).map(layer)}
+      <svg ref={(node) => void (nodes.current.base = node)} data-wrap-live-base viewBox={art.box} className="relative block w-full overflow-visible"
+        style={kind === 'sprig' ? { transformOrigin: originAt(art, STEM[0]), willChange: calm ? undefined : 'transform' } : undefined}>
+        <Strokes art={art} id={id} wash={wash} ink={ink} play={play} at={at} pace={pace} only={base} />
+      </svg>
+      {parts.filter((part) => !part.behind).map(layer)}
+      {kind === 'sprig' && !calm && [0, 1].map((i) => (
+        <svg key={i} ref={(node) => void (nodes.current[`leaf${i}`] = node)} data-wrap-leaf viewBox="0 0 20 10" className="pointer-events-none absolute top-0 left-0 w-[8%] overflow-visible" style={{ opacity: 0, willChange: 'transform, opacity' }}>
+          <path d="M1 5 Q 10 -0.5, 19 5 Q 10 10.5, 1 5 Z M2 5 H 17" fill={wash ?? 'none'} fillOpacity={0.5} style={{ stroke: ink }} strokeWidth={0.7} strokeLinecap="round" />
+        </svg>
+      ))}
+      {kind === 'hourglass' && !calm && (
+        <span aria-hidden className="pointer-events-none absolute top-[51.5%] left-1/2 h-[21%] w-[4px] -translate-x-1/2 overflow-hidden" style={{ maskImage: 'linear-gradient(transparent, black 18%, black 75%, transparent)' }}>
+          <span ref={(node) => void (nodes.current.sand = node)} className="absolute inset-x-0 block" style={{
+            top: -SAND, bottom: 0, opacity: 0, willChange: 'transform, opacity',
+            backgroundImage: 'radial-gradient(circle at 50% 50%, currentColor 0.6px, transparent 1px), radial-gradient(circle at 30% 50%, currentColor 0.5px, transparent 0.9px)',
+            backgroundSize: `4px 7px, 4px 11px`, backgroundPosition: '0 0, 0.5px 3px'
+          }} />
+        </span>
+      )}
+      {kind === 'horizon' && !calm && (
+        <span className="absolute top-[66%] left-[30%] h-[18%] w-[64%] cursor-pointer" onPointerDown={ripple} onClick={(event) => event.stopPropagation()} />
+      )}
+    </span>
+  )
+}
+
+/** One period of the sand's grains (both their spacings, 7 and 11, fit it whole), so the stream runs on without a seam. */
+const SAND = 77
+
+/** A leaf blown past the sprig: when it set off, how long it takes across, how high, which way it turns. */
+type Leaf = { from: number; takes: number; y: number; turn: number; seed: number }
+/**
+ * Now and then a leaf comes in on the wind at the drawing's left, drifts across, tumbling a little, and goes out at
+ * its right, fading in and out at the edges; never more than two at once.
+ */
+function leaves(s: { leaves: Leaf[]; next: number }, t: number, come: number, room: HTMLElement | null, n: Nodes): void {
+  if (!room) return
+  if (s.next < 0) s.next = t + 2.5 + Math.random() * 2
+  if (come > 0.5 && t >= s.next && s.leaves.length < 2) {
+    s.leaves.push({ from: t, takes: 7 + Math.random() * 3.5, y: 0.15 + Math.random() * 0.55, turn: Math.random() < 0.5 ? -1 : 1, seed: Math.floor(Math.random() * 100) })
+    s.next = t + 4.5 + Math.random() * 5
+  }
+  s.leaves = s.leaves.filter((leaf) => t - leaf.from < leaf.takes)
+  const [w, h] = [room.offsetWidth, room.offsetHeight]
+  for (let i = 0; i < 2; i++) {
+    const leaf = s.leaves[i]
+    const node = n[`leaf${i}`]
+    if (!leaf) {
+      put(node, 'none', 0)
+      continue
+    }
+    const p = (t - leaf.from) / leaf.takes
+    const x = (-0.14 + 1.24 * p) * w
+    const y = (leaf.y + 0.1 * p) * h + 7 * drift(t * 0.45, leaf.seed)
+    const spin = leaf.turn * p * 140 + 30 * drift(t * 0.35, leaf.seed + 3)
+    put(node, `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${spin.toFixed(1)}deg)`, come * 0.85 * ease(p / 0.16) * ease((1 - p) / 0.16))
+  }
+}
+
+/**
+ * The small ink gull on the foot's horizon, the run's progress. At rest it keeps flying: a few slow, easy wing beats,
+ * then a glide with its wings held a little up, never on a beat you could count. As a page turns (`beat` changes,
+ * with `play`) it gives one full beat as it flies to its new place. Still with Reduce motion or Motion off.
+ */
+export function Gull({ beat, play, color }: { beat: number; play: boolean; color: string }): React.JSX.Element {
+  const body = useRef<SVGSVGElement>(null)
+  const left = useRef<SVGPathElement>(null)
+  const right = useRef<SVGPathElement>(null)
+  const state = useRef({ phase: 0, push: 0, beat })
+  useEffect(() => {
+    if (state.current.beat !== beat && play) state.current.push = 1
+    state.current.beat = beat
+  }, [beat, play])
+  useLiving(0, (t, come, dt) => {
+    const s = state.current
+    // Beating or gliding, by a slow wander: a bout of a few beats, then a glide, its length never the same.
+    const flying = ease((drift(t * 0.13, 21) + 0.15) * 2.2)
+    s.push = Math.max(0, s.push - dt * 1.1)
+    const strength = Math.max(flying * 0.75, s.push)
+    s.phase += dt * Math.PI * 2 * (0.85 + 0.25 * drift(t * 0.3, 22)) * (0.35 + 0.65 * strength)
+    // Wings up is positive: a beat swings them about 9 degrees up and down; a glide holds them a little up.
+    const wing = come * (strength * 9 * Math.sin(s.phase) + (1 - strength) * (3 + 1.5 * drift(t * 0.4, 23)))
+    left.current?.setAttribute('transform', `rotate(${wing.toFixed(2)} 12 7)`)
+    right.current?.setAttribute('transform', `rotate(${(-wing).toFixed(2)} 12 7)`)
+    put(body.current, `translateY(${(come * (strength * 0.7 * Math.cos(s.phase) + 0.5 * drift(t * 0.25, 24))).toFixed(2)}px)`)
+  })
+  return (
+    <svg ref={body} data-wrap-gull viewBox="0 0 24 12" className="absolute -top-[3px] -left-[11px] h-[12px] w-[22px] overflow-visible">
+      <g fill="none" style={{ stroke: color }} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+        <path ref={left} d="M2 7 Q 7 2, 12 7" />
+        <path ref={right} d="M12 7 Q 17 2, 22 7" />
       </g>
     </svg>
   )
@@ -175,7 +464,8 @@ const berry = (t: number, off: number): string => {
 }
 
 /** Each drawing: its box, its ink strokes (the first `heavy` drawn a little heavier) and its wash. */
-const ART: Record<DrawingKind, { box: string; heavy: number; ink: string[]; wash: string[] }> = {
+type Art = { box: string; heavy: number; ink: string[]; wash: string[] }
+const ART: Record<DrawingKind, Art> = {
   // A low sun over still water, a bank of grass in front: the drawing the book opens and closes on.
   horizon: {
     box: '0 0 240 120', heavy: 2,
