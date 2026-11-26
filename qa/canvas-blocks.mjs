@@ -38,16 +38,21 @@ try {
   await press('Enter')
   await h.keyboard.type('/Drawing', { delay: 25 }); await wait(500)
   await press('Enter'); await wait(2500)
-  const area = await h.locator('.tiptap-excalidraw-canvas canvas.interactive, .tiptap-excalidraw-canvas canvas').last().boundingBox()
+  // Into view first: the page settles after the block opens, and a box measured before that is somewhere else.
+  await h.locator('.tiptap-excalidraw').first().scrollIntoViewIfNeeded(); await wait(600)
+  // The "Box" tool from the bar, as a first-timer picks it.
+  await h.locator('.tiptap-excalidraw button[aria-label="Box"]').first().click(); await wait(200)
+  const area = await h.locator('.tiptap-excalidraw-canvas canvas.interactive').first().boundingBox()
   if (area) {
-    await h.mouse.click(area.x + area.width / 2, area.y + area.height / 2)
-    await press('r'); await wait(150)
     await h.mouse.move(area.x + 80, area.y + 60)
     await h.mouse.down()
     await h.mouse.move(area.x + 200, area.y + 140, { steps: 8 })
     await h.mouse.up(); await wait(300)
   }
   await shoot('drawing-editing')
+  await wait(800)
+  const held = await editor('let n = 0; e.state.doc.descendants((one) => { if (one.type.name === "excalidraw") n = one.attrs.scene?.elements?.length ?? -1 }); return n')
+  check('the box is in the note before "Done drawing"', held > 0, `${held} shapes; canvas found: ${!!area}`)
   await h.locator('.tiptap-excalidraw button[aria-label="Finish drawing"]').first().click(); await wait(1500)
   check('the box is kept as a picture of the drawing', await h.locator('.tiptap-excalidraw-preview svg').count() > 0)
 
