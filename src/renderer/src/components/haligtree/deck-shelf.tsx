@@ -171,7 +171,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
       // Take it elsewhere.
       deck.cards > 0 && { label: 'Save as a study set…', hint: 'A named set to study for, like an exam', icon: glyph(BookmarkPlus), run: () => (chime('open'), setSetFrom(deck.tag)) },
       deck.cards > 0 && { label: 'Export for Anki…', hint: 'An .apkg file to share or open in Anki', icon: glyph(Share), run: () => void shareDeck(deck.tag, deckName(deck)) },
-      { label: 'Delete deck…', hint: 'Its cards stay, in All cards', danger: true, icon: glyph(Trash2), run: () => void deleteDeck(deck.tag) }
+      { label: 'Delete deck…', hint: 'Its cards stay, in All cards', danger: true, icon: glyph(Trash2), run: () => void deleteDeck(deck.tag, at()) }
     ]
   }
   // A shared deck's menu, in the same order as one of your own, with what an import adds (held cards, Gems, links).
@@ -185,7 +185,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
     'separator',
     shelf.pictures > 0 && { label: gallery === shelf.name ? 'Hide pictures' : 'Pictures', icon: glyph(Image), run: () => (chime('open'), setGallery(gallery === shelf.name ? null : shelf.name)) },
     { label: 'Show its cards', icon: glyph(Layers), run: () => void call<string[]>('decks:cards', shelf.name).then(onShow) },
-    { label: 'Delete deck…', hint: 'Its cards go to the Bin', danger: true, icon: glyph(Trash2), run: () => void removeShared(shelf) }
+    { label: 'Delete deck…', hint: 'Its cards go to the Bin', danger: true, icon: glyph(Trash2), run: () => void removeShared(shelf, at()) }
   ]
   const listMenu = (target: { own: OwnDeck } | { shelf: Shelf }, at: () => HTMLElement | null): RowItem[] => ('own' in target ? ownItems(target.own, at) : sharedItems(target.shelf, at))
   const settingsSheet = sheet && <DeckSettings key={sheet.tag} tag={sheet.tag} name={sheet.name} at={sheet.at} study={study} onClose={() => setSheet(null)} />
@@ -554,10 +554,10 @@ async function renameDeck(tag: string, words: string): Promise<void> {
   toast(`The deck ${deckTitle(tag)} is ${deckTitle(done)} now`, () => void haligtree.undoRenameTag().then(() => chime('undo')))
 }
 
-/** Delete a deck: the tag comes off its cards, which stay, with Undo. */
-async function deleteDeck(tag: string): Promise<void> {
+/** Delete a deck: the tag comes off its cards, which stay, with Undo. Asked beside the deck itself, however its menu was opened (by keys, the sheet sat at the window's top, far from it). */
+async function deleteDeck(tag: string, at: HTMLElement | null): Promise<void> {
   const holding = (await call<{ id: string; tags: string[] }[]>('cards:all')).filter((card) => card.tags.includes(tag)).map((card) => card.id)
-  const sure = await askSure(`Delete the deck ${deckTitle(tag)}?`, holding.length ? `Its ${cardsSaid(holding.length)} leave the deck. The cards themselves are kept, in All cards.` : 'It holds no cards. Nothing else changes.', 'Delete deck', { danger: true })
+  const sure = await askSure(`Delete the deck ${deckTitle(tag)}?`, holding.length ? `Its ${cardsSaid(holding.length)} leave the deck. The cards themselves are kept, in All cards.` : 'It holds no cards. Nothing else changes.', 'Delete deck', { danger: true, at })
   if (!sure) return
   const before = holding.length ? await call<{ id: string; body: string | null }[]>('cards:retag', holding, tag, false) : []
   await haligtree.setTag(tag, { deck: false })
@@ -566,9 +566,9 @@ async function deleteDeck(tag: string): Promise<void> {
 }
 
 /** Delete an imported deck: asked first, then all its cards go to the Bin together, with one Undo. */
-async function removeShared(shelf: Shelf): Promise<void> {
+async function removeShared(shelf: Shelf, at: HTMLElement | null): Promise<void> {
   const ids = await call<string[]>('decks:cards', shelf.name)
-  const sure = await askSure(`Delete the deck ${shelf.name}?`, `This removes the imported deck: its ${cardsSaid(ids.length)} go to the Bin, with their progress. Undo, or the Bin, brings them back. Your own decks and cards stay as they are.`, 'Delete deck', { danger: true })
+  const sure = await askSure(`Delete the deck ${shelf.name}?`, `This removes the imported deck: its ${cardsSaid(ids.length)} go to the Bin, with their progress. Undo, or the Bin, brings them back. Your own decks and cards stay as they are.`, 'Delete deck', { danger: true, at })
   if (!sure) return
   await moveToBin(ids.map((id) => ({ type: 'nugget', id })))
 }
