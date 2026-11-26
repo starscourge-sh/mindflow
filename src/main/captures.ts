@@ -101,7 +101,7 @@ export interface Capture extends CaptureMeta {
 export type CapturePatch = Partial<Pick<Capture, 'title' | 'kind' | 'status' | 'body'>> & {
   markdown?: string
   elapsedMs?: number
-  /** The capture, nugget or article it was lifted out of, if any. */
+  /** The capture, gem or article it was lifted out of, if any. */
   origin?: string
   attribution?: string
   medium?: string
@@ -1121,7 +1121,7 @@ export function importHighlights(name: string, text: string): number {
 
 /**
  * Anki's "Notes in Plain Text" export: one card a line, front and back split
- * by a tab. Each becomes a nugget already tested, the front its question.
+ * by a tab. Each becomes a gem already tested, the front its question.
  */
 export function importAnki(text: string): number {
   const seen = db.prepare('select 1 from nuggets where prompt = ?')

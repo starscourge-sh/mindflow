@@ -23,7 +23,7 @@ export const levelSaid = (words: string): number => (words.trim().startsWith('!'
 
 /**
  * Everything that becomes a task: words typed, a capture, several captures,
- * a nugget to study, a line picked out of a note.
+ * a gem to study, a line picked out of a note.
  */
 type TaskSource =
   | { text: string; today?: boolean; origin?: string; /** Words read as a date or a priority kept as plain words (task-input.tsx, the chip's × or ⌫). */ plain?: { from: number; to: number }[] }

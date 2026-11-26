@@ -168,7 +168,7 @@ export function NoteQuestions(): React.JSX.Element | null {
     if (!one || one.state !== 'open' || !one.question.trim() || !one.answer.trim()) return null
     set(n, { state: 'kept' })
     try {
-      const id = await call<string>('nugget:from', one.answer.trim(), { captureId: note, passage: one.from, card: { gem: false } })
+      const id = await call<string>('gem:from', one.answer.trim(), { captureId: note, passage: one.from, card: { gem: false } })
       await call('item:save', id, { prompt: one.question.trim(), title: one.question.trim() })
       set(n, { id })
       return id

@@ -239,18 +239,18 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   nuggets++
 
   // A card with a history: reviewed three times over three weeks, due again today.
-  const schwarzschild = await call<string>('nugget:from', 'How small a mass must be squeezed to become a black hole. For Earth, about 9 mm: a marble. #astrophysics', {})
+  const schwarzschild = await call<string>('gem:from', 'How small a mass must be squeezed to become a black hole. For Earth, about 9 mm: a marble. #astrophysics', {})
   await call('item:save', schwarzschild, { title: 'What is a Schwarzschild radius?', prompt: 'What is a Schwarzschild radius?' })
   for (const grade of [3, 3, 4]) await call('review:grade', schwarzschild, grade, 6000)
   nuggets++
 
   // A film card, new this week, waiting in Review today.
-  const redPill = await call<string>('nugget:from', 'The red. He wakes up in a pod, and the comfortable lie is gone for good. Cypher later wants it back: ignorance is bliss. #film', {})
+  const redPill = await call<string>('gem:from', 'The red. He wakes up in a pod, and the comfortable lie is gone for good. Cypher later wants it back: ignorance is bliss. #film', {})
   await call('item:save', redPill, { title: 'Red pill or blue pill?', prompt: 'Red pill or blue pill: which one does Neo take, and what does it cost him?' })
   nuggets++
 
   // Missed four times: Review offered to rewrite it, split it or pause it, and it waits on the Struggling shelf.
-  const lagrange = await call<string>('nugget:from', 'Five points where a small body can sit still between two large ones, held there by both pulls and its orbit. The Webb telescope sits at L2, a million miles beyond the Earth. #astrophysics', {})
+  const lagrange = await call<string>('gem:from', 'Five points where a small body can sit still between two large ones, held there by both pulls and its orbit. The Webb telescope sits at L2, a million miles beyond the Earth. #astrophysics', {})
   await call('item:save', lagrange, { title: 'Lagrange points', prompt: 'What are the Lagrange points, how many are there, and which one does Webb use?' })
   for (const grade of [3, 1, 1, 1, 1, 2]) await call('review:grade', lagrange, grade, 9000)
   nuggets++
@@ -268,13 +268,13 @@ Kepler's three laws, for the #astrophysics exam. A line written as a question, t
 `)
 
   // Corrected, not erased.
-  const pluto = await call<string>('nugget:from', 'Pluto is the ninth planet.', {})
+  const pluto = await call<string>('gem:from', 'Pluto is the ninth planet.', {})
   const plutoFixed = await call<string>('supersede', pluto, 'Pluto is a dwarf planet, since the vote in Prague in 2006.')
   await call('gloss', plutoFixed, `Unlike the Ministry of Truth, ${APP_NAME} keeps what you used to believe, marked as replaced.`)
   nuggets += 2
 
   // Kept months ago: it comes back as a hint now and then.
-  const overfitting = await call<string>('nugget:from', 'Overfitting: a model that learns its training set by heart and fails on anything new. People do it too: the exam passed, the subject never learnt.', {})
+  const overfitting = await call<string>('gem:from', 'Overfitting: a model that learns its training set by heart and fails on anything new. People do it too: the exam passed, the subject never learnt.', {})
   await call('item:save', overfitting, { title: 'Overfitting' })
   nuggets++
 
@@ -992,7 +992,7 @@ This week: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, and the L
     nuggets++
     const book = books.find(([title]) => where.startsWith(title))![0]
     kept.push({ id: nugget, n: back, book, line })
-    yearAges.push({ createdAt: at(-back, time), nuggetId: nugget }, { exitedAt: at(-back, time), captureId: id })
+    yearAges.push({ createdAt: at(-back, time), gemId: nugget }, { exitedAt: at(-back, time), captureId: id })
   }
   // Read again later, and a word added each time.
   for (const [index, n, text] of [[1, 60, 'Read chapter 1 aloud. Funnier aloud.'], [7, 40, 'Came back in Review on a hard week, and still lands.'], [12, 8, 'Came back in Review on a bad day. It helped, a little.']] as const)
@@ -1070,7 +1070,7 @@ This week: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, and the L
     if (became === 'kept') {
       const gem = await call<string>('promote', id)
       passedGem.set(words, gem)
-      yearAges.push({ createdAt: at(-back, '21:45'), nuggetId: gem }, { exitedAt: at(-back, '21:45'), captureId: id })
+      yearAges.push({ createdAt: at(-back, '21:45'), gemId: gem }, { exitedAt: at(-back, '21:45'), captureId: id })
       nuggets++
     } else if (became === 'gone') {
       await window.api.captures.save(id, { status: 'discarded' })
@@ -1116,7 +1116,7 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
     ['Both of them, Victor first. The creature was taught by everyone who ran from him.', 142]
   ]
   // Dated before it is settled, so the article lists each clue on its own day.
-  await call('sandbox:age', [{ createdAt: at(-172, '21:30'), nuggetId: monster }, ...await Promise.all(monsterClues.map(async ([text, n]) => ({ glossAt: at(-n, '21:40'), id: await call<string>('clue', monster, text) })))])
+  await call('sandbox:age', [{ createdAt: at(-172, '21:30'), gemId: monster }, ...await Promise.all(monsterClues.map(async ([text, n]) => ({ glossAt: at(-n, '21:40'), id: await call<string>('clue', monster, text) })))])
   // --- the year joined up: what you wrote about a book links to it, a book to
   // the lines kept from it and the question it left, and the places two
   // books, or a book and a walk, meet. It is what the Map draws.
@@ -1127,11 +1127,11 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
   // The question holds the lines that were its clues, and its answer keeps them.
   await call('item:save', monster, { body: doc(`The lines it came from: ${linesOf('Frankenstein')}. From ${bookLink('Frankenstein')}.`) })
   const answered = await call<{ article: string | null }>('question:close', monster, 'answered')
-  yearAges.push({ closedAt: at(-141, '21:50'), nuggetId: monster })
-  if (answered?.article) yearAges.push({ createdAt: at(-141, '21:50'), nuggetId: answered.article })
+  yearAges.push({ closedAt: at(-141, '21:50'), gemId: monster })
+  if (answered?.article) yearAges.push({ createdAt: at(-141, '21:50'), gemId: answered.article })
   // And one still circling.
   const mad = await call<string>('question:new', 'Is Hamlet mad, or acting?')
-  yearAges.push({ createdAt: at(-118, '22:00'), nuggetId: mad })
+  yearAges.push({ createdAt: at(-118, '22:00'), gemId: mad })
   for (const [text, n] of [['He tells Horatio he will put on an antic disposition: acting, so far.', 115], ['Talking to the skull, there is nobody left to act for.', 101], ['Read the graveyard scene again. Still both.', 20]] as const)
     yearAges.push({ glossAt: at(-n, '21:40'), id: await call<string>('clue', mad, text) })
   nuggets += 3
@@ -1307,14 +1307,14 @@ The same move works on anything hard. Put what you know beside what you do not. 
       if (ago <= 0) {
         // Next due on the day the gap ends: today for some, later for most.
         // Today's are due from midnight, so they wait in Review at any hour.
-        yearAges.push({ dueAt: at(-ago, ago === 0 ? '00:00' : '08:00'), nuggetId: card.id })
+        yearAges.push({ dueAt: at(-ago, ago === 0 ? '00:00' : '08:00'), gemId: card.id })
         break
       }
       // Mostly remembered; now and then easy, now and then hard.
       await call('review:grade', card.id, graded++ % 5 === 4 ? 4 : graded % 7 === 0 ? 2 : 3, 5000)
       yearAges.push({ reviewedAt: at(-ago, `0${7 + (nth % 2)}:${String(10 + ((graded * 7) % 40)).padStart(2, '0')}`), itemId: card.id, nth: nth++ })
       // Past its last gap: a month from now.
-      if (gap === GAPS[GAPS.length - 1]) yearAges.push({ dueAt: at(30, '08:00'), nuggetId: card.id })
+      if (gap === GAPS[GAPS.length - 1]) yearAges.push({ dueAt: at(30, '08:00'), gemId: card.id })
     }
   }
 
@@ -1369,36 +1369,36 @@ The same move works on anything hard. Put what you know beside what you do not. 
     { reviewedAt: at(-17, '08:05'), itemId: schwarzschild, nth: 1 },
     { reviewedAt: at(-9, '07:58'), itemId: schwarzschild, nth: 2 },
     // Due from midnight, not 08:00: opened before eight, it must already wait in Review.
-    { dueAt: at(0, '00:00'), nuggetId: schwarzschild },
-    { createdAt: at(-150, '10:00'), nuggetId: overfitting },
-    { createdAt: at(-60, '12:00'), nuggetId: pluto },
-    { createdAt: at(-2, '07:41'), nuggetId: petrichor },
-    { createdAt: at(-5, '06:56'), nuggetId: aurelius },
-    { createdAt: at(-10, '23:03'), nuggetId: wilde },
-    { createdAt: at(-7, '22:16'), nuggetId: gandalf },
-    { createdAt: at(-6, '21:30'), nuggetId: redPill },
-    { dueAt: at(0, '00:00'), nuggetId: redPill },
-    { createdAt: at(-5, '22:00'), nuggetId: frodo },
+    { dueAt: at(0, '00:00'), gemId: schwarzschild },
+    { createdAt: at(-150, '10:00'), gemId: overfitting },
+    { createdAt: at(-60, '12:00'), gemId: pluto },
+    { createdAt: at(-2, '07:41'), gemId: petrichor },
+    { createdAt: at(-5, '06:56'), gemId: aurelius },
+    { createdAt: at(-10, '23:03'), gemId: wilde },
+    { createdAt: at(-7, '22:16'), gemId: gandalf },
+    { createdAt: at(-6, '21:30'), gemId: redPill },
+    { dueAt: at(0, '00:00'), gemId: redPill },
+    { createdAt: at(-5, '22:00'), gemId: frodo },
     // Writing, newest first: the Matrix piece last night, the Rosetta Stone a month ago.
-    { createdAt: at(-1, '21:40'), nuggetId: matrix },
-    { createdAt: at(-4, '22:50'), nuggetId: timeGiven },
-    { createdAt: at(-12, '20:30'), nuggetId: hermione },
-    { createdAt: at(-26, '21:15'), nuggetId: rosetta },
-    { createdAt: at(-16, '20:50'), nuggetId: alexandria },
+    { createdAt: at(-1, '21:40'), gemId: matrix },
+    { createdAt: at(-4, '22:50'), gemId: timeGiven },
+    { createdAt: at(-12, '20:30'), gemId: hermione },
+    { createdAt: at(-26, '21:15'), gemId: rosetta },
+    { createdAt: at(-16, '20:50'), gemId: alexandria },
     // Kept on the day they were caught, not the day the seed ran.
     { exitedAt: at(-2, '07:41'), captureId: petrichorCapture },
     { exitedAt: at(-5, '06:56'), captureId: aureliusCapture },
     { exitedAt: at(-10, '23:03'), captureId: wildeCapture },
     { exitedAt: at(-7, '22:16'), captureId: gandalfCapture },
-    { createdAt: at(-9, '22:10'), nuggetId: paul },
-    { createdAt: at(-18, '21:00'), nuggetId: duneGoal },
+    { createdAt: at(-9, '22:10'), gemId: paul },
+    { createdAt: at(-18, '21:00'), gemId: duneGoal },
     // Held, aimed at and written for some while: their pages say since when.
-    { createdAt: at(-24, '22:10'), nuggetId: top },
-    { createdAt: at(-15, '09:30'), nuggetId: bronze },
-    { createdAt: at(-30, '10:00'), nuggetId: mars },
-    { createdAt: at(-280, '10:00'), nuggetId: homer },
-    { createdAt: at(-40, '10:00'), nuggetId: kesselGoal },
-    { createdAt: at(-3, '20:15'), nuggetId: article }
+    { createdAt: at(-24, '22:10'), gemId: top },
+    { createdAt: at(-15, '09:30'), gemId: bronze },
+    { createdAt: at(-30, '10:00'), gemId: mars },
+    { createdAt: at(-280, '10:00'), gemId: homer },
+    { createdAt: at(-40, '10:00'), gemId: kesselGoal },
+    { createdAt: at(-3, '20:15'), gemId: article }
   ])
 
   // --- marked days, counted from today so they never go stale ------------------------
@@ -1444,8 +1444,8 @@ The same move works on anything hard. Put what you know beside what you do not. 
   ] as const
   const paintingAges: unknown[] = []
   for (const [url, name, line, by, back] of paintings) {
-    const gem = await call<string>('nugget:from', `${name}\n\n![${name}, ${by}](${await picture(url)})\n\n${line}`, {})
-    paintingAges.push({ createdAt: at(-back, '21:10'), nuggetId: gem })
+    const gem = await call<string>('gem:from', `${name}\n\n![${name}, ${by}](${await picture(url)})\n\n${line}`, {})
+    paintingAges.push({ createdAt: at(-back, '21:10'), gemId: gem })
     nuggets++
   }
   await call('sandbox:age', paintingAges)
@@ -1477,7 +1477,7 @@ Michelangelo's answer to Pope Julius II, who kept asking when the Sistine ceilin
   const leonardoOrder = await capture({ kind: 'quote', attribution: 'Leonardo da Vinci', medium: richter(4) }, at(-13, '22:15'))
   await write(leonardoOrder, "And this is to be a collection without order, taken from many papers which I have copied here, hoping to arrange them later each in its place, according to the subjects of which they may treat. But I believe that before I am at the end of this [task] I shall have to repeat the same things several times; for which, O reader! do not blame me, for the subjects are many and memory cannot retain them [all].")
   await field(leonardoOrder, 'location', 'Begun at Florence, 22 March 1508')
-  const memoryLine = await call<string>('nugget:from', 'The subjects are many and memory cannot retain them all.', { captureId: leonardoOrder })
+  const memoryLine = await call<string>('gem:from', 'The subjects are many and memory cannot retain them all.', { captureId: leonardoOrder })
   await call('item:save', memoryLine, { title: 'Memory cannot retain them all', prompt: 'Why did Leonardo warn readers of his notebooks that he would repeat himself?' })
   nuggets++
 
@@ -1490,7 +1490,7 @@ Michelangelo's answer to Pope Julius II, who kept asking when the Sistine ceilin
     if (!keep) return null
     nuggets++
     const nugget = await call<string>('promote', id)
-    renAges.push({ createdAt: when, nuggetId: nugget }, { exitedAt: when, captureId: id })
+    renAges.push({ createdAt: when, gemId: nugget }, { exitedAt: when, captureId: id })
     return nugget
   }
   const sfumato = (await word('Sfumato: soft blending of tones with no hard outlines, like smoke.', 'Soft blending of light into shadow with no hard edges, from the Italian fumo, smoke.', "The corners of the Mona Lisa's mouth and eyes, left in shadow so her expression never quite settles.", at(-14, '08:10'), true))!
@@ -1515,7 +1515,7 @@ Hundreds of thousands of public-domain artworks are free to download from museum
 
   // The question the Vasari line raised, its clues gathered over two weeks.
   const perspectiveQ = await call<string>('question:new', 'Why did linear perspective arrive in Florence and not elsewhere?')
-  renAges.push({ createdAt: at(-18, '22:30'), nuggetId: perspectiveQ })
+  renAges.push({ createdAt: at(-18, '22:30'), gemId: perspectiveQ })
   renAges.push({ glossAt: at(-17, '22:06'), id: await call<string>('clue', perspectiveQ, '', vasariBrunelleschi) }, { exitedAt: at(-17, '22:06'), captureId: vasariBrunelleschi })
   for (const [text, n] of [
     ['Brunelleschi and Donatello went to Rome and spent years measuring the ruins. He came back a surveyor as much as a goldsmith.', -16],
@@ -1547,7 +1547,7 @@ For the seminar. What to look at:
 
   // A reading goal, logged as it goes.
   const vasariGoal = await call<string>('goal:new', "Read Vasari's Lives of Leonardo and Michelangelo", day(40), day(-12), 'He knew Michelangelo, and he gossips like it.')
-  renAges.push({ createdAt: at(-12, '21:00'), nuggetId: vasariGoal })
+  renAges.push({ createdAt: at(-12, '21:00'), gemId: vasariGoal })
   for (const [text, n] of [
     ['Warmed up on the Life of Masaccio: short, and the Trinity is in it.', -11],
     ['Leonardo done. Vasari says he worked on the Mona Lisa for four years and left it unfinished.', -7],
@@ -1714,13 +1714,13 @@ High praise from a friend, and Vasari was one. Still, eighty years after ${link(
 Later: ${link(florence, 'How Florence learned perspective', 'article')}`)
 
   renAges.push(
-    { createdAt: at(-19, '21:25'), nuggetId: pierced }, { exitedAt: at(-19, '21:25'), captureId: vasariMasaccio },
-    { reviewedAt: at(-6, '08:05'), itemId: pierced, nth: 0 }, { dueAt: at(0, '00:00'), nuggetId: pierced },
-    { createdAt: at(-15, '07:45'), nuggetId: gateway }, { exitedAt: at(-15, '07:45'), captureId: leonardoTheory },
-    { createdAt: at(-13, '22:20'), nuggetId: memoryLine },
-    { createdAt: at(-8, '22:50'), nuggetId: florence },
-    { createdAt: at(-11, '21:30'), nuggetId: notebooks },
-    { createdAt: at(-2, '22:10'), nuggetId: ceiling }
+    { createdAt: at(-19, '21:25'), gemId: pierced }, { exitedAt: at(-19, '21:25'), captureId: vasariMasaccio },
+    { reviewedAt: at(-6, '08:05'), itemId: pierced, nth: 0 }, { dueAt: at(0, '00:00'), gemId: pierced },
+    { createdAt: at(-15, '07:45'), gemId: gateway }, { exitedAt: at(-15, '07:45'), captureId: leonardoTheory },
+    { createdAt: at(-13, '22:20'), gemId: memoryLine },
+    { createdAt: at(-8, '22:50'), gemId: florence },
+    { createdAt: at(-11, '21:30'), gemId: notebooks },
+    { createdAt: at(-2, '22:10'), gemId: ceiling }
   )
   await call('sandbox:age', renAges)
 
@@ -1785,8 +1785,8 @@ host: en.wikipedia.org
   const storyTask = flowTask()
   await call('task:save', await task(storyTask.title), { title: storyTask.title, due: storyTask.due, allDay: storyTask.allDay ? 1 : 0 })
   // Two gems, as the page made them: one kept as it is (no question, so it comes back now and then in the Feed), and the last sentence with its question for Review.
-  await call<string>('nugget:from', told.kept, {})
-  const storyGem = await call<string>('nugget:from', told.gem, {})
+  await call<string>('gem:from', told.kept, {})
+  const storyGem = await call<string>('gem:from', told.gem, {})
   await call('item:save', storyGem, { title: told.gem, prompt: told.question })
   nuggets += 2
 
@@ -1855,7 +1855,7 @@ host: en.wikipedia.org
   ]
   const threadAges: unknown[] = []
   for (const [id, made, said] of threads) {
-    threadAges.push({ createdAt: made, nuggetId: id })
+    threadAges.push({ createdAt: made, gemId: id })
     // The words kept with it on the day: that same day, not the day the seed ran.
     for (const gloss of await call<{ id: string; createdAt: string }[]>('glosses', id)) if (gloss.createdAt > made) threadAges.push({ glossAt: made, id: gloss.id })
     for (const [text, when] of said) threadAges.push({ glossAt: when, id: await call<string>('gloss', id, text) })
@@ -1871,7 +1871,7 @@ A whole town painted with nobody in it. I stood in front of it for twenty minute
 `)
   })
   nuggets++
-  threadAges.push({ createdAt: yearsBack(2, 6, 18, '16:40'), nuggetId: urbino })
+  threadAges.push({ createdAt: yearsBack(2, 6, 18, '16:40'), gemId: urbino })
 
   // A page whose lists are a board: each heading a column, each line a card to carry across.
   const shelf = await essay('Reading this winter', `
@@ -1894,7 +1894,7 @@ A whole town painted with nobody in it. I stood in front of it for twenty minute
 `)
   await call('notes:fields:set', 'nuggets', shelf, 'kanban-plugin', 'board')
   // Begun a month ago, so it sits under the newer pages.
-  threadAges.push({ createdAt: at(-34, '21:00'), nuggetId: shelf })
+  threadAges.push({ createdAt: at(-34, '21:00'), gemId: shelf })
 
   // Folders in Writing and Gems, as the sidebar shows them: an icon each, one three deep, one still empty. Made as
   // folders are made now (folders.ts), never the old folder-shaped groups: those only became folders at the next start,
@@ -1936,8 +1936,8 @@ A whole town painted with nobody in it. I stood in front of it for twenty minute
   ] as const
   const portraitAges: unknown[] = []
   for (const [url, name, line, by, back] of portraits) {
-    const gem = await call<string>('nugget:from', `${name}\n\n![${name}, ${by}](${await picture(url)})\n\n${line}`, {})
-    portraitAges.push({ createdAt: at(-back, '21:40'), nuggetId: gem })
+    const gem = await call<string>('gem:from', `${name}\n\n![${name}, ${by}](${await picture(url)})\n\n${line}`, {})
+    portraitAges.push({ createdAt: at(-back, '21:40'), gemId: gem })
     nuggets++
   }
   await call('sandbox:age', portraitAges)
@@ -1985,11 +1985,11 @@ A whole town painted with nobody in it. I stood in front of it for twenty minute
    * ones were forgotten along the way and wait today too.
    */
   const deckCard = async (tag: string, prompt: string, answer: string, made: number, reviewed: number, missed = false): Promise<void> => {
-    const id = await call<string>('nugget:from', `${answer}\n\n#${tag}`, {})
+    const id = await call<string>('gem:from', `${answer}\n\n#${tag}`, {})
     cardId[prompt] = id
     await call('item:save', id, { title: prompt.includes('_____') ? answer : prompt, prompt })
     nuggets++
-    laterAges.push({ createdAt: at(-made, '21:00'), nuggetId: id })
+    laterAges.push({ createdAt: at(-made, '21:00'), gemId: id })
     const gaps = reviewed ? DECK_GAPS.filter((gap) => gap < made) : []
     for (const [nth, gap] of gaps.entries()) {
       const grade = missed && nth > 0 ? (nth === gaps.length - 1 ? 2 : 1) : deckGraded++ % 6 === 5 ? 4 : deckGraded % 9 === 0 ? 2 : 3
@@ -1997,7 +1997,7 @@ A whole town painted with nobody in it. I stood in front of it for twenty minute
       laterAges.push({ reviewedAt: at(gap - made, `0${7 + (nth % 2)}:${String(15 + ((deckGraded * 11) % 40)).padStart(2, '0')}`), itemId: id, nth })
     }
     const next = (DECK_GAPS[gaps.length] ?? 80) - made
-    if (gaps.length) laterAges.push({ dueAt: missed || next <= 0 ? at(0, '00:00') : at(next, '08:00'), nuggetId: id })
+    if (gaps.length) laterAges.push({ dueAt: missed || next <= 0 ? at(0, '00:00') : at(next, '08:00'), gemId: id })
   }
   const pic = (path: string, what: string): string => `![${what}|360](${path})`
   type Deck = [string, string, number, number, boolean?][]
@@ -2095,7 +2095,7 @@ view: 0, 6, 0, 4
 \`\`\`
 *Blue: brightness with distance. Purple: what it would be if light only spread in a line. Orange: a brighter star, $k$ times the Sun; slide $k$ to see how far away it can be and still look the same.*
 `)
-  laterAges.push({ createdAt: at(-4, '21:40'), nuggetId: keplerDrawn }, { createdAt: at(-9, '20:10'), nuggetId: vanishing }, { createdAt: at(-2, '22:05'), nuggetId: dimming })
+  laterAges.push({ createdAt: at(-4, '21:40'), gemId: keplerDrawn }, { createdAt: at(-9, '20:10'), gemId: vanishing }, { createdAt: at(-2, '22:05'), gemId: dimming })
 
   // --- maths as history: three people, a drawing of a proof, a diagram, and graphs to play with -----------
   // Euclid's Elements (about 300 BC), Euler's papers (1700s) and Noether's 1918 theorem: old enough to be anyone's.
@@ -2205,7 +2205,7 @@ view: 0, 5, 0, 30
 
 From ${link(keplerDrawn, "Kepler's orbits")}: a planet sweeps equal areas in equal times because angular momentum is kept, Noether's third row.
 `)
-  laterAges.push({ createdAt: at(-12, '21:15'), nuggetId: euclid }, { createdAt: at(-7, '22:20'), nuggetId: euler }, { createdAt: at(-3, '20:45'), nuggetId: noether })
+  laterAges.push({ createdAt: at(-12, '21:15'), gemId: euclid }, { createdAt: at(-7, '22:20'), gemId: euler }, { createdAt: at(-3, '20:45'), gemId: noether })
 
   const physics: Deck = [
     ['Why is the sky blue?', 'Air scatters short blue light far more than long red light, so blue reaches you from every part of the sky.', 42, 4],
@@ -2233,7 +2233,7 @@ From ${link(keplerDrawn, "Kepler's orbits")}: a planet sweeps equal areas in equ
   await write(wildePreface, 'There is no such thing as a moral or an immoral book. Books are well written, or badly written. That is all.')
   const wellWritten = await call<string>('promote', wildePreface, 'Then he wrote a novel where a man pays for every sin. The preface is a dare, not a creed.')
   nuggets++
-  laterAges.push({ createdAt: at(-16, '22:41'), nuggetId: wellWritten }, { exitedAt: at(-16, '22:41'), captureId: wildePreface })
+  laterAges.push({ createdAt: at(-16, '22:41'), gemId: wellWritten }, { exitedAt: at(-16, '22:41'), captureId: wildePreface })
 
   // --- a question answered in a week: Greek myth meets Frankenstein ---------------------
   const prometheusQ = await call<string>('question:new', 'Why is Frankenstein subtitled The Modern Prometheus?')
@@ -2244,8 +2244,8 @@ From ${link(keplerDrawn, "Kepler's orbits")}: a planet sweeps equal areas in equ
   ] as const) laterAges.push({ glossAt: at(-n, '22:15'), id: await call<string>('clue', prometheusQ, text) })
   await call('item:save', prometheusQ, { body: doc(`From ${link(bookId['Frankenstein'], 'Frankenstein')}, and the ${link(cardId[myth[0][0]], 'Prometheus card', 'nugget')} in my Greek myth deck.`) })
   const prometheusAnswer = await call<{ article: string | null }>('question:close', prometheusQ, 'answered')
-  laterAges.push({ createdAt: at(-14, '21:30'), nuggetId: prometheusQ }, { closedAt: at(-6, '22:00'), nuggetId: prometheusQ })
-  if (prometheusAnswer?.article) laterAges.push({ createdAt: at(-6, '22:00'), nuggetId: prometheusAnswer.article })
+  laterAges.push({ createdAt: at(-14, '21:30'), gemId: prometheusQ }, { closedAt: at(-6, '22:00'), gemId: prometheusQ })
+  if (prometheusAnswer?.article) laterAges.push({ createdAt: at(-6, '22:00'), gemId: prometheusAnswer.article })
   nuggets++
 
   // --- a page read closely: highlights, footnotes, citations, and the people it
@@ -2290,7 +2290,7 @@ From ${link(bookId['Frankenstein'], 'Frankenstein')}.
       hesiod: { work: 'Theogony', authors: 'Hesiod', year: '1914', publisher: 'Loeb Classical Library, tr. Hugh G. Evelyn-White' }
     })
   })
-  laterAges.push({ createdAt: at(-5, '21:45'), nuggetId: creatureReads })
+  laterAges.push({ createdAt: at(-5, '21:45'), gemId: creatureReads })
   nuggets++
 
   // --- a reading goal tied to the books on the shelf, logged as each is finished ------
@@ -2303,7 +2303,7 @@ From ${link(bookId['Frankenstein'], 'Frankenstein')}.
     ['5: The Picture of Dorian Gray. Read the preface last, which was right.', 30],
     ['Dune next, before film night. Seven to go and two months left: shorter books from here.', 2]
   ] as const) laterAges.push({ glossAt: at(-n, '21:50'), id: await call<string>('gloss', booksGoal, text) })
-  laterAges.push({ createdAt: at(-310, '10:00'), nuggetId: booksGoal })
+  laterAges.push({ createdAt: at(-310, '10:00'), gemId: booksGoal })
   nuggets++
 
   // --- the calendar: a lecture, a museum and a book club behind, more of each ahead --------

@@ -16,7 +16,7 @@ const ai = await h.evaluate(() => window.api.haligtree('caps')).then((caps) => c
 const wait = (ms) => h.waitForTimeout(ms)
 const blur = () => h.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur())
 const gem = async (words, prompt) => {
-  const id = await v('nugget:from', words, {})
+  const id = await v('gem:from', words, {})
   await v('item:save', id, { title: prompt, prompt })
   return id
 }

@@ -15,7 +15,7 @@ import { noteTags } from './book-tags'
  * and Review's own list of what is due).
  */
 
-/** One thing on a Home shelf: a capture, nugget, article or question. */
+/** One thing on a Home shelf: a capture, gem, article or question. */
 export type Shelved = { type: string; id: string; title: string; kind: string; private: number; at: string; who?: string | null; where?: string | null; year?: string | null }
 /** A Check back whose day has come: `at` is that day, `ask` what it asks you then, `answer` what you said last time. */
 export type Returning = Shelved & { ask: string; answer: string }

@@ -652,7 +652,7 @@ const api = {
     return () => heard.off('window:shown', relay)
   },
 
-  /** Hints: one nugget at a time, with up and down. */
+  /** Hints: one gem at a time, with up and down. */
   hints: {
     next: (): Promise<{ id: string; captureId: string | null; kind: string; title: string; body: unknown; event: number } | null> =>
       ipcRenderer.invoke('hints:next'),

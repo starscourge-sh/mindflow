@@ -1586,7 +1586,7 @@ if (!BOOK) await part('One look, kept in order: Writing and Gems', async () => {
   await steadyPass('Writing, A to Z', rows.slice(0, 4))
   await restMakes('Writing, A to Z', rows[0], rows[2])
   // Gems under headings, by kind: among the rows of its own heading it moves; over another heading's rows it is refused in words.
-  for (const words of ['The obstacle is the way: a quote for the probe', 'Festina lente: a second quote for the probe']) await v('nugget:from', words, { kind: 'quote' })
+  for (const words of ['The obstacle is the way: a quote for the probe', 'Festina lente: a second quote for the probe']) await v('gem:from', words, { kind: 'quote' })
   await h.evaluate(() => localStorage.setItem('view:nugget', JSON.stringify({ sort: 'newest', group: 'kind', filter: {}, density: 'list' })))
   await c.go('nuggets'); await wait(1500)
   // To the foot of the list, where the last heading stands with a row of another kind just over it.

@@ -38,7 +38,7 @@ export type PeriodPage = { period: string; exists: boolean; fields: Record<strin
 export type PinnedQuestion = { id: string; title: string; pinnedAt: string; clues: number }
 
 
-/** A nugget or an article: the same row, told apart by `tier`. */
+/** A gem or an article: the same row, told apart by `tier`. */
 /** One thing in the Bin as its preview shows it (bin:peek). */
 export type BinPeek = { type: string; id: string; title: string; kind: string; body: unknown; private: boolean; madeAt: string; binnedAt: string | null; attribution: string | null; tags: string[]; facts?: string[] }
 
@@ -393,7 +393,7 @@ export const haligtree = {
   reviewToday: () => call<{ seconds: number | null; kept: { prompt: string; days: number } | null; /** Cards reviewed today, in every sitting. */ done: number; last: string | null; /** Days reviewed of the last seven. */ week: number }>('review:today'),
   promote: (id: string, words?: string, bare = false) => call<string | null>('promote', id, words, bare),
   /** `forgetWho`: the source was asked for while promoting, so it goes too. */
-  unpromote: (captureId: string, nuggetId: string, forgetWho = false) => call<boolean>('promote:undo', captureId, nuggetId, forgetWho),
+  unpromote: (captureId: string, gemId: string, forgetWho = false) => call<boolean>('promote:undo', captureId, gemId, forgetWho),
   /** What it came from, what it became, and what links to it. */
   mentions: (id: string) => call<Record<'linked' | 'unlinked' | 'out' | 'named', { type: string; id: string; title: string; snippet: string; private?: number; /** On a named note: the words that name it in this one. */ words?: string }[]> & { me: string }>('mentions', id),
   linkMention: (sourceType: string, sourceId: string, targetId: string) => call<{ was: string; linked: string } | false>('mention:link', sourceType, sourceId, targetId),
@@ -600,7 +600,7 @@ export const haligtree = {
   bulk: (ids: string[], change: { tag?: string; capturedAt?: string }) => call<number>('captures:bulk', ids, change),
   setCapture: (id: string, field: 'attribution' | 'medium' | 'capturedAt' | 'origin', value: string | number | null) => call('capture:set', id, field, value),
   linkSession: (id: string) => call('capture:session', id),
-  nuggetFrom: (text: string, origin: { captureId?: string; attribution?: string | null; passage?: string | null }) => call<string>('nugget:from', text, origin),
+  gemFrom: (text: string, origin: { captureId?: string; attribution?: string | null; passage?: string | null }) => call<string>('gem:from', text, origin),
   random: () => call<{ id: string; kind: string; title: string; body: unknown }[]>('random'),
   study: (itemId: string, text: string, plain?: { from: number; to: number }) => call<Made>('study', itemId, text, plain),
   /** What you have typed in a field before, most used first. */

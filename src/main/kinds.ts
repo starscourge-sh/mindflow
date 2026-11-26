@@ -47,7 +47,7 @@ export function withTag(body: unknown, tag: string): unknown {
  * Every capture and idea of a retired kind moved to what it is now. Its old
  * kind is kept in `kind_was`, so it can be put back with
  * `update captures set kind = kind_was where kind_was is not null` (and the
- * same for nuggets); fields are never touched. Rows of the new kinds are left
+ * same for gems); fields are never touched. Rows of the new kinds are left
  * alone, so running it twice changes nothing. Gives the captures made private.
  */
 export function retireKinds(db: DatabaseSync): string[] {

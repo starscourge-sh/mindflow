@@ -7,7 +7,7 @@ import { ask } from './reader'
 
 /**
  * Groups in a kept list, the way a browser gathers tabs: a named run of
- * nuggets or articles that folds away under one row. A group belongs to one
+ * gems or articles that folds away under one row. A group belongs to one
  * list (`nugget` or `article`, the names your own order is kept under), and
  * each note in one says which, and where in it, on its own row.
  *

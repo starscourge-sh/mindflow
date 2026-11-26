@@ -2708,7 +2708,7 @@ function StartFocus({ taskId, title }: { taskId: string; title: string }): React
  * Sessions: effort against a task, counted, with a record of what happened.
  * The recap does not ask for a summary, which gets "worked on freight rules";
  * it asks what surprised you, which is already shaped like something worth
- * keeping, and it can be kept as a nugget in the same breath.
+ * keeping, and it can be kept as a gem in the same breath.
  */
 function Sessions({ taskId, title }: { taskId: string; title: string }): React.JSX.Element {
   const sessions = useLive(() => haligtree.sessions(taskId), [] as Session[], [taskId])
@@ -2728,7 +2728,7 @@ function Sessions({ taskId, title }: { taskId: string; title: string }): React.J
   const end = (keep: boolean, close = false): void =>
     void haligtree.endSession(running!.id, recap, keep, close).then(() => {
       setRecap('')
-      // Every ending is heard: done, or kept as a nugget, or simply finished.
+      // Every ending is heard: done, or kept as a gem, or simply finished.
       chime(close ? 'done' : keep && recap.trim() ? 'promote' : 'resolve')
       // And the edge of the screen lights, as when the floating timer ends one.
       window.api.glow('done')
@@ -2808,7 +2808,7 @@ export function shiftTo(days: number, from?: string | null): string {
 }
 
 /**
- * Below the notes: what the task is about, linked from nuggets and articles,
+ * Below the notes: what the task is about, linked from gems and articles,
  * then its subtasks. The linked material comes first, so opening the task is
  * looking at what it is for: review before performance, without asking.
  */

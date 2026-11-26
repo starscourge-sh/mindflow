@@ -157,10 +157,10 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
     const things = db.prepare("select id, folder_id as folder, tier from nuggets where binned_at is null and archived_at is null and tier != 'goal'").all() as { id: string; folder: string | null; tier: string }[]
     const archive = (table: string): ReturnType<DatabaseSync['prepare']> =>
       db.prepare(`update ${table} set archived_at = ?, archived_was = json_object('pinned_at', pinned_at, 'remind_at', remind_at), pinned_at = null, remind_at = null where id = ?`)
-    const putNugget = archive('nuggets')
+    const putGem = archive('nuggets')
     for (const one of things) {
       record.run('nugget', one.id, JSON.stringify({ folder: one.folder }), at)
-      putNugget.run(at, one.id)
+      putGem.run(at, one.id)
       away++
     }
     const putNote = archive('captures')

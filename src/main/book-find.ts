@@ -102,7 +102,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
   }
 
   // Search: every word you type must appear, in any order, in the name or the
-  // words; `kind:quote` narrows to one kind. Captures, nuggets and tasks alike,
+  // words; `kind:quote` narrows to one kind. Captures, gems and tasks alike,
   // newest first, each saying what it is. Names only: the preview asks for its
   // one note (captures:peek). Nothing typed gives the most recent.
   // `only`: nothing but these types is looked through (a link finding the PDF or article of its name asks for
@@ -227,7 +227,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
       )
       .all(`%${like(String(query))}%`, `${like(String(query))}%`, `${like(String(query))}%`, `${like(String(query))}%`, `%${like(String(query))}%`) as Record<string, unknown>[]
 
-  // What @ offers besides captures: nuggets and articles by name.
+  // What @ offers besides captures: gems and articles by name.
   const items = (query: unknown): Record<string, unknown>[] =>
     db.prepare("select id, tier, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as name, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, updated_at as updatedAt, goal_at as goalAt, closed_how as closedHow from nuggets where tier not in ('card', 'deck') and (name like ? escape '\\' or coalesce(aliases, '') like ? escape '\\') and superseded_by is null and archived_at is null order by updated_at desc limit 6")
       .all(`%${like(String(query))}%`, `%${like(String(query))}%`) as Record<string, unknown>[]

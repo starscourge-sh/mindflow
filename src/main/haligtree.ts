@@ -75,12 +75,12 @@ import { broughtBack } from './start-fresh'
 export { cardWords, plain }
 
 /**
- * Everything past the capture: nuggets and articles, the review queue, tasks,
+ * Everything past the capture: gems and articles, the review queue, tasks,
  * tags, pins, privacy, the numbers, and the five settings the plan allows.
  *
- * Nuggets and articles share one table, `nuggets`, told apart by `tier`: they
+ * Gems and articles share one table, `nuggets`, told apart by `tier`: they
  * carry the same prompt, schedule and surfacing fields, and an article is a
- * nugget with a title and more words. Every channel here starts `haligtree:`, and
+ * gem with a title and more words. Every channel here starts `haligtree:`, and
  * the preload passes only those through.
  */
 
@@ -1358,9 +1358,9 @@ export function registerHaligtree(): void {
   db.exec('create index if not exists nuggets_by_line_of on nuggets(line_of) where line_of is not null')
   // Starred in Review (S): a card you want to come back to, with a round of its own.
   column('nuggets', 'starred_at text')
-  // What lineage looks up on every change: where each nugget and task came from.
+  // What lineage looks up on every change: where each gem and task came from.
   db.exec('create index if not exists nuggets_by_capture on nuggets(capture_id); create index if not exists tasks_by_capture on tasks(origin_capture_id); create index if not exists captures_by_origin on captures(origin_id)')
-  // Every list of nuggets counts each one's lapses and clues, and review counts
+  // Every list of gems counts each one's lapses and clues, and review counts
   // today's grades: without these each count read the whole log, 100 ms a list.
   db.exec(`create index if not exists review_log_by_item on review_log(item_id);
     create index if not exists review_log_by_time on review_log(reviewed_at);
@@ -1904,15 +1904,15 @@ export function registerHaligtree(): void {
   })
 
   // --- the capture exits
-  // Promote: a nugget made from the capture, which stays as it was. A word
+  // Promote: a gem made from the capture, which stays as it was. A word
   // comes with its prompt, the one kind with a natural question and answer.
   const promote = (id: string, line?: string, bare = false): string | null => {
     const capture = db.prepare(`select kind, body, private, attribution, medium, status, ${LABEL} as title from captures where id = ?`).get(id) as Record<string, string> | undefined
     if (!capture) return null
-    // An exit is taken from the inbox only: promoted twice is two nuggets.
+    // An exit is taken from the inbox only: promoted twice is two gems.
     if (capture.status !== 'open') return 'not-open'
     // A quote's whole claim is "someone said this", so it does not become a
-    // nugget until it says who. A name in its words ("…" - Alan Kay) is only
+    // gem until it says who. A name in its words ("…" - Alan Kay) is only
     // offered as the answer when asked, never saved without asking.
     if (capture.kind === 'quote' && !capture.attribution) return 'needs-source'
     // Nor until it says something in your own words: someone else's sentence
@@ -1962,18 +1962,18 @@ export function registerHaligtree(): void {
     db.prepare('update nuggets set fields = (select fields from captures where id = ?), medium = ? where id = ?').run(id, capture.medium || null, nugget)
     // A word's line was its meaning, written into it above; anything else's is a gloss.
     if (line?.trim() && capture.kind !== 'word') db.prepare('insert into glosses (id, item_id, body, created_at) values (?, ?, ?, ?)').run(randomUUID(), nugget, line.trim(), now())
-    // The capture is kept as it was, only marked: the nugget is a copy, edited
+    // The capture is kept as it was, only marked: the gem is a copy, edited
     // on its own, and each points at the other.
     db.prepare("update captures set status = 'promoted' where id = ?").run(id)
     return write(nugget)
   }
   handle('promote', promote)
-  // Promotion taken back: the nugget it made goes (with its glosses), and the
+  // Promotion taken back: the gem it made goes (with its glosses), and the
   // capture is open again, as if it had never been kept.
   // A source asked for only to promote it (`forgetWho`) goes too: it had none before.
-  handle('promote:undo', (captureId: string, nuggetId: string, forgetWho = false) => {
-    db.prepare('delete from glosses where item_id = ?').run(nuggetId)
-    db.prepare('delete from nuggets where id = ? and capture_id = ?').run(nuggetId, captureId)
+  handle('promote:undo', (captureId: string, gemId: string, forgetWho = false) => {
+    db.prepare('delete from glosses where item_id = ?').run(gemId)
+    db.prepare('delete from nuggets where id = ? and capture_id = ?').run(gemId, captureId)
     db.prepare("update captures set status = 'open' where id = ?").run(captureId)
     if (forgetWho) db.prepare('update captures set attribution = null where id = ?').run(captureId)
     return write(true)
@@ -2066,7 +2066,7 @@ export function registerHaligtree(): void {
         }
         const text = child.text ?? ''
         if (hit.from > 0) next.push({ ...child, text: text.slice(0, hit.from) })
-        // A nugget or article is linked as `tier:id`, the way @ links them. The words stay as written ("protocols").
+        // A gem or article is linked as `tier:id`, the way @ links them. The words stay as written ("protocols").
         next.push({ type: 'noteLink', attrs: { id: me.link, label: me.title, key: me.key, ...(hit.words !== me.title ? { text: hit.words } : {}) } })
         if (hit.to < text.length) next.push({ ...child, text: text.slice(hit.to) })
         done = true
@@ -2076,7 +2076,7 @@ export function registerHaligtree(): void {
     walk(doc, true)
     if (!done) walk(doc, false)
     if (!done) return false
-    // Captures keep no edit time; nuggets do.
+    // Captures keep no edit time; gems do.
     if (table === 'captures') db.prepare('update captures set body = ? where id = ?').run(JSON.stringify(doc), sourceId)
     else db.prepare('update nuggets set body = ?, updated_at = ? where id = ?').run(JSON.stringify(doc), now(), sourceId)
     // The words as they were and as they are now, for Undo to put back.
@@ -2092,11 +2092,11 @@ export function registerHaligtree(): void {
     return write(true)
   })
 
-  // What @ offers besides captures: nuggets and articles by name.
+  // What @ offers besides captures: gems and articles by name.
   // Every gem's and page's name is read for it, so it is asked of the reading thread (reader.ts, book-find.ts).
   handle('items:find', (query: unknown) => askReader('items', [query]))
   // A page of your own from nothing: notes on linear algebra, say. An article
-  // with no nuggets behind it, there to be written in.
+  // with no gems behind it, there to be written in.
   handle('article:new', () => {
     const id = randomUUID()
     db.prepare("insert into nuggets (id, tier, kind, title, body, created_at, updated_at) values (?, 'article', 'note', 'Untitled', 'null', ?, ?)").run(id, now(), now())
@@ -2174,7 +2174,7 @@ export function registerHaligtree(): void {
   ipcMain.handle('captures:rot', () => {
     const { blackout, held } = gate()
     if (blackout) return []
-    // Not one whose nugget was a hint in the last three days, and the same the
+    // Not one whose gem was a hint in the last three days, and the same the
     // other way: the same thing twice in a row is a nag, not a surprise.
     const rot = db
       .prepare(
@@ -2193,7 +2193,7 @@ export function registerHaligtree(): void {
     return rot
   })
 
-  // One hint: a nugget or article, picked at random but leaning towards the
+  // One hint: a gem or article, picked at random but leaning towards the
   // ones not seen for longest and the ones voted up. Logged, so a stop rate can
   // be worked out. Gated like everything else that arrives unasked.
   ipcMain.handle('hints:next', () => {
@@ -2205,7 +2205,7 @@ export function registerHaligtree(): void {
       ? (db.prepare(`select id, capture_id as captureId, kind, tier, title, body from nuggets where mode = 'pushed' and tier not in ('question', 'goal', 'card', 'deck') and suspended = 0 and archived_at is null and coalesce(capture_id, '') not in (select id from captures where surfaced_at >= ?) and private = 0
           order by coalesce(last_visited_at, '') limit 1`).get(ago(3)) as Record<string, string> | undefined)
       : undefined
-    // Half the time, or always while there are few nuggets, an old capture
+    // Half the time, or always while there are few gems, an old capture
     // still open: the link you meant to read, the thing you meant to look up.
     // Never one a rot card showed in the last three days.
     const few = (db.prepare('select count(*) n from nuggets where suspended = 0').get() as { n: number }).n < 20
@@ -2224,7 +2224,7 @@ export function registerHaligtree(): void {
       ? (db.prepare(`select id, id as captureId, kind, title, body ${candidates} and kind = ?
           order by (julianday('now') - julianday(${AGED})) * surfacing_weight * (abs(random()) % 1000) desc limit 1`).get(ago(3), ago(7), ago(3), kind) as Record<string, string> | undefined)
       : undefined
-    // Nuggets the same way: a kind drawn first, then one of its own.
+    // Gems the same way: a kind drawn first, then one of its own.
     const kept = `from nuggets where suspended = 0 and archived_at is null and mode != 'pushed' and tier not in ('question', 'goal', 'card', 'deck') and coalesce(capture_id, '') not in (select id from captures where surfaced_at >= ?) and private = 0`
     const keptKinds = (db.prepare(`select distinct kind ${kept}`).all(ago(3)) as { kind: string }[]).map((row) => row.kind)
     const keptKind = keptKinds[Math.floor(Math.random() * keptKinds.length)]
@@ -2264,14 +2264,14 @@ export function registerHaligtree(): void {
   // Up makes it come back more, down less. Never a schedule, never a grade.
   ipcMain.handle('hints:react', (_event, event: number, id: string, reaction: 'up' | 'down') => {
     // Up: this one comes back half as often again; down, two-thirds as often.
-    // A hint is a nugget or an old capture, so whichever it is.
+    // A hint is a gem or an old capture, so whichever it is.
     for (const table of ['nuggets', 'captures'])
       db.prepare(`update ${table} set surfacing_weight = surfacing_weight * ? where id = ?`).run(reaction === 'up' ? 1.5 : 1 / 1.5, id)
     quietly(() => db.prepare('update hint_events set reaction = ? where rowid = ?').run(reaction, event))
   })
 
-  // --- nuggets and articles
-  // A nugget with no name of its own is named from its words, or for what it holds.
+  // --- gems and articles
+  // A gem with no name of its own is named from its words, or for what it holds.
   // `line`: one still called the “Untitled” it began with shows its first line in lists instead.
   // A fill-in-the-blank card named by its question ("E = _____.") is listed by its whole sentence, its words' first
   // line: the blank belongs to Review alone.
@@ -2716,9 +2716,9 @@ export function registerHaligtree(): void {
     resolveWaiting(linkOf('nuggets', id))
     return write(id)
   })
-  // A nugget from selected words: the excerpt, with the note it came from and
+  // A gem from selected words: the excerpt, with the note it came from and
   // that note's source carried down.
-  handle('nugget:from', (text: string, origin: { captureId?: string; attribution?: string | null; medium?: string | null; passage?: string | null; kind?: 'note' | 'quote'; /** Made as a card while reading; `gem`: ⌥ held, kept as a gem too. */ card?: { gem?: boolean } }) => {
+  handle('gem:from', (text: string, origin: { captureId?: string; attribution?: string | null; medium?: string | null; passage?: string | null; kind?: 'note' | 'quote'; /** Made as a card while reading; `gem`: ⌥ held, kept as a gem too. */ card?: { gem?: boolean } }) => {
     const id = randomUUID()
     const attribution = origin.attribution !== undefined ? origin.attribution : (origin.captureId ? (db.prepare('select attribution from captures where id = ?').get(origin.captureId) as { attribution: string | null } | undefined)?.attribution : null)
     db.prepare("insert into nuggets (id, capture_id, kind, title, body, attribution, medium, passage, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
@@ -2742,7 +2742,7 @@ export function registerHaligtree(): void {
   })
   // Taken back straight after: words lifted out of a note as a capture or an
   // idea (Undo on its toast). Called only with what that lift just made; a
-  // nugget must still be a plain one to go.
+  // gem must still be a plain one to go.
   handle('lifted:undo', (type: 'capture' | 'nugget', id: string) => {
     if (type === 'capture') db.prepare('delete from captures where id = ?').run(id)
     else {
@@ -2756,7 +2756,7 @@ export function registerHaligtree(): void {
     }
     return write(true)
   })
-  // Wrong, and corrected: the correction becomes its own nugget, the wrong one
+  // Wrong, and corrected: the correction becomes its own gem, the wrong one
   // leaves review at once and points to it. Nothing is deleted: the wrong
   // version beside the right one teaches more than either alone.
   handle('supersede', (id: string, truth: string) => {
@@ -2949,7 +2949,7 @@ export function registerHaligtree(): void {
     return write(true, changeOf(made.keep, grew))
   })
   // A gloss is a row, never an edit: past-you stays readable beside present-you.
-  // Any item's: a nugget, an article or a capture, so its id is all it needs.
+  // Any item's: a gem, an article or a capture, so its id is all it needs.
   // Gives back the new row's id, so the toast can take it back.
   handle('gloss', (itemId: string, text: string) => {
     const id = randomUUID()
@@ -3141,7 +3141,7 @@ export function registerHaligtree(): void {
   })
 
   // --- goals: a day you are working toward, and the road to it. A goal
-  // lives beside the questions, a nugget row with its own tier: dated logs
+  // lives beside the questions, a gem row with its own tier: dated logs
   // (glosses, kept by the same 'clue' channel), never reviewed, never rotting.
   // It ends when you say how it went: made it, missed, or let go.
   const isDay = (day: unknown): day is string => typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day)
@@ -3477,7 +3477,7 @@ export function registerHaligtree(): void {
   handle('cards:of-line', (source: string, question: string) =>
     (db.prepare("select id from nuggets where tier = 'card' and line_of = ? and archived_at is null and trim(prompt) = ? order by created_at, rowid limit 1").get(source, question.trim()) as { id: string } | undefined)?.id ?? null)
   // Where a card came from, to reread after missing it: the capture it was
-  // kept from, or the first nugget an article was made of.
+  // kept from, or the first gem an article was made of.
   handle('review:source', (id: string) => {
     // A card written in a note comes from the note it is written in.
     const line = (db.prepare('select line_of from nuggets where id = ?').get(id) as { line_of: string | null } | undefined)?.line_of
@@ -4147,7 +4147,7 @@ export function registerHaligtree(): void {
       })
       .filter((one) => startOfDay(1, one.day) > Date.now())
       .sort((a, b) => a.day - b.day)
-  /** A reader of which exam, if any, a nugget is for: the nearest among its tags. */
+  /** A reader of which exam, if any, a gem is for: the nearest among its tags. */
   const examOf = (): ((row: Record<string, unknown>) => Exam | null) => {
     const exams = examDates()
     if (!exams.length) return () => null
@@ -4563,7 +4563,7 @@ export function registerHaligtree(): void {
       if (notes) (db.prepare('update tasks set notes = ? where id = ? and notes is null').run(notes, id), (row.notes = notes))
     }
     const done = db.prepare('select done_at as at, s.recap from task_done d left join sessions s on s.id = d.session_id where d.task_id = ? order by done_at desc').all(id)
-    // What the task is about, linked from nuggets and articles: shown as a
+    // What the task is about, linked from gems and articles: shown as a
     // checklist on it, and the material comes up first when you open it.
     const linked = db.prepare(`select n.id, n.tier, n.kind, n.title from task_links l join nuggets n on n.id = l.item_id where l.task_id = ?
       union all select c.id, 'capture', c.kind, label(c.title, c.body) from task_links l join captures c on c.id = l.item_id where l.task_id = ?
@@ -4584,7 +4584,7 @@ export function registerHaligtree(): void {
     if (!made.existed) nameIfLong('task', made.id)
     return made
   })
-  // Study this: a task made from a nugget or an article, linked to it, so the
+  // Study this: a task made from a gem or an article, linked to it, so the
   // reading has a when and the material is waiting when the task opens.
   // `plain`: where the note's own title sits in the words, read as words and never as a date.
   handle('study', (itemId: string, text: string, plain?: { from: number; to: number }) => {

@@ -92,7 +92,7 @@ try {
     await h.evaluate((text) => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] } }), words)
   // The user's gem, and the page the links are in: a page in Writing, as their "Vocabulary Reference" is.
   const QUOTE = '“You can be stuck in a life where nothing is truly painful yet nothing is truly satisfying either.”'
-  const gem = await v('nugget:from', QUOTE, {})
+  const gem = await v('gem:from', QUOTE, {})
   const page = await v('article:new')
   await v('item:save', page, { title: 'Reading list', body: { type: 'doc', content: [
     { type: 'heading', attrs: { level: 1 }, content: [t('Reading list')] },

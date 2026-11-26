@@ -224,7 +224,7 @@ async function use(): Promise<void> {
     if ('question' in said) {
       // A study card: in a note as the note's own drafted questions make one (note-questions.tsx); in a reader as its
       // own cards are, with the book and page or the article under it.
-      const id = away ? await away.card(said.question, said.answer) : await call<string>('nugget:from', said.answer, { captureId: origin.captureId, passage: words, card: { gem: false } })
+      const id = away ? await away.card(said.question, said.answer) : await call<string>('gem:from', said.answer, { captureId: origin.captureId, passage: words, card: { gem: false } })
       // A reader's own card making plays its sound already: one action, one sound.
       if (!away) (await call('item:save', id, { prompt: said.question, title: said.question }), chime('saved'))
       // Where it came from is said only where the card keeps it: words picked in the Journal or an unsaved note have no note to name.

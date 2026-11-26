@@ -79,7 +79,7 @@ export async function keep(kind: Kind, text: string, question: string, origin: O
     } catch {
       // The note changed under it: the gem keeps its own words only.
     }
-    const id = await haligtree.nuggetFrom(words, { captureId: origin.captureId, attribution: origin.attribution, passage: passage || words })
+    const id = await haligtree.gemFrom(words, { captureId: origin.captureId, attribution: origin.attribution, passage: passage || words })
     const asked = question.trim()
     if (asked) await haligtree.saveItem(id, { prompt: asked })
     chime('promote')

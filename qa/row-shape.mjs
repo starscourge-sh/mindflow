@@ -113,7 +113,7 @@ try {
     await h.evaluate((tier) => localStorage.setItem(`view:${tier}`, JSON.stringify({ sort: 'manual', group: 'none', filter: {}, density: 'list' })), tier)
     const ids = []
     for (const title of ['Observer', 'Strategy', 'Facade', 'Composite', 'A loose one']) {
-      const id = make ? await v(make) : await v('nugget:from', title, {})
+      const id = make ? await v(make) : await v('gem:from', title, {})
       if (make) await v('item:save', id, { title })
       ids.push(id)
     }

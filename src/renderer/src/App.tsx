@@ -1104,7 +1104,7 @@ export default function App(): React.JSX.Element {
     fresh()
   }
 
-  // A task, nugget or article open in the prompt, in place of the box: read
+  // A task, gem or article open in the prompt, in place of the box: read
   // and changed here, never by switching to the main window. The note you were
   // writing waits as a draft, as it does when a capture is opened.
   const [reading, setReading] = useState<{ type: string; id: string } | null>(null)
@@ -1118,7 +1118,7 @@ export default function App(): React.JSX.Element {
     if (type === 'pdf' || type === 'web') return void (chime('open'), window.api.openInHome(type, id))
     if (!travelling) cameBy.current = 0
     if (!latestEditing.current && editorRef.current) putDraft(editorRef.current.getJSON())
-    // A nugget, article or task is a step in the box's history too: ⌘[ comes back.
+    // A gem, article or task is a step in the box's history too: ⌘[ comes back.
     const step = `${type}:${id}`
     if (!travelling) setTrail((now) => (now.stack[now.at] === step ? now : { stack: [...now.stack.slice(0, now.at + 1), step], at: now.at + 1 }))
     setReading({ type, id })
@@ -3446,7 +3446,7 @@ function InboxDisplay({ captures, onOpen }: { captures: CaptureMeta[]; onOpen: (
  * What the side panel's tabs count, and its pins: the panel is drawn only once all are in (useReadsIn), so they are
  * read ahead (warmPanel) and the panel shows whole in the first frame ⌘\ grows the box, never 100 to 150 ms after it
  * has landed. Each tab counts what it holds, so a thing sent there visibly arrives: every open task, dated or not (a
- * list of fourteen made at once reads as fourteen, never as the one due today), every nugget and article; archived
+ * list of fourteen made at once reads as fourteen, never as the one due today), every gem and article; archived
  * ones are out of sight, so not counted; questions held open count as kept too, settled ones do not.
  */
 const panelReads = {
@@ -3465,7 +3465,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
   editing?: string
   /** `quiet`: clicked in the list, so the keys stay there. */
   onOpen: (id: string, quiet?: boolean) => void
-  /** A task, nugget or article, opened in the prompt. */
+  /** A task, gem or article, opened in the prompt. */
   onOpenAny: (type: string, id: string) => void
   reading?: string
 }): React.JSX.Element {

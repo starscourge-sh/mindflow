@@ -29,7 +29,7 @@ import { menuOpen } from '@/lib/menu-keys'
 const TIERS = [{ id: 'nugget', label: 'Gems' }, { id: 'article', label: 'Writing' }, { id: 'question', label: 'Questions' }] as const
 
 /**
- * What you kept, in the prompt: nuggets, articles and the questions you are
+ * What you kept, in the prompt: gems, articles and the questions you are
  * holding (open ones only; the settled wait in the main window), newest first, each one
  * opened right here. j and k move, Enter opens, and a right click has the rest.
  */
@@ -42,7 +42,7 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
   const { groups, display, chips, density } = useItemDisplay(`prompt:${tier}`, all)
   const items = groups.flatMap(([, list]) => list)
   const [cursor, setCursor] = useListKeys(items.length, { onOpen: (index) => onOpen(tier, items[index].id), opened: items.findIndex((one) => one.id === open), onExtend: (from, to) => picking.extend(items[from]?.id, items[to].id) })
-  // x picks several nuggets, to start one article from them all.
+  // x picks several gems, to start one article from them all.
   const [chosen, setChosen] = useState<string[]>([])
   useEffect(() => setChosen([]), [tier])
   // ⌘-click, ⇧-click, ⇧↑ and ⇧↓ pick as Finder does.

@@ -1311,7 +1311,7 @@ export async function waiting<T>(label: string, state: OrbState, work: Promise<T
 /** “Stop” on a long job (main/jobs.ts): it takes back what it wrote, and its caller says “Stopped”. */
 export const stopJob = (name: string): void => void window.api.haligtree('job-stop', name)
 
-/** Give a nugget its question, so review can test it: asked in place. */
+/** Give a gem its question, so review can test it: asked in place. */
 export const askQuestion = (id: string): Promise<void> =>
   ask('The question it answers, for review', 'A question this answers', { action: 'Test me on it' }).then((prompt) => {
     if (prompt) void haligtree.saveItem(id, { prompt }).then(() => toast('Now tested: it will come up in review'))

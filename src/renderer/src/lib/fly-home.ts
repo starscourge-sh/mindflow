@@ -1,6 +1,6 @@
 /**
  * Where it went, shown: a copy of the thing you acted on travels from where it
- * was to the place it now lives (the Kept tab, Tasks, the sidebar's Nuggets),
+ * was to the place it now lives (the Kept tab, Tasks, the sidebar's Gems),
  * and that place nods as it lands: its words fade, it folds into a small
  * square, and the square flies. Skipped entirely when motion is off, and
  * done by a key it is only the nod: keyboard triage is done many times a day.
@@ -67,7 +67,7 @@ function snapshot(from: HTMLElement | null): { box: Box; picture: HTMLElement; x
 }
 
 /**
- * Each place has its colour, so where it went reads at a glance: a nugget
+ * Each place has its colour, so where it went reads at a glance: a gem
  * purple, a task green, back to the Inbox blue, a question in the accent.
  */
 const colourOf = (home: Home): string => {

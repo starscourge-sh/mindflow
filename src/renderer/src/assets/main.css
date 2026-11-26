@@ -1819,7 +1819,7 @@ html:is([data-width='page'], [data-width='wide']) .page-sheet {
     padding-inline: 5.5rem;
   }
 }
-/* A day's page, a task's or nugget's title and checklist: a narrower column,
+/* A day's page, a task's or gem's title and checklist: a narrower column,
    and the same switch lets them run edge to edge. */
 html:is([data-width='page'], [data-width='wide']) .page-narrow {
   max-width: var(--mf-col-narrow);

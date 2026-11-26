@@ -65,7 +65,7 @@ export const statusSaid = (status: string, keptIn?: string | null): string => {
   return ({ open: 'Open', promoted: 'Saved as a gem', resolved: 'Resolved', discarded: 'In the Bin' } as Record<string, string>)[status] ?? status
 }
 
-/** What a kind of thing is called on screen: the code's nugget is a gem; one article is a Page (the list of them is Writing). */
+/** What a kind of thing is called on screen: the code's gem is a gem; one article is a Page (the list of them is Writing). */
 export const typeSaid = (type: string): string =>
   ({ capture: 'Capture', nugget: 'Gem', article: 'Page', question: 'Question', goal: 'Goal', task: 'Task', card: 'Card', event: 'Event', day: 'Journal', pdf: 'PDF', web: 'Web page', media: 'File' } as Record<string, string>)[type] ?? type
 
@@ -85,7 +85,7 @@ export const EXITS = [
 /**
  * Take an exit and say so, with the sound and an undo: the one way every list,
  * card and menu does it, so the same action never answers differently. A
- * resolve or discard can be taken back; a promotion has made a nugget, which
+ * resolve or discard can be taken back; a promotion has made a gem, which
  * stays. True once it is taken: a cancelled question or a refusal is not.
  */
 export async function exit(id: string, status: string, onUndo?: () => void): Promise<boolean> {
@@ -109,7 +109,7 @@ export async function exit(id: string, status: string, onUndo?: () => void): Pro
   if (status === 'discarded') tear()
   else chime(status === 'promoted' ? 'promote' : 'resolve')
   // Kept as a nugget: the question review will test it with is one key away.
-  // Kept, and it can be taken back like the other exits: the nugget goes, the capture is open again.
+  // Kept, and it can be taken back like the other exits: the gem goes, the capture is open again.
   const fresh = status === 'promoted' && recallOffered((await window.api.captures.get(id))?.capturedAt)
   if (status === 'promoted') toast(one.done, typeof result === 'string' ? () => void (expectBack([id]), unpromote(id, result)).then(() => onUndo?.()) : undefined, 'success', typeof result === 'string' && fresh ? { label: 'Add a question', key: 'Q', run: () => void askQuestion(result) } : undefined)
   // Back to exactly the status it had: always open, as exits are taken from there.
@@ -216,7 +216,7 @@ export const NOT_OPEN = 'That capture was already dealt with. Put it back in the
 // and an undone promotion leaves them with none again.
 const askedWho = new Set<string>()
 
-/** A promotion taken back: the nugget goes, and a source asked for while promoting goes with it. */
+/** A promotion taken back: the gem goes, and a source asked for while promoting goes with it. */
 export const unpromote = (id: string, nugget: string): Promise<boolean> => {
   const forget = askedWho.delete(id)
   return haligtree.unpromote(id, nugget, forget)
@@ -244,7 +244,7 @@ export async function flying<T>(id: string, home: Home | 'away', work: () => Pro
   return result
 }
 
-/** Take one. Promote makes a nugget as well; the other two only mark the capture. */
+/** Take one. Promote makes a gem as well; the other two only mark the capture. */
 export async function takeExit(id: string, status: string): Promise<unknown> {
   if (status !== 'promoted') return window.api.captures.save(id, { status })
   askedWho.delete(id)

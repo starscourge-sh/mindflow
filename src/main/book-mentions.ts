@@ -40,8 +40,8 @@ export function bookMentions(db: DatabaseSync, timed: <T>(name: string, run: () 
   const titleOf = (id: string): { title: string; key: string; link: string } | null => {
     const capture = db.prepare(`select ${LABEL} as title, number from captures where id = ?`).get(id) as { title: string; number: number } | undefined
     if (capture) return { title: capture.title, key: `${NOTE_KEY}-${capture.number}`, link: id }
-    const nugget = db.prepare('select title, tier from nuggets where id = ?').get(id) as { title: string; tier: string } | undefined
-    return nugget ? { title: nugget.title, key: '', link: `${nugget.tier}:${id}` } : null
+    const gem = db.prepare('select title, tier from nuggets where id = ?').get(id) as { title: string; tier: string } | undefined
+    return gem ? { title: gem.title, key: '', link: `${gem.tier}:${id}` } : null
   }
   // What truly names a note (name-match.ts, the one rule set): each note's lines read once and kept until its words
   // change, the book of names made again only when a title changes, so a save reads one note, never the book.

@@ -41,7 +41,7 @@ const card = async (id, run) => {
 }
 /** A gem with a question, graded as given, made due now. */
 const gem = async (words, prompt, grades = []) => {
-  const id = await v('nugget:from', words, {})
+  const id = await v('gem:from', words, {})
   await v('item:save', id, { title: prompt, prompt })
   for (const grade of grades) await v('review:grade', id, grade, 8000)
   if (grades.length) await v('blurt:sooner', [id])

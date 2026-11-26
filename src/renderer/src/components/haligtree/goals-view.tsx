@@ -53,7 +53,7 @@ import { ScrubField } from '../pdf/scrub-field'
 
 /**
  * Goals: a day you are working toward, kept in front of you until it comes.
- * A goal is a nugget row with its own tier, as a question is: it never rots
+ * A goal is a gem row with its own tier, as a question is: it never rots
  * and is never reviewed. It holds dated logs (the same glosses a question's
  * clues are) and shows the road from the day it was set to the day it is
  * for, a dot a day. Once the day has passed it asks how it went.

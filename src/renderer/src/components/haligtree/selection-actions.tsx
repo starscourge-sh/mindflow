@@ -36,7 +36,7 @@ function Tip({ does, keys, children }: { does: string; keys: string; children: R
 
 /**
  * Select-to-anything: highlight words in a note and make them a capture, a
- * nugget or a task without leaving the note. A capture is for words too raw
+ * gem or a task without leaving the note. A capture is for words too raw
  * to keep yet: they go to the inbox to be worked on. The new thing remembers
  * where it came from (`from`, the note it was lifted out of), and the note's
  * source is inherited, never invented at the point of selection.

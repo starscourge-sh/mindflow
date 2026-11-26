@@ -126,7 +126,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   archived?: boolean
   /** The Inbox: with "Show dealt with too" on, everything (once G L), the tasks too, its kind chips filtering all of it. */
   inbox?: boolean
-  /** Go to another thing: a nugget it became, a page that links to it. */
+  /** Go to another thing: a gem it became, a page that links to it. */
   onOpen?: (type: string, id: string) => void
 }): React.JSX.Element {
   const all = useCaptures(true)

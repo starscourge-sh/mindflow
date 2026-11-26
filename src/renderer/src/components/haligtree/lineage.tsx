@@ -106,8 +106,8 @@ async function readFamily(id: string): Promise<Family> {
 
 /**
  * Where a thing came from, what it became, and what links to it. A promoted
- * capture stays as it was written, so its words before the nugget was edited
- * are always one click away, and the nugget one click back. Its family is a
+ * capture stays as it was written, so its words before the gem was edited
+ * are always one click away, and the gem one click back. Its family is a
  * small tree, older on the left and newer on the right, with this note lit.
  */
 export function Lineage({ id, onOpen }: { id: string; onOpen?: (type: string, id: string) => void }): React.JSX.Element | null {

@@ -285,7 +285,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
   /** A gem of a mark's words: the quote, "Article title: Section, Site, read 15 November 2026", and a link back that opens here with them lit. */
   const gemOf = (one: { id: string; quote: string }, section = ''): Promise<string> =>
     call<string>(
-      'nugget:from',
+      'gem:from',
       `${one.quote}\n\n[${citeOf(section).replace(/[[\]]/g, '\\$&')}](${articleLink(href, one.id)})`,
       // The article is the gem's source; its byline, when it has one, who said it.
       { attribution: byline() || null, medium: whereFrom(), kind: 'quote' }
@@ -404,7 +404,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
   /** A card from this article: the answer with "Article title, Site" linked under it. */
   const cardOf = async (prompt: string, answer: string, gem = false, quiet = false): Promise<string> => {
     // A study card (Review only), unless ⌥ was held or Settings keeps reading cards as gems.
-    const id = await call<string>('nugget:from', `${answer}\n\n[${whereFrom().replace(/[[\]]/g, '\\$&')}](${articleLink(href, '')})`, { attribution: byline() || null, medium: whereFrom(), kind: 'quote', card: { gem } })
+    const id = await call<string>('gem:from', `${answer}\n\n[${whereFrom().replace(/[[\]]/g, '\\$&')}](${articleLink(href, '')})`, { attribution: byline() || null, medium: whereFrom(), kind: 'quote', card: { gem } })
     // Named by its question, as a card is in every list and in ⌘K; a fill-in-the-blank card by its whole sentence.
     const named = prompt.includes(BLANK) ? answer : prompt
     await call('item:save', id, { prompt, title: named })
@@ -442,7 +442,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     written: {
       where: whereFrom(),
       card: (question, answer) => cardOf(question, answer, false, true),
-      gem: (line) => call<string>('nugget:from', `${line}\n\n[${whereFrom().replace(/[[\]]/g, '\\$&')}](${articleLink(href, '')})`, { attribution: byline() || null, medium: whereFrom(), kind: 'quote' })
+      gem: (line) => call<string>('gem:from', `${line}\n\n[${whereFrom().replace(/[[\]]/g, '\\$&')}](${articleLink(href, '')})`, { attribution: byline() || null, medium: whereFrom(), kind: 'quote' })
     },
     lookUp: () => {
       if (!picked) return

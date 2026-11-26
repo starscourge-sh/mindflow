@@ -339,7 +339,7 @@ const WATCH: Record<string, (args: unknown[], result: unknown) => (Moment | null
   },
   // Every other way a capture leaves the inbox.
   promote: () => [emptied()],
-  'nugget:from': () => [emptied()],
+  'gem:from': () => [emptied()],
   clue: () => [emptied(), goalSteps()],
   'notes:archive': (args) => (args[2] && args[0] !== 'nuggets' ? [emptied()] : []),
   'notes:join': () => [emptied()],

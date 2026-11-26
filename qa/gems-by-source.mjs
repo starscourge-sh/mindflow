@@ -34,7 +34,7 @@ const setView = (patch) => h.evaluate((patch) => {
 const open = async (patch) => { await setView(patch); await h.reload(); await h.waitForTimeout(1500); await c.go('nuggets'); await waitFor(async () => (await heads()).length > 0) }
 try {
   // Made in this order, so the newest gem is last: the Law Book's, then Seneca's, then Meditations'.
-  const gem = (text, origin) => v('nugget:from', text, origin)
+  const gem = (text, origin) => v('gem:from', text, origin)
   await gem('The obstacle is the way', { medium: 'Meditations', attribution: 'Marcus Aurelius' })
   await gem('Waste no more time arguing what a good man should be', { medium: 'Meditations, p. 12', attribution: 'Marcus Aurelius' })
   await gem('A one-off from a website', { medium: 'example.com' })
@@ -147,7 +147,7 @@ try {
     await h.evaluate(async (add) => {
       for (let i = 0; i < add; i++) {
         const book = i % 3 === 0 ? { medium: `Book ${i % 100}`, attribution: `Author ${i % 100}` } : i % 3 === 1 ? { medium: `site-${i}.example` } : {}
-        await window.api.haligtree('nugget:from', `Gem ${i} at scale`, book)
+        await window.api.haligtree('gem:from', `Gem ${i} at scale`, book)
       }
     }, add)
     const started = Date.now()

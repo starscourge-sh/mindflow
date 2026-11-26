@@ -1235,7 +1235,7 @@ export function Home(): React.JSX.Element {
   const recentShown = useRef<Opened[]>([])
   // Writing's and Gems' folders, open to start (side-folders.tsx).
   const [articleKept, keepArticle] = useFold('sidebar:folders:article')
-  const [nuggetKept, keepNugget] = useFold('sidebar:folders:nugget')
+  const [gemKept, keepGem] = useFold('sidebar:folders:nugget')
   // Journal's Week, Month and Year fold as Writing's folders do, open to start.
   const [journalOpen, setJournalOpen] = useFold('sidebar:journal')
   const [customizing, setCustomizing] = useState(false)
@@ -1327,12 +1327,12 @@ export function Home(): React.JSX.Element {
   useEffect(() => {
     if (!follow) return
     if (view.id === 'articles' && !articleKept) keepArticle(true)
-    if (view.id === 'nuggets' && !nuggetKept) keepNugget(true)
+    if (view.id === 'nuggets' && !gemKept) keepGem(true)
     if (view.id === 'tags' && !tagsKept) keepTags(true)
   }, [follow, view.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [tagsOpen, setTagsOpen] = [tagsKept, keepTags]
   const [articleFolders, setArticleFolders] = [articleKept, keepArticle]
-  const [nuggetFolders, setNuggetFolders] = [nuggetKept, keepNugget]
+  const [nuggetFolders, setGemFolders] = [gemKept, keepGem]
   const shownAll = useShown('sidebarShown')
   // Back after a long time away: only the Inbox, Journal and Tasks, until the next start or "Show everything".
   const away = useLive(() => call<{ days: number; quiet: boolean }>('return:quiet'), { days: 0, quiet: false })
@@ -1771,7 +1771,7 @@ export function Home(): React.JSX.Element {
     const step = (): View => {
       if (folder) return { id: 'folders', folder, focus: id, tab: tabOfKind(type) }
       // A page opened from anywhere else (⌘K, a link) opens in Writing where it lives: its folder's page, or the top.
-      const kept = type === 'article' ? keptNuggets[id] : undefined
+      const kept = type === 'article' ? keptGems[id] : undefined
       if (kept) return { id: 'folders', folder: kept, focus: id, tab: 'pages' }
       const task = type === 'task' ? peekRead<Task>('task', id) : undefined
       const list = !task || task.status !== 'open' ? null : onToday(task) ? 'today' : task.recurrence ? 'routines' : bucket(task) && !task.deadline ? 'later' : null
@@ -1967,9 +1967,9 @@ export function Home(): React.JSX.Element {
   })()
   // Where the note in front lives in Folders (any kind but a task): Folders' own record of it.
   const openedFrom = useRef<{ id: string; where: 'pin' | 'recent' } | null>(null)
-  const keptNuggets = useFolderOf()
+  const keptGems = useFolderOf()
   const keptCaptures = useLive(() => folders.of('captures'), {} as Record<string, string>, [], undefined, 'folders:of:captures')
-  const keptFolder = noteNow && noteNow.type !== 'task' ? (noteNow.type === 'capture' ? keptCaptures[noteNow.id] : keptNuggets[noteNow.id]) : undefined
+  const keptFolder = noteNow && noteNow.type !== 'task' ? (noteNow.type === 'capture' ? keptCaptures[noteNow.id] : keptGems[noteNow.id]) : undefined
   // A page pressed under a folder in the sidebar while Writing's list (or a folder's) shows it, under a folder unfolded
   // there: it opens beside that list, which keeps its place and path (the owner, 27 Nov: "when opened from collapsed
   // note, open in place"). Shown nowhere on the list, it opens in its own folder's page, as before.
@@ -2012,7 +2012,7 @@ export function Home(): React.JSX.Element {
     return `place:${litRow(view.id, shown)}`
   })()
   // Folded by hand, it stays folded until focus next comes to something in it; meanwhile the section holding it takes the light.
-  const light = wanted.startsWith('note:') && !(noteList === 'article' ? articleKept : nuggetKept) ? `place:${litRow(view.id, shown)}`
+  const light = wanted.startsWith('note:') && !(noteList === 'article' ? articleKept : gemKept) ? `place:${litRow(view.id, shown)}`
     : wanted.startsWith('pin:') && !pinsOpen ? (inRecent && recentOn && recentOpen ? `recent:${view.focus}` : `place:${litRow(view.id, shown)}`)
     : wanted.startsWith('recent:') && !recentOpen ? `place:${litRow(view.id, shown)}`
     : wanted.startsWith('tag:') && !tagsOpen ? 'tags'
@@ -2020,7 +2020,7 @@ export function Home(): React.JSX.Element {
     : wanted
   const sideChosen = useChosen(sideList, '[data-side-row][aria-current="page"]:not([inert] *)', light)
   useEffect(() => {
-    if (wanted.startsWith('note:')) (noteList === 'article' ? keepArticle : keepNugget)(true)
+    if (wanted.startsWith('note:')) (noteList === 'article' ? keepArticle : keepGem)(true)
     if (wanted.startsWith('pin:')) setPinsOpen(true)
     if (wanted.startsWith('recent:')) setRecentOpen(true)
     if (wanted.startsWith('tag:')) keepTags(true)
@@ -2581,10 +2581,10 @@ export function Home(): React.JSX.Element {
               // a scale with a row of its own in the sidebar is not listed twice.
               const scales = section.id === 'day' && !narrow ? JOURNAL_SCALES.filter((one) => !shown.includes(one.id)) : []
               const folders = list && !narrow && settings?.sidebarFolders?.[list] !== false ? (list === 'article' ? articles : nuggets) : null
-              const [unfolded, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [nuggetFolders, setNuggetFolders] : [journalOpen, setJournalOpen]
+              const [unfolded, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [nuggetFolders, setGemFolders] : [journalOpen, setJournalOpen]
               // Writing's pages, under its row as a folder's are under it (side-writing.tsx), archived ones aside.
               // Only the loose ones: a page in a folder shows under its folder (folders isolate).
-              const pages = list === 'article' && folders ? folders.filter((one) => !one.archivedAt && !keptNuggets[one.id]) : []
+              const pages = list === 'article' && folders ? folders.filter((one) => !one.archivedAt && !keptGems[one.id]) : []
               // Writing's folders hang under it first, as Finder's sidebar has them (side-folder-section.tsx `WritingFolders`).
               const writingTops = list === 'article' && !narrow ? everyFolder.filter((one) => !one.archived && !one.parent).length : 0
               // What the chevron over the icon folds: Writing's folders, groups and loose pages, Gems' folders, or Journal's

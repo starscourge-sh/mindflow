@@ -74,7 +74,7 @@ export function registerReadingQueue(): void {
   // A queue that is not a list of notes changes no list of notes: only the queue's own views read again.
   const told = (): void => changed()
 
-  /** What a note is, found by its id alone: a capture, or a nugget of some tier. */
+  /** What a note is, found by its id alone: a capture, or a gem of some tier. */
   const typeOf = (id: string): QueueRow['type'] | null => {
     if (db.prepare('select 1 from captures where id = ?').get(id)) return 'capture'
     const row = db.prepare('select tier from nuggets where id = ?').get(id) as { tier: string } | undefined

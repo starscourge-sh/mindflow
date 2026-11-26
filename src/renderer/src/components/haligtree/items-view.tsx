@@ -115,7 +115,7 @@ import { menuOpen } from '@/lib/menu-keys'
 
 
 /**
- * A nugget or an article as any list draws it. A nugget reads as its own
+ * A gem or an article as any list draws it. A gem reads as its own
  * words, with how it comes back under them; an article as a titled document.
  */
 // Each item's row, worked out once a minute (its age is said to the minute): picking
@@ -265,7 +265,7 @@ function useArrivals(tier: string, all: Item[]): void {
 }
 
 /**
- * Nuggets and articles: the kept tiers. A nugget reads as its own words, two
+ * Gems and articles: the kept tiers. A gem reads as its own words, two
  * lines of them, with a line saying how it comes back; an article as a titled
  * document. Same row underneath, so one view, drawn two ways.
  */
@@ -353,7 +353,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   // Not grouped, or grouped by kind with only one kind: a plain list, with no sections.
   const plain = arranged.length <= 1 && !arranged[0]?.[0]
   const groups = spread && query.trim() ? arranged.map(([name, list]) => [name, list.filter((one) => matches(one.title, query, one.fields))] as [string, Item[]]).filter(([, list]) => list.length) : arranged
-  // x, ⌘-click and ⇧-click pick rows: several nuggets make one article, and any rows make a group.
+  // x, ⌘-click and ⇧-click pick rows: several gems make one article, and any rows make a group.
   const [chosen, setChosen] = useState<string[]>([])
   // Groups show as groups in every sort and every grouping, as Finder's folders do. Grouped by kind or date, they come
   // first in your own order, then the loose notes in their sections; inside a group its notes go by kind (or date) too.
@@ -569,7 +569,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
       if (sorted) toast(ids.length === 1 ? 'Sorted' : `${num(ids.length)} sorted`, () => void haligtree.sorted(ids, false).then(() => chime('undo')))
     })
   useReadKey(() => setReadFrom(startAt(items, open?.id, cursor)), items.length)
-  // The Luhmann move: two unrelated nuggets side by side, for the connection
+  // The Luhmann move: two unrelated gems side by side, for the connection
   // nobody would have gone looking for.
   const [pair, setPair] = useState<Awaited<ReturnType<typeof haligtree.random>>>([])
   // ⌘-click, ⇧-click, ⇧↑ and ⇧↓ pick as Finder does; a folder is not a note to pick.
@@ -1000,8 +1000,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   )
 }
 
-/** The open nugget, article or question, wherever it is opened: a question is drawn its own way. */
-/** What a nugget or an article offers besides opening and pinning: its row menu and its note's dots share it. */
+/** The open gem, article or question, wherever it is opened: a question is drawn its own way. */
+/** What a gem or an article offers besides opening and pinning: its row menu and its note's dots share it. */
 const itemMenu = (item: Item): (MenuItem | { label: string; items: RowItem[] })[] => [
   { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
   { label: 'Stick on the desktop', run: () => stickOnDesktop('nugget', item.id) },
@@ -1044,11 +1044,11 @@ export const gemMenu = (item: Item, open: () => void): RowItem[] => [
 type BoardPlace = { onShown: (shown: boolean) => void; list: boolean; onList: (out: boolean) => void }
 
 export function ItemDetail(props: { item: ItemFull; onOpen?: (type: string, id: string) => void; top?: React.ReactNode; back?: React.ReactNode; board?: BoardPlace }): React.JSX.Element {
-  return props.item.tier === 'question' ? <QuestionDetail {...props} /> : <NuggetDetail {...props} />
+  return props.item.tier === 'question' ? <QuestionDetail {...props} /> : <GemDetail {...props} />
 }
 
-/** The open nugget or article: its words, its glosses, and down the right how it comes back. */
-function NuggetDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; onOpen?: (type: string, id: string) => void; top?: React.ReactNode; back?: React.ReactNode; board?: BoardPlace }): React.JSX.Element {
+/** The open gem or article: its words, its glosses, and down the right how it comes back. */
+function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; onOpen?: (type: string, id: string) => void; top?: React.ReactNode; back?: React.ReactNode; board?: BoardPlace }): React.JSX.Element {
   // What is around its words (who links to it, its map, the notes like it) comes the frame after them.
   const later = useAfterFirstPaint()
   // A card whose words start with its who (a deck's "Artist?" card answers "Max Ernst") does not say the name again in the margin; "Open Max Ernst's page" stays under it.
@@ -1741,7 +1741,7 @@ function StudyThis({ item }: { item: ItemFull }): React.JSX.Element {
 
 /**
  * This turned out to be wrong: write what is true, and the correction becomes a
- * nugget of its own while this one leaves review. A falsehood recalled with
+ * gem of its own while this one leaves review. A falsehood recalled with
  * confidence is worse than one forgotten, and meetings are not textbooks.
  */
 function Supersede({ item }: { item: ItemFull }): React.JSX.Element {
@@ -1776,7 +1776,7 @@ const propOf = (one: Item): { status?: string; rating?: number } => {
 }
 
 /**
- * Filter, sort and group for nuggets or articles, with the Display menu that
+ * Filter, sort and group for gems or articles, with the Display menu that
  * sets them: the same in the main window and the prompt's Kept tab.
  */
 

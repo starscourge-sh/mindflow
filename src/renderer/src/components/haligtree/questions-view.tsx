@@ -51,7 +51,7 @@ import { ArchiveRestore, Download, Eye, EyeOff, Orbit, Bookmark as Pin, Bookmark
 
 /**
  * Questions: what you keep circling and cannot name yet. The tier between a
- * capture and a nugget that the promotion gate ("would it make sense cold?")
+ * capture and a gem that the promotion gate ("would it make sense cold?")
  * has no room for, because half-formed thinking never passes it. A question
  * is held, not tracked: it never rots, is never reviewed and never asks for an
  * exit. It collects clues, dated, until one day you have got it and write the

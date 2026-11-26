@@ -53,7 +53,7 @@ const menuOf = (entry: Entry): Entry['menu'] | (() => NonNullable<Entry['menu']>
 export const DONE_WORDS = 'line-through decoration-foreground/40'
 
 /**
- * One note in a list, whatever it is: a capture, a nugget, an article or a
+ * One note in a list, whatever it is: a capture, a gem, an article or a
  * question. The list draws it at any of Display's four sizes from this.
  */
 export type Entry = {
@@ -103,7 +103,7 @@ export type Entry = {
   /** A task ticked off: its words struck through, as Recent and Today's list strike them. */
   done?: boolean
   private?: boolean
-  /** Its own words rather than a name (a nugget): two lines of them in a list, not one; 3 for three (a quote). */
+  /** Its own words rather than a name (a gem): two lines of them in a list, not one; 3 for three (a quote). */
   wrap?: boolean | 3
   menu?: RowItem[]
   /** Drawn in the icon's place, outside the row's own button so it can be pressed: a task's tick. */

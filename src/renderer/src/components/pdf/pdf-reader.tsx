@@ -502,7 +502,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
   const gemOf = async (mark: { id: string; page: number; quote: string }): Promise<string> => {
     const { author, where } = await whereFrom(mark.page)
     // The book is the gem's source and the page its place; its author, when the file names one, who said it.
-    return call<string>("nugget:from", `${mark.quote}\n\n[${where}](${pdfLink(src, name, mark.page, mark.id)})`, { attribution: author || null, medium: title, passage: `p. ${label(mark.page)}`, kind: "quote" })
+    return call<string>("gem:from", `${mark.quote}\n\n[${where}](${pdfLink(src, name, mark.page, mark.id)})`, { attribution: author || null, medium: title, passage: `p. ${label(mark.page)}`, kind: "quote" })
   }
   // Just kept as a gem: "Why keep this?" where the words were, for its gem.
   const [whyFor, setWhyFor] = useState<{ id: string; x: number; y: number; bottom?: number } | null>(null)
@@ -596,7 +596,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
   const cardOf = async (prompt: string, answer: string, page: number, quiet = false, gem = false): Promise<string> => {
     const { author, where } = await whereFrom(page)
     // A study card (Review only), unless ⌥ was held or Settings keeps reading cards as gems.
-    const id = await call<string>("nugget:from", `${answer}\n\n[${where}](${pdfLink(src, name, page, "")})`, { attribution: author || null, medium: title, passage: `p. ${label(page)}`, kind: "quote", card: { gem } })
+    const id = await call<string>("gem:from", `${answer}\n\n[${where}](${pdfLink(src, name, page, "")})`, { attribution: author || null, medium: title, passage: `p. ${label(page)}`, kind: "quote", card: { gem } })
     // Named by its question, as a card is in every list and in ⌘K: a snip's first line is its picture, never a name.
     // A fill-in-the-blank card by its whole sentence: the gap is Review's alone.
     const named = prompt.includes(BLANK) ? answer : prompt
@@ -613,7 +613,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
   /** A line kept as a gem with the book and page under it, linked back, as a snip is kept (keepSnip). */
   const gemOfLine = async (line: string, page: number): Promise<string> => {
     const { author, where } = await whereFrom(page)
-    return call<string>("nugget:from", `${line}\n\n[${where}](${pdfLink(src, name, page, "")})`, { attribution: author || null, medium: title, passage: `p. ${label(page)}`, kind: "quote" })
+    return call<string>("gem:from", `${line}\n\n[${where}](${pdfLink(src, name, page, "")})`, { attribution: author || null, medium: title, passage: `p. ${label(page)}`, kind: "quote" })
   }
   // Five cards from the chapter you are in, by Apple Intelligence, each kept or dropped by you (chapter-cards.tsx).
   const ai = useStudyAi(useLive(haligtree.settings, null as Settings | null))
@@ -685,7 +685,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
     const saved = await snipSrc(one)
     if (!saved) return
     const { author, where } = await whereFrom(one.page)
-    const gem = await call<string>("nugget:from", `![](${saved})\n\n[${where}](${pdfLink(src, name, one.page, "")})`, { attribution: author || null, medium: title, passage: `p. ${label(one.page)}`, kind: "quote" })
+    const gem = await call<string>("gem:from", `![](${saved})\n\n[${where}](${pdfLink(src, name, one.page, "")})`, { attribution: author || null, medium: title, passage: `p. ${label(one.page)}`, kind: "quote" })
     // Named for what it is, a figure from this page: its first line is the picture, which no list can show as a name.
     await call("item:save", gem, { title: `Figure from ${where}` })
     setSnipped(null)

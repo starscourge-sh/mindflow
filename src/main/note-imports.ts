@@ -23,7 +23,7 @@ export type ImportKind = 'Obsidian' | 'Notion' | 'Markdown' | 'Apple Notes' | 'A
  * "Apple Notes", "Anki", "Markdown", "Files"), and inside it the source's own folders at their own paths, as deep as
  * folders go (deeper ones come into the last level, named by the rest of their path, "Acme / 2024"). A second import
  * of the same kind goes into the same folder: a folder of that name already in the same place takes them in. A path
- * of [] is the kind's folder itself, for things at the source's top. `ids` are pages and gems (nuggets); `captures`
+ * of [] is the kind's folder itself, for things at the source's top. `ids` are pages and gems (gems); `captures`
  * are notes from the Inbox, which leave it for their folder, as filing one by hand does (folders.ts `fileThings`).
  */
 /** `made`: given, the folders it had to make are added to it, outermost first. */

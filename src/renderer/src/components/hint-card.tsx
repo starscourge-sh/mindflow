@@ -23,7 +23,7 @@ import { RotateCcw } from 'lucide-react'
 type Hint = NonNullable<Awaited<ReturnType<typeof window.api.hints.next>>> & { memory?: string }
 
 /**
- * A hint: one nugget you did not ask for, like a tip on a game's loading
+ * A hint: one gem you did not ask for, like a tip on a game's loading
  * screen. Up and down change how often it comes back; doing nothing is the
  * normal case and says nothing. It never grades and never schedules.
  */
@@ -173,7 +173,7 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
     void window.api.hints.react(hint.event, hint.id, reaction)
     if (reaction === 'up') {
       chime('promote')
-      // Attention it earned is evidence: a nugget is asked for a question, an
+      // Attention it earned is evidence: a gem is asked for a question, an
       // old capture whether to keep it, both one line, right there.
       setAsking(true)
     } else {
@@ -204,16 +204,16 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
   // What a hint offers, as buttons and as its right-click menu alike.
   const actions: { icon: typeof X; tip: string; keys?: string; run: () => void }[] = !hint ? [] : [
                 // Opened right here in the prompt: the capture in the box, a
-                // nugget or article in its place.
+                // gem or article in its place.
                 { icon: ArrowUpRight, tip: 'Open it', run: open },
                 { icon: Pencil, tip: 'Fix its words', run: fix },
-                // Said for what the hint is: a capture is kept, a nugget gets a question.
+                // Said for what the hint is: a capture is kept, a gem gets a question.
                 { icon: ThumbsUp, tip: hint.id === hint.captureId ? 'Worth keeping: save it as a gem' : 'Worth knowing: test me on it in review', keys: '⌃⇧↑', run: () => react('up') },
                 { icon: ThumbsDown, tip: 'Not this one: show it less often', keys: '⌃⇧↓', run: () => react('down') },
                 { icon: X, tip: 'Not now', run: () => (chime('fold'), setHint(null)) },
                 // Out of the way, but never destroyed: a capture goes to the
-                // Bin and a nugget stops surfacing; both come back.
-                // A bin only for the capture that goes to the Bin: a nugget
+                // Bin and a gem stops surfacing; both come back.
+                // A bin only for the capture that goes to the Bin: a gem
                 // that stops surfacing is still kept, so it gets a closed eye.
                 { icon: hint.id === hint.captureId ? Trash2 : EyeOff, tip: hint.id === hint.captureId ? 'Move to the Bin' : 'Stop showing it', run: () => {
                   const id = hint.id

@@ -89,7 +89,7 @@ export function useCaptures(archived = false): CaptureMeta[] {
       setCaptures(list)
     }
     void window.api.captures.list().then(take)
-    // Captures only: a nugget or an article saved leaves this list as it is.
+    // Captures only: a gem or an article saved leaves this list as it is.
     // Read again with every other read the same change starts, and shown with them (`together`); while a row is carried,
     // once it is let go (a capture saved from quick capture mid-carry grew the list under the hand).
     return window.api.captures.onChange(() => together(window.api.captures.list(), (all) => whenLetGo(() => take(all))), ['capture'])

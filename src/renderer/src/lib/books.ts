@@ -16,7 +16,7 @@ import { num } from '../../../main/dates'
 /** `openedAt`: when it was last opened, which sets the order main lists them in (the open one, then the one you were just in); null for one not opened since that was kept. */
 export type Book = { id: string; name: string; createdAt: string | null; current: boolean; color: Hue | null; openedAt?: number | null }
 export type Shelf = { current: string; name: string; books: Book[]; color: Hue | null }
-/** A capture or a note (captures), or an idea, article, question or goal (nuggets). */
+/** A capture or a note (captures), or an idea, article, question or goal (gems). */
 export type BookRef = { table: 'captures' | 'nuggets'; id: string }
 
 export const shelf = (): Promise<Shelf> => window.api.haligtree<Shelf>('books:list')
@@ -278,7 +278,7 @@ export const copyToBook = (refs: BookRef[], id: string): Promise<number> => wind
 export const askBook = (mode: 'copy' | 'import' | 'move', detail: { refs?: BookRef[]; kinds?: MovedKind[]; what?: 'vault' | 'files' } = {}): void =>
   void window.dispatchEvent(new CustomEvent('haligtree:book-ask', { detail: { mode, ...detail } }))
 
-/** What a move puts in this book's Bin: each one's type for the Bin (capture, nugget, article, question) and its id. */
+/** What a move puts in this book's Bin: each one's type for the Bin (capture, gem, article, question) and its id. */
 export type MovedKind = { type: string; id: string; status?: string }
 
 /**

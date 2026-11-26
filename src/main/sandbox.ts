@@ -366,12 +366,12 @@ type Age =
   | { glossAt: string; id: string }
   | { done: string; at: string }
   | { reviewedAt: string; itemId: string; nth: number }
-  | { dueAt: string; nuggetId: string }
-  | { createdAt: string; nuggetId: string }
+  | { dueAt: string; gemId: string }
+  | { createdAt: string; gemId: string }
   | { exitedAt: string; captureId: string }
   | { openedAt: string }
   | { usedAt: string; captureId: string }
-  | { closedAt: string; nuggetId: string }
+  | { closedAt: string; gemId: string }
   | { sessionAt: string; endedAt: string; taskId: string; pausedMs?: number; plannedMs?: number | null; abandoned?: boolean; recap?: string; blocked?: Record<string, number> }
   | { breakAt: string; ms: number }
 
@@ -494,8 +494,8 @@ export function registerSandbox(): void {
       else if ('reviewedAt' in move && isIso(move.reviewedAt)) {
         const row = db.prepare('select rowid from review_log where item_id = ? order by reviewed_at, rowid limit 1 offset ?').get(String(move.itemId), Math.max(0, Number(move.nth) || 0)) as { rowid: number } | undefined
         if (row) done += Number(db.prepare('update review_log set reviewed_at = ? where rowid = ?').run(move.reviewedAt, row.rowid).changes)
-      } else if ('dueAt' in move && isIso(move.dueAt)) done += Number(db.prepare('update nuggets set due_at = ? where id = ?').run(move.dueAt, String(move.nuggetId)).changes)
-      else if ('createdAt' in move && isIso(move.createdAt)) done += Number(db.prepare('update nuggets set created_at = ?, updated_at = ? where id = ?').run(move.createdAt, move.createdAt, String(move.nuggetId)).changes)
+      } else if ('dueAt' in move && isIso(move.dueAt)) done += Number(db.prepare('update nuggets set due_at = ? where id = ?').run(move.dueAt, String(move.gemId)).changes)
+      else if ('createdAt' in move && isIso(move.createdAt)) done += Number(db.prepare('update nuggets set created_at = ?, updated_at = ? where id = ?').run(move.createdAt, move.createdAt, String(move.gemId)).changes)
       // Left the Inbox then, and so first used by then too, not on the day the seed ran.
       else if ('exitedAt' in move && isIso(move.exitedAt)) done += Number(db.prepare('update captures set exited_at = ?, first_used_at = min(coalesce(first_used_at, ?), ?) where id = ?').run(move.exitedAt, move.exitedAt, move.exitedAt, String(move.captureId)).changes)
       // First opened or acted on then: what Stats' time to first use reads.
@@ -503,7 +503,7 @@ export function registerSandbox(): void {
       // A day the app was opened, for Stats' days-opened squares: a row added, never one changed.
       else if ('openedAt' in move && isIso(move.openedAt)) done += Number(db.prepare("insert into app_opens (opened_at, surface) values (?, 'home')").run(move.openedAt).changes)
       // A question settled some while ago: only one already closed.
-      else if ('closedAt' in move && isIso(move.closedAt)) done += Number(db.prepare('update nuggets set closed_at = ? where id = ? and closed_at is not null').run(move.closedAt, String(move.nuggetId)).changes)
+      else if ('closedAt' in move && isIso(move.closedAt)) done += Number(db.prepare('update nuggets set closed_at = ? where id = ? and closed_at is not null').run(move.closedAt, String(move.gemId)).changes)
       // A focus session worked some while ago, for a task's numbers and Stats': a row added, on a task that is there.
       else if ('sessionAt' in move && isIso(move.sessionAt) && isIso(move.endedAt)) {
         const id = randomUUID()

@@ -25,7 +25,7 @@ import { broughtBack } from './start-fresh'
 import { foldersBackFor } from './archive'
 
 /**
- * What a note carries beyond its words, for captures and nuggets alike: its
+ * What a note carries beyond its words, for captures and gems alike: its
  * picture for the lists, its place in your own order, the fields its kind
  * asks for, whether it is archived, the versions it has been, its links as a
  * small map, its files to take away, and the page each day keeps.

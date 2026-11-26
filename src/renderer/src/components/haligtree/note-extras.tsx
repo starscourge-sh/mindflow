@@ -626,7 +626,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   place?: React.ReactNode
   /** In a note's own window: the way back into the main window, among the note's own tools where "Open in its own window" sits in the main one. */
   back?: React.ReactNode
-  /** What it is, for reading it: capture, nugget, article, question. */
+  /** What it is, for reading it: capture, gem, article, question. */
   type?: string
   /** When its words last changed, or null if never since it was made. */
   edited: string | null

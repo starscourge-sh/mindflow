@@ -45,8 +45,8 @@ const openCards = async (density) => {
 }
 try {
   // Something in the Bin: two gems.
-  const one = await v('nugget:from', 'A gem for the Bin', {})
-  const two = await v('nugget:from', 'Another gem for the Bin', {})
+  const one = await v('gem:from', 'A gem for the Bin', {})
+  const two = await v('gem:from', 'Another gem for the Bin', {})
   await v('bin:put', one)
   await v('bin:put', two)
   await c.go('discarded')

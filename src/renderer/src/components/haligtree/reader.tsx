@@ -5,7 +5,7 @@ import { TaskDetail } from './tasks-view'
 import { ItemDetail } from './items-view'
 
 /**
- * A task, nugget or article, open in the prompt itself: the same page the main
+ * A task, gem or article, open in the prompt itself: the same page the main
  * window shows, so reading or changing one never means switching apps.
  */
 export function Reader({ type, id, onOpen, onClose }: {
