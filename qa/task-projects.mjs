@@ -194,11 +194,11 @@ try {
   // one notice with Undo. Then "Merge into…" from a project's menu, and "Fold all" on the Projects tab.
   const many = []
   for (let i = 1; i <= 30; i++) many.push(await c.v('projects:make', `Area ${String(i).padStart(2, '0')}`, null))
-  const errands = await c.v('projects:make', 'Errands', null)
+  const pile = await c.v('projects:make', 'Odd jobs', null)
   const chores = []
   for (let i = 1; i <= 30; i++) chores.push((await c.v('task:add', `Errand number ${i}`)).id)
-  await c.v('projects:file', chores, errands)
-  await c.send('project', errands); await wait(1500)
+  await c.v('projects:file', chores, pile)
+  await c.send('project', pile); await wait(1500)
   await h.locator(`[data-task-row][data-id="${chores[0]}"] [data-title]`).first().click(); await wait(400)
   await h.keyboard.press('Escape'); await wait(200)
   await h.keyboard.press('Meta+a'); await wait(400)

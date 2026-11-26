@@ -133,7 +133,11 @@ try {
   const todayRow = await h.evaluate(() => { const head = [...document.querySelectorAll('[data-row-part]')].find((one) => one.dataset.rowPart === 'Today'); const row = [...document.querySelectorAll('[data-task-row]:not([data-row-drop])')].find((one) => one.getBoundingClientRect().top > (head?.getBoundingClientRect().bottom ?? 0)); return row?.getAttribute('data-id') })
   const out = await carry('out', '[data-row-drop="three:0"] [data-title]', `[data-task-row][data-id="${todayRow}"]`)
   check('out: never refused', !out.some((one) => /Tick it/.test(one.card)), JSON.stringify(out.map((one) => one.card).filter(Boolean).slice(0, 2)))
-  check('out: it leaves the three, its slot empty', !JSON.parse(await h.evaluate(() => localStorage.getItem(`three:${new Date().toLocaleDateString('en-CA')}`))).includes(outId) && await h.locator('[data-three-slot]').count() === 1)
+  // Read until it holds (at most 2 s), and said in full when it does not: the three as kept, the slots drawn, a ghost left.
+  const after = async () => ({ kept: JSON.parse(await h.evaluate(() => localStorage.getItem(`three:${new Date().toLocaleDateString('en-CA')}`))), slots: await h.locator('[data-three-slot]').count(), ghosts: await h.locator('[data-three-ghost]').count() })
+  let left = await after()
+  for (let i = 0; i < 20 && (left.kept.includes(outId) || left.slots !== 1); i++) (await wait(100), (left = await after()))
+  check('out: it leaves the three, its slot empty, no ghost left', !left.kept.includes(outId) && left.slots === 1 && left.ghosts === 0, JSON.stringify({ outId, ...left }))
 } finally {
   await c.close()
 }
