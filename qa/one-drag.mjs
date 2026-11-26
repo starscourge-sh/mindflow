@@ -1257,6 +1257,9 @@ if (process.env.LONG) await part(`One look: ${MANY} rows`, async () => {
 await part('One look: Writing, the reference', async () => {
   // A row carried among a group's rows.
   await scene()
+  // Ash in sight first: the last group centred can leave the list's first rows above the window's top (under the bar),
+  // where a press lands on the bar and nothing is carried.
+  await row('Ash').evaluate((one) => one.scrollIntoView({ block: 'center' })); await wait(300)
   const was = await boxes()
   let at
   const [ash, birch] = [await row('Ash').boundingBox(), await row('Birch').boundingBox()]
