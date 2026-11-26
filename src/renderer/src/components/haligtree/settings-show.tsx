@@ -551,17 +551,6 @@ export const TempusSample = ({ dots }: { dots: boolean }): React.JSX.Element => 
   </span>
 )
 
-/** Home's month, small: a week to a row, the days with something planned marked, today ringed. Faded while it is off. */
-export const HomeMonthSample = ({ on }: { on: boolean }): React.JSX.Element => (
-  <span data-preview="home-month" className={`flex h-9 items-center rounded-md border bg-background px-2.5 transition-opacity duration-200 ${on ? '' : 'opacity-40'}`}>
-    <span className="grid grid-cols-7 gap-[3px]">
-      {Array.from({ length: 28 }, (_, i) => (
-        <span key={i} className={`size-[4px] rounded-[1px] ${i === 17 ? 'bg-[var(--tt-brand-color-400)] outline outline-1 outline-offset-1 outline-[var(--tt-brand-color-400)]' : [3, 9, 12, 20, 24].includes(i) ? 'bg-foreground/70' : 'bg-foreground/20'}`} />
-      ))}
-    </span>
-  </span>
-)
-
 /** Today's lines over its list, small: "2 of 5 done" with its bar, and the day's hours. Faded while they are off. */
 export const DayHintsSample = ({ on }: { on: boolean }): React.JSX.Element => (
   <span data-preview="day-hints" className={`flex h-9 flex-col justify-center gap-[3px] rounded-md border bg-background px-2.5 text-[10px] leading-none font-medium tabular-nums text-foreground transition-opacity duration-200 ${on ? '' : 'opacity-40'}`}>

@@ -64,7 +64,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { sandbox } from './sandbox-lib.mjs'
 import { castFrames } from './cast-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
-const parts = (process.env.PART ?? 'month,week,narrow,pinch,home,open,rows,put,one,leave,spring,unhappy,quiet,last,follow,span,side').split(',')
+const parts = (process.env.PART ?? 'month,week,narrow,pinch,open,rows,put,one,leave,spring,unhappy,quiet,last,follow,span,side').split(',')
 // Your Mac's calendar, stood in for the unhappy part: one event tomorrow morning on "Family", read only.
 if (parts.includes('unhappy')) {
   const at = new Date(); at.setDate(at.getDate() + 1); at.setHours(7, 0, 0, 0)
@@ -519,62 +519,6 @@ try {
     await h.evaluate(() => document.documentElement.removeAttribute('data-motion'))
   }
 
-  if (parts.includes('home')) {
-    await c.size(1440, 900)
-    await v('settings:set', { hintRate: 0, homeCalendar: true })
-    for (const [view, name] of [['home', 'Home'], ['day', 'the Journal']]) {
-      await go(view)
-      await wait(1600)
-      const key = dayKeyOf(4)
-      const sel = `[data-month-own] [data-day="${key}"]`
-      const there = await h.locator(sel).count()
-      check(`${name}'s month is on the page`, there === 1, `${there} of ${sel}`)
-      if (!there) continue
-      await h.locator(sel).scrollIntoViewIfNeeded()
-      await wait(500)
-      const box = () => h.evaluate((sel) => { const el = document.querySelector(sel); const r = el.getBoundingClientRect(); return { r: r.right, b: r.bottom, bg: getComputedStyle(el).backgroundColor, mark: getComputedStyle(el.querySelector('[data-day-number]')).boxShadow } }, sel)
-      const rest = await box()
-      check(`${name}'s month: no "+" waits on a day`, await h.evaluate(() => document.querySelectorAll('[data-day-add]').length === 0))
-      await h.mouse.move(rest.r - 5, rest.b - 5)
-      await wait(300)
-      check(`${name}'s month: a day under the pointer takes the faint fill`, (await box()).bg !== rest.bg, `${rest.bg} to ${(await box()).bg}`)
-      await h.mouse.click(rest.r - 5, rest.b - 5)
-      await wait(400)
-      let s = await state()
-      check(`${name}'s month: a click picks the day and opens nothing`, (await box()).mark !== 'none' && !s.pop && await h.evaluate(() => !document.querySelector('[data-day-side]')), `mark ${(await box()).mark.slice(0, 30)}`)
-      const opened = await heard(() => dbl(rest.r - 5, rest.b - 5))
-      s = await state()
-      await shot(`${view}-month-task`)
-      check(`${name}'s month: a double-click starts a task there, in the same popover, never the side panel`, s.pop?.kind === 'task' && s.draft?.kind === 'task' && s.draft.day === key && Math.abs(s.pop.w - 320) < 1 && s.pop.focused && await h.evaluate(() => !document.querySelector('[data-day-side]')), JSON.stringify({ kind: s.pop?.kind, day: s.draft?.day, w: s.pop?.w }))
-      check(`${name}'s month: it is inside the window, beside its draft, with its point, and opening made one sound`, inside(s) && apart(s) && !!s.pop?.arrow && opened.length === 1, `side ${s.pop?.side}; ${JSON.stringify(s.pop && [Math.round(s.pop.x), Math.round(s.pop.y), Math.round(s.pop.r), Math.round(s.pop.b)])}; cues ${opened.join()}`)
-      await h.keyboard.type(`${name} month task`)
-      await h.keyboard.press('Enter')
-      await wait(800)
-      s = await state()
-      const made = (await tasksNamed(`${name} month task`))[0]
-      check(`${name}'s month: ↵ makes the task on that day, the popover goes, and a notice says so with Undo`, !s.pop && !s.draft && !!made?.dueAt && dayKeyOf(4) === `${new Date(made.dueAt).getFullYear()}-${String(new Date(made.dueAt).getMonth() + 1).padStart(2, '0')}-${String(new Date(made.dueAt).getDate()).padStart(2, '0')}` && /Added for/.test(s.toast) && /Undo/.test(s.toast), `${made?.dueAt}; ${s.toast.slice(0, 60)}`)
-      await h.keyboard.press('Meta+z')
-      await wait(700)
-      s = await state()
-      check(`${name}'s month: ⌘Z takes it back and the words come back to the line`, (await tasksNamed(`${name} month task`)).length === 0 && s.pop?.words === `${name} month task`, `${(await tasksNamed(`${name} month task`)).length} left; ${s.pop?.words}`)
-      await h.keyboard.press('Meta+a')
-      await h.keyboard.press('Backspace')
-      await h.keyboard.press('Escape')
-      await wait(300)
-      await h.mouse.click(rest.r - 5, rest.b - 5, { button: 'right' })
-      await wait(400)
-      const lines = await h.evaluate(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((el) => el.textContent.trim()))
-      check(`${name}'s month: a right-click offers the Calendar's two lines`, lines.join() === 'New event here,New task here', lines.join())
-      if (lines.includes('New event here')) {
-        await h.locator('[role="menu"] [role="menuitem"]', { hasText: 'New event here' }).click()
-        await wait(600)
-        s = await state()
-        check(`${name}'s month: "New event here" opens the popover on Event, the line holding the keys`, s.pop?.kind === 'event' && s.draft?.kind === 'event' && s.pop.focused, `${s.pop?.kind}; focused ${s.pop?.focused}`)
-        await h.keyboard.press('Escape')
-        await wait(300)
-      } else await h.keyboard.press('Escape')
-    }
-  }
 
   const SEL = {
     event: '[data-cal-level] [data-cal-event], [data-cal-level] [data-cal-event-chip]',
@@ -799,17 +743,6 @@ try {
       await shot(`open-560-${kind}`)
       check(`560 by 400: the popover on the ${kind} is inside the window, never over it, with nothing cut (what does not fit scrolls inside it)`, inside(s) && clear(s, await thing(SEL[kind], label, false)) && cut?.out === 0, `side ${s.pop?.side}; ${cut?.out} cut; scrolls ${cut?.scrolls}; ${JSON.stringify(s.pop && [Math.round(s.pop.x), Math.round(s.pop.y), Math.round(s.pop.r), Math.round(s.pop.b)])}`)
       await shut()
-    }
-    await c.size(1440, 900)
-    await wait(500)
-    // Home's month and the Journal's: a task's line is picked by a click and opens the same way.
-    await v('settings:set', { hintRate: 0, homeCalendar: true })
-    for (const [view, name] of [['home', 'Home\'s month'], ['day', 'the Journal\'s month']]) {
-      await go(view)
-      await wait(1600)
-      const there = await h.locator('[data-month-own]').count()
-      if (!there) { check(`${name} is on the page`, false); continue }
-      await ways(name, 'task', '[data-month-own] [data-plan-task]', 'Opened task')
     }
     }
   }
@@ -1076,7 +1009,7 @@ try {
       await wait(700)
       return !!(await state()).pop
     }
-    const only = (process.env.PUT ?? 'week,late,month,home,narrow').split(',')
+    const only = (process.env.PUT ?? 'week,late,month,narrow').split(',')
     // An event at 23:00, the day's last hour, on the day the others are on.
     if (!(await eventsNamed('Late one')).length) {
       await toMode('m')
@@ -1121,23 +1054,6 @@ try {
         if ((await state()).pop) await turns('Month, a new one in its last week')
         await shut()
       }
-    }
-    if (only.includes('home')) {
-      await v('settings:set', { hintRate: 0, homeCalendar: true })
-      await go('home')
-      await wait(1600)
-      const there = await h.evaluate(() => { const days = [...document.querySelectorAll('[data-month-own] [data-day]')]; const el = days.slice(-7)[2] ?? days.at(-1); if (!el) return false; el.scrollIntoView({ block: 'center', behavior: 'instant' }); return true })
-      if (!there) check('Home\'s month is on the page', false)
-      else {
-        await wait(1200)
-        const at = await h.evaluate(() => { const days = [...document.querySelectorAll('[data-month-own] [data-day]')]; const r = (days.slice(-7)[2] ?? days.at(-1)).getBoundingClientRect(); return { x: r.right - 4, y: r.bottom - 4 } })
-        await dbl(at.x, at.y)
-        if (await h.locator('[data-cal-add] [data-day-side-kind="event"]').count()) await turns('Home\'s month, a new one in its last week', 'home')
-        else check('Home\'s month: a new one\'s popover has the switch', false, JSON.stringify((await state()).pop?.kind ?? null))
-        await shut()
-      }
-      await go('calendar')
-      await wait(700)
     }
     if (only.includes('narrow')) {
       await c.size(560, 400)

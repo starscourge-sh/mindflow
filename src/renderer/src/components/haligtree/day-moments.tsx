@@ -1,6 +1,5 @@
-import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
+import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { TimeGone } from './time-gone'
-import { MonthPlan } from './month-plan'
 import { NowSlot } from './now-slot'
 import { QueuePanel } from './queue-view'
 import { StillWondering } from './questions-view'
@@ -16,12 +15,11 @@ import { WeeklyDigest } from './weekly-digest'
  * tasks: the one card that fits the moment (now-slot.tsx), ranked by how much
  * it belongs to right now (the evening's close, Sunday's week, what is new,
  * then the steady ones; the next marked day is on the brief above), and the
- * month and the time gone when they are switched on in Settings. Home's shelves of things opened and
+ * time gone when it is switched on in Settings. Home's shelves of things opened and
  * kept are gone: ⌘K's Recent and the pages themselves hold them.
  */
 export function DayMoments({ onOpen, onView }: { onOpen?: (type: string, id: string) => void; onView?: (id: string, focus?: string) => void }): React.JSX.Element {
   const settings = useLive(haligtree.settings, null as Settings | null)
-  const tasks = useLive(haligtree.tasks, [] as Task[])
   const open = onOpen ?? ((): void => undefined)
   const view = onView ?? ((): void => undefined)
   return (
@@ -37,9 +35,6 @@ export function DayMoments({ onOpen, onView }: { onOpen?: (type: string, id: str
         <div data-now={4} className="pt-3 empty:hidden"><WhatsNewCard onView={view} /></div>
       </NowSlot>
       {settings?.homeTimeGone === true && <div className="mt-6"><TimeGone heading={<h2 className="text-body font-semibold">Time gone</h2>} /></div>}
-      {settings?.homeCalendar === true && !unloaded(tasks) && (
-        <div className="mt-6"><MonthPlan tasks={tasks} onDay={(day) => view('day', day)} onOpen={open} onWeek={(monday) => view('weekpage', monday)} onMonth={(month) => view('monthpage', month)} /></div>
-      )}
     </div>
   )
 }

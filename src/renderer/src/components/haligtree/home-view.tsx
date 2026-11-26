@@ -37,7 +37,6 @@ import { NowSlot } from './now-slot'
 import { Example } from './example'
 import { Button } from '@/components/ui/button'
 import { Inbox } from 'lucide-react'
-import { MonthPlan } from './month-plan'
 import { exampleIdeas, exampleInbox, exampleQuestions, exampleTasks } from '@/lib/examples'
 import { Signed } from './signature'
 import { hoverNote } from './note-preview'
@@ -1072,12 +1071,11 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {/* The day's Feed, until you reach its end. */}
       <div data-now={4.6} className="page-column relative w-full px-3 pt-3 empty:hidden"><TodaysFeedCard onView={onView} /></div>
       </NowSlot>
-      {/* On Home: the month, once turned on in Settings, and what waits in the Inbox. */}
+      {/* On Home: the time gone, once turned on in Settings, and what waits in the Inbox. */}
       <div data-home-plan className="page-column relative flex w-full flex-col gap-6 px-5 pt-4">
         {/* The first week of a month: last month, card by card, Wrapped's way. */}
         {dayjs().date() <= 7 && <p data-home-your-month className="text-body text-(--mf-muted-strong)"><button type="button" className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60" onClick={() => (chime('slide'), onView('stats', 'yourmonth'))}>Your {dayjs().subtract(1, 'month').format('MMMM')} is ready</button>, card by card.</p>}
         {settings?.homeTimeGone === true && <TimeGone heading={<Heading title="Time gone" />} />}
-        {settings?.homeCalendar === true && <MonthPlan tasks={tasks} onDay={(day) => onView('day', day)} onOpen={onOpen} onWeek={(monday) => onView('weekpage', monday)} onMonth={(month) => onView('monthpage', month)} />}
         <div className="grid gap-x-8 gap-y-6 @[44rem]/page:grid-cols-[minmax(0,1fr)_auto]">
           <InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} />
         </div>
