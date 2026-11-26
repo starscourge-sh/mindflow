@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { createPortal } from 'react-dom'
-import { useCornerDock, useLayerOpen } from '@/lib/layer-watch'
+import { useLayerOpen } from '@/lib/layer-watch'
 import { chime } from '@/lib/sound'
 import { EASE, still } from '@/lib/motion'
 import { useSurface } from '@/lib/use-alive'
@@ -1227,65 +1227,81 @@ export function WrapOffer(): React.JSX.Element | null {
   // Never while a menu, picker or dialog is open: it waits for it to close.
   const blocked = useLayerOpen(!!offer)
   const quick = still() ? 0 : 1
-  // Where it lands, measured once as it comes, before it is drawn: the bottom right corner, lifted clear of any control
-  // there (Home's evening box, Today's bar, a page's New); with no room clear of them on the right, the sidebar's foot.
+  // Where it lands, as a macOS notification does: the window's bottom right corner, lifted over any control there
+  // (a page's New, Home's evening box, Today's bar), never over one; over the page's words is fine. Measured once, as
+  // it is about to come, and then it stays put. A notice passing at the foot is waited out; with no clear room on the
+  // right (a tall run of controls), it waits until there is.
   const corner = useRef<HTMLDivElement>(null)
-  const dock = useCornerDock()
-  const [place, setPlace] = useState<number | 'dock'>(EDGE)
-  const shown = !!offer && !blocked
-  useLayoutEffect(() => {
-    const card = corner.current?.querySelector<HTMLElement>('[data-wrap-offer]')
-    if (!shown || !card || !corner.current) return
-    const lift = clearOf(corner.current, card.offsetHeight)
-    setPlace(lift ?? (dock ? 'dock' : EDGE))
-  }, [shown, offer?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const card = (
-    <AnimatePresence>
-      {offer && !blocked && <motion.aside key={offer.id} data-wrap-offer={offer.id} data-wrap-offer-period={offer.period} aria-label={`Your ${offer.name}, wrapped`}
-        initial={{ opacity: 0, transform: 'scale(0.96)' }} animate={{ opacity: 1, transform: 'scale(1)' }}
-        exit={{ opacity: 0, transform: 'scale(0.96)', transition: { duration: 0.15 * quick, ease: EASE } }}
-        transition={{ ...OFFER_IN, duration: OFFER_IN.duration * quick }} style={{ transformOrigin: place === 'dock' ? 'bottom left' : 'bottom right' }}
-        className={`pointer-events-auto ${place === 'dock' ? 'mb-2' : ''}`}>
-        <MemoryPostcard at={offer.to} seed={offer.id}
-          stamp={<span data-wrap-offer-stamp={CLOTH_OF[offer.period]} className="mf-cloth block size-full rounded-[1px]" style={{ '--mf-cloth': clothOf(CLOTH_OF[offer.period]), '--mf-weave': '4px' } as CSSProperties} />}>
-          <p className="font-heading text-heading font-semibold text-foreground">Your {offer.name}, wrapped</p>
-          <p className="mt-0.5 text-body text-foreground/85">{offer.name} is over. A few pages on what it held: the lines you kept, what you read from, and the days you wrote.</p>
-          <div className="clear-both mt-3 flex flex-wrap items-center gap-2">
-            <Button size="sm" data-wrap-open onClick={() => (setOffer(null), openWrap(offer.id))}>Open</Button>
-            <Button size="sm" variant="ghost" onClick={close}>Not now</Button>
-            <span className="flex-1" />
-            <Button size="sm" variant="ghost" onClick={never} className="text-muted-foreground">Don&apos;t offer these</Button>
-          </div>
-        </MemoryPostcard>
-      </motion.aside>}
-    </AnimatePresence>
+  const sizer = useRef<HTMLDivElement>(null)
+  const [place, setPlace] = useState<number | null>(null)
+  const due = !!offer && !blocked
+  useEffect(() => {
+    if (!due) return void setPlace(null)
+    let found = false
+    const look = (): void => {
+      if (found || !corner.current || !sizer.current) return
+      if (document.querySelector('[data-toast]')) return
+      const lift = clearOf(corner.current, sizer.current.offsetHeight)
+      if (lift !== null) (found = true, setPlace(lift))
+    }
+    look()
+    const again = setInterval(look, 1500)
+    addEventListener('resize', look)
+    return () => (clearInterval(again), removeEventListener('resize', look))
+  }, [due, offer?.id])
+  const body = offer && (
+    <MemoryPostcard at={offer.to} seed={offer.id}
+      stamp={<span data-wrap-offer-stamp={CLOTH_OF[offer.period]} className="mf-cloth block size-full rounded-[1px]" style={{ '--mf-cloth': clothOf(CLOTH_OF[offer.period]), '--mf-weave': '4px' } as CSSProperties} />}>
+      <p className="font-heading text-heading font-semibold text-foreground">Your {offer.name}, wrapped</p>
+      <p className="mt-0.5 text-body text-foreground/85">{offer.name} is over. A few pages on what it held: the lines you kept, what you read from, and the days you wrote.</p>
+      <div className="clear-both mt-3 flex flex-wrap items-center gap-2">
+        <Button size="sm" data-wrap-open onClick={() => (setOffer(null), openWrap(offer.id))}>Open</Button>
+        <Button size="sm" variant="ghost" onClick={close}>Not now</Button>
+        <span className="flex-1" />
+        <Button size="sm" variant="ghost" onClick={never} className="text-muted-foreground">Don&apos;t offer these</Button>
+      </div>
+    </MemoryPostcard>
   )
-  if (place === 'dock' && dock) return createPortal(card, dock)
-  // Under menus, search and dialogs (z-50 and up), as the milestone card is.
-  return <div ref={corner} data-wrap-offer-corner className="pointer-events-none fixed right-4 z-[45] w-[22rem] max-w-[calc(100vw-2rem)]" style={{ bottom: place === 'dock' ? EDGE : place }}>{card}</div>
+  return (
+    // Under menus, search and dialogs (z-50 and up), as the milestone card is.
+    <div ref={corner} data-wrap-offer-corner className="pointer-events-none fixed right-4 z-[45] w-[22rem] max-w-[calc(100vw-2rem)]" style={{ bottom: place ?? EDGE }}>
+      {/* Its size, read before it comes: the same card, unseen. */}
+      {due && place === null && <div ref={sizer} aria-hidden className="invisible absolute inset-x-0 bottom-0">{body}</div>}
+      <AnimatePresence>
+        {offer && due && place !== null && <motion.aside key={offer.id} data-wrap-offer={offer.id} data-wrap-offer-period={offer.period} aria-label={`Your ${offer.name}, wrapped`}
+          initial={{ opacity: 0, transform: 'scale(0.96)' }} animate={{ opacity: 1, transform: 'scale(1)' }}
+          exit={{ opacity: 0, transform: 'scale(0.96)', transition: { duration: 0.15 * quick, ease: EASE } }}
+          transition={{ ...OFFER_IN, duration: OFFER_IN.duration * quick }} style={{ transformOrigin: 'bottom right' }}
+          className="pointer-events-auto">
+          {body}
+        </motion.aside>}
+      </AnimatePresence>
+    </div>
+  )
 }
 
-/** The offer's least room from the window's edge. */
+/** The offer's least room from the window's edges. */
 const EDGE = 16
-/** What a person can press: a corner card never lies over one. */
+/** What a person can press: a corner card never lies over one. Notices and a page's hint line pass, and are not counted. */
 const CONTROLS = 'button, a[href], [role="button"], input, textarea, select, [contenteditable="true"]'
+const PASSING = '[data-toast], [data-hint-line]'
 /**
  * How high above the window's foot a card `high` tall must sit, in `corner`'s column, to cover no control that shows:
- * lifted over each one in its way, at most to half the window; null when there is no such place.
+ * lifted over each one in its way, its top at most 70% of the way up the window; null when there is no such place.
  */
 function clearOf(corner: HTMLElement, high: number): number | null {
   const { left, right } = corner.getBoundingClientRect()
   const boxes = [...document.querySelectorAll<HTMLElement>(CONTROLS)]
-    .filter((one) => !corner.contains(one) && one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    .filter((one) => !corner.contains(one) && !one.closest(PASSING) && one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
     .map((one) => one.getBoundingClientRect())
     .filter((r) => r.width > 0 && r.height > 0 && r.right > left && r.left < right && r.bottom > 0 && r.top < innerHeight)
   let bottom = EDGE
   for (let tries = 0; tries < 40; tries++) {
+    if (bottom + high > innerHeight * 0.7) return null
     const top = innerHeight - bottom - high
     const inWay = boxes.filter((r) => r.bottom > top - 4 && r.top < innerHeight - bottom + 4)
     if (!inWay.length) return bottom
     bottom = innerHeight - Math.min(...inWay.map((r) => r.top)) + 8
-    if (bottom + high > innerHeight / 2 + high / 2) return null
   }
   return null
 }

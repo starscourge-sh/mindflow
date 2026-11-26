@@ -82,14 +82,15 @@ try {
       const r = one.getBoundingClientRect()
       // Every control that shows (not see-through, not hidden) under the card.
       const hit = [...document.querySelectorAll('button, a[href], [role="button"], input, textarea, select, [contenteditable="true"]')]
-        .filter((b) => !one.contains(b) && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        // A passing notice and a page's hint line are not controls it must keep clear of.
+        .filter((b) => !one.contains(b) && !b.closest('[data-toast], [data-hint-line]') && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
         .filter((b) => { const q = b.getBoundingClientRect(); return q.width && q.height && q.right > r.left && q.left < r.right && q.bottom > r.top && q.top < r.bottom })
         .map((b) => (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 20))
       return { id: one.getAttribute('data-wrap-offer'), right: innerWidth - r.right, bottom: innerHeight - r.bottom, left: r.left, docked: !!one.closest('[data-corner-dock]'), postcard: !!one.querySelector('[data-float]'), stamp: one.querySelector('[data-wrap-offer-stamp]')?.getAttribute('data-wrap-offer-stamp') ?? '', covers: hit, cards: document.querySelectorAll('[data-wrap-offer]').length }
     })
     check(`the offer is last month's (${span.month}), one card only`, card.id === `month:${span.month}` && card.cards === 1, JSON.stringify(card))
     check('it covers no control that shows', !card.covers.length, JSON.stringify(card))
-    check('it sits at the right, 12px or more from the edges, or (with no room clear there) at the sidebar\'s foot', card.docked || (card.right >= 12 && card.right < 40 && card.bottom >= 12 && card.left > 640), JSON.stringify(card))
+    check('it sits at the right of the window, never the sidebar, 12px or more from the edges', !card.docked && card.right >= 12 && card.right < 40 && card.bottom >= 12 && card.left > 640, JSON.stringify(card))
     check('it is a postcard, its stamp the month\'s red cloth', card.postcard && card.stamp === 'red', JSON.stringify(card))
     await h.locator('[data-wrap-open]').click()
     await h.waitForSelector(`[data-wrap-story="month:${span.month}"]`, { timeout: 15000 }).then(() => check('“Open” opens that month\'s Wrapped', true), () => check('“Open” opens that month\'s Wrapped', false, 'no story'))
