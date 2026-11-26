@@ -510,8 +510,6 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
     speed = 0
     went = null
     rest()
-    // Come to rest: the screen filled at once, before anything waits for the page to be idle.
-    follow()
   }
   /**
    * What the person is looking at, held still while what is above it changes height by itself: a link card filling

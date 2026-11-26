@@ -88,6 +88,11 @@ const meant = (embed: EmbedAt): boolean => {
 
 function cut(paragraph: ProseMirrorNode, schema: Schema): ProseMirrorNode[] | null {
   const allText = paragraph.childCount > 0 && paragraph.content.content.every(plainText)
+  // A path alone on its line is told by the paths pasted alone on a line only, never by the `![[…]]` names: a picture
+  // in the note by the same path (copied as `![[path]]`) had a path written as words turned into a picture, and
+  // itself left as words.
+  const path = allText ? barePath(paragraph.textContent) : null
+  if (path) return !named || named.paths.has(path) ? [waiting(schema, { from: 0, to: paragraph.textContent.length, ref: path })] : null
   const only = allText ? onlyEmbeds(paragraph.textContent) : null
   if (only) {
     // Each told once, in order: a line naming pictures only, all of them meant, is the pictures; else it stays words.
@@ -305,7 +310,11 @@ export const ObsidianEmbeds = Extension.create({
               const data = event.clipboardData
               const fromHtml = !!data && /data-pm-slice=/.test(data.getData("text/html"))
               const words = data?.getData("text/plain") ?? ""
-              const own = fromHtml || (!!data && data.types.includes(OWN)) || (!!words && words === lastCopied)
+              const marked = !!data && data.types.includes(OWN)
+              const remembered = !!words && words === lastCopied
+              const own = fromHtml || marked || remembered
+              // Which said so, for the probes (qa/whole-note-paste.mjs): nothing is shown or kept.
+              ;(window as unknown as { __pasteFrom?: string }).__pasteFrom = [fromHtml && "pm-slice", marked && "type", remembered && "words"].filter(Boolean).join(" ") || "outside"
               pasting = !fromHtml && !(view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey
               named = words ? namedIn(words, own) : null
               setTimeout(() => ((pasting = false), (named = null)))

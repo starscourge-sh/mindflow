@@ -351,9 +351,9 @@ try {
 
     let headings = 0
     doc.forEach((node) => void (node.type.name === 'heading' && headings++))
-    return { blocks: doc.childCount, long: ed.hasAttribute('data-long'), onScreen: window.__wnpOnScreen(), caretShown: caret.top >= r.top && caret.bottom <= r.bottom, caretAt: `the caret at ${Math.round(caret.top)} to ${Math.round(caret.bottom)}, the screen ${Math.round(r.top)} to ${Math.round(r.bottom)}${since}`, moves: window.__wnpMoves.filter((one) => one.how !== 'scrolled').slice(-5).concat(window.__wnpMoves.filter((one) => one.how === 'scrolled').slice(-3)), headings, outline: nav ? nav.querySelectorAll('[data-level]').length : -1, count: (document.querySelector('[data-note-size]')?.getAttribute('aria-label') || document.querySelector('.tiptap-word-count')?.textContent || ''), loaders: ed.querySelectorAll('[data-paste-loader]').length }
+    return { blocks: doc.childCount, long: ed.hasAttribute('data-long'), onScreen: window.__wnpOnScreen(), caretShown: caret.top >= r.top && caret.bottom <= r.bottom, caretAt: `the caret at ${Math.round(caret.top)} to ${Math.round(caret.bottom)}, the screen ${Math.round(r.top)} to ${Math.round(r.bottom)}${since}`, moves: window.__wnpMoves.filter((one) => one.how !== 'scrolled').slice(-5).concat(window.__wnpMoves.filter((one) => one.how === 'scrolled').slice(-3)), headings, outline: nav ? nav.querySelectorAll('[data-level]').length : -1, count: (document.querySelector('[data-note-size]')?.getAttribute('aria-label') || document.querySelector('.tiptap-word-count')?.textContent || ''), loaders: ed.querySelectorAll('[data-paste-loader]').length, from: window.__pasteFrom ?? 'not told' }
   })
-  console.log(`(after: ${after.blocks} blocks, ${after.onScreen} drawn on the screen, the contents list ${after.outline} of ${after.headings} headings; count "${after.count}")`)
+  console.log(`(after: ${after.blocks} blocks, ${after.onScreen} drawn on the screen, the contents list ${after.outline} of ${after.headings} headings; count "${after.count}"; the paste told as from: ${after.from})`)
   // What the paste made of the note's emoji and Obsidian pictures, once the pictures have been looked for.
   await wait(1500)
   const kinds = (doc) => {
