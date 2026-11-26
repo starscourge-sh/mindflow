@@ -1,7 +1,7 @@
 import { forwardRef, memo, useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ComponentType, type CSSProperties, type ReactNode, type RefAttributes } from 'react'
 import { motion, useAnimate, type DOMKeyframesDefinition } from 'motion/react'
 import { Circle, Eraser, Focus, Hand, ImagePlus, Minus, MousePointer2, MoveUpRight, Plus, Slash, Square, type LucideIcon } from 'lucide-react'
-import { Excalidraw, getSceneVersion } from '@excalidraw/excalidraw'
+import { CaptureUpdateAction, Excalidraw, FONT_FAMILY, getSceneVersion, restoreElements } from '@excalidraw/excalidraw'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import drawingStyles from '@excalidraw/excalidraw/index.css?url'
 
@@ -220,6 +220,30 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
     const now = api.getAppState()
     place(now.scrollX, now.scrollY, now.zoom.value)
     return api.onScrollChange((x, y, zoom) => place(x, y, zoom.value))
+  }, [api])
+
+  // A label keeps the width it was measured at, and the canvas draws it cut at that width. Measured before its
+  // hand-drawn face had loaded (a drawing laid down by the sandbox, or made in another app), "a² = 9" opened as
+  // "a² = ʿ": Excalidraw redraws the label once the face is in, but never measures it again. So once each label's
+  // face is loaded, every label is measured again (restoreElements only does that alongside repairBindings), and
+  // only a label whose size changed is written back, with no Undo step of its own.
+  useEffect(() => {
+    if (!api) return
+    let live = true
+    const names = new Map(Object.entries(FONT_FAMILY).map(([name, id]) => [id as number, name]))
+    void (async () => {
+      // A frame on, so Excalidraw has put its faces in the page's list before they are asked for.
+      await new Promise((done) => requestAnimationFrame(done))
+      const texts = api.getSceneElements().filter((one) => one.type === 'text')
+      if (!texts.length) return
+      await Promise.all(texts.map((one) => document.fonts.load(`${one.fontSize}px "${names.get(one.fontFamily) ?? 'Excalifont'}"`, one.text).catch(() => [])))
+      if (!live) return
+      const now = api.getSceneElementsIncludingDeleted()
+      const fixed = restoreElements(now, null, { refreshDimensions: true, repairBindings: true })
+      const moved = (n: number): boolean => fixed[n].type === 'text' && (Math.abs(fixed[n].width - now[n].width) > 0.5 || Math.abs(fixed[n].height - now[n].height) > 0.5)
+      if (fixed.length === now.length && fixed.some((_, n) => moved(n))) api.updateScene({ elements: fixed, captureUpdate: CaptureUpdateAction.NEVER })
+    })()
+    return () => void (live = false)
   }, [api])
 
   // Small sounds for drawing, one per stroke and never per point: a pen's
