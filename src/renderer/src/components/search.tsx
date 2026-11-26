@@ -44,7 +44,7 @@ import { taskMenu, useTaskNow } from './haligtree/tasks-view'
 import { DOT_IN_LINE, SessionDot, spentSaid, useTaskTime } from './haligtree/task-time'
 import { sideMenu, useFullMenu } from './haligtree/side-menu'
 import { recentlyOpened } from '@/lib/open-today'
-import { PriorityMark } from './haligtree/task-input'
+import { PriorityWord } from './haligtree/task-input'
 import { BUCKETS, bucket, taskName } from '@/lib/tasks'
 import { PRIORITY_NAMES } from '../../../main/task-words'
 import { GlossLine, openGloss } from './haligtree/gloss-line'
@@ -600,7 +600,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                       {/* After the words, so a task's title starts where a note's does. */}
                       {/* In a focus session: the dot, first of the marks after its words. Its time is in its preview beside the list. */}
                       {capture.type === 'task' && <SessionDot id={capture.id} time={taskTime} className={DOT_IN_LINE} />}
-                      {capture.type === 'task' && !!tasks.find((one) => one.id === capture.id)?.priority && <PriorityMark level={tasks.find((one) => one.id === capture.id)!.priority} />}
+                      {capture.type === 'task' && <span className="shrink-0 text-xs"><PriorityWord level={tasks.find((one) => one.id === capture.id)?.priority} /></span>}
                       {/* A task's day, ahead or gone by, so a future one is told from a past one at a glance. */}
                       {capture.type === 'task' && <TaskDay task={tasks.find((one) => one.id === capture.id)} />}
                       {whereFrom(capture.source, capture.label) && <span className="min-w-0 max-w-[30%] shrink-[10] truncate text-xs text-muted-foreground">· {whereFrom(capture.source, capture.label)}</span>}

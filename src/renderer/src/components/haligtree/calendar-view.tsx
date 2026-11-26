@@ -39,7 +39,6 @@ import { useLayers, useEvents, events as eventsApi, zoneShort } from '@/lib/even
 import { CalendarLayers, EventBlock, EventChip, EventLine, HOUR, ZoneHeads, ZoneHours, allDayOn, changeOne, colorFor, copyEvent, cutEvent, duplicateEvent, eventSpans, gutterOf, holding, hm, macShown, pasteEvent, span as timeSpan, useSecondZone, type Shown } from './calendar-events'
 import { TaskLine, completeTask } from './tasks-view'
 import { useTaskTime } from './task-time'
-import { markRoom } from './task-input'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { FLOAT } from '@/lib/float'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
@@ -857,7 +856,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                           if (event.key === 'Backspace' || event.key === 'Delete') (event.preventDefault(), void moveToBin([{ type: 'task', id: task.id, status: task.status }]))
                         }}
                         className={`group relative flex w-full touch-none items-start gap-2.5 rounded-md px-2 py-1.5 text-body text-foreground ${task.id === picked ? 'bg-accent' : ''} ${carry?.kind === 'move' && carry.task.id === task.id ? 'opacity-40' : ''}`}>
-                        <TaskLine task={task} time={taskTime} room={markRoom(looseShown)} onTick={() => void completeTask(task)} onRow={(event) => event.preventDefault()} />
+                        <TaskLine task={task} time={taskTime} onTick={() => void completeTask(task)} onRow={(event) => event.preventDefault()} />
                       </div>
                     </RowMenu>
                   </li>

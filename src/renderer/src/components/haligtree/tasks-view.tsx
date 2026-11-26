@@ -33,7 +33,7 @@ import { fromBefore, BUCKETS, READY_LEADS, bucket, closeTask, gettingReady, make
 import { dateIn, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { short } from '@/lib/clock'
-import { PriorityIcon, PriorityMark, TaskInput, keptIn, markRoom, planFor, setPriority, useKept } from './task-input'
+import { PriorityIcon, PriorityWord, TaskInput, keptIn, planFor, setPriority, tickRing, tickSaid, useKept } from './task-input'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './pass'
 import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
@@ -245,13 +245,16 @@ function ChipChoices({ tip, choices, children, className = '' }: { tip: string; 
   )
 }
 
-/** A task's priority mark, pressable: Urgent to None, with their keys. */
-export function TaskPriority({ task, room = false, className }: { task: Pick<Task, 'id' | 'priority'>; room?: boolean; className?: string }): React.JSX.Element | null {
-  if (!task.priority) return <PriorityMark level={0} room={room} className={className} />
+/**
+ * Urgent's and High's word in a task's small line, pressable: Urgent to None, with their keys. The tick's ring wears
+ * every priority's colour (`tickRing`); the word says the two that matter most, so they never rest on colour alone.
+ */
+export function TaskPriority({ task }: { task: Pick<Task, 'id' | 'priority'> }): React.JSX.Element | null {
+  if (!task.priority || task.priority > 2) return null
   return (
-    <ChipChoices tip={`Priority: ${PRIORITY_NAMES[task.priority]}. Click to change it`} className="flex p-0.5 -m-0.5"
+    <ChipChoices tip={`Priority: ${PRIORITY_NAMES[task.priority]}. Click to change it`} className="flex"
       choices={[1, 2, 3, 4, 0].map((level) => ({ label: PRIORITY_NAMES[level], keys: String(level), on: task.priority === level, run: () => setPriority(task, level) }))}>
-      <span role="img" aria-label={`Priority: ${PRIORITY_NAMES[task.priority]}`} data-mark data-priority={task.priority} className="flex shrink-0"><PriorityIcon level={task.priority} className={className ?? 'size-3 shrink-0'} /></span>
+      <PriorityWord level={task.priority} />
     </ChipChoices>
   )
 }
@@ -1105,8 +1108,6 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const shownIds = new Set(shown.map((task) => task.id))
   /** Where a row stands in a fold opened this moment, for its turn to ease in; -1 for any other. */
   const fresh = (id: string): number => (unfolded && performance.now() - unfolded.at < 600 ? unfolded.ids.indexOf(id) : -1)
-  // The priority mark's room, kept when any open task has a mark, on every tab alike: Later's titles start where Today's do.
-  const room = markRoom(open_)
   // A task just added (or put back by Undo) eases into its row.
   const arrived = useArrivals(shown.map((task) => task.id), mode)
   // One list for the virtual scroller: each group's heading, then its tasks.
@@ -1848,7 +1849,6 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                   // A row like every row: the circle its tick will be, the words where a title's are.
                   <div data-write-line className="relative flex items-start gap-3 rounded-md list-ink py-2">
                     <span aria-hidden className="mt-0.5 size-[18px] shrink-0 rounded-full border-[1.5px] border-dashed border-muted-foreground/60" />
-                    {room && <span aria-hidden className="-mx-1 w-3.5 shrink-0" />}
                     <div className="flex min-w-0 flex-1">{writeLine(false)}</div>
                   </div>
                 )
@@ -1939,7 +1939,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                             line is (carry.tsx DropLine), as Todoist shows the indent before you let go. */}
                         {!project && <span aria-hidden data-nest-preview className="pointer-events-none absolute shrink-0 right-2 bottom-0 left-[36px] hidden h-0.5 rounded-full bg-(--tt-brand-color-400) before:absolute before:-top-[3px] before:-left-2 before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background in-data-[nest-hot]:block" />}
                         {/* Tasks' own row (TaskLine), the one the Journal's "Today's tasks" and the Calendar's lists draw too. */}
-                        <TaskLine task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} room={room} frog={task.id === frog} time={time} project={!!project}
+                        <TaskLine task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} frog={task.id === frog} time={time} project={!!project}
                           picked={several.chosen.includes(task.id)}
                           onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : complete(task))}
                           onRow={(event) => several.click(event, task.id) || (setCursor(index), pick(task.id))}
@@ -2088,18 +2088,16 @@ const notesOf = (extra: Extra): unknown => {
 
 /**
  * A task as Tasks draws it, the one row everywhere a task is listed (Tasks, the Journal's "Today's tasks", the
- * Calendar's lists): the round tick in its own column with one of today's three numbered under it, the priority's
- * column, the title, then the small line (its date chip, deadline, repeat, link, time spent, tags, project). The
+ * Calendar's lists): the round tick in its own column, ringed in its priority's colour, with one of today's three
+ * numbered under it, the title right after it, then the small line (its date chip, deadline, repeat, link, time spent, tags, project). The
  * page around it keeps its own row box, menu and keys; `children` go under the title (Tasks' steps).
  */
-export function TaskLine({ task, rank = 0, going = false, room = false, frog = false, time, project = false, more = false, extra, onTick, onRow, picked, compact = false, children }: {
+export function TaskLine({ task, rank = 0, going = false, frog = false, time, project = false, more = false, extra, onTick, onRow, picked, compact = false, children }: {
   task: Task
   /** Its number among today's three, 0 for none. */
   rank?: number
   /** Ticked and on its way out: struck, the circle green. */
   going?: boolean
-  /** The list keeps a column for priority marks. */
-  room?: boolean
   /** Today's first task, as you picked. */
   frog?: boolean
   time: TaskTime
@@ -2117,17 +2115,17 @@ export function TaskLine({ task, rank = 0, going = false, room = false, frog = f
 }): React.JSX.Element {
   const done = task.status === 'done'
   const name = taskName(task.title)
-  const said = more || !!(task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || done || name.tags.length > 0 || (!project && task.projectId))
+  const said = more || !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || done || name.tags.length > 0 || (!project && task.projectId))
   return (
     <>
       {/* The circle's own column: one of the day's three wears its number under it, on every width and with a task open
           beside the list, so it never moves into the title or leaves the row (the user, 23 Nov). */}
       <span className="flex shrink-0 flex-col items-center gap-1">
-        <Tip label={done ? 'Not done after all' : 'Complete'}>
-          <button type="button" onClick={onTick} data-task-tick data-twig-anchor="" role="checkbox" aria-checked={done} aria-label={name.text}
+        <Tip label={done ? 'Not done after all' : tickSaid('Complete', task.priority)}>
+          <button type="button" onClick={onTick} data-task-tick data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(name.text, done ? 0 : task.priority)}
             // The tick shows only over the circle, never the row.
             className="group/tick relative mt-0.5 flex size-[18px] shrink-0 cursor-pointer after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
-            style={{ borderColor: done ? 'var(--tt-color-text-green)' : dayTone(task.dueAt), background: going || done ? 'var(--tt-color-text-green)' : undefined }}>
+            style={{ ...tickRing(task.priority), ...(going || done ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : {}) }}>
             <Check className={`size-3 transition-opacity ${going || done ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
           </button>
         </Tip>
@@ -2136,8 +2134,6 @@ export function TaskLine({ task, rank = 0, going = false, room = false, frog = f
           ? <SessionDot id={task.id} time={time} className="relative flex h-4 items-center" />
           : rank > 0 && <ThreeMark n={rank} done={done} className="leading-4" />}
       </span>
-      {/* Its own column beside the circle, so the title and the line under it start in one place. */}
-      {room && <span className="-mx-1 mt-[3px] flex shrink-0"><TaskPriority task={task} room className="size-3.5 shrink-0" /></span>}
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <button type="button" data-row data-id={task.id} data-picked={picked || undefined} onClick={onRow} className="-my-2 flex w-full min-w-0 cursor-pointer flex-col items-start gap-1 py-2 text-left">
           <span data-task-title className="flex max-w-full items-center gap-2">
@@ -2155,6 +2151,7 @@ export function TaskLine({ task, rank = 0, going = false, room = false, frog = f
                 {done && task.completedAt
                   ? <span data-done-at className="flex items-center gap-1" style={{ color: 'var(--tt-color-text-green)' }}><Check className="size-3" />Done · {whenInLine(task.completedAt)}</span>
                   : <TaskWhen task={task} />}
+                {!done && <TaskPriority task={task} />}
                 {extra}
                 {task.waitingOn && <span>Waiting on {task.waitingOn}</span>}
                 {task.blocker && (freed(task)

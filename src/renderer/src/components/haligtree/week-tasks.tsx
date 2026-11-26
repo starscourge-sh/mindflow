@@ -3,6 +3,7 @@ import { taskName } from '@/lib/tasks'
 import { chime } from '@/lib/sound'
 import { dayjs, dayKey } from '../../../../main/dates'
 import { RepeatMark, TaskWhen, useTickOff } from './tasks-view'
+import { tickRing, tickSaid } from './task-input'
 import { Check } from '@/components/ui/icons'
 import { Tags } from './ui'
 import { MeetingItems } from './meeting-items'
@@ -43,9 +44,9 @@ export function WeekTasks({ monday, onOpen }: { monday: string; onOpen?: (type: 
             {list.map((task) => (
               <li key={task.id} data-week-task={task.id} className="relative flex items-start gap-3 py-2">
                 <SessionDot id={task.id} time={time} className={`${DOT_IN_MARGIN} top-2 h-[1.375rem]`} />
-                <button type="button" data-task-tick aria-label={`Done: ${taskName(task.title).text}`} onClick={() => tickOff(task)}
+                <button type="button" data-task-tick data-priority={task.priority || undefined} aria-label={tickSaid(`Done: ${taskName(task.title).text}`, task.priority)} onClick={() => tickOff(task)}
                   className="group/tick mt-0.5 flex size-[1.125rem] shrink-0 items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:border-foreground hover:bg-foreground/10"
-                  style={ticking(task.id) ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : undefined}>
+                  style={ticking(task.id) ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : tickRing(task.priority)}>
                   <Check className={`size-2.5 transition-opacity ${ticking(task.id) ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
                 </button>
                 <button type="button" onClick={() => onOpen?.('task', task.id)} className="min-w-0 flex-1 text-left">

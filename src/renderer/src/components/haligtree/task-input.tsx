@@ -18,7 +18,7 @@ import { BUCKETS, PRIORITY_TINT, bucket, levelSaid, planKey } from '@/lib/tasks'
 import { hoursSaid } from '@/lib/day-plan'
 import { useFocusRefWhenShown } from '@/lib/reads-in'
 import { PRIORITY_NAMES, TAG_HERE, bucketOf, readTask, readySaid, type ReadTask, type Span } from '../../../../main/task-words'
-import { Rolling, Tip, toast, quietly } from './ui'
+import { Rolling, toast, quietly } from './ui'
 import type { BlockColor } from '@/extensions/block-color'
 import { short } from '@/lib/clock'
 import { Bell, Timer as CalendarClock, Repeat, Bookmark as Telescope } from '@/components/ui/icons'
@@ -30,23 +30,25 @@ export { short }
  * the level, a filled square with a mark for Urgent, three dashes for none.
  */
 /**
- * A task's priority on its row, with a tip saying which, the same on every
- * list. None keeps the mark's room, empty, so every title starts in line.
+ * A task's priority, worn by its tick as Todoist does (the user, 26 Nov: "whats with that gap?" at the empty column a
+ * mark kept beside the tick): the ring in the priority's colour, Urgent red and a little thicker, High orange, Medium
+ * blue; Low and none keep the quiet ring. No column of its own, so every title sits right after its tick. The
+ * priority's name goes in the tick's tip and spoken name (`tickSaid`), and Urgent and High also say their word in
+ * the small line (`PriorityWord`), so it never rests on colour alone.
  */
-/**
- * A task's priority, as a small mark before its title. Without one, it keeps
- * the mark's room only when `room` says another row in the same list has a
- * mark (`markRoom`), so titles start in line; otherwise nothing at all, and
- * the title sits right after the circle.
- */
-export function PriorityMark({ level, className = 'size-3 shrink-0', room = false }: { level: number; className?: string; room?: boolean }): React.JSX.Element | null {
-  if (!level) return room ? <span aria-hidden data-priority-slot="" className={`flex shrink-0 ${className}`} /> : null
-  // Named as a picture, so it is read out as "Priority: High", not skipped as a bare shape.
-  return <Tip label={`Priority: ${PRIORITY_NAMES[level]}`}><span role="img" data-mark data-priority={level} className="flex shrink-0"><PriorityIcon level={level} className={className} /></span></Tip>
+export function tickRing(level: number | null | undefined): React.CSSProperties | undefined {
+  const tint = level && level < 4 ? PRIORITY_TINT[level] : undefined
+  return tint ? { borderColor: `var(--tt-color-text-${tint})`, borderWidth: level === 1 ? 2 : undefined } : undefined
 }
 
-/** Whether a list needs the priority mark's room: some row in it has a mark. */
-export const markRoom = (tasks: readonly Pick<Task, 'priority'>[]): boolean => tasks.some((task) => !!task.priority)
+/** The tick's tip or spoken name with its priority: "Complete, Urgent priority". */
+export const tickSaid = (said: string, level: number | null | undefined): string => (level ? `${said}, ${PRIORITY_NAMES[level]} priority` : said)
+
+/** Urgent's and High's word in a task's small line, in its colour: the ring's colour said in words. */
+export function PriorityWord({ level }: { level: number | null | undefined }): React.JSX.Element | null {
+  if (!level || level > 2) return null
+  return <span data-mark data-priority={level} className="font-medium" style={{ color: `var(--tt-color-text-${PRIORITY_TINT[level]})` }}>{PRIORITY_NAMES[level]}</span>
+}
 
 /** Most pressing first, the order the Tasks page keeps: Urgent, High, Medium, Low, then none. */
 export const byPriority = (a: Pick<Task, 'priority'>, b: Pick<Task, 'priority'>): number => (a.priority || 5) - (b.priority || 5)

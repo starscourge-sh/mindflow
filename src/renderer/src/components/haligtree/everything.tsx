@@ -6,6 +6,7 @@ import { BUCKETS, bucket, placed, taskName } from '@/lib/tasks'
 import { chime } from '@/lib/sound'
 import { num, startOfDay, plural } from '../../../../main/dates'
 import { TaskDate, TaskLength, TaskPriority, completeTask, dayTone, notDone, taskMenu, type TaskNow } from './tasks-view'
+import { tickRing, tickSaid } from './task-input'
 import { SessionDot, TaskSpentWords, type TaskTime } from './task-time'
 import type { Choice } from './display'
 import type { Entry } from './note-list'
@@ -250,8 +251,8 @@ function TaskTick({ task }: { task: Task }): React.JSX.Element {
   const done = task.status === 'done'
   const calm = still()
   return (
-    <Tip label={done ? 'Not done after all: back on your list' : 'Mark it done  E'}>
-      <button type="button" data-task-tick aria-label={done ? 'Not done' : 'Complete'}
+    <Tip label={done ? 'Not done after all: back on your list' : `${tickSaid('Mark it done', task.priority)}  E`}>
+      <button type="button" data-task-tick data-priority={task.priority || undefined} aria-label={done ? 'Not done' : tickSaid('Complete', task.priority)}
         onClick={(event) => {
           event.stopPropagation()
           if (done) return notDone(task)
@@ -262,7 +263,7 @@ function TaskTick({ task }: { task: Task }): React.JSX.Element {
           setTimeout(() => void completeTask(task, true).finally(() => setGoing(false)), calm ? 0 : 280)
         }}
         className="group/tick relative flex size-[18px] shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
-        style={going || done ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : { borderColor: dayTone(task.dueAt) }}>
+        style={going || done ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : tickRing(task.priority)}>
         <Check className={`size-3 transition-opacity ${going || done ? 'text-background opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
       </button>
     </Tip>
@@ -306,7 +307,7 @@ export function taskEntry(task: Task, { open, now, done, time }: { open: () => v
     })(),
     marks: (
       <>
-        <TaskPriority task={task} className="size-3.5 shrink-0" />
+        <TaskPriority task={task} />
         <TaskLength task={task} />
       </>
     ),

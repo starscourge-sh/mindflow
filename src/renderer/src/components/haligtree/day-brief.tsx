@@ -16,7 +16,6 @@ import { openPass } from './pass'
 import { KindBack, backLine, returning, type Returning } from './kind-back'
 import { NextMark } from './milestones'
 import { doneOnToday, onToday, todaySaid } from '@/lib/tasks'
-import { markRoom } from './task-input'
 import { dayOrder, dayThree } from './day-list'
 import { RowMenu } from './row-menu'
 import { TaskLine, taskMenu, useTaskNow, type TaskNow } from './tasks-view'
@@ -369,7 +368,7 @@ export function DayBrief({ day, onOpen, onListed, between }: {
             </div>
             <ul className="min-w-0 divide-y divide-border/50">
               {shown.map((task) => (
-                <TaskRow key={task.id} task={task} first={task.id === frog} done={struck(task)} onTick={() => tick(task)} now={taskNow} time={taskTime} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : undefined} room={markRoom(shown)} />
+                <TaskRow key={task.id} task={task} first={task.id === frog} done={struck(task)} onTick={() => tick(task)} now={taskNow} time={taskTime} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : undefined} />
               ))}
               {todos.length - inLine.length > shown.length && (
                 <li>
@@ -407,13 +406,13 @@ export function DayBrief({ day, onOpen, onListed, between }: {
  * line with its date chip, priority, project and tags. A second look here (bold, "Today, any time", no numbers) read
  * as another kind of thing (the user, 23 Nov).
  */
-function TaskRow({ task, first, done, onTick, now, time, room = false, rank }: { task: Task; first?: boolean; done: boolean; onTick: () => void; now: TaskNow; time: TaskTime; room?: boolean; /** Its place among today's three, if one of them. */ rank?: number }): React.JSX.Element {
+function TaskRow({ task, first, done, onTick, now, time, rank }: { task: Task; first?: boolean; done: boolean; onTick: () => void; now: TaskNow; time: TaskTime; /** Its place among today's three, if one of them. */ rank?: number }): React.JSX.Element {
   // The menu every task has: a focus session, done, when (tasks-view.tsx).
   const open = (): void => (chime('open'), window.api.openInHome('task', task.id))
   return (
     <RowMenu items={() => taskMenu(task, { open, complete: onTick, now })}>
       <li data-task-row data-id={task.id} className="group relative flex items-start gap-3 rounded-md py-2">
-        <TaskLine task={task} rank={rank ?? 0} going={done && task.status !== 'done'} room={room} frog={first} time={time} onTick={onTick} onRow={open} />
+        <TaskLine task={task} rank={rank ?? 0} going={done && task.status !== 'done'} frog={first} time={time} onTick={onTick} onRow={open} />
       </li>
     </RowMenu>
   )

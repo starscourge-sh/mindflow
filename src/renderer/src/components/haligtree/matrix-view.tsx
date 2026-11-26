@@ -18,7 +18,6 @@ import { readFresh, readNow } from '@/lib/early-read'
 import { isUrgent, quadrantOf, type Quadrant } from '../../../../main/task-words'
 import { dayjs } from '../../../../main/dates'
 import { Page, Pressed, Rolling, Tags, Tip, listEnd, toast, typing } from './ui'
-import { markRoom } from './task-input'
 import { TaskDetail, TaskPriority, TaskWhen, completeTask, taskMenu, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, TaskSpent, useTaskTime, type TaskTime } from './task-time'
 import { RowMenu } from './row-menu'
@@ -102,7 +101,6 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
   const boxOf = (task: Task): Quadrant => (landing?.id === task.id ? landing.q : pushing?.task.id === task.id ? pushing.to : quadrantOf(task))
   const boxes = QUADS.map((quad) => live.filter((task) => boxOf(task) === quad.id))
   // The mark's room is kept in every box once any task has a mark, so titles start in one place across the four.
-  const room = markRoom(live)
   if (held) for (const box of boxes) if (box.every((task) => held.includes(task.id))) box.sort((a, b) => held.indexOf(a.id) - held.indexOf(b.id))
   const boxWith = (id: string): number => boxes.findIndex((box) => box.some((task) => task.id === id))
   const column = boxes[at.q] ?? []
@@ -334,7 +332,7 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
                       {between?.id === task.id && <DropLine how={between.after ? 'after' : 'before'} style={{ left: 12, zIndex: 10, top: between.after ? 'calc(100% + 2px)' : -2 }} />}
                       <Carried id={task.id}>
                         <RowMenu items={example ? [] : several.menu(task) ?? taskMenu(task, { open: () => (setAt({ q, id: task.id }), pick(task.id)), now: taskNow })}>
-                          <div><Card task={task} at={at.id === task.id && at.q === q} open={open?.id === task.id} picked={several.chosen.includes(task.id)} room={room} time={time} onClick={(event) => (setAt({ q, id: task.id }), several.click(event, task.id) || pick(task.id))} /></div>
+                          <div><Card task={task} at={at.id === task.id && at.q === q} open={open?.id === task.id} picked={several.chosen.includes(task.id)} time={time} onClick={(event) => (setAt({ q, id: task.id }), several.click(event, task.id) || pick(task.id))} /></div>
                         </RowMenu>
                       </Carried>
                     </motion.div>
@@ -401,18 +399,17 @@ function TodayLine({ left, done, ready, onAll }: { left: number; done: number; r
 }
 
 /** One task, as the week draws it: its priority, its name, and when. */
-function Card({ task, at, open, picked, room, time, onClick }: { task: Task; at: boolean; open: boolean; picked: boolean; room: boolean; /** The time on the tasks here and the session running on one (task-time.tsx). */ time: TaskTime; onClick: (event: React.MouseEvent) => void }): React.JSX.Element {
+function Card({ task, at, open, picked, time, onClick }: { task: Task; at: boolean; open: boolean; picked: boolean; /** The time on the tasks here and the session running on one (task-time.tsx). */ time: TaskTime; onClick: (event: React.MouseEvent) => void }): React.JSX.Element {
   const { text, tags } = taskName(task.title)
   return (
     <button type="button" data-row data-id={task.id} data-picked={picked || undefined} data-cursor={at || undefined} onClick={onClick}
       className={`relative flex w-full touch-none items-start gap-1.5 rounded-md border bg-background px-2 py-1.5 text-left text-control transition-colors data-[fluid-hover-active]:bg-accent/60 ${at ? 'border-ring bg-accent/50' : ''} ${open ? 'bg-accent' : ''} ${picked ? PICKED_ROW : ''}`}>
-      {/* The mark in a column of its own, kept only when a task in the box has one: the title and its line start in one place. */}
-      {room && <span className="mt-[3px] flex shrink-0"><TaskPriority task={task} room /></span>}
       <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
       <span data-task-title className="line-clamp-2 min-w-0 text-pretty hyphens-auto [overflow-wrap:break-word]">{text}</span>
       <span data-task-meta className="flex min-w-0 flex-wrap items-center gap-x-2.5 text-xs text-muted-foreground">
         {/* A focus session running on it: the dot leads the card's line of marks (a card has no margin, and 8px at its edge). */}
         <SessionDot id={task.id} time={time} className={DOT_IN_LINE} />
+        <TaskPriority task={task} />
         <TaskWhen task={task} />
         {!task.dueAt && !task.deadline && <span>No date</span>}
         <Tags tags={tags} alone />

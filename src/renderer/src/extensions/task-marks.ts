@@ -8,12 +8,16 @@ import { createRoot, type Root } from "react-dom/client"
 import { haligtree, type Task } from "@/lib/haligtree"
 import { changedBlocks } from "@/lib/text-edit"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { PriorityMark } from "@/components/haligtree/task-input"
+import { PriorityIcon } from "@/components/haligtree/task-input"
+import { Tip } from "@/components/haligtree/ui"
+import { PRIORITY_NAMES } from "../../../main/task-words"
 
 /**
  * A task in a note carries its priority as it does on every list: a linked
- * to-do at the end of its words, a task link just after the link. Read from
- * the task itself, so a priority set anywhere shows here as it happens.
+ * to-do's box ringed in the priority's colour (list-node.scss), as every
+ * task's tick is; a task link, which has no box, the priority's mark just
+ * after the link. Read from the task itself, so a priority set anywhere shows
+ * here as it happens.
  */
 
 const KEY = new PluginKey<{ levels: Map<string, number>; marks: DecorationSet }>("taskMarks")
@@ -38,7 +42,7 @@ const mark = (level: number) => (): HTMLElement => {
   dom.contentEditable = "false"
   dom.dataset.taskPriority = String(level)
   const root = createRoot(dom)
-  root.render(createElement(TooltipProvider, { delayDuration: 600, children: createElement(PriorityMark, { level, className: "size-3 shrink-0" }) }))
+  root.render(createElement(TooltipProvider, { delayDuration: 600, children: createElement(Tip, { label: `Priority: ${PRIORITY_NAMES[level]}`, children: createElement("span", { role: "img", "aria-label": `Priority: ${PRIORITY_NAMES[level]}`, "data-mark": "", "data-priority": level, className: "flex shrink-0" }, createElement(PriorityIcon, { level, className: "size-3 shrink-0" })) }) }))
   roots.set(dom, root)
   return dom
 }
@@ -59,9 +63,8 @@ function marksIn(doc: PMNode, levels: Map<string, number>, from: number, to: num
       // Not while the editor is drawing: React would warn of an unmount mid-render.
       if (root) setTimeout(() => root.unmount())
     } }
-    // A to-do: after its first line's words, staying there as more are typed.
-    const first = node.type.name === "taskItem" ? node.firstChild : null
-    if (first?.isTextblock) found.push(Decoration.widget(pos + first.nodeSize, mark(level), { ...spec, side: 1 }))
+    // A to-do: its box takes the priority's colour, read from the line's data-task-priority.
+    if (node.type.name === "taskItem") found.push(Decoration.node(pos, pos + node.nodeSize, { "data-task-priority": String(level) }, { key: spec.key }))
     // A link: just after it, before whatever is typed next.
     else if (node.type.name === "noteLink") found.push(Decoration.widget(pos + node.nodeSize, mark(level), { ...spec, side: -1 }))
   })

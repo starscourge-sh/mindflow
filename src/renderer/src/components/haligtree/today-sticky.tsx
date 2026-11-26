@@ -19,7 +19,7 @@ import { Tape } from './tape'
 import { Grabber } from './grabber'
 import { CARD, CardControls, DRAG, GLASS, GRACE, Grip, PAPER, STILL, StickyHead, tiltOf, useStickyMotion } from './sticky-note'
 import { doneOnToday, onToday, taskName, todaySaid } from '@/lib/tasks'
-import { PriorityMark, byPriority, markRoom } from './task-input'
+import { byPriority, tickRing, tickSaid } from './task-input'
 import { stickyMenu } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { SessionDot, SpentTip, useTaskTime } from './task-time'
@@ -165,19 +165,20 @@ export function TodaySticky(): React.JSX.Element {
                     initial={{ opacity: 0, transform: shift('translateY(-4px)') }} animate={{ opacity: 1, transform: shift('translateY(0px)') }} exit={{ opacity: 0, transition: { duration: 0.15, ease: EASE } }}>
                     {/* A focus session running on it: the dot in the middle of the paper's side room, level with the tick. */}
                     <SessionDot id={task.id} time={time} className="absolute top-1 right-full mr-[0.2rem] flex h-[calc(0.4em+0.875rem)] w-1.5 items-center" />
-                    <button type="button" data-task-tick role="checkbox" aria-checked={done} aria-label={task.title} onClick={() => tick(task)}
+                    <Tip label={done ? 'Not done after all' : tickSaid('Complete', task.priority)}>
+                    <button type="button" data-task-tick data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(taskName(task.title).text, done ? 0 : task.priority)} onClick={() => tick(task)}
                       className="relative after:absolute after:-inset-[5px] after:rounded-full mt-[0.2em] grid size-3.5 shrink-0 place-items-center rounded-full border-[1.5px] transition-[background-color,border-color,scale] duration-150 ease-out outline-none active:scale-90 focus-visible:ring-2 focus-visible:ring-ring/40"
                       style={{
-                        borderColor: done ? 'var(--tt-color-text-green)' : late ? 'var(--tt-color-text-red)' : 'color-mix(in oklab, var(--muted-foreground) 70%, transparent)',
-                        background: done ? 'var(--tt-color-text-green)' : undefined
+                        borderColor: 'color-mix(in oklab, var(--muted-foreground) 70%, transparent)',
+                        ...tickRing(task.priority),
+                        ...(done ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : {})
                       }}>
                       <Check className={`mf-unmarked size-2 text-white transition-[opacity,scale] duration-150 ease-out ${done ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} strokeWidth={3} />
                       {done && <Tick seed={task.id} draw={pen} className="size-2.5 text-white" />}
                     </button>
+                    </Tip>
                     {/* Done, on one line: a pen line is drawn across one line of words. */}
                     {/* Its words open it in Haligtree, its day, notes and steps all there. */}
-                    {/* Its priority's room kept, ticked too, so every title starts in line, when any task here has one. */}
-                    {markRoom(todos) && <span className="pt-0.5"><PriorityMark level={done ? 0 : task.priority} room /></span>}
                     {done ? (
                       <span data-task-title className="mf-hand-struck min-w-0 flex-1 truncate leading-snug text-muted-foreground line-through decoration-foreground/40 transition-colors">
                         <Struck seed={task.id} draw={pen}>{taskName(task.title).text}</Struck>

@@ -1,6 +1,6 @@
 // Each priority has its own colour (17 Nov item 19: "for todoist urgent is red"): typed into "Add a task", "!!!",
 // "!!" and "!" light and chip Urgent, High and Medium in three colours, Urgent red; and the side panel's five marks
-// show the same colours. QA_SHOTS=dir keeps the chips light and dark.
+// show the same colours; on the Tasks list the tick's ring wears the priority and every title starts right after its tick. QA_SHOTS=dir keeps the chips light and dark.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/priority-colours.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -32,12 +32,20 @@ try {
   // Urgent's ink is the theme's red: compared through an element painted with it.
   const red = await h.evaluate(() => { const one = document.createElement('span'); one.style.color = 'var(--mf-chip-ink-red)'; document.body.append(one); const ink = getComputedStyle(one).color; one.remove(); return ink })
   check('item 19: Urgent is the theme\'s red', chips.Urgent?.ink === red, `${chips.Urgent?.ink} vs ${red}`)
-  // The marks themselves (every list, the side panel): four levels, four colours.
-  const marks = await h.evaluate(() => {
-    return [...document.querySelectorAll('[data-mark][data-priority] svg')].map((one) => [one.closest('[data-priority]').dataset.priority, getComputedStyle(one).color])
-  })
-  const byLevel = Object.fromEntries(marks)
-  check('item 19: the marks on the list differ by level', Object.keys(byLevel).length < 2 || new Set(Object.values(byLevel)).size === Object.keys(byLevel).length, JSON.stringify(byLevel))
+  // The ticks themselves (26 Nov, "whats with that gap?"): the priority is worn by the tick's ring, as Todoist does,
+  // one colour per level, Urgent thicker; and every title starts right after its tick, priority or none.
+  await go('tasks'); await h.waitForTimeout(900)
+  const rings = await h.evaluate(() => [...document.querySelectorAll('[data-task-tick][data-priority]')].map((one) => [one.dataset.priority, getComputedStyle(one).borderTopColor, getComputedStyle(one).borderTopWidth]))
+  const byLevel = Object.fromEntries(rings.filter(([level]) => level !== '4').map(([level, ink]) => [level, ink]))
+  check('the ticks\' rings differ by level', Object.keys(byLevel).length < 2 || new Set(Object.values(byLevel)).size === Object.keys(byLevel).length, JSON.stringify(byLevel))
+  check('Urgent\'s ring is thicker', rings.filter(([level]) => level === '1').every(([, , width]) => parseFloat(width) >= 2), JSON.stringify(rings.filter(([level]) => level === '1')))
+  const gaps = await h.evaluate(() => [...document.querySelectorAll('[data-task-row]')].map((row) => {
+    const tick = row.querySelector('[data-task-tick]')?.getBoundingClientRect()
+    const title = row.querySelector('[data-task-title]')?.getBoundingClientRect()
+    return tick && title ? Math.round(title.left - tick.right) : null
+  }).filter((one) => one !== null))
+  check('every title sits the same short way after its tick, priority or none', gaps.length > 0 && new Set(gaps).size === 1 && gaps[0] <= 16, JSON.stringify([...new Set(gaps)]))
+  if (shots) await c.both(`${shots}/priority-ticks`)
 } finally {
   await c.close()
 }

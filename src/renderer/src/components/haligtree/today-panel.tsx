@@ -16,7 +16,7 @@ import { Chips, Display, arrange, useView } from './display'
 import { TaskPriority, TaskWhen, landed, useTickOff, moveTo, taskFacets, taskMenu, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, TaskSpent, useTaskTime, type TaskTime } from './task-time'
 import { frogOn } from '@/lib/day-plan'
-import { TaskInput, keptIn, markRoom, setPriority, useKept } from './task-input'
+import { TaskInput, keptIn, setPriority, tickRing, tickSaid, useKept } from './task-input'
 import { RowMenu } from './row-menu'
 import { Tip } from '@/components/haligtree/ui'
 import { Rest } from './scenery'
@@ -168,7 +168,6 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   // them (a long No date list took a fifth of a second to draw over on a click).
   const act = useRef<RowActs>(null as unknown as RowActs)
   act.current = { onOpen, tick, move, frog, now, several, gloss: setGlossing, endGloss: () => setGlossing(null) }
-  const room = markRoom(due)
   // Today's three, numbered as on Today's page: a column for the numbers only when one of them is here.
   const three = scope === 'today' && !example ? dayThree(real) : []
   const ranked = due.some((task) => three.includes(task.id))
@@ -255,7 +254,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
         // Out of the page's own going, as the Bin's long list is: a row scrolled out mid-exit never says it has gone.
         const long = due.length > DRAWN_WHOLE
         const row = (task: Task, index: number): React.JSX.Element => (
-          <TaskRow key={task.id} task={task} act={act} scope={scope} room={room} rank={ranked ? three.indexOf(task.id) + 1 : undefined}
+          <TaskRow key={task.id} task={task} act={act} scope={scope} rank={ranked ? three.indexOf(task.id) + 1 : undefined}
             open={task.id === open} cursor={index === cursor} picked={several.chosen.includes(task.id)} picking={several.chosen.length}
             ticking={ticking(task.id)} glossing={glossing === task.id} frog={frog} focus={now.focus} long={long} time={time} />
         )
@@ -297,7 +296,7 @@ type RowActs = {
  * marks (open, cursor, picked, ticking), how many are picked (its menu), the
  * frog or a focus session (its menu too).
  */
-const TaskRow = memo(function TaskRow({ task, act, scope, room, rank, open, cursor, picked, picking, ticking, glossing, long, time }: {
+const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, picking, ticking, glossing, long, time }: {
   task: Task
   /** The time on the list's tasks and the session running on one: the same thing until a read or the minute changes it. */
   time: TaskTime
@@ -307,7 +306,6 @@ const TaskRow = memo(function TaskRow({ task, act, scope, room, rank, open, curs
   rank?: number
   act: React.RefObject<RowActs>
   scope: Scope
-  room: boolean
   open: boolean
   cursor: boolean
   picked: boolean
@@ -318,7 +316,6 @@ const TaskRow = memo(function TaskRow({ task, act, scope, room, rank, open, curs
   focus: unknown
 }): React.JSX.Element {
   void picking
-  const late = (placed(task) ?? Infinity) < startOfToday()
   const later = bucket(task)
   const { several, move, frog, now, gloss } = act.current
   return (
@@ -333,26 +330,22 @@ const TaskRow = memo(function TaskRow({ task, act, scope, room, rank, open, curs
     >
       {/* A focus session running on it: the dot stands in the number's column while it runs, as in Tasks, and nothing in the row moves. */}
       {rank !== undefined && <span data-rank-column className="mt-px flex w-2.5 shrink-0 justify-center">{time.running?.taskId === task.id ? <SessionDot id={task.id} time={time} className="relative flex h-[1.125rem] items-center" /> : rank > 0 && <ThreeMark n={rank} />}</span>}
-      <Tip label="Complete">
+      <Tip label={tickSaid('Complete', task.priority)}>
       <button
         type="button"
         data-task-tick
+        data-priority={task.priority || undefined}
+        aria-label={tickSaid(taskName(task.title).text, task.priority)}
         onClick={() => act.current.tick(task)}
         // The tick shows only over the circle itself: the row opens the
         // task, and a tick there read as if a click would complete it.
         className="group/tick relative after:absolute after:-inset-1 after:rounded-full mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors"
-        style={{
-          // Red only for late, amber for today's, plain for later days: an
-          // amber ring on a task weeks off read as if it were already pressing.
-          borderColor: late ? 'var(--tt-color-text-red)' : scope === 'today' ? 'var(--tt-color-text-orange)' : 'var(--muted-foreground)',
-          background: ticking ? 'var(--tt-color-text-green)' : undefined
-        }}
+        // Ringed in its priority's colour, as on every list; a late or today's day says so in the small line.
+        style={{ borderColor: 'var(--muted-foreground)', ...tickRing(task.priority), background: ticking ? 'var(--tt-color-text-green)' : undefined }}
       >
         <Check className={`size-2.5 transition-opacity ${ticking ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
       </button>
       </Tip>
-      {/* The mark in a column of its own, so the title and the line under it start in one place. */}
-      {room && <span className="mt-[3px] flex shrink-0"><TaskPriority task={task} room /></span>}
       {/* The row opens the task where its notes and sessions are. */}
       <RowMenu items={() => several.menu(task) ?? [
         ...taskMenu(task, { open: () => act.current.onOpen(task.id), complete: () => act.current.tick(task), move, frog, now, thought: () => act.current.gloss(task.id) }),
@@ -368,6 +361,7 @@ const TaskRow = memo(function TaskRow({ task, act, scope, room, rank, open, curs
         <p data-task-meta className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           {/* A list with no number column has no room beside the tick (8px): there the dot leads the small line. */}
           {rank === undefined && <SessionDot id={task.id} time={time} className={DOT_IN_LINE} />}
+          <TaskPriority task={task} />
           <TaskWhen task={task} />
           {later && !task.dueAt && <span>{BUCKETS[later]}</span>}
           {/* Its linked page, as the chip the add bar showed (task-site.tsx). */}
