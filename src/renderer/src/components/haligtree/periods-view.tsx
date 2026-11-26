@@ -31,6 +31,9 @@ import { weekGoalLines } from '../../../../main/goal-days'
 import { PlannedVsDid } from './planned-did'
 import { WeekTasks } from './week-tasks'
 import { WeekCaught } from './home-view'
+import { useCaptures } from '../capture-list'
+import { selfLines } from '@/lib/self-insights'
+import type { Task } from '@/lib/haligtree'
 
 /**
  * Pages for wider stretches of time, each asking for less the wider it gets,
@@ -368,12 +371,40 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
               <Field label="Intentions for next week" long hint="They show at the top of next week's page." value={fields.intentions ?? ''} placeholder="What you mean to do next week" onSave={(text) => saveField(key, 'intentions', text)} />
             </Island></div>
             <div className="mt-8"><PlannedVsDid monday={monday} /></div>
+            <AboutYou scale="week" from={monday} to={addDays(monday, 7)} />
             <KeepOrDrop scale="week" period={key} page={page} />
           </div>
         )}
         <EarlierPages scale="week" current={monday} onPick={(start) => setMonday(start)} />
       </div>
     </Page>
+  )
+}
+
+// --- about you
+
+/**
+ * About you, over the week or month shown: a few true sentences from your own notes and tasks (lib/self-insights.ts),
+ * each with the numbers it rests on under it, smaller and quieter. Nothing to say on too little: then nothing shows.
+ */
+function AboutYou({ from, to, scale }: { from: string; to: string; scale: 'week' | 'month' }): React.JSX.Element | null {
+  const notes = useCaptures(true)
+  const tasks = useLive(haligtree.tasks, [] as Task[])
+  if (unloaded(notes) || unloaded(tasks)) return null
+  const lines = selfLines(notes, tasks, from, to)
+  if (!lines.length) return null
+  return (
+    <div data-about-you className="list-out mt-10">
+      <h2 className="mb-3 text-body font-semibold text-foreground">About you, this {scale}</h2>
+      <Island>
+        {lines.map((one) => (
+          <p key={one.id} data-about-line={one.id} className="flex flex-col gap-0.5 px-4 py-2.5">
+            <span className="text-body text-foreground">{one.line}</span>
+            <span className="text-meta text-muted-foreground tabular-nums">{one.numbers}</span>
+          </p>
+        ))}
+      </Island>
+    </div>
   )
 }
 
@@ -451,6 +482,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
               placeholder="What you mean to do next month" onSave={(text) => saveField(key, 'intentions', text)} />
           </Island>
         )}
+        {page && <AboutYou scale="month" from={`${month}-01`} to={`${addMonths(month, 1)}-01`} />}
         {page && <KeepOrDrop scale="month" period={key} page={page} />}
         {/* Once a month, this month's page: the gems never come back to, to keep or let go. */}
         {page && current && <LetGo period={key} page={page} />}
