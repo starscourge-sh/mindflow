@@ -32,8 +32,8 @@ const open = async (fresh = true) => {
 const articles = async (c) => { await c.go('articles'); await c.h.waitForTimeout(600) }
 const row = (c, title) => c.h.locator('button[data-row]', { hasText: title }).first()
 // The sandbox's own pages fill the list past the window, which draws only the rows near the screen: scrolled to until drawn.
-const reach = async (c, title) => {
-  const one = row(c, title)
+const reach = async (c, what) => {
+  const one = typeof what === 'string' ? row(c, what) : what
   if (await one.count()) return one
   await c.h.evaluate(() => { let box = document.querySelector('[data-pane] [data-row]'); while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement; if (box) box.scrollTop = 0 })
   for (let i = 0; i < 30 && !(await one.count()); i++) {
@@ -68,6 +68,10 @@ async function frames(c, name, count = 5, gap = 45) {
 
 /** Press on one row and carry it to `at` (0 top, 1 bottom) of another, slowly, as a hand would; `hold` runs before letting go. */
 async function carry(c, from, to, at = 0.5, { hold, up = true, shift = false } = {}) {
+  // Drawn first: the list draws only the rows near the screen, so a row far down is scrolled to, as a person would,
+  // before it is pressed or aimed at (a row not yet drawn left the press waiting 30 s and the rest of the run undone).
+  if (!(await to.count())) await reach(c, to)
+  if (!(await from.count())) await reach(c, from)
   // The way from the row to where it goes brought to the list's middle first, as a person scrolls to see both: left in
   // the list's bottom tenth, the list scrolls by itself under a held row and it never rests on a row's middle. Both
   // stay in sight (centring the target alone scrolled a row far above it out of the window).
