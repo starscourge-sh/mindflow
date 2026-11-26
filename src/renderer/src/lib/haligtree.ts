@@ -3,7 +3,7 @@ import { tagColors } from '@/extensions/tokens'
 import type { BlockColor } from '@/extensions/block-color'
 import { MotionGlobalConfig } from 'motion/react'
 import { offline, whenOnline } from './offline'
-import { chime, installTicks, setPack, setVolume, soundOn } from './sound'
+import { chime, installTicks, setPack, setVolume, soundOn, typingOn } from './sound'
 import { useEditorSetup } from './editor-setup'
 import { watchBands } from './video-bands'
 import type { Bucket } from '../../../main/study'
@@ -1077,7 +1077,8 @@ export function useAppearance(): void {
     soundOn(settings.sounds)
     setVolume(settings.volume)
     setPack(settings.soundPack)
-  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.linkPictures, settings?.avatars, settings?.smoothScroll, settings?.motion, settings?.postcards, settings?.postcardBorder, settings?.highlights, settings?.tagLook, settings?.paper, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.menuIcons, settings?.iconColour, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.marks, settings?.progressBars, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack])
+    typingOn(settings.typingSound === true)
+  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.linkPictures, settings?.avatars, settings?.smoothScroll, settings?.motion, settings?.postcards, settings?.postcardBorder, settings?.highlights, settings?.tagLook, settings?.paper, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.menuIcons, settings?.iconColour, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.marks, settings?.progressBars, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack, settings?.typingSound])
 }
 
 /** The settings as this window last read them, for code that is not a component (a row's menu). */

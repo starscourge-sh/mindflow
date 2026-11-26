@@ -12,7 +12,7 @@ import { WorkdaySample } from './week-fit'
 import { lengthSaid } from '../../../../main/day-load'
 import { createContext, useContext, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStepped } from '@/lib/nav'
-import { PACKS, SCAPES, TICKS, scapeSample, type Scape, chime, click, setVolume, soundOn, step, tickSample, type PackName, type TickSound } from '@/lib/sound'
+import { PACKS, SCAPES, TICKS, scapeSample, type Scape, chime, click, setVolume, soundOn, step, thockSample, tickSample, typingOn, type PackName, type TickSound } from '@/lib/sound'
 import { NOTE_FONTS } from '@/lib/editor-setup'
 import { CalendarDays, Check, ChevronDown, FlaskConical, FolderPlus, Image as ImageIcon, Keyboard, Pin, Play, Plus, RotateCcw, Shuffle, Star, type LucideIcon } from 'lucide-react'
 import { SecondZoneSetting } from './calendar-events'
@@ -95,7 +95,7 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
-import { StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, TuckSample, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices } from './settings-show'
+import { StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, TuckSample, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, TypingSample } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -1034,6 +1034,14 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Dim all but the current line" note="While you write, every paragraph but the one you are in fades back." more="Click away, select a stretch or read, and the whole page is back. Everywhere you write more than one line: notes, the Journal and quick capture." keywords="dim focus mode current line paragraph fade iA writer concentrate writing distraction">
             <DimLinesSample on={dimLines} />
             <Switch aria-label="Dim all but the current line" checked={dimLines} onCheckedChange={setDimLines} />
+          </Setting>
+          <Setting off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />} title="Typing sounds" note="A deep, soft thock for every key as you write." more="Lower for the space bar and Return. Only where you write: notes, the Journal and quick capture, never in search or a field. Point at the picture to hear it." keywords="typing sound sounds keyboard key keys thock click clack mechanical typewriter writing">
+            <TypingSample on={settings.typingSound === true && settings.sounds} />
+            <Switch aria-label="Typing sounds" disabled={!settings.sounds} checked={settings.typingSound === true} onCheckedChange={(typingSound) => (typingOn(typingSound), typingSound && thockSample(), set({ typingSound }))} />
+          </Setting>
+          <Setting title="Words to write today" note="Today shows a line that fills as you write toward it." more="Counted as Stats counts your writing: only words you add here, never an import. Starts again each morning. At 0, no line." keywords="session target word count goal words today write writing daily target progress">
+            <SettingSlider min={0} max={3000} step={50} rest={0} value={settings.writeTarget ?? 0} onSave={(writeTarget) => set({ writeTarget })} />
+            <span className={SLIDER_VALUE}><Rolling text={settings.writeTarget ? `${num(settings.writeTarget)} words` : 'None'} /></span>
           </Setting>
         </Group>
         <Group section="Writing" title="Search">

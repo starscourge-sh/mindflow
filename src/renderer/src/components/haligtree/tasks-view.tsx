@@ -985,6 +985,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Pull, the gentlest of the three: a task whose time has come rises to the
   // top of Today instead of making a noise. Looked at again each minute.
   const settings = useLive(haligtree.settings, null as Awaited<ReturnType<typeof haligtree.settings>> | null)
+  // Today's words, read again on every save, toward the day's target: "120 of 500 words today".
+  const target = settings?.writeTarget ?? 0
+  const written = useLive(() => call<number>('words:today'), 0, [], undefined, 'words-today')
+  const writtenSaid = written >= target ? `${num(written)} words today, past your ${num(target)}` : `${num(written)} of ${num(target)} words today`
   // Calendar meetings still to come today: the day's budget leaves them out of the time left.
   const meetingsLeft = useMeetingsLeft(settings?.dayEnd)
   const notify = settings?.notify
@@ -1887,6 +1891,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           <div data-day-progress data-said={daySaid} className="list-words mt-3 flex items-center gap-3">
             <span className="shrink-0 text-[0.9375rem] font-medium tabular-nums text-foreground"><Rolling text={daySaid} by="word" /></span>
             <ProgressBar value={dayDone / (dayDone + leftToday)} label="Today's tasks done" thick={3} className="min-w-16 flex-1" />
+          </div>
+        )}
+        {/* Words toward the day's target (Settings › Writing), filling as you write: the day's progress line's own look. */}
+        {mode === 'today' && !example && !reading && target > 0 && (
+          <div data-write-target data-said={writtenSaid} className="list-words mt-3 flex items-center gap-3">
+            <span className="shrink-0 text-[0.9375rem] font-medium tabular-nums text-foreground"><Rolling text={writtenSaid} by="word" /></span>
+            <ProgressBar value={Math.min(1, written / target)} label="Words written toward today's target" thick={3} className="min-w-16 flex-1" />
           </div>
         )}
         {/* The day as a budget: what today's tasks are planned to take, and the time left before the day ends. */}

@@ -92,6 +92,10 @@ export function registerWordLog(): void {
   ipcMain.handle('haligtree:words:note', async (_event, id: unknown) => (await counted(),
     db.prepare('select coalesce(sum(words), 0) as words, coalesce(sum(seconds), 0) as seconds, count(*) as days from word_days where id = ? and words > 0').get(String(id)) as { words: number; seconds: number; days: number }))
 
+  // Today's words alone, for Today's line toward the day's target (tasks-view.tsx): read on every save, so kept to one sum.
+  ipcMain.handle('haligtree:words:today', async () => (await counted(),
+    (db.prepare("select coalesce(sum(words), 0) as n from word_days where day = date('now', 'localtime')").get() as { n: number }).n))
+
   // Today, this week from Monday, the last seven days before it, a year of days, and today's notes with their words.
   ipcMain.handle('haligtree:words:stats', async () => {
     await counted()

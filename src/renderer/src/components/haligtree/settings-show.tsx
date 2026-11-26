@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { motion } from 'motion/react'
 import { BorderBeam } from 'border-beam'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
-import { chime, step } from '@/lib/sound'
+import { chime, step, thockSample } from '@/lib/sound'
 import { EASING, still } from '@/lib/motion'
 import { useAlive, useSurface } from '@/lib/use-alive'
 import { Weighted } from './glide'
@@ -746,6 +746,35 @@ export function DimLinesSample({ on }: { on: boolean }): React.JSX.Element {
       {widths.map((width, i) => (
         <span key={i} className="block h-[2px] rounded-full bg-foreground/70 transition-opacity duration-300" style={{ width: `${width}%`, opacity: on && i !== at ? 0.2 : 1 }} />
       ))}
+    </span>
+  )
+}
+
+/**
+ * A word being typed, letter by letter, beside Typing sounds: on, each letter lands with a small press of its key
+ * (the keycap under the word dips) and pointing at it plays the word in the sound it makes (thockSample), once per
+ * visit; off, the word types in silence and the key stays up. Still with motion off: the word whole.
+ */
+export function TypingSample({ on }: { on: boolean }): React.JSX.Element {
+  const WORD = 'Thock'
+  const [shown, setShown] = useState(WORD.length)
+  const [quiet] = useState(() => still())
+  useEffect(() => {
+    if (quiet) return
+    const timer = setInterval(() => setShown((was) => (was >= WORD.length + 3 ? 0 : was + 1)), 180)
+    return () => clearInterval(timer)
+  }, [quiet])
+  const pressed = on && shown > 0 && shown <= WORD.length
+  return (
+    <span data-preview="typing-sound" data-on={on || undefined} onPointerEnter={() => on && thockSample()}
+      className="flex h-9 w-28 items-center justify-center gap-2 rounded-md border bg-background px-2">
+      <span className="min-w-0 font-serif text-control text-foreground">
+        {WORD.slice(0, Math.min(shown, WORD.length))}
+        <span className="ml-px inline-block h-[0.9em] w-px translate-y-[0.1em] bg-[var(--tt-brand-color-400)]" />
+      </span>
+      {/* The key, pressed with each letter while sounds are on. */}
+      <span aria-hidden className="block size-4 shrink-0 rounded-[3px] border border-foreground/25 bg-foreground/[0.06] transition-transform duration-75"
+        style={{ transform: pressed && shown % 2 ? 'translateY(1px) scale(0.94)' : 'none', boxShadow: '0 1px 0 color-mix(in oklab, var(--foreground) 20%, transparent)' }} />
     </span>
   )
 }

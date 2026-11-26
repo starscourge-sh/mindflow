@@ -885,6 +885,78 @@ export function paper(kind: 'slide' | 'fold' | 'tap'): void {
 export const stamp = (): void => click('thud')
 
 /**
+ * Typing sounds (Settings › Writing, off until turned on): "a deep full thock" (the user, 25 Oct), a lubed keyboard's
+ * key landing, made here and never recorded. A low body that drops in pitch as the key bottoms out, under a short
+ * dark knock of filtered noise; every key a touch different so a run of them never sounds like a machine. The space bar
+ * and Return are lower and longer, as their wider keys are. Played for every key, however fast (the everyday sounds'
+ * one-per-burst rule would drop most of a word), but never twice inside 18 ms and never for a held key's repeats.
+ */
+let typing = false
+let typedAt = -Infinity
+export const typingOn = (on: boolean): void => void (typing = on)
+/** Every typing sound asked for, played or not: what a probe counts (the cue list keeps only the last 50). */
+const thocks = { asked: 0 }
+;(window as unknown as { haligtreeThocks?: typeof thocks }).haligtreeThocks = thocks
+export function thock(key: 'key' | 'space' | 'return' = 'key'): void {
+  if (askedCues.push(`thock:${key}`) > 50) askedCues.shift()
+  thocks.asked++
+  const now = performance.now()
+  if (held() || now - typedAt < 18) return
+  typedAt = now
+  const context = audio()
+  if (!context) return
+  hear(`thock:${key}`)
+  const t = context.currentTime
+  const vary = 1 + (Math.random() - 0.5) * 0.08
+  const { body, length, level } = { key: { body: 168, length: 0.05, level: 0.2 }, space: { body: 122, length: 0.075, level: 0.24 }, return: { body: 104, length: 0.085, level: 0.25 } }[key]
+  const loud = level * volume
+  // The body: a sine falling a fifth as the key lands, over in a twentieth of a second.
+  const tone = context.createOscillator()
+  tone.type = 'sine'
+  tone.frequency.setValueAtTime(body * 1.5 * vary, t)
+  tone.frequency.exponentialRampToValueAtTime(body * vary, t + 0.018)
+  const swell = context.createGain()
+  swell.gain.setValueAtTime(0.0001, t)
+  swell.gain.exponentialRampToValueAtTime(loud, t + 0.002)
+  swell.gain.exponentialRampToValueAtTime(0.0001, t + length)
+  tone.connect(swell).connect(context.destination)
+  tone.start(t)
+  tone.stop(t + length + 0.01)
+  // The knock: noise through a low filter, shorter than the body, so the key sounds padded rather than clicky.
+  const frames = Math.floor(context.sampleRate * 0.03)
+  const buffer = context.createBuffer(1, frames, context.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < frames; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (context.sampleRate * 0.006))
+  const noise = context.createBufferSource()
+  noise.buffer = buffer
+  const dark = context.createBiquadFilter()
+  dark.type = 'lowpass'
+  dark.frequency.value = 1500 * vary
+  dark.Q.value = 0.9
+  const knock = context.createGain()
+  knock.gain.value = loud * 0.55
+  noise.connect(dark).connect(knock).connect(context.destination)
+  noise.start(t)
+}
+/** A key typed where words are written (a note, the Journal, quick capture), as Typing sounds hears it. */
+export function typedKey(event: KeyboardEvent): void {
+  if (!typing || event.metaKey || event.ctrlKey || event.isComposing) return
+  const target = event.target as HTMLElement | null
+  if (!target?.isContentEditable || !target.closest(".ProseMirror")) return
+  if (event.key === ' ') thock('space')
+  else if (event.key === 'Enter') thock('return')
+  else if (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete' || event.key === 'Tab') thock()
+}
+// Heard in every window that writes (the main window, quick capture), once, before the editor takes the key.
+window.addEventListener('keydown', typedKey, true)
+/** The setting's preview: a short word typed out, once, in the sound it will make. */
+export function thockSample(): void {
+  if (!enabled || !volume) return
+  const keys: ('key' | 'space')[] = ['key', 'key', 'key', 'key', 'space', 'key', 'key', 'key']
+  keys.forEach((key, i) => setTimeout(() => ((typedAt = -Infinity), thock(key)), i * 105 + (i > 4 ? 40 : 0)))
+}
+
+/**
  * Into the sandbox: a lightsaber swung, then its hum swelling and settling,
  * just over a second. Out of it: the hum drawn back in, softer. Recorded; the
  * drawn hum below stands in if the file will not load.
