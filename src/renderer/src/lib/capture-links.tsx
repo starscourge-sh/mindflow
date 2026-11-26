@@ -7,7 +7,7 @@ import { BookOpen, CalendarDays, CircleArrowUp, CircleCheck, CircleDashed, Circl
 import { Avatar } from '@/components/haligtree/avatar'
 import { ask, askQuestion, refuse, toast } from '@/components/haligtree/ui'
 import { chime, tear } from '@/lib/sound'
-import { binFlight, leaveRoom, lift, type Flight, type Home } from '@/lib/fly-home'
+import { binFlight, leaveRoom, lift, liftNow, type Flight, type Home } from '@/lib/fly-home'
 import { expectBack } from '@/lib/room'
 import { readTags, setLinkKinds, showHeading, type LinkKind, type NoteSuggestion } from '@/extensions/note-link'
 import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
@@ -227,12 +227,18 @@ export const unpromote = (id: string, nugget: string): Promise<boolean> => {
  */
 export async function flying<T>(id: string, home: Home | 'away', work: () => Promise<T>): Promise<T> {
   // Discarded: it crumples and flies to the Bin.
-  const land = home === 'away' ? binFlight(id) : lift(id, home)
-  const result = await work()
+  // Made a task, nothing is asked on the way: the fold begins at the press and the square flies once it is made, so a
+  // busy redraw of the lists never holds the first motion back (liftNow). Elsewhere a question may come first (who said a
+  // quote), so it all waits for the work.
+  const land = home === 'away' ? binFlight(id) : home === 'task' ? liftNow(id, home) : lift(id, home)
+  const result = await work().catch((error: unknown) => {
+    ;(land as Partial<Flight> | undefined)?.drop?.()
+    throw error
+  })
   const made = result !== 'cancelled' && result !== 'needs-source' && result !== 'not-open' && result !== null && !(result as SaveResult)?.refused && !(result as { mixed?: string })?.mixed
   if (made) land?.()
-  // Not moved: the paper laid over the row goes, and the row is as it was.
-  else if (home === 'away') (land as Flight | undefined)?.drop()
+  // Not moved: the paper laid over the row goes (or the square fades), and the row is as it was.
+  else (land as Partial<Flight> | undefined)?.drop?.()
   return result
 }
 

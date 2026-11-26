@@ -135,16 +135,28 @@ export const lift = (id: string, home: Home): (() => void) | undefined =>
   // A list's row: its room stays open under the card and closes as the square flies (lib/room.ts).
   liftFrom(document.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`), home, true)
 
+/** A lift whose motion has begun already: `drop` it when the change did not happen, and the square fades where it is. */
+export type Lifted = (() => void) & { drop: () => void }
+
+/**
+ * `lift`, with the fold begun at the press: the card folds into its square while the change is saved, and flies once
+ * it is made (the land). Waiting for the save to start anything, the flight began 130 to 520 ms after the press,
+ * held back by the lists drawing the change in the same moment (6 Nov, "seems a bit laggy"). Every caller must land
+ * or `drop` it.
+ */
+export const liftNow = (id: string, home: Home): Lifted | undefined =>
+  liftFrom(document.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`), home, true, true) as Lifted | undefined
+
 /** How big the square is that a card becomes before it flies, and how long it flies. */
 const SQUARE = 26
 const SQUARE_MS = 180
 
 /** The same, from any element: a whole note sent off to the Inbox. */
-export function liftFrom(from: HTMLElement | null, home: Home, row = false): (() => void) | undefined {
+export function liftFrom(from: HTMLElement | null, home: Home, row = false, early = false): (() => void) | undefined {
   // `row`: it is a row of a list, and the rows after it close up as it goes. By a key, or with nothing to show, at once.
   const room = row ? keepRoom(from) : undefined
   // By a key, nothing flies: the place it went only nods as it lands.
-  if (from && byKeys() && !still()) return (room?.close(), () => landing(home)?.nod())
+  if (from && byKeys() && !still()) return (room?.close(), Object.assign(() => void landing(home)?.nod(), { drop: () => undefined }))
   // A picture of it as it is now, inside a plain card: the real one is about
   // to change or go. The card is what flies; the picture only fades.
   const shot = snapshot(from)
@@ -159,18 +171,13 @@ export function liftFrom(from: HTMLElement | null, home: Home, row = false): (()
     backgroundColor: 'Canvas', border: '1px solid var(--border)', boxShadow: '0 1px 2px rgb(0 0 0 / 0.12), 0 6px 16px -6px rgb(0 0 0 / 0.35)'
   })
   card.append(picture)
-  return () => {
-    // The nearest place it lives that is on screen now: the prompt's tab, or
-    // the main window's sidebar (see `landing`).
-    const to = landing(home)
-    if (!to) return void room?.close()
-    const { end } = to
+  const cx = box.left + box.width / 2
+  const cy = box.top + box.height / 2
+  // Three steps, one after the other, so it always looks the same whatever
+  // was sent: the words go, the card folds into a small square where it
+  // was, and the square flies home. A whole card flying looked thrown.
+  const begin = (): Animation => {
     document.body.append(card)
-    // Three steps, one after the other, so it always looks the same whatever
-    // was sent: the words go, the card folds into a small square where it
-    // was, and the square flies home. A whole card flying looked thrown.
-    const cx = box.left + box.width / 2
-    const cy = box.top + box.height / 2
     // Under 300ms in all: the words fade as the card folds, then the square flies.
     void picture.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 60, easing: 'linear', fill: 'forwards' })
     // As it folds, the square takes its place's colour: a plain card on a
@@ -183,13 +190,15 @@ export function liftFrom(from: HTMLElement | null, home: Home, row = false): (()
     // corners kept round by scaling their radius the other way.
     const [sx, sy] = [SQUARE / box.width, SQUARE / box.height]
     card.style.transformOrigin = '0 0'
-    const fold = card.animate(
+    return card.animate(
       [
         { transform: 'translate(0px, 0px) scale(1, 1)', borderRadius: '8px' },
         { transform: `translate(${cx - SQUARE / 2 - box.left}px, ${cy - SQUARE / 2 - box.top}px) scale(${sx}, ${sy})`, borderRadius: `${7 / sx}px / ${7 / sy}px` }
       ],
       { duration: 110, easing: EASING, fill: 'forwards' }
     )
+  }
+  const fly = (fold: Animation, { end, nod }: Landing): void =>
     void fold.finished
       .then(() => {
         // Now a real square where the fold left it, so the flight scales about its middle.
@@ -212,10 +221,30 @@ export function liftFrom(from: HTMLElement | null, home: Home, row = false): (()
       })
       .then(() => {
         card.remove()
-        to.nod()
+        nod()
       })
       .catch(() => (room?.close(), card.remove()))
+  if (!early)
+    return () => {
+      // The nearest place it lives that is on screen now: the prompt's tab, or
+      // the main window's sidebar (see `landing`).
+      const to = landing(home)
+      if (!to) return void room?.close()
+      fly(begin(), to)
+    }
+  // Begun at the press: the fold runs while the change is saved; the square flies once it is made (`liftNow`).
+  const fold = begin()
+  let over = false
+  // Nowhere to land, or not made after all: the square fades where it is.
+  const fade = (): void => void card.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: OUT, fill: 'forwards' }).finished.then(() => card.remove(), () => card.remove())
+  const land = (): void => {
+    if (over) return
+    over = true
+    const to = landing(home)
+    if (!to) return (room?.close(), fade())
+    fly(fold, to)
   }
+  return Object.assign(land, { drop: (): void => void (over || ((over = true), room?.drop(), fade())) })
 }
 
 /**

@@ -1,6 +1,8 @@
 // "Make it a task" on the capture open in the Inbox moves on to the next one, every way in (the user, 17 Nov: "i
 // converted to task, why am i still seeing open"; ⌘K's left it open as "Resolved"). The notice says it is a task,
 // with Undo; Undo brings it back open. Ways in: ⌘K, and the row's right-click menu.
+// From the menu (a pointer), the card is seen going at once: its fold starts within 100 ms of the press, never after
+// the save and the lists' redraw (6 Nov: it started 130 to 520 ms late, "seems a bit laggy").
 //   QA_ARGS=--sandbox QA_DATA=<copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 [SHOTS=/abs/dir] node qa/task-moves-on.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -24,7 +26,24 @@ const cases = [
     await h.locator(ROWS).nth(1).click({ button: 'right' })
     // "Make it a task" is under "Turn it into", as a person finds it.
     await h.locator('[role^="menuitem"]:has-text("Turn it into")').first().hover()
+    // From the press to the flight's first motion on screen: the card laid over the page (fixed, z 60) and its animation running.
+    await h.evaluate(() => {
+      window.__flight = null
+      window.addEventListener('pointerdown', () => void (window.__pressed = performance.now()), { capture: true, once: true })
+      const real = Element.prototype.animate
+      Element.prototype.animate = function (...args) {
+        const run = real.apply(this, args)
+        if (window.__flight === null && this.parentElement === document.body && this.style?.position === 'fixed' && this.style?.zIndex === '60') {
+          window.__flight = -1
+          void run.ready.then(() => void (window.__flight = Math.round(performance.now() - window.__pressed)))
+        }
+        return run
+      }
+    })
     await h.locator('[role^="menuitem"]:has-text("Make it a task")').first().click()
+    await h.waitForFunction(() => (window.__flight ?? -1) >= 0, null, { timeout: 3000 }).catch(() => undefined)
+    const ms = await h.evaluate(() => window.__flight)
+    check('the menu: the card starts going within 100 ms of the press', ms !== null && ms >= 0 && ms <= 100, `ms from press to motion: ${ms}`)
   }]
 ]
 try {
