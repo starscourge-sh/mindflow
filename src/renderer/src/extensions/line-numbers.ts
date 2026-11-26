@@ -2,7 +2,7 @@ import { Extension } from "@tiptap/core"
 import { NodeSelection, Plugin, PluginKey, type EditorState } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model"
-import { DRAWN } from "./long-document"
+import { DRAWN, blocksOf } from "./long-document"
 import { LISTS, QUOTE, itemLines, linesIn } from "@/lib/note-size"
 
 /**
@@ -229,7 +229,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     numbers = []
     // A long note is numbered once it has said which of its blocks are drawn.
     if (!shown() || (!band && view.dom.hasAttribute("data-long"))) return
-    const all = view.dom.children
+    const all = blocksOf(view)
     const from = band ? band[0] : 0
     const to = band ? Math.min(band[1], all.length - 1) : all.length - 1
     let index = -1

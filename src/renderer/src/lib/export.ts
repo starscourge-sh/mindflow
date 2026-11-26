@@ -3,6 +3,7 @@ import type { Editor, JSONContent } from "@tiptap/core"
 import { cut } from "../../../main/clip"
 import { withBlockMarks } from "../../../main/blocks"
 import { currentTheme, isLight } from "@/lib/theme"
+import { blocksOf } from "@/extensions/long-document"
 
 /** A document as Markdown, written by an editor's own serializer: its own document, or any other of the same kind
  * (a note whose editor is not open). Through the manager: `getMarkdown` is a command on the editor, but the
@@ -36,7 +37,8 @@ export function withPictures(editor: Editor): string {
   page.content.querySelectorAll(".mf-p, .mf-h").forEach((one) => (one.classList.remove("mf-p", "mf-h"), one.classList.length || one.removeAttribute("class")))
   const dark = !isLight(currentTheme())
   const turn = dark ? ' style="filter:invert(1) hue-rotate(180deg)"' : ""
-  const shown = (selector: string): Element[] => [...editor.view.dom.querySelectorAll(selector)]
+  // Asked of every block, on the page or not: a long note keeps its far blocks off the page (extensions/long-document.ts).
+  const shown = (selector: string): Element[] => blocksOf(editor.view).flatMap((block) => [...(block.matches(selector) ? [block] : []), ...block.querySelectorAll(selector)])
   const graphs = shown(".mf-graph-frame canvas") as HTMLCanvasElement[]
   page.content.querySelectorAll("div[data-graph]").forEach((box, at) => {
     const canvas = graphs[at]

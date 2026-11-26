@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import type { Editor } from '@tiptap/core'
 import type { EditorView } from '@tiptap/pm/view'
 
-import { heightsOf, placeHeld, screenBlocks, scrolledItself, showBlock, takeHeights, type KeptHeights } from '@/extensions/long-document'
+import { blocksOf, heightsOf, placeHeld, screenBlocks, scrolledItself, showBlock, takeHeights, type KeptHeights } from '@/extensions/long-document'
 
 /**
  * Where you were in each note: the block at the top of the screen (and how
@@ -139,7 +139,7 @@ export const sentElsewhere = (editor: Editor): void => {
  * and looking through them by halves ended on the note's last block, so a long note was never found again).
  */
 function anchorOf(view: EditorView, scroller: HTMLElement, seen: { first: number; last: number } | null): { block: number; into: number } | null | undefined {
-  const blocks = view.dom.children
+  const blocks = blocksOf(view)
   if (!blocks.length) return null
   const edge = scroller.getBoundingClientRect().top
   // The first block reaching below the edge, found by halves: a dozen reads in a note of thousands of blocks.

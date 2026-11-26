@@ -128,6 +128,20 @@ try {
 
   // Then, on the longest note, a right-click on its words: its menu drawn within 100 ms, three times.
   await openTimed(real.id, real.blocks); await h.waitForTimeout(2500)
+  // What every change of the window's look costs with the longest note open: a value every box inherits, changed at
+  // the root, and the page asked where something is. The far blocks of a long note are off the page and cost nothing.
+  const restyle = await h.evaluate(() => {
+    const out = []
+    for (let i = 0; i < 7; i++) {
+      document.documentElement.style.setProperty('--mf-probe-restyle', String(i))
+      const t0 = performance.now()
+      void document.body.getBoundingClientRect()
+      out.push(Math.round(performance.now() - t0))
+    }
+    document.documentElement.style.removeProperty('--mf-probe-restyle')
+    return { all: out, median: [...out].sort((a, b) => a - b)[3], onPage: document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor > *').length }
+  })
+  console.log(`a whole-window restyle with the longest note open: ${restyle.all.join(', ')} ms (median ${restyle.median}); ${restyle.onPage} of its elements on the page`)
   const menus = []
   for (let i = 0; i < 3; i++) {
     const box = await h.evaluate(() => {

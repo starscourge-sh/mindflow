@@ -2,6 +2,7 @@ import { Extension } from "@tiptap/core"
 import { Plugin } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
+import { blocksOf } from "./long-document"
 
 // The room over a block that depends on what is before it, kept on the block as a class: a paragraph after a
 // paragraph ("mf-after-p") or after a heading ("mf-after-h"), put on by BlockRoom (main.css, the reading rhythm), and
@@ -62,8 +63,8 @@ function paint(view: EditorView, first: number, last: number): void {
   const watch = (view as unknown as { domObserver: { stop: () => void; start: () => void } }).domObserver
   let index = 0
   let stopped = false
-  // The page's children are the blocks in order, with the widgets and long-document.ts's spaces among them.
-  for (const one of view.dom.children) {
+  // The note's elements in order, with the widgets among them: on the page or not (long-document.ts).
+  for (const one of blocksOf(view)) {
     if (index > last) break
     const node = (one as unknown as { pmViewDesc?: { node?: ProseMirrorNode } }).pmViewDesc?.node
     if (!node || node !== doc.maybeChild(index)) continue

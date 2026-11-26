@@ -1423,8 +1423,9 @@ html:is([data-width='page'], [data-width='wide']) .haligtree-editor-wrapper:not(
   margin-inline: auto;
 }
 
-/* A long note draws only the blocks near the screen (extensions/long-document.ts): each other block wears
-   `data-off`, and the space they would take is kept beside the note, not in it. The browser never scrolls the note
+/* A long note draws only the blocks near the screen (extensions/long-document.ts): every other block is taken off
+   the page, but for the note's first, which stays hidden wearing `data-off`, and the space they would take is kept
+   beside the note, not in it. The browser never scrolls the note
    by itself to hold a block still; the note does (`rest`). Here and fixed, so no sheet is added, changed or taken
    away as a note opens, scrolls or closes: each such change had the browser work out the whole window's styles. */
 .tiptap.ProseMirror.haligtree-editor[data-long] > [data-off] { display: none !important; }

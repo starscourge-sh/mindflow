@@ -232,8 +232,22 @@ export const placeHeld = (dom: Element, held: (() => boolean) | null): void => v
 /** The keys the browser itself answers where its selection is, beside the letters: those that move it or rub out. */
 const LANDS = new Set(["Enter", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Process", "Dead"])
 
-/** The mark on a block that is off the page. */
+/**
+ * The mark on the note's first block while it is off the page. Every other block off the page is not in it at all
+ * (`mark`, in `nearScreen`); the first stays, hidden, so the stylesheet's "first block of the note" is still the
+ * note's own first block and not whichever block is drawn first.
+ */
 const OFF = "data-off"
+
+/**
+ * A note's top-level elements in order, those on the page and those taken off it: ProseMirror's own list of what it
+ * drew for each block. The page's own children are only the drawn ones in a long note, so a block's place among
+ * them is not its place in the note.
+ */
+export const blocksOf = (view: EditorView): Element[] => {
+  const docView = (view as unknown as { docView?: { children: { dom: Node }[] } }).docView
+  return docView ? docView.children.map((one) => one.dom).filter((dom): dom is Element => dom instanceof Element) : [...view.dom.children]
+}
 /** The mark on a long note while a change's blocks arrive, before they are marked: none of them is laid out. */
 const ARRIVING = "data-arriving"
 
@@ -290,7 +304,7 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
   // Drawn ahead of the blocks it is for: the space kept for them is worked out again once they are there.
   let early = false
   let last: EditorState | null = null
-  const blocks = (): HTMLCollection => view.dom.children
+  const blocks = (): Element[] => blocksOf(view)
   // How tall each block stands, from its top to the top of the next: as it was when last drawn, or, never drawn,
   // guessed from its own words and the column's width. (Never-drawn blocks were all taken to be as tall as the
   // drawn ones on average. The average moved with every block drawn, so the whole page's height moved with it, by
@@ -592,24 +606,43 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
     return !!selection?.rangeCount && view.dom.contains(selection.anchorNode)
   }
   /**
-   * Each block's mark put right: on for those outside the drawn ones, off for those among them. Every block is
-   * looked at (a glance each) and only those on the wrong side are touched. ProseMirror is not told: a mark is no
-   * change to the note, and it would read each as one.
+   * The blocks outside the drawn ones taken off the page, and those among them put back in their places. Hidden on
+   * the page, as they once were (`display: none`), each still had its style worked out every time anything above
+   * the note changed: about 95 ms on a 6,680-block note, on every press, scroll and layout read. Off the page they
+   * cost nothing. The note's first block stays, hidden (`OFF`). ProseMirror is not told: no block of the note
+   * changed, and it would read each as one deleted; and it is kept from putting one back by itself as it draws the
+   * blocks round a change (`insertBefore`, below): every block it knows of that is not on the page, it puts back.
    */
+  const taken = new WeakSet<Node>()
+  const wanted = (i: number): boolean => !band || i === 0 || (i >= band[0] && i <= band[1])
   const mark = (): void => {
     const all = blocks()
+    const dom = view.dom
     const watch = (view as unknown as { domObserver: { stop: () => void; start: () => void } }).domObserver
     let stopped = false
+    const hush = (): void => void (stopped || (watch.stop(), (stopped = true)))
     for (let i = 0; i < all.length; i++) {
-      const off = !!band && (i < band[0] || i > band[1])
-      if (off === all[i].hasAttribute(OFF)) continue
-      if (!stopped) (watch.stop(), (stopped = true))
-      all[i].toggleAttribute(OFF, off)
+      const one = all[i]
+      const off = !!band && i === 0 && band[0] > 0
+      if (off !== one.hasAttribute(OFF)) (hush(), one.toggleAttribute(OFF, off))
+      if (!wanted(i) && one.parentNode === dom) (hush(), removeChild.call(dom, one), taken.add(one))
     }
-    if (stopped) watch.start()
+    // Put back from the end up, each before the next one on the page: they stand in the note's order.
+    let next: Node | null = null
+    for (let i = all.length - 1; i >= 0; i--) {
+      const one = all[i]
+      if (one.parentNode === dom) next = one
+      else if (wanted(i)) (hush(), taken.delete(one), insertBefore.call(dom, one, next), (next = one))
+    }
+    if (stopped) (watch.start(), made.takeRecords())
   }
-  // A block ProseMirror makes again (a change far from the screen, its React blocks drawn afresh) comes without
-  // its mark: told of each block put on the page, before the frame is drawn, and the marks are put right then.
+  const insertBefore = Node.prototype.insertBefore
+  const removeChild = Node.prototype.removeChild
+  ;(view.dom as unknown as { insertBefore: (node: Node, child: Node | null) => Node }).insertBefore = function (this: Node, node: Node, child: Node | null) {
+    return taken.has(node) ? node : insertBefore.call(this, node, child)
+  }
+  // A block ProseMirror makes again (a change far from the screen, its React blocks drawn afresh) comes onto the
+  // page: told of each block put there, before the frame is drawn, and those far off are taken off again then.
   // Nothing is read on a key that only changes the words of a block.
   const made = new MutationObserver((records) => {
     if (band && records.some((record) => record.addedNodes.length)) mark()
@@ -1002,6 +1035,9 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
       // block that is not drawn. Only when the caret or the words moved: a
       // change that leaves both (a mark redrawn) pulled the band back to a
       // caret left far from the screen, which went blank.
+      // Blocks gone far from the screen move the rest up a place among the note's blocks: those that came among the
+      // drawn ones by that are put on the page (and the other way round).
+      if (band && previous.doc !== view.state.doc && previous.doc.childCount !== view.state.doc.childCount) mark()
       const index = view.state.selection.$head.index(0)
       const count = blocks().length
       const moved = caretWent(previous, view.state)
@@ -1031,6 +1067,9 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
       drawnOf.delete(view.dom)
       made.disconnect()
       hidden.disconnect()
+      delete (view.dom as unknown as { insertBefore?: unknown }).insertBefore
+      // Every block back on the page, should the note go on without this (it stops being long only by `clear`).
+      if (!view.isDestroyed) ((band = null), mark())
       for (const end of ends) end.remove()
       view.dom.removeEventListener("keydown", keyed, true)
       view.dom.removeEventListener("beforeinput", keyed, true)
