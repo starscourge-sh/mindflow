@@ -112,8 +112,9 @@ export function RoomFoot({ editor, title, spent, proof, live = proof }: { editor
           <span data-room-title className="min-w-0 truncate">{title}</span>
           <span aria-hidden>·</span>
           <span className="shrink-0">{num(words)} {words === 1 ? 'word' : 'words'}</span>
-          <span aria-hidden>·</span>
-          <span className="shrink-0">{minutes ? `${plural(minutes, 'minute')}` : 'under a minute'}</span>
+          {/* How long, only where the bar has the room: in a narrow window it pushed the title down to "To…". */}
+          <span aria-hidden className="hidden sm:inline">·</span>
+          <span className="hidden shrink-0 sm:inline">{minutes ? `${plural(minutes, 'minute')}` : 'under a minute'}</span>
         </span>
         <span className="flex-1" />
         <WriterTools editor={editor} proof={proof} live={live} />

@@ -188,7 +188,8 @@ export function WriterTools({ editor, proof = false, live = proof }: { editor: E
   // One quiet bar, as Dia or Apple would draw it: the one thing asked for most ("How it reads") said in words, and the
   // rest (Focus, Word aim, Proofread, marking mistakes, a sound) behind one "Tools" control. It was a wall of nine
   // outlined pills across the foot, every tool as loud as the next.
-  const quiet = 'cursor-pointer rounded-md px-2 py-1 text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground data-on:text-foreground data-[state=open]:bg-foreground/[0.05] data-[state=open]:text-foreground'
+  // On one line always: in a narrow window "How it reads" broke into three stacked words over the bar.
+  const quiet = 'cursor-pointer rounded-md px-2 py-1 whitespace-nowrap text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground data-on:text-foreground data-[state=open]:bg-foreground/[0.05] data-[state=open]:text-foreground'
   // The panel is built as Display's Sort and View popover is: a small heading over each group, its rows in an island.
   const row = 'flex w-full cursor-pointer items-center justify-between gap-3 px-2 py-1.5 text-left text-control text-foreground transition-colors hover:bg-accent/50'
   // Focus's three as tiles, the way Display's "View as" draws its choices.
