@@ -1,8 +1,10 @@
 // "Make it a task" on the capture open in the Inbox moves on to the next one, every way in (the user, 17 Nov: "i
 // converted to task, why am i still seeing open"; ⌘K's left it open as "Resolved"). The notice says it is a task,
 // with Undo; Undo brings it back open. Ways in: ⌘K, and the row's right-click menu.
-// From the menu (a pointer), the card is seen going at once: its fold starts within 100 ms of the press, never after
-// the save and the lists' redraw (6 Nov: it started 130 to 520 ms late, "seems a bit laggy").
+// From the menu (a pointer), the press answers at once: the picked line blinks within 100 ms (macOS's 160 ms blink,
+// menu-blink.ts, is the menu's own answer), and the card's fold starts within 100 ms of the blink's end, never after the
+// save and the lists' redraw (6 Nov: it started 130 to 520 ms late, "seems a bit laggy"; 27 Nov: 194 to 211 ms from the
+// press, of which 160 ms is the blink).
 //   QA_ARGS=--sandbox QA_DATA=<copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 [SHOTS=/abs/dir] node qa/task-moves-on.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -29,21 +31,26 @@ const cases = [
     // From the press to the flight's first motion on screen: the card laid over the page (fixed, z 60) and its animation running.
     await h.evaluate(() => {
       window.__flight = null
+      window.__blink = null
       window.addEventListener('pointerdown', () => void (window.__pressed = performance.now()), { capture: true, once: true })
+      // The second, real click the blink ends with: the choice running.
+      window.addEventListener('click', (event) => void (event.target?.closest?.('[role^="menuitem"]') && (window.__chosen = performance.now())), true)
+      new MutationObserver((all, watch) => { if (all.some((one) => one.target.hasAttribute?.('data-blink'))) (window.__blink = Math.round(performance.now() - window.__pressed)), watch.disconnect() }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-blink'] })
       const real = Element.prototype.animate
       Element.prototype.animate = function (...args) {
         const run = real.apply(this, args)
         if (window.__flight === null && this.parentElement === document.body && this.style?.position === 'fixed' && this.style?.zIndex === '60') {
           window.__flight = -1
-          void run.ready.then(() => void (window.__flight = Math.round(performance.now() - window.__pressed)))
+          void run.ready.then(() => void (window.__flight = Math.round(performance.now() - (window.__chosen ?? window.__pressed))))
         }
         return run
       }
     })
     await h.locator('[role^="menuitem"]:has-text("Make it a task")').first().click()
     await h.waitForFunction(() => (window.__flight ?? -1) >= 0, null, { timeout: 3000 }).catch(() => undefined)
-    const ms = await h.evaluate(() => window.__flight)
-    check('the menu: the card starts going within 100 ms of the press', ms !== null && ms >= 0 && ms <= 100, `ms from press to motion: ${ms}`)
+    const { ms, blink } = await h.evaluate(() => ({ ms: window.__flight, blink: window.__blink }))
+    check('the menu: the picked line blinks within 100 ms of the press', blink !== null && blink <= 100, `ms from press to blink: ${blink}`)
+    check('the menu: the card starts going within 100 ms of the choice running', ms !== null && ms >= 0 && ms <= 100, `ms from the blink's end to motion: ${ms}`)
   }]
 ]
 try {

@@ -2278,8 +2278,10 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
                 // The column's 4px gap goes with it (marginTop), so its last frame is not a step.
                 initial={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} animate={{ height: 'auto', opacity: 1, marginTop: 0, transitionEnd: { overflow: compact ? 'hidden' : 'visible' } }}
                 exit={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} transition={{ duration: 0.18, ease: EASE }}>
+                {/* As tall as the day it replaces (a late or today's day is set at the control size): a task ticked in Today's three
+                    stays, and its line swapping to "Done" pulled the rows under it up 2px in one frame. */}
                 {done && task.completedAt
-                  ? <span data-done-at className="flex items-center gap-1" style={{ color: 'var(--tt-color-text-green)' }}><Check className="size-3" />Done · {whenInLine(task.completedAt)}</span>
+                  ? <span data-done-at className={`flex items-center gap-1 ${task.dueAt && loudOf(task.dueAt) ? 'min-h-(--text-control--line-height)' : ''}`} style={{ color: 'var(--tt-color-text-green)' }}><Check className="size-3" />Done · {whenInLine(task.completedAt)}</span>
                   : <TaskWhen task={task} />}
                 {!done && <TaskPriority task={task} />}
                 {extra}
