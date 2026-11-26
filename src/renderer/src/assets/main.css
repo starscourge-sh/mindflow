@@ -2381,9 +2381,10 @@ input[type='number']::-webkit-outer-spin-button {
   border-block-width: 0;
 }
 [data-cell='mid']::before, [data-cell='end']::before { border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent); }
-/* Each cell names every side it draws: the island's ring runs all the way round its first and last cells. */
+/* Each cell names every side it draws: the island's ring runs all the way round its first and last cells, and the last
+   keeps the hairline over it (its top width once read 0, so the last two rows had no line between them). */
 [data-cell='top']::before { border-width: 1px 1px 0; border-top-left-radius: 0.75rem; border-top-right-radius: 0.75rem; }
-[data-cell='end']::before { bottom: 0; border-width: 0 1px 1px; border-bottom-left-radius: 0.75rem; border-bottom-right-radius: 0.75rem; }
+[data-cell='end']::before { bottom: 0; border-width: 1px 1px 1px; border-bottom-left-radius: 0.75rem; border-bottom-right-radius: 0.75rem; }
 [data-cell='one']::before { bottom: 0; border-width: 1px; border-radius: 0.75rem; }
 
 /* Blurring off, a choice in Settings: private words show plainly, a window
