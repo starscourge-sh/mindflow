@@ -18,6 +18,9 @@ import {
  * first rule that fits wins, so the narrow ones come before the broad.
  */
 const RULES: [RegExp, LucideIcon][] = [
+  [/^header row$/i, PanelTop],
+  [/^header column$/i, PanelLeft],
+  [/^fit to width$/i, ArrowLeftRight],
   // A sort's own ways, each its own drawing: "Newest" took "New…"'s plus and the rest fell to the dot (the user, 22 Nov).
   [/^newest( first)?$/i, CalendarArrowDown],
   [/^oldest( first)?$/i, CalendarArrowUp],

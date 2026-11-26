@@ -53,8 +53,8 @@ const TABLE_TEXT: Record<string, string> = {
   'Insert column right': '**Add a column to the right.**',
   'Delete row': '**Remove this row.**',
   'Delete column': '**Remove this column.**',
-  'Toggle header row': '**Make the top row a heading, or plain again.**',
-  'Toggle header column': '**Make the first column a heading, or plain again.**',
+  'Header row': '**Make the top row a heading, or plain again.**',
+  'Header column': '**Make the first column a heading, or plain again.**',
   'Merge or split cells': '**Join the chosen cells into one, or split them back.**',
   'Fit to width': '**Stretch the table to the width of the page.**',
   'Delete table': '**Remove the whole table.**'
@@ -63,7 +63,7 @@ const TABLE_LIT: Record<string, Parameters<typeof Grid>[0]> = {
   'Insert row above': { extra: 'row' }, 'Insert row below': { extra: 'row' },
   'Insert column left': { extra: 'col' }, 'Insert column right': { extra: 'col' },
   'Delete row': { lit: { row: 2 } }, 'Delete column': { lit: { col: 1 } },
-  'Toggle header row': { lit: { row: 0 } }, 'Toggle header column': { lit: { col: 0 } },
+  'Header row': { lit: { row: 0 } }, 'Header column': { lit: { col: 0 } },
   'Merge or split cells': { lit: { merge: true } }
 }
 

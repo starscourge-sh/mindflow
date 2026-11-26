@@ -1,6 +1,8 @@
 import { MenuGlyph } from "@/components/ui/menu-icon"
 import { useEffect, useRef, useState } from "react"
 import { Selection, type Transaction } from "@tiptap/pm/state"
+import type { Node as PMNode } from "@tiptap/pm/model"
+import { Check } from "lucide-react"
 import type { Editor } from "@tiptap/react"
 
 // --- UI Primitives ---
@@ -55,9 +57,10 @@ import { quoted } from "../../../../main/clip"
  * is a good way to lose one. The handle points at the table, so this is the
  * menu that means the table.
  */
-const TABLE_ACTIONS: Array<[string, (editor: Editor) => void]> = [
-  ["Toggle header row", (editor) => editor.chain().focus().toggleHeaderRow().run()],
-  ["Toggle header column", (editor) => editor.chain().focus().toggleHeaderColumn().run()],
+const TABLE_ACTIONS: Array<[string, (editor: Editor) => void, ((table: PMNode) => boolean)?]> = [
+  // A header is on or off: said by its name with a tick when on, never "Toggle".
+  ["Header row", (editor) => editor.chain().focus().toggleHeaderRow().run(), (table) => !!table.firstChild && [...Array(table.firstChild.childCount).keys()].every((i) => table.firstChild!.child(i).type.name === "tableHeader")],
+  ["Header column", (editor) => editor.chain().focus().toggleHeaderColumn().run(), (table) => table.childCount > 0 && [...Array(table.childCount).keys()].every((i) => table.child(i).firstChild?.type.name === "tableHeader")],
   ["Fit to width", (editor) => void fitToWidth(editor)],
 ]
 
@@ -767,11 +770,12 @@ export function BlockMenu({
         ) : null}
 
         {thing?.type.name === "table"
-          ? TABLE_ACTIONS.filter(([label]) => matches(label)).map(([label, run]) => (
+          ? TABLE_ACTIONS.filter(([label]) => matches(label)).map(([label, run, on]) => (
               <DropdownMenuItem key={label} asChild>
-                <button type="button" onClick={() => at(() => run(editor))}>
+                <button type="button" role={on ? "menuitemcheckbox" : undefined} aria-checked={on ? on(thing) : undefined} onClick={() => at(() => run(editor))}>
                   <MenuGlyph label={label} />
-              <span className="tiptap-slash-menu-title">{label}</span>
+                  <span className="tiptap-slash-menu-title">{label}</span>
+                  {on?.(thing) && <Check aria-hidden className="ml-auto size-3.5 text-muted-foreground" />}
                 </button>
               </DropdownMenuItem>
             ))
