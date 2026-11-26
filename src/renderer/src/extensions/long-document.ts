@@ -510,6 +510,8 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
     speed = 0
     went = null
     rest()
+    // Come to rest: the screen filled at once, before anything waits for the page to be idle.
+    follow()
   }
   /**
    * What the person is looking at, held still while what is above it changes height by itself: a link card filling
@@ -725,15 +727,18 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
   /**
    * How fast the screen is going through the note, in px a millisecond (down is more than none), from its last few
    * scrolls; none once it rests. A fast fling comes to blocks not drawn yet sooner than the band's edge says: the
-   * blocks are brought as far ahead of the screen as it will go in `AHEAD` ms, in the way it is going only and at
-   * most `LEAD` blocks (`follow`), so it never meets a place with nothing drawn on it. Read from the person's own
+   * blocks are brought as far ahead of the screen as it will go in `AHEAD` ms, in the way it is going only: at least
+   * a screen and at most six (`follow`), so it never meets a place with nothing drawn on it. (Held to 36 blocks, ten
+   * hard pushes down outran them: 127 places on the screen with nothing drawn, and blocks still missing 1.4 s after
+   * the screen stood still.) Read from the person's own
    * scrolling only: what the note scrolls by itself as it puts its sizes right (`rest`) is no speed of theirs, and
    * counted as one, a push up the note drew blocks far above the screen that it then had to put right again.
    */
   let speed = 0
   let went: { top: number; at: number } | null = null
-  const AHEAD = 160
-  const LEAD = 36
+  const AHEAD = 250
+  /** At most this many blocks drawn ahead in one step, however far the screen is going. */
+  const LEAD = 150
   const pace = (scroller: Element): void => {
     const now = performance.now()
     const top = scroller.scrollTop - scrolledItself(scroller)
@@ -755,7 +760,7 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
     if (!seen) return false
     const { anchor, at } = seen
     // Where the screen will be shortly, at the pace it is going: the blocks are brought round that.
-    const lead = Math.max(-window.innerHeight * 8, Math.min(window.innerHeight * 8, speed * AHEAD))
+    const lead = Math.abs(speed) < 0.05 ? 0 : Math.sign(speed) * Math.min(window.innerHeight * 6, Math.max(window.innerHeight, Math.abs(speed) * AHEAD))
     const first = lead < 0 ? further(seen.first, lead) : seen.first
     const last = lead > 0 ? further(seen.last, lead) : seen.last
     // Still well inside the band: nothing to change.
@@ -763,7 +768,7 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
     // Gone outside the drawn blocks altogether: only the blocks round the screen for now (and ahead of it). Else a
     // step further, as far as the screen is going.
     if (at !== undefined) shift(first - NEAR, last + NEAR, anchor, at)
-    else shift(...step(first, last, Math.min(SLACK, Math.max(STEP, first < seen.first ? seen.first - first : last - seen.last))), anchor)
+    else shift(...step(first, last, Math.min(LEAD, Math.max(STEP, first < seen.first ? seen.first - first : last - seen.last))), anchor)
     more()
     return true
   }
