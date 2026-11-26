@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom'
 import { cue } from '@/lib/cues'
 import { FLOAT } from '@/lib/float'
 import { collectApi, stopCollect, useCollecting, type Collecting } from '@/lib/collect'
-import { toast, Typed } from './ui'
+import { newLiftNow } from './blur-edge'
+import { Tip, toast, Typed } from './ui'
 
 /** Said once ever, the first time it is on: what to do now. */
 const TOLD = 'mf-collect-told'
@@ -48,22 +49,43 @@ export function CollectPill(): React.JSX.Element | null {
     )
   }, [now?.count])
 
-  // Quick capture is a card in a larger clear window: the pill sits just under the card, never alone at the window's foot.
-  const [under, setUnder] = useState<{ top: number; left: number } | null>(null)
+  // On the line of the floating "New" (home.tsx [data-new-float]), just left of it, its foot on New's foot: the room
+  // every page keeps under its last row for New (--mf-new-room) keeps the words clear of it too. A window with no
+  // New (a note's own, or New turned off) has it in the same corner, and the same room kept while it shows (main.css).
+  const [beside, setBeside] = useState<React.CSSProperties | null>(null)
   const drawn = !!shown
   useLayoutEffect(() => {
-    if (!drawn || !('overhang' in document.documentElement.dataset)) return
-    const card = document.querySelector('.app-container')
-    if (!card) return
+    if (!drawn) return
+    const root = document.documentElement
+    root.setAttribute('data-collect-on', '')
+    const fab = document.querySelector<HTMLElement>('div[data-new-float]:not(:root)')
     const place = (): void => {
-      const box = card.getBoundingClientRect()
-      setUnder({ top: Math.round(box.bottom + 10), left: Math.round(box.left + box.width / 2) })
+      const button = fab?.querySelector('button')?.getBoundingClientRect()
+      if (button?.width) {
+        // Lifted with New over a note's bar, by the same amount and on the same curve (blur-edge.tsx liftOnto).
+        const lift = fab?.style.getPropertyValue('--mf-new-lift') || '0px'
+        return setBeside({ right: Math.round(window.innerWidth - button.left + 10), translate: `0 calc(-1 * ${lift})`, transition: 'translate 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms' })
+      }
+      // No New (a note's own window): in the corner, lifted over the note's thought bar as New would be (blur-edge.tsx).
+      const lift = newLiftNow()
+      setBeside(lift ? { translate: `0 calc(-1 * ${lift})`, transition: 'translate 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms' } : null)
     }
     place()
     const sizes = new ResizeObserver(place)
-    sizes.observe(card)
+    const lifts = new MutationObserver(place)
+    if (fab) {
+      sizes.observe(fab)
+      lifts.observe(fab, { attributes: true, attributeFilter: ['style'] })
+    }
     window.addEventListener('resize', place)
-    return () => (sizes.disconnect(), window.removeEventListener('resize', place))
+    window.addEventListener('haligtree:new-lift', place)
+    return () => (
+      root.removeAttribute('data-collect-on'),
+      sizes.disconnect(),
+      lifts.disconnect(),
+      window.removeEventListener('resize', place),
+      window.removeEventListener('haligtree:new-lift', place)
+    )
   }, [drawn])
 
   if (!shown) return null
@@ -73,8 +95,8 @@ export function CollectPill(): React.JSX.Element | null {
       data-collecting=""
       role="status"
       aria-live="polite"
-      style={under ? { top: under.top, left: under.left, bottom: 'auto' } : undefined}
-      className={`fixed bottom-24 left-1/2 z-[60] flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col rounded-2xl text-[13px] transition-[opacity,translate] duration-200 ${leaving ? 'translate-y-1 opacity-0' : 'animate-in fade-in-0 slide-in-from-bottom-2'} ${FLOAT}`}
+      style={beside ?? undefined}
+      className={`fixed right-5 bottom-5 z-30 flex max-w-[calc(100vw-24px)] flex-col rounded-2xl text-[13px] transition-opacity duration-200 ${leaving ? 'opacity-0' : 'animate-in fade-in-0 slide-in-from-bottom-2'} ${FLOAT}`}
     >
       <div className="flex min-w-0 items-center gap-2 py-1.5 pr-1.5 pl-3.5">
         <span
@@ -135,3 +157,38 @@ window.addEventListener('haligtree:collect-stopped', (event) => {
     { type: 'capture', id: done.id, title: done.title }
   )
 })
+
+/**
+ * Quick capture's own row says it instead (App.tsx, beside the sandbox's chip): the box is a card in a clear window,
+ * and a pill floating under it sat on whatever came up there. The count, the note's name in its tip, and Stop.
+ */
+export function CollectChip(): React.JSX.Element | null {
+  const now = useCollecting()
+  if (!now) return null
+  return (
+    <Tip label={`Collecting what you copy into “${now.title}”`}>
+      <span
+        data-collecting=""
+        role="status"
+        className="mr-2 flex h-6 shrink-0 items-center gap-1.5 rounded-full bg-foreground/[0.06] pr-0.5 pl-2 text-xs whitespace-nowrap animate-in fade-in-0"
+      >
+        <span
+          aria-hidden
+          className="size-1.5 shrink-0 rounded-full bg-primary motion-safe:animate-pulse"
+        />
+        <span data-collect-count className="tabular-nums">
+          {copies(now.count)}
+        </span>
+        <button
+          type="button"
+          data-collect-stop
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={stopCollect}
+          className="cursor-pointer rounded-full px-2 py-0.5 font-medium transition-colors hover:bg-foreground/10"
+        >
+          Stop
+        </button>
+      </span>
+    </Tip>
+  )
+}

@@ -4373,6 +4373,11 @@ textarea[data-talking]::selection {
    bar keeps at least it (above, [data-docked]), New standing over the bar. */
 :root[data-new-float] { --mf-new-room: calc(var(--spacing) * 14); }
 :root[data-new-float] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: var(--mf-new-room); pointer-events: none; }
+/* Collecting what you copy (collect-pill.tsx): its pill sits on New's line, in New's room. A window with no New (a
+   note's own, or New turned off) keeps the same room while the pill shows, so a note's last line scrolls clear of it. */
+:root[data-collect-on]:not([data-new-float]) { --mf-new-room: calc(var(--spacing) * 14); }
+:root[data-collect-on]:not([data-new-float]) [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: var(--mf-new-room); pointer-events: none; }
+:root[data-collect-on]:not([data-new-float]) .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content { margin-bottom: var(--mf-new-room); }
 
 /* A small dot is a whole number of pixels across, or the screen draws it lopsided. Sizes scale with the text
    (6.38px at the default size), so each round dot is snapped to the nearest whole pixel, both ways alike. */

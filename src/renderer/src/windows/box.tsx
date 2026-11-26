@@ -9,15 +9,14 @@ import '../assets/main.css'
 import '../lib/fade-fits'
 import App from '../App'
 import { start } from '../main'
-import { CollectPill } from '../components/haligtree/collect-pill'
 import { clearRoom } from '../lib/clear-room'
 import { carryOnPress } from '../lib/carry'
 import { followGlass } from '../lib/glass'
 import { applyRoom, roundControls } from '../lib/box-morph'
 import { menuShowing } from '../lib/menu-keys'
 
-// Collecting what you copy shows in every window, this one too (collect-pill.tsx).
-start(<><App /><CollectPill /></>)
+// Collecting what you copy is said in the card's own row here (App.tsx, CollectChip), not floating.
+start(<App />)
 // Quick capture is a card inside a larger see-through window (main's overhang): the page draws the card inside
 // the room, its menus may hang past the card's edge into it, and clicks on the empty room pass to the app behind.
 // A note's own window (the same page) has no room and is left as it is.

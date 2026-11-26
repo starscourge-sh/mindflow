@@ -76,6 +76,18 @@ export const BlockColor = Extension.create({
           textColor: attribute("textColor", "data-color"),
         },
       },
+      // Where a copy came from, under it in its quote (main/collect.ts): app-made words, drawn as a quiet caption
+      // (haligtree-editor.scss), never as the copied words. Here as every editor's paragraph is given this extension.
+      {
+        types: ["paragraph"],
+        attributes: {
+          saidFrom: {
+            default: null,
+            parseHTML: (element: HTMLElement) => (element.hasAttribute("data-said-from") ? true : null),
+            renderHTML: (attrs: Record<string, unknown>) => (attrs.saidFrom ? { "data-said-from": "" } : {}),
+          },
+        },
+      },
       // A code block's own two (components/code/code-block-node-view.ts): the file it is, named in its header, and
       // whether its lines are numbered. Here because this is the extension every editor's code block is given with.
       {

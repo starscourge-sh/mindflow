@@ -239,7 +239,9 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       const own = key ?? `${item?.tier ?? 'nugget'}:${id}`
       // A gem's or a page's own title names it, whatever its first line holds: "Git Deep Dive", whose first line is 164
       // characters of an episode's format notes, was offered the name "Fast History Story" (the user, 14 Nov).
-      const titled = !!item?.title?.trim() && item.title.trim() !== 'Untitled'
+      // A capture given a name of its own (a collect's "Copied · 26 Nov", main/collect.ts) is named too, whatever its first block.
+      const row = key ? (await window.api.captures.list().catch(() => [])).find((one) => one.id === id) : null
+      const titled = (!!item?.title?.trim() && item.title.trim() !== 'Untitled') || !!row?.title?.trim()
       const text = editor.getText({ blockSeparator: '\n' })
       if (text.trim().length < 12) return setOffer(null)
       const found = await call<Offers | null>('offers:note', own, text, linksIn(editor), asker).catch(() => null)

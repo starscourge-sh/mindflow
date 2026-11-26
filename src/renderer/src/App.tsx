@@ -157,7 +157,8 @@ import { sizeOfStored } from './lib/note-size'
 import { APP_NAME } from '../../main/name'
 import { domOf } from '@/lib/editor-dom'
 import { ArrowUpDown, Layers2 } from 'lucide-react'
-import { collectingNow, collectLine, startCollect, stopCollect } from '@/lib/collect'
+import { CollectChip } from '@/components/haligtree/collect-pill'
+import { collectingNow, collectLine, startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { clearRoom } from '@/lib/clear-room'
 import { Apart } from '@/lib/apart'
 
@@ -744,6 +745,8 @@ export default function App(): React.JSX.Element {
   }, [])
   // Linear's "Create more": on, a save keeps the box open for the next one.
   const [createMore, setCreateMore] = useStoredFlag('create-more')
+  // Collecting what you copy takes a place in the row (CollectChip): "Create more" keeps its switch, its name in its tip.
+  const collecting = !!useCollecting()
   // Put away, the box starts its next opening clean: "Create more" off, and no
   // notice left over from the last save (its Undo still held for ⌘Z).
   useEffect(() => {
@@ -2969,13 +2972,15 @@ export default function App(): React.JSX.Element {
               <span className="flex-1" />
               {/* In the sandbox, said here too: a practice box, not your own. */}
               <span data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="inline-flex"><SandboxChip /></span>
+              {/* Collecting what you copy: said in this row, as the sandbox is, never floating over the card (collect-pill.tsx). */}
+              <span data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="inline-flex"><CollectChip /></span>
               {/* Beside Create, as in Linear: on, a save keeps the box open for the next one. */}
               {!editing && (
                 <Tip label="Keep quick capture open after each save  ⌥C">
                 <label data-lesson="hide" data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="mr-2 flex shrink-0 cursor-pointer items-center gap-2 text-control whitespace-nowrap text-muted-foreground">
                   <Switch size="sm" checked={createMore} onCheckedChange={setCreateMore} aria-label="Create more" />
                   {/* A short row (Check back's day beside it): the switch alone, its name in its tip, so Create is never cut off. */}
-                  <span className="@max-[24rem]/row:sr-only">Create more</span>
+                  <span className={collecting ? 'sr-only' : '@max-[24rem]/row:sr-only'}>Create more</span>
                 </label>
                 </Tip>
               )}

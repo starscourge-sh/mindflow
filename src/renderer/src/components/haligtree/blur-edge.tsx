@@ -28,7 +28,11 @@ const liftNew = (lift: string): void => {
   newLift = lift
   // The button, not the window's root, which wears the same mark while the button is on show (main.css).
   for (const one of document.querySelectorAll<HTMLElement>('[data-new-float]:not(:root)')) liftOnto(one)
+  // The Collecting pill (collect-pill.tsx) stands over the bar the same way, in a window with no New too.
+  window.dispatchEvent(new CustomEvent('haligtree:new-lift'))
 }
+/** How far the bar at the window's foot lifts what floats there ('' for none). */
+export const newLiftNow = (): string => newLift
 /** The floating "New" told how far it stands lifted, as it comes and whenever that changes. */
 export const liftOnto = (one: HTMLElement | null): void => {
   if (!one || one.style.getPropertyValue('--mf-new-lift') === newLift) return

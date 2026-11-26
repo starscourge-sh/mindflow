@@ -206,7 +206,7 @@ async function blocksOf(copied: Copied): Promise<unknown[] | null> {
   if (copied.app || site) {
     const from: unknown[] = [text(`From ${copied.app ?? ''}${copied.app && site ? ' · ' : ''}`)]
     if (site) from.push({ ...text(site), marks: [{ type: 'link', attrs: { href: copied.url } }] })
-    inside.push({ type: 'paragraph', content: from })
+    inside.push({ type: 'paragraph', attrs: { saidFrom: true }, content: from })
   }
   return [{ type: 'blockquote', content: inside }]
 }

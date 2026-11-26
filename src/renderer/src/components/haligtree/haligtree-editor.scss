@@ -3507,6 +3507,15 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   blockquote::before {
     background-color: var(--mf-quote-ink, var(--blockquote-bg-color));
   }
+
+  // Where a collected copy came from (main/collect.ts): the quote's caption, app-made, set apart from the copied
+  // words: upright, smaller and muted, never in the quote's own ink.
+  blockquote p[data-said-from] {
+    margin-top: 0.4em;
+    font-style: normal;
+    font-size: 0.8125em;
+    color: var(--muted-foreground);
+  }
 }
 
 // The one accent that lives outside the document, on cards rather than in text.
