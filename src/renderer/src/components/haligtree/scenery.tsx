@@ -2,6 +2,7 @@ import { MORNING_FROM } from '../../../../main/day-parts'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { sunMoods } from '@/lib/sun'
 import { useReading, useSeen } from '@/lib/reads-in'
+import { useLeaving } from './page-swap'
 import { decoded, warm, WAIT } from '@/lib/decoded'
 import { contrast } from '@/lib/on-accent'
 import { FilmGrain } from './film-grain'
@@ -359,11 +360,20 @@ export function SceneWash({ className = '', rounded = '' }: { className?: string
  * The rest moments on show in this window, so only one of them gets a scene:
  * two pictures stacked in one panel is wallpaper, not a pause. A full one
  * goes ahead of a one-line strip.
+ *
+ * A rest on the page being left (page-swap.tsx) keeps what it had until that page is gone, and counts for nothing
+ * against the rests on the page to come: the next page's rest took the scene the moment Gems began to read in, so for
+ * that moment Questions, still up under the new tab, lost its picture and its rows jumped up, then Gems came in with
+ * its own and they jumped down (26 Nov).
  */
 const resting: symbol[] = []
+const leaving = new Set<symbol>()
+/** What each rest last showed: kept as it is while its page is being left. */
+const had = new Map<symbol, boolean>()
 const told = new Set<() => void>()
 function useFirst(wanted: boolean, ahead: boolean): boolean {
   const [me] = useState(() => Symbol('rest'))
+  const going = useLeaving()
   const [, redraw] = useState(0)
   // Said before the first paint, so a rest drawn plain for a frame never then grows its scene above the words.
   useLayoutEffect(() => {
@@ -375,12 +385,25 @@ function useFirst(wanted: boolean, ahead: boolean): boolean {
     told.forEach((one) => one())
     return () => {
       resting.splice(resting.indexOf(me), 1)
+      leaving.delete(me)
+      had.delete(me)
       told.delete(tell)
       told.forEach((one) => one())
     }
   }, [wanted, ahead, me])
+  // Marked before the page to come counts its own (its layout effects run after this one's, in the same commit).
+  useLayoutEffect(() => {
+    if (!going) return
+    leaving.add(me)
+    told.forEach((one) => one())
+    return () => void leaving.delete(me)
+  }, [going, me])
+  if (going) return had.get(me) ?? false
+  const staying = resting.filter((one) => one === me || !leaving.has(one))
   // Before it has been counted: first if no other rest is on show.
-  return resting.includes(me) ? resting[0] === me : wanted && (!resting.length || ahead)
+  const first = staying.includes(me) ? staying[0] === me : wanted && (!staying.length || ahead)
+  had.set(me, first)
+  return first
 }
 
 /**

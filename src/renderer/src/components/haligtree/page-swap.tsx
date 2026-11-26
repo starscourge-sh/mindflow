@@ -1,4 +1,4 @@
-import { useEffect, useInsertionEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useReadsIn } from '@/lib/reads-in'
 
 /**
@@ -98,7 +98,14 @@ function Held({ next, onSeen, onWaits, children }: { /** The page to come, not t
   useLayoutEffect(() => void (counted && !on && next && onWaits?.()), [counted, on, next]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="flex min-w-0 flex-1" style={style}>
-      {provide(children)}
+      <Leaving.Provider value={!next}>{provide(children)}</Leaving.Provider>
     </div>
   )
 }
+
+/**
+ * Whether the page this is on is the one being left, still on show while the next reads in. What the window has only
+ * one of (an empty page's painting, scenery.tsx) stays with it until it is gone, so it never changes under you.
+ */
+const Leaving = createContext(false)
+export const useLeaving = (): boolean => useContext(Leaving)
