@@ -167,13 +167,16 @@ const audit = (win, { lights, overlay, edges = true }) => win.evaluate(({ lights
     for (const { el, r } of lines) if (inLights(r) && !said.has(el) && !controls.some((one) => one.el.contains(el)) && onTop(el, r)) (said.add(el), say('lights', el, `words at ${Math.round(r.left)},${Math.round(r.top)}`))
   }
 
+  // A fade drawn over its end (a tab's name): either spelling of the mask, since one of them reads 'none' while the other
+  // holds the fade, and a 'none' first hid the fade the eye sees.
+  const masked = (s) => [s.maskImage, s.webkitMaskImage].some((v) => v && v !== 'none')
   // b: words cut off.
   const cutSaid = new Set()
   const owners = new Set(lines.map((one) => one.el))
   for (const el of owners) {
     const s = css(el)
     const clamp = s.webkitLineClamp && s.webkitLineClamp !== 'none'
-    const faded = (s.maskImage || s.webkitMaskImage || 'none') !== 'none' || (el.parentElement && (css(el.parentElement).maskImage || css(el.parentElement).webkitMaskImage || 'none') !== 'none')
+    const faded = masked(s) || (el.parentElement && masked(css(el.parentElement)))
     if (faded) continue
     if (s.textOverflow !== 'ellipsis' && !clamp && /(hidden|clip)/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) (cutSaid.add(el), say('cut', el, `${el.scrollWidth}px of words in ${el.clientWidth}px, no "…"`))
     else if (!clamp && /(hidden|clip)/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 3 && el.clientHeight > 0 && !scrolls(el, 'y')) (cutSaid.add(el), say('cut', el, `${el.scrollHeight}px tall in ${el.clientHeight}px`))
@@ -193,7 +196,7 @@ const audit = (win, { lights, overlay, edges = true }) => win.evaluate(({ lights
       const clipY = !ys && /(hidden|clip)/.test(s.overflowY)
       if (!clipX && !clipY) continue
       // Its own "…" (the box that wears text-overflow) cuts by design; a line clamp, or a fade drawn over the end (a mask), too.
-      if (s.textOverflow === 'ellipsis' || (s.webkitLineClamp && s.webkitLineClamp !== 'none') || (s.maskImage || s.webkitMaskImage || 'none') !== 'none') break
+      if (s.textOverflow === 'ellipsis' || (s.webkitLineClamp && s.webkitLineClamp !== 'none') || masked(s)) break
       const b = n.getBoundingClientRect()
       const meets = r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom
       if (!meets) break // wholly outside: put away on purpose (a rolled label, a folded part)
