@@ -3,7 +3,7 @@ import { useReading } from '@/lib/reads-in'
 import { X } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { glideWay, useByKeys } from '@/lib/motion'
-import { NEWS, NEWS_VERSION, RELEASES, SEEN_NEWS, type News } from '@/lib/whats-new'
+import { NEWS, RELEASES, SEEN_NEWS, type News } from '@/lib/whats-new'
 import { useOnboarding } from '@/lib/onboarding'
 import { SANDBOX } from '@/lib/sandbox'
 import { Button } from '@/components/ui/button'
@@ -108,7 +108,6 @@ export function WhatsNewCard({ onView }: { onView: (id: string, focus?: string) 
     <section data-whats-new-card aria-label="What's new" className={`rounded-xl border bg-background p-4 ${keyed ? '' : 'animate-in fade-in-0 slide-in-from-bottom-1 duration-300'}`}>
       <div className="mb-3 flex items-center gap-2">
         <h2 className="font-heading text-heading font-semibold text-foreground">What's new in {APP_NAME}</h2>
-        <span className="text-meta text-muted-foreground">{NEWS_VERSION}</span>
         <span className="flex-1" />
         <Button size="sm" variant="ghost" className="h-7 px-2 text-control" onClick={() => (chime('page'), markSeen(), setSeen(NEWS[0].id), onView('whatsnew'))}>See everything</Button>
         <button type="button" aria-label="Put this away" onClick={away} className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground">

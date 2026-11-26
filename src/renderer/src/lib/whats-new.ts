@@ -8,9 +8,9 @@ import { APP_NAME } from '../../../main/name'
  * anything worth telling, with a bold lead-in, one sentence and where Show me
  * points. A new top entry is what makes the card come back on Home, once.
  */
-type Release = { id: string; day: string; title: string; version?: string }
+type Release = { id: string; day: string; title: string; /** The beta it shipped in (0.4.0-beta.N), as package.json said that day; left out when not known, and no chip shows. */ version?: string }
 export const RELEASES: Release[] = [
-  { id: 'planning', day: '2026-10-10', title: 'Planning and sessions', version: '1.0.0' },
+  { id: 'planning', day: '2026-10-10', title: 'Planning and sessions' },
   { id: 'map-and-gems', day: '2026-10-10', title: 'The Map, gems and Brutal' },
   { id: 'groups-and-books', day: '2026-10-08', title: 'Groups, books and thoughts on a note' }
 ]
@@ -27,8 +27,6 @@ export type News = {
   show: Show
 }
 
-/** The version this list was last brought up to. */
-export const NEWS_VERSION = '1.0.0'
 
 const ROW = '[data-row]'
 
