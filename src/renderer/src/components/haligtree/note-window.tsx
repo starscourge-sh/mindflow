@@ -26,7 +26,7 @@ import { pageSaid } from './page-hint'
 import { ShortcutSheet } from './shortcut-sheet'
 import { WordNotes } from './term'
 import { foldEverything } from '@/extensions/heading-fold'
-import { isCollecting, startCollect, stopCollect } from '@/extensions/collect'
+import { collectingNow, collectLine } from '@/lib/collect'
 import { themeActions } from '@/lib/theme'
 import { chime } from '@/lib/sound'
 import { toast, typing } from './ui'
@@ -100,9 +100,7 @@ export function NoteWindow({ link }: { link: string }): React.JSX.Element {
               ...SECTIONS.map((section) => ({ label: `Go to ${section.label}`, hint: pageSaid(section.id), run: () => window.api.openInHome('view', section.id) })),
               { label: 'Fold every heading', hint: 'In the note in front: only its headings show', cue: null, run: () => void (foldEverything(true) || chime('nope')) },
               { label: 'Unfold every heading', hint: 'In the note in front: everything under its headings shows again', cue: null, run: () => void (foldEverything(false) || chime('nope')) },
-              isCollecting()
-                ? { label: 'Stop collecting what I copy', hint: 'What you copy stays on the clipboard only', keys: '⎋', cue: null, run: stopCollect }
-                : { label: 'Collect what I copy', hint: 'Everything you copy on this Mac lands in this note', cue: null, run: () => void (startCollect() || chime('nope')) },
+              collectLine(collectingNow()),
               { label: 'Keyboard shortcuts', hint: 'Every key, by what it does', keys: '?', run: () => window.dispatchEvent(new CustomEvent('haligtree:shortcuts')) },
               ...themeActions((text, undo) => toast(text, undo)),
               { label: 'Settings', hint: 'Look, sounds, keys, backups and your book', keys: '⌘,', run: () => window.api.openInHome('view', 'settings') },

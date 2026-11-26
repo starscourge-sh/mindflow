@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
-import { paste, putOnBoard } from './pasteboard.mjs'
+import { paste } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 process.env.HALIGTREE_QA_VIRTUAL ??= '1'
 process.env.HALIGTREE_QA_STEPASIDE = '1'
@@ -245,18 +245,17 @@ try {
     await wait(900)
     const stayed = await win(fresh.url())
     check('with “Steps aside” off it stays put', stayed.x === still.x && stayed.y === still.y, JSON.stringify({ still, stayed }))
-    // 8b. Distilling a report: “Collect what I copy” from its menu, a line copied in another app lands in this note,
-    // and Esc stops it with the window still open (qa/collect-copies.mjs's way: the stand-in pasteboard, the app hidden).
+    // 8b. Distilling a report: “Collect what I copy into this note” from its menu, a line copied in another app lands in
+    // this note, and the pill's Stop ends it with the window still open (main/collect.ts's test hook: the stand-in
+    // clipboard, said to come from another app).
     await fresh.mouse.move(200, 40)
     await fresh.getByRole('button', { name: 'Options' }).first().click({ force: true }); await wait(400)
-    await fresh.getByRole('menuitem', { name: /^Collect what I copy/ }).click({ force: true }); await wait(800)
-    check('“Collect what I copy” in its menu shows the Collecting pill', await fresh.locator('[data-collecting]').isVisible().catch(() => false))
-    await electron.evaluate(({ app }) => app.hide()); await wait(400)
-    await putOnBoard(electron, 'A line worth keeping from the report'); await wait(1800)
+    await fresh.getByRole('menuitem', { name: /^Collect what I copy into this note/ }).click({ force: true }); await wait(800)
+    check('“Collect what I copy into this note” in its menu shows the Collecting pill', await fresh.locator('[data-collecting]').isVisible().catch(() => false))
+    await electron.evaluate((_, line) => globalThis.qaCollect.copy({ 'text/plain': line }, 'Preview'), 'A line worth keeping from the report'); await wait(600)
     check('a line copied in another app lands in the small window\'s note', /A line worth keeping from the report/.test(await words(freshId)))
-    await electron.evaluate(({ app }) => app.show()); await wait(800)
-    await fresh.keyboard.press('Escape'); await wait(600)
-    check('Esc stops collecting, and the window stays open', !(await fresh.locator('[data-collecting]').count()) && smalls().includes(fresh))
+    await fresh.locator('[data-collect-stop]').click({ force: true }); await wait(600)
+    check('Stop ends collecting, and the window stays open', !(await fresh.locator('[data-collecting]').count()) && smalls().includes(fresh))
     // 9. Opened empty and closed empty: nothing left behind.
     await electron.evaluate(() => globalThis.haligtreeChords.get('⌥⌘.')())
     const empty = await until(() => smalls().find((one) => ![first, second, fresh].includes(one)))

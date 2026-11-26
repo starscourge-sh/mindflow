@@ -31,6 +31,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Getting around', keys: '⌥⌘S', does: 'Safe mode on or off, for sharing your screen: nothing comes up on its own (no hints, old captures or favorites)', where: 'Both windows' },
   { group: 'Anywhere', keys: '⌃⌥⌘N', does: 'Show or hide every sticky note on the desktop', where: 'Anywhere' },
   { group: 'Anywhere', keys: '⌃⌥⌘M', does: 'Record a call or lecture; while one records, note this moment', where: 'Anywhere' },
+  { group: 'Anywhere', keys: '⌃⌥⌘C', does: 'Collect what I copy, on or off: everything you copy goes into a new note, until you stop', where: 'Anywhere' },
   { group: 'Anywhere', keys: '⌃⌥⌘T', does: 'Tidy the sticky notes down the right middle of the screen, when stickies are open', where: 'Anywhere' },
   { group: 'Anywhere', keys: '⌃⌥⌘H', does: 'Fold every open card into its pill at the screen’s edge, or open the ones it folded', where: 'Anywhere' },
   { group: 'Anywhere', keys: '⌃⌥⌘=', does: 'Ten more minutes on the focus session, break or timer running', where: 'Anywhere' },

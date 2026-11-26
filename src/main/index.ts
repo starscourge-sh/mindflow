@@ -98,7 +98,7 @@ import { firstRun, isWelcoming, keepWindowBeforeWelcome, welcomeName, noteChord,
 import { SCENE_COVERED, SCENE_HANDOVER, SCENE_WORDS } from './arrival'
 import { registerUnused } from './unused'
 import { registerMedia } from './media'
-import { registerCollect } from './collect'
+import { collecting, keepPicturesWith, registerCollect, startCollect, stop as stopCollect, toggleCollect, whenCollecting } from './collect'
 import { registerTranscribe } from './transcribe'
 import { meetingNow, meetingState, registerMeeting, startMeeting, stopMeeting, type Live } from './meeting'
 import { Stopped, begin, end as endJob, registerJobs } from './jobs'
@@ -5276,6 +5276,29 @@ function quit(): void {
 let tray: Tray | null = null
 // What the menu bar's menu last said (updateTray), so the same words are not built again.
 let trayShape = ''
+/** The menu bar icon as drawn (a template, in the menu bar's own colour), and while collecting, tinted (trayTinted). */
+let trayPlain: Electron.NativeImage | null = null
+let trayTint: { colour: string; image: Electron.NativeImage } | null = null
+let trayWorn: 'plain' | 'tinted' = 'plain'
+/** The icon in the Mac's accent colour, so collecting is seen from the corner of the eye with no window open. */
+function trayTinted(): Electron.NativeImage | null {
+  if (!trayPlain) return null
+  const colour = process.platform === 'darwin' ? systemPreferences.getAccentColor() : '0a84ffff'
+  if (trayTint?.colour === colour) return trayTint.image
+  const [r, g, b] = [0, 2, 4].map((at) => parseInt(colour.slice(at, at + 2), 16) || 0)
+  const size = trayPlain.getSize()
+  const pixels = Buffer.from(trayPlain.toBitmap({ scaleFactor: 2 }))
+  // Each pixel keeps its cover (alpha) and takes the colour, premultiplied as the bitmap is (BGRA).
+  for (let at = 0; at < pixels.length; at += 4) {
+    const alpha = pixels[at + 3] / 255
+    pixels[at] = Math.round(b * alpha)
+    pixels[at + 1] = Math.round(g * alpha)
+    pixels[at + 2] = Math.round(r * alpha)
+  }
+  const image = nativeImage.createFromBitmap(pixels, { width: size.width * 2, height: size.height * 2, scaleFactor: 2 })
+  trayTint = { colour, image }
+  return image
+}
 
 function createTray(): void {
   const image = nativeImage.createFromBuffer(readFileSync(trayIcon), { scaleFactor: 2 })
@@ -5284,10 +5307,13 @@ function createTray(): void {
   image.setTemplateImage(true)
 
   tray = new Tray(image)
+  trayPlain = image
   trayShape = ''
   onHandOff(() => tray?.destroy())
   whereTray(() => (tray && !tray.isDestroyed() ? tray.getBounds() : null))
   updateTray()
+  // Collecting what you copy: the icon in the Mac's accent colour and the count in the menu, while it is on.
+  whenCollecting(updateTray)
   // Kept current without a window open: the count changes as the day goes on.
   setInterval(() => (updateTray(), beacons()), 30_000)
   // A task done, moved or renamed, a goal renamed, anywhere: the menu bar says so at once, not at the next half minute.
@@ -5471,6 +5497,12 @@ function updateTray(): void {
   // Everything else (goals, the session, reviews, the book) is in the menu.
   const title = [SANDBOX ? 'Sandbox' : '', tasks ? `${brief(tasks)} due` : ''].filter(Boolean).join(' · ')
   tray.setTitle(title, { fontType: 'monospacedDigit' })
+  const gathering = collecting()
+  const wear = gathering ? 'tinted' : 'plain'
+  if (wear !== trayWorn) {
+    const image = gathering ? trayTinted() : trayPlain
+    if (image) (tray.setImage(image), (trayWorn = wear))
+  }
   tray.setToolTip(`${SANDBOX ? `${APP_NAME} sandbox` : `${APP_NAME} · ${nameOf(here())}`}${tasks ? ` · ${plural(tasks, 'task')} due now` : ''}${due ? ` · ${due} to review` : ''}${safe ? ' · safe mode on' : ''}`)
   // Tempus: how far through the day, week, month and year, each a drawn bar
   // of one width, so the four line up whatever their words.
@@ -5518,6 +5550,12 @@ function updateTray(): void {
         { label: 'Note this moment', accelerator: chordFor('⌃⌥⌘M'), enabled: meetingState().state === 'live', click: () => void startMeeting() },
         { label: 'Stop and keep the recording', enabled: meetingState().state !== 'saving', click: () => void stopMeeting() }
       ] : [{ label: 'Record a call or lecture', accelerator: chordFor('⌃⌥⌘M'), click: () => void startMeeting() }]),
+      // Collect what I copy: on, into a new note; while on, how many came in, the note, and the way to stop.
+      ...(gathering ? [
+        { label: `Collecting · ${plural(gathering.count, 'copy', 'copies')}`, enabled: false },
+        { label: `Open ${quoted(gathering.title, 34)}`, click: () => sendHome('capture', gathering.id, undefined, 'window') },
+        { label: 'Stop collecting', accelerator: chordFor('⌃⌥⌘C'), click: () => void stopCollect() }
+      ] : [{ label: 'Collect what I copy', sublabel: 'Everything you copy goes into a new note, until you stop', accelerator: chordFor('⌃⌥⌘C'), click: () => void startCollect() }]),
       { label: `Open ${APP_NAME}`, accelerator: chordFor('⌘.'), click: () => toggleWindow() },
       // A note apart from quick capture, as the File menu, the Dock and ⌥⌘. have it.
       { label: 'New note in a small window', accelerator: chordFor('⌥⌘.'), click: () => smallWindows?.open(null) },
@@ -5705,7 +5743,7 @@ app.whenReady().then(() => {
   registerOnboarding()
   registerUnused()
   registerMedia()
-  registerCollect()
+  registerCollect(() => (home && !home.isDestroyed() ? home : null))
   registerTranscribe()
   registerMeeting({
     send: sendMeeting,
@@ -6823,6 +6861,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('save-image', (_event, mime: unknown, bytes: unknown) =>
     typeof mime === 'string' && bytes instanceof Uint8Array ? storeImage(mime, bytes) : '')
+  keepPicturesWith(storeImage)
   async function storeImage(mime: string, bytes: Uint8Array): Promise<string> {
     // A picture kind no page can show (an iPhone's HEIC, a scan's TIFF) is turned into one by the Mac itself on its way
     // in, never refused (the user, 22 Nov: "Not added: cannot store image/heic").
@@ -7544,6 +7583,8 @@ app.whenReady().then(() => {
     take('⌃⌥⌘S', askFocus)
     // Record a meeting from anywhere; while one records, the same key notes the moment.
     take('⌃⌥⌘M', () => void startMeeting())
+    // Collect what I copy, on or off, from anywhere: on, into a new note in the Inbox (collect.ts).
+    take('⌃⌥⌘C', toggleCollect)
   }
   anywhere(whenKeys(anywhere))
 

@@ -157,7 +157,7 @@ import { sizeOfStored } from './lib/note-size'
 import { APP_NAME } from '../../main/name'
 import { domOf } from '@/lib/editor-dom'
 import { ArrowUpDown, Layers2 } from 'lucide-react'
-import { isCollecting, startCollect, stopCollect } from '@/extensions/collect'
+import { collectingNow, collectLine, startCollect, stopCollect } from '@/lib/collect'
 import { clearRoom } from '@/lib/clear-room'
 import { Apart } from '@/lib/apart'
 
@@ -2293,10 +2293,13 @@ export default function App(): React.JSX.Element {
       ...(offersHidden > 0 ? [{ label: 'Add to a question or goal…', run: () => setOffersAll(true) }] : [])
     ] : []),
     { label: 'Attach a screenshot', hint: `The screen behind this, without ${APP_NAME}`, keys: '⇧⌘2', run: () => setTimeout(() => void attachScreenshot(), 200) },
-    // Reading a report and keeping what matters: every line copied on this Mac lands in this note, Esc stops.
-    isCollecting()
-      ? { label: 'Stop collecting what I copy', hint: 'What you copy stays on the clipboard only', keys: '⎋', run: stopCollect }
-      : { label: 'Collect what I copy', hint: 'Everything you copy on this Mac lands in this note', run: () => void (startCollect() || refuse('Open a note to collect into')) },
+    // Reading a report and keeping what matters: everything copied on this Mac goes into a new note, until you stop.
+    // A small window is a note's own window: there, into that note.
+    SMALL && editing
+      ? collectingNow()?.id === editing.id
+        ? { label: 'Stop collecting into this note', hint: 'What you copy stays on the clipboard only', run: stopCollect }
+        : { label: 'Collect what I copy into this note', hint: 'Everything you copy goes into this note, until you stop', run: () => startCollect(editing.id) }
+      : collectLine(collectingNow()),
     ...(hasNote ? [
       // Who and where, out of sight until there is something to say: brought out here.
       ...(!askSource && !medium && !attribution && !lesson ? [{ label: asks.who || !asks.where ? 'Add who and where it’s from' : 'Add where it’s from', hint: 'The person, book or site it came from', run: () => {
@@ -2475,9 +2478,7 @@ export default function App(): React.JSX.Element {
             { label: reveal ? 'Blur private titles again' : 'Show private titles', hint: reveal ? 'Private titles blurred until you point at them' : 'For now', cue: reveal ? 'off' : 'on', run: () => (setReveal(!reveal), quietly(() => setReveal(reveal))) },
             { label: editing || reading || hasContent(body) ? 'Open in main window' : 'Open the main window', hint: editing || reading || hasContent(body) ? 'This note in the main window, kept first' : 'Every page of your book', keys: '⌘O', first: true, run: () => void promote() },
             ...(SMALL ? [] : [{ label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', keys: '⌥⌘O', first: true, cue: null, run: () => void promote('small') }]),
-            isCollecting()
-              ? { label: 'Stop collecting what I copy', hint: 'What you copy stays on the clipboard only', keys: '⎋', cue: null, run: stopCollect }
-              : { label: 'Collect what I copy', hint: 'Everything you copy on this Mac lands in this note', cue: null, run: () => void (startCollect() || refuse('Open a note to collect into')) },
+            collectLine(collectingNow()),
             { label: "Open the week's page", hint: 'This week on one page: what you wrote, did and kept', cue: 'season', run: () => window.api.openInHome('view', 'weekpage') },
             { label: "Open the month's page", hint: 'This month on one page: what you wrote, did and kept', cue: 'season', run: () => window.api.openInHome('view', 'monthpage') },
             { label: "Open the year's page", hint: 'Your seasons of life, month by month', cue: 'season', run: () => window.api.openInHome('view', 'yearpage') },

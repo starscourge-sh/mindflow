@@ -985,6 +985,55 @@ export function keepMeeting(title: string, body: unknown): string {
 }
 
 /**
+ * Collect what I copy (collect.ts): the note the copies go into, new in the Inbox under its own name, empty. Named
+ * "Copied · 26 Nov"; a second one the same day says its time too ("Copied · 26 Nov, 9:41"), so the two are told apart.
+ */
+export function collectNote(day: string, time: string): { id: string; title: string } {
+  const taken = db.prepare("select 1 from captures where title = ? and status != 'discarded'").get(`Copied · ${day}`)
+  const title = taken ? `Copied · ${day}, ${time}` : `Copied · ${day}`
+  const { id } = insert({ title, kind: 'note', body: { type: 'doc', content: [] } as never, source: '' }, new Date().toISOString())
+  db.prepare('update captures set named = 1 where id = ?').run(id)
+  changed()
+  return { id, title }
+}
+
+/** A note's name and words as they are stored, or null once it is gone (collect.ts). */
+export function noteNow(id: string): { title: string; body: string | null } | null {
+  const row = db.prepare(`select ${LABEL} as title, body from captures where id = ? and status != 'discarded'`).get(id) as { title: string; body: string | null } | undefined
+  return row ? { title: row.title || 'Untitled', body: row.body } : null
+}
+
+/**
+ * Blocks put at the end of a note from main, with no editor needed (collect.ts): written as any save is, its Markdown
+ * copy with it, and the windows told, so an editor open on it with nothing waiting shows them arrive (lib/same-words.ts),
+ * and one with typing waiting folds its typing in on its next save. False once the note is gone.
+ */
+export function addToNote(id: string, blocks: unknown[]): boolean {
+  const row = db.prepare("select number, body from captures where id = ? and status != 'discarded'").get(id) as { number: number; body: string | null } | undefined
+  if (!row) return false
+  const was = readKept(row.body) as { type?: string; content?: unknown[] } | string | null
+  // Words kept as Markdown (an import never opened) stay as they were, the new blocks after them.
+  const before = was && typeof was === 'object' && Array.isArray(was.content) ? was.content : typeof was === 'string' && was.trim() ? [{ type: 'paragraph', content: [{ type: 'text', text: was }] }] : []
+  // An empty last line (a new note's) is not kept above the first copy.
+  const kept = before.length === 1 && JSON.stringify(before[0]) === '{"type":"paragraph"}' ? [] : before
+  const doc = { type: 'doc', content: [...kept, ...blocks] }
+  db.prepare("update captures set body = ?, edited_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') where id = ?").run(JSON.stringify(doc), id)
+  void writeMarkdown(row.number, markdown(doc))
+  changed({ kind: 'capture', id })
+  return true
+}
+
+/** Collect's Undo (collect.ts): the words put back as they were, or the note it made taken away again. */
+export function putNoteBack(id: string, body: string | null, made: boolean): void {
+  if (made) db.prepare('delete from captures where id = ?').run(id)
+  else {
+    const row = db.prepare('update captures set body = ? where id = ? returning number').get(body, id) as { number: number } | undefined
+    if (row) void writeMarkdown(row.number, markdown(readKept(body)))
+  }
+  changed()
+}
+
+/**
  * Words sent from another app's Services menu ("Send to Haligtree"): a quote in the
  * Inbox, saying where it came from (the page's address as a link, else the app),
  * with nothing copied. Its id; '' when there were no words.

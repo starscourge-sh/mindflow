@@ -5,6 +5,7 @@ import '../lib/fade-fits'
 import { useEffect, type ReactNode } from 'react'
 import { Home } from '../home'
 import { start } from '../main'
+import { CollectPill } from '../components/haligtree/collect-pill'
 import { useReadsIn } from '../lib/reads-in'
 
 /**
@@ -35,4 +36,5 @@ function Drawn({ children }: { children: ReactNode }): ReactNode {
 }
 
 performance.mark('haligtree:code')
-start(<Drawn><Home /></Drawn>)
+// Collecting what you copy shows in every window, this one too (collect-pill.tsx).
+start(<Drawn><Home /><CollectPill /></Drawn>)

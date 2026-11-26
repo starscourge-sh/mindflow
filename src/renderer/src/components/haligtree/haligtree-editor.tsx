@@ -96,7 +96,6 @@ import { ExcalidrawDiagram } from "@/extensions/excalidraw"
 import { Graph } from "@/extensions/graph"
 import { ContentsBlock } from "@/extensions/contents-block"
 import { Calc } from "@/extensions/calc"
-import { Collect, CollectPill } from "@/extensions/collect"
 import { TypePause } from "@/extensions/type-pause"
 import { markdownToDocument, markdownToDocumentGently } from "@/lib/markdown-doc"
 import { liftBlocks } from "@/lib/lift-blocks"
@@ -1674,8 +1673,6 @@ function Surface({
       ...(shape === "document" ? [HeadingFold.configure({ id: foldKey ?? (documentId != null ? String(documentId) : null) })] : []),
       ...(shape === "document" ? [OutlineKeys] : []),
       ...((math ?? shape === "document") ? [Calc] : []),
-      // Collect what you copy: only a whole note can take copies in.
-      ...(shape === "document" ? [Collect] : []),
       // A note's video pauses as you write, and ⌥K ⌥J ⌥L play and skip it.
       ...(shape === "document" ? [TypePause] : []),
       ImageDrop,
@@ -2316,7 +2313,6 @@ function Surface({
 
         {floats && <ImageMenu editor={editor} />}
         <ImageLook editor={editor} />
-        <CollectPill editor={editor} />
 
         {shape === "document" && <TableOfContents editor={editor} shown={outline} />}
         <TableControls editor={editor} />

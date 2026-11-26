@@ -27,7 +27,7 @@ import { chime, chimedWithin, pageTurn, paper, soundOn, tickedWithin, turnedNow 
 import { peekRead, readOnPress, whenRead } from './lib/early-read'
 import { WarmEditor } from './components/haligtree/warm-editor'
 import { PageSwap } from './components/haligtree/page-swap'
-import { isCollecting, startCollect, stopCollect } from '@/extensions/collect'
+import { collectingNow, collectLine } from '@/lib/collect'
 import { foldEverything } from './extensions/heading-fold'
 import { NotePreview } from './components/haligtree/note-preview'
 import { TASK_KIND } from './components/haligtree/everything'
@@ -2267,9 +2267,7 @@ export function Home(): React.JSX.Element {
             ] : []),
             { label: 'Fold every heading', hint: 'In the note in front: only its headings show', cue: null, run: () => void (foldEverything(true) ? quietly(() => void foldEverything(false)) : refuse('No headings to fold in the note in front')) },
             { label: 'Unfold every heading', hint: 'In the note in front: everything under its headings shows again', cue: null, run: () => void (foldEverything(false) ? quietly(() => void foldEverything(true)) : refuse('No headings to unfold in the note in front')) },
-            isCollecting()
-              ? { label: 'Stop collecting what I copy', hint: 'What you copy stays on the clipboard only', keys: '⎋', cue: null, run: stopCollect }
-              : { label: 'Collect what I copy', hint: 'Everything you copy on this Mac lands in the note in front', cue: null, run: () => void (startCollect() || refuse('Open a note to collect into')) },
+            collectLine(collectingNow()),
             { label: typewriter ? 'Turn typewriter scrolling off' : 'Turn typewriter scrolling on', hint: typewriter ? 'The page scrolls only when the line you write reaches the edge' : 'The line you are writing stays in the middle of the window', cue: typewriter ? 'off' : 'on', run: () => (setTypewriter(!typewriter), toast(typewriter ? 'Typewriter scrolling off' : 'Typewriter scrolling on', () => setTypewriter(typewriter))) },
             { label: settings?.lineNumbers !== false ? 'Turn line numbers off' : 'Turn line numbers on', hint: settings?.lineNumbers !== false ? 'Notes without the numbers in their left margin' : 'Each line of a note numbered in its left margin', cue: settings?.lineNumbers !== false ? 'off' : 'on', run: () => {
               const was = settings?.lineNumbers !== false

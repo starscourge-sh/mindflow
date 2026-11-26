@@ -1,4 +1,5 @@
 import { useVim } from '@/lib/vim'
+import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReading } from '@/lib/reads-in'
@@ -671,6 +672,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const width = widthOf(useLive(haligtree.settings, null))
   // Its line says Vim's keys only to someone who has Vim on.
   const vim = useVim()
+  const collectingInto = useCollecting()
   return (
     <>
     <div data-note-head className={`@container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>
@@ -719,6 +721,10 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 <DropdownMenuItem onSelect={open}>Version history</DropdownMenuItem>
                 {/* Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too. */}
                 {type === 'capture' && <DropdownMenuItem data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make study questions</DropdownMenuItem>}
+                {/* Everything copied on this Mac goes into this note, until you stop (main/collect.ts); the pill says so in every window. */}
+                {type === 'capture' && (collectingInto?.id === String(versions.id)
+                  ? <DropdownMenuItem data-collect-here onSelect={stopCollect}>Stop collecting into this note</DropdownMenuItem>
+                  : <DropdownMenuItem data-collect-here onSelect={() => startCollect(String(versions.id))}>Collect what I copy into this note</DropdownMenuItem>)}
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel data-view-group>View</DropdownMenuLabel>
                 {[

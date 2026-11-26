@@ -46,8 +46,10 @@ let listed: { rows: CaptureMeta[]; version: number } | null = null
 // A note opened in a window of its own, told by the main process to every
 // other window, which closes it there: two editors on one note would each
 // save over the other's words.
-heard.on('collect:item', (_event, copied: unknown) => window.dispatchEvent(new CustomEvent('haligtree:collect-item', { detail: copied })))
-heard.on('collect:state', (_event, on: boolean) => window.dispatchEvent(new CustomEvent('haligtree:collect-state', { detail: on })))
+// Collect what I copy (main/collect.ts): what it is collecting into, a copy's cue, and its stop's notice.
+heard.on('collect:state', (_event, state: unknown) => window.dispatchEvent(new CustomEvent('haligtree:collect-state', { detail: state })))
+heard.on('collect:cue', () => window.dispatchEvent(new CustomEvent('haligtree:collect-cue')))
+heard.on('collect:stopped', (_event, stopped: unknown) => window.dispatchEvent(new CustomEvent('haligtree:collect-stopped', { detail: stopped })))
 heard.on('notes:opened-apart', (_event, id: string) => window.dispatchEvent(new CustomEvent('haligtree:opened-apart', { detail: id })))
 // A note moving between the main window and its own (lib/apart.ts): its window
 // closed, a caret carried in, or asked to go back home.
@@ -205,8 +207,13 @@ const api = {
 
   /** The picture on the system clipboard, read by the system rather than from a pasted file that may not open. */
   clipboardImage: (): Promise<{ mime: string; bytes: Uint8Array } | null> => ipcRenderer.invoke('clipboard-image'),
-  /** Collect what you copy anywhere on the Mac into this window's note (main/collect.ts). */
-  collect: { start: (): Promise<boolean> => ipcRenderer.invoke('collect:start'), stop: (): Promise<void> => ipcRenderer.invoke('collect:stop') },
+  /** Collect what I copy, anywhere on the Mac, into a new note or `into` one (main/collect.ts). */
+  collect: {
+    now: (): Promise<{ id: string; title: string; count: number; made: boolean } | null> => ipcRenderer.invoke('collect:now'),
+    start: (into?: string): Promise<{ id: string; title: string; count: number; made: boolean } | null> => ipcRenderer.invoke('collect:start', into ?? null),
+    stop: (): Promise<void> => ipcRenderer.invoke('collect:stop'),
+    undo: (id: string): Promise<boolean> => ipcRenderer.invoke('collect:undo', id)
+  },
 
   /** Read a linked image, which the renderer's own content policy forbids. */
   fetchImage: (href: string): Promise<{ mime: string; bytes: Uint8Array } | null> =>
