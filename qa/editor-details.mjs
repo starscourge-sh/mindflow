@@ -116,7 +116,14 @@ try {
 
   // 8a. The card's buttons: the hand, and they are what the pointer hits.
   const cards = await h.evaluate((sel) => [...document.querySelectorAll(`${sel} .tiptap-bookmark`)].map((one) => { const r = one.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }), sel)
-  const hoverCard = async (index) => { const b = cards[index]; await h.mouse.move(b.x + b.w / 2, b.y + b.h / 2, { steps: 3 }); await wait(300) }
+  // Brought to the middle of the page first, as a person reads it there: at the window's foot the floating "New" stands
+  // over the card's right end (by design: it floats over what scrolls), and a card left under it is not what this asks.
+  const hoverCard = async (index) => {
+    await h.evaluate(([sel, index]) => document.querySelectorAll(`${sel} .tiptap-bookmark`)[index].scrollIntoView({ block: 'center' }), [sel, index]); await wait(300)
+    const b = await h.evaluate(([sel, index]) => { const r = document.querySelectorAll(`${sel} .tiptap-bookmark`)[index].getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }, [sel, index])
+    cards[index] = b
+    await h.mouse.move(b.x + b.w / 2, b.y + b.h / 2, { steps: 3 }); await wait(300)
+  }
   const buttonsOn = (index) => h.evaluate(([sel, index]) => [...document.querySelectorAll(`${sel} .tiptap-bookmark`)[index].querySelectorAll('button')].map((one) => {
     const r = one.getBoundingClientRect()
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
