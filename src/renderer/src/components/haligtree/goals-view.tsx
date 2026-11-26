@@ -447,8 +447,6 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
 
 /** The heading over the goals whose day is more than a year off, at the foot of Goals. */
 export const FAR_HEAD = 'More than a year away'
-/** The goals page's one column: never the panel's whole width, as Things and Reminders hold a list. */
-const GOALS_COLUMN = '46rem'
 /** The open list's other headings, by when: within a month (31 days), then later within the year. */
 const SOON_HEAD = 'Within a month'
 const LATER_HEAD = 'Later'
@@ -754,7 +752,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
           the goal never waits for the list, which comes in whole beside it once drawn. */}
       <Page aside={!!open || !!coming} waiting={unloaded(all) || unloaded(own.order) || (!!focus && (coming ?? open?.id) !== focus) || !listShown} apart={sent} title="Goals" search={!unloaded(all) && all.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find a goal" />} count={several.chosen.length || undefined} unit={several.chosen.length ? ['selected', 'selected'] : ['goal', 'goals']}
         // Which goals show, at the line's left before the count, on the list's edges as Tasks' tabs (qa/list-edges.mjs): apart from the buttons that make or gather goals.
-        lead={several.bar ? undefined : <div data-list-tabs className="flex shrink-0" style={{ marginLeft: `max(calc(var(--list-edge) - var(--list-ink) - 3px), calc((100% + 2.5rem - ${GOALS_COLUMN}) / 2 + var(--list-edge) - var(--list-ink) - 3px))` }}><TabChips name="goals" tabs={TABS.map((one) => ({ value: one.id, label: one.label, count: unloaded(all) ? undefined : listOf(one.id).length }))} value={show} onChange={switchTo} drops={Object.fromEntries(TABS.map((one) => [one.id, one.id]))} /></div>}
+        lead={several.bar ? undefined : <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}><TabChips name="goals" tabs={TABS.map((one) => ({ value: one.id, label: one.label, count: unloaded(all) ? undefined : listOf(one.id).length }))} value={show} onChange={switchTo} drops={Object.fromEntries(TABS.map((one) => [one.id, one.id]))} /></div>}
         actions={several.bar ??
           <span className="flex items-center gap-2">
             {openOnes(all).length > 1 && <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-all-goals-sticky onClick={showAllGoals} title="Every open goal on one sticky, each in its own colour"><StickyNote className="size-3.5" />Stick all goals</Button>}
@@ -768,7 +766,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
         }
       >
         {!listShown ? null : items.length ? (
-          <div data-goals-column className="mx-auto w-full" style={{ maxWidth: GOALS_COLUMN }}>
+          <div data-goals-column>
           {needs.length > 0 && (
             <section data-need-you aria-label="Needs you now" className="list-edge mt-3 mb-1">
               <h3 className="px-[calc(var(--list-ink)-var(--list-edge))] pb-2 text-xs text-muted-foreground">Needs you now</h3>
@@ -1625,12 +1623,14 @@ const HELD = {
  * The days chip on a goal's row: quiet words at rest, a faint tint under the pointer, a field only while typed in,
  * so it still drags (Figma's number fields) and takes a number, and never leaves a box standing on a row.
  */
-const DAYS_CHIP = 'h-6 w-full cursor-ew-resize rounded-md border border-transparent px-2 text-right font-semibold tabular-nums outline-none transition-colors hover:bg-foreground/[0.06] focus:cursor-text focus:border-ring focus:bg-input/20'
+// Its words on the row's word edge, lit or not: no padding of its own, and a box only while dragged or typed in (a ring
+// drawn outside it, so nothing moves), never on a plain hover, where the row's own fill is the one lit look.
+const DAYS_CHIP = 'h-6 w-full cursor-ew-resize rounded-sm bg-transparent px-0 text-right font-semibold tabular-nums outline-none transition-[box-shadow,background-color] focus:cursor-text focus:bg-input/20 focus:shadow-[0_0_0_4px_var(--background),0_0_0_5px_var(--ring)] [html[data-scrubbing]_&:hover]:bg-foreground/[0.06] [html[data-scrubbing]_&:hover]:shadow-[0_0_0_4px_color-mix(in_oklab,var(--foreground)_6%,transparent)]'
 const daysSaid = (n: number): string => (n === 0 ? 'Today' : plural(n, 'day'))
 /** A number typed in the days chip: "30", "30 days"; else null, and the words are worked out as a sum ("+7"). */
 const daysTyped = (typed: string): number | null => (/^\s*[\d,]+\s*(days?)?\s*$/i.test(typed) ? Number(typed.replace(/\D/g, '')) : null)
 /** One width for every row's days ("9,999 days"), so they stand in one column. */
-const DAYS_WIDTH = 'calc(10ch + 1rem)'
+const DAYS_WIDTH = '10ch'
 
 /**
  * The days a goal's day is being dragged to, before anything is saved, by goal: the days at the row's right and the
@@ -1676,7 +1676,7 @@ function GoalDays({ item, today, live }: { item: Item; today: string; live: bool
     <span data-goal-days {...loud(leftLoud(left), 'shrink-0 text-right text-control font-semibold tabular-nums')} style={{ ...ink, width: DAYS_WIDTH }}>{left < 0 ? leftSaid(left) : daysSaid(left)}</span>
   )
   return (
-    <span data-goal-days {...HELD} {...loud(leftLoud(days), 'inline-flex shrink-0 text-control')} style={{ ...ink, width: DAYS_WIDTH, marginRight: '-0.5rem' }}>
+    <span data-goal-days {...HELD} {...loud(leftLoud(days), 'inline-flex shrink-0 text-control')} style={{ ...ink, width: DAYS_WIDTH }}>
       <ScrubField label="Days to go: drag to move the day" min={0} max={9999} value={days} show={daysSaid} read={daysTyped} shiftBy={7} className={DAYS_CHIP}
         onChange={(n) => ((next.current = n), setDraftOf(item.id, n))}
         onSettle={() => next.current !== null && saveDay(item, today, dayKey(noon(today).add(next.current, 'day').toDate()))} />

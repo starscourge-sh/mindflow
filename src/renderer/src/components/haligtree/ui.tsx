@@ -390,7 +390,12 @@ export function Page({ title, lead, count, unit = ['item', 'items'], actions, se
       const count = header?.querySelector<HTMLElement>('[data-list-count]')
       const room = header?.querySelector<HTMLElement>('[data-count-room]')
       const said = Math.max(count?.scrollWidth ?? 0, room?.scrollWidth ?? 0)
-      setLeadNeed(node.offsetWidth + (said ? said + 30 : 0))
+      // A search folded to its magnifier and the ⋯ the actions fold behind stand on the line too: their room as well,
+      // or the count was squeezed between them ("6 o", Tasks beside a task with its list kept narrow).
+      const search = header?.querySelector<HTMLElement>('label[data-list-search="fold"]')
+      // Counted folded (its magnifier, 28px) whatever it is now: counted open, it kept the list wide enough never to fold.
+      const more = search ? 28 + 40 : 0
+      setLeadNeed(node.offsetWidth + (said ? said + 30 : 0) + more)
     }
     const watch = new ResizeObserver(measure)
     watch.observe(node)

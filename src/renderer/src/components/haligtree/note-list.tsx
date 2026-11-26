@@ -1043,6 +1043,8 @@ export function NoteRail({
  * what is shown as you type. Escape empties it and gives the keys back to the
  * list; ↓ or Enter go to the first match.
  */
+/** The line's width under which a folding search is its magnifier alone (46rem). */
+const SEARCH_ROOM = 736
 export function ListSearch({
   value,
   onChange,
@@ -1060,12 +1062,23 @@ export function ListSearch({
   placeholder: string
   className?: string
   /**
-   * Where the bar is short of room (a pane under 46rem), the field folds to its magnifier, as Finder's and Mail's do:
+   * Where the bar is short of room (its line under 46rem: a small window, or a list kept narrow beside an open item), the field folds to its magnifier, as Finder's and Mail's do:
    * a click or ⌘F opens it, gliding wider, and it stays open while it holds words. Never squeezed to "Fi".
    */
   fold?: boolean
 }): React.JSX.Element {
   const box = useRef<HTMLLabelElement>(null)
+  // Measured on the line it sits on (the page's header), not the window: a list beside an open item is short of room too.
+  const [short, setShort] = useState(false)
+  useLayoutEffect(() => {
+    const line = fold ? box.current?.closest('header') ?? box.current?.parentElement : null
+    if (!line) return setShort(false)
+    const measure = (): void => setShort(line.clientWidth < SEARCH_ROOM)
+    const watch = new ResizeObserver(measure)
+    watch.observe(line)
+    measure()
+    return () => watch.disconnect()
+  }, [fold])
   useEffect(() => {
     if (!fold) return
     const onKey = (event: KeyboardEvent): void => {
@@ -1084,8 +1097,8 @@ export function ListSearch({
     return () => window.removeEventListener('keydown', onKey)
   }, [fold])
   return (
-    <label ref={box} data-list-search={fold ? 'fold' : ''} data-typed={value ? '' : undefined}
-      className={`flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-out @max-[46rem]/page:w-7 @max-[46rem]/page:px-[0.4375rem] @max-[46rem]/page:focus-within:w-40 @max-[46rem]/page:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
+    <label ref={box} data-list-search={fold ? 'fold' : ''} data-short={short ? '' : undefined} data-typed={value ? '' : undefined}
+      className={`flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-out data-[short]:w-7 data-[short]:px-[0.4375rem] data-[short]:focus-within:w-40 data-[short]:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
       <SearchIcon className="size-3.5 shrink-0" />
       <input
         value={value}
