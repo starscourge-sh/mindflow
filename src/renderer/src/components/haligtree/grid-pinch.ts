@@ -9,8 +9,9 @@ import type { KeepRow } from './ui'
  * A grid of pictures pinched as Photos does it: the grid follows the fingers the whole way, growing or shrinking
  * about the point under them, with no steps while they move. When they lift, the grid settles on the column count
  * nearest the size it was left at, and each picture glides there from exactly where it was on screen: the one that
- * was under the fingers keeps its height, the rest flow round it as Photos re-lays its grid. Only transform is changed while the fingers move, with no `will-change`, so the
- * pictures are drawn again at each size and stay sharp. With Reduce motion or Motion off the grid simply takes the
+ * was under the fingers keeps its height, the rest flow round it as Photos re-lays its grid. Only transform is changed while the fingers move, on a layer of its own
+ * (`will-change`) so the pictures are moved and scaled as they were drawn, never drawn again each frame: drawn again,
+ * 360 squares of the mosaic took 33 ms a frame. They are drawn sharp again once the fingers stop. With Reduce motion or Motion off the grid simply takes the
  * nearest count when the fingers lift.
  */
 
@@ -26,7 +27,7 @@ type Seen = { tiles: Map<string, DOMRect>; heads: Map<string, DOMRect> }
 type Landing = { src: string; rect: DOMRect; seen: Seen }
 
 /** How long each picture takes to glide to its place on the new count, and its curve: it starts from still, as the fingers have stopped, then settles softly. */
-const GLIDE = 300
+const GLIDE = 260
 const CURVE = 'cubic-bezier(0.2, 0, 0, 1)'
 
 /** The pictures (by `data-src`) and month headings (by their words) on screen in `el`, where each is drawn. */
@@ -64,6 +65,7 @@ export function useGridPinch(box: RefObject<HTMLElement | null>, body: RefObject
       const rest = Math.abs(k - 1) < 0.0005 && Math.abs(tx) < 0.3 && Math.abs(ty) < 0.3
       el.style.transformOrigin = rest ? '' : '0 0'
       el.style.transform = rest ? '' : `translate(${tx}px, ${ty}px) scale(${k})`
+      el.style.willChange = held && !rest ? 'transform' : ''
     }
     // From `from` back to rest, along one spring (q goes from 1 to 0).
     const frames = frameLoop((now) => {
@@ -164,6 +166,7 @@ export function useGridPinch(box: RefObject<HTMLElement | null>, body: RefObject
     if (!was || !el) return
     el.style.transform = ''
     el.style.transformOrigin = ''
+    el.style.willChange = ''
     shown.current = { k: 1, tx: 0, ty: 0 }
     // On the new count, every picture that was in sight glides from where it was seen to its new place, as Photos
     // re-lays its grid: the one under the fingers stays under them, the rest flow round it. Moving the whole grid as
@@ -171,12 +174,16 @@ export function useGridPinch(box: RefObject<HTMLElement | null>, body: RefObject
     // Each glides on its own transform (the compositor's), so a busy frame cannot stall it. One new to the screen fades in.
     const flip = (): void => {
       if (still()) return
-      const now = shownNow(el)
-      const glide = (one: Element, from: DOMRect | undefined, to: DOMRect): void => void (from
-        ? one.animate([{ transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: GLIDE, easing: CURVE })
-        : one.animate([{ opacity: 0 }, { opacity: 1 }], { duration: GLIDE, easing: 'ease-out' }))
-      for (const one of el.querySelectorAll<HTMLElement>('[data-src]')) ((to) => to && glide(one, was.seen.tiles.get(one.dataset.src!), to))(now.tiles.get(one.dataset.src!))
-      for (const one of el.querySelectorAll<HTMLElement>('[data-files-group]')) ((to) => to && glide(one, ((from) => from && new DOMRect(from.left, from.top, to.width, to.height))(was.seen.heads.get(one.textContent ?? '')), to))(now.heads.get(one.textContent ?? ''))
+      // Read all at once, then moved: every picture drawn, in sight or not, so one that was in sight and is now
+      // below the screen glides out of it rather than vanishing, and the place it left is never a hole for a frame.
+      const tiles = [...el.querySelectorAll<HTMLElement>('[data-src]')].map((one) => [one, one.getBoundingClientRect(), was.seen.tiles.get(one.dataset.src!)] as const)
+      const heads = [...el.querySelectorAll<HTMLElement>('[data-files-group]')].map((one) => [one, one.getBoundingClientRect(), was.seen.heads.get(one.textContent ?? '')] as const)
+      const inSight = (r: DOMRect): boolean => r.bottom > 0 && r.top < innerHeight
+      const glide = (one: Element, to: DOMRect, from: DOMRect | undefined, size = true): void => void (from
+        ? one.animate([{ transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${size ? from.width / to.width : 1})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: GLIDE, easing: CURVE })
+        : inSight(to) && one.animate([{ opacity: 0 }, { opacity: 1 }], { duration: GLIDE / 2, easing: 'ease-out' }))
+      for (const [one, to, from] of tiles) glide(one, to, from)
+      for (const [one, to, from] of heads) glide(one, to, from, false)
     }
     // A list that draws only the rows in sight (ui.tsx VirtualList) puts the picture's row where it was seen and draws
     // the rows round it, in this same frame; the grid is then flipped from there.
