@@ -63,7 +63,7 @@ const fault = (screen, where, check, element, detail = '') => {
  * Everything wrong on the screen in front of one window, read in the page. `lights`: the window hides its title bar,
  * so its traffic lights sit over the page. `overlay`: only what is inside the menus, dialogs and popovers open now.
  */
-const audit = (win, { lights, overlay }) => win.evaluate(({ lights, overlay }) => {
+const audit = (win, { lights, overlay, edges = true }) => win.evaluate(({ lights, overlay, edges }) => {
   const W = innerWidth
   const H = innerHeight
   const out = []
@@ -117,13 +117,28 @@ const audit = (win, { lights, overlay }) => win.evaluate(({ lights, overlay }) =
   const roots = overlay ? tops : [document.body]
   const inRoots = (el) => roots.some((root) => root.contains(el))
 
+  // What of a box is really in sight: cut down by every box above it that hides or scrolls its overflow (a folded
+  // part, a list scrolled under the sidebar's foot). Null when none of it shows.
+  const seenRect = (el, r) => {
+    let [l, t, rr, b] = [r.left, r.top, r.right, r.bottom]
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const s = css(n)
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue
+      const c = n.getBoundingClientRect()
+      if (s.overflowX !== 'visible') (l = Math.max(l, c.left), rr = Math.min(rr, c.right))
+      if (s.overflowY !== 'visible') (t = Math.max(t, c.top), b = Math.min(b, c.bottom))
+      if (rr - l < 1 || b - t < 1) return null
+    }
+    return { left: l, top: t, right: rr, bottom: b, width: rr - l, height: b - t }
+  }
   const PRESS = 'button, a[href], [role=button], [role=tab], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], [role=switch], [role=checkbox], [role=radio], summary, select, label[for], [cmdk-item]'
   const controls = []
   for (const root of roots) for (const el of root.querySelectorAll(PRESS)) {
     if (el.matches(':disabled, [aria-disabled=true]') || el.closest('[contenteditable=true]')) continue
     const r = el.getBoundingClientRect()
-    if (!onScreen(r) || !drawn(el) || !onTop(el, r)) continue
-    controls.push({ el, r })
+    const seen = onScreen(r) && drawn(el) ? seenRect(el, r) : null
+    if (!seen || !onTop(el, seen)) continue
+    controls.push({ el, r: seen })
   }
   // Every line of words drawn: one rect per line of each text node.
   const lines = []
@@ -135,7 +150,7 @@ const audit = (win, { lights, overlay }) => win.evaluate(({ lights, overlay }) =
       if (!el || el.closest('script, style, noscript, svg') || !drawn(el)) continue
       const range = document.createRange()
       range.selectNodeContents(node)
-      for (const r of range.getClientRects()) if (onScreen(r) && r.width > 2) lines.push({ node, el, r })
+      for (const r of range.getClientRects()) if (onScreen(r) && r.width > 2) { const seen = seenRect(el, r); if (seen) lines.push({ node, el, r: seen, raw: r }) }
     }
   }
   const scrolls = (el, axis) => { const s = css(el); return axis === 'x' ? /(auto|scroll)/.test(s.overflowX) : /(auto|scroll)/.test(s.overflowY) }
@@ -156,10 +171,12 @@ const audit = (win, { lights, overlay }) => win.evaluate(({ lights, overlay }) =
   for (const el of owners) {
     const s = css(el)
     const clamp = s.webkitLineClamp && s.webkitLineClamp !== 'none'
+    const faded = (s.maskImage || s.webkitMaskImage || 'none') !== 'none' || (el.parentElement && (css(el.parentElement).maskImage || css(el.parentElement).webkitMaskImage || 'none') !== 'none')
+    if (faded) continue
     if (s.textOverflow !== 'ellipsis' && !clamp && /(hidden|clip)/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) (cutSaid.add(el), say('cut', el, `${el.scrollWidth}px of words in ${el.clientWidth}px, no "…"`))
     else if (!clamp && /(hidden|clip)/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 3 && el.clientHeight > 0 && !scrolls(el, 'y')) (cutSaid.add(el), say('cut', el, `${el.scrollHeight}px tall in ${el.clientHeight}px`))
   }
-  for (const { el, r } of lines) {
+  for (const { el, raw: r } of lines) {
     if (cutSaid.has(el)) continue
     for (let n = el.parentElement, from = el; n && n !== document.body; from = n, n = n.parentElement) {
       const s = css(n)
@@ -169,8 +186,8 @@ const audit = (win, { lights, overlay }) => win.evaluate(({ lights, overlay }) =
       const clipX = !xs && /(hidden|clip)/.test(s.overflowX)
       const clipY = !ys && /(hidden|clip)/.test(s.overflowY)
       if (!clipX && !clipY) continue
-      // Its own "…" (the box that wears text-overflow) cuts by design; a line clamp too.
-      if (s.textOverflow === 'ellipsis' || (s.webkitLineClamp && s.webkitLineClamp !== 'none')) break
+      // Its own "…" (the box that wears text-overflow) cuts by design; a line clamp, or a fade drawn over the end (a mask), too.
+      if (s.textOverflow === 'ellipsis' || (s.webkitLineClamp && s.webkitLineClamp !== 'none') || (s.maskImage || s.webkitMaskImage || 'none') !== 'none') break
       const b = n.getBoundingClientRect()
       const meets = r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom
       if (!meets) break // wholly outside: put away on purpose (a rolled label, a folded part)
@@ -191,7 +208,8 @@ const audit = (win, { lights, overlay }) => win.evaluate(({ lights, overlay }) =
       const gaps = [r.left, r.top, W - r.right, H - r.bottom].map(Math.round)
       if (Math.min(...gaps) < EDGE) say('edge', el, `card ${gaps.join('/')}px from the left/top/right/foot`)
     }
-  } else {
+  } else if (edges) {
+    // A window drawn to its content's size (quick capture, a sticky) has its card's edge as the window's: not read.
     const edgeSaid = new Set()
     const near = (el, r) => {
       const freeX = !scrollerOf(el, 'x')
@@ -257,7 +275,7 @@ const audit = (win, { lights, overlay }) => win.evaluate(({ lights, overlay }) =
     if (cursor !== 'pointer') say('hand', el, `cursor: ${cursor}`)
   }
   return { out, overlays: tops.length, inRoots: inRoots(document.body) }
-}, { lights, overlay }).catch((error) => ({ out: [{ check: 'audit', element: 'the page', detail: String(error.message).slice(0, 160) }] }))
+}, { lights, overlay, edges }).catch((error) => ({ out: [{ check: 'audit', element: 'the page', detail: String(error.message).slice(0, 160) }] }))
 
 /** The main window's page in front: its id, or null. */
 const front = () => h.evaluate(() => [...document.querySelectorAll('[data-page]')].find((one) => !one.closest('[data-page-held]') && one.getClientRects().length)?.dataset.page ?? null).catch(() => null)
@@ -311,7 +329,7 @@ async function screen(name, { open, win = h, match = 'view=home', sized = true, 
       await win.mouse.move(1, 1).catch(() => {})
       await wait(150, win)
       const where = `${sized ? `${w}x${hh}` : real}${sized && real !== `${w}x${hh}` ? ` (is ${real})` : ''} ${look}`
-      const { out } = await audit(win, { lights, overlay })
+      const { out } = await audit(win, { lights, overlay, edges: sized })
       for (const one of out) fault(name, where, one.check, one.element, one.detail)
       if (column) {
         const m = await measureColumns(win)
@@ -345,8 +363,9 @@ async function command(label) {
   await h.keyboard.type(label)
   await wait(400)
   const at = await h.evaluate((label) => {
-    const items = [...document.querySelectorAll('[cmdk-item]')]
-    const first = (one) => one.innerText.split('\n')[0].trim()
+    // ⌘K's commands are rows named by [data-action-label] (components/search.tsx), not cmdk's items.
+    const items = [...document.querySelectorAll('[aria-label="Search"] [data-action-label]')].map((one) => one.closest('button') ?? one)
+    const first = (one) => (one.querySelector('[data-action-label]') ?? one).textContent.trim()
     const item = items.find((one) => first(one) === label) ?? items.find((one) => first(one).startsWith(label))
     if (!item) return null
     item.setAttribute('data-qa-run', '')
