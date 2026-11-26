@@ -11,7 +11,7 @@
 //   c  edge      nothing within 12px of the window's edge (an overlay's card 12px from it), no control touching another
 //   d  overlap   no two lines of words drawn over each other
 //   e  hand      every pressable thing shows the hand
-//   f  column    the page column's edges, as qa/page-widths.mjs reads them (qa/page-columns.mjs)
+//   (a page's column and its parts' edges are qa/page-edges.mjs's alone: one rule for them, not two that disagree)
 //   g  errors    no console errors while the screen was up
 // It prints one FAIL line per fault (screen, the sizes and themes it showed in, the check, the element) and a table.
 // QA_SHOTS=<dir> keeps a picture of every screen, size and theme, and every-screen.json with the faults.
@@ -21,7 +21,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sandbox } from './sandbox-lib.mjs'
-import { columnKind, judgeColumns, measureColumns } from './page-columns.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const SHOTS = process.env.QA_SHOTS
@@ -193,6 +192,8 @@ const audit = (win, { lights, overlay, edges = true }) => win.evaluate(({ lights
     // it, but what shows ends in the "…" (a calendar chip's name was called cut for that).
     const own = css(el)
     if (own.textOverflow === 'ellipsis' || (own.webkitLineClamp && own.webkitLineClamp !== 'none')) continue
+    // Cut on purpose by a box above it (its "…", a clamp, a fade, or put wholly out of its box): never also "past the window".
+    let meant = false
     for (let n = el.parentElement, from = el; n && n !== document.body; from = n, n = n.parentElement) {
       const s = css(n)
       const xs = scrolls(n, 'x')
@@ -202,17 +203,17 @@ const audit = (win, { lights, overlay, edges = true }) => win.evaluate(({ lights
       const clipY = !ys && /(hidden|clip)/.test(s.overflowY)
       if (!clipX && !clipY) continue
       // Its own "…" (the box that wears text-overflow) cuts by design; a line clamp, or a fade drawn over the end (a mask), too.
-      if (s.textOverflow === 'ellipsis' || (s.webkitLineClamp && s.webkitLineClamp !== 'none') || masked(s)) break
+      if (s.textOverflow === 'ellipsis' || (s.webkitLineClamp && s.webkitLineClamp !== 'none') || masked(s)) { meant = true; break }
       const b = n.getBoundingClientRect()
       const meets = r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom
-      if (!meets) break // wholly outside: put away on purpose (a rolled label, a folded part)
+      if (!meets) { meant = true; break } // wholly outside: put away on purpose (a rolled label, a folded part)
       const outX = clipX && (r.left < b.left - 2 || r.right > b.right + 2)
       const outY = clipY && (r.top < b.top - 3 || r.bottom > b.bottom + 3)
       if (outX || outY) { cutSaid.add(el); say('cut', el, `clipped ${outX ? 'sideways' : 'top or foot'} by ${nameOf(n)}`); break }
       if (xs || ys) break
     }
     // Past the window's own side, with nothing to scroll it into view.
-    if (!cutSaid.has(el) && (r.right > W + 1 || r.left < -1) && !scrollerOf(el, 'x') && onTop(el, { left: Math.max(0, r.left), top: r.top, width: 1, height: r.height })) { cutSaid.add(el); say('cut', el, `runs past the window's ${r.left < 0 ? 'left' : 'right'} side`) }
+    if (!meant && !cutSaid.has(el) && (r.right > W + 1 || r.left < -1) && !scrollerOf(el, 'x') && onTop(el, { left: Math.max(0, r.left), top: r.top, width: 1, height: r.height })) { cutSaid.add(el); say('cut', el, `runs past the window's ${r.left < 0 ? 'left' : 'right'} side`) }
   }
 
   // c: edges, and controls touching.
@@ -323,9 +324,9 @@ const slug = (text) => text.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowe
 /**
  * One screen read at every size and in both looks. `open()` brings it up (again after a resize if `reopen`); `win` is
  * the page and `match` its window's address. `sized: false` for a window that keeps its own size (quick capture, a
- * sticky). `column`: the main window's page, whose column edges are read as well.
+ * sticky).
  */
-async function screen(name, { open, win = h, match = 'view=home', sized = true, overlay = false, reopen = false, column = false, close, lights: hidden }) {
+async function screen(name, { open, win = h, match = 'view=home', sized = true, overlay = false, reopen = false, close, lights: hidden }) {
   if (ONLY && !ONLY.test(name)) return
   if (Date.now() - STARTED > BUDGET) { missed.push(`${name} (out of time)`); return }
   const errors = listen(win)
@@ -351,10 +352,6 @@ async function screen(name, { open, win = h, match = 'view=home', sized = true, 
       const where = `${sized ? `${w}x${hh}` : real}${sized && real !== `${w}x${hh}` ? ` (is ${real})` : ''} ${look}`
       const { out } = await audit(win, { lights, overlay, edges: sized })
       for (const one of out) fault(name, where, one.check, one.element, one.detail)
-      if (column) {
-        const m = await measureColumns(win)
-        if (m) for (const rule of judgeColumns(m, columnKind(m.id))) if (!rule.ok) fault(name, where, 'column', rule.name, rule.detail)
-      }
       if (SHOTS) await win.screenshot({ path: join(SHOTS, `${slug(name)}-${sized ? `${w}x${hh}` : 'own'}-${look}.png`) }).catch(() => {})
     }
     looks = [...looks].reverse()
@@ -425,7 +422,7 @@ if (PARTS.includes('pages')) {
   if (!places.length) fault('⌘K', '-', 'reach', 'no "Go to …" commands found')
   for (const label of places) {
     const name = label.replace(/^Go to /, '')
-    await screen(name, { column: true, open: async () => { if (!(await command(label))) return false; const id = await settle(); if (id) seen.add(id); return !!id } })
+    await screen(name, { open: async () => { if (!(await command(label))) return false; const id = await settle(); if (id) seen.add(id); return !!id } })
   }
   // Every page home.tsx can draw that ⌘K's places did not reach, each its own way in.
   // A small PDF of its own, kept in the book as any dropped file is, for the reader.
@@ -450,7 +447,7 @@ if (PARTS.includes('pages')) {
     if (seen.has(id)) continue
     // A web page needs the internet, which a test run never has (HALIGTREE_QA_AWAY).
     if (id === 'web') { console.log('  (web: a page from the internet; not reachable off line, by design)'); continue }
-    await screen(`page ${id}`, { column: true, open: WAYS[id] ?? (async () => { await c.go(id); return (await settle()) === id }) })
+    await screen(`page ${id}`, { open: WAYS[id] ?? (async () => { await c.go(id); return (await settle()) === id }) })
   }
 }
 
@@ -484,7 +481,7 @@ if (PARTS.includes('tabs')) {
       return found.filter((one, at) => found.findIndex((other) => other.label === one.label) === at).slice(0, 14)
     }, id)
     for (const { label: tab, sel } of tabs) {
-      await screen(`${name} › ${tab}`, { column: true, open: async () => {
+      await screen(`${name} › ${tab}`, { open: async () => {
         if ((await front()) !== id) await go()
         const hit = sel ? h.locator(`[data-page="${id}"] ${sel}`).first() : h.locator(`[data-page="${id}"] [role=tablist] [role=tab]`).filter({ hasText: tab }).first()
         await hit.click()
@@ -574,7 +571,7 @@ if (PARTS.includes('popovers')) {
 await c.close()
 // The table: one line a fault, the sizes and looks it showed in.
 const rows = [...faults.values()].map((one) => ({ ...one, where: [...one.where].join('; ') }))
-const order = ['reach', 'lights', 'cut', 'overlap', 'edge', 'hand', 'column', 'errors', 'open', 'audit']
+const order = ['reach', 'lights', 'cut', 'overlap', 'edge', 'hand', 'errors', 'open', 'audit']
 rows.sort((p, q) => p.screen.localeCompare(q.screen) || order.indexOf(p.check) - order.indexOf(q.check))
 for (const one of rows) console.log(`FAIL  ${one.screen} | ${one.check} | ${one.element}${one.detail ? ` | ${one.detail}` : ''} | ${one.where}`)
 const counts = order.map((check) => [check, rows.filter((one) => one.check === check).length]).filter(([, n]) => n)
