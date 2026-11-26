@@ -3217,6 +3217,18 @@ export function registerHaligtree(): void {
   // Every card that asks, with its exam: read again only once the book is written to (3,000 cards' rows and words).
   // Kept for the day too: an exam's dates are read against today.
   let testedKept: { at: number; day: string; tested: { row: Record<string, unknown>; exam: Exam | null }[] } | null = null
+  // The cards' own stamp: it moves with a write to a card (a row that asks), a review, a deck's rules, a thought on
+  // a card or a setting, and with nothing else. Kept by triggers of this connection's own (temp: nothing is written
+  // to the book's file). On the book's stamp, every note saved while typing read every card again at the menu bar's
+  // next half minute: 100 to 500 ms of main, all windows waiting (freeze logs 19 to 25 Nov, `timer every 30000 ms`).
+  db.exec("create temp table if not exists card_stamp (n integer not null); insert into card_stamp select 0 where not exists (select 1 from card_stamp)")
+  const asks = (row: 'new' | 'old'): string => `coalesce(${row}.prompt, '') != ''`
+  for (const [table, op, when] of [
+    ['nuggets', 'insert', asks('new')], ['nuggets', 'update', `${asks('old')} or ${asks('new')}`], ['nuggets', 'delete', asks('old')],
+    ...['review_log', 'tag_meta', 'settings', 'glosses'].flatMap((table) => ['insert', 'update', 'delete'].map((op) => [table, op, '1'])),
+  ] as const)
+    db.exec(`create temp trigger if not exists card_stamp_${table}_${op} after ${op} on main.${table} when ${when} begin update card_stamp set n = n + 1; end`)
+  const cardStamp = (): number => (db.prepare('select n from card_stamp').get() as { n: number }).n
   // Today's cards in Review's order, without the four grades' days each one shows (worked out only for Review's own
   // queue): Home, the menu bar's count and the Feed want which cards and how many, and working the days out for
   // every card due took most of 150 to 300 ms of main a time on a big book.
@@ -3232,7 +3244,8 @@ export function registerHaligtree(): void {
     const tagRule = tagRules()
     // Everything tested, so a card with an exam ahead can be called in for the
     // last look even when its own schedule would wait past the date.
-    const tested = testedKept?.at === bookStamp() && testedKept.day === dayKey() ? testedKept.tested : (testedKept = { at: bookStamp(), day: dayKey(), tested: (db
+    const stamp = cardStamp()
+    const tested = testedKept?.at === stamp && testedKept.day === dayKey() ? testedKept.tested : (testedKept = { at: stamp, day: dayKey(), tested: (db
       .prepare(`select ${ITEM}, body, state, source as origin, (select body from glosses where item_id = nuggets.id and author = 'user' order by created_at desc limit 1) as gloss
         from nuggets where coalesce(prompt, '') != '' and suspended = 0 and archived_at is null`)
       .all() as Record<string, unknown>[])
@@ -3314,7 +3327,7 @@ export function registerHaligtree(): void {
   // The book's stamp, not every write: a window shown or a note opened is written too, and changes no card.
   let counted: { changes: number; day: string; until: string; n: number } | null = null
   reviewCount = () => {
-    const changes = bookStamp()
+    const changes = cardStamp()
     const at = now()
     if (counted && counted.changes === changes && counted.day === dayKey() && at < counted.until) return counted.n
     const next = (db.prepare("select min(due_at) as at from nuggets where coalesce(prompt, '') != '' and suspended = 0 and archived_at is null and due_at > ?").get(at) as { at: string | null }).at
