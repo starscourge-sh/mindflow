@@ -70,7 +70,7 @@ function Framed({ tryIt, children, className, compact = false, flush = false, fr
         </span>
       </div>
       {/* Faded toward the foot as well as dimmed, so it reads as a picture of the page rather than your notes. */}
-      <div data-example inert aria-hidden className="pointer-events-none flex min-h-0 min-w-0 flex-1 flex-col opacity-55 saturate-[0.85] select-none [mask-image:linear-gradient(to_bottom,black_calc(100%-4rem),rgb(0_0_0/0.4))]">
+      <div data-example inert aria-hidden className={cn("pointer-events-none flex min-h-0 min-w-0 flex-1 flex-col opacity-55 saturate-[0.85] select-none [mask-image:linear-gradient(to_bottom,black_calc(100%-4rem),rgb(0_0_0/0.4))]", !compact && !flush && "mx-[calc(-1*var(--list-ink))]")}>
         {children}
       </div>
     </div>

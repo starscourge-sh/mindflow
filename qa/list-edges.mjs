@@ -34,6 +34,8 @@ const measure = (w, scope) => w.evaluate((scope) => {
     if (node.tagName.toLowerCase() !== 'svg' || !node.viewBox?.baseVal?.width) return r.left
     try { const b = node.getBBox(); return r.left + ((b.x - node.viewBox.baseVal.x) * r.width) / node.viewBox.baseVal.width } catch { return r.left }
   }
+  // A folder's disclosure chevron is Finder's: in the row's own margin, left of its drawing (side-folder-section.tsx), so
+  // folder and page rows keep one edge for their pictures. It is not where the row's ink starts.
   const ink = (el) => {
     let best = Infinity
     const visit = (node) => {
@@ -46,7 +48,7 @@ const measure = (w, scope) => w.evaluate((scope) => {
       }
       if (node.nodeType !== 1) return
       const style = getComputedStyle(node)
-      if (style.visibility === 'hidden' || +style.opacity === 0 || style.display === 'none' || node.matches('[data-highlight], [aria-hidden=true]:not(svg), .sr-only')) return
+      if (style.visibility === 'hidden' || +style.opacity === 0 || style.display === 'none' || node.matches('[data-highlight], [aria-hidden=true]:not(svg), .sr-only, [data-folder-page-fold]')) return
       // A tile, chip or pill drawn around a mark starts where its fill or border does.
       if (node !== el && node.getBoundingClientRect().width < el.getBoundingClientRect().width / 2 && ((parseFloat(style.borderLeftWidth) > 0 && !/rgba\(.*, 0\)|transparent/.test(style.borderLeftColor)) || !/rgba\(.*, 0\)|transparent/.test(style.backgroundColor) || style.backgroundImage !== 'none' || (style.overflow === 'hidden' && style.borderTopLeftRadius !== '0px' && node.querySelector('img, span')))) { const r = node.getBoundingClientRect(); if (seen(r)) { best = Math.min(best, r.left); return } }
       if (node.matches('svg, img, [data-task-tick], input[type=checkbox], [role=checkbox]')) { const r = node.getBoundingClientRect(); if (seen(r)) best = Math.min(best, markLeft(node)); return }

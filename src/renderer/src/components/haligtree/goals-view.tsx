@@ -419,7 +419,9 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
     bare: true,
     menu
   }
-  const mark = <Flag aria-hidden data-goal-flag className="size-3.5 shrink-0" style={{ color: item.closedAt ? 'var(--muted-foreground)' : goalInk(item) }} />
+  // The flag's drawing starts 2px into its square: pulled out by as much, so its staff stands on the list's ink edge
+  // with every other row's first mark (qa/list-edges.mjs read it 2px in).
+  const mark = <Flag aria-hidden data-goal-flag className="-ml-0.5 size-3.5 shrink-0" style={{ color: item.closedAt ? 'var(--muted-foreground)' : goalInk(item) }} />
   return {
     id: item.id,
     type: 'goal',
@@ -752,7 +754,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
           the goal never waits for the list, which comes in whole beside it once drawn. */}
       <Page aside={!!open || !!coming} waiting={unloaded(all) || unloaded(own.order) || (!!focus && (coming ?? open?.id) !== focus) || !listShown} apart={sent} title="Goals" search={!unloaded(all) && all.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find a goal" />} count={several.chosen.length || undefined} unit={several.chosen.length ? ['selected', 'selected'] : ['goal', 'goals']}
         // Which goals show, at the line's left before the count, on the list's edges as Tasks' tabs (qa/list-edges.mjs): apart from the buttons that make or gather goals.
-        lead={several.bar ? undefined : <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}><TabChips name="goals" tabs={TABS.map((one) => ({ value: one.id, label: one.label, count: unloaded(all) ? undefined : listOf(one.id).length }))} value={show} onChange={switchTo} drops={Object.fromEntries(TABS.map((one) => [one.id, one.id]))} /></div>}
+        lead={several.bar ? undefined : <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}><TabChips name="goals" tabs={TABS.map((one) => ({ value: one.id, label: one.label, count: unloaded(all) ? undefined : listOf(one.id).length }))} value={show} onChange={switchTo} drops={Object.fromEntries(TABS.map((one) => [one.id, one.id]))} /></div>}
         actions={several.bar ??
           <span className="flex items-center gap-2">
             {openOnes(all).length > 1 && <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-all-goals-sticky onClick={showAllGoals} title="Every open goal on one sticky, each in its own colour"><StickyNote className="size-3.5" />Stick all goals</Button>}

@@ -307,7 +307,7 @@ export function FeedView({ onOpen: openNote, focus }: { onOpen: (type: string, i
   const privateToo = settings?.feedPrivate === true
   // The tabs on the left of the page's top line, where Review, Stats and Goals keep theirs; the line's words
   // ("84 pages to read") and the tab's own switch on its right.
-  const tabs = <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}><TabChips name="feed" tabs={FEED_TABS} value={tab} onChange={choose} /></div>
+  const tabs = <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}><TabChips name="feed" tabs={FEED_TABS} value={tab} onChange={choose} /></div>
   const extra = tab === 'notes' && settings ? (
     // Set as the Inbox's "Show dealt with too" is: the switch, then its words, on a row that lights on hover.
     <label data-feed-pages className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-control whitespace-nowrap text-foreground/85 hover:bg-accent/60">

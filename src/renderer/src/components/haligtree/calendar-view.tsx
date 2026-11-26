@@ -787,7 +787,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       {/* One row at every width: the title gives way first, then the panel buttons fold into ⋯. */}
       <header className={`@container/head flex min-h-16 shrink-0 items-center py-2 ${tight ? 'gap-1.5 px-3' : 'page-column gap-2 px-5'}`}>
         {!tight && <Tip label={side ? 'Put the left panel away (Esc)' : 'The small month, your calendars and unscheduled tasks, over the days (or point at the left edge)'}>
-          <Button variant="outline" size="icon-sm" data-cal-left-toggle aria-label={side ? 'Put the left panel away' : 'Show the left panel'} aria-pressed={side} className="size-8 shrink-0 aria-pressed:bg-accent" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}
+          <Button variant="outline" size="icon-sm" data-cal-left-toggle aria-label={side ? 'Put the left panel away' : 'Show the left panel'} aria-pressed={side} className="size-8 shrink-0 aria-pressed:bg-accent" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}
             onClick={(event) => ((sideByKeys.current = !side && event.detail === 0), setSide(!side))}><PanelLeft /></Button>
         </Tip>}
         {/* Day · Week · Month, then ← → Today: the Journal's own group (periods-view.tsx PeriodSteps), the one tab bar and

@@ -770,7 +770,7 @@ const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Up
 export function TasksTabs({ mode, onOpen, drops }: { mode: string; onOpen?: (type: string, id: string) => void; drops?: Record<string, string> }): React.JSX.Element {
   return (
     // Their pill on the list's box edge and their words on its ink edge, as every row of tabs (qa/list-edges.mjs).
-    <div data-list-tabs className="flex" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}>
+    <div data-list-tabs className="flex" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
       <TabChips name="tasks" tabs={TASK_TABS.map((one) => ({ value: one.id as string, label: one.label }))} value={mode} onChange={(id) => onOpen?.('view', id)} drops={drops} />
     </div>
   )

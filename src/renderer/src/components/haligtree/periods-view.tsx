@@ -122,7 +122,7 @@ export function PeriodSteps({ scale, onScale, atNow, go, unit, scales = ['day', 
   const name = unit ?? scale
   const now = calendar ? 'Today' : NOW_SAID[scale]
   return (
-    <span data-period-steps className="flex shrink-0 items-center gap-1" style={calendar ? undefined : { marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}>
+    <span data-period-steps className="flex shrink-0 items-center gap-1" style={calendar ? undefined : { marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
       <ScaleSwitch scale={scale} onScale={onScale} scales={scales} short={short} name={calendar ? 'calendar-view' : 'journal-scale'} keyed={calendar} />
       {onScale && <span aria-hidden className="mx-1 h-4 w-px bg-border" />}
       <Tip label={`The ${name} before  ←`}>
