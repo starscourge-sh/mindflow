@@ -759,17 +759,23 @@ const PractiseItDemo: Demo = ({ live }) => {
 }
 
 const LOG = '+Finish Dune: read 40 pages'
+/** Goals' card, as the page opens on it: the days left large, the road, and "Log progress" on its foot. */
 const GoalsDemo: Demo = ({ live }) => {
-  const at = useSteps([typeMs(LOG, 40), 2600], live, 1)
-  const text = useTyped(LOG, at === 0, 40)
+  const at = useSteps([1400, typeMs(LOG, 40), 2200], live, 2)
+  const text = useTyped(LOG, at === 1, 40)
   return (
     <Col>
-      <Box text={at === 0 ? text : LOG} caret={at === 0} className={`transition-opacity duration-300 ${at === 0 ? '' : 'opacity-40'}`} />
-      <div className="rounded-lg border bg-background px-3 py-2">
-        <div className="flex items-baseline gap-2 text-control text-foreground">Finish Dune before film night<span className="ml-auto text-meta" style={{ color: 'var(--tt-color-text-blue)' }}>12 days left</span></div>
-        <ProgressBar value={0.6} label="Goal" className="mt-2" thick={3} duration={700} fill="var(--tt-color-text-blue)" />
-        <div className="mt-1.5 text-meta text-muted-foreground tabular-nums"><Rolling text={at === 1 ? '9' : '8'} /> steps logged</div>
+      <div className="rounded-lg border bg-background px-3 py-2.5">
+        <div className="flex items-start gap-2">
+          <FlagTriangleRight className="mt-0.5 size-3.5 shrink-0" style={{ color: 'var(--tt-color-text-blue)' }} fill="currentColor" />
+          <span className="min-w-0 flex-1 truncate text-control text-foreground">Finish Dune before film night</span>
+          <span className="font-heading text-[1.375rem] leading-none font-semibold text-foreground tabular-nums">12</span>
+        </div>
+        <div className="mt-0.5 text-right text-meta text-muted-foreground">days left</div>
+        <ProgressBar value={at === 2 ? 0.66 : 0.6} label="Goal" className="mt-1.5" thick={3} duration={700} fill="var(--tt-color-text-blue)" />
+        <div className={`mt-2 flex h-6 w-fit items-center gap-1 rounded-md border px-2 text-meta text-foreground transition-colors duration-200 ${at === 0 ? 'bg-foreground/[0.06]' : ''}`}>+ Log progress</div>
       </div>
+      <Box text={at === 1 ? text : LOG} caret={at === 1} className={`transition-opacity duration-300 ${at === 1 ? '' : 'opacity-40'}`} />
     </Col>
   )
 }
@@ -938,19 +944,31 @@ const BookDemo: Demo = ({ live }) => {
   )
 }
 
-const WRAPPED = [{ n: '214', said: 'things caught this year' }, { n: '14 March', said: 'your busiest day' }, { n: '4', said: 'books finished' }]
+const WRAPPED = [
+  { head: 'October', said: 'A month in notes', big: true },
+  { head: '“We read to know we are not alone.”', said: 'The line you kept most', big: false },
+  { head: '4 books', said: 'finished, Dune the longest', big: false },
+  { head: '21 days', said: 'written in the Journal', big: false }
+]
+/** Wrapped as it is now: a book of pages, turned one at a time with ‹ ›. */
 const WrappedDemo: Demo = ({ live }) => {
-  const at = useSteps([1600, 1600, 1600], live, 0)
+  const at = useSteps([1500, 1700, 1500, 1700], live, 0)
+  const page = WRAPPED[at]
   return (
-    <div className="flex h-28 w-full max-w-[17rem] flex-col justify-center rounded-xl border bg-background px-4">
-      <div className="text-meta text-muted-foreground">Your year, wrapped</div>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div key={at} {...rise}>
-          <div className="font-heading text-[1.75rem] leading-tight font-semibold text-foreground tabular-nums">{WRAPPED[at].n}</div>
-          <div className="text-control text-muted-foreground">{WRAPPED[at].said}</div>
-        </motion.div>
-      </AnimatePresence>
-      <div className="mt-2 flex gap-1">{WRAPPED.map((_, i) => <span key={i} className={`h-0.5 flex-1 rounded-[2px] transition-colors duration-300 ${i <= at ? 'bg-foreground/60' : 'bg-foreground/12'}`} />)}</div>
+    <div className="flex w-full max-w-[17rem] items-center gap-2">
+      <span className="text-control text-muted-foreground">‹</span>
+      <div className="relative h-28 flex-1 overflow-hidden rounded-[6px] border shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_10%,transparent)]" style={{ background: 'color-mix(in oklab, var(--tt-color-text-yellow) 6%, var(--popover))' }}>
+        <span aria-hidden className="absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-foreground/10 to-transparent" />
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div key={at} initial={{ opacity: 0, transform: 'translateX(24px)' }} animate={{ opacity: 1, transform: 'translateX(0px)' }} exit={{ opacity: 0, transform: 'translateX(-16px)' }} transition={{ duration: 0.4, ease: EASE }}
+            className="absolute inset-0 flex flex-col justify-center px-4">
+            <div className={`font-heading leading-tight text-foreground ${page.big ? 'text-[1.5rem] font-semibold' : 'text-control'}`}>{page.head}</div>
+            <div className="mt-1 text-meta text-muted-foreground">{page.said}</div>
+          </motion.div>
+        </AnimatePresence>
+        <span className="absolute right-2 bottom-1.5 text-[0.625rem] text-muted-foreground tabular-nums">{at + 1}</span>
+      </div>
+      <span className="text-control text-muted-foreground">›</span>
     </div>
   )
 }
@@ -1238,19 +1256,6 @@ const LearnModeDemo: Demo = ({ live }) => {
           <Row key={choice} className={`border transition-colors duration-200 ${at >= 1 && i === 0 ? 'border-[var(--tt-color-text-green)]' : ''}`}><Kbd>{i + 1}</Kbd> {choice}</Row>
         ))}
       </div>
-    </Col>
-  )
-}
-
-const TYPED = 'the smell of rain'
-const TypedDemo: Demo = ({ live }) => {
-  const at = useSteps([typeMs(TYPED, 60), 2200], live, 1)
-  const text = useTyped(TYPED, at === 0, 60)
-  return (
-    <Col>
-      <div className="text-control text-foreground">What is petrichor?</div>
-      <Box text={at === 0 ? text : TYPED} caret={at === 0} />
-      <div className={`px-1 text-meta font-semibold transition-opacity ${at === 1 ? 'opacity-100' : 'opacity-0'}`} style={{ color: 'var(--foreground)' }}>Set it beside the answer and grade it yourself</div>
     </Col>
   )
 }
@@ -2441,9 +2446,171 @@ const LookItUpDemo: Demo = ({ live }) => {
   )
 }
 
+// ---------------------------------------------------------------- Added 26 Nov
+
+/** A drawing in a note, opened full screen. */
+const DrawingsDemo: Demo = ({ live }) => {
+  const at = useSteps([1600, 2200], live, 1)
+  const full = at === 1
+  return (
+    <div className="relative flex h-32 w-full max-w-[17rem] items-center justify-center">
+      <motion.div initial={false} animate={{ width: full ? '100%' : '62%', height: full ? '100%' : '64%' }} transition={{ duration: 0.45, ease: EASE }} className="relative rounded-lg border bg-background">
+        <svg viewBox="0 0 120 60" className="absolute inset-2 h-[calc(100%-1rem)] w-[calc(100%-1rem)]" aria-hidden>
+          <rect x="8" y="14" width="34" height="22" rx="4" fill="none" stroke="var(--foreground)" strokeOpacity="0.55" strokeWidth="1.4" />
+          <path d="M44 25 C 58 25, 62 38, 76 38" fill="none" stroke="var(--tt-color-text-blue)" strokeWidth="1.4" />
+          <circle cx="92" cy="38" r="12" fill="none" stroke="var(--foreground)" strokeOpacity="0.55" strokeWidth="1.4" />
+        </svg>
+        <span className="absolute top-1 right-1 rounded-md border bg-popover px-1.5 text-[0.625rem] whitespace-nowrap text-muted-foreground">{full ? 'Leave full screen' : 'Full screen'}</span>
+      </motion.div>
+    </div>
+  )
+}
+
+const COPIED = ['“The map is not the territory.”', 'store.example/kettle', 'Korzybski, 1931']
+/** Collect what I copy: each copy lands in the one note, the pill counting them. */
+const CollectDemo: Demo = ({ live }) => {
+  const at = useSteps([1000, 1000, 1000, 1800], live, 3)
+  const n = Math.min(at + 1, 3)
+  return (
+    <Col>
+      <div className="flex items-center gap-1.5 self-center rounded-full border bg-popover px-2.5 py-0.5 text-meta text-foreground">
+        <span className="size-1.5 rounded-full" style={{ background: 'var(--tt-color-text-red)' }} />Collecting <Rolling text={n} className="tabular-nums" />
+      </div>
+      <div className="flex min-h-[4.75rem] flex-col rounded-lg border bg-background px-3 py-2 text-control text-foreground">
+        <AnimatePresence initial={false}>
+          {COPIED.slice(0, n).map((one) => <motion.div key={one} {...rise} className="truncate">{one}</motion.div>)}
+        </AnimatePresence>
+      </div>
+    </Col>
+  )
+}
+
+/** A paused video's words, picked like a picture's. */
+const VideoTextDemo: Demo = ({ live }) => {
+  const at = useSteps([1300, 2200], live, 1)
+  return (
+    <div className="relative h-28 w-full max-w-[17rem] overflow-hidden rounded-lg border" style={{ background: 'color-mix(in oklab, var(--foreground) 82%, var(--background))' }}>
+      <span className="absolute top-1.5 right-1.5 flex items-center gap-1 rounded-md bg-background/90 px-1.5 text-[0.625rem] text-foreground"><ScanText className="size-3" />Live Text</span>
+      <div className="absolute inset-x-4 top-9 text-center font-heading text-[0.9375rem] text-background">
+        <span className={`rounded-[3px] px-0.5 transition-colors duration-300 ${at === 1 ? 'bg-[color-mix(in_oklab,var(--primary)_45%,transparent)]' : ''}`}>Mitochondria make ATP</span>
+      </div>
+      <div className="absolute inset-x-3 bottom-2 flex items-center gap-2 text-background/80"><Pause className="size-3" /><span className="h-0.5 flex-1 rounded-full bg-background/30"><span className="block h-full w-2/5 rounded-full bg-background/80" /></span></div>
+    </div>
+  )
+}
+
+const TINTS = ['blue', 'green', 'orange', 'purple', 'yellow']
+/** Files' grid pinched: fewer across and larger, then more and smaller. */
+const PinchDemo: Demo = ({ live }) => {
+  const at = useSteps([1600, 1600], live, 0)
+  const across = at === 0 ? 4 : 7
+  return (
+    <div className="grid w-full max-w-[13rem] gap-1" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
+      {Array.from({ length: across * (at === 0 ? 2 : 4) }, (_, i) => (
+        <motion.span layout key={i} transition={{ duration: 0.45, ease: EASE }} className="aspect-square rounded-[3px]" style={{ background: `color-mix(in oklab, var(--tt-color-text-${TINTS[i % 5]}) ${22 + (i % 3) * 8}%, transparent)` }} />
+      ))}
+    </div>
+  )
+}
+
+const GEM_PICKS = ['Attention is the rarest form of generosity.', 'A habit is a vote for who you become.']
+/** A folder's lines that could be gems: ↵ keeps one, ⌫ lets one go. */
+const GemPicksDemo: Demo = ({ live }) => {
+  const at = useSteps([1300, 1300, 1800], live, 2)
+  return (
+    <Col>
+      <div className="rounded-lg border bg-background py-1">
+        <div className="px-2 pb-0.5 text-meta font-medium text-muted-foreground">Could be gems · 2</div>
+        {GEM_PICKS.map((one, i) => (
+          <Row key={one} className={(i === 0 && at === 0) || (i === 1 && at === 1) ? 'bg-foreground/[0.06]' : ''}>
+            <span className={`truncate ${i === 1 && at === 2 ? 'text-muted-foreground line-through' : ''}`}>{one}</span>
+            {i === 0 && at >= 1 && <Chip tint="purple" className="ml-auto">Gem</Chip>}
+          </Row>
+        ))}
+      </div>
+      <div className="flex justify-center gap-3 text-meta text-muted-foreground"><span><Kbd>↵</Kbd> keep</span><span><Kbd>⌫</Kbd> let go</span></div>
+    </Col>
+  )
+}
+
+const OLD_GEMS = ['Stoics on worry', 'Bread ratios', 'Why tides lag']
+/** Let go: tick the old gems to keep; the rest go to the Bin, with Undo. */
+const LetGoDemo: Demo = ({ live }) => {
+  const at = useSteps([1100, 1100, 1800], live, 2)
+  return (
+    <Col>
+      <div className="px-1 text-control font-semibold text-foreground">Let go</div>
+      <div className="rounded-lg border bg-background py-1">
+        {OLD_GEMS.map((one, i) => (
+          <Row key={one}><Dot on={i === 0 || (i === 2 && at >= 1)} /><span className="truncate">{one}</span><span className="ml-auto text-meta text-muted-foreground">kept in July</span></Row>
+        ))}
+      </div>
+      <div className={`px-1 text-meta text-muted-foreground transition-opacity duration-300 ${at === 2 ? '' : 'opacity-0'}`}>Keep 2, let 1 go</div>
+    </Col>
+  )
+}
+
+const PROJECT_TASK = 'Book the venue '
+const PROJECTS = ['Wedding', 'Website', 'Writing group']
+/** > in a task drops down the projects. */
+const ProjectPickerDemo: Demo = ({ live }) => {
+  const at = useSteps([typeMs(PROJECT_TASK, 50), 1300, 1800], live, 2)
+  const text = useTyped(PROJECT_TASK, at === 0, 50)
+  return (
+    <Col>
+      <div className="flex h-8 items-center gap-2 rounded-lg border bg-background px-2 text-control text-foreground">
+        <Dot on={false} />
+        <span className="truncate">{at === 0 ? text : PROJECT_TASK}{at >= 1 && <span className="tiptap-token" data-token-color="blue">{at === 2 ? '>Wedding' : '>W'}</span>}</span>
+      </div>
+      <div className={`rounded-lg border bg-popover py-1 shadow-[0_6px_16px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)] transition-opacity duration-200 ${at === 1 ? '' : 'opacity-0'}`}>
+        {PROJECTS.map((one, i) => <Row key={one} className={i === 0 ? 'bg-foreground/[0.06]' : ''}><Folder className="size-3.5 text-muted-foreground" />{one}</Row>)}
+      </div>
+    </Col>
+  )
+}
+
+const TICK_PRIORITIES = [{ title: 'Pay the rent', tint: 'red', word: 'Urgent' }, { title: 'Draft the talk', tint: 'orange', word: 'High' }, { title: 'Water the ferns', tint: 'blue', word: '' }, { title: 'Read chapter 4', tint: '', word: '' }]
+/** The tick's ring in its priority's colour, Urgent a little thicker. */
+const PriorityTickDemo: Demo = ({ live }) => {
+  const at = useSteps([700, 700, 700, 1800], live, 3)
+  return (
+    <Col>
+      <div className="rounded-lg border bg-background py-1">
+        {TICK_PRIORITIES.map((one, i) => (
+          <Row key={one.title}>
+            <span className="size-3.5 shrink-0 rounded-full transition-colors duration-300" style={{ border: `${one.tint === 'red' ? 2 : 1.25}px solid ${one.tint && at >= i ? `var(--tt-color-text-${one.tint})` : 'color-mix(in oklab, var(--foreground) 28%, transparent)'}` }} />
+            <span className="truncate">{one.title}</span>
+            {one.word && <span className={`ml-auto text-meta transition-opacity duration-300 ${at >= i ? '' : 'opacity-0'}`} style={{ color: `var(--tt-color-text-${one.tint})` }}>{one.word}</span>}
+          </Row>
+        ))}
+      </div>
+    </Col>
+  )
+}
+
+const COLUMNS = [{ name: 'To book', cards: ['Venue', 'Band'] }, { name: 'Waiting', cards: ['Flowers'] }, { name: 'Done', cards: ['Rings'] }]
+/** A project as columns; a card carried across. */
+const ProjectBoardDemo: Demo = ({ live }) => {
+  const at = useSteps([1400, 2000], live, 1)
+  const moved = at === 1
+  return (
+    <div className="grid w-full max-w-[17rem] grid-cols-3 gap-1.5">
+      <LayoutGroup>
+        {COLUMNS.map((col, c) => (
+          <div key={col.name} className="flex min-h-[6.5rem] flex-col gap-1 rounded-lg border bg-background p-1.5">
+            <div className="truncate px-0.5 text-meta font-medium text-muted-foreground">{col.name}</div>
+            {col.cards.filter((card) => card !== 'Band' || !moved).map((card) => <motion.div layout="position" layoutId={`pb-${card}`} transition={spring.slow} key={card} className="truncate rounded-md border bg-popover px-1.5 py-0.5 text-meta text-foreground">{card}</motion.div>)}
+            {c === 1 && moved && <motion.div layout="position" layoutId="pb-Band" transition={spring.slow} className="truncate rounded-md border bg-popover px-1.5 py-0.5 text-meta text-foreground">Band</motion.div>}
+          </div>
+        ))}
+      </LayoutGroup>
+    </div>
+  )
+}
+
 export const DEMOS: Record<string, Demo> = {
   taskwords: TaskWordsDemo, pdfcard: PdfCardDemo, feed: FeedDemo, lookitup: LookItUpDemo,
-  calls: CallsDemo, cluewhy: ClueWhyDemo, untitled: UntitledDemo, writinghelp: WritingHelpDemo, faces: FacesDemo, reminders: RemindersDemo, away: AwayDemo, meaning: MeaningDemo,
+  calls: CallsDemo, cluewhy: ClueWhyDemo, untitled: UntitledDemo, writinghelp: WritingHelpDemo, faces: FacesDemo, reminders: RemindersDemo, away: AwayDemo,
   hint: HintDemo, chaptercards: ChapterCardsDemo, anotherway: AnotherWayDemo, weekparagraph: WeekParagraphDemo, sun: SunDemo, split: SplitDemo, finder: FinderDemo,
   offers: OffersDemo,
   scan: ScanDemo,
@@ -2457,7 +2624,8 @@ export const DEMOS: Record<string, Demo> = {
   stickies: StickiesDemo, recordings: RecordingsDemo, window: WindowDemo, safe: SafeDemo, lock: LockDemo,
   vault: VaultDemo, files: FilesDemo, embeds: EmbedsDemo,
   linecards: LineCardsDemo, slipping: SlippingDemo, practice: PracticeDemo, blurt: BlurtDemo, reviewreminder: ReminderDemo, learnhaligtree: LearnDemo,
-  learnmode: LearnModeDemo, typed: TypedDemo, practisetag: PractiseDemo, star: StarDemo, howitdecides: HowDemo, tagpriority: PriorityDemo, listcards: ListDemo, strength: StrengthDemo, fit: FitDemo, daysinarow: DaysDemo,
+  learnmode: LearnModeDemo, typed: MeaningDemo, practisetag: PractiseDemo, star: StarDemo, howitdecides: HowDemo, tagpriority: PriorityDemo, listcards: ListDemo, strength: StrengthDemo, fit: FitDemo, daysinarow: DaysDemo,
   rounds: RoundsDemo, lengths: LengthsDemo, writeday: WriteDayDemo, linetasks: LineTasksDemo, closeday: CloseDayDemo, frog: FrogDemo, '135': OneThreeFiveDemo, pickup: PickupDemo, countin: CountInDemo,
+  drawings: DrawingsDemo, collect: CollectDemo, videotext: VideoTextDemo, pinch: PinchDemo, gempicks: GemPicksDemo, letgo: LetGoDemo, projectpicker: ProjectPickerDemo, prioritytick: PriorityTickDemo, projectboard: ProjectBoardDemo,
   calendar: MonthDemo, maccalendar: MacCalendarDemo, digest: DigestDemo, notch: NotchDemo, news: NewsDemo, bin: BinDemo
 }

@@ -448,11 +448,17 @@ try {
     await c.go('home')
     await command('Your month in notes, wrapped')
     await wait(2500)
-    const said = await h.evaluate(() => document.querySelector('.\\@container\\/page')?.textContent ?? '')
-    check('wrapped', '⌘K plays Your month in notes, wrapped, over Stats', (await h.evaluate(() => new URL(location.href).searchParams.get('view'))) !== null && /caught|captured|capture/i.test(said), said.slice(0, 120))
-    // The story's slides, from what they are made of: caught, the busiest day, the books finished.
-    const recap = await v('recap', 'year')
-    check('wrapped', 'it plays what you caught, your busiest day and the books you finished', recap.captures > 0 && !!recap.busiestDay && (recap.books ?? []).some((book) => book.finished), JSON.stringify({ captured: recap.captures, busiest: recap.busiestDay, books: (recap.books ?? []).filter((book) => book.finished).map((book) => book.title) }))
+    // The card says a book you page through: one card, a page at a time, › turning to the next.
+    const story = h.locator('[data-wrap-story]')
+    const count = async () => (await h.locator('[data-wrap-count]').getAttribute('aria-label').catch(() => null)) ?? ''
+    const first = await count()
+    check('wrapped', '⌘K opens Your month in notes, wrapped, as a book of pages', (await story.count()) === 1 && /page 1 of \d+/.test(first), first)
+    await h.locator('[aria-label="Next page"]').click()
+    await wait(900)
+    const second = await count()
+    check('wrapped', '› turns to the next page', /page 2 of/.test(second), second)
+    await h.keyboard.press('Escape')
+    await wait(500)
   }
 
   // --- map: Open the map and click a dot
@@ -491,8 +497,8 @@ try {
   }
 
   // --- Show me, for each card: it lands on its page and points at something
-  const SHOW = ['decision', 'experiment', 'goals', 'matrix', 'routines', 'focus', 'lengths', 'closeday', 'frog', '135', 'pickup', 'countin', 'later', 'pages', 'year', 'milestones', 'calendar', 'maccalendar', 'digest', 'book', 'wrapped', 'map']
-  const NO_POINT = new Set(['year', 'wrapped', 'map'])
+  const SHOW = ['writeday', 'projectpicker', 'prioritytick', 'projectboard', 'goals', 'matrix', 'routines', 'focus', 'lengths', 'closeday', 'frog', '135', 'pickup', 'countin', 'later', 'pages', 'year', 'milestones', 'calendar', 'maccalendar', 'digest', 'book', 'wrapped', 'map']
+  const NO_POINT = new Set(['year', 'wrapped', 'map', 'projectboard'])
   await v('settings:set', { dayEnd: '23:59' })
   for (const id of SHOW) {
     await h.keyboard.press('Escape')
@@ -501,7 +507,7 @@ try {
     const card = h.locator(`[data-power="${id}"]`)
     await card.scrollIntoViewIfNeeded()
     await h.evaluate(() => { window.__toasts = []; if (!window.__toastsOn) { window.__toastsOn = true; window.addEventListener('haligtree:toast', (event) => window.__toasts.push(event.detail.text)) } })
-    await card.getByRole('button', { name: /Show me/ }).click()
+    await card.getByRole('button', { name: /Try it/ }).click()
     await wait(NO_POINT.has(id) ? 1500 : 3200)
     const pointed = await h.evaluate(() => { const el = document.querySelector('[data-pointed]'); return el ? (el.getAttribute('aria-label') ?? el.textContent ?? '').slice(0, 70) : null })
     const spot = await h.locator('[role="dialog"][aria-label="Where things are"]').count()

@@ -540,7 +540,7 @@ try {
   })
 
   // --- every card's Show me ----------------------------------------------------------------------
-  const ids = ['review', 'cloze', 'context', 'readthrough', 'queue', 'wrong', 'suspend', 'questions', 'linecards', 'slipping', 'practice', 'blurt', 'reviewreminder', 'learnhaligtree', 'learnmode', 'typed', 'practisetag', 'star', 'howitdecides', 'tagpriority', 'listcards', 'strength', 'fit', 'daysinarow']
+  const ids = ['review', 'gempicks', 'letgo', 'cloze', 'context', 'readthrough', 'queue', 'wrong', 'suspend', 'questions', 'linecards', 'slipping', 'practice', 'blurt', 'reviewreminder', 'learnhaligtree', 'learnmode', 'typed', 'practisetag', 'star', 'howitdecides', 'tagpriority', 'listcards', 'strength', 'fit', 'daysinarow']
   for (const id of ids) {
     await card(`show:${id}`, async () => {
       await go('home')
@@ -549,7 +549,7 @@ try {
       const box = h.locator(`[data-power="${id}"]`)
       await box.scrollIntoViewIfNeeded()
       await h.evaluate(() => { window.__toasts = []; if (!window.__listening) { window.__listening = true; addEventListener('haligtree:toast', (event) => window.__toasts.push(event.detail.text)) } })
-      await box.getByRole('button', { name: /Show me/ }).click()
+      await box.getByRole('button', { name: /Try it/ }).click()
       await wait(3200)
       const title = (await h.locator('header h1').first().textContent().catch(() => ''))?.trim()
       const pointed = await h.evaluate(() => { const el = document.querySelector('[data-pointed]'); return el && el.getBoundingClientRect().width > 0 ? (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').slice(0, 60) : null })

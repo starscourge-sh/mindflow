@@ -99,7 +99,7 @@ async function showMe(id) {
   await go('powers')
   const el = h.locator(`[data-power="${id}"]`)
   await el.scrollIntoViewIfNeeded()
-  await el.getByRole('button', { name: /Show me/ }).click()
+  await el.getByRole('button', { name: /Try it/ }).click()
   await wait(1600)
   const pointed = await h.evaluate(() => { const el = document.querySelector('[data-pointed]'); return el ? (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 60) : null })
   const toast = await h.evaluate(() => [...document.querySelectorAll('[role="status"][aria-live]')].map((one) => one.textContent).join(' | '))
@@ -690,8 +690,8 @@ await card('embeds', async () => {
 })
 
 // ================================================================== Show me, each card
-const SHOW = { box: 'box', timer: 'box', rounds: 'box', lock: 'box', comingback: 'toast', news: 'toast' }
-for (const id of ['box', 'timer', 'rounds', 'clue', 'tagtask', 'remind', 'comingback', 'onetask', 'merge', 'board', 'versions', 'find', 'aliases', 'calc', 'fold', 'bit', 'glossary', 'stickies', 'recordings', 'window', 'safe', 'notch', 'news', 'bin', 'lock', 'vault', 'files', 'embeds']) {
+const SHOW = { box: 'box', timer: 'box', rounds: 'box', lock: 'box', comingback: 'toast', news: 'toast', collect: 'toast', videotext: 'toast' }
+for (const id of ['box', 'collect', 'drawings', 'videotext', 'pinch', 'timer', 'rounds', 'clue', 'tagtask', 'remind', 'comingback', 'onetask', 'merge', 'board', 'versions', 'find', 'aliases', 'calc', 'fold', 'bit', 'glossary', 'stickies', 'recordings', 'window', 'safe', 'notch', 'news', 'bin', 'lock', 'vault', 'files', 'embeds']) {
   await card(`show:${id}`, async () => {
     const show = await showMe(id)
     if (show.boxUp) await box.keyboard.press('Escape')
