@@ -428,7 +428,8 @@ function PdfBlock(props: NodeViewProps): React.JSX.Element {
         </DropdownMenu>
       </div>
       <div className="tiptap-pdf-body" contentEditable={false}>
-        {rail && doc && <PdfSide doc={doc} page={page} outline={outline} tab={rail} onTab={railTo} onGo={go} />}
+        {/* In from the first frame, as the reader's: the pages are fitted once, never shrunk as the rail comes with the book. */}
+        {rail && <PdfSide doc={doc} page={page} outline={outline} tab={rail} onTab={railTo} onGo={go} />}
         <div ref={scroller} className="tiptap-pdf-scroll" onMouseDown={(event) => event.stopPropagation()}>
           <PdfPages src={src} scroller={scroller} fit={fit} spread={spread} dark={dark} onLoad={(loaded) => (setDoc(loaded), void pdfTitle(loaded, name).then((read) => learnTitle(src, read)))} />
         </div>
