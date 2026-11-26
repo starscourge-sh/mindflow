@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { createPortal } from 'react-dom'
-import { useLayerOpen } from '@/lib/layer-watch'
+import { useCornerDock, useLayerOpen } from '@/lib/layer-watch'
 import { chime } from '@/lib/sound'
 import { EASE, still } from '@/lib/motion'
 import { useSurface } from '@/lib/use-alive'
@@ -1227,30 +1227,67 @@ export function WrapOffer(): React.JSX.Element | null {
   // Never while a menu, picker or dialog is open: it waits for it to close.
   const blocked = useLayerOpen(!!offer)
   const quick = still() ? 0 : 1
-  return (
-    // Under menus, search and dialogs (z-50 and up), as the milestone card is; above the page's foot bar and its New.
-    <div data-wrap-offer-corner className="pointer-events-none fixed right-4 bottom-[6.5rem] z-[45] w-[22rem] max-w-[calc(100vw-2rem)]">
-      <AnimatePresence>
-        {offer && !blocked && <motion.aside key={offer.id} data-wrap-offer={offer.id} data-wrap-offer-period={offer.period} aria-label={`Your ${offer.name}, wrapped`}
-          initial={{ opacity: 0, transform: 'scale(0.96)' }} animate={{ opacity: 1, transform: 'scale(1)' }}
-          exit={{ opacity: 0, transform: 'scale(0.96)', transition: { duration: 0.15 * quick, ease: EASE } }}
-          transition={{ ...OFFER_IN, duration: OFFER_IN.duration * quick }} style={{ transformOrigin: 'bottom right' }}
-          className="pointer-events-auto">
-          <MemoryPostcard at={offer.to} seed={offer.id}
-            stamp={<span data-wrap-offer-stamp={CLOTH_OF[offer.period]} className="mf-cloth block size-full rounded-[1px]" style={{ '--mf-cloth': clothOf(CLOTH_OF[offer.period]), '--mf-weave': '4px' } as CSSProperties} />}>
-            <p className="font-heading text-heading font-semibold text-foreground">Your {offer.name}, wrapped</p>
-            <p className="mt-0.5 text-body text-foreground/85">{offer.name} is over. A few pages on what it held: the lines you kept, what you read from, and the days you wrote.</p>
-            <div className="clear-both mt-3 flex flex-wrap items-center gap-2">
-              <Button size="sm" data-wrap-open onClick={() => (setOffer(null), openWrap(offer.id))}>Open</Button>
-              <Button size="sm" variant="ghost" onClick={close}>Not now</Button>
-              <span className="flex-1" />
-              <Button size="sm" variant="ghost" onClick={never} className="text-muted-foreground">Don&apos;t offer these</Button>
-            </div>
-          </MemoryPostcard>
-        </motion.aside>}
-      </AnimatePresence>
-    </div>
+  // Where it lands, measured once as it comes, before it is drawn: the bottom right corner, lifted clear of any control
+  // there (Home's evening box, Today's bar, a page's New); with no room clear of them on the right, the sidebar's foot.
+  const corner = useRef<HTMLDivElement>(null)
+  const dock = useCornerDock()
+  const [place, setPlace] = useState<number | 'dock'>(EDGE)
+  const shown = !!offer && !blocked
+  useLayoutEffect(() => {
+    const card = corner.current?.querySelector<HTMLElement>('[data-wrap-offer]')
+    if (!shown || !card || !corner.current) return
+    const lift = clearOf(corner.current, card.offsetHeight)
+    setPlace(lift ?? (dock ? 'dock' : EDGE))
+  }, [shown, offer?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const card = (
+    <AnimatePresence>
+      {offer && !blocked && <motion.aside key={offer.id} data-wrap-offer={offer.id} data-wrap-offer-period={offer.period} aria-label={`Your ${offer.name}, wrapped`}
+        initial={{ opacity: 0, transform: 'scale(0.96)' }} animate={{ opacity: 1, transform: 'scale(1)' }}
+        exit={{ opacity: 0, transform: 'scale(0.96)', transition: { duration: 0.15 * quick, ease: EASE } }}
+        transition={{ ...OFFER_IN, duration: OFFER_IN.duration * quick }} style={{ transformOrigin: place === 'dock' ? 'bottom left' : 'bottom right' }}
+        className={`pointer-events-auto ${place === 'dock' ? 'mb-2' : ''}`}>
+        <MemoryPostcard at={offer.to} seed={offer.id}
+          stamp={<span data-wrap-offer-stamp={CLOTH_OF[offer.period]} className="mf-cloth block size-full rounded-[1px]" style={{ '--mf-cloth': clothOf(CLOTH_OF[offer.period]), '--mf-weave': '4px' } as CSSProperties} />}>
+          <p className="font-heading text-heading font-semibold text-foreground">Your {offer.name}, wrapped</p>
+          <p className="mt-0.5 text-body text-foreground/85">{offer.name} is over. A few pages on what it held: the lines you kept, what you read from, and the days you wrote.</p>
+          <div className="clear-both mt-3 flex flex-wrap items-center gap-2">
+            <Button size="sm" data-wrap-open onClick={() => (setOffer(null), openWrap(offer.id))}>Open</Button>
+            <Button size="sm" variant="ghost" onClick={close}>Not now</Button>
+            <span className="flex-1" />
+            <Button size="sm" variant="ghost" onClick={never} className="text-muted-foreground">Don&apos;t offer these</Button>
+          </div>
+        </MemoryPostcard>
+      </motion.aside>}
+    </AnimatePresence>
   )
+  if (place === 'dock' && dock) return createPortal(card, dock)
+  // Under menus, search and dialogs (z-50 and up), as the milestone card is.
+  return <div ref={corner} data-wrap-offer-corner className="pointer-events-none fixed right-4 z-[45] w-[22rem] max-w-[calc(100vw-2rem)]" style={{ bottom: place === 'dock' ? EDGE : place }}>{card}</div>
+}
+
+/** The offer's least room from the window's edge. */
+const EDGE = 16
+/** What a person can press: a corner card never lies over one. */
+const CONTROLS = 'button, a[href], [role="button"], input, textarea, select, [contenteditable="true"]'
+/**
+ * How high above the window's foot a card `high` tall must sit, in `corner`'s column, to cover no control that shows:
+ * lifted over each one in its way, at most to half the window; null when there is no such place.
+ */
+function clearOf(corner: HTMLElement, high: number): number | null {
+  const { left, right } = corner.getBoundingClientRect()
+  const boxes = [...document.querySelectorAll<HTMLElement>(CONTROLS)]
+    .filter((one) => !corner.contains(one) && one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    .map((one) => one.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0 && r.right > left && r.left < right && r.bottom > 0 && r.top < innerHeight)
+  let bottom = EDGE
+  for (let tries = 0; tries < 40; tries++) {
+    const top = innerHeight - bottom - high
+    const inWay = boxes.filter((r) => r.bottom > top - 4 && r.top < innerHeight - bottom + 4)
+    if (!inWay.length) return bottom
+    bottom = innerHeight - Math.min(...inWay.map((r) => r.top)) + 8
+    if (bottom + high > innerHeight / 2 + high / 2) return null
+  }
+  return null
 }
 
 /** The Settings row's own words, so they read the same as the offer. */
