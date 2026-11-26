@@ -220,9 +220,23 @@ const install = () => h.evaluate((sel) => {
   window.__ln = {
     ed,
     box: () => boxOf(ed()),
-    start: () => { frames = []; swaps = []; marks = {}; line = null; on = true; requestAnimationFrame(tick) },
+    start: () => {
+      frames = []; swaps = []; marks = {}; line = null; on = true
+      // What moves the screen besides the wheel: the note's own steps (long-document.ts `trace`) and every scroll
+      // written to the scroller, with who wrote it, to say why a frame went back.
+      window.__lnTrace = []
+      const box = boxOf(ed())
+      if (box && !box.__traced) {
+        box.__traced = true
+        const where = () => (new Error().stack ?? '').split('\n').slice(3, 6).map((one) => one.trim().replace(/^at /, '').replace(/\(.*[/\\]/, '(')).join(' < ')
+        for (const name of ['scrollBy', 'scrollTo']) { const was = box[name]; box[name] = function (...args) { window.__lnTrace?.push([Math.round(performance.now() * 10) / 10, name, { args: JSON.stringify(args).slice(0, 80), from: where() }]); return was.apply(this, args) } }
+        const top = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')
+        Object.defineProperty(box, 'scrollTop', { configurable: true, get() { return top.get.call(this) }, set(value) { window.__lnTrace?.push([Math.round(performance.now() * 10) / 10, 'scrollTop =', { value: Math.round(value), from: where() }]); top.set.call(this, value) } })
+      }
+      requestAnimationFrame(tick)
+    },
     mark: (name) => { marks[name] = performance.now() },
-    stop: () => { on = false; return { frames, swaps, marks } },
+    stop: () => { on = false; const trace = window.__lnTrace ?? []; window.__lnTrace = undefined; return { frames, swaps, marks, trace } },
     state: () => {
       const e = ed()
       const box = boxOf(e)
@@ -289,7 +303,7 @@ const fling = (x, y, speed, way, { rise = 80, fade = 325, hold = 0 } = {}) => el
 }, [x, y, speed, way, rise, fade, hold, sign])
 
 /** One recording read: what each frame cost, which way the words went, what the screen showed, how it came to rest. */
-function read({ frames, swaps, marks }, way) {
+function read({ frames, swaps, marks, trace = [] }, way) {
   const from = marks.start ?? frames[0]?.[0] ?? 0
   const end = marks.end ?? frames[frames.length - 1]?.[0] ?? 0
   const all = frames.filter((one) => one[0] >= from)
@@ -307,7 +321,13 @@ function read({ frames, swaps, marks }, way) {
     const same = i === before[5]
     const step = i < 0 || before[5] < 0 ? 0 : same ? y - before[6] : (i - before[5]) * -1000
     // Down: the block that starts the screen goes up it, or a later block takes its place. Up: the other way.
-    if (way && all[k][0] <= end + 250 && step * way > 1.5) { back++; worstBack = Math.max(worstBack, Math.abs(same ? step : 999)) }
+    if (way && all[k][0] <= end + 250 && step * way > 1.5) {
+      back++
+      worstBack = Math.max(worstBack, Math.abs(same ? step : 999))
+      // Why: the two frames (block at the top, where it stood, the scroll) and what moved the screen between them.
+      const said = trace.filter(([at]) => at > before[0] - 40 && at <= all[k][0] + 2).map(([at, what, data]) => `    +${Math.round(at - before[0])}ms ${what} ${JSON.stringify(data)}`)
+      console.log(`  (went back: block ${before[5]} at ${Math.round(before[6])}px, scroll ${Math.round(before[3])} -> block ${i} at ${Math.round(y)}px, scroll ${Math.round(top)}; ${same ? `${Math.round(step)}px` : 'another block'})\n${said.join('\n') || '    nothing written by the note or to the scroller'}`)
+    }
     moved.push(i >= 0 && before[5] >= 0 && (!same || Math.abs(step) > 0.5) ? 1 : 0)
     void top; void tall
   }

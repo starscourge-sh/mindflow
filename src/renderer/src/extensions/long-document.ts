@@ -240,6 +240,12 @@ const LANDS = new Set(["Enter", "Backspace", "Delete", "ArrowUp", "ArrowDown", "
  */
 const OFF = "data-off"
 
+/** QA only: what moved the screen and why, kept while a probe asks for it (`window.__lnTrace`, an array). */
+const trace = (what: string, data: Record<string, unknown>): void => {
+  const log = (window as unknown as { __lnTrace?: unknown[] }).__lnTrace
+  if (log && log.length < 5000) log.push([Math.round(performance.now() * 10) / 10, what, data])
+}
+
 /**
  * A note's top-level elements in order, those on the page and those taken off it: ProseMirror's own list of what it
  * drew for each block. The page's own children are only the drawn ones in a long note, so a block's place among
@@ -262,6 +268,8 @@ const NEAR = 40
 const STEP = 30
 /** How many blocks in from the drawn edge a caret left behind is told to the browser, when it must be told one. */
 const PARK = 20
+/** How long the wheel is still, in ms, before the space kept above is put right by a scroll (`rested`). */
+const STILL = 160
 /** A block never drawn is taken to be this tall until the column's width is known, and its height guessed from that. */
 const GUESS = 32
 /** How many blocks of a kind the air between blocks is learnt from. */
@@ -468,7 +476,8 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
    */
   const hold = (moved: number): void => {
     const scroller = view.dom.parentElement
-    if (!band || !scroller || Math.abs(moved) < 0.01 || scroller.scrollTop - slip < 0.5) return
+    if (!band || !scroller || Math.abs(moved) < 0.01 || scroller.scrollTop - slip < 0.5) return void (band && Math.abs(moved) >= 0.01 && trace("hold-skipped", { moved, slip, top: scroller?.scrollTop }))
+    trace("hold", { moved, slip, top: scroller.scrollTop })
     slip -= moved
     if (band[0] === 0) slip = Math.min(slip, scroller.scrollTop)
     space()
@@ -481,7 +490,7 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
   const fit = (): void => {
     const scroller = view.dom.parentElement
     const out = !band ? 0 : band[0] === 0 ? Math.abs(slip) : Math.max(0, -(spaced[0] + slip))
-    if (slip && scroller && scroller.scrollTop < out) rest()
+    if (slip && scroller && scroller.scrollTop < out) (trace("fit-rest", { slip, out, top: scroller.scrollTop }), rest())
     else space()
   }
   /**
@@ -503,13 +512,30 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
     if (!scroller || scroller.scrollTop < 0.5) return
     const before = scroller.scrollTop
     scroller.scrollBy({ top: by, behavior: "instant" })
+    trace("rest", { by, before, after: scroller.scrollTop })
     ownScrolls.set(scroller, scrolledItself(scroller) + scroller.scrollTop - before)
   }
+  /**
+   * Put right only once the wheel has truly let go. The scroll comes to rest between two pushes of a hand on the wheel
+   * too, and the next push begins at once: the scroll set here (`rest`) was then thrown away by the wheel's own,
+   * while the space kept above had already been put right, and the words jumped against the wheel (17 to 19 px on
+   * ten pushes up; qa/long-note-scroll.mjs, its trace). So it waits until the wheel has been still a moment.
+   */
+  let wheeled = 0
+  let waiting = 0
+  const wheel = (): void => void (wheeled = performance.now())
   const rested = (event: Event): void => {
     if (!(event.target instanceof Node && event.target.contains(view.dom))) return
     speed = 0
     went = null
-    rest()
+    clearTimeout(waiting)
+    let tries = 0
+    const settle = (): void => {
+      if (view.isDestroyed) return
+      if (performance.now() - wheeled < STILL && tries++ < 40) return void (waiting = window.setTimeout(settle, STILL))
+      rest()
+    }
+    settle()
   }
   /**
    * What the person is looking at, held still while what is above it changes height by itself: a link card filling
@@ -677,6 +703,7 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
     draw(from, to)
     // Only when it is still drawn: a band moved far, after the caret, has nothing to keep still.
     if (anchor && before !== undefined && anchor.getClientRects().length) {
+      trace("shift", { from, to, anchorMoved: anchor.getBoundingClientRect().top - before, at: at ?? null })
       hold(anchor.getBoundingClientRect().top - before)
       // Held where it was on the screen, so is everything under it: what was held stays held, where it was. Not when
       // the screen stood on space kept for blocks not drawn (`at`): its block is put where the sizes say, not where
@@ -1009,6 +1036,7 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
   view.dom.addEventListener("beforeinput", keyed, true)
   document.addEventListener("scroll", scrolled, { capture: true, passive: true })
   document.addEventListener("scrollend", rested, { capture: true, passive: true })
+  document.addEventListener("wheel", wheel, { capture: true, passive: true })
   document.addEventListener("pointerdown", pointed, true)
   window.addEventListener("resize", respace)
   // Once the note is on the page: drawn round a caret at the end before it
@@ -1128,6 +1156,8 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
       view.dom.removeEventListener("mousedown", press, true)
       document.removeEventListener("scroll", scrolled, { capture: true })
       document.removeEventListener("scrollend", rested, { capture: true })
+      document.removeEventListener("wheel", wheel, { capture: true })
+      clearTimeout(waiting)
       document.removeEventListener("pointerdown", pointed, true)
       sizes.disconnect()
       window.removeEventListener("resize", respace)
