@@ -2389,7 +2389,8 @@ export function Home(): React.JSX.Element {
           the window's buttons set into it, and the page beside it has only a
           slim bar. The bar and the card's top drag the window; every control
           on them says it does not. */}
-      <div className={`relative flex min-h-0 flex-1 gap-2 p-2 ${right ? 'flex-row-reverse' : ''}`}>
+      {/* data-wrap-behind: what settles back a touch while Wrapped's pages are open (wrap-story.tsx). */}
+      <div data-wrap-behind className={`relative flex min-h-0 flex-1 gap-2 p-2 ${right ? 'flex-row-reverse' : ''}`}>
       {/* Hidden, the sidebar waits at its edge of the window: point there and it slides out over the page. */}
       {!sidebar && settings?.sidebarPeek !== false && (
         <div data-sidebar-edge aria-hidden className={`absolute inset-y-0 z-40 w-1.5 ${right ? 'right-0' : 'left-0'}`} onPointerEnter={() => setPeek(true)} onPointerLeave={() => setPeek(false)} />

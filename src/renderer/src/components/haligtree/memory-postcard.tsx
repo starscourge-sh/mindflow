@@ -20,11 +20,11 @@ export const usePostcard = (memory: boolean): boolean => !!useLive(haligtree.set
  * middle, and wavy cancel lines trailing to the left. Drawn in the text's own
  * ink, faint, so it reads as stamped rather than printed.
  */
-function Postmark({ at, className = '' }: { at: string; className?: string }): React.JSX.Element {
+export function Postmark({ at, className = '', color }: { at: string; className?: string; /** Another ink than the app's text (Wrapped's page). */ color?: string }): React.JSX.Element {
   const day = dayjs(at)
   const id = `mf-postmark-${day.format('YYYYMMDD')}`
   return (
-    <svg viewBox="0 0 168 64" aria-label={`Caught ${day.format('D MMMM YYYY')}`} role="img" className={`pointer-events-none text-foreground ${className}`}>
+    <svg viewBox="0 0 168 64" aria-label={`Caught ${day.format('D MMMM YYYY')}`} role="img" className={`pointer-events-none ${color ? '' : 'text-foreground'} ${className}`} style={color ? { color } : undefined}>
       <g fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" opacity="0.5">
         {[14, 22, 30, 38, 46].map((y) => (
           <path key={y} d={`M2 ${y} q 9 -4 18 0 t 18 0 t 18 0 t 18 0 t 18 0 t 18 0`} />
