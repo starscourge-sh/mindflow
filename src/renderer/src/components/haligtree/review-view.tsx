@@ -17,7 +17,7 @@ import { chime, fold } from '@/lib/sound'
 import { interval, unloaded, haligtree, when, whenInLine, type Due, type Exam, type Item, type Settings, useLive } from '@/lib/haligtree'
 import { exampleCard } from '@/lib/examples'
 import { Example } from './example'
-import { Book, Empty, Kbd, Page, Rolling, sayNow, toast, Typed, typing, refuse, quietly } from './ui'
+import { Book, Empty, Kbd, Page, Rolling, SectionHead, sayNow, toast, Typed, typing, refuse, quietly } from './ui'
 import { ProgressBar } from './progress-bar'
 import { working } from './beam'
 import { Input } from '@/components/ui/input'
@@ -1265,9 +1265,9 @@ function Finished({ count, total, later = 0, compact, onPick, onLearn, ids = [] 
             transition={{ type: 'spring', visualDuration: 0.6, bounce: 0.25, delay: done ? 0.35 : 0 }} className="mb-3">
             <Book size={compact ? 44 : 56} seed={done ? 'review-done' : 'review-none'} done={done} className="" />
           </motion.div>
-          <h2 className={`font-serif ${compact ? 'text-heading font-semibold' : 'text-title font-semibold'}`}>
-            {done ? <>Done: <Rolling text={count} /> reviewed</> : later ? 'All put off until tomorrow' : today > 0 ? 'Done for today' : 'Nothing due right now'}
-          </h2>
+          {/* The one section head (ui.tsx SectionHead): the chip says where you are, the italic serif what came of it. */}
+          <SectionHead chip="Today’s review" numbered={false} size={compact ? 'md' : 'lg'}
+            title={done ? <>Done: <Rolling text={count} /> reviewed</> : later ? 'All put off until tomorrow' : today > 0 ? 'Done for today' : 'Nothing due right now'} />
           <p className="leading-relaxed text-muted-foreground">
             {done
               ? <><strong className="font-semibold text-foreground">A little most days outlasts one long cram.</strong> That is today’s cards finished. What you could not recall comes back soonest; the rest waits longer each time you remember it.</>

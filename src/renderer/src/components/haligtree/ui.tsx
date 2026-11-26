@@ -3411,6 +3411,46 @@ export function useTopTitle(): string | null {
 }
 
 /**
+ * A section's head, the one style for a page's parts (Home, the Feed, Review's end, What Haligtree can do): a small
+ * letterspaced chip with the section's number in an ink dot, then the heading in the book's italic serif, as Dia's tours
+ * set theirs. The number comes from the page (a CSS counter on `.mf-sections`), so a part left out never leaves a gap;
+ * `n` sets it outright. `onAll` puts Show all at its end; `extra` sits after that.
+ */
+export function SectionHead({ chip, n, numbered = true, title, size = 'md', onAll, extra, className = '', ...rest }: {
+  chip?: ReactNode
+  n?: number
+  /** A part alone on its page has no number: the chip's word only. */
+  numbered?: boolean
+  title: ReactNode
+  size?: 'sm' | 'md' | 'lg'
+  onAll?: () => void
+  extra?: ReactNode
+  className?: string
+} & Omit<React.HTMLAttributes<HTMLDivElement>, 'title'>): React.JSX.Element {
+  const big = { sm: 'text-[1.125rem]', md: 'text-[1.375rem]', lg: 'text-[clamp(1.75rem,4.5cqi,2.375rem)]' }[size]
+  return (
+    <div data-section-head {...rest} className={`flex min-w-0 flex-col items-start gap-1.5 ${className}`}>
+      {chip !== undefined && (
+        <span data-section-chip className={`inline-flex h-6 max-w-full items-center gap-1.5 rounded-full bg-foreground/[0.055] pr-2.5 ${numbered ? 'pl-1' : 'pl-2.5'} text-[0.6875rem] leading-none font-medium tracking-[0.14em] whitespace-nowrap uppercase text-(--mf-muted-strong)`}>
+          {numbered && <span aria-hidden data-n={n} className="mf-section-n grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-foreground px-[3px] text-[0.625rem] tracking-normal text-background italic" style={{ fontFamily: 'var(--mf-display)' }} />}
+          <span className="truncate">{chip}</span>
+        </span>
+      )}
+      <div className="flex w-full min-w-0 items-baseline gap-3">
+        <h2 className={`min-w-0 flex-1 leading-tight font-normal tracking-[-0.005em] text-balance text-foreground italic ${big}`} style={{ fontFamily: 'var(--mf-display)' }}>{title}</h2>
+        {onAll && (
+          <button type="button" onClick={() => (chime('tap'), onAll())}
+            className="-mr-2 inline-flex h-6 shrink-0 cursor-pointer items-center rounded-md px-2 text-meta font-medium text-muted-foreground transition-colors duration-80 hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+            Show all
+          </button>
+        )}
+        {extra}
+      </div>
+    </div>
+  )
+}
+
+/**
  * Things that belong together, in one rounded island under an optional
  * heading, rows divided by hairlines: the macOS settings look, used for
  * every grouped panel so they all read the same.

@@ -32,7 +32,7 @@ import { TaskPriority, TaskWhen, completeTask, taskMenu, useTaskNow } from './ta
 import { SessionDot, SpentTip, useTaskTime, type TaskTime } from './task-time'
 import { sideMenu, useFullMenu } from './side-menu'
 import { byPriority, tickRing, tickSaid } from './task-input'
-import { Tags, Tip, pin, sayNow, useScrollEnds } from './ui'
+import { SectionHead, Tags, Tip, pin, sayNow, useScrollEnds } from './ui'
 import { NowSlot } from './now-slot'
 import { Example } from './example'
 import { Button } from '@/components/ui/button'
@@ -345,24 +345,13 @@ function RowCard({ card, list, at, actions }: { card: Card; list: Card[]; at: nu
   )
 }
 
-/** A part's heading: plain, smaller than a page title, with Show all at its end. */
-function Heading({ title, onAll, extra }: { title: ReactNode; onAll?: () => void; extra?: ReactNode }): React.JSX.Element {
-  return (
-    <div className="flex items-baseline gap-3">
-      <h2 className="min-w-0 flex-1 truncate font-heading text-heading font-semibold tracking-[-0.01em] text-foreground">{title}</h2>
-      {onAll && (
-        <button type="button" onClick={() => (chime('tap'), onAll())}
-          className="-mr-2 inline-flex h-6 shrink-0 items-center rounded-md px-2 text-meta font-medium text-muted-foreground transition-colors duration-80 hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-          Show all
-        </button>
-      )}
-      {extra}
-    </div>
-  )
+/** A part's heading: the one section head (ui.tsx SectionHead), its chip numbered down the page, Show all at its end. */
+function Heading({ title, chip, onAll, extra }: { title: ReactNode; /** The small letterspaced word over it. */ chip?: string; onAll?: () => void; extra?: ReactNode }): React.JSX.Element {
+  return <SectionHead chip={chip} title={title} onAll={onAll} extra={extra} />
 }
 
 /** A row that scrolls sideways, with › and ‹ on hover and its edges faded where there is more. */
-function Row({ title, over, lead, onAll, menu, children }: { title: ReactNode; /** A small line over the title. */ over?: string; /** Held still at the left while the cards slide beside it, under its own heading. */ lead?: { over: string; title: ReactNode; node: ReactNode }; onAll?: () => void; /** The row's own choices, last in the group on the right. */ menu?: MenuItem[]; children: ReactNode }): React.JSX.Element {
+function Row({ title, chip, lead, onAll, menu, children }: { title: ReactNode; /** The small letterspaced word over the title. */ chip?: string; /** Held still at the left while the cards slide beside it, under its own heading. */ lead?: { over: string; title: ReactNode; node: ReactNode }; onAll?: () => void; /** The row's own choices, last in the group on the right. */ menu?: MenuItem[]; children: ReactNode }): React.JSX.Element {
   const scroller = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ left: false, right: false })
   // Where the row is, for the dot track under it: what share is in view, and from where.
@@ -402,16 +391,14 @@ function Row({ title, over, lead, onAll, menu, children }: { title: ReactNode; /
       <div className={lead ? 'flex flex-col gap-3 @[44rem]/page:flex-row @[44rem]/page:gap-6 @[44rem]/page:pl-5' : ''}>
       {lead && (
         <div className="flex min-w-0 shrink-0 flex-col gap-1 px-5 @[44rem]/page:w-[50%] @[44rem]/page:px-0">
-          <p className="text-xs text-muted-foreground">{lead.over}</p>
-          <Heading title={lead.title} />
+          <Heading chip={lead.over} title={lead.title} />
           {/* As tall as a whole tile beside it, picture and words: the row's own height, never the picture's alone. */}
           <div className="flex min-h-0 flex-1 pt-1 pb-1">{lead.node}</div>
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
       <div className={lead ? 'px-5 @[44rem]/page:pr-5 @[44rem]/page:pl-0' : 'px-5'}>
-        {over && <p className="text-xs text-muted-foreground">{over}</p>}
-        <Heading title={title} onAll={onAll} extra={(edges.left || edges.right || menu) && (
+        <Heading title={title} chip={chip} onAll={onAll} extra={(edges.left || edges.right || menu) && (
           <span className="flex shrink-0 items-center gap-1 self-center">
             {(edges.left || edges.right) && (['left', 'right'] as const).map((side) => (
               <Tip key={side} label={side === 'left' ? 'Back' : 'More'}>
@@ -467,10 +454,10 @@ function DotTrack({ from, to, onPick }: { from: number; to: number; onPick: (at:
 }
 
 /** A short list: the shape for things you act on one by one. */
-function List({ title, onAll, children }: { title: ReactNode; onAll?: () => void; children: ReactNode }): React.JSX.Element {
+function List({ title, chip, onAll, children }: { title: ReactNode; chip?: string; onAll?: () => void; children: ReactNode }): React.JSX.Element {
   return (
     <section className="flex min-w-0 flex-col gap-1">
-      <div className="px-2"><Heading title={title} onAll={onAll} /></div>
+      <div className="px-2"><Heading title={title} chip={chip} onAll={onAll} /></div>
       <div className="flex flex-col">{children}</div>
     </section>
   )
@@ -628,8 +615,8 @@ function ExampleHome(): React.JSX.Element {
         {tiles.map((one) => <Tile key={one.id} card={one} pinned={false} actions={none} onHover={() => undefined} />)}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2">
-        <List title="Next up">{exampleTasks().slice(0, 3).map((task) => <TaskRow key={task.id} task={task} actions={none} />)}</List>
-        <List title="Questions you're holding">
+        <List chip="Tasks" title="Next up">{exampleTasks().slice(0, 3).map((task) => <TaskRow key={task.id} task={task} actions={none} />)}</List>
+        <List chip="Questions" title="Questions you're holding">
           {held.map((one) => (
             <ListRow key={one.id} card={one} actions={none} lead={<Orbit className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}>
               <span className="line-clamp-2 text-foreground">{one.title}</span>
@@ -721,7 +708,7 @@ function Quotes({ title, onAll, onReview, cards, actions }: { title: ReactNode; 
     </RowMenu>
   )
   return (
-    <Row title="Also due" over="Waiting for you" onAll={onAll} lead={{ over: 'Due back today', title, node: feature }}>
+    <Row chip="Waiting" title="Also due" onAll={onAll} lead={{ over: 'Due back today', title, node: feature }}>
       {rest.map((card, at) => <ComingTile key={`${card.type}:${card.id}`} card={card} list={cards} at={at + 1} actions={actions} />)}
     </Row>
   )
@@ -1027,7 +1014,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   const nothing = !loading && !feature && !nextUp.length && !jump.length && !back.length && !questions.length && !tidy.length && !again.length && !tagRows.length && !week.length
 
   return provide(
-    <div ref={root} style={readsStyle} className={`mf-more relative flex min-w-0 flex-1 flex-col overflow-y-auto ${PICKED_CARD} ${fresh ? 'mf-opened' : ''}`}>
+    <div ref={root} style={readsStyle} className={`mf-more mf-sections relative flex min-w-0 flex-1 flex-col overflow-y-auto ${PICKED_CARD} ${fresh ? 'mf-opened' : ''}`}>
       {/* What is picked, and what can be done with it all: held at the top while you scroll. Opaque, never over the cards see-through. */}
       {several.bar && (
         <div data-pick-bar className="sticky top-0 z-30 w-full border-b bg-background">
@@ -1075,7 +1062,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       <div data-home-plan className="page-column relative flex w-full flex-col gap-6 px-5 pt-4">
         {/* The first week of a month: last month, card by card, Wrapped's way. */}
         {dayjs().date() <= 7 && <p data-home-your-month className="text-body text-(--mf-muted-strong)"><button type="button" className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60" onClick={() => (chime('slide'), onView('stats', 'yourmonth'))}>Your {dayjs().subtract(1, 'month').format('MMMM')} is ready</button>, card by card.</p>}
-        {settings?.homeTimeGone === true && <TimeGone heading={<Heading title="Time gone" />} />}
+        {settings?.homeTimeGone === true && <TimeGone heading={<Heading chip="Time" title="Time gone" />} />}
         <div className="grid gap-x-8 gap-y-6 @[44rem]/page:grid-cols-[minmax(0,1fr)_auto]">
           <InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} />
         </div>
@@ -1108,7 +1095,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           <div className="flex flex-col gap-4 empty:hidden">
             {/* What the tiles are, said once: a newcomer should not have to guess. Under the
                 chips, so a chip with no tiles never moves the chips under the pointer. */}
-            {shownTiles.length > 0 && <div className="px-5"><Heading title={pins.length ? 'Favorites, and what you opened lately' : 'What you opened lately'} /></div>}
+            {shownTiles.length > 0 && <div className="px-5"><Heading chip="Lately" title={pins.length ? 'Favorites, and what you opened lately' : 'What you opened lately'} /></div>}
             {shownTiles.length > 0 && (
               <div className="list-edge grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
                 {shownTiles.map((card) => <Tile key={card.id} card={card} pinned={pinned.has(card.id)} actions={actions} onHover={(look) => startTransition(() => setHover(look))} />)}
@@ -1117,7 +1104,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           </div>
 
           {/* The books part way through: each opens at the page you left it. */}
-          <ContinueReading extra={resume} heading={() => <Heading title="Continue reading" onAll={() => (showMediaKind('pdf'), onView('media'))} />} />
+          <ContinueReading extra={resume} heading={() => <Heading chip="Reading" title="Continue reading" onAll={() => (showMediaKind('pdf'), onView('media'))} />} />
 
           {(nextUp.length > 0 || questions.length > 0) && (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2">
@@ -1141,7 +1128,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           )}
 
           {jump.length > 0 && (
-            <Row title="Jump back in" onAll={() => onView('all')}>
+            <Row chip="Jump back" title="Jump back in" onAll={() => onView('all')}>
               {jump.map((card, at) => <RowCard key={`${card.type}:${card.id}`} card={card} list={jump} at={at} actions={actions} />)}
             </Row>
           )}
@@ -1153,7 +1140,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           {(tidy.length > 0 || again.length > 0) && (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2">
               {tidy.length > 0 && (
-                <List title="Old captures to tidy" onAll={() => onView('inbox')}>
+                <List chip="Tidy" title="Old captures to tidy" onAll={() => onView('inbox')}>
                   {tidy.map((card) => (
                     <ListRow key={card.id} card={card} actions={actions} lead={<KindMark card={card} grain={false} className="mt-px size-5 shrink-0 rounded-[5px] [&_svg]:size-3" />}
                       aside={<span className="mt-0.5 shrink-0 text-xs text-muted-foreground">{whenInLine(card.at)}</span>}>
@@ -1163,7 +1150,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
                 </List>
               )}
               {again.length > 0 && (
-                <List title="You keep coming back to this">
+                <List chip="Again" title="You keep coming back to this">
                   {again.map((card) => (
                     <ListRow key={card.id} card={card} actions={actions} lead={<Repeat2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
                       aside={<span className="mt-0.5 shrink-0 rounded-full bg-foreground/[0.06] px-2 py-0.5 text-xs text-muted-foreground tabular-nums">{card.count}×</span>}>
@@ -1177,7 +1164,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           )}
 
           {tagRows.map(({ tag: name, color, cards }) => (
-            <Row key={name} title={<>More from <button type="button" data-home-tag={name} {...hoverNote('tag', name)} onClick={() => (chime('page'), onView('tags', name))}
+            <Row key={name} chip="Tags" title={<>More from <button type="button" data-home-tag={name} {...hoverNote('tag', name)} onClick={() => (chime('page'), onView('tags', name))}
               className="rounded px-0.5 decoration-1 underline-offset-4 transition-colors duration-80 hover:bg-[color-mix(in_oklab,var(--tag-ink)_18%,transparent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               style={{ color: tagColour(name, color), '--tag-ink': tagColour(name, color) } as React.CSSProperties}>#{name}</button></>} onAll={() => onView('tags', name)}
               menu={[{ label: `Hide #${name} from Home`, hint: 'Another tag takes its place. Bring it back from the tag’s own page.', run: () => sayNow(haligtree.setTag(name, { homeHidden: true }), `#${name} is off Home`, () => void haligtree.setTag(name, { homeHidden: false })) }]}>
@@ -1186,7 +1173,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           ))}
 
           {week.length > 0 && (
-            <Row title="From this week" onAll={() => (sessionStorage.setItem(TO_CAUGHT, '1'), onView('weekpage'))}>
+            <Row chip="This week" title="From this week" onAll={() => (sessionStorage.setItem(TO_CAUGHT, '1'), onView('weekpage'))}>
               {week.map((card, at) => <RowCard key={`${card.type}:${card.id}`} card={card} list={week} at={at} actions={actions} />)}
             </Row>
           )}
@@ -1220,7 +1207,7 @@ function SourcesRow({ onAll }: { onAll: () => void }): React.JSX.Element | null 
   const shown = list.filter((one) => one.count > 0 && !one.work).sort((a, b) => b.last.localeCompare(a.last)).slice(0, 12)
   if (shown.length < 2) return null
   return (
-    <Row title="Your sources" over="Who and what you took from lately" onAll={onAll}>
+    <Row chip="Sources" title="Who and what you took from lately" onAll={onAll}>
       {shown.map((one) => {
         const person = one.field === 'attribution'
         return (

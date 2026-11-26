@@ -16,7 +16,7 @@ import { useOnboarding } from '@/lib/onboarding'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { DEMOS, DemoLive } from './power-demos'
 import { PlaceIcon, SECTIONS, type Place } from './places'
-import { BackToTop, Pressed, Tip, toast, useScrollEnds, useSmooth } from './ui'
+import { BackToTop, Pressed, SectionHead, Tip, toast, useScrollEnds, useSmooth } from './ui'
 import { ProgressBar } from './progress-bar'
 import { LearnOffer } from './study'
 import './powers.css'
@@ -121,11 +121,12 @@ export function PowersView({ onView }: { onView: (id: string, focus?: string) =>
         <div ref={setScroller} className="mf-more min-h-0 flex-1 overflow-y-auto">
           <div data-powers-tab={searching ? '' : tab} className="@container/powers w-full max-w-[52rem] px-6 pt-4 pb-16">
             <header className="px-1">
-              {!searching && <h2 className="text-xl font-semibold text-foreground">{tab}</h2>}
+              {/* The one section head (ui.tsx SectionHead): the tab's place among the eight, then its name. */}
+              {!searching && <SectionHead chip={`What ${APP_NAME} can do`} n={TABS.findIndex((one) => one.title === tab) + 1} title={tab} size="lg" />}
               {searching ? (
                 <p className="text-body text-muted-foreground">{shown.length ? `${plural(shown.length, 'card holds', 'cards hold')} “${query.trim()}”.` : `Nothing here matches “${query.trim()}”. Try fewer letters, or what it does.`}</p>
               ) : (
-                <p className="mt-1 text-body text-muted-foreground">{group ? group.line : `Most of ${APP_NAME} stays out of sight until you need it. These are its pages: G and a letter goes to each one from anywhere in the window.`}</p>
+                <p className="mt-2 text-body text-muted-foreground">{group ? group.line : `Most of ${APP_NAME} stays out of sight until you need it. These are its pages: G and a letter goes to each one from anywhere in the window.`}</p>
               )}
               {/* How far through this tab, always: from 0, so there is something to fill. */}
               {here.length > 0 && (

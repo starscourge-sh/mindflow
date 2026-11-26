@@ -18,7 +18,7 @@ import { useGrades } from './review-view'
 import { backIn } from '@/lib/back-in'
 import { openSource, sources, type SourceSummary } from '@/lib/sources'
 import { distinctInitials } from '@/lib/people'
-import { MenuRows, Kbd, Page, Tip, jumpTo, openTag, quietly, toast, typing } from './ui'
+import { MenuRows, Kbd, Page, SectionHead, Tip, jumpTo, openTag, quietly, toast, typing } from './ui'
 import { sameAnswer } from '../../../../main/study'
 import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
 import { ListSearch, matches } from './note-list'
@@ -1534,8 +1534,9 @@ export function FeedSaid({ children, ...rest }: { children: React.ReactNode } & 
   return <span {...rest} className="mr-2 hidden min-w-0 truncate border-l border-foreground/15 pl-3 text-xs whitespace-nowrap tabular-nums text-muted-foreground @[44rem]/page:inline">{children}</span>
 }
 
-export function FeedHeading({ children, ...rest }: { children: React.ReactNode } & React.HTMLAttributes<HTMLHeadingElement>): React.JSX.Element {
-  return <h2 {...rest} className="mt-6 mb-1 border-b pb-2 text-reading font-semibold tracking-[-0.01em] text-foreground first:mt-2">{children}</h2>
+export function FeedHeading({ children, chip, n, ...rest }: { children: React.ReactNode; /** The small letterspaced word over it, numbered. */ chip?: string; n?: number } & Omit<React.HTMLAttributes<HTMLDivElement>, 'title'>): React.JSX.Element {
+  // The one section head (ui.tsx SectionHead), as Home and Review's end have theirs.
+  return <SectionHead {...rest} chip={chip} n={n} title={children} size="sm" className="mt-8 mb-2 first:mt-2" />
 }
 
 export function SideCard({ name, title, children }: { name: string; title: string; children: React.ReactNode }): React.JSX.Element {

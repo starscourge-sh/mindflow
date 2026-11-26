@@ -121,11 +121,11 @@ export function FeedReading({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (
             </div>
             {on === 'all' && today && (
               <section data-reading-today className="mb-2">
-                <FeedHeading>Today's read</FeedHeading>
+                <FeedHeading chip="Today" n={1}>Today's read</FeedHeading>
                 <Row page={today} big onRead={() => read(today)} />
               </section>
             )}
-            {on === 'all' && today && rows.length > 0 && <FeedHeading>More to read</FeedHeading>}
+            {on === 'all' && today && rows.length > 0 && <FeedHeading chip="More" n={2}>More to read</FeedHeading>}
             {rows.length ? (
               <>
                 <ol className="flex flex-col">
