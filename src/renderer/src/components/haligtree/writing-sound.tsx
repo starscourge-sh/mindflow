@@ -27,24 +27,32 @@ export function useWritingSound(editor: Editor | null, on: boolean, room = false
     const dom = page
     if (!dom || !on || kind === 'off') return
     let idle = 0
-    const rest = (): void => scapeStop(6)
+    let playing = false
+    const rest = (): void => ((playing = false), scapeStop(6))
     const onKey = (event: KeyboardEvent): void => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return
       const writes = event.key.length === 1 || event.key === 'Enter'
-      if (!writes && event.key !== 'Backspace' && event.key !== 'Delete') return
-      scapeStart(kind)
+      // Deleting never starts it (the owner, 26 Nov: one backspace on an empty page and the music began); it only
+      // keeps a sound already going from resting.
+      const deletes = event.key === 'Backspace' || event.key === 'Delete'
+      if (!writes && !(deletes && playing)) return
+      if (writes) (scapeStart(kind), (playing = true))
       clearTimeout(idle)
       idle = window.setTimeout(rest, (window as unknown as { haligtreeScapeIdle?: number }).haligtreeScapeIdle ?? 120_000)
     }
     const away = (): void => void (document.visibilityState === 'hidden' && (clearTimeout(idle), scapeStop(1)))
     const gone = (): void => scapeStop(0.3)
+    // Clicking anywhere else, out of the writing, lets it fade: it is the sound of writing, not of the page.
+    const left = (): void => void (clearTimeout(idle), (playing = false), scapeStop(1.5))
     dom.addEventListener('keydown', onKey)
+    dom.addEventListener('focusout', left)
     document.addEventListener('visibilitychange', away)
     window.addEventListener('pagehide', gone)
     return () => {
       clearTimeout(idle)
       scapeStop(2)
       dom.removeEventListener('keydown', onKey)
+      dom.removeEventListener('focusout', left)
       document.removeEventListener('visibilitychange', away)
       window.removeEventListener('pagehide', gone)
     }
