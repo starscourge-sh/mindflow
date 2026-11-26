@@ -32,8 +32,8 @@ export const placeFor = (all: Folder[], typed: string): { one: Folder; path: str
 /** A place's chip colour: its own, else one from its name as a tag without a colour has; never grey. */
 export const placeTint = (one: Pick<Folder, 'name' | 'color'>): string => tagHue(one.name, one.color)
 
-/** "3 open" for a project, "12 pages" for a folder: what it holds, quiet at the row's end. */
-const heldSaid = (one: Folder, task: boolean): string => (task ? `${num(one.tasks)} open` : plural(one.pages, 'page'))
+/** "3 open" for a project, "12 notes" for a folder (its pages, notes and gems, as the sidebar counts them): quiet at the row's end. */
+const heldSaid = (one: Folder, task: boolean): string => (task ? `${num(one.tasks)} open` : plural(one.pages + one.notes + one.gems, 'note'))
 
 /** The rows for ">" and what is typed after it: projects for a task, folders for a note; a new name last. */
 export function placeRows(all: Folder[], query: string, task: boolean): NoteSuggestion[] {
