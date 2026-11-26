@@ -392,8 +392,10 @@ try {
     let box = ed.parentElement
     while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
     const r = box.getBoundingClientRect()
-    const all = [...ed.children]
-    const first = all.findIndex((el) => !el.hasAttribute('data-off') && el.getBoundingClientRect().bottom > r.top + 1)
+    // The note's blocks in order, on the page or not (a long note keeps far ones off it): its place among the page's
+    // children moved as blocks above it came onto the page, and a push up read as one down (58, then 66).
+    const all = ed.editor?.view.docView?.children.map((one) => one.dom) ?? [...ed.children]
+    const first = all.findIndex((el) => el.parentNode === ed && !el.hasAttribute('data-off') && el.getBoundingClientRect().bottom > r.top + 1)
     return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), first, onScreen: window.__wnpOnScreen() }
   }
   const box = await page(h, topBlock)
