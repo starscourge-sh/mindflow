@@ -69,13 +69,15 @@ const plainText = (node: ProseMirrorNode): boolean =>
  * words: the picture's own `![[…]]` in the copy had the name taken for a picture wherever it stood.)
  */
 let named: { times: Map<string, boolean[]>; paths: Set<string> } | null = null
-const namedIn = (text: string): NonNullable<typeof named> => {
+const namedIn = (text: string, own: boolean): NonNullable<typeof named> => {
   const times = new Map<string, boolean[]>()
   for (const match of text.matchAll(/!(\\?)\[\\?\[([^\n]+?)\\?\]\\?\](?!\\?\])/g)) {
     const ref = cleanRef(match[2].replace(/\\(.)/g, "$1").split("|")[0])
     if (ref) times.set(ref, [...(times.get(ref) ?? []), !match[1]])
   }
-  const paths = new Set(text.split("\n").map((line) => barePath(line.trim())).filter((one): one is string => !!one))
+  // A path alone on a line is a picture only from outside (Obsidian copies one so): the app's own copy writes its
+  // pictures as `![[…]]`, so a path on a line there is words, and stays words.
+  const paths = own ? new Set<string>() : new Set(text.split("\n").map((line) => barePath(line.trim())).filter((one): one is string => !!one))
   return { times, paths }
 }
 /** Whether the next time this picture's name stands in the pasted words, it names the picture (and not words). */
@@ -293,15 +295,17 @@ export const ObsidianEmbeds = Extension.create({
         props: {
           handleDOMEvents: {
             paste: (view, event) => {
-              // Shift pastes anything as it is, paths too. And so does a paste of Haligtree's own copy, every word kept
-              // exactly: its pictures are pictures already, and what it holds as words (a path on a line, a "![[…]]"
-              // name) it holds as words. Told by the mark the app's copy leaves (`OWN`), or ProseMirror's own on the
-              // HTML of a copy from any editor of the app.
+              // Shift pastes anything as it is, paths too. A paste of Haligtree's own copy keeps every word exactly, told
+              // by the mark the app's copy leaves (`OWN`) or ProseMirror's own on the HTML of a copy from any editor of
+              // the app. Read from that HTML, its pictures are pictures already: nothing is turned into one. Read from
+              // its words alone (Markdown), only the pictures it writes as pictures (`![[…]]` as it is) come back as
+              // pictures; a path on a line or a name written as words (`!\[\[…\]\]`) stays words.
               const data = event.clipboardData
-              const own = !!data && (data.types.includes(OWN) || /data-pm-slice=/.test(data.getData("text/html")))
-              pasting = !own && !(view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey
+              const fromHtml = !!data && /data-pm-slice=/.test(data.getData("text/html"))
+              const own = fromHtml || (!!data && data.types.includes(OWN))
+              pasting = !fromHtml && !(view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey
               const words = data?.getData("text/plain") ?? ""
-              named = words ? namedIn(words) : null
+              named = words ? namedIn(words, own) : null
               setTimeout(() => ((pasting = false), (named = null)))
               return false
             },
