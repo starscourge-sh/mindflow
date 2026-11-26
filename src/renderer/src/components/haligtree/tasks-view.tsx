@@ -1,6 +1,6 @@
 import { PlainField, type PlainHandle } from './presets'
 import { TabChips } from './tab-chips'
-import { askProject, groupTasks, joinGroup, moveToProject, projectPath, projects, ungroupTasks, useProjects, useTaskGroups, useTaskSections } from '@/lib/projects'
+import { askProject, groupTasks, moveToProject, projectPath, projects, ungroupTasks, useProjects, useTaskGroups, useTaskSections } from '@/lib/projects'
 import { ProjectMark } from './side-folder-section'
 import { GroupHeading, SectionHeading } from './projects-view'
 import { LengthMark } from './length-mark'
@@ -1522,14 +1522,15 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const order = [...rest.slice(0, rest.indexOf(tail) + 1), id, ...rest.slice(rest.indexOf(tail) + 1)]
     const was = shown.map((one) => ({ id: one.id, patch: { sortOrder: one.sortOrder, ...(one.id === id ? { stepOf: one.stepOf ?? null } : {}) } }))
     chime('tuck')
+    // On a project's page a subtask stands in its task's group (or none, as its task), so it is drawn under it.
+    const regroup = project && (task.taskGroup ?? null) !== (parent.taskGroup ?? null)
+      ? parent.taskGroup
+        ? projects.join([id], parent.taskGroup).then((one) => () => projects.unfile(one))
+        : projects.ungroup([id]).then((one) => () => projects.regroup(one).then(() => undefined))
+      : Promise.resolve(() => Promise.resolve())
     // Said at once, so a quick ⌘Z finds it; its Undo waits for the save it takes back.
     const saved = place(rest.includes(target) ? order : [], { id, patch: { stepOf: target }, save: haligtree.saveTask(id, { stepOf: target }) })
-    toast(`Now a subtask of ${taskName(parent.title).text}`, () => void saved.then(() => haligtree.saveTasks(was)))
-  }
-  /** In a project, a row let go on another's middle makes a group of the two, or joins the group that one is in. */
-  const groupRow = (id: string, target: string): void => {
-    const group = taskGroups.find((one) => one.id === tasks.find((task) => task.id === target)?.taskGroup)
-    void (group ? joinGroup([id], group) : groupTasks([target, id]))
+    toast(`Now a subtask of ${taskName(parent.title).text}`, () => void Promise.all([saved, regroup]).then(([, back]) => Promise.all([haligtree.saveTasks(was), back()])))
   }
   /** A row dropped on the Upcoming tab goes to tomorrow; on Later, to someday. Said, with Undo. */
   /**
@@ -1916,7 +1917,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {/* On every list, a row rested on another's middle becomes its step. */}
           {/* A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches). */}
           <Branches kids>
-          <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} onNest={example || several.chosen.length ? undefined : project ? groupRow : nestRow} nests={nests} nestSays={project ? undefined : (title) => `Make it a subtask of “${title}”`}
+          <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} onNest={example || several.chosen.length ? undefined : nestRow} nests={nests} nestSays={(title) => `Make it a subtask of “${title}”`}
             places={sortable ? { drop: (id, place) => (place.startsWith('three:') ? dropOnSlot(id, Number(place.slice(6))) : dropOnTab(id, place)), stands: (place, id) => (place.startsWith('three:') ? slotGives(id, Number(place.slice(6))) : null), aimed: (place, id) => setGhost(place?.startsWith('three:') && id ? { n: Number(place.slice(6)), id } : null), said: (place, id) => (place.startsWith('three:') ? slotSays(id, Number(place.slice(6))) : place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Later, someday') } : undefined}
             anchored={threeOn ? threeIds : undefined}
             parts={sortable ? { of: (id) => partOf.get(id), take: takenBy, drop: dropInPart } : undefined}>
@@ -2034,7 +2035,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                             <span className="private-text ml-[30px] block truncate text-foreground opacity-50">{ghostTitle}</span>
                           </span>
                         )}
-                        {!project && <span aria-hidden data-nest-preview className="pointer-events-none absolute shrink-0 right-2 bottom-0 left-[36px] hidden h-0.5 rounded-full bg-(--tt-brand-color-400) before:absolute before:-top-[3px] before:-left-2 before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background in-data-[nest-hot]:block" />}
+                        <span aria-hidden data-nest-preview className="pointer-events-none absolute shrink-0 right-2 bottom-0 left-[36px] hidden h-0.5 rounded-full bg-(--tt-brand-color-400) before:absolute before:-top-[3px] before:-left-2 before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background in-data-[nest-hot]:block" />
                         {/* Tasks' own row (TaskLine), the one the Journal's "Today's tasks" and the Calendar's lists draw too. */}
                         <TaskLine task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} frog={task.id === frog} time={time} project={!!project}
                           picked={several.chosen.includes(task.id)}

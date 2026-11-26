@@ -140,6 +140,25 @@ try {
   await h.mouse.up(); await h.waitForTimeout(700)
   check('a step on Today\'s list is carried alone, its task\'s line left where it is, and lands first', held.step && !held.line && (await steps(day.id)).join('|') === 'passport|socks|charger' && Math.abs((await rowTop()) - topBefore) <= 2,
     `${JSON.stringify(held)}, ${(await steps(day.id)).join('|')}, row moved ${(await rowTop()) - topBefore}px`)
+
+  // On a project's page, as on Today: a task held on another's middle becomes its subtask (the owner, 24 Nov: "im failing
+  // to drag onto and make as subtask"; it made a group there). The row lights as the parent and the card says so.
+  const pid = await v('projects:make', 'Kitchen redo', null)
+  const [paint, tape] = [await v('task:add', 'Paint the cupboards'), await v('task:add', 'Buy masking tape')]
+  await v('projects:file', [paint.id, tape.id], pid)
+  await c.send('project', pid); await h.waitForTimeout(1500)
+  const rowBox = (id) => h.evaluate((one) => { const r = document.querySelector(`[data-task-row][data-id="${one}"] [data-title]`)?.getBoundingClientRect(); const row = document.querySelector(`[data-task-row][data-id="${one}"]`)?.getBoundingClientRect(); return r && row && { x: r.left + 20, y: r.top + r.height / 2, mid: row.top + row.height / 2 } }, id)
+  const [pa, ta] = [await rowBox(paint.id), await rowBox(tape.id)]
+  await h.mouse.move(ta.x, ta.y); await h.mouse.down()
+  await h.mouse.move(ta.x, ta.y - 8, { steps: 3 }); await h.waitForTimeout(120)
+  await h.mouse.move(pa.x + 40, pa.mid, { steps: 10 }); await h.waitForTimeout(900)
+  await h.mouse.move(pa.x + 42, pa.mid, { steps: 1 }); await h.waitForTimeout(200)
+  const aimed = await h.evaluate(() => ({ card: document.querySelector('[data-lifted]')?.textContent ?? '', lit: !!document.querySelector('[data-nest-hot]') }))
+  if (shots) await c.both(`${shots}/project-nest`)
+  await h.mouse.up(); await h.waitForTimeout(900)
+  const nested = (await v('tasks')).find((one) => one.id === tape.id)
+  check('on a project\'s page a task held on another becomes its subtask, never a group', /Make it a subtask of/.test(aimed.card) && aimed.lit && nested?.stepOf === paint.id && !nested?.taskGroup,
+    `${JSON.stringify(aimed)}, stepOf ${nested?.stepOf}, group ${nested?.taskGroup}`)
 } finally {
   await c.close()
 }
