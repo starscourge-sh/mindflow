@@ -395,7 +395,8 @@ function AboutYou({ from, to, scale }: { from: string; to: string; scale: 'week'
   if (!lines.length) return null
   return (
     <div data-about-you className="list-out mt-10">
-      <h2 className="mb-3 text-body font-semibold text-foreground">About you, this {scale}</h2>
+      {/* Its heading starts where its neighbours’ do (“Planned vs did”, “Keep or drop”), 8px in from the island’s edge. */}
+      <h2 className="mb-3 px-2 text-body font-semibold text-foreground">About you, this {scale}</h2>
       <Island>
         {lines.map((one) => (
           <p key={one.id} data-about-line={one.id} className="flex flex-col gap-0.5 px-4 py-2.5">
