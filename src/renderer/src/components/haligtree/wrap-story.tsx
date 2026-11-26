@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { X } from '@/components/ui/icons'
 import { usePicturesFrom } from './recap-view'
 import { Arrive, DateStamp, DropCap, Drawing, Gull, Hand, InkStamp, Ornament, Roll, WrapPace, type DrawingKind } from './wrap-art'
+import { WrapMusic } from './wrap-music'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { Tip, refuse, sayNow, toast } from './ui'
 import { plannedVsDid } from './planned-did'
@@ -374,6 +375,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
             <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="min-w-[3.6em] text-center text-[13px] tabular-nums" style={{ color: ink.quiet }}>{num(at + 1)} / {num(kinds.length)}</span>
             <Tip label="Next →"><button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[18px]`}>›</button></Tip>
             <Thread at={at} of={kinds.length} play={play} ink={ink.ink} />
+            <WrapMusic page={kind} at={at} of={kinds.length} />
             <span data-wrap-keep className="flex shrink-0 gap-2">
               <button type="button" data-wrap-copy disabled={keeping} onClick={() => void keep(false)} className={keepButton} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ink.ink} 30%, transparent)` }}>Copy as picture</button>
               <button type="button" data-wrap-save disabled={keeping} onClick={() => void keep(true)} className={keepButton} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ink.ink} 30%, transparent)` }}>Save as picture…</button>
