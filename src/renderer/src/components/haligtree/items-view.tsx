@@ -198,7 +198,9 @@ const rowOf = (item: Item): Entry => {
     voice: item.kind === 'word' ? undefined : voiceOf({ type: item.tier, kind: item.kind, attribution: item.attribution, medium: item.medium, label: item.title }),
     private: !!item.private,
     // A word kept: the word, then its meaning, as Lookups sets it (lib/headword.ts). Its row is a word's, on one line.
-    ...(item.kind === 'word' ? { head: { ...headword(text, fieldOf(item.fields, 'definition')), where: item.medium || undefined }, wrap: false } : { wrap: item.tier === 'nugget' })
+    // A gem's words are one line too, cut with an ellipsis, the size of every title beside it: two lines of a quote
+    // outweighed the folders and pages around it (the owner, 26 Nov). Its page holds the whole of it.
+    ...(item.kind === 'word' ? { head: { ...headword(text, fieldOf(item.fields, 'definition')), where: item.medium || undefined }, wrap: false } : {})
   }
 }
 

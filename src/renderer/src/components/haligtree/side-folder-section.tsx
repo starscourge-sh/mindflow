@@ -398,7 +398,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
               {/* A page's two lines (note-list.tsx ListRow): its name, and under it the quiet line saying what it holds
                   ("3 pages · 1 folder", "Empty"), where a page says its age. The sidebar's numbers stay blank for none. */}
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span data-folder-row-name="" data-title="" className="min-w-0 truncate text-control text-foreground">{folder.name}</span>
+                <span data-folder-row-name="" data-title="" className="min-w-0 truncate text-foreground">{folder.name}</span>
                 <span data-folder-held="" className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">{kind ? kind.held : insideSaid(all, folder.id)}</span>
               </span>
             </>
@@ -641,7 +641,6 @@ const thingEntry = (one: FolderItem, from: string, onOpen: (type: string, id: st
     tint: gem ? kindOf(!one.attribution?.trim() && !one.medium?.trim() && one.kind !== 'quote' ? 'note' : one.kind ?? 'note').tint : undefined,
     age: age(one.made ?? one.at),
     voice: one.kind === 'word' ? undefined : voiced(one),
-    wrap: gem,
     menu: thingMenu(one, from, onOpen)
   }
 }

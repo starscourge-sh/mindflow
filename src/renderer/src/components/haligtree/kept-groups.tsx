@@ -907,7 +907,7 @@ function GroupBlock({ group, entries, parts, start, cursor, estimate, row, carri
                       {/* A page's two lines: its name, and under it the quiet line saying what it holds, in this list's own
                           word ("Empty" for none, never "0 pages"), as a page's says its age (note-list.tsx ListRow). */}
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span data-folder-row-name="" className="min-w-0 truncate text-control text-foreground"><AppNamed id={group.id} text={name} /></span>
+                        <span data-folder-row-name="" className="min-w-0 truncate text-foreground"><AppNamed id={group.id} text={name} /></span>
                         <span data-folder-held="" className="truncate text-xs text-muted-foreground tabular-nums">{count ? <><Count n={count} /> {count === 1 ? noun : `${noun}s`}</> : 'Empty'}</span>
                       </span>
                     </button>
