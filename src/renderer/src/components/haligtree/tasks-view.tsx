@@ -1528,9 +1528,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         ? projects.join([id], parent.taskGroup).then((one) => () => projects.unfile(one))
         : projects.ungroup([id]).then((one) => () => projects.regroup(one).then(() => undefined))
       : Promise.resolve(() => Promise.resolve())
+    // One of today's three made a subtask leaves the three, its slot empty: kept there, it stood in the day's list of
+    // three while drawn nowhere in it (a slot showed empty, and a later drop could not take it out).
+    const wasThree = threeIds
+    if (threeIds.includes(id)) setThree(threeIds.filter((one) => one !== id))
     // Said at once, so a quick ⌘Z finds it; its Undo waits for the save it takes back.
     const saved = place(rest.includes(target) ? order : [], { id, patch: { stepOf: target }, save: haligtree.saveTask(id, { stepOf: target }) })
-    toast(`Now a subtask of ${taskName(parent.title).text}`, () => void Promise.all([saved, regroup]).then(([, back]) => Promise.all([haligtree.saveTasks(was), back()])))
+    toast(`Now a subtask of ${taskName(parent.title).text}`, () => (wasThree.includes(id) && setThree(wasThree), void Promise.all([saved, regroup]).then(([, back]) => Promise.all([haligtree.saveTasks(was), back()]))))
   }
   /** A row dropped on the Upcoming tab goes to tomorrow; on Later, to someday. Said, with Undo. */
   /**

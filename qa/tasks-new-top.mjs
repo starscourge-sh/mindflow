@@ -94,18 +94,21 @@ try {
     const slots = [...document.querySelectorAll('[data-row-drop^="three:"]')].map((one) => `${one.getAttribute('data-row-drop')}@${Math.round(one.getBoundingClientRect().top)}`).join(' ')
     return { ghost, slots, stand: stand ? { id: stand.getAttribute('data-stand-in'), text: stand.textContent ?? '' } : null, tall: Math.round(bands.reduce((n, one) => n + one.height, 0)), bottom: Math.max(...bands.map((one) => one.bottom)), head: head?.top ?? null, over: !!head && three.some((r) => r.bottom > head.top + 1 && r.top < head.bottom - 1), card }
   })
-  const carry = async (name, fromSel, toSel) => {
+  // `at`: how far down the target the pointer comes to rest (a row's middle, held, makes a subtask; its top edge lands beside it).
+  const carry = async (name, fromSel, toSel, at = 0.5) => {
     const a = await box(fromSel); const b = await box(toSel)
     const seen = [await frame()]
     await h.mouse.move(a.x + 60, a.y + 8); await h.mouse.down()
-    for (let i = 1; i <= 12; i++) { await h.mouse.move(a.x + 60, a.y + 8 + ((b.y + b.h / 2 - a.y - 8) * i) / 12); await wait(30) }
+    // Each step on the way read too (`path`), so what it crossed can be told apart from where it came to rest.
+    const path = []
+    for (let i = 1; i <= 12; i++) { await h.mouse.move(a.x + 60, a.y + 8 + ((b.y + b.h * at - a.y - 8) * i) / 12); await wait(30); path.push(await frame()) }
     for (let t = 0; t < 500; t += 50) seen.push(await frame())
     if (shots) await c.both(`${shots}/three-${name}`)
     await h.mouse.up()
     for (let t = 0; t < 500; t += 50) { seen.push(await frame()); await wait(50) }
     check(`${name}: the three's band keeps its height every frame`, new Set(seen.map((one) => one.tall)).size === 1, JSON.stringify([...new Set(seen.map((one) => one.tall))]))
     check(`${name}: the band ends above the "Today" heading, and no row of the three lies on it`, seen.every((one) => one.head === null || (one.bottom <= one.head + 1 && !one.over)), JSON.stringify(seen.filter((one) => one.bottom > one.head + 1 || one.over).slice(0, 3)))
-    return seen
+    return Object.assign(seen, { path })
   }
   // In: a Today task onto the empty slot.
   const into = await carry('in', `[data-task-row][data-id="${ids[3]}"] [data-title]`, '[data-three-slot]')
@@ -131,13 +134,18 @@ try {
   // Out: slot 1's task let go among Today's rows; its slot stays empty, never refused.
   const outId = await h.evaluate(() => document.querySelector('[data-row-drop="three:0"]')?.getAttribute('data-id'))
   const todayRow = await h.evaluate(() => { const head = [...document.querySelectorAll('[data-row-part]')].find((one) => one.dataset.rowPart === 'Today'); const row = [...document.querySelectorAll('[data-task-row]:not([data-row-drop])')].find((one) => one.getBoundingClientRect().top > (head?.getBoundingClientRect().bottom ?? 0)); return row?.getAttribute('data-id') })
-  const out = await carry('out', '[data-row-drop="three:0"] [data-title]', `[data-task-row][data-id="${todayRow}"]`)
+  // Carried from slot 1 down across slots 2 and 3 (each lights with its ghost on the way), then let go in the list on the
+  // top edge of Today's first row: the ghosts must not carry into the drop (27 Nov). Held on that row's middle instead, it
+  // would rightly become that row's subtask, which also takes it out of the three.
+  const out = await carry('out', '[data-row-drop="three:0"] [data-title]', `[data-task-row][data-id="${todayRow}"]`, 0.12)
+  check('out: on its way it crossed slots 2 and 3, each showing it faded', out.path.some((one) => one.ghost.length > 0), JSON.stringify([...new Set(out.path.map((one) => one.ghost))]))
   check('out: never refused', !out.some((one) => /Tick it/.test(one.card)), JSON.stringify(out.map((one) => one.card).filter(Boolean).slice(0, 2)))
   // Read until it holds (at most 2 s), and said in full when it does not: the three as kept, the slots drawn, a ghost left.
   const after = async () => ({ kept: JSON.parse(await h.evaluate(() => localStorage.getItem(`three:${new Date().toLocaleDateString('en-CA')}`))), slots: await h.locator('[data-three-slot]').count(), ghosts: await h.locator('[data-three-ghost]').count() })
   let left = await after()
   for (let i = 0; i < 20 && (left.kept.includes(outId) || left.slots !== 1); i++) (await wait(100), (left = await after()))
-  check('out: it leaves the three, its slot empty, no ghost left', !left.kept.includes(outId) && left.slots === 1 && left.ghosts === 0, JSON.stringify({ outId, ...left }))
+  const outTask = (await v('tasks')).find((one) => one.id === outId)
+  check('out: it leaves the three, its slot empty, no ghost left, and stands in the list as a task of its own', !left.kept.includes(outId) && left.slots === 1 && left.ghosts === 0 && !outTask?.stepOf, JSON.stringify({ outId, stepOf: outTask?.stepOf ?? null, ...left }))
 } finally {
   await c.close()
 }
