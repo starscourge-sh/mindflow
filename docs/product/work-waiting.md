@@ -1,5 +1,163 @@
 Copied from the live work list on 23 Nov 2026. From now on this file is the source of truth: keep it current (see AGENTS.md, "Keep the handover true"). Claude mirrors it to a web page for the owner.
 
+# The one list (rebuilt 26 Nov 2026, 23:55)
+
+Every ask still open, from every list before this one (the 25 Nov list, parts 1 to 5 below, BACKLOG.md, the Missed Asks of 6 Nov, and every message from 24 to 26 Nov). One line each. Update the status in place the moment it changes: a merged item says "done" with the date and commit; an item merged but never looked at by eye says "on main, not seen". Nothing leaves this list without a status.
+
+Status words: **done** (date, commit) · **on main, not seen** · **branch** (name) · **working** (who) · **queued** (next free helper) · **needs your OK** · **on ice**.
+Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader, Feed · H4 calendar, journal, desk · F the folder branch.
+
+## Tonight (26 Nov)
+
+- 1. Gem page: hint over words, "Also in Review" at body size, blank related cards, tall pictures over everything | **done** 26 Nov, 384499277..2b56a7f38
+- 2. Folder lists: the same folder looks different unfolded vs opened ("breaks continuity") | **branch** fold-continuity (F), in test
+- 3. Today's three: a ghost of the task in the slot, the three never move | **done** 26 Nov, Tasks merge d795484d9
+- 4. Permissions panel like Rex | **done** 26 Nov, fcd6300c8
+- 5. Wrapped's last page: the Settings book, a cloth colour per week, month, year | **done** 26 Nov, 8467e9ba0
+- 6. Wrapped: the app behind blurred, frosted, still visible | **on main, not seen** (lightened to 0.5 and 0.25; screenshots being taken)
+- 7. Wrapped: one backdrop per cadence; Grainient exactly like reactbits.dev | **on main, not seen** (Grainient alone matched the demo; final strength not seen)
+- 8. Wrapped offer: a postcard like the milestone card, at the right | **done** 26 Nov, 550b9da1c; notice overlap fix uncommitted, in test
+- 9. The gull never pauses on a page turn | **done** 26 Nov, c2948f26c (wrap-alive 9/9)
+- 10. The water lines ripple | **on main, not seen** (c2948f26c; frames being taken)
+- 11. The sun glows | **on main, not seen** (frames being taken)
+- 12. Settings crash "Rendered more hooks" | **done** 26 Nov, 25c482c2a
+- 13. "More from this source" narrower than the links above | **done** 26 Nov, 837bd65cc
+- 14. A page opened from under an unfolded folder opens in place | **branch** fold-continuity (F); the sidebar half not done
+- 15. "Pop in rule" on the folder cover's picture button | **on main, not seen in your setup** (qa/cover-popin 7/7 passes; your screenshot's state not reproduced)
+- 16. Table menu: stray dots, "Toggle" | **done** 26 Nov, cd692e028
+- 17. Tables full width until changed | **done** 26 Nov, 50b4e636b
+- 18. Graph: border radius 0 | **done** 26 Nov, a89a6f294
+- 19. Graph full screen "first draft looking slop" | **done** 26 Nov, a89a6f294
+- 20. Works cited vs mentions width; the note's foot set apart (grain) | **done** 26 Nov, one-column merge 1771fb22f
+- 21. Home: parts on different widths | **done** 26 Nov, 1771fb22f
+- 22. A hard rule: measure page width for every new part | **done** 26 Nov (memory one-page-edge, helper-rules.md, qa/page-edges.mjs)
+- 23. Apple pass on the onboarding | **queued** (brief: scratchpad briefs/onboarding-apple-pass.md); 2 of 7 permissions shown in the welcome
+- 24. "Make a list of all unfulfilled requests and go through them" | this list
+
+## From 24 to 26 Nov, still open
+
+- 25. Folder over folder drop "impossible", a race | **branch** fold-continuity (F), 4d5e70e45
+- 26. A task dropped on a task makes a subtask everywhere | **done** 26 Nov, Tasks merge
+- 27. One Archive (yes go, 24 Nov) | **done** 26 Nov, 46d0e3392; repairs your book once on first start (backup first)
+- 28. Folder page tree lines: trunk off-centre, twigs short, last curls | **working** H1
+- 29. Projects at scale: ⌘A ⇧⌘M, merge, fold all | **done** 26 Nov, Tasks merge
+- 30. Settings' 7 doubtful rows | **done** 26 Nov, fbf493f20 (2 cut, 5 kept)
+- 31. Sidebar rows under the traffic lights at 560x400 | **working** H1
+- 32. "Maximum update depth" while typing a capture | **working** H1 (no record in your logs)
+- 33. Sticky guide lines move while aligning | **working** H1
+- 34. ⌘K remembers what you open (frecency) and speed | **branch** worktree-agent-ad5ff5cd6f5921191, in test
+- 35. A Year page edge fix | **branch** worktree-agent-aafedf808fe15b751, in test
+- 36. A #tag's day lands on its tasks | **done** 26 Nov, Tasks merge
+- 37. Wrapped: Grainient, Silk and Blinds as React Bits ships them | see 7
+
+## The older queue, still open
+
+Tasks
+- 38. Board cards carried in the one drag look (12 Nov) | **queued**
+- 39. "Write out my day" and the list as one (8 Nov) | **queued**
+- 40. The ticked-task flicker; "Make it a task" lag (210-244 ms vs 100) | **queued**
+
+Editor (H2 working)
+- 41. React blocks drawn twice on open | **working** H2
+- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **working** H2
+- 43. Every slash command validated | **working** H2
+- 44. Break the editor as an Obsidian user would | **working** H2
+- 45. Properties beside the page / above the text, a setting | **working** H2
+- 46. Blocks side by side, columns | **working** H2
+- 47. "nugget" still in about 174 files: one name per thing in code | **queued**
+- 48. Typing sounds ("a deep full thock") and a session target line on Today | **queued**
+- 49. Citations: Zotero, CSL styles, footnote modes, Word export with live fields | **queued**
+- 50. Kinds and dates: custom kinds from tags, date ranges, "Dated this day", "@" makes a page of a kind, scrapbook look | **queued**
+- 51. Obsidian CEO video: a 1 to 7 rating and its page, a random note button, rhythm pages, unwritten links | **queued**
+- 52. "How I got here" trail | **queued**
+- 53. The essay: a monthly "let go", one pinned "what" note | **queued**
+- 54. Copy text from paused videos (Live Text) | **queued**
+
+Review and study
+- 55. A question asked from a deck opens far from it | **queued**
+- 56. Review skills pass | **queued**
+
+Calendar and Journal (H4 working)
+- 57. Check back opens the day box at once | **working** H4
+- 58. gg and G in Calendar and quick capture | **working** H4
+- 59. Calendar scrolling, no frame over 16 ms | **working** H4
+- 60. Calendar at 560x400, a new event | **working** H4
+- 61. Calendars that earn their place: tag picks colour, event shows notes and recording, where time went | **working** H4
+- 62. Journal and task insights about yourself | **working** H4
+
+Home and Feed (H3 working)
+- 63. Feed: Stretch and Surprise me | **working** H3
+- 64. A review card in the Feed unmistakable | **working** H3 (deleting "Nebulous" **needs your OK**)
+- 65. Save preview in the Feed | **working** H3
+- 66. Feed leftovers: brand logos as huge heroes, tall app screenshots, tasks shown as notes | **queued**
+
+Files, PDF and reader (H3 working)
+- 67. Two highlights on one line turn muddy and list twice | **working** H3
+- 68. Book covers white on dark pages | **working** H3
+- 69. Reader window: links go to the main window, Back can't return | **working** H3
+- 70. PDF speed: forced layouts, rail virtualising | **working** H3
+- 71. PDF laser pointer | **working** H3
+- 72. YouTube thumbnails, a copy of link pictures kept | **working** H3
+- 73. Word, .bib, EPUB import | **working** H3
+- 74. Anki decks into "Anki" | **working** H3
+- 75. Web reader keeps links whole and pictures true | **working** H3
+- 76. Clear saved pages' pictures (setting) | **working** H3; fetching Fandom pictures **needs your OK**
+- 77. ⌘K "Copy link" for the reader | **queued**
+- 78. Article ribbon on the section you were reading | **queued**
+
+Wrapped
+- 79. Hand-written pulp lines when the model fails or is missing | **queued**
+
+Stickies and floating windows (H4 working)
+- 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **working** H4
+- 81. Stickies against the reference video | **queued**
+- 82. "Click wallpaper to reveal desktop" pulls the pill and stickies off | **working** H4
+- 83. Recording starts when a call starts: Ask / By itself / Off | **working** H4
+- 84. The small note window follows across workspaces | **working** H4
+- 85. Quick capture glance tabs for Calendar and Review | **working** H4
+- 86. box-morph waits forever, frames before first paint, 8 ms polling, cards lost on a locked Mac | **working** H4
+
+Settings
+- 87. Settings skills pass | **queued**
+- 88. Choose what the selection bar shows, from ⌘K | **queued**
+
+Onboarding and sandbox
+- 89. Rebuild the test book from all your books | **queued**
+- 90. Own keycaps in the welcome | **queued** (may be moot after 23)
+
+Look, app-wide
+- 91. Every menu, context menu and popover for relevance | **queued**
+- 92. Continuity pass: one tab bar (Review, Stats), the strip walk | **queued**
+- 93. One-app pass: one type rule, one card material, one tab switch, one time-chart | **queued**
+- 94. Animation audit, then narrow windows at 390, 560, 820 | **queued**
+- 95. The painting breathes, a slow drift | **queued**
+- 96. Share spread, colours from a picture | **queued**
+- 97. Progressive blur at a view's foot | **queued**
+- 98. "Another picture" does nothing on a page with its own cover | **queued**
+- 99. Goals rows as one island like Month's | **queued**
+- 100. The sidebar toggle somewhere that suits a phone too | **queued**
+
+Other
+- 101. The popover freeze (floating-ui walking scroll parents) | **queued**
+- 102. Your own handbook, after the rule clean-up | **queued**
+- 103. Backup: a full iCloud, pictures in backups and exports, proven | **queued**
+- 104. The Mac's powers: "Who said it", context on capture | **queued**
+- 105. Meetings: same person, live line highlight, mic switch | **queued**
+- 106. The Map at 10,000 notes | **queued**
+- 107. "What Haligtree can do" feels sluggish | **queued**
+- 108. Three transcripts: insights, then an artifact | **queued**
+- 109. 20 more public-domain landscapes | **queued**
+- 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **queued**
+- 111. Old test checks to update; probes known to fail (one-drag's 10, gestures' 2, no-flash's 1) | **queued**
+- 112. Imported notes with broken picture and YouTube links ("Exam Cliff Notes") | **needs your OK** (writes your data)
+
+Waiting on you (not asks): Desmos extras and "Explain this graph"; Shiki for code; delete "Nebulous"; fetch Fandom pictures; tags page revamp's scope.
+On ice: sync between Macs; book folders taking edits back in.
+
+---
+
+# Earlier lists (kept for their detail; their open items are all in the one list above)
+
 # The work waiting
 
 Everything asked for and not yet done, everything queued, everything pitched and approved, and the ideas to action. Written 22 November 2026, to be worked through when the limits reset. Order inside each part is the order I would build in.
