@@ -11,6 +11,12 @@ import { HaligtreeEditor } from './haligtree-editor'
 import { TINT, tintOf } from './task-input'
 import { vimPluginKey } from '@/extensions/vim-mode'
 import type { AtLink } from './at-notes'
+import { asFolders, useProjects } from '@/lib/projects'
+import { FOLDER_MARK } from '@/lib/box-tokens'
+import { placeFor, placeSuggestion, placeTint } from '@/lib/place-rows'
+import { placePluginKey } from '@/extensions/note-link'
+import { placeRenderer } from '@/components/note-link/note-link-menu'
+import type { Folder } from '@/lib/folders'
 
 /**
  * One line of a written list (Today, the Journal's list, the box for
@@ -59,6 +65,17 @@ const wordLook = (span: { kind: keyof typeof TINT; from: number; to: number; gue
   }
 }
 
+/** Every project, for a line's ">admin": the same for every line, so read once by whichever line is drawn. */
+let places: Folder[] = []
+/** ">admin" in a line's words: lit in its project's colour, grey when it fits none (task-input.tsx does the same). */
+const placeMarks = (text: string): { from: number; to: number; look: React.CSSProperties }[] =>
+  [...text.matchAll(FOLDER_MARK)].map((match) => {
+    const from = (match.index ?? 0) + match[0].length - match[1].length
+    const best = placeFor(places, match[2])
+    const tint = best ? placeTint(best.one) : 'gray'
+    return { from, to: from + match[1].length, look: { background: `var(--mf-chip-bg-${tint})`, color: `var(--mf-chip-ink-${tint})` } }
+  })
+
 /** A task's words lit where they stand: the day, the deadline, how much it matters. */
 const KEY = new PluginKey<DecorationSet>('taskWords')
 const lit = (doc: PMNode): DecorationSet => {
@@ -71,6 +88,12 @@ const lit = (doc: PMNode): DecorationSet => {
     if (from === undefined || to === undefined || from < 0 || to < 0) continue
     const look = wordLook(span, text)
     marks.push(Decoration.inline(from, to + 1, { 'data-task-word': span.kind, class: 'rounded-sm', style: Object.entries(look).map(([name, said]) => `${name.replace(/[A-Z]/g, (one) => `-${one.toLowerCase()}`)}: ${said}`).join('; ') }))
+  }
+  for (const mark of placeMarks(text)) {
+    const from = at[mark.from]
+    const to = at[mark.to - 1]
+    if (from === undefined || to === undefined || from < 0 || to < 0) continue
+    marks.push(Decoration.inline(from, to + 1, { 'data-place-word': '', class: 'rounded-sm', style: `background: ${mark.look.background}; color: ${mark.look.color}` }))
   }
   return DecorationSet.create(doc, marks)
 }
@@ -116,7 +139,8 @@ function Drawn({ text, placeholder }: { text: string; placeholder: string }): Re
     if (!text) return null
     const words = text.trim() ? readTask(text, new Date()).spans : []
     const tokens = tokensInText(text, TAGS)
-    const cuts = [...new Set([0, text.length, ...words.flatMap((one) => [one.from, one.to]), ...tokens.flatMap((one) => [one.from, one.to])])]
+    const filed = placeMarks(text)
+    const cuts = [...new Set([0, text.length, ...words.flatMap((one) => [one.from, one.to]), ...tokens.flatMap((one) => [one.from, one.to]), ...filed.flatMap((one) => [one.from, one.to])])]
       .filter((at) => at >= 0 && at <= text.length).sort((a, b) => a - b)
     return cuts.slice(0, -1).map((from, n) => {
       const to = cuts[n + 1]
@@ -128,6 +152,8 @@ function Drawn({ text, placeholder }: { text: string; placeholder: string }): Re
           {...(token.name === 'tag' ? { 'data-note-hover': '', 'data-note': `tag:${token.value.replace(/^#/, '').toLowerCase()}` } : {})}>{part}</span>
       )
       if (word) part = <span data-task-word={word.kind} className="rounded-sm" style={wordLook(word, text)}>{part}</span>
+      const mark = filed.find((one) => one.from <= from && to <= one.to)
+      if (mark) part = <span data-place-word="" className="rounded-sm" style={mark.look}>{part}</span>
       return <Fragment key={from}>{part}</Fragment>
     })
   }, [text])
@@ -166,6 +192,8 @@ export function DayLine({ lineKey, value, register, onKey, onLeave, onPaste, onT
   attrs?: Record<`data-${string}`, string | boolean | undefined>
 }): React.JSX.Element {
   const editor = useRef<Editor | null>(null)
+  const everyProject = useProjects()
+  places = useMemo(() => asFolders(everyProject), [everyProject])
   // An editor only while the line is written in: drawn as text the rest of the time.
   const [live, setLive] = useState(false)
   const wake = useRef<Wake | null>(null)
@@ -277,6 +305,9 @@ export function DayLine({ lineKey, value, register, onKey, onLeave, onPaste, onT
           }}
           onReady={(one) => {
             editor.current = one
+            // ">": the projects offered as "#" offers tags, ahead of the line's own keys so ↵ takes one (lib/place-rows.tsx).
+            if (!placePluginKey.getState(one.state))
+              one.registerPlugin(placeSuggestion({ editor: one, render: placeRenderer, allow: () => true, places: () => ({ all: places, task: true }) }), (plugin, plugins) => [plugin, ...plugins])
             one.on('update', () => typed.current?.(lineOf(one.state.doc).text))
             const at = wake.current
             wake.current = null

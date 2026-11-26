@@ -80,7 +80,7 @@ export function useNight(night: string): Entry[] {
  * Words made a task for `day`: undated, all day; a time with no day of its own ("call Sam at 3"), at that time on `day`.
  * A note picked with @ in them: made from that note, its name never read as a date.
  */
-async function makeFor(text: string, day: string, link?: AtLink): Promise<Entry & { existed: boolean }> {
+async function makeFor(text: string, day: string, link?: AtLink): Promise<Entry & { existed: boolean; filed?: { name: string } }> {
   const made = await haligtree.addTask(text, link?.id, true, link?.plain)
   if (!made.existed) {
     const task = await haligtree.task(made.id)
@@ -90,7 +90,7 @@ async function makeFor(text: string, day: string, link?: AtLink): Promise<Entry 
       await haligtree.saveTask(made.id, { due: dayjs(day).hour(at.hour()).minute(at.minute()).startOf('minute').toISOString(), reschedules: 0 })
     }
   }
-  return { id: made.id, made: !made.existed, existed: made.existed }
+  return { id: made.id, made: !made.existed, existed: made.existed, filed: made.filed }
 }
 /** Lines made here, taken back out as if never written; lines found already on your list just leave this one. */
 const unmake = (entries: Entry[]): Promise<unknown> => Promise.all(entries.filter((one) => one.made).map((one) => haligtree.unmakeTask(one.id, false, [], [])))
@@ -143,6 +143,8 @@ export function TomorrowLines({ night, alsoAbove = false, label = 'A line for to
     // On tonight's list either way: the same sound, and words when it was on your list already.
     chime('bead')
     if (one.existed) toast('Already on your list, so it is on tonight’s too, not added twice', undefined, 'info')
+    // Written with ">admin": said where it went, as every other task line says it.
+    else if (one.filed) toast(`On tonight’s list, in ${one.filed.name}`, undefined, 'success')
     return one
   }
   // Words typed and not yet made a line are kept however the box goes: a page left, a sheet closed.

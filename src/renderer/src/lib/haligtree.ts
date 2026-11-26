@@ -225,10 +225,12 @@ export type Joined = { token: number; added: number; links: number; /** The divi
 /** A task made, or the open one with that name already there, which it joined. */
 export type Made = { id: string; number: number; existed: boolean; resolved?: string[]
   /** A note written as a list made a task a line: the tasks after the first, and what they came to ("4 tasks, 2 steps"). */
-  also?: { id: string; existed: boolean }[]; said?: string; steps?: number }
+  also?: { id: string; existed: boolean }[]; said?: string; steps?: number
+  /** Written with ">admin": the project it went to (lib/place-rows.tsx fileMark). */
+  filed?: { id: string; name: string } }
 /** What to say after making a task: the usual words, or that it joined one. */
 export const taskSaid = (made: Made | null | undefined, fresh: string): string =>
-  made?.existed ? 'Already on your list, so this was linked to that task instead of adding it twice' : fresh
+  made?.existed ? 'Already on your list, so this was linked to that task instead of adding it twice' : made?.filed ? `${fresh} in ${made.filed.name}` : fresh
 export type TaskFull = Task & { /** Where to pick up, said as its last session ended. */ pickup?: string | null; notes: unknown; done: { at: string; recap: string | null }[]; subtasks: Subtask[]; linked: { id: string; tier: string; kind: string; title: string }[] }
 
 export type Session = { id: string; startedAt: string; endedAt: string | null; recap: string | null; goal?: string | null; plannedMs?: number | null; pausedMs: number; pausedAt: string | null; /** Abandoned: kept in the log, counted in no total. */ abandonedAt?: string | null; /** One of the task's practice's sessions (1): its log line says it already. */ practice?: number }
@@ -465,7 +467,15 @@ export const haligtree = {
   taskSources: () => call<{ task: string; capture: string; binned: number }[]>('tasks:sources'),
   task: (id: string) => call<TaskFull | null>('task', id),
   /** `today`: with no date in the words, it is for today. */
-  addTask: (text: string, origin?: string, today = false, plain?: { from: number; to: number }[]) => call<Made>('task:add', text, origin, today, plain).then((made) => (void askTaskLinks(), made)),
+  // ">admin" in the words, wherever a task is typed: it goes to that project, and the mark is not part of its name.
+  addTask: async (text: string, origin?: string, today = false, plain?: { from: number; to: number }[]): Promise<Made> => {
+    const mark = /(^|\s)>[\p{L}\p{N}]/u.test(text) ? await import('./place-rows').then(({ fileMark }) => fileMark(text, plain)) : null
+    const made = await call<Made>('task:add', mark?.words ?? text, origin, today, mark ? mark.plain : plain)
+    void askTaskLinks()
+    if (!mark || made.existed) return made
+    await call('projects:file', [made.id], mark.filed.id)
+    return { ...made, filed: mark.filed }
+  },
   saveTask: (id: string, patch: TaskPatch) =>
     call<TaskWas | true>('task:save', id, patch).then((was) => ((patch.title !== undefined || typeof patch.link === 'string') && void askTaskLinks(), was)),
   /** Gives back what it was, for `undoneTask`. */

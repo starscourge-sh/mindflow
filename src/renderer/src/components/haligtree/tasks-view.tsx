@@ -1705,8 +1705,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
             detail.current = null
             setDrafts((n) => n + 1)
             // Taken back, the words are in the line again, ahead of anything typed since, and what went with them.
-            // On a project's page, it lands in that project, said as made here.
-            void makeTask({ text, today: mode === 'today', plain }, (made) => (project ? projects.file([made.id], project).then(() => 'Task added') : landed(made, mode)), { onUndo: () => {
+            // On a project's page, it lands in that project, said as made here; ">name" in the words sends it to that one instead.
+            void makeTask({ text, today: mode === 'today', plain }, (made) => (!project ? landed(made, mode) : made.filed ? 'Task added' : projects.file([made.id], project).then(() => 'Task added')), { onUndo: () => {
               setDraft((now) => (now.trim() ? `${typed} ${now}` : typed))
               setExtra({ ...was, open: false })
               requestAnimationFrame(() => (addRef.current?.focus(), addRef.current?.setSelectionRange(typed.length, typed.length)))

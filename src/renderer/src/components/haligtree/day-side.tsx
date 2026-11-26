@@ -274,7 +274,7 @@ export function NewTask({ ask, first, held, onMade, onBack, words, onName, onPla
     })
     chime('noted')
     const undo = (): void => (void haligtree.unmakeTask(made.id, made.existed, [], []), onBack(made.id, words))
-    toast(`Added for ${whenInLine(own ? got!.dueAt! : due, own ? !!got!.allDay : allDay)}`, undo)
+    toast(`Added for ${whenInLine(own ? got!.dueAt! : due, own ? !!got!.allDay : allDay)}${made.filed ? ` in ${made.filed.name}` : ''}`, undo)
     if (stay) onMade(made.id, undo)
   }
   return (

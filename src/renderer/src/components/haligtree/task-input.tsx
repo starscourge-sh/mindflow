@@ -2,6 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { tagTint } from './tag-icon'
 import { NoteList } from '@/components/note-link/note-link-menu'
 import type { SuggestionListHandle } from '@/components/suggestion/suggestion-renderer'
+import type { NoteSuggestion } from '@/extensions/note-link'
+import { asFolders, useProjects } from '@/lib/projects'
+import { FOLDER_MARK } from '@/lib/box-tokens'
+import { makePlace, markOf, placeFor, placeRows, placeTint } from '@/lib/place-rows'
 
 /** One canvas for measuring where a # stands in a task's field. */
 let measure: CanvasRenderingContext2D | undefined
@@ -180,6 +184,10 @@ const TAG_TINT = 'brown'
 const TAGS = new RegExp(String.raw`(^|\s)(#${TAG_HERE})`, 'gu')
 /** The #word the caret is in, from its "#" up to the caret. */
 const TAG_AT = new RegExp(String.raw`(?:^|\s)#((?:${TAG_HERE})?)$`, 'u')
+/** Set once a task line has been filed with ">": the hint that teaches it goes. */
+const TAUGHT = 'haligtree:place-mark-taught'
+/** The >project the caret is in, from its ">" up to the caret (lib/box-tokens.ts FOLDER_MARK). */
+const PLACE_AT = /(?:^|\s)>((?:[\p{L}\p{N}][\p{L}\p{N}_'’-]*)?)$/u
 
 /**
  * A popover's name field (the Calendar's event and task popovers): it grows to a second line rather than cut the name.
@@ -235,6 +243,8 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
     chime('off')
     kept.set([...plain, ...spans.map((one) => ({ from: one.from, to: one.to, text: value.slice(one.from, one.to) }))])
   }
+  // Taught once: until a task has been filed with ">", the field's hint says how (lib/place-rows.tsx).
+  const [taught, setTaught] = useState(() => localStorage.getItem(TAUGHT) === '1')
   const mirror = useRef<HTMLDivElement>(null)
   const own = useRef<HTMLInputElement | null>(null)
   // Asked for the focus on a page still unseen: taken once it is on show (lib/reads-in.tsx).
@@ -244,10 +254,16 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
   const [caret, setCaret] = useState<number | null>(null)
   const [shut, setShut] = useState<string | null>(null)
   const all = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>)
-  const typed = caret === null ? null : TAG_AT.exec(value.slice(0, caret))
-  const part = typed ? typed[1].toLowerCase() : null
-  const offered = part === null || shut === value ? []
+  // ">admin": the projects, as "#" offers tags (lib/place-rows.tsx); picked, the task goes there as it is added.
+  const everyProject = useProjects()
+  const places = useMemo(() => asFolders(everyProject), [everyProject])
+  const placing = caret === null ? null : PLACE_AT.exec(value.slice(0, caret))
+  const typed = placing ?? (caret === null ? null : TAG_AT.exec(value.slice(0, caret)))
+  const part = typed ? (placing ? typed[1] : typed[1].toLowerCase()) : null
+  const offered: NoteSuggestion[] = part === null || shut === value ? []
+    : placing ? placeRows(places, part, true)
     : [...all.filter((one) => one.tag.startsWith(part)), ...all.filter((one) => !one.tag.startsWith(part) && one.tag.includes(part))].filter((one) => one.tag !== part).slice(0, 6)
+      .map((one) => ({ id: one.tag, label: `#${one.tag}`, hint: String(one.count), tint: tagTint(one.tag), group: 'Tags' }))
   const list = useRef<SuggestionListHandle>(null)
   // Where the # being typed stands in the field, as drawn (its scroll taken off): the list opens under it.
   const tagAt = (() => {
@@ -257,9 +273,10 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
     paint.font = getComputedStyle(el).font
     return Math.max(0, Math.min(el.clientWidth - 240, paint.measureText(value.slice(0, caret - part.length - 1)).width - el.scrollLeft - 8))
   })()
-  const take = (tag: string): void => {
+  const take = (tag: string, whole = false): void => {
     if (caret === null || part === null) return
-    const from = caret - part.length
+    // A project's mark takes its ">" too: what is written is the place's own name.
+    const from = caret - part.length - (whole ? 1 : 0)
     const next = `${value.slice(0, from)}${tag} ${value.slice(caret).replace(/^\s+/, '')}`
     const end = from + tag.length + 1
     onChange(next)
@@ -276,12 +293,20 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
     landing.current = null
   }, [value])
   const spans: { from: number; to: number; tint: string; guess?: boolean }[] = (read?.spans ?? []).map((span) => ({ from: span.from, to: span.to, tint: tintOf(span, value), guess: !!span.guess }))
+  // ">admin": lit in its project's own colour, as a tag is in its own; one that fits none is grey, so it never looks filed.
+  for (const match of value.matchAll(FOLDER_MARK)) {
+    const from = (match.index ?? 0) + match[0].length - match[1].length
+    const best = placeFor(places, match[2])
+    spans.push({ from, to: from + match[1].length, tint: best ? placeTint(best.one) : 'gray' })
+  }
+  const filing = spans.some((one) => one.tint !== 'gray' && value[one.from] === '>')
   for (const match of value.matchAll(TAGS)) {
     const from = match.index + match[1].length
     const to = from + match[2].length
     if (!spans.some((span) => span.from < to && from < span.to)) spans.push({ from, to, tint: TAG_TINT })
   }
   spans.sort((a, b) => a.from - b.from)
+  useEffect(() => void (filing && !taught && (localStorage.setItem(TAUGHT, '1'), setTaught(true))), [filing, taught])
   const pieces: React.ReactNode[] = []
   let cut = 0
   for (const span of spans) {
@@ -320,14 +345,14 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
       if (after.length) return (event.preventDefault(), keep(after))
       if (offered.length && !event.metaKey && !event.altKey) {
         // A tag typed out whole is kept as typed: ↵ adds the task, Tab still takes the one offered.
-        const keys = event.key === 'Tab' ? new KeyboardEvent('keydown', { key: 'Enter' }) : event.key === 'Enter' && all.some((one) => one.tag === part) ? null : event.nativeEvent
+        const keys = event.key === 'Tab' ? new KeyboardEvent('keydown', { key: 'Enter' }) : event.key === 'Enter' && !placing && all.some((one) => one.tag === part) ? null : event.nativeEvent
         if (keys && list.current?.onKeyDown({ event: keys } as never)) return (event.preventDefault(), event.stopPropagation(), chime('settled'))
         if (event.key === 'Escape') return (event.preventDefault(), event.stopPropagation(), setShut(value))
       }
       onKeyDown?.(event)
       if (grows) submitOnEnter(event)
     },
-    placeholder
+    placeholder: placeholder && !taught ? `${placeholder} · >project to file it` : placeholder
   }
   return (
     <span className={`flex min-w-0 flex-1 items-center gap-2 ${className}`}>
@@ -341,7 +366,9 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
           // The editor's own # list (note-link-menu.tsx NoteList), at the # being typed, never at the field's far left.
           <div data-tag-offers className="tiptap-suggestion-popup absolute top-full mt-1.5" style={{ left: tagAt }}
             onMouseDown={(event) => event.preventDefault()}>
-            <NoteList ref={list} items={offered.map((one) => ({ id: one.tag, label: `#${one.tag}`, hint: String(one.count), tint: tagTint(one.tag), group: 'Tags' }))} command={(item) => take(item.id)} />
+            <NoteList ref={list} items={offered} command={(item) => !placing ? take(item.id)
+              : item.make ? void makePlace(item.label, true).then((name) => name && take(markOf(name), true))
+              : take(markOf(item.label), true)} />
           </div>
         )}
       </span>
