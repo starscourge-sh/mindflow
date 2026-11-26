@@ -1,0 +1,131 @@
+// An everyday reader with long notes: they open their longest note for the first time today, read a moment, open
+// another, then come back to the first. The first screen of words must show within 150 ms of asking, every time
+// (the median), none over 300 ms. Timed in the window from the ask (as quick capture, a link or ⌘K asks) to the
+// first frame drawn with the note's own words on screen. Three notes: the book's longest, a made 20,000-word note,
+// and the 3,100-block note of qa/long-note-doc.mjs (code, tables, cards, links).
+//   qa/run-one.sh out-x long-note-open             the sandbox (its longest note, plus the two made ones)
+//   qa/run-one.sh out-x long-note-open+book        a copy of a real book (its longest note: "Exam Cliff Notes")
+// QA_PROFILE=1: a CPU profile of each first open, its costliest functions printed (a profiled open is slower).
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync, existsSync } from 'fs'
+import { join } from 'path'
+import { loadavg } from 'os'
+import { sandbox } from './sandbox-lib.mjs'
+import { checks } from './harness.mjs'
+import { bigDoc, p } from './long-note-doc.mjs'
+
+const { check, done } = checks()
+const root = process.env.QA_DATA
+const shelf = existsSync(join(root, 'books.json')) ? JSON.parse(readFileSync(join(root, 'books.json'), 'utf8')) : null
+const book = shelf ? join(root, 'books', shelf.last, 'haligtree.db') : join(root, 'sandbox', 'haligtree.db')
+const longest = () => {
+  const db = new DatabaseSync(book, { readOnly: true })
+  const one = db.prepare("select id, length(body) as size, body from captures where status = 'open' and kind = 'note' and body is not null order by length(body) desc limit 1").get()
+  db.close()
+  return { id: one.id, size: one.size, blocks: (() => { try { return JSON.parse(one.body).content.length } catch { return null } })() }
+}
+const WORDS = 'the quiet reader keeps a book of everything worth keeping and finds it again years later when it matters most'.split(' ')
+const twentyK = () => {
+  const content = []
+  let words = 0
+  for (let i = 0; words < 20000; i++) {
+    if (i % 25 === 0) content.push({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: `Part ${i / 25 + 1}` }] })
+    const n = 40 + (i % 60)
+    content.push(p(Array.from({ length: n }, (_, k) => WORDS[(i * 7 + k) % WORDS.length]).join(' ') + '.'))
+    words += n
+  }
+  return { type: 'doc', content }
+}
+
+const c = await sandbox({ width: 1300, height: 900, seeded: !shelf })
+const { h } = c
+const load = () => loadavg()[0].toFixed(1)
+try {
+  await c.v('settings:set', { sounds: false, hintRate: 0, countIn: false }).catch(() => {})
+  const real = longest()
+  // The two made notes, through the app's own door.
+  const made = await h.evaluate(async ([a, b]) => Promise.all([a, b].map((body) => window.api.captures.create({ body }).then((one) => one.id))), [twentyK(), bigDoc()])
+  const notes = [[`the book's longest (${Math.round(real.size / 1024)} KB, ${real.blocks} blocks)`, real.id, real.blocks], ['a 20,000-word note', made[0], twentyK().content.length], ['the 3,100-block note', made[1], bigDoc().content.length]]
+  // The window restarted, so nothing it read before is kept: each first open below is a cold one.
+  await h.reload(); await h.waitForLoadState('domcontentloaded'); await h.waitForTimeout(4000)
+  await c.go('captures'); await h.waitForTimeout(1500)
+
+  // Asked in the window; done at the first frame drawn after the note's words are on screen.
+  const openTimed = (id, blocks) => h.evaluate(([id, blocks]) => new Promise((resolve) => {
+    const long = []
+    const seen = new PerformanceObserver((list) => list.getEntries().forEach((one) => long.push(Math.round(one.duration))))
+    seen.observe({ type: 'longtask' })
+    const t0 = performance.now()
+    const shows = () => {
+      // The note's own editor: the one holding as many blocks as it has.
+      const ed = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)')].find((one) => one.editor && (blocks == null ? one.editor.state.doc.childCount > 50 : Math.abs(one.editor.state.doc.childCount - blocks) <= Math.max(3, blocks * 0.05)))
+      if (!ed) return false
+      const view = ed.getBoundingClientRect()
+      if (view.height < 40) return false
+      // Words of its own on screen: a drawn block with text, inside the window.
+      for (const block of ed.children) {
+        const box = block.getBoundingClientRect()
+        if (box.top > innerHeight) break
+        if (box.bottom > 0 && box.height > 0 && block.textContent.trim().length > 20) return true
+      }
+      return false
+    }
+    const look = () => {
+      if (shows()) return requestAnimationFrame(() => setTimeout(() => { seen.disconnect(); resolve({ ms: Math.round(performance.now() - t0), long }) }, 0))
+      if (performance.now() - t0 < 15000) requestAnimationFrame(look)
+      else resolve({ ms: 99999, long, saw: [...document.querySelectorAll('.tiptap.ProseMirror')].map((one) => one.editor?.state.doc.childCount ?? -1) })
+    }
+    window.api.openInHome('capture', id)
+    requestAnimationFrame(look)
+  }), [id, blocks])
+
+  const profiled = async (run) => {
+    if (!process.env.QA_PROFILE) return run()
+    const cdp = await c.electron.context().newCDPSession(h)
+    await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start')
+    const got = await run()
+    const { profile } = await cdp.send('Profiler.stop')
+    console.log(`(profile: ${profile.nodes.length} functions, ${profile.samples?.length ?? 0} samples)`)
+    const byId = new Map(profile.nodes.map((node) => [node.id, node]))
+    const parent = new Map()
+    for (const node of profile.nodes) for (const child of node.children ?? []) parent.set(child, node.id)
+    const where = (node) => `${node.callFrame.functionName || '(anon)'} ${node.callFrame.url.split('/').pop()}:${node.callFrame.lineNumber + 1}`
+    const self = new Map(), total = new Map()
+    profile.samples.forEach((id, at) => {
+      const us = profile.timeDeltas[at] ?? 0
+      self.set(where(byId.get(id)), (self.get(where(byId.get(id))) ?? 0) + us)
+      const once = new Set()
+      for (let up = id; up; up = parent.get(up)) { const key = where(byId.get(up)); if (!once.has(key)) (once.add(key), total.set(key, (total.get(key) ?? 0) + us)) }
+    })
+    const top = (map, n) => [...map].filter(([k]) => !/^\((idle|program|root)\)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, us]) => `  ${(us / 1000).toFixed(1).padStart(7)}ms  ${k}`).join('\n')
+    console.log(`--- self\n${top(self, 25)}\n--- inclusive\n${top(total, 60)}`)
+    return got
+  }
+
+  // The read alone, the old way (parsed in main, copied as a tree) beside the new (copied as text, parsed here).
+  const reads = await h.evaluate(async (id) => {
+    const t = async (run) => { const t0 = performance.now(); await run(); return Math.round(performance.now() - t0) }
+    const out = { tree: [], text: [] }
+    for (let i = 0; i < 3; i++) {
+      out.tree.push(await t(() => window.api.captures.get(id)))
+      out.text.push(await t(async () => { const raw = await window.api.captures.getRaw(id); JSON.parse(raw.body) }))
+    }
+    return out
+  }, real.id)
+  console.log(`reading the longest note: as a tree ${reads.tree.join(', ')} ms; as text, parsed in the window ${reads.text.join(', ')} ms`)
+  const times = new Map(notes.map(([name]) => [name, []]))
+  // Each note opened cold, then the others between, then each again: first opens and comings back.
+  for (const round of ['first', 'again']) {
+    for (const [name, id, blocks] of notes) {
+      const got = round === 'first' ? await profiled(() => openTimed(id, blocks)) : await openTimed(id, blocks)
+      console.log(`${name}, ${round} open: ${got.ms} ms; long tasks ${JSON.stringify(got.long)}  [load ${load()}]${got.saw ? ` (editors held ${got.saw.join(', ')} blocks, wanted ${blocks})` : ''}`)
+      times.get(name).push(got.ms)
+      await h.waitForTimeout(1500)
+    }
+  }
+  for (const [name, list] of times) check(`${name}: its first screen of words within 150 ms, first open and coming back`, list.every((ms) => ms <= 150), `${list.join(', ')} ms`)
+  check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
+} finally {
+  await c.close()
+}
+done()

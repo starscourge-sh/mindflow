@@ -830,6 +830,8 @@ const api = {
       return listed!.rows
     },
     get: (id: string): Promise<Capture | null> => ipcRenderer.invoke('captures:get', id),
+    /** The same, its `body` and `original` as the book keeps them (JSON text): the page parses them, one copy instead of three. */
+    getRaw: (id: string): Promise<(Omit<Capture, 'body' | 'original'> & { body: string; original: string | null }) | null> => ipcRenderer.invoke('captures:get-raw', id),
     /** Links and captures holding a card, to tidy: read without counting as an open. */
     cards: (): Promise<{ id: string; kind: string; body: unknown }[]> => ipcRenderer.invoke('captures:cards'),
     /** Search the titles and bodies, newest first. */

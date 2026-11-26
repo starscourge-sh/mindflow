@@ -74,7 +74,7 @@ import { TAGS_KEY, tagsKept } from '../../../../main/property-tags'
 import { askBook, moveToBookItem } from '@/lib/books'
 import { askFolder } from '@/lib/folders'
 import { useOpened } from '@/lib/nav'
-import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
+import { readAhead, readCapture, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { Rest } from './scenery'
 import { InboxBinned, InboxZero, useJustCleared } from './inbox-zero'
@@ -265,7 +265,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     // Read already (the press started it): opened now, not a round trip later.
     const ready = readNow<Capture>('capture', id)
     // Not read yet: its pane and name at once, never the note before under its name.
-    const note = (): void => (ready ? (asked(), setComing(null), setTask(null), setOpen(ready)) : (id !== open?.id && setComing(id), asked(readFresh('capture', id, window.api.captures.get), (one) => (setComing(null), setTask(null), setOpen(one)))))
+    const note = (): void => (ready ? (asked(), setComing(null), setTask(null), setOpen(ready)) : (id !== open?.id && setComing(id), asked(readFresh('capture', id, readCapture), (one) => (setComing(null), setTask(null), setOpen(one)))))
     const known = everything && taskOf(id) ? readNow<TaskFull>('task', id) : undefined
     if (known) return (asked(), setComing(null), setOpen(null), setTask(known))
     if (everything && (taskOf(id) || !all.some((one) => one.id === id)))

@@ -8,8 +8,23 @@ import { lookUpKindsIn } from '../extensions/note-link'
  * there, and it opens on them at once. Each early read is used once, and only
  * while fresh, so something changed since is never opened on older words.
  */
+/**
+ * A note's words read as text and parsed here: handed over parsed, a long note was parsed on main's one thread and
+ * copied object by object twice on the way (4 MB "Exam Cliff Notes": about a tenth of a second in this window
+ * alone). Its original words, kept only for “See the original”, are parsed the first time they are asked for.
+ */
+export function readCapture(id: string): ReturnType<typeof window.api.captures.get> {
+  return window.api.captures.getRaw(id).then((raw) => {
+    if (!raw) return null
+    const { original, ...rest } = raw
+    let first: unknown
+    const one = { ...rest, body: JSON.parse(raw.body) as unknown }
+    return Object.defineProperty(one, 'original', { enumerable: true, configurable: true, get: () => (first ??= original ? JSON.parse(original) : null) }) as typeof one & { original?: unknown }
+  })
+}
+
 const READERS: Record<string, (id: string) => Promise<unknown>> = {
-  capture: (id) => window.api.captures.get(id),
+  capture: readCapture,
   task: (id) => haligtree.task(id),
   nugget: (id) => haligtree.item(id),
   article: (id) => haligtree.item(id),

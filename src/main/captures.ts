@@ -549,12 +549,20 @@ export function registerCaptures(): void {
     return { type: 'doc', content: [...page, ...asked] }
   })
 
-  ipcMain.handle('captures:get', (_event, id: unknown) => {
-    const row = db.prepare(`select ${LIST}, body, original_body as original from captures where id = ?`).get(String(id))
+  const getRow = (id: unknown): Record<string, unknown> | undefined => {
+    const row = db.prepare(`select ${LIST}, body, original_body as original from captures where id = ?`).get(String(id)) as Record<string, unknown> | undefined
     // Opening it is a use: the first one sets its time to first use.
     quietly(() => db.prepare("update captures set first_used_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') where id = ? and first_used_at is null and julianday('now') - julianday(captured_at) > 1.0 / 1440").run(String(id)))
+    return row
+  }
+  ipcMain.handle('captures:get', (_event, id: unknown) => {
+    const row = getRow(id)
     return row ? { ...row, body: JSON.parse(row.body as string), original: row.original ? JSON.parse(row.original as string) : null } : null
   })
+  // The same with its words as the book keeps them, read by the window itself (lib/early-read.ts `readCapture`): a
+  // note opening. Parsed here and handed over as a tree, a 4 MB note (with its 2.5 MB original) was parsed on main's
+  // one thread and then copied object by object twice on the way to the page; as text it is one copy and one parse.
+  ipcMain.handle('captures:get-raw', (_event, id: unknown) => getRow(id) ?? null)
 
   // Each card is looked up once per wording: a site whose picture cannot be
   // kept is not asked again every launch. None at all in safe mode.
