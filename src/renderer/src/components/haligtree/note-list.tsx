@@ -746,7 +746,7 @@ function CompactRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.E
           <Meaning head={entry.head} className="min-w-0 truncate" />
         </span>
         <Tail entry={entry} lit={lit} />
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Age entry={entry} /></span>
+        <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"><Age entry={entry} /></span>
       </>
     )
   return (
@@ -756,7 +756,7 @@ function CompactRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.E
       <span className={`private-text min-w-0 flex-auto truncate ${entry.done ? DONE_WORDS : ''}`}><Named entry={entry} /></span>
       <Tags tags={entry.tags} max={2} />
       <Tail entry={entry} lit={lit} />
-      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
         <Voice entry={entry} />
         <Age entry={entry} />
       </span>
