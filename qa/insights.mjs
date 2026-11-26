@@ -226,16 +226,18 @@ try {
   await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: `month:${new Date().toISOString().slice(0, 7)}` })))
   await h.waitForSelector('[data-wrap-book]', { timeout: 15000 }).catch(() => null)
   check('G. the sandbox month is a whole book, not the one thin spread', (await h.locator('[data-wrap-chrome]').count()) === 1)
+  // Once the book has landed (it rises into place as it opens), never while it is still arriving.
+  await h.waitForTimeout(1200)
   // The keep row sits under the book, apart from it: turning the pages never moves it, nor does it move the book.
   const rowAt = () => h.evaluate(() => JSON.stringify([document.querySelector('[data-wrap-keep]')?.getBoundingClientRect(), document.querySelector('[data-wrap-book]')?.parentElement?.getBoundingClientRect()]))
-  const before = await rowAt()
+  const keptAt = await rowAt()
   const seen = []
   for (let i = 0; i < 4; i++) {
     seen.push(await h.evaluate(() => !!document.querySelector('[data-wrap-copy]') && !!document.querySelector('[data-wrap-save]')))
     await h.keyboard.press('ArrowRight')
   }
   check('G. "Copy as picture" and "Save as picture…" on the cover and every spread', seen.every(Boolean), JSON.stringify(seen))
-  check('G. the keep row and the book never move as pages turn', before === (await rowAt()))
+  check('G. the keep row and the book never move as pages turn', keptAt === (await rowAt()))
   // Return on a keep button presses it, never turns or closes the book.
   const turned = await h.evaluate(() => { const was = document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-at'); document.querySelector('[data-wrap-copy]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return was === document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-at') })
   check('G. Return on a keep button is the button\'s own', turned)

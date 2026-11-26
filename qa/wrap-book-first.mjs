@@ -97,7 +97,12 @@ try {
     const [left, right] = await showing()
     check(`${now.kind}: words on both pages, none spilling out`, (left?.words.length ?? 0) > 20 && (right?.words.length ?? 0) > 20 && !left.spill.length && !right.spill.length, JSON.stringify({ left: left?.words.slice(0, 60), right: right?.words.slice(0, 60), spill: [...(left?.spill ?? []), ...(right?.spill ?? [])] }))
     if (now.kind === 'lines') {
-      const said = await h.locator('[data-wrap-story] [data-wrap-hand]').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')))
+      // Only the two pages facing the reader: every leaf of the book is drawn, and other spreads copy out journal lines.
+      const said = await h.evaluate(() => {
+        const book = document.querySelector('[data-wrap-book]').getBoundingClientRect()
+        const faces = [0.25, 0.75].map((x) => document.elementFromPoint(book.left + book.width * x, book.top + book.height * 0.5)?.closest('[data-wrap-leaf] > div'))
+        return faces.flatMap((face) => [...(face?.querySelectorAll('[data-wrap-hand]') ?? [])].map((one) => one.getAttribute('aria-label')))
+      })
       const kept = new Set(gems.map((one) => (one.title ?? '').replace(/\s+/g, ' ').trim()))
       const known = said.filter((line) => [...kept].some((title) => title && (line.startsWith(title.slice(0, 40)) || title.startsWith(line.slice(0, 40)))))
       check('every line copied out is a gem the book holds', said.length > 0 && known.length === said.length, JSON.stringify(said))
@@ -113,7 +118,8 @@ try {
 
   // Back once from the back cover, by clicking it, then a left-hand page.
   const spot = await h.locator('[data-wrap-book]').boundingBox()
-  await h.mouse.click(spot.x + spot.width * 0.6, spot.y + spot.height * 0.5)
+  // Closed on its back, the book's box has slid right: the back cover is its left half (the right half is desk).
+  await h.mouse.click(spot.x + spot.width * 0.3, spot.y + spot.height * 0.5)
   await wait(1900)
   const before = (await state()).at
   const open = await h.locator('[data-wrap-book]').boundingBox()
