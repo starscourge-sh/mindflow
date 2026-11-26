@@ -33,7 +33,8 @@ try {
       days,
       // The column's own: Page's page-column, as Review and Writing have.
       column: !!document.querySelector('[data-goals-column]')?.closest('.page-column'),
-      boxes: [right(card), right(rows[0]), right(document.querySelector('[data-hint-line^="goals-drag"] [role="note"], [data-hint-line^="goals-drag"]'))],
+      // Two cards stand side by side: the last one ends on the column's edge.
+      boxes: [right([...document.querySelectorAll('[data-need-card]')].at(-1)), right(rows[0]), right(document.querySelector('[data-hint-line^="goals-drag"] [role="note"], [data-hint-line^="goals-drag"]'))],
       // Words on the ink edge: 0.5rem (list-ink less list-edge) in from the box edge.
       inset: right(rows[0]) - (days[0] ?? 0),
       want: 0.5 * rem,
