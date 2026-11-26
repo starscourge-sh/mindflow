@@ -35,12 +35,15 @@ const row = (c, title) => c.h.locator('button[data-row]', { hasText: title }).fi
 const reach = async (c, what) => {
   const one = typeof what === 'string' ? row(c, what) : what
   if (await one.count()) return one
-  await c.h.evaluate(() => { let box = document.querySelector('[data-pane] [data-row]'); while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement; if (box) box.scrollTop = 0 })
-  for (let i = 0; i < 30 && !(await one.count()); i++) {
-    await c.h.mouse.move(700, 450)
-    await c.h.mouse.wheel(0, 300)
-    await c.h.waitForTimeout(120)
+  const scroll = async () => {
+    await c.h.evaluate(() => { let box = document.querySelector('[data-pane] [data-row]'); while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement; if (box) box.scrollTop = 0 })
+    for (let i = 0; i < 30 && !(await one.count()); i++) {
+      await c.h.mouse.move(700, 450)
+      await c.h.mouse.wheel(0, 300)
+      await c.h.waitForTimeout(120)
+    }
   }
+  await scroll()
   await one.scrollIntoViewIfNeeded().catch(() => {})
   return one
 }
@@ -375,6 +378,10 @@ if (c) try {
   await c.h.keyboard.press('Control+Meta+n')
   await c.h.waitForTimeout(500)
   check('⌃⌘N on one row makes no group', (await groupsNow(c)).length === count)
+  // ⌃⌘N on a row asks which folder to keep it in (items-view.tsx `gatherNew`): Esc puts the picker away, nothing moved.
+  // Left open, it stood over the list and every press after it waited on it (the restart's groups never got their colour).
+  await c.h.keyboard.press('Escape')
+  await c.h.waitForTimeout(300)
   await (await reach(c, 'Interleaving beats blocking')).click({ button: 'right' })
   await c.h.waitForTimeout(250)
   const single = await c.h.locator('[data-slot="context-menu-content"] [role="menuitem"]').allTextContents()
