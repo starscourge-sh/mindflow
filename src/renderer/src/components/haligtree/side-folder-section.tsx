@@ -459,7 +459,12 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
  * size; unfolded, what each holds hangs under it on a trunk, as in the sidebar. Carried by the app's one drag, as in
  * the sidebar (useFolderMoves). Never a card of their own (the user, 20 Nov: "Renaissance ... 3" in one wide island).
  */
-export function FolderRows({ parent, onPlace, onOpenItem }: { parent: string | null; onPlace: (id: string) => void; onOpenItem: (type: string, id: string, folder?: string) => void }): React.JSX.Element | null {
+export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit }: { parent: string | null; onPlace: (id: string) => void; onOpenItem: (type: string, id: string, folder?: string) => void
+  /** The list these rows head (a folder's id, or Writing's top, 'unfiled'): a page opened from under an unfolded folder
+   *  opens beside this list, which stays as it is (the owner, 26 Nov: "less jarring if it opens in place"). */
+  listOf: string
+  /** The page open beside the list: its row lit where it hangs. */
+  lit?: string }): React.JSX.Element | null {
   const all = useFolders()
   const live = all.filter((one) => !one.archived)
   const [naming, setNaming] = useState<string | null>(null)
@@ -506,7 +511,7 @@ export function FolderRows({ parent, onPlace, onOpenItem }: { parent: string | n
       ...(open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="" data-folder-page-in={one.id}>
         <Branches rows="[data-folder-open], [data-row]" reach className="ml-[1.875rem] flex flex-col gap-px">
           {kids.length > 0 && level(kids, false)}
-          <PageThings key={`${one.id}:things`} folder={one} onOpen={(type, id) => onOpenItem(type, id, one.id)} onAll={() => onPlace(one.id)} />
+          <PageThings key={`${one.id}:things`} folder={one} lit={lit} onOpen={(type, id) => onOpenItem(type, id, listOf)} onAll={() => onPlace(one.id)} />
         </Branches>
       </div>] : [])
     ]
@@ -621,7 +626,7 @@ function FolderThings({ folder, lit, onOpen, onAll }: { folder: Folder; lit?: st
  * very row a loose page is drawn with (its picture or icon in the tile, its title, its dot and age under it), then "See
  * all", the folder's page. A cramped sidebar line here read as a different kind of thing (the owner, 26 Nov).
  */
-function PageThings({ folder, onOpen, onAll }: { folder: Folder; onOpen: (type: string, id: string) => void; onAll: () => void }): React.JSX.Element | null {
+function PageThings({ folder, lit, onOpen, onAll }: { folder: Folder; lit?: string; onOpen: (type: string, id: string) => void; onAll: () => void }): React.JSX.Element | null {
   const things = useLive(() => folders.items(folder.id), null as FolderItem[] | null, [folder.id], undefined, `folders:items:${folder.id}`)
   if (!things) return null
   const shown = inListOrder(things.filter((one) => !one.archived && one.type !== 'task'))
@@ -629,7 +634,7 @@ function PageThings({ folder, onOpen, onAll }: { folder: Folder; onOpen: (type: 
   return (
     <>
       {shown.slice(0, TREE_SHOWN).map((one) => (
-        <EntryRow key={one.id} entry={thingEntry(one, folder.name, onOpen)} onPick={() => (chime('page'), onOpen(one.type, one.id))}
+        <EntryRow key={one.id} entry={thingEntry(one, folder.name, onOpen)} open={lit === one.id} onPick={() => (chime('page'), onOpen(one.type, one.id))}
           attrs={{ 'data-folder-thing': one.id, 'data-drag-open': `${one.type}:${one.id}`, 'data-drag-kind': one.type }} />
       ))}
       {shown.length > TREE_SHOWN && (

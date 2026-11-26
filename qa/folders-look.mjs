@@ -116,6 +116,20 @@ try {
   check('what dragging does is said at the list\'s foot, if at all, never between folders and rows', !look.hint || look.hint.below, JSON.stringify(look.hint))
   await shot('writing-unfolded-two-deep')
 
+  // A page opened from under the unfolded folder opens beside the list, in place (the owner, 26 Nov: "less jarring if it
+  // opens in place"): still Writing's top, the folder still unfolded, the page's own row lit where it hangs.
+  const child = await h.evaluate((outer) => [...document.querySelectorAll(`[data-folder-page-in="${outer}"] button[data-row]`)].find((one) => one.closest('[data-folder-page-in]')?.getAttribute('data-folder-page-in') === outer)?.dataset.id ?? null, outer)
+  await h.locator(`[data-folder-page-in="${outer}"] button[data-row][data-id="${child}"]`).first().click()
+  await wait(1500)
+  const inPlace = await h.evaluate(([outer, child]) => ({
+    top: !document.querySelector('[data-folder-title]') && !!document.querySelector('[data-folders-title]'),
+    unfolded: !!document.querySelector(`[data-folder-page-in="${outer}"]`),
+    lit: !!document.querySelector(`[data-folder-page-in="${outer}"] button[data-row][data-id="${child}"][data-open]`),
+    editor: !!document.querySelector('[data-head-left]')
+  }), [outer, child])
+  check('a page opened from under an unfolded folder opens in place: the list keeps its place and path, the row lit', !!child && inPlace.top && inPlace.unfolded && inPlace.lit && inPlace.editor, JSON.stringify(inPlace))
+  await shot('child-opened-in-place')
+
   // A folder with folders in it: its page lists them first, each in the same picture.
   const parent = all.find((one) => all.some((kid) => kid.parent === one.id))
   if (parent) {

@@ -385,6 +385,18 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     ?? (folder ? flat.filter((one) => folder.members.includes(one.id))
       : tiles ? tiles.map((one) => ('group' in one ? ({ ...(one.items[0] ?? EMPTY(tier)), id: KEY + one.group.id, title: one.group.name } as Item) : one.item))
       : flat)
+  // A page opened from under a folder unfolded over the list, left where it is (folder-view.tsx): not one of the list's
+  // own rows, so ↓↑ and "1 / 2" walk the rows as they stand on the page, the folders' pages among them.
+  const [walk, setWalk] = useState<string[] | null>(null)
+  useEffect(() => {
+    if (!open || items.some((one) => one.id === open.id)) return void setWalk((was) => (was ? null : was))
+    const row = document.querySelector(`[data-folder-rows] button[data-row][data-id="${CSS.escape(open.id)}"]`)
+    const page = row?.closest('[data-page]')
+    const rows = page ? [...page.querySelectorAll<HTMLElement>('button[data-row][data-id]')].filter((one) => one.closest('[data-folder-rows], [data-sortable-id]')).map((one) => one.dataset.id!) : null
+    const next = rows && rows.includes(open.id) ? rows : null
+    // Set only when it changed: a new array each time drew the list again, which read it again, without end.
+    setWalk((was) => (was?.join() === next?.join() ? was : next))
+  }, [open?.id, items]) // eslint-disable-line react-hooks/exhaustive-deps
   const onMove = (id: string, target: string, after: boolean): void => move(all.map((one) => one.id), id, target, after)
   // Spread out, a click looks at a note beside the list; Enter opens it.
   const [peek, setPeek] = useState<string | null>(null)
@@ -983,7 +995,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           }}
         />
       )}
-      {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.title} /> : open && <ShowInListContext.Provider value={showOpen}><Apart type={open.tier} id={open.id} title={open.title} hidden={!!open.private} onBack={() => haligtree.item(open.id).then((fresh) => fresh && setOpen(fresh))}><ItemDetail top={<div data-head-left className="flex min-w-0 items-center gap-2">{placeOf(open)}<ReadsIn apart reading={listUnread} className="contents" data-apart="stepper"><Stepper turns at={items.findIndex((one) => one.id === open.id)} total={items.length} onStep={(to) => ((stepped.current = true), pick(items[to].id))} /></ReadsIn></div>} key={open.id} item={open} board={{ onShown: setBoarded, list: listOut, onList: setListOut }} onOpen={(type, id) => ((questionsOnly ? type === 'question' : type === tier) ? pick(id) : onOpen?.(type, id))} /></Apart></ShowInListContext.Provider>}
+      {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.title} /> : open && <ShowInListContext.Provider value={showOpen}><Apart type={open.tier} id={open.id} title={open.title} hidden={!!open.private} onBack={() => haligtree.item(open.id).then((fresh) => fresh && setOpen(fresh))}><ItemDetail top={<div data-head-left className="flex min-w-0 items-center gap-2">{placeOf(open)}<ReadsIn apart reading={listUnread} className="contents" data-apart="stepper"><Stepper turns at={walk ? walk.indexOf(open.id) : items.findIndex((one) => one.id === open.id)} total={walk ? walk.length : items.length} onStep={(to) => ((stepped.current = true), pick(walk ? walk[to] : items[to].id))} /></ReadsIn></div>} key={open.id} item={open} board={{ onShown: setBoarded, list: listOut, onList: setListOut }} onOpen={(type, id) => ((questionsOnly ? type === 'question' : type === tier) ? pick(id) : onOpen?.(type, id))} /></Apart></ShowInListContext.Provider>}
     </ReadsIn>
   )
 }
