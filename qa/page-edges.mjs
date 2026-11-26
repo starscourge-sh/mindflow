@@ -65,11 +65,10 @@ const parts = (note) => h.evaluate((note) => {
   const editor = note && scope.querySelector('.tiptap.ProseMirror.haligtree-editor')
   if (editor && seen(editor)) all.unshift(editor)
   // A box inside a part, never one of its descendants' clipped insides (a blurred backdrop scaled past its card).
-  // Inside the part, and not spilling out of a box that clips it (a tile's picture scaled past its tile shows only in the tile).
-  const within = (one, el) => {
-    const r = one.getBoundingClientRect(), b = el.getBoundingClientRect()
-    if (r.left < b.left - 2 || r.right > b.right + 2) return false
-    for (let up = one.parentElement; up && up !== el; up = up.parentElement) {
+  // Not spilling out of a box that clips it (a tile's picture scaled past its tile shows only in the tile; a rolling
+  // count's hidden copies sit outside their window). A box standing out past its part's own edges is seen, and counts.
+  const within = (one, el, r = one.getBoundingClientRect()) => {
+    for (let up = one.parentElement; up && up !== scope; up = up.parentElement) {
       if (getComputedStyle(up).overflowX === 'visible') continue
       const u = up.getBoundingClientRect()
       if (r.left < u.left - 1 || r.right > u.right + 1) return false
@@ -97,9 +96,10 @@ const parts = (note) => h.evaluate((note) => {
       if (!node.textContent.trim() || (el === editor && node.parentElement.closest('[data-works-cited]')) || !seen(node.parentElement)) continue
       const range = document.createRange(); range.selectNodeContents(node)
       // Words scrolled or clipped out of the part (a rolling count's hidden copies, a truncated line) are not seen.
-      for (const r of range.getClientRects()) if (r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1) { left = Math.min(left, r.left); right = Math.max(right, r.right) }
+      for (const r of range.getClientRects()) if (r.width > 0 && within(node, el, r)) { left = Math.min(left, r.left); right = Math.max(right, r.right) }
     }
-    for (const icon of el.querySelectorAll('svg')) if (seen(icon) && within(icon, el) && !icon.closest('[aria-hidden="true"]:not(svg)')) { left = Math.min(left, icon.getBoundingClientRect().left); right = Math.max(right, icon.getBoundingClientRect().right) }
+    // A folder's disclosure chevron is Finder's, in the row's own margin (side-folder-section.tsx), as qa/list-edges.mjs reads it.
+    for (const icon of el.querySelectorAll('svg')) if (seen(icon) && within(icon, el) && !icon.closest('[aria-hidden="true"]:not(svg), [data-folder-page-fold]')) { left = Math.min(left, icon.getBoundingClientRect().left); right = Math.max(right, icon.getBoundingClientRect().right) }
     // A small box holding words (a chip's pill) is a box; one with none (a tick, a colour bar) is a mark, on the ink edge.
     if (el !== editor) for (const one of inside) { const r = one.getBoundingClientRect(); right = Math.max(right, r.right); if (r.left < left - 0.5) { left = r.left; via = one; boxed = !!one.textContent.trim() || r.width > 24 } }
     // A part with no ink at all (an empty holder) is not a part a person sees.
