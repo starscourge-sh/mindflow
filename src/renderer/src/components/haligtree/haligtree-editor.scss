@@ -3562,6 +3562,143 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   margin: 0.75em 0;
 }
 
+// --- Canvas blocks ----------------------------------------------------------
+// A drawing and a graph wear one shell (canvas-block.tsx): the note's panel corner, one hairline, the card's fill, the
+// brand ring when picked, one floating island of tools top right, the same full screen and the same grip under them.
+// Each block styles only what is its own inside it.
+
+.mf-canvas-frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--tt-border-color);
+  // The note's panel corner, the same in full screen, so growing changes its size and never its shape.
+  border-radius: 0.875rem;
+  background-color: var(--tt-card-bg-color);
+  outline: 0.125rem solid transparent;
+  outline-offset: 0.125rem;
+  transition: outline-color 150ms var(--mf-ease);
+}
+
+// Filling the window. Fixed rather than tall, so it is the same canvas with more room and not a second one: the
+// block underneath keeps its own height.
+.mf-canvas-frame.is-full {
+  position: fixed;
+  z-index: 100;
+  inset: 1rem;
+  box-shadow: var(--mf-panel-shadow, 0 8px 24px rgba(0, 0, 0, 0.28));
+}
+
+.tiptap.ProseMirror.haligtree-editor :is(.tiptap-excalidraw, .mf-graph).is-selected .mf-canvas-frame {
+  outline-color: var(--tt-brand-color-500);
+}
+
+// The block's own tools, one island top right. The accent rather than a card: it floats over the canvas, and the
+// card's own colour is close enough to the canvas to read as a hole in it. Its corner is the buttons' plus its
+// padding, so the two curves run parallel. Out of the way until you reach for it: a canvas you are only looking at
+// should be the canvas.
+.mf-canvas-tools {
+  position: absolute;
+  z-index: 5;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border-radius: 0.75rem;
+  background-color: var(--accent);
+  box-shadow: var(--mf-panel-shadow, 0 8px 24px rgba(0, 0, 0, 0.28));
+  opacity: 0;
+  transition: opacity 150ms var(--mf-ease);
+}
+
+.mf-canvas-frame:hover .mf-canvas-tools,
+.mf-canvas-frame:focus-within .mf-canvas-tools,
+.mf-canvas-frame.is-full .mf-canvas-tools {
+  opacity: 1;
+}
+
+// Drawing, the same buttons close the canvas's own bar: no island around them there, a hairline before them.
+.mf-canvas-tools.is-docked {
+  position: static;
+  margin-left: 0.25rem;
+  padding: 0 0 0 0.25rem;
+  border-left: 1px solid var(--tt-border-color);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  opacity: 1;
+}
+
+.mf-canvas-button {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--mf-muted-strong);
+  cursor: pointer;
+  transition: background-color 80ms var(--mf-ease), color 80ms var(--mf-ease), transform 80ms var(--mf-ease);
+
+  &:hover,
+  &[data-active-state='on'] {
+    background-color: var(--tt-card-bg-color);
+    color: var(--tt-theme-text, inherit);
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  // The one that commits, in the brand's ink: a row in an island, so no disc of its own.
+  &.is-done {
+    color: var(--tt-brand-color-500);
+  }
+
+  svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
+}
+
+// On the bar the card's fill is the bar's own, so a hover there takes the accent, as the bar's other buttons do.
+.mf-canvas-tools.is-docked .mf-canvas-button:hover {
+  background-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.mf-canvas-rule {
+  flex-shrink: 0;
+  width: 1px;
+  height: 1rem;
+  margin: 0 0.25rem;
+  background-color: var(--tt-border-color);
+}
+
+// Notion's pill, under the bottom edge, for the height only (the width is the column's). Invisible until the block
+// is worth resizing, which is when the pointer is on it.
+.mf-canvas-grip {
+  position: absolute;
+  left: 50%;
+  bottom: 0.125rem;
+  width: 3.5rem;
+  height: 0.375rem;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background-color: var(--mf-muted);
+  opacity: 0;
+  cursor: ns-resize;
+  transition: opacity 0.15s var(--mf-ease);
+}
+
+:is(.tiptap-excalidraw, .mf-graph):hover .mf-canvas-grip,
+.mf-canvas-grip:active {
+  opacity: 0.6;
+}
+
 // --- Drawings -------------------------------------------------------------
 // A canvas in the flow of the note. The frame is the same card every other
 // block here sits in; what changes is what is inside it.
@@ -3569,19 +3706,6 @@ $media-brand: var(--tt-brand-color-500, currentColor);
 .tiptap-excalidraw {
   position: relative;
   margin: 0.75em 0;
-}
-
-.tiptap-excalidraw-frame {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--tt-border-color);
-  // The note's panel corner, the same as a graph's and as this frame's own in full screen, so growing changes its
-  // size and never its shape.
-  border-radius: 0.875rem;
-  background-color: var(--tt-card-bg-color);
-  outline: 0.125rem solid transparent;
-  outline-offset: 0.125rem;
-  transition: outline-color 150ms var(--mf-ease);
 }
 
 // Excalidraw fills whatever it is given and measures nothing itself. The
@@ -3689,39 +3813,6 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   }
 }
 
-// Notion's pill, under the bottom edge. Invisible until the block is worth
-// resizing, which is when the pointer is on it.
-.tiptap-excalidraw-grip {
-  position: absolute;
-  left: 50%;
-  bottom: 0.125rem;
-  width: 3.5rem;
-  height: 0.375rem;
-  transform: translateX(-50%);
-  border-radius: 999px;
-  background-color: var(--mf-muted);
-  opacity: 0;
-  cursor: ns-resize;
-  transition: opacity 0.15s var(--mf-ease);
-}
-
-.tiptap-excalidraw:hover .tiptap-excalidraw-grip,
-.tiptap-excalidraw-grip:active {
-  opacity: 0.6;
-}
-
-// Over the canvas, out of the way of Excalidraw's own toolbars, which sit on
-// the left and along the top.
-// Filling the window. Fixed rather than tall, so it is the same canvas with
-// more room and not a second one - the block underneath keeps its own height.
-.tiptap-excalidraw-frame.is-full {
-  position: fixed;
-  z-index: 100;
-  inset: 1rem;
-  border-radius: 0.875rem;
-  box-shadow: var(--mf-panel-shadow, 0 8px 24px rgba(0, 0, 0, 0.28));
-}
-
 // What says a finished drawing can be opened again. A caption along the foot
 // rather than a scrim over the whole picture: it is a label, and dimming the
 // drawing to say so hid the thing you were looking at.
@@ -3748,66 +3839,8 @@ $media-brand: var(--tt-brand-color-500, currentColor);
 }
 
 .tiptap-excalidraw-frame:hover .tiptap-excalidraw-hint,
-.tiptap-excalidraw-frame:hover .tiptap-excalidraw-tools,
-.tiptap-excalidraw-frame:focus-within .tiptap-excalidraw-hint,
-.tiptap-excalidraw-frame:focus-within .tiptap-excalidraw-tools {
+.tiptap-excalidraw-frame:focus-within .tiptap-excalidraw-hint {
   opacity: 1;
-}
-
-// The block's own tools: full screen, and the tick that finishes a drawing.
-//
-// One island top right, where the toolbar keeps them while drawing and where
-// a diagram keeps its full screen, so they do not move between the two.
-.tiptap-excalidraw-tools {
-  position: absolute;
-  z-index: 5;
-  right: 0.5rem;
-  top: 0.5rem;
-  display: flex;
-  padding: 0.25rem;
-  border-radius: 0.75rem;
-  // The accent rather than a card: this floats over a drawing, and the page's
-  // own panel colour is close enough to the canvas to read as a hole in it.
-  background-color: var(--accent);
-  box-shadow: var(--mf-panel-shadow, 0 8px 24px rgba(0, 0, 0, 0.28));
-  // Out of the way until you reach for it: it floats over the canvas, and a
-  // drawing you are only looking at should be the drawing. The same fade the
-  // caption below uses, so the two arrive together.
-  opacity: 0;
-  transition: opacity 150ms var(--mf-ease);
-
-  button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 0.5rem;
-    color: var(--mf-muted-strong);
-    cursor: pointer;
-
-    &:hover {
-      background-color: var(--tt-card-bg-color);
-      color: inherit;
-    }
-
-    // The one that commits. The accent rather than a filled circle: it is a
-    // row in an island now, and a disc would be the only round thing on it.
-    &.is-done {
-      color: var(--tt-brand-color-500);
-    }
-
-    svg {
-      width: 0.9375rem;
-      height: 0.9375rem;
-    }
-  }
-}
-
-.tiptap.ProseMirror.haligtree-editor .tiptap-excalidraw.is-selected {
-  .tiptap-excalidraw-frame {
-    outline-color: var(--tt-brand-color-500);
-  }
 }
 
 .tiptap.ProseMirror > img:not([data-type=emoji] img) {
@@ -5210,22 +5243,6 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   max-width: 100%;
 }
 
-// The note's panel corner (0.875rem, as a drawing's and a diagram's), the plot clipped to it. Picked, a ring of the
-// brand colour just outside the frame, its corner following, faded in rather than snapped on.
-.mf-graph-frame {
-  overflow: hidden;
-  border: 1px solid var(--tt-border-color);
-  border-radius: 0.875rem;
-  background-color: var(--tt-card-bg-color);
-  outline: 0.125rem solid transparent;
-  outline-offset: 0.125rem;
-  transition: outline-color 150ms var(--mf-ease);
-}
-
-.tiptap.ProseMirror.haligtree-editor .mf-graph.is-selected .mf-graph-frame {
-  outline-color: var(--tt-brand-color-500);
-}
-
 .mf-graph-lines {
   display: flex;
   flex-direction: column;
@@ -5269,8 +5286,9 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
 .mf-graph-field {
   border: 1px solid var(--tt-border-color);
   background-color: color-mix(in srgb, currentColor 3%, transparent);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.8125rem;
+  // The note's own type at the size the formula is shown at, as Apple's Math Notes writes maths: opening a line to
+  // edit it changes how it is drawn, never how large it is.
+  font-variant-numeric: tabular-nums;
   caret-color: var(--tt-brand-color-500);
   outline: none;
 
@@ -5359,67 +5377,21 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   canvas[data-panning] { cursor: grabbing; }
 }
 
-// Zoom and the widths, one island top right as a drawing keeps its tools (.tiptap-excalidraw-tools), shown with
-// the pointer. Its corner is the buttons' plus its padding, so the two curves run parallel.
-.mf-graph-tools {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  display: flex;
-  align-items: center;
-  gap: 0.125rem;
-  padding: 0.25rem;
-  border-radius: 0.75rem;
-  background-color: var(--accent);
-  box-shadow: var(--mf-panel-shadow, 0 8px 24px rgba(0, 0, 0, 0.28));
-  opacity: 0;
-  transition: opacity 150ms var(--mf-ease);
+// Full screen: the formulas down the left, as Desmos keeps them, and the plot filling the rest.
+.mf-graph-frame.is-full {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) 1fr;
 
-  button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 0.5rem;
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: var(--mf-muted-strong);
-    cursor: pointer;
-    transition: background-color 80ms var(--mf-ease), color 80ms var(--mf-ease);
+  .mf-graph-lines {
+    overflow-y: auto;
+    border-bottom: 0;
+    border-right: 1px solid var(--tt-border-color);
+  }
 
-    &:hover { background-color: var(--tt-card-bg-color); color: inherit; }
-    &:active { transform: scale(0.97); }
-    &[data-active-state="on"] { color: inherit; background-color: var(--tt-card-bg-color); }
+  .mf-graph-plot {
+    min-height: 0;
   }
 }
-
-.mf-graph-tools-rule {
-  width: 1px;
-  height: 1rem;
-  margin: 0 0.25rem;
-  background-color: var(--tt-border-color);
-}
-
-.mf-graph:hover .mf-graph-tools,
-.mf-graph-tools:focus-within { opacity: 1; }
-
-.mf-graph-grip {
-  position: absolute;
-  left: 50%;
-  bottom: 0.125rem;
-  width: 3.5rem;
-  height: 0.375rem;
-  transform: translateX(-50%);
-  border-radius: 999px;
-  background-color: var(--mf-muted);
-  opacity: 0;
-  cursor: ns-resize;
-  transition: opacity 0.15s var(--mf-ease);
-}
-
-.mf-graph:hover .mf-graph-grip,
-.mf-graph-grip:active { opacity: 0.6; }
 
 // A note named by its first line (Apple Notes) shows that line as its title: set like the h1 a titled note opens with,
 // so a page's name never reads as its first sentence (10 Nov). The property strip after it is what marks it as the name.

@@ -1,23 +1,16 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { NodeViewWrapper, useEditorState, type NodeViewProps } from '@tiptap/react'
-import { Minimize2 } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import ExternalLinkIcon from '@/components/ui/external-link-icon'
-import ExpandIcon from '@/components/ui/expand-icon'
 
 import type { DiagramScene } from '@/extensions/excalidraw'
 import { host } from '@/lib/host'
 import { currentTheme, isLight } from '@/lib/theme'
-import { Tip } from '@/components/haligtree/ui'
+import { CanvasButton, CanvasGrip, FullScreenButton, useFullScreen } from '@/components/haligtree/canvas-block'
 import { working } from '@/components/haligtree/beam'
 import type { ExcalidrawElement, NonDeleted } from '@excalidraw/excalidraw/element/types'
 import { Check, Pencil as PencilRuler } from '@/components/ui/icons'
-import { growFrom } from '@/lib/motion'
-
-/** As the main window's toolbar draws its buttons. */
-const BUTTON = 'flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground'
 
 const ExcalidrawCanvas = lazy(() => import('@/components/excalidraw/excalidraw-canvas'))
 
@@ -46,52 +39,18 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
   // draw in. One that was saved opens as what it is.
   const [editing, setEditing] = useState(!scene)
   const [preview, setPreview] = useState<string | null>(null)
-  // The block is as wide as the column and as tall as its grip allows, which
-  // is a thumbnail's worth of room for anything with more than four boxes in
-  // it. This lifts the same canvas out of the flow to fill the window.
-  const [full, setFull] = useState(false)
   // Open in a window of its own. The drawing lives there while it is, and this
   // block is a picture of it - double-clicking must not start a second canvas.
   const [elsewhere, setElsewhere] = useState(false)
 
-  // Growing into full screen, and shrinking back out of it.
-  //
-  // The frame is a different element in each place - inline in the note, or
-  // portalled to the body - so there is nothing to transition. Instead the new
-  // one is measured against where the old one was and played from there: the
-  // picture starts exactly where you left it and arrives where it is going.
-  const box = useRef<HTMLDivElement>(null)
-  const from = useRef<DOMRect | null>(null)
-
-  const toggleFull = (): void => {
-    from.current = box.current?.getBoundingClientRect() ?? null
-    setFull(!full)
-  }
-
-  useLayoutEffect(() => {
-    const element = box.current
-    const start = from.current
-    from.current = null
-    if (!element || !start) return
-    // Motion off or Reduce motion: simply there, full or back in the note.
-    // Excalidraw sizes its canvas from the box it is in, and a scaled box
-    // measures as the size it is being drawn at rather than the size it will
-    // settle at - so it read the old width mid-flight and kept it, leaving the
-    // grid stopping short of the frame. This asks once the transform is gone.
-    // The keys go to the canvas, not the note under it: "r" for a rectangle
-    // typed an "r" into the note behind the full-screen drawing. Once it has
-    // grown, when the canvas in its new place is there to take them.
-    const settle = (): void => {
-      window.dispatchEvent(new Event('resize'))
-      if (full) element.querySelector<HTMLElement>('.excalidraw')?.focus({ preventScroll: true })
-      // Back in the note's smaller box, the drawing is brought into view
-      // rather than left off to one side under Excalidraw's own button.
-      else element.dispatchEvent(new Event('mf-refit'))
-    }
-    const played = growFrom(element, start)
-    if (!played) return void requestAnimationFrame(settle)
-    void played.finished.then(settle)
-  }, [full])
+  // The block is as wide as the column and as tall as its grip allows, a thumbnail's worth of room for anything with
+  // more than four boxes in it. Full screen lifts the same canvas out of the flow to fill the window, as a graph's: the shell both canvas blocks share (canvas-block.tsx). Once it has landed, the keys
+  // go to the canvas, not the note under it ("r" for a rectangle typed an "r" into the note behind), and back in the
+  // note's smaller box the drawing is brought into view rather than left off to one side.
+  const { full, toggle: toggleFull, box, place } = useFullScreen((isFull, element) => {
+    if (isFull) element.querySelector<HTMLElement>('.excalidraw')?.focus({ preventScroll: true })
+    else element.dispatchEvent(new Event('mf-refit'))
+  })
 
   /**
    * A window of its own, and whatever comes back from it.
@@ -114,28 +73,10 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
     // the window shows it on its paper while the canvas loads.
     const picture = !editing && preview ? preview : undefined
     setEditing(false)
-    setFull(false)
+    if (full) toggleFull()
     // The note's first line names it in the window's bar.
     host().openDrawing?.(id, held.current ?? scene, props.editor.state.doc.firstChild?.textContent.trim() || undefined, picture)
   }
-
-  // Escape leaves the drawing rather than the app. The window's own Escape
-  // stands down for a dialog, which is what this is while it is up.
-  useEffect(() => {
-    if (!full) return
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return
-      // Typing words into the drawing, Esc ends the words first, as Excalidraw does.
-      if ((event.target as Element | null)?.closest?.('textarea, input')) return
-      // Heard before the canvas, which has the keys while full and would swallow Esc for itself.
-      // Said so, or the window takes it as well and goes away underneath.
-      event.preventDefault()
-      event.stopPropagation()
-      toggleFull()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [full])
 
   // Through a ref: the save below is deliberately stable, so it can also run
   // when the block goes away, and the props it closes over would be stale.
@@ -201,27 +142,6 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
   const [dragging, setDragging] = useState<number | null>(null)
   const shown = dragging ?? (props.node.attrs.height as number)
 
-  const resize = (event: React.PointerEvent): void => {
-    event.preventDefault()
-    const from = shown
-    const start = event.clientY
-    const at = (e: PointerEvent): number => Math.max(MIN_HEIGHT, from + e.clientY - start)
-    // One signal drops both listeners, including the move handler, which
-    // otherwise outlives a block deleted mid-drag.
-    const done = new AbortController()
-
-    window.addEventListener('pointermove', (e) => setDragging(at(e)), { signal: done.signal })
-    window.addEventListener(
-      'pointerup',
-      (e) => {
-        done.abort()
-        props.updateAttributes({ height: at(e) })
-        setDragging(null)
-      },
-      { signal: done.signal }
-    )
-  }
-
   useEffect(() => {
     // Nothing to draw a picture of, or the real thing is on screen already.
     const elements = scene?.elements ?? []
@@ -256,45 +176,25 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
   // The block's own: full screen, a window of its own, and done.
   const tools = (
     <>
-      <Tip label={full ? 'Leave full screen  Esc' : 'Full screen'}>
-        <button
-          type="button"
-          aria-label={full ? 'Leave full screen' : 'Open in full screen'}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            // Full screen grows like the box's own expand, and sounds it.
-            chime(full ? 'fold' : 'slide')
-            toggleFull()
-          }}
-          className={BUTTON}
-        >
-          {full ? <Minimize2 className="size-4" /> : <AliveIcon icon={ExpandIcon} size={14} />}
-        </button>
-      </Tip>
-
+      <FullScreenButton full={full} toggle={toggleFull} />
       {host().openDrawing && (
-        <Tip label={elsewhere ? 'Bring its window forward' : 'Open in its own window'}>
-          <button type="button" aria-label={elsewhere ? 'Bring its window forward' : 'Open in its own window'} onClick={openInWindow} className={BUTTON}>
-            <AliveIcon icon={ExternalLinkIcon} size={14} />
-          </button>
-        </Tip>
+        <CanvasButton label={elsewhere ? 'Bring its window forward' : 'Open in its own window'} onClick={openInWindow}>
+          <AliveIcon icon={ExternalLinkIcon} size={15} />
+        </CanvasButton>
       )}
-
       {editing && (
-        <Tip label="Done drawing">
-          <button
-            type="button"
-            className={`${BUTTON} is-done`}
-            aria-label="Finish drawing"
-            onClick={() => {
-              chime('done')
-              save()
-              setEditing(false)
-            }}
-          >
-            <Check className="size-4" />
-          </button>
-        </Tip>
+        <CanvasButton
+          label="Finish drawing"
+          tip="Done drawing"
+          done
+          onClick={() => {
+            chime('done')
+            save()
+            setEditing(false)
+          }}
+        >
+          <Check />
+        </CanvasButton>
       )}
     </>
   )
@@ -302,7 +202,7 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
   const frame = (
     <div
       ref={box}
-      className={`tiptap-excalidraw-frame${full ? ' is-full' : ''}`}
+      className={`tiptap-excalidraw-frame mf-canvas-frame${full ? ' is-full' : ''}`}
       // Filling the window is not a height the grip set, so it is not one to
       // remember either: the block keeps the height it had underneath.
       style={full ? undefined : { height: shown }}
@@ -311,7 +211,7 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
         {editing ? (
           <div className="tiptap-excalidraw-canvas">
             <Suspense fallback={null}>
-              <ExcalidrawCanvas scene={scene} onChange={onChange} end={<span className="ml-1 flex items-center border-l pl-1">{tools}</span>} />
+              <ExcalidrawCanvas scene={scene} onChange={onChange} end={<span className="mf-canvas-tools is-docked">{tools}</span>} />
             </Suspense>
           </div>
         ) : preview ? (
@@ -346,20 +246,15 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
 
         {/* Drawing, these sit at the end of the canvas's own bar; looking at
             the picture, they float over it as one island. */}
-        {!editing && <div className="tiptap-excalidraw-tools">{tools}</div>}
+        {!editing && <div className="tiptap-excalidraw-tools mf-canvas-tools">{tools}</div>}
     </div>
   )
 
   return (
     // Its id on the page, so a window drawing it can tell the block is still here to keep what it sends.
     <NodeViewWrapper className={`tiptap-excalidraw${selected ? ' is-selected' : ''}`} data-drawing={props.node.attrs.id ?? undefined}>
-      {/* Portalled while full: inside the editor it would be clipped by the
-          overflow that makes the document scroll, and sized by the column. */}
-      {full ? createPortal(frame, document.body) : frame}
-
-      {/* Notion's bottom grip, and only that one: the width belongs to the
-          column, so there is nothing to drag sideways. */}
-      <div className="tiptap-excalidraw-grip" onPointerDown={resize} />
+      {place(frame)}
+      <CanvasGrip height={shown} min={MIN_HEIGHT} onMove={setDragging} onDone={(height) => (props.updateAttributes({ height }), setDragging(null))} />
     </NodeViewWrapper>
   )
 }

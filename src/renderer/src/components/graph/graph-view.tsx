@@ -9,6 +9,7 @@ import { Minus, Plus, RotateCcw } from "lucide-react"
 import { still } from "@/lib/motion"
 import { X } from "@/components/ui/icons"
 import { Tip } from "@/components/haligtree/ui"
+import { CanvasButton, CanvasGrip, CanvasRule, FullScreenButton, useFullScreen } from "@/components/haligtree/canvas-block"
 import {
   COLORS, DEFAULT_SLIDER, DEFAULT_VIEW, contour, fitView, meaningOf, newLine, niceStep, numberOf, sampleCurve, tickLabel, zoomAt,
   type GraphLine, type Meaning, type Slider, type View,
@@ -43,9 +44,15 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
   const [editing, setEditing] = useState<string | null>(null)
   // Held here while a hand is on the plot, so a drag is not a transaction per pixel.
   const [live, setLive] = useState<View | null>(null)
+  // The same, for the wheel's handler, which is set up once: a pinch during a fling zooms from where it is.
+  const liveNow = useRef<View | null>(null)
+  liveNow.current = live
   const [height, setHeight] = useState<number | null>(null)
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null)
   const [themeTick, setThemeTick] = useState(0)
+  // Full screen, as a drawing's (canvas-block.tsx): the formulas down the left as Desmos keeps them, the plot filling
+  // the rest. The block keeps its height underneath.
+  const { full, toggle: toggleFull, box, place } = useFullScreen()
 
   const selected = useEditorState({
     editor,
@@ -98,7 +105,8 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
     const watch = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height }))
     watch.observe(element)
     return () => watch.disconnect()
-  }, [])
+    // Full screen draws the frame anew in its new place, with a canvas of its own to watch.
+  }, [full])
 
   const view = fitView(live ?? stored, size.width, size.height)
   const shownHeight = height ?? (node.attrs.height as number)
@@ -310,7 +318,9 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size, view.xmin, view.xmax, view.ymin, view.ymax, lines, meanings, scope, snap, themeTick, live])
 
-  // Pan by dragging, the view written once on letting go.
+  // Pan by dragging, 1:1 under the hand, the view written once it comes to rest. Let go while moving and it carries
+  // on and slows, as a map does (a fling): the speed of the last 80 ms of the drag, eased away over about half a
+  // second. Taking hold again catches it where it is. With Motion off or Reduce motion it stops where you let go.
   const pan = (event: React.PointerEvent): void => {
     if (event.button !== 0) return
     event.preventDefault()
@@ -320,20 +330,48 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
     const perX = (from.xmax - from.xmin) / size.width
     const perY = (from.ymax - from.ymin) / size.height
     let now = from
+    const trail: Array<{ x: number; y: number; t: number }> = [{ ...start, t: performance.now() }]
     const done = new AbortController()
     const target = event.currentTarget as HTMLElement
     target.setPointerCapture(event.pointerId)
     target.dataset.panning = ""
+    const moved = (dx: number, dy: number): View => ({ xmin: now.xmin - dx * perX, xmax: now.xmax - dx * perX, ymin: now.ymin + dy * perY, ymax: now.ymax + dy * perY })
     window.addEventListener("pointermove", (e) => {
       const dx = (e.clientX - start.x) * perX, dy = (e.clientY - start.y) * perY
       now = { xmin: from.xmin - dx, xmax: from.xmax - dx, ymin: from.ymin + dy, ymax: from.ymax + dy }
+      trail.push({ x: e.clientX, y: e.clientY, t: performance.now() })
+      if (trail.length > 8) trail.shift()
       setLive(now)
     }, { signal: done.signal })
     window.addEventListener("pointerup", () => {
       done.abort()
       delete target.dataset.panning
-      if (now !== from) write({ view: now }, false)
-      setLive(null)
+      const last = trail[trail.length - 1]
+      const first = trail.find((one) => last.t - one.t <= 80) ?? last
+      const ms = last.t - first.t
+      let vx = ms > 0 ? (last.x - first.x) / ms : 0, vy = ms > 0 ? (last.y - first.y) / ms : 0
+      // A hand that stopped before letting go, or a still screen: it rests where it is.
+      if (still() || performance.now() - last.t > 60 || Math.hypot(vx, vy) < 0.25) {
+        if (now !== from) write({ view: now }, false)
+        return void setLive(null)
+      }
+      let at = performance.now()
+      const step = (t: number): void => {
+        const dt = Math.min(32, t - at)
+        at = t
+        now = moved(vx * dt, vy * dt)
+        // About 0.4% a millisecond: half the speed gone in a sixth of a second, near still by half a second.
+        const keep = Math.pow(0.996, dt)
+        vx *= keep
+        vy *= keep
+        if (Math.hypot(vx, vy) < 0.02) {
+          write({ view: now }, false)
+          return void setLive(null)
+        }
+        setLive(now)
+        glide.current = requestAnimationFrame(step)
+      }
+      glide.current = requestAnimationFrame(step)
     }, { signal: done.signal })
     // Esc mid-drag puts the view back where the hand took it from.
     window.addEventListener("keydown", (e) => {
@@ -357,7 +395,7 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
       cancelAnimationFrame(glide.current)
       const box = element.getBoundingClientRect()
       const px = event.clientX - box.left, py = event.clientY - box.top
-      const v = fitView((node.attrs.view as View | null) ?? DEFAULT_VIEW, box.width, box.height)
+      const v = fitView(liveNow.current ?? (node.attrs.view as View | null) ?? DEFAULT_VIEW, box.width, box.height)
       const x = v.xmin + (px / box.width) * (v.xmax - v.xmin)
       const y = v.ymax - (py / box.height) * (v.ymax - v.ymin)
       // A pinch arrives as small steps with ctrl held; a mouse wheel as big ones.
@@ -365,25 +403,11 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
       const next = zoomAt(v, Math.min(4, Math.max(0.25, factor)), x, y)
       if (next.xmax - next.xmin < 1e-6 || next.xmax - next.xmin > 1e7) return
       write({ view: next }, false)
+      setLive(null)
     }
     element.addEventListener("wheel", onWheel, { passive: false })
     return () => element.removeEventListener("wheel", onWheel)
-  }, [node.attrs.view, write])
-
-  // The bottom grip: the plot's height, written on letting go.
-  const resize = (event: React.PointerEvent): void => {
-    event.preventDefault()
-    const from = shownHeight
-    const start = event.clientY
-    const at = (e: PointerEvent): number => Math.max(MIN_HEIGHT, Math.round(from + e.clientY - start))
-    const done = new AbortController()
-    window.addEventListener("pointermove", (e) => setHeight(at(e)), { signal: done.signal })
-    window.addEventListener("pointerup", (e) => {
-      done.abort()
-      write({ height: at(e) })
-      setHeight(null)
-    }, { signal: done.signal })
-  }
+  }, [node.attrs.view, write, full])
 
   const setLines = (next: GraphLine[]): void => write({ expressions: next })
   const fields = useRef(new Map<string, HTMLInputElement>())
@@ -446,7 +470,8 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
   const width = (node.attrs.width as string | null) ?? null
   return (
     <NodeViewWrapper className={`mf-graph${selected ? " is-selected" : ""}`} style={width ? { width } : undefined} data-graph="">
-      <div className="mf-graph-frame">
+      {place(
+      <div ref={box} className={`mf-graph-frame mf-canvas-frame${full ? " is-full" : ""}`} role={full ? "dialog" : undefined}>
         <div className="mf-graph-lines">
           {lines.map((line, index) => {
             const one = meanings.get(line.id)
@@ -512,7 +537,7 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
             <Plus className="size-3.5" /> Add a formula
           </button>
         </div>
-        <div className="mf-graph-plot" style={{ height: shownHeight }}>
+        <div className="mf-graph-plot" style={full ? undefined : { height: shownHeight }}>
           <canvas
             ref={canvas}
             aria-label="The graph. Drag to move, pinch or ⌘-scroll to zoom, double-click to go back"
@@ -524,26 +549,27 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
             onPointerLeave={() => setHover(null)}
             onDoubleClick={() => glideTo(DEFAULT_VIEW)}
           />
-          <div className="mf-graph-tools">
-            <Tip label="Zoom out  ⌘-scroll">
-              <button type="button" aria-label="Zoom out" onClick={() => zoomBy(1.5)}><Minus className="size-3.5" /></button>
-            </Tip>
-            <Tip label="Zoom in  pinch">
-              <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1 / 1.5)}><Plus className="size-3.5" /></button>
-            </Tip>
-            <Tip label="Back to the start  double-click">
-              <button type="button" aria-label="Back to the start" onClick={() => glideTo(DEFAULT_VIEW)}><RotateCcw className="size-3.5" /></button>
-            </Tip>
-            <span className="mf-graph-tools-rule" aria-hidden />
-            {WIDTHS.map((one) => (
-              <button key={one.label} type="button" data-active-state={width === one.width ? "on" : "off"} aria-label={`${one.label} width`} onClick={() => write({ width: one.width })}>
-                {one.label}
-              </button>
-            ))}
+          <div className="mf-graph-tools mf-canvas-tools">
+            <CanvasButton label="Zoom out" tip="Zoom out  ⌘-scroll" onClick={() => zoomBy(1.5)}><Minus /></CanvasButton>
+            <CanvasButton label="Zoom in" tip="Zoom in  pinch" onClick={() => zoomBy(1 / 1.5)}><Plus /></CanvasButton>
+            <CanvasButton label="Back to the start" tip="Back to the start  double-click" onClick={() => glideTo(DEFAULT_VIEW)}><RotateCcw /></CanvasButton>
+            {!full && (
+              <>
+                <CanvasRule />
+                {WIDTHS.map((one) => (
+                  <CanvasButton key={one.label} label={`${one.label} width`} pressed={width === one.width} onClick={() => write({ width: one.width })}>
+                    {one.label}
+                  </CanvasButton>
+                ))}
+              </>
+            )}
+            <CanvasRule />
+            <FullScreenButton full={full} toggle={toggleFull} />
           </div>
         </div>
-      </div>
-      <div className="mf-graph-grip" onPointerDown={resize} />
+      </div>,
+      )}
+      <CanvasGrip height={shownHeight} min={MIN_HEIGHT} onMove={setHeight} onDone={(next) => (write({ height: next }), setHeight(null))} />
     </NodeViewWrapper>
   )
 }
