@@ -499,9 +499,11 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
           {!unloaded(months) && <Typed key={`${year}-${named}`} text={named ? `${num(named)} of ${plural(all.length, 'month')} named so far.` : 'No month has a name yet: looking back, give one a name on its month\'s page, and it lines up here as these examples do.'} step={28} />}
         </p>
         {/* The year as a ruler, the marked days standing tall and named: right-click a day to mark it. */}
-        <div className="mt-6"><YearMarks key={year} year={year} onOpenDay={onDay} /></div>
-        <Example on={example} flush className="mt-6" tryIt={<><strong><button type="button" onClick={() => (chime('season'), onMonth(dayjs().format('YYYY-MM')))} className="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">open this month's page</button> and give it a name, looking back.</strong> Each month you name lines up here.</>}>
-        <ol className={example ? 'flex flex-col' : 'mt-6 flex flex-col'}>
+        {/* Its boxes (the ruler's card, the example line, a month's lit row) on the page's box edge, pulled out of the
+            sheet's word edge (list-out): they sat 8px further in than every other page's boxes. */}
+        <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} /></div>
+        <Example on={example} flush className="mt-6 list-out" tryIt={<><strong><button type="button" onClick={() => (chime('season'), onMonth(dayjs().format('YYYY-MM')))} className="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">open this month's page</button> and give it a name, looking back.</strong> Each month you name lines up here.</>}>
+        <ol className={example ? 'flex flex-col' : 'mt-6 flex flex-col list-out'}>
           {all.map((month) => {
             const page = months.find((one) => one.month === month)
             // The month you are in, marked quietly: a soft fill, its name in full ink and a dot.
@@ -509,7 +511,7 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
             return (
               <li key={month}>
                 <button type="button" onClick={() => (chime('season'), onMonth(month))} aria-current={now ? 'date' : undefined}
-                  className={`grid w-full grid-cols-[6.5rem_1fr] items-baseline gap-4 rounded-lg px-3 py-3 text-left transition-colors hover:bg-accent/50 ${now ? 'bg-accent/30' : ''}`}>
+                  className={`grid w-full grid-cols-[6.5rem_1fr] items-baseline gap-4 rounded-lg list-ink py-3 text-left transition-colors hover:bg-accent/50 ${now ? 'bg-accent/30' : ''}`}>
                   <span className={`flex items-baseline gap-1.5 text-control ${now ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>
                     {monthName(month, false)}
                     {now && <span aria-hidden className="size-1.5 shrink-0 self-center rounded-full bg-[var(--tt-brand-color-400)]" />}

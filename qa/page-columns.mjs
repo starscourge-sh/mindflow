@@ -43,6 +43,13 @@ export const measureColumns = (h) => h.evaluate(() => {
         const one = node.getBoundingClientRect()
         if (one.width > 0 && one.height > 0 && (node.matches('button, [role=tab], label') || (!clear(style.backgroundColor) && style.backgroundColor !== bodyBg) || (parseFloat(style.borderLeftWidth) > 0 && !clear(style.borderLeftColor)))) { l = Math.min(l, one.left); r = Math.max(r, one.right) }
       }
+      // A row's tile (row-shape.ts ROW_TILE, marked data-row-mark) is the row's first mark, on the ink edge by design: it
+      // counts where its square starts, not where the small icon inside it does (Projects' rows read 32.5 for that).
+      if (!boxes && node.matches('[data-row-mark]')) {
+        const one = node.getBoundingClientRect()
+        if (one.width > 0 && one.height > 0 && one.top < innerHeight - 4 && (!below || one.bottom > top + 2)) { l = Math.min(l, one.left); r = Math.max(r, one.right) }
+        return
+      }
       // In the body only letters and pictures count: a fold chevron or a drag grip hangs in the margin by design.
       if (!boxes && node.matches('svg, canvas')) return
       if (node.matches('svg, img, canvas, input, textarea')) {

@@ -237,15 +237,20 @@ const audit = (win, { lights, overlay, edges = true }) => win.evaluate(({ lights
       if (sides.length && onTop(el, r)) { edgeSaid.add(owner); say('edge', owner, `${sides.join(', ')}px from the window`) }
     }
   }
-  const GROUP = '[role=tablist], [role=radiogroup], [role=group], [role=toolbar], [role=menu], [role=menubar], [role=listbox], [cmdk-list], [data-sections], [data-chips]'
+  // A grid's cells (a month's days, drawn edge to edge on hairlines) are one control set, as a tab bar's tabs are.
+  const GROUP = '[role=grid], [role=tablist], [role=radiogroup], [role=group], [role=toolbar], [role=menu], [role=menubar], [role=listbox], [cmdk-list], [data-sections], [data-chips]'
   const touched = new Set()
-  const list = controls.slice(0, 500)
+  // A control the app floats over what scrolls under it on purpose ("New", the sidebar's "More below" ↓) is marked
+  // data-floating by the app: it is meant to sit over rows, so it is never read as touching them.
+  const list = controls.filter(({ el }) => !el.closest('[data-floating]')).slice(0, 500)
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = list[i]
     const b = list[j]
     if (a.el.contains(b.el) || b.el.contains(a.el)) continue
     const ga = a.el.closest(GROUP)
     if (ga && ga === b.el.closest(GROUP)) continue
+    // A row's own disclosure (Finder's ▸), laid in the row's margin beside it on purpose: one thing, not two touching.
+    if (a.el.parentElement === b.el.parentElement && (a.el.hasAttribute('aria-expanded') || b.el.hasAttribute('aria-expanded'))) continue
     const ix = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left)
     const iy = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top)
     const pair = `${nameOf(a.el)}  +  ${nameOf(b.el)}`

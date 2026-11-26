@@ -2478,7 +2478,8 @@ export function MoreBelow({ target: given }: { /** The box, or a ref to it set b
     return () => (box.removeEventListener('scroll', check), sized.disconnect(), added.disconnect())
   }, [given]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div data-more-below={below || undefined} style={place} className="pointer-events-none absolute z-20 flex justify-center">
+    // data-floating: it floats over the rows it scrolls to, by design, as "New" does (qa/every-screen.mjs leaves such pairs be).
+    <div data-more-below={below || undefined} data-floating="" style={place} className="pointer-events-none absolute z-20 flex justify-center">
       <AnimatePresence>
         {below && (
           <motion.button

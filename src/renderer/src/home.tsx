@@ -3207,7 +3207,7 @@ export function Home(): React.JSX.Element {
       <AnimatePresence>
         {/* Not over the PDF reader: its side panel runs to the window's foot, and a new page has no place in a book being read. */}
         {settings && settings.newButton !== false && view.id !== 'pdf' && (
-          <motion.div key="new" ref={liftOnto} data-new-float className="pointer-events-none absolute right-5 bottom-5 z-30 flex"
+          <motion.div key="new" ref={liftOnto} data-new-float data-floating="" className="pointer-events-none absolute right-5 bottom-5 z-30 flex"
             {...keyedMotion({ opacity: 0, transform: shift('translateY(10px) scale(0.96)') }, { opacity: 1, transform: shift('translateY(0px) scale(1)') }, { duration: 0.24, ease: EASE },
               { opacity: 0, transform: shift('translateY(10px) scale(0.96)'), transition: { duration: 0.14, ease: EASE } })}
             // Over a note's thought bar at the window's foot it stands above the bar, gliding as the bar grows (blur-edge.tsx useDockRoom).
