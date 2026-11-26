@@ -7,7 +7,7 @@ import ExternalLinkIcon from '@/components/ui/external-link-icon'
 import type { DiagramScene } from '@/extensions/excalidraw'
 import { host } from '@/lib/host'
 import { currentTheme, isLight } from '@/lib/theme'
-import { CanvasButton, CanvasGrip, FullScreenButton, useFullScreen } from '@/components/haligtree/canvas-block'
+import { CanvasButton, CanvasGrip, CanvasHead, FullScreenButton, useFullScreen } from '@/components/haligtree/canvas-block'
 import { working } from '@/components/haligtree/beam'
 import type { ExcalidrawElement, NonDeleted } from '@excalidraw/excalidraw/element/types'
 import { Check, Pencil as PencilRuler } from '@/components/ui/icons'
@@ -182,10 +182,10 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
     }
   }, [editing, scene, light])
 
-  // The block's own: full screen, a window of its own, and done.
-  const tools = (
+  // The block's own: full screen, a window of its own, and done. Full screen, they sit in the strip at the top, which
+  // brings its own way back.
+  const own = (
     <>
-      <FullScreenButton full={full} toggle={toggleFull} />
       {host().openDrawing && (
         <CanvasButton label={elsewhere ? 'Bring its window forward' : 'Open in its own window'} onClick={openInWindow}>
           <AliveIcon icon={ExternalLinkIcon} size={15} />
@@ -207,6 +207,12 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
       )}
     </>
   )
+  const tools = (
+    <>
+      <FullScreenButton full={full} toggle={toggleFull} />
+      {own}
+    </>
+  )
 
   const frame = (
     <div
@@ -216,11 +222,17 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
       // remember either: the block keeps the height it had underneath.
       style={full ? undefined : { height: shown }}
       role={full ? 'dialog' : undefined}
+      aria-label={full ? 'Drawing' : undefined}
     >
+        {full && (
+          <CanvasHead kind="Drawing" note={props.editor.state.doc.firstChild?.textContent.trim() || undefined} toggle={toggleFull}>
+            {host().openDrawing || editing ? own : undefined}
+          </CanvasHead>
+        )}
         {editing ? (
           <div className="tiptap-excalidraw-canvas">
             <Suspense fallback={null}>
-              <ExcalidrawCanvas scene={scene} onChange={onChange} end={<span className="mf-canvas-tools is-docked">{tools}</span>} />
+              <ExcalidrawCanvas scene={scene} onChange={onChange} end={full ? undefined : <span className="mf-canvas-tools is-docked">{tools}</span>} />
             </Suspense>
           </div>
         ) : preview ? (
@@ -255,7 +267,7 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
 
         {/* Drawing, these sit at the end of the canvas's own bar; looking at
             the picture, they float over it as one island. */}
-        {!editing && <div className="tiptap-excalidraw-tools mf-canvas-tools">{tools}</div>}
+        {!editing && !full && <div className="tiptap-excalidraw-tools mf-canvas-tools">{tools}</div>}
     </div>
   )
 

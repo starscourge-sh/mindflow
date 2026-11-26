@@ -1,5 +1,7 @@
 // A student puts a graph and a drawing in one note, edits each, opens each full screen and comes back with Esc.
-// Both are one shell (canvas-block.tsx): the frames, the islands of tools and their buttons measure the same, within 1px.
+// Both are one shell (canvas-block.tsx): square frames, the islands of tools and their buttons measure the same, within
+// 1px, and full screen has the same 52px strip on top, so nothing sits under the window's traffic lights. Full screen,
+// the student drags the graph's slider and watches the plot change.
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-gate/main/index.js HALIGTREE_QA_AWAY=1 node qa/canvas-blocks.mjs
 //   or: qa/run-one.sh out-gate canvas-blocks   (QA_SHOTS=<folder> for pictures)
 import { checks } from './harness.mjs'
@@ -28,7 +30,7 @@ try {
   // The graph, from "/": its first line waits open; a formula, then Esc back to the block.
   await h.keyboard.type('/Graph', { delay: 25 }); await wait(500)
   await press('Enter'); await wait(1200)
-  await h.keyboard.type('y = x^2 - 2', { delay: 15 }); await wait(400)
+  await h.keyboard.type('y = a*x^2 - 2', { delay: 15 }); await wait(400)
   await press('Escape'); await wait(300)
   const drawn = await h.evaluate(() => document.querySelector('.mf-graph canvas')?.dataset.drawn ?? '')
   check('the formula is drawn on the plot', /:\d{2,}/.test(drawn), drawn)
@@ -75,6 +77,7 @@ try {
   const d = await measure('.tiptap-excalidraw')
   await shoot('drawing-hover')
   const near = (a, b) => a != null && b != null && Math.abs(a - b) <= 1
+  check('both frames are square, as a table in a note is', g.frame?.radius === 0 && d.frame?.radius === 0, JSON.stringify({ g: g.frame?.radius, d: d.frame?.radius }))
   check('both frames have the same corner and hairline', near(g.frame?.radius, d.frame?.radius) && near(g.frame?.border, d.frame?.border) && g.frame?.borderColor === d.frame?.borderColor && g.frame?.bg === d.frame?.bg, JSON.stringify({ g: g.frame, d: d.frame }))
   check('both islands show on hover at the same height and corner', g.tools?.opacity === 1 && d.tools?.opacity === 1 && near(g.tools?.h, d.tools?.h) && near(g.tools?.radius, d.tools?.radius), JSON.stringify({ g: g.tools, d: d.tools }))
   check('their buttons are one size', near(g.button?.h, d.button?.h) && near(g.button?.w, d.button?.w) && near(g.button?.radius, d.button?.radius), JSON.stringify({ g: g.button, d: d.button }))
@@ -86,6 +89,28 @@ try {
     const full = await h.evaluate(() => { const f = document.querySelector('body > .mf-canvas-frame.is-full'); const r = f?.getBoundingClientRect(); return r ? { w: Math.round(r.width), h: Math.round(r.height), W: innerWidth, H: innerHeight } : null })
     check(`the ${name} fills the window`, full && full.w >= full.W - 40 && full.h >= full.H - 40, JSON.stringify(full))
     await shoot(`${name}-full`)
+    // The traffic lights sit at 20 to 72px in, 20 to 34px down: there, only the strip, and every row starts under it.
+    const top = await h.evaluate(() => {
+      const head = document.querySelector('body > .mf-canvas-frame.is-full .mf-canvas-head')?.getBoundingClientRect()
+      const under = [[27, 27], [46, 27], [65, 27]].map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.mf-canvas-head'))
+      const rows = [...document.querySelectorAll('body > .mf-canvas-frame.is-full :is(.mf-graph-line, .mf-graph-slider, .excalidraw .App-menu_top)')].map((el) => Math.round(el.getBoundingClientRect().top))
+      return { head: head && Math.round(head.height), under, first: Math.min(...rows) }
+    })
+    check(`the ${name}'s strip clears the traffic lights`, top.head === 52 && top.under.every(Boolean) && top.first >= 52, JSON.stringify(top))
+    if (name === 'graph') {
+      const plot = () => h.evaluate(() => document.querySelector('body > .mf-canvas-frame.is-full canvas')?.toDataURL() ?? '')
+      const before = await plot()
+      const thumb = await h.locator('body > .mf-canvas-frame.is-full [data-slider="a"] [role="slider"]').first().boundingBox()
+      if (thumb) {
+        await h.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2)
+        await h.mouse.down()
+        await h.mouse.move(thumb.x + thumb.width / 2 + 70, thumb.y + thumb.height / 2, { steps: 8 })
+        await h.mouse.up(); await wait(400)
+      }
+      const value = await editor('let v = null; e.state.doc.descendants((one) => { if (one.type.name === "graph") v = one.attrs.sliders?.a?.value ?? null }); return v')
+      check('dragging the slider changes the plot', !!thumb && value != null && value !== 1 && (await plot()) !== before, `thumb ${!!thumb}, a = ${value}`)
+      await shoot('graph-full-dragged')
+    }
     await h.locator('body').click({ position: { x: 4, y: 4 }, force: true }).catch(() => {})
     await press('Escape'); await wait(900)
     check(`Esc puts the ${name} back in the note`, (await h.locator('.mf-canvas-frame.is-full').count()) === 0 && (await h.locator(`${ED} ${block} .mf-canvas-frame`).count()) === 1)
@@ -94,7 +119,7 @@ try {
   // All of it kept.
   await wait(1500)
   const kept = JSON.stringify((await h.evaluate((one) => window.api.captures.get(one), id))?.body ?? '')
-  check('the note keeps the formula and the box', kept.includes('y = x^2 - 2') && /"type":"excalidraw"[^]*"type":"rectangle"/.test(kept), kept.slice(0, 200))
+  check('the note keeps the formula and the box', kept.includes('y = a*x^2 - 2') && /"type":"excalidraw"[^]*"type":"rectangle"/.test(kept), kept.slice(0, 200))
   check('no page errors', c.errors.length === 0, c.errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

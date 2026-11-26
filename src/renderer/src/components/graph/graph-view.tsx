@@ -8,8 +8,8 @@ import { Slider as SliderControl } from "@/components/ui/slider"
 import { Minus, Plus, RotateCcw } from "lucide-react"
 import { still } from "@/lib/motion"
 import { X } from "@/components/ui/icons"
-import { Tip } from "@/components/haligtree/ui"
-import { CanvasButton, CanvasGrip, CanvasRule, FullScreenButton, useFullScreen } from "@/components/haligtree/canvas-block"
+import { ISLAND, Tip } from "@/components/haligtree/ui"
+import { CanvasButton, CanvasGrip, CanvasHead, CanvasRule, FullScreenButton, useFullScreen } from "@/components/haligtree/canvas-block"
 import {
   COLORS, DEFAULT_SLIDER, DEFAULT_VIEW, contour, fitView, meaningOf, newLine, niceStep, numberOf, sampleCurve, tickLabel, zoomAt,
   type GraphLine, type Meaning, type Slider, type View,
@@ -29,6 +29,37 @@ function Tex({ tex }: { tex: string }): React.JSX.Element {
     if (ref.current) katex.render(tex, ref.current, { throwOnError: false })
   }, [tex])
   return <span ref={ref} className="mf-graph-tex" />
+}
+
+/**
+ * A slider's end, a quiet number you can type over: Enter or leaving the field keeps it, Esc puts it back. An end
+ * that would cross the other is not kept.
+ */
+function SliderEnd({ value, label, onCommit }: { value: number; label: string; onCommit: (next: number) => boolean }): React.JSX.Element {
+  const [text, setText] = useState<string | null>(null)
+  const commit = (): void => {
+    if (text == null) return
+    const next = Number(text.replace(/\u2212/g, "-"))
+    if (text.trim() && Number.isFinite(next)) onCommit(next)
+    setText(null)
+  }
+  return (
+    <input
+      className="mf-graph-slider-end"
+      value={text ?? String(Number(value.toPrecision(4))).replace("-", "\u2212")}
+      inputMode="decimal"
+      spellCheck={false}
+      aria-label={label}
+      onFocus={(event) => (setText(String(value)), event.currentTarget.select())}
+      onChange={(event) => setText(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        const field = event.currentTarget
+        if (event.key === "Enter") (event.preventDefault(), field.blur())
+        else if (event.key === "Escape") (event.preventDefault(), event.stopPropagation(), setText(null), requestAnimationFrame(() => field.blur()))
+      }}
+    />
+  )
 }
 
 const ink = (style: CSSStyleDeclaration, name: string, fallback: string): string => style.getPropertyValue(name).trim() || fallback
@@ -215,9 +246,10 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
     if (oy >= 0 && oy <= size.height) (ctx.moveTo(0, Math.round(oy) + 0.5), ctx.lineTo(size.width, Math.round(oy) + 0.5))
     ctx.stroke()
 
-    ctx.globalAlpha = 0.7
+    // Full screen has a page's room: the numbers at the size a caption is read at, a little firmer.
+    ctx.globalAlpha = full ? 0.8 : 0.7
     ctx.fillStyle = text
-    ctx.font = `11px ${font}`
+    ctx.font = `${full ? 12 : 11}px ${font}`
     const labelY = Math.min(Math.max(oy + 4, 4), size.height - 16)
     ctx.textAlign = "center"
     ctx.textBaseline = "top"
@@ -237,6 +269,19 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
       ctx.fillText(tickLabel(y, step), labelX, py)
     }
     if (ox > 0 && ox < size.width && oy > 0 && oy < size.height) ctx.fillText("0", ox - 5, oy + 10)
+    // Each axis named at its far end, in the formulas' own italic, so a newcomer reads which way is which.
+    ctx.font = `italic ${full ? 15 : 13}px KaTeX_Math, ${font}`
+    ctx.globalAlpha = 0.9
+    if (oy >= 0 && oy <= size.height) {
+      ctx.textAlign = "right"
+      ctx.textBaseline = "bottom"
+      ctx.fillText("x", size.width - 8, Math.max(18, oy - 4))
+    }
+    if (ox >= 0 && ox <= size.width) {
+      ctx.textAlign = "left"
+      ctx.textBaseline = "top"
+      ctx.fillText("y", Math.min(size.width - 14, ox + 8), 6)
+    }
 
     // The curves.
     ctx.globalAlpha = 1
@@ -316,7 +361,7 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
       ctx.fillText(label, left + 8.5, top + 12)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size, view.xmin, view.xmax, view.ymin, view.ymax, lines, meanings, scope, snap, themeTick, live])
+  }, [size, view.xmin, view.xmax, view.ymin, view.ymax, lines, meanings, scope, snap, themeTick, live, full])
 
   // Pan by dragging, 1:1 under the hand, the view written once it comes to rest. Let go while moving and it carries
   // on and slows, as a map does (a fling): the speed of the last 80 ms of the drag, eased away over about half a
@@ -468,11 +513,25 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
   }
 
   const width = (node.attrs.width as string | null) ?? null
+  const viewTools = (
+    <>
+      <CanvasButton label="Zoom out" tip="Zoom out  ⌘-scroll" onClick={() => zoomBy(1.5)}><Minus /></CanvasButton>
+      <CanvasButton label="Zoom in" tip="Zoom in  pinch" onClick={() => zoomBy(1 / 1.5)}><Plus /></CanvasButton>
+      <CanvasButton label="Back to the start" tip="Back to the start  double-click" onClick={() => glideTo(DEFAULT_VIEW)}><RotateCcw /></CanvasButton>
+    </>
+  )
   return (
     <NodeViewWrapper className={`mf-graph${selected ? " is-selected" : ""}`} style={width ? { width } : undefined} data-graph="">
       {place(
-      <div ref={box} className={`mf-graph-frame mf-canvas-frame${full ? " is-full" : ""}`} role={full ? "dialog" : undefined}>
+      <div ref={box} className={`mf-graph-frame mf-canvas-frame${full ? " is-full" : ""}`} role={full ? "dialog" : undefined} aria-label={full ? "Graph" : undefined}>
+        {full && (
+          <CanvasHead kind="Graph" note={editor.state.doc.firstChild?.textContent.trim() || undefined} toggle={toggleFull}>
+            {viewTools}
+          </CanvasHead>
+        )}
         <div className="mf-graph-lines">
+        {/* Full screen, the formulas are one island floating over the plot's corner, as tall as they are. */}
+        <div className={full ? `${ISLAND} mf-graph-island` : "contents"}>
           {lines.map((line, index) => {
             const one = meanings.get(line.id)
             const open = editing === line.id || !line.text.trim() || one?.kind === "error"
@@ -517,25 +576,33 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
           {wanted.map((name) => {
             const one = sliders[name] ?? DEFAULT_SLIDER
             const step = Math.max((one.max - one.min) / 200, 1e-6)
+            const all = (): Record<string, Slider> => Object.fromEntries(wanted.map((letter) => [letter, sliders[letter] ?? DEFAULT_SLIDER]))
+            const setEnd = (end: "min" | "max", next: number): boolean => {
+              const range = { ...one, [end]: next }
+              if (range.min >= range.max) return false
+              write({ sliders: { ...all(), [name]: { ...range, value: Math.min(range.max, Math.max(range.min, one.value)) } } })
+              return true
+            }
             return (
               <div key={name} className="mf-graph-slider" data-slider={name}>
                 <span className="mf-graph-slider-name"><Tex tex={`${name}=${Number(one.value.toPrecision(4))}`} /></span>
-                <span className="mf-graph-slider-end">{tickLabel(one.min, step * 10)}</span>
+                <SliderEnd value={one.min} label={`${name} from`} onCommit={(next) => setEnd("min", next)} />
                 <SliderControl
                   aria-label={`${name}, from ${one.min} to ${one.max}`}
                   min={one.min}
                   max={one.max}
                   step={step}
                   value={[one.value]}
-                  onValueChange={([value]) => write({ sliders: { ...Object.fromEntries(wanted.map((letter) => [letter, sliders[letter] ?? DEFAULT_SLIDER])), [name]: { ...one, value } } })}
+                  onValueChange={([value]) => write({ sliders: { ...all(), [name]: { ...one, value } } })}
                 />
-                <span className="mf-graph-slider-end">{tickLabel(one.max, step * 10)}</span>
+                <SliderEnd value={one.max} label={`${name} to`} onCommit={(next) => setEnd("max", next)} />
               </div>
             )
           })}
           <button type="button" className="mf-graph-add" onClick={() => addLine()}>
             <Plus className="size-3.5" /> Add a formula
           </button>
+        </div>
         </div>
         <div className="mf-graph-plot" style={full ? undefined : { height: shownHeight }}>
           <canvas
@@ -549,23 +616,20 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
             onPointerLeave={() => setHover(null)}
             onDoubleClick={() => glideTo(DEFAULT_VIEW)}
           />
-          <div className="mf-graph-tools mf-canvas-tools">
-            <CanvasButton label="Zoom out" tip="Zoom out  ⌘-scroll" onClick={() => zoomBy(1.5)}><Minus /></CanvasButton>
-            <CanvasButton label="Zoom in" tip="Zoom in  pinch" onClick={() => zoomBy(1 / 1.5)}><Plus /></CanvasButton>
-            <CanvasButton label="Back to the start" tip="Back to the start  double-click" onClick={() => glideTo(DEFAULT_VIEW)}><RotateCcw /></CanvasButton>
-            {!full && (
-              <>
-                <CanvasRule />
-                {WIDTHS.map((one) => (
-                  <CanvasButton key={one.label} label={`${one.label} width`} pressed={width === one.width} onClick={() => write({ width: one.width })}>
-                    {one.label}
-                  </CanvasButton>
-                ))}
-              </>
-            )}
-            <CanvasRule />
-            <FullScreenButton full={full} toggle={toggleFull} />
-          </div>
+          {/* Full screen, the same buttons sit in the strip at the top instead. */}
+          {!full && (
+            <div className="mf-graph-tools mf-canvas-tools">
+              {viewTools}
+              <CanvasRule />
+              {WIDTHS.map((one) => (
+                <CanvasButton key={one.label} label={`${one.label} width`} pressed={width === one.width} onClick={() => write({ width: one.width })}>
+                  {one.label}
+                </CanvasButton>
+              ))}
+              <CanvasRule />
+              <FullScreenButton full={full} toggle={toggleFull} />
+            </div>
+          )}
         </div>
       </div>,
       )}

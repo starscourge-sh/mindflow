@@ -120,6 +120,27 @@ export function FullScreenButton({ full, toggle }: { full: boolean; toggle: () =
   )
 }
 
+/**
+ * Full screen's top strip, the same on a drawing and a graph: 52px, the window's own traffic lights set into its left
+ * end (nothing of the canvas sits under them), what it is and which note it is in, then the block's tools and the way
+ * back on the right. The strip moves the window, as the app's own toolbar does.
+ */
+export function CanvasHead({ kind, note, toggle, children }: { kind: string; note?: string; toggle: () => void; children?: ReactNode }): React.JSX.Element {
+  return (
+    <div className="mf-canvas-head" data-canvas-head="">
+      <div className="mf-canvas-head-name">
+        <span>{kind}</span>
+        {note && <span className="mf-canvas-head-note">{note}</span>}
+      </div>
+      <div className="mf-canvas-head-tools">
+        {children}
+        {children && <CanvasRule />}
+        <FullScreenButton full toggle={toggle} />
+      </div>
+    </div>
+  )
+}
+
 /** The hairline between groups in an island. */
 export const CanvasRule = (): React.JSX.Element => <span className="mf-canvas-rule" aria-hidden />
 

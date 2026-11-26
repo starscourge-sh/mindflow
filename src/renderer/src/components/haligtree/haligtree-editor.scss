@@ -3571,21 +3571,65 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   position: relative;
   overflow: hidden;
   border: 1px solid var(--tt-border-color);
-  // The note's panel corner, the same in full screen, so growing changes its size and never its shape.
-  border-radius: 0.875rem;
+  // Square, as a table sits in a note (26 Nov, "border radius 0"), and square in full screen too, so growing changes
+  // its size and never its shape.
+  border-radius: 0;
   background-color: var(--tt-card-bg-color);
   outline: 0.125rem solid transparent;
   outline-offset: 0.125rem;
   transition: outline-color 150ms var(--mf-ease);
 }
 
-// Filling the window. Fixed rather than tall, so it is the same canvas with more room and not a second one: the
-// block underneath keeps its own height.
+// Filling the window, edge to edge as a picture or a PDF opened large does, with a 52px strip on top for the window's
+// own traffic lights (at 20px in, 20px down). Fixed rather than tall, so it is the same canvas with more room and not
+// a second one: the block underneath keeps its own height.
 .mf-canvas-frame.is-full {
   position: fixed;
   z-index: 100;
-  inset: 1rem;
-  box-shadow: var(--mf-panel-shadow, 0 8px 24px rgba(0, 0, 0, 0.28));
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+}
+
+.mf-canvas-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.75rem;
+  height: 52px;
+  // The lights end 72px in; the name starts a clear 16px after them.
+  padding: 0 0.75rem 0 88px;
+  border-bottom: 1px solid var(--tt-border-color);
+  background-color: var(--tt-card-bg-color);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.mf-canvas-head-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  .mf-canvas-head-note {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--mf-muted);
+  }
+}
+
+.mf-canvas-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  margin-left: auto;
+  -webkit-app-region: no-drag;
 }
 
 .tiptap.ProseMirror.haligtree-editor :is(.tiptap-excalidraw, .mf-graph).is-selected .mf-canvas-frame {
@@ -3756,6 +3800,11 @@ $media-brand: var(--tt-brand-color-500, currentColor);
 
 // Full screen has a page's worth of room, so the chrome goes back to the size
 // Excalidraw meant it to be.
+.tiptap-excalidraw-frame.is-full > :not(.mf-canvas-head) {
+  flex: 1;
+  min-height: 0;
+}
+
 .tiptap-excalidraw-frame.is-full .tiptap-excalidraw-canvas .excalidraw {
   --default-button-size: 2rem;
   --default-icon-size: 1rem;
@@ -5345,7 +5394,25 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
 
   &::before { content: ""; }
   .mf-graph-slider-name { min-width: 4.5rem; padding-left: 0.5rem; font-size: 0.9375rem; }
-  .mf-graph-slider-end { font-size: 0.75rem; color: var(--mf-muted); font-variant-numeric: tabular-nums; }
+  // Its ends: quiet numbers you can type over, a field only once you do.
+  .mf-graph-slider-end {
+    width: 3rem;
+    height: 1.5rem;
+    padding: 0 0.25rem;
+    border: 1px solid transparent;
+    border-radius: 0.375rem;
+    background: transparent;
+    font-size: 0.75rem;
+    color: var(--mf-muted);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    outline: none;
+    cursor: text;
+    transition: background-color 80ms var(--mf-ease), border-color 80ms var(--mf-ease);
+
+    &:hover { background-color: var(--mf-surface); }
+    &:focus { border-color: color-mix(in srgb, currentColor 25%, transparent); color: inherit; }
+  }
   [data-slot="slider"] { cursor: pointer; }
 }
 
@@ -5381,19 +5448,76 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   canvas[data-panning] { cursor: grabbing; }
 }
 
-// Full screen: the formulas down the left, as Desmos keeps them, and the plot filling the rest.
+// Full screen: the strip on top, the plot filling everything under it, and the formulas one island floating over its
+// top left corner, only as tall as they are (a column the window's height was mostly empty). Opaque, as every layered
+// surface in the main window is.
 .mf-graph-frame.is-full {
   display: grid;
-  grid-template-columns: minmax(16rem, 22rem) 1fr;
+  grid-template-rows: 52px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 
   .mf-graph-lines {
+    grid-area: 2 / 1;
+    z-index: 2;
+    align-self: start;
+    justify-self: start;
+    width: 22rem;
+    max-height: calc(100% - 2rem);
+    margin: 1rem;
+    padding: 0;
     overflow-y: auto;
     border-bottom: 0;
-    border-right: 1px solid var(--tt-border-color);
+    border-radius: 0.75rem;
+    box-shadow: var(--mf-panel-shadow, 0 8px 24px rgba(0, 0, 0, 0.28));
   }
 
   .mf-graph-plot {
+    grid-area: 2 / 1;
     min-height: 0;
+  }
+
+  .mf-graph-island {
+    border-radius: 0.75rem;
+    background-color: var(--tt-card-bg-color);
+
+    > * { padding: 0.5rem 0.75rem; }
+  }
+
+  // Each formula at reading size.
+  .mf-graph-line {
+    min-height: 2.75rem;
+  }
+
+  .mf-graph-field,
+  .mf-graph-shown {
+    height: 2.25rem;
+    font-size: 1.0625rem;
+  }
+
+  // A slider on two lines: its letter and value at reading size, then the bar with its two ends, quiet, under it.
+  .mf-graph-slider {
+    grid-template-columns: 1.25rem 3rem 1fr 3rem;
+    grid-template-areas: ". name name name" ". min bar max";
+    row-gap: 0.375rem;
+    padding-top: 0.625rem;
+    padding-bottom: 0.75rem;
+
+    &::before { display: none; }
+    .mf-graph-slider-name { grid-area: name; padding-left: 0.5rem; font-size: 1.0625rem; }
+    .mf-graph-slider-end:first-of-type { grid-area: min; text-align: left; }
+    [data-slot="slider"] { grid-area: bar; }
+    .mf-graph-slider-end:last-of-type { grid-area: max; text-align: right; }
+  }
+
+  // "Add a formula" as a row of its own, the width of the island.
+  .mf-graph-add {
+    display: flex;
+    width: 100%;
+    height: 2.75rem;
+    margin: 0;
+    padding-left: 2.375rem;
+    border-radius: 0;
+    font-size: 0.875rem;
   }
 }
 
