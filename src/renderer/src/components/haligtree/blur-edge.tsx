@@ -26,7 +26,8 @@ export function BlurEdge({ bar, hide, className }: { bar?: boolean; /** Faded ou
 let newLift = ''
 const liftNew = (lift: string): void => {
   newLift = lift
-  for (const one of document.querySelectorAll<HTMLElement>('[data-new-float]')) liftOnto(one)
+  // The button, not the window's root, which wears the same mark while the button is on show (main.css).
+  for (const one of document.querySelectorAll<HTMLElement>('[data-new-float]:not(:root)')) liftOnto(one)
 }
 /** The floating "New" told how far it stands lifted, as it comes and whenever that changes. */
 export const liftOnto = (one: HTMLElement | null): void => {
