@@ -155,7 +155,7 @@ import { BOOK, SANDBOX, arrived, barsHere, assetElsewhere, carriesWelcome, hande
 import { shortPath, untoldMove } from './old-data'
 import { openOutside } from './app-folder'
 import { books, copyBook, here, nameOf, nextImport, registerBooks } from './books'
-import { wideThumb } from './video-thumbs'
+import { idThumbs, videoId, wideThumb } from './video-thumbs'
 import { busy } from './busy'
 import { decodeHTML } from 'entities'
 import { setAppMenu } from './app-menu'
@@ -7513,6 +7513,10 @@ app.whenReady().then(() => {
   }
   ipcMain.handle('fetch-link-metadata', (_event, url: unknown) => inTurn(async () => {
     const found = await lookUp(url)
+    // A video's picture from the id in its address when its page gave none (YouTube's oEmbed out of reach, a short
+    // link): YouTube serves one for every video with no key, and it is kept in the book as any card's picture is.
+    const id = !found.image && typeof url === 'string' ? videoId(url) : null
+    if (id) found.image = idThumbs(id)[0]
     const [image, icon] = await Promise.all([keepWide(found.image), keep(found.icon)])
     return { ...found, image, icon, imageSource: found.image, iconSource: found.icon }
   }))
