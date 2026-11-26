@@ -95,7 +95,7 @@ export function BarCustomize({ words, setWords }: { words: boolean; setWords: (w
     <div data-bar-customize-settings className="@container flex flex-col gap-3">
       <Choices label="Buttons show" min="9rem" options={[{ id: 'icons', label: 'Icons', show: <TinyBar words={false} /> }, { id: 'words', label: 'Icons and text', show: <TinyBar words /> }]}
         on={(id) => (id === 'words') === words} pick={(id) => setWords(id === 'words')} />
-      <div data-bar-live role="toolbar" aria-label="The selection bar" className="@container/bar flex w-full items-center gap-0.5 overflow-x-auto rounded-xl border p-1 text-control text-muted-foreground shadow-xs" style={{ background: 'color-mix(in srgb, var(--accent) 55%, var(--background))' }}>
+      <div data-bar-live role="toolbar" aria-label="The selection bar" className="@container/bar flex w-full items-center gap-0 @[40rem]/bar:gap-0.5 overflow-x-auto rounded-xl border p-1 text-control text-muted-foreground shadow-xs" style={{ background: 'color-mix(in srgb, var(--accent) 55%, var(--background))' }}>
         <SortableList axis="x" items={ordered(order)} keyOf={(part) => part.id} onMove={dropOrder('selectionBarOrder', USUAL, nameOf)}>
           {(row) => row.map((part) => {
             const off = hidden.includes(part.id)
@@ -103,7 +103,7 @@ export function BarCustomize({ words, setWords }: { words: boolean; setWords: (w
               <SortableRow key={part.id} id={part.id} glide={`bar-live-${part.id}`} className="flex shrink-0">
                 <Tip label={<>{part.label}<span className="block text-muted-foreground">{off ? 'Hidden, kept in the bar’s “…”. Click to show' : 'Click to hide'}</span></>}>
                   <button type="button" data-bar-live-button={part.id} aria-pressed={!off} aria-label={part.label} onClick={() => void flip(part.id, off)}
-                    className="relative flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-foreground transition-[opacity,background-color] duration-150 hover:bg-foreground/[0.07]"
+                    className="relative flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-1.5 @[40rem]/bar:px-2 text-foreground transition-[opacity,background-color] duration-150 hover:bg-foreground/[0.07]"
                     style={{ opacity: off ? 0.4 : 1 }}>
                     <part.icon className="size-4 shrink-0" />{part.word && <span className="hidden @[34rem]/bar:inline">{part.label}</span>}
                     {/* A hidden one is struck through, as a muted bell is. */}
@@ -114,7 +114,7 @@ export function BarCustomize({ words, setWords }: { words: boolean; setWords: (w
             )
           })}
         </SortableList>
-        <span aria-hidden className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-md"><MoreHorizontal className="size-4" /></span>
+        <span aria-hidden className="ml-auto grid h-8 w-7 shrink-0 place-items-center rounded-md"><MoreHorizontal className="size-4" /></span>
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
         <p className="text-meta text-muted-foreground">Click a button to hide or show it. Drag to reorder.</p>
