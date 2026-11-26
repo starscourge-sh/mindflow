@@ -9,7 +9,6 @@ import tickUrl from '@/assets/sounds/clock-tick.m4a'
 import wallUrl from '@/assets/sounds/clock-wall.m4a'
 import watchUrl from '@/assets/sounds/clock-watch.m4a'
 import deskUrl from '@/assets/sounds/clock-desk.m4a'
-import tenseUrl from '@/assets/sounds/clock-tense.m4a'
 import alarmUrl from '@/assets/sounds/clock-alarm.m4a'
 import saberOnUrl from '@/assets/sounds/saber-on.m4a'
 import saberOffUrl from '@/assets/sounds/saber-off.m4a'
@@ -983,21 +982,28 @@ const hush = (): void => {
 }
 /** Seconds until the clock on the wall next turns over a second: the made clock's ticks land on it. */
 const toNextSecond = (): number => (1000 - (Date.now() % 1000)) / 1000
+/** From five minutes left, the clock quickens a little at a time: a fifth faster at the end. No other sound takes over. */
+const QUICKEN_FROM = 5 * 60_000
+const quickness = (left: number | null): number => (left === null || left >= QUICKEN_FROM || left <= 0 ? 1 : 1 + 0.2 * (1 - left / QUICKEN_FROM))
 export function sessionClock({ running, left, tick, level, sound, under }: Clock): void {
-  const last = left !== null && left > 0 && left <= 10_000
-  const kind = !running || !tick || !enabled || !volume ? null : last ? 'tense' : left === null || left > 0 ? 'calm' : null
+  const kind = !running || !tick || !enabled || !volume ? null : left === null || left > 0 ? 'calm' : null
   const cinematic = TICKS.find((one) => one.id === sound)?.kind === 'cinematic'
-  // Started again only when what should play changes, or how loud.
+  // Started again only when what should play changes, or how loud; its pace follows the time left as it plays.
   const key = kind && `${kind} ${level} ${volume} ${sound} ${cinematic && under ? 'under' : ''}`
+  const rate = quickness(left)
+  if (key && key === ticking?.key) {
+    const context = audio()
+    for (const one of ticking.sources) void one.then((source) => source && context && source.playbackRate.setTargetAtTime(rate, context.currentTime, 0.5))
+    return
+  }
   if (key === (ticking?.key ?? null)) return
   hush()
   if (!kind || !key) return
-  // The tense tick lands as the seconds turn over on the clock, which rounds
-  // to the nearest second: at each half second left. The made clock lands on the wall clock's seconds.
-  const at = kind === 'tense' && left !== null ? (((left - 500) % 1000) + 1000) % 1000 / 1000 : sound === 'made' ? toNextSecond() : 0
-  const sources = [recording(kind === 'tense' ? tenseUrl : tickOf(sound), (kind === 'tense' ? 0.5 : 0.35) * level, kind === 'tense' ? 'clock-tense' : `clock-tick ${sound ?? 'wall'}`, { loop: true, at })]
+  // The made clock lands on the wall clock's seconds.
+  const at = sound === 'made' ? toNextSecond() : 0
+  const sources = [recording(tickOf(sound), 0.35 * level, `clock-tick ${sound ?? 'wall'}`, { loop: true, at, rate })]
   // Under a cinematic sound, time passing: the made clock, quietly, on the seconds.
-  if (kind === 'calm' && cinematic && under) sources.push(recording(MADE, 0.12 * level, 'clock-under', { loop: true, at: toNextSecond() }))
+  if (cinematic && under) sources.push(recording(MADE, 0.12 * level, 'clock-under', { loop: true, at: toNextSecond(), rate }))
   ticking = { key, sources }
 }
 let sample: Promise<AudioBufferSourceNode | null> | null = null
