@@ -1,10 +1,10 @@
-// Glance tabs on quick capture's one line (Settings: “One line to start” with “Glance tabs”): Write, Notes and Today
+// Glance tabs on quick capture's one line (Settings: “One line to start” with “Glance tabs”): Write, Notes, Today, Calendar and Review
 // standing on the pill, each with its own line and, under the pill, its glance. The pill itself never moves or
 // changes size, on screen or in its page; Write is the pill as it was; a note is found, opened and made; a task is
 // added for today (a day in its words wins), ticked in place, and still ticked when the app is opened again; Esc goes
 // back to Write and then puts the box away; with the switch off the pill is as it was.
 //   cp -cR <seeded sandbox> <copy>; QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/box-glance.mjs
-// PART=tabs|swap|notes|today|looks|off runs one part, or several joined by commas (all of them without it).
+// PART=tabs|swap|notes|today|week|looks|off runs one part, or several joined by commas (all of them without it).
 // QA_SHOTS=dir saves pictures; QA_FILM=dir saves every frame the page drew through each change (PART=film, and
 // PART=swap's every change of tab).
 import { createHash } from 'node:crypto'
@@ -113,7 +113,7 @@ if (part('first')) {
 
 if (part('tabs')) {
   const now = start.page
-  check('on: the pill opens on Write, with Write, Notes and Today standing on it', now.pill && same(now.tabs.map((one) => one.id), ['write', 'notes', 'today']) && chosen(now) === 'write', JSON.stringify(now.tabs.map((one) => `${one.id}${one.on ? '*' : ''}`)))
+  check('on: the pill opens on Write, with Write, Notes, Today, Calendar and Review standing on it', now.pill && same(now.tabs.map((one) => one.id), ['write', 'notes', 'today', 'calendar', 'review']) && chosen(now) === 'write', JSON.stringify(now.tabs.map((one) => `${one.id}${one.on ? '*' : ''}`)))
   const on = now.tabs.find((one) => one.on)
   const rest = now.tabs.filter((one) => !one.on)
   check('the chosen tab stands on the pill (its foot on the top edge, not over it), the others just clear of it', !!on && Math.abs(on.foot - now.card.y) <= 0.6 && rest.every((one) => one.y + one.h <= now.card.y - 4), JSON.stringify({ card: now.card.y, on: on && on.foot, rest: rest.map((one) => one.y + one.h) }))
@@ -514,6 +514,45 @@ if (part('today')) {
   await fresh()
 }
 
+if (part('week')) {
+  // A power user on keys, never touching the pointer: ⌃⌥4 shows the week ahead's events, ⌃⌥5 the cards due, each only
+  // a look whose ↵ opens its place in the main window; and in a list, after ↓, G goes to its last row and g g back to
+  // its first, the line still empty (g and G are words again once something is typed).
+  await fresh()
+  await spyOpens()
+  await pick('calendar', 'Control+Alt+Digit4')
+  let at = await drawn()
+  const week = await page.evaluate(() => ({ week: !!document.querySelector('[data-glance-week]'), days: document.querySelectorAll('[data-glance-day]').length, empty: document.querySelector('[data-glance-empty]')?.textContent ?? '' }))
+  check('⌃⌥4: Calendar, its line focused, the week ahead by day (or “Nothing on this week.”)', chosen(at) === 'calendar' && at.line?.focused && at.line.placeholder === 'Find an event this week…' && (week.days > 0 || /Nothing on this week/.test(week.empty)), JSON.stringify({ chosen: chosen(at), week }))
+  check('…the pill has not moved', same(at.card, start.page.card))
+  await page.keyboard.press('Enter')
+  await wait(900)
+  let asked = await opened()
+  check('…↵ opens the lit event (or the Calendar) in the main window', asked.length === 1 && (asked[0][0] === 'event' || (asked[0][0] === 'view' && asked[0][1] === 'calendar')), JSON.stringify(asked))
+  await page.evaluate(() => window.api.showPrompt())
+  await wait(800)
+  await pick('review', 'Control+Alt+Digit5')
+  at = await drawn()
+  const due = await page.evaluate(() => ({ said: document.querySelector('[data-glance-due]')?.textContent ?? '', cards: document.querySelectorAll('[data-glance-card]').length }))
+  const queued = (await v('review:queue')).length
+  check(`⌃⌥5: Review says how many cards are due (${queued}), in words, on its own line`, chosen(at) === 'review' && (queued ? due.said.startsWith(`${queued} card`) : /No cards due today/.test(due.said)) && due.cards === Math.min(queued, 30), JSON.stringify(due))
+  if (due.cards > 2) {
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Shift+G')
+    await wait(200)
+    const lit = () => page.evaluate(() => { const all = [...document.querySelectorAll('[data-glance-card]')]; return { at: all.findIndex((one) => one.hasAttribute('data-cursor')), of: all.length, line: document.querySelector('[data-glance-line] input')?.value } })
+    let now = await lit()
+    check('↓ then G: the last card lit, nothing typed in the line', now.at === now.of - 1 && now.line === '', JSON.stringify(now))
+    await page.keyboard.press('g')
+    await page.keyboard.press('g')
+    await wait(200)
+    now = await lit()
+    check('…g g: the first card lit again, nothing typed', now.at === 0 && now.line === '', JSON.stringify(now))
+  }
+  await page.keyboard.press('Escape')
+  await wait(400)
+}
+
 if (part('looks')) {
   // The smallest and the largest text size, and each theme family: the tabs stand on the pill, the pill is one line,
   // each tab's line and glance sit as in Paper at the usual size.
@@ -566,7 +605,7 @@ if (part('off')) {
   await wait(900)
   await fresh()
   at = await drawn()
-  check('on again: the tabs are back on the pill', at.tabs.length === 3 && chosen(at) === 'write')
+  check('on again: the tabs are back on the pill', at.tabs.length === 5 && chosen(at) === 'write')
   await shoot('write')
   await pick('notes')
   await shoot('notes')
@@ -592,7 +631,7 @@ if (part('off')) {
   if (shots) await row.screenshot({ path: `${shots}/glance-setting-off.png` }).catch(() => {})
   await row.locator('[role=switch]').click()
   await h.waitForTimeout(700)
-  check('…and on again: the sample has its tabs, and so has the box', (await v('settings')).boxGlance === true && (await sample()) === '1' && (await drawn()).tabs.length === 3)
+  check('…and on again: the sample has its tabs, and so has the box', (await v('settings')).boxGlance === true && (await sample()) === '1' && (await drawn()).tabs.length === 5)
   await v('settings:set', { boxOneLine: false })
   await h.waitForTimeout(700)
   const why = await row.textContent()

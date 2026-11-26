@@ -1,10 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 
-import { Search, Sun } from '@/components/ui/icons'
+import { Brain, Search, Sun } from '@/components/ui/icons'
+import { Calendar } from 'lucide-react'
 import { useMinute } from '@/lib/clock'
 import { useEvents, useLayers } from '@/lib/events'
 import { CARD } from '@/lib/float'
-import { haligtree, unloaded, useLive, type Task } from '@/lib/haligtree'
+import { haligtree, unloaded, useLive, type Due, type Task } from '@/lib/haligtree'
 import { keepTyped } from '@/lib/keep-typed'
 import { byKeys } from '@/lib/motion'
 import { chime } from '@/lib/sound'
@@ -32,16 +33,18 @@ import { Kbd, Tip, useListKeys } from './ui'
  * the room the window keeps above it, and the glance hangs in the room it keeps below for the box a new line grows
  * it into (main's hint-room.ts), as the / and # lists do, so nothing of the window changes when a tab is chosen.
  */
-export type Glance = 'write' | 'notes' | 'today'
+export type Glance = 'write' | 'notes' | 'today' | 'calendar' | 'review'
 
 /**
- * The tabs in the app's order: writing first, notes before tasks. Calendar and Review come next; the row, the keys
- * (⌃⌥4 and ⌃⌥5) and the code keep room for them.
+ * The tabs in the app's order: writing first, notes before tasks, then the week ahead and the cards due. Calendar and
+ * Review only look: a row opens its place in the main window.
  */
 export const GLANCES: { id: Glance; label: string; /** What it is for, in its tip. */ does: string; keys: string; /** What its empty line says. */ line: string; icon?: ComponentType<{ className?: string }> }[] = [
   { id: 'write', label: 'Write', does: 'Catch a thought', keys: '⌃⌥1', line: '' },
   { id: 'notes', label: 'Notes', does: 'Find a note, or start one', keys: '⌃⌥2', line: 'Find a note, or name a new one…', icon: Search },
-  { id: 'today', label: 'Today', does: 'Today’s events and tasks', keys: '⌃⌥3', line: 'Add a task for today…', icon: Sun }
+  { id: 'today', label: 'Today', does: 'Today’s events and tasks', keys: '⌃⌥3', line: 'Add a task for today…', icon: Sun },
+  { id: 'calendar', label: 'Calendar', does: 'The week ahead’s events', keys: '⌃⌥4', line: 'Find an event this week…', icon: Calendar },
+  { id: 'review', label: 'Review', does: 'The cards due today', keys: '⌃⌥5', line: 'Find a card due today…', icon: Brain }
 ]
 
 /** How many notes the glance draws: the panel is a glance, and the line finds the rest. */
@@ -81,7 +84,7 @@ export function BoxGlance({ on, pick, captures, onOpen }: {
     if (on !== 'write') line.current?.focus()
   }, [on])
   // ⇧⌘] and ⇧⌘[: the next tab and the one before, the Mac's own keys for it (⌘] and ⌘[ stay Forward and Back).
-  // ⌃⌥1 to ⌃⌥3: a tab by its place in the row. Heard before the writing, which would take them as words.
+  // ⌃⌥1 to ⌃⌥5: a tab by its place in the row. Heard before the writing, which would take them as words.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       // By the key's place or its sign: a key you moved in Settings is pressed again as its default by its sign alone (lib/keys.ts).
@@ -189,6 +192,8 @@ export function BoxGlance({ on, pick, captures, onOpen }: {
             <Panel on={on} above={above}>
               {on === 'notes'
                 ? <NotesGlance words={words} captures={captures} acts={acts} onOpen={onOpen} onMade={() => setWords('')} onBack={setWords} />
+                : on === 'calendar' ? <WeekGlance words={words} acts={acts} onOpen={onOpen} />
+                : on === 'review' ? <ReviewGlance words={words} acts={acts} onOpen={onOpen} />
                 : <TodayGlance words={words} kept={kept} acts={acts} onOpen={onOpen} onAdded={() => setWords('')} onBack={(text) => (setWords((now) => (now.trim() ? `${text} ${now}` : text)), line.current?.focus())} />}
             </Panel>
           </ReadsIn>
@@ -356,6 +361,105 @@ function TodayGlance({ words, kept, acts, onOpen, onAdded, onBack }: {
         </section>
       )}
       <TodayPanel glance onOpen={(id) => onOpen('task', id)} />
+    </div>
+  )
+}
+
+/** A line's words narrowing a list by name: every word typed is in it, as Notes narrows. */
+const named = (words: string): ((name: string) => boolean) => {
+  const parts = words.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  return (name) => parts.every((part) => name.toLowerCase().includes(part))
+}
+
+/**
+ * Calendar: the week ahead's events, today first, under each day's name, read the way Today's are (the Calendar's own
+ * rows and colours, events over already left out). The line narrows them by name; ↵ or a click opens the lit one in
+ * the main window. Only a look: nothing is changed here.
+ */
+function WeekGlance({ words, acts, onOpen }: { words: string; acts: React.RefObject<Acts>; onOpen: (type: string, id: string) => void }): React.JSX.Element {
+  const now = useMinute()
+  const from = dayjs(now).startOf('day')
+  const to = from.add(7, 'day')
+  const layers = useLayers(from.toDate(), to.toDate())
+  const own = useEvents(from.toISOString(), to.toISOString())
+  const name = (one: Shown): string => (one.readOnly ? one.calendarId.replace(/^mac:/, '') : layers.calendars.find((cal) => cal.id === one.calendarId)?.name ?? 'Calendar')
+  const fits = named(words)
+  const list: Shown[] = [...own.filter((one) => layers.shown(one.calendarId)).map((one) => ({ ...one, color: colorFor(one, layers.colorOf(one.calendarId)) })), ...macShown(layers.macEvents)]
+    .filter((one) => dayjs(one.end).isAfter(now) && fits(one.title || 'New event'))
+    .sort((a, b) => dayjs(a.start).valueOf() - dayjs(b.start).valueOf())
+  const days = Array.from({ length: 7 }, (_, n) => from.add(n, 'day')).map((day) => {
+    const key = dayKey(day)
+    const timed = list.filter((one) => !one.allDay && dayKey(one.start) === key)
+    return { day, rows: [...allDayOn(list, key).map((one) => ({ one, said: `All day · ${name(one)}` })), ...timed.map((one) => ({ one, said: `${span(one.start, one.end)} · ${name(one)}` }))] }
+  }).filter((one) => one.rows.length)
+  const rows = days.flatMap((one) => one.rows)
+  const whole = (): void => (chime('open'), onOpen('view', 'calendar'))
+  const open = (index: number): void => {
+    const one = rows[index]?.one
+    if (!one) return
+    chime('open')
+    if (one.readOnly) onOpen('view', 'calendar')
+    else onOpen('event', one.key)
+  }
+  const [cursor, setCursor] = useListKeys(rows.length, { onOpen: open })
+  // The first one lit from the start and at each letter, as Notes has it, so ↵ works at once.
+  useEffect(() => setCursor(0), [words, setCursor])
+  const at = rows.length ? Math.max(0, Math.min(cursor, rows.length - 1)) : -1
+  acts.current = { enter: rows.length ? () => open(at) : whole }
+  if (!layers.ready) return <div className="mf-after-a-beat px-2 py-1.5"><Orb label="Reading your week" /></div>
+  let index = -1
+  return (
+    <div data-glance-week className="flex flex-col">
+      {days.map(({ day, rows: dayRows }) => (
+        <section key={dayKey(day)} data-glance-day={dayKey(day)} className="mb-1 flex flex-col last:mb-0">
+          <h3 className="px-2 py-0.5 text-control font-medium text-muted-foreground">{day.isSame(from, 'day') ? 'Today' : day.isSame(from.add(1, 'day'), 'day') ? 'Tomorrow' : day.format('dddd D MMM')}</h3>
+          {dayRows.map(({ one, said }) => {
+            const mine = ++index
+            return (
+              // The lit row as Notes lights its own (CaptureList's cursor): its fill, under the line's ↓ and ↑.
+              <div key={one.key} data-cursor={mine === at || undefined} className={`rounded-md ${mine === at ? 'bg-accent/60' : ''}`}>
+                <EventLine data-glance-event={one.key} tabIndex={-1} color={one.color} title={one.title || 'New event'} said={said} onMouseDown={(event) => event.preventDefault()} onClick={() => open(mine)} />
+              </div>
+            )
+          })}
+        </section>
+      ))}
+      {!rows.length && (
+        <p data-glance-empty className="px-2 py-1.5 text-body text-foreground/85"><span className="font-semibold text-foreground">{words.trim() ? 'No event this week has that name.' : 'Nothing on this week.'}</span> <Kbd>↵</Kbd> opens the Calendar.</p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Review: how many cards are due today, and the first of them by their question. The line narrows them; ↵ or a click
+ * opens Review in the main window, where they are studied. Only a look: no card is graded here.
+ */
+function ReviewGlance({ words, acts, onOpen }: { words: string; acts: React.RefObject<Acts>; onOpen: (type: string, id: string) => void }): React.JSX.Element {
+  const due = useLive<Due[] | null>(haligtree.queue, null)
+  const fits = named(words)
+  const shown = (due ?? []).filter((one) => fits(one.prompt || one.title)).slice(0, NOTES)
+  const study = (): void => (chime('open'), onOpen('view', 'review'))
+  const [cursor, setCursor] = useListKeys(shown.length, { onOpen: study })
+  useEffect(() => setCursor(0), [words, setCursor])
+  const at = shown.length ? Math.max(0, Math.min(cursor, shown.length - 1)) : -1
+  acts.current = { enter: study }
+  if (!due) return <div className="mf-after-a-beat px-2 py-1.5"><Orb label="Reading your cards" /></div>
+  return (
+    <div data-glance-review className="flex flex-col">
+      {/* How many, on its own line and in the body's size: the one fact this tab is for. */}
+      <p data-glance-due className="px-2 pt-1 pb-1.5 text-body text-foreground">
+        <span className="font-semibold tabular-nums">{due.length ? `${due.length} ${due.length === 1 ? 'card' : 'cards'} due today` : 'No cards due today.'}</span>
+        {due.length > 0 && <span className="text-muted-foreground"> <Kbd>↵</Kbd> studies them in Review</span>}
+      </p>
+      {shown.map((one, index) => (
+        <button key={one.id} type="button" tabIndex={-1} data-glance-card={one.id} data-cursor={index === at || undefined} onMouseDown={(event) => event.preventDefault()} onClick={study}
+          className={`flex w-full cursor-pointer items-baseline gap-2 rounded-md px-2 py-1 text-left text-body text-foreground transition-[background-color,scale] duration-[120ms] hover:bg-accent/60 active:scale-[0.97] ${index === at ? 'bg-accent/60' : ''}`}>
+          <span dir="auto" className="min-w-0 flex-1 truncate">{one.prompt || one.title}</span>
+          {one.first && <span className="shrink-0 text-xs text-muted-foreground">New</span>}
+        </button>
+      ))}
+      {due.length > 0 && !shown.length && <p data-glance-empty className="px-2 py-1.5 text-body text-foreground/85"><span className="font-semibold text-foreground">No card due today has that.</span></p>}
     </div>
   )
 }
