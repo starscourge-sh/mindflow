@@ -1536,7 +1536,7 @@ export function FeedSaid({ children, ...rest }: { children: React.ReactNode } & 
 
 export function FeedHeading({ children, chip, n, ...rest }: { children: React.ReactNode; /** The small letterspaced word over it, numbered. */ chip?: string; n?: number } & Omit<React.HTMLAttributes<HTMLDivElement>, 'title'>): React.JSX.Element {
   // The one section head (ui.tsx SectionHead), as Home and Review's end have theirs.
-  return <SectionHead {...rest} chip={chip} n={n} title={children} size="sm" className="mt-8 mb-2 first:mt-2" />
+  return <SectionHead {...rest} chip={chip} n={n} numbered={n !== undefined} title={children} size="sm" className="mt-8 mb-2 first:mt-2" />
 }
 
 export function SideCard({ name, title, children }: { name: string; title: string; children: React.ReactNode }): React.JSX.Element {

@@ -121,7 +121,7 @@ export function FeedReading({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (
             </div>
             {on === 'all' && today && (
               <section data-reading-today className="mb-2">
-                <FeedHeading chip="Today" n={1}>Today's read</FeedHeading>
+                <FeedHeading chip="Today" n={rows.length > 0 ? 1 : undefined}>Today's read</FeedHeading>
                 <Row page={today} big onRead={() => read(today)} />
               </section>
             )}
