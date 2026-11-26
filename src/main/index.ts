@@ -156,6 +156,7 @@ import { shortPath, untoldMove } from './old-data'
 import { openOutside } from './app-folder'
 import { books, copyBook, here, nameOf, nextImport, registerBooks } from './books'
 import { idThumbs, videoId, wideThumb } from './video-thumbs'
+import { DOC_ENDINGS, importBib, importEpub, importWord, isBib, isEpub, isWord } from './doc-imports'
 import { busy } from './busy'
 import { decodeHTML } from 'entities'
 import { setAppMenu } from './app-menu'
@@ -5137,7 +5138,7 @@ async function importFiles(dropped?: string[]): Promise<void> {
   const filePaths = dropped ?? (await dialog.showOpenDialog({
     title: SANDBOX ? 'Import into the sandbox' : BOOK ? `Import into ${nameOf(here())}` : 'Import',
     properties: ['openFile', 'multiSelections'],
-    filters: [{ name: 'Markdown, bookmarks, highlights (Readwise, Kindle) or Anki cards and decks', extensions: ['md', 'html', 'htm', 'csv', 'json', 'txt', 'apkg', 'colpkg'] }]
+    filters: [{ name: 'Markdown, Word, EPUB, BibTeX, bookmarks, highlights (Readwise, Kindle) or Anki cards and decks', extensions: ['md', 'html', 'htm', 'csv', 'json', 'txt', 'apkg', 'colpkg', ...DOC_ENDINGS] }]
   })).filePaths
   const lines: string[] = []
   // The beam turns in every window while the files are read in.
@@ -5206,6 +5207,26 @@ async function importFiles(dropped?: string[]): Promise<void> {
             lines.push('Coming from Anki? A deck sits on Review › Decks, out of Gems, and is a #tag too (Biology::Cells is #biology-cells); the Browser is Review › All cards.')
             lines.push('More shared decks are at ankiweb.net/shared/decks: download a .apkg and drop it on this window.')
           }
+          continue
+        }
+        // A Word document or an EPUB book: pages in Writing, filed under "Files" (a book in a folder of its own).
+        if (isWord(name) || isEpub(name)) {
+          const got = isWord(name) ? await importWord(path) : await importEpub(path)
+          if (got.already) {
+            lines.push(`${name}: already here, from an earlier import`)
+            continue
+          }
+          total += got.ids.length
+          const filedDoc = fileIntoGroups([{ path: got.path, ids: got.ids }], undefined, 'Files')
+          if (filedDoc.length) (filedTo = 'Files'), (inFolders += got.ids.length)
+          const extra = [got.pictures && plural(got.pictures, 'picture'), got.missing && `${plural(got.missing, 'picture')} left out`].filter(Boolean).join(', ')
+          lines.push(`${name}: ${isEpub(name) ? plural(got.ids.length, 'chapter') : 'one page'}${extra ? `, ${extra}` : ''}`)
+          continue
+        }
+        // A BibTeX file: its entries as works in Sources, where citations find them.
+        if (isBib(name)) {
+          const got = await importBib(path)
+          lines.push(`${name}: ${plural(got.added, 'work')} added to Sources${got.already ? `, ${num(got.already)} already there` : ''}`)
           continue
         }
         const text = await readFile(path, 'utf8')

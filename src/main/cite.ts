@@ -78,6 +78,18 @@ const clean = (work: unknown): Work | null => {
   return out.title ? out : null
 }
 
+/** A work kept as a source page by its title ("medium" in Sources), its facts filled in where it had none: its key, or null with no title. */
+export function keepWork(given: unknown): { key: string; work: Work } | null {
+  const work = clean(given)
+  if (!work) return null
+  const key = personKey(work.title)
+  database().prepare(`insert into source_pages (field, key, name, thoughts, what, born, authors, publisher, doi, isbn, url, updated_at) values ('medium', ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?)
+    on conflict(field, key) do update set what = coalesce(nullif(excluded.what, ''), what), born = coalesce(nullif(excluded.born, ''), born), authors = coalesce(nullif(excluded.authors, ''), authors),
+    publisher = coalesce(nullif(excluded.publisher, ''), publisher), doi = coalesce(nullif(excluded.doi, ''), doi), isbn = coalesce(nullif(excluded.isbn, ''), isbn), url = coalesce(nullif(excluded.url, ''), url), updated_at = excluded.updated_at`)
+    .run(key, work.title, work.what, work.year, work.authors, work.publisher, work.doi, work.isbn, work.url, new Date().toISOString())
+  return { key, work }
+}
+
 export function registerCite(): void {
   const db = database()
   const had = new Set((db.prepare('pragma table_info(source_pages)').all() as { name: string }[]).map((one) => one.name))
@@ -99,14 +111,10 @@ export function registerCite(): void {
 
   /** A work kept as a source page by its title; its facts set, its thoughts left as they were. */
   ipcMain.handle('haligtree:work:save', (_event, given: unknown): Work | null => {
-    const work = clean(given)
-    if (!work) return null
-    db.prepare(`insert into source_pages (field, key, name, thoughts, what, born, authors, publisher, doi, isbn, url, updated_at) values ('medium', ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?)
-      on conflict(field, key) do update set what = coalesce(nullif(excluded.what, ''), what), born = coalesce(nullif(excluded.born, ''), born), authors = coalesce(nullif(excluded.authors, ''), authors),
-      publisher = coalesce(nullif(excluded.publisher, ''), publisher), doi = coalesce(nullif(excluded.doi, ''), doi), isbn = coalesce(nullif(excluded.isbn, ''), isbn), url = coalesce(nullif(excluded.url, ''), url), updated_at = excluded.updated_at`)
-      .run(personKey(work.title), work.title, work.what, work.year, work.authors, work.publisher, work.doi, work.isbn, work.url, new Date().toISOString())
+    const kept = keepWork(given)
+    if (!kept) return null
     changed()
-    return works().find((one) => personKey(one.title) === personKey(work.title)) ?? work
+    return works().find((one) => personKey(one.title) === kept.key) ?? kept.work
   })
 
   /** The notes that cite a work, read from the citations in their words. */

@@ -170,7 +170,7 @@ export const notesReader = (): NotesReader => (process.env.HALIGTREE_QA_APPLE_NO
 const EXT: Record<string, string> = { png: 'png', jpeg: 'jpg', jpg: 'jpg', gif: 'gif', webp: 'webp', heic: 'heic', tiff: 'tiff', 'svg+xml': 'svg' }
 
 /** A picture written into a note as data, kept in Haligtree's store by the hash of its bytes, as a pasted one is. */
-async function keepPicture(data: string): Promise<string | null> {
+export async function keepPicture(data: string): Promise<string | null> {
   const match = /^data:image\/([\w+.-]+);base64,(.*)$/s.exec(data)
   let ext = match && EXT[match[1].toLowerCase()]
   if (!match || !ext) return null
