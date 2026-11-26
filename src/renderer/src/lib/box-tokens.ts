@@ -507,7 +507,8 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
         continue
       }
       folder = { id: best.one.id, name: best.one.name, text: match[1] }
-      tokens.push(token('folder', from, to, `${task ? 'Move to' : 'Keep in'} ${best.path ? `${best.path} › ` : ''}${best.one.name}`))
+      // Lit in the place's own colour, as a tag is in its own; only a miss is grey.
+      tokens.push({ ...token('folder', from, to, `${task ? 'Move to' : 'Keep in'} ${best.path ? `${best.path} › ` : ''}${best.one.name}`), color: tagHue(best.one.name, best.one.color) })
     }
   }
 

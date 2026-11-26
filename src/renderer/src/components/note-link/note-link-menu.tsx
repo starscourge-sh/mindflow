@@ -7,7 +7,7 @@ import {
 } from "@/components/suggestion/suggestion-renderer"
 import { FilePlus } from "lucide-react"
 
-import { EMBED_ASK, LINK_ASK, embedPluginKey, saidByPluginKey, noteLinkPluginKey, tagPluginKey, wikiPluginKey, type NoteSuggestion } from "@/extensions/note-link"
+import { EMBED_ASK, LINK_ASK, embedPluginKey, placePluginKey, saidByPluginKey, noteLinkPluginKey, tagPluginKey, wikiPluginKey, type NoteSuggestion } from "@/extensions/note-link"
 import { listDirection, step, revealRow } from "@/lib/menu-keys"
 import { realMove } from "@/lib/real-move"
 import { TagIcon } from "@/components/haligtree/tag-icon"
@@ -80,9 +80,11 @@ export const NoteList = forwardRef<SuggestionListHandle, Pick<SuggestionProps<No
                 onClick={() => command(item)}
               >
                 {/* A heading row is the heading: its note is the group above. */}
-                {item.make ? <FilePlus /> : item.heading || item.blockText ? null : item.icon ?? (item.group === 'Tags' ? <TagIcon tag={item.id} tint={item.tint} className="size-4" /> : null)}
-                <span {...(item.id && !item.heading && !item.fileBlock && item.group !== "Tags" ? hoverNote(item.id.includes(":") ? item.id.slice(0, item.id.indexOf(":")) : "capture", item.id.includes(":") ? item.id.slice(item.id.indexOf(":") + 1) : item.id) : {})} className="tiptap-slash-menu-title tiptap-note-link-title" style={item.tint ? { color: item.tint } : undefined}>
-                  {item.make ? `Make a new note \u201c${item.label}\u201d` : item.heading ? `# ${item.heading}` : item.blockText ? `${item.headingLine ? "#" : "¶"} ${item.blockText}` : item.label || "New note"}
+                {item.make ? item.icon ?? <FilePlus /> : item.heading || item.blockText ? null : item.icon ?? (item.group === 'Tags' ? <TagIcon tag={item.id} tint={item.tint} className="size-4" /> : null)}
+                <span {...(item.id && !item.heading && !item.fileBlock && !["Tags", "Projects", "Folders"].includes(item.group ?? "") ? hoverNote(item.id.includes(":") ? item.id.slice(0, item.id.indexOf(":")) : "capture", item.id.includes(":") ? item.id.slice(item.id.indexOf(":") + 1) : item.id) : {})} className="tiptap-slash-menu-title tiptap-note-link-title" style={item.tint ? { color: item.tint } : undefined}>
+                  {/* Where it sits, quieter than its name, as the folder picker draws a path. */}
+                  {item.crumb && !item.make ? <span data-link-crumb className="text-muted-foreground">{item.crumb} › </span> : null}
+                  {item.make ? item.makeSaid ?? `Make a new note \u201c${item.label}\u201d` : item.heading ? `# ${item.heading}` : item.blockText ? `${item.headingLine ? "#" : "¶"} ${item.blockText}` : item.label || "New note"}
                   {/* A character's work, after the name: "Paul Atreides · Dune". */}
                   {item.detail && !item.heading && !item.blockText ? <span data-link-detail className="text-muted-foreground"> · {item.detail}</span> : null}
                 </span>
@@ -110,6 +112,10 @@ const Asking = (ask: string) =>
 
 export const noteLinkRenderer = createSuggestionRenderer(Asking(LINK_ASK), noteLinkPluginKey)
 export const tagRenderer = createSuggestionRenderer(NoteList, tagPluginKey)
+// ">" in quick capture: its projects or folders, Tab or ↵ taking one, as "#" takes a tag (lib/place-rows.tsx).
+export const placeRenderer = createSuggestionRenderer(forwardRef<SuggestionListHandle, ListProps>(function PlaceList(props, ref) {
+  return <NoteList ref={ref} items={props.items} command={props.command} query={props.query} tabPicks />
+}), placePluginKey)
 // A quote's "- who, where": the people and works in the book, Tab or ↵ taking the whole name (lib/source-rows.tsx).
 export const saidByRenderer = createSuggestionRenderer(forwardRef<SuggestionListHandle, ListProps>(function SaidByList(props, ref) {
   return <NoteList ref={ref} items={props.items} command={props.command} query={props.query} tabPicks />

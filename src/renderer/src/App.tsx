@@ -22,7 +22,7 @@ import { convertImports } from './lib/convert-imports'
 import { HaligtreeEditor, TAGS, currentVim, foldEverything, goToHeading, onVimChange, setVim } from './components/haligtree'
 import { settleVim } from './lib/vim'
 import { EXITS, exit, exitMany, findCaptures, findHeadings, follow } from './lib/capture-links'
-import { madeByLink, saidByPluginKey } from './extensions/note-link'
+import { madeByLink, placePluginKey, saidByPluginKey } from './extensions/note-link'
 import { toMarkdown } from './lib/export'
 import { useSameWords } from './lib/same-words'
 import { CaptureList, inInboxWindow, selectionWays, tagCaptures, useCaptures, type CaptureMeta } from './components/capture-list'
@@ -85,7 +85,8 @@ import TrashIcon from './components/ui/trash-icon'
 import { WillDo, TokenHint } from './components/haligtree/will-do'
 import { useHas } from './lib/needs'
 import { saidBySuggestion } from './lib/source-rows'
-import { saidByRenderer } from './components/note-link/note-link-menu'
+import { placeRenderer, saidByRenderer } from './components/note-link/note-link-menu'
+import { placeSuggestion } from './lib/place-rows'
 import { boxTokensPlugin, boxGuess, withoutWord, keepPlain, keptMessage, planNow, rearm, replan, type BoxContext, type BoxPlan, type BoxToken } from './lib/box-tokens'
 import { chime, soundOn } from './lib/sound'
 import { liftFrom } from './lib/fly-home'
@@ -979,7 +980,7 @@ export default function App(): React.JSX.Element {
   const everyProject = useProjects()
   const allProjects = useMemo(() => asFolders(everyProject), [everyProject])
   boxContext.current = { off: !!editing, kind, chosen, held, actionTags, timers: appSettings?.focusTools === true, read, folders: allFolders, projects: allProjects }
-  useEffect(() => void (editorRef.current !== retired.current && replan(editorRef.current)), [editing, kind, chosen, held, actionTags, read, allFolders])
+  useEffect(() => void (editorRef.current !== retired.current && replan(editorRef.current)), [editing, kind, chosen, held, actionTags, read, allFolders, allProjects])
   // Its reading arrived after the last key: the kind chip takes it, as it takes the wording's own guess.
   useEffect(() => { if (!chosen && !editing && plan?.readBy && plan.kind !== kind) setKind(plan.kind) }, [plan?.readBy, plan?.kind]) // eslint-disable-line react-hooks/exhaustive-deps
   // "+name" read as a clue, or as a name nothing matches yet.
@@ -2702,6 +2703,17 @@ export default function App(): React.JSX.Element {
                 // Ahead of the editor's own keys, which take Tab and ↵ for a list's indent and a new line.
                 if (!saidByPluginKey.getState(editor.state))
                   editor.registerPlugin(saidBySuggestion({ editor, render: saidByRenderer, allow: () => !boxContext.current.off && (planNow(editor)?.kind ?? boxContext.current.kind) === 'quote' }), (plugin, plugins) => [plugin, ...plugins])
+                // ">": the projects (for a task) or folders (for a note) offered as "#" offers tags, ↵ or Tab taking one (lib/place-rows.tsx).
+                if (!placePluginKey.getState(editor.state))
+                  editor.registerPlugin(placeSuggestion({
+                    editor,
+                    render: placeRenderer,
+                    allow: () => !boxContext.current.off,
+                    places: () => {
+                      const task = planNow(editor)?.task ?? boxContext.current.kind === 'todo'
+                      return { all: (task ? boxContext.current.projects : boxContext.current.folders) ?? [], task }
+                    }
+                  }), (plugin, plugins) => [plugin, ...plugins])
               }}
               tokens={TAGS}
               // A heading in the note already open is gone to here; anywhere else, once it opens.

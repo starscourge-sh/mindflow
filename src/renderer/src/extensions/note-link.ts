@@ -50,6 +50,10 @@ export interface NoteSuggestion {
   headingLine?: boolean
   /** No note by this name: the row offers to make one, said as such, never done silently. */
   make?: boolean
+  /** The make row's own words ("New project “Garden”"), where it makes something other than a note. */
+  makeSaid?: string
+  /** Where it sits, faint before its name: "Reading ›" for a project inside Reading (lib/place-rows.tsx). */
+  crumb?: string
   /** A file no note uses yet: picking it puts in the block it has, not a link. */
   fileBlock?: JSONContent
 }
@@ -467,6 +471,8 @@ export const tagPluginKey = new PluginKey("tagSuggest")
 export const saidByPluginKey = new PluginKey("said-by")
 export const wikiPluginKey = new PluginKey("wikiSuggest")
 export const embedPluginKey = new PluginKey("embedSuggest")
+/** Quick capture's ">", a project or a folder to file it in (lib/place-rows.tsx placeSuggestion). */
+export const placePluginKey = new PluginKey("placeSuggest")
 /** What each note list does, said over its rows, for the menus that pick a note. */
 export const LINK_ASK = "Link to a note"
 export const EMBED_ASK = "Show a note's words here"
