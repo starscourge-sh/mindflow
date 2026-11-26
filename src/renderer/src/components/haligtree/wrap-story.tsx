@@ -1227,25 +1227,28 @@ export function WrapOffer(): React.JSX.Element | null {
   // Never while a menu, picker or dialog is open: it waits for it to close.
   const blocked = useLayerOpen(!!offer)
   const quick = still() ? 0 : 1
-  // Where it lands, as a macOS notification does: the window's bottom right corner, lifted over any control there
-  // (a page's New, Home's evening box, Today's bar), never over one; over the page's words is fine. Measured once, as
-  // it is about to come, and then it stays put. A notice passing at the foot is waited out a moment, never longer: the
-  // card always comes within two seconds of being due. With no clear room in its column, it sits just over the page's
-  // New (or at the corner), over the page's words.
-  const corner = useRef<HTMLDivElement>(null)
+  // Where it lands, as a macOS notification does: the milestone card's size, in the page's bottom right corner, 16px
+  // inside its frame, in the free band between whatever shows there (a control, a notice, the hint line), never over
+  // one; over the page's words is fine. Measured as it is about to come, then it stays put, and it comes within two
+  // seconds of being due: with no free band, a notice passing is waited out a moment, then it sits just over the page's
+  // New. It lies over notices too, so nothing ever covers its buttons.
   const sizer = useRef<HTMLDivElement>(null)
-  const [place, setPlace] = useState<number | null>(null)
+  const [place, setPlace] = useState<{ right: number; bottom: number } | null>(null)
   const due = !!offer && !blocked
   useEffect(() => {
     if (!due) return void setPlace(null)
     const started = performance.now()
     let found = false
     const look = (): void => {
-      if (found || !corner.current || !sizer.current) return
-      const late = performance.now() - started > 1500
-      if (!late && document.querySelector('[data-toast]')) return
+      if (found || !sizer.current) return
+      const frame = frameOf()
+      const right = frame.right - EDGE
+      const column = { left: right - sizer.current.offsetWidth, right }
+      const floor = innerHeight - frame.bottom + EDGE
+      const band = freeBand(column, sizer.current.offsetHeight, floor)
+      if (band === null && performance.now() - started < 1500 && document.querySelector('[data-toast]')) return
       found = true
-      setPlace(clearOf(corner.current, sizer.current.offsetHeight) ?? overNew(corner.current))
+      setPlace({ right: innerWidth - right, bottom: band ?? overNew(column, floor) })
     }
     look()
     const again = setInterval(look, 250)
@@ -1265,8 +1268,8 @@ export function WrapOffer(): React.JSX.Element | null {
     </MemoryPostcard>
   )
   return (
-    // Under menus, search and dialogs (z-50 and up), as the milestone card is.
-    <div ref={corner} data-wrap-offer-corner className="pointer-events-none fixed right-4 z-[45] w-[22rem] max-w-[calc(100vw-2rem)]" style={{ bottom: place ?? EDGE }}>
+    // Over notices (z-60), so none lies on its buttons; it steps away while a menu or dialog is open (blocked).
+    <div data-wrap-offer-corner className="pointer-events-none fixed z-[61] w-72 max-w-[calc(100vw-2rem)]" style={{ right: place?.right ?? EDGE, bottom: place?.bottom ?? EDGE }}>
       {/* Its size, read before it comes: the same card, unseen. */}
       {due && place === null && <div ref={sizer} aria-hidden className="invisible absolute inset-x-0 bottom-0">{body}</div>}
       <AnimatePresence>
@@ -1282,32 +1285,37 @@ export function WrapOffer(): React.JSX.Element | null {
   )
 }
 
-/** The offer's least room from the window's edges. */
+/** The offer's room from the page frame's edges. */
 const EDGE = 16
-/** What a person can press: a corner card never lies over one. Notices and a page's hint line pass, and are not counted. */
-const CONTROLS = 'button, a[href], [role="button"], input, textarea, select, [contenteditable="true"]'
-const PASSING = '[data-toast], [data-hint-line]'
-/** Just over the page's New where it is in the card's column, else at the corner: where a card with no clear room sits. */
-function overNew(corner: HTMLElement): number {
-  const { left, right } = corner.getBoundingClientRect()
+/** What shows at the foot that a corner card keeps clear of: anything to press, a notice, a page's hint line. */
+const IN_THE_WAY = 'button, a[href], [role="button"], input, textarea, select, [contenteditable="true"], [data-toast], [data-hint-line]'
+type Column = { left: number; right: number }
+/** The page's frame: the rightmost pane where the page is split, else the window. */
+const frameOf = (): { right: number; bottom: number } => {
+  const panes = [...document.querySelectorAll<HTMLElement>('[data-pane]')].map((one) => one.getBoundingClientRect()).filter((r) => r.width > 0)
+  if (!panes.length) return { right: innerWidth, bottom: innerHeight }
+  const pane = panes.reduce((a, b) => (b.right > a.right ? b : a))
+  return { right: pane.right, bottom: pane.bottom }
+}
+/** Just over the page's New where it is in the card's column, else on the floor: where a card with no free band sits. */
+function overNew(column: Column, floor: number): number {
   const tops = [...document.querySelectorAll<HTMLElement>('[data-new-float], [data-new]')]
     .filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
     .map((one) => one.getBoundingClientRect())
-    .filter((r) => r.width > 0 && r.right > left && r.left < right && r.top > innerHeight / 2)
+    .filter((r) => r.width > 0 && r.right > column.left && r.left < column.right && r.top > innerHeight / 2)
     .map((r) => r.top)
-  return tops.length ? innerHeight - Math.min(...tops) + 8 : EDGE
+  return tops.length ? Math.max(floor, innerHeight - Math.min(...tops) + 8) : floor
 }
 /**
- * How high above the window's foot a card `high` tall must sit, in `corner`'s column, to cover no control that shows:
- * lifted over each one in its way, its top at most 70% of the way up the window; null when there is no such place.
+ * How high above the window's foot a card `high` tall must sit in `column`, from `floor` up, to lie over nothing that
+ * shows there: lifted over each thing in its way, its top at most 70% of the way up the window; null with no such band.
  */
-function clearOf(corner: HTMLElement, high: number): number | null {
-  const { left, right } = corner.getBoundingClientRect()
-  const boxes = [...document.querySelectorAll<HTMLElement>(CONTROLS)]
-    .filter((one) => !corner.contains(one) && !one.closest(PASSING) && one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+function freeBand(column: Column, high: number, floor: number): number | null {
+  const boxes = [...document.querySelectorAll<HTMLElement>(IN_THE_WAY)]
+    .filter((one) => !one.closest('[data-wrap-offer-corner]') && one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
     .map((one) => one.getBoundingClientRect())
-    .filter((r) => r.width > 0 && r.height > 0 && r.right > left && r.left < right && r.bottom > 0 && r.top < innerHeight)
-  let bottom = EDGE
+    .filter((r) => r.width > 0 && r.height > 0 && r.right > column.left && r.left < column.right && r.bottom > 0 && r.top < innerHeight)
+  let bottom = floor
   for (let tries = 0; tries < 40; tries++) {
     if (bottom + high > innerHeight * 0.7) return null
     const top = innerHeight - bottom - high

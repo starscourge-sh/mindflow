@@ -81,16 +81,19 @@ try {
       const one = document.querySelector('[data-wrap-offer]')
       const r = one.getBoundingClientRect()
       // Every control that shows (not see-through, not hidden) under the card.
-      const hit = [...document.querySelectorAll('button, a[href], [role="button"], input, textarea, select, [contenteditable="true"]')]
-        // A passing notice and a page's hint line are not controls it must keep clear of.
-        .filter((b) => !one.contains(b) && !b.closest('[data-toast], [data-hint-line]') && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      const hit = [...document.querySelectorAll('button, a[href], [role="button"], input, textarea, select, [contenteditable="true"], [data-toast], [data-hint-line]')]
+        .filter((b) => !one.contains(b) && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
         .filter((b) => { const q = b.getBoundingClientRect(); return q.width && q.height && q.right > r.left && q.left < r.right && q.bottom > r.top && q.top < r.bottom })
         .map((b) => (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 20))
-      return { id: one.getAttribute('data-wrap-offer'), right: innerWidth - r.right, bottom: innerHeight - r.bottom, left: r.left, docked: !!one.closest('[data-corner-dock]'), postcard: !!one.querySelector('[data-float]'), stamp: one.querySelector('[data-wrap-offer-stamp]')?.getAttribute('data-wrap-offer-stamp') ?? '', covers: hit, cards: document.querySelectorAll('[data-wrap-offer]').length }
+      // Anything lying on its own buttons: the topmost thing at each button's middle is not the button.
+      const buried = [...one.querySelectorAll('button')].filter((b) => { const q = b.getBoundingClientRect(); const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return !top || !b.contains(top) }).map((b) => b.textContent.trim())
+      // Inside the page's frame (the rightmost pane), 12px or more from its right and bottom edges.
+      const pane = [...document.querySelectorAll('[data-pane]')].map((p) => p.getBoundingClientRect()).filter((p) => p.width).reduce((a, b) => (!a || b.right > a.right ? b : a), null) ?? { right: innerWidth, bottom: innerHeight }
+      return { buried, inFrame: r.right <= pane.right - 12 && r.bottom <= pane.bottom - 12, wide: Math.round(r.width), id: one.getAttribute('data-wrap-offer'), right: innerWidth - r.right, bottom: innerHeight - r.bottom, left: r.left, docked: !!one.closest('[data-corner-dock]'), postcard: !!one.querySelector('[data-float]'), stamp: one.querySelector('[data-wrap-offer-stamp]')?.getAttribute('data-wrap-offer-stamp') ?? '', covers: hit, cards: document.querySelectorAll('[data-wrap-offer]').length }
     })
     check(`the offer is last month's (${span.month}), one card only`, card.id === `month:${span.month}` && card.cards === 1, JSON.stringify(card))
-    check('it covers no control that shows', !card.covers.length, JSON.stringify(card))
-    check('it sits at the right of the window, never the sidebar, 12px or more from the edges', !card.docked && card.right >= 12 && card.right < 40 && card.bottom >= 12 && card.left > 640, JSON.stringify(card))
+    check('it covers no control or notice that shows, and nothing lies on its own buttons', !card.covers.length && !card.buried.length, JSON.stringify(card))
+    check('it sits at the right inside the page frame, 12px or more from its edges, the milestone card\'s size (under 400px), never the sidebar', !card.docked && card.inFrame && card.wide < 400 && card.left > 640, JSON.stringify(card))
     check('it is a postcard, its stamp the month\'s red cloth', card.postcard && card.stamp === 'red', JSON.stringify(card))
     await h.locator('[data-wrap-open]').click()
     await h.waitForSelector(`[data-wrap-story="month:${span.month}"]`, { timeout: 15000 }).then(() => check('“Open” opens that month\'s Wrapped', true), () => check('“Open” opens that month\'s Wrapped', false, 'no story'))
