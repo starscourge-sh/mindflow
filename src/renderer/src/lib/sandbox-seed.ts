@@ -2489,7 +2489,7 @@ The idea is old and simple. You copy out what is worth keeping, under a heading,
 
   // --- the Journal's page for today wears a cover chosen for it (“Change cover”), moved up to show the ship ---------
   const covers = (await call<{ pageCovers?: Record<string, unknown> }>('settings'))?.pageCovers ?? {}
-  await call('settings:set', { pageCovers: { ...covers, [`day:${day(0)}`]: { url: await picture(temeraireUrl), y: 68 } } })
+  await call('settings:set', { pageCovers: { ...covers, [`day:${day(0)}`]: { url: await picture(temeraireUrl), y: 68, name: 'The Fighting Temeraire, J. M. W. Turner, 1839' } } })
 
   // Today's three, chosen: the briefcase, the test, the wall. Dim all but the current line stays off here.
   if (briefcase) saveThree([briefcase.id, voightKampff, wall])

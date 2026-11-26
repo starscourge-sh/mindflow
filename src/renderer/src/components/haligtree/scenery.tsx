@@ -448,45 +448,45 @@ const readable = (raw?: string): string | null => {
   if (!words || /^(img|dsc|dscn|pxl|photo|image|screenshot|screen shot)\b/i.test(words)) return null
   return words.split(' ').some((word) => /^[A-Z]?[a-z]{2,}[,.]?$/.test(word)) ? words : null
 }
-/** The sandbox's own landscapes, named as a museum would: the painting, then the painter. */
+/** The landscapes Haligtree ships, named as a museum label does: the painting, the painter, the year (left off where it is not sure). */
 const PAINTINGS: Record<string, string> = {
   'lake-tahoe': 'Lake Tahoe in Winter, Albert Bierstadt',
-  'landers-peak': "Lander's Peak, Albert Bierstadt",
+  'landers-peak': "Lander's Peak, Albert Bierstadt, 1863",
   'mont-blanc': 'Mont Blanc, Albert Bierstadt',
-  wanderer: 'Wanderer above the Sea of Fog, Caspar David Friedrich',
+  wanderer: 'Wanderer above the Sea of Fog, Caspar David Friedrich, c. 1818',
   bernina: 'Bernina, Switzerland, Albert Bierstadt',
   'evening-prairie': 'Evening on the Prairie, Albert Bierstadt',
   jungfrau: 'The Jungfrau, Albert Bierstadt',
   'harbor-entrance': 'Entrance to the Harbor, Eugène Boudin',
-  'grand-manan': 'Morning at Grand Manan, Alfred Thompson Bricher',
-  'lake-lucerne': 'Lake Lucerne, Albert Bierstadt',
-  'penobscot-bay': 'Lumber Schooners at Evening on Penobscot Bay, Fitz Henry Lane',
-  'sierra-nevada': 'Among the Sierra Nevada, California, Albert Bierstadt',
-  'the-oxbow': 'The Oxbow, Thomas Cole',
-  'twilight-wilderness': 'Twilight in the Wilderness, Frederic Edwin Church',
-  'fighting-temeraire': 'The Fighting Temeraire, J. M. W. Turner',
-  'pine-forest': 'Morning in a Pine Forest, Ivan Shishkin',
-  'ninth-wave': 'The Ninth Wave, Ivan Aivazovsky',
-  'hay-wain': 'The Hay Wain, John Constable',
-  'yellowstone': 'The Grand Canyon of the Yellowstone, Thomas Moran',
-  'heart-of-the-andes': 'The Heart of the Andes, Frederic Edwin Church',
-  'storm-rocky-mountains': "A Storm in the Rocky Mountains, Mt. Rosalie, Albert Bierstadt",
-  'yosemite-valley': "Looking Down Yosemite Valley, California, Albert Bierstadt",
-  'cotopaxi': "Cotopaxi, Frederic Edwin Church",
-  'the-icebergs': "The Icebergs, Frederic Edwin Church",
-  'savage-state': "The Course of Empire: The Savage State, Thomas Cole",
-  'schroon-mountain': "View of Schroon Mountain, Essex County, New York, After a Storm, Thomas Cole",
-  'green-river-cliffs': "Green River Cliffs, Wyoming, Thomas Moran",
-  'moonrise-over-the-sea': "Moonrise over the Sea, Caspar David Friedrich",
-  'riesengebirge': "Morning in the Riesengebirge, Caspar David Friedrich",
-  'rain-steam-speed': "Rain, Steam and Speed, J. M. W. Turner",
-  'dido-building-carthage': "Dido building Carthage, J. M. W. Turner",
-  'salisbury-cathedral': "Salisbury Cathedral from the Meadows (sketch), John Constable",
-  'wivenhoe-park': "Wivenhoe Park, Essex, John Constable",
-  'rye': "Rye, Ivan Shishkin",
-  'dnieper-moonlight': "Moonlit Night on the Dnieper, Arkhip Kuindzhi",
-  'lake-george': "Lake George, John Frederick Kensett",
-  'approaching-thunder-storm': "Approaching Thunder Storm, Martin Johnson Heade",
+  'grand-manan': 'Morning at Grand Manan, Alfred Thompson Bricher, 1878',
+  'lake-lucerne': 'Lake Lucerne, Albert Bierstadt, 1858',
+  'penobscot-bay': 'Lumber Schooners at Evening on Penobscot Bay, Fitz Henry Lane, 1860',
+  'sierra-nevada': 'Among the Sierra Nevada, California, Albert Bierstadt, 1868',
+  'the-oxbow': 'The Oxbow, Thomas Cole, 1836',
+  'twilight-wilderness': 'Twilight in the Wilderness, Frederic Edwin Church, 1860',
+  'fighting-temeraire': 'The Fighting Temeraire, J. M. W. Turner, 1839',
+  'pine-forest': 'Morning in a Pine Forest, Ivan Shishkin, 1889',
+  'ninth-wave': 'The Ninth Wave, Ivan Aivazovsky, 1850',
+  'hay-wain': 'The Hay Wain, John Constable, 1821',
+  'yellowstone': 'The Grand Canyon of the Yellowstone, Thomas Moran, 1872',
+  'heart-of-the-andes': 'The Heart of the Andes, Frederic Edwin Church, 1859',
+  'storm-rocky-mountains': "A Storm in the Rocky Mountains, Mt. Rosalie, Albert Bierstadt, 1866",
+  'yosemite-valley': "Looking Down Yosemite Valley, California, Albert Bierstadt, 1865",
+  'cotopaxi': "Cotopaxi, Frederic Edwin Church, 1862",
+  'the-icebergs': "The Icebergs, Frederic Edwin Church, 1861",
+  'savage-state': "The Course of Empire: The Savage State, Thomas Cole, 1834",
+  'schroon-mountain': "View of Schroon Mountain, Essex County, New York, After a Storm, Thomas Cole, 1838",
+  'green-river-cliffs': "Green River Cliffs, Wyoming, Thomas Moran, 1881",
+  'moonrise-over-the-sea': "Moonrise over the Sea, Caspar David Friedrich, 1822",
+  'riesengebirge': "Morning in the Riesengebirge, Caspar David Friedrich, 1810",
+  'rain-steam-speed': "Rain, Steam and Speed, J. M. W. Turner, 1844",
+  'dido-building-carthage': "Dido building Carthage, J. M. W. Turner, 1815",
+  'salisbury-cathedral': "Salisbury Cathedral from the Meadows (sketch), John Constable, c. 1829",
+  'wivenhoe-park': "Wivenhoe Park, Essex, John Constable, 1816",
+  'rye': "Rye, Ivan Shishkin, 1878",
+  'dnieper-moonlight': "Moonlit Night on the Dnieper, Arkhip Kuindzhi, 1880",
+  'lake-george': "Lake George, John Frederick Kensett, 1869",
+  'approaching-thunder-storm': "Approaching Thunder Storm, Martin Johnson Heade, 1859",
 }
 /** A credit for the day's picture, the way a caption names a painting: its name, then where it hangs. */
 const credit = (name?: string, folder?: string): string | null =>
@@ -666,7 +666,7 @@ function ownScene(settings: Settings | null | undefined, scenes: Scene[], page: 
   const own = settings?.pageCovers?.[page]
   if (!own) return null
   if (own.painting) return scenes.find((one) => one.id === own.painting) ?? null
-  if (own.url) return { id: `own:${own.url}`, url: own.url, small: own.url, mood: 'day', width: 0, height: 0, pixel: false, color: '#777777', light: 0.45, name: 'Your picture', blur: ownBlurs()[own.url] } as Scene
+  if (own.url) return { id: `own:${own.url}`, url: own.url, small: own.url, mood: 'day', width: 0, height: 0, pixel: false, color: '#777777', light: 0.45, name: own.name ?? 'Your picture', blur: ownBlurs()[own.url] } as Scene
   return null
 }
 
