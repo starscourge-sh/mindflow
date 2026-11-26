@@ -117,6 +117,26 @@ try {
   await h.mouse.move(box.x + 30, box.y + box.height / 2, { steps: 4 }); await h.waitForTimeout(400)
   const gripOnWords = await gripShown()
   check('an empty description shows no block grip and opens no block menu; once written in, the grip is back', !gripOnBare && !blockMenu && gripOnWords, `grip on the empty line ${gripOnBare}, block menu ${blockMenu}, grip once written ${gripOnWords}`)
+
+  // On Today's list, a task's steps unfolded under it: one step pressed and carried is lifted alone, never its whole
+  // line (6 Nov, shots 20:32 and 20:33), and let go above the first it is the first; the task stays where it was.
+  const day = await v('task:add', 'Pack for the trip today')
+  await v('task:save', day.id, { subtasks: [{ text: 'socks', done: false }, { text: 'charger', done: false }, { text: 'passport', done: false }] })
+  await c.go('today'); await h.waitForTimeout(1200)
+  const taskRow = `[data-task-row][data-id="${day.id}"]`
+  await h.locator(`${taskRow} [data-steps-fold]`).first().click(); await h.waitForTimeout(500)
+  const stepAt = (n) => h.evaluate(([sel, i]) => { const r = document.querySelector(`${sel} [data-steps-of] [data-step-row="${i}"] span.truncate`)?.getBoundingClientRect(); return r && { x: r.left + 10, y: r.top + r.height / 2, h: r.height } }, [taskRow, n])
+  const [first, third] = [await stepAt(0), await stepAt(2)]
+  const rowTop = async () => (await h.locator(taskRow).first().boundingBox())?.y
+  const topBefore = await rowTop()
+  await h.mouse.move(third.x, third.y); await h.mouse.down()
+  await h.mouse.move(third.x, third.y - 8, { steps: 3 }); await h.waitForTimeout(120)
+  await h.mouse.move(first.x, first.y - first.h / 3, { steps: 10 }); await h.waitForTimeout(250)
+  const held = await h.evaluate((sel) => ({ step: !!document.querySelector(`${sel} [data-steps-of] [data-held]`), line: document.querySelector(sel)?.closest('[data-sortable-id]')?.hasAttribute('data-held') ?? false }), taskRow)
+  if (shots) await c.both(`${shots}/step-alone`)
+  await h.mouse.up(); await h.waitForTimeout(700)
+  check('a step on Today\'s list is carried alone, its task\'s line left where it is, and lands first', held.step && !held.line && (await steps(day.id)).join('|') === 'passport|socks|charger' && Math.abs((await rowTop()) - topBefore) <= 2,
+    `${JSON.stringify(held)}, ${(await steps(day.id)).join('|')}, row moved ${(await rowTop()) - topBefore}px`)
 } finally {
   await c.close()
 }

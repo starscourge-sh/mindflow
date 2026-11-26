@@ -1336,6 +1336,16 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   }
   // A step under its row on Today and in Tasks has the menu a subtask has on its task's page (`Step`): the same lines,
   // the same words, the same Undo.
+  /** A step carried alone among its task's steps and let go: their new order, with Undo. */
+  const moveStep = (task: Task, id: string, target: string): void => {
+    const subtasks = task.subtasks ?? []
+    const keys = stepKeys(subtasks)
+    const order = subtasks.map((one) => keys.get(one))
+    const [from, to] = [order.indexOf(id), order.indexOf(target)]
+    if (from < 0 || to < 0 || from === to) return
+    chime('shift')
+    void haligtree.saveTask(task.id, { subtasks: arrayMove(subtasks, from, to) }).then(() => quietly(() => void haligtree.saveTask(task.id, { subtasks })))
+  }
   const stepMenu = (task: Task, at: number): RowItem[] => {
     const subtasks = task.subtasks ?? []
     const save = (next: Subtask[]): void => void haligtree.saveTask(task.id, { subtasks: next }).then(() => quietly(() => void haligtree.saveTask(task.id, { subtasks })))
@@ -2045,37 +2055,48 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         <AnimatePresence initial={false}>
                         {((view.group === 'note' || gettingReady(task) || stepsOpen.has(task.id)) && subtasks.length > 0 || writing?.step === task.id) && (
                           <motion.div key="steps" className="mf-held-folds w-full overflow-hidden" initial={{ height: still() ? 'auto' : 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: still() ? 'auto' : 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
-                          <Branches rows="li" className="w-full pt-0.5">
-                          <ul data-steps-of={task.id} className="w-full space-y-0.5 pl-3">
-                            {subtasks.map((one, at) => (
-                              // Its menu, as a subtask's on its task's page (`Step`): "Make it a task", move it, delete it.
-                              <RowMenu key={at} items={() => stepMenu(task, at)}>
-                              <li data-step-row={at} className="flex items-center gap-2 text-control">
+                          <Branches rows='[role="listitem"]' className="w-full pt-0.5">
+                          {/* Each step carried on its own, by itself, into a new order among its task's steps: pressed, it
+                              used to carry its whole line (6 Nov, shots 20:32 and 20:33). The task's own row lets a press
+                              here be (data-own-press), so only the step is lifted. */}
+                          <div role="list" data-steps-of={task.id} data-own-press="" className="w-full space-y-0.5 pl-3">
+                            <SortableList items={subtasks} keyOf={(one) => stepKeys(subtasks).get(one) ?? one.text} onMove={example ? undefined : (id, target) => moveStep(task, id, target)}>
+                            {(steps) => steps.map((one) => {
+                              const at = subtasks.indexOf(one)
+                              const key = stepKeys(subtasks).get(one) ?? one.text
+                              return (
+                              <SortableRow key={key} id={key}>
+                              {/* Its menu, as a subtask's on its task's page (`Step`): "Make it a task", move it, delete it. */}
+                              <RowMenu items={() => stepMenu(task, at)}>
+                              <div role="listitem" data-step-row={at} className="flex items-center gap-2 text-control">
                                 <button type="button" role="checkbox" aria-checked={one.done} aria-label={one.text} onClick={() => tick(task, at)}
                                   className="relative cursor-pointer after:absolute after:-inset-[5px] after:rounded-full flex size-3.5 shrink-0 items-center justify-center rounded border transition-colors"
                                   style={{ background: one.done ? 'var(--tt-brand-color-400)' : undefined, borderColor: one.done ? 'var(--tt-brand-color-400)' : undefined }}>
                                   {one.done && <Check className="size-2.5 mf-on-accent" />}
                                 </button>
                                 <span className={`truncate ${one.done ? 'text-muted-foreground line-through' : ''}`}>{one.text}</span>
-                              </li>
+                              </div>
                               </RowMenu>
-                            ))}
+                              </SortableRow>
+                              )
+                            })}
+                            </SortableList>
                             <AnimatePresence initial={false}>
                             {writing?.step === task.id && subtasks.length > 0 && (
-                              <motion.li key="writing" data-write-line data-step className="flex items-center gap-2 overflow-hidden text-control" initial={{ height: still() ? 'auto' : 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: still() ? 'auto' : 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
+                              <motion.div role="listitem" key="writing" data-write-line data-step className="flex items-center gap-2 overflow-hidden text-control" initial={{ height: still() ? 'auto' : 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: still() ? 'auto' : 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
                                 <span aria-hidden className="size-3.5 shrink-0 rounded border border-dashed border-muted-foreground/60" />
                                 {writeLine(true)}
-                              </motion.li>
+                              </motion.div>
                             )}
                             </AnimatePresence>
                             {/* The first step of all: the block itself glides open around it. */}
                             {writing?.step === task.id && !subtasks.length && (
-                              <li data-write-line data-step className="flex items-center gap-2 text-control">
+                              <div role="listitem" data-write-line data-step className="flex items-center gap-2 text-control">
                                 <span aria-hidden className="size-3.5 shrink-0 rounded border border-dashed border-muted-foreground/60" />
                                 {writeLine(true)}
-                              </li>
+                              </div>
                             )}
-                          </ul>
+                          </div>
                           </Branches>
                           </motion.div>
                         )}
@@ -2881,6 +2902,15 @@ function BlockedBy({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
 }
 
 /** A subtask's tick, round as Today's rows are (a smaller ring): filled and checked when done. */
+/** Each step's name while carried: its words, and which of the same words it is. Kept through a tick or a move. */
+const stepKeys = (items: readonly Subtask[]): Map<Subtask, string> => {
+  const seen = new Map<string, number>()
+  return new Map(items.map((one) => {
+    const n = seen.get(one.text) ?? 0
+    seen.set(one.text, n + 1)
+    return [one, `${one.text}\u0001${n}`]
+  }))
+}
 const STEP_TICK = 'relative flex size-[1.125rem] shrink-0 items-center justify-center rounded-full border-[1.5px] border-muted-foreground/70 transition-colors after:absolute after:-inset-1.5 after:rounded-full'
 /** A subtask's row, as Today's list draws one: its own fill under the pointer, the words at the list's size. */
 const STEP_ROW = '-mx-2 flex min-h-9 items-center gap-3 rounded-md px-2 text-body transition-colors hover:bg-accent/50 focus-within:bg-accent/50'
@@ -2914,14 +2944,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
     void haligtree.saveTask(task.id, { subtasks: next })
   }
   // Each row's name while carried: its words, and which of the same words it is. Kept through a tick or a move.
-  const ids = useMemo(() => {
-    const seen = new Map<string, number>()
-    return new Map(items.map((one) => {
-      const n = seen.get(one.text) ?? 0
-      seen.set(one.text, n + 1)
-      return [one, `${one.text}\u0001${n}`]
-    }))
-  }, [items])
+  const ids = useMemo(() => stepKeys(items), [items])
   const move = (index: number, to: number, follow = false): void => {
     if (to < 0 || to >= items.length) return chime('nope')
     const moved = [...items]
