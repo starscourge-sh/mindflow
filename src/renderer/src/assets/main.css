@@ -3299,6 +3299,10 @@ html:is([data-dragging], [data-split-drag]) :is([data-peek-card], [data-slash-pe
    the rest of the window fades from the old picture to the new under it
    (no blur: a full window blurred costs frames).
    Opacity and transform only, so the compositor draws every frame. */
+:root[data-fold-glide]::view-transition-old(root) { animation: mf-plain-out 180ms ease-out both; }
+:root[data-fold-glide]::view-transition-new(root) { animation: mf-plain-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+/* A folder opened from its row: its rows glide from where they hung under it to their places on its page (fold-glide.ts). */
+:root[data-fold-glide]::view-transition-group(*) { animation-duration: 260ms; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
 :root[data-hero]::view-transition-group(mf-hero) {
   transform-origin: 0 0;
 }

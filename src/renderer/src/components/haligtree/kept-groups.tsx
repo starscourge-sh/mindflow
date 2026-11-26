@@ -563,7 +563,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
       </Overlay>
       {/* What carrying a row does here, said once at the list's foot in the app's quiet line (as Goals says it), never a
           row of its own between a folder and the dated rows (the owner, 26 Nov). A tip about moving rows needs rows to move. */}
-      {(hint || ordered) && <div className="list-edge"><OnceHint {...(hint ?? OWN_ORDER)} when={keys.length > 1} plain /></div>}
+      {(hint || ordered) && <div className="list-edge"><OnceHint {...(hint ?? OWN_ORDER)} when={keys.length > 1} plain seenOnShow /></div>}
     </DndContext>
   )
 }

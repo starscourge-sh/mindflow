@@ -231,14 +231,25 @@ const ONCE: Record<string, { text: string; after?: string }> = {
   board: { text: '**Each heading is a list, each bullet under it a card.** Arrows or H J K L pick a card, X ticks it, ↵ edits it, N adds one, ⌥ and an arrow carries it, ⌫ deletes it; R renames a list, F folds it, ⌥⇧ and an arrow moves it. Right-click a card or a list for the rest.' }
 }
 
-export function OnceHint({ name, when, plain = false, said }: { name: string; /** Its thing is on screen. */ when: boolean; /** Over a list, among its rows: the list's own words (body size), its box on the list's box edge, never the page's serif. */ plain?: boolean; /** Its words, where the line is not one of ONCE's (a list's drag line, by list). */ said?: string }): React.JSX.Element | null {
+export function OnceHint({ name, when, plain = false, said, seenOnShow = false }: { name: string; /** Its thing is on screen. */ when: boolean; /** Over a list, among its rows: the list's own words (body size), its box on the list's box edge, never the page's serif. */ plain?: boolean; /** Its words, where the line is not one of ONCE's (a list's drag line, by list). */ said?: string
+  /** Seen once is enough: put away for good the first time it shows (it stays up there until left), so it never comes
+   *  back on the next list of its kind (the owner, 26 Nov: the drag line again on every folder opened). */
+  seenOnShow?: boolean }): React.JSX.Element | null {
   const state = useOnboarding()
   const settings = useLive(haligtree.settings, null as Settings | null)
   const [gone, setGone] = useState(false)
   const once = said ? { text: said, after: undefined } : ONCE[name]
-  const shown = !!once && when && !gone && !!state && !!settings && !settings.safeMode && (state.welcomed || state.sandbox) && state.pageHints
+  const due = !!once && when && !gone && !!state && !!settings && !settings.safeMode && (state.welcomed || state.sandbox) && state.pageHints
     && !state.hintsSeen.includes(name) && (!once.after || state.hintsSeen.includes(once.after))
     && !document.documentElement.hasAttribute('data-welcoming') && !document.documentElement.hasAttribute('data-touring')
+  // Shown once: noted as seen at once, and kept up here while this list stays.
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    if (!due || !seenOnShow || held) return
+    setHeld(true)
+    void onboarding.state().then((now) => onboarding.set({ hintsSeen: [...now.hintsSeen.filter((one) => one !== name), name] }))
+  }, [due, seenOnShow, held, name])
+  const shown = due || (held && when && !gone)
   const done = (): void => {
     chime('tap')
     setGone(true)

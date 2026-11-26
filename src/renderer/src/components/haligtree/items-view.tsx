@@ -339,7 +339,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     const held = new Set(shelf.filter((one) => under.has(one.id)).flatMap((one) => one.members))
     return all.filter((one) => held.has(one.id))
   }, [all, shelf, opened, inFolder, folderOfItem])
-  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? (onAsk && ask === 'words' ? WORDS : 'question') : tier, listed, !questionsOnly, !inFolder)
+  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? (onAsk && ask === 'words' ? WORDS : 'question') : tier, listed, !questionsOnly, !inFolder, !!inFolder && inFolder.id !== 'unfiled')
   // The list's width: beside the note, over the whole page, or a rail of pictures.
   const pane = view.pane ?? 'list'
   const [query, setQuery] = useState('')
@@ -1772,7 +1772,7 @@ const propOf = (one: Item): { status?: string; rating?: number } => {
 const WORDS = 'question:words'
 
 /** `folderCue`: the list's rows say their folder (ItemsView's, off a folder's own page), so Display offers "Show folder". */
-export function useItemDisplay(name: string, every: Item[], withGroups = false, folderCue = false): {
+export function useItemDisplay(name: string, every: Item[], withGroups = false, folderCue = false, /** A folder's own list: no date headings. */ nested = false): {
   groups: [string, Item[]][]
   display: React.JSX.Element
   /** The orders the list can take, as Display's "Sort" offers them: the list's own right-click offers the same. */
@@ -1800,7 +1800,13 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   // Newest first under date headings to start, as Notebook Navigator's list (Today, Previous 7 days, Previous 30 days,
   // then each year): a sort or grouping the person chose is kept as theirs (useView).
   // Words, as Looked up: A to Z under their letters (a list of its own, so Open and Answered keep theirs).
-  const [view, setView] = useView(name, name === WORDS ? { sort: 'name', group: 'letter' } : { sort: 'newest', group: 'date' })
+  const [kept, keep] = useView(name, name === WORDS ? { sort: 'name', group: 'letter' } : { sort: 'newest', group: 'date' })
+  // Inside a folder, no date headings: its pages read the same opened as unfolded under it, folders first then its pages
+  // (the owner, 26 Nov: one folder's pages under "Previous 7 days" in one place and bare in another broke continuity).
+  // Dates head the top of Writing and Gems, where loose recency matters. The kind's one view is shared with the top, so
+  // a change made here never writes "None" over the top's dates.
+  const view: View = nested && kept.group === 'date' ? { ...kept, group: 'none' } : kept
+  const setView = (next: View): void => keep(nested && kept.group === 'date' && next.group === 'none' ? { ...next, group: 'date' } : next)
   // Archived ones are out of sight until Display's Marked asks for them.
   // Archived ones (and what Start fresh put away) are out of sight everywhere until brought back, or until Display's
   // Marked asks for them (the owner, 24 Nov: "they do not appear anywhere until I have explicitly chosen to resurrect them").

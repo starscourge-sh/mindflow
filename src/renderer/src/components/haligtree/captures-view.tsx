@@ -110,8 +110,10 @@ export const keepInbox = (capture: CaptureMeta): boolean => capture.status === '
 /** With "Show dealt with too": every note kept and every task, the Bin aside. */
 const keepEverything = (capture: CaptureMeta): boolean => capture.status !== 'discarded'
 
-export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lookups: lookupsPage = false, lead: given_lead, said }: {
+export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lookups: lookupsPage = false, lead: given_lead, said, nested = false }: {
   title: string
+  /** A folder's own notes (folder-view.tsx): drawn as the folder shows them unfolded, with no date headings. */
+  nested?: boolean
   /** Questions › Looked up: the words and quick questions you looked up, kept under their own name and filed A to Z. */
   lookups?: boolean
   /** A line on top of the list saying where you are: Questions' own, on its Looked up list. */
@@ -200,7 +202,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // Its own Display is kept under the name it had as All captures, so how you set it stays.
   const { groups: every, display, chips, density, view, setView, move, moveBy, island, ownUnread } = useCaptureDisplay(everything ? 'captures:All captures' : lookups ? LOOKED_UP : `captures:${title}`, kept, undefined, archived,
     // Open, Done or Both, on the Task chip itself: a choice about tasks, worn by them.
-    everything ? <TaskStateMenu state={taskState} onState={(next) => (setTaskState(next), setChosen([]))} /> : undefined)
+    everything ? <TaskStateMenu state={taskState} onState={(next) => (setTaskState(next), setChosen([]))} /> : undefined, nested)
   // A note made into a task lives on as the task: hidden for it, unless asked
   // for by the chip, or by choosing Resolved under Status in Display.
   const madeInto = (one: Row): boolean => everything && !one.task && one.status === 'resolved' && !!sources.became.get(one.id)?.length
@@ -1211,7 +1213,7 @@ const touched = (one: CaptureMeta): string => {
  * sets them: the same in the main window and the prompt. `name` keeps each
  * list's choice apart.
  */
-export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: View['filter'], archived = false, taskChoice?: React.ReactNode): {
+export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: View['filter'], archived = false, taskChoice?: React.ReactNode, nested = false): {
   groups: [string, CaptureMeta[]][]
   display: React.JSX.Element
   /** The filters set, as chips over the list, and the kinds a click away. */
@@ -1231,7 +1233,9 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   // Archived opens in its folders: each "Put away everything before" run is one, by its day.
   // Every list by date, the Inbox too, the way Pages lists: Today, Previous 7 days, Previous 30 days, then each year. Any other is a choice in Display.
   // Looked up is a word list: A to Z under their letters, as a dictionary is, so 159 of them can be scanned by eye.
-  const [view, setView] = useView(name, name === LOOKED_UP ? { sort: 'name', group: 'letter', filter } : { sort: 'newest', group: archived ? 'folder' : 'date', filter })
+  // Inside a folder, no date headings: a folder's notes read the same opened as unfolded under it (the owner, 26 Nov:
+  // the same folder's pages under "Previous 7 days" in one place and bare in another broke continuity).
+  const [view, setView] = useView(name, name === LOOKED_UP ? { sort: 'name', group: 'letter', filter } : { sort: 'newest', group: archived ? 'folder' : nested ? 'none' : 'date', filter })
   // Archived ones only on the Archive page, never in a list, whatever Display says.
   const showArchived = archived
   const kept = all.filter((one) => !!one.archivedAt === showArchived)

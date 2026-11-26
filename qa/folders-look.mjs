@@ -140,6 +140,24 @@ try {
     check('narrow: the path\'s folder icon is whole, every action inside the list, every fold inside its column', (fit.icon ?? 99) >= 12 && !fit.outside.length && !fit.folds, JSON.stringify(fit))
     await shot('folder-narrow')
   } else console.log('(no folder holds folders in this book: the subfolders check is skipped)')
+
+  // One folder, one look (the owner, 26 Nov): Old reading notes unfolded on Writing's page, with Essays unfolded in it,
+  // then opened from its row. On its own page: Essays first and still unfolded, then its pages, in the order they hung
+  // under its row, with no date headings; and the drag line, said once already, is not said again.
+  await c.go('articles'); await wait(1200)
+  const hung = await h.evaluate((outer) => [...document.querySelectorAll(`[data-folder-page-in="${outer}"] button[data-row]`)].filter((one) => one.closest('[data-folder-page-in]')?.getAttribute('data-folder-page-in') === outer).map((one) => one.dataset.id), outer)
+  await h.locator(`[data-folder-open="${outer}"]`).first().click()
+  await wait(1500)
+  const own = await h.evaluate(([outer, inner]) => ({
+    heads: [...document.querySelectorAll('[data-page] [data-group-head]')].map((one) => one.getAttribute('data-group-head')),
+    first: document.querySelector('[data-folder-rows] [data-folder-open]')?.getAttribute('data-folder-open'),
+    still: !!document.querySelector(`[data-folder-page-in="${inner}"]`),
+    pages: [...document.querySelectorAll('[data-page] button[data-row]')].filter((one) => !one.closest('[data-folder-rows]')).map((one) => one.dataset.id),
+    drag: [...document.querySelectorAll('[data-hint-line$="-drag"], [data-hint-line="own-order"]')].length
+  }), [outer, inner])
+  check('opened, a folder reads as it did unfolded: its folder first and still unfolded, its pages in the same order, no date headings', own.first === inner && own.still && !own.heads.length && JSON.stringify(own.pages) === JSON.stringify(hung), JSON.stringify({ ...own, hung }))
+  check('the drag line, seen once on Writing, is not said again in a folder', own.drag === 0, String(own.drag))
+  await shot('folder-opened-same-look')
 } catch (error) {
   check('the run finished', false, String(error?.stack ?? error))
 } finally {

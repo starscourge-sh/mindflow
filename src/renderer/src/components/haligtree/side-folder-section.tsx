@@ -1,11 +1,12 @@
 import { archiveFolders } from '@/lib/archive'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { folderProjectItem, projects } from '@/lib/projects'
 import { ArrowRight, CalendarDays, Check, ChevronRight, CircleCheck, FileText, HelpCircle, ListTodo, MoreHorizontal, Plus, StickyNote } from 'lucide-react'
 import type { Places } from './carry'
 import { Gem } from '@/components/ui/icons'
 import { openItems } from '@/lib/split'
 import { Branches } from './branches'
+import { glideInto } from '@/lib/fold-glide'
 import { NameInPlace } from './name-in-place'
 import { FolderMark, GroupIcon, GroupTile, IconChoice } from './kept-groups'
 import { ROW_PAD, ROW_SHAPE, ROW_TILE, tileTint } from './row-shape'
@@ -462,7 +463,7 @@ export function FolderRows({ parent, onPlace, onOpenItem }: { parent: string | n
   const all = useFolders()
   const live = all.filter((one) => !one.archived)
   const [naming, setNaming] = useState<string | null>(null)
-  const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
+  const unfolded = useSyncExternalStore(PAGE_FOLDS.hear, () => PAGE_FOLDS.open)
   const moves = useFolderMoves()
   // Folders picked together (⌘-click, ⇧-click, ⌘A), as a list's rows are: ⌫ deletes them, keeping what they hold, with one Undo.
   const [picked, setPicked] = useState<string[]>([])
@@ -478,13 +479,13 @@ export function FolderRows({ parent, onPlace, onOpenItem }: { parent: string | n
     window.addEventListener('haligtree:folder-made', made)
     return () => window.removeEventListener('haligtree:folder-made', made)
   }, [parent])
-  const fold = (id: string): void => setUnfolded((was) => {
-    const next = new Set(was)
+  const fold = (id: string): void => {
+    const next = new Set(PAGE_FOLDS.open)
     if (next.has(id)) next.delete(id)
     else next.add(id)
     chime(next.has(id) ? 'slide' : 'fold')
-    return next
-  })
+    PAGE_FOLDS.set(next)
+  }
   const rows = (one: Folder, top: boolean): React.JSX.Element[] => {
     const n = deepCount(live, one.id)
     // Nothing in it and no folder under it: nothing to fold open (the user, 22 Nov: "then don't be collapsible"), its
@@ -495,7 +496,8 @@ export function FolderRows({ parent, onPlace, onOpenItem }: { parent: string | n
     return [
       // Every level at the page's row size, as Finder's list view draws a folder's folders under it.
       <FolderRow key={one.id} page folder={one} all={live} here={false} n={n || null} naming={naming === one.id} onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)}
-        onOpen={() => onPlace(one.id)} open={open} onFold={holds ? () => fold(one.id) : undefined} onAdd={() => void addPageIn(one, onOpenItem)}
+        // Unfolded, what it holds glides from under it into its own page (fold-glide.ts); folded, it simply opens.
+        onOpen={() => (open ? glideInto(one.id, () => onPlace(one.id)) : onPlace(one.id))} open={open} onFold={holds ? () => fold(one.id) : undefined} onAdd={() => void addPageIn(one, onOpenItem)}
         inner={!top} picked={top && picked.includes(one.id)} onPick={top ? (event) => pick(one.id, event) : undefined} many={top ? many(one.id) : undefined} />,
       // Unfolded, what it holds hangs under it on the tree's lines: its folders (carried as these are), then its pages
       // and notes, each the very row a loose page has (note-list.tsx EntryRow), one step in. The trunk drops from under
@@ -559,6 +561,21 @@ export function FolderRows({ parent, onPlace, onOpenItem }: { parent: string | n
   )
 }
 
+/**
+ * Which folders stand unfolded on Writing's pages: one set for every page, so a folder opened from its row keeps the
+ * folds its folders had where you came from, and coming back finds them as left (the owner, 26 Nov: Leonardo unfolded
+ * under Renaissance on History's page, folded again on Renaissance's own).
+ */
+const PAGE_FOLDS = (() => {
+  const heard = new Set<() => void>()
+  const store = {
+    open: new Set<string>(),
+    hear: (one: () => void): (() => void) => (heard.add(one), () => void heard.delete(one)),
+    set: (next: Set<string>): void => ((store.open = next), heard.forEach((one) => one()))
+  }
+  return store
+})()
+
 /** A new page in Writing, kept in this folder, opened: the folder's "+" (Notion's "Add a page inside"). */
 async function addPageIn(folder: Folder, open: (type: string, id: string, folder?: string) => void): Promise<void> {
   const id = await haligtree.newArticle()
@@ -607,7 +624,7 @@ function FolderThings({ folder, lit, onOpen, onAll }: { folder: Folder; lit?: st
 function PageThings({ folder, onOpen, onAll }: { folder: Folder; onOpen: (type: string, id: string) => void; onAll: () => void }): React.JSX.Element | null {
   const things = useLive(() => folders.items(folder.id), null as FolderItem[] | null, [folder.id], undefined, `folders:items:${folder.id}`)
   if (!things) return null
-  const shown = things.filter((one) => !one.archived && one.type !== 'task')
+  const shown = inListOrder(things.filter((one) => !one.archived && one.type !== 'task'))
   if (!shown.length) return null
   return (
     <>
@@ -625,6 +642,28 @@ function PageThings({ folder, onOpen, onAll }: { folder: Folder; onOpen: (type: 
       )}
     </>
   )
+}
+
+/**
+ * A folder's things in the order its own page lists them (Writing's sort, as Display keeps it): unfolded under its row
+ * or opened as its page, the same pages in the same order. Your own order, or a sort these few facts cannot follow,
+ * keeps the page's starting order, newest first.
+ */
+const inListOrder = (list: FolderItem[]): FolderItem[] => {
+  let sort = 'newest'
+  try {
+    sort = (JSON.parse(localStorage.getItem('view:article') ?? '{}') as { sort?: string }).sort ?? 'newest'
+  } catch {
+    // Unread: the starting order.
+  }
+  const made = (one: FolderItem): string => one.made ?? one.at
+  const by: Record<string, (a: FolderItem, b: FolderItem) => number> = {
+    first: (a, b) => made(a).localeCompare(made(b)),
+    changed: (a, b) => b.at.localeCompare(a.at),
+    untouched: (a, b) => a.at.localeCompare(b.at),
+    name: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
+  }
+  return [...list].sort(by[sort] ?? ((a, b) => made(b).localeCompare(made(a))))
 }
 
 /** A thing in a folder as a list's row reads it: the same title, tags, sign, dot and age as its row in Writing or Gems. */
