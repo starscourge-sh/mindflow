@@ -68,9 +68,17 @@ async function frames(c, name, count = 5, gap = 45) {
 
 /** Press on one row and carry it to `at` (0 top, 1 bottom) of another, slowly, as a hand would; `hold` runs before letting go. */
 async function carry(c, from, to, at = 0.5, { hold, up = true, shift = false } = {}) {
-  // The row it goes to brought to the middle first, as a person scrolls to where they mean to drop: left in the list's
-  // bottom tenth, the list scrolls by itself under a held row and it never rests on the row's middle.
-  await to.evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {})
+  // The way from the row to where it goes brought to the list's middle first, as a person scrolls to see both: left in
+  // the list's bottom tenth, the list scrolls by itself under a held row and it never rests on a row's middle. Both
+  // stay in sight (centring the target alone scrolled a row far above it out of the window).
+  const [fe, te] = [await from.elementHandle({ timeout: 8000 }).catch(() => null), await to.elementHandle({ timeout: 8000 }).catch(() => null)]
+  if (fe && te) await c.h.evaluate(([f, t]) => {
+    let box = t.parentElement
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+    if (!box) return
+    const [a, b, view] = [f.getBoundingClientRect(), t.getBoundingClientRect(), box.getBoundingClientRect()]
+    box.scrollTop += (Math.min(a.top, b.top) + Math.max(a.bottom, b.bottom)) / 2 - (view.top + view.height / 2)
+  }, [fe, te])
   await c.h.waitForTimeout(250)
   // Pressed where the row is on screen: a row picked further up can be scrolled off by the time it is carried.
   const off = await from.evaluate((el) => { const box = el.getBoundingClientRect(); return box.top < 0 || box.bottom > innerHeight })
@@ -168,12 +176,13 @@ if (c) try {
   check('and it joins', (await named(c, 'Memory'))?.members.length === 3)
 
   // 5. A note carried out of its group: the group closes over its place, and the label says Remove from Memory.
-  await carry(c, row(c, 'How memory palaces work'), row(c, "Mnemosyne's problem"), 0.85, {
+  // Onto a loose row made with the group's own (they stand together), so the way out is short and all in sight.
+  await carry(c, row(c, 'How memory palaces work'), row(c, 'Notes on Zettelkasten'), 0.85, {
     hold: async () => {
       // Aimed again where the row has slid to once the group closed over the carried one's place: by where it was, the
       // pointer could land on a row that slid under it, and the label then named a different drop.
       await c.h.waitForTimeout(300)
-      const there = await row(c, "Mnemosyne's problem").boundingBox()
+      const there = await row(c, 'Notes on Zettelkasten').boundingBox()
       await c.h.mouse.move(there.x + 60, there.y + there.height * 0.85, { steps: 6 })
       await c.h.waitForTimeout(300)
       check('carried out, the label says it leaves', (await said(c)) === 'Remove from Memory', await said(c))
