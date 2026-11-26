@@ -170,6 +170,8 @@ async function journey(c, label) {
   await h.keyboard.press('Meta+k'); await wait(500)
   await h.keyboard.type('harbour'); await wait(900)
   await shot(h, `cmdk-${label}`)
+  // The file's row, by the keys, as a person goes down to it: a note that says "harbour" may rank above it.
+  for (let i = 0; i < 12 && !(await h.evaluate(() => /^media:/.test(document.querySelector('[data-search-at]')?.getAttribute('data-drag-open') ?? ''))); i++) { await h.keyboard.press('ArrowDown'); await wait(120) }
   await h.keyboard.press('Enter'); await wait(1400)
   const reveal = await h.evaluate((src) => ({ page: !!document.querySelector('[data-page=media]'), picked: !!document.querySelector(`[data-cursor][data-media][data-src="${src}"], [data-cursor] [data-media][data-src="${src}"]`), pages: [...document.querySelectorAll('[data-page]')].map((e) => e.dataset.page), dialog: document.querySelector('[role=dialog]')?.innerText.slice(0, 120) ?? null, look: !!document.querySelector('.mf-look') }), P.src)
   check(`${label}: ↵ on it opens Media with the keys on that tile`, reveal.page && reveal.picked, JSON.stringify(reveal))
@@ -388,7 +390,8 @@ if (part('row')) {
     await point('[data-side-row]')
     await h.keyboard.press('Backspace'); await wait(500)
     check('⌫ with the pointer on a sidebar row bins nothing from Media', (await v('media:list')).length === side && (await v('bin:list')).length === bin0)
-    await h.keyboard.press('Meta+z'); await wait(300)
+    // Undone only if it did bin something: a ⌘Z with nothing to take back would undo the "Add" above, and the tile with it.
+    if ((await v('bin:list')).length !== bin0) { await h.keyboard.press('Meta+z'); await wait(300) }
     // The note picker up, pointing over a result: ⌫ edits the words, nothing goes.
     await h.evaluate((src) => document.querySelector(`[data-media][data-src="${src}"]`)?.scrollIntoView({ block: 'center' }), fresh.src); await wait(300)
     await h.locator(`[data-media][data-src="${fresh.src}"]`).click({ button: 'right' }); await wait(350)
