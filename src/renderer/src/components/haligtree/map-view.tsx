@@ -64,8 +64,8 @@ function SourceMap({ onOpen, modes }: { onOpen: (type: string, id: string) => vo
   const people = graph?.nodes.filter((node) => node.type === 'source').length ?? 0
   return (
     <section data-map-mode="sources" className="relative flex min-w-0 flex-1 flex-col">
-      <header className="@container flex h-10 shrink-0 items-center gap-2 border-b px-5 text-muted-foreground">
-        <span className="shrink-0">{modes}</span>
+      <header className="page-column @container flex h-10 shrink-0 items-center gap-2 border-b px-5 text-muted-foreground">
+        <span className="shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}>{modes}</span>
         <span className="min-w-0 truncate whitespace-nowrap tabular-nums"><Rolling text={people} /> {people === 1 ? 'source' : 'people and sources'}</span>
         <div className="ml-auto flex items-center gap-1">
           <Tip label="Fit the map">
@@ -174,8 +174,8 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
   return (
     <section className="relative flex min-w-0 flex-1 flex-col">
       {/* Like every page, the line goes when it has nothing to count. */}
-      {count && !example ? <header className="@container flex h-10 shrink-0 items-center gap-2 border-b px-5 text-muted-foreground">
-        <span className="shrink-0">{modes}</span>
+      {count && !example ? <header className="page-column @container flex h-10 shrink-0 items-center gap-2 border-b px-5 text-muted-foreground">
+        <span className="shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}>{modes}</span>
         <span className="min-w-0 truncate whitespace-nowrap tabular-nums"><Rolling text={dots} /> {now.hideLonely ? 'linked ' : ''}{dots === 1 ? 'note' : 'notes'}</span>
         <span className="hidden whitespace-nowrap tabular-nums @2xl:inline">· <Rolling text={map!.edges.length} /> {map!.edges.length === 1 ? 'link' : 'links'}</span>
         <div className="ml-auto flex shrink-0 items-center gap-1">

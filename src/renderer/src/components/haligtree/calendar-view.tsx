@@ -786,9 +786,9 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       {shift && <style>{`[data-cal-event-chip="${CSS.escape(shift.one.key)}"] { opacity: 0.4 }`}</style>}
       {litDays.length > 0 && <style>{`[data-cal-level] :is(${litDays.map((day) => `[data-day="${day}"], [data-cal-allday="${day}"]`).join(', ')}) { background: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 25%, transparent) }`}</style>}
       {/* One row at every width: the title gives way first, then the panel buttons fold into ⋯. */}
-      <header className={`@container/head flex min-h-16 shrink-0 items-center py-2 ${tight ? 'gap-1.5 px-3' : 'gap-2 px-5'}`}>
+      <header className={`@container/head flex min-h-16 shrink-0 items-center py-2 ${tight ? 'gap-1.5 px-3' : 'page-column gap-2 px-5'}`}>
         {!tight && <Tip label={side ? 'Put the left panel away (Esc)' : 'The small month, your calendars and unscheduled tasks, over the days (or point at the left edge)'}>
-          <Button variant="outline" size="icon-sm" data-cal-left-toggle aria-label={side ? 'Put the left panel away' : 'Show the left panel'} aria-pressed={side} className="size-8 shrink-0 aria-pressed:bg-accent"
+          <Button variant="outline" size="icon-sm" data-cal-left-toggle aria-label={side ? 'Put the left panel away' : 'Show the left panel'} aria-pressed={side} className="size-8 shrink-0 aria-pressed:bg-accent" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}
             onClick={(event) => ((sideByKeys.current = !side && event.detail === 0), setSide(!side))}><PanelLeft /></Button>
         </Tip>}
         {/* Day · Week · Month, then ← → Today: the Journal's own group (periods-view.tsx PeriodSteps), the one tab bar and
