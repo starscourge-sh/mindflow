@@ -4,6 +4,7 @@ import { dayjs, dayKey } from './dates'
 import { tagsIn, withoutTags } from './tag-words'
 import { plain } from './haligtree'
 import { LEARN_TAG } from './name'
+import { ownLines } from './gem-worth'
 
 /**
  * Wrapped, read as a book: what a month or a year of your own book held, from the book itself. Lines you kept and
@@ -58,6 +59,12 @@ const parse = (text: string | null): unknown => {
     return null
   }
 }
+/**
+ * The person's own words in a text: none from the app's own lessons (tagged #learn-haligtree), and never the guide's
+ * teaching lines (its opening lines up to its first "Try it:", and every "Try it" line), the rule the gem picker keeps
+ * (gem-worth.ts ownLines). Wrapped never copies out a line the app wrote to teach itself.
+ */
+const mine = (text: string, title: string | null = ''): string => (tagsIn(`${title ?? ''} ${text}`).includes(LEARN_TAG) ? '' : ownLines(text.split('\n')).join('\n'))
 const wordsIn = (text: string): string[] => text.split(/\s+/).filter((word) => /\p{L}|\p{N}/u.test(word))
 /** A sentence's worth of a page: its first line with words in it, cut at a sentence's end where one falls early. */
 const firstLine = (text: string): string => {
@@ -110,10 +117,10 @@ export function wrapBook(from: string, to: string): WrapBook {
   // Every written thing once, with its own words: a quote's words are someone else's and count nowhere here.
   type Written = { title: string; text: string; at: string; open: boolean; own: boolean }
   const written: Written[] = [
-    ...notes.map((one) => ({ title: (one.title ?? '').trim(), text: plain(parse(one.body)), at: one.at, open: !one.private, own: one.kind !== 'quote' })),
-    ...gems.map((one) => ({ title: (one.title ?? '').trim(), text: plain(parse(one.body)), at: one.at, open: !one.private, own: one.kind !== 'quote' && one.kind !== 'word' })),
-    ...glosses.map((one) => ({ title: '', text: one.body, at: one.at, open: !one.private, own: true })),
-    ...days.map((one) => ({ title: dayjs(one.day).format('D MMMM'), text: plain(parse(one.body)), at: dayjs(one.day).hour(12).toISOString(), open: true, own: true }))
+    ...notes.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: one.kind !== 'quote' })),
+    ...gems.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: one.kind !== 'quote' && one.kind !== 'word' })),
+    ...glosses.map((one) => ({ title: '', text: mine(one.body), at: one.at, open: !one.private, own: true })),
+    ...days.map((one) => ({ title: dayjs(one.day).format('D MMMM'), text: mine(plain(parse(one.body))), at: dayjs(one.day).hour(12).toISOString(), open: true, own: true }))
   ].filter((one) => one.text.trim() || one.title)
   const own = written.filter((one) => one.own)
   const words = own.reduce((sum, one) => sum + wordsIn(one.text).length, 0)
@@ -128,15 +135,16 @@ export function wrapBook(from: string, to: string): WrapBook {
   const thoughtOf = new Map(glosses.filter((one) => !one.private).map((one) => [one.item, one.body.trim()]))
   const said = gems.filter((one) => !one.private && one.tier === 'nugget' && (one.kind === 'quote' || one.attribution))
     .map((one) => {
-      const text = withoutTags(plain(parse(one.body)) || one.title || '').replace(/\s+/g, ' ').trim()
+      const body = plain(parse(one.body))
+      const text = tagsIn(`${one.title ?? ''} ${body}`).includes(LEARN_TAG) ? '' : withoutTags(mine(body) || one.title || '').replace(/\s+/g, ' ').trim()
       return { id: one.id, text, who: one.attribution?.trim() || null, from: workOf(one.medium), thought: thoughtOf.get(one.id) ?? null }
     })
   const quotes = said.filter((one) => one.text.length >= 12 && one.text.length <= 320)
   const fit = (n: number): number => Math.abs(n - 90)
   const lines = [...quotes].sort((a, b) => Number(!!b.thought) - Number(!!a.thought) || Number(!!b.who) - Number(!!a.who) || fit(a.text.length) - fit(b.text.length)).slice(0, 8)
 
-  const sparked = glosses.filter((one) => !one.private && one.body.trim())
-    .map((one) => ({ text: one.body.trim(), passage: (plain(parse(one.passage)) || one.title || '').replace(/\s+/g, ' ').trim(), who: one.attribution?.trim() || null, from: workOf(one.medium), at: one.at }))
+  const sparked = glosses.filter((one) => !one.private && mine(one.body).trim())
+    .map((one) => ({ text: mine(one.body).trim(), passage: (mine(plain(parse(one.passage))) || one.title || '').replace(/\s+/g, ' ').trim(), who: one.attribution?.trim() || null, from: workOf(one.medium), at: one.at }))
     .filter((one) => one.passage.length >= 12 && one.passage.length <= 360)
     .sort((a, b) => Number(!!b.who) - Number(!!a.who) || Math.abs(a.passage.length - 120) - Math.abs(b.passage.length - 120))[0] ?? null
 
@@ -161,7 +169,7 @@ export function wrapBook(from: string, to: string): WrapBook {
     union all select title, attribution from nuggets where binned_at is null and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(updated_at, created_at) >= ? and coalesce(updated_at, created_at) <= ?`).all(since, until, since, until) as { title: string | null; by: string | null }[])
     .map((one) => ({ title: withoutTags(one.title ?? '').trim(), by: one.by?.trim() || null })).filter((one) => one.title)
 
-  const journalDays = days.map((one) => ({ day: one.day, text: plain(parse(one.body)) })).filter((one) => /\p{L}/u.test(one.text))
+  const journalDays = days.map((one) => ({ day: one.day, text: mine(plain(parse(one.body))) })).filter((one) => /\p{L}/u.test(one.text))
   const journalWord = counted(journalDays.flatMap((one) => wordsIn(one.text))).find((one) => one.n >= 2) ?? null
   return {
     kept: gems.filter((one) => one.tier === 'nugget').length,
