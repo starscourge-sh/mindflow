@@ -31,7 +31,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 20. Works cited vs mentions width; the note's foot set apart (grain) | **done** 26 Nov, one-column merge 1771fb22f
 - 21. Home: parts on different widths | **done** 26 Nov, 1771fb22f
 - 22. A hard rule: measure page width for every new part | **done** 26 Nov (memory one-page-edge, helper-rules.md, qa/page-edges.mjs)
-- 23. Apple pass on the onboarding | **queued** (brief: scratchpad briefs/onboarding-apple-pass.md); 2 of 7 permissions shown in the welcome
+- 23. Apple pass on the onboarding | **queued** (brief: scratchpad briefs/onboarding-apple-pass.md). Only 2 of 7 permissions in the welcome: **done** 26 Nov (a failed read hid them; restart the dev app so its main process has the new permissions code)
 - 24. "Make a list of all unfulfilled requests and go through them" | this list
 
 ## From 24 to 26 Nov, still open
