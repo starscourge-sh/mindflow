@@ -219,12 +219,15 @@ async function journey(c, label) {
   await h.evaluate((src) => window.api.haligtree('media:bin', [src]), dropB.src); await wait(100)
   await v('bin:forget', 'media', dropB.src)
 
-  // --- Linked later, from a note, with "/" and with @
+  // --- Linked later, from a note, with "/" and with @. Files show in "/" only with Settings' "Files in the / menu" on
+  // (off by default since 1871d514b: "/" lists blocks, "/files" asks for files): this person has turned it on.
+  await v('settings:set', { slashFiles: true }); await wait(300)
   const noteId = await h.evaluate(() => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Field notes' }] }, { type: 'paragraph' }] } }))
   await wait(400)
   await h.evaluate((id) => window.dispatchEvent(new CustomEvent('haligtree:open', { detail: { type: 'capture', id } })), noteId); await wait(1600)
   const bodyOf = () => h.evaluate(async (id) => JSON.stringify((await window.api.captures.get(id))?.body ?? ''), noteId)
-  await h.locator('[data-pane] .ProseMirror').last().click(); await h.keyboard.press('Meta+ArrowDown'); await wait(150)
+  // The note's own editor, by its words: the Inbox's "A thought for later…" bar under it is an editor too, and the last one.
+  await h.locator('[data-pane] .ProseMirror', { hasText: 'Field notes' }).first().click(); await h.keyboard.press('Meta+ArrowDown'); await wait(150)
   await h.keyboard.type('/harbour'); await wait(800)
   const slash = await h.evaluate(() => [...document.querySelectorAll('.tiptap-slash-menu-list button')].map((one) => one.textContent))
   check(`${label}: "/" finds a Media file no note uses`, slash.some((one) => /Harbour at dawn/.test(one)), JSON.stringify(slash))
@@ -563,8 +566,9 @@ if (part('ways')) {
     const noteId = await h.evaluate(() => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A note to drop on' }] }, { type: 'paragraph' }] } }))
     await wait(300)
     await h.evaluate((id) => window.dispatchEvent(new CustomEvent('haligtree:open', { detail: { type: 'capture', id } })), noteId); await wait(1500)
-    const spot = await h.locator('[data-pane] .ProseMirror').last().boundingBox()
-    await drop(h, [dropped], spot.x + 40, spot.y + 30); await wait(2500)
+    // On the note's own editor (the Inbox's add bar under it is the last editor in the pane, and takes no files).
+    const spot = await h.locator('[data-pane] .ProseMirror', { hasText: 'A note to drop on' }).first().boundingBox()
+    await drop(h, [dropped], spot.x + 40, spot.y + spot.height - 8); await wait(2500)
     const tile = (await v('media:list')).find((one) => one.uses.some((use) => use.id === noteId))
     check('a drop on a note: in that note, and in Media under its kind', tile?.kind === 'picture', JSON.stringify(tile)?.slice(0, 160))
     // And the same bytes added from Media afterwards are met.
