@@ -1304,22 +1304,25 @@ function NuggetDetail({ item, onOpen, top, back, board: place }: { item: ItemFul
             )}
             {/* A card written as a line of a note: the way back to that line, as Review's "Open it at the line" (R). */}
             {item.lineOf && (
-              <div data-card-line-from className="note-column mt-3 flex items-center gap-2 text-body text-muted-foreground">
-                <span className="whitespace-nowrap text-foreground">A line of a note, written as a card</span>
+              <div data-card-line-from data-app-meta className="note-column mt-5 flex items-center gap-1.5 text-meta text-muted-foreground">
+                <Brain className="size-3.5 shrink-0" />
+                <span className="whitespace-nowrap text-meta">A line of a note, written as a card</span>
                 <button type="button" data-card-line-open onClick={() => openLine(item.lineOf!, item.prompt)}
-                  className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-md px-2 text-control font-medium text-(--mf-muted-strong) transition-colors duration-80 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.97]">
+                  className="inline-flex h-6 shrink-0 cursor-pointer items-center rounded-md px-1.5 text-meta font-medium text-(--mf-muted-strong) transition-colors duration-80 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.97]">
                   Open it at the line
                 </button>
               </div>
             )}
-            {/* A gem that is also tested says so, under its words; a study card (made while reading) is in Review only. One click either way. */}
+            {/* A gem that is also tested says so, under its words; a study card (made while reading) is in Review only. One click either way.
+                The app's own words, never the person's: a small quiet row with Review's sign, set apart from the words above (26 Nov). */}
             {item.prompt && canMoveTier(item) && (
-              <div data-gem-or-card={item.tier} className="note-column mt-3 flex items-center gap-2 text-body text-muted-foreground">
-                <span className="whitespace-nowrap text-foreground">{item.tier === 'card' ? 'A study card: in Review only' : 'Also in Review'}</span>
+              <div data-gem-or-card={item.tier} data-app-meta className="note-column mt-5 flex items-center gap-1.5 text-meta text-muted-foreground">
+                <Brain className="size-3.5 shrink-0" />
+                <span className="whitespace-nowrap text-meta">{item.tier === 'card' ? 'A study card: in Review only' : 'Also in Review'}</span>
                 {/* A small button, sized to its words: never a field-wide bar, which reads as something to type in. */}
                 <Tip label={item.tier === 'card' ? 'In Gems, the Feed and Home too, and still in Review' : 'In Review only: out of Gems, the Feed and Home'}>
                   <button type="button" data-gem-or-card-switch onClick={() => moveTier(item.id, item.tier === 'card' ? 'nugget' : 'card')}
-                    className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-md px-2 text-control font-medium text-(--mf-muted-strong) transition-colors duration-80 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.97]">
+                    className="inline-flex h-6 shrink-0 cursor-pointer items-center rounded-md px-1.5 text-meta font-medium text-(--mf-muted-strong) transition-colors duration-80 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.97]">
                     {item.tier === 'card' ? 'Keep as a gem' : 'Study only'}
                   </button>
                 </Tip>
