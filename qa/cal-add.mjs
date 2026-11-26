@@ -101,6 +101,10 @@ const state = () => h.evaluate(() => {
 const cell = (key) => h.evaluate((key) => { const el = document.querySelector(`[data-cal-level] [data-day="${key}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom, bg: getComputedStyle(el).backgroundColor, mark: getComputedStyle(el.querySelector('[data-day-number]')).boxShadow } }, key)
 /** The empty corner of a month's day: inside its padding, under and beside its things. */
 const corner = (box) => [box.r - 4, box.b - 4]
+/** A day's box once it is in sight, as a person scrolls the month to a day before pressing it: after things() put a day
+ * near the month's end in the middle, the days of the week before sat under the day names and a double-click on their
+ * corner opened nothing (26 Nov, "a new one opens on a day"). */
+const cellSeen = async (key) => { await h.evaluate((key) => { const el = document.querySelector(`[data-cal-level] [data-day="${key}"]`); const f = el?.closest('[data-cal-level]')?.querySelector('[data-cal-names]')?.getBoundingClientRect(); const r = el?.getBoundingClientRect(); if (el && (!f || r.top < f.bottom || r.bottom > innerHeight)) el.scrollIntoView({ block: 'center' }) }, key); await wait(450); return cell(key) }
 const eventsNamed = async (title) => (await v('events', new Date(c.now().getTime() - 40 * 864e5).toISOString(), new Date(c.now().getTime() + 80 * 864e5).toISOString())).filter((one) => one.title === title)
 const tasksNamed = async (title) => (await v('tasks')).filter((one) => one.title.startsWith(title))
 const inside = (s) => s.pop && s.pop.x >= 11.5 && s.pop.y >= 51.5 && s.pop.r <= s.win.w - 11.5 && s.pop.b <= s.win.h - 11.5
@@ -1131,7 +1135,7 @@ try {
     }
     const said = (r) => `${r.frames} frames leaving over ${r.out}ms${r.clip ? ', by its clip' : ', no clip played'}; the draft ${r.draft ? 'there at every one' : 'not kept'}; then ${r.gone ? 'gone' : 'still up'}`
     const byClip = (r) => r.clip && r.out >= 50 && r.out <= 170 && r.gone
-    const fresh = async () => { await toMode('m'); await dbl(...corner(await cell(dayKeyOf(3)))); return !!(await state()).pop }
+    const fresh = async () => { await toMode('m'); await dbl(...corner(await cellSeen(dayKeyOf(3)))); return !!(await state()).pop }
     // A new one: a press elsewhere, Esc, and ↵ with words. Its draft stays until it has left.
     if (await fresh()) { const r = await going(() => h.mouse.click(700, 30), dir ? 900 : 450, 'leave-press'); check('a press elsewhere: the new one\'s popover leaves by its clip, as it came, its draft kept until it has left', byClip(r) && r.draft && r.draftGone, said(r)) } else check('a new one opens on a day', false)
     if (await fresh()) { const r = await going(() => h.keyboard.press('Escape'), dir ? 900 : 450, 'leave-esc'); check('Esc: it leaves the same way, its draft kept until it has left', byClip(r) && r.draft && r.draftGone, said(r)) }
@@ -1217,7 +1221,7 @@ try {
     console.log(`NOTE  spring: the Motion setting is ${JSON.stringify((await v('settings'))?.motion)}; data-motion ${await h.evaluate(() => document.documentElement.dataset.motion ?? 'unset')}; Reduce motion ${await h.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)}`)
     // A new one: Event to Task and back.
     await toMode('m')
-    await dbl(...corner(await cell(dayKeyOf(2))))
+    await dbl(...corner(await cellSeen(dayKeyOf(2))))
     await wait(500)
     sprung('Event to Task', await trace(() => cast('spring-to-task', () => h.click('[data-cal-add] [data-day-side-kind="task"]'))))
     sprung('Task to Event', await trace(() => cast('spring-to-event', () => h.click('[data-cal-add] [data-day-side-kind="event"]'))))
