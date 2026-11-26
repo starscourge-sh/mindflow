@@ -223,6 +223,9 @@ const roomOnWheel = (event: React.WheelEvent): void => {
 }
 
 const TOOL = 'flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground [&_svg]:size-4'
+// In the tab row: the height of its "+" and "⌄" (tab-row.tsx ROUND), so it keeps the row's own inset from the window's
+// top (a 28px button there sat 11px from the edge, 2px higher than its neighbours).
+const ROW_TOOL = TOOL.replace('size-7', 'size-6') + ' cursor-pointer'
 const keyed = (label: string, keys: string): React.JSX.Element => <span className="flex items-center gap-1.5">{label} <Pressed keys={keys} /></span>
 
 /** Whether the window is under 760px wide, followed as it is resized. */
@@ -3140,7 +3143,7 @@ export function Home(): React.JSX.Element {
             back); with the sidebar away, its search field comes up here as a button. */}
         {!sidebar && (
           <Tip label={keyed('Search', '⌘K')}>
-            <button type="button" aria-label="Search" onClick={() => setSearching('all')} className={TOOL} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
+            <button type="button" aria-label="Search" onClick={() => setSearching('all')} className={ROW_TOOL} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
               <AliveIcon icon={MagnifierIcon} size={16} />
             </button>
           </Tip>
@@ -3167,7 +3170,7 @@ export function Home(): React.JSX.Element {
         {/* The window's own setting, quiet: what you hear. How much screen it takes is the green button's (and ⌃⇧F's),
             so the room here goes to the note's own "Read" (note-extras.tsx). */}
         <span className="flex shrink-0 items-center">
-          <SoundToggle className={TOOL} />
+          <SoundToggle className={ROW_TOOL} />
         </span>
         </span>}
         apis={apis}
