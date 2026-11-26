@@ -182,6 +182,9 @@ try {
     const t = Date.now()
     const k = n === 0 ? 0 : n / 20
     await hand(`window.api.carry(${g0.x + (n === 0 ? 3 : Math.round(to.x * k))}, ${g0.y + Math.round(to.y * k)})`)
+    // The Mac says 'will-move' for our own step too (carry's setPosition): taken for a new pick-up, it took the guides
+    // again from the card's place on every step and they moved while lining up (905f1115e). Said here as the Mac says it.
+    await electron.evaluate(({ BrowserWindow }, id) => { const w = BrowserWindow.fromId(id); w.emit('will-move', { preventDefault() {} }, w.getBounds()) }, sticky.id)
     await wait(16)
     sf.push(await frame(sticky.id))
     await wait(Math.max(0, 50 - (Date.now() - t)))
