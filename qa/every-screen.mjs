@@ -178,6 +178,10 @@ const audit = (win, { lights, overlay, edges = true }) => win.evaluate(({ lights
   }
   for (const { el, raw: r } of lines) {
     if (cutSaid.has(el)) continue
+    // A line's own box wearing the "…" cuts it by design: its text is laid out at full width, past the chip that holds
+    // it, but what shows ends in the "…" (a calendar chip's name was called cut for that).
+    const own = css(el)
+    if (own.textOverflow === 'ellipsis' || (own.webkitLineClamp && own.webkitLineClamp !== 'none')) continue
     for (let n = el.parentElement, from = el; n && n !== document.body; from = n, n = n.parentElement) {
       const s = css(n)
       const xs = scrolls(n, 'x')

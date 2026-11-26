@@ -1372,7 +1372,9 @@ function Grid({ days, wide, startTop, tasks, marks, study, onHead, onPoint, cale
   const showsToday = keys.includes(todayKey)
   const nowMinute = now.getHours() * 60 + now.getMinutes()
   return (
-    <div ref={grid} data-cal-grid className="flex min-h-0 flex-1 flex-col">
+    // The last day keeps the page's own inset from the card's right edge, as the hours' gutter does on the left: Sunday's
+    // column ran flush to the edge with its chips against it.
+    <div ref={grid} data-cal-grid className="flex min-h-0 flex-1 flex-col pr-3">
       {/* The day names and the untimed line stay put while the hours scroll, and while a pinch grows them (cal-pinch.ts). */}
       <div data-cal-names className="grid shrink-0 border-b" style={{ gridTemplateColumns: cols }}>
         {zone ? <ZoneHeads zone={zone} day={keys[0]} /> : <span data-cal-zone-here className="self-center pr-2 text-right text-meta font-medium text-muted-foreground">{zoneShort(Intl.DateTimeFormat().resolvedOptions().timeZone, dayjs(keys[0]).hour(12).toDate())}</span>}
