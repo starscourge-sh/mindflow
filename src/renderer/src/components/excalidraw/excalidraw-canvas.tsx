@@ -372,6 +372,12 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
               Find on the canvas
               <DropdownMenuShortcut>⌘F</DropdownMenuShortcut>
             </DropdownMenuItem>
+            {/* Excalidraw's own Mermaid reader, run here on the Mac (no service): a flowchart or sequence written as
+                text becomes shapes you can move. Its AI tab stays off (aiEnabled below). */}
+            <DropdownMenuItem onSelect={() => (chime('open'), set({ openDialog: { name: 'ttd', tab: 'mermaid' } }))}>
+              <AliveIcon icon={PenIcon} size={14} className="text-muted-foreground" />
+              Draw from Mermaid text…
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => (chime('open'), set({ openDialog: { name: 'imageExport' } }))}>
               <AliveIcon icon={DownloadIcon} size={14} className="text-muted-foreground" />
               Save as a picture
@@ -458,6 +464,8 @@ const Editor = memo(function Editor({ scene, onChange, onApi, onState }: {
         // the editor's business, not the note's.
         onChange({ elements: elements.filter((element) => !element.isDeleted), files })
       }}
+      // No text-to-diagram by AI: it calls Excalidraw's own service. Mermaid, from "More", runs here.
+      aiEnabled={false}
       UIOptions={{
         canvasActions: {
           // Themes, files and sharing all belong to the note, not the canvas.
