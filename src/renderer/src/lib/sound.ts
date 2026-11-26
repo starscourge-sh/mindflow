@@ -700,6 +700,7 @@ export function installTicks(): () => void {
  */
 const recordings = new Map<string, Promise<AudioBuffer | null>>()
 function load(context: BaseAudioContext, url: string): Promise<AudioBuffer | null> {
+  if (url === MADE) return Promise.resolve(clockBuffer(context))
   let buffer = recordings.get(url)
   // A file small enough is built into the page as a data: address, which the
   // page's rules will not fetch: read straight from its letters instead.
@@ -769,7 +770,7 @@ function recording(url: string, level: number, name: string, options: { loop?: b
     // Turned off while it loaded: nothing after all.
     if (!sound || !enabled || !volume) return null
     const source = context.createBufferSource()
-    source.buffer = options.loop ? seamless(context, sound) : sound
+    source.buffer = options.loop && url !== MADE ? seamless(context, sound) : sound
     source.loop = Boolean(options.loop)
     // Played faster, the same paper sounds lighter and shorter: a smaller sheet.
     source.playbackRate.value = options.rate ?? 1
@@ -917,11 +918,47 @@ export async function saberLength(up: boolean): Promise<number> {
  * or not, an alarm clock's three rings. All of it stops the moment the
  * session pauses, ends or is called off, and none of it plays in safe mode.
  */
-type Clock = { running: boolean; left: number | null; tick: boolean; level: number; sound?: TickSound }
+type Clock = { running: boolean; left: number | null; tick: boolean; level: number; sound?: TickSound; /** Under a cinematic sound, the made clock ticks too, quietly. */ under?: boolean }
+
+/** The clock Haligtree makes itself, never a file: its id in place of a file's address. */
+const MADE = 'made:clock'
+/**
+ * A clock's tick and tock, two seconds of it, drawn here: each a sharp click
+ * (a breath of noise, gone in a few milliseconds) on a small metal body ringing
+ * at a few close pitches, the tock a touch lower and softer than the tick, as an
+ * escapement's two sides are. Looped, it ticks once a second for as long as it
+ * runs. Made once.
+ */
+let madeClock: AudioBuffer | null = null
+function clockBuffer(context: BaseAudioContext): AudioBuffer {
+  if (madeClock && madeClock.sampleRate === context.sampleRate) return madeClock
+  const rate = context.sampleRate
+  const out = context.createBuffer(1, rate * 2, rate)
+  const data = out.getChannelData(0)
+  let seed = 7
+  const noise = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1
+  const strike = (at: number, pitch: number, loud: number): void => {
+    const start = Math.round(at * rate)
+    const length = Math.round(rate * 0.09)
+    const rings = [pitch, pitch * 1.51, pitch * 2.37]
+    for (let i = 0; i < length; i++) {
+      const t = i / rate
+      const click = noise() * Math.exp(-t / 0.0012)
+      const body = rings.reduce((sum, f, k) => sum + Math.sin(2 * Math.PI * f * t) * Math.exp(-t / (0.018 / (k + 1))) / (k + 1), 0)
+      data[start + i] += loud * (0.55 * click + 0.45 * body)
+    }
+  }
+  strike(0, 2350, 0.9)
+  strike(1, 2050, 0.7)
+  madeClock = out
+  return out
+}
+
 /** What plays while a session runs, to choose from in Settings: clocks, then tenser sounds, each a loop (assets/sounds/SOURCES.txt). */
 export const TICKS = [
   // The clocks first, together; then, for a session that wants tension rather than a clock, the cinematic ones the
   // user chose (17 Nov), each a loop of up to 30 s.
+  { id: 'made', label: 'Clock', url: MADE, kind: 'clock' },
   { id: 'old', label: 'Old clock', url: tickUrl, kind: 'clock' },
   { id: 'wall', label: 'Wall clock', url: wallUrl, kind: 'clock' },
   { id: 'watch', label: 'Pocket watch', url: watchUrl, kind: 'clock' },
@@ -938,24 +975,30 @@ export const TICKS = [
 ] as const
 export type TickSound = (typeof TICKS)[number]['id']
 const tickOf = (sound?: TickSound): string => (TICKS.find((one) => one.id === (sound ?? 'wall')) ?? TICKS[1]).url
-let ticking: { key: string; source: Promise<AudioBufferSourceNode | null> } | null = null
+let ticking: { key: string; sources: Promise<AudioBufferSourceNode | null>[] } | null = null
 const hush = (): void => {
   if (!ticking) return
-  void ticking.source.then((source) => source && (source.stop(), hear('clock-stop')))
+  for (const one of ticking.sources) void one.then((source) => source && (source.stop(), hear('clock-stop')))
   ticking = null
 }
-export function sessionClock({ running, left, tick, level, sound }: Clock): void {
+/** Seconds until the clock on the wall next turns over a second: the made clock's ticks land on it. */
+const toNextSecond = (): number => (1000 - (Date.now() % 1000)) / 1000
+export function sessionClock({ running, left, tick, level, sound, under }: Clock): void {
   const last = left !== null && left > 0 && left <= 10_000
   const kind = !running || !tick || !enabled || !volume ? null : last ? 'tense' : left === null || left > 0 ? 'calm' : null
+  const cinematic = TICKS.find((one) => one.id === sound)?.kind === 'cinematic'
   // Started again only when what should play changes, or how loud.
-  const key = kind && `${kind} ${level} ${volume} ${sound}`
+  const key = kind && `${kind} ${level} ${volume} ${sound} ${cinematic && under ? 'under' : ''}`
   if (key === (ticking?.key ?? null)) return
   hush()
   if (!kind || !key) return
   // The tense tick lands as the seconds turn over on the clock, which rounds
-  // to the nearest second: at each half second left.
-  const at = kind === 'tense' && left !== null ? (((left - 500) % 1000) + 1000) % 1000 / 1000 : 0
-  ticking = { key, source: recording(kind === 'tense' ? tenseUrl : tickOf(sound), (kind === 'tense' ? 0.5 : 0.35) * level, kind === 'tense' ? 'clock-tense' : `clock-tick ${sound ?? 'wall'}`, { loop: true, at }) }
+  // to the nearest second: at each half second left. The made clock lands on the wall clock's seconds.
+  const at = kind === 'tense' && left !== null ? (((left - 500) % 1000) + 1000) % 1000 / 1000 : sound === 'made' ? toNextSecond() : 0
+  const sources = [recording(kind === 'tense' ? tenseUrl : tickOf(sound), (kind === 'tense' ? 0.5 : 0.35) * level, kind === 'tense' ? 'clock-tense' : `clock-tick ${sound ?? 'wall'}`, { loop: true, at })]
+  // Under a cinematic sound, time passing: the made clock, quietly, on the seconds.
+  if (kind === 'calm' && cinematic && under) sources.push(recording(MADE, 0.12 * level, 'clock-under', { loop: true, at: toNextSecond() }))
+  ticking = { key, sources }
 }
 let sample: Promise<AudioBufferSourceNode | null> | null = null
 /** A sound picked in Settings, heard for five seconds at the session's volume, rising in and dying away, so you know it before a session. */

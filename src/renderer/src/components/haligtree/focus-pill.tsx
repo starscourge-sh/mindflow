@@ -128,7 +128,7 @@ export function FocusPill(): React.JSX.Element | null {
   const resting = !!focus && (focus.kind === 'break' || roundsPhase(focus.rounds) !== 'work')
   const running = !!focus && !focus.pausedAt && !settings?.safeMode && !resting
   const timeLeft = focus?.plannedMs ? focus.plannedMs - worked(focus, now) : null
-  useEffect(() => sessionClock({ running, left: timeLeft, tick: !!settings?.sessionTick, level: settings?.sessionTickVolume ?? 0.5, sound: settings?.sessionTickSound }), [running, timeLeft, settings?.sessionTick, settings?.sessionTickVolume, settings?.sessionTickSound])
+  useEffect(() => sessionClock({ running, left: timeLeft, tick: !!settings?.sessionTick, level: settings?.sessionTickVolume ?? 0.5, sound: settings?.sessionTickSound, under: settings?.sessionTickUnder === true }), [running, timeLeft, settings?.sessionTick, settings?.sessionTickVolume, settings?.sessionTickSound, settings?.sessionTickUnder])
   useEffect(() => () => sessionClock({ running: false, left: null, tick: false, level: 0 }), [])
   // Under the notch, where Settings puts it and the Mac has one: how tall the notch is, 0 for none.
   // Null until asked, so a pill never drops in at the top and then jumps to the notch.

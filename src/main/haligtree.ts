@@ -305,9 +305,11 @@ const DEFAULTS = {
   // loud, under the Volume above. On to start; anyone who turned it off keeps
   // their own saved choice. Off, its last ten seconds are silent too.
   sessionTick: true,
+  /** Under a cinematic session sound, the made clock ticks quietly too. */
+  sessionTickUnder: false,
   sessionTickVolume: 0.5,
   // Which tick, from the recordings in Settings.
-  sessionTickSound: 'wall' as 'old' | 'wall' | 'watch' | 'desk' | 'pulse' | 'heartbeat' | 'tense-loop' | 'approaching' | 'braam' | 'ominous' | 'drone' | 'grandfather' | 'mantel',
+  sessionTickSound: 'wall' as 'made' | 'old' | 'wall' | 'watch' | 'desk' | 'pulse' | 'heartbeat' | 'tense-loop' | 'approaching' | 'braam' | 'ominous' | 'drone' | 'grandfather' | 'mantel',
   // A soundscape while you write on today's page or in the writing room, off at first.
   writingSound: 'off' as 'off' | 'shore' | 'rain' | 'hearth',
   // Now and then a light glides across the session bubble, in case it was forgotten.
