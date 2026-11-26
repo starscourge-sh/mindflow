@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FolderPlus } from 'lucide-react'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { FolderIcon } from './kept-groups'
+import { ProjectMark } from './side-folder-section'
 import { PickerAt, placeFor } from './picker-at'
 import { importCardUp } from './import-done'
 import { chime } from '@/lib/sound'
@@ -134,7 +135,9 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
             {found.slice(0, 100).map(({ one, path }) => {
               return (
                 <CommandItem key={one.id} data-folder-pick={one.id} value={one.id} keywords={[one.name, path]} onSelect={() => (close(), void (moving ? moveInto(one) : forProjects ? moveToProject(ids, one) : keepIn(things, one)))}>
-                  <FolderIcon folder={one} />
+                  {/* A project's own mark and colour, as the sidebar draws it: drawn as a folder, every project in the list looked
+                      the same (26 Nov, "project icons"). */}
+                  {forProjects ? <ProjectMark project={one} /> : <FolderIcon folder={one} />}
                   {/* Where it sits, faint, before its own name in full ink; a long way cut from its start, never its end. */}
                   <span className="flex min-w-0 flex-1 items-baseline gap-1">
                     {path && <span data-folder-crumb="" className="min-w-0 shrink truncate text-muted-foreground [direction:rtl] [text-align:left]"><bdi>{path} ›</bdi></span>}

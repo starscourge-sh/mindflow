@@ -6,6 +6,7 @@ import { edgeScroll } from '@/lib/edge-scroll'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { Ban, Bell, CalendarDays, Check, Layers, ChevronRight, Clock, Copy, CopyPlus, FileText, Folder as FolderIcon, Globe, Hash, Laptop, Link2, MapPin, Plus, Repeat as RepeatIcon, Scissors, Trash2, Users, Video, X } from 'lucide-react'
+import { FolderIcon as KeptFolderIcon } from './kept-groups'
 import { folders, type Folder } from '@/lib/folders'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -538,7 +539,8 @@ export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers
     const used = [...tagList].sort((a, b) => b.count - a.count).slice(0, 24)
     return [
       { label: kept ? `Its notes go to ${kept.name}` : 'Keep its notes in a folder', icon: <FolderIcon />, items: live.length ? [
-        ...live.slice(0, 40).map((folder) => ({ label: folder.name, icon: <FolderIcon />, trail: folder.id === one.folder ? <Check className="ml-auto size-3.5" /> : undefined,
+        // Each folder in its own icon and colour, as the sidebar draws it, never one generic folder for them all.
+        ...live.slice(0, 40).map((folder) => ({ label: folder.name, icon: <KeptFolderIcon folder={folder} />, trail: folder.id === one.folder ? <Check className="ml-auto size-3.5" /> : undefined,
           run: () => folder.id !== one.folder && tie(one, { folder: folder.id }, `A note for an event on ${one.name} now goes to ${folder.name}, and ${folder.name} shows its events`) })),
         ...(kept ? ['separator' as const, { label: 'Notes stay in the Inbox', icon: <X />, run: () => tie(one, { folder: null }, `Notes for ${one.name}'s events stay in the Inbox`) }] : [])
       ] : [{ heading: 'Make a folder first, in Writing' }] },

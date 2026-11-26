@@ -73,7 +73,7 @@ type Capture = Awaited<ReturnType<typeof window.api.captures.find>>[number]
 /** `choices`: one action that opens a short list in place, "Goal on screen…" and then which goal and how. */
 /** `heard`: words typed that ask for it outright ("20 min"): the action they make goes first, in its place. */
 /** `typedChoice`: in its list of choices, words typed that make one of their own (“40” for 40 minutes), offered first. */
-export type Action = { label: string; /** What it does, said in the preview beside the list (or on the row in focus where there is none), and found by search: the label stays a short name. Every action has one, so the card beside the list is never empty. */ hint: string; /** What ⌥↵ does instead: the same, to the side ("Open in the reader" on an address). */ aside?: () => void; /** One of the few offered before anything is typed; the rest are found by typing. */ first?: boolean; /** Other words a person might search for it by, never shown: "dictate" for recording. */ words?: string; keys?: string; run: () => void; cue?: Cue | null; own?: boolean; typed?: boolean; themes?: (theme: Theme, was?: Theme) => void; choices?: () => Choice[]; typedChoice?: (typed: string) => Choice | null; heard?: (typed: string) => Action | null; icon?: ComponentProps<typeof AliveIcon>['icon']; /** One of the rows a search with no match offers: what the words become. */ keep?: Keep }
+export type Action = { label: string; /** What it does, said in the preview beside the list (or on the row in focus where there is none), and found by search: the label stays a short name. Every action has one, so the card beside the list is never empty. */ hint: string; /** What ⌥↵ does instead: the same, to the side ("Open in the reader" on an address). */ aside?: () => void; /** One of the few offered before anything is typed; the rest are found by typing. */ first?: boolean; /** Other words a person might search for it by, never shown: "dictate" for recording. */ words?: string; keys?: string; run: () => void; cue?: Cue | null; own?: boolean; typed?: boolean; themes?: (theme: Theme, was?: Theme) => void; choices?: () => Choice[]; typedChoice?: (typed: string) => Choice | null; heard?: (typed: string) => Action | null; icon?: ComponentProps<typeof AliveIcon>['icon']; /** Its own drawing before its name, in place of an icon: a project's mark in its colour, as the sidebar draws it. */ mark?: ReactNode; /** One of the rows a search with no match offers: what the words become. */ keep?: Keep }
 /** What words that match nothing can be kept as, from ⌘K. `box`: written into quick capture. */
 export type Keep = 'note' | 'task' | 'question' | 'box'
 const KEPT_AS: Record<Keep, string> = { note: 'as a note', task: 'as a task', question: 'as a question', box: 'in quick capture' }
@@ -564,7 +564,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                 onClick={() => run(one)}
               >
                 {/* Its icon, as in the menus, and its name alone: what it does is said beside the list, or on this row alone while it is in focus where there is no room for that. */}
-                {one.icon ? <AliveIcon key={one.label} icon={one.icon} size={14} className="shrink-0 text-muted-foreground" /> : <MenuGlyph label={one.label} small />}
+                {one.mark ?? (one.icon ? <AliveIcon key={one.label} icon={one.icon} size={14} className="shrink-0 text-muted-foreground" /> : <MenuGlyph label={one.label} small />)}
                 <span data-action-label className="min-w-0 truncate">{one.label}</span>
                 <span data-action-hint className="min-w-0 flex-1 truncate text-muted-foreground">{!shown && index === at ? one.hint : null}</span>
                 {one.keys && <span className="flex shrink-0 gap-0.5"><Pressed keys={one.keys} each /></span>}
@@ -926,7 +926,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                     // in the card, so it never reads as the day or the pins.
                     // Laid out as a result's head is (PreviewHead): its icon, its name, then what it does and its key under it.
                     ? <div key={action.label} data-action-line={plain ? '' : undefined} className="flex flex-col gap-1.5 px-5 pt-5">
-                      {action.icon ? <AliveIcon icon={action.icon} size={24} className="shrink-0 text-muted-foreground" /> : <ActionIcon label={action.label} />}
+                      {action.mark ? <span className="flex size-6 items-center [&>*]:size-6">{action.mark}</span> : action.icon ? <AliveIcon icon={action.icon} size={24} className="shrink-0 text-muted-foreground" /> : <ActionIcon label={action.label} />}
                       <div>
                         <p className="text-lg font-semibold text-pretty text-foreground">{action.label}</p>
                         {plain?.hint && <p data-action-said className="mt-0.5 text-body text-pretty text-muted-foreground">{plain.hint}</p>}
