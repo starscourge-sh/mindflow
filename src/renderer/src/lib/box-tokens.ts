@@ -392,13 +392,15 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
   let kind: CaptureType = ctx.chosen ? ctx.kind : guessed === 'link' ? (url ? 'link' : 'note') : (guessed ?? read ?? 'note')
 
   // "4x25 essay": pomodoro rounds, not a capture. The same rule as a timer below.
-  const rounds = ctx.timers !== false && !ctx.chosen && kind !== 'todo' && single ? roundsFrom(full) : null
+  // Its own words are not a date: "4x25/10 essay" read "25/10" as 25 October and made it a task. The rest decides.
+  const roundsSaid = ctx.timers !== false && !ctx.chosen && single ? roundsFrom(full) : null
+  const rounds = roundsSaid && boxGuess(roundsSaid.goal, now) !== 'todo' ? roundsSaid : null
   if (rounds) {
     const [from, to] = [pos(rounds.span.from), pos(rounds.span.to)]
     if (!isKept('rounds', from, to)) {
       const breaks = `${lengthSaid(rounds.breakMs)} breaks`
       const effect = `${plural(rounds.rounds, 'round')} of ${lengthSaid(rounds.workMs)}${rounds.rounds > 1 ? `, ${breaks}` : ''}${rounds.rounds >= 4 ? ', a long break after four' : ''}${rounds.goal === 'Focus' ? '' : ` for ${trimTitle(rounds.goal)}`}`
-      return { ...EMPTY, kind, rounds, tokens: [token('rounds', from, to, effect)] }
+      return { ...EMPTY, kind: kind === 'todo' ? 'note' : kind, rounds, tokens: [token('rounds', from, to, effect)] }
     }
   }
 
