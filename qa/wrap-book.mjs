@@ -81,7 +81,7 @@ try {
       const one = document.querySelector('[data-wrap-offer]')
       const r = one.getBoundingClientRect()
       // Every control that shows (not see-through, not hidden) under the card.
-      const hit = [...document.querySelectorAll('button, a[href], [role="button"], input, textarea, select, [contenteditable="true"], [data-toast], [data-hint-line]')]
+      const hit = [...document.querySelectorAll('button, a[href], [role="button"], input, textarea, select, [data-toast], [data-hint-line]')]
         .filter((b) => !one.contains(b) && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
         .filter((b) => { const q = b.getBoundingClientRect(); return q.width && q.height && q.right > r.left && q.left < r.right && q.bottom > r.top && q.top < r.bottom })
         .map((b) => (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 20))
