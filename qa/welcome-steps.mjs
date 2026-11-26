@@ -75,6 +75,19 @@ try {
   await h.waitForSelector('[data-grant="alerts"][data-state="granted"]', { timeout: 6000 }).catch(() => null)
   check('Grant… on notifications: alerts are on, and its row says so', (await h.evaluate(async () => (await window.api.haligtree('settings')).notify)) === 'alerts' && /Granted/.test(await h.locator('[data-grant="alerts"]').innerText()))
   check('the step says how many are granted ("N of M granted")', /^\d+\/\d+$/.test((await h.locator('[data-grants] [data-permit-count]').first().getAttribute('data-permit-count', { timeout: 4000 }).catch(() => '')) ?? ''), 'its words roll as the count changes, so the count is read from data-permit-count')
+  // The Apple pass (27 Nov): the title reads first, the line under it at reading size; the words and the list share a top
+  // edge; every row Settings lists is here; the foot is Back, marks and the skip at left, Continue alone at right.
+  const look = await h.evaluate(() => {
+    const sec = document.querySelector('.mf-welcome main section')
+    const top = (sel) => Math.round(sec?.querySelector(sel)?.getBoundingClientRect().top ?? -999)
+    const size = (sel) => parseFloat(getComputedStyle(sec.querySelector(sel)).fontSize)
+    const next = document.querySelector('.mf-welcome footer [data-next]')
+    return { tag: top('[data-step-tag]'), list: top('[data-grants]'), title: size('h1'), line: size('[data-words-line]'), rows: sec.querySelectorAll('[data-grant]').length, kbd: next?.querySelectorAll('kbd').length ?? -1, arrow: document.querySelectorAll('.mf-welcome [data-next-arrow]').length }
+  })
+  check('the title is the largest words on the step, at least twice its one line', look.title >= 2 * look.line, JSON.stringify(look))
+  check('the words and the list start on one top edge', Math.abs(look.tag - look.list) <= 2, `${look.tag} vs ${look.list}`)
+  check('every permission Settings lists is a row here, not two of them', look.rows >= 7, String(look.rows))
+  check('Continue stands alone: no keycap inside it, no arrow beside it', look.kbd === 0 && look.arrow === 0, JSON.stringify(look))
   await shot('permissions')
   await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   check('Esc with nothing playing asks "Leave the welcome?"', await h.locator('[data-leave-ask]').isVisible().catch(() => false))

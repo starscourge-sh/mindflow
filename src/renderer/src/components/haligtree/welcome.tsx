@@ -13,7 +13,7 @@ import { ArrowLeft, ArrowUp, Compass, CornerDownLeft, Shuffle, Undo2, Volume2, V
 import { ReaderCard, drawBookName, seedOf } from './reader-card'
 import { renameBook, useShelf } from '@/lib/books'
 import { useFitPicture, useFitText } from '@/lib/fit-text'
-import { shift, spring, still, still as calm } from '@/lib/motion'
+import { spring, still, still as calm } from '@/lib/motion'
 import { sayName, ARRIVE_MS, BEAT_MS, PENTA, soundOn, ambience, bedHome, bedLift, bedResolve, bedShift, bell, chime, click, fold, pageTurn, quietBed, titleChime } from '@/lib/sound'
 import { applyTheme, currentTheme, type Theme } from '@/lib/theme'
 import { comboOf, fixed, keyFor, listen, saveKeys, useKeyChanges } from '@/lib/keys'
@@ -851,8 +851,6 @@ export function Welcome(): React.JSX.Element | null {
               </motion.p>
             )}
           </AnimatePresence>
-          {/* Ready: an arrow beside the way on, nudging toward it. Its place is kept while the page plays, so nothing shifts when it comes. */}
-          <NextArrow on={at === LAST || cue.done || !!cue.waiting} page={at} quiet={quiet} />
           {at < LAST && (trying
             ? <Primary onClick={openBox} keys={<BoxKeys />}>Try it in quick capture</Primary>
             : <Primary onClick={next} wait={cue.done || cue.waiting ? null : cue.part ?? { from: 0, to: 0 }}>{cue.label ?? (at === WHY ? 'Get started' : 'Continue')}</Primary>)}
@@ -970,14 +968,7 @@ function Progress({ at, seen, onBack, onGo }: { at: number; /** The chapters alr
           </button>
         ))}
       </span>
-      {/* Narrow, the marks alone say where you are: the name makes room, so the skip link never crowds the arrow beside Continue. */}
-      <span aria-hidden className="relative inline-flex h-[1.3em] min-w-[8rem] overflow-hidden [@container(max-width:960px)]:hidden">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span key={at} className="text-foreground" initial={{ opacity: 0, transform: shift('translateY(100%)') }} animate={{ opacity: 1, transform: shift('translateY(0%)') }} exit={{ opacity: 0, transform: shift('translateY(-100%)') }} transition={{ duration: 0.24, ease: EASE }}>
-            {at > 0 ? CHAPTERS[at - 1] : ''}
-          </motion.span>
-        </AnimatePresence>
-      </span>
+      {/* No step name beside the marks: the page's own tag and title say where you are, once (Apple pass, 27 Nov). */}
     </div>
   )
 }
@@ -1252,7 +1243,7 @@ function YouChapter({ setup, onChange, still, report, paid, onPaid: setPaid }: {
   return (
     <>
       <Words key={paid ? 'paid' : 'ask'} tag="About you" title={paid ? `${APP_NAME} is shaped for you now.` : `Tell ${APP_NAME} a little about you.`} docked still={still} done>
-        {paid ? 'Here is what that means for you.' : 'So it starts out shaped for you. Skip any question.'}
+        {paid ? 'Here is what that means for you.' : 'Every question is optional.'}
       </Words>
       <div ref={stage} className="mf-more relative flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto pb-2">
         <div ref={asked} className="w-full">
@@ -1416,10 +1407,10 @@ const AHA: Partial<Record<Kind, [string, string]>> = {
 }
 const KEYS_SAID: [string, string] = ['Just watch first.', 'See how it reads what you write. Then it is your turn.']
 /** Catch's line: what the box is and what it does that others do not. No keys in it: they are on the stage, to watch. */
-const CATCH_BOX = 'Quick capture opens over any app, and it'
+const CATCH_BOX = 'Quick capture opens over any app and'
 const CATCH_SHINE = 'reads what you wrote'
 /** What it spots, said plainly after the shine: quote source first, then kinds (dates last). */
-const CATCH_TAIL = ': who said a line, where, and what kind it is.'
+const CATCH_TAIL = '.'
 
 /** The kinds, each with what it does: the welcome's own words for them. Book kinds first in the list's story. */
 const WHAT: Record<string, string> = {
@@ -1606,7 +1597,7 @@ function CatchChapter({ play, report, state, onState, setup, turn, mine }: { pla
 // --- 4 Write ------------------------------------------------------------------------
 
 const WRITE_TITLE = 'Write it out.'
-const WRITE_LINE = 'What you catch waits in your Inbox. When it needs room, write it out as a page; pick a line to keep as a gem, then one Review will ask you. A dated plan can wait until last.'
+const WRITE_LINE = 'Give a thought room as a page. Keep its best line as a gem.'
 
 /**
  * The thought caught in Catch, written out a key at a time; then it grows into
@@ -1670,7 +1661,7 @@ function WriteChapter({ play, report, setup }: { play: boolean; report: (now: Re
 // --- 5 Remember ---------------------------------------------------------------------
 
 const BACK_TITLE = 'It comes back to you.'
-const BACK_LINE = 'Gems return in Review and the Feed, a saved line on Home, and a plan on the day’s sticky: each where it belongs.'
+const BACK_LINE = 'Gems return in Review and the Feed, each where it belongs.'
 
 /**
  * Gems and the quote first (the book’s keep), then the task sticky last. Real
@@ -1715,17 +1706,21 @@ const shining = (said: string): ReactNode => parts(said).map((part, i) => (part.
  * A step in two parts, as one: its words in a column on the left (the tag, the title, one line), and on the
  * right what it is about, shown rather than told (welcome-steps.tsx). One column on a narrow window.
  */
-function Split({ words, children }: { words: ReactNode; children: ReactNode }): React.JSX.Element {
+function Split({ words, children, fit = false }: { words: ReactNode; children: ReactNode; /** The right side is one object at its own size (Name it's card): the words take the rest. */ fit?: boolean }): React.JSX.Element {
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(15rem,0.72fr)_minmax(0,1.6fr)] items-center gap-x-[clamp(1.5rem,4vw,4rem)] gap-y-4 pb-[clamp(0.5rem,2vh,1.5rem)] [@container(max-width:900px)]:grid-cols-1 [@container(max-width:900px)]:items-start">
-      <div className="min-w-0 self-center">{words}</div>
-      <div className="relative flex min-h-0 min-w-0 items-center self-stretch">{children}</div>
+    // One block in the middle of the page's height, its two columns sharing one top edge (the tag's top is the
+    // panel's top), as macOS Setup Assistant sets its title beside its list. Taller than the room: the right side scrolls.
+    <div className="flex min-h-0 flex-1 flex-col justify-center-safe pb-[clamp(0.5rem,2vh,1.5rem)]">
+      <div data-split className={`grid max-h-full min-h-0 ${fit ? 'grid-cols-[minmax(15rem,1fr)_auto]' : 'grid-cols-[minmax(15rem,0.72fr)_minmax(0,1.6fr)]'} grid-rows-[minmax(0,1fr)] items-start gap-x-[clamp(1.5rem,4vw,4rem)] gap-y-4 [@container(max-width:900px)]:grid-cols-1 [@container(max-width:900px)]:grid-rows-[auto_minmax(0,1fr)]`}>
+        <div className="min-w-0">{words}</div>
+        <div data-split-side className="relative flex max-h-full min-h-0 min-w-0">{children}</div>
+      </div>
     </div>
   )
 }
 
 const TOUR_TITLE = 'Still more, from the first day.'
-const TOUR_LINE = 'Reading, the Feed, Review, find, Wrapped, and only then a dated task. Each plays in turn; click any to watch it again.'
+const TOUR_LINE = 'Each plays in turn. Click one to watch it again.'
 
 function TourChapter({ play, report }: { play: boolean; report: (now: Reel) => void }): React.JSX.Element {
   // Nothing here to wait for: the tiles play on their own, and Continue is ready from the start.
@@ -1733,14 +1728,14 @@ function TourChapter({ play, report }: { play: boolean; report: (now: Reel) => v
   return <Split words={<Words tag="Out of the box" title={TOUR_TITLE} still={!play} done>{TOUR_LINE}</Words>}><Tiles still={still()} wait={play ? glance(`${TOUR_TITLE} ${TOUR_LINE}`) : 0} /></Split>
 }
 
-const GRANTS_LINE = 'Each is optional. “Grant…” lets macOS ask in its own words, or opens System Settings at the right page. Skip any: they wait in “Settings”, under Help.'
+const GRANTS_LINE = 'Grant any now, or later in “Settings”.'
 
 function GrantsChapter({ play, report }: { play: boolean; report: (now: Reel) => void }): React.JSX.Element {
   useReport(report, true, () => undefined)
   return <Split words={<Words tag="Permissions" title="Let it reach a little further." still={!play} done>{GRANTS_LINE}</Words>}><Grants /></Split>
 }
 
-const NOTES_LINE = 'See what each thing becomes, then bring them in: your book opens as they arrive. Or Continue, and do it later from “Settings”.'
+const NOTES_LINE = 'See what each becomes, then bring them in. Or later, from “Settings”.'
 
 function NotesChapter({ play, report, setup, onImport }: { play: boolean; report: (now: Reel) => void; setup: Setup; onImport: (what: 'vault' | 'files' | 'apple-notes') => void }): React.JSX.Element {
   useReport(report, true, () => undefined)
@@ -1776,7 +1771,7 @@ function MistAnswer({ said, on, quick }: { said: string; on: boolean; quick: boo
 }
 
 /** Where the book lives, said as it is (main/backup.ts): one database on this Mac, no account, and a daily copy in your own iCloud Drive when the Mac has one. Nothing else sends your notes anywhere. Said on the last page. */
-const WHERE_SAID = 'max-w-[44ch] text-[clamp(1.0625rem,min(1.9vw,2.7vh),1.375rem)] leading-snug text-balance text-(--mf-wl-body)'
+const WHERE_SAID = 'max-w-[48ch] text-[clamp(0.9375rem,min(1.2vw,1.8vh),1.0625rem)] leading-snug text-balance text-(--mf-wl-quiet)'
 const WHERE_TRUE = 'It all stays on this Mac, with no account. A copy goes to your own iCloud Drive each day, if you use it.'
 
 // --- 6 Make it yours ----------------------------------------------------------------
@@ -1806,7 +1801,7 @@ const DIAL_BEATS: Beat<DialState>[] = [
 ]
 
 /** Named from the dial's own list (lib/theme.ts, THEMES): Paper is the lightest, Gruvbox a warm dark one. */
-const DIAL_LINE = 'Pick how your pages look, from Paper to Gruvbox. Too small to read? ⌘+ makes everything bigger. Change either any time in “Settings”.'
+const DIAL_LINE = 'From Paper to Gruvbox. ⌘+ makes everything bigger.'
 /** The note behind the dial when you have not written one yet: a line anyone might keep, from no book shown before. */
 const DIAL_NOTE = 'Rain on the train window, and everyone quiet.'
 
@@ -1868,7 +1863,7 @@ function DialChapter({ play, report, onPick, mine }: { play: boolean; report: (n
 
 // --- 7 Name it -------------------------------------------------------------------
 
-const NAME_LINE = 'It shows on your reader card, in the sidebar and in “Settings”, where you can change it any time.'
+const NAME_LINE = 'It goes on your reader card. Change it any time.'
 
 /**
  * Your book's name, typed on its reader card: the first time the card is
@@ -1915,10 +1910,11 @@ function NameChapter({ play, report, onNext, save }: { play: boolean; report: (n
   }
   useEffect(() => () => void (save.current = null), [save])
   return (
-    <>
+    // One block, as Permissions and Your notes: the words with the field right under them in one column, the book beside
+    // them, its top on the tag's top. The field once floated mid-page, far under its title.
+    <Split fit words={<>
       <Words tag="Your book" title="Name your book." still={!play} done>{NAME_LINE}</Words>
-      <div className="flex min-h-0 flex-1 flex-wrap items-center justify-center gap-x-[clamp(2rem,7vw,6rem)] gap-y-6 pb-2">
-        <motion.div data-name-field className="flex w-[min(28rem,100%)] flex-col gap-3" initial={play ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: ENTER, delay: 0.1 }}>
+        <motion.div data-name-field className="mt-[clamp(0.75rem,3vh,2rem)] flex w-[min(28rem,100%)] flex-col gap-3" initial={play ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: ENTER, delay: 0.1 }}>
           <label htmlFor="mf-book-name" className="-mb-1 text-[1.0625rem] font-medium text-foreground">Your book's name</label>
           {/* Written in the pen's hand, as the owner signs a new book inside its cover (the title card's line). "Draw
               another" inside the field at its end, on its row and its edge, as a field's own button sits. */}
@@ -1948,14 +1944,14 @@ function NameChapter({ play, report, onNext, save }: { play: boolean; report: (n
               : value.trim() ? <span>Press <Kbd className="mx-0.5 h-6 min-w-6 align-[-0.2em]"><CornerDownLeft className="size-3" strokeWidth={2.4} /></Kbd> to go on.</span> : <span>Left empty, it is called {quoted(drawn, 80)}.</span>}
           </p>
         </motion.div>
-        {/* The book stands up into its pose once the words over it have been read, never while they are: it came in and
-            rose under the headline as it was read (welcome-read, Name it, 976ms), the one thing moving on the stage. */}
-        <motion.div className="shrink-0" initial={play ? { opacity: 0, scale: 0.96 } : false} animate={booked.state.up ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 }} transition={{ duration: 0.4, ease: ENTER }}
+      </>}>
+        {/* The book stands up into its pose once the words beside it have been read, never while they are: it came in and
+            rose beside the headline as it was read (welcome-read, Name it, 976ms), the one thing moving on the stage. */}
+        <motion.div data-name-book className="shrink-0" initial={play ? { opacity: 0, scale: 0.96 } : false} animate={booked.state.up ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 }} transition={{ duration: 0.4, ease: ENTER }}
           onUpdate={(at) => void (rise === 'wait' && Number(at.opacity) > 0.15 && setRise('go'))}>
           <ReaderCard seed={seed} named={shown} bare arrive={rise} watching />
         </motion.div>
-      </div>
-    </>
+    </Split>
   )
 }
 
@@ -2062,7 +2058,7 @@ function TintedKey({ src, w, h, pressed = false, style }: { src: string; w: numb
  * is full and gone, the button comes up to full colour, and a ring goes out
  * from it once. With Motion off: no line and no ring, just the ready state.
  */
-function Primary({ children, keys = '↵', onClick, hidden = false, wait = null }: { children: ReactNode; keys?: ReactNode; onClick: () => void; hidden?: boolean; wait?: Part | null }): React.JSX.Element {
+function Primary({ children, keys, onClick, hidden = false, wait = null }: { children: ReactNode; keys?: ReactNode; onClick: () => void; hidden?: boolean; wait?: Part | null }): React.JSX.Element {
   const [rang, setRang] = useState(0)
   const waited = useRef(!!wait)
   useEffect(() => {
@@ -2084,41 +2080,9 @@ function Primary({ children, keys = '↵', onClick, hidden = false, wait = null 
       {/* Ready: one ring, going out once. */}
       {rang > 0 && <span key={rang} aria-hidden className="mf-next-ready pointer-events-none absolute -inset-[3px] rounded-[0.8rem] border-2 border-primary" />}
       {children}
-      <span className="flex items-center gap-0.5">
-        {typeof keys === 'string' ? <Kbd className="h-6 min-w-6 rounded-[0.35rem] border-primary-foreground/25 bg-primary-foreground/12 text-primary-foreground">{keys === '↵' ? <CornerDownLeft className="size-3" strokeWidth={2.4} /> : keys}</Kbd> : keys}
-      </span>
+      {/* Continue carries no keycap, as Setup Assistant's does not (↵ still goes on); a button that teaches its own keys shows them. */}
+      {keys && <span className="flex items-center gap-0.5">{keys}</span>}
     </button>
-  )
-}
-
-/**
- * Once a page waits for you: a short arrow in the accent beside the way on,
- * drawn by hand as the margin note's arrow is (a sagging shaft, an uneven head, drawn on as it comes), easing
- * toward the button and back, a nudge every couple of seconds. It comes a
- * moment after the button's ring, and goes the moment Next is pressed. With
- * Motion off or Reduce motion: there, still.
- */
-function NextArrow({ on, page, quiet }: { on: boolean; /** Each page's own arrow: a press goes on, its arrow goes, even when the next page is ready at once. */ page: number; quiet: boolean }): React.JSX.Element {
-  return (
-    <span aria-hidden className="relative -mr-1 flex h-6 w-8 shrink-0 items-center justify-end [@container(max-width:560px)]:hidden">
-      <AnimatePresence>
-        {on && (
-          <motion.span key={page} data-next-arrow className="flex text-primary"
-            initial={quiet ? { opacity: 0 } : { opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.12, ease: MOVE } }}
-            transition={quiet ? { duration: 0.2 } : { duration: 0.35, ease: ENTER, delay: 0.35 }}>
-            {/* Drawn by hand, as the margin note's arrow is: a shaft that sags a little, a head not quite even, drawn on
-                as it comes (the shaft, then the head), then the nudge toward the button. */}
-            <motion.svg viewBox="0 0 28 14" className="h-4 w-8 overflow-visible" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"
-              data-still={quiet || undefined}
-              animate={quiet ? undefined : { x: [0, 5, 0] }}
-              transition={quiet ? undefined : { duration: 1.1, ease: MOVE, repeat: Infinity, repeatDelay: 0.9, delay: 1.1 }}>
-              <motion.path d="M2.5 7.6 C 8 5.4, 14.5 9.1, 23.6 6.6" initial={quiet ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.38, ease: [0.65, 0, 0.35, 1], delay: 0.4 }} />
-              <motion.path d="M17.8 2.4 L 23.6 6.7 L 18.4 11.3" initial={quiet ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.2, ease: [0.65, 0, 0.35, 1], delay: 0.78 }} />
-            </motion.svg>
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </span>
   )
 }
 
@@ -2353,9 +2317,9 @@ function TrayArrow({ tray }: { tray: { x: number; y: number } | null }): React.J
 /** The first screen's: the establishing shot, the largest words in the welcome. */
 const HEADLINE_XL = 'font-heading text-[clamp(2.25rem,min(5.6vw,8.4vh),5.25rem)] leading-[1.02] font-medium tracking-[-0.03em] text-balance text-foreground'
 /** A chapter's title once it has made room for the stage. */
-const DOCKED = 'font-heading text-[clamp(1.5rem,min(3vw,4.6vh),2.75rem)] leading-[1.08] font-medium tracking-[-0.022em] text-balance text-foreground'
-export const BODY = 'max-w-[32ch] text-[clamp(1.0625rem,min(2.5vw,3.6vh),1.75rem)] leading-[1.4] text-pretty text-(--mf-wl-body)'
-export const QUIET = 'text-[clamp(0.9375rem,min(2.2vw,3.2vh),1.5rem)] leading-snug text-(--mf-wl-quiet)'
+const DOCKED = 'font-heading text-[clamp(1.75rem,min(3.4vw,5.2vh),3rem)] leading-[1.08] font-medium tracking-[-0.022em] text-balance text-foreground'
+export const BODY = 'max-w-[32ch] text-[clamp(1rem,min(1.45vw,2.2vh),1.25rem)] leading-[1.45] text-pretty text-(--mf-wl-body)'
+export const QUIET = 'text-[clamp(0.9375rem,min(1.3vw,2vh),1.125rem)] leading-snug text-(--mf-wl-quiet)'
 /** Keys inside a line of the larger type: sized to it, not to the app's small caps. */
 const LINE_KEY = 'h-[1.3em] min-w-[1.3em] rounded-[0.3em] px-[0.3em] text-[0.62em]'
 /** A way past a page, beside the one accent button: quiet until pointed at. */

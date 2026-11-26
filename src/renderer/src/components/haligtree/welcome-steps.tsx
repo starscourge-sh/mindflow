@@ -55,7 +55,7 @@ export function Tiles({ still, wait }: { still: boolean; /** How long the step's
     return () => clearTimeout(timer)
   }, [on, round, still])
   return (
-    <div ref={grid} data-tiles className="mf-more grid max-h-full w-full grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] gap-3 overflow-y-auto overscroll-contain p-1">
+    <div ref={grid} data-tiles className="mf-more -m-1 grid max-h-[calc(100%+0.5rem)] w-[calc(100%+0.5rem)] grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] gap-3 overflow-y-auto overscroll-contain p-1">
       {TILES.map((tile, i) => {
         const Demo = DEMOS[tile.id]
         const live = i === on
@@ -103,8 +103,10 @@ export function Tiles({ still, wait }: { still: boolean; /** How long the step's
 export function Grants(): React.JSX.Element {
   const { stands, grant, reopen } = usePermissions()
   return (
-    <div data-grants className="w-full max-w-[40rem]">
-      <Island actions={<PermissionCount stands={stands} />}>
+    // Its own heading row carries the count, so the count belongs to the list rather than floating over its corner; the
+    // list scrolls inside a short window, its heading's top level with the step's tag.
+    <div data-grants className="mf-more max-h-full w-full max-w-[44rem] overflow-y-auto overscroll-contain">
+      <Island title="Each one is optional" actions={<PermissionCount stands={stands} />}>
         <PermissionRows stands={stands} grant={grant} reopen={reopen} />
       </Island>
     </div>
