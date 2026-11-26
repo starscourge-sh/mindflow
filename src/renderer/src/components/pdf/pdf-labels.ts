@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import type { PDFDocumentProxy } from "pdfjs-dist"
+import { num } from "../../../../main/dates"
 
 /**
  * A book's printed page numbers. A printed book's file rarely starts its page
@@ -36,6 +37,17 @@ export const printed = (one: string | undefined): string | undefined => (one && 
 
 /** The page as the book prints it ("48", "xii"), else its place in the file. */
 export const labelFor = (src: string, n: number): string => printed(labelsOf(src)?.[n - 1]) || String(n)
+
+/**
+ * Where you are, with the one count the reader's bar says: the file's pages ("p. 12 of 535"), the printed page named
+ * first when the book numbers its own ("p. xii, 12 of 535"). The last page's printed number ("of 511") read as a
+ * second total beside the bar's 535.
+ */
+export const pageOf = (src: string, n: number, pages: number): string => {
+  const printedAs = labelFor(src, n)
+  const of = `${num(n)} of ${num(pages)}`
+  return printedAs === String(n) ? `p. ${of}` : `p. ${printedAs}, ${of}`
+}
 
 /** A page of the file from what someone typed: a printed page first ("48" is the page printed 48), else the file's own page. */
 export function pageFromLabel(labels: string[] | null, typed: string, pages: number): number | null {

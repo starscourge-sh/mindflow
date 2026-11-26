@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { labelFor } from "./pdf-labels"
+import { labelFor, pageOf } from "./pdf-labels"
 import { ChevronRight } from "lucide-react"
 import { chime } from "@/lib/sound"
 import { openApart, openSmall, smallHolds } from "@/lib/apart"
@@ -281,7 +281,9 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
     <div className="book-bar" data-page-bar>
       {/* The point first, in full ink; then what the strip shows; then the strip, the first and last page under it. */}
       <p className="book-bar-you">
-        {page ? <>You are on p. {labelFor(src, page)} of {labelFor(src, pages)}</> : "Not started"}
+        {/* One count everywhere, the reader's bar's: the file's pages ("1 of 535"), the printed page named before it when
+            the book numbers its own ("p. i, 1 of 535"). The last page's printed number ("511") read as a second total. */}
+        {page ? `You are on ${pageOf(src, page, pages)}` : "Not started"}
       </p>
       {/* Where the ribbon lies, in its colour, and a way back to it (⇧⌘D). */}
       {ribbon && (
@@ -301,7 +303,7 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
                 style={{ ...ribbonInk(ribbon.hue), transform: `translateX(${strokeOf(ribbon.page) * step - pan - 2}px)` }} />
             )}
             <div data-zoom-clip className="overflow-hidden pb-0.5 [contain:layout_paint]">
-              <Strokes count={count} step={step} shift={pan} view={width} height={STRIP_ROOM} role="img" aria-label={page ? `p. ${labelFor(src, page)} of ${labelFor(src, pages)}` : `${pages} pages`} className="cursor-pointer"
+              <Strokes count={count} step={step} shift={pan} view={width} height={STRIP_ROOM} role="img" aria-label={page ? pageOf(src, page, pages) : `${num(pages)} pages`} className="cursor-pointer"
                 ink={(i) => (i === here ? STROKE_INK.here : stretches[i].marks + stretches[i].notes + stretches[i].cards ? "var(--foreground)" : i < here ? STROKE_INK.gone : STROKE_INK.ahead)}
                 tall={(i) => { const all = stretches[i].marks + stretches[i].notes + stretches[i].cards; return all ? Math.round(Math.sqrt(all / most) * 6) : i === here || (calm && i === lit) }}
                 attrs={(i) => { const one = stretches[i]; const all = one.marks + one.notes + one.cards; return { "data-here": i === here ? page ?? undefined : undefined, "data-gone": i < here ? "" : undefined, "data-tick": all ? (one.notes ? "note" : one.marks ? "mark" : "card") : undefined, "data-tick-page": all ? one.first : undefined } }}
