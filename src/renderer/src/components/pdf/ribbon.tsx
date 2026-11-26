@@ -739,7 +739,9 @@ export function Ribbon({
 }
 
 /** A ribbon's colours: its own deep red first, then a book's (lib/books.ts HUES). */
-export const RIBBON_HUES: (Hue | null)[] = [null, ...HUES]
+// Read when drawn, never at load: lib/books.ts and this file load each other (ui → … → ribbon), so HUES can be
+// still unset at this file's top ("Cannot access 'HUES' before initialization", the owner's log, 26 Nov).
+export const ribbonHues = (): (Hue | null)[] => [null, ...HUES]
 
 /** The rows of a laid ribbon's own menu, the same in a PDF and an article: its colours inline (pointed at, shown on the
  *  ribbon at once; the menu closed without a pick, it goes back), then "Take the ribbon out". */
@@ -748,7 +750,7 @@ export function RibbonMenuRows({ hue, onPeek, onPick, onOut }: { hue: Hue | null
     <>
       <DropdownMenuLabel>Ribbon colour</DropdownMenuLabel>
       <div role="group" aria-label="Ribbon colour" className="flex items-center gap-1 px-1.5 py-1" data-ribbon-colours onPointerLeave={() => onPeek(undefined)}>
-        {RIBBON_HUES.map((one) => (
+        {ribbonHues().map((one) => (
           <DropdownMenuItem key={one ?? 'own'} aria-label={one ? hueName(one) : 'Ribbon red'} aria-checked={hue === one} role="menuitemradio" data-ribbon-hue-pick={one ?? 'own'}
             onPointerEnter={() => onPeek(one)} onFocus={() => onPeek(one)} onSelect={() => onPick(one)}
             className="flex size-6 cursor-pointer items-center justify-center rounded-md p-0 focus:bg-accent">

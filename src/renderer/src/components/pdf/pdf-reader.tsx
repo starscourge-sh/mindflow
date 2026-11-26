@@ -31,7 +31,7 @@ import { ScanDetail, ScanLine } from "./pdf-scan"
 import { PdfPages, forgetPdf, loadPdf, offsetsIn, pdfAuthor, pdfTitle, sheetAt, showPage, wordsIn, type PdfMark } from "./pdf-pages"
 import { pressAway } from "./reader-select"
 import { FitActions, listEnd, quietly, toast } from "@/components/haligtree/ui"
-import { RIBBON_HUES, ReadOnLine, Ribbon, RibbonMenuRows, keepRibbon, readRibbon, ribbonInk, type RibbonPlace } from "./ribbon"
+import { ribbonHues, ReadOnLine, Ribbon, RibbonMenuRows, keepRibbon, readRibbon, ribbonInk, type RibbonPlace } from "./ribbon"
 
 import { LAYOUTS, LOOKS, useDarkPages, useOneInColour, usePageLayout, usePageLook, usePaperPages, type PageLayout, type PageLook } from "./paper"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -1530,7 +1530,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
                   <ContextMenuLabel>Ribbon colour</ContextMenuLabel>
                   {/* Pointed at, a colour shows on the ribbon at once; the menu closed without a pick, it goes back. */}
                   <div role="group" aria-label="Ribbon colour" className="flex items-center gap-1 px-1.5 py-1" data-ribbon-colours onPointerLeave={() => setRibbonPeek(undefined)}>
-                    {RIBBON_HUES.map((hue) => (
+                    {ribbonHues().map((hue) => (
                       <ContextMenuItem key={hue ?? "own"} aria-label={hue ? hueName(hue) : "Ribbon red"} aria-checked={(ribbon.hue ?? null) === hue} role="menuitemradio" data-ribbon-hue-pick={hue ?? "own"}
                         onPointerEnter={() => setRibbonPeek(hue)} onFocus={() => setRibbonPeek(hue)} onSelect={() => colourRibbon(hue)}
                         className="flex size-6 cursor-pointer items-center justify-center rounded-md p-0 focus:bg-accent">
