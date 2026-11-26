@@ -165,7 +165,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
             </Tip>
             {/* A project holds sub-projects; a sub-project holds none (PROJECT_DEPTH), so it has no such button. */}
             {!project.archived && (
-              <span className="-mr-2 ml-auto flex shrink-0 items-center">
+              <span className="-mr-2 ml-auto flex shrink-0 items-center gap-1">
                 <Button variant="ghost" size="sm" data-section-new="" className="text-muted-foreground" onClick={() => void addSection(id)}>
                   <Plus className="size-3.5" />Add section
                 </Button>

@@ -34,7 +34,7 @@ export function FolderGemsOffer({ folder, onSee }: { folder: Folder; onSee: () =
   const answer = (): void => (setAnswered(true), void folders.gemsOffered(folder.id))
   const by = readBy(ideas.by)
   return (
-    <span data-folder-gems-line="" className="mr-1 flex items-center animate-in fade-in-0 duration-300">
+    <span data-folder-gems-line="" className="mr-1 flex items-center gap-1 animate-in fade-in-0 duration-300">
       <Tip label={`See them. ${by}`}>
         <button type="button" data-folder-gems-see="" onClick={() => (chime('open'), answer(), onSee())} className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-foreground hover:bg-accent">
           <Gem aria-hidden className="size-3.5 shrink-0" />{plural(n, 'line')} here could be gems<span className="sr-only"> ({by.replace('Read by ', '')})</span>
