@@ -2313,6 +2313,14 @@ export function Home(): React.JSX.Element {
               const href = view.focus!
               void navigator.clipboard.writeText(href).then(() => (chime('copy'), toast('Link copied')), () => refuse('Could not copy the link'))
             } }] : []),
+            // A PDF open in the reader: a link to the page being read, as a note's "Copy link to this page" makes one (clicked.tsx).
+            ...(view.id === 'pdf' && view.focus ? [(() => {
+              const { src, name } = fromPdfFocus(view.focus)
+              const page = Number(view.tab) || 1
+              return { label: 'Copy link to this page', hint: `Page ${page} of ${pdfName(src, name)}, to paste in any note`, words: 'copy link url address share reader pdf page', first: true, cue: null, run: () => {
+                void navigator.clipboard.writeText(`${src}#page=${page}${name ? `&name=${encodeURIComponent(name)}` : ''}`).then(() => (chime('copy'), toast(`Link to page ${page} copied: paste it in any note`)), () => refuse('Could not copy the link'))
+              } }
+            })()] : []),
             ...(noteNow && ['capture', 'article', 'nugget', 'question'].includes(noteNow.type) ? [{ label: 'Keep in folder…', hint: 'The open note, in a folder you pick or make', cue: null, run: () => askFolder([{ type: noteNow.type as FolderKind, id: noteNow.id }]) }] : []),
             { label: 'New folder', hint: 'In Writing, named as it is made', keys: '⌃⌘N', cue: null, run: () => newFolderHere(null) },
             // Projects: the open task moved to one, a new one, every one. Tasks live in projects, never in folders.
