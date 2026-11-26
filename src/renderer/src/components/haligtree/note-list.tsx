@@ -630,29 +630,6 @@ export function NoteList({
   )
 }
 
-/**
- * One row of a list, standing alone: the very row a list draws (ListRow: its picture or icon in the tile, its title, the
- * quiet line with its dot and age), for a page shown somewhere that is not a list of its own (a folder's pages, unfolded
- * under it on Writing's page). A click opens it; ⌘ and ⌥⌘ open it apart, as on every list.
- */
-export function EntryRow({ entry, open = false, onPick, attrs }: { entry: Entry; open?: boolean; onPick: (id: string) => void; attrs?: Record<`data-${string}`, string> }): React.JSX.Element {
-  knowRow(entry)
-  const row = (
-    <button type="button" {...attrs} data-row data-id={entry.id} data-type={entry.type} data-open={open ? '' : undefined} data-voice={entry.voice} data-set-aside={entry.dim ? '' : undefined}
-      onClick={(event) => {
-        if (event.metaKey && event.altKey) return openApart(entry.type, entry.id)
-        if (event.metaKey) return canSplit() ? openNewTab(entry.type, entry.id) : openApart(entry.type, entry.id)
-        onPick(entry.id)
-      }}
-      // Pointed at, the fill its folder's row takes beside it (no list's gliding light here).
-      className={cn(rowClass(false, open, false), 'cursor-pointer hover:bg-accent/60')}>
-      <ListRow entry={entry} lit={open} />
-    </button>
-  )
-  const menu = menuOf(entry)
-  return menu ? <RowMenu items={menu}>{row}</RowMenu> : row
-}
-
 // Rows flush, Linear's way: one plain highlight for the one open, a fainter
 // one under the keyboard, a tint for the picked. Tiles take a ring instead,
 // drawn inside their own edge so nothing around them can cut it.

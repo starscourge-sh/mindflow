@@ -698,12 +698,11 @@ try {
   await c.h.mouse.move(900, 700)
   await c.h.waitForTimeout(400)
   await frames(c, 'u-filtered-light', 1, 0)
-  // The hint, once, the first time the list is in your own order: the app's quiet line at the list's foot.
-  const ownLine = c.h.locator('[data-hint-line="own-order"]')
-  check('a one-time hint says rows can be carried', (await ownLine.count()) === 1)
-  await ownLine.locator('button').click()
-  await c.h.waitForTimeout(500)
-  check('and Got it puts it away', (await ownLine.count()) === 0)
+  // The hint, once, the first time the list is in your own order.
+  check('a one-time hint says rows can be carried', (await c.h.locator('[data-own-order-hint]').count()) === 1)
+  await c.h.locator('[data-own-order-hint] button').click()
+  await c.h.waitForTimeout(200)
+  check('and Got it puts it away', (await c.h.locator('[data-own-order-hint]').count()) === 0)
   // Renamed, the new name shows at once and the old never flashes back.
   const old = (await c.h.locator('[data-group-row]').first().textContent()).trim()
   // A click on a folder row opens it now (Finder's list view): F2 renames it in place.

@@ -43,9 +43,7 @@ const free = (row: HTMLElement): boolean => !/^(fixed|absolute)$/.test(getComput
  *  they are with `data-twig-of`, their parent `data-twig-id`: they hang off a trunk of the parent's own, from its
  *  `[data-twig-anchor]` (its tick) when it has one. `kids`: only those, no trunk of its own.
  *  Bare, as on the icon rail, just the rows. */
-export function Branches({ current = -1, bare, join, kids, rows: deep, reach, className, children }: { current?: number; bare?: boolean; join?: boolean; kids?: boolean; /** Where the rows are, when they sit deeper than its own children (a list that drags); each twig meets the row's first line. */ rows?: string
-  /** Each twig runs on to its row's tile (`[data-row-mark]`), meeting its middle, as a folder's pages hang under it on Writing's page. */
-  reach?: boolean; className?: string; children: ReactNode }): React.JSX.Element {
+export function Branches({ current = -1, bare, join, kids, rows: deep, className, children }: { current?: number; bare?: boolean; join?: boolean; kids?: boolean; /** Where the rows are, when they sit deeper than its own children (a list that drags); each twig meets the row's first line. */ rows?: string; className?: string; children: ReactNode }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   // Each level's trunk and twigs, read off the rows themselves, since their heights differ.
   const [levels, setLevels] = useState<Level[]>([])
@@ -79,12 +77,7 @@ export function Branches({ current = -1, bare, join, kids, rows: deep, reach, cl
         if (marked.length) own.push(...marked)
         else walk(rows)
       }
-      // Reaching, a twig ends a pixel short of the row's own tile, never of a row nested further in.
-      const stop = (row: HTMLElement): number => {
-        const tile = reach ? [...row.querySelectorAll<HTMLElement>('[data-row-mark]')].find((one) => one.closest('[data-branches]') === rows) : undefined
-        return tile ? Math.round(tile.getBoundingClientRect().left - frame.left) + TIP : TIP
-      }
-      const next: Level[] = own.length ? [{ x: TRUNK, top: -2, twigs: own.map((row) => ({ y: mid(row), end: stop(row) })) }] : []
+      const next: Level[] = own.length ? [{ x: TRUNK, top: -2, twigs: own.map((row) => ({ y: mid(row), end: TIP })) }] : []
       // Rows nested in a flat list, each set off its parent's own trunk.
       const sets = new Map<string, HTMLElement[]>()
       for (const row of rows.querySelectorAll<HTMLElement>('[data-twig-of]')) {
@@ -115,7 +108,7 @@ export function Branches({ current = -1, bare, join, kids, rows: deep, reach, cl
     const moved = new MutationObserver(() => void (frame ||= requestAnimationFrame(() => ((frame = 0), measure()))))
     moved.observe(rows, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] })
     return () => (watch.disconnect(), moved.disconnect(), cancelAnimationFrame(frame))
-  }, [join, bare, kids, deep, reach])
+  }, [join, bare, kids, deep])
   const twig = (x: number, y: number, end: number): string => `M ${x} ${y - BEND} A ${BEND} ${BEND} 0 0 0 ${x + BEND} ${y} H ${Math.max(end, x + BEND)}`
   // The whole level in one path: its trunk, then each twig starting on it.
   const drawn = (level: Level): string => `M ${level.x} ${level.top} V ${level.twigs[level.twigs.length - 1].y - BEND} ${level.twigs.map((one) => twig(level.x, one.y, one.end)).join(' ')}`

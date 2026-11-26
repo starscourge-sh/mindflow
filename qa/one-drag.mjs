@@ -1329,8 +1329,8 @@ const restMakes = async (name, aId, bId) => {
   await shot(`look-${name.replace(/\W+/g, '-')}-rest`)
   await putBack(`${name}, a rest`, was)
 }
-// What carrying does in a list, said once in the app's quiet line at the list's foot (Goals', Writing's, Gems').
-const hintSaid = () => h.evaluate(() => document.querySelector('[data-hint-line$="-drag"], [data-hint-line^="goals-drag"], [data-hint-line="own-order"]')?.textContent ?? '')
+// What carrying does in a list, said once: over the list (data-drag-hint), or Goals' quiet line at the list's foot.
+const hintSaid = () => h.evaluate(() => document.querySelector('[data-drag-hint], [data-hint-line^="goals-drag"]')?.textContent ?? '')
 /** Goals' drag line sits at the list's foot, under its last row, never over the goals. */
 const hintUnder = () => h.evaluate(() => {
   const line = document.querySelector('[data-hint-line^="goals-drag"]')?.getBoundingClientRect()
@@ -1571,7 +1571,7 @@ if (!BOOK) await part('One look, kept in order: Writing and Gems', async () => {
   await h.evaluate(() => localStorage.setItem('view:article', JSON.stringify({ sort: 'name', group: 'none', filter: {}, density: 'list' })))
   await h.reload(); await wait(1500); await c.go('articles'); await wait(1200)
   let rows = await standing(ROWS)
-  check('Writing, A to Z: a quiet line at the list\'s foot says what dragging a row does there', /puts this list in “Custom order”/.test(await hintSaid()), (await hintSaid()) || '(no line)')
+  check('Writing, A to Z: a line over the list says what dragging a row does there', /puts this list in “Custom order”/.test(await hintSaid()), (await hintSaid()) || '(no line)')
   let was = await paneBoxes()
   let at = await carryTo(rows[0], rows[1])
   await oneLook('Writing, A to Z: a page carried between two others', at, { words: 'Move here · Custom order' })

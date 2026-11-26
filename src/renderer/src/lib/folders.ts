@@ -26,9 +26,7 @@ export type Folder = {
   cover: string | null
   front: string | null
 }
-export type FolderItem = { type: FolderKind; id: string; title: string; at: string; archived: number
-  /** When it was made, and what it is and whose (a page or gem): for its row on a folder's page, drawn as a list's own. */
-  made?: string; kind?: string; attribution?: string | null; medium?: string | null }
+export type FolderItem = { type: FolderKind; id: string; title: string; at: string; archived: number }
 
 export const FOLDER_DEPTH = 6
 

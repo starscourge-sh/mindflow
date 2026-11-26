@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useId, useMemo, useRef, useState,
 import { askFolder } from '@/lib/folders'
 import { small } from '@/lib/small-picture'
 import { dragWords } from '@/lib/drag-words'
-import { OnceHint } from './page-hint'
 import { NameInPlace } from './name-in-place'
 import { DndContext, MeasuringStrategy, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent } from '@dnd-kit/core'
 import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable'
@@ -10,7 +9,7 @@ import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable'
 /** dnd-kit moves no row itself: where each one slides is worked out once, for rows and panels alike (Shaped). */
 const unmoved: SortingStrategy = () => null
 import type { MotionValue } from 'motion/react'
-import { ChevronRight, ImagePlus, Layers, Plus, X as Cross } from 'lucide-react'
+import { ChevronRight, GripVertical, ImagePlus, Layers, Plus, X as Cross } from 'lucide-react'
 import { saveImage } from '@/extensions/image-drop'
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -31,7 +30,7 @@ import { CarriedCard, CarriedCount, CarryRow, Carrying, Hand, useCardPlace, INDE
 import { Hinted, Swatch, copy } from './row-menu'
 import { AppNamed, Count, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, Rolling, Tip, VirtualList, refuse, toast, quietly } from './ui'
 import type { Entry } from './note-list'
-import { ROW_PAD, ROW_SHAPE, ROW_TILE, tileTint } from './row-shape'
+import { ROW_PAD, ROW_SHAPE, ROW_TILE } from './row-shape'
 /** A group's title bar: as tall as a thumbnail, no taller (the old panels' slim head). */
 const HEAD = 'h-9 py-0'
 import { num } from '../../../../main/dates'
@@ -132,7 +131,7 @@ export type Folds = {
   places?: Places
   /** The list keeps a sort of its own that moving a row never switches (Goals): “Move here” says no more. */
   own?: boolean
-  /** What carrying a row does here, said once in the quiet line at the list's foot until “Got it”. In your own order, the list's usual line. */
+  /** What carrying a row does here, said once in a line over the list until “Got it”. In your own order, the list's usual line. */
   hint?: { name: string; said: string }
 }
 
@@ -532,6 +531,8 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
       onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => (end(), shutSprung(null), chime('stay'))}>
       <SortableContext items={keys} strategy={unmoved}>
         <Shaped aim={aim} keys={keys} hand={carried} home={homeOf(carried)} many={many} span={span} inset={inset} row={rowH} snap={snap} blocks={blockRows}>
+          {/* A tip about moving rows needs rows to move: never over an empty list. */}
+          {(hint || ordered) && keys.length > 1 && <DragHint {...(hint ?? OWN_ORDER)} />}
           <VirtualList items={lines} held={carried} keyOf={({ one }) => (one.group ? KEY + one.group.id + (shownIn(one) > BIG ? ':big' : '') : one.entries[0].id)} holds={({ one }, id) => one.entries.some((entry) => entry.id === id)} cursor={line >= 0 ? line : undefined} estimate={estimate} className={className}
             // A big group's line is keyed apart from a small one's: emptied in one step (2,500 rows to none), the list
             // would place every row under it by the height it measured before, scroll there and draw it all twice.
@@ -561,9 +562,6 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
       <Overlay dropAnimation={still() ? null : SETTLE}>
         {carried && <Ghost carried={carried} bundles={bundles} many={many} aim={aim} grab={grab} from={from} rest={card.rest} />}
       </Overlay>
-      {/* What carrying a row does here, said once at the list's foot in the app's quiet line (as Goals says it), never a
-          row of its own between a folder and the dated rows (the owner, 26 Nov). A tip about moving rows needs rows to move. */}
-      {(hint || ordered) && <div className="list-edge"><OnceHint {...(hint ?? OWN_ORDER)} when={keys.length > 1} plain /></div>}
     </DndContext>
   )
 }
@@ -604,16 +602,48 @@ const blockAir = (inGroup: boolean, first: boolean, inset: number, was: boolean)
 /** A list in your own order: rows can be carried, and gathered. */
 const OWN_ORDER = { name: 'own-order', said: "Drag a row to move it, or past its group's edge to take it out. Hold it on another row to make a group." }
 
+/** What carrying a row does in this list, said once in a line over it (each kind of list once, by `name`) until “Got it”: the grip on a row promises only what this says. */
+function DragHint({ name, said }: { name: string; said: string }): React.JSX.Element | null {
+  const said_ = (kind: string): boolean => {
+    try {
+      return !!localStorage.getItem(`hint:${kind}`)
+    } catch {
+      return true
+    }
+  }
+  // Which kind of list's line this is, and whether it is up. A kind already said stays unsaid, with one exception:
+  // the list changes kind under a line that is showing (a row let go in a sorted list turns it to your own order).
+  // Then the new kind's line takes the old one's place, so the rows do not jump up by a line under the row just let
+  // go (qa/group-drag-hints.mjs, "it sits where the room was": 26px off before this).
+  const [up, setUp] = useState(() => ({ name, on: !said_(name) }))
+  if (up.name !== name) setUp({ name, on: up.on || !said_(name) })
+  if (!up.on || up.name !== name) return null
+  const done = (): void => {
+    setUp({ name, on: false })
+    try {
+      localStorage.setItem(`hint:${name}`, '1')
+    } catch {
+      // Not kept: it shows again next time, which is harmless.
+    }
+  }
+  return (
+    <p data-drag-hint={name} {...(name === OWN_ORDER.name ? { 'data-own-order-hint': '' } : {})} className="mb-1 flex items-center gap-2 px-2 text-xs text-muted-foreground animate-in fade-in-0 duration-300">
+      <GripVertical aria-hidden className="size-3 shrink-0" />
+      <span className="min-w-0 flex-1">{said}</span>
+      <button type="button" onClick={done} className="flex h-6 shrink-0 items-center rounded px-1.5 hover:bg-accent hover:text-foreground">Got it</button>
+    </p>
+  )
+}
+
+
 /**
  * A folder's small drawing, in exactly the box a page's thumbnail takes (row-shape.ts), so the list's left column never
  * changes size. Writing's folder rows before Folders, and every list of folders since (folder-view.tsx).
- * Drawn on the quiet square a page's icon sits on, inside it, so a folder is never bigger than the pages beside it
- * (the owner, 26 Nov: the folder filled its box edge to edge and read larger than every tile under it).
  */
 export function GroupTile({ group, empty = false, className, ...rest }: { group: { icon: string | null; color: string | null }; empty?: boolean } & React.HTMLAttributes<HTMLSpanElement>): React.JSX.Element {
   return (
-    <span {...rest} data-group-tile="" data-row-mark="" className={cn(ROW_TILE, className)} style={tileTint(tintOf(group.color))}>
-      <FolderMark icon={group.icon} color={group.color} empty={empty} className="h-[1.1875rem] w-6" />
+    <span {...rest} data-group-tile="" data-row-mark="" className={cn(ROW_TILE, className)}>
+      <FolderMark icon={group.icon} color={group.color} empty={empty} className="h-[1.75rem] w-9" />
     </span>
   )
 }
@@ -904,12 +934,10 @@ function GroupBlock({ group, entries, parts, start, cursor, estimate, row, carri
                       style={{ paddingRight: group.unsorted?.length && onSort ? '19rem' : undefined }}
                     >
                       <PopoverAnchor asChild><GroupTile group={group} empty={count === 0} /></PopoverAnchor>
-                      {/* A page's two lines: its name, and under it the quiet line saying what it holds, in this list's own
-                          word ("Empty" for none, never "0 pages"), as a page's says its age (note-list.tsx ListRow). */}
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span data-folder-row-name="" className="min-w-0 truncate text-control text-foreground"><AppNamed id={group.id} text={name} /></span>
-                        <span data-folder-held="" className="truncate text-xs text-muted-foreground tabular-nums">{count ? <><Count n={count} /> {count === 1 ? noun : `${noun}s`}</> : 'Empty'}</span>
-                      </span>
+                      <span data-folder-row-name="" className="min-w-0 flex-1 truncate text-control font-medium text-foreground"><AppNamed id={group.id} text={name} /></span>
+                      {/* How many it holds, on the right as Finder says it, in this list's own word. */}
+                      {/* Holding nothing, "Empty", as a folder's row says it (side-folder-section.tsx), never "0 pages". */}
+                      <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{count ? <><Count n={count} /> {count === 1 ? noun : `${noun}s`}</> : 'Empty'}</span>
                     </button>
                   ) : (
                     <button

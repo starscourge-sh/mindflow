@@ -1,11 +1,8 @@
 // An everyday user opens Writing on the sandbox: its folders first, each the row Writing drew before Folders
-// (kept-groups.tsx `GroupTile`): the drawn folder on a page tile's own square, no bigger than the pages' tiles, the
-// name, and under it what it holds in words ("3 pages · 1 folder"), never a bare number; then the pages in no folder,
-// loose; no line explaining the page under its header and no "Not in a folder" row. Unfolded, a folder's pages hang
-// under it as the very rows loose pages are (same height, same tile, a dot and an age under the title), and a folder
-// in it unfolds the same way, two deep. What dragging does is said at the list's foot, never between the folders and
-// the dated rows (the owner, 26 Nov). Then a folder's own page: its subfolders wear the same picture. Frames, light and
-// dark, go to QA_SHOTS.
+// (kept-groups.tsx `GroupTile`): the drawn folder with its icon on it, the name, and what it holds in words ("4 pages",
+// "2 gems"), never a bare number; then the pages in no folder, loose; no line explaining the page under its header and
+// no "Not in a folder" row. Then a folder's own page: its subfolders wear the same picture. Frames, light and dark, go
+// to QA_SHOTS.
 //
 //   cp -cR <seeded sandbox> <copy>
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_SHOTS=<dir> node qa/folders-look.mjs
@@ -39,7 +36,7 @@ try {
   const folders = await rows()
   check('Writing\'s top level draws each top folder as a folder with its icon', folders.length >= 4 && folders.every((one) => one.picture), JSON.stringify(folders))
   const counted = folders.filter((one) => one.held && one.held !== 'Empty')
-  check('what each holds is said in words, by kind, then its folders (no tasks: they stay in Tasks)', counted.length > 0 && counted.every((one) => /^\d[\d,]* (pages?|notes?|gems?|folders?)( · \d[\d,]* (pages?|notes?|gems?|folders?))*$/.test(one.held)), JSON.stringify(counted.map((one) => one.held)))
+  check('what each holds is said in words, by kind (no tasks: they stay in Tasks)', counted.length > 0 && counted.every((one) => /^\d[\d,]* (pages?|notes?|gems?)(, \d[\d,]* (pages?|notes?|gems?))*$/.test(one.held)), JSON.stringify(counted.map((one) => one.held)))
   // An empty folder says so, so the column of counts never has a gap that reads as one gone missing ("Trips to write up", 25 Nov).
   const empty = all.find((one) => !one.parent && !all.some((kid) => kid.parent === one.id) && !folders.find((row) => row.id === one.id)?.held?.match(/\d/))
   if (empty) check(`an empty folder (${empty.name}) says "Empty"`, folders.find((row) => row.id === empty.id)?.held === 'Empty', JSON.stringify(folders.find((row) => row.id === empty.id)))
@@ -68,49 +65,6 @@ try {
   const text = await h.evaluate(() => document.querySelector('[data-page="articles"]')?.textContent ?? '')
   check('no line explains the page, and no "Not in a folder" row', !text.includes('Where things live') && !text.includes('A folder holds any kind') && !/Not in a folder/.test(text), text.slice(0, 120))
   await shot('writing-top')
-
-  // Unfolded two deep: a folder holding a page and a folder that holds a page. Its pages are the loose pages' own rows.
-  const outer = await c.v('folders:make', 'Old reading notes', null)
-  const inner = await c.v('folders:make', 'Essays', outer)
-  for (const [title, at] of [['Reading list, the long one', outer], ['On walking', inner]]) {
-    const id = await c.v('article:new')
-    await c.v('item:save', id, { title })
-    await c.v('folders:file', [{ type: 'article', id }], at)
-  }
-  await wait(800)
-  const unfold = async (id) => {
-    const row = h.locator(`[data-folder-open="${id}"]`).first()
-    await row.scrollIntoViewIfNeeded()
-    await row.hover()
-    await h.locator(`[data-folder-page-fold="${id}"]`).first().click()
-    await wait(600)
-  }
-  await unfold(outer)
-  await unfold(inner)
-  const look = await h.evaluate(([outer, inner]) => {
-    const box = (el) => el && el.getBoundingClientRect()
-    const loose = document.querySelector('[data-page="articles"] [data-row-line] button[data-row]')
-    const tile = (row) => box(row?.querySelector('[data-row-mark]'))
-    const kids = [...document.querySelectorAll(`[data-folder-page-in="${outer}"] button[data-row]`)]
-    const deep = [...document.querySelectorAll(`[data-folder-page-in="${inner}"] button[data-row]`)]
-    const folder = document.querySelector(`[data-folder-open="${outer}"]`)
-    const hint = document.querySelector('[data-hint-line$="-drag"], [data-hint-line="own-order"]')
-    const lastRow = [...document.querySelectorAll('[data-page="articles"] button[data-row]')].at(-1)
-    return {
-      loose: loose && { h: Math.round(box(loose).height), tile: Math.round(tile(loose).width), age: !!loose.querySelector('.tabular-nums') },
-      kid: kids[0] && { h: Math.round(box(kids[0]).height), tile: Math.round(tile(kids[0]).width), age: !!kids[0].querySelector('.tabular-nums'), indent: Math.round(tile(kids[0]).left - tile(folder).left) },
-      deep: deep[0] && { indent: Math.round(tile(deep[0]).left - tile(kids[0] ?? folder).left) },
-      folder: { tile: Math.round(tile(folder).width), mark: Math.round(box(folder.querySelector('[data-folder-mark]')).width), held: folder.querySelector('[data-folder-held]')?.textContent },
-      twigs: document.querySelectorAll(`[data-folder-page-in="${outer}"] [data-branch-level]`).length,
-      hint: hint ? { below: !!lastRow && box(hint).top >= box(lastRow).bottom - 1 } : null
-    }
-  }, [outer, inner])
-  check('a page in an open folder is a loose page\'s own row: as tall, the same tile, an age under its title', !!look.loose && !!look.kid && Math.abs(look.kid.h - look.loose.h) <= 1 && look.kid.tile === look.loose.tile && look.kid.age, JSON.stringify(look))
-  check('the folder\'s drawing sits inside a tile as big as a page\'s, smaller than it', look.folder.tile === look.loose?.tile && look.folder.mark < look.folder.tile, JSON.stringify(look.folder))
-  check('the open folder says what is inside it: "1 page · 1 folder"', look.folder.held === '1 page · 1 folder', JSON.stringify(look.folder.held))
-  check('two deep, each level one step in, on the tree\'s lines', !!look.deep && look.kid.indent > 0 && look.deep.indent > 0 && look.twigs >= 2, JSON.stringify({ kid: look.kid, deep: look.deep, twigs: look.twigs }))
-  check('what dragging does is said at the list\'s foot, if at all, never between folders and rows', !look.hint || look.hint.below, JSON.stringify(look.hint))
-  await shot('writing-unfolded-two-deep')
 
   // A folder with folders in it: its page lists them first, each in the same picture.
   const parent = all.find((one) => all.some((kid) => kid.parent === one.id))
