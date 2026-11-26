@@ -72,19 +72,19 @@ Tasks
 
 Editor (H2 working)
 - 41. React blocks drawn twice on open | **done** 27 Nov: each of the nine blocks renders once (qa/blocks-drawn-once 20/20), branch worktree-agent-ac393b1a1ed07a8f4
-- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **working** (editor helper)
+- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **working** (editor helper, its own round)
 - 43. Every slash command validated | **branch** worktree-agent-ac393b1a1ed07a8f4 (journey written, not run)
 - 44. Break the editor as an Obsidian user would | **branch** worktree-agent-ac393b1a1ed07a8f4 (journey written, not run)
 - 45. Properties beside the page / above the text, a setting | **branch** worktree-agent-ac393b1a1ed07a8f4 (built, not seen)
 - 46. Blocks side by side, columns | **branch** worktree-agent-ac393b1a1ed07a8f4 (columns exist; resize/delete journey written, not run)
-- 47. "nugget" still in about 174 files: one name per thing in code | **working** (editor helper)
-- 48. Typing sounds ("a deep full thock") and a session target line on Today | **working** (editor helper)
+- 47. "nugget" still in about 174 files: one name per thing in code | **branch** worktree-agent-ab39f290ba94abad8, waiting for test ("nugget" left only in database names and stored values)
+- 48. Typing sounds ("a deep full thock") and a session target line on Today | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (typing sounds made in code; "120 of 500 words today" on Today)
 - 49. Citations: Zotero, CSL styles, footnote modes, Word export with live fields | **queued**
 - 50. Kinds and dates: custom kinds from tags, date ranges, "Dated this day", "@" makes a page of a kind, scrapbook look | **queued**
 - 51. Obsidian CEO video: a 1 to 7 rating and its page, a random note button, rhythm pages, unwritten links | **queued**
 - 52. "How I got here" trail | **queued**
 - 53. The essay: a monthly "let go", one pinned "what" note | **queued**
-- 54. Copy text from paused videos (Live Text) | **working** (editor helper)
+- 54. Copy text from paused videos (Live Text) | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (YouTube added; recordings already had it)
 
 Review and study
 - 55. A question asked from a deck opens far from it | **not reproduced** (27 Nov); "Delete deck…" sheet now hangs from the deck however opened (branch worktree-agent-a1a04f5f3c95ddabb)
@@ -119,7 +119,7 @@ Files, PDF and reader (H3 working)
 - 78. Article ribbon on the section you were reading | **queued**
 
 Wrapped
-- 79. Hand-written pulp lines when the model fails or is missing | **working** (editor helper)
+- 79. Hand-written pulp lines when the model fails or is missing | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (15 hand-written lines; the model's line now can win)
 
 Stickies and floating windows (H4 working)
 - 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **queued**
