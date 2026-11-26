@@ -290,7 +290,9 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
   }, [at, voiced, epigraph])
   // A key turns the page as ‹ › do, animated; one pressed while a turn is still under way ends that turn at once (the
   // page leaving goes in the same frame) and starts the next, so a key is never kept waiting.
-  const [turn, setTurn] = useState({ dir: 1, quick: false })
+  // `run` counts turns cut short: each starts the pages afresh, so the pages of the turn cut short are gone in that frame
+  // and never more than the two pages of one turn are drawn.
+  const [turn, setTurn] = useState({ dir: 1, quick: false, run: 0 })
   const turnedAt = useRef(0)
   const last = kinds.length - 1
   const go = (to: number): void => {
@@ -298,7 +300,8 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
     if (next === at) return
     chime(next === last ? 'wrapped' : 'page')
     const now = performance.now()
-    setTurn({ dir: next > at ? 1 : -1, quick: now - turnedAt.current < 380 })
+    const quick = now - turnedAt.current < 380
+    setTurn((was) => ({ dir: next > at ? 1 : -1, quick, run: was.run + (quick ? 1 : 0) }))
     turnedAt.current = now
     setAt(next)
   }
@@ -369,13 +372,13 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
             </div>
           )}
           <WrapPace.Provider value={0.3}>
-          {play && <AnimatePresence mode="popLayout" initial={false} custom={turn}>
+          {play && <AnimatePresence key={turn.run} mode="popLayout" initial={turn.run > 0} custom={turn}>
             {facts && kind && (
               <motion.div key={at} data-wrap-turning className="absolute inset-0 origin-center" style={{ transformStyle: 'preserve-3d', background: ink.page }}
                 initial={{ x: turn.dir > 0 ? '9%' : '-9%', boxShadow: '-24px 0 32px -26px rgb(0 0 0 / 0.55)' }}
                 animate={{ x: '0%', boxShadow: '0 0 0 0 rgb(0 0 0 / 0)', transition: { type: 'spring', stiffness: 460, damping: 42, mass: 0.9 } }}
                 custom={turn}
-                variants={{ gone: (to: { dir: number; quick: boolean }) => ({ x: to.dir > 0 ? '-3%' : '3%', opacity: 0, transition: { duration: to.quick ? 0 : 0.2, ease: EASE } }) }}
+                variants={{ gone: (to: { dir: number }) => ({ x: to.dir > 0 ? '-3%' : '3%', opacity: 0, transition: { duration: 0.2, ease: EASE } }) }}
                 exit="gone">
                 <PageOf kind={kind} f={facts} play={play} lead={lead} bookName={shelf?.name ?? APP_NAME} />
               </motion.div>

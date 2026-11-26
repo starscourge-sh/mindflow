@@ -45,13 +45,12 @@ const watch = () => h.evaluate(async () => {
   const sheet = [...document.querySelectorAll('[data-wrap-sheet]')].at(-1)
   return { gull: seen.gull.size, drawing: seen.drawing.size, living: sheet?.querySelector('[data-wrap-drawing]')?.getAttribute('data-wrap-drawing') ?? null, leaves: document.querySelectorAll('[data-wrap-leaf]').length }
 })
-/** Turned on by clicking the page's right side until a page with a living drawing shows (lamp, sprig, horizon, hourglass). */
+/** Turned on with › until a page with a living drawing shows (lamp, sprig, horizon, hourglass); a click on the page turns nothing. */
 const toLiving = async () => {
   for (let i = 0; i < 16; i++) {
     const kind = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-sheet]')].at(-1)?.querySelector('[data-wrap-live-base]')?.closest('[data-wrap-drawing]')?.getAttribute('data-wrap-drawing') ?? null)
     if (kind) return kind
-    const card = await h.locator('[data-wrap-page-card]').boundingBox()
-    await h.mouse.click(card.x + card.width * 0.8, card.y + card.height * 0.5)
+    await h.locator('button[aria-label="Next page"]').click({ force: true })
     await wait(1200)
   }
   return null

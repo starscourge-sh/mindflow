@@ -3,6 +3,7 @@ import { database } from './captures'
 import { dayjs, dayKey } from './dates'
 import { tagsIn, withoutTags } from './tag-words'
 import { plain } from './haligtree'
+import { LEARN_TAG } from './name'
 
 /**
  * Wrapped, read as a book: what a month or a year of your own book held, from the book itself. Lines you kept and
@@ -152,7 +153,8 @@ export function wrapBook(from: string, to: string): WrapBook {
 
   const tagCounts = new Map<string, number>()
   for (const one of [...notes, ...gems].filter((item) => !item.private)) for (const tag of tagsIn(`${one.title ?? ''} ${plain(parse(one.body))}`)) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
-  const themes = [...tagCounts].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12).map(([name, n]) => ({ name, n }))
+  // The app's own lessons (#learn-haligtree) explain the app: never one of the person's themes.
+  const themes = [...tagCounts].filter(([name, n]) => n >= 2 && name !== LEARN_TAG).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12).map(([name, n]) => ({ name, n }))
 
   // Books set to Finished in it: a book's status changed while the span ran (its last edit inside it).
   const finished = (db.prepare(`select title, attribution as by from captures where status != 'discarded' and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(edited_at, captured_at) >= ? and coalesce(edited_at, captured_at) <= ?
