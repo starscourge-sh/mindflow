@@ -636,6 +636,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
     return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked, nonce])
+  // The rows a search finds are drawn behind the letters, never before them: the field shows each letter at once, and the
+  // first letters (which match rows from every section, all drawn anew) draw in the gaps between frames, giving way to the
+  // next letter as it comes. Asked before the wait for settings, so every draw asks the same hooks in the same order.
+  const found = useDeferredValue(query)
   if (!settings) return <section className="flex-1" />
   const set = (patch: Partial<Settings>): void => void haligtree.setSettings(patch)
   // The focus timer and site blocking turned off: their rows are not here, only the switch (Tasks).
@@ -643,10 +647,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
   // Which windows show in screen recordings, each kind on its own; ⌘K turns them all at once.
   const recorded = settings.inRecordings
   const searching = !!query.trim()
-  // The rows a search finds are drawn behind the letters, never before them: the field shows each letter at once, and the
-  // first letters (which match rows from every section, all drawn anew) draw in the gaps between frames, giving way to the
-  // next letter as it comes.
-  const found = useDeferredValue(query)
   const listing = !!found.trim()
 
   // The section list and the search over it on the left, the section on the
