@@ -1733,7 +1733,7 @@ function TourChapter({ play, report }: { play: boolean; report: (now: Reel) => v
   return <Split words={<Words tag="Out of the box" title={TOUR_TITLE} still={!play} done>{TOUR_LINE}</Words>}><Tiles still={still()} wait={play ? glance(`${TOUR_TITLE} ${TOUR_LINE}`) : 0} /></Split>
 }
 
-const GRANTS_LINE = 'Each is optional, and macOS asks in its own words. Skip any: the calendar and alerts wait in “Settings”, and the microphone is asked for the first time you record.'
+const GRANTS_LINE = 'Each is optional. “Grant…” lets macOS ask in its own words, or opens System Settings at the right page. Skip any: they wait in “Settings”, under Help.'
 
 function GrantsChapter({ play, report }: { play: boolean; report: (now: Reel) => void }): React.JSX.Element {
   useReport(report, true, () => undefined)

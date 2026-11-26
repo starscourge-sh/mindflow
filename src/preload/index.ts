@@ -48,6 +48,8 @@ let listed: { rows: CaptureMeta[]; version: number } | null = null
 // save over the other's words.
 // Collect what I copy (main/collect.ts): what it is collecting into, a copy's cue, and its stop's notice.
 heard.on('collect:state', (_event, state: unknown) => window.dispatchEvent(new CustomEvent('haligtree:collect-state', { detail: state })))
+// Back from System Settings (main/permissions.ts): the Permissions rows read again.
+heard.on('permissions:recheck', () => window.dispatchEvent(new Event('haligtree:permissions-recheck')))
 heard.on('collect:cue', () => window.dispatchEvent(new CustomEvent('haligtree:collect-cue')))
 heard.on('collect:stopped', (_event, stopped: unknown) => window.dispatchEvent(new CustomEvent('haligtree:collect-stopped', { detail: stopped })))
 heard.on('notes:opened-apart', (_event, id: string) => window.dispatchEvent(new CustomEvent('haligtree:opened-apart', { detail: id })))

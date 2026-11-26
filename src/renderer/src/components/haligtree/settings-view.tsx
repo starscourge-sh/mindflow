@@ -45,6 +45,7 @@ import { FontPicker } from './font-picker'
 import { TEXT_SIZES } from '@/lib/editor-setup'
 import { SCRUB, ScrubField } from '../pdf/scrub-field'
 import { BackToTop, Kbd, Rolling, Tip, ask, listEnd, quietly, refuse, stopJob, toast, useSmooth, waiting } from './ui'
+import { PermissionCount, PermissionRows, usePermissions } from './permissions'
 import { working } from './beam'
 import { Term } from './term'
 import { Button } from '@/components/ui/button'
@@ -283,30 +284,48 @@ const SECTIONS: { title: string; icon: LucideIcon; tint: string }[] = [
 const Shown = createContext('')
 
 /** Settings that belong together, in one rounded island under a heading (or straight on the page, `bare`, for one that is a picture of its own, the reader card). Gone while a search leaves none of them, or while another section is on show. */
-function Group({ title, section = title, bare = false, children }: { title: string; section?: string; bare?: boolean; children: ReactNode }): React.JSX.Element | null {
+function Group({ title, section = title, bare = false, aside, children }: { title: string; section?: string; bare?: boolean; /** Beside the heading, on the right: a count (Permissions' "3 of 7 granted"). */ aside?: ReactNode; children: ReactNode }): React.JSX.Element | null {
   const { query } = useContext(Query)
   const shown = useContext(Shown)
   if (!query.trim() && section !== shown) return null
   return (
     <Query.Provider value={{ query, all: !!query.trim() && matches(query, title, section) }}>
-      <GroupIsland title={title} section={section} query={query} bare={bare}>{children}</GroupIsland>
+      <GroupIsland title={title} section={section} query={query} bare={bare} aside={aside}>{children}</GroupIsland>
     </Query.Provider>
   )
 }
 
 /** A group as it appears: a section picked with a click brings its groups in one after another; one reached by keys or a search is simply there. */
-function GroupIsland({ title, section, query, bare, children }: { title: string; section: string; query: string; bare: boolean; children: ReactNode }): React.JSX.Element {
+function GroupIsland({ title, section, query, bare, aside, children }: { title: string; section: string; query: string; bare: boolean; aside?: ReactNode; children: ReactNode }): React.JSX.Element {
   const first = useFirstVisit(`settings:${section}`)
   const [enter] = useState(() => first && !byKeys())
   return (
     <section data-group={title} className={`mt-6 first:mt-0 [&:not(:has([data-setting]))]:hidden ${enter ? 'mf-rise' : ''}`}>
       {/* Searching, rows from every section show at once, so each island says whose it is. */}
-      <h3 className="mb-2 px-1 text-body font-semibold text-foreground">{query.trim() && <span className="font-normal text-muted-foreground">{section} · </span>}<Marked text={title} query={query} /></h3>
+      <div className="mb-2 flex items-center gap-2 px-1">
+        <h3 className="text-body font-semibold text-foreground">{query.trim() && <span className="font-normal text-muted-foreground">{section} · </span>}<Marked text={title} query={query} /></h3>
+        {aside && <div className="ml-auto flex items-center">{aside}</div>}
+      </div>
       <div className={bare ? '' : 'mf-island divide-y divide-border/60 overflow-hidden rounded-xl border bg-accent/25'}>{children}</div>
     </section>
   )
 }
 
+
+/**
+ * Settings › Help › Permissions: every macOS permission Haligtree uses, the welcome's own rows (permissions.tsx), with
+ * how many are granted beside the heading. A search finds a row by its name or its line, or all by "permission".
+ */
+function PermissionsGroup(): React.JSX.Element {
+  const { stands, grant, reopen } = usePermissions()
+  const { query } = useContext(Query)
+  const all = !query.trim() || matches(query, 'Permissions', 'Help', 'permission privacy allow access macos system settings grant')
+  return (
+    <Group section="Help" title="Permissions" aside={<PermissionCount stands={stands} />}>
+      <PermissionRows setting stands={stands} grant={grant} reopen={reopen} shows={(name, line) => all || matches(query, name, line)} />
+    </Group>
+  )
+}
 
 /**
  * What a review setting costs, said while it moves: the next 30 days of your
@@ -1442,6 +1461,8 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Kbd>{keyFor('?') || 'None'}</Kbd>
           </Setting>
         </Group>
+
+        <PermissionsGroup />
 
         <Group section="Import and backups" title="Import and export">
           <Setting title="Import" note="Notes from Apple Notes, Obsidian or Notion, highlights and cards." more="Apple Notes and an Obsidian vault folder by folder, into Writing, to sort. An unzipped Notion export, Readwise or Kindle highlights, Markdown files, bookmarks or Anki cards." keywords="import apple notes obsidian vault notion export readwise kindle markdown bookmarks anki flashcard flashcards apkg bring move">

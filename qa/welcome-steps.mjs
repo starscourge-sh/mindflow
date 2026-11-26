@@ -1,6 +1,6 @@
 // The welcome's steps, book-first: ↵ walks Why → You → Catch → Write → Remember → Out of the box →
 // Name it → Make it yours → Permissions → Your notes → Ready. ⇧↵ and ← come back; a foot mark jumps.
-// Out of the box: first tile is Reading (not dated plans); Permissions calendar + alerts as before.
+// Out of the box: first tile is Reading (not dated plans); Permissions (permissions.tsx, Settings' own rows): calendar + alerts granted in place, a count.
 //   QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-a/main/index.js HALIGTREE_QA_AWAY=1 node qa/welcome-steps.mjs [shots folder]
 import { mkdirSync } from 'fs'
 import { join } from 'path'
@@ -69,11 +69,12 @@ try {
   check('the calendar row asks first', (await h.getAttribute('[data-grant="calendar"]', 'data-state')) === 'unasked', await h.getAttribute('[data-grant="calendar"]', 'data-state'))
   await h.click('[data-grant="calendar"] [data-grant-ask]')
   await h.waitForSelector('[data-grant="calendar"][data-state="granted"]', { timeout: 6000 }).catch(() => null)
-  check('Grant access on the calendar: its row says "Access granted"', /Access granted/.test(await h.locator('[data-grant="calendar"]').innerText()))
+  check('Grant… on the calendar: its row says "Granted"', /Granted/.test(await h.locator('[data-grant="calendar"]').innerText()))
   check('and the setting that reads it is on, as Settings\' own switch would leave it', await h.evaluate(async () => (await window.api.haligtree('settings')).macCalendar === true))
   await h.click('[data-grant="alerts"] [data-grant-ask]')
   await h.waitForSelector('[data-grant="alerts"][data-state="granted"]', { timeout: 6000 }).catch(() => null)
-  check('Turn on alerts: alerts are on, and its row says so', (await h.evaluate(async () => (await window.api.haligtree('settings')).notify)) === 'alerts' && /Alerts on/.test(await h.locator('[data-grant="alerts"]').innerText()))
+  check('Grant… on notifications: alerts are on, and its row says so', (await h.evaluate(async () => (await window.api.haligtree('settings')).notify)) === 'alerts' && /Granted/.test(await h.locator('[data-grant="alerts"]').innerText()))
+  check('the step says how many are granted ("N of M granted")', /\d+ of \d+ granted/.test(await h.locator('[data-grants] [data-permit-count]').innerText().catch(() => '')))
   await shot('permissions')
   await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   check('Esc with nothing playing asks "Leave the welcome?"', await h.locator('[data-leave-ask]').isVisible().catch(() => false))

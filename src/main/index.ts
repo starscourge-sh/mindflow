@@ -130,6 +130,7 @@ import { fileIntoGroups, filedSaid, importFolder, registerNoteImports, type Impo
 import { assetsDir, known, lookAhead, registerPictures, smallCopy } from './pictures'
 import { registerPictureSight } from './picture-sight'
 import { registerContacts } from './contacts'
+import { registerPermissions } from './permissions'
 import { letWebPictures } from './web-pictures'
 import { registerSessionLog, sleptThrough } from './session-log'
 import { registerSiteBlock } from './site-block'
@@ -5796,6 +5797,7 @@ app.whenReady().then(() => {
   registerPictures()
   registerPictureSight()
   registerContacts()
+  registerPermissions()
   registerPeople()
   registerSources()
   registerCite()

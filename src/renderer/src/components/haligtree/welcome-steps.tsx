@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BellRing, CalendarDays, Check, Mic, Play } from 'lucide-react'
+import { Play } from 'lucide-react'
 import { EASE } from '@/lib/motion'
 import { chime } from '@/lib/sound'
-import { calendar } from '@/lib/mac-calendar'
-import { haligtree, type Settings } from '@/lib/haligtree'
-import { Button } from '@/components/ui/button'
 import { DEMOS, DemoLive } from './power-demos'
+import { PermissionCount, PermissionRows, usePermissions } from './permissions'
+import { Island } from './ui'
 
 /**
  * The right-hand side of the welcome's own steps (welcome.tsx, Split), shown
@@ -100,91 +99,14 @@ export function Tiles({ still, wait }: { still: boolean; /** How long the step's
   )
 }
 
-/** Where a permission stands: read from macOS (or the setting it serves), asked for in place, refused. */
-type Stand = 'reading' | 'unasked' | 'asking' | 'granted' | 'denied' | 'off'
-type Row = { id: 'calendar' | 'mic' | 'alerts'; icon: typeof Mic; name: string; line: string }
-const ROWS: Row[] = [
-  { id: 'calendar', icon: CalendarDays, name: 'Your Mac’s calendar', line: 'Today’s events in Today’s report and the week. Read only: nothing is changed or sent.' },
-  { id: 'mic', icon: Mic, name: 'Microphone', line: 'For voice notes, and for recording a call or a lecture.' },
-  { id: 'alerts', icon: BellRing, name: 'Alerts at a task’s time', line: 'A notification when a task is due. macOS asks with the first one, sent now.' }
-]
-const SPAN = (): [string, string] => [new Date().toISOString(), new Date(Date.now() + 86400000).toISOString()]
-
-/** Each one's state, read now and again whenever the window comes back (from System Settings, say). */
-function useStands(): [Record<Row['id'], Stand>, (id: Row['id'], to: Stand) => void] {
-  const [stands, setStands] = useState<Record<Row['id'], Stand>>({ calendar: 'reading', mic: 'reading', alerts: 'reading' })
-  const set = (id: Row['id'], to: Stand): void => setStands((now) => ({ ...now, [id]: to }))
-  useEffect(() => {
-    let live = true
-    const read = (): void => {
-      void Promise.all([haligtree.settings(), calendar.events(...SPAN()).catch(() => null), window.api.haligtree<'granted' | 'unasked' | 'denied'>('mic:status').catch(() => null)]).then(([settings, said, mic]) => {
-        if (!live) return
-        // The calendar counts as given only when macOS allows it AND the setting that reads it is on.
-        const cal: Stand = !said || said.status === 'none' ? 'off' : said.status === 'denied' ? 'denied' : said.status === 'on' && settings.macCalendar ? 'granted' : 'unasked'
-        setStands((now) => ({
-          calendar: now.calendar === 'asking' ? 'asking' : cal,
-          mic: now.mic === 'asking' ? 'asking' : mic === 'granted' ? 'granted' : mic === 'denied' ? 'denied' : mic ? 'unasked' : 'off',
-          alerts: settings.notify === 'alerts' ? 'granted' : 'unasked'
-        }))
-      })
-    }
-    read()
-    window.addEventListener('focus', read)
-    return () => ((live = false), window.removeEventListener('focus', read))
-  }, [])
-  return [stands, set]
-}
-
-/** What macOS must allow, a row each: its name, what it is for, and its one control, the state it is in said beside it. */
+/** What macOS must allow, a row each (permissions.tsx, the same rows as Settings' Permissions island), with how many are given. */
 export function Grants(): React.JSX.Element {
-  const [stands, set] = useStands()
-  const answered = (id: Row['id'], yes: boolean): void => (set(id, yes ? 'granted' : 'denied'), chime(yes ? 'on' : 'nope'))
-  const ask = (id: Row['id']): void => {
-    set(id, 'asking')
-    if (id === 'calendar') {
-      // As Settings' own switch does: on, then macOS asks once.
-      void haligtree.setSettings({ macCalendar: true }).then(() => calendar.ask(...SPAN())).then((said) => answered(id, said.status === 'on'), () => answered(id, false))
-    } else if (id === 'mic') {
-      void window.api.haligtree<boolean>('mic:ask').then((yes) => answered(id, yes), () => answered(id, false))
-    } else {
-      void haligtree.setSettings({ notify: 'alerts' as Settings['notify'] }).then(() => window.api.haligtree('notify:sample')).then(() => answered(id, true), () => answered(id, false))
-    }
-  }
-  const privacy = (id: Row['id']): void => (chime('open'), void window.api.haligtree(id === 'calendar' ? 'calendar:privacy' : 'mic:privacy'))
+  const { stands, grant, reopen } = usePermissions()
   return (
-    <div data-grants className="flex w-full max-w-[40rem] flex-col rounded-xl border border-foreground/10 bg-popover p-1.5 text-popover-foreground shadow-(--mf-panel-shadow)">
-      {ROWS.filter((row) => stands[row.id] !== 'off').map((row) => {
-        const Icon = row.icon
-        const stand = stands[row.id]
-        return (
-          <div key={row.id} data-grant={row.id} data-state={stand} className="flex items-center gap-3 rounded-lg px-3 py-3 [&+&]:border-t [&+&]:border-foreground/[0.07]">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_oklab,var(--primary)_14%,transparent)] text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]"><Icon className="size-[1.125rem]" strokeWidth={1.9} /></span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-[0.9375rem] leading-snug font-semibold text-foreground">{row.name}</span>
-              <span className="text-[0.875rem] leading-snug text-(--mf-wl-body)">{row.line}</span>
-            </span>
-            {/* One place for its control, the same width whatever it says, so the row never shifts as it changes. */}
-            <span className="grid min-w-[10.5rem] shrink-0 justify-items-end">
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span key={stand === 'reading' || stand === 'asking' ? 'wait' : stand} className="[grid-area:1/1]"
-                  initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.18, ease: EASE }}>
-                  {stand === 'granted' ? (
-                    <span data-granted className="flex h-8 items-center gap-1.5 text-[0.875rem] font-medium" style={{ color: 'var(--tt-color-text-green)' }}>
-                      <Check className="size-4" strokeWidth={2.6} />{row.id === 'alerts' ? 'Alerts on' : 'Access granted'}
-                    </span>
-                  ) : stand === 'denied' ? (
-                    <Button size="sm" variant="outline" data-grant-privacy onClick={() => privacy(row.id)}>Open Privacy settings</Button>
-                  ) : stand === 'unasked' ? (
-                    <Button size="sm" data-grant-ask onClick={() => (chime('tap'), ask(row.id))}>{row.id === 'alerts' ? 'Turn on alerts' : 'Grant access'}</Button>
-                  ) : (
-                    <span className="flex h-8 items-center text-[0.875rem] text-(--mf-wl-quiet)">{stand === 'asking' ? 'Waiting for macOS…' : ''}</span>
-                  )}
-                </motion.span>
-              </AnimatePresence>
-            </span>
-          </div>
-        )
-      })}
+    <div data-grants className="w-full max-w-[40rem]">
+      <Island actions={<PermissionCount stands={stands} />}>
+        <PermissionRows stands={stands} grant={grant} reopen={reopen} />
+      </Island>
     </div>
   )
 }
