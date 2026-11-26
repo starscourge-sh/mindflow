@@ -63,6 +63,9 @@ const ROW = '[data-row]'
 /** The powers of the focus timer and its bubble: left out while it is turned off (Settings, Tasks). */
 export const FOCUS_POWERS = new Set(['timer', 'rounds', 'focus', 'pickup', 'countin', 'notch'])
 
+/** Files opened on one shelf: on All its kinds sit in piles, and the tiles Try it points at are drawn on their own shelf. */
+const shelf = (kind: 'picture' | 'pdf') => async (): Promise<undefined> => void (await import('@/components/haligtree/media-view')).showMediaKind(kind)
+
 export const POWERS: Power[] = [
   // Writing
   { id: 'properties', group: 'Writing', name: 'Properties', tryIt: 'In any note, type Author:: Ursula Le Guin on a line of its own and press ↵.', line: 'Give a note a name and a value, like Author or Rating, and a tag can bring its own to every note it is on.', keys: ['⌥⌘P'],
@@ -114,17 +117,17 @@ export const POWERS: Power[] = [
   { id: 'comingback', group: 'Catching', name: 'The idea that keeps coming back', line: `Catch the same thought three times, in much the same words, and ${APP_NAME} puts it in front of you.`,
     show: { view: 'day', text: 'Write the same idea three times in much the same words, and it turns up in the Journal, under its tasks.' } },
   { id: 'picturewords', group: 'Catching', name: 'Words in your pictures', needs: 'every', tryIt: 'Press ⌘K and type a word written in one of your pictures.', line: 'Your Mac reads every screenshot, slide and photo of handwriting, so ⌘K finds a picture by what it says.', keys: ['⌘K'],
-    show: { view: 'media', at: '[data-media="picture"]', text: 'Right-click a picture: “Copy text from image”, “Make it a note” or “Find this in my notes”.' } },
+    show: { view: 'media', focus: shelf('picture'), at: '[data-media="picture"]', text: 'Right-click a picture: “Copy text from image”, “Make it a note” or “Find this in my notes”.' } },
   { id: 'videotext', group: 'Catching', name: 'Words in a paused video', needs: 'every', tryIt: 'Open a video in Files, pause it, and choose “Live Text” at the frame’s top corner.', line: 'Pause a video and the words in its frame can be picked, to copy them or look them up.',
     show: { view: 'media', text: 'Open a video and pause it: “Live Text” sits at the frame’s top corner.' } },
   { id: 'pinch', group: 'Catching', name: 'Pinch Files, as in Photos', tryIt: 'In Files, pinch the pictures in or out with two fingers on your trackpad.', line: 'Pinch the pictures in Files to see fewer and larger or more and smaller, down to a mosaic of every one.',
-    show: { view: 'media', at: '[data-media="picture"]', text: 'Pinch the grid with two fingers on your trackpad.' } },
+    show: { view: 'media', focus: shelf('picture'), at: '[data-media="picture"]', text: 'Pinch the grid with two fingers on your trackpad.' } },
   { id: 'vault', group: 'Catching', name: 'An Obsidian vault or Notion export', tryIt: 'In Settings, “Import and backups”, choose “Obsidian or Notion…”, pick the folder and choose which of its folders to bring in; nothing in it is changed.', line: 'Bring a whole folder of notes in at once, with its links and properties kept.',
     show: { view: 'settings', settings: 'Import and backups', find: 'Obsidian', at: '[data-setting]', text: 'Pick the folder, then choose which of its folders to bring in. Each becomes a group in Writing, and nothing in it is changed.' } },
   { id: 'files', group: 'Catching', name: 'Highlights and cards', tryIt: 'In Settings, “Import and backups”, choose “Files…”.', line: 'Bring in Readwise and Kindle highlights, Markdown files, bookmarks and Anki cards.',
     show: { view: 'settings', settings: 'Import and backups', find: 'Files…', at: '[data-setting]', text: '“Files…” takes any of these.' } },
   { id: 'scan', group: 'Catching', name: 'A scanned book you can search', needs: 'every', tryIt: 'Open a scanned PDF and choose “Read the text on these pages”.', line: 'A PDF of pictures of pages is read by your Mac, so you can search, highlight and listen to it like any other.',
-    show: { view: 'media', at: '[data-media="pdf"]', text: 'Open a scanned PDF: the line under its bar offers to read it.' } },
+    show: { view: 'media', focus: shelf('pdf'), at: '[data-media="pdf"]', text: 'Open a scanned PDF: the line under its bar offers to read it.' } },
 
   // Reading and questions
   { id: 'questions', group: 'Reading and questions', name: 'Questions you are holding', tryIt: 'Open a question and add a clue.', line: 'Keep a question open for weeks while clues gather under it, until you can answer it.',
@@ -135,14 +138,14 @@ export const POWERS: Power[] = [
     show: { view: 'questions', text: 'Open a question: under the notes that may answer it, one sentence from them.' } },
   { id: 'readthrough', group: 'Reading and questions', name: 'Read through a list', line: 'Go through a list of notes or gems one at a time, full size, with nothing else on screen.', keys: ['⇧⌘R'],
     show: { view: 'nuggets', at: '[aria-label="Read through"]', text: 'Press ⇧⌘R on a list of notes or gems.' } },
-  { id: 'queue', group: 'Reading and questions', name: 'A reading queue', tryIt: 'Right-click a note, point at “Queue”, and choose “Add to queue” or “Read next”.', line: 'Line up what you mean to read, then read it one after another with “Up next” under the page.', keys: ['G B'],
+  { id: 'queue', group: 'Reading and questions', name: 'A reading queue', tryIt: 'Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”.', line: 'Line up what you mean to read, then read it one after another with “Up next” under the page.', keys: ['G B'],
     show: { view: 'queue', at: '[data-queue-row]', text: 'Drag to reorder, then “Start reading”. ] skips on, ⇧→ marks one read and goes to the next.' } },
   { id: 'ribbon', group: 'Reading and questions', name: 'A ribbon to keep your place', needs: 'every', tryIt: 'In a PDF, right-click a page and choose “Lay the ribbon here”, or press ⌘D.', line: 'Lay a PDF’s one ribbon on a page and the book opens there, and ⇧⌘D takes you back to it.', keys: ['⌘D', '⇧⌘D'],
-    show: { view: 'media', at: '[data-media="pdf"]', text: 'Open a PDF, right-click a page and choose “Lay the ribbon here”.' } },
+    show: { view: 'media', focus: shelf('pdf'), at: '[data-media="pdf"]', text: 'Open a PDF, right-click a page and choose “Lay the ribbon here”.' } },
   { id: 'pace', group: 'Reading and questions', name: 'Your pace through a book', needs: 'every', tryIt: 'Read a PDF on two different days, then look under it on Home.', line: 'After two days with a PDF, it says the day you will finish at the pages a day you read.',
     show: { view: 'home', at: '[data-reading-row]', text: 'Under each book you are reading: your page, and the day you finish it at your pace.' } },
   { id: 'translate', group: 'Reading and questions', name: 'Translate on this Mac', needs: 'macos26', tryIt: 'Pick some words in a PDF, right-click them and choose “Translate”.', line: 'Words picked in a book, a web page or a picture, put into your own language by your Mac, with nothing sent anywhere.',
-    show: { view: 'media', at: '[data-media="picture"]', text: 'Right-click a picture and choose “Translate the text”.' } },
+    show: { view: 'media', focus: shelf('picture'), at: '[data-media="picture"]', text: 'Right-click a picture and choose “Translate the text”.' } },
   { id: 'book', group: 'Reading and questions', name: '#book: stars and a takeaway', tryIt: 'Tag a note #book, then give it stars under “Details” at the top right.', line: 'Tag a note #book to give it a reading status, a rating out of five and what you will keep from it.',
     show: { view: 'tags', find: '#book', at: ROW, text: 'Notes tagged #book get a status, stars and a takeaway.' }, used: (s) => s.rated },
   { id: 'map', group: 'Reading and questions', name: 'A map of what links to what', tryIt: 'Open the map and click a dot.', line: 'Every note you have linked, drawn as dots and lines.', keys: ['G X'],
@@ -178,7 +181,7 @@ export const POWERS: Power[] = [
   { id: 'slipping', group: 'Remembering', name: 'Cards that keep slipping', line: 'Miss a card a fourth time and Review offers to rewrite it, split it in two or pause it.', keys: ['1', '2', '3'],
     show: { view: 'review', at: '[data-struggling]', text: 'Every card missed four times or more, with a way to pause it or bring it back.' }, used: (s) => s.items.some((item) => item.lapses >= 4) },
   { id: 'chaptercards', group: 'Remembering', name: 'Five cards from a chapter', needs: 'ai', tryIt: 'In a PDF, choose the sparkles button in the reader’s bar, or right-click a page.', line: 'Hal AI drafts five cards from the chapter you are in, your highlights first, and none is made until you keep it.',
-    show: { view: 'media', at: '[data-media="pdf"]', text: 'Open a PDF, then choose the sparkles in its bar.' } },
+    show: { view: 'media', focus: shelf('pdf'), at: '[data-media="pdf"]', text: 'Open a PDF, then choose the sparkles in its bar.' } },
   { id: 'blurt', group: 'Remembering', name: 'Blurt a tag', tryIt: 'Open a tag, choose “Study”, then “Blurt: write all you remember”.', line: 'Write all you remember about a tag in five minutes, then see which of its gems you left out.',
     show: { view: 'tags', at: ROW, text: 'Open a tag, choose “Study”, then “Blurt: write all you remember”. What you write is kept on today’s page.' } },
   { id: 'practisetag', group: 'Remembering', name: 'Practise without counting', tryIt: 'Open a tag, choose “Study”, then “Practise its cards”.', line: 'Go through a tag’s cards one after another, the answer on Space, with nothing graded or scheduled.', keys: ['Space', 'J', 'K'],
@@ -219,7 +222,7 @@ export const POWERS: Power[] = [
     show: { view: 'routines', at: ROW, text: 'Every task that repeats.' }, used: (s) => s.tasks.some((task) => !!task.recurrence) },
   { id: 'practiseit', group: 'Tasks and time', name: 'Practise a routine', tryIt: 'Open a repeating task and turn on “Practise it”.', line: 'Turn on “Practise it” on a repeating task, and at its time it offers five minutes with your material, then asks “What stuck?”.',
     show: { view: 'routines', at: ROW, text: 'Open a routine: “Practise it” is in its details.' } },
-  { id: 'later', group: 'Tasks and time', name: 'Later, not lost', tryIt: 'Type a task that ends with someday.', line: 'What has no day yet waits in This month, This year or Someday.', keys: ['G Z'],
+  { id: 'later', group: 'Tasks and time', name: 'Later, not lost', tryIt: 'Type a task that ends with someday, then in Later press F and group “By list”.', line: 'What has no day yet waits in This month, This year or Someday.', keys: ['G Z'],
     show: { view: 'later', at: ROW, text: 'Tasks without a day.' } },
   { id: 'matrix', group: 'Tasks and time', name: 'Urgent and important', line: 'Your tasks in four boxes, by how soon and how much they matter.', keys: ['G Q'],
     show: { view: 'matrix', at: '[data-quadrant]', text: 'Drag a task to another box, or pick one with J and K and press 1 to 4.' } },

@@ -284,7 +284,7 @@ export function QueueView(): React.JSX.Element {
       {/* Empty, the example sits in the page's column as on every list; with rows, they keep the page's margin. */}
       <div className={!loading && !all.queue.length && !all.read.length ? 'w-full pb-16' : 'w-full px-5 pt-6 pb-16'}>
         {!loading && !all.queue.length && !all.read.length ? (
-          <Example tryIt="right-click any note, gem or page and choose “Queue”, then “Add to queue”. Then read them one after the other.">
+          <Example tryIt="right-click any note, gem or page and choose “Reading queue”, then “Add to queue”. Then read them one after the other.">
             <IslandBox name="Up next" island={{ ...nextFold, total: exampleQueue().length, folded: false }} shown={exampleQueue().length} icon={UP_NEXT}>
               {exampleQueue().map((row, at, rows) => <QueueLine key={row.id} row={row} at={at} rows={rows} pick={{ picked: false, cursor: false, onPickClick: () => true, menu: null, rowItems: [] }} />)}
             </IslandBox>

@@ -136,13 +136,10 @@ export function PowersView({ onView }: { onView: (id: string, focus?: string) =>
                   <ProgressBar value={tried / here.length} label={`${tried} of ${num(here.length)} tried`} thick={3} />
                 </div>
               )}
-              {tab === EVERY_PAGE && !searching && (
-                <>
-                  <ThisMac caps={caps} missing={powers.length - working.length} />
-                  {/* The same, as cards: about twenty questions on what is here, asked in Review a few a day. */}
-                  <LearnOffer className="-ml-2 mt-3" />
-                </>
-              )}
+              {tab === EVERY_PAGE && !searching && <ThisMac caps={caps} missing={powers.length - working.length} />}
+              {/* The same, as cards: about twenty questions on what is here, asked in Review a few a day. On
+                  Remembering too, where its card is: that card's “Try it” points at it, and found nothing there. */}
+              {(tab === EVERY_PAGE || tab === 'Remembering') && !searching && <LearnOffer className="-ml-2 mt-3" />}
               {/* Taken out of the sidebar's Favorites: one way to put it back, where it is missed. */}
               {pinned === false && (
                 <button type="button" data-powers-repin className="mt-3 flex items-center gap-1.5 text-control font-medium text-(--mf-muted-strong) underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground"
