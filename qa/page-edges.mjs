@@ -98,10 +98,13 @@ const parts = (note) => h.evaluate((note) => {
       // Words scrolled or clipped out of the part (a rolling count's hidden copies, a truncated line) are not seen.
       for (const r of range.getClientRects()) if (r.width > 0 && within(node, el, r)) { left = Math.min(left, r.left); right = Math.max(right, r.right) }
     }
-    // A folder's disclosure chevron is Finder's, in the row's own margin (side-folder-section.tsx), as qa/list-edges.mjs reads it.
-    for (const icon of el.querySelectorAll('svg')) if (seen(icon) && within(icon, el) && !icon.closest('[aria-hidden="true"]:not(svg), [data-folder-page-fold]')) { left = Math.min(left, icon.getBoundingClientRect().left); right = Math.max(right, icon.getBoundingClientRect().right) }
+    // A folder's disclosure chevron is Finder's, in the row's own margin (side-folder-section.tsx), as qa/list-edges.mjs reads it;
+    // so is a row's grip (carry.tsx `data-grip`), shown in that margin on the row under the pointer or the keys.
+    for (const icon of el.querySelectorAll('svg')) if (seen(icon) && within(icon, el) && !icon.closest('[aria-hidden="true"]:not(svg), [data-folder-page-fold], [data-grip]')) { left = Math.min(left, icon.getBoundingClientRect().left); right = Math.max(right, icon.getBoundingClientRect().right) }
     // A small box holding words (a chip's pill) is a box; one with none (a tick, a colour bar) is a mark, on the ink edge.
-    if (el !== editor) for (const one of inside) { const r = one.getBoundingClientRect(); right = Math.max(right, r.right); if (r.left < left - 0.5) { left = r.left; via = one; boxed = !!one.textContent.trim() || r.width > 24 } }
+    // A row's picture tile (`data-row-mark`) is its mark on the ink edge, as a tick is, never the part's box: a list with
+    // no heading over its first row (a folder's own list) read its first tile as the column's box edge, 9 px in.
+    if (el !== editor) for (const one of inside) { const r = one.getBoundingClientRect(); right = Math.max(right, r.right); if (r.left < left - 0.5) { left = r.left; via = one; boxed = !one.closest('[data-row-mark]') && (!!one.textContent.trim() || r.width > 24) } }
     // A part with no ink at all (an empty holder) is not a part a person sees.
     if (!Number.isFinite(left)) return null
     return out(left, right, boxed, false, via)
