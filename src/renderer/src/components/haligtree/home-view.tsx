@@ -813,7 +813,9 @@ export function WeekCaught({ onOpen }: { onOpen?: (type: string, id: string) => 
   const week = data.week.map((card) => ({ ...card, sub: card.sub ?? whenInLine(card.at) }))
   if (!week.length) return null
   return (
-    <div data-week-caught className="-mx-5 mt-8 scroll-mt-6" ref={(box) => {
+    // On the Week's page the sheet's words stand on the ink edge: the cards are pulled out to its box edge, as the
+    // painting and the month's focus are, less the shelf's own scroll inset (qa/page-edges.mjs read them 2px in and 12px past).
+    <div data-week-caught className="mt-8 mr-[calc(var(--list-edge)-var(--list-ink))] ml-[calc(var(--list-edge)-var(--list-ink)-0.875rem)] scroll-mt-6" ref={(box) => {
       // Opened from Home's Show all: brought into view once, as it first shows.
       if (box && sessionStorage.getItem(TO_CAUGHT)) (sessionStorage.removeItem(TO_CAUGHT), box.scrollIntoView({ block: 'start', behavior: glideWay() }))
     }}>

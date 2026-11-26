@@ -57,12 +57,12 @@ export function KeepOrDrop({ scale, period, page }: { scale: 'week' | 'month'; p
         {scale === 'month' && daily.length > 0 && ` The ${num(daily.length)} daily ${daily.length === 1 ? 'one is' : 'ones are'} asked in the week's review instead.`}
       </p>
       {over > 0 && (
-        <p data-over-cap className="mb-3 rounded-lg border px-3 py-2 text-body text-foreground" style={{ borderColor: 'color-mix(in oklab, var(--tt-color-text-orange) 45%, transparent)' }}>
+        <p data-over-cap className="list-out mb-3 rounded-lg border px-3 py-2 text-body text-foreground" style={{ borderColor: 'color-mix(in oklab, var(--tt-color-text-orange) 45%, transparent)' }}>
           <strong className="font-semibold" style={{ color: 'var(--tt-color-text-orange)' }}>{num(active)} going at once,</strong> {num(over)} past the {num(cap)} you set. Dropping one or two leaves more room for the rest.
         </p>
       )}
       {rows.length > 0 && (
-        <Island>
+        <Island className="list-out">
           {rows.map((row) => (
             <div key={row.id} data-keep-row={row.id} className="flex items-center gap-3 px-4 py-2">
               <span className="min-w-0 flex-1">

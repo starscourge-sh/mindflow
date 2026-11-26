@@ -519,7 +519,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
       ) : view.id === 'lookups' || (view.id === 'questions' && view.folder === 'looked') ? (
         // Lookups are questions answered at once: Questions' Looked up list. An old link to Lookups lands here too.
         <CapturesView title="Questions" lookups keep={keep.lookups} focus={view.focus} onOpen={go}
-          lead={<div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}><QuestionTabs on="looked" pick={(one) => does.setView({ id: 'questions', folder: one }, key)} /></div>} said={<QuestionsSaid on="looked" />} />
+          lead={<div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}><QuestionTabs on="looked" pick={(one) => does.setView({ id: 'questions', folder: one }, key)} /></div>} said={<QuestionsSaid on="looked" />} />
       ) : view.id === 'archived' ? (
         <ArchiveView onOpen={go} />
       ) : view.id === 'inbox' ? (

@@ -281,7 +281,8 @@ export function DayBrief({ day, onOpen, onListed, between }: {
       <div className="relative">
         {/* One height with a picture or without: the day's picture can come a beat after
             the page, and the page under it never moves when it does. */}
-        <div className="relative isolate h-[clamp(6rem,20vh,12rem)] overflow-hidden rounded-2xl">
+        {/* On the box edge, as the Week's and Month's pictures are (list-out): the sheet's words stand on the ink edge. */}
+        <div className="list-out relative isolate h-[clamp(6rem,20vh,12rem)] overflow-hidden rounded-2xl">
           {(scene || grain || looking) && (
             <>
               {/* Still looking through the folders: the last painting's colours, or a paper wash, never a bare box. */}

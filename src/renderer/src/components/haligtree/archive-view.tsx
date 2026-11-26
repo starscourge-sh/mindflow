@@ -266,7 +266,7 @@ export function ArchiveView({ onOpen }: { onOpen?: (type: string, id: string) =>
   return (
     <Page waiting={unloaded(list)} title="Archive" lead={empty && !chosen.length ? (
       // Nothing archived yet: said once, where the line opens on the left, as the Bin's count does (the shared column).
-      <span data-archive-empty className="whitespace-nowrap" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}>Nothing archived yet</span>
+      <span data-archive-empty className="whitespace-nowrap">Nothing archived yet</span>
     ) : undefined} count={unloaded(list) || empty ? undefined : chosen.length || total} unit={chosen.length ? ['selected', 'selected'] : ['thing', 'things']}
       search={!unloaded(list) && total > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find in Archive" />}
       actions={chosen.length ? (

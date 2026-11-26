@@ -62,7 +62,7 @@ export function LetGo({ period, page }: { period: string; page: PeriodPage }): R
         <strong className="font-semibold text-foreground">{plural(total, 'gem')} you kept and never came back to,</strong> each kept three months ago or more.
         {total > rows.length ? ` The oldest ${num(rows.length)} are here; the other ${num(total - rows.length)} wait for next month.` : ''} Keep any?
       </p>
-      <Island>
+      <Island className="list-out">
         {rows.map((row) => (
           <div key={row.id} data-let-go-row={row.id} className="flex items-center gap-3 px-4 py-2">
             <span className="min-w-0 flex-1" {...hoverNote('nugget', row.id, { kind: row.kind })}>

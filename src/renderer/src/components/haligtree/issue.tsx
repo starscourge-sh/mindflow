@@ -71,7 +71,7 @@ export function EarlierPages({ scale, current, onPick }: { scale: 'week' | 'mont
   const hover = useFluidHover(cards, { items: ':scope > li', axis: 'xy' })
   if (!past.length) return null
   return (
-    <section className="mt-16 border-t pt-8" aria-label={scale === 'week' ? 'Earlier weeks' : 'Earlier months'}>
+    <section className="list-out mt-16 border-t pt-8" aria-label={scale === 'week' ? 'Earlier weeks' : 'Earlier months'}>
       <h2 className={`mb-5 text-center text-title font-normal text-foreground ${SERIF}`}>{scale === 'week' ? 'Earlier weeks' : 'Earlier months'}</h2>
       <ol ref={cards} data-hover-quiet {...hover.handlers} className="relative isolate grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11.5rem,1fr))]">
         <Highlight light={hover.light} className="rounded-xl bg-accent/45" />

@@ -290,7 +290,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
         )}
         {several.bar && <div data-pick-bar className="sticky top-0 z-20 mt-4 flex min-h-11 items-center border-b bg-background py-1.5">{several.bar}</div>}
         {sections.filter(([, , list]) => list.length).map(([title, Icon, list]) => (
-          <Island key={title} className="mt-6 first:mt-6" title={
+          <Island key={title} className="list-out mt-6 first:mt-6" title={
             <span className="flex items-center gap-2">
               <Icon className="size-4 text-muted-foreground" /> {title} <span className="font-normal text-muted-foreground tabular-nums"><Rolling text={list.length} /></span>
             </span>

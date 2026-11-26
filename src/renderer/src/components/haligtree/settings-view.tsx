@@ -691,7 +691,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
       <div ref={setScroller} className="mf-more min-h-0 flex-1 overflow-y-auto">
       <Query.Provider value={{ query: found, all: false }}>
       <Shown.Provider value={section}>
-      <div ref={holdColumn} className="w-full max-w-2xl px-6 pt-4 pb-16 [&:has([data-setting])>[data-none]]:hidden">
+      <div ref={holdColumn} data-settings-column className="w-full max-w-2xl px-6 pt-4 pb-16 [&:has([data-setting])>[data-none]]:hidden">
         {!listing && <h2 className="px-1 text-lg font-semibold text-foreground"><Term>{section}</Term></h2>}
         <p data-none className="px-1 text-body text-muted-foreground">Nothing here matches {quoted(found, 80)}. Try fewer letters, or what it changes.</p>
         <Group section="Appearance" title="Colours">

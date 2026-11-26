@@ -1494,6 +1494,10 @@ html:is([data-width='page'], [data-width='wide']) [data-day-write] .haligtree-ed
   margin-inline: auto;
   padding: var(--mf-padding, 1rem 4.75rem);
   padding-block: 0;
+  /* The room line numbers add on the left of the words (line-numbers.ts, --mf-lines-extra), added here too, so a
+     title or a "Why I kept this" keeps the words' edge with the numbers on (it stood 23px left at 900). An unseen
+     edge rather than padding: the gutters above come as one shorthand whose left part cannot be read alone. */
+  border-left: var(--mf-lines-extra, 0px) solid transparent;
   font-size: calc(1rem * var(--mf-text-scale, 1));
 }
 html:is([data-width='page'], [data-width='wide']) .note-pane .note-column {
@@ -1521,13 +1525,13 @@ html[data-width='full'] .note-pane {
 }
 /* A note's foot (works cited, what links here, links out, more from this source) is one band set apart from the
    words (the owner, 26 Nov: "i still have a tough time differentiating the note from its footer content"): edge to
-   edge in the note's scroller (its 0.75rem padding taken back outside and given back inside, so the parts keep the
-   words' column), on the paper grain Today's three lies on at a quiet
+   edge in the note's scroller, which has no padding of its own in a note's pane (a bleed past it ran 13px out of the
+   pane and widened the parts in it), on the paper grain Today's three lies on at a quiet
    strength, under one rule. No box; the parts inside keep the words' column and lose their own rules. Shown only with
    something in it. */
 [data-note-foot]:has(> :not(:empty)) {
-  margin: 3.5rem -0.75rem -0.75rem;
-  padding: 0.25rem 0.75rem 1.5rem;
+  margin-top: 3.5rem;
+  padding: 0.25rem 0 1.5rem;
   border-top: 1px solid var(--tt-border-color);
   background-color: color-mix(in oklab, var(--foreground) 2.5%, transparent);
   background-image: var(--reader-desk-grain);
