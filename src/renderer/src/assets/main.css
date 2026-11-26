@@ -1407,6 +1407,11 @@ html:is([data-width='page'], [data-width='wide']) .haligtree-editor-wrapper:not(
 /* While a change's blocks arrive (a whole note pasted back), before they are marked: none is laid out. */
 .tiptap.ProseMirror.haligtree-editor[data-long][data-arriving] > * { display: none !important; }
 .tiptap.ProseMirror.haligtree-editor[data-long] { overflow-anchor: none; }
+/* The thought bar's height, kept on the column above the note (blur-edge.tsx, --mf-dock-h), means nothing inside it.
+   Held here, a change to it stops at the note: let through, each change as the note opened or its bar grew had the
+   browser work out the look of every block again, hidden ones too (122 ms on the 6,672-block "Exam Cliff Notes";
+   held, 55 ms). */
+.tiptap.ProseMirror.haligtree-editor { --mf-dock-h: 0px; }
 /* And its scroller: holding the keys, the note was held still by the browser as a whole, and each time the note
    pulled its words up over the scroller's start to hold them (`space`), the browser scrolled back by as much. */
 .haligtree-editor-content:has(> .tiptap.ProseMirror.haligtree-editor[data-long]) { overflow-anchor: none; }
