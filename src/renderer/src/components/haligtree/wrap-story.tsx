@@ -1229,25 +1229,27 @@ export function WrapOffer(): React.JSX.Element | null {
   const quick = still() ? 0 : 1
   // Where it lands, as a macOS notification does: the window's bottom right corner, lifted over any control there
   // (a page's New, Home's evening box, Today's bar), never over one; over the page's words is fine. Measured once, as
-  // it is about to come, and then it stays put. A notice passing at the foot is waited out; with no clear room on the
-  // right (a tall run of controls), it waits until there is.
+  // it is about to come, and then it stays put. A notice passing at the foot is waited out a moment, never longer: the
+  // card always comes within two seconds of being due. With no clear room in its column, it sits just over the page's
+  // New (or at the corner), over the page's words.
   const corner = useRef<HTMLDivElement>(null)
   const sizer = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<number | null>(null)
   const due = !!offer && !blocked
   useEffect(() => {
     if (!due) return void setPlace(null)
+    const started = performance.now()
     let found = false
     const look = (): void => {
       if (found || !corner.current || !sizer.current) return
-      if (document.querySelector('[data-toast]')) return
-      const lift = clearOf(corner.current, sizer.current.offsetHeight)
-      if (lift !== null) (found = true, setPlace(lift))
+      const late = performance.now() - started > 1500
+      if (!late && document.querySelector('[data-toast]')) return
+      found = true
+      setPlace(clearOf(corner.current, sizer.current.offsetHeight) ?? overNew(corner.current))
     }
     look()
-    const again = setInterval(look, 1500)
-    addEventListener('resize', look)
-    return () => (clearInterval(again), removeEventListener('resize', look))
+    const again = setInterval(look, 250)
+    return () => clearInterval(again)
   }, [due, offer?.id])
   const body = offer && (
     <MemoryPostcard at={offer.to} seed={offer.id}
@@ -1285,6 +1287,16 @@ const EDGE = 16
 /** What a person can press: a corner card never lies over one. Notices and a page's hint line pass, and are not counted. */
 const CONTROLS = 'button, a[href], [role="button"], input, textarea, select, [contenteditable="true"]'
 const PASSING = '[data-toast], [data-hint-line]'
+/** Just over the page's New where it is in the card's column, else at the corner: where a card with no clear room sits. */
+function overNew(corner: HTMLElement): number {
+  const { left, right } = corner.getBoundingClientRect()
+  const tops = [...document.querySelectorAll<HTMLElement>('[data-new-float], [data-new]')]
+    .filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    .map((one) => one.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.right > left && r.left < right && r.top > innerHeight / 2)
+    .map((r) => r.top)
+  return tops.length ? innerHeight - Math.min(...tops) + 8 : EDGE
+}
 /**
  * How high above the window's foot a card `high` tall must sit, in `corner`'s column, to cover no control that shows:
  * lifted over each one in its way, its top at most 70% of the way up the window; null when there is no such place.
