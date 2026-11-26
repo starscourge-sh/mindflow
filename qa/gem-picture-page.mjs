@@ -25,8 +25,10 @@ const read = () => h.evaluate(() => {
   const words = [...editor.children, ...editor.querySelectorAll('img')].filter((one) => one.getBoundingClientRect().height > 0).map(box)
   const lowest = Math.max(...words.map((one) => one.bottom))
   const under = [...(pane.querySelectorAll('[data-kept-why], [data-gem-or-card], [data-mentions] h3, [data-related-card]'))].map((one) => ({ what: one.getAttribute('data-gem-or-card') !== null ? 'meta row' : one.closest('[data-kept-why]') ? 'why I kept this' : one.tagName === 'H3' ? 'related heading' : 'related card', ...box(one) }))
-  const meta = pane.querySelector('[data-gem-or-card] span')
-  const body = editor.querySelector('p')
+  // The row's own words (its icon is a span too, sized by the column) and the gem's own words (a line of the note
+  // itself, never the "No source yet" caption inside the property strip).
+  const meta = [...pane.querySelectorAll('[data-gem-or-card] span')].find((one) => /Review/.test(one.textContent ?? '') && !one.querySelector('span'))
+  const body = [...editor.children].find((one) => one.matches('p') && !one.matches('[data-body-hint], .mf-tags-twice') && (one.textContent ?? '').trim())
   const cards = [...pane.querySelectorAll('[data-related-card]')].map((one) => ({ title: one.querySelector('span.truncate')?.textContent, picture: !!one.querySelector('img, .private-text[style*="background"]'), words: (one.querySelector('.line-clamp-4')?.textContent ?? '').trim() }))
   return { lowest, under, meta: meta && parseFloat(getComputedStyle(meta).fontSize), body: body && parseFloat(getComputedStyle(body).fontSize), cards }
 })
@@ -46,7 +48,7 @@ try {
       if (!look) { check(`${name} at ${width}: the page opened`, false, ''); continue }
       const over = look.under.filter((one) => one.top < look.lowest - 1)
       check(`${name} at ${width}: nothing under the words lies over the picture or the words`, over.length === 0, JSON.stringify({ lowest: look.lowest, over }))
-      if (look.meta !== null) check(`${name} at ${width}: "Also in Review" is the app's small type, not the words' size`, look.meta < look.body - 2, `${look.meta} vs ${look.body}`)
+      if (look.meta != null) check(`${name} at ${width}: "Also in Review" is the app's small type, not the words' size`, look.meta < look.body - 2, `${look.meta} vs ${look.body}`)
       const blank = look.cards.filter((one) => !one.picture && !one.words)
       check(`${name} at ${width}: every related card shows a picture or words`, look.cards.length > 0 && blank.length === 0, JSON.stringify(blank))
       if (shots) await c.both(`${shots}/${name}-${width}`)
