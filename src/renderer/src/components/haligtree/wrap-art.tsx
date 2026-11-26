@@ -212,7 +212,7 @@ const LIVE: Partial<Record<DrawingKind, Part[]>> = {
   // The sun's warmth behind it; the sun's reflection under it (its three streaks and the wash); each other water
   // stroke on its own, so a band can drift and one line can lift on a swell; the reeds on the bank.
   horizon: [
-    { name: 'sun', behind: true, glow: [150, 74, 34], origin: [150, 74] },
+    { name: 'sun', behind: true, glow: [150, 74, 48], origin: [150, 74] },
     { name: 'glint', ink: [11, 12, 13], wash: [1] },
     ...WAVES.map((i) => ({ name: `wave${i}`, ink: [i] })),
     { name: 'reeds', ink: range(19, 31), origin: [44, 104] }
@@ -289,7 +289,9 @@ function Living({ kind, wash, play, at, pace, className, ink, id }: { kind: Draw
       sway(s, t, come, dt, n)
       leaves(s, t, come, room.current, n)
     } else if (kind === 'horizon') {
-      put(n.sun, `scale(${(1 + come * 0.03 * drift(t * 0.09, 2)).toFixed(3)})`, come * (0.62 + 0.3 * drift(t * 0.11, 1)))
+      // The sun glows: its light breathes out and back, slow and uneven, a warmth you see without looking for it.
+      const breath = 0.5 + 0.5 * drift(t * 0.16, 1)
+      put(n.sun, `scale(${(1 + come * (0.04 + 0.1 * breath)).toFixed(3)})`, come * (0.55 + 0.45 * breath))
       water(s, t, come, dt, n)
       const gust = 0.55 + 0.45 * drift(t * 0.07, 7)
       put(n.reeds, `rotate(${(come * gust * (0.35 + 0.9 * drift(t * 0.21, 8))).toFixed(3)}deg)`)
@@ -320,7 +322,7 @@ function Living({ kind, wash, play, at, pace, className, ink, id }: { kind: Draw
       className="pointer-events-none absolute inset-0 size-full overflow-visible" style={{ transformOrigin: part.origin ? originAt(art, part.origin) : undefined, willChange: calm ? undefined : 'transform, opacity', opacity: part.glow ? 0 : undefined }}>
       {part.glow ? (
         <>
-          <defs><radialGradient id={`glow${id}`}><stop offset="0" stopColor={wash ?? 'currentColor'} stopOpacity="0.32" /><stop offset="1" stopColor={wash ?? 'currentColor'} stopOpacity="0" /></radialGradient></defs>
+          <defs><radialGradient id={`glow${id}`}><stop offset="0" stopColor={wash ?? 'currentColor'} stopOpacity="0.6" /><stop offset="0.45" stopColor={wash ?? 'currentColor'} stopOpacity="0.28" /><stop offset="1" stopColor={wash ?? 'currentColor'} stopOpacity="0" /></radialGradient></defs>
           <circle cx={part.glow[0]} cy={part.glow[1]} r={part.glow[2]} fill={`url(#glow${id})`} />
         </>
       ) : <Strokes art={art} id={`${id}${part.name}`} wash={wash} ink={ink} play={play} at={at} pace={pace} only={{ ink: part.ink ?? [], wash: part.wash ?? [] }} />}
