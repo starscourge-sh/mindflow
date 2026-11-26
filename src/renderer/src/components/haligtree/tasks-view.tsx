@@ -1339,7 +1339,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   /** A step carried alone among its task's steps and let go: their new order, with Undo. */
   const moveStep = (task: Task, id: string, target: string): void => {
     const subtasks = task.subtasks ?? []
-    const keys = stepKeys(subtasks)
+    const keys = stepKeys(subtasks, task.id)
     const order = subtasks.map((one) => keys.get(one))
     const [from, to] = [order.indexOf(id), order.indexOf(target)]
     if (from < 0 || to < 0 || from === to) return
@@ -2060,10 +2060,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                               used to carry its whole line (6 Nov, shots 20:32 and 20:33). The task's own row lets a press
                               here be (data-own-press), so only the step is lifted. */}
                           <div role="list" data-steps-of={task.id} data-own-press="" className="w-full space-y-0.5 pl-3">
-                            <SortableList items={subtasks} keyOf={(one) => stepKeys(subtasks).get(one) ?? one.text} onMove={example ? undefined : (id, target) => moveStep(task, id, target)}>
+                            <SortableList items={subtasks} keyOf={(one) => stepKeys(subtasks, task.id).get(one) ?? one.text} onMove={example ? undefined : (id, target) => moveStep(task, id, target)}>
                             {(steps) => steps.map((one) => {
                               const at = subtasks.indexOf(one)
-                              const key = stepKeys(subtasks).get(one) ?? one.text
+                              const key = stepKeys(subtasks, task.id).get(one) ?? one.text
                               return (
                               <SortableRow key={key} id={key}>
                               {/* Its menu, as a subtask's on its task's page (`Step`): "Make it a task", move it, delete it. */}
@@ -2901,16 +2901,19 @@ function BlockedBy({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
   return !task.blocker ? <Tip label="What is in the way: one of your tasks, or a few words. It shows on the row, and “Blocked” in the filter finds it">{field}</Tip> : field
 }
 
-/** A subtask's tick, round as Today's rows are (a smaller ring): filled and checked when done. */
-/** Each step's name while carried: its words, and which of the same words it is. Kept through a tick or a move. */
-const stepKeys = (items: readonly Subtask[]): Map<Subtask, string> => {
+/**
+ * Each step's name while carried: its words, and which of the same words it is. Kept through a tick or a move.
+ * `of`, its task's id, where several tasks' steps are on show at once (Today's list), so two tasks' "socks" are two rows.
+ */
+const stepKeys = (items: readonly Subtask[], of = ''): Map<Subtask, string> => {
   const seen = new Map<string, number>()
   return new Map(items.map((one) => {
     const n = seen.get(one.text) ?? 0
     seen.set(one.text, n + 1)
-    return [one, `${one.text}\u0001${n}`]
+    return [one, `${of ? `${of}\u0002` : ''}${one.text}\u0001${n}`]
   }))
 }
+/** A subtask's tick, round as Today's rows are (a smaller ring): filled and checked when done. */
 const STEP_TICK = 'relative flex size-[1.125rem] shrink-0 items-center justify-center rounded-full border-[1.5px] border-muted-foreground/70 transition-colors after:absolute after:-inset-1.5 after:rounded-full'
 /** A subtask's row, as Today's list draws one: its own fill under the pointer, the words at the list's size. */
 const STEP_ROW = '-mx-2 flex min-h-9 items-center gap-3 rounded-md px-2 text-body transition-colors hover:bg-accent/50 focus-within:bg-accent/50'

@@ -84,9 +84,10 @@ try {
   await h.mouse.move(rowsAt[1].x - 7, rowsAt[1].y); await h.mouse.down()
   await h.mouse.move(rowsAt[1].x - 7, rowsAt[1].y - 8, { steps: 3 }); await h.waitForTimeout(150)
   await h.mouse.move(rowsAt[0].x - 7, rowsAt[0].y - rowsAt[0].h / 3, { steps: 10 }); await h.waitForTimeout(250)
-  const carried = await h.evaluate(() => ({ lines: document.querySelectorAll('[data-drop-line]').length, cards: document.querySelectorAll('[data-lifted]').length }))
+  const carried = await h.evaluate(() => ({ lines: document.querySelectorAll('[data-drop-line]').length, cards: document.querySelectorAll('[data-lifted], [data-carried-self]').length }))
   await h.mouse.up(); await h.waitForTimeout(600)
-  check('drag a subtask by its grip: the one drop line and card, and the new order kept', carried.lines === 1 && carried.cards === 1 && (await steps(trip.id)).join('|') === 'test 2 @ 3|test 1', `${JSON.stringify(carried)}, ${(await steps(trip.id)).join('|')}`)
+  // A list that only reorders carries the row itself (sortable.tsx `itself`), a list that also takes rows in carries a card: one of the two.
+  check('drag a subtask by its grip: the one drop line and card (or the row itself), and the new order kept', carried.lines === 1 && carried.cards === 1 && (await steps(trip.id)).join('|') === 'test 2 @ 3|test 1', `${JSON.stringify(carried)}, ${(await steps(trip.id)).join('|')}`)
   await h.locator('[data-subtasks] [role="checkbox"]').nth(0).click(); await h.waitForTimeout(300)
   const early = await h.getByRole('button', { name: /Finish it/ }).count()
   await h.locator('[data-subtasks] [role="checkbox"]').nth(1).click(); await h.waitForTimeout(500)
@@ -125,6 +126,8 @@ try {
   await c.go('today'); await h.waitForTimeout(1200)
   const taskRow = `[data-task-row][data-id="${day.id}"]`
   await h.locator(`${taskRow} [data-steps-fold]`).first().click(); await h.waitForTimeout(500)
+  // Made last, it stands at the list's foot, below the window: brought up to the middle first, as a person scrolls to it.
+  await h.evaluate((sel) => document.querySelector(sel)?.scrollIntoView({ block: 'center' }), taskRow); await h.waitForTimeout(400)
   const stepAt = (n) => h.evaluate(([sel, i]) => { const r = document.querySelector(`${sel} [data-steps-of] [data-step-row="${i}"] span.truncate`)?.getBoundingClientRect(); return r && { x: r.left + 10, y: r.top + r.height / 2, h: r.height } }, [taskRow, n])
   const [first, third] = [await stepAt(0), await stepAt(2)]
   const rowTop = async () => (await h.locator(taskRow).first().boundingBox())?.y

@@ -103,9 +103,12 @@ const carriedOf = (id: string, event: Event): Lift | null => {
   const mark = node.querySelector<SVGSVGElement>('svg[data-folder-mark]')?.cloneNode(true) as SVGSVGElement | undefined
   mark?.removeAttribute('class')
   const icon = node.querySelector('[data-task-row], [data-subtask-row]') ? undefined : mark ?? [...node.querySelectorAll('svg')].find((one) => !one.closest('[data-grip], [data-folder-fold]'))
-  // Its list's own part of the page: the nearest thing round it that holds another row.
+  // Its list's own part of the page: the nearest thing round it that holds another row. Rows of a list inside this row
+  // (a task's own steps, sortable on their own) are not others: counted, a task with its steps open took its own box
+  // for its list, found no row to land beside, and said nothing (26 Nov).
   let within = node.parentElement
-  while (within && within !== document.body && within.querySelectorAll('[data-sortable-id]').length < 2) within = within.parentElement
+  const others = (box: HTMLElement): boolean => [...box.querySelectorAll('[data-sortable-id]')].some((one) => one !== node && !node.contains(one))
+  while (within && within !== document.body && !others(within)) within = within.parentElement
   // In the hand a row is its one line (carry.tsx marks it, main.css folds what hangs under it): how tall that is, read
   // here at the press, while nothing else on the page has changed, so the lift itself is drawn once and reads nothing.
   let folded = box.height
