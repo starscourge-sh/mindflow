@@ -48,7 +48,9 @@ export function usePermissions(): { stands: Record<Id, Stand>; grant: (id: Id) =
       const cal: Stand = !said || said.status === 'none' ? 'off' : said.status === 'denied' ? 'denied' : said.status === 'on' && settings.macCalendar ? 'granted' : 'unasked'
       setStands((now) => {
         const next = { ...now, calendar: cal, alerts: settings.notify === 'alerts' ? 'granted' : 'unasked' } as Record<Id, Stand>
-        for (const id of MAIN) next[id] = mac?.[id] ?? 'off'
+        // Hidden only when macOS says this Mac has no such thing; a read that failed (the main process older than this
+        // window, as in a dev app not yet restarted) still lists the row, to be granted, never drops it silently.
+        for (const id of MAIN) next[id] = mac?.[id] ?? 'unasked'
         // One being asked keeps saying so until macOS answers.
         for (const id of Object.keys(now) as Id[]) if (now[id] === 'asking') next[id] = 'asking'
         return next
