@@ -727,15 +727,18 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
   /**
    * How fast the screen is going through the note, in px a millisecond (down is more than none), from its last few
    * scrolls; none once it rests. A fast fling comes to blocks not drawn yet sooner than the band's edge says: the
-   * blocks are brought as far ahead of the screen as it will go in `AHEAD` ms (`follow`), so it never meets a place
-   * with nothing drawn on it.
+   * blocks are brought as far ahead of the screen as it will go in `AHEAD` ms, in the way it is going only and at
+   * most `LEAD` blocks (`follow`), so it never meets a place with nothing drawn on it. Read from the person's own
+   * scrolling only: what the note scrolls by itself as it puts its sizes right (`rest`) is no speed of theirs, and
+   * counted as one, a push up the note drew blocks far above the screen that it then had to put right again.
    */
   let speed = 0
   let went: { top: number; at: number } | null = null
   const AHEAD = 160
+  const LEAD = 36
   const pace = (scroller: Element): void => {
     const now = performance.now()
-    const top = scroller.scrollTop
+    const top = scroller.scrollTop - scrolledItself(scroller)
     const by = went && now - went.at < 120 && now > went.at ? (top - went.top) / (now - went.at) : 0
     speed = went && now - went.at < 120 ? speed * 0.4 + by * 0.6 : by
     went = { top, at: now }
@@ -744,7 +747,7 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
   const further = (from: number, px: number): number => {
     const all = blocks()
     let at = from
-    for (let left = Math.abs(px); left > 0 && (px > 0 ? at < all.length - 1 : at > 0); ) left -= tall(all[(at += px > 0 ? 1 : -1)])
+    for (let left = Math.abs(px); left > 0 && Math.abs(at - from) < LEAD && (px > 0 ? at < all.length - 1 : at > 0); ) left -= tall(all[(at += px > 0 ? 1 : -1)])
     return at
   }
   /** The drawn blocks brought round the screen, when it has come near their edge: whether they moved. */
@@ -762,7 +765,7 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
     // Gone outside the drawn blocks altogether: only the blocks round the screen for now (and ahead of it). Else a
     // step further, as far as the screen is going.
     if (at !== undefined) shift(first - NEAR, last + NEAR, anchor, at)
-    else shift(...step(first, last, Math.max(STEP, first < seen.first ? seen.first - first : last - seen.last)), anchor)
+    else shift(...step(first, last, Math.min(SLACK, Math.max(STEP, first < seen.first ? seen.first - first : last - seen.last))), anchor)
     more()
     return true
   }

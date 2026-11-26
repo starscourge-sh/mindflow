@@ -116,9 +116,48 @@ try {
   console.log(`reading the longest note: as a tree ${reads.tree.join(', ')} ms; as text, parsed in the window ${reads.text.join(', ')} ms`)
   const times = new Map(notes.map(([name]) => [name, []]))
   // Each note opened cold, then the others between, then each again: first opens and comings back.
+  // QA_RESTYLE=1: every change, as the longest note first opens, to a box the note is inside (html, body and each box
+  // round the note): each such change has the browser work out the styles of all under it, the whole window for most.
+  // Its attribute, old and new, and when; and where it was asked from, for those asked through setAttribute and the like.
+  const restyles = async () => {
+    if (!process.env.QA_RESTYLE) return
+    await h.evaluate(() => {
+      const t0 = performance.now()
+      const seen = (window.__restyle = { t0, records: [], asks: [] })
+      const where = () => (new Error().stack ?? '').split('\n').slice(3, 7).map((one) => one.trim().replace(/^at /, '').replace(/\(.*[/\\]/, '(')).join(' < ')
+      seen.observer = new MutationObserver((list) => list.forEach((one) => seen.records.push({ ms: Math.round(performance.now() - t0), el: one.target, attr: one.attributeName, was: one.oldValue, now: one.target.getAttribute(one.attributeName) })))
+      seen.observer.observe(document.documentElement, { attributes: true, attributeOldValue: true, subtree: true })
+      const wrap = (proto, name) => {
+        const was = proto[name]
+        proto[name] = function (...args) { if (this === document.documentElement || this === document.body || this.childElementCount > 2) seen.asks.push({ ms: Math.round(performance.now() - t0), el: this, what: `${name}(${String(args[0]).slice(0, 40)})`, from: where() }); return was.apply(this, args) }
+        seen.undo = [...(seen.undo ?? []), () => (proto[name] = was)]
+      }
+      for (const name of ['setAttribute', 'removeAttribute', 'toggleAttribute']) wrap(Element.prototype, name)
+      const setProperty = CSSStyleDeclaration.prototype.setProperty
+      CSSStyleDeclaration.prototype.setProperty = function (...args) { if (this === document.documentElement.style || this === document.body.style) seen.asks.push({ ms: Math.round(performance.now() - t0), el: document.documentElement, what: `style.setProperty(${args[0]})`, from: where() }); return setProperty.apply(this, args) }
+      seen.undo.push(() => (CSSStyleDeclaration.prototype.setProperty = setProperty))
+    })
+  }
+  const restyled = async () => {
+    if (!process.env.QA_RESTYLE) return
+    const lines = await h.evaluate(() => {
+      const seen = window.__restyle
+      seen.observer.disconnect()
+      seen.undo.forEach((one) => one())
+      const ed = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)')].sort((a, b) => b.editor.state.doc.childCount - a.editor.state.doc.childCount)[0]
+      const round = (el) => el === document.documentElement || el === document.body || (ed && el !== ed && el.contains(ed))
+      const name = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.split(' ').slice(0, 2).join('.')}` : ''}[${el.childElementCount} in]`
+      const out = seen.records.filter((one) => round(one.el)).map((one) => `+${one.ms}ms ${name(one.el)} ${one.attr}: ${String(one.was).slice(0, 60)} -> ${String(one.now).slice(0, 60)}`)
+      const asks = seen.asks.filter((one) => round(one.el)).map((one) => `+${one.ms}ms ${name(one.el)} ${one.what} from ${one.from}`)
+      return [`${out.length} changes to boxes round the note:`, ...out.slice(0, 60), `${asks.length} asked through setAttribute and the like:`, ...asks.slice(0, 60)]
+    })
+    console.log(lines.join('\n'))
+  }
   for (const round of ['first', 'again']) {
     for (const [name, id, blocks] of notes) {
+      if (round === 'first' && id === real.id) await restyles()
       const got = round === 'first' ? await profiled(() => openTimed(id, blocks)) : await openTimed(id, blocks)
+      if (round === 'first' && id === real.id) await restyled()
       console.log(`${name}, ${round} open: ${got.ms} ms; long tasks ${JSON.stringify(got.long)}  [load ${load()}]${got.saw ? ` (editors held ${got.saw.join(', ')} blocks, wanted ${blocks})` : ''}`)
       times.get(name).push(got.ms)
       await h.waitForTimeout(1500)

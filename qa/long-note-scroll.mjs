@@ -530,6 +530,45 @@ try {
     check('at rest the blocks on screen are the real ones within 100 ms', worst((row) => row.realAfter).realAfter <= 100, told((row) => row.realAfter, ' ms'))
     check('the first visible line does not move by more than 1 px as they arrive', worst((row) => row.lineShift).lineShift <= 1, told((row) => row.lineShift, ' px'))
     check('the scrollbar thumb does not jump at rest, or go back in a fling', worst((row) => row.thumbJump).thumbJump <= 2 && worst((row) => row.thumbBack).thumbBack === 0, `${told((row) => row.thumbJump, ' px at rest')}; ${told((row) => row.thumbBack, ' frames back')}`)
+
+    // Someone listening to a talk while they read on: a YouTube video put in near the top and played, then the note
+    // scrolled twenty screens away and back. Its player is the same one all through, never taken off the page (which
+    // stops it) and never loaded again. Taken back out after, with nothing kept in the note's history.
+    await h.evaluate(() => window.__ln.box().scrollTo({ top: 0, behavior: 'instant' }))
+    await h.waitForTimeout(800)
+    const played = await h.evaluate(async () => {
+      const e = window.__ln.ed()
+      const ed = e.editor
+      const pos = ed.state.doc.child(0).nodeSize + ed.state.doc.child(1).nodeSize
+      ed.view.dispatch(ed.state.tr.insert(pos, ed.schema.nodes.youtube.create({ src: 'https://www.youtube.com/watch?v=rL_e6W6SlMM' })).setMeta('addToHistory', false))
+      const until = async (ok, ms) => { for (let t = performance.now(); performance.now() - t < ms; await new Promise((go) => setTimeout(go, 50))) if (ok()) return true; return false }
+      const block = () => ed.view.nodeDOM(pos)
+      if (!(await until(() => block()?.querySelector?.('.mf-video-play'), 3000))) return { none: 'no play button drawn' }
+      block().querySelector('.mf-video-play').click()
+      if (!(await until(() => block()?.querySelector?.('iframe'), 3000))) return { none: `no player (${block()?.getAttribute('data-state')})` }
+      const frame = block().querySelector('iframe')
+      window.__talk = { frame, loads: 0, pos }
+      frame.addEventListener('load', () => void window.__talk.loads++)
+      await new Promise((go) => setTimeout(go, 1500))
+      return { loads: window.__talk.loads }
+    })
+    if (played.none) console.log(`(a talk played on: not run, ${played.none})`)
+    else {
+      const away = async (dir) => { for (let i = 0; i < 20; i++) { await h.evaluate((dir) => { const box = window.__ln.box(); box.scrollBy({ top: dir * box.clientHeight, behavior: 'instant' }) }, dir); await h.waitForTimeout(60) } await h.waitForTimeout(600) }
+      await away(1)
+      const far = await h.evaluate(() => ({ on: window.__talk.frame.isConnected, block: window.__ln.ed().editor.state.doc.resolve(window.__talk.pos).index(0) }))
+      await away(-1)
+      await h.evaluate(() => window.__ln.box().scrollTo({ top: 0, behavior: 'instant' }))
+      await h.waitForTimeout(800)
+      const back = await h.evaluate(() => {
+        const ed = window.__ln.ed().editor
+        const same = ed.view.nodeDOM(window.__talk.pos)?.querySelector?.('iframe') === window.__talk.frame
+        const out = { same, on: window.__talk.frame.isConnected, loads: window.__talk.loads }
+        ed.view.dispatch(ed.state.tr.delete(window.__talk.pos, window.__talk.pos + ed.state.doc.nodeAt(window.__talk.pos).nodeSize).setMeta('addToHistory', false))
+        return out
+      })
+      check('a video playing near the top plays on through twenty screens away and back: the same player, never taken off the page or loaded again', far.on && back.same && back.on && back.loads === played.loads, `twenty screens away it was ${far.on ? 'still on the page' : 'TAKEN OFF the page'}; back, ${back.same ? 'the same player' : 'ANOTHER player'}, loaded ${back.loads - played.loads} more times`)
+    }
   }
 
   if (PART === 'far') {
