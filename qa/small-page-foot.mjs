@@ -29,7 +29,13 @@ try {
   const before = smalls().length
   if (await row.count()) {
     await row.click({ button: 'right' }); await wait(400)
-    await h.getByRole('menuitem', { name: /Open in a small window/ }).first().click()
+    // The row's menu keeps its ways to open under "Open in…" (as qa/small-window.mjs finds it in the Inbox).
+    const openIn = h.getByRole('menuitem', { name: /^Open in…/ })
+    if (await openIn.count()) { await openIn.first().hover(); await wait(400) }
+    const line = h.getByRole('menuitem', { name: 'Open in a small window' })
+    check('the page\'s row menu says “Open in a small window”', (await line.count()) > 0)
+    if (await line.count()) await line.first().click()
+    else { await h.keyboard.press('Escape'); await h.evaluate((id) => window.api.haligtree('small:open', `article:${id}`, null), id) }
   } else await h.evaluate((id) => window.api.haligtree('small:open', `article:${id}`, null), id)
   const win = await until(() => smalls().length > before && smalls().at(-1))
   check('the page opens in a small window', !!win)
