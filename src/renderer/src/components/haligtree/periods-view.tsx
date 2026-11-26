@@ -157,12 +157,14 @@ const writeHere = (event: React.MouseEvent<HTMLElement>): void => {
  * One field of a period's page: a name, why it is there, and room to write.
  * Kept on leaving it, never required.
  */
-function Field({ label, hint, value, placeholder, long = false, onSave }: {
+function Field({ label, hint, value, placeholder, long = false, lined = false, onSave }: {
   label: string
   hint?: string
   value: string
   placeholder: string
   long?: boolean
+  /** Written on a notebook page's lines (the Month page's answers, mf-lined), not over one dashed line. */
+  lined?: boolean
   onSave: (text: string) => void
 }): React.JSX.Element {
   return (
@@ -171,7 +173,7 @@ function Field({ label, hint, value, placeholder, long = false, onSave }: {
       <span className="text-control font-medium text-foreground">{label}</span>
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
       <PlainField value={value} placeholder={placeholder} label={label} line={!long} onSave={(text) => text !== value && onSave(text)}
-        className={`mf-ruled text-body text-foreground [&_.is-empty]:before:italic ${long ? 'mt-1 min-h-[3lh]' : 'mt-0.5'}`} />
+        className={`${lined ? 'mf-lined mt-1 leading-[1.625rem]' : `mf-ruled ${long ? 'mt-1 min-h-[3lh]' : 'mt-0.5'}`} text-body text-foreground [&_.is-empty]:before:italic`} />
     </div>
   )
 }
@@ -441,11 +443,11 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
         <div className="mt-5"><DayGrid key={month} calendar label={`${monthName(month)}, day by day`} days={Array.from({ length: dayjs(`${month}-01`).daysInMonth() }, (_, at) => `${month}-${String(at + 1).padStart(2, '0')}`)} onOpenDay={onDay} /></div>
         {page && (
           <Island key={key} className="mt-6">
-            <Field label="Focus" long hint="Looking ahead: where to put your energy this month." value={fields.focus ?? ''}
+            <Field label="Focus" long lined hint="Looking ahead: where to put your energy this month." value={fields.focus ?? ''}
               placeholder="e.g. Finish the draft; protect mornings" onSave={(text) => saveField(key, 'focus', text)} />
-            <Field label="Season of life" long hint="Looking back: was there a story happening that you did not notice at the time?" value={fields.season ?? ''}
+            <Field label="Season of life" long lined hint="Looking back: was there a story happening that you did not notice at the time?" value={fields.season ?? ''}
               placeholder="e.g. The month I stopped waiting for permission" onSave={(text) => saveField(key, 'season', text)} />
-            <Field label="Intentions for next month" long hint="They show at the top of next month's page." value={fields.intentions ?? ''}
+            <Field label="Intentions for next month" long lined hint="They show at the top of next month's page." value={fields.intentions ?? ''}
               placeholder="What you mean to do next month" onSave={(text) => saveField(key, 'intentions', text)} />
           </Island>
         )}

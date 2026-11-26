@@ -70,6 +70,25 @@
   &:focus, &:focus-visible { --mf-rule-ink: 42%; }
   @media (prefers-reduced-motion: reduce) { transition: none; }
 }
+/* The Month page's answers (periods-view.tsx Field `lined`): written on a notebook page's lines, a hairline under every
+   line of text in the same thinned ink, spaced a line apart (its leading, 26px, set on the field) so the words sit on them, three at least while it is empty
+   and one more each time the answer wraps. The line falls just under the words' baseline (half the line, then about
+   half a letter down), not at the foot of the line's box, so the words rest on it rather than float over it. */
+@utility mf-lined {
+  /* Quieter at rest than one dashed line: solid and many, the same ink would read heavier. */
+  --mf-rule-ink: 13%;
+  --mf-rule: color-mix(in oklab, var(--foreground) var(--mf-rule-ink), transparent);
+  min-height: 3lh;
+  background-image: linear-gradient(to bottom, transparent calc(0.5lh + 0.5em), var(--mf-rule) calc(0.5lh + 0.5em), var(--mf-rule) calc(0.5lh + 0.5em + 1px), transparent calc(0.5lh + 0.5em + 1px));
+  background-size: 100% 1lh;
+  background-repeat: repeat-y;
+  transition: --mf-rule-ink 150ms var(--mf-ease, ease-out);
+  /* The editor's own paragraphs (paragraph-node.scss: 1.6 leading, 20px between) would slip off the lines: they keep the field's. */
+  & p { margin: 0 !important; line-height: inherit !important; }
+  &:hover { --mf-rule-ink: 20%; }
+  &:focus-within { --mf-rule-ink: 28%; }
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+}
 
 /* A small control (a tick, a dot, a chip) pressed anywhere in the 24px round
    it, with no change to how it looks or where it sits. It needs `relative`
