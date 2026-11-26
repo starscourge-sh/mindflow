@@ -646,7 +646,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
   // Asked for the reader card or a book, or for what Home shows of your goals: its section, with no search hiding
   // it, and for the goals the row brought into view.
   useEffect(() => {
-    const row = asked === 'reader-card' || asked?.startsWith('book') ? ['Your book', ''] : asked === 'goals-home' ? ['What comes back to you', 'Goals on Home'] : asked === 'start-fresh' ? ['Your book', 'Start fresh'] : null
+    const row = asked === 'reader-card' || asked?.startsWith('book') ? ['Your book', ''] : asked === 'goals-home' ? ['What comes back to you', 'Goals on Home'] : asked === 'start-fresh' ? ['Your book', 'Start fresh'] : asked === 'selection-bar' ? ['Appearance', 'Buttons'] : null
     if (!row) return
     setQuery('')
     setSection(row[0])
