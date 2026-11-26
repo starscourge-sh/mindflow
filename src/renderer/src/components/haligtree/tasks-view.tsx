@@ -367,18 +367,37 @@ export const moveTo = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, 
  * Ticking a task off: the sound and the line through it at once, then after
  * `ms` it is done and goes. Each task ticked keeps its own line, so a second
  * tick before the first has gone never wipes the first one's.
+ *
+ * The line stays until the list read back no longer has the task open as it
+ * was ticked (gone, done, or a routine moved on to its next day). Let go the
+ * moment the save came back, the row stood unstruck for the read's length
+ * (struck, unstruck, gone: 13 Nov). `tasks` is the list the rows are drawn from.
  */
-export function useTickOff(ms: number): { ticking: (id: string) => boolean; tickOff: (task: Task) => void } {
+export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status' | 'dueAt'>[]): { ticking: (id: string) => boolean; tickOff: (task: Task) => void } {
   const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set())
+  // Saved as done, waiting for the list to say so: each with the day it had when ticked.
+  const saved = useRef(new Map<string, string | null>())
+  const drop = (id: string): void => {
+    saved.current.delete(id)
+    setIds((now) => {
+      if (!now.has(id)) return now
+      const next = new Set(now)
+      next.delete(id)
+      return next
+    })
+  }
+  const latest = useRef(tasks)
+  latest.current = tasks
+  const settle = (): void => {
+    for (const [id, due] of saved.current) if (!latest.current.some((task) => task.id === id && task.status === 'open' && task.dueAt === due)) drop(id)
+  }
+  useEffect(settle, [tasks]) // eslint-disable-line react-hooks/exhaustive-deps
   const tickOff = (task: Task): void => {
     if (ids.has(task.id)) return
     chime('done')
     setIds((now) => new Set(now).add(task.id))
-    setTimeout(() => void completeTask(task, true).finally(() => setIds((now) => {
-      const next = new Set(now)
-      next.delete(task.id)
-      return next
-    })), ms)
+    // The read may have come back before the save's answer: settled at once then.
+    setTimeout(() => void completeTask(task, true).then(() => (saved.current.set(task.id, task.dueAt), settle()), () => drop(task.id)), ms)
   }
   return { ticking: (id) => ids.has(id), tickOff }
 }
@@ -874,7 +893,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const [draft, setDraft] = useState('')
   const kept = useKept()
   const [typed, setTyped] = useState('')
-  const { ticking: leaving, tickOff } = useTickOff(280)
+  const { ticking: leaving, tickOff } = useTickOff(280, real)
   // The row a thought is being written under, without opening the task.
   const [glossing, setGlossing] = useState<string | null>(null)
   /** Rows whose steps are unfolded under them, hung off a tree line. */

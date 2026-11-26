@@ -24,7 +24,7 @@ export function WeekTasks({ monday, onOpen }: { monday: string; onOpen?: (type: 
   // Ticked here as anywhere else a task is ticked (Tasks, Today's panel): the sound, the tick and the line through it at
   // once, then it is done and goes. It used to go the moment it was pressed, as if it had vanished (the user, 13 Nov:
   // "how come ticking an item here just disappears it?").
-  const { ticking, tickOff } = useTickOff(260)
+  const { ticking, tickOff } = useTickOff(260, tasks)
   const days = Array.from({ length: 7 }, (_, at) => dayjs(monday).add(at, 'day').format('YYYY-MM-DD'))
   const open = tasks.filter((task) => task.status === 'open' && days.includes(dayFor(task) ?? ''))
   const byDay = days.map((day) => [day, open.filter((task) => dayFor(task) === day)] as const).filter(([, list]) => list.length)

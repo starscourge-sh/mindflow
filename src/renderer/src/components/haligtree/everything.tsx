@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import type { CaptureMeta } from '../capture-list'
 import { shownName, unloaded, useLive, haligtree, when, whenInLine, type Settings, type Task } from '@/lib/haligtree'
@@ -250,6 +250,7 @@ function TaskTick({ task }: { task: Task }): React.JSX.Element {
   const [going, setGoing] = useState(false)
   const done = task.status === 'done'
   const calm = still()
+  useEffect(() => setGoing(false), [task.status, task.dueAt])
   return (
     <Tip label={done ? 'Not done after all: back on your list' : `${tickSaid('Mark it done', task.priority)}  E`}>
       <button type="button" data-task-tick data-priority={task.priority || undefined} aria-label={done ? 'Not done' : tickSaid('Complete', task.priority)}
@@ -260,7 +261,8 @@ function TaskTick({ task }: { task: Task }): React.JSX.Element {
           if (going) return
           chime('done')
           setGoing(true)
-          setTimeout(() => void completeTask(task, true).finally(() => setGoing(false)), calm ? 0 : 280)
+          // Filled until the list reads it back done (the effect above): let go on the save's answer, it emptied for a beat first.
+          setTimeout(() => void completeTask(task, true).catch(() => setGoing(false)), calm ? 0 : 280)
         }}
         className="group/tick relative flex size-[18px] shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
         style={going || done ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : tickRing(task.priority)}>

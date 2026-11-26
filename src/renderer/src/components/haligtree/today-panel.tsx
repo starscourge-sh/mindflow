@@ -107,7 +107,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   const tasks = example ? examples : real
   const [draft, setDraft] = useState('')
   const kept = useKept()
-  const { ticking, tickOff: tick } = useTickOff(260)
+  const { ticking, tickOff: tick } = useTickOff(260, real)
   // The row a thought is being written under, without opening the task.
   const [glossing, setGlossing] = useState<string | null>(null)
   // Every task list, not only today's: the same cuts as the main window.

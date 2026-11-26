@@ -3,6 +3,7 @@
 // second): ticking once scrolled it to the open task far below (22 Nov). And every task draws once, in the one section
 // its day puts it in, its steps only as its "0/2" chip: on a Sunday (weeks start on Monday) a task for tomorrow stood
 // under Tomorrow and Later both, and React's doubled rows multiplied with each draw (four, then five of it).
+// The ticked row stays struck through until it is gone: it went struck, plain, gone (13 Nov).
 // Run on a Sunday morning by the app's own clock, so the Sunday split is met whatever day it really is.
 //
 //   cp -cR <seeded sandbox> <copy>
@@ -121,7 +122,14 @@ try {
   const was = await scrollTop()
   await h.mouse.click(tick.x + tick.width / 2, tick.y + tick.height / 2)
   const tops = []
-  for (let i = 0; i < 20; i++) (tops.push(await scrollTop()), await wait(50))
+  // And the row's own look every 50 ms: struck through from the press until it is gone, never struck, plain, then gone
+  // (13 Nov: the line was let go when the save answered, before the list read back without the task).
+  const looks = []
+  const look = () => h.evaluate((id) => { const title = document.querySelector(`[data-task-row][data-id="${id}"] [data-title]`); return !title ? 'gone' : title.classList.contains('mf-strike') ? 'struck' : 'plain' }, target)
+  for (let i = 0; i < 20; i++) (tops.push(await scrollTop()), looks.push(await look()), await wait(50))
+  for (let i = 0; i < 40 && looks.at(-1) !== 'gone'; i++) (looks.push(await look()), await wait(50))
+  const seen = looks.filter((one, at) => one !== looks[at - 1])
+  check('the ticked row goes struck, then gone, never plain again in between', seen.includes('struck') && !seen.slice(seen.indexOf('struck')).includes('plain') && seen.at(-1) === 'gone', seen.join(' > '))
   if (shots) await h.screenshot({ path: `${shots}/tick-after-first.png` })
   const most = Math.max(...tops.map((one) => Math.abs(one - was)))
   check('ticking leaves the list where it is (within 2px for a second)', most <= 2, `was ${was}, read ${tops.join(' ')}`)
