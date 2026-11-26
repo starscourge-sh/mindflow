@@ -40,7 +40,7 @@ const wav = () => {
   for (let i = 0; i < 800; i++) b[44 + i] = 128 + (i % 40)
   return [...b]
 }
-// And a video and a Word file, so Videos and Documents show too (a film's first box is enough to be known as one).
+// And a video and a Word file, so Pictures holds a film and Documents shows too (a film's first box is enough to be known as one).
 const film = [...Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(64)])]
 const word = [...Buffer.from('PK\u0003\u0004 a Word file')]
 await c.h.evaluate(([p, w, f, d]) => window.api.haligtree('media:add', [{ name: 'Walden.pdf', bytes: new Uint8Array(p) }, { name: 'Voice.wav', bytes: new Uint8Array(w) }, { name: 'Lecture.mp4', bytes: new Uint8Array(f) }, { name: 'Essay.docx', bytes: new Uint8Array(d) }]), [pdfBytes('Walden'), wav(), film, word])
@@ -58,17 +58,17 @@ const PLACES = [
     pick: (one) => `[data-chips="feed"] [data-chip="${one}"]`,
     read: () => c.h.evaluate(() => document.querySelector('[data-chips="feed"] [aria-selected="true"]')?.getAttribute('data-chip') ?? '')
   },
-  // Files' tabs (All, Books, Images, Audio, Videos, Documents), by their chips, every pair of neighbours.
-  ...[['All', 'Books'], ['Books', 'Images'], ['Images', 'Audio'], ['Audio', 'Videos'], ['Videos', 'Documents'], ['Documents', 'All']].map(([a, b]) => ({
+  // Files' tabs (All, Books, Pictures, Audio, Documents), by their chips, every pair of neighbours.
+  ...[['All', 'Books'], ['Books', 'Pictures'], ['Pictures', 'Audio'], ['Audio', 'Documents'], ['Documents', 'All']].map(([a, b]) => ({
     name: `Files ${a} to ${b} (tabs)`, view: 'media', a, b,
     pick: (one) => `[data-media-kinds] button:has-text("${one}")`,
     read: readKind
   })),
   // And by the piles on All, which open their kind as its tab does: from All, a pile is one step, and Back is All again.
-  ...['pdf', 'picture', 'audio', 'video', 'document'].map((pile) => ({
+  ...['pdf', 'picture', 'audio', 'document'].map((pile) => ({
     name: `Files All to ${pile} (pile)`, view: 'media', a: 'All', b: pile,
     act: async (one) => c.h.locator(one === 'All' ? '[data-media-kinds] button:has-text("All")' : `[data-pile="${one}"]`).first().click(),
-    read: async () => ({ Books: 'pdf', Images: 'picture', Audio: 'audio', Videos: 'video', Documents: 'document', All: 'All' })[await readKind()] ?? ''
+    read: async () => ({ Books: 'pdf', Pictures: 'picture', Audio: 'audio', Documents: 'document', All: 'All' })[await readKind()] ?? ''
   })),
   {
     name: 'Stats', view: 'stats', a: 'Your month', b: 'Your year',
@@ -157,7 +157,7 @@ if (!process.env.ONLY || process.env.ONLY.includes('relaunch')) {
   }
 }
 
-// ⌘K's "show it in Files" on a picture, with Files last left on each kind: it opens on Images with the keys on
+// ⌘K's "show it in Files" on a picture, with Files last left on each kind: it opens on Pictures with the keys on
 // that tile, never crashes (two writers of the kind once took turns for ever, React #185), and ⌘[ is where you were.
 if (!process.env.ONLY || process.env.ONLY.includes('show')) {
   const pics = (await c.h.evaluate(() => window.api.haligtree('media:list'))).filter((one) => one.kind === 'picture' && !one.deck)
@@ -167,7 +167,7 @@ if (!process.env.ONLY || process.env.ONLY.includes('show')) {
   const [loose] = (await c.h.evaluate((bytes) => window.api.haligtree('media:add', [{ name: 'Let go.gif', bytes: new Uint8Array(bytes) }]), gif)).added
   await c.h.evaluate((src) => window.api.haligtree('media:keep', src, false), loose.src)
   const lit = () => c.h.evaluate((src) => !!document.querySelector(`[data-cursor][data-media][data-src="${src}"], [data-cursor] [data-media][data-src="${src}"]`), pic.src)
-  for (const left of ['All', 'Images', 'Audio', 'Books', 'Videos', 'Documents', 'Unlinked', 'already on Audio']) {
+  for (const left of ['All', 'Pictures', 'Audio', 'Books', 'Documents', 'Unlinked', 'already on Audio']) {
     try {
       c.errors.length = 0
       await c.send('view', 'media')
@@ -182,7 +182,7 @@ if (!process.env.ONLY || process.env.ONLY.includes('show')) {
       const kind = await readKind(), on = await lit()
       await key('Meta+BracketLeft')
       const back = left.startsWith('already') ? await readKind() : await c.h.evaluate(() => document.querySelector('[data-page]')?.dataset.page)
-      const ok = kind === 'Images' && on && !c.errors.length && back === (left.startsWith('already') ? 'Audio' : 'home')
+      const ok = kind === 'Pictures' && on && !c.errors.length && back === (left.startsWith('already') ? 'Audio' : 'home')
       results.push({ name: `show in Files from ${left}`, ok })
       console.log(`${ok ? 'PASS' : 'FAIL'}  show in Files from ${left}: on ${kind}, tile lit ${on}, ⌘[ ${back}${c.errors.length ? `, errors: ${c.errors.slice(0, 2).join(' | ')}` : ''}`)
     } catch (error) {
@@ -192,12 +192,12 @@ if (!process.env.ONLY || process.env.ONLY.includes('show')) {
   }
 }
 
-// Relaunched on Files: it opens on the kind its step kept (Audio, reached by a pile), and Back is All, then Images.
+// Relaunched on Files: it opens on the kind its step kept (Audio, reached by a pile), and Back is All, then Pictures.
 if (!process.env.ONLY || process.env.ONLY.includes('relaunch')) {
   try {
     await c.send('view', 'media')
     await wait(1200)
-    await c.h.locator('[data-media-kinds] button:has-text("Images")').first().click()
+    await c.h.locator('[data-media-kinds] button:has-text("Pictures")').first().click()
     await wait()
     await c.h.locator('[data-media-kinds] button:has-text("All")').first().click()
     await wait()
@@ -211,7 +211,7 @@ if (!process.env.ONLY || process.env.ONLY.includes('relaunch')) {
     const back = await readKind()
     await key('Meta+BracketLeft')
     const again = await readKind()
-    const ok = kind === 'Audio' && back === 'All' && again === 'Images'
+    const ok = kind === 'Audio' && back === 'All' && again === 'Pictures'
     results.push({ name: 'relaunch Files', ok })
     console.log(`${ok ? 'PASS' : 'FAIL'}  relaunch Files: opens on ${kind || '(not on Files)'}, ⌘[ ${back}, ⌘[ ${again}`)
   } catch (error) {

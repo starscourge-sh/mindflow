@@ -2,8 +2,8 @@
 
 /*
  * The stacks (files-shelves.tsx, Pile): each kind as the thing it is, in the book's own paper look (Wrapped's pages, the
- * owner's still1): cream card with the paper's grain, a hairline edge and a soft shadow, a single muted wash at most.
- * No glass, no screws. The same paper in a dark room, a little dimmed, as Wrapped's pages are.
+ * owner's still1): cream card with the paper's grain, a hairline edge and a soft shadow, a single muted wash at most,
+ * standing in a frosted glass tray with a screw at each corner. The same paper in a dark room, a little dimmed.
  */
 .files-pile {
   --stack-paper: #fbf3e2;
@@ -22,7 +22,7 @@
 .dark :is(.files-print, .files-shelf, .files-sheaf) {
   filter: brightness(0.9) saturate(0.92);
 }
-/* Each stands on the page: a soft shade under it, never a tray. */
+/* The tray's shade on the page under it. */
 .files-stack-floor {
   position: absolute;
   left: 10%;
@@ -47,10 +47,76 @@
   transition-duration: 120ms;
 }
 
-/* Images: a loose pile of mounted prints, each in a margin of paper, lying its own way; pointed at, they spread. */
+/*
+ * The glass tray: a pane across the stack's foot that the things stand down into. Painted frost, never a backdrop
+ * blur: copies of the things themselves blurred and greyed (so a bright picture never shows as a coloured blob), under
+ * the glass's own pale paint, a light along its top edge, a hairline round it, a soft shadow, a screw at each corner.
+ */
+.files-glass {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 10;
+  display: block;
+  height: 36%;
+  overflow: hidden;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--card) 90%, var(--foreground) 4%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 55%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
+    0 10px 24px -14px rgb(40 30 20 / 0.45);
+}
+.dark .files-glass {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 14%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent),
+    0 10px 24px -14px rgb(0 0 0 / 0.7);
+}
+.files-glass-frost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  filter: blur(12px) saturate(0.3);
+  opacity: 0.55;
+  transform: translateY(-40%) scale(1.2);
+}
+.files-glass-ghost {
+  width: 26%;
+  height: 100%;
+}
+/* The glass's sheen: lighter at the top edge, a little more milk toward its foot. */
+.files-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(172deg, color-mix(in srgb, var(--card) 10%, transparent) 0%, color-mix(in srgb, var(--card) 28%, transparent) 60%, color-mix(in srgb, var(--card) 40%, transparent) 100%);
+}
+.files-glass-screw {
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, white 75%, var(--card)) 0%, color-mix(in srgb, var(--foreground) 30%, var(--card)) 75%);
+  box-shadow: 0 0.5px 0 color-mix(in srgb, white 40%, transparent), inset 0 0 0 0.5px color-mix(in srgb, var(--foreground) 35%, transparent);
+}
+.files-glass-screw::after {
+  content: '';
+  position: absolute;
+  left: 1.5px;
+  right: 1.5px;
+  top: 3px;
+  height: 1px;
+  transform: rotate(-35deg);
+  background: color-mix(in srgb, var(--foreground) 45%, transparent);
+}
+
+/* Pictures: a loose pile of mounted prints, each in a margin of paper, lying its own way; pointed at, they spread. */
 .files-print {
   position: absolute;
-  bottom: 12%;
+  bottom: 22%;
   left: calc(50% + var(--x));
   display: block;
   padding: 2.4%;
@@ -64,6 +130,28 @@
 .files-print [data-cover] {
   border-radius: 1px;
 }
+/* A film among the prints: its frame in a strip of matte soft black, its holes punched through to the paper. */
+.files-print.files-print-film {
+  padding: 9% 3.5%;
+  background: #2a2622;
+}
+.files-print-film::before,
+.files-print-film::after {
+  content: '';
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  height: 4%;
+  min-height: 3px;
+  border-radius: 1px;
+  background: repeating-linear-gradient(to right, #e9dfcb 0 4px, transparent 4px 9px);
+  opacity: 0.85;
+}
+.files-print-film::before { top: 2.5%; }
+.files-print-film::after { bottom: 2.5%; }
+.files-print-film [data-cover] {
+  filter: sepia(0.2) saturate(0.85);
+}
 @media (hover: hover) and (pointer: fine) {
   .files-pile:hover .files-print {
     transform: translateX(-50%) translateY(calc(var(--y) - 4%)) rotate(calc(var(--r) * 1.4));
@@ -75,8 +163,8 @@
   position: absolute;
   left: 14%;
   right: 14%;
-  bottom: 14%;
-  height: 70%;
+  bottom: 24%;
+  height: 66%;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -148,54 +236,11 @@
   }
 }
 
-/* Videos: a strip of film, matte soft black, its frames the newest films, its holes punched through to the paper. */
-.files-film {
-  position: absolute;
-  left: 6%;
-  right: 6%;
-  bottom: 20%;
-  height: 46%;
-  display: flex;
-  gap: 4%;
-  padding: 7.5% 4%;
-  border-radius: 2px;
-  background: #2a2622;
-  box-shadow: 0 1px 2px rgb(40 30 20 / 0.2), 0 10px 20px -12px rgb(40 30 20 / 0.5);
-  transform: rotate(-3deg);
-  transition: transform 260ms var(--mf-ease);
-}
-.files-film::before,
-.files-film::after {
-  content: '';
-  position: absolute;
-  left: 3%;
-  right: 3%;
-  height: 6%;
-  min-height: 4px;
-  border-radius: 1px;
-  background: repeating-linear-gradient(to right, #e9dfcb 0 5px, transparent 5px 11px);
-  opacity: 0.85;
-}
-.files-film::before { top: 3%; }
-.files-film::after { bottom: 3%; }
-.files-film-frame {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  border-radius: 1px;
-  filter: sepia(0.25) saturate(0.85);
-}
-@media (hover: hover) and (pointer: fine) {
-  .files-pile:hover .files-film {
-    transform: rotate(-1deg) translateY(-3%);
-  }
-}
-
 /* Documents: a small sheaf of paper under a clip, the newest page on top. */
 .files-sheaf {
   position: absolute;
   left: 50%;
-  bottom: 12%;
+  bottom: 22%;
   width: 42%;
   aspect-ratio: 3 / 4;
   transform: translateX(-50%);
@@ -234,7 +279,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .files-print, .files-shelf-face, .files-spine, .files-film, .files-sheet { transition: none; }
+  .files-print, .files-shelf-face, .files-spine, .files-sheet { transition: none; }
 }
 .files-press {
   transition: transform 120ms var(--mf-ease);
@@ -363,7 +408,7 @@
   margin-bottom: 0.35rem;
 }
 /* Each stands on the stage's foot, centred: placed, not laid out, so its own shape never changes the line's height. */
-.files-recent-stage > :is(.files-recent-book, .files-recent-print, .files-recent-face) {
+.files-recent-stage > :is(.files-recent-book, .files-recent-print, .files-recent-face, .files-recent-record) {
   position: absolute;
   bottom: 0;
   left: 50%;
@@ -408,9 +453,11 @@
 .files-recent-print img {
   border-radius: 1px;
 }
-.files-recent-face[data-recent-face='audio'] {
-  width: calc(var(--s) * 88%);
-  aspect-ratio: 1;
+/* A recording: its sleeve with the clear record peeking out at its side, the two together centred on the stage. */
+.files-recent-record {
+  display: block;
+  width: calc(var(--s) * 74%);
+  translate: -64% 0 !important;
 }
 .files-recent-face[data-recent-face='video'] {
   width: calc(var(--s) * 100%);
@@ -434,40 +481,4 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .pdf-book.files-recent:hover .files-recent-stage > * { transform: none; }
-}
-
-/* Videos (files-shelves.tsx, VideoFront and VideoTile). A film's frame is kept whole (a portrait one too) on a dark
-   mat of the page's own ink, never cropped. */
-.files-video-face { position: absolute; inset: 0; display: block; background: color-mix(in oklab, black 80%, var(--background)); }
-.files-video-face :is(img, video) { object-fit: contain !important; }
-/* In front, a film made lying down fills the wide frame; one made upright stays whole on its mat. */
-.files-video-front .files-video-face img:not([data-upright]) { object-fit: cover !important; }
-/* In front: the frame large and wide, its name and a quiet line over a soft shade at its foot (the picture square's
-   foot, always up), a round play as the sound player's, and how far it got along the very foot. */
-.files-video-front { position: relative; aspect-ratio: 2.2 / 1; max-height: 46vh; width: 100%; overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 1px var(--tt-border-color); }
-.files-video-front-face { position: absolute; inset: 0; display: block; width: 100%; cursor: pointer; outline: none; }
-.files-video-front-face:focus-visible { outline: 2px solid color-mix(in oklab, var(--primary) 70%, transparent); outline-offset: -2px; }
-.files-video-front-foot { pointer-events: none; position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; gap: 14px; padding: 48px 20px 18px; color: white; text-shadow: 0 1px 2px rgb(0 0 0 / 0.4); }
-.files-video-front-foot > :not(.files-video-front-blur, .files-video-progress) { position: relative; }
-.files-video-front-foot button { pointer-events: auto; }
-.files-video-front-blur { height: 100%; background: linear-gradient(to top, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.2) 55%, transparent); }
-.files-video-front-play { display: grid; flex: none; place-items: center; width: 40px; height: 40px; margin-bottom: 2px; border-radius: 999px; background: white; color: black; text-shadow: none; transition: scale 120ms var(--mf-ease); }
-.files-video-front-face:active ~ .files-video-front-foot .files-video-front-play { scale: 0.97; }
-.files-video-front .files-video-progress { left: 20px; right: 20px; bottom: 8px; }
-/* How far it was watched: a thin white line over a faint track, along a picture's foot, clear of its corners. */
-.files-video-progress { position: absolute; left: 8px; right: 8px; bottom: 6px; height: 3px; border-radius: 999px; background: rgb(255 255 255 / 0.35); overflow: hidden; }
-.files-video-progress > span { display: block; height: 100%; border-radius: inherit; background: white; }
-/* "Carry on watching": one line of wide tiles, as many as fit across the grid under it, never a sideways scroll. */
-.files-video-row { display: grid; column-gap: 16px; }
-.files-video-card { display: flex; flex-direction: column; }
-.files-video-pic { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; box-shadow: 0 0 0 1px var(--tt-border-color); transition: box-shadow 160ms var(--mf-ease); }
-@media (hover: hover) and (pointer: fine) { .files-video-card:hover .files-video-pic { box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 30%, transparent); } }
-.files-video-card:active .files-video-pic { scale: 0.97; transition: scale 120ms var(--mf-ease); }
-.files-video-pic.is-here, .files-video-card:focus-visible .files-video-pic { box-shadow: 0 0 0 2px var(--ring); }
-.files-video-pic.is-picked { box-shadow: 0 0 0 2px var(--tt-brand-color-400); }
-.files-video-pic.is-picked::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--tt-brand-color-400) 22%, transparent); }
-/* Its length at the corner, as a GIF's kind sits on its square. */
-.files-video-length { position: absolute; right: 8px; top: 8px; padding: 0 6px; border-radius: 4px; background: var(--background); color: var(--foreground); font-size: 0.75rem; line-height: 1.125rem; font-weight: 500; }
-@media (prefers-reduced-motion: reduce) {
-  .files-video-card:active .files-video-pic, .files-video-front-face:active ~ .files-video-front-foot .files-video-front-play { scale: none; }
 }

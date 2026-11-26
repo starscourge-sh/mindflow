@@ -1,6 +1,6 @@
 // Files, for finding one file (user 11 Nov: "a person needs to find one file, see books/PDFs as a table, search
 // images ... and find a specific recording"):
-//   1. Every tab (All, Books, Images, Audio) has Display, as Review's cards do: "View as" its own view or Table, kept
+//   1. Every tab (All, Books, Pictures, Audio) has Display, as Review's cards do: "View as" its own view or Table, kept
 //      per tab. Table: a small face, name, kind, length, size, added, opened, the notes it is in; headers sort; rows
 //      open the file, take the right-click menu, ↑ ↓ Enter, ⌘A, ⇧-click, ⌫ to the Bin and ⌘Z; only rows in sight drawn.
 //   2. Search reaches inside: a picture's words as the Mac read them, a recording's transcript.
@@ -197,11 +197,11 @@ try {
   writeFileSync(loose, Buffer.from(words.map((n, i) => (i > 200 && i < 210 ? (n + 1) % 256 : n))))
   await v('media:add', [{ path: loose }])
   await go('home'); await go('media')
-  await tab('Images')
+  await tab('Pictures')
   await viewAs('Table')
-  check('Images: Display\'s "View as" turns it into a table', await h.evaluate(() => !!document.querySelector('[data-files-table]')))
+  check('Pictures: Display\'s "View as" turns it into a table', await h.evaluate(() => !!document.querySelector('[data-files-table]')))
   const heads = await h.$$eval('[data-files-table] [data-table-head] > *', (all) => all.map((one) => one.textContent.trim()).filter(Boolean))
-  check('Images\' table columns: Name, Kind, Size, Added, Opened, In', heads.join(',') === 'Name,Kind,Size,Added,Opened,In', heads.join(','))
+  check('Pictures\' table columns: Name, Kind, Size, Added, Opened, In', heads.join(',') === 'Name,Kind,Size,Added,Opened,In', heads.join(','))
   const free = await h.evaluate(() => [...document.querySelectorAll('[data-files-row]')].find((one) => /In no note/.test(one.textContent))?.dataset.src)
   check('the added picture is a row "In no note"', !!free, String(free))
   await h.locator(`[data-files-row][data-src="${free}"]`).click({ button: 'right' })
@@ -219,11 +219,11 @@ try {
   await h.locator(`[data-files-row][data-src="${PIC}"]`).click()
   check('a picture\'s row clicked: the picture opens in the viewer', await waitFor(() => h.evaluate(() => !!document.querySelector('.mf-look')), 4000))
   await h.keyboard.press('Escape'); await wait(800)
-  await go('home'); await go('media'); await tab('Images')
+  await go('home'); await go('media'); await tab('Pictures')
   const opened = await h.evaluate((src) => document.querySelector(`[data-files-row][data-src="${src}"] [data-col="opened"]`)?.textContent.trim(), PIC)
   check('its "Opened" says it was opened today', opened === 'Today', String(opened))
   await tab('Audio')
-  check('Audio keeps its own view (its list) while Images is a table', await h.evaluate(() => !document.querySelector('[data-files-table]')))
+  check('Audio keeps its own view (its list) while Pictures is a table', await h.evaluate(() => !document.querySelector('[data-files-table]')))
   await viewAs('Table')
   await h.locator(`[data-files-row][data-src="${SND}"]`).click()
   check('a recording\'s row clicked: it plays where it is', await waitFor(() => h.evaluate((src) => !!document.querySelector(`[data-files-row][data-src="${src}"][data-playing]`), SND), 4000))
@@ -232,8 +232,8 @@ try {
   const length = await waitFor(() => h.evaluate((src) => /^\d+:\d\d$/.test(document.querySelector(`[data-files-row][data-src="${src}"] [data-col="length"]`)?.textContent.trim() ?? ''), SND), 8000)
   check('a recording\'s row says how long it is ("0:02")', length, await h.evaluate((src) => document.querySelector(`[data-files-row][data-src="${src}"] [data-col="length"]`)?.textContent, SND))
   await viewAs('List')
-  await tab('Images')
-  check('back on Images, its table was kept', await h.evaluate(() => !!document.querySelector('[data-files-table]')))
+  await tab('Pictures')
+  check('back on Pictures, its table was kept', await h.evaluate(() => !!document.querySelector('[data-files-table]')))
   await viewAs('Grid')
 
   // ── 1c. 2,000 files (the list stood in for, real files in the store) ──
@@ -335,20 +335,20 @@ try {
   await shot('files-table-all-1440')
 
   // Frame times scrolling 2,000 rows: the page's own scroller moved 90px every frame for 4 seconds, as a fast trackpad
-  // fling does. Beside it, this window standing still (what a parked window's frames are anyway) and Images' own grid
+  // fling does. Beside it, this window standing still (what a parked window's frames are anyway) and Pictures' own grid
   // at the same 2,000, the list it stands beside.
   const still = await frameTimes(1500, 0)
   const rolling = await profiled(() => traced(() => frameTimes(4000, 90)))
   await ablate()
   console.log(`  frames standing still: ${JSON.stringify(still)}`)
   console.log(`  frames scrolling the 2,000-row table: ${JSON.stringify(rolling)}`)
-  await tab('Images'); await viewAs('Grid'); await wait(800)
+  await tab('Pictures'); await viewAs('Grid'); await wait(800)
   const grid = await profiled(() => traced(() => frameTimes(4000, 90)))
-  console.log(`  frames scrolling Images' grid of 1,800 for comparison: ${JSON.stringify(grid)}`)
+  console.log(`  frames scrolling Pictures' grid of 1,800 for comparison: ${JSON.stringify(grid)}`)
   await ablate()
-  // The machine is shared with other runs, so the bar is Images' own grid scrolled the same way in the same minute, plus a hard ceiling.
+  // The machine is shared with other runs, so the bar is Pictures' own grid scrolled the same way in the same minute, plus a hard ceiling.
   check(`while it scrolls, only the rows in sight are in the page (at most ${rolling.rowsMost} row elements of 2,000)`, rolling.rowsMost > 5 && rolling.rowsMost <= 45, String(rolling.rowsMost))
-  check(`scrolling 2,000 rows is as smooth as Images' grid beside it, and no frame over 100ms (table p50 ${rolling.p50} p95 ${rolling.p95} max ${rolling.max}; grid p50 ${grid.p50} p95 ${grid.p95}; still p50 ${still.p50})`, rolling.p50 <= grid.p50 + 2 && rolling.p95 <= grid.p95 + 5 && rolling.max < 100, JSON.stringify({ still, rolling, grid }))
+  check(`scrolling 2,000 rows is as smooth as Pictures' grid beside it, and no frame over 100ms (table p50 ${rolling.p50} p95 ${rolling.p95} max ${rolling.max}; grid p50 ${grid.p50} p95 ${grid.p95}; still p50 ${still.p50})`, rolling.p50 <= grid.p50 + 2 && rolling.p95 <= grid.p95 + 5 && rolling.max < 100, JSON.stringify({ still, rolling, grid }))
 
   // Books and Audio as tables at scale, each with its own length column.
   await tab('Books')

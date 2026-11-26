@@ -1,7 +1,7 @@
 // Files, walked as a person (an Anki and Obsidian user with taste) on a copy of a real book: in from the sidebar,
 // every tab the book has, its count against the files it holds, the hand over everything a click does something to,
 // Books' "Continue reading" saying where you are and when you mean to finish as two parts, never run together,
-// Table, and on Images: a right-click, ⌘A and the menu on what is picked, Esc, search with nothing found.
+// Table, and on Pictures: a right-click, ⌘A and the menu on what is picked, Esc, search with nothing found.
 //   QA_DATA=<a copy of a book> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/files-walk.mjs [shots]
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
@@ -55,7 +55,7 @@ async function looks() {
     await styled(style)
     await v('settings:set', { interfaceSize: size })
     await wait(700)
-    for (const [page, view, then] of [['files-books', 'media', 'Books'], ['files-images', 'media', 'Images'], ['review-decks', 'review', null]]) {
+    for (const [page, view, then] of [['files-books', 'media', 'Books'], ['files-images', 'media', 'Pictures'], ['review-decks', 'review', null]]) {
       await go(view); await wait(1100)
       if (then) await h.locator('[data-media-kinds] button', { hasText: new RegExp(`^${then}`) }).first().click().catch(() => {})
       await wait(800)
@@ -77,7 +77,7 @@ try {
     done()
   }
   const all = await v('media:list')
-  const shelfOf = (one) => (one.kind === 'gif' ? 'picture' : one.kind)
+  const shelfOf = (one) => (one.kind === 'gif' || one.kind === 'video' ? 'picture' : one.kind)
   const by = {}
   for (const one of all) if (!one.deck) by[shelfOf(one)] = (by[shelfOf(one)] ?? 0) + 1
   const unlinked = all.filter((one) => !one.deck && !one.uses.length && one.how === 'attachment').length
@@ -101,7 +101,7 @@ try {
   const hands = await noHand('[data-media-grid]')
   check('All: the hand over everything a click does something to', hands.length === 0, hands.join(' | '))
 
-  for (const [label, shelf] of [['Books', 'pdf'], ['Images', 'picture'], ['Audio', 'audio'], ['Videos', 'video'], ['Documents', 'document']]) {
+  for (const [label, shelf] of [['Books', 'pdf'], ['Pictures', 'picture'], ['Audio', 'audio'], ['Documents', 'document']]) {
     if (!by[shelf]) continue
     await chip(label)
     await wait(900)
@@ -119,32 +119,50 @@ try {
     }
   }
 
-  // ── Images: a right-click, ⌘A and the menu on what is picked, Esc ──
+  // ── Pictures holds the films too: its quiet filter narrows to the stills or the films alone, and back ──
+  const films = all.filter((one) => !one.deck && one.kind === 'video').length
+  if (films && by.picture > films) {
+    await chip('Pictures')
+    const pile = pileCounts.find(([shelf]) => shelf === 'picture')?.[2] ?? ''
+    check(`All's Pictures stack counts its films apart ("· ${films} video")`, new RegExp(`${films} videos?$`).test(pile), pile)
+    const filter = async (to) => { await h.locator(`[data-chips="files-pictures"] [data-chip="${to}"]`).first().click(); await wait(700) }
+    const kinds = () => h.$$eval('[data-media-grid] [data-media][data-src]', (all) => [...new Set(all.map((one) => one.dataset.media))])
+    await filter('videos')
+    await shot('files-pictures-videos')
+    const only = await kinds()
+    check(`Pictures › Videos: only the films (${films}), said on the line`, only.join() === 'video' && (await countSaid()).replace(/,/g, '').startsWith(`${films} video`), `${only} / ${await countSaid()}`)
+    await filter('images')
+    check('Pictures › Images: no film among them', !(await kinds()).includes('video'), String(await kinds()))
+    await filter('all')
+    check(`Pictures › All: stills and films together (${by.picture})`, (await countSaid()).replace(/,/g, '').startsWith(String(by.picture)), await countSaid())
+  }
+
+  // ── Pictures: a right-click, ⌘A and the menu on what is picked, Esc ──
   if (by.picture) {
-    await chip('Images')
+    await chip('Pictures')
     await wait(800)
     const first = h.locator('[data-media-grid] [data-media][data-src]').first()
     await first.click({ button: 'right' })
     await wait(400)
     const one = await menuRows()
-    check('Images: a picture\'s right-click menu, its own actions first', one.length > 3 && /^(Open note|Look at it)/.test(one[0] ?? ''), one.join(' | '))
+    check('Pictures: a picture\'s right-click menu, its own actions first', one.length > 3 && /^(Open note|Look at it)/.test(one[0] ?? ''), one.join(' | '))
     await h.keyboard.press('Escape'); await wait(300)
     await h.mouse.move(5, 400)
     await h.keyboard.press('Meta+a'); await wait(400)
-    check(`Images: ⌘A picks all ${by.picture}, said on the line`, new RegExp(`^${by.picture} selected`).test((await countSaid()).replace(/,/g, '')), await countSaid())
+    check(`Pictures: ⌘A picks all ${by.picture}, said on the line`, new RegExp(`^${by.picture} selected`).test((await countSaid()).replace(/,/g, '')), await countSaid())
     await first.click({ button: 'right' })
     await wait(400)
     const many = await menuRows()
-    check('Images: right-click on what is picked counts them ("Put 104 in a note…")', many.some((row) => new RegExp(`Put ${by.picture} in a note`).test(row.replace(/,/g, ''))), many.join(' | '))
+    check('Pictures: right-click on what is picked counts them ("Put 104 in a note…")', many.some((row) => new RegExp(`Put ${by.picture} in a note`).test(row.replace(/,/g, ''))), many.join(' | '))
     await shot('files-picked-menu')
     await h.keyboard.press('Escape'); await wait(300)
     await h.keyboard.press('Escape'); await wait(400)
-    check('Images: Esc lets the picked ones go', !/selected/.test(await countSaid()), await countSaid())
+    check('Pictures: Esc lets the picked ones go', !/selected/.test(await countSaid()), await countSaid())
     // Search with nothing found: said in plain words, the count gone.
     await h.locator('input[placeholder="Find by note, name or words"]').fill('zzqqxx nothing like it')
     await wait(800)
     const nothing = await h.evaluate(() => document.querySelector('[data-media-nothing]')?.textContent.trim() ?? '')
-    check('Images: a search that finds nothing says so', /Nothing here has “zzqqxx nothing like it”/.test(nothing), nothing)
+    check('Pictures: a search that finds nothing says so', /Nothing here has “zzqqxx nothing like it”/.test(nothing), nothing)
     await h.locator('input[placeholder="Find by note, name or words"]').fill('')
   }
 

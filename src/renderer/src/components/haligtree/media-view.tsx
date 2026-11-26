@@ -3,7 +3,7 @@ import { useGridPinch } from './grid-pinch'
 import { detent } from '@/lib/haptics'
 import { createPortal } from 'react-dom'
 import { useNav, useStepped } from '@/lib/nav'
-import { AudioLines, Check, Copy, Eye, Files, Film, Image as ImageIcon, Layers, LayoutGrid, Plus, Unlink, X } from 'lucide-react'
+import { AudioLines, Check, Copy, Eye, Files, Image as ImageIcon, Layers, LayoutGrid, Plus, Unlink, X } from 'lucide-react'
 import { openFileLook } from '@/components/attachment/file-look'
 import { FileText } from '@/components/ui/icons'
 import { call, unloaded, useLive } from '@/lib/haligtree'
@@ -29,7 +29,8 @@ import { pictureLines } from '@/lib/picture-actions'
 import { Empty, FoldItem, MenuRows, Kbd, Page, refuse, toast, typing, useListKeys, VirtualList } from './ui'
 import { readLibrary, type Book } from '@/components/pdf/book-head'
 import { heroOpen } from '@/lib/hero'
-import { DENSE, AudioDays, BOOK, BOOK_GAP, FileFace, kindWord, letGoWhen, useFileFace, PICTURE, PICTURE_GAP, Pile, PictureMonths, pictureSpans, RECENT_CARD, RECENT_GAP, RecentGrid, SHELVES, shelfOf, stepLine, UnlinkedDays, unlinkedOrder, unlinkedSpans, useTileWays, VIDEO_GAP, VIDEO_TILE, VideoFront, VideoTile, type Shelf, type TileWays } from './files-shelves'
+import { DENSE, AudioDays, BOOK, BOOK_GAP, FileFace, kindWord, letGoWhen, useFileFace, PICTURE, PICTURE_GAP, Pile, PictureMonths, pictureFilterOf, pictureSpans, RECENT_CARD, RECENT_GAP, RecentGrid, SHELVES, shelfOf, stepLine, UnlinkedDays, unlinkedOrder, unlinkedSpans, useTileWays, type PictureFilter, type Shelf, type TileWays } from './files-shelves'
+import { TabChips } from './tab-chips'
 import { Chip, Display, arrange, useView, type Density, type Facet } from './display'
 import { FILE_SORTS, FilesTable, fileOrder, playFile, stopFile, type FileFacts } from './files-table'
 import { openedHere } from '@/lib/media-opened'
@@ -41,9 +42,11 @@ import type { Media, MediaKind, MediaUse } from '../../../../main/media'
 import { quoted } from '../../../../main/clip'
 
 /** The tabs over the page: every kind at once, then each shelf (a GIF sits with the pictures). */
-const ICONS: Record<Shelf, React.ComponentType<{ className?: string }>> = { pdf: FileText, picture: ImageIcon, audio: AudioLines, video: Film, document: Files }
+const ICONS: Record<Shelf, React.ComponentType<{ className?: string }>> = { pdf: FileText, picture: ImageIcon, audio: AudioLines, document: Files }
 /** What each tab's own view is called in Display's "View as", beside Table. */
-const OWN_VIEW: Record<'all' | Shelf, string> = { all: 'Piles', pdf: 'Shelf', picture: 'Grid', audio: 'List', video: 'Grid', document: 'Grid' }
+const OWN_VIEW: Record<'all' | Shelf, string> = { all: 'Piles', pdf: 'Shelf', picture: 'Grid', audio: 'List', document: 'Grid' }
+/** Pictures' quiet filter: every picture and film, the stills, the films. */
+const PICTURE_FILTERS: { value: PictureFilter; label: string }[] = [{ value: 'all', label: 'All' }, { value: 'images', label: 'Images' }, { value: 'videos', label: 'Videos' }]
 /** The latest of some dates, written as ISO text; '' when none. */
 const later = (...all: (string | null | undefined)[]): string => all.reduce<string>((most, one) => (one && one > most ? one : most), '')
 /** A tile as wide as a note's in Gems' grid, with the same room between. */
@@ -54,8 +57,8 @@ const GAP = 12
 
 const readMedia = (): Promise<Media[]> => call<Media[]>('media:list')
 
-/** Any kind asked for, as one of the shelves or every kind: a GIF or an image is a picture, a word it does not know is everything, never an empty page. */
-const asShelf = (kind: string | null | undefined): 'all' | Shelf => kind === 'gif' || kind === 'image' ? 'picture' : SHELVES.find((one) => one.id === kind)?.id ?? 'all'
+/** Any kind asked for, as one of the shelves or every kind: a GIF, an image or a video is a picture, a word it does not know is everything, never an empty page. */
+const asShelf = (kind: string | null | undefined): 'all' | Shelf => kind === 'gif' || kind === 'image' || kind === 'video' ? 'picture' : SHELVES.find((one) => one.id === kind)?.id ?? 'all'
 let nextKind: 'all' | Shelf | null = null
 const takeKind = (): 'all' | Shelf | null => ((kind) => ((nextKind = null), kind))(nextKind)
 /** Media, opened (or already open) on one kind. */
@@ -121,6 +124,8 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
     return () => window.removeEventListener('haligtree:media-kind', on)
   }, [])
   useStepped(kind, (held: string) => setKind(asShelf(held)))
+  // Pictures' filter: its stills and films together, or either alone.
+  const [pictureFilter, setPictureFilter] = useState<PictureFilter>('all')
   // How each tab is drawn, ordered and filtered, kept per tab as every list keeps its own (display.tsx): its own view, or Table.
   const [view, setView] = useView(`files:${kind}`, { sort: 'newest', group: 'none' })
   const table = view.density === 'compact'
@@ -180,7 +185,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
     // Its own words here at once; the words inside it (a picture's, a transcript) as main's index answers, a moment later.
     const within = inside?.query === query.trim() ? inside.keys : null
-    const found = all.filter((one) => !!one.deck === decks && (kind === 'all' || shelfOf(one) === kind) && (!unlinkedOnly || isUnlinked(one)) &&
+    const found = all.filter((one) => !!one.deck === decks && (kind === 'all' || (shelfOf(one) === kind && (kind !== 'picture' || pictureFilterOf(one, pictureFilter)))) && (!unlinkedOnly || isUnlinked(one)) &&
       (!seeing || !!sight.labels[one.src]?.includes(seeing)) && (!copiesOnly || nearSet.has(one.src)) && (!like || like.srcs.includes(one.src)) &&
       (words.every((word) => `${one.title} ${one.name} ${one.near}`.toLowerCase().includes(word)) || !!within?.has(keyOf(one))))
     // On Unlinked, by the day each was let go, newest first, and in a day pictures, recordings, books, as they are drawn.
@@ -189,11 +194,11 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
     if (like) return found.sort((a, b) => like.srcs.indexOf(a.src) - like.srcs.indexOf(b.src))
     // Newest first, so a month's or a day's files sit together under its heading.
     return found.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''))
-  }, [all, query, inside, kind, decks, unlinkedOnly, table, seeing, copiesOnly, like, sight, nearSet])
+  }, [all, query, inside, kind, pictureFilter, decks, unlinkedOnly, table, seeing, copiesOnly, like, sight, nearSet])
   // Table's filters, from Display: what kind (where there is more than one), and whether a note holds it.
   const facets = useMemo<Facet<Media>[]>(() => [
     ...(kind === 'all' ? [{ key: 'kind', label: 'Kind', options: [{ id: 'pdf', label: 'Books' }, { id: 'picture', label: 'Images' }, { id: 'gif', label: 'GIFs' }, { id: 'audio', label: 'Recordings' }, { id: 'video', label: 'Videos' }, { id: 'document', label: 'Documents' }].filter((option) => all.some((one) => one.kind === option.id)), test: (one: Media, id: string) => one.kind === id }]
-      : kind === 'picture' ? [{ key: 'kind', label: 'Kind', options: [{ id: 'picture', label: 'Images' }, { id: 'gif', label: 'GIFs' }], test: (one: Media, id: string) => one.kind === id }] : []),
+      : kind === 'picture' ? [{ key: 'kind', label: 'Kind', options: [{ id: 'picture', label: 'Images' }, { id: 'gif', label: 'GIFs' }, { id: 'video', label: 'Videos' }].filter((option) => all.some((one) => one.kind === option.id)), test: (one: Media, id: string) => one.kind === id }] : []),
     { key: 'where', label: 'In a note', options: [{ id: 'used', label: 'In a note' }, { id: 'free', label: 'In no note' }], test: (one, id) => (one.uses.length > 0) === (id === 'used') }
   ], [kind, all])
   // In Table, in the order Display or a column asks for; else as each view draws its own.
@@ -220,7 +225,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   const pictures = !table && (kind === 'picture' || mixed)
   const [pinched, setPinched] = useState<number | null>(null)
   const fit = Math.max(3, Math.floor((width + PICTURE_GAP) / (PICTURE + PICTURE_GAP)))
-  const across = table ? 1 : pictures ? (pinched ?? fit) : kind === 'audio' ? 1 : kind === 'video' ? Math.max(1, Math.floor((width + VIDEO_GAP) / (VIDEO_TILE + VIDEO_GAP))) : Math.max(1, Math.floor((width + GAP) / (TILE + GAP)))
+  const across = table ? 1 : pictures ? (pinched ?? fit) : kind === 'audio' ? 1 : Math.max(1, Math.floor((width + GAP) / (TILE + GAP)))
   // Pinched, the grid follows the fingers and settles on the nearest of Photos' counts (grid-pinch.ts). The mosaics
   // are the pictures' own shelf's: a mixed page of files keeps to the grid's steps.
   const pinchBody = useRef<HTMLDivElement>(null)
@@ -297,6 +302,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
     if (kind !== want || !shown.includes(one)) {
       setQuery('')
       setUnlinkedOnly(false)
+      setPictureFilter('all')
       setDecks(!!one.deck)
       // The kind only through the step (useStepped follows it), never set here too: the two fought on a remount (React #185).
       if (kind !== want && nav?.here.tab !== want) nav ? nav.step({ tab: want }) : setKind(want)
@@ -344,12 +350,6 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   // A PDF's scrubbed page is read as the click lands: growing out of its tile ends the scrub.
   // A cover turned to a page opens the book there, whatever note holds it: the page on show is what was asked for.
   const openFrom = (one: Media, event: React.MouseEvent): void => ((page) => (page !== undefined ? heroOpen(event, () => openFile(one, false, page)) : one.kind === 'pdf' || one.uses.length ? heroOpen(event, () => open(one)) : open(one)))(scrubbedPage(one.src) ?? undefined)
-
-  // A video in front or under "Carry on watching" plays at once, from where it was left, in the viewer.
-  const playVideo = (one: Media, event: React.MouseEvent): void => {
-    if (one.gone) return refuse(`${one.name || 'That video'} is gone from the book's files. Add it again to bring it back`)
-    void openFileLook(one, event.currentTarget)
-  }
 
   // Files carried over the page: the whole page takes them.
   const [carrying, setCarrying] = useState(false)
@@ -420,6 +420,12 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   const pileList = useMemo(() => SHELVES.map((shelf) => ({ shelf, files: shown.filter((one) => shelfOf(one) === shelf.id) })).filter((one) => one.files.length), [shown])
   // What is true when nothing shows: said for the kind that is open.
   const shelf = SHELVES.find((one) => one.id === kind)
+  // Pictures holding both stills and films: a quiet filter over its grid, All, Images, Videos (the app's one switch).
+  const films = kind === 'picture' ? all.filter((one) => one.kind === 'video' && !!one.deck === decks).length : 0
+  const pictureTabs = kind === 'picture' && (pictureFilter !== 'all' || (films > 0 && all.some((one) => shelfOf(one) === 'picture' && one.kind !== 'video' && !!one.deck === decks))) && (
+    <div data-picture-filter={pictureFilter} className="pb-2"><TabChips name="files-pictures" tabs={PICTURE_FILTERS} value={pictureFilter} onChange={setPictureFilter} /></div>
+  )
+  const unitOf: [string, string] | null = kind === 'picture' && pictureFilter !== 'all' ? (pictureFilter === 'videos' ? ['video', 'videos'] : ['image', 'images']) : null
   const nothing = query.trim() ? <>Nothing here has {quoted(query.trim(), 80)} in its name, its note, the words around it or the words in it.</>
     : table && found.length ? <>Nothing here matches the filters in Display.</>
     : unlinkedOnly ? <>Nothing unlinked{kind === 'all' ? '' : ` among the ${shelf?.many ?? 'files'}`}. A picture or file pasted into a note shows here once no note holds it, until you move it to the Bin.</>
@@ -438,7 +444,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
         setCarrying(false)
         void addDropped([...event.dataTransfer.files], onShow)
       }}>
-    <Page title="Files" dock={library} waiting={unloaded(all)} count={unloaded(all) || !all.length ? undefined : chosen.length || shown.length} unit={chosen.length ? ['selected', 'selected'] : shelf ? [shelf.one, shelf.many] : ['file', 'files']}
+    <Page title="Files" dock={library} waiting={unloaded(all)} count={unloaded(all) || !all.length ? undefined : chosen.length || shown.length} unit={chosen.length ? ['selected', 'selected'] : unitOf ?? (shelf ? [shelf.one, shelf.many] : ['file', 'files'])}
       search={all.length > 0 && <div className="flex min-w-0 items-center gap-3"><ListSearch value={query} placeholder="Find by note, name or words" onChange={setQuery} onDone={() => shown[0] && open(shown[0])} /></div>}
       beside={() => carrying && (
         <div data-media-drop className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-xl border border-[color-mix(in_srgb,var(--tt-brand-color-500)_55%,transparent)] bg-[color-mix(in_srgb,var(--tt-brand-color-500)_8%,transparent)]">
@@ -468,6 +474,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
         <div ref={box} data-media-grid data-media-shelf={piles ? 'all' : kind} className={`mx-5 mb-4 ${mixed ? 'files-unlinked' : kind === 'audio' ? 'files-audio-list' : ''}`}>
           {addBox}
           {kinds}
+          {pictureTabs}
           {!shown.length ? (
             <p data-media-nothing className="my-4 text-control text-muted-foreground">{nothing}</p>
           ) : table ? (
@@ -485,18 +492,6 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
             <div ref={pinchBody} data-pinch-body><PictureMonths files={shown} across={across} width={width} cursor={cursor} chosen={chosen} keyOf={keyOf} menuFor={menuFor} onClick={clickTile} /></div>
           ) : kind === 'audio' ? (
             <AudioDays files={shown} cursor={cursor} chosen={chosen} keyOf={keyOf} menuFor={menuFor} onClick={clickTile} onUse={(use, src) => openUse(use, src, onOpen)} />
-          ) : kind === 'video' ? (
-            // In front the one last watched (or the newest), then "Carry on watching", then every video as wide tiles.
-            <>
-              {!query.trim() && <VideoFront files={shown} across={across} onPlay={playVideo} onUse={(use, src) => openUse(use, src, onOpen)} menuFor={menuFor} />}
-              <VirtualList items={lines} keyOf={(line) => line.key} holds={(line, key) => line.tiles.some((one) => keyOf(one) === key)} cursor={cursor >= 0 ? Math.floor(cursor / across) : undefined} estimate={Math.round(VIDEO_TILE * 9 / 16) + 72} rowClass="">
-                {(line, row) => (
-                  <div data-video-line className="grid" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`, columnGap: VIDEO_GAP, paddingBottom: 24 }}>
-                    {line.tiles.map((one, at) => <VideoTile key={keyOf(one)} one={one} here={row * across + at === cursor} picked={chosen.includes(keyOf(one))} ways={tileWays} />)}
-                  </div>
-                )}
-              </VirtualList>
-            </>
           ) : (
             <VirtualList items={lines} keyOf={(line) => line.key} holds={(line, key) => line.tiles.some((one) => keyOf(one) === key)} cursor={cursor >= 0 ? Math.floor(cursor / across) : undefined} estimate={TILE * 0.75 + 52 + GAP} rowClass="">
               {(line, row) => (

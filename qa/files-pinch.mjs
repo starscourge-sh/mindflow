@@ -38,7 +38,7 @@ try {
   const items = Array.from({ length: 360 }, (_, i) => { const path = join(pics, `${i}-${names[i % names.length]}`); writeFileSync(path, Buffer.concat([readFileSync(join(art, names[i % names.length])), Buffer.from(`pad${i}`)])); return { path } })
   for (let at = 0; at < items.length; at += 60) await v('media:add', items.slice(at, at + 60))
   await c.go('media'); await h.waitForTimeout(1200)
-  await h.locator('[data-page=media] [data-media-kinds] button', { hasText: 'Images' }).first().click().catch(() => {})
+  await h.locator('[data-page=media] [data-media-kinds] button', { hasText: 'Pictures' }).first().click().catch(() => {})
   await h.waitForTimeout(1200)
   const fit = await across()
   const tile = h.locator('[data-media-grid] [data-src]').nth(4)

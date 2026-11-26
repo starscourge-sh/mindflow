@@ -40,7 +40,7 @@ export const FILE_SORTS: Choice[] = [
   { id: 'notes', label: 'In most notes' }
 ]
 
-const KIND_RANK: Record<Shelf, number> = { pdf: 0, picture: 1, audio: 2, video: 3, document: 4 }
+const KIND_RANK: Record<Shelf, number> = { pdf: 0, picture: 1, audio: 2, document: 3 }
 /** Compared as written: ISO dates sort as text. */
 const plain = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 const words = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
@@ -138,7 +138,7 @@ export function FilesTable({ kind, rows, facts, sort, onSort, cursor, chosen, ke
   })
   // A column only where it says something: a kind on a page of one kind does not; pictures have no length.
   const showKind = kind === 'all' || kind === 'picture' || kind === 'document'
-  const showLength = kind !== 'picture' && kind !== 'video' && kind !== 'document'
+  const showLength = kind !== 'picture' && kind !== 'document'
   const lengthWord = kind === 'pdf' ? 'Pages' : 'Length'
   const columns = [
     { label: '', className: COL.face },

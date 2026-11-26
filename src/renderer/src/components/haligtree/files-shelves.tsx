@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './files.css'
 import { smallPicture, useSmallPicture } from '@/lib/notes'
 import { useMade } from '@/lib/decoded'
@@ -9,29 +9,36 @@ import { realMove } from '@/lib/real-move'
 import { scrollerOf } from '@/lib/note-place'
 import { VirtualList } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
-import { SoundPlayer, clock, soundTitle } from './sound-player'
+import { SoundPlayer, soundTitle } from './sound-player'
 import { Sleeve, Vinyl } from './files-records'
 import { WASH } from './wrap-look'
-import { keepLength, placeOf, type Place } from '@/lib/media-opened'
 import { BookOpen, Play } from 'lucide-react'
 import { call } from '@/lib/haligtree'
 import { dayMonth, daysFromToday, num, plural } from '../../../../main/dates'
 import type { Media, MediaUse } from '../../../../main/media'
 
 /**
- * The shelves Files sorts everything onto: a GIF is a picture that moves, and Documents holds every file that is not a
- * book, a picture, a recording or a video (Word, Pages, a spreadsheet, a slideshow, a ZIP, anything), as Finder's
- * Documents folder would.
+ * The shelves Files sorts everything onto: Pictures holds the stills, the GIFs and the videos (a film is a picture that
+ * plays; its page filters them, files-shelves' PictureFilter), and Documents holds every file that is not a book, a
+ * picture or a recording (Word, Pages, a spreadsheet, a slideshow, a ZIP, anything), as Finder's Documents folder would.
  */
-export type Shelf = 'pdf' | 'picture' | 'audio' | 'video' | 'document'
-export const shelfOf = (one: Media): Shelf => (one.kind === 'gif' ? 'picture' : one.kind)
+export type Shelf = 'pdf' | 'picture' | 'audio' | 'document'
+export const shelfOf = (one: Media): Shelf => (one.kind === 'gif' || one.kind === 'video' ? 'picture' : one.kind)
 export const SHELVES: { id: Shelf; label: string; one: string; many: string }[] = [
   { id: 'pdf', label: 'Books', one: 'book', many: 'books' },
-  { id: 'picture', label: 'Images', one: 'image', many: 'images' },
+  { id: 'picture', label: 'Pictures', one: 'picture', many: 'pictures' },
   { id: 'audio', label: 'Audio', one: 'recording', many: 'recordings' },
-  { id: 'video', label: 'Videos', one: 'video', many: 'videos' },
   { id: 'document', label: 'Documents', one: 'document', many: 'documents' }
 ]
+/** What Pictures shows: every picture and film, the stills alone, or the films alone. */
+export type PictureFilter = 'all' | 'images' | 'videos'
+export const pictureFilterOf = (one: Media, filter: PictureFilter): boolean => filter === 'all' || (one.kind === 'video') === (filter === 'videos')
+/** A shelf's count in words: Pictures says its films apart when it holds both ("51 pictures · 1 video"). */
+export const countWords = (shelf: (typeof SHELVES)[number], files: Media[]): string => {
+  const films = shelf.id === 'picture' ? files.filter((one) => one.kind === 'video').length : 0
+  if (!films || films === files.length) return films ? plural(films, 'video') : plural(files.length, shelf.one, shelf.many)
+  return `${plural(files.length - films, shelf.one, shelf.many)} · ${plural(films, 'video')}`
+}
 
 /** What a file is, in a word: a document by its own ending ("DOCX", "ZIP"), as Finder's Kind column starts; a picture is an
  * "Image", as Files' own tab and filter call them. */
@@ -130,34 +137,45 @@ const PRINTS: { x: number; y: number; r: number; tall: boolean }[] = [
 /** A book's spine colours: Wrapped's washes laid thin over the paper, so a shelf reads pastel, never bright. */
 const SPINES = Object.values(WASH)
 
+/** The four newest a stack shows, back to front; Pictures keeps its newest film among them when it holds one. */
+const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
+  const film = shelf === 'picture' ? files.find((one) => one.kind === 'video') : undefined
+  const stills = film ? files.filter((one) => one.kind !== 'video').slice(0, 3) : files.slice(0, 4)
+  // The film second from the front: seen among the prints, never hiding them all.
+  const top = film && stills.length ? [...stills.slice(0, 1), film, ...stills.slice(1)] : film ? [film] : stills
+  return top.reverse()
+}
+
 /**
- * One kind as the thing it is, on the page's paper, the book's own look (Wrapped's pages, the owner's still1): books
- * on a little shelf, one face out and the rest by their spines; pictures as a loose pile of mounted prints; recordings
- * as paper sleeves standing one behind the other; videos as a strip of film; documents as a small sheaf under a clip.
- * Cream card, the paper's grain, a hairline edge and a soft shadow; no glass, no screws. Under it, the kind and its
- * count. A kind with nothing in it is never drawn (media-view.tsx keeps only the kinds that hold something).
+ * One kind as the thing it is, standing in a frosted glass tray: books on a little shelf, one face out and the rest by
+ * their spines; pictures as a loose pile of mounted prints (a film as a frame of film among them); recordings as
+ * paper sleeves standing one behind the other; documents as a small sheaf under a clip. Their feet go down into the
+ * tray, a pane of frosted glass with a screw at each corner, the frost their own paper and colours blurred and greyed
+ * (a filter on copies of them, never a backdrop blur). Under it, the kind and its count. A kind with nothing in it is
+ * never drawn (media-view.tsx keeps only the kinds that hold something).
  */
 export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]; files: Media[]; onOpen: () => void }): React.JSX.Element {
-  const top = files.slice(0, 4).reverse()
+  const top = stackOf(shelf.id, files)
   const heard = useRef(false)
   return (
     <button type="button" data-pile={shelf.id} data-count={files.length} onClick={(event) => (chime('open'), heroOpen(event, onOpen))}
       onPointerMove={(event) => { if (!heard.current && realMove(event)) (heard.current = true), chime('fan') }}
       onPointerLeave={() => (heard.current = false)}
       className="files-pile group/pile flex w-[82%] max-w-[280px] min-w-0 cursor-pointer flex-col gap-2.5 justify-self-center text-center outline-none">
-      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/34] w-full">
+      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/38] w-full">
         <span aria-hidden className="files-stack-floor" />
         {shelf.id === 'audio' ? (
           top.map((one, at) => (
             <Vinyl key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
-              style={{ '--crate-y': `${-(top.length - 1 - at) * 7}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '10%', zIndex: at } as React.CSSProperties} />
+              style={{ '--crate-y': `${-(top.length - 1 - at) * 7}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '20%', zIndex: at } as React.CSSProperties} />
           ))
         ) : shelf.id === 'picture' ? (
           top.map((one, at) => {
             const lie = PRINTS[(top.length - 1 - at) % PRINTS.length]
+            const film = one.kind === 'video'
             return (
-              <span key={one.src} className={`files-print ${lie.tall ? 'w-[38%]' : 'w-[50%]'}`} style={{ '--x': `${lie.x}%`, '--y': `${lie.y}%`, '--r': `${lie.r}deg`, zIndex: at } as React.CSSProperties}>
-                <Cover one={one} className={lie.tall ? 'aspect-[4/5]' : 'aspect-[4/3]'} />
+              <span key={one.src} data-print={film ? 'film' : 'still'} className={`files-print ${film ? 'files-print-film w-[52%]' : lie.tall ? 'w-[38%]' : 'w-[50%]'}`} style={{ '--x': `${lie.x}%`, '--y': `${lie.y}%`, '--r': `${lie.r}deg`, zIndex: at } as React.CSSProperties}>
+                <Cover one={one} className={film ? 'aspect-[16/10]' : lie.tall ? 'aspect-[4/5]' : 'aspect-[4/3]'} tiny={film} />
               </span>
             )
           })
@@ -169,13 +187,6 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
               </span>
             ))}
             {top.at(-1) && <span className="files-shelf-face"><Cover one={top.at(-1)!} className="size-full" /></span>}
-          </span>
-        ) : shelf.id === 'video' ? (
-          <span className="files-film">
-            {[0, 1, 2].map((at) => {
-              const one = files[at % files.length]
-              return <span key={at} className="files-film-frame"><Cover one={one} className="size-full" tiny /></span>
-            })}
           </span>
         ) : (
           <span className="files-sheaf">
@@ -191,10 +202,17 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
             </svg>
           </span>
         )}
+        {/* The glass tray in front: the things' feet seen through its frost, a light along its top edge, four screws. */}
+        <span aria-hidden data-files-glass className="files-glass">
+          <span className="files-glass-frost">
+            {top.map((one) => <Cover key={one.src} one={one} className="files-glass-ghost" tiny />)}
+          </span>
+          {['top-2 left-2', 'top-2 right-2', 'bottom-2 left-2', 'bottom-2 right-2'].map((at) => <span key={at} className={`files-glass-screw absolute ${at}`} />)}
+        </span>
       </span>
       <span className="flex min-w-0 items-baseline justify-center gap-1.5 px-0.5 text-body">
         <span className="files-pile-name font-medium text-foreground">{shelf.label}</span>{' '}
-        <span className="text-muted-foreground tabular-nums">· {plural(files.length, shelf.one, shelf.many)}</span>
+        <span className="text-muted-foreground tabular-nums">· {countWords(shelf, files)}</span>
       </span>
     </button>
   )
@@ -253,6 +271,9 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
                     </span>
                   ) : picture ? (
                     <RecentPrint one={one} />
+                  ) : one.kind === 'audio' ? (
+                    // Its sleeve, the clear record peeking out at its side.
+                    <span data-recent-face="audio" className="files-recent-record"><Vinyl one={one} size="large" /></span>
                   ) : (
                     <span data-recent-face={one.kind} className="files-recent-face">
                       <Cover one={one} className="size-full" />
@@ -595,168 +616,14 @@ const BookTile = memo(function BookTile({ one, here, picked, ways }: { one: Medi
   )
 })
 
-/** A video tile at its narrowest, wide as a film is (16:9), and the room between two. */
-export const VIDEO_TILE = 232
-export const VIDEO_GAP = 16
-
-/** Videos whose length is being read from the file, one at a time: a page of them never opens fifty files at once. */
-let lengthTurn: Promise<void> = Promise.resolve()
-const lengthAsked = new Set<string>()
-function readLength(src: string): void {
-  if (lengthAsked.has(src)) return
-  lengthAsked.add(src)
-  lengthTurn = lengthTurn.then(() => new Promise<void>((done) => {
-    // Only what its length needs is read (its header), never its frames, and it is let go at once.
-    const film = document.createElement('video')
-    film.preload = 'metadata'
-    film.muted = true
-    const read = (): void => {
-      if (Number.isFinite(film.duration) && film.duration > 0) keepLength(src, Math.round(film.duration * 100) / 100)
-      film.removeAttribute('src')
-      film.load()
-      done()
-    }
-    film.addEventListener('loadedmetadata', read, { once: true })
-    film.addEventListener('error', read, { once: true })
-    film.src = src
-  }))
-}
-const heardPlace = (on: () => void): (() => void) => (window.addEventListener('haligtree:media-opened', on), () => window.removeEventListener('haligtree:media-opened', on))
-
-/** A video's length and how far it was watched, as the list or this window last heard; its length read once if not known. */
-export function usePlace(one: Media): Place | null {
-  const said = useSyncExternalStore(heardPlace, () => ((place) => (place ? `${place.seconds}|${place.played ?? ''}|${place.playedAt ?? ''}` : ''))(placeOf(one)))
-  useEffect(() => void (!said && !one.gone && readLength(one.src)), [said, one.src, one.gone])
-  return useMemo(() => {
-    if (!said) return null
-    const [seconds, played, playedAt] = said.split('|')
-    return { seconds: Number(seconds), played: played ? Number(played) : undefined, playedAt: playedAt || undefined }
-  }, [said])
-}
-
-/** Begun and not yet watched to its end (the last two seconds count as the end). */
-export const halfWatched = (place: Place | null): boolean => !!place?.played && place.played > 1 && place.played < place.seconds - 2
-/** "8 min left", "16 s left", "1 h 5 min left", "2 h left". */
-const leftOf = (place: Place): string => {
-  const left = Math.max(0, place.seconds - (place.played ?? 0))
-  if (left < 60) return `${Math.ceil(left)} s left`
-  const minutes = Math.round(left / 60)
-  return minutes < 60 ? `${minutes} min left` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''} left`
-}
-
-/** How far it was watched: a thin line along the picture's foot, white over a faint track. Nothing for one not begun. */
-function Watched({ place }: { place: Place | null }): React.JSX.Element | null {
-  if (!halfWatched(place)) return null
-  return (
-    <span aria-hidden data-video-progress={(place!.played! / place!.seconds).toFixed(3)} className="files-video-progress">
-      <span style={{ width: `${(place!.played! / place!.seconds) * 100}%` }} />
-    </span>
-  )
-}
-
-/** A video's frame on its tile: Quick Look's, or its own first frame; a portrait one whole, never cropped. */
-function VideoFace({ one, large = false }: { one: Media; large?: boolean }): React.JSX.Element {
-  const face = useFileFace(one, large)
-  return <span className="files-video-face"><FileFace one={one} face={face} tiny /></span>
-}
-
-/**
- * The Videos tab, in Files' own look: in front, the video last watched (or else the newest), its frame large, its
- * name, its length, its note and how far it got; under it "Carry on watching", the others begun and not finished,
- * newest watched first; then, under "Every video", media-view.tsx lays every video out as wide tiles (VideoTile).
- */
-export function VideoFront({ files, across, onPlay, onUse, menuFor }: { files: Media[]; /** As many tiles as the grid under it has across. */ across: number; onPlay: (one: Media, event: React.MouseEvent) => void; onUse: (use: MediaUse, src: string) => void; /** Each video's one right-click menu, the grid's own. */ menuFor: (one: Media) => RowItem[] }): React.JSX.Element | null {
-  // This window's own news too: a video just stopped is in front before the list is read again.
-  useSyncExternalStore(heardPlace, () => files.map((one) => placeOf(one)?.playedAt ?? '').join('|'))
-  const byWatched = files.filter((one) => !one.gone && placeOf(one)?.playedAt).sort((a, b) => (placeOf(b)!.playedAt ?? '').localeCompare(placeOf(a)!.playedAt ?? ''))
-  // Else the newest (the list comes newest first).
-  const front = byWatched[0] ?? files.find((one) => !one.gone)
-  if (!front) return null
-  const rest = byWatched.filter((one) => one !== front && halfWatched(placeOf(one))).slice(0, across)
-  return (
-    <>
-      <div className="flex flex-col gap-7 pb-7">
-        <RowMenu items={() => menuFor(front)}><Front one={front} onWatch={onPlay} onUse={onUse} /></RowMenu>
-        {rest.length > 0 && (
-          <section data-video-carry className="flex flex-col gap-2">
-            <h3 className="text-body font-medium text-foreground">Carry on watching</h3>
-            <div className="files-video-row" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
-              {rest.map((one) => <RowMenu key={one.src} items={() => menuFor(one)}><VideoCard one={one} onClick={onPlay} carry /></RowMenu>)}
-            </div>
-          </section>
-        )}
-      </div>
-      <h3 className="pb-2 text-body font-medium text-foreground">Every video</h3>
-    </>
-  )
-}
-
-/** The video in front: its frame large, its name and a quiet line over a soft shade at its foot, a round play beside them. */
-function Front({ one, onWatch, onUse, ...menu }: { one: Media; onWatch: (one: Media, event: React.MouseEvent) => void; onUse: (use: MediaUse, src: string) => void } & React.ComponentProps<'section'>): React.JSX.Element {
-  const place = usePlace(one)
-  const begun = halfWatched(place)
-  const note = one.uses[0]
-  return (
-    // `menu`: what its right-click menu (RowMenu) hands it.
-    <section {...menu} data-video-front data-src={one.src} className="files-video-front">
-      <button type="button" aria-label={`${begun ? 'Carry on with' : 'Play'} ${nameOf(one)}`} onClick={(event) => onWatch(one, event)} className="files-video-front-face">
-        <VideoFace one={one} large />
-      </button>
-      <span className="files-video-front-foot">
-        <span aria-hidden className="mf-blur-edge files-video-front-blur"><span /><span /><span /><span /></span>
-        <span aria-hidden className="files-video-front-play"><Play className="size-4 translate-x-px fill-current" /></span>
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span dir="auto" data-media-name className={`truncate font-heading text-title font-medium ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>
-          <span className="flex min-w-0 items-baseline gap-1.5 text-control text-white">
-            {note ? (
-              <button type="button" data-media-use className="min-w-0 cursor-pointer truncate underline decoration-white/35 underline-offset-2 hover:decoration-white" onClick={() => onUse(note, one.src)}>{note.title || 'New note'}</button>
-            ) : <span className="truncate">{whereOf(one)}</span>}
-            {place && <span className="shrink-0 tabular-nums">· {clock(place.seconds)}</span>}
-            {begun && <span data-video-left className="shrink-0 tabular-nums">· {leftOf(place!)}</span>}
-          </span>
-        </span>
-        <Watched place={place} />
-      </span>
-    </section>
-  )
-}
-
-/** A video as a wide tile: its frame with soft corners and how far it was watched along its foot, its name under, a quiet line. */
-function VideoCard({ one, onClick, carry = false, here = false, picked = false, ...menu }: { one: Media; onClick: (one: Media, event: React.MouseEvent) => void; carry?: boolean; here?: boolean; picked?: boolean } & Omit<React.ComponentProps<'button'>, 'onClick'>): React.JSX.Element {
-  const place = usePlace(one)
-  return (
-    <button {...menu} type="button" data-media={carry ? undefined : 'video'} data-video-card={carry ? 'carry' : 'grid'} data-src={one.src} data-id={carry ? undefined : one.src} data-cursor={here || undefined} data-picked={picked || undefined}
-      onClick={(event) => onClick(one, event)} className="files-video-card group/vc min-w-0 cursor-pointer text-left outline-none">
-      <span className={`files-video-pic ${picked ? 'is-picked' : here ? 'is-here' : ''}`}>
-        <VideoFace one={one} />
-        {place && <span className="files-video-length tabular-nums">{clock(place.seconds)}</span>}
-        <Watched place={place} />
-      </span>
-      <span dir="auto" data-media-name className={`truncate pt-2 text-body font-medium text-foreground ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>
-      <span data-media-where className={`truncate text-xs text-muted-foreground ${one.uses[0]?.private ? 'private-text' : ''}`}>
-        {carry && halfWatched(place) ? `${leftOf(place!)} · ${one.uses[0]?.title || whereOf(one)}` : whereOf(one)}
-      </span>
-    </button>
-  )
-}
-
-/** One of Videos' grid tiles, drawn again only when what it shows changes, its menu made as it opens (Square). */
-export const VideoTile = memo(function VideoTile({ one, here, picked, ways }: { one: Media; here: boolean; picked: boolean; ways: TileWays }): React.JSX.Element {
-  return (
-    <RowMenu items={() => ways.current.menuFor(one)}>
-      <VideoCard one={one} here={here} picked={picked} onClick={(item, event) => ways.current.onClick(item, event)} />
-    </RowMenu>
-  )
-})
-
 /** When the last note let a file go, as a heading: "Let go today", "Let go yesterday", "Let go on 6 Nov". */
 const letGoHead = (one: Media): string => {
   if (!one.letGoAt) return 'Let go'
   const days = daysFromToday(one.letGoAt)
   return days === 0 ? 'Let go today' : days === -1 ? 'Let go yesterday' : `Let go on ${dayMonth(one.letGoAt)}`
 }
-const KIND_ORDER: Record<Shelf, number> = { picture: 0, audio: 1, pdf: 2, video: 3, document: 4 }
-/** Unlinked, in the order it is drawn: by the day it was let go, newest first; in a day, pictures, recordings, books, videos, documents. */
+const KIND_ORDER: Record<Shelf, number> = { picture: 0, audio: 1, pdf: 2, document: 3 }
+/** Unlinked, in the order it is drawn: by the day it was let go, newest first; in a day, pictures and films, recordings, books, documents. */
 export const unlinkedOrder = (files: Media[]): Media[] => {
   const day = new Map(files.map((one) => [one.src, one.letGoAt ? -daysFromToday(one.letGoAt) : Number.MAX_SAFE_INTEGER]))
   return [...files].sort((a, b) => day.get(a.src)! - day.get(b.src)! || KIND_ORDER[shelfOf(a)] - KIND_ORDER[shelfOf(b)] || (b.letGoAt ?? '').localeCompare(a.letGoAt ?? '') || (b.at ?? '').localeCompare(a.at ?? ''))
@@ -772,7 +639,7 @@ function unlinkedLines(files: Media[], across: number, books: number): UnlinkedL
       out.push(line)
       continue
     }
-    for (const shelf of ['picture', 'audio', 'pdf', 'video', 'document'] as Shelf[]) {
+    for (const shelf of ['picture', 'audio', 'pdf', 'document'] as Shelf[]) {
       const these = line.files.filter((one) => shelfOf(one) === shelf)
       if (!these.length) continue
       const from = line.from + line.files.indexOf(these[0])
