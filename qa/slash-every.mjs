@@ -1,0 +1,116 @@
+// A power user on keys runs down the "/" menu in a fresh note: for each block, "/" and its name and ↵ makes the block
+// its name says, and ⌘Z takes it back whole. Then they try each shortcut a peek teaches ("Type ## and a space",
+// "Type --- on its own") and each makes the block the peek promises. Items that open a picker of the Mac's (Image,
+// File, PDF), record (Voice note, Call or lecture, Dictate) or ask for a note or a link are left to their own probes.
+//   QA_DATA=<copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/slash-every.mjs
+import { checks } from './harness.mjs'
+import { sandbox } from './sandbox-lib.mjs'
+process.env.QA_ARGS ??= '--sandbox'
+
+// What each name must make: a test on the block the cursor ends in, or on what came into the note.
+const ITEMS = [
+  ['Text', (b) => b.type === 'paragraph'],
+  ['Heading 1', (b) => b.type === 'heading' && b.attrs?.level === 1],
+  ['Heading 2', (b) => b.type === 'heading' && b.attrs?.level === 2],
+  ['Heading 3', (b) => b.type === 'heading' && b.attrs?.level === 3],
+  ['Bulleted list', (b) => b.type === 'bulletList'],
+  ['Numbered list', (b) => b.type === 'orderedList'],
+  ['Checklist', (b) => b.type === 'taskList'],
+  ['Quote', (b) => b.type === 'blockquote'],
+  ['Code', (b) => b.type === 'codeBlock'],
+  ['Math', (b) => /math/i.test(b.type)],
+  ['Inline math', (b) => /math/i.test(JSON.stringify(b))],
+  ['Footnote', (b) => /footnote/i.test(JSON.stringify(b))],
+  ['Divider', (b, all) => all.some((one) => one.type === 'horizontalRule')],
+  ['Ribbon divider', (b, all) => all.some((one) => one.type === 'horizontalRule' && /ribbon/i.test(JSON.stringify(one)))],
+  ['Toggle', (b) => /details|toggle/i.test(b.type)],
+  ['Callout', (b) => b.type === 'callout'],
+  ['Two columns', (b) => b.type === 'columns' && b.content?.length === 2],
+  ['Three columns', (b) => b.type === 'columns' && b.content?.length === 3],
+  ['Cards in a row', (b) => b.type === 'columns' && b.content?.length === 3],
+  ['Table of contents', (b, all) => all.some((one) => one.type === 'tableOfContents')],
+  ['Table', (b) => b.type === 'table'],
+  ['Diagram', (b, all) => all.some((one) => /mermaid|diagram/i.test(JSON.stringify(one)))],
+  ['Drawing', (b, all) => all.some((one) => one.type === 'excalidraw')],
+  ['Graph', (b, all) => all.some((one) => one.type === 'graph')],
+]
+// Each shortcut a peek teaches, typed at the start of an empty line.
+const SHORTCUTS = [
+  ['# ', (b) => b.type === 'heading' && b.attrs?.level === 1],
+  ['## ', (b) => b.type === 'heading' && b.attrs?.level === 2],
+  ['### ', (b) => b.type === 'heading' && b.attrs?.level === 3],
+  ['- ', (b) => b.type === 'bulletList'],
+  ['1. ', (b) => b.type === 'orderedList'],
+  ['[] ', (b) => b.type === 'taskList'],
+  ['> ', (b) => b.type === 'blockquote'],
+  ['```', (b) => b.type === 'codeBlock', 'Enter'],
+  ['---', (b, all) => all.some((one) => one.type === 'horizontalRule')],
+  ['===', (b, all) => all.some((one) => one.type === 'horizontalRule' && /ribbon/i.test(JSON.stringify(one)))],
+]
+
+const { check, done } = checks()
+const c = await sandbox({ width: 1280, height: 900 })
+const { h, v, errors } = c
+const wait = (ms) => h.waitForTimeout(ms)
+const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line)'
+// The open note's own editor, never the thought bar's under it: the editor holding the note's first line.
+const MINE = `${EDITOR}[data-mine]`
+const mark = (first) => h.$$eval(EDITOR, (all, first) => all.forEach((one) => one.toggleAttribute('data-mine', (one.firstElementChild?.textContent ?? '').startsWith(first))), first)
+const json = () => h.$$eval(MINE, (all) => all.at(-1).editor.getJSON())
+/** A fresh note holding a title line and an empty line, the cursor on the empty one. */
+const fresh = async () => {
+  const made = await h.evaluate(() => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Slash pass' }] }, { type: 'paragraph' }] } }))
+  await h.evaluate((one) => window.api.openInHome('capture', typeof one === 'string' ? one : one.id), made)
+  await wait(1200)
+  await mark('Slash pass')
+  await h.locator(MINE).last().click()
+  await h.keyboard.press('Meta+ArrowDown')
+}
+/** The block the cursor is in, at the note's top level, and every top-level block. */
+const here = () => h.$$eval(EDITOR, (all) => {
+  const e = all.at(-1).editor
+  const $from = e.state.selection.$from
+  const top = $from.depth ? $from.node(1) : e.state.selection.node ?? e.state.doc.lastChild
+  return { block: top?.toJSON(), all: e.getJSON().content }
+})
+try {
+  await v('settings:set', { sounds: false, hintRate: 0 })
+  await fresh()
+  for (const [title, ok] of ITEMS) {
+    const before = JSON.stringify(await json())
+    await h.keyboard.type('/' + title)
+    await wait(350)
+    const peek = await h.evaluate(() => document.querySelector('[data-slash-peek], [data-peek]')?.textContent?.slice(0, 160) ?? '')
+    await h.keyboard.press('Enter')
+    await wait(450)
+    const got = await here()
+    const right = ok(got.block ?? {}, got.all)
+    check(`/${title} makes what its name says`, right, `${got.block?.type} ${JSON.stringify(got.block).slice(0, 140)} | peek: ${peek}`)
+    await h.keyboard.press('Escape')
+    // Undo, as many as it takes up to three, back to the note as it was.
+    let back = false
+    for (let i = 0; i < 3 && !back; i++) {
+      await h.locator(MINE).last().focus()
+      await h.keyboard.press('Meta+z')
+      await wait(200)
+      back = JSON.stringify(await json()) === before
+    }
+    check(`/${title}: ⌘Z takes it back`, back)
+    if (!back) await fresh()
+    else { await h.locator(MINE).last().focus(); await h.keyboard.press('Meta+ArrowDown') }
+  }
+  for (const [keys, ok, then] of SHORTCUTS) {
+    await fresh()
+    await h.keyboard.type(keys)
+    if (then) await h.keyboard.press(then)
+    await wait(300)
+    const got = await here()
+    check(`typing "${keys}" makes what its peek promises`, ok(got.block ?? {}, got.all), `${got.block?.type} ${JSON.stringify(got.all.slice(-2)).slice(0, 160)}`)
+  }
+  check('no page error', !errors.some((one) => one.startsWith('PAGEERROR')), errors.find((one) => one.startsWith('PAGEERROR')))
+} catch (error) {
+  check('the run finished', false, error.message.split('\n')[0])
+} finally {
+  await c.close?.()
+}
+done()
