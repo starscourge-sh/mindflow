@@ -1329,7 +1329,14 @@ const restMakes = async (name, aId, bId) => {
   await shot(`look-${name.replace(/\W+/g, '-')}-rest`)
   await putBack(`${name}, a rest`, was)
 }
-const hintSaid = () => h.evaluate(() => document.querySelector('[data-drag-hint]')?.textContent ?? '')
+// What carrying does in a list, said once: over the list (data-drag-hint), or Goals' quiet line at the list's foot.
+const hintSaid = () => h.evaluate(() => document.querySelector('[data-drag-hint], [data-hint-line^="goals-drag"]')?.textContent ?? '')
+/** Goals' drag line sits at the list's foot, under its last row, never over the goals. */
+const hintUnder = () => h.evaluate(() => {
+  const line = document.querySelector('[data-hint-line^="goals-drag"]')?.getBoundingClientRect()
+  const rows = [...document.querySelectorAll('[data-sortable-id]')].filter((one) => !one.closest('aside[data-chrome]') && one.getClientRects().length)
+  return !!line && rows.length > 0 && line.top >= rows.at(-1).getBoundingClientRect().bottom - 1
+})
 const day = (n) => { const d = new Date(Date.now() + n * 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const goalTab = async (id) => { await h.locator(`[data-chips="goals"] [data-chip="${id}"]`).click(); await wait(700) }
 const goalNow = async (id) => (await v('items', 'goal')).find((one) => one.id === id)
@@ -1380,11 +1387,14 @@ if (!BOOK && BIN_TRACE) await part('The Bin, traced: a goal carried among the go
 })
 if (!BOOK) await part('One look, kept in order: Goals', async () => {
   // Its own goals: two that share a day, one alone on a later day, two more than a year off; three for someday; two on ice; two ended.
+  // Over the list, the two that need you now stand as cards (the nearest, Ash, and the one never logged, Birch): the
+  // rest are the rows carried here, each logged once so none of them is the one left longest without a log.
   for (const old of await v('items', 'goal')) await v('goal:drop', old.id)
   const g = {}
-  for (const [title, when] of [['Beech goal', 60], ['Cypress goal', 60], ['Alder goal', 90], ['Elder goal', 500], ['Fig goal', 520], ['Gum goal', null], ['Holly goal', null], ['Ivy goal', null], ['Juniper goal', 70], ['Kauri goal', 75], ['Larch goal', 80], ['Maple goal', 85]]) {
+  for (const [title, when] of [['Ash goal', 20], ['Birch goal', 40], ['Beech goal', 60], ['Cypress goal', 60], ['Alder goal', 90], ['Elder goal', 500], ['Fig goal', 520], ['Gum goal', null], ['Holly goal', null], ['Ivy goal', null], ['Juniper goal', 70], ['Kauri goal', 75], ['Larch goal', 80], ['Maple goal', 85]]) {
     g[title.split(' ')[0]] = await v('goal:new', title, when === null ? null : day(when)); await wait(15)
   }
+  for (const name of ['Ash', 'Beech', 'Cypress', 'Alder', 'Elder', 'Fig']) await v('clue', g[name], 'A first step')
   await v('goal:close', g.Juniper, 'on ice'); await v('goal:close', g.Kauri, 'on ice'); await v('goal:close', g.Larch, 'let go'); await v('goal:close', g.Maple, 'missed')
   await v('goal:beacon:set', g.Alder, 'always')
   await h.evaluate(() => { for (const key of Object.keys(localStorage)) if (key.startsWith('hint:')) localStorage.removeItem(key) })
@@ -1393,8 +1403,11 @@ if (!BOOK) await part('One look, kept in order: Goals', async () => {
   let rows = await standing(ROWS)
   const shared = rows.filter((id) => id === g.Beech || id === g.Cypress)
   const far = rows.filter((id) => id === g.Elder || id === g.Fig)
+  const cards = await h.evaluate(() => [...document.querySelectorAll('[data-need-card]')].map((one) => one.getAttribute('data-need-card')))
+  check('Goals: the nearest goal and the one never logged stand as cards over the list', cards.join() === [g.Ash, g.Birch].join(), cards.map((id) => Object.keys(g).find((name) => g[name] === id)).join())
   check('Goals: its rows stand by day: the two that share a day, the one alone, the two more than a year off', rows.length === 5 && rows.slice(0, 2).join() === shared.join() && rows[2] === g.Alder && rows.slice(3).join() === far.join(), rows.map((id) => Object.keys(g).find((name) => g[name] === id)).join())
-  check('Goals: a line over the list says what dragging a goal does there', /order it among the goals of its day/.test(await hintSaid()), (await hintSaid()) || '(no line)')
+  for (let i = 0; i < 20 && !/a group/.test(await hintSaid()); i++) await wait(100)
+  check('Goals: a quiet line at the list\'s foot says what dragging a goal does there', /order it among the goals of its day/.test(await hintSaid()) && (await hintUnder()), (await hintSaid()) || '(no line)')
   // Among the goals of its day: the room, its one line, “Move here”.
   let was = await paneBoxes()
   let at = await carryTo(shared[0], shared[1])
@@ -1413,17 +1426,12 @@ if (!BOOK) await part('One look, kept in order: Goals', async () => {
   await putBack('Goals, over another day', was)
   // On a heading itself its own part is meant, whichever row is nearer (its top edge is nearer the part before it).
   const heads = await h.evaluate(() => [...document.querySelectorAll('[data-row-part]')].filter((one) => !one.closest('aside[data-chrome]') && one.getClientRects().length).map((one) => { const r = one.getBoundingClientRect(); return { part: one.dataset.rowPart, y: r.y, h: r.height } }))
-  check('Goals: each day and the far ones stand under a heading', heads.length === 3, heads.map((one) => one.part).join(' | '))
-  if (heads.length === 3) {
+  check('Goals: the rows stand under headings by when: “Later”, then “More than a year away”', heads.map((one) => one.part).join(' | ') === 'Later | More than a year away', heads.map((one) => one.part).join(' | '))
+  const farHead = heads.find((one) => one.part === 'More than a year away')
+  if (farHead) {
     was = await paneBoxes()
-    let a0 = await paneRow(shared[0])
-    at = await hold({ x: a0.x + 200, y: a0.y + 16 }, { x: a0.x + 200, y: heads[1].y + heads[1].h * 0.2 })
-    d = await oneLook('Goals, a goal carried onto the top edge of another day’s heading', at, { words: `Move to ${heads[1].part}` })
-    check('Goals, on another day’s heading: that day is meant, not the one before it, and no heading lights', d.words === `Move to ${heads[1].part}` && !(await h.evaluate(() => document.querySelector('[data-drop-hot]'))), d.words)
-    await putBack('Goals, on another day’s heading', was)
-    was = await paneBoxes()
-    a0 = await paneRow(far[1])
-    at = await hold({ x: a0.x + 200, y: a0.y + 16 }, { x: a0.x + 200, y: heads[2].y + heads[2].h * 0.2 })
+    const a0 = await paneRow(far[1])
+    at = await hold({ x: a0.x + 200, y: a0.y + 16 }, { x: a0.x + 200, y: farHead.y + farHead.h * 0.2 })
     await oneLook('Goals, a goal carried onto its own part’s heading: first under it', at, { words: 'Move here' })
     await putBack('Goals, on its own heading', was)
   }
@@ -1470,7 +1478,9 @@ if (!BOOK) await part('One look, kept in order: Goals', async () => {
   const after = await three()
   const told = await notices()
   check('Goals, let go on another day: said once where it went, with Undo', told.length === 1 && /^Moved to \d{1,2} \w{3} \d{4}/.test(told[0]), told.join(' | ') || '(no notice)')
-  check('Goals, let go on another day: its day is that day, on its page, its card on the desktop and in the menu bar', after.day === day(60) && before.day === day(90) && /\b(59|60)\b/.test(after.page) && after.card !== before.card && after.card.includes((told[0] ?? '(none)').replace(/^Moved to (\d{1,2} \w{3}).*$/, '$1')) && /\b(59|60) days left/.test(after.menu), JSON.stringify({ before, after }))
+  // The menu bar lists the three nearest goals: with the two cards' goals nearer still, the moved one is read there only when it is among them.
+  const inMenu = after.menu !== '(not in the menu)'
+  check('Goals, let go on another day: its day is that day, on its page, its card on the desktop, and in the menu bar where it is listed', after.day === day(60) && before.day === day(90) && /\b(59|60)\b/.test(after.page) && after.card !== before.card && after.card.includes((told[0] ?? '(none)').replace(/^Moved to (\d{1,2} \w{3}).*$/, '$1')) && (!inMenu || /\b(59|60) days left/.test(after.menu)), JSON.stringify({ before, after }))
   await shot('look-Goals-a-day-changed-by-a-drop')
   await h.locator('[role=status] button', { hasText: 'Undo' }).last().click().catch(() => {}); await wait(1800)
   const undone = await three()
@@ -1478,7 +1488,8 @@ if (!BOOK) await part('One look, kept in order: Goals', async () => {
   // Someday: the life list in your own order.
   await goalTab('someday')
   rows = await standing(ROWS)
-  check('Goals, Someday: a line over the list says what dragging a goal does there', /your own order/.test(await hintSaid()), (await hintSaid()) || '(no line)')
+  for (let i = 0; i < 20 && !/a group/.test(await hintSaid()); i++) await wait(100)
+  check('Goals, Someday: a quiet line at the list\'s foot says what dragging a goal does there', /your own order/.test(await hintSaid()) && (await hintUnder()), (await hintSaid()) || '(no line)')
   was = await paneBoxes()
   at = await carryTo(rows[0], rows[1])
   await oneLook('Goals, Someday: a goal carried among the others', at, { words: 'Move here' })
@@ -1516,6 +1527,8 @@ if (!BOOK) await part('One look, kept in order: Goals', async () => {
   await goalTab('open')
   await c.size(560, 400); await wait(700)
   rows = (await standing(ROWS)).filter((id) => shared.includes(id))
+  // The cards fill a window this small: the two of one day are scrolled to, as a person would.
+  await h.locator(`${ROWS}[data-sortable-id="${rows[0]}"]`).first().evaluate((one) => one.scrollIntoView({ block: 'center' })).catch(() => {}); await wait(600)
   const [a560, b560] = [await paneRow(rows[0]), await paneRow(rows[1])]
   if (a560 && b560 && b560.y + b560.h < 400) {
     at = await carryTo(rows[0], rows[1])
