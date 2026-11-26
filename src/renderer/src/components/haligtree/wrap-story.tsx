@@ -48,24 +48,30 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
  * reads every number from OPEN and TURN below.
  *
  *   step        what moves                       how                                         then
- *   opening     the card (the dim fades, 0.2)    set down as the welcome sets an object down: its page is already there, whole; it
- *                                                from 95%, 24 px low, spring 0.45 bounce      waits for its facts (the orb shows meanwhile)
- *                                                0.18, opacity 0.3 ease-out
- *   0.50        one accent                       the date stamp thumps on (the title page)    the music resolves on it
- *   1.10        rest                             the page's living drawing and the gull's     idle life, after the page has arrived
+ *   0.00        the room                         the window behind frosts and dims, and the  nothing to read yet: it reads as
+ *                                                span's moving light fills the whole view,   the room changing
+ *                                                one fade, 0.55 ease-out
+ *   0.55        the slider                       the light draws in from the whole window to the window behind shows round it,
+ *                                                its rounded card (clip-path), 0.7, no scale  soft and dark
+ *   1.25        the page                         the paper page and the foot under it come    waits for its facts (the orb shows
+ *                                                up inside the slider: opacity, 12 px rise,   in the slider meanwhile)
+ *                                                0.45 ease-out, no scale
+ *   +0.60       one accent                       the date stamp thumps on (the title page)    the music resolves on it
+ *   +1.20       rest                             the page's living drawing and the gull's     idle life, after the page has arrived
  *                                                own flight (it keeps flying, page to page)
- *   a turn      the page                         crossfades, old out and new in, 0.22, with   nothing slides, nothing builds, no
- *                                                a 5 px drift the way you are going           shadow, nothing clipped
+ *   a turn      the page                         crossfades, old out and new in, 0.22, with   the slider stays put; nothing
+ *                                                a 5 px drift the way you are going           builds, nothing clipped
  *   0.25        at most one accent               the page's hero figure counts up (Days,      most pages have none
  *                                                Figures); the title page's stamp
  *   rest        the gull flies to its place,     then the living drawing comes in             the gull never moves during a turn
  *               a short run of beats
- * The light behind the card changes to the new page's wash only once the page has come to rest. The music is its own
- * (wrap-music.ts). Reduce motion: the card fades in, pages are simply replaced, nothing is alive.
+ *   closing     everything                       one fade, 0.2                                plainer and faster than the opening
+ * The light in the slider changes to the new page's wash only once the page has come to rest. The music is its own
+ * (wrap-music.ts). Reduce motion: the slider stands set, the page fades in, pages are simply replaced, nothing is alive.
  */
-const OPEN = { land: 0.22, accent: 0.5, rest: 1.1 } as const
-/** The card set down as the welcome sets an object down (welcome-reel.tsx LAND, ENTER): from 95% and nothing, a small bounce. */
-const ARRIVE = { type: 'spring', duration: 0.45, bounce: 0.18, opacity: { duration: 0.3, ease: [0.23, 1, 0.32, 1] } } as const
+const OPEN = { room: 0.55, settle: 0.7, page: 0.45, land: 0.2, accent: 0.6, rest: 1.2 } as const
+/** The page coming up inside the slider: from 12 px low and nothing, eased in, never scaled. */
+const ARRIVE = { duration: OPEN.page, ease: [0.22, 1, 0.36, 1] } as const
 const TURN = { fade: 0.22, drift: 5, accent: 0.25, rest: 0.25, resolve: 0.45 } as const
 /** How long an accent takes. */
 const ACCENT = 0.6
@@ -331,7 +337,6 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
   const last = kinds.length - 1
   // The opening: when the card began to rise, and whether the title page is still on its first showing.
   const [rise, setRise] = useState(false)
-  const roseAt = useRef(0)
   const firstShow = useRef(true)
   // A key pressed before the pages are read is kept, and taken the moment they are.
   const early = useRef<number | null>(null)
@@ -353,18 +358,24 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
     early.current = null
     go(to)
   }, [kinds.length]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The card arrives with its page whole inside it, never empty: until the facts are read the dim holds the orb.
-  useEffect(() => void (facts && setRise(true)), [facts])
+  // The opening, one mover at a time: the room (frost, dim and the moving light over the whole view), then the slider
+  // draws in to its card, then the page comes up inside it, whole, once its facts are read (the orb shows meanwhile).
+  const [stage, setStage] = useState<'room' | 'set'>(() => (still() ? 'set' : 'room'))
+  const [settled, setSettled] = useState(() => still())
+  useEffect(() => {
+    if (still()) return
+    const set = setTimeout(() => setStage('set'), OPEN.room * 1000)
+    const done = setTimeout(() => setSettled(true), (OPEN.room + OPEN.settle) * 1000)
+    return () => (clearTimeout(set), clearTimeout(done))
+  }, [])
+  useEffect(() => void (facts && settled && setRise(true)), [facts, settled])
   const [slow, setSlow] = useState(false)
   useEffect(() => {
     const wait = setTimeout(() => setSlow(true), 300)
     return () => clearTimeout(wait)
   }, [])
-  if (rise && !roseAt.current) roseAt.current = performance.now()
-  // How far into the opening the title page first shows (its facts may come after the card has landed).
-  const shiftAt = useRef<number | null>(null)
-  if (facts && rise && shiftAt.current === null) shiftAt.current = Math.min(OPEN.accent - 0.1, Math.max(0, (performance.now() - roseAt.current) / 1000))
-  const shift = shiftAt.current ?? 0
+  // The pages are drawn only once the page comes up, so the accent and rest count from there.
+  const shift = 0
   const openingNow = firstShow.current && at === 0
   const shownKind = kinds[at] as Kind | undefined
   const accentKind = shownKind ? ACCENT_OF[shownKind] : undefined
@@ -431,32 +442,37 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
         still reads as Haligtree, soft. A layer of its own beside the dialog, never inside it: the dialog fades in and
         out, and a blur inside a fading parent sees nothing and shows the window sharp until the fade ends. */}
     <motion.div aria-hidden data-wrap-frost className="mf-frost pointer-events-none fixed inset-0 z-[49]" style={{ '--mf-frost-fill': '0%' } as CSSProperties}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.2 }} />
-    <motion.div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={kind ?? 'loading'} data-wrap-at={at}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-50 grid cursor-pointer place-items-center overflow-hidden [-webkit-app-region:no-drag]" style={{ background: STAGE.dim }}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: still() ? 0.2 : OPEN.room, ease: 'easeOut' }} />
+    <motion.div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={rise ? (kind ?? 'loading') : 'loading'} data-wrap-at={at} data-wrap-stage={stage}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: still() ? 0.2 : OPEN.room, ease: 'easeOut' }}
+      className="fixed inset-0 z-50 cursor-pointer overflow-hidden [-webkit-app-region:no-drag]" style={{ background: STAGE.dim }}
       // Closed by a click that began and ended on the dim, never by a drag let go over it.
       onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && close()}>
-      <WrapBackdrop period={spanOf(id).period} wash={WASH_OF[litKind]} first={litKind === 'intro'} />
-      {!rise && slow && <div className="pointer-events-none absolute inset-0 grid place-items-center text-white/80"><Orb label="Gathering your pages…" /></div>}
+      {/* The slider's shadow on the dimmed room, once it has drawn in. */}
+      <div aria-hidden data-wrap-slider-shadow className="wrap-slot wrap-slot-shadow pointer-events-none" data-stage={stage} />
+      {/* The slider: the span's moving light, over the whole view at first, then drawn in to a rounded card (its
+          clip-path, main.css .wrap-slider), holding the page and the foot. A click outside it falls to the dim. */}
+      <div data-wrap-slider data-stage={stage} className="wrap-slider absolute inset-0 cursor-default">
+        <WrapBackdrop period={spanOf(id).period} wash={WASH_OF[litKind]} first={litKind === 'intro'} />
+        <div className="wrap-slot">
+      {settled && !facts && slow && <div className="pointer-events-none absolute inset-0 grid place-items-center text-white/80"><Orb label="Gathering your pages…" /></div>}
       <motion.div ref={card} data-wrap-room data-wrap-page-card={kind ?? 'loading'} data-wrap-grain={grain ? '' : undefined}
-        initial={still() ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 24 }} animate={rise ? { opacity: 1, scale: 1, y: 0 } : undefined} exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
+        initial={still() ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={rise ? { opacity: 1, y: 0 } : undefined} exit={{ opacity: 0, transition: { duration: 0.2 } }}
         transition={still() ? { duration: 0.25 } : ARRIVE}
-        className="wrap-card @container relative flex cursor-default flex-col overflow-hidden"
-        style={{ background: ink.tray, color: ink.ink, boxShadow: STAGE.shadow, perspective: '1400px', fontFamily: TYPE.serif, ...vars(ink), ...(grain ? {} : { '--wp-grain': 'none' }) } as CSSProperties}>
+        className="wrap-card @container flex cursor-default flex-col overflow-hidden"
+        style={{ background: ink.page, color: ink.ink, boxShadow: STAGE.shadow, perspective: '1400px', fontFamily: TYPE.serif, ...vars(ink), ...(grain ? {} : { '--wp-grain': 'none' }) } as CSSProperties}>
         {/* A click on the page does nothing: its drawings take their own clicks. Pages turn by ‹ › and the arrow keys. */}
-        {/* One card: the page on top, its own rounded foot over the tray under it (as Dia's ask bar sits on its tray). */}
-        <div data-wrap-page-area className={`relative z-[2] min-h-0 flex-1 overflow-hidden ${facts?.thin ? '' : 'rounded-b-[12px]'}`} style={{ background: ink.page, boxShadow: facts?.thin ? undefined : `0 1px 0 color-mix(in srgb, ${ink.ink} 10%, transparent), 0 6px 14px -8px rgb(0 0 0 / 0.28)` }}>
+        <div data-wrap-page-area className="relative z-[2] min-h-0 flex-1 overflow-hidden" style={{ background: ink.page }}>
           {/* A turn is one quiet crossfade: the old page goes as the new one comes, each drifting 5 px the way you are
               going. Every page is whole when it shows; with Reduce motion it simply replaces the last. */}
           <WrapRest.Provider value={restAt}>
-          {facts && kind && !play && (
+          {facts && kind && rise && !play && (
             <div key={`at${at}`} className="absolute inset-0" style={{ background: ink.page }}>
               <PageOf kind={kind} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} />
             </div>
           )}
           {play && <AnimatePresence key={turn.run} initial={false} custom={turn.dir}>
-            {facts && kind && (
+            {facts && kind && rise && (
               <motion.div key={at} data-wrap-turning className="absolute inset-0" style={{ background: ink.page }}
                 initial={{ opacity: 0, x: turn.dir * TURN.drift }} animate={{ opacity: 1, x: 0 }} custom={turn.dir}
                 variants={{ gone: (dir: number) => ({ opacity: 0, x: -dir * TURN.drift }) }} exit="gone"
@@ -467,8 +483,17 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
           </AnimatePresence>}
           </WrapRest.Provider>
         </div>
-        {facts && !facts.thin && (
-          <div data-wrap-foot className="relative z-[1] flex h-14 shrink-0 items-center px-[3.5%]" style={{ color: ink.ink }}>
+        {/* Drawn only into a picture of the page (main.css shows it under [data-picture-shell]): the page carries the
+            mark in its corner, so a page pasted anywhere says where it came from. */}
+        <div data-wrap-mark aria-hidden className="absolute right-[3%] bottom-[2.5%] z-[3] items-center gap-[7px]" style={{ color: ink.quiet }}>
+          <img src={markLeaves} alt="" className="size-[15px] opacity-90" />
+          <span className="text-[10.5px] font-semibold tracking-[0.2em] uppercase" style={{ fontFamily: TYPE.label }}>{APP_NAME}</span>
+        </div>
+      </motion.div>
+        {/* The foot under the page, the slider's own: a tray floating on the moving light, as Dia's ask card sits on its painting. */}
+        {facts && !facts.thin && rise && (
+          <motion.div data-wrap-foot className="wrap-foot flex items-center px-[2.5%]" style={{ color: ink.ink, background: ink.tray, boxShadow: STAGE.shadow }}
+            initial={still() ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={rise ? { opacity: 1, y: 0 } : undefined} transition={still() ? { duration: 0.25 } : ARRIVE}>
             <div data-wrap-controls className="flex min-w-0 flex-1 items-center gap-2">
             <span data-wrap-brand={hint ? undefined : ''} data-wrap-close-hint={hint ? '' : undefined} className={`mr-2 whitespace-nowrap ${hint ? 'text-[12.5px] font-medium' : 'text-[11px] font-semibold tracking-[0.12em] uppercase'}`} style={{ color: hint ? ink.ink : ink.quiet, fontFamily: TYPE.label }}>{hint ? 'Esc or click outside to close' : APP_NAME}</span>
             <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[18px]`}>‹</button>
@@ -481,15 +506,10 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
               <button type="button" data-wrap-save disabled={keeping} onClick={() => void keep(true)} className={keepButton} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ink.ink} 30%, transparent)` }}>Save as picture…</button>
             </span>
             </div>
-            {/* Drawn only into a picture of the page (main.css shows it under [data-picture-shell]), where the controls are
-                left out: the tray then carries the mark in its corner, so a page pasted anywhere says where it came from. */}
-            <div data-wrap-mark aria-hidden className="ml-auto items-center gap-[7px]" style={{ color: ink.quiet }}>
-              <img src={markLeaves} alt="" className="size-[15px] opacity-90" />
-              <span className="text-[10.5px] font-semibold tracking-[0.2em] uppercase" style={{ fontFamily: TYPE.label }}>{APP_NAME}</span>
-            </div>
-          </div>
+          </motion.div>
         )}
-      </motion.div>
+        </div>
+      </div>
     </motion.div>
     </>,
     document.body

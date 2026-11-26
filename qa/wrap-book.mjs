@@ -102,6 +102,26 @@ try {
     await closeIt()
   }
 
+  // Opening: the room changes first. A third of a second in, the moving light fills the view, frosted and dimmed round
+  // nothing yet, and no card or page shows; then the slider draws in and the page comes up inside it.
+  await h.evaluate((one) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: one })), `month:${span.month}`)
+  await wait(300)
+  const room = await h.evaluate(() => {
+    const slider = document.querySelector('[data-wrap-slider]')
+    const page = document.querySelector('[data-wrap-page-card]')
+    return { stage: slider?.getAttribute('data-stage'), light: !!slider?.querySelector('[data-wrap-backdrop] canvas'), clip: slider ? getComputedStyle(slider).clipPath : '', page: page ? Number(getComputedStyle(page).opacity) : -1, foot: !!document.querySelector('[data-wrap-foot]') }
+  })
+  check('opening: the backdrop shows alone before any card (the light over the whole view, no page, no foot)', room.stage === 'room' && room.light && /inset\(0px/.test(room.clip) && room.page >= 0 && room.page < 0.05 && !room.foot, JSON.stringify(room))
+  await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
+  await wait(1500)
+  const set = await h.evaluate(() => {
+    const r = document.querySelector('[data-wrap-slider-shadow]').getBoundingClientRect()
+    const p = document.querySelector('[data-wrap-page-card]').getBoundingClientRect()
+    return { slider: [r.left, r.top, r.right, r.bottom].map(Math.round), inset: [p.left - r.left, p.top - r.top, r.right - p.right, r.bottom - p.bottom].map(Math.round), stage: document.querySelector('[data-wrap-slider]').getAttribute('data-stage'), w: innerWidth, h: innerHeight }
+  })
+  check('then the slider sits as a card in the window, the dimmed app round it, the page inset inside it', set.stage === 'set' && set.slider[0] > 20 && set.slider[1] > 20 && set.slider[2] < set.w - 20 && set.slider[3] < set.h - 20 && set.inset.slice(0, 3).every((n) => n >= 20) && set.inset[3] >= 60, JSON.stringify(set))
+  await closeIt()
+
   // The window behind is frosted: the app's frost, on a layer not inside the fading dialog, so it blurs from the first frame.
   await open(`month:${span.month}`)
   const frost = await h.evaluate(() => {

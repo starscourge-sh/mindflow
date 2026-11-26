@@ -4599,14 +4599,27 @@ html[data-small] [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-l
 html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-dock] > .mf-blur-edge { display: none; }
 
 
-/* Wrapped: one page over the dimmed app; on a small window, the whole window, as on a phone (wrap-story.tsx). */
-.wrap-card { width: 100vw; height: 100vh; border-radius: 0; }
+/* Wrapped (wrap-story.tsx), card in card: the slider (the span's moving light in a rounded card, over the frosted,
+   dimmed app) holds the paper page inset in it and the foot under the page. Opening, the slider first fills the whole
+   view, then draws in to its card (its clip-path, eased); the slot is where it comes to rest. On a small window the
+   slider stays the whole window, as on a phone. */
+.wrap-slot { position: absolute; left: calc((100vw - var(--wrap-w)) / 2); top: calc((100vh - var(--wrap-h)) / 2); width: var(--wrap-w); height: var(--wrap-h); }
+.wrap-slider, .wrap-slot-shadow { --wrap-w: 100vw; --wrap-h: 100vh; --wrap-r: 0px; }
+.wrap-slider { clip-path: inset(0px round 0px); transition: clip-path 700ms cubic-bezier(0.22, 1, 0.36, 1); }
+.wrap-slider[data-stage='set'] { clip-path: inset(calc((100vh - var(--wrap-h)) / 2) calc((100vw - var(--wrap-w)) / 2) round var(--wrap-r)); }
+.wrap-slot-shadow { border-radius: var(--wrap-r); box-shadow: 0 40px 120px -24px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06); opacity: 0; transition: opacity 700ms ease-out; }
+.wrap-slot-shadow[data-stage='set'] { opacity: 1; }
+.wrap-card { position: absolute; inset: 0 0 64px; border-radius: 0; }
+.wrap-foot { position: absolute; left: 12px; right: 12px; bottom: 8px; height: 48px; border-radius: 12px; }
+@media (min-width: 640px) and (min-height: 560px) {
+  .wrap-slider, .wrap-slot-shadow { --wrap-w: min(1040px, 92vw); --wrap-h: min(700px, 90vh); --wrap-r: 22px; }
+  .wrap-card { inset: 28px 28px 88px; border-radius: 12px; }
+  .wrap-foot { left: 28px; right: 28px; bottom: 20px; height: 52px; border-radius: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .wrap-slider, .wrap-slot-shadow { transition: none; } }
 /* Wrapped's mark (wrap-story.tsx): never on screen, only in a picture of the page, where the copy sits in its shells. */
 .wrap-card [data-wrap-mark] { display: none; }
 [data-picture-shell] .wrap-card [data-wrap-mark] { display: flex; }
-@media (min-width: 640px) and (min-height: 560px) {
-  .wrap-card { width: min(960px, 86vw); height: min(620px, 84vh); border-radius: 14px; }
-}
 
 /* Where two notes were made one (extensions/joined-from.ts): a hairline either side of its words, in the quiet ink at
    the controls' size, never small grey type; the lines that came over lit a moment as the note opens on it (lib/join-notes.ts). */
