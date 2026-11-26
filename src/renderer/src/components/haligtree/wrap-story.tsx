@@ -362,6 +362,13 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
   // draws in to its card, then the page comes up inside it, whole, once its facts are read (the orb shows meanwhile).
   const [stage, setStage] = useState<'room' | 'set'>(() => (still() ? 'set' : 'room'))
   const [settled, setSettled] = useState(() => still())
+  // Where the slider comes to rest (main.css .wrap-slot): its clip, in pixels, so the draw-in eases from the whole view.
+  const [box, setBox] = useState(slotClip)
+  useEffect(() => {
+    const fit = (): void => setBox(slotClip())
+    addEventListener('resize', fit)
+    return () => removeEventListener('resize', fit)
+  }, [])
   useEffect(() => {
     if (still()) return
     const set = setTimeout(() => setStage('set'), OPEN.room * 1000)
@@ -449,10 +456,12 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
       // Closed by a click that began and ended on the dim, never by a drag let go over it.
       onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && close()}>
       {/* The slider's shadow on the dimmed room, once it has drawn in. */}
-      <div aria-hidden data-wrap-slider-shadow className="wrap-slot wrap-slot-shadow pointer-events-none" data-stage={stage} />
+      <motion.div aria-hidden data-wrap-slider-shadow className="wrap-slot wrap-slot-shadow pointer-events-none" data-stage={stage}
+        initial={false} animate={{ opacity: stage === 'set' ? 1 : 0 }} transition={{ duration: OPEN.settle, ease: 'easeOut' }} />
       {/* The slider: the span's moving light, over the whole view at first, then drawn in to a rounded card (its
           clip-path, main.css .wrap-slider), holding the page and the foot. A click outside it falls to the dim. */}
-      <div data-wrap-slider data-stage={stage} className="wrap-slider absolute inset-0 cursor-default">
+      <motion.div data-wrap-slider data-stage={stage} className="wrap-slider absolute inset-0 cursor-default"
+        initial={false} animate={{ clipPath: stage === 'set' ? box : 'inset(0px 0px 0px 0px round 0px)' }} transition={{ duration: still() ? 0 : OPEN.settle, ease: [0.22, 1, 0.36, 1] }}>
         <WrapBackdrop period={spanOf(id).period} wash={WASH_OF[litKind]} first={litKind === 'intro'} />
         <div className="wrap-slot">
       {settled && !facts && slow && <div className="pointer-events-none absolute inset-0 grid place-items-center text-white/80"><Orb label="Gathering your pages…" /></div>}
@@ -509,11 +518,19 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
           </motion.div>
         )}
         </div>
-      </div>
+      </motion.div>
     </motion.div>
     </>,
     document.body
   )
+}
+
+/** The slider at rest as a clip of the whole view: main.css .wrap-slot's size and corner, the whole window when small. */
+const slotClip = (): string => {
+  if (innerWidth < 640 || innerHeight < 560) return 'inset(0px 0px 0px 0px round 0px)'
+  const side = (innerWidth - Math.min(1040, innerWidth * 0.92)) / 2
+  const top = (innerHeight - Math.min(700, innerHeight * 0.9)) / 2
+  return `inset(${top}px ${side}px ${top}px ${side}px round 22px)`
 }
 
 /** Set once the pages have been closed the first time: the foot's "Esc or click outside to close" is not said again. */
