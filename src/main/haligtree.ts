@@ -2088,12 +2088,17 @@ export function registerHaligtree(): void {
     if (capture.status !== 'open') return 'not-open'
     let doc: unknown = null
     try { doc = JSON.parse(capture.body ?? 'null') } catch { /* Markdown or nothing: one task */ }
-    const shaped = whole ? null : docList(doc, capture.kind === 'todo')
+    // The tags a name dropped onto the note's last line (tags-off-name.ts), bare ("work"): every task made here has them
+    // for its day, and that line is never read as a task of its own ("#work" made a task of a to-do's two lines).
+    const tail = tagLine(capture.body ?? '').split(' ').filter(Boolean)
+    const blocks = (doc as { content?: unknown[] } | null)?.content
+    const listed = tail.length && Array.isArray(blocks) && blocks.length > 1 ? { ...(doc as object), content: blocks.slice(0, -1) } : doc
+    const shaped = whole ? null : docList(listed, capture.kind === 'todo')
     if (shaped?.mixed) return { mixed: shaped.text }
     // Made by a tag that says where its tasks land, and given no day of its own: that day.
-    const land = (task: Made, title: string): void => {
+    const land = (task: Made, title: string, more: string[] = []): void => {
       if (task.existed) return
-      const tags = tagsIn(title)
+      const tags = [...new Set([...tagsIn(title), ...more])]
       const lands = tags.length
         ? (db.prepare(`select lands from tag_meta where action = 1 and lands is not null and tag in (${tags.map(() => '?').join(',')})`).all(...tags) as { lands: string }[])
           .map((row) => Number(row.lands)).find((days) => Number.isInteger(days) && days >= 0 && days <= 365)
@@ -2107,7 +2112,7 @@ export function registerHaligtree(): void {
         const task = addTask(line.text, id)
         if (!task.existed && line.steps.length) db.prepare('update tasks set subtasks = ? where id = ?').run(JSON.stringify(line.steps), task.id)
         if (!task.existed && line.done) db.prepare("update tasks set status = 'done', completed_at = ? where id = ?").run(now(), task.id)
-        land(task, line.text)
+        land(task, line.text, tail)
         return task
       })
       db.prepare("update captures set status = 'resolved' where id = ?").run(id)
@@ -2116,7 +2121,9 @@ export function registerHaligtree(): void {
     const task = addTask(capture.title, id, false, keptIn(capture.title, plain))
     // Its tags read from its last line too: a name drops the tags that end it (tags-off-name.ts), so "Fix the
     // printer #work" is named "Fix the printer", and #work's day was never found.
-    land(task, `${capture.title} ${tagLine(capture.body ?? '')}`)
+    // tagLine gives the tags bare ("work"), never with their "#": read as words, they were no tags at all, so the
+    // earlier fix still found no day (powers-claims-a, 27 Nov). Passed as tags.
+    land(task, capture.title, tail)
     carryBody(task, id)
     db.prepare("update captures set status = 'resolved' where id = ?").run(id)
     return write({ ...task, resolved: [id] })
