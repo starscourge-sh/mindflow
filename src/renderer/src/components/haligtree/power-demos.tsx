@@ -1633,7 +1633,7 @@ const CountInDemo: Demo = ({ live }) => {
           )}
         </AnimatePresence>
       </div>
-      <div className="flex gap-1.5">{[5, 4, 3, 2, 1].map((n) => <span key={n} className={`size-1.5 rounded-full transition-colors duration-200 ${count <= n - 1 || count === 0 ? 'bg-foreground/60' : 'bg-foreground/12'}`} />)}</div>
+      <div className="flex gap-1.5">{[5, 4, 3, 2, 1].map((n) => <span key={n} className={`size-1.5 shrink-0 rounded-full transition-colors duration-200 ${count <= n - 1 || count === 0 ? 'bg-foreground/60' : 'bg-foreground/12'}`} />)}</div>
       <span className="text-meta text-muted-foreground">A tick each, then the clock starts</span>
     </Col>
   )
@@ -2474,7 +2474,7 @@ const CollectDemo: Demo = ({ live }) => {
   return (
     <Col>
       <div className="flex items-center gap-1.5 self-center rounded-full border bg-popover px-2.5 py-0.5 text-meta text-foreground">
-        <span className="size-1.5 rounded-full" style={{ background: 'var(--tt-color-text-red)' }} />Collecting <Rolling text={n} className="tabular-nums" />
+        <span className="size-1.5 shrink-0 rounded-full" style={{ background: 'var(--tt-color-text-red)' }} />Collecting <Rolling text={n} className="tabular-nums" />
       </div>
       <div className="flex min-h-[4.75rem] flex-col rounded-lg border bg-background px-3 py-2 text-control text-foreground">
         <AnimatePresence initial={false}>
@@ -2490,7 +2490,7 @@ const VideoTextDemo: Demo = ({ live }) => {
   const at = useSteps([1300, 2200], live, 1)
   return (
     <div className="relative h-28 w-full max-w-[17rem] overflow-hidden rounded-lg border" style={{ background: 'color-mix(in oklab, var(--foreground) 82%, var(--background))' }}>
-      <span className="absolute top-1.5 right-1.5 flex items-center gap-1 rounded-md bg-background/90 px-1.5 text-[0.625rem] text-foreground"><ScanText className="size-3" />Live Text</span>
+      <span className="absolute top-1.5 right-1.5 flex items-center gap-1 rounded-md bg-background px-1.5 text-[0.625rem] text-foreground"><ScanText className="size-3" />Live Text</span>
       <div className="absolute inset-x-4 top-9 text-center font-heading text-[0.9375rem] text-background">
         <span className={`rounded-[3px] px-0.5 transition-colors duration-300 ${at === 1 ? 'bg-[color-mix(in_oklab,var(--primary)_45%,transparent)]' : ''}`}>Mitochondria make ATP</span>
       </div>

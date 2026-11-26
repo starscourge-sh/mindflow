@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import type { PDFDocumentProxy } from "pdfjs-dist"
-import { num } from "../../../../main/dates"
+import { num } from "../../../../main/dates.ts"
 
 /**
  * A book's printed page numbers. A printed book's file rarely starts its page

@@ -60,15 +60,19 @@
   height: 36%;
   overflow: hidden;
   border-radius: 8px;
-  background: color-mix(in oklab, var(--card) 90%, var(--foreground) 4%);
+  /* The light along its top edge is painted, not a one-sided shadow. */
+  background:
+    linear-gradient(color-mix(in srgb, white 55%, transparent), color-mix(in srgb, white 55%, transparent)) top / 100% 1px no-repeat,
+    color-mix(in oklab, var(--card) 90%, var(--foreground) 4%);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 55%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
     0 10px 24px -14px rgb(40 30 20 / 0.45);
 }
 .dark .files-glass {
+  background:
+    linear-gradient(color-mix(in srgb, white 14%, transparent), color-mix(in srgb, white 14%, transparent)) top / 100% 1px no-repeat,
+    color-mix(in oklab, var(--card) 90%, var(--foreground) 4%);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 14%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent),
     0 10px 24px -14px rgb(0 0 0 / 0.7);
 }
