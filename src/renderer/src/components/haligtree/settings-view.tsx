@@ -2784,15 +2784,20 @@ function InboxShowsSetting({ days, set }: { days: number; set: (days: number) =>
 function PutAwaySetting({ days }: { days: number }): React.JSX.Element {
   const pick = (id: string): void => void haligtree.setSettings({ autoArchive: Number(id) }).then(() => call('putaway:now'))
   const since = dayjs().subtract(days, 'day').format('dddd D MMMM')
-  // How many each choice would move now, said before it is picked: on the line for the one chosen, and over each chip.
-  const would = useLive(() => call<Record<string, number>>('putaway:would', [1, 7, 30]), {} as Record<string, number>, [days], ['capture'])
+  // How many each choice would move now, said before it is picked: all on the line under it.
+  // Null in the example book (the sandbox), where nothing moves on its own.
+  const said = useLive(() => call<Record<string, number> | null>('putaway:would', [1, 7, 30]), {} as Record<string, number> | null, [days], ['capture'])
+  const example = said === null
+  const would = said ?? {}
   const many = (n: number | undefined): string => (n === undefined ? '' : n === 1 ? '1 capture' : `${num(n)} captures`)
+  // The other choices' counts, on the same line, so the difference is read before one is picked (a tip only shows to a pointer).
+  const others = [1, 7, 30].filter((one) => one !== days && would[one] !== undefined).map((one) => `${one === 1 ? '1 day' : `${one} days`}: ${num(would[one])}`)
   return (
     <Setting title="Put away captures I haven't sorted after" note={`Untouched captures go to “${OLDER_CAPTURES}”, a folder in Archived, **never favorites or any with a reminder, a date or a thought**.`} more="Nor a task's source. At the start of a day, as Arc tidies old tabs. The Inbox says how many went, with Undo; each one has “Bring back”, and nothing is deleted. Search still finds them, and the Feed still offers them. One you archive yourself stays outside the folder." keywords="archive auto old captures inbox tidy put away stale untouched sorted older resting folder"
       below={<p data-put-away-preview className="text-body text-(--mf-muted-strong)">
-        {days ? <>Captures untouched since <strong className="font-semibold text-foreground">{since}</strong> go next, at the start of a day{would[days] === undefined ? '.' : would[days] ? <>: <strong data-put-away-would className="font-semibold text-foreground tabular-nums">{many(would[days])}</strong> would move now.</> : ': none would move now.'}</> : <>Nothing goes on its own. “Put away everything before” does it by hand.</>}
+        {example ? <>In this example book nothing moves on its own; in your own book, captures untouched for the days chosen go to “{OLDER_CAPTURES}”.</> : days ? <>Captures untouched since <strong className="font-semibold text-foreground">{since}</strong> go next, at the start of a day{would[days] === undefined ? '.' : would[days] ? <>: <strong data-put-away-would className="font-semibold text-foreground tabular-nums">{many(would[days])}</strong> would move now.</> : ': none would move now.'}{others.length > 0 && <span data-put-away-others> At {others.join(', ')}.</span>}</> : <>Nothing goes on its own. “Put away everything before” does it by hand.</>}
       </p>}>
-      <Chips className="shrink-0" options={[{ id: '1', label: '1 day' }, { id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: '0', label: 'Never' }].map((one) => ({ ...one, tip: one.id === '0' ? 'Nothing moves on its own' : would[one.id] === undefined ? undefined : would[one.id] ? `${many(would[one.id])} would move now` : 'None would move now' }))}
+      <Chips className="shrink-0" options={[{ id: '1', label: '1 day' }, { id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: '0', label: 'Never' }]}
         on={(id) => Number(id) === days} pick={pick} />
     </Setting>
   )

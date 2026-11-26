@@ -23,11 +23,9 @@ try {
   await line.scrollIntoViewIfNeeded().catch(() => {})
   const said = (await line.innerText().catch(() => '')).trim()
   check('the setting says how many captures would move now', /\d[\d,]* captures? would move now|none would move now/.test(said), said)
-  const chip = h.locator('button[aria-label="7 days"]').first()
-  await chip.hover(); await wait(900)
-  const tip = (await h.locator('[role="tooltip"]').allInnerTexts().catch(() => [])).join(' | ')
-  check('pointing at "7 days" says how many that would move, before it is picked', /would move now/.test(tip), tip)
-  check('pointing changed nothing', (await v('settings')).autoArchive === 30)
+  // And what the other choices would move, on the same line, before one is picked.
+  check('the same line says what "7 days" would move, before it is picked', /7 days: \d/.test(said), said)
+  check('reading it changed nothing', (await v('settings')).autoArchive === 30)
 
   // 2. The day's run, as Settings' choice starts it (the sandbox lets it run for this probe only): the old ones go to the folder.
   await v('putaway:now'); await wait(800)

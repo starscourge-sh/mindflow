@@ -2321,7 +2321,8 @@ export function registerHaligtree(): void {
   // Chosen in Settings: the old ones go now, not at the next quarter hour.
   handle('putaway:now', () => tryPutAway(true))
   // How many would go now, for each choice Settings offers, before one is picked.
-  handle('putaway:would', (choices: number[]) => Object.fromEntries((Array.isArray(choices) ? choices : []).map((days) => [days, Number(days) > 0 ? oldOnes(Number(days)).length : 0])))
+  // Null in the sandbox, where nothing is put away on its own (putAwayOld), so Settings never promises a move there.
+  handle('putaway:would', (choices: number[]) => (SANDBOX && !process.env.HALIGTREE_QA_PUTAWAY) ? null : Object.fromEntries((Array.isArray(choices) ? choices : []).map((days) => [days, Number(days) > 0 ? oldOnes(Number(days)).length : 0])))
   // Put away by hand: every open capture from before a day, into one folder
   // named for that day, in Archived and still found by search. Never sorted,
   // never deleted; Undo (putaway:undo with the run's time) brings them back.
