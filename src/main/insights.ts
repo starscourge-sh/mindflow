@@ -11,11 +11,13 @@ import { dictating } from './dictation'
 import { cut } from './clip'
 import { LEVELS, REST_DAYS, levelOf, newFacts, type CardLevel, type Passage } from './insight-pick'
 import { shownSince } from './book-feed'
-import { checkConnect, checkReframe, sharedWord } from './insight-checks'
+import { checkConnect, checkReframe, checkStretch, sharedWord } from './insight-checks'
 
 /**
  * Insights in the Feed, drawn from the person's own book: Connect (two notes not linked, the words both say, and one
- * sentence on why they belong together) and Reframe (a view a note holds, quoted from it, and the other side of it),
+ * sentence on why they belong together), Reframe (a view a note holds, quoted from it, and the other side of it),
+ * Stretch (a line of a note, quoted, and the question it raises and leaves open) and Surprise me (two of your things
+ * drawn at random from far apart, sharing no tag or link, and what they turn out to share),
  * written on this Mac by Apple Intelligence (guided generation, understand.ts `shaped`) from the passages alone. Each
  * names what it is about, and is checked in code before it is kept (insight-checks.ts): a quote not in its note, or a
  * line that shares no word that means something with it, and the card is dropped. Decisions are never in them. Without it none come: the Feed's
@@ -104,7 +106,7 @@ export function registerInsights(aiOn: () => boolean): void {
     const given = passages.map((one, at) => `Note ${at + 1}, “${cut(one.title.replace(/\s+/g, ' '), 80)}”:\n${one.text}`).join('\n\n')
     const rules = 'Use only what the notes say. Never add a fact, a name, a date, a number or a quotation from anywhere else. Speak to the person as “you”, plainly, in the language of the notes. No lists, no quotation marks around the whole.'
     let kept: { quote: string; words: string } | null = null
-    if (level === 'connect') {
+    if (level === 'connect' || level === 'surprise') {
       if (passages.length < 2) return null
       const answer = await shaped<{ belong: string; thread: string; why: string }>(
         `You read two notes from one person's own notebook, written at different times about different things, and find the one real thread between them: a shared idea, a tension, a pattern or a question they both circle. ${rules}`,
@@ -118,6 +120,23 @@ export function registerInsights(aiOn: () => boolean): void {
       if ('error' in answer || answer.belong !== 'yes') return null
       const checked = checkConnect(answer.thread, tidy(answer.why), [`${passages[0].title} ${passages[0].text}`, `${passages[1].title} ${passages[1].text}`])
       kept = checked && { quote: checked.thread, words: checked.why }
+    } else if (level === 'stretch') {
+      const note = `${passages[0].title}\n${passages[0].text}`
+      const answer = await shaped<{ line: string; open: string }>(
+        `You read one note from a person's own notebook and stretch their thinking: find the question it raises and does not answer, or the less obvious thing that follows from it that the note never says. First quote the line it comes from, word for word from Note 1, as it is written there. Then say the open question, or what follows, plainly, about the same things the note names. Never summarise it, never praise it, never repeat it as a question. ${rules}`,
+        given,
+        { type: 'object', properties: [
+          { name: 'line', type: 'string', description: 'The line the question comes from: a phrase of 4 to 20 words copied word for word from Note 1' },
+          { name: 'open', type: 'string', description: 'The question the note leaves open, or the less obvious thing that follows from it, in at most 24 words' }
+        ] },
+        () => {
+          const view = QA_REFRAME(passages[0]).view
+          const key = [...view.toLowerCase().matchAll(/\p{L}{5,}/gu)].map((word) => word[0]).sort((a, b) => b.length - a.length)[0] ?? 'this'
+          return { line: view, open: `What would change if the ${key} turned out not to matter at all here?` }
+        })
+      if ('error' in answer) return null
+      const checked = checkStretch(answer.line, tidy(answer.open), note)
+      kept = checked && { quote: checked.line, words: checked.open }
     } else {
       // The view is the first note's (the others are only what it links to, for context).
       const note = `${passages[0].title}\n${passages[0].text}`
@@ -192,7 +211,7 @@ export function registerInsights(aiOn: () => boolean): void {
       : { type: 'noteLink', attrs: { id: one.type === 'capture' ? one.id : one.type === 'day' ? `day:${one.id}` : `nugget:${one.id}`, label: one.title } }
     const from: Node[] = sources.flatMap((one, at) => [...(at ? [{ type: 'text', text: ', ' }] : [{ type: 'text', text: 'From ' }]), linkOf(one)])
     // Both lines, as the card said them: what it is about, quoted, then the other side (or why the two belong).
-    const [lead, rest] = row.level === 'reframe' ? ['Your note says: ', 'Seen the other way: '] : ['Both notes say: ', '']
+    const [lead, rest] = row.level === 'reframe' ? ['Your note says: ', 'Seen the other way: '] : row.level === 'stretch' ? ['Your note says: ', 'It leaves open: '] : ['Both notes say: ', '']
     const line = (text: string): Node => ({ type: 'paragraph', content: [{ type: 'text', text }] })
     const doc: Node = { type: 'doc', content: [...(row.quote ? [line(`${lead}“${row.quote}”`)] : []), line(`${rest}${row.words}`), { type: 'paragraph', content: from }] }
     const gem = randomUUID()

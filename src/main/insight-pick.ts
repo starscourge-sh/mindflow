@@ -16,10 +16,10 @@
  * is not resting. One the person faded ("Less of this") never counts as mattered and drops sharply.
  */
 
-export type Level = 'resurface' | 'connect' | 'reframe'
+export type Level = 'resurface' | 'connect' | 'reframe' | 'stretch' | 'surprise'
 /** The insight cards, written by Apple Intelligence: Resurface is the Feed's own posts. */
 export type CardLevel = Exclude<Level, 'resurface'>
-export const LEVELS: CardLevel[] = ['connect', 'reframe']
+export const LEVELS: CardLevel[] = ['connect', 'reframe', 'stretch', 'surprise']
 export type Lane = 'newest' | 'oldest' | 'middle' | 'linked'
 export const SHARES: Record<Lane, number> = { newest: 0.4, oldest: 0.25, middle: 0.2, linked: 0.15 }
 /** The share of the day's posts that goes to what mattered most; the four shares above split the rest. */
@@ -167,7 +167,15 @@ export function pickPassages(pool: Passage[], level: Level, day: string, turn: n
   const others = fresh.filter((one) => one.id !== first.id)
   const pickOne = (list: Passage[]): Passage | undefined => list[Math.floor(rng() * list.length)]
   let passages: Passage[] = [first]
-  if (level === 'reframe' && lane === 'linked') {
+  if (level === 'surprise') {
+    // Surprise me: two of your things drawn at random from anywhere in the book, each as likely as any other, never
+    // linked and sharing no tag, so what they turn out to share is the surprise.
+    const one = fresh[Math.floor(rng() * fresh.length)]
+    const far = fresh.filter((other) => other.id !== one.id && !linkedTo(one, other) && !other.tags.some((tag) => one.tags.includes(tag)))
+    const two = pickOne(far)
+    if (!two) return null
+    passages = [one, two]
+  } else if (level === 'reframe' && lane === 'linked') {
     // The idea with what it links to (or shares a tag with), for its context: up to three passages in all.
     const near = others.filter((one) => linkedTo(first, one) || one.tags.some((tag) => first.tags.includes(tag)))
     while (passages.length < 3 && near.length) passages.push(near.splice(Math.floor(rng() * near.length), 1)[0])

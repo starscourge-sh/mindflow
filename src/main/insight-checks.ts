@@ -55,6 +55,26 @@ export const checkReframe = (view: string, other: string, note: string): Reframe
   return { view: v, other: o }
 }
 
+/** Stretch: a line of the note, quoted, and the question it raises and leaves open (or what follows from it, unsaid). */
+export type Stretch = { line: string; open: string }
+/**
+ * Kept only when it names what it stretches: `line` is in the note word for word (four words at least, no to-do);
+ * `open` is 4 to 24 words, shares a meaningful word with the line or the note, and does not only say the line again
+ * (half or more of its words the line's own). Anything else: null, and the card is dropped.
+ */
+export const checkStretch = (line: string, open: string, note: string): Stretch | null => {
+  const l = clean(line)
+  const o = clean(open)
+  if (wordsOf(l).length < 4 || !quotedIn(l, note) || INSTRUCTION.test(l)) return null
+  const count = wordsOf(o).length
+  if (count < 4 || count > 24) return null
+  const said = meaningful(o)
+  if (!shares(said, meaningful(`${l} ${note}`)) || quotedIn(l, o)) return null
+  const fromLine = meaningful(l)
+  if ([...said].filter((word) => fromLine.has(word)).length >= Math.max(1, said.size * 0.5)) return null
+  return { line: l, open: o }
+}
+
 /** A word that means something, said in both texts as it is written in the first: none, null. */
 export const sharedWord = (a: string, b: string): string | null => {
   const inB = new Set(wordsOf(b))
@@ -96,7 +116,7 @@ export const isDecision = (kind: string | null | undefined, fields: Record<strin
   kind === 'decision' || (!!fields && (!!field(fields, ...CALL) || !!field(fields, ...REOPEN) || fields.state === 'Decided'))
 
 /** What an insight may be made from: every passage but a decision (a Feed post, `resurface`, may still be one). */
-export const forInsights = <T extends { decision?: boolean }>(pool: T[], level: 'resurface' | 'connect' | 'reframe'): T[] => (level === 'resurface' ? pool : pool.filter((one) => !one.decision))
+export const forInsights = <T extends { decision?: boolean }>(pool: T[], level: 'resurface' | 'connect' | 'reframe' | 'stretch' | 'surprise'): T[] => (level === 'resurface' ? pool : pool.filter((one) => !one.decision))
 
 /** The calendar day of a moment, where the person is: "2026-11-24". */
 export const localDay = (at: string | Date): string => {

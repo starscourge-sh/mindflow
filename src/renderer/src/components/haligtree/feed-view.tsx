@@ -3,7 +3,7 @@ import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'r
 import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
 import { hoverNote, hoverThought } from './note-preview'
-import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Heart, CornerDownRight, EyeOff, ImageDown, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Share, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Heart, CornerDownRight, EyeOff, ImageDown, HelpCircle, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Share, Shuffle, Sparkles, Trash2, X } from 'lucide-react'
 
 import { call, haligtree, splitTags, unloaded, unread, useLive, type Gloss } from '@/lib/haligtree'
 import { thumbsRead, useThumb } from '@/lib/notes'
@@ -959,7 +959,9 @@ const pairSaid = (why: NonNullable<FeedPost['pair']>['why']): React.ReactNode =>
 /** Each insight's quiet label, and what its tip says it is. */
 const INSIGHT: Record<Insight['level'], { label: string; tip: string }> = {
   connect: { label: 'Connect', tip: 'Two of your notes not linked yet: the words both say, and why they may belong together' },
-  reframe: { label: 'Reframe', tip: 'A view one of your notes holds, quoted, and seen the other way' }
+  reframe: { label: 'Reframe', tip: 'A view one of your notes holds, quoted, and seen the other way' },
+  stretch: { label: 'Stretch', tip: 'A line of one of your notes, quoted, and the question it raises and leaves open' },
+  surprise: { label: 'Surprise me', tip: 'Two of your things drawn at random from far apart, sharing no tag or link: what they turn out to share' }
 }
 /** The made-by line on an AI card's panel. */
 const MADE_BY = 'Made by Hal AI from your notes'
@@ -993,7 +995,7 @@ function InsightPost({ card, onOpen, mark }: { card: Insight; onOpen: (type: str
       <div className="flex gap-3">
         <div className="flex w-9 shrink-0 flex-col items-center">
           <span aria-hidden className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--foreground)_6%,var(--background))] text-(--mf-muted-strong)">
-            {card.level === 'connect' ? <Link2 className="size-4" /> : <Sparkles className="size-4" />}
+            {card.level === 'connect' ? <Link2 className="size-4" /> : card.level === 'stretch' ? <HelpCircle className="size-4" /> : card.level === 'surprise' ? <Shuffle className="size-4" /> : <Sparkles className="size-4" />}
           </span>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -1001,9 +1003,9 @@ function InsightPost({ card, onOpen, mark }: { card: Insight; onOpen: (type: str
             <p data-insight-made className="text-meta font-medium text-muted-foreground">{MADE_BY}</p>
             {/* What it is about first, quoted from the note (checked in code to be there), then what the model made of it. */}
             <p data-insight-quote className="text-body leading-relaxed text-foreground">
-              {card.level === 'reframe' ? 'Your note says: ' : 'Both notes say: '}<span className="font-medium">“{card.quote}”</span>
+              {card.level === 'reframe' || card.level === 'stretch' ? 'Your note says: ' : 'Both notes say: '}<span className="font-medium">“{card.quote}”</span>
             </p>
-            <p data-insight-words className="text-body leading-relaxed text-(--mf-muted-strong)">{card.level === 'reframe' && 'Seen the other way: '}{card.words}</p>
+            <p data-insight-words className="text-body leading-relaxed text-(--mf-muted-strong)">{card.level === 'reframe' ? 'Seen the other way: ' : card.level === 'stretch' ? 'It leaves open: ' : ''}{card.words}</p>
           </div>
           {/* The notes it came from, one a line under "From", each opening its note. */}
           <div data-insight-sources className="flex min-w-0 items-baseline gap-2 text-control text-muted-foreground">

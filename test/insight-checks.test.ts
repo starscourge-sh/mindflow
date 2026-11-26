@@ -3,7 +3,7 @@
 // decision never goes to Connect or Reframe, and a decision comes back as its own "Check back" post near its date.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkBackOf, checkConnect, checkReframe, forInsights, holdNext, isDecision } from '../src/main/insight-checks.ts'
+import { checkBackOf, checkConnect, checkReframe, checkStretch, forInsights, holdNext, isDecision } from '../src/main/insight-checks.ts'
 import { pickPassages, type Passage } from '../src/main/insight-pick.ts'
 
 const walking = 'Walking without headphones\nI notice more when I walk without headphones. The street talks back: birds, a bus, two people arguing about bread.'
@@ -62,4 +62,22 @@ test('the check-back post shows only the fields the note holds, and only from tw
   assert.equal(new Date(next.back).getMonth(), 11)
   const none = holdNext({ back: '2026-11-24T12:00:00.000Z' }, '2026-11-24T08:00:00.000Z', new Date('2026-11-24T10:00:00'))
   assert.equal(Math.round((new Date(none.back).getTime() - new Date('2026-11-24T12:00:00').getTime()) / 86_400_000), 30)
+})
+
+test('a Stretch is kept only when its line is in the note word for word and its open question is about the same things, not the line again (22 Nov)', () => {
+  assert.deepEqual(checkStretch('I notice more when I walk without headphones', 'What would you stop noticing if the street went quiet?', walking), { line: 'I notice more when I walk without headphones', open: 'What would you stop noticing if the street went quiet?' })
+  // Not in the note, or a vague line about nothing it names, or the line only asked back: dropped.
+  assert.equal(checkStretch('I hear more when I run', 'What would you stop noticing if the street went quiet?', walking), null)
+  assert.equal(checkStretch('I notice more when I walk without headphones', 'What if everything was different somehow?', walking), null)
+  assert.equal(checkStretch('I notice more when I walk without headphones', 'Do you notice more when you walk without headphones?', walking), null)
+})
+
+test('Surprise me picks two things that share no tag and no link, from anywhere in the book', () => {
+  const pool: Passage[] = ['a', 'b', 'c', 'd'].map((id, at) => ({ type: 'nugget', id, title: `Note ${id}`, text: `${'words that make up a passage long enough to be read '.repeat(2)}${id}`, tags: at < 2 ? ['bread'] : ['walks'], links: [], made: '2026-10-01T00:00:00.000Z', signals: [] }))
+  for (let turn = 0; turn < 6; turn++) {
+    const picked = pickPassages(pool, 'surprise', '2026-11-27', turn, new Set())
+    assert.ok(picked && picked.passages.length === 2, 'two picked')
+    const [one, two] = picked!.passages
+    assert.ok(!one.tags.some((tag) => two.tags.includes(tag)), `${one.id} and ${two.id} share a tag`)
+  }
 })
