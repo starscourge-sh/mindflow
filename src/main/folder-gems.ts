@@ -26,9 +26,12 @@ export type FolderQuote = { type: string; id: string; kind: string; label: strin
 const now = (): string => new Date().toISOString()
 
 /** A stored body (a page's JSON, or Markdown words as a string) as its lines of words, and the words highlighted in it. */
-export function linesOf(body: string | null): { lines: string[]; marked: string[] } {
+export function linesOf(body: string | null): { lines: string[]; marked: string[]; linked: string[] } {
   const lines: string[] = []
   const marked: string[] = []
+  // Lines that lean on a link to another note ("That is the point of [the card I keep coming back to]"): read cold,
+  // without the note they point to, they say little.
+  const linked: string[] = []
   let doc: unknown
   try {
     doc = JSON.parse(body ?? 'null')
@@ -39,15 +42,17 @@ export function linesOf(body: string | null): { lines: string[]; marked: string[
     for (const line of doc.split('\n')) {
       const text = line.replace(/^\s*(?:[-*>]|#{1,6}|\d+\.)\s+/, '').trim()
       if (text) lines.push(text)
+      if (text && /\[\[|\]\(/.test(text)) linked.push(text)
       for (const one of line.matchAll(/==([^=]+)==/g)) marked.push(one[1].trim())
     }
-    return { lines, marked }
+    return { lines, marked, linked }
   }
   const walk = (node: Node): void => {
     if (node.type === 'codeBlock') return
     if (node.content?.some((child) => child.text !== undefined)) {
       const text = node.content.map((child) => child.text ?? (child.type === 'noteLink' ? (child.attrs?.label ?? '') : child.type === 'hardBreak' ? '\n' : '')).join('')
-      for (const line of text.split('\n')) if (line.trim()) lines.push(line.trim())
+      const links = node.content.some((child) => child.type === 'noteLink' || child.marks?.some((mark) => mark.type === 'link'))
+      for (const line of text.split('\n')) if (line.trim()) (lines.push(line.trim()), links && linked.push(line.trim()))
       let run = ''
       for (const child of [...node.content, {}]) {
         if (child.text !== undefined && child.marks?.some((mark) => mark.type === 'highlight')) run += child.text
@@ -59,7 +64,7 @@ export function linesOf(body: string | null): { lines: string[]; marked: string[
     for (const child of node.content ?? []) walk(child)
   }
   if (doc && typeof doc === 'object') walk(doc as Node)
-  return { lines, marked }
+  return { lines, marked, linked }
 }
 
 /** At most this many lines offered at once: the best few, never a list to wade through. */
@@ -93,10 +98,11 @@ export function registerFolderGems(): void {
     const all: GemIdea[] = []
     const ruled: GemIdea[] = []
     for (const note of notes) {
-      const { lines, marked } = linesOf(note.body)
+      const { lines, marked, linked } = linesOf(note.body)
       const highlighted = new Set(marked.map(keyOf))
       // Each paragraph as the pieces of it that stand alone read cold (main/gem-worth.ts); a highlight as itself.
-      const pieces = [...lines.flatMap(gemPieces), ...marked.filter((line) => !whyNot(line))]
+      const leaning = new Set(linked)
+      const pieces = [...lines.filter((line) => !leaning.has(line)).flatMap(gemPieces), ...marked.filter((line) => !whyNot(line))]
       for (const line of new Set(pieces)) {
         const key = keyOf(line)
         if (seen.has(key)) continue
