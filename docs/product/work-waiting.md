@@ -31,16 +31,16 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 20. Works cited vs mentions width; the note's foot set apart (grain) | **done** 26 Nov, one-column merge 1771fb22f
 - 21. Home: parts on different widths | **done** 26 Nov, 1771fb22f
 - 22. A hard rule: measure page width for every new part | **done** 26 Nov (memory one-page-edge, helper-rules.md, qa/page-edges.mjs)
-- 23. Apple pass on the onboarding | **queued** (brief: scratchpad briefs/onboarding-apple-pass.md). Only 2 of 7 permissions in the welcome: **done** 26 Nov (a failed read hid them; restart the dev app so its main process has the new permissions code)
+- 23. Apple pass on the onboarding | **working** (onboarding helper); the 2-of-7 part **done** 26 Nov, e6a55ea70
 - 24. "Make a list of all unfulfilled requests and go through them" | this list
 
 ## 27 Nov, after midnight
 
 - 113. Permissions: Documents folder too ("doesnt hali also need documents") | **done, not seen** 27 Nov, 6fa4c36df
-- 114. Files: the Books shelf "did not revert to how it looked before with the books behind it" | **queued**
-- 115. Goals in the list column: the two "Needs you now" cards squeezed, titles one letter per line | **queued**
+- 114. Files: the Books shelf "did not revert to how it looked before with the books behind it" | **working** H3 (restore the shelves as they were before the Files redesign)
+- 115. Goals in the list column: the two "Needs you now" cards squeezed, titles one letter per line | **done, not seen** 27 Nov (27 Nov): two cards a row only when the list itself is wide
 - 116. Calendar week: the all-day lane's grain sits over the "00:00" now-line label | **done, not seen** 27 Nov, bc6e239dd
-- 117. Calendar: "controls being centred on a page like this feels unnatural" (toolbar centred) | **queued**
+- 117. Calendar: "controls being centred on a page like this feels unnatural" (toolbar centred) | **done, not seen** 27 Nov (27 Nov): the bar spans the grid, tabs left, "New event" right
 - 118. Month grids: the grain belongs on the current month's days, not the other months' | **done, not seen** 27 Nov, 67194ab8f
 - 119. "When opened from a collapsed note, open in place" (repeat of 14: "we spoke about this") | **branch** fold-continuity, rebase conflicts to resolve
 - 120. PDF reader: the "New" button and the ↓ arrow sit over the info panel's rows | **done, not seen** 27 Nov, d8e82c4b5 ("New" kept off the PDF reader)
@@ -59,7 +59,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 32. "Maximum update depth" while typing a capture | **working** H1 (no record in your logs)
 - 33. Sticky guide lines move while aligning | **working** H1
 - 34. ⌘K remembers what you open (frecency) and speed | **branch** worktree-agent-ad5ff5cd6f5921191, in test
-- 35. A Year page edge fix | **branch** worktree-agent-aafedf808fe15b751, in test
+- 35. A Year page edge fix | **dropped**: its fix clashes with the one-column merge, which already passes qa/page-edges 38/38 on the Year page
 - 36. A #tag's day lands on its tasks | **done** 26 Nov, Tasks merge
 - 37. Wrapped: Grainient, Silk and Blinds as React Bits ships them | see 7
 
