@@ -904,15 +904,17 @@ export type Parts = { of: (id: string) => string | undefined; take: (id: string,
 
 /**
  * Level with a part's own heading, that part is meant, whichever row is nearer (the heading's top half is nearer the
- * part before it): the first of `rows` that is in it stands for it. Null anywhere else.
+ * part before it): the first of `rows` that is in it stands for it. Level with a heading that is no row's part (Goals'
+ * "Later", over many days' goals), false: such a heading is no place to drop, so nothing lights and nothing is said
+ * (26 Nov). Null anywhere else.
  */
-export function headRow(parts: Parts | undefined, rows: () => string[], y: number, within: ParentNode | null): ReturnType<typeof rowAt> {
+export function headRow(parts: Parts | undefined, rows: () => string[], y: number, within: ParentNode | null): ReturnType<typeof rowAt> | false {
   if (!parts) return null
   for (const head of (within ?? document).querySelectorAll<HTMLElement>('[data-row-part]')) {
     const box = head.getBoundingClientRect()
     if (y < box.top || y > box.bottom) continue
     const first = rows().find((key) => parts.of(key) === head.dataset.rowPart)
-    return first === undefined ? null : rowAt(new Set([first]), y, within)
+    return first === undefined ? false : rowAt(new Set([first]), y, within)
   }
   return null
 }

@@ -325,7 +325,10 @@ function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, plac
     const spot = targets.place(id)
     if (spot) return (undwell(), point(spot))
     // The row whose place the pointer is over, as the list lies before anything slid aside (level with a part's heading, that part's first row).
-    const over = headRow(parts, () => keys, y, lift.within) ?? rowAt(known, y, lift.within)
+    const head = headRow(parts, () => keys, y, lift.within)
+    // Level with a heading over many parts (no part of its own): nothing is aimed at, as off the list.
+    if (head === false) return (undwell(), targets.dim(), point(null))
+    const over = head ?? rowAt(known, y, lift.within)
     if (!over || over.id === id) return (undwell(), targets.dim(), point(null, true))
     const target = over.id
     const at = (y - over.top) / over.height

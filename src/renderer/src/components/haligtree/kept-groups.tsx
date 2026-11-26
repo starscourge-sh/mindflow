@@ -322,7 +322,10 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
     // The row whose place the pointer is over, as the list lies before anything slid aside (as a sortable list reads it:
     // the room then opens just where the pointer is, and what it shows never feeds back into what is aimed at).
     // (Level with a part's heading, that part's first loose row: on a heading its part is meant, whichever row is nearer.)
-    const over = (alone ? headRow(parts, () => keys.filter((key) => !isGroup(key) && !home.has(key)), pointer.y, pane.current) : null) ?? rowAt(new Set(keys), pointer.y)
+    const head = alone ? headRow(parts, () => keys.filter((key) => !isGroup(key) && !home.has(key)), pointer.y, pane.current) : null
+    // Level with a heading over many parts (Goals' "Later", no part of its own): no place to drop, nothing lit or said.
+    if (head === false) return (unspring(), undwell(), aimAt(null))
+    const over = head ?? rowAt(new Set(keys), pointer.y)
     if (!over) return aimAt(null)
     const target = over.id
     // Past the real edge of a group round that row, for any group however far down the list: out of it, even with no row

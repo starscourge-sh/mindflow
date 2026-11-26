@@ -631,10 +631,10 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
     if (!one) return undefined
     return show === 'open' && one.goalAt ? (farOff(one.goalAt, today) ? FAR_HEAD : dayMonth(`${one.goalAt}T12:00`, 'always')) : show === 'someday' && !one.closedAt ? SOMEDAY : ALONE + id
   }
-  // Carried over another part's rows: another day takes it (its day becomes that day); a stretch of time, or a list kept the latest first, says why not.
+  // Carried over another part's rows: another day takes it (its day becomes that day); the far ones, or a list kept the
+  // latest first, says why not. "Within a month" and "Later" head many days and are no part: no place to drop (carry.tsx headRow).
   const takes = (_id: string, part: string): { words: string } | { refused: string } =>
-    part === SOON_HEAD || part === LATER_HEAD ? { refused: 'Drop it among the goals of a day to give it that day' }
-      : part === FAR_HEAD ? { refused: `Its day puts a goal under “${FAR_HEAD}”: change its day on its page to move it` }
+    part === FAR_HEAD ? { refused: `Its day puts a goal under “${FAR_HEAD}”: change its day on its page to move it` }
       : part === SOMEDAY ? { refused: `It is crossed off: “${ACT.reopen}” puts it back on the list` }
       : part.startsWith(ALONE) ? { refused: `${show === 'someday' ? 'Crossed-off goals' : show === 'iced' ? 'Goals on ice' : 'Ended goals'} stand the latest first: they are not arranged by hand` }
       : { words: `Move to ${part}` }

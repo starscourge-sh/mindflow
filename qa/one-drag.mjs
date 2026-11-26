@@ -1391,7 +1391,9 @@ if (!BOOK) await part('One look, kept in order: Goals', async () => {
   // rest are the rows carried here, each logged once so none of them is the one left longest without a log.
   for (const old of await v('items', 'goal')) await v('goal:drop', old.id)
   const g = {}
-  for (const [title, when] of [['Ash goal', 20], ['Birch goal', 40], ['Beech goal', 60], ['Cypress goal', 60], ['Alder goal', 90], ['Elder goal', 500], ['Fig goal', 520], ['Gum goal', null], ['Holly goal', null], ['Ivy goal', null], ['Juniper goal', 70], ['Kauri goal', 75], ['Larch goal', 80], ['Maple goal', 85]]) {
+  // Alder, the goal carried to another day below, is made first: the menu bar lists the three nearest goals, a tie on
+  // one day going to the one made first, so carried onto Beech and Cypress's day it is third there, after Ash and Birch.
+  for (const [title, when] of [['Alder goal', 90], ['Ash goal', 20], ['Birch goal', 40], ['Beech goal', 60], ['Cypress goal', 60], ['Elder goal', 500], ['Fig goal', 520], ['Gum goal', null], ['Holly goal', null], ['Ivy goal', null], ['Juniper goal', 70], ['Kauri goal', 75], ['Larch goal', 80], ['Maple goal', 85]]) {
     g[title.split(' ')[0]] = await v('goal:new', title, when === null ? null : day(when)); await wait(15)
   }
   for (const name of ['Ash', 'Beech', 'Cypress', 'Alder', 'Elder', 'Fig']) await v('clue', g[name], 'A first step')
@@ -1434,6 +1436,19 @@ if (!BOOK) await part('One look, kept in order: Goals', async () => {
     at = await hold({ x: a0.x + 200, y: a0.y + 16 }, { x: a0.x + 200, y: farHead.y + farHead.h * 0.2 })
     await oneLook('Goals, a goal carried onto its own part’s heading: first under it', at, { words: 'Move here' })
     await putBack('Goals, on its own heading', was)
+  }
+  // On "Later", a heading over many days' goals: no place to drop (26 Nov). Nothing lights, the card says no refusal, no
+  // line or room opens, and the pointer is no "not allowed".
+  const laterHead = heads.find((one) => one.part === 'Later')
+  check('Goals: a “Later” heading stands over the rows', !!laterHead, heads.map((one) => one.part).join(' | '))
+  if (laterHead) {
+    was = await paneBoxes()
+    const f0 = await paneRow(far[0])
+    at = await hold({ x: f0.x + 200, y: f0.y + 16 }, { x: f0.x + 200, y: laterHead.y + laterHead.h / 2 })
+    await wait(450)
+    const onLater = await drawn()
+    check('Goals, a goal carried onto the “Later” heading: no drop target, nothing lit, no refusal, no line or room', !onLater.lit && !onLater.refused && !onLater.lines && !onLater.rooms && onLater.pointer !== 'not-allowed', JSON.stringify(onLater))
+    await putBack('Goals, on the “Later” heading', was)
   }
   // Over the stretch of time at the foot: refused in words, with what would move it.
   was = await paneBoxes()
@@ -1478,9 +1493,9 @@ if (!BOOK) await part('One look, kept in order: Goals', async () => {
   const after = await three()
   const told = await notices()
   check('Goals, let go on another day: said once where it went, with Undo', told.length === 1 && /^Moved to \d{1,2} \w{3} \d{4}/.test(told[0]), told.join(' | ') || '(no notice)')
-  // The menu bar lists the three nearest goals: with the two cards' goals nearer still, the moved one is read there only when it is among them.
-  const inMenu = after.menu !== '(not in the menu)'
-  check('Goals, let go on another day: its day is that day, on its page, its card on the desktop, and in the menu bar where it is listed', after.day === day(60) && before.day === day(90) && /\b(59|60)\b/.test(after.page) && after.card !== before.card && after.card.includes((told[0] ?? '(none)').replace(/^Moved to (\d{1,2} \w{3}).*$/, '$1')) && (!inMenu || /\b(59|60) days left/.test(after.menu)), JSON.stringify({ before, after }))
+  // The menu bar lists the three nearest goals: at 90 days Alder is not among them; moved to 60 it is (made first, it
+  // leads that day's tie), so the menu bar is read every run.
+  check('Goals, let go on another day: its day is that day, on its page, its card on the desktop, and in the menu bar, which lists it now', after.day === day(60) && before.day === day(90) && /\b(59|60)\b/.test(after.page) && after.card !== before.card && after.card.includes((told[0] ?? '(none)').replace(/^Moved to (\d{1,2} \w{3}).*$/, '$1')) && before.menu === '(not in the menu)' && /\b(59|60) days left/.test(after.menu), JSON.stringify({ before, after }))
   await shot('look-Goals-a-day-changed-by-a-drop')
   await h.locator('[role=status] button', { hasText: 'Undo' }).last().click().catch(() => {}); await wait(1800)
   const undone = await three()
