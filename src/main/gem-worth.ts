@@ -56,6 +56,16 @@ export function whyNot(text: string): string | null {
 }
 
 /**
+ * A note's lines without the app's own guide: a note that teaches (the sandbox's way, sandbox-seed.ts) says what it
+ * teaches on its first lines, then "Try it: …"; those lines, and every "Try it" line, explain the app, not an idea.
+ */
+export function ownLines(lines: string[]): string[] {
+  const tryIt = (line: string): boolean => /^\W*try it\W*:/i.test(line)
+  const first = lines.findIndex(tryIt)
+  return lines.slice(first + 1).filter((line) => !tryIt(line))
+}
+
+/**
  * The pieces of a paragraph worth offering: the paragraph itself when it stands alone, else each sentence that does,
  * and a sentence that leans on the one before offered together with it, when the two stand alone together.
  */

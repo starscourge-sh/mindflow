@@ -3,7 +3,7 @@
 // later. The owner, 26 Nov, called four sandbox picks "poor suggestions"; these are those lines and more from the sandbox.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gemPieces, whyNot } from '../src/main/gem-worth.ts'
+import { gemPieces, ownLines, whyNot } from '../src/main/gem-worth.ts'
 
 const LOCKE = 'Locke kept one, and wrote a whole method for indexing it in 1685: a heading for each subject, a page for each heading, and an index of two letters at the front.'
 const NAMED = 'A commonplace book is a notebook of the lines you want to keep, each copied under its subject.'
@@ -35,4 +35,13 @@ test('more of the sandbox: someone\'s words and a thought said well are kept; no
     ['Notes for chapter two', 'too short'],
     ['Things I want to remember from the lecture on memory and sleep:', 'not a whole sentence']
   ]) assert.equal(whyNot(bad), why, bad)
+})
+
+test('a note that teaches the app (its first lines, then "Try it:") offers only what comes after, never the lesson', () => {
+  const lesson = 'A page is your own writing, made from things you kept. It links to them, and they link back.'
+  const myth = 'Mnemosyne was the Greek goddess of memory, and the mother of the nine Muses. The order matters: memory first, then every art.'
+  const kept = ownLines([lesson, 'Try it: press ⌘K and type study to find the task this page made, then tick it off.', myth])
+  assert.deepEqual(kept, [myth])
+  assert.deepEqual(kept.flatMap(gemPieces), [myth])
+  assert.deepEqual(ownLines([myth]), [myth], 'a note with no lesson keeps every line')
 })

@@ -6,7 +6,9 @@ import { caps, shaped } from './understand'
 import { kindOf, saidBy } from './import'
 import { cut } from './clip'
 import { LIST } from './folders'
-import { gemPieces, whyNot } from './gem-worth'
+import { gemPieces, ownLines, whyNot } from './gem-worth'
+import { noteTags } from './book-tags'
+import { LEARN_TAG } from './name'
 
 /**
  * What a folder offers out of its own notes, as the plan's 19 Nov sections ask (plan-folders-kinds-groups.md):
@@ -98,7 +100,10 @@ export function registerFolderGems(): void {
     const all: GemIdea[] = []
     const ruled: GemIdea[] = []
     for (const note of notes) {
-      const { lines, marked, linked } = linesOf(note.body)
+      // The app's own lessons (#learn-haligtree) explain the app, not an idea of the person's.
+      if (noteTags(note.title, note.body).includes(LEARN_TAG)) continue
+      const { lines: written, marked, linked } = linesOf(note.body)
+      const lines = ownLines(written)
       const highlighted = new Set(marked.map(keyOf))
       // Each paragraph as the pieces of it that stand alone read cold (main/gem-worth.ts); a highlight as itself.
       const leaning = new Set(linked)
@@ -127,7 +132,7 @@ export function registerFolderGems(): void {
     // Every line rated, not picked: only those rated 4 or 5 are shown, the best first, so a folder with nothing worth
     // keeping shows nothing.
     const said = await shaped<{ ratings: number[] }>(
-      'You judge lines from someone\'s notes for a commonplace book. For each line, rate from 1 to 5: would a thoughtful reader copy it into a commonplace book and still understand it read cold months later, with no other notes? 5: a striking idea, insight, definition, image or someone\'s words, complete on its own. 1: a note about the note itself (where it came from, what a folder or file holds), how software or an app works, a thing to do, a heading, a fragment, or a line that leans on words that are not there ("it", "this", "one"). Be strict: most lines in notes are 1 or 2.',
+      'You judge lines from someone\'s notes for a commonplace book. For each line, rate from 1 to 5: would a thoughtful reader copy it into a commonplace book and still understand it read cold months later, with no other notes? 5: a striking idea, insight, definition, image or someone\'s words, complete on its own. 1: a note about the note itself (where it came from, what a folder or file holds), how software or an app works, a line explaining how a notes app works (pages, links, folders, cards, review), a thing to do, a heading, a fragment, or a line that leans on words that are not there ("it", "this", "one"). Be strict: most lines in notes are 1 or 2.',
       asked.map((idea, at) => `${at + 1}. ${idea.line}`).join('\n'),
       { type: 'object', properties: [{ name: 'ratings', type: 'array', min: asked.length, max: asked.length, description: 'One rating from 1 to 5 for each line, in the order given', items: { type: 'int', min: 1, max: 5 } }] },
       // The stand-in rates what the rules pick a 5 and the rest a 1, so a test sees the same lines either way.
