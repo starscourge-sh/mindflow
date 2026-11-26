@@ -229,6 +229,12 @@ type ListProps<T> = {
    * says what letting go does (`words`), or why it cannot go there (`refused`).
    */
   parts?: Parts
+  /**
+   * Rows that stand in fixed places of their own (Tasks' today's three, each a slot marked `data-row-drop`): they never
+   * slide while a row is carried, are never a row to land beside (a carried row is dropped on them instead), and one
+   * carried out of them leaves its place standing empty, the room opening only where it lands.
+   */
+  anchored?: string[]
   children: (items: T[]) => ReactNode
 }
 
@@ -276,7 +282,7 @@ function useHeld<T>(items: T[], keyOf: (item: T) => string): { shown: T[]; keys:
   }
 }
 
-function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, places, parts, children }: ListProps<T>): React.JSX.Element {
+function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, places, parts, anchored, children }: ListProps<T>): React.JSX.Element {
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   const { shown, keys, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
   const [shot, setShot] = useState<Lift | null>(null)
@@ -311,12 +317,14 @@ function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, plac
   const within = useRef<HTMLElement | null>(null)
   const headEl = (name: string): HTMLElement | null => within.current?.querySelector<HTMLElement>(`[data-row-part="${CSS.escape(name)}"]`) ?? null
   const slideHeads = (to: number | null, height: number): void => {
+    // Carried out of a fixed place, its place stays: every heading under the room moves down by it, none closes up.
+    const stays = !!carrying.current && !!anchored?.includes(carrying.current.id)
     for (const one of heads.current) {
       const el = headEl(one.name)
       if (!el) continue
-      const between = to !== null && (to > fromTop.current ? one.top > fromTop.current && one.top < to : one.top > to && one.top < fromTop.current)
+      const between = to !== null && (stays ? one.top > to : to > fromTop.current ? one.top > fromTop.current && one.top < to : one.top > to && one.top < fromTop.current)
       el.style.transition = 'transform 200ms cubic-bezier(0.2, 0, 0, 1)'
-      el.style.transform = between ? `translateY(${to! > fromTop.current ? -height : height}px)` : ''
+      el.style.transform = between ? `translateY(${stays || to! < fromTop.current ? height : -height}px)` : ''
     }
   }
   const restHeads = (): void => {
@@ -339,6 +347,8 @@ function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, plac
     // Level with a heading over many parts (no part of its own): nothing is aimed at, as off the list.
     if (head === false) return (undwell(), targets.dim(), point(null))
     const over = head ?? rowAt(known, y, lift.within)
+    // A fixed place's row is dropped on (a place, above), never landed beside: over its own, nothing is aimed at.
+    if (over && anchored?.includes(over.id)) return (undwell(), targets.dim(), slideHeads(null, 0), point(null, true))
     if (!over || over.id === id) return (undwell(), targets.dim(), point(null, true))
     const target = over.id
     const at = (y - over.top) / over.height
@@ -420,7 +430,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, plac
     // (Today into Today's three) kept its slide and eased it away on the new layout, so for a frame every row stood a
     // room's height off, on a heading or under it (item 32's frames).
     if (!now.refused) setSnap(true)
-    if (lift && box && !still() && !now.refused && now.gap !== null && (now.act === 'part' || !now.act)) setLand({ shot: lift, words: now.label, box })
+    if (lift && box && !still() && !now.refused && ((now.gap !== null && (now.act === 'part' || !now.act)) || now.act === 'place')) setLand({ shot: lift, words: now.label, box })
     const done = targets.drop(id, now)
     if (done) return void (done.said !== undefined && refuse(done.said))
     if (now.act === 'step') return (setHeld(keys.filter((one) => one !== id)), onNest?.(id, now.target))
@@ -441,7 +451,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, plac
     <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={nothing} modifiers={[upDown]} onDragStart={onDragStart} onDragMove={() => read.current()} onDragEnd={(event) => flushSync(() => onDragEnd(event))} onDragCancel={() => (end(), chime('stay'))}>
       <SortableContext items={keys} strategy={stayPut}>
         <Axis.Provider value="y"><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={keys.join('\n')}>
-          <Shaped aim={aim} keys={keys} hand={shot?.id ?? null} many={shot ? [shot.id] : []} span={span} inset={0} row={span} snap={snap} blocks={[]} footRoom={false} within={shot?.within} grab={grab}>
+          <Shaped aim={aim} keys={keys} hand={shot?.id ?? null} stays={!!shot && !!anchored?.includes(shot.id)} many={shot ? [shot.id] : []} span={span} inset={0} row={span} snap={snap} blocks={[]} footRoom={false} within={shot?.within} grab={grab}>
             {drawn}
             {/* Folded in the hand, the list keeps the height it had: one scrolled to its end does not jump. */}
             {folded > 0.5 && <div aria-hidden data-kept-height="" style={{ height: folded }} />}

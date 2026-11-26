@@ -666,7 +666,7 @@ function slideOf(from: number, gap: number, span: number, rect: (index: number) 
  * bottom its last row, and a group the carried row would land in takes the
  * room in too. So the panel lights exactly the group named, on its own edges.
  */
-export function Shaped({ aim, keys, hand, home = null, many, span, inset, row: mid, snap, blocks, footRoom = true, within, grab = null, children }: { aim: Aim | null; keys: string[]; hand: string | null; home?: string | null; many: string[]; span: number; inset: number; row: number; snap: boolean; blocks: { id: string; rows: string[] }[]; /** Its panels have air under their last rows, to draw in over. */ footRoom?: boolean; /** The list's own part of the page, where two lists on it hold the same rows (two panes): rows are read there alone. */ within?: ParentNode | null; /** The row in hand carried as itself, held this far down (Carry's `grab`). */ grab?: number | null; children: ReactNode }): React.JSX.Element {
+export function Shaped({ aim, keys, hand, stays = false, home = null, many, span, inset, row: mid, snap, blocks, footRoom = true, within, grab = null, children }: { aim: Aim | null; keys: string[]; hand: string | null; home?: string | null; many: string[]; span: number; inset: number; row: number; snap: boolean; blocks: { id: string; rows: string[] }[]; /** Its panels have air under their last rows, to draw in over. */ footRoom?: boolean; /** The list's own part of the page, where two lists on it hold the same rows (two panes): rows are read there alone. */ within?: ParentNode | null; /** The row in hand carried as itself, held this far down (Carry's `grab`). */ grab?: number | null; children: ReactNode; /** The row in hand keeps its place (a fixed slot, sortable.tsx `anchored`): room opens where it lands, and every row under that makes way; nothing closes where it was. */ stays?: boolean }): React.JSX.Element {
   const { droppableRects } = useDndContext()
   const gap = aim?.gap ?? null
   const shapes = new Map<string, Shape>()
@@ -715,9 +715,10 @@ export function Shaped({ aim, keys, hand, home = null, many, span, inset, row: m
   if (!forming && gap !== null && from >= 0 && span) {
     const h = span + (aim!.fit ?? 0)
     const slide = slideOf(from, gap, span, (at) => box(keys[at]), aim!.snug ?? true, inset + (aim!.lift ?? 0), aim!.until, aim!.fit ?? 0)
-    const shift = (key: string): number => slide.other(order.get(key) ?? -1)
+    const shift = (key: string): number => (stays ? ((order.get(key) ?? -1) > gap ? h : 0) : slide.other(order.get(key) ?? -1))
     for (const key of keys) if (key !== hand && shift(key)) ys.set(key, shift(key))
-    if (slide.carried) ys.set(hand!, slide.carried)
+    // Its room drawn where it lands; staying, the rows it passes keep their places, so it lands a room lower than if they closed up.
+    if (slide.carried) ys.set(hand!, slide.carried + (stays && gap > from ? span : 0))
     const roomTop = box(hand!) ? box(hand!)!.top - inset + slide.carried - (aim!.lift ?? 0) : undefined
     panels(shift, roomTop === undefined ? undefined : { id: (id) => aim!.around.includes(id), bottom: roomTop + h })
   }

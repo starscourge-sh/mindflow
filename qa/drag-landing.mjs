@@ -1,6 +1,6 @@
 // Letting go of a dragged row, read frame by frame (item 32, 25 Nov: "there's something about the moment you let go a
-// drag item that feels janky"). A power user carries a Today task up into Today's three, then reorders inside Today's
-// three. On every frame after letting go, no row stands more than 4px from where it was just before (the room it had
+// drag item that feels janky"). A power user carries a Today task up onto one of Today's three slots (a swap), then
+// moves one of the three onto another's slot (they change places). On every frame after letting go, no row stands more than 4px from where it was just before (the room it had
 // opened) or from where it ends; and the card glides onto the row's own words in its new place, then is gone.
 // Before the fix: on the first frame the rows jumped a room's height (one onto the "Today" heading), and the card
 // vanished as the row popped in.
@@ -72,14 +72,16 @@ try {
     check(`${name}: the card ends on the row's own words, then is gone and the row shown`, !!last && !!end.words && Math.abs(last.mid - end.words.mid) <= 4 && Math.abs(last.left - end.words.left) <= 4 && end.cards === 0 && end.shown > 0.99, JSON.stringify({ last, words: end.words, cards: end.cards, shown: end.shown }))
   }
 
-  // Out of "Today" into Today's three, let go just above "Get soil".
+  // Out of "Today" onto Today's three: let go on "Get soil"'s slot, it takes that slot and "Get soil" goes back to Today.
   const soil = await box(t.soil)
-  await drop(t.paint, soil.y + soil.h * 0.14, 'into-the-three')
+  await drop(t.paint, soil.y + soil.h * 0.5, 'into-the-three')
   const three = JSON.parse(await h.evaluate(() => localStorage.getItem(`three:${new Date().toLocaleDateString('en-CA')}`)))
-  check('Into the three: it is one of them, where it was let go', three.join() === [t.water, t.paint, t.soil].join(), three.join())
-  // Inside Today's three: the first one down to the foot of the second.
+  check('Into the three: it takes the slot it was let go on', three.join() === [t.water, t.paint, t.seeds].join(), three.join())
+  // Inside Today's three: the first one onto the second's slot, and they change places.
   const second = await box(t.paint)
-  await drop(t.water, second.y + second.h * 0.86, 'within-the-three')
+  await drop(t.water, second.y + second.h * 0.5, 'within-the-three')
+  const after = JSON.parse(await h.evaluate(() => localStorage.getItem(`three:${new Date().toLocaleDateString('en-CA')}`)))
+  check('Within the three: dropped on another\'s slot, they change places', after.join() === [t.paint, t.water, t.seeds].join(), after.join())
 } catch (error) {
   check('the journey could be driven', false, String(error.message).split('\n')[0])
 }

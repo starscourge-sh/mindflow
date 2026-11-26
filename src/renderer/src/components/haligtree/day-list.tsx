@@ -22,7 +22,8 @@ export const takeWriteDay = (): boolean => (pending ? ((pending = false), true) 
  * Today's three, kept for the day: the first three in Today's order the first time the day is looked at, and the same
  * three after. One ticked off stays one of them (its number with it); nothing moves up to take its place, so the three
  * can be finished (the user, 24 Nov: "they are just replaced by new top three, which makes the list endless"). One moved
- * off today (to tomorrow, on hold) gives its place to the next; dragging a task onto them swaps it in (`saveThree`).
+ * off today (to tomorrow, on hold) or dragged out leaves its slot empty; dragging a task onto a slot fills it, or swaps
+ * it in for the one there (`saveThree`).
  */
 export const dayThree = (tasks: Task[]): string[] =>
   keptThree(tasks.filter((task) => task.status === 'open' && !task.waitingOn && !task.heldAt && (placed(task) ?? Infinity) < startOfDay(1)).sort(dayOrder).map((task) => task.id), tasks)
@@ -31,8 +32,11 @@ const threeKey = (): string => `three:${dayKey()}`
 /** The day's three, from the open tasks for today in order (`open`) and every task (to know which were ticked today). */
 export function keptThree(open: string[], tasks: Task[]): string[] {
   let saved: string[] = []
+  let chosen = false
   try {
-    saved = JSON.parse(localStorage.getItem(threeKey()) ?? '[]')
+    const kept = localStorage.getItem(threeKey())
+    chosen = kept !== null
+    saved = JSON.parse(kept ?? '[]')
   } catch {
     // Unreadable: picked afresh.
   }
@@ -43,7 +47,9 @@ export function keptThree(open: string[], tasks: Task[]): string[] {
     if (task.status === 'done') return !!task.completedAt && dayKey(task.completedAt) === dayKey()
     return open.includes(id)
   })
-  for (const id of open) if (kept.length < 3 && !kept.includes(id)) kept.push(id)
+  // Picked for you once a day; after that the three are slots you fill: one taken out leaves its slot empty until a
+  // task is put in it (the user, 26 Nov: "a designated area that only supports 3"), never filled behind your back.
+  if (!chosen) for (const id of open) if (kept.length < 3 && !kept.includes(id)) kept.push(id)
   // Written once, when the day's three are first picked: written on every look, two windows that see the list a little
   // differently (Tasks' search, quick capture's Today) wrote over each other back and forth until one stopped with
   // "Maximum update depth exceeded" (the user, 24 Nov). Later looks only read it.

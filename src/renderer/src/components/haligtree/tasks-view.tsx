@@ -986,6 +986,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     ? keptThree([...base.filter((task) => dayOf(task) < startOfDay()), ...today].filter((task) => task.id !== frog && !task.waitingOn && !task.heldAt && !(task.stepOf && real.some((one) => one.id === task.stepOf && one.status === 'open'))).map((task) => task.id), tasks)
     : []
   const setThree = (ids: string[]): void => (saveThree(ids), setThreeTick((n) => n + 1))
+  // Today's three is a place of three slots of its own, not a part of the list that grows and shrinks (the user, 26 Nov:
+  // "a designated area that only supports 3"): an empty slot says so, its rows never slide while a task is carried, and
+  // a task is put in, swapped or taken out by dropping it on a slot or off the three.
+  const threeOn = mode === 'today' && view.group === 'when' && !example && !typed.trim()
   const threeTasks = threeIds.map((id) => tasks.find((task) => task.id === id && (task.status === 'open' || (!!task.completedAt && dayKey(task.completedAt) === dayKey())))).filter((task): task is Task => !!task)
   // Folded at the foot on every tab until opened, the same list in the same place (the user, 23 Nov: open at the top on
   // a tab with nothing else, folded at the foot on the others, it read as a different list on each). With nothing else
@@ -1111,7 +1115,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // A task just added (or put back by Undo) eases into its row.
   const arrived = useArrivals(shown.map((task) => task.id), mode)
   // One list for the virtual scroller: each group's heading, then its tasks.
-  type Row = Task | { heading: string; count: number; key: string } | { writer: true }
+  type Row = Task | { heading: string; count: number; key: string } | { writer: true } | { slot: number }
   /**
    * The rows with each task's place taken, in turn, by the order the list holds from a drop until its save comes back
    * (SortableList's held order, as Writing's list reads its held layout): drawn from the view's own order, a task let go
@@ -1125,7 +1129,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     let at = 0
     return rows.map((row) => ('id' in row ? order[at++] ?? row : row))
   }
-  const rows: Row[] = groups.flatMap(([heading, list, key]) => (key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.length, key: key ?? heading }, ...list] : []))
+  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...[0, 1, 2].slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.length, key: key ?? heading }, ...list] : []))
   // The line being written, right under the task it follows (a step is written inside its task's row), or at the end of the day's own tasks.
   if (writing && !writing.step && !example) {
     const above = writing.before ? rows.findIndex((row) => 'id' in row && row.id === writing.before) : -1
@@ -1160,7 +1164,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // "Carried over N times. What now?" asked of one task at a time, never under every row (the user, 26 Nov: five on
   // one screen buried the list): the most carried in the list, and the one open beside it. Not the keys' row, which
   // would open and shut a panel under each row passed. Every other carried row keeps its orange "Carried N×" in its small line.
-  const mostCarried = shown.reduce<Task | null>((most, one) => (!one.recurrence && carried(one) >= carryAsk && carried(one) > (most ? carried(most) : 0) ? one : most), null)?.id
+  const mostCarried = shown.reduce<Task | null>((most, one) => (!one.recurrence && !threeIds.includes(one.id) && carried(one) >= carryAsk && carried(one) > (most ? carried(most) : 0) ? one : most), null)?.id
   const asks = (id: string): boolean => id === mostCarried || id === (coming ?? open?.id)
   // Back from the Bin by Undo: open again if a task was open, else the keyboard on its row.
   useCameBack(shown.map((one) => one.id), (id) => (open ? pick(id) : setCursor(shown.findIndex((one) => one.id === id))))
@@ -1381,6 +1385,16 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       setThree(next)
       return void toast('One of today’s three', () => setThree(was))
     }
+    // Out of today's three, let go among Today's rows: its slot stays empty, and it stands where it was let go.
+    if (partOf.get(id) === THREE) {
+      const was = threeIds
+      setThree(threeIds.filter((one) => one !== id))
+      chime('tap')
+      const late = target === 'Today' && dayOf(task) < startOfDay()
+      const moved = late ? onDay(task, 0) : null
+      void place(head, moved ? { id, patch: moved.patch, save: haligtree.saveTask(id, moved.save) } : undefined).catch(() => undefined)
+      return void toast('Out of today’s three', () => (setThree(was), moved && void haligtree.saveTask(id, moved.was)))
+    }
     // Out of "On hold": brought back. Let go in "Today", it is today's too, so it stays where it was dropped: brought
     // back with its old date alone, it fell into "Overdue" (the user, 23 Nov). One notice, one Undo for both.
     if (partOf.get(id) === ON_HOLD) {
@@ -1455,7 +1469,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     part.startsWith('tsection:') ? { words: part === 'tsection:' ? 'Move out of its section' : `Move to “${sectionsHere.find((one) => `tsection:${one.id}` === part)?.name ?? 'the section'}”` }
     : partOf.get(id)?.startsWith('tsection:') ? { refused: 'Only another section takes it here' }
     : part === THREE ? { words: 'Make it one of today’s three' }
-    : partOf.get(id) === THREE ? { refused: 'Tick it, or drag another task onto the three to swap it out' }
+    : partOf.get(id) === THREE ? (part === 'Today' || (part === 'Overdue' && dayOf(tasks.find((one) => one.id === id) ?? ({} as Task)) < startOfDay()) ? { words: 'Take it out of today’s three' } : { refused: part === 'Overdue' ? 'Its date puts a task in “Overdue”: change the date to move it' : `What a task is puts it in “${part}”, not where it is dropped` })
     : partOf.get(id) === ON_HOLD ? { words: 'Bring it back' }
     : part === ON_HOLD ? { words: 'Put on hold' }
     // Into "Today" from any part (Overdue, a later day, No date on All): moved to today, where it was let go.
@@ -1488,6 +1502,30 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     void (group ? joinGroup([id], group) : groupTasks([target, id]))
   }
   /** A row dropped on the Upcoming tab goes to tomorrow; on Later, to someday. Said, with Undo. */
+  /**
+   * A task let go on one of today's three slots: an empty one takes it; a full one swaps it in, the one there going
+   * back to its own place in the list; one of the three let go on another's slot changes places with it. With Undo.
+   */
+  const slotSays = (id: string, n: number): string | null => {
+    const there = threeIds[n]
+    if (there === id) return null
+    const name = (one: string): string => quoted(splitTags(tasks.find((task) => task.id === one)?.title ?? '').text, 32)
+    if (!there) return threeIds.includes(id) ? 'Move to this slot' : 'Make it one of today’s three'
+    return threeIds.includes(id) ? `Change places with ${name(there)}` : `Swap with ${name(there)}`
+  }
+  const dropOnSlot = (id: string, n: number): void => {
+    const was = threeIds
+    const from = threeIds.indexOf(id)
+    const slots = [0, 1, 2].map((at) => threeIds[at] ?? null)
+    if (from >= 0) [slots[from], slots[Math.min(n, 2)]] = [slots[Math.min(n, 2)], id]
+    else slots[Math.min(n, 2)] = id
+    // Kept in slot order; an empty slot's place goes to the next, so the numbers 1, 2, 3 stay in a row.
+    const next = slots.filter((one): one is string => !!one)
+    if (next.join() === was.join()) return
+    chime('settled')
+    setThree(next)
+    toast(from >= 0 ? 'Changed places' : was[n] ? 'Swapped into today’s three' : 'One of today’s three', () => setThree(was))
+  }
   const dropOnTab = (id: string, place: string): void => {
     const task = shown.find((one) => one.id === id)
     if (!task) return
@@ -1833,24 +1871,26 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           <Example on={example} tryIt={TRY_TASKS[mode]}>
           <div ref={rowsBox} {...rowsHover.handlers} className="relative isolate">
           <Highlight light={rowsHover.light} className="bg-accent/25" />
-          {three.length > 0 && <ThreeBand three={[...three, ...shown.filter((task) => nested.has(task.id) && three.includes(task.stepOf ?? '')).map((task) => task.id)]} />}
+          {(three.length > 0 || threeOn) && <ThreeBand three={[...three, ...shown.filter((task) => nested.has(task.id) && three.includes(task.stepOf ?? '')).map((task) => task.id)]} />}
           {/* On Today, a row is dragged into your own order, or onto the Upcoming or Later tab. */}
           {/* On every list, a row rested on another's middle becomes its step. */}
           {/* A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches). */}
           <Branches kids>
           <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} onNest={example || several.chosen.length ? undefined : project ? groupRow : nestRow} nests={nests} nestSays={project ? undefined : (title) => `Make it a subtask of “${title}”`}
-            places={sortable ? { drop: dropOnTab, said: (place) => (place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Later, someday') } : undefined}
+            places={sortable ? { drop: (id, place) => (place.startsWith('three:') ? dropOnSlot(id, Number(place.slice(6))) : dropOnTab(id, place)), said: (place, id) => (place.startsWith('three:') ? slotSays(id, Number(place.slice(6))) : place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Later, someday') } : undefined}
+            anchored={threeOn ? threeIds : undefined}
             parts={sortable ? { of: (id) => partOf.get(id), take: takenBy, drop: dropInPart } : undefined}>
           {(order) => (
           <VirtualList
             items={inOrder(order)}
-            keyOf={(row) => ('writer' in row ? 'writer' : 'id' in row ? row.id : `heading-${row.key}`)}
+            keyOf={(row) => ('writer' in row ? 'writer' : 'slot' in row ? `slot-${row.slot}` : 'id' in row ? row.id : `heading-${row.key}`)}
             // While a line is written in the list, the list keeps it in view: "Write out my day" put it at the end of a
             // long Today, below the rows drawn, so choosing it looked like nothing happened (the user, 25 Nov).
             cursor={writing && !writing.step ? rows.findIndex((row) => 'writer' in row) : shown[cursor] ? rows.indexOf(shown[cursor]) : undefined}
             className="list-edge mb-6"
           >
             {(row) => {
+              if ('slot' in row) return <ThreeSlot n={row.slot} choices={today.filter((task) => task.status === 'open' && !threeIds.includes(task.id) && !nested.has(task.id))} onPick={(id) => dropOnSlot(id, row.slot)} />
               if ('writer' in row)
                 return (
                   // A row like every row: the circle its tick will be, the words where a title's are.
@@ -1930,6 +1970,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                       <div
                         data-id={task.id}
                         data-task-row
+                        // One of today's three is a slot: carried over, it is dropped on, never made room beside.
+                        data-row-drop={threeOn && partOf.get(task.id) === THREE && !nested.has(task.id) ? `three:${threeIds.indexOf(task.id)}` : undefined}
                         // Sorted by a drag on Today, but its side-by-side places still wait for the page's very edge (split-drop.tsx).
                         data-split-edge={sortable || undefined}
                         data-open={task.id === (coming ?? open?.id) || undefined}
@@ -2015,7 +2057,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         {/* In the hand a task is its own row: its steps above, this question and a thought being written fold away (.mf-held-folds). */}
                         {/* Folds open and shut as its task is opened or put away, never a jump. */}
                         <AnimatePresence initial={false}>
-                          {(asks(task.id) || (!!task.recurrence && (task.skips ?? 0) >= SKIP_ASK)) && (
+                          {partOf.get(task.id) !== THREE && (asks(task.id) || (!!task.recurrence && (task.skips ?? 0) >= SKIP_ASK)) && (
                             <motion.div key="ask" className="mf-held-folds w-full overflow-hidden" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
                               <TaskAsk task={task} ask={carryAsk} onPick={() => pick(task.id)} className="mt-1" />
                             </motion.div>
@@ -3142,6 +3184,34 @@ function TaskProject({ task }: { task: Task }): React.JSX.Element {
 }
 
 /**
+ * An empty one of today's three: a quiet dashed slot the height of a task's row, with the circle and number a task
+ * would have there, that takes a task dropped on it (`data-row-drop`), or one picked from Today's list here.
+ */
+function ThreeSlot({ n, choices, onPick }: { n: number; choices: Task[]; onPick: (id: string) => void }): React.JSX.Element {
+  return (
+    <div data-three-slot={n} data-row-drop={`three:${n}`} className={`relative flex h-14 items-start gap-3 rounded-md list-ink py-2 ${DROP_LIT}`}>
+      <span className="flex shrink-0 flex-col items-center gap-1">
+        <span aria-hidden className="mt-0.5 size-[18px] rounded-full border-[1.5px] border-dashed border-muted-foreground/50" />
+        <ThreeMark n={n + 1} className="leading-4 opacity-60" />
+      </span>
+      <div className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-md border border-dashed border-muted-foreground/30 px-3 text-control text-muted-foreground">
+        <span className="min-w-0 truncate">Drop a task here</span>
+        {choices.length > 0 && (
+          <DropdownMenu modal={false} onOpenChange={(open) => open && chime('open')}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" data-three-pick className="ml-auto h-7 cursor-pointer px-2">Pick from Today</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-80 max-w-80 text-control">
+              {choices.map((task) => <DropdownMenuItem key={task.id} onSelect={() => onPick(task.id)}><span className="truncate">{taskName(task.title).text}</span></DropdownMenuItem>)}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
  * Today's three on one band of the calendar's all-day paper, tinted with the accent so it reads as its own place
  * (the user, 23 Nov). The band is the three places, not the three tasks: drawn behind the first three rows, it stays
  * put while a row is carried in or out, and the order decides who stands on it.
@@ -3159,7 +3229,7 @@ function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
       // Held still while a row is carried: the band is the three places, and the room a carried row leaves is not one of
       // them (the user, 23 Nov: the room took on the band's paper). Read again once it is let go.
       if (document.documentElement.hasAttribute('data-dragging')) return
-      const rows = ids.split(' ').map((id) => list.querySelector<HTMLElement>(`[data-task-row][data-id="${CSS.escape(id)}"]`)).filter((one): one is HTMLElement => !!one)
+      const rows = [...ids.split(' ').filter(Boolean).map((id) => list.querySelector<HTMLElement>(`[data-task-row][data-id="${CSS.escape(id)}"]`)), ...list.querySelectorAll<HTMLElement>('[data-three-slot]')].filter((one): one is HTMLElement => !!one)
       // Where each row is laid out, never where its glide has it this frame: read from the boxes on screen, a band
       // measured just after a drop caught the rows mid-glide and stayed there, over a heading or half a row (the user,
       // 25 Nov, "more bugs"). The band glides to the new place with them (its own transition, below).
