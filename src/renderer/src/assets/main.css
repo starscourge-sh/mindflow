@@ -3539,8 +3539,12 @@ html[data-book-hue] [data-book-tint] {
   background-color: color-mix(in oklab, var(--tt-brand-color-500) 7%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tt-brand-color-500) 22%, transparent);
 }
+/* The days of another month, in the Calendar's month and the Journal's (month-plan.tsx, milestones.tsx `DayGrid`), lie
+   on the same paper as the all-day lane: set back from the month's own days (the user, 26 Nov). */
 [data-cal-allday],
-:is(span, div):has(+ [data-cal-allday-lane]) {
+:is(span, div):has(+ [data-cal-allday-lane]),
+[data-day][data-outside],
+[data-day-out] {
   background-image:
     var(--reader-desk-grain),
     linear-gradient(var(--reader-desk-line) 1px, transparent 1px),

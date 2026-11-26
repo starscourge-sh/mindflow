@@ -428,7 +428,7 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
           if (!over || line.kind === 'back' || line.kind === 'ready') return chime('stay')
           moveToDay(line.task, String(over.id), line.kind)
         }}>
-      <div className={`flex flex-col overflow-hidden rounded-none border bg-border ${bare ? 'min-h-0 flex-1' : ''}`}>
+      <div className={`flex flex-col overflow-hidden rounded-xl border bg-border ${bare ? 'min-h-0 flex-1' : ''}`}>
         <MonthNames cal={bare} />
         {bare
           // The weeks grow and shrink with a pinch (cal-pinch.ts) inside this frame: the day names over them stay put.
