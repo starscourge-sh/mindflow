@@ -68,16 +68,21 @@ try {
     const row = document.querySelector('aside [data-side-row][aria-current="page"][data-side-thing]')
     const words = row?.querySelector('span.private-text')
     const box = row?.getBoundingClientRect()
-    // Every tree line in the sidebar, and where each ends against the rows.
-    const paths = [...document.querySelectorAll('aside svg.absolute.inset-0 path')]
+    // Every tree line in the sidebar (branches.tsx), and where each twig ends against the rows. A level is one drawing
+    // (3683496fd), its trunk then every twig, so the path's own end is only its last twig's: each twig is read from
+    // its part of the drawing ("A … 0 0 0 x y H end": the bend down to its row's middle, then along to its end).
+    const paths = [...document.querySelectorAll('aside [data-branch-lines] path')]
     const inks = new Set(paths.map((one) => one.getAttribute('stroke')))
-    // Where each line ends, against the lit row's left edge.
-    const ends = paths.filter((one) => one.getTotalLength() > 0).map((one) => { const svg = one.ownerSVGElement.getBoundingClientRect(); const end = one.getPointAtLength(one.getTotalLength()); return { x: svg.left + end.x, y: svg.top + end.y } })
+    const ends = paths.flatMap((one) => {
+      const svg = one.ownerSVGElement.getBoundingClientRect()
+      return [...(one.getAttribute('d') ?? '').matchAll(/A [\d.]+ [\d.]+ 0 0 0 (-?[\d.]+) (-?[\d.]+) H (-?[\d.]+)/g)].map((m) => ({ x: svg.left + Number(m[3]), y: svg.top + Number(m[2]) }))
+    })
     const twigs = ends.filter((at) => box && at.y >= box.top && at.y <= box.bottom)
-    return { weight: words ? getComputedStyle(words).fontWeight : null, inks: [...inks], over: box && twigs.length ? Math.max(...twigs.map((at) => at.x - box.left)) : 99, icon: row?.querySelector('svg')?.outerHTML.slice(0, 60) }
+    // No twig at all reaching the lit row is a failure too, said apart from one running into it.
+    return { weight: words ? getComputedStyle(words).fontWeight : null, inks: [...inks], twigs: twigs.length, over: box && twigs.length ? Math.max(...twigs.map((at) => at.x - box.left)) : 99, icon: row?.querySelector('svg')?.outerHTML.slice(0, 60) }
   })
   check('the lit note row under its folder is in the rows\' own weight', !!lit.weight && Number(lit.weight) < 600, JSON.stringify(lit.weight))
-  check('its highlight sits clear of the tree line', lit.over <= 0.5, `${lit.over.toFixed(1)}px into the row`)
+  check('its highlight sits clear of the tree line', lit.twigs > 0 && lit.over <= 0.5, lit.twigs ? `${lit.over.toFixed(1)}px into the row` : 'no twig reaches the lit row')
   check('every tree line in the sidebar is the one grey', !lit.inks.some((ink) => /primary/.test(ink)), JSON.stringify(lit.inks))
 
   // Space from the sidebar: its tabs, its fact, its rows' signs.

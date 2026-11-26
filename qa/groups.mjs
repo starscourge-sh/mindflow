@@ -65,6 +65,10 @@ async function frames(c, name, count = 5, gap = 45) {
 
 /** Press on one row and carry it to `at` (0 top, 1 bottom) of another, slowly, as a hand would; `hold` runs before letting go. */
 async function carry(c, from, to, at = 0.5, { hold, up = true, shift = false } = {}) {
+  // The row it goes to brought to the middle first, as a person scrolls to where they mean to drop: left in the list's
+  // bottom tenth, the list scrolls by itself under a held row and it never rests on the row's middle.
+  await to.evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {})
+  await c.h.waitForTimeout(250)
   // Pressed where the row is on screen: a row picked further up can be scrolled off by the time it is carried.
   const off = await from.evaluate((el) => { const box = el.getBoundingClientRect(); return box.top < 0 || box.bottom > innerHeight })
   if (off) await from.scrollIntoViewIfNeeded().catch(() => {})
