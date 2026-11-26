@@ -101,6 +101,8 @@ export async function gatherCarry(more: readonly string[] = []): Promise<Carry> 
   const settings = (await haligtree.settings()) as unknown as Record<string, unknown>
   // Celebration files you chose yourself, never the ones a run from source adds for the developer.
   if ('ownPicks' in settings) settings.celebrationPicks = settings.ownPicks
+  // Nor the developer's own folders a run from source starts on: only folders you chose.
+  for (const key of Array.isArray(settings.devOnly) ? settings.devOnly : []) delete settings[key]
   const local: Record<string, string> = {}
   for (const key of CARRY_LOCAL) {
     try {

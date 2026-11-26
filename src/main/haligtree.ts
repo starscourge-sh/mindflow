@@ -213,11 +213,18 @@ export function markdown(value: unknown, nameOf: (id: string) => string | undefi
 
 // --- settings and the privacy gate ----------------------------------------
 
-/** A folder of the developer's own, used only while Haligtree is run from its source: an installed app starts with none. */
+/**
+ * A folder of the developer's own, used only while Haligtree is run from its
+ * source: an installed app starts with none. Named, never looked at here: a
+ * check that it exists would reach into Downloads or Documents on launch and
+ * ask macOS for leave. A folder that is not there reads as empty. Never
+ * carried into another book (devOnly, settings()).
+ */
 function devFolder(path: string): string {
-  const full = join(homedir(), path)
-  return ownData() && existsSync(full) ? full : ''
+  return ownData() ? join(homedir(), path) : ''
 }
+/** The settings whose default is one of the developer's own folders. */
+const DEV_KEYS = ['sceneryFolders', 'coversFolder', 'celebrationsFolder'] as const
 
 /**
  * The developer's own Haligtree: run from source, on the usual data folder. A
@@ -479,6 +486,8 @@ const DEFAULTS = {
   celebrationPicks: DEV_PICKS,
   // Read back only: the picks chosen in Settings, without the developer's own (see settings()).
   ownPicks: {} as Picks,
+  // Read back only: the settings still on the developer's own folders (devFolder), never to be carried.
+  devOnly: [] as string[],
   // What each kind of celebration plays: Haligtree's drawing, your file or Giphy
   // (moment-source.ts). Never chosen, Giphy; a task done, just its tick.
   celebrationSources: {} as Partial<Record<MomentKind, MomentSource>>,
@@ -969,7 +978,8 @@ function settings(): Settings {
   // for the sandbox to carry (it is someone else's book, not the developer's).
   const chosen = rows.find((row) => row.key === 'celebrationPicks')
   all.appIcon = all.appIcon === 'gold' ? 'gold' : 'bronze'
-  return { ...all, celebrationPicks: withDevPicks(asLists(all.celebrationPicks)), ownPicks: asLists(chosen ? read(chosen.value) : {}) }
+  const devOnly = ownData() ? DEV_KEYS.filter((key) => !rows.some((row) => row.key === key)) : []
+  return { ...all, celebrationPicks: withDevPicks(asLists(all.celebrationPicks)), ownPicks: asLists(chosen ? read(chosen.value) : {}), devOnly }
 }
 
 /**
