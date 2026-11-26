@@ -122,7 +122,7 @@ export function HomeBrief({ onView, inbox }: { onView: (id: string, focus?: stri
         <div data-brief-call className="relative mt-6 grid gap-x-8 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div className="flex items-start justify-between gap-4 @[44rem]/page:flex-col">
             <SectionHead chip="Today" title="Start here" />
-            <span className="-mb-9 @[44rem]/page:-ml-2"><Sticker label={call.go} onClick={() => (chime('open'), call.run())} /></span>
+            <span className="@[44rem]/page:-mb-9 @[44rem]/page:-ml-2"><Sticker label={call.go} onClick={() => (chime('open'), call.run())} /></span>
           </div>
           <button type="button" onClick={() => (chime('open'), call.run())} className="group/call min-w-0 cursor-pointer self-start text-left outline-none @[44rem]/page:mt-[1.875rem]">
             <span className="block text-[0.9375rem] font-semibold text-foreground underline-offset-4 group-hover/call:underline group-hover/call:decoration-foreground/30 group-focus-visible/call:underline">{call.title}</span>
