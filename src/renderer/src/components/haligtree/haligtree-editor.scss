@@ -761,8 +761,13 @@
 // A table's corners are sharp (the user, 15 Nov 2026: "i want tables to have
 // sharp corners"), in every style. Each cell draws only its right and bottom
 // line; the table's own border is the outer edge, so no line is ever doubled.
+// A table spans the page's column until its columns are set (the owner, 26 Nov: "treat all tables as full width
+// until changed"). With no column dragged, the resizing view leaves the table's width empty (a floor in min-width
+// only), so this fills the column; once every column has a width the view writes the table's width inline, which
+// wins, and the person's widths stay. "Fit to width" clears the widths, so the table comes back to the column.
 .tiptap.ProseMirror.haligtree-editor table,
 .tiptap-table-carried table {
+  width: 100%;
   min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
