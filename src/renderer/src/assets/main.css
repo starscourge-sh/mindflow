@@ -3422,6 +3422,17 @@ html[data-book-hue] [data-book-tint] {
 .mf-pop[data-keyed], .mf-pop-hold[data-keyed], .mf-pop-hold[data-keyed] > .mf-pop-card { animation: none; }
 @media (prefers-reduced-motion: reduce) { .mf-pop, .mf-pop-hold, .mf-pop-hold > .mf-pop-card { animation: none !important; } }
 :root[data-motion='off'] :is(.mf-pop, .mf-pop-hold, .mf-pop-hold > .mf-pop-card) { animation: none !important; }
+/* A control over a picture, banner, cover or card (`mf-over`, inside its owner `mf-over-host`): hidden at rest, so the
+   picture reads whole ("disobeys popin rule", 26 Nov). It pops in as a popover does (mf-pop-in) when its owner is
+   pointed at or holds keyboard focus, and fades out a little slower. A click's focus never pins it; its own open menu
+   does. Without a pointer that hovers it is simply shown. */
+.mf-over { opacity: 0; scale: 0.96; pointer-events: none; transition: opacity 200ms var(--mf-ease), scale 200ms var(--mf-ease); }
+.mf-over-host:is(:hover, :has(:focus-visible)) .mf-over, .mf-over:has([data-state='open']) {
+  opacity: 1; scale: 1; pointer-events: auto; animation: mf-pop-in 150ms var(--mf-ease);
+}
+@media (hover: none) { .mf-over { opacity: 1; scale: 1; pointer-events: auto; } }
+@media (prefers-reduced-motion: reduce) { .mf-over { transition: none; animation: none !important; } }
+:root[data-motion='off'] .mf-over { transition: none; animation: none !important; }
 /* The Calendar's all-day lane (Week and Day), set apart from the hours as a table's header row is set apart from its
    rows (haligtree-editor.scss `th`): the same fine dot screen, fainter (the user, 13 Nov: "use the same styling ...
    for the table headers, but fainter"). On each day's cell, so a weekend's tint and a carry's light keep their colour

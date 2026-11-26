@@ -310,7 +310,7 @@ function RelatedCard({ card, onOpen }: { card: Related[number]; onOpen?: (type: 
   ]
   return (
     <RowMenu items={items}>
-    <div data-private={card.private ? '' : undefined} className="group/card relative w-40 shrink-0 snap-start transition-transform duration-200 ease-out motion-safe:hover:-translate-y-0.5 motion-safe:focus-within:-translate-y-0.5">
+    <div data-private={card.private ? '' : undefined} className="group/card mf-over-host relative w-40 shrink-0 snap-start transition-transform duration-200 ease-out motion-safe:hover:-translate-y-0.5 motion-safe:focus-within:-translate-y-0.5">
       <button
         type="button"
         data-row
@@ -340,7 +340,7 @@ function RelatedCard({ card, onOpen }: { card: Related[number]; onOpen?: (type: 
         aria-label="More"
         data-related-dots
         onClick={openFromGrip}
-        className="absolute top-1.5 right-1.5 flex size-6 cursor-pointer items-center justify-center rounded-full shrink-0 border bg-popover text-muted-foreground opacity-0 shadow-sm transition-opacity duration-150 group-hover/card:opacity-100 hover:text-foreground focus-visible:opacity-100 active:scale-[0.97] motion-reduce:active:scale-100"
+        className="absolute top-1.5 right-1.5 flex size-6 cursor-pointer items-center justify-center rounded-full shrink-0 border bg-popover text-muted-foreground shadow-sm hover:text-foreground mf-over active:scale-[0.97] motion-reduce:active:scale-100"
       >
         <AliveIcon icon={DotsHorizontalIcon} size={14} />
       </button>

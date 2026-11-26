@@ -60,7 +60,7 @@ export function ContextField({ id, value, className }: { id: string; value: stri
       {pictures.length > 0 && (
         <div data-context-pictures className="mt-1.5 flex flex-wrap gap-1.5 px-1 pb-1">
           {pictures.map((src) => (
-            <span key={src} className="group relative">
+            <span key={src} className="mf-over-host relative">
               <img src={src} alt="" className="h-14 max-w-32 rounded-md border object-cover" />
               <button type="button" aria-label="Take the picture off" data-context-picture-off
                 onClick={() => {
@@ -69,7 +69,7 @@ export function ContextField({ id, value, className }: { id: string; value: stri
                   chime('away')
                   toast('Picture taken off', () => showAndSave(before))
                 }}
-                className="absolute -top-1.5 -right-1.5 hidden size-5 cursor-pointer items-center justify-center rounded-full shrink-0 border bg-background text-muted-foreground group-hover:flex hover:text-foreground">
+                className="mf-over absolute -top-1.5 -right-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full shrink-0 border bg-background text-muted-foreground hover:text-foreground">
                 <X className="size-3" />
               </button>
             </span>
