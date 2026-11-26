@@ -303,16 +303,26 @@ function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, plac
   // The parts' headings as the list lay when the row was taken, and that row's own top: carried into another part, the
   // headings between slide with the rows, so room opens where it lands as it does among rows, and no row slides over a
   // heading (the user, 23 and 24 Nov: one look for every drag).
-  const heads = useRef<{ el: HTMLElement; top: number }[]>([])
+  // Kept by name, each heading found afresh at every slide: a list that draws its rows again while one is carried (Tasks'
+  // VirtualList) hands a new heading element, and one slid by a kept element stayed put while the rows slid over it
+  // (the user, 26 Nov: Today's third row on the "Today 7" heading).
+  const heads = useRef<{ name: string; top: number }[]>([])
   const fromTop = useRef(0)
+  const within = useRef<HTMLElement | null>(null)
+  const headEl = (name: string): HTMLElement | null => within.current?.querySelector<HTMLElement>(`[data-row-part="${CSS.escape(name)}"]`) ?? null
   const slideHeads = (to: number | null, height: number): void => {
     for (const one of heads.current) {
+      const el = headEl(one.name)
+      if (!el) continue
       const between = to !== null && (to > fromTop.current ? one.top > fromTop.current && one.top < to : one.top > to && one.top < fromTop.current)
-      one.el.style.transition = 'transform 200ms cubic-bezier(0.2, 0, 0, 1)'
-      one.el.style.transform = between ? `translateY(${to! > fromTop.current ? -height : height}px)` : ''
+      el.style.transition = 'transform 200ms cubic-bezier(0.2, 0, 0, 1)'
+      el.style.transform = between ? `translateY(${to! > fromTop.current ? -height : height}px)` : ''
     }
   }
-  const restHeads = (): void => { for (const one of heads.current) (one.el.style.transform = '', one.el.style.transition = ''); heads.current = [] }
+  const restHeads = (): void => {
+    for (const one of heads.current) { const el = headEl(one.name); if (el) (el.style.transform = '', el.style.transition = '') }
+    heads.current = []
+  }
   if (!onMove && !onNest) return <>{drawn}</>
   read.current = (): void => {
     const lift = carrying.current
@@ -388,9 +398,9 @@ function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, plac
     setLand(null)
     start(String(active.id), null)
     carrying.current = lift
-    const within = lift?.within ?? null
-    heads.current = within ? [...within.querySelectorAll<HTMLElement>('[data-row-part]')].map((el) => ({ el, top: el.getBoundingClientRect().top })) : []
-    fromTop.current = (within?.querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(String(active.id))}"]`) ?? null)?.getBoundingClientRect().top ?? 0
+    within.current = lift?.within ?? null
+    heads.current = within.current ? [...within.current.querySelectorAll<HTMLElement>('[data-row-part]')].map((el) => ({ name: el.dataset.rowPart ?? '', top: el.getBoundingClientRect().top })) : []
+    fromTop.current = (within.current?.querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(String(active.id))}"]`) ?? null)?.getBoundingClientRect().top ?? 0
     setShot(lift)
     setSpan(lift?.folded ?? 0)
   }

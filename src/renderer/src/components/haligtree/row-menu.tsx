@@ -28,7 +28,7 @@ export type RowItem = MenuItem | { label: string; items: RowItem[]; icon?: React
   /** A row of colour swatches, the one in use ticked (an event's colour). Or a row of quick picks, each its icon
    *  (`icon`), named on pointing, as Todoist's task menu sets a date or a priority in one press; a pick that `closes`
    *  shuts the menu as a line does. `name` says what the row is, for a screen reader. */
-  | { swatches: { color: string; label: string; on: boolean; run: () => void; icon?: ReactNode; closes?: boolean }[]; name?: string }
+  | { swatches: { color: string; label: string; on: boolean; run: () => void; icon?: ReactNode; closes?: boolean; /** Its name, small under its icon: a row of bare icons read as a code (the user, 26 Nov: "cryptic"). */ word?: string }[]; name?: string }
 export type Shown = Exclude<RowItem, false | null | undefined>
 
 /**
@@ -118,8 +118,9 @@ export const lines =(items: Shown[]): React.ReactNode =>
           // user, 22 Nov: "I don't like that clicking on a colour closes the menu"); Esc or a click away shuts it.
           <Tip key={one.label} label={one.label}>
             <ContextMenuItem aria-label={one.label} aria-checked={one.on} role="menuitemradio" onSelect={(event) => (one.closes || event.preventDefault(), one.run())}
-              className={`flex items-center justify-center rounded-md p-0 focus:bg-accent ${one.icon ? `size-8 ${one.on ? 'bg-accent' : ''}` : 'size-6'}`}>
+              className={`flex items-center justify-center rounded-md p-0 focus:bg-accent ${one.word ? `h-11 min-w-0 flex-1 flex-col gap-1 px-0.5 ${one.on ? 'bg-accent' : ''}` : one.icon ? `size-8 ${one.on ? 'bg-accent' : ''}` : 'size-6'}`}>
               {one.icon ?? <Swatch color={one.color} on={one.on} />}
+              {one.word && <span className="max-w-full truncate text-[11px] leading-none text-muted-foreground">{one.word}</span>}
             </ContextMenuItem>
           </Tip>
         ))}

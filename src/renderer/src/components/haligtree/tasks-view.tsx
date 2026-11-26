@@ -33,7 +33,7 @@ import { fromBefore, BUCKETS, READY_LEADS, bucket, closeTask, gettingReady, make
 import { dateIn, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { short } from '@/lib/clock'
-import { PriorityIcon, PriorityWord, TaskInput, keptIn, planFor, setPriority, tickRing, tickSaid, useKept } from './task-input'
+import { PriorityRing, PriorityWord, TaskInput, keptIn, planFor, setPriority, tickRing, tickSaid, useKept } from './task-input'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './pass'
 import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
@@ -651,14 +651,14 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
   const quick: RowItem[] = open_ ? [
     { heading: 'Date' },
     { name: 'Its date', swatches: [
-      { label: 'Today  T', color: '', icon: <Sun className="size-4" style={{ color: 'var(--tt-color-text-green)' }} />, on: day !== null && day >= startOfDay() && day < startOfDay(1), closes: true, run: () => void move(task, 0) },
-      { label: 'Tomorrow  M', color: '', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: day !== null && day >= startOfDay(1) && day < startOfDay(2), closes: true, run: () => void move(task, 1) },
-      { label: 'Next week  W', color: '', icon: <CalendarArrowUp className="size-4" style={{ color: 'var(--tt-color-text-purple)' }} />, on: false, closes: true, run: () => void move(task, 7) },
-      { label: 'Someday', color: '', icon: <SomedayMark className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: bucket(task) === 'someday', closes: true, run: () => planFor(task, 'someday') },
-      { label: 'Pick a date…', color: '', icon: <Ellipsis className="size-4 text-muted-foreground" />, on: false, closes: true, run: () => pickDate(task.id, open) }
+      { label: 'Today  T', word: 'Today', color: '', icon: <Sun className="size-4" style={{ color: 'var(--tt-color-text-green)' }} />, on: day !== null && day >= startOfDay() && day < startOfDay(1), closes: true, run: () => void move(task, 0) },
+      { label: 'Tomorrow  M', word: 'Tomorrow', color: '', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: day !== null && day >= startOfDay(1) && day < startOfDay(2), closes: true, run: () => void move(task, 1) },
+      { label: 'Next week  W', word: 'Next week', color: '', icon: <CalendarArrowUp className="size-4" style={{ color: 'var(--tt-color-text-purple)' }} />, on: false, closes: true, run: () => void move(task, 7) },
+      { label: 'Someday', word: 'Someday', color: '', icon: <SomedayMark className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: bucket(task) === 'someday', closes: true, run: () => planFor(task, 'someday') },
+      { label: 'Pick a date…', word: 'More…', color: '', icon: <Ellipsis className="size-4 text-muted-foreground" />, on: false, closes: true, run: () => pickDate(task.id, open) }
     ] },
     { heading: 'Priority' },
-    { name: 'Its priority', swatches: [1, 2, 3, 4, 0].map((level) => ({ label: `${PRIORITY_NAMES[level]}  ${level}`, color: '', icon: <PriorityIcon level={level} className="size-4" />, on: (task.priority || 0) === level, closes: true, run: () => setPriority(task, level) })) },
+    { name: 'Its priority', swatches: [1, 2, 3, 4, 0].map((level) => ({ label: `${PRIORITY_NAMES[level]}  ${level}`, word: level ? PRIORITY_NAMES[level] : 'None', color: '', icon: <PriorityRing level={level} className="size-4" />, on: (task.priority || 0) === level, closes: true, run: () => setPriority(task, level) })) },
     'separator'
   ] : []
   const about: RowItem[] = [
@@ -1157,6 +1157,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const [cursor, setCursor] = useListKeys(example ? 0 : shown.length, { onOpen: (index) => pick(shown[index].id), enabled: !matrixed, opened: shown.findIndex((one) => one.id === (coming ?? open?.id)), onExtend: (from, to) => several.extend(shown[from]?.id, shown[to].id),
     // Esc in the list puts the open task away, as its ✕ does: never while some are picked (Esc lets those go first) or a menu is up.
     onEscape: () => void (open && !several.chosen.length && !document.querySelector('[role="menu"], [role="dialog"]') && (chime('fold'), setOpen(null))) })
+  // "Carried over N times. What now?" asked of one task at a time, never under every row (the user, 26 Nov: five on
+  // one screen buried the list): the most carried in the list, and the one open beside it. Not the keys' row, which
+  // would open and shut a panel under each row passed. Every other carried row keeps its orange "Carried N×" in its small line.
+  const mostCarried = shown.reduce<Task | null>((most, one) => (!one.recurrence && carried(one) >= carryAsk && carried(one) > (most ? carried(most) : 0) ? one : most), null)?.id
+  const asks = (id: string): boolean => id === mostCarried || id === (coming ?? open?.id)
   // Back from the Bin by Undo: open again if a task was open, else the keyboard on its row.
   useCameBack(shown.map((one) => one.id), (id) => (open ? pick(id) : setCursor(shown.findIndex((one) => one.id === id))))
   // “Show in list” (⌥⌘L): every group here is open, so its row is only scrolled to and lit.
@@ -1608,6 +1613,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               // In the Matrix each box keeps your own order (matrix-view.tsx inBox), so that is the one it names.
               sorts={matrixed ? [{ id: view.sort, label: 'Your order' }] : TASK_SORTS.filter((one) => !(mode === 'later' && one.id === 'due') && !(mode === 'routines' && one.id === 'deadline'))}
               room={TASK_SORTS.map((one) => one.label)}
+              // Where a typed task lands in your own order: the top by default (the user, 26 Nov), or the bottom.
+              addAt={matrixed ? undefined : { at: settings?.newTasksTop === false ? 'bottom' : 'top', manual: 'manual', onPick: (at) => void haligtree.setSettings({ newTasksTop: at === 'top' }) }}
               groups={matrixed ? [] : [{ id: 'when', label: mode === 'later' ? 'By list' : mode === 'routines' ? 'Together' : 'By date' }, ...(mode === 'today' ? [{ id: '135', label: '1-3-5' }] : []), { id: 'tag', label: 'By tag' }, { id: 'note', label: 'By note' }, { id: 'none', label: 'None' }]}
             />
           )}
@@ -2006,7 +2013,14 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         )}
                         </AnimatePresence>
                         {/* In the hand a task is its own row: its steps above, this question and a thought being written fold away (.mf-held-folds). */}
-                        <TaskAsk task={task} ask={carryAsk} onPick={() => pick(task.id)} className="mf-held-folds mt-1" />
+                        {/* Folds open and shut as its task is opened or put away, never a jump. */}
+                        <AnimatePresence initial={false}>
+                          {(asks(task.id) || (!!task.recurrence && (task.skips ?? 0) >= SKIP_ASK)) && (
+                            <motion.div key="ask" className="mf-held-folds w-full overflow-hidden" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
+                              <TaskAsk task={task} ask={carryAsk} onPick={() => pick(task.id)} className="mt-1" />
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                         {glossing === task.id && <GlossLine id={task.id} open onDone={() => setGlossing(null)} placeholder="A thought on it, kept with its logs" className="mf-held-folds w-full" />}
                         </TaskLine>
                         {/* A thought without opening it: on hover, in the row's own line, so it never lands on the title. */}
@@ -2365,8 +2379,9 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           <div className="grid grid-cols-5 gap-1 p-1">
             {[1, 2, 3, 4, 0].map((level) => (
               <Tip key={level} label={<>{PRIORITY_NAMES[level]} <Kbd>{level}</Kbd></>}>
-                <Button variant={task.priority === level ? 'secondary' : 'ghost'} size="sm" className="min-w-0 px-0" onClick={() => setPriority(task, level)} aria-label={PRIORITY_NAMES[level]}>
-                  <PriorityIcon level={level} />
+                <Button variant={task.priority === level ? 'secondary' : 'ghost'} size="sm" className="h-auto min-w-0 flex-col gap-1 px-0 py-1.5" onClick={() => setPriority(task, level)} aria-label={PRIORITY_NAMES[level]}>
+                  <PriorityRing level={level} />
+                  <span className="text-[11px] leading-none text-muted-foreground">{level ? PRIORITY_NAMES[level] : 'None'}</span>
                 </Button>
               </Tip>
             ))}

@@ -8,7 +8,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { haligtree, type Task } from "@/lib/haligtree"
 import { changedBlocks } from "@/lib/text-edit"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { PriorityIcon } from "@/components/haligtree/task-input"
+import { PriorityRing } from "@/components/haligtree/task-input"
 import { Tip } from "@/components/haligtree/ui"
 import { PRIORITY_NAMES } from "../../../main/task-words"
 
@@ -42,7 +42,7 @@ const mark = (level: number) => (): HTMLElement => {
   dom.contentEditable = "false"
   dom.dataset.taskPriority = String(level)
   const root = createRoot(dom)
-  root.render(createElement(TooltipProvider, { delayDuration: 600, children: createElement(Tip, { label: `Priority: ${PRIORITY_NAMES[level]}`, children: createElement("span", { role: "img", "aria-label": `Priority: ${PRIORITY_NAMES[level]}`, "data-mark": "", "data-priority": level, className: "flex shrink-0" }, createElement(PriorityIcon, { level, className: "size-3 shrink-0" })) }) }))
+  root.render(createElement(TooltipProvider, { delayDuration: 600, children: createElement(Tip, { label: `Priority: ${PRIORITY_NAMES[level]}`, children: createElement("span", { role: "img", "aria-label": `Priority: ${PRIORITY_NAMES[level]}`, "data-mark": "", "data-priority": level, className: "flex shrink-0" }, createElement(PriorityRing, { level, className: "size-3" })) }) }))
   roots.set(dom, root)
   return dom
 }

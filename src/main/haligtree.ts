@@ -454,6 +454,9 @@ const DEFAULTS = {
   weather: true,
   // Tasks and notes hidden until a later day show in the lists anyway.
   showSnoozed: false,
+  // A new task lands at the top of its part in your own order (the user, 26 Nov: "feels more natural if new ones go
+  // to the top"); off, at the bottom.
+  newTasksTop: true,
   // A note's first picture, small, at the end of its row in every list.
   thumbnails: true,
   // Scenery: pictures from your own folders at the quiet moments. Where they

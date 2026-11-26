@@ -543,7 +543,7 @@ const GROUP_WORD: Record<string, string> = { date: 'date', kind: 'kind', letter:
 /** Open the Display of the page in front, from a menu line where it has no button of its own. */
 export const openDisplay = (): void => void window.dispatchEvent(new CustomEvent(DISPLAY_ASKED))
 
-export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, sections, count, hidden = false, sortNote, items, onOpen, room }: {
+export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, sections, count, hidden = false, sortNote, items, onOpen, room, addAt }: {
   /** No button of its own: opened by F, or from a page's ⋯ (openDisplay), as a sheet from the right. */
   hidden?: boolean
   /** Told as it opens and shuts: the one-line pill grows into the box to hold the sheet. */
@@ -569,6 +569,8 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   room?: string[]
   /** What the chosen order does with the list's groups, on its own line under the choices. */
   sortNote?: string
+  /** Where a new row lands in the list's own order (Tasks' "New tasks go"): offered while that order is chosen. */
+  addAt?: { at: 'top' | 'bottom'; manual: string; onPick: (at: 'top' | 'bottom') => void }
   groups?: Choice[]
   /** How the list is drawn now, and how to change it: offered as View as. */
   density?: Density
@@ -682,6 +684,12 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
     {(groups.length > 1 || sorts.length > 1) && (
       <Section title="Sort by">
         {sorts.length > 1 && <SortList sorts={sorts} sort={view.sort} note={sortNote} onSort={(sort) => onChange({ ...view, sort })} />}
+        {addAt && view.sort === addAt.manual && (
+          <PanelRow label="New tasks go">
+            <Pick options={[{ id: 'top', label: 'At the top' }, { id: 'bottom', label: 'At the bottom' }]} chosen={[addAt.at]} many={false}
+              onPick={(at) => (chime('tap'), addAt.onPick(at as 'top' | 'bottom'))} />
+          </PanelRow>
+        )}
         {groups.length > 1 && (
           <PanelRow label="Grouping">
             <Pick options={groups} chosen={[view.group]} many={false} onPick={(group) => onChange({ ...view, group })} />

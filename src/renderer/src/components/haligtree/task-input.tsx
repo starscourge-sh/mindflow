@@ -26,10 +26,6 @@ import { Bell, Timer as CalendarClock, Repeat, Bookmark as Telescope } from '@/c
 export { short }
 
 /**
- * Linear's priority icons, drawn as Linear draws them: three bars filled to
- * the level, a filled square with a mark for Urgent, three dashes for none.
- */
-/**
  * A task's priority, worn by its tick as Todoist does (the user, 26 Nov: "whats with that gap?" at the empty column a
  * mark kept beside the tick): the ring in the priority's colour, Urgent red and a little thicker, High orange, Medium
  * blue; Low and none keep the quiet ring. No column of its own, so every title sits right after its tick. The
@@ -39,6 +35,15 @@ export { short }
 export function tickRing(level: number | null | undefined): React.CSSProperties | undefined {
   const tint = level && level < 4 ? PRIORITY_TINT[level] : undefined
   return tint ? { borderColor: `var(--tt-color-text-${tint})`, borderWidth: level === 1 ? 2 : undefined } : undefined
+}
+
+/**
+ * A priority as a choice draws it (the task menu, the task's page, the add box's chip): the tick's own ring in its
+ * colour, so one meaning has one look everywhere (the user, 26 Nov: the old bars and "!" read "cryptic"). None is the
+ * quiet ring dashed, told apart from Low's.
+ */
+export function PriorityRing({ level, className = 'size-3.5' }: { level: number; className?: string }): React.JSX.Element {
+  return <span aria-hidden data-priority-ring={level} className={`inline-block shrink-0 rounded-full border-[1.5px] border-muted-foreground/60 ${level ? '' : 'border-dashed'} ${className}`} style={tickRing(level)} />
 }
 
 /** The tick's tip or spoken name with its priority: "Complete, Urgent priority". */
@@ -53,29 +58,6 @@ export function PriorityWord({ level }: { level: number | null | undefined }): R
 /** Most pressing first, the order the Tasks page keeps: Urgent, High, Medium, Low, then none. */
 export const byPriority = (a: Pick<Task, 'priority'>, b: Pick<Task, 'priority'>): number => (a.priority || 5) - (b.priority || 5)
 
-export function PriorityIcon({ level, className = 'size-3.5' }: { level: number; className?: string }): React.JSX.Element {
-  const ink = { color: `var(--tt-color-text-${PRIORITY_TINT[level]})` }
-  if (level === 1)
-    return (
-      <svg viewBox="0 0 16 16" aria-hidden className={className} style={ink}>
-        <rect x="1" y="1" width="14" height="14" rx="3" fill="currentColor" />
-        <path d="M8 4v5M8 11.5v.5" stroke="var(--background, white)" strokeWidth="2" strokeLinecap="round" />
-      </svg>
-    )
-  if (!level)
-    return (
-      <svg viewBox="0 0 16 16" aria-hidden className={`${className} text-muted-foreground`}>
-        {[1.5, 6.5, 11.5].map((x) => <rect key={x} x={x} y="7.25" width="3" height="1.5" rx="0.5" fill="currentColor" />)}
-      </svg>
-    )
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden className={className} style={ink}>
-      {[[1.5, 8], [6.5, 5], [11.5, 2]].map(([x, y], bar) => (
-        <rect key={x} x={x} y={y} width="3" height={14 - y} rx="1" fill="currentColor" opacity={bar < 5 - level ? 1 : 0.3} />
-      ))}
-    </svg>
-  )
-}
 
 /**
  * Set a task's priority, heard and undoable: each level its own note from the
@@ -141,7 +123,7 @@ function TaskChips({ read, value, onKeep }: { read: ReadTask | null; value: stri
   if (read?.deadline) chips.push({ key: 'deadline', icon: <CalendarClock className="size-3" />, label: week ? `Due ${week}` : `Due by ${short(read.deadline, !read.deadlineTimed)}`, tint: TINT.deadline, guess: guess('deadline') })
   if (read?.recurrence) chips.push({ key: 'repeat', icon: <Repeat className="size-3" />, label: read.recurrence.replace(/^every!?\s*/i, 'Every '), tint: TINT.repeat })
   if (read?.plan) chips.push({ key: 'plan', icon: <Telescope className="size-3" />, label: BUCKETS[bucketOf(read.plan)!], tint: TINT.plan })
-  if (read?.priority) chips.push({ key: 'priority', icon: <PriorityIcon level={read.priority} className="size-3" />, label: PRIORITY_NAMES[read.priority], tint: PRIORITY_TINT[read.priority] ?? TINT.priority })
+  if (read?.priority) chips.push({ key: 'priority', icon: <PriorityRing level={read.priority} className="size-3" />, label: PRIORITY_NAMES[read.priority], tint: PRIORITY_TINT[read.priority] ?? TINT.priority })
   if (read?.estimate) chips.push({ key: 'length', icon: <Timer className="size-3" />, label: `~${hoursSaid(read.estimate)}`, tint: TINT.length })
   if (read?.snooze) chips.push({ key: 'snooze', icon: <Telescope className="size-3" />, label: `Hidden until ${short(read.snooze, true)}`, tint: TINT.snooze })
   if (read?.getReady) chips.push({ key: 'ready', icon: <CalendarClock className="size-3" />, label: `Get ready ${readySaid(read.getReady)}`, tint: TINT.ready })

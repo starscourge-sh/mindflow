@@ -69,6 +69,8 @@ export async function makeTask(
     if ('capture' in from) refuse('That capture no longer exists, so it cannot become a task')
     return null
   }
+  // Typed into an add field: at the top of its part in your own order, unless Tasks' "New tasks go" says the bottom.
+  if ('text' in from && !made.existed && !made.also?.length) await toTop(made.id)
   // Only what this took out of the Inbox goes back there on undo.
   const reopen = made.resolved ?? []
   if (quiet) return made
@@ -82,6 +84,18 @@ export async function makeTask(
   if (box === 'away') window.api.sayInHome({ text: words, undo: all.map((one) => ({ id: one.id, existed: one.existed, links, reopen })), open: made.also?.length ? null : made.id } satisfies Said)
   return made
 }
+/**
+ * A task just typed, put first in your own order (the user, 26 Nov: "feels more natural if new ones go to the top"):
+ * before every other task, whether placed by hand or never placed (read as 1e6 + its number, `yourOrder`). The list
+ * draws it there with the add glide. Off ("At the bottom"), it keeps no place and so comes last, as before.
+ */
+async function toTop(id: string): Promise<void> {
+  const [settings, tasks] = await Promise.all([haligtree.settings(), haligtree.tasks()])
+  if (settings.newTasksTop === false) return
+  const first = Math.min(0, ...tasks.filter((one) => one.id !== id && one.sortOrder != null).map((one) => one.sortOrder!))
+  await haligtree.saveTask(id, { sortOrder: first - 1 })
+}
+
 /** The one sound for tasks made, from every place: many ring; one knocks, or says no when it joined one already there. */
 const madeCue = (all: { existed: boolean }[]): Cue => (all.length > 1 ? 'promote' : all[0]?.existed ? 'nope' : 'noted')
 /** ". 2 were already on your list, so they joined those tasks", or nothing. */
