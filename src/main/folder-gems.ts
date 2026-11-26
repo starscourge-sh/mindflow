@@ -6,6 +6,7 @@ import { caps, shaped } from './understand'
 import { kindOf, saidBy } from './import'
 import { cut } from './clip'
 import { LIST } from './folders'
+import { gemPieces, whyNot } from './gem-worth'
 
 /**
  * What a folder offers out of its own notes, as the plan's 19 Nov sections ask (plan-folders-kinds-groups.md):
@@ -61,8 +62,8 @@ export function linesOf(body: string | null): { lines: string[]; marked: string[
   return { lines, marked }
 }
 
-/** A line fit to be a gem at all: a sentence or so, not a heading of two words or a whole paragraph of a page. */
-const gemSized = (line: string): boolean => { const n = line.split(/\s+/).length; return n >= 5 && n <= 60 }
+/** At most this many lines offered at once: the best few, never a list to wade through. */
+const MOST = 3
 /** The same line however it was marked or spaced, for "already kept or let go". */
 const keyOf = (line: string): string => line.toLowerCase().replace(/[“”"'’]/g, '').replace(/\s+/g, ' ').trim()
 
@@ -94,9 +95,11 @@ export function registerFolderGems(): void {
     for (const note of notes) {
       const { lines, marked } = linesOf(note.body)
       const highlighted = new Set(marked.map(keyOf))
-      for (const line of new Set([...lines, ...marked])) {
+      // Each paragraph as the pieces of it that stand alone read cold (main/gem-worth.ts); a highlight as itself.
+      const pieces = [...lines.flatMap(gemPieces), ...marked.filter((line) => !whyNot(line))]
+      for (const line of new Set(pieces)) {
         const key = keyOf(line)
-        if (seen.has(key) || !gemSized(line)) continue
+        if (seen.has(key)) continue
         seen.add(key)
         const idea = { line: cut(line, 400), type: note.type, id: note.id, title: note.title }
         all.push(idea)
@@ -113,18 +116,20 @@ export function registerFolderGems(): void {
     const offered = !!(db.prepare(`select gems_offered from note_groups where id = ? and list = '${LIST}'`).get(folder) as { gems_offered: number } | undefined)?.gems_offered
     const { all, ruled } = candidates(folder)
     const have = process.env.HALIGTREE_QA_CAPS === 'ai' ? 'available' : (await caps()).ai
-    if (have !== 'available' || !all.length) return { by: 'rules', lines: ruled, offered }
-    const asked = all.slice(0, 80)
-    const said = await shaped<{ lines: number[] }>(
-      'You pick the lines in someone\'s notes most worth keeping as gems: a striking sentence, someone\'s words, an idea said well, a fact worth remembering. Pick none when none are worth it.',
+    if (have !== 'available' || !all.length) return { by: 'rules', lines: ruled.slice(0, MOST), offered }
+    const asked = all.slice(0, 60)
+    // Every line rated, not picked: only those rated 4 or 5 are shown, the best first, so a folder with nothing worth
+    // keeping shows nothing.
+    const said = await shaped<{ ratings: number[] }>(
+      'You judge lines from someone\'s notes for a commonplace book. For each line, rate from 1 to 5: would a thoughtful reader copy it into a commonplace book and still understand it read cold months later, with no other notes? 5: a striking idea, insight, definition, image or someone\'s words, complete on its own. 1: a note about the note itself (where it came from, what a folder or file holds), how software or an app works, a thing to do, a heading, a fragment, or a line that leans on words that are not there ("it", "this", "one"). Be strict: most lines in notes are 1 or 2.',
       asked.map((idea, at) => `${at + 1}. ${idea.line}`).join('\n'),
-      { type: 'object', properties: [{ name: 'lines', type: 'array', max: asked.length, description: 'The numbers of the lines picked; none when none are worth keeping', items: { type: 'int', min: 1, max: asked.length } }] },
-      // The stand-in picks what the rules pick, so a test sees the same lines either way.
-      () => ({ lines: asked.flatMap((idea, at) => (ruled.includes(idea) ? [at + 1] : [])) })
+      { type: 'object', properties: [{ name: 'ratings', type: 'array', min: asked.length, max: asked.length, description: 'One rating from 1 to 5 for each line, in the order given', items: { type: 'int', min: 1, max: 5 } }] },
+      // The stand-in rates what the rules pick a 5 and the rest a 1, so a test sees the same lines either way.
+      () => ({ ratings: asked.map((idea) => (ruled.includes(idea) ? 5 : 1)) })
     )
-    if ('error' in said || !Array.isArray(said.lines)) return { by: 'rules', lines: ruled, offered }
-    const picked = new Set(said.lines.map((one) => Number(one) - 1))
-    return { by: 'ai', lines: asked.filter((_, at) => picked.has(at)), offered }
+    if ('error' in said || !Array.isArray(said.ratings)) return { by: 'rules', lines: ruled.slice(0, MOST), offered }
+    const rated = asked.map((idea, at) => ({ idea, score: Number(said.ratings[at]) || 0 })).filter((one) => one.score >= 4)
+    return { by: 'ai', lines: rated.sort((a, b) => b.score - a.score).slice(0, MOST).map((one) => one.idea), offered }
   })
   // The folder's line answered: never shown again for it.
   handle('folders:gems-offered', (folder: string) => {

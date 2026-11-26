@@ -2453,7 +2453,7 @@ Brought in from my old Obsidian vault, with the rest of this folder. A little sc
 The code block says which file it is in its header, and numbers its lines.
 `, [{ type: 'codeBlock', attrs: { language: 'python', fileName: 'words_per_month.py', lineNumbers: true }, content: [{ type: 'text', text: script }] }])
   const commonplace = await imported('What a commonplace book is', `
-Locke kept one, and wrote a whole method for indexing it in 1685: a heading for each subject, a page for each heading, and an index of two letters at the front.
+A commonplace book is a notebook of the lines you want to keep, each copied under its subject. Locke kept one, and wrote a whole method for indexing it in 1685: a heading for each subject, a page for each heading, and an index of two letters at the front.
 
 The idea is old and simple. You copy out what is worth keeping, under a heading, and you add your own line beside it. Then you read it back.
 `)
