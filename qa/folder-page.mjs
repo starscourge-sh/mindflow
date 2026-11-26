@@ -38,7 +38,10 @@ try {
   // Writing, never sorted by hand here, newest first under date headings: Today (a page made now), then Previous 7 days.
   await c.v('article:new')
   await c.go('articles')
-  const heads = await h.evaluate(() => [...document.querySelectorAll('[data-page="articles"] [data-group-head]')].map((one) => one.getAttribute('data-group-head')))
+  // Read once the list is drawn (at most 5 s): read the moment Writing opened, it could still be on its way.
+  const readHeads = () => h.evaluate(() => [...document.querySelectorAll('[data-page="articles"] [data-group-head]')].map((one) => one.getAttribute('data-group-head')))
+  let heads = await readHeads()
+  for (let i = 0; i < 50 && heads.length < 2; i++) (await wait(100), (heads = await readHeads()))
   check('Writing starts under date headings: Today, then Previous 7 days', heads[0] === 'Today' && heads[1] === 'Previous 7 days', JSON.stringify(heads))
   await shot('writing-dates')
   // The day page: every card on it one width and one left edge, Getting started's too.

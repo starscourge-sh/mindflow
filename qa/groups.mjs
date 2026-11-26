@@ -22,6 +22,9 @@ const open = async (fresh = true) => {
   const c = await sandbox({ width: 1100, height: 1000 })
   // From a book with no folders yet: the sandbox's own are taken away, their notes left where they are.
   if (fresh) for (const list of ['article', 'nugget']) for (const group of await c.v('groups', list)) await c.v('groups:delete', group.id)
+  // Every page loose in Writing, as this journey uses them ("Mnemosyne's problem" among them): the sandbox keeps some
+  // in its folders (History), where they are no rows of Writing's own list to carry.
+  if (fresh) await c.v('folders:file', (await c.v('items', 'article')).map((one) => ({ type: 'article', id: one.id })), null)
   // Your own order, as a list: where groups show.
   await c.h.evaluate(() => localStorage.setItem('view:article', JSON.stringify({ sort: 'manual', group: 'none', filter: {}, density: 'list' })))
   return c
