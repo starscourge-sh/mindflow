@@ -19,6 +19,23 @@ export function BlurEdge({ bar, hide, className }: { bar?: boolean; /** Faded ou
 }
 
 /**
+ * How far the floating "New" (home.tsx [data-new-float]) stands lifted over a note's bar at the window's foot. Kept on
+ * the floating button itself, never on the window's root: a value set there is handed down to every box in the
+ * window, and the window worked out all their styles again each time (some 65 ms, as a long note opened).
+ */
+let newLift = ''
+const liftNew = (lift: string): void => {
+  newLift = lift
+  for (const one of document.querySelectorAll<HTMLElement>('[data-new-float]')) liftOnto(one)
+}
+/** The floating "New" told how far it stands lifted, as it comes and whenever that changes. */
+export const liftOnto = (one: HTMLElement | null): void => {
+  if (!one || one.style.getPropertyValue('--mf-new-lift') === newLift) return
+  if (newLift) one.style.setProperty('--mf-new-lift', newLift)
+  else one.style.removeProperty('--mf-new-lift')
+}
+
+/**
  * A bar floated over its scroller's foot: its height kept on its parent as --mf-dock-h (and the parent marked
  * data-docked), so the bar can lift itself over the words by that much and the scroller keep that much room after
  * its last line, whatever the bar holds (a thought written over several lines grows it). `on` false takes both away.
@@ -32,15 +49,14 @@ export function useDockRoom(bar: RefObject<HTMLElement | null>, on = true): void
     // frame is drawn, and at each change). Read at once instead, as the page was still being made, it had the browser
     // lay the whole page out there and then: 176 ms as the largest note opened, its every block not yet put away.
     // A bar at the window's right edge also lifts the floating "New" over it (home.tsx [data-new-float]), never on it.
-    const root = document.documentElement
     let lifts = false
     const watch = new ResizeObserver(([one]) => {
       const tall = Math.round(one.borderBoxSize[0]?.blockSize ?? one.contentRect.height)
-      room.style.setProperty('--mf-dock-h', `${tall}px`)
+      if (room.style.getPropertyValue('--mf-dock-h') !== `${tall}px`) room.style.setProperty('--mf-dock-h', `${tall}px`)
       // A page kept behind another (Back) is put out of sight, and its bar measures nothing: it lifts nothing then.
       const now = tall > 0 && innerWidth - el.getBoundingClientRect().right < 48
-      if (now) root.style.setProperty('--mf-new-lift', `${tall}px`)
-      else if (lifts) root.style.removeProperty('--mf-new-lift')
+      if (now) liftNew(`${tall}px`)
+      else if (lifts) liftNew('')
       lifts = now
     })
     room.setAttribute('data-docked', '')
@@ -49,7 +65,7 @@ export function useDockRoom(bar: RefObject<HTMLElement | null>, on = true): void
       watch.disconnect()
       room.style.removeProperty('--mf-dock-h')
       room.removeAttribute('data-docked')
-      if (lifts) root.style.removeProperty('--mf-new-lift')
+      if (lifts) liftNew('')
     }
   }, [bar, on])
 }

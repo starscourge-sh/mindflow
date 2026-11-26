@@ -15,6 +15,7 @@ import { START_FOCUS, useAbandonAction } from '@/lib/abandon'
 import { warmBin } from '@/lib/fly-home'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { wearFinish } from './components/haligtree/review-toolbar'
+import { liftOnto } from './components/haligtree/blur-edge'
 import { BookOpen, ChevronsDownUp, ChevronsUpDown, Compass, File as BlankPage, FileText, PanelsTopLeft, Plus, Settings as SettingsLine } from 'lucide-react'
 import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
@@ -3202,7 +3203,7 @@ export function Home(): React.JSX.Element {
           it ([data-new-room], main.css), and the "Got it" hint under the page is never under it. Settings › Appearance hides it. */}
       <AnimatePresence>
         {settings && settings.newButton !== false && (
-          <motion.div key="new" data-new-float className="pointer-events-none absolute right-5 bottom-5 z-30 flex"
+          <motion.div key="new" ref={liftOnto} data-new-float className="pointer-events-none absolute right-5 bottom-5 z-30 flex"
             {...keyedMotion({ opacity: 0, transform: shift('translateY(10px) scale(0.96)') }, { opacity: 1, transform: shift('translateY(0px) scale(1)') }, { duration: 0.24, ease: EASE },
               { opacity: 0, transform: shift('translateY(10px) scale(0.96)'), transition: { duration: 0.14, ease: EASE } })}
             // Over a note's thought bar at the window's foot it stands above the bar, gliding as the bar grows (blur-edge.tsx useDockRoom).

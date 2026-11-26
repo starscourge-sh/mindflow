@@ -192,7 +192,15 @@ try {
         }
         return best
       }, left.index)
-      asked = item ? `the heading "${item.text}" pressed in the contents rail (block ${item.index}, ${Math.abs(item.index - left.index)} blocks from the place kept)` : 'a heading pressed in the contents rail (NO stroke on show to press)'
+      // With none: what the rail is, so the cause shows (no rail, a rail off the screen, or strokes with no height).
+      const why = item ? '' : await h.evaluate(() => {
+        const toc = document.querySelector('.tiptap-toc')
+        const list = document.querySelector('.tiptap-toc-list')
+        const r = (el) => { if (!el) return 'none'; const b = el.getBoundingClientRect(); return `${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}` }
+        const items = [...document.querySelectorAll('.tiptap-toc-item')]
+        return `rail ${r(toc)}, list ${r(list)}, ${items.length} strokes (${items.filter((one) => one.getBoundingClientRect().height).length} with a height), window ${innerWidth}x${innerHeight}`
+      })
+      asked = item ? `the heading "${item.text}" pressed in the contents rail (block ${item.index}, ${Math.abs(item.index - left.index)} blocks from the place kept)` : `a heading pressed in the contents rail (NO stroke on show to press: ${why})`
       if (item) await h.mouse.click(item.x, item.y)
       want = (now) => !!item && Math.abs(item.index - left.index) > 20 && Math.abs(now.index - item.index) <= 1
     } else if (way === 'link' || way === 'openat') {
