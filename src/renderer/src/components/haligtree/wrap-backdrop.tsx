@@ -71,7 +71,7 @@ export function WrapBackdrop({ period, wash, first }: { period: keyof typeof LOO
     <div aria-hidden data-wrap-backdrop={look} className="pointer-events-none absolute inset-0">
       <AnimatePresence initial={false}>
         {/* Edge to edge, as React Bits draws them, at three quarters, so the frosted window still shows through. */}
-        <motion.div key={`${look}:${wash}:${first}`} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 0.75 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}>
+        <motion.div key={`${look}:${wash}:${first}`} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}>
           {look === 'blinds'
             ? <GradientBlinds gradientColors={[hexOf(mix(BROWN, w, 0.3)), hexOf(mix(w, CREAM, 0.3))]} lightColor={hexOf(CREAM)} angle={-8} noise={0.45} blindCount={11} spotlightRadius={0.6} spotlightOpacity={0.8} shine={0.3} relief={0.4} glow={0.25} sway={0.25} speed={0.5} mouseDampening={0.3} clickEffect="none" intro={false} paused={calm} dpr={1} />
             : look === 'grain'

@@ -19,7 +19,7 @@ export type PageInk = (typeof PAGES)[keyof typeof PAGES]
 
 /** The window behind the page: frosted (wrap-story.tsx), and dimmed only a little, so it still reads as Haligtree. */
 export const STAGE = {
-  dim: 'rgba(0, 0, 0, 0.4)',
+  dim: 'rgba(0, 0, 0, 0.25)',
   shadow: '0 40px 120px -20px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.06)'
 } as const
 
