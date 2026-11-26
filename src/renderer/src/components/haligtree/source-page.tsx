@@ -124,7 +124,7 @@ export function SourceFoot({ who, where, quote = false, gem = false, cite, body,
   // Inside a quote's caption, right under it in the page (items-view.tsx): the page it is on, inline, with no column of its own.
   if (part === 'caption' && sourced) return cite && (quote || gem) ? <PageNumber {...cite} inline /> : null
   if (sourced) return part === 'links' ? <SourceLinks who={who} where={where} pdf={pdf} /> : (
-    <div data-chrome className="page-narrow mx-auto w-full px-[4rem]">
+    <div data-chrome className="page-narrow mx-auto w-full px-[4.5rem]">
       {cite && (quote || gem) && <PageNumber {...cite} />}
       {part !== 'facts' && <SourceLinks who={who} where={where} pdf={pdf} />}
     </div>

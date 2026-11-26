@@ -45,6 +45,13 @@ try {
   check('one quiet line says where your words go in the page, and only one', look.hints.length === 1 && /your own words/.test(look.hints[0]) && !look.writeOn, JSON.stringify(look.hints))
   check('the thought bar at the foot says it is a thought for later, another act', look.bar?.words === '"A thought for later…"', JSON.stringify(look.bar))
   check('the foot names its rows "More from this source"', look.heading === 'More from this source' && look.links, JSON.stringify(look))
+  // One left edge: the links list's heading and "More from this source" start where the page's words start.
+  const edges = await h.evaluate(() => {
+    const left = (el) => el ? Math.round(el.getBoundingClientRect().left) : null
+    const pane = document.querySelector('.note-pane[data-open]')
+    return { words: left(pane?.querySelector('.tiptap.ProseMirror > p')), links: left(pane?.querySelector('[data-mentions] h3')), source: left(pane?.querySelector('[data-source-links] h3')) }
+  })
+  check('the links list and "More from this source" share one left edge', edges.source !== null && (edges.links === null || Math.abs(edges.links - edges.source) <= 2), JSON.stringify(edges))
   if (shots) await c.both(`${shots}/gem-page`)
   const quoteBefore = (await blocks())[0]
   await clickLow()
