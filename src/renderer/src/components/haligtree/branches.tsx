@@ -10,34 +10,91 @@ const BEND = 3.5
 const TIP = -1
 // The border colour reads as nothing this thin, so a softened muted ink instead.
 // The text's own colour, faded: so the lines show on the page, on the dark frame and on any theme alike (a fixed
-// grey from the page went missing on the dark frame).
+// grey from the page went missing on the dark frame). Each level is one path, so nothing of it is painted twice:
+// faded ink never darkens where its pieces meet.
 const QUIET = 'color-mix(in oklab, currentColor 30%, transparent)'
+
+/** One level's lines: a trunk at `x` from `top` down to its last twig, a twig to each row (`y`, ending at `end`). */
+type Level = { x: number; top: number; twigs: { y: number; end: number }[] }
+
+/** The level a row belongs to: the nearest Branches above it that draws (a `join`ed one lends its rows to the one around it). */
+const ownerOf = (row: HTMLElement): HTMLElement | null => {
+  let at = row.parentElement?.closest<HTMLElement>('[data-branches]') ?? null
+  while (at && at.dataset.branches === 'join') at = at.parentElement?.closest<HTMLElement>('[data-branches]') ?? null
+  return at
+}
+/** Shown: not folded away under a shut fold (a box of no height) between it and its level. */
+const shown = (row: HTMLElement, box: HTMLElement): boolean => {
+  if (row.offsetHeight <= 1) return false
+  for (let at = row.parentElement; at && at !== box; at = at.parentElement) if (at.offsetHeight < 1 && getComputedStyle(at).display !== 'contents') return false
+  return true
+}
+/** In the flow: a row lifted out (the one in the hand) gets no twig. */
+const free = (row: HTMLElement): boolean => !/^(fixed|absolute)$/.test(getComputedStyle(row).position)
 
 /** An open group's rows hung off a thin trunk from its heading, a curved branch
  *  to each; given `current`, the way down to that row is lit, and moves with you (a page's contents). The sidebar
  *  gives none: its lit row's own highlight says where you are, and every line there stays the one quiet grey (the
  *  user, 20 Nov: one folder's line in blue beside grey ones).
+ *  Each level is ONE drawing, a single path: its trunk and its twigs together, so no piece starts or stops on its own
+ *  and twigs leave the trunk exactly (the user, 26 Nov: Writing's trunk stopped and restarted, its pieces never met).
+ *  `join`: draws nothing itself; its rows hang off the Branches around it (a level made of several parts, as
+ *  Writing's folders, groups and pages are). Rows nested in a flat list (a sub-project, a task's subtask) say whose
+ *  they are with `data-twig-of`, their parent `data-twig-id`: they hang off a trunk of the parent's own, from its
+ *  `[data-twig-anchor]` (its tick) when it has one. `kids`: only those, no trunk of its own.
  *  Bare, as on the icon rail, just the rows. */
-export function Branches({ current = -1, bare, rows: deep, className, children }: { current?: number; bare?: boolean; /** Where the rows are, when they sit deeper than its own children (a list that drags); each twig meets the row's first line. */ rows?: string; className?: string; children: ReactNode }): React.JSX.Element {
+export function Branches({ current = -1, bare, join, kids, rows: deep, className, children }: { current?: number; bare?: boolean; join?: boolean; kids?: boolean; /** Where the rows are, when they sit deeper than its own children (a list that drags); each twig meets the row's first line. */ rows?: string; className?: string; children: ReactNode }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
-  // Where each row's middle sits, read off the rows themselves, since their heights differ.
-  const [mids, setMids] = useState<number[]>([])
+  // Each level's trunk and twigs, read off the rows themselves, since their heights differ.
+  const [levels, setLevels] = useState<Level[]>([])
   const still = useReducedMotion()
   useLayoutEffect(() => {
     const rows = box.current
-    if (!rows) return
+    if (!rows || join || bare) return
     const measure = (): void => {
-      // Rows only: nothing hidden or lifted out of the flow gets a twig of its own, nor a row's own
-      // branches under it (data-no-twig: a folder's subfolders, hung off a trunk of their own).
-      const top = rows.getBoundingClientRect().top
-      const next = deep
-        ? [...rows.querySelectorAll<HTMLElement>(deep)].filter((row) => row.offsetHeight > 1).map((row) => {
-          const first = row.querySelector<HTMLElement>('[data-side-row]') ?? row
-          const r = first.getBoundingClientRect()
-          return Math.round(r.top - top + r.height / 2)
-        })
-        : [...rows.children].filter((row): row is HTMLElement => row instanceof HTMLElement && row.offsetHeight > 1 && !row.hasAttribute('data-no-twig') && !/^(fixed|absolute)$/.test(getComputedStyle(row).position)).map((row) => row.offsetTop + (row.dataset.twigTop ? Number(row.dataset.twigTop) : row.offsetHeight / 2))
-      setMids((before) => (before.join() === next.join() ? before : next))
+      const frame = rows.getBoundingClientRect()
+      const mid = (row: HTMLElement): number => {
+        const first = row.matches('[data-side-row]') ? row : row.querySelector<HTMLElement>('[data-side-row]') ?? row
+        const r = first.getBoundingClientRect()
+        return Math.round(r.top - frame.top + (row.dataset.twigTop ? Number(row.dataset.twigTop) : r.height / 2))
+      }
+      // Its own rows: those it was told of; else its children, and the children of any joined part, in order.
+      // Nothing hidden or lifted out of the flow gets a twig, nor a row's own branches under it (data-no-twig: a
+      // folder's subfolders, hung off a trunk of their own).
+      const own: HTMLElement[] = []
+      const walk = (at: Element): void => {
+        for (const row of at.children) {
+          if (!(row instanceof HTMLElement) || row.hasAttribute('data-no-twig') || row.hasAttribute('data-twig-of')) continue
+          if (row.dataset.branches === 'join' || row.hasAttribute('data-twig-pass') || getComputedStyle(row).display === 'contents') walk(row)
+          else if (free(row) && shown(row, rows)) own.push(row)
+        }
+      }
+      if (deep) own.push(...[...rows.querySelectorAll<HTMLElement>(deep)].filter((row) => ownerOf(row) === rows && !row.hasAttribute('data-twig-of') && !rows.contains(row.parentElement?.closest('[data-no-twig]') ?? null) && free(row) && shown(row, rows)))
+      else if (!kids) {
+        // The sidebar's rows say so (data-side-row): the outermost of them on this level, however deep a list that
+        // drags or a joined part holds them. Elsewhere, its children.
+        const marked = [...rows.querySelectorAll<HTMLElement>('[data-side-row]')].filter((row) => ownerOf(row) === rows && !rows.contains(row.parentElement?.closest('[data-side-row], [data-twig-of], [data-no-twig]') ?? null) && free(row) && shown(row, rows))
+        if (marked.length) own.push(...marked)
+        else walk(rows)
+      }
+      const next: Level[] = own.length ? [{ x: TRUNK, top: -2, twigs: own.map((row) => ({ y: mid(row), end: TIP })) }] : []
+      // Rows nested in a flat list, each set off its parent's own trunk.
+      const sets = new Map<string, HTMLElement[]>()
+      for (const row of rows.querySelectorAll<HTMLElement>('[data-twig-of]')) {
+        if (ownerOf(row) !== rows || !free(row) || !shown(row, rows)) continue
+        const of = row.dataset.twigOf!
+        sets.set(of, [...(sets.get(of) ?? []), row])
+      }
+      for (const [of, set] of sets) {
+        const parent = rows.querySelector<HTMLElement>(`[data-twig-id="${CSS.escape(of)}"]`)
+        if (!parent || !shown(parent, rows)) continue
+        const anchor = parent.querySelector<HTMLElement>('[data-twig-anchor]')
+        const p = (anchor ?? parent).getBoundingClientRect()
+        const left = set[0].getBoundingClientRect().left - frame.left
+        const x = anchor ? Math.round(p.left + p.width / 2 - frame.left - 0.5) + 0.5 : Math.round(left + TRUNK - 0.5) + 0.5
+        next.push({ x, top: Math.round(anchor ? p.bottom - frame.top + 2 : p.bottom - frame.top - 1), twigs: set.map((row) => ({ y: mid(row), end: row.getBoundingClientRect().left - frame.left + TIP })) })
+      }
+      setLevels((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next))
     }
     // Read once laid out, never as the list mounts: the size watch tells of it at its first layout, before that
     // frame is painted, when where the rows sit costs nothing to ask. Read at once, it laid the half-built page
@@ -51,24 +108,25 @@ export function Branches({ current = -1, bare, rows: deep, className, children }
     const moved = new MutationObserver(() => void (frame ||= requestAnimationFrame(() => ((frame = 0), measure()))))
     moved.observe(rows, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] })
     return () => (watch.disconnect(), moved.disconnect(), cancelAnimationFrame(frame))
-  }, [])
-  const twig = (y: number): string => `A ${BEND} ${BEND} 0 0 0 ${TRUNK + BEND} ${y} H ${TIP}`
+  }, [join, bare, kids, deep])
+  const twig = (x: number, y: number, end: number): string => `M ${x} ${y - BEND} A ${BEND} ${BEND} 0 0 0 ${x + BEND} ${y} H ${Math.max(end, x + BEND)}`
+  // The whole level in one path: its trunk, then each twig starting on it.
+  const drawn = (level: Level): string => `M ${level.x} ${level.top} V ${level.twigs[level.twigs.length - 1].y - BEND} ${level.twigs.map((one) => twig(level.x, one.y, one.end)).join(' ')}`
   const line = { fill: 'none', strokeWidth: 1 } as const
+  const top = levels[0]?.x === TRUNK && levels[0].top === -2 ? levels[0] : null
   return (
-    <div ref={box} className={`relative ${className ?? ''}`}>
+    <div ref={box} data-branches={join ? 'join' : ''} className={`relative ${className ?? ''}`}>
       {children}
-      {!bare && mids.length > 0 && (
-        <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible">
-          <motion.path d={`M ${TRUNK} -2 V ${mids[mids.length - 1] - BEND}`} {...line} stroke={QUIET} strokeLinecap="round"
-            initial={still ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: still ? 0 : 0.2, ease: EASE }} />
-          {mids.map((y, k) => (
-            <motion.path key={k} d={`M ${TRUNK} ${y - BEND} ${twig(y)}`} {...line} stroke={QUIET} strokeLinecap="round"
-              initial={still ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: still ? 0 : 0.2, delay: still ? 0 : 0.05 + k * 0.025, ease: EASE }} />
+      {!bare && !join && levels.length > 0 && (
+        <svg aria-hidden data-branch-lines="" className="pointer-events-none absolute inset-0 size-full overflow-visible">
+          {levels.map((level, k) => (
+            <motion.path key={k} data-branch-level="" d={drawn(level)} {...line} stroke={QUIET} strokeLinecap="round"
+              initial={still ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: still ? 0 : 0.25, ease: EASE }} />
           ))}
           {/* From the top every time, so moving between pages, the light runs down
               the trunk and round; moved by a key (G and a letter), it is there at once. */}
-          {current >= 0 && mids.map((y, k) => (
-            <motion.path key={`lit${k}`} d={`M ${TRUNK} -2 V ${y - BEND} ${twig(y)}`} {...line} stroke="var(--primary)"
+          {current >= 0 && top && top.twigs.map(({ y, end }, k) => (
+            <motion.path key={`lit${k}`} d={`M ${TRUNK} -2 V ${y - BEND} A ${BEND} ${BEND} 0 0 0 ${TRUNK + BEND} ${y} H ${end}`} {...line} stroke="var(--primary)"
               initial={still ? false : { pathLength: 0 }} animate={{ pathLength: k === current ? 1 : 0 }} transition={{ duration: still || byKeys() ? 0 : 0.2, ease: EASE }} />
           ))}
         </svg>

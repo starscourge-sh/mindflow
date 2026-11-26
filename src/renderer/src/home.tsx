@@ -2613,6 +2613,8 @@ export function Home(): React.JSX.Element {
               {narrow && list && settings?.sidebarFolders?.[list] !== false && (
                 <RailFolders list={list} onOpen={(id) => setView({ id: section.id, folder: id })} />
               )}
+              {/* Writing's or Gems' folders, groups and pages hang off one trunk, one drawing (Branches): each part lends it its rows. */}
+              <Branches bare={narrow} className={narrow ? '' : 'ml-5 flex flex-col'}>
               {/* Writing's folders first, always mounted so a new one can be named in them (WritingFolders). */}
               {list === 'article' && !narrow && (
                 <div data-own-press="">
@@ -2630,13 +2632,14 @@ export function Home(): React.JSX.Element {
                   {/* Its pages on the same tree lines as a folder's things (WritingFolders): the first four, the one open among them, "See all". */}
                   {pages.length > 0 && (
                     <Unfold open={unfolded}>
-                      <Branches className="ml-5 flex flex-col gap-px">
+                      <Branches join className="flex flex-col gap-px">
                         <WritingPages pages={pages} lit={light === `wpage:${noteNow?.id}` ? noteNow?.id : undefined} onOpen={(type, id) => open(type, id)} onAll={() => open('view', 'articles')} />
                       </Branches>
                     </Unfold>
                   )}
                 </div>
               )}
+              </Branches>
               {/* Tasks' projects hang under it, a tree as Folders' is (side-projects.tsx); a carried task drops into one. */}
               {section.id === 'today' && !narrow && !quiet && (
                 <div data-own-press="">

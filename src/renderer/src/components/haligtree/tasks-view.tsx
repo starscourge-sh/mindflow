@@ -740,12 +740,6 @@ const byNote = (list: Task[]): [string, Task[], string][] =>
 /** The one Tasks row's tabs: Tomorrow and This week are the top of Upcoming; routines due today are in Today too. */
 /** Every order a Tasks tab offers; a later list leaves out Scheduled, a routine Due by. */
 // "Priority" orders by priority and, among the same, the soonest day: one choice, not two near-twins.
-/**
- * The tree lines' ink, as branches.tsx draws them: the text's own colour, faded, but solid, not see-through. The
- * trunk is drawn in pieces (the task's own, each subtask's twig and its stretch past it), and see-through pieces
- * darkened where they overlapped, reading as breaks in the line; solid, they join as one continuous line.
- */
-const TREE_INK = 'color-mix(in oklab, currentColor 30%, var(--background))'
 const TASK_SORTS = [{ id: 'manual', label: 'Your order' }, { id: 'priority', label: 'Priority' }, { id: 'name', label: 'Name' }, { id: 'due', label: 'Scheduled' }, { id: 'deadline', label: 'Due by' }, { id: 'added', label: 'Date added' }]
 const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'later', label: 'Later' }, { id: 'routines', label: 'Routines' }, { id: 'alltasks', label: 'All' }, { id: 'projects', label: 'Projects' }] as const
 
@@ -1834,6 +1828,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {three.length > 0 && <ThreeBand three={[...three, ...shown.filter((task) => nested.has(task.id) && three.includes(task.stepOf ?? '')).map((task) => task.id)]} />}
           {/* On Today, a row is dragged into your own order, or onto the Upcoming or Later tab. */}
           {/* On every list, a row rested on another's middle becomes its step. */}
+          {/* A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches). */}
+          <Branches kids>
           <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} onNest={example || several.chosen.length ? undefined : project ? groupRow : nestRow} nests={nests} nestSays={project ? undefined : (title) => `Make it a subtask of “${title}”`}
             places={sortable ? { drop: dropOnTab, said: (place) => (place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Later, someday') } : undefined}
             parts={sortable ? { of: (id) => partOf.get(id), take: takenBy, drop: dropInPart } : undefined}>
@@ -1934,20 +1930,14 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-set-aside={task.heldAt ? '' : undefined}
                         data-done-today={task.status === 'done' ? '' : undefined}
                         data-subtask-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
+                        data-twig-id={parents.has(task.id) ? task.id : undefined}
+                        data-twig-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
                         className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''}`}
                         style={fresh(task.id) > 0 ? { animationDelay: `${Math.min(fresh(task.id), 8) * 30}ms` } : undefined}
                       >
                         {/* Rested on as a drop's target: where the task will land, one step in, under it, drawn as every drop's
                             line is (carry.tsx DropLine), as Todoist shows the indent before you let go. */}
                         {!project && <span aria-hidden data-nest-preview className="pointer-events-none absolute shrink-0 right-2 bottom-0 left-[36px] hidden h-0.5 rounded-full bg-(--tt-brand-color-400) before:absolute before:-top-[3px] before:-left-2 before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background in-data-[nest-hot]:block" />}
-                        {/* A subtask hangs off its task's tree line: the trunk runs down from the task's circle, a curved twig to each. */}
-                        {nested.has(task.id) && (
-                          <>
-                            <svg aria-hidden className="pointer-events-none absolute -top-2 left-[calc(var(--list-ink)-var(--list-edge)+8.5px-1.75rem)] h-[28px] w-[16px] overflow-visible"><path d="M 0.5 0 V 22 A 5 5 0 0 0 5.5 27 H 15.5" fill="none" strokeWidth={1} stroke={TREE_INK} strokeLinecap="round" /></svg>
-                            {nested.get(task.id) === 'mid' && <span aria-hidden className="pointer-events-none absolute top-0 -bottom-2 left-[calc(var(--list-ink)-var(--list-edge)+8.5px-1.75rem)] w-px" style={{ background: TREE_INK }} />}
-                          </>
-                        )}
-                        {parents.has(task.id) && <span aria-hidden className="pointer-events-none absolute top-[31px] -bottom-2 left-[calc(var(--list-ink)-var(--list-edge)+8.5px)] w-px" style={{ background: TREE_INK }} />}
                         {/* Tasks' own row (TaskLine), the one the Journal's "Today's tasks" and the Calendar's lists draw too. */}
                         <TaskLine task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} room={room} frog={task.id === frog} time={time} project={!!project}
                           picked={several.chosen.includes(task.id)}
@@ -2029,6 +2019,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           </VirtualList>
           )}
           </SortableList>
+          </Branches>
           </div>
           </Example>
         ) : reading ? null : mode === 'today' && dayDone > 0 ? (
@@ -2133,7 +2124,7 @@ export function TaskLine({ task, rank = 0, going = false, room = false, frog = f
           beside the list, so it never moves into the title or leaves the row (the user, 23 Nov). */}
       <span className="flex shrink-0 flex-col items-center gap-1">
         <Tip label={done ? 'Not done after all' : 'Complete'}>
-          <button type="button" onClick={onTick} data-task-tick role="checkbox" aria-checked={done} aria-label={name.text}
+          <button type="button" onClick={onTick} data-task-tick data-twig-anchor="" role="checkbox" aria-checked={done} aria-label={name.text}
             // The tick shows only over the circle, never the row.
             className="group/tick relative mt-0.5 flex size-[18px] shrink-0 cursor-pointer after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
             style={{ borderColor: done ? 'var(--tt-color-text-green)' : dayTone(task.dueAt), background: going || done ? 'var(--tt-color-text-green)' : undefined }}>

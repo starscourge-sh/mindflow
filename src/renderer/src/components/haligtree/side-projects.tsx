@@ -25,7 +25,7 @@ import { PROJECT_DEPTH, TOO_DEEP, asFolders, askProjectFor, newProjectHere, open
 export const PROJECTS_TOP = 'projects-top'
 
 /** A tree's row and where it stands in it: how deep, whether it is the last of what holds it. */
-type Line = { one: Project; depth: number; last: boolean }
+type Line = { one: Project; depth: number }
 
 export function ProjectsTree({ here, onOpen, page = false, archived = false, under }: { here?: string; onOpen: (id: string) => void
   /** On a project's page: the projects inside it. */
@@ -87,8 +87,8 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   // The whole tree as one list, every level in it (each project, then what it holds while open, or the way down to the
   // one you are in), carried by the app's one drag: a project goes beside any row of any level, or inside one.
   const lines: Line[] = []
-  const walk = (list: Project[], depth: number): void => list.forEach((one, at) => {
-    lines.push({ one, depth, last: at === list.length - 1 })
+  const walk = (list: Project[], depth: number): void => list.forEach((one) => {
+    lines.push({ one, depth })
     const kids = inside(one.id)
     walk(kids.length && !one.folded ? kids : kids.filter((kid) => path.includes(kid.id)), depth + 1)
   })
@@ -179,7 +179,7 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   const rows = (
     <SortableList key={moves.epoch} items={lines} keyOf={(line) => line.one.id} onMove={place} moveSays={moveSays} places={page ? undefined : places}
       onNest={(id, target) => (moves.nest(id, target), void projects.set(target, { folded: false }))}
-      nests={(carried, target) => (tooDeep(carried, target) ? { refused: byId.get(target)?.parent ? TOO_DEEP : refusedIn(carried) } : moves.nests(carried, target))} nestSays={moves.nestSays}>{(items) => items.map(({ one, depth, last: end }) => {
+      nests={(carried, target) => (tooDeep(carried, target) ? { refused: byId.get(target)?.parent ? TOO_DEEP : refusedIn(carried) } : moves.nests(carried, target))} nestSays={moves.nestSays}>{(items) => items.map(({ one, depth }) => {
       const kids = inside(one.id)
       const open = kids.length > 0 && !one.folded
       const n = openIn(shown, one.id)
@@ -191,7 +191,8 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
       )
       return (
         <SortableRow key={one.id} id={one.id} glide={`${page ? 'page' : under ? 'sub' : 'side'}-project-${one.id}`} className={depth ? 'mf-sub-row' : undefined}>
-          {depth ? <Twig depth={depth} last={end} page={page}>{row}</Twig> : row}
+          {/* A row one level in hangs off its project's own trunk, drawn with the rest of the tree's lines (Branches). */}
+          <div data-twig-id={one.id} data-twig-of={depth ? one.parent ?? undefined : undefined} data-project-twig={depth ? '' : undefined} style={depth ? { marginLeft: depth * (page ? 24 : 20) } : undefined}>{row}</div>
         </SortableRow>
       )
     })}</SortableList>
@@ -199,23 +200,8 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   if (!tops.length) return null
   return page
     // On the Projects tab the rows sit on the list's own edges (ROW_SHAPE); inside a project's head, on its words' edge.
-    ? <div data-projects-tree="" data-archived={archived ? '' : undefined} onKeyDown={keysOn} className={cn('flex flex-col', under && '-mx-2')}>{rows}</div>
-    : <div data-projects-tree="" onKeyDown={keysOn}><Branches rows=":scope > :not(.mf-sub-row)" className="ml-5 flex flex-col gap-px">{rows}</Branches></div>
-}
-
-/**
- * A row one level in, hung off its project's own trunk as Branches draws one (branches.tsx): the trunk down from the
- * row above, a curve into this row's middle, and on past it to the next while more of its project's follow.
- */
-function Twig({ depth, last, page, children }: { depth: number; last: boolean; page: boolean; children: React.ReactNode }): React.JSX.Element {
-  const ink = { borderColor: 'color-mix(in oklab, currentColor 30%, transparent)' }
-  return (
-    <div data-project-twig="" className="relative" style={{ marginLeft: depth * (page ? 24 : 20) }}>
-      <span aria-hidden className="pointer-events-none absolute -top-0.5 left-[-5px] h-[calc(50%+2px)] w-px" style={{ background: ink.borderColor }} /><span aria-hidden className="pointer-events-none absolute top-1/2 left-[-5px] h-px w-[4px]" style={{ background: ink.borderColor }} />
-      {!last && <span aria-hidden className="pointer-events-none absolute top-1/2 -bottom-px left-[-5px] border-l" style={ink} />}
-      {children}
-    </div>
-  )
+    ? <div data-projects-tree="" data-archived={archived ? '' : undefined} onKeyDown={keysOn} className={cn(under && '-mx-2')}><Branches kids className="flex flex-col">{rows}</Branches></div>
+    : <div data-projects-tree="" onKeyDown={keysOn}><Branches className="ml-5 flex flex-col gap-px">{rows}</Branches></div>
 }
 
 /** What makes the shared tree row (side-folder-section.tsx `FolderRow`) a project's. */

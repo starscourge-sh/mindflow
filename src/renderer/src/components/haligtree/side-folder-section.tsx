@@ -223,7 +223,7 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
   return (
     <Unfold open={unfoldedHere} className="contents">
       {/* Hung off Writing's trunk, as its groups and loose pages under them are (children look like children). */}
-      <div data-side-folders-section="" className="contents"><Branches rows=":scope > *" className="ml-5 flex flex-col gap-px">
+      <div data-side-folders-section="" className="contents"><Branches join className="flex flex-col gap-px">
         {level(rows, 0)}
         {tops.length > SHOWN && (
           <button type="button" data-side-row data-folders-more={tops.length} onClick={() => (chime(every ? 'fold' : 'slide'), setEvery(!every))}

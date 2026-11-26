@@ -304,7 +304,8 @@ export function SideFolders({ list, counted, open, shown, here, noteRow, onOpen,
     const noted = !!noteRow && parent === here && parent !== null
     if (!these.length && !noted) return null
     return (
-      <Branches className="ml-5 flex flex-col gap-px">
+      // The top level lends its rows to the trunk its list's row hangs them all on (home.tsx); each deeper one draws its own.
+      <Branches join={depth === 0} className={depth === 0 ? 'flex flex-col gap-px' : 'ml-5 flex flex-col gap-px'}>
         {these.flatMap((group) => {
           const inner = rows(group.id, depth + 1)
           return [
