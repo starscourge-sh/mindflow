@@ -1638,8 +1638,9 @@ export function Home(): React.JSX.Element {
         event.preventDefault()
         return setSearching(event.key === 'k' ? 'all' : 'notes')
       }
-      // ⌘N, as in Notion and Linear: what "New" makes, a blank page or a capture in the box.
-      if (event.metaKey && !event.shiftKey && event.key === 'n') {
+      // ⌘N, as in Notion and Linear: what "New" makes, a blank page or a capture in the box. Never ⌃⌘N, a list's "New
+      // folder" (items-view.tsx): it made a blank page too, which opened over the list as the folder picker came up.
+      if (event.metaKey && !event.shiftKey && !event.ctrlKey && !event.altKey && event.key === 'n') {
         event.preventDefault()
         return makeNew()
       }
