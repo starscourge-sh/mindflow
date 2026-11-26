@@ -13,6 +13,7 @@ import { loadavg } from 'os'
 import { join } from 'path'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
+import { selectWhole } from './select-whole.mjs'
 
 const { check, done } = checks()
 const SEL = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
@@ -105,11 +106,9 @@ try {
   const vim = await h.evaluate((sel) => { const ed = [...document.querySelectorAll(sel)].find((one) => one.editor); const { $head } = ed.editor.state.selection; return { mode: ed.getAttribute('data-vim-mode'), atEnd: $head.parentOffset === $head.parent.content.size } }, SEL)
   if (vim.mode === 'normal') await h.keyboard.press(vim.atEnd ? 'i' : 'a')
   await h.keyboard.type(TYPED)
-  // ⌘A grows a step a time (the line's words, its block, its section, then the whole note): pressed until it is all.
-  for (let i = 0; i < 8; i++) {
-    await h.keyboard.press('Meta+a')
-    if (await h.evaluate((sel) => { const { doc, selection } = [...document.querySelectorAll(sel)].find((one) => one.editor).editor.state; return selection.from <= 1 && selection.to >= doc.content.size - 1 }, SEL)) break
-  }
+  // ⌘A grows a step a time (the line's words, its block, its section, then the whole note): the whole note within
+  // the steps the note round the caret gives, each press picking more (qa/select-whole.mjs).
+  const picked = await selectWhole(h, SEL)
   const pressedWhile = await h.evaluate((sel) => !![...document.querySelectorAll(sel)].find((one) => one.editor)?.editor.storage.noteGrowth?.coming, SEL)
   // Once it is all there.
   await h.waitForFunction((sel) => { const ed = [...document.querySelectorAll(sel)].find((one) => one.editor)?.editor; return ed && !ed.storage.noteGrowth?.coming }, SEL, { timeout: 60000, polling: 50 })
@@ -122,6 +121,7 @@ try {
   console.log(`then: ⌘A pressed ${pressedWhile ? 'while the rest was still coming' : 'after the note was whole'}; the note has ${after.blocks} blocks, the selection ${after.from} to ${after.to} of ${after.size}`)
   if (process.env.DIAG) console.log(`(caret changes after the press:\n${(await h.evaluate(() => window.__diag ?? [])).map((one) => `  ${one.ms} ms → ${one.at} (${one.steps} steps; ${one.meta}) by ${one.by}`).join('\n')})`)
   check('a press at the end of a line of the first screen put the caret there, and the letters typed went in there in order', after.line === first.text + TYPED, `"${after.line.slice(-44)}"`)
+  check('⌘A picks the whole note within the steps the line\'s place gives, each press picking more than the last', picked.whole && picked.grew && picked.presses <= picked.most, `${picked.presses} presses of at most ${picked.most}: ${picked.steps}`)
   check('⌘A pressed as the note came in picks all of it once it is there', after.all && after.blocks >= stored.content.length, `${after.from} to ${after.to} of ${after.size}; ${after.blocks} blocks`)
   // What is stored: the whole note, the two letters added to that line, nothing else changed.
   await h.keyboard.press('ArrowRight')

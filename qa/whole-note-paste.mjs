@@ -20,6 +20,7 @@ import { join } from 'path'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 import { lineOnShow } from './line-on-show.mjs'
+import { selectWhole } from './select-whole.mjs'
 
 process.env.HALIGTREE_FREEZE_CATCH ??= '1'
 const { check, done } = checks()
@@ -181,15 +182,15 @@ try {
   }, null, { timeout: 60000, polling: 'raf' })
   const empty = async () => {
     const from = Date.now()
-    // ⌘A grows a step a time (the line's words, its block, its section, then the whole note): pressed until it is all.
-    for (let i = 0; i < 8; i++) {
-      await h.keyboard.press('Meta+a')
-      if (await h.evaluate(() => { const { doc, selection } = window.__wnp.editor.state; return selection.from <= 1 && selection.to >= doc.content.size - 1 })) break
-    }
+    // ⌘A grows a step a time (the line's words, its block, its section, then the whole note): the whole note within
+    // the steps the note round the caret gives, each press picking more (qa/select-whole.mjs).
+    picked = await selectWhole(h, ED)
     await h.keyboard.press('Backspace')
     return within(60000, isEmpty().then(() => Date.now() - from))
   }
+  let picked = null
   const emptied = await phase('⌘A ⌫', empty)
+  check('⌘A picks the whole note within the steps its structure gives, each press picking more', !!picked && picked.whole && picked.grew && picked.presses <= picked.most, picked ? `${picked.presses} presses of at most ${picked.most}: ${picked.steps}` : 'not pressed')
   check('⌘A and ⌫ empty the note within 300 ms', emptied !== null && emptied <= 300, emptied === null ? 'not within 60 s' : `${emptied} ms (${load()})`)
   await wait(800)
   const back = await phase('⌘Z', async () => {
