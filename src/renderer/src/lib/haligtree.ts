@@ -364,6 +364,8 @@ export const haligtree = {
   sceneryFolder: () => call<string | null>('scenery:folder'),
   /** What a celebration can play: the chosen folder's, or the one named. */
   celebrations: (folder?: string) => call<{ url: string; video: boolean; name: string; sprite?: boolean }[]>('celebrations', folder),
+  /** One of the folder's files, checked as it is about to play (its size, and whether it is a sprite); null to pass it over. */
+  celebrationOne: (url: string) => call<Media | null>('celebrations:one', url),
   /** The files picked for each kind of milestone, those still there. */
   celebrationPicks: () => call<Partial<Record<MomentKind, Media[]>>>('celebrations:picks'),
   /** A sticky's list just done: its celebration, or null when none may show now. */

@@ -64,31 +64,51 @@ let served = new Map<string, string>()
 let picked = new Map<string, string>()
 let listed: { folder: string; at: number; items: Media[]; names: Map<string, string> } | null = null
 
-/** The usable files in a folder, looked at again after a minute. Only the saved folder's can be loaded. */
-async function media(folder: string): Promise<Media[]> {
-  if (!folder || !isAbsolute(folder)) return []
+/**
+ * The files in a folder, by name alone: one listing of the folder, looked at
+ * again after a minute, and one listing at a time however many windows ask.
+ * Nothing is opened here, so a folder of thousands answers at once; a file's
+ * size and whether it is a sprite are looked at only when it is about to play
+ * (one()). Only the saved folder's can be loaded.
+ */
+let listing: { folder: string; going: Promise<Media[]> } | null = null
+function media(folder: string): Promise<Media[]> {
+  if (!folder || !isAbsolute(folder)) return Promise.resolve([])
   const saved = folder === celebrationPrefs().folder
   if (listed?.folder === folder && Date.now() - listed.at < 60000) {
     if (saved) served = listed.names
-    return listed.items
+    return Promise.resolve(listed.items)
   }
-  const items: Media[] = []
-  const names = new Map<string, string>()
-  for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) {
-    const ext = extname(entry.name).toLowerCase()
-    if (!entry.isFile() || entry.name.startsWith('.') || !KINDS[ext]) continue
-    const path = join(folder, entry.name)
-    const facts = await stat(path).catch(() => null)
-    if (!facts?.size || facts.size > LARGEST) continue
-    const name = nameFor(path)
-    names.set(name, path)
-    items.push({ url: `haligtree://celebrate/${name}`, video: KINDS[ext] === 'video', name: entry.name, sprite: await spriteAt(path, facts) })
-  }
-  // Another folder (Settings counting one) is only counted, so a card
-  // showing now keeps its file.
-  if (saved) served = names
-  listed = { folder, at: Date.now(), items, names }
-  return items
+  if (listing?.folder === folder) return listing.going
+  const going = (async () => {
+    const items: Media[] = []
+    const names = new Map<string, string>()
+    for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) {
+      const ext = extname(entry.name).toLowerCase()
+      if (!entry.isFile() || entry.name.startsWith('.') || !KINDS[ext]) continue
+      const name = nameFor(join(folder, entry.name))
+      names.set(name, join(folder, entry.name))
+      items.push({ url: `haligtree://celebrate/${name}`, video: KINDS[ext] === 'video', name: entry.name })
+    }
+    // Another folder (Settings counting one) is only counted, so a card
+    // showing now keeps its file.
+    if (folder === celebrationPrefs().folder) served = names
+    listed = { folder, at: Date.now(), items, names }
+    return items
+  })().finally(() => void (listing = null))
+  listing = { folder, going }
+  return going
+}
+
+/** One file from the saved folder, about to play: still there, small enough for a card, and whether it is a sprite. Null: pass it over. */
+async function one(url: unknown): Promise<Media | null> {
+  const name = typeof url === 'string' ? url.split('/').pop() ?? '' : ''
+  const path = served.get(name)
+  if (!path) return null
+  const facts = await stat(path).catch(() => null)
+  if (!facts?.isFile() || !facts.size || facts.size > LARGEST) return null
+  const ext = extname(path).toLowerCase()
+  return { url: `haligtree://celebrate/${name}`, video: KINDS[ext] === 'video', name: basename(path), sprite: await spriteAt(path, facts) }
 }
 
 /** The name a file is asked for by: a hash of where it is, and its kind of file. */
@@ -462,6 +482,8 @@ export function registerCelebrations(): void {
   // loadable unless it is the saved one), or the saved one.
   ipcMain.handle('haligtree:celebrations', (_event, folder?: unknown) =>
     media(typeof folder === 'string' ? folder : celebrationPrefs().folder))
+  // One of them, checked as it is about to play.
+  ipcMain.handle('haligtree:celebrations:one', (_event, url: unknown) => one(url))
   // The files picked for each moment, from the settings, each followed and checked by picks().
   ipcMain.handle('haligtree:celebrations:picks', () => picks())
   // A GIF from Giphy for a card now (null: play what it would anyway), the day's results to star, and one to see.

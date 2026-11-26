@@ -104,8 +104,21 @@ const fromGiphy = (): Promise<Media | null> =>
 async function chooseMedia(moment: Moment, own: Media[], items: Media[]): Promise<Media | null> {
   if (moment.play) return moment.play
   const source = sourceOf(moment.kind, await haligtree.settings().catch(() => ({})))
-  if (source === 'file') return pickOwn(moment.kind, own) ?? pick(items)
-  if (source === 'giphy') return (await haligtree.giphyPinned(moment.kind).catch(() => null)) ?? (await fromGiphy()) ?? pick(items)
+  if (source === 'file') return pickOwn(moment.kind, own) ?? fromFolder(items)
+  if (source === 'giphy') return (await haligtree.giphyPinned(moment.kind).catch(() => null)) ?? (await fromGiphy()) ?? fromFolder(items)
+  return null
+}
+
+/** One of the folder's files, looked at only now it is to play: a few tries past any gone or too large. */
+async function fromFolder(items: Media[]): Promise<Media | null> {
+  let left = items
+  for (let tries = 0; tries < 3; tries++) {
+    const one = pick(left)
+    if (!one) return null
+    const checked = await haligtree.celebrationOne(one.url).catch(() => null)
+    if (checked) return checked
+    left = left.filter((other) => other.url !== one.url)
+  }
   return null
 }
 
