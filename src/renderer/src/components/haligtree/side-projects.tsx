@@ -211,7 +211,7 @@ function Twig({ depth, last, page, children }: { depth: number; last: boolean; p
   const ink = { borderColor: 'color-mix(in oklab, currentColor 30%, transparent)' }
   return (
     <div data-project-twig="" className="relative" style={{ marginLeft: depth * (page ? 24 : 20) }}>
-      <span aria-hidden className="pointer-events-none absolute -top-0.5 left-[-5px] h-[calc(50%+2px)] w-[4px] rounded-bl-[3.5px] border-b border-l" style={ink} />
+      <span aria-hidden className="pointer-events-none absolute -top-0.5 left-[-5px] h-[calc(50%+2px)] w-px" style={{ background: ink.borderColor }} /><span aria-hidden className="pointer-events-none absolute top-1/2 left-[-5px] h-px w-[4px]" style={{ background: ink.borderColor }} />
       {!last && <span aria-hidden className="pointer-events-none absolute top-1/2 -bottom-px left-[-5px] border-l" style={ink} />}
       {children}
     </div>

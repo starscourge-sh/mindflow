@@ -1842,7 +1842,7 @@ function HoldAway({ label, onDone }: { label: string; onDone: () => void }): Rea
 
 /** What a checked copy held: "137 notes, 20 pages, 12 gems, 40 cards". */
 const heldIn = (held: NonNullable<BackupStatus['checked']>): string =>
-  ([[held.notes, 'note'], [held.pages, 'page'], [held.gems, 'gem'], [held.cards, 'card']] as const).map(([n, word]) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`).join(', ').replace(/^./, (first) => first.toUpperCase())
+  ([[held.notes, 'note'], [held.pages, 'page'], [held.gems, 'gem'], [held.cards, 'card']] as const).map(([n, word]) => plural(n, word)).join(', ').replace(/^./, (first) => first.toUpperCase())
 
 function BackupPlace(): React.JSX.Element {
   const [where, setWhere] = useState('')

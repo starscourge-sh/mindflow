@@ -181,7 +181,7 @@ function PageNumber({ table, id, fields, inline = false }: { table: NoteTable; i
           if (event.key === 'Enter') event.currentTarget.blur()
           if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), event.currentTarget.value = page, event.currentTarget.blur())
         }} onBlur={(event) => save(event.target.value)}
-        className={cn('min-w-[2ch] cursor-text rounded-md bg-transparent px-1 py-0.5 tabular-nums outline-none [field-sizing:content] placeholder:text-muted-foreground hover:bg-accent focus:bg-accent', inline ? 'text-control text-(--mf-muted-strong) placeholder:text-muted-foreground/80' : 'text-body text-foreground')} />
+        className={cn('min-w-[2ch] cursor-text rounded-md bg-transparent px-1 py-0.5 tabular-nums outline-none [field-sizing:content] placeholder:text-muted-foreground hover:bg-accent focus:bg-accent', inline ? 'text-control text-(--mf-muted-strong) placeholder:text-muted-foreground' : 'text-body text-foreground')} />
     </p>
   )
 }
