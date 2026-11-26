@@ -57,7 +57,7 @@ try {
 
   // Reloaded, the window wears Kalam from the start.
   await h.reload(); await h.waitForSelector('[data-sections], main', { timeout: 15000 }); await wait(1500)
-  check('after a reload the hand is still Kalam', (await h.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mf-hand').trim()).replace(/^['"]/, '').startsWith('Kalam'))
+  check('after a reload the hand is still Kalam', (await h.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mf-hand').trim())).replace(/^['"]/, '').startsWith('Kalam'))
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('the probe ran to its end', false, error.message)
