@@ -31,7 +31,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 20. Works cited vs mentions width; the note's foot set apart (grain) | **done** 26 Nov, one-column merge 1771fb22f
 - 21. Home: parts on different widths | **done** 26 Nov, 1771fb22f
 - 22. A hard rule: measure page width for every new part | **done** 26 Nov (memory one-page-edge, helper-rules.md, qa/page-edges.mjs)
-- 23. Apple pass on the onboarding | **working** (onboarding helper); the 2-of-7 part **done** 26 Nov, e6a55ea70
+- 23. Apple pass on the onboarding | **branch** worktree-agent-a01bf5a30f7dcca8b, every step walked and fixed, in test; the 2-of-7 part **done** 26 Nov, e6a55ea70
 - 24. "Make a list of all unfulfilled requests and go through them" | this list
 
 ## 27 Nov, after midnight
