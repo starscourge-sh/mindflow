@@ -181,7 +181,11 @@ try {
   }, null, { timeout: 60000, polling: 'raf' })
   const empty = async () => {
     const from = Date.now()
-    await h.keyboard.press('Meta+a')
+    // ⌘A grows a step a time (the line's words, its block, its section, then the whole note): pressed until it is all.
+    for (let i = 0; i < 8; i++) {
+      await h.keyboard.press('Meta+a')
+      if (await h.evaluate(() => { const { doc, selection } = window.__wnp.editor.state; return selection.from <= 1 && selection.to >= doc.content.size - 1 })) break
+    }
     await h.keyboard.press('Backspace')
     return within(60000, isEmpty().then(() => Date.now() - from))
   }

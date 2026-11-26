@@ -129,10 +129,10 @@ const install = () => h.evaluate((sel) => {
     for (const share of [0.5, 0.2, 0.8]) for (const across of [0.1, 0.3, 0.6]) if (drawnAt(block, rect.left + rect.width * across, low + (high - low) * share)) return true
     return false
   }
-  const indexOf = (e, block) => Array.prototype.indexOf.call(e.children, block)
+  const indexOf = (e, block) => Array.prototype.indexOf.call((e.editor?.view.docView?.children.map((d) => d.dom) ?? [...e.children]), block)
   // Where the letter `off` letters into block `i` is, by its top.
   const topOf = (e, i, off) => {
-    const block = e.children[i]
+    const block = (e.editor?.view.docView?.children.map((d) => d.dom) ?? [...e.children])[i]
     if (!block) return null
     const walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
     let left = off
@@ -203,7 +203,7 @@ const install = () => h.evaluate((sel) => {
     }
     // The first line of words, held from the frame before: where the same letter is now that its block is real.
     if (line && line.far) {
-      const block = e.children[line.i]
+      const block = (e.editor?.view.docView?.children.map((d) => d.dom) ?? [...e.children])[line.i]
       if (block && !block.hasAttribute('data-far')) {
         const top = topOf(e, line.i, line.off)
         if (top !== null) swaps.push([now, top - line.top, line.i])
@@ -407,7 +407,7 @@ const find = (low = false, plain = false) => h.evaluate(([low, covered, plain]) 
       range.setEnd(node, 3)
       const r = range.getClientRects()[0]
       if (!r || r.top <= view.top + 60 || r.bottom >= view.bottom - 60 || r.left <= view.left || r.right >= view.right - 80) continue
-      const at = { x: Math.round(r.left + 1), y: Math.round(r.top + r.height / 2), index: Array.prototype.indexOf.call(e.children, block), words: node.data.trim().slice(0, 40) }
+      const at = { x: Math.round(r.left + 1), y: Math.round(r.top + r.height / 2), index: Array.prototype.indexOf.call((e.editor?.view.docView?.children.map((d) => d.dom) ?? [...e.children]), block), words: node.data.trim().slice(0, 40) }
       if (!covered && !block.contains(document.elementFromPoint(at.x, at.y))) continue
       if (!low) return at
       found = at
@@ -437,7 +437,7 @@ const traced = () => h.evaluate(() => {
   const e = window.__ln.ed()
   const { view } = e.editor
   const log = (window.__tr = [])
-  const blockOf = (node) => { let block = node; while (block && block.parentElement !== e) block = block.parentElement; return block ? Array.prototype.indexOf.call(e.children, block) : -1 }
+  const blockOf = (node) => { let block = node; while (block && block.parentElement !== e) block = block.parentElement; return block ? Array.prototype.indexOf.call((e.editor?.view.docView?.children.map((d) => d.dom) ?? [...e.children]), block) : -1 }
   const where = () => {
     const s = getSelection()
     const { selection } = view.state
@@ -464,7 +464,7 @@ const traced = () => h.evaluate(() => {
 })
 /** Whether block `index` has any part of it on the screen. */
 const showing = (index) => h.evaluate((index) => {
-  const block = window.__ln.ed().children[index]
+  const block = (window.__ln.ed().editor?.view.docView?.children.map((d) => d.dom) ?? [...window.__ln.ed().children])[index]
   const view = window.__ln.box().getBoundingClientRect()
   const r = block?.getBoundingClientRect()
   return !!r && r.height > 0 && r.bottom > view.top && r.top < view.bottom
@@ -594,17 +594,29 @@ try {
     const truth = () => h.evaluate(() => {
       const e = window.__ln.ed()
       const { view } = e.editor
-      const all = e.children
+      // The note's blocks, on the page or not: far ones are kept off it (extensions/long-document.ts). Those off it are
+      // put in their places for the measure and taken off again, the browser's own way (the note keeps ProseMirror
+      // from putting them back, not this).
+      const all = view.docView.children.map((d) => d.dom)
+      const put = Node.prototype.insertBefore
       const style = getComputedStyle(e)
       view.domObserver.stop()
       let total = 0
       for (let from = 0; from < all.length; from += 400) {
         const to = Math.min(all.length, from + 401)
         const was = []
+        const brought = []
+        let next = null
+        for (let j = to; j < all.length && !next; j++) if (all[j].parentNode === e) next = all[j]
+        for (let i = to - 1; i >= from; i--) {
+          if (all[i].parentNode !== e) (put.call(e, all[i], next), brought.push(all[i]))
+          next = all[i]
+        }
         for (let i = from; i < to; i++) { was.push(all[i].hasAttribute('data-off')); all[i].removeAttribute('data-off') }
         total += all[to - 1].offsetTop - all[from].offsetTop
         if (to === all.length) total += all[to - 1].offsetHeight
         for (let i = from; i < to; i++) if (was[i - from]) all[i].setAttribute('data-off', '')
+        for (const one of brought) one.remove()
       }
       view.domObserver.start()
       return { total: Math.round(total), page: Math.round(e.offsetHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)), drawn: e.querySelectorAll(':scope > :not([data-off])').length }
@@ -828,7 +840,7 @@ try {
         await h.evaluate((share) => { const box = window.__ln.box(); box.scrollTo({ top: box.scrollHeight * share, behavior: 'instant' }) }, 0.3 + n * 0.013)
         await h.waitForTimeout(900)
         const far = await seek(false, true)
-        const was = await h.evaluate(() => { const e = window.__ln.ed(); const s = getSelection(); const { selection } = e.editor.state; let block = s.anchorNode; while (block && block.parentElement !== e) block = block.parentElement; return { caret: selection.$anchor.index(0), browser: s.rangeCount ? (block ? `block ${Array.prototype.indexOf.call(e.children, block)}` : 'outside the note') : 'none', keys: document.activeElement === e } })
+        const was = await h.evaluate(() => { const e = window.__ln.ed(); const s = getSelection(); const { selection } = e.editor.state; let block = s.anchorNode; while (block && block.parentElement !== e) block = block.parentElement; return { caret: selection.$anchor.index(0), browser: s.rangeCount ? (block ? `block ${Array.prototype.indexOf.call((e.editor?.view.docView?.children.map((d) => d.dom) ?? [...e.children]), block)}` : 'outside the note') : 'none', keys: document.activeElement === e } })
         if (process.env.TRACE && far) await h.evaluate(([far, n]) => window.__tr.push(`${performance.now().toFixed(1)} THE SHIFT CLICK ${n}, on block ${far.index} at ${far.x},${far.y}`), [far, n])
         if (far) { await h.keyboard.down('Shift'); await h.mouse.click(far.x, far.y); await h.keyboard.up('Shift') }
         const picked = (await answersWithin(30)) ? await h.evaluate(() => { const { selection, doc } = window.__ln.ed().editor.state; return { from: selection.$from.index(0), to: selection.$to.index(0), blocks: doc.childCount } }) : null
@@ -858,7 +870,7 @@ try {
         await h.evaluate(([y, to]) => window.__ln.box().scrollBy({ top: y - to, behavior: 'instant' }), [spot.y, Number(process.env.PUT)])
         await h.waitForTimeout(700)
         const again = await h.evaluate(([index, words]) => {
-          const walk = document.createTreeWalker(window.__ln.ed().children[index], NodeFilter.SHOW_TEXT)
+          const walk = document.createTreeWalker((window.__ln.ed().editor?.view.docView?.children.map((d) => d.dom) ?? [...window.__ln.ed().children])[index], NodeFilter.SHOW_TEXT)
           for (let node = walk.nextNode(); node; node = walk.nextNode()) {
             if (!node.data.trim().startsWith(words)) continue
             const range = document.createRange()
@@ -885,7 +897,7 @@ try {
       if (await h.evaluate((sel) => document.querySelector(sel + '[data-vim-mode="normal"]') !== null, ED)) await h.keyboard.press('i')
       await h.keyboard.type(`${word} `, { delay: 30 })
       await h.waitForTimeout(400)
-      const typed = await h.evaluate(([index, word]) => { const e = window.__ln.ed(); const { doc, selection } = e.editor.state; const at = selection.$head.index(0); return { at, words: doc.child(at).textContent.includes(word), count: doc.childCount, shown: e.children[index]?.textContent.includes(word) } }, [spot.index, word])
+      const typed = await h.evaluate(([index, word]) => { const e = window.__ln.ed(); const { doc, selection } = e.editor.state; const at = selection.$head.index(0); return { at, words: doc.child(at).textContent.includes(word), count: doc.childCount, shown: (e.editor?.view.docView?.children.map((d) => d.dom) ?? [...e.children])[index]?.textContent.includes(word) } }, [spot.index, word])
       check('a click in a far block and a word typed: the word lands there', typed.words && typed.shown && Math.abs(typed.at - spot.index) <= 4, `clicked block ${spot.index} ("${spot.words}"), caret in ${typed.at}, typed there ${typed.words}, on the page ${typed.shown}  (${load()})`)
       // TRACE=all prints every line from ⌘↓ on; else from a little before the click.
       if (process.env.TRACE) console.log('round the click:\n  ' + (await h.evaluate((all) => window.__tr.slice(all ? 0 : Math.max(0, window.__tr.findIndex((line) => line.includes('THE CLICK')) - 14)), process.env.TRACE === 'all')).join('\n  '))

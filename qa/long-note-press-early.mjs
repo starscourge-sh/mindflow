@@ -105,7 +105,11 @@ try {
   const vim = await h.evaluate((sel) => { const ed = [...document.querySelectorAll(sel)].find((one) => one.editor); const { $head } = ed.editor.state.selection; return { mode: ed.getAttribute('data-vim-mode'), atEnd: $head.parentOffset === $head.parent.content.size } }, SEL)
   if (vim.mode === 'normal') await h.keyboard.press(vim.atEnd ? 'i' : 'a')
   await h.keyboard.type(TYPED)
-  await h.keyboard.press('Meta+a')
+  // ⌘A grows a step a time (the line's words, its block, its section, then the whole note): pressed until it is all.
+  for (let i = 0; i < 8; i++) {
+    await h.keyboard.press('Meta+a')
+    if (await h.evaluate((sel) => { const { doc, selection } = [...document.querySelectorAll(sel)].find((one) => one.editor).editor.state; return selection.from <= 1 && selection.to >= doc.content.size - 1 }, SEL)) break
+  }
   const pressedWhile = await h.evaluate((sel) => !![...document.querySelectorAll(sel)].find((one) => one.editor)?.editor.storage.noteGrowth?.coming, SEL)
   // Once it is all there.
   await h.waitForFunction((sel) => { const ed = [...document.querySelectorAll(sel)].find((one) => one.editor)?.editor; return ed && !ed.storage.noteGrowth?.coming }, SEL, { timeout: 60000, polling: 50 })
