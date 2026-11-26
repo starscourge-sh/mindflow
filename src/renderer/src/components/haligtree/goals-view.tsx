@@ -770,9 +770,11 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
         {!listShown ? null : items.length ? (
           <div data-goals-column>
           {needs.length > 0 && (
-            <section data-need-you aria-label="Needs you now" className="list-edge mt-3 mb-1">
+            <section data-need-you aria-label="Needs you now" className="@container/needs list-edge mt-3 mb-1">
+              {/* Two cards a row only when this list itself is wide enough: in the list column beside an open goal, one a row
+                  (the owner, 27 Nov: the page's width put two in a narrow column, a letter a line). */}
               <h3 className="px-[calc(var(--list-ink)-var(--list-edge))] pb-2 text-xs text-muted-foreground">Needs you now</h3>
-              <div className="grid gap-3 @[34rem]/page:grid-cols-2">
+              <div className="grid gap-3 @[34rem]/needs:grid-cols-2">
                 {needs.map((one, at) => <NeedCard key={one.id} item={one} today={today} quiet={at > 0} open={(coming ?? open?.id) === one.id} onPick={pick} onLog={logOn} menu={menuFor(one)} />)}
               </div>
             </section>
