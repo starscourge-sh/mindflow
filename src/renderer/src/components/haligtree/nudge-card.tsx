@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { AliveIcon } from '@/components/ui/alive-icon'
-import AlarmClockPlusIcon from '@/components/ui/alarm-clock-plus-icon'
 import BrainCircuitIcon from '@/components/ui/brain-circuit-icon'
 import ClockIcon from '@/components/ui/clock-icon'
 import XIcon from '@/components/ui/x-icon'
@@ -11,10 +10,15 @@ import TriangleAlertIcon from '@/components/ui/triangle-alert-icon'
 // The theme's colours: this window has no editor, which is what usually brings them.
 import '@/assets/styles/_variables.scss'
 import { chime } from '@/lib/sound'
-import { call, useAppearance, haligtree } from '@/lib/haligtree'
+import { call, useAppearance, haligtree, type TaskFull } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
 import { clock, useMinute } from '@/lib/clock'
-import { Tip, whyFailed } from './ui'
+import { ISLAND, Tip, whyFailed } from './ui'
+import { Check, ChevronDown } from 'lucide-react'
+import { tickRing, tickSaid } from './task-input'
+import { ProjectMark } from './side-folder-section'
+import { projects, type Project } from '@/lib/projects'
+import { loud } from '@/lib/loud'
 import { LengthMark } from './length-mark'
 import { usePatience } from '@/lib/patience'
 import type { Nudge } from '../../../../main/nudge'
@@ -35,6 +39,8 @@ const LINGER_STICKY = 12_000
 const LINGER_BLOCKED = 10_000
 /** A save that failed: long enough to read what to do about it. */
 const LINGER_FAILED = 12_000
+/** Cards shown at once; more wait behind “+N more”. */
+const SHOWN = 3
 const keyOf = (nudge: Nudge): string => (nudge.kind === 'review' ? 'review' : `${nudge.kind}:${nudge.id}`)
 
 // The app's own buttons, never a coloured pill of their own (the user, 24 Nov: a blue pill and blue words read as
@@ -63,7 +69,8 @@ export function NudgeCards(): React.JSX.Element {
     return window.api.onNudge((one) => {
       const nudge = one as Nudge
       // The same task or review again replaces its card rather than stacking a second.
-      setCards((all) => [nudge, ...all.filter((card) => keyOf(card) !== keyOf(nudge))].slice(0, 3))
+      // Three at most are shown; the rest wait under them as “+2 more” and come up as those are answered.
+      setCards((all) => [nudge, ...all.filter((card) => keyOf(card) !== keyOf(nudge))].slice(0, 12))
       // A sticky just hidden made its own sound as it went: the card says so quietly.
       // A site sent away is a soft “not now”, never a bell.
       if (nudge.kind === 'blocked') chime('nope')
@@ -88,7 +95,7 @@ export function NudgeCards(): React.JSX.Element {
     <div data-clear className="mf-floating h-screen overflow-hidden p-[10px] font-sans text-[13px] text-foreground">
       <div ref={box} data-clear className="flex flex-col gap-2">
         <AnimatePresence initial onExitComplete={() => setCards((all) => (all.length ? all : (window.api.nudgeSize(0), all)))}>
-          {cards.map((nudge) => (
+          {cards.slice(0, SHOWN).map((nudge) => (
             <motion.div
               key={keyOf(nudge)}
               // By position only, so a card's words never stretch as the others come and go.
@@ -103,6 +110,14 @@ export function NudgeCards(): React.JSX.Element {
               <Card nudge={nudge} onDone={() => drop(nudge)} />
             </motion.div>
           ))}
+          {cards.length > SHOWN && (
+            <motion.button key="more" type="button" data-nudge-more layout={calm ? false : 'position'}
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}
+              onClick={() => (chime('open'), window.api.openInHome('view', 'today'))}
+              className={`${SHEET} ml-auto flex h-7 cursor-pointer items-center px-3 text-control font-medium text-(--mf-muted-strong) transition-colors hover:text-foreground`}>
+              +{cards.length - SHOWN} more
+            </motion.button>
+          )}
         </AnimatePresence>
       </div>
     </div>
@@ -116,8 +131,6 @@ function Card({ nudge, onDone }: { nudge: Nudge; onDone: () => void }): React.JS
   const [failed, setFailed] = useState<string | null>(null)
   // Answered with something that can be taken back (Done, Not tonight, In 30 min): the card says so, with Undo, then goes.
   const [said, setSaid] = useState<{ words: string; undo: () => Promise<unknown> } | null>(null)
-  const [due, setDue] = useState<string | null>(null)
-  useEffect(() => void (nudge.kind === 'task' && haligtree.task(nudge.id).then((task) => setDue(task?.dueAt && !task.allDay ? task.dueAt : null), () => undefined)), [nudge])
   // Asked again (an Undo brings an offer back): the card asks, rather than still saying the answer.
   useEffect(() => setSaid(null), [nudge])
   // `checked`: the answer says whether it worked; when it did not, it is said, never cheered.
@@ -129,6 +142,7 @@ function Card({ nudge, onDone }: { nudge: Nudge; onDone: () => void }): React.JS
   // A save that failed keeps the card up, saying why, so it can be tried again.
   const refused = (error: unknown): void => (chime('nope'), setFailed(`Not saved: ${whyFailed(error)}.`))
   if (said) return <Said said={said} onDone={onDone} />
+  if (nudge.kind === 'task') return <TaskDue nudge={nudge} wait={wait} act={act} onSaid={setSaid} refused={refused} failed={failed} />
   if (nudge.kind === 'blocked') return <Blocked nudge={nudge} wait={wait} act={act} />
   if (nudge.kind === 'practice') return <PracticeOffer nudge={nudge} wait={wait} onDone={onDone} onSaid={setSaid} />
   if (nudge.kind === 'failed') return (
@@ -142,10 +156,10 @@ function Card({ nudge, onDone }: { nudge: Nudge; onDone: () => void }): React.JS
     </div>
   )
   // When it was due, said: "Still due" alone left you guessing since when.
-  const lead = nudge.kind === 'sticky' ? 'Sticky hidden' : nudge.kind === 'task' ? (due ? (nudge.again ? `Still due · it was ${clock(due)}` : `Due now · ${clock(due)}`) : nudge.again ? 'Still due' : 'Due now') : nudge.kind === 'review' ? (nudge.again ? 'Still time to review' : 'Time to review') : nudge.timer ? (nudge.breakOf ? 'Your break ended' : 'Your timer ended') : 'Your session ended'
-  const icon = nudge.kind === 'sticky' ? EyeOffIcon : nudge.kind === 'task' ? AlarmClockPlusIcon : nudge.kind === 'review' ? BrainCircuitIcon : ClockIcon
-  const words = nudge.kind === 'sticky' ? `${quoted(taskName(nudge.title).text, 80)} is hidden. ⌃⌥⌘N shows your stickies again, this one too` : nudge.kind === 'task' ? taskName(nudge.title).text : nudge.kind === 'review' ? nudge.text : nudge.sleptAt ? sleptSaid({ ...nudge, kind: nudge.breakOf ? 'break' : null }).join(', ') : `At ${clock(nudge.endedAt)}, while you were away${nudge.timer ? '' : `: ${quoted(taskName(nudge.goal).text, 80)}`}`
-  const seen = (): void => act(() => (nudge.kind === 'sticky' ? Promise.resolve() : nudge.kind === 'task' ? haligtree.alertSeen(nudge.id) : nudge.kind === 'review' ? haligtree.reviewSeen() : Promise.resolve()), 'fold')
+  const lead = nudge.kind === 'sticky' ? 'Sticky hidden' : nudge.kind === 'review' ? (nudge.again ? 'Still time to review' : 'Time to review') : nudge.timer ? (nudge.breakOf ? 'Your break ended' : 'Your timer ended') : 'Your session ended'
+  const icon = nudge.kind === 'sticky' ? EyeOffIcon : nudge.kind === 'review' ? BrainCircuitIcon : ClockIcon
+  const words = nudge.kind === 'sticky' ? `${quoted(taskName(nudge.title).text, 80)} is hidden. ⌃⌥⌘N shows your stickies again, this one too` : nudge.kind === 'review' ? nudge.text : nudge.sleptAt ? sleptSaid({ ...nudge, kind: nudge.breakOf ? 'break' : null }).join(', ') : `At ${clock(nudge.endedAt)}, while you were away${nudge.timer ? '' : `: ${quoted(taskName(nudge.goal).text, 80)}`}`
+  const seen = (): void => act(() => (nudge.kind === 'sticky' ? Promise.resolve() : nudge.kind === 'review' ? haligtree.reviewSeen() : Promise.resolve()), 'fold')
   return (
     <div {...wait} className={`${SHEET} px-3.5 pt-3 pb-3`}>
       <Head icon={icon} lead={lead} words={words}>
@@ -156,13 +170,6 @@ function Card({ nudge, onDone }: { nudge: Nudge; onDone: () => void }): React.JS
       </Head>
       {failed && <p role="status" data-nudge-failed className="mt-2 pl-[26px] text-[13px] leading-snug text-foreground">{failed}</p>}
       <div className="mt-2.5 flex items-center gap-1 pl-[26px]">
-        {nudge.kind === 'task' && (
-          <>
-            <button type="button" data-nudge-done onClick={() => void haligtree.doneTask(nudge.id).then((was) => (chime('done'), setSaid({ words: `Done: ${taskName(nudge.title).text}`, undo: () => haligtree.undoneTask(nudge.id, was) })), refused)} className={PRIMARY}>Done</button>
-            <button type="button" data-nudge-later onClick={() => act(() => haligtree.alertLater(nudge.id, 10 * 60_000), 'fold')} className={WORD}>In 10 min</button>
-            <button type="button" onClick={() => act(() => haligtree.alertSeen(nudge.id).then(() => window.api.openInHome('task', nudge.id)), 'open')} className={WORD}>Open</button>
-          </>
-        )}
         {nudge.kind === 'sticky' && (
           <button type="button" data-nudge-unhide onClick={() => act(async () => window.api.unhideSticky(nudge.id), 'back')} className={PRIMARY}>Bring it back</button>
         )}
@@ -179,6 +186,112 @@ function Card({ nudge, onDone }: { nudge: Nudge; onDone: () => void }): React.JS
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+/** “Later”'s choices, each with when it comes back: an evening that has begun is not offered. */
+function laterChoices(now: Date): { label: string; at: Date }[] {
+  const at = (days: number, hour: number): Date => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour)
+  return [
+    { label: 'In 10 min', at: new Date(now.getTime() + 10 * 60_000) },
+    { label: 'In 1 hour', at: new Date(now.getTime() + 3600_000) },
+    ...(now.getHours() < 17 ? [{ label: 'This evening', at: at(0, 18) }] : []),
+    { label: 'Tomorrow morning', at: at(1, 9) }
+  ]
+}
+
+/**
+ * A task due, drawn as its own row in Tasks is, on a Mac banner: its tick (in its priority's ring) on the left, its
+ * name in the row's type with its project small after it, when it was due quiet under it (red once late). Ticked, it
+ * is done, with the done sound and Undo; the card itself opens the task; “Later” asks again then; the cross shows on
+ * hover only (26 Nov: "a bit plain/basic first draft looking, not premium, not apple, not haligtree").
+ */
+function TaskDue({ nudge, wait, act, onSaid, refused, failed }: {
+  nudge: Extract<Nudge, { kind: 'task' }>
+  wait: ReturnType<typeof usePatience>
+  act: (run: () => Promise<unknown>, cue: Parameters<typeof chime>[0]) => void
+  onSaid: (said: { words: string; undo: () => Promise<unknown> }) => void
+  refused: (error: unknown) => void
+  failed: string | null
+}): React.JSX.Element {
+  const [task, setTask] = useState<TaskFull | null>(null)
+  const [project, setProject] = useState<Project | null>(null)
+  const [ticked, setTicked] = useState(false)
+  const [later, setLater] = useState(false)
+  useMinute()
+  useEffect(() => void haligtree.task(nudge.id).then((one) => {
+    setTask(one)
+    if (one?.projectId) void projects.list().then((all) => setProject(all.find((each) => each.id === one.projectId) ?? null), () => undefined)
+  }, () => undefined), [nudge])
+  const name = taskName(nudge.title).text
+  const due = task?.dueAt && !task.allDay ? task.dueAt : null
+  const late = nudge.again || (!!due && Date.now() - new Date(due).getTime() > 5 * 60_000)
+  const lead = due ? (late ? `Late · it was ${clock(due)}` : `Due now · ${clock(due)}`) : late ? 'Still due' : 'Due now'
+  const calm = still()
+  const tick = (event: React.MouseEvent): void => {
+    event.stopPropagation()
+    if (ticked) return
+    chime('done')
+    setTicked(true)
+    // The check is seen landing in the ring before the card says “Done” with Undo.
+    void haligtree.doneTask(nudge.id).then((was) => setTimeout(() => onSaid({ words: `Done: ${name}`, undo: () => haligtree.undoneTask(nudge.id, was) }), calm ? 0 : 420), (error) => (setTicked(false), refused(error)))
+  }
+  const open = (): void => act(() => haligtree.alertSeen(nudge.id).then(() => window.api.openInHome('task', nudge.id)), 'open')
+  return (
+    <div {...wait} data-nudge-task role="group" aria-label={`${name}, ${lead}`} onClick={open} className={`${SHEET} group/card cursor-pointer px-3.5 pt-3 pb-3`}>
+      <div className="flex items-start gap-3">
+        <Tip label={tickSaid('Complete', task?.priority)}>
+          <button type="button" data-nudge-done data-task-tick data-priority={task?.priority || undefined} role="checkbox" aria-checked={ticked} aria-label={tickSaid(name, task?.priority)} onClick={tick}
+            className="group/tick relative mt-px flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors after:absolute after:-inset-[5px] after:rounded-full hover:bg-accent"
+            style={ticked ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : tickRing(task?.priority)}>
+            {ticked
+              ? <motion.span initial={calm ? false : { scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 24 }} className="flex text-white"><Check className="size-3" strokeWidth={3} /></motion.span>
+              : <Check className="size-3 opacity-0 transition-opacity group-hover/tick:opacity-60" />}
+          </button>
+        </Tip>
+        <span className="min-w-0 flex-1">
+          <span data-nudge-words className={`line-clamp-2 text-body leading-snug ${ticked ? 'mf-strike' : ''}`}>
+            {name}
+            {project && (
+              <span data-nudge-project className="ml-2 inline-flex translate-y-[-1px] items-center gap-1 align-middle text-meta text-muted-foreground">
+                <ProjectMark project={project} className="size-3" />{project.name}
+              </span>
+            )}
+          </span>
+          <span className="mt-1 flex items-center gap-2">
+            <span data-nudge-lead {...loud(late ? 'late' : undefined, 'min-w-0 flex-1 truncate text-meta text-muted-foreground')}>{lead}</span>
+            <button type="button" data-nudge-later aria-expanded={later} onClick={(event) => (event.stopPropagation(), chime(later ? 'fold' : 'open'), setLater(!later))}
+              className="-my-1 -mr-1 flex h-6 shrink-0 cursor-pointer items-center gap-0.5 rounded-md pr-1 pl-2 text-control font-medium text-(--mf-muted-strong) transition-colors hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground">
+              Later<ChevronDown className={`size-3.5 transition-transform ${later ? 'rotate-180' : ''}`} />
+            </button>
+          </span>
+        </span>
+        <Tip label="Got it: no more reminders about this one">
+          <button type="button" aria-label="Got it" onClick={(event) => (event.stopPropagation(), act(() => haligtree.alertSeen(nudge.id), 'fold'))}
+            className="-mt-1 -mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] group-hover/card:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-foreground">
+            <AliveIcon icon={XIcon} size={14} />
+          </button>
+        </Tip>
+      </div>
+      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[30px] text-[13px] leading-snug text-foreground">{failed}</p>}
+      <AnimatePresence initial={false}>
+        {later && (
+          <motion.div key="later" data-nudge-later-menu role="menu" onClick={(event) => event.stopPropagation()}
+            initial={calm ? { opacity: 0 } : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={calm ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            transition={calm ? { duration: 0.12 } : { type: 'spring', stiffness: 520, damping: 42 }} className="cursor-default overflow-hidden pl-[30px]">
+            <div className={`${ISLAND} mt-2.5 rounded-lg`}>
+              {laterChoices(new Date()).map((choice) => (
+                <button key={choice.label} type="button" role="menuitem" data-later={choice.label} onClick={() => act(() => haligtree.alertLater(nudge.id, choice.at.getTime() - Date.now()), 'fold')}
+                  className="flex h-8 w-full cursor-pointer items-center gap-2 px-2.5 text-left text-control text-foreground transition-colors hover:bg-accent">
+                  <span className="flex-1">{choice.label}</span>
+                  <span className="text-meta text-muted-foreground tabular-nums">{clock(choice.at.toISOString())}</span>
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
