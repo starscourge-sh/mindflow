@@ -22,13 +22,16 @@ export function PracticesView({ focus, onOpen }: { focus?: string; onOpen: (type
   const live = running?.practiceId ? all.find((one) => one.id === running.practiceId) : undefined
   const shown = live ?? (focus ? all.find((one) => one.id === focus) : undefined)
   return (
-    <Page title={shown?.name ?? 'Practise it'}>
+    // A header line on the shared column, as every list page has: what is open on the left, the way to the routines
+    // on the right. The page had none, and its words sat centred, 238px in from the column.
+    <Page title={shown?.name ?? 'Practise it'}
+      lead={<span className="truncate font-medium whitespace-nowrap text-foreground" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}>{shown ? (live ? `Practising: ${shown.name}` : shown.name) : 'Practise it'}</span>}
+      actions={<Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => onOpen('view', 'routines')}>Open Routines</Button>}>
       <div className="px-5 pb-16">
         {shown ? <Desk practice={shown} running={!!live} runningId={live ? running!.id : null} onOpen={onOpen} /> : (
-          <div className="mx-auto flex max-w-md flex-col items-start gap-3 py-10">
+          <div className="flex max-w-md flex-col items-start gap-3 py-6">
             <p className="text-base text-foreground">Practising is part of a repeating task now.</p>
-            <p className="text-control leading-relaxed">Open a routine and turn on “Practise it”: at its time it offers you 5 minutes, opens with your material, and afterwards asks “What stuck?”.</p>
-            <Button size="sm" variant="outline" onClick={() => onOpen('view', 'routines')}>Open Routines</Button>
+            <p className="text-control leading-relaxed text-muted-foreground">Open a routine and turn on “Practise it”: at its time it offers you 5 minutes, opens with your material, and afterwards asks “What stuck?”.</p>
           </div>
         )}
       </div>

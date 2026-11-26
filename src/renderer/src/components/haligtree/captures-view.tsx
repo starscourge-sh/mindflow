@@ -613,7 +613,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               {!open && !task && !(spread && peek) ? DEALT_TOO : <span className="sr-only">{DEALT_TOO}</span>}
             </label>
           </Tip>
-        ) : chosen.length ? undefined : given_lead}
+        ) : chosen.length ? undefined : given_lead ?? (archived && !kept.length && !unloaded(all) ? (
+          // Nothing archived yet: the line still opens on the left, as the Bin's count does, never only its buttons far right.
+          <span className="whitespace-nowrap" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}>Nothing archived yet</span>
+        ) : undefined)}
         // The Inbox is a place to set things down, never a queue with a number on it.
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
         count={chosen.length || (title === 'Inbox' ? undefined : counted)}
