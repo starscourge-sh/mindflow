@@ -110,7 +110,7 @@ import { registerStudyAi, registerUnderstand } from './understand'
 import { registerServices, whenFilesSent } from './services'
 import { registerSpotlight, SPOTLIGHT_ITEM } from './spotlight'
 import { registerDictation } from './dictation'
-import { glassShapes, nonActivating, registerGlass, watchScroll } from './glass'
+import { glassShapes, nonActivating, registerGlass, stationary, watchScroll } from './glass'
 import { registerPeople } from './people'
 import { registerSources } from './sources'
 import { registerCite } from './cite'
@@ -1281,6 +1281,8 @@ function showFocus(on: boolean): void {
   focusTucked = false
   placeFocus()
   focusPill.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+  // A click on the wallpaper (the desktop shown) leaves it where it is (native/glass.mm, `stationary`).
+  stationary(focusPill)
   focusPill.once('ready-to-show', () => pillUp() && focusPill?.showInactive())
   guard(focusPill)
   carriedByHand(focusPill)
@@ -2148,6 +2150,8 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   if (process.env.HALIGTREE_QA_VIRTUAL) win.setBounds(place)
   win.setAlwaysOnTop(true, 'floating')
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+  // Kept on the screen when the desktop is shown, as the focus pill is (native/glass.mm, `stationary`).
+  stationary(win)
   shield(win)
   // Paper's clear room round the card lets clicks through until the pointer is over the card.
   if (!glass) passThrough(win, true)

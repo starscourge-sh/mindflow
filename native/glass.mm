@@ -186,6 +186,21 @@ static napi_value NonActivating(napi_env env, napi_callback_info info) {
   return out;
 }
 
+// The focus pill and the stickies stay where they are when the desktop is shown ("Click wallpaper to reveal desktop",
+// Mission Control's Show Desktop): the Mac pushes every window off the screen's edge then, unless it is stationary, as
+// the desktop itself is. Electron has no switch for it. True when the window now has it.
+static napi_value Stationary(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1], out;
+  napi_get_boolean(env, false, &out);
+  if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) != napi_ok || argc < 1) return out;
+  NSWindow *window = contentOf(env, argv[0]).window;
+  if (!window) return out;
+  window.collectionBehavior |= NSWindowCollectionBehaviorStationary;
+  napi_get_boolean(env, (window.collectionBehavior & NSWindowCollectionBehaviorStationary) != 0, &out);
+  return out;
+}
+
 // Spelling, of the Mac's own checker (NSSpellChecker): the one that draws the red underline in every window, asked
 // the same way the underline is (the text round the word, so the language is judged from the sentence and a Spanish
 // word in a Spanish sentence is not "wrong"). A millisecond or so once the checker is awake.
@@ -468,6 +483,7 @@ NAPI_MODULE_INIT() {
   if (napi_create_function(env, "watchScroll", NAPI_AUTO_LENGTH, WatchScroll, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "watchScroll", fn);
   if (napi_create_function(env, "glass", NAPI_AUTO_LENGTH, Glass, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "glass", fn);
   if (napi_create_function(env, "nonActivating", NAPI_AUTO_LENGTH, NonActivating, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "nonActivating", fn);
+  if (napi_create_function(env, "stationary", NAPI_AUTO_LENGTH, Stationary, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "stationary", fn);
   if (napi_create_function(env, "glassFrame", NAPI_AUTO_LENGTH, GlassFrame, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "glassFrame", fn);
   if (napi_create_function(env, "spell", NAPI_AUTO_LENGTH, Spell, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "spell", fn);
   if (napi_create_function(env, "learn", NAPI_AUTO_LENGTH, Learn, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "learn", fn);

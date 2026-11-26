@@ -12,6 +12,7 @@ let glassy: ((handle: Buffer, dark: boolean, shapes: number[][]) => void) | null
 type Watch = (listen: (kind: 'began' | 'ended', windowNumber: number) => void) => void
 let watcher: Watch | null = null
 let stayBehind: ((handle: Buffer) => boolean) | null = null
+let stayPut: ((handle: Buffer) => boolean) | null = null
 /** What the Mac's own spellchecker says of a word where it stands in its text (native/glass.mm `spell`). */
 export type Spelt = { flagged: boolean; guesses: string[]; language: string }
 type Spell = (text?: string, start?: number, length?: number) => Spelt | undefined
@@ -24,7 +25,7 @@ let mirroring: (() => boolean) | null = null
 function load(): typeof glassy {
   if (glassy !== undefined || process.platform !== 'darwin') return glassy ?? null
   try {
-    const module = { exports: {} as { glass?: typeof glassy; watchScroll?: Watch; nonActivating?: typeof stayBehind; spell?: Spell; learn?: Learn; watchInUse?: InUse; mirrored?: () => boolean } }
+    const module = { exports: {} as { glass?: typeof glassy; watchScroll?: Watch; nonActivating?: typeof stayBehind; stationary?: typeof stayPut; spell?: Spell; learn?: Learn; watchInUse?: InUse; mirrored?: () => boolean } }
     process.dlopen(module, glassFile)
     speller = module.exports.spell ?? null
     learner = module.exports.learn ?? null
@@ -33,6 +34,7 @@ function load(): typeof glassy {
     glassy = module.exports.glass ?? null
     watcher = module.exports.watchScroll ?? null
     stayBehind = module.exports.nonActivating ?? null
+    stayPut = module.exports.stationary ?? null
   } catch {
     glassy = null
   }
@@ -53,6 +55,15 @@ export function watchScroll(listen: Parameters<Watch>[0]): void {
  * app, as Raycast's does. Electron's `type: 'panel'` only claims it (native/glass.mm says why); this tells the Mac.
  * Whether it took, for the probes.
  */
+/**
+ * Kept in place when the desktop is shown (a click on the wallpaper, Show Desktop): the focus pill and the stickies
+ * belong to the desktop, so the Mac leaves them where they are while it pushes every other window aside. Whether it took.
+ */
+export function stationary(win: BrowserWindow): boolean {
+  load()
+  return !!stayPut && !win.isDestroyed() && stayPut(win.getNativeWindowHandle())
+}
+
 export function nonActivating(win: BrowserWindow): boolean {
   load()
   return !!stayBehind && !win.isDestroyed() && stayBehind(win.getNativeWindowHandle())
