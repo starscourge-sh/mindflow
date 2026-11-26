@@ -29,11 +29,12 @@ export const WASH = { ochre: '#e0a24e', madder: '#c2573f', sap: '#86a06a', indig
 
 /**
  * The four faces pages are set in, one to a job (wrap-story.tsx's ROLE says the sizes): a display serif for the heroes,
- * a text serif for everything read, the Mac's own sans for the small labels, and the pen's hand for the person's words.
+ * a text serif for everything read, the Mac's own sans for the small labels, and the pen's hand for the person's words (the one Settings picks).
  */
 export const TYPE = {
   serif: "'Fraunces Variable', Georgia, serif",
   display: "'Instrument Serif', 'Fraunces Variable', Georgia, serif",
   label: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif",
-  hand: "'Haligtree Signature', 'Fraunces Variable', Georgia, serif"
+  // The person's own hand from Settings › Appearance › “Handwriting” (main.css, --mf-hand), Caveat to start.
+  hand: "var(--mf-hand, 'Caveat', 'Fraunces Variable', Georgia, serif)"
 } as const

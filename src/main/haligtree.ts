@@ -395,6 +395,8 @@ const DEFAULTS = {
   fontNotesOnly: false,
   // Headings in a font of their own, the way Dia sets a serif over plain text; 'same' follows the text.
   headingFont: 'default' as string,
+  // The pen's hand for whole lines of your words (Wrapped's lines, a note's thoughts): caveat, dancing, kalam, patrick, nanum or aurore.
+  handFont: 'caveat' as 'caveat' | 'dancing' | 'kalam' | 'patrick' | 'nanum' | 'aurore',
   // Pictures in notes framed like a postcard: a border and a soft shadow.
   postcards: true,
   // The postcard's border: 'auto' takes it from the theme.
