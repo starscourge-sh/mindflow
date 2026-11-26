@@ -118,7 +118,7 @@ export function PermissionRows({ stands, grant, reopen, shows = () => true, sett
             <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background/70 text-foreground/75"><Icon className="size-4" strokeWidth={1.8} /></span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-body leading-snug font-medium text-foreground">{row.name}</span>
-              <span className="text-meta leading-snug text-muted-foreground">{stand === 'restart' ? 'Granted. macOS lets Haligtree use it once Haligtree opens again.' : row.line}</span>
+              <span className={`${setting ? 'mf-prose ' : ''}text-meta leading-snug text-muted-foreground`}>{stand === 'restart' ? 'Granted. macOS lets Haligtree use it once Haligtree opens again.' : row.line}</span>
             </span>
             <span className="grid min-w-[8.5rem] shrink-0 self-center justify-items-end">
               <AnimatePresence mode="popLayout" initial={false}>

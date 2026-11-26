@@ -74,7 +74,7 @@ try {
   await h.click('[data-grant="alerts"] [data-grant-ask]')
   await h.waitForSelector('[data-grant="alerts"][data-state="granted"]', { timeout: 6000 }).catch(() => null)
   check('Grant… on notifications: alerts are on, and its row says so', (await h.evaluate(async () => (await window.api.haligtree('settings')).notify)) === 'alerts' && /Granted/.test(await h.locator('[data-grant="alerts"]').innerText()))
-  check('the step says how many are granted ("N of M granted")', /\d+ of \d+ granted/.test(await h.locator('[data-grants] [data-permit-count]').innerText().catch(() => '')))
+  check('the step says how many are granted ("N of M granted")', /^\d+\/\d+$/.test((await h.locator('[data-grants] [data-permit-count]').first().getAttribute('data-permit-count', { timeout: 4000 }).catch(() => '')) ?? ''), 'its words roll as the count changes, so the count is read from data-permit-count')
   await shot('permissions')
   await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   check('Esc with nothing playing asks "Leave the welcome?"', await h.locator('[data-leave-ask]').isVisible().catch(() => false))
