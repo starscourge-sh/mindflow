@@ -404,7 +404,13 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
       // Where the list's own rule places its rows, a place beside a group is none: the group's whole row takes the carried one in.
       if ((parts || ownSort) && isGroup(target) && !isGroup(id) && !middle) tries.push([target, 'join'])
     }
-    for (const [where, how] of tries) {
+    // Resting on a row's middle to make a group with it: until the rest is done, the room opens on the side of that row
+    // that leaves it where it is, so it never slides out from under the pointer and the rest always finishes (the owner,
+    // 24 Nov: "moving away is all that ever happens"). Its usual side moved the row off by a room's height.
+    let waiting = false
+    const stay = (to: string): How => (keys.indexOf(mover) < keys.indexOf(to) ? 'before' : 'after')
+    for (const [where, usual] of tries) {
+      const how: How = waiting && where === target && usual !== 'join' && !isGroup(target) ? stay(target) : usual
       const land = preview(ids, where, how)
       if (!land) continue
       const lead = ids[0]
@@ -415,7 +421,10 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
       const around = land.root && held.includes(land.root) ? held.slice(0, held.indexOf(land.root)) : held
       const make = !!land.after.make
       // A new folder only once the pointer has rested on the row: until then it is a move beside it.
-      if (make && how === 'join' && !rested(where)) continue
+      if (make && how === 'join' && !rested(where)) {
+        waiting = true
+        continue
+      }
       // The room opens after the row it will follow on show, leaving out what is carried and what a carried group takes along.
       const known = new Set(keys)
       const seq = land.shown.filter((key) => key === lead || (known.has(key) && !ids.includes(key)))

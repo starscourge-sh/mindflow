@@ -126,7 +126,11 @@ try {
     await shot('folder-subfolders')
     // Beside an open page the list is narrow: the path's icon shows whole, every head action stays inside the list,
     // and the fold beside a folder stays inside its column ("Writing › ]", "New f…", a chevron cut to a tick, 25 Nov).
-    await h.locator('button[data-row]').first().click()
+    // Wide enough for the list to stay beside the page (at 1200 the page opened over the whole pane, the list gone, and
+    // its hidden path read as an icon 0 px wide). A page of the list's own, never a folder's unfolded row.
+    await c.size(1440, 900)
+    await wait(500)
+    await h.locator('[data-page] [data-sortable-id] button[data-row]').first().click()
     await wait(1500)
     const fit = await h.evaluate(() => {
       const path = document.querySelector('[data-folder-path]')

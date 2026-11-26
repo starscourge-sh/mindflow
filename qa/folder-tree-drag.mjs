@@ -75,6 +75,38 @@ try {
   check('⌘Z puts Maps back in Lisbon trip', await until(async () => (await parentOf(maps)) === trip), String(await parentOf(maps)))
   check('and its row is back on the page', await until(async () => (await row(maps).count()) === 1))
 
+  // The owner, 24 Nov: "still dam near impossible to trigger folder over folder drop ... moving away is all that ever
+  // happens". A hand carrying Maps onto Road notes' middle and holding still half a second drops it in, every time: ten
+  // tries, each put back with ⌘Z. Frames every 50 ms of the first hold go to QA_SHOTS.
+  let into = 0
+  const tries = []
+  for (let n = 0; n < 10; n++) {
+    await until(async () => (await row(maps).count()) === 1 && (await row(road).count()) === 1)
+    const a2 = await row(maps).boundingBox()
+    const b2 = await row(road).boundingBox()
+    await h.mouse.move(a2.x + a2.width / 2, a2.y + a2.height / 2)
+    await h.mouse.down()
+    for (let i = 1; i <= 12; i++) await (h.mouse.move(a2.x + a2.width / 2, a2.y + a2.height / 2 + (b2.y + b2.height / 2 - a2.y - a2.height / 2) * (i / 12)), wait(25))
+    // Held still: what is under the pointer, and the card's words, every 50 ms for 0.6 s.
+    const seen = []
+    for (let f = 0; f < 12; f++) {
+      seen.push(await h.evaluate(([x, y]) => ({ under: document.elementFromPoint(x, y)?.closest('[data-folder-open]')?.getAttribute('data-folder-open') ?? null, words: document.querySelector('[data-carried-card] [data-drag-label]')?.textContent ?? '' }), [b2.x + b2.width / 2, b2.y + b2.height / 2]))
+      if (shots && n === 0) await h.screenshot({ path: `${shots}/hold-${String(f).padStart(2, '0')}.png` })
+      await wait(50)
+    }
+    await h.mouse.up()
+    const inside = await until(async () => (await parentOf(maps)) === road)
+    tries.push({ inside, last: seen.at(-1), moved: seen.filter((one) => one.under && one.under !== road).length })
+    if (inside) {
+      into++
+      await h.keyboard.press('Meta+z')
+      await until(async () => (await parentOf(maps)) === trip)
+    } else if ((await parentOf(maps)) !== trip) await c.v('folders:nest', maps, trip).catch(() => {})
+    await wait(300)
+  }
+  check('a row held half a second on a folder\'s middle drops in, 10 tries out of 10', into === 10, JSON.stringify(tries.filter((one) => !one.inside).slice(0, 3)))
+  check('and the folder under the pointer never slides away while it is held', tries.every((one) => one.moved === 0), JSON.stringify(tries.map((one) => one.moved)))
+
   // The row itself still opens the folder's page.
   await row(road).click()
   check('pressing Road notes\' row opens its page', await until(async () => /Road notes/.test((await h.locator('[data-folder-path]').textContent().catch(() => '')) ?? '')))

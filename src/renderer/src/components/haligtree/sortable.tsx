@@ -372,6 +372,17 @@ function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, plac
       return point(may === true
         ? { target, how: 'join', into: target, label: nestSays ? nestSays(titleOf(over.node)) : `Make it a step of “${titleOf(over.node)}”`, gap: null, around: [], act: 'step' }
         : { target, how: 'join', into: null, label: may.refused, gap: null, around: [], refused: true })
+    } else if (onMove) {
+      // Resting on a row that takes it in (a folder, a task for a step): until the rest is done, the room opens on the
+      // side of that row that leaves it where it is. Opened on its usual side, the row slid a room's height out from
+      // under the pointer, the pointer met the next row, the rest began again, and "moving away is all that ever
+      // happens" (the owner, 24 Nov). Its own place, next to it on that side, is nothing to move.
+      const [from, to] = [keys.indexOf(id), keys.indexOf(target)]
+      const near = from < to ? to - 1 : to + 1
+      targets.dim()
+      slideHeads(null, 0)
+      if (near === from || near < 0 || near >= keys.length) return point(null, true)
+      return point({ target: keys[near], how: from < near ? 'after' : 'before', into: null, label: 'Move here', gap: from < near ? near : near - 1, around: [] })
     }
     if (!onMove) return (targets.dim(), point(null, true))
     // Among the rows, the one under the pointer makes way: up if the carried row came from above it, down if from below.
