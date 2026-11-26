@@ -95,7 +95,7 @@ for (const level of (process.env.LEVELS ?? 'macos26,ai').split(',')) {
     if (!ai) {
       await pick('Teh lecture'); await wait(500)
       await h.keyboard.press('Control+Meta+w'); await wait(600)
-      const said = await h.evaluate(() => /Writing help|Apple Intelligence/.test(document.body.innerText))
+      const said = await h.evaluate(() => /Writing help|Hal AI|Apple Intelligence/.test(document.body.innerText))
       check('macos26: ⌃⌘W is not Writing help\'s on a Mac without it: nothing about it is said', !said)
     }
     if (ai) {
@@ -230,7 +230,7 @@ for (const level of (process.env.LEVELS ?? 'macos26,ai').split(',')) {
       // A failure gets a plain line: too long a pick.
       await v('item:save', id, { body: { type: 'doc', content: [p('A short line first.'), p('x '.repeat(2200).trim())] } }); await c.send('article', id); await wait(1000)
       const { shown } = await ask('x x', 'fix')
-      check('ai: too long a pick is said plainly, the words as they were', shown?.state === 'error' && /Too long for Apple Intelligence/.test(shown.text) && /as they were/.test(shown.text), shown?.text)
+      check('ai: too long a pick is said plainly, the words as they were', shown?.state === 'error' && /Too long for Hal AI/.test(shown.text) && /as they were/.test(shown.text), shown?.text)
       await h.keyboard.press('Escape'); await wait(300)
     }
     // A PDF's picked words: the right click's Writing help holds the three that keep something (a book's words never

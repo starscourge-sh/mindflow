@@ -133,8 +133,8 @@ function showLine(pane: string, from: string): void {
 
 const BY: Record<Asked['by'], string> = {
   note: 'From your headings and definitions',
-  ai: 'Phrased by Apple Intelligence, from your words',
-  fallback: 'From your headings and definitions: Apple Intelligence could not phrase them just now',
+  ai: 'Phrased by Hal AI, from your words',
+  fallback: 'From your headings and definitions: Hal AI could not phrase them just now',
 }
 
 /** The list, in the note's Details column while it is out. */
@@ -207,9 +207,9 @@ export function NoteQuestions(): React.JSX.Element | null {
         <CloseBeside onClose={() => put(pane, null)} className="-mr-1 -mt-1" />
       </div>
       {drafts && drafts.length > 0 && (
-        <p className="chapter-cards-note text-control">{by === 'ai' && here.phrased < drafts.length ? `${num(here.phrased)} of ${num(drafts.length)} phrased by Apple Intelligence, all from your words` : BY[by]}. <strong>Nothing is made until you keep it.</strong></p>
+        <p className="chapter-cards-note text-control">{by === 'ai' && here.phrased < drafts.length ? `${num(here.phrased)} of ${num(drafts.length)} phrased by Hal AI, all from your words` : BY[by]}. <strong>Nothing is made until you keep it.</strong></p>
       )}
-      {!drafts && <div className="flex min-h-10 items-center"><Orb label="Apple Intelligence is phrasing them, on this Mac…" stop={close} /></div>}
+      {!drafts && <div className="flex min-h-10 items-center"><Orb label="Hal AI is phrasing them, on this Mac…" stop={close} /></div>}
       {drafts && !drafts.length && (
         <div data-note-questions-none className="flex flex-col gap-2 text-control">
           <p className="text-body font-medium text-foreground">Not enough here to ask about yet.</p>

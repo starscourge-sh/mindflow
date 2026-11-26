@@ -95,7 +95,7 @@ function RenamePreview({ offer, list, ask, done, what, after }: {
             <div className="flex items-center gap-3">
               <Button size="sm" className="h-8 cursor-pointer px-3" data-rename-apply disabled={!picked} onClick={() => void apply()}>{picked ? `Rename ${num(picked)}` : 'None picked'}</Button>
               <Button size="sm" variant="ghost" className="h-8 cursor-pointer px-3" onClick={() => (chime('fold'), setRows(null))}>Leave them</Button>
-              {!rows.length && <span className="text-control text-muted-foreground">Apple Intelligence found no better name for any of them.</span>}
+              {!rows.length && <span className="text-control text-muted-foreground">Hal AI found no better name for any of them.</span>}
             </div>
           )}
         </>
@@ -114,7 +114,7 @@ export function LongNamesSetting({ on, set }: { on: boolean; set: (on: boolean) 
   if (!useHas('ai')) return null
   return (
     <div data-mac-needs="ai">
-      <Setting title="Name long notes for me" note="A note or task made with a long name gets a short one from Apple Intelligence; the long one stays."
+      <Setting title="Name long notes for me" note="A note or task made with a long name gets a short one from Hal AI; the long one stays."
         more="A note keeps its long first line under the short name, and is found by either. A task's long words move to its description. On this Mac, with nothing sent anywhere."
         keywords="rename long name title short apple intelligence alias backfill task description auto name"
         below={(

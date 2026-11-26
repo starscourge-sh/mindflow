@@ -105,7 +105,7 @@ export function ChapterCards({ doc, title, outline, page, marks, onKeep, onGo, o
         <button type="button" aria-label="Close" className="chapter-cards-close" onClick={stop}><X className="size-4" /></button>
       </div>
       <p className="chapter-cards-note">
-        {range.from === range.to ? `Page ${label(range.from)}` : `Pages ${label(range.from)} to ${label(range.to)}`}, read on this Mac by Apple Intelligence, your highlights and the headings first. <strong>Nothing is made until you keep it.</strong>
+        {range.from === range.to ? `Page ${label(range.from)}` : `Pages ${label(range.from)} to ${label(range.to)}`}, read on this Mac by Hal AI, your highlights and the headings first. <strong>Nothing is made until you keep it.</strong>
       </p>
       </div>
       <div className="book-panel-body chapter-cards-body" data-panel-scroll>

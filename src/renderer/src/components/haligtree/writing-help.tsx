@@ -303,7 +303,7 @@ export function WritingHelp({ editor, reading = false }: { editor: Editor; readi
   const rows = HELP_LINES.filter((one) => !reading || !one.edits)
   return (
     <BarMenu label="Writing help" text="Writing help" icon={Sparkles} lit={false} column openOn={opener(editor)}
-      tip={<>Writing help <ShortcutDisplay shortcuts={['⌃⌘W']} /><span className="block text-muted-foreground">Apple Intelligence on this Mac: “Fix it”, “Shorter”, “Plainer”…</span></>}>
+      tip={<>Writing help <ShortcutDisplay shortcuts={['⌃⌘W']} /><span className="block text-muted-foreground">Hal AI on this Mac: “Fix it”, “Shorter”, “Plainer”…</span></>}>
       {(close) => <Rows rows={rows} pick={(id) => (close(), helpWith(id, editor))} close={close} />}
     </BarMenu>
   )
@@ -421,7 +421,7 @@ function Card({ now }: { now: Asked }): React.JSX.Element {
     >
       <div className="flex items-center gap-1.5 text-control font-medium text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground">
         <Sparkles aria-hidden /> {help.label}
-        <span className="ml-auto text-meta font-normal text-muted-foreground">Apple Intelligence, on this Mac</span>
+        <span className="ml-auto text-meta font-normal text-muted-foreground">Hal AI, on this Mac</span>
       </div>
       {!said && <Orb label={help.working} stop={() => leave()} />}
       {said && 'error' in said && <p data-help-error className="text-body text-foreground">{said.error}.{help.edits ? ' Your words are as they were.' : ''}</p>}

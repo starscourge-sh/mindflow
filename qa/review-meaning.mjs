@@ -39,7 +39,7 @@ for (const level of ['every', 'ai']) {
         const one = document.querySelector('[data-mac-needs="ai"] [data-setting]')
         return { found: document.querySelectorAll('[data-mac-needs="ai"]').length, lacking: one?.parentElement?.hasAttribute('data-mac-lacking'), switch: !!one?.querySelector('[role="switch"]'), text: one?.textContent ?? '' }
       })
-      check('every: Settings, Review: one quiet “Apple Intelligence” line, not on this Mac, no switch', setting.found === 1 && setting.lacking && !setting.switch && /Not on this Mac/.test(setting.text), JSON.stringify(setting))
+      check('every: Settings, Review: one quiet “Hal AI” line, Apple Intelligence not on this Mac, no switch', setting.found === 1 && setting.lacking && !setting.switch && /Hal AI runs on Apple Intelligence, not on this Mac/.test(setting.text), JSON.stringify(setting))
       continue
     }
     await waitFor(() => h.evaluate(() => !!document.querySelector('[data-typed-lines]')))
@@ -105,7 +105,7 @@ for (const level of ['every', 'ai']) {
       const one = document.querySelector('[data-mac-needs="ai"] [data-setting]')
       return { found: !!one, lacking: one?.parentElement?.hasAttribute('data-mac-lacking'), switch: !!one?.querySelector('[role="switch"]'), text: one?.textContent ?? '' }
     })
-    check('ai: Settings, Review: “Apple Intelligence” has its switch', setting.found && setting.switch && !setting.lacking, JSON.stringify(setting))
+    check('ai: Settings, Review: “Hal AI” has its switch', setting.found && setting.switch && !setting.lacking, JSON.stringify(setting))
     if (shots) await h.evaluate(() => document.querySelector('[data-mac-needs="ai"]')?.scrollIntoView({ block: 'center' })), await h.screenshot({ path: join(shots, `setting-${level}.png`) })
     if (level === 'ai') {
       await v('settings:set', { aiStudy: false })

@@ -440,10 +440,10 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
   } else if (offer.kind === 'name') {
     icon = <Sparkles className="size-4" />
     lead = `Name it ${quoted(offer.name, 80)}?`
-    rest = 'Written on this Mac by Apple Intelligence, from its words.'
+    rest = 'Written on this Mac by Hal AI, from its words.'
     if (offer.shorter) {
       lead = `A shorter name: ${quoted(offer.name, 80)}?`
-      rest = 'Written on this Mac by Apple Intelligence. The whole title stays, as the first line.'
+      rest = 'Written on this Mac by Hal AI. The whole title stays, as the first line.'
     }
     actions = [{ label: 'Use this name', data: 'name', run: () => {
       if (offer.shorter) {

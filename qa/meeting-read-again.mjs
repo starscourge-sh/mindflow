@@ -43,18 +43,18 @@ try {
     check('and it is marked, so the next open does not settle them again', !!back.readAgain)
   } else {
     // Apple Intelligence reads an hour in parts: minutes on a busy Mac.
-    const read = await notice('Apple Intelligence read this recording', 300000)
+    const read = await notice('Hal AI read this recording', 300000)
     // Its read, saved a moment after the page has it: waited for up to 4 seconds, inside the notice's 6.
     let saved = await meetingOf(id)
     for (let i = 0; read && !saved.take && i < 8; i++) (await h.waitForTimeout(500), (saved = await meetingOf(id)))
     const whose = saved.take ? (saved.actions.every((one) => one.by === 'ai' || one.done || one.task) ? 'ai' : 'mixed') : null
-    const said = await h.evaluate(() => (window.__said ?? []).find((one) => one.includes('Apple Intelligence read this recording')) ?? '')
+    const said = await h.evaluate(() => (window.__said ?? []).find((one) => one.includes('Hal AI read this recording')) ?? '')
     console.log(`after: page shows items by ${whose}; said: ${said.slice(0, 120)}`)
     if (read) {
       check('Apple Intelligence\'s notice says what it found', /found (no action items|\d+ action items?)/.test(said), said)
       check('the action items on the page are its own now', whose === 'ai', whose)
       if (process.env.SHOTS) await h.screenshot({ path: `${process.env.SHOTS}/q1-meeting-ai.png` })
-      await undo('Apple Intelligence read this recording')
+      await undo('Hal AI read this recording')
       let back = await meetingOf(id)
       for (let i = 0; back.take && i < 30; i++) (await h.waitForTimeout(500), (back = await meetingOf(id)))
       check('Undo puts the items found by rule back', !back.take && back.actions.length === was.actions.length, JSON.stringify(back.actions.map((one) => one.text)))

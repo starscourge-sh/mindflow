@@ -1057,7 +1057,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Pages in the Feed" note="Your pages come up in the Feed's Notes, beside your gems and notes." more="Off to start, so the Feed is short things to read in a moment; Reading has your pages either way. The Feed has the same switch at its top." keywords="feed pages writing articles posts notes gems include">
             <Switch checked={settings.feedPages === true} onCheckedChange={(feedPages) => set({ feedPages })} />
           </Setting>
-          <Setting title="Private notes in the Feed" note="Your private notes and gems come up in the Feed's Notes too, each with its lock mark." more="Off to start. A private one is never shared, made a picture or used in the Feed's cards from Apple Intelligence, and stays out during quiet hours. The Feed has the same switch at its top." keywords="feed private locked gems notes include">
+          <Setting title="Private notes in the Feed" note="Your private notes and gems come up in the Feed's Notes too, each with its lock mark." more="Off to start. A private one is never shared, made a picture or used in the Feed's cards from Hal AI, and stays out during quiet hours. The Feed has the same switch at its top." keywords="feed private locked gems notes include">
             <Switch checked={settings.feedPrivate === true} onCheckedChange={(feedPrivate) => set({ feedPrivate })} />
           </Setting>
           <Setting title="Hints" note="How often quick capture shows you something you kept." more="Rare is the point: a hint every time is one you learn to ignore.">
@@ -2887,7 +2887,7 @@ function FinishSample({ look }: { look: Settings['reviewFinish'] }): React.JSX.E
 }
 
 /**
- * Apple Intelligence in Review and the reader: one switch for all three. On a Mac without it (the user, 20 Nov: "let's
+ * Hal AI (Apple Intelligence on this Mac) in Review and the reader: one switch for all three. On a Mac without it (the user, 20 Nov: "let's
  * not even advertise such features"), one quiet line: it is not on this Mac, and what it would add. Nothing else of it
  * is drawn anywhere in the app.
  */
@@ -2896,17 +2896,17 @@ function StudyAiSetting({ on, set }: { on: boolean; set: (on: boolean) => void }
   const has = meets(caps, 'ai')
   if (!has) return (
     <div data-mac-needs="ai" data-mac-lacking="">
-      <Setting title="Apple Intelligence" keywords="apple intelligence ai"
-        note={`${caps?.ai === 'not-ready' ? 'Still being set up on this Mac' : 'Not on this Mac'}. Where it is on, it checks typed answers by meaning, gives hints, writes cards, names things and finds insights in your notes for the Feed. Without it, the Feed still brings your own lines back.`} />
+      <Setting title="Hal AI" keywords="hal ai apple intelligence"
+        note={`Hal AI runs on Apple Intelligence, ${caps?.ai === 'not-ready' ? 'still being set up on this Mac' : 'not on this Mac'}. Where it is on, it checks typed answers by meaning, gives hints, writes cards, names things and finds insights in your notes for the Feed. Without it, the Feed still brings your own lines back.`} />
     </div>
   )
   return (
     <div data-mac-needs="ai">
-      <Setting title="Apple Intelligence" note="Typed answers checked by meaning, a hint when stuck (H), cards from a chapter, a name for a group or a recording, and insights in the Feed from your own notes, each quoting the words it is about."
-        more="Five cards from a chapter, in the reader. A recording is named after its event, or by what was said in its first minutes, its day and time kept after a dot. On this Mac, with nothing sent anywhere. It only ever suggests: the grade is yours, a hint is never the answer, no card is made until you keep it, and a name is yours to type over, with Undo on its notice. An insight in the Feed is made only from your own notes, names the ones it came from, and becomes a gem only when you keep it."
-        keywords="apple intelligence ai meaning hint cards chapter typed answer check group name recording meeting name foundation model insights feed connect reframe"
+      <Setting title="Hal AI" note="Hal AI runs on Apple Intelligence, on this Mac: typed answers checked by meaning, a hint when stuck (H), cards from a chapter, a name for a group or a recording, and insights in the Feed from your own notes, each quoting the words it is about."
+        more="Five cards from a chapter, in the reader. A recording is named after its event, or by what was said in its first minutes, its day and time kept after a dot. Nothing is sent anywhere. It only ever suggests: the grade is yours, a hint is never the answer, no card is made until you keep it, and a name is yours to type over, with Undo on its notice. An insight in the Feed is made only from your own notes, names the ones it came from, and becomes a gem only when you keep it."
+        keywords="hal ai apple intelligence meaning hint cards chapter typed answer check group name recording meeting name foundation model insights feed connect reframe"
         below={on && <RecordingNames on />}>
-        <Switch aria-label="Apple Intelligence" checked={on} onCheckedChange={set} />
+        <Switch aria-label="Hal AI" checked={on} onCheckedChange={set} />
       </Setting>
     </div>
   )

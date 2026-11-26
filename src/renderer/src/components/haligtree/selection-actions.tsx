@@ -205,7 +205,7 @@ export function CodeActions({ editor }: { editor: Editor }): React.JSX.Element {
               <Sparkles /> <span className="tiptap-button-text">Ask about this</span>
             </button>
           </TooltipTrigger>
-          <TooltipContent>Ask about this<span className="block text-muted-foreground">A question this code raises, to hold and gather clues: Apple Intelligence, on this Mac</span></TooltipContent>
+          <TooltipContent>Ask about this<span className="block text-muted-foreground">A question this code raises, to hold and gather clues: Hal AI, on this Mac</span></TooltipContent>
         </Tooltip>
       )}
     </ToolbarGroup>

@@ -36,7 +36,7 @@ const RULES: [RegExp, LucideIcon][] = [
   [/^archive project$/i, Archive],
   [/^bring back from the archive$/i, ArchiveRestore],
   [/^group [0-9,]+$/i, Layers],
-  // Writing help on picked words (writing-help.tsx), Apple Intelligence's on this Mac: the group, then each help.
+  // Writing help on picked words (writing-help.tsx), Hal AI's (Apple Intelligence on this Mac): the group, then each help.
   [/^writing help$/i, Sparkles],
   [/^fix it$/i, SpellCheck],
   [/^shorter$/i, Scissors],
@@ -90,7 +90,7 @@ const RULES: [RegExp, LucideIcon][] = [
   [/^play it$/i, Play],
   [/^a book with no file yet/i, BookOpen],
   // The PDF reader's Pages menu: how pages are laid out, and how they look.
-  // Review's hint from Apple Intelligence: a nudge, then a stronger one.
+  // Review's hint from Hal AI: a nudge, then a stronger one.
   [/^(give me a hint|a stronger hint)$/i, Lightbulb],
   [/^five cards from (this chapter|these pages)$/i, Sparkles],
   [/^continuous scroll/i, GalleryVertical],

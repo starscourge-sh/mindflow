@@ -27,7 +27,7 @@ export async function write(instructions: string, prompt: string, stand: string)
   let late: NodeJS.Timeout | undefined
   const said = await Promise.race([
     understand('write', { instructions, prompt: prompt.slice(0, 8000) }),
-    new Promise<Awaited<ReturnType<typeof understand>>>((done) => (late = setTimeout(() => done({ error: { code: 'busy', message: `Apple Intelligence took too long (over ${MOST_MS / 1000} seconds)` } }), MOST_MS)))
+    new Promise<Awaited<ReturnType<typeof understand>>>((done) => (late = setTimeout(() => done({ error: { code: 'busy', message: `Hal AI took too long (over ${MOST_MS / 1000} seconds)` } }), MOST_MS)))
   ]).finally(() => clearTimeout(late))
   return said.error ? { error: said.error.message } : { text: String(said.text ?? '').trim() }
 }
@@ -86,7 +86,7 @@ export function registerWrite(): void {
     if (!rows.length) return { error: 'Nothing was written this week to sum up' }
     const notes = rows.map((row) => `- ${row.title}: ${(row.text ?? '').replace(/\s+/g, ' ').slice(0, 300)}`).join('\n')
     return write(`You sum up someone's week from the notes they kept, in one short paragraph of three to five sentences, speaking to them as "you". ${PLAIN}`, notes,
-      `This week you kept ${plural(rows.length, 'note')}, among them “${rows[0].title.replace(/[.!?]+$/, '')}”. (Written by a stand-in for Apple Intelligence, for a test.)`)
+      `This week you kept ${plural(rows.length, 'note')}, among them “${rows[0].title.replace(/[.!?]+$/, '')}”. (Written by a stand-in for Hal AI, for a test.)`)
   })
   ipcMain.handle('haligtree:ai:name', async (_event, text: unknown) => {
     const words = String(text ?? '').trim()
@@ -128,7 +128,7 @@ export function registerWrite(): void {
     const words = String(text ?? '').trim()
     if (!help) return { error: 'There is no such help' }
     if (!words) return { error: 'There are no words picked' }
-    if (words.length > HELP_MOST) return { error: `Too long for Apple Intelligence on this Mac: ${num(words.length)} characters picked, ${num(HELP_MOST)} at most` }
+    if (words.length > HELP_MOST) return { error: `Too long for Hal AI on this Mac: ${num(words.length)} characters picked, ${num(HELP_MOST)} at most` }
     const mine = op === 'mine' ? ownWriting(db) : []
     if (op === 'mine' && !mine.length) return { error: 'None of your own notes to learn your voice from yet: write a few, then ask again' }
     const prompt = op === 'mine' ? `SAMPLES:\n${mine.join('\n---\n')}\n\nPASSAGE:\n${words}`
@@ -141,7 +141,7 @@ export function registerWrite(): void {
       ] }, () => ({ question: 'What do these words say?', answer: words.split(/(?<=[.!?])\s/)[0] }))
       if ('error' in card) return card
       const question = String(card.question ?? '').trim(), answer = String(card.answer ?? '').trim()
-      return question && answer ? { question, answer } : { error: 'Apple Intelligence did not write a question and answer' }
+      return question && answer ? { question, answer } : { error: 'Hal AI did not write a question and answer' }
     }
     const count = (text: string): number => text.split(/\s+/).filter(Boolean).length
     const clean = (text: string): string => text.replace(/^["“'‘]+|["”'’]+$/g, '').trim()
@@ -158,10 +158,10 @@ export function registerWrite(): void {
       said = await write(firmer, prompt, help.stand(words, mine.length))
       if (!('error' in said) && clean(said.text)) answer = clean(said.text)
     }
-    if (!answer) return { error: 'Apple Intelligence gave no answer' }
+    if (!answer) return { error: 'Hal AI gave no answer' }
     if (op === 'quote') return { text: lineIn(words, answer) }
-    if (answer === words) return { error: op === 'fix' ? 'Nothing to fix: Apple Intelligence found it right as it is' : 'Apple Intelligence gave your words back unchanged, twice' }
-    if (op === 'shorter' && count(answer) >= count(words)) return { error: 'Apple Intelligence could not make it shorter' }
+    if (answer === words) return { error: op === 'fix' ? 'Nothing to fix: Hal AI found it right as it is' : 'Hal AI gave your words back unchanged, twice' }
+    if (op === 'shorter' && count(answer) >= count(words)) return { error: 'Hal AI could not make it shorter' }
     return { text: answer }
   })
 }

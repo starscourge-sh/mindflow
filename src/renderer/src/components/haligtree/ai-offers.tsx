@@ -14,7 +14,7 @@ import { Orb } from './orb'
  */
 
 type Written = { text: string } | { error: string }
-const ON_THIS_MAC = 'Written on this Mac by Apple Intelligence, from your notes. Change it as you like.'
+const ON_THIS_MAC = 'Written on this Mac by Hal AI, from your notes. Change it as you like.'
 
 /** "Your week, in a paragraph": asked for, read, and kept as the week's summary only with "Keep it". */
 export function WeekParagraph({ monday, had, onKeep }: { monday: string; had: string; onKeep: (text: string) => void }): React.JSX.Element | null {
@@ -108,7 +108,7 @@ export function WrappedParagraph({ monday }: { monday: string }): React.JSX.Elem
   return (
     <div data-mac-needs="ai" data-ai-wrapped className="space-y-1.5 pt-2">
       <p className="text-body text-foreground text-pretty">{said}</p>
-      <p className="text-meta text-muted-foreground">Written on this Mac by Apple Intelligence, from your notes. Keep it on the Week page.</p>
+      <p className="text-meta text-muted-foreground">Written on this Mac by Hal AI, from your notes. Keep it on the Week page.</p>
     </div>
   )
 }

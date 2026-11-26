@@ -975,7 +975,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
               // Why, under everything, so its length moves nothing above it.
               <p data-meaning={verdict.verdict} className="-mt-2 text-body text-foreground">
                 You said {quoted(cutWords(said, 48), 80)}, the card says {quoted(cutWords(answerWords, 48), 80)}.{verdict.missing ? ` ${verdict.missing.replace(/\.?$/, '.')}` : ''} The grade is yours.
-                <span className="mt-0.5 block text-xs text-muted-foreground">Checked by meaning with Apple Intelligence, on this Mac. What you wrote is kept as a thought on the card when you grade it.</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">Checked by meaning with Hal AI, on this Mac. What you wrote is kept as a thought on the card when you grade it.</span>
               </p>
             )}
           </>

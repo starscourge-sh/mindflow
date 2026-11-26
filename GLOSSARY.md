@@ -333,6 +333,11 @@ The sidebar group (and quick capture tab) for what you keep: Gems, Writing, Ques
 Code: group `Saved`; box tab id `kept`.
 _Avoid_: Library, Kept
 
+**Hal AI** (short: **Hal**):
+The app's own helper: Writing help, typed answers checked by meaning, hints, cards from a chapter, names, insights in the Feed. It runs on Apple Intelligence, on this Mac, and only ever suggests. Say "Apple Intelligence" only for what the Mac needs ("Needs Apple Intelligence", its switch in System Settings).
+Code: `needs: 'ai'`, `caps.ai`, `main/understand.ts`, `main/write.ts`, setting `aiStudy`.
+_Avoid_: Apple Intelligence (for what the helper does), the model, the AI
+
 **Book**:
 One set of your notes, in its own data folder.
 Code: data folder.

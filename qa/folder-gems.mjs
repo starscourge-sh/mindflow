@@ -46,7 +46,7 @@ try {
   const line = h.locator('[data-folder-gems-line]')
   const words = await until(async () => (await line.count()) && (await line.textContent()))
   check('the folder says, quietly, how many lines could be gems', /2 lines here could be gems/.test(words ?? ''), words)
-  check('it says what read them (the Mac\'s model, stood in)', /Apple Intelligence, on this Mac/.test(words ?? ''), words)
+  check('it says what read them (the Mac\'s model, stood in)', /Hal AI, on this Mac/.test(words ?? ''), words)
   await shot('gems-line')
   await h.locator('[data-folder-gems-see]').click()
   await wait(500)

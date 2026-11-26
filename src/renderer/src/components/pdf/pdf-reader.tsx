@@ -1267,7 +1267,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
             </Button>
           )}
           {ai && (
-            <Button data-style="ghost" aria-label="Five cards from this chapter" title={outline.length ? "Five cards from this chapter, to keep or drop: by Apple Intelligence, on this Mac" : "Five cards from the pages on screen, to keep or drop: by Apple Intelligence, on this Mac"} data-chapter-cards-ask data-mac-needs="ai" data-active-state={chaptering ? "on" : "off"} onClick={chapterCards}>
+            <Button data-style="ghost" aria-label="Five cards from this chapter" title={outline.length ? "Five cards from this chapter, to keep or drop: by Hal AI, on this Mac" : "Five cards from the pages on screen, to keep or drop: by Hal AI, on this Mac"} data-chapter-cards-ask data-mac-needs="ai" data-active-state={chaptering ? "on" : "off"} onClick={chapterCards}>
               <Sparkles className="tiptap-button-icon" />
             </Button>
           )}

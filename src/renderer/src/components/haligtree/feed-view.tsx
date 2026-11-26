@@ -962,7 +962,7 @@ const INSIGHT: Record<Insight['level'], { label: string; tip: string }> = {
   reframe: { label: 'Reframe', tip: 'A view one of your notes holds, quoted, and seen the other way' }
 }
 /** The made-by line on an AI card's panel. */
-const MADE_BY = 'Made by Apple Intelligence from your notes'
+const MADE_BY = 'Made by Hal AI from your notes'
 
 /**
  * An insight drawn from your own notes (insights.ts): Connect and Reframe, written on this Mac by Apple Intelligence,

@@ -9,7 +9,7 @@ import { num, plural } from '../../../../main/dates'
 
 type Ideas = Awaited<ReturnType<typeof folders.gemIdeas>>
 const useIdeas = (folder: Folder): Ideas | null => useLive(() => folders.gemIdeas(folder.id), null as Ideas | null, [folder.id], undefined, `folders:gem-ideas:${folder.id}`)
-const readBy = (by: string): string => (by === 'ai' ? 'Read by Apple Intelligence, on this Mac' : 'Read by the capture box’s own word rules')
+const readBy = (by: string): string => (by === 'ai' ? 'Read by Hal AI, on this Mac' : 'Read by the capture box’s own word rules')
 
 /**
  * A folder's gem offer (main/folder-gems.ts): "2 lines here could be gems", said once per folder and never again once

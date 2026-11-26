@@ -129,10 +129,10 @@ export async function shaped<T>(instructions: string, prompt: string, schema: Sh
   let late: NodeJS.Timeout | undefined
   const said = await Promise.race([
     understand('shaped', { instructions, prompt, schema }),
-    new Promise<Answer>((done) => (late = setTimeout(() => done({ error: { code: 'busy', message: `Apple Intelligence took too long (over ${ms / 1000} seconds)` } }), ms)))
+    new Promise<Answer>((done) => (late = setTimeout(() => done({ error: { code: 'busy', message: `Hal AI took too long (over ${ms / 1000} seconds)` } }), ms)))
   ]).finally(() => clearTimeout(late))
   if (said.error) return { error: said.error.message }
-  return said.content && typeof said.content === 'object' ? (said.content as T) : { error: 'Apple Intelligence answered without filling the shape asked for' }
+  return said.content && typeof said.content === 'object' ? (said.content as T) : { error: 'Hal AI answered without filling the shape asked for' }
 }
 
 /** The language a person reads in: the Mac's own, as two letters. */
@@ -219,7 +219,7 @@ export function registerUnderstand(): void {
 export function registerStudyAi(on: () => boolean): void {
   const ask = async (op: string, body: Record<string, unknown>): Promise<Answer | { error: string }> => {
     if (!meets(await caps(), 'ai')) return { error: 'Needs Apple Intelligence' }
-    if (!on()) return { error: 'Apple Intelligence is turned off in Settings' }
+    if (!on()) return { error: 'Hal AI is turned off in Settings' }
     const said = await understand(op, body)
     return said.error ? { error: said.error.message } : said
   }
@@ -227,7 +227,7 @@ export function registerStudyAi(on: () => boolean): void {
   // of its reply), and says what is missing. A test run's stand-in says "off" for "no idea" and the like, else "close".
   ipcMain.handle('haligtree:ai:judge', async (_event, question: unknown, answer: unknown, typed: unknown) => {
     if (!meets(await caps(), 'ai')) return { error: 'Needs Apple Intelligence' }
-    if (!on()) return { error: 'Apple Intelligence is turned off in Settings' }
+    if (!on()) return { error: 'Hal AI is turned off in Settings' }
     const said = await shaped<{ verdict: string; missing: string }>(
       'You check a student\'s typed answer to a flashcard against the card\'s answer, by what it means, not by its wording. Synonyms, paraphrases and other languages that mean the same count. Write in the language of the card, plainly, as a kind teacher would. Never add facts that are not given.',
       `Question: ${String(question ?? '').slice(0, 600)}\nThe card's answer: ${String(answer ?? '').slice(0, 1500)}\nThe student typed: ${String(typed ?? '').slice(0, 1500)}`,
@@ -237,7 +237,7 @@ export function registerStudyAi(on: () => boolean): void {
       ] },
       () => (['i don t know', 'dont know', 'no idea', 'pass', ''].includes(flat(String(typed ?? ''))) ? { verdict: 'off', missing: "It does not answer the question (a stand-in's reason)" } : { verdict: 'close', missing: '' }))
     if ('error' in said) return said
-    if (!['same', 'close', 'partly', 'off'].includes(said.verdict)) return { error: 'Apple Intelligence gave no verdict' }
+    if (!['same', 'close', 'partly', 'off'].includes(said.verdict)) return { error: 'Hal AI gave no verdict' }
     return { verdict: said.verdict, missing: said.verdict === 'partly' || said.verdict === 'off' ? String(said.missing ?? '').slice(0, 160) : '' }
   })
   ipcMain.handle('haligtree:ai:hint', (_event, question: unknown, answer: unknown, level: unknown) =>
@@ -248,7 +248,7 @@ export function registerStudyAi(on: () => boolean): void {
     const said = await ask('cards', { title: String(title ?? '').slice(0, 200), text: String(text ?? '').slice(0, 9000), count: Math.min(10, Math.max(1, Number(count) || 5)) })
     if (typeof said.error === 'string') return { error: said.error }
     const cards = (said as Answer).cards
-    return Array.isArray(cards) && cards.length ? { cards } : { error: 'Apple Intelligence filled no card from these pages: they may hold too few words it could read (a scan or code alone).' }
+    return Array.isArray(cards) && cards.length ? { cards } : { error: 'Hal AI filled no card from these pages: they may hold too few words it could read (a scan or code alone).' }
   })
   ipcMain.handle('haligtree:ai:wrap', (_event, id: unknown, pages: unknown, keptOnly: unknown, voice: unknown) =>
     wrapLeads(String(id ?? ''), pages, keptOnly === true, typeof voice === 'string' && voice in VOICES ? (voice as Voice) : 'warm', on))
@@ -300,7 +300,7 @@ const writingWraps = new Map<string, Promise<{ leads: Record<string, string> } |
  */
 async function wrapLeads(id: string, given: unknown, keptOnly: boolean, voice: Voice, on: () => boolean): Promise<{ leads: Record<string, string> | null } | { error: string }> {
   if (!meets(await caps(), 'ai')) return { error: 'Needs Apple Intelligence' }
-  if (!on()) return { error: 'Apple Intelligence is turned off in Settings' }
+  if (!on()) return { error: 'Hal AI is turned off in Settings' }
   const pages = (Array.isArray(given) ? given : []).filter((one): one is WrapPage => !!one && typeof one.page === 'string' && typeof one.says === 'string' && Array.isArray(one.names) && one.names.every((name: unknown) => typeof name === 'string') && (one.span === 'week' || one.span === 'month') && ['up', 'down', 'same', null].includes(one.lean)).slice(0, 16)
   if (!/^(week|month):[\d-]+$/.test(id) || !pages.length) return { error: 'No pages to write for' }
   const facts = JSON.stringify(pages)

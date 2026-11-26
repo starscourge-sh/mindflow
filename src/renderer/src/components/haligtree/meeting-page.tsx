@@ -253,7 +253,7 @@ export function MeetingView({ node, editor, updateAttributes }: NodeViewProps): 
       const kept = (before.actions ?? []).filter((one) => one.done || one.task)
       updateAttributes({ take: read.take, actions: [...kept, ...read.actions.map((one, at) => ({ ...one, id: `a${kept.length + at}` }))], readAgain: stamp })
       chime('settled')
-      toast(read.actions.length ? `Apple Intelligence read this recording and found ${num(read.actions.length)} action ${read.actions.length === 1 ? 'item' : 'items'}` : 'Apple Intelligence read this recording and found no action items in it',
+      toast(read.actions.length ? `Hal AI read this recording and found ${num(read.actions.length)} action ${read.actions.length === 1 ? 'item' : 'items'}` : 'Hal AI read this recording and found no action items in it',
         () => updateAttributes({ ...before, readAgain: stamp }))
     }, () => undefined)
   }, [editable, lines.length]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -433,7 +433,7 @@ function ActionItems({ items, nameOf, onSeek, editable, by, noteId, onChange }: 
     <div data-meeting-actions={by}>
       <div className="mb-0.5 flex items-center gap-1.5 text-heading font-semibold"><ListChecks className="size-4" />Action items<span className="text-control font-normal text-muted-foreground tabular-nums">{num(items.length)}</span></div>
       <div className="mb-1.5 text-meta text-muted-foreground">
-        {by === 'ai' ? 'Written by Apple Intelligence on this Mac. Check them against the words below.' : by === 'stand-in' ? 'A stand-in for Apple Intelligence, made for testing from the lines below.' : 'Lines found in what was said that promise or ask for something. Not a summary: check each against its moment.'}
+        {by === 'ai' ? 'Written by Hal AI on this Mac. Check them against the words below.' : by === 'stand-in' ? 'A stand-in for Hal AI, made for testing from the lines below.' : 'Lines found in what was said that promise or ask for something. Not a summary: check each against its moment.'}
       </div>
       <ul className="-mx-2 m-0 list-none p-0">
         {(all ? items : items.slice(0, 8)).map((item) => {
@@ -491,7 +491,7 @@ function TakeAway({ take, found, seek, nameOf }: { take: Take | null; found: Fou
       <div className="text-heading font-semibold">What to take from it</div>
       {take ? (
         <>
-          <div className="text-meta text-muted-foreground">{take.standIn ? 'A stand-in for Apple Intelligence, made for testing from the lines below.' : 'Written by Apple Intelligence on this Mac. Check it against the words below.'}</div>
+          <div className="text-meta text-muted-foreground">{take.standIn ? 'A stand-in for Hal AI, made for testing from the lines below.' : 'Written by Hal AI on this Mac. Check it against the words below.'}</div>
           {take.summary && <div data-meeting-summary className="text-body text-pretty">{take.summary}</div>}
           <Lines title="Decisions" lines={take.decisions} onSeek={seek} nameOf={nameOf} />
           <Lines title="Questions left open" lines={take.questions} onSeek={seek} nameOf={nameOf} />
