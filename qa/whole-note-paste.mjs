@@ -94,7 +94,7 @@ try {
     document.addEventListener('securitypolicyviolation', (event) => void (refused.length < 6 && refused.push(`${event.violatedDirective} refused ${event.blockedURI.replace(/^(https?:\/\/[^/]+).*/, '$1')} asked by ${event.sourceFile || '(the page itself)'}:${event.lineNumber}:${event.columnNumber}${event.sample ? ` "${event.sample.slice(0, 80)}"` : ''}`)))
     window.__wnpWords = { text: editor.storage.markdown.manager.serialize(editor.getJSON()), html: kind === 'html' ? editor.getHTML() : '' }
     const nav = document.querySelector('nav[aria-label="Document outline"]')
-    return { blocks: editor.state.doc.childCount, text: window.__wnpWords.text.length, html: window.__wnpWords.html.length, outline: nav ? nav.querySelectorAll('[data-level]').length : -1, count: document.querySelector('.tiptap-word-count')?.textContent ?? '' }
+    return { blocks: editor.state.doc.childCount, text: window.__wnpWords.text.length, html: window.__wnpWords.html.length, outline: nav ? nav.querySelectorAll('[data-level]').length : -1, count: (document.querySelector('[data-note-size]')?.getAttribute('aria-label') || document.querySelector('.tiptap-word-count')?.textContent || '') }
   }, KIND)
   console.log(`(open: ${made.blocks} blocks; the copy is ${made.text} characters of Markdown${KIND === 'html' ? ` and ${made.html} of HTML` : ''}; the contents list ${made.outline} headings; count "${made.count}")`)
 
@@ -333,7 +333,7 @@ try {
 
     let headings = 0
     doc.forEach((node) => void (node.type.name === 'heading' && headings++))
-    return { blocks: doc.childCount, long: ed.hasAttribute('data-long'), onScreen: window.__wnpOnScreen(), caretShown: caret.top >= r.top && caret.bottom <= r.bottom, caretAt: `the caret at ${Math.round(caret.top)} to ${Math.round(caret.bottom)}, the screen ${Math.round(r.top)} to ${Math.round(r.bottom)}${since}`, moves: window.__wnpMoves.filter((one) => one.how !== 'scrolled').slice(-5).concat(window.__wnpMoves.filter((one) => one.how === 'scrolled').slice(-3)), headings, outline: nav ? nav.querySelectorAll('[data-level]').length : -1, count: document.querySelector('.tiptap-word-count')?.textContent ?? '', loaders: ed.querySelectorAll('[data-paste-loader]').length }
+    return { blocks: doc.childCount, long: ed.hasAttribute('data-long'), onScreen: window.__wnpOnScreen(), caretShown: caret.top >= r.top && caret.bottom <= r.bottom, caretAt: `the caret at ${Math.round(caret.top)} to ${Math.round(caret.bottom)}, the screen ${Math.round(r.top)} to ${Math.round(r.bottom)}${since}`, moves: window.__wnpMoves.filter((one) => one.how !== 'scrolled').slice(-5).concat(window.__wnpMoves.filter((one) => one.how === 'scrolled').slice(-3)), headings, outline: nav ? nav.querySelectorAll('[data-level]').length : -1, count: (document.querySelector('[data-note-size]')?.getAttribute('aria-label') || document.querySelector('.tiptap-word-count')?.textContent || ''), loaders: ed.querySelectorAll('[data-paste-loader]').length }
   })
   console.log(`(after: ${after.blocks} blocks, ${after.onScreen} drawn on the screen, the contents list ${after.outline} of ${after.headings} headings; count "${after.count}")`)
   // What the paste made of the note's emoji and Obsidian pictures, once the pictures have been looked for.
@@ -358,14 +358,15 @@ try {
   check('a letter typed while the paste came lands after it, in order', !!typed && onPage === letters + 'z', !typed ? 'the paste never showed' : onPage === letters + 'z' ? `typed ${typed.at} ms in${typed.coming ? ', while it came' : ', after it was all in'}` : parting(letters + 'z', onPage))
   const outline = await within(8000, h.waitForFunction((count) => document.querySelector('nav[aria-label="Document outline"]')?.querySelectorAll('[data-level]').length === count, made.outline, { timeout: 8000 }).then(() => made.outline))
   check('the contents list the note\'s headings as before it was emptied', outline === made.outline, `${made.outline} before, ${outline ?? `${after.outline} (not within 8 s)`} after`)
-  // The words the count says, as the note's own did before it was emptied: never left at what had come so far. Within
+  // The words the count says (a page's size in its bar, note-size.tsx: its own count says only Vim's mode there), as
+  // the note's own did before it was emptied: never left at what had come so far. Within
   // a few in a thousand (the letter typed is a word more or joins the last; the HTML's emoji and cards read a little differently).
   const words = (count) => Number(/([\d,]+) words/.exec(count)?.[1].replace(/,/g, '') ?? NaN)
   const counted = await within(8000, h.waitForFunction((was) => {
-    const now = Number(/([\d,]+) words/.exec(document.querySelector('.tiptap-word-count')?.textContent ?? '')?.[1].replace(/,/g, '') ?? NaN)
+    const now = Number(/([\d,]+) words/.exec((document.querySelector('[data-note-size]')?.getAttribute('aria-label') || document.querySelector('.tiptap-word-count')?.textContent || ''))?.[1].replace(/,/g, '') ?? NaN)
     return Math.abs(now - was) <= Math.max(2, was * 0.0005) && now
   }, words(made.count), { timeout: 8000 }).then((one) => one.jsonValue()))
-  check('the count says what the page holds, as the note\'s own did', counted !== null, `"${made.count}" before it was emptied, "${await page(h, () => document.querySelector('.tiptap-word-count')?.textContent ?? '')}" after`)
+  check('the count says what the page holds, as the note\'s own did', counted !== null, `"${made.count}" before it was emptied, "${await page(h, () => (document.querySelector('[data-note-size]')?.getAttribute('aria-label') || document.querySelector('.tiptap-word-count')?.textContent || ''))}" after`)
 
   // The wheel takes the note up: words drawn wherever it goes. Told by the block at the top of the screen (the
   // scroll itself moves as the note puts the space kept above right, by design: long-document.ts `rest`).

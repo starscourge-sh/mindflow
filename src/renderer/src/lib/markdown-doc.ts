@@ -220,9 +220,11 @@ function untab(markdown: string): string {
 /**
  * Obsidian's `![[https://…]]` (a video or page shown in the note) and `[[https://…|words]]`, as a plain link. Read
  * as they were, the brackets stayed as words and the address was made a link with the "]" in it: "![][https://…]]".
+ * Never a bracket written as a word (`\[`, as the note's own copy writes one): a note holding the words "![][" before a
+ * link was copied as `!\[\]\[[https://…\]](https://…)`, read here as `[[https://…]]`, and pasted back changed.
  */
 function webEmbeds(line: string): string {
-  return line.replace(/!?\[\[(https?:\/\/[^\]|\s]+)(?:\|([^\]]*))?\]\](?!\])/g, (_, url: string, words?: string) => (words?.trim() ? `[${words.trim()}](${url})` : `<${url}>`))
+  return line.replace(/(?<!\\)!?\[\[(https?:\/\/[^\]|\s\\]+)(?:\|([^\]]*))?\]\](?!\])/g, (_, url: string, words?: string) => (words?.trim() ? `[${words.trim()}](${url})` : `<${url}>`))
 }
 
 /** Markdown as the editor's document, read in pieces and tidied. */
