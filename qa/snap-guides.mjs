@@ -13,7 +13,7 @@
 //
 //   npx electron-vite build --outDir out-snap
 //   QA_ARGS=--sandbox QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-snap/main/index.js HALIGTREE_QA_AWAY=1 node qa/snap-guides.mjs
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
@@ -22,6 +22,7 @@ process.env.HALIGTREE_QA_VIRTUAL ??= '1'
 const { check, done } = checks()
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const shots = process.env.QA_SHOTS
+if (shots) mkdirSync(shots, { recursive: true })
 
 const c = await sandbox()
 const { electron, h, v, page } = c
@@ -99,7 +100,10 @@ try {
   // The box's home, as Settings opens it by default: the top middle of its screen, placed by its full height (600).
   const homeOf = (box) => ({ x: Math.round(work.x + (work.width - box.width) / 2), y: Math.round(work.y + Math.max(0, work.height - 600) / 4) })
   await place(sticky.id, work.x + Math.round(work.width * 0.62), work.y + Math.round(work.height * 0.55))
-  await place(boxId, work.x + 140, work.y + 120)
+  // Started below its home's top line by more than the path toward "70 below home" can close: from 120 under the
+  // screen's top, the path crossed that line within reach on a screen with a taller menu bar (38) and ticked there,
+  // honestly, at step 5, before the step the check is about.
+  await place(boxId, work.x + 140, homeOf((await read()).box).y + 220)
   await wait(300)
 
   // A carry, a step each 50 ms: at every step the lines held, the strokes drawn, and with QA_SHOTS the frames.
