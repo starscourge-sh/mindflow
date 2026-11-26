@@ -87,7 +87,7 @@ try {
   await page.waitForFunction(() => /task/i.test(document.querySelector('[data-kind-chip]')?.textContent ?? ''), null, { timeout: 6000 }).catch(() => {})
   check('rested, the Mac reads it as a task: the kind chip says so', /task/i.test(await chip()), await chip())
   const will = await line()
-  check('the line under the box says a task, Hal AI's guess', /^A task/.test(will) && /Hal AI's guess/.test(will), will)
+  check('the line under the box says a task, Hal AI’s guess', /^A task/.test(will) && /Hal AI.s guess/.test(will), will)
   await page.locator('[data-will="task"] [data-will-off]').click()
   await wait(500)
   check('pressing it keeps it a note', /note/i.test(await chip()), await chip())
