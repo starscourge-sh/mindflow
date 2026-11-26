@@ -34,7 +34,10 @@ try {
   check('item 19: Urgent is the theme\'s red', chips.Urgent?.ink === red, `${chips.Urgent?.ink} vs ${red}`)
   // The ticks themselves (26 Nov, "whats with that gap?"): the priority is worn by the tick's ring, as Todoist does,
   // one colour per level, Urgent thicker; and every title starts right after its tick, priority or none.
-  await go('tasks'); await h.waitForTimeout(900)
+  // Tasks' "All" tab, every open task in one list; the rows drawn before anything is read.
+  await go('alltasks')
+  for (let i = 0; i < 50 && !(await h.locator('[data-task-row] [data-task-tick]').count()); i++) await h.waitForTimeout(100)
+  await h.waitForTimeout(400)
   const rings = await h.evaluate(() => [...document.querySelectorAll('[data-task-tick][data-priority]')].map((one) => [one.dataset.priority, getComputedStyle(one).borderTopColor, getComputedStyle(one).borderTopWidth]))
   const byLevel = Object.fromEntries(rings.filter(([level]) => level !== '4').map(([level, ink]) => [level, ink]))
   check('the ticks\' rings differ by level', Object.keys(byLevel).length < 2 || new Set(Object.values(byLevel)).size === Object.keys(byLevel).length, JSON.stringify(byLevel))
