@@ -54,7 +54,7 @@ import { ShowInListContext, useShowInList } from '@/lib/show-in-list'
 import { readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, moveTier } from './gem-or-card'
 import { openLine } from './study'
-import { AskKey, Empty, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, Pressed, askClearWho, Rolling, namedByApp } from './ui'
+import { AskKey, Empty, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, Pressed, askClearWho, Rolling, namedByApp } from './ui'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
@@ -2137,8 +2137,10 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
   const offerName = (group: { id: string; name: string; folder?: boolean }, members: string[], loud = true): void => {
     if (!AUTO.test(group.name)) return
     const apply = (name: string): void => {
-      const now = live.current.list.find((one) => one.id === group.id)
-      if (!now || !AUTO.test(now.name) || name.toLowerCase() === now.name.toLowerCase()) return
+      // A group made a moment ago may not be in the list yet (a name found at once, with no model to wait on): it still
+      // has the name it was made with, and main checks that name again before writing (`ifName`).
+      const now = live.current.list.find((one) => one.id === group.id) ?? { name: group.name }
+      if (!AUTO.test(now.name) || name.toLowerCase() === now.name.toLowerCase()) return
       // Asked from its name field (a new group, "Rename…"): put in the field, picked, while it is open; left before the
       // answer with the counting name kept, the group takes it all the same (before, it stayed "Group 3" for good).
       if (loud && live.current.renaming === group.id) return void setSuggested({ id: group.id, name })
@@ -2152,7 +2154,7 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
       namedSay.current = setTimeout(() => {
         const all = namedNow.current.splice(0)
         if (!all.length) return
-        toast(all.length === 1 ? `Named “${all[0].name}” from its notes` : `${all.length} groups named from their notes`, () => {
+        news(all.length === 1 ? `Named “${all[0].name}” from its notes` : `${all.length} groups named from their notes`, () => {
           // Back only where the name is still the one given here: a name typed since stays.
           for (const one of all) void noteGroupsApi.set(one.id, { name: one.was, ifName: one.name })
           chime('undo')
