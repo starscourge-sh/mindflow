@@ -1444,7 +1444,9 @@ if (!BOOK) await part('One look, kept in order: Goals', async () => {
   if (laterHead) {
     was = await paneBoxes()
     const f0 = await paneRow(far[0])
-    at = await hold({ x: f0.x + 200, y: f0.y + 16 }, { x: f0.x + 200, y: laterHead.y + laterHead.h / 2 })
+    // Read where it stands now (earlier carries may have scrolled the page), its words' line, not the room above them.
+    const later = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-row-part="Later"]')].find((el) => !el.closest('aside[data-chrome]') && el.getClientRects().length); const r = one?.getBoundingClientRect(); return r && { y: r.y, h: r.height, words: one.firstChild ? (() => { const range = document.createRange(); range.selectNodeContents(one); const b = range.getBoundingClientRect(); return b.y + b.height / 2 })() : r.y + r.height / 2 } })
+    at = await hold({ x: f0.x + 200, y: f0.y + 16 }, { x: f0.x + 200, y: later.words })
     await wait(450)
     const onLater = await drawn()
     check('Goals, a goal carried onto the “Later” heading: no drop target, nothing lit, no refusal, no line or room', !onLater.lit && !onLater.refused && !onLater.lines && !onLater.rooms && onLater.pointer !== 'not-allowed', JSON.stringify(onLater))

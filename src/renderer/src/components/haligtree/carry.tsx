@@ -912,7 +912,14 @@ export function headRow(parts: Parts | undefined, rows: () => string[], y: numbe
   if (!parts) return null
   for (const head of (within ?? document).querySelectorAll<HTMLElement>('[data-row-part]')) {
     const box = head.getBoundingClientRect()
-    if (y < box.top || y > box.bottom) continue
+    // Where it stands as the list lies before anything slid aside, as rowAt reads rows: a heading moves with the rows
+    // round it (its own shift, or its block's) while a room opens, and read where it slid to, the row under it was aimed at.
+    let slid = 0
+    for (let el: HTMLElement | null = head; el && el !== within; el = el.parentElement) {
+      const shift = getComputedStyle(el).transform
+      if (shift !== 'none') slid += new DOMMatrixReadOnly(shift).m42
+    }
+    if (y < box.top - slid || y > box.bottom - slid) continue
     const first = rows().find((key) => parts.of(key) === head.dataset.rowPart)
     return first === undefined ? false : rowAt(new Set([first]), y, within)
   }

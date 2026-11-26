@@ -116,7 +116,19 @@ try {
 
   // 8a. The card's buttons: the hand, and they are what the pointer hits.
   const cards = await h.evaluate((sel) => [...document.querySelectorAll(`${sel} .tiptap-bookmark`)].map((one) => { const r = one.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }), sel)
-  const hoverCard = async (index) => { const b = cards[index]; await h.mouse.move(b.x + b.w / 2, b.y + b.h / 2, { steps: 3 }); await wait(300) }
+  // A person points at buttons they can see: a card whose foot stands under the floating "New" is brought up by the
+  // least scroll (a short wheel at a time, until its foot is above New's top), never to the page's middle.
+  const hoverCard = async (index) => {
+    const read = () => h.evaluate(([sel, index]) => {
+      const r = document.querySelectorAll(`${sel} .tiptap-bookmark`)[index].getBoundingClientRect()
+      const fab = document.querySelector('div[data-new-float]')?.getBoundingClientRect()
+      return { x: r.x, y: r.y, w: r.width, h: r.height, under: !!fab && r.bottom > fab.top && r.right > fab.left }
+    }, [sel, index])
+    let b = await read()
+    for (let i = 0; i < 12 && b.under; i++) { await h.mouse.move(b.x + b.w / 2, Math.min(b.y + b.h / 2, 840)); await h.mouse.wheel(0, 40); await wait(150); b = await read() }
+    cards[index] = b
+    await h.mouse.move(b.x + b.w / 2, b.y + b.h / 2, { steps: 3 }); await wait(300)
+  }
   const buttonsOn = (index) => h.evaluate(([sel, index]) => [...document.querySelectorAll(`${sel} .tiptap-bookmark`)[index].querySelectorAll('button')].map((one) => {
     const r = one.getBoundingClientRect()
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
