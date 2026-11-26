@@ -16,7 +16,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 5. Wrapped's last page: the Settings book, a cloth colour per week, month, year | **done** 26 Nov, 8467e9ba0
 - 6. Wrapped: the app behind blurred, frosted, still visible | **on main, not seen** (lightened to 0.5 and 0.25; screenshots being taken)
 - 7. Wrapped: one backdrop per cadence; Grainient exactly like reactbits.dev | **on main, not seen** (Grainient alone matched the demo; final strength not seen)
-- 8. Wrapped offer: a postcard like the milestone card, at the right | **done** 26 Nov, 550b9da1c; notice overlap fix uncommitted, in test
+- 8. Wrapped offer: a postcard like the milestone card, at the right | **done** 26 Nov, 550b9da1c; notices step left of it 27 Nov, a313f7e5c
 - 9. The gull never pauses on a page turn | **done** 26 Nov, c2948f26c (wrap-alive 9/9)
 - 10. The water lines ripple | **on main, not seen** (c2948f26c; frames being taken)
 - 11. The sun glows | **on main, not seen** (frames being taken)
@@ -33,6 +33,19 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 22. A hard rule: measure page width for every new part | **done** 26 Nov (memory one-page-edge, helper-rules.md, qa/page-edges.mjs)
 - 23. Apple pass on the onboarding | **queued** (brief: scratchpad briefs/onboarding-apple-pass.md). Only 2 of 7 permissions in the welcome: **done** 26 Nov (a failed read hid them; restart the dev app so its main process has the new permissions code)
 - 24. "Make a list of all unfulfilled requests and go through them" | this list
+
+## 27 Nov, after midnight
+
+- 113. Permissions: Documents folder too ("doesnt hali also need documents") | **done, not seen** 27 Nov, 6fa4c36df
+- 114. Files: the Books shelf "did not revert to how it looked before with the books behind it" | **queued**
+- 115. Goals in the list column: the two "Needs you now" cards squeezed, titles one letter per line | **queued**
+- 116. Calendar week: the all-day lane's grain sits over the "00:00" now-line label | **done, not seen** 27 Nov, bc6e239dd
+- 117. Calendar: "controls being centred on a page like this feels unnatural" (toolbar centred) | **queued**
+- 118. Month grids: the grain belongs on the current month's days, not the other months' | **done, not seen** 27 Nov, 67194ab8f
+- 119. "When opened from a collapsed note, open in place" (repeat of 14: "we spoke about this") | **branch** fold-continuity, rebase conflicts to resolve
+- 120. PDF reader: the "New" button and the ↓ arrow sit over the info panel's rows | **done, not seen** 27 Nov, d8e82c4b5 ("New" kept off the PDF reader)
+- 121. Wrapped: "card in card": the moving backdrop inside an outer card (the slider), the paper page inside it | **working** (Wrapped helper)
+- 122. Wrapped arrives, never pops in: "similar to onboarding, it should start with a user being able to see the background, full screen, doesn't even realise it's there, then something arrives", as Arc does | **working** (Wrapped helper, with 121; also the window behind dimmed and blurred again)
 
 ## From 24 to 26 Nov, still open
 
@@ -58,12 +71,12 @@ Tasks
 - 40. The ticked-task flicker; "Make it a task" lag (210-244 ms vs 100) | **queued**
 
 Editor (H2 working)
-- 41. React blocks drawn twice on open | **working** H2
-- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **working** H2
-- 43. Every slash command validated | **working** H2
-- 44. Break the editor as an Obsidian user would | **working** H2
-- 45. Properties beside the page / above the text, a setting | **working** H2
-- 46. Blocks side by side, columns | **working** H2
+- 41. React blocks drawn twice on open | **done** 27 Nov: each of the nine blocks renders once (qa/blocks-drawn-once 20/20), branch worktree-agent-ac393b1a1ed07a8f4
+- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **queued** (needs a first-screen build and quiet timings)
+- 43. Every slash command validated | **branch** worktree-agent-ac393b1a1ed07a8f4 (journey written, not run)
+- 44. Break the editor as an Obsidian user would | **branch** worktree-agent-ac393b1a1ed07a8f4 (journey written, not run)
+- 45. Properties beside the page / above the text, a setting | **branch** worktree-agent-ac393b1a1ed07a8f4 (built, not seen)
+- 46. Blocks side by side, columns | **branch** worktree-agent-ac393b1a1ed07a8f4 (columns exist; resize/delete journey written, not run)
 - 47. "nugget" still in about 174 files: one name per thing in code | **queued**
 - 48. Typing sounds ("a deep full thock") and a session target line on Today | **queued**
 - 49. Citations: Zotero, CSL styles, footnote modes, Word export with live fields | **queued**
@@ -78,12 +91,12 @@ Review and study
 - 56. Review skills pass | **queued**
 
 Calendar and Journal (H4 working)
-- 57. Check back opens the day box at once | **working** H4
-- 58. gg and G in Calendar and quick capture | **working** H4
-- 59. Calendar scrolling, no frame over 16 ms | **working** H4
-- 60. Calendar at 560x400, a new event | **working** H4
-- 61. Calendars that earn their place: tag picks colour, event shows notes and recording, where time went | **working** H4
-- 62. Journal and task insights about yourself | **working** H4
+- 57. Check back opens the day box at once | **branch** worktree-agent-a993eb7de7e1cb1af
+- 58. gg and G in Calendar and quick capture | **branch** worktree-agent-a993eb7de7e1cb1af
+- 59. Calendar scrolling, no frame over 16 ms | **queued**
+- 60. Calendar at 560x400, a new event | **queued** (not reproduced; a probe now presses N at 560x400)
+- 61. Calendars that earn their place: tag picks colour, event shows notes and recording, where time went | **branch** worktree-agent-a993eb7de7e1cb1af ("where your time went"; tag colour and event notes still queued)
+- 62. Journal and task insights about yourself | **branch** worktree-agent-a993eb7de7e1cb1af ("About you" on week and month)
 
 Home and Feed (H3 working)
 - 63. Feed: Stretch and Surprise me | **working** H3
@@ -109,13 +122,13 @@ Wrapped
 - 79. Hand-written pulp lines when the model fails or is missing | **queued**
 
 Stickies and floating windows (H4 working)
-- 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **working** H4
+- 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **queued**
 - 81. Stickies against the reference video | **queued**
-- 82. "Click wallpaper to reveal desktop" pulls the pill and stickies off | **working** H4
-- 83. Recording starts when a call starts: Ask / By itself / Off | **working** H4
-- 84. The small note window follows across workspaces | **working** H4
-- 85. Quick capture glance tabs for Calendar and Review | **working** H4
-- 86. box-morph waits forever, frames before first paint, 8 ms polling, cards lost on a locked Mac | **working** H4
+- 82. "Click wallpaper to reveal desktop" pulls the pill and stickies off | **branch** worktree-agent-a993eb7de7e1cb1af (stationary windows; needs a check on your Mac)
+- 83. Recording starts when a call starts: Ask / By itself / Off | **queued**
+- 84. The small note window follows across workspaces | **needs your call**: on 16 Nov you asked it to follow you across workspaces, which it does now; keep that?
+- 85. Quick capture glance tabs for Calendar and Review | **branch** worktree-agent-a993eb7de7e1cb1af
+- 86. box-morph waits forever, frames before first paint, 8 ms polling, cards lost on a locked Mac | **branch** worktree-agent-a993eb7de7e1cb1af (box-morph fixed; the rest queued)
 
 Settings
 - 87. Settings skills pass | **queued**
