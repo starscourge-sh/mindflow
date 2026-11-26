@@ -1084,7 +1084,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
         <div className={`page-column relative flex flex-col gap-8 pt-8 pb-10 @[44rem]/page:pt-9 ${enter ? 'mf-stagger' : ''}`}>
           <div className="flex flex-col gap-4">
             {/* What the page holds: first, so nothing above it changes as a chip is picked. */}
-            <div ref={chipRow} {...chipHover.handlers} role="tablist" aria-label="Show" className="relative isolate flex flex-wrap gap-1.5 px-5">
+            <div ref={chipRow} {...chipHover.handlers} role="tablist" aria-label="Show" className="relative isolate flex flex-wrap gap-1.5 px-3">
               <Highlight chosen={chipChosen} travel={spring.moderate} className="rounded-full bg-foreground" />
               <Highlight light={chipHover.light} className="rounded-full bg-foreground/[0.05]" />
               {CHIPS.map((one) => (

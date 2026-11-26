@@ -275,8 +275,8 @@ export function PageThoughts({ id, className }: { id: string; className?: string
   if (!glosses.length) return null
   return (
     <section data-page-thoughts data-chrome className={cn('page-narrow mx-auto mt-6 w-full px-[4.5rem]', className)}>
-      <h3 className="mb-1.5 text-control text-muted-foreground">My thoughts</h3>
-      <ol className="flex flex-col gap-3">
+      <h3 className="mb-1.5 px-2 text-control text-muted-foreground">My thoughts</h3>
+      <ol className="flex flex-col gap-3 px-2">
         {[...glosses].reverse().map((one) => (
           <li key={one.id} data-page-thought>
             <p className="mf-thought private-text whitespace-pre-line wrap-break-word">{one.body}</p>

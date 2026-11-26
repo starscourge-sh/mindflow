@@ -102,6 +102,18 @@
 }
 [data-pane][data-width='full'] .note-pane {
   --mf-padding: 1rem 1.5rem 1rem 3.25rem;
+  --mf-foot-left: 2.75rem;
+  --mf-foot-right: 1rem;
+}
+/* What sits under a note's words keeps the words' column in a pane too (main.css, .note-pane .page-narrow). */
+[data-pane][data-width='page'] .note-pane .page-narrow[data-chrome] {
+  max-width: calc(36rem * var(--mf-text-scale, 1) + 9.5rem);
+}
+[data-pane][data-width='wide'] .note-pane .page-narrow[data-chrome] {
+  max-width: calc(52rem * var(--mf-text-scale, 1) + 9.5rem);
+}
+[data-pane][data-width='full'] .note-pane .page-narrow[data-chrome] {
+  max-width: none;
 }
 
 /* Drag to split (split-drop.tsx): while something is carried toward a side,

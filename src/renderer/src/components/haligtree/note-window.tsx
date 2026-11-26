@@ -40,6 +40,7 @@ import { AppWindowMacIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { APP_NAME } from '../../../../main/name'
 import { kMeansLink } from '@/extensions/link-tidy'
+import { WorksCitedFoot } from '@/extensions/citation'
 
 type Capture = NonNullable<Awaited<ReturnType<typeof window.api.captures.get>>>
 
@@ -228,7 +229,7 @@ function CaptureWindow({ id }: { id: string }): React.JSX.Element | null {
           {...notePowers({ table: 'captures', id, kind: capture.kind, fields: capture.fields, text: capture.label, created: capture.capturedAt, updated: capture.editedAt, origin: { captureId: id, from: id }, cites: { who: capture.attribution, where: capture.medium }, onOpen: elsewhere })}
           defaultContent={(capture.body as JSONContent | string | null) ?? ''}
           onOpenNote={(to, heading) => (to === id && heading ? headingIn('capture', id, heading) : follow(to, (type, at) => elsewhere(type, at, heading)))}
-          after={<><SourceFoot who={capture.attribution} where={capture.medium} quote={capture.kind === 'quote'} cite={{ table: 'captures', id, fields: capture.fields }} body={capture.body} /><PageThoughts id={id} /><Mentions id={id} onOpen={elsewhere} /></>}
+          after={<><SourceFoot who={capture.attribution} where={capture.medium} quote={capture.kind === 'quote'} cite={{ table: 'captures', id, fields: capture.fields }} body={capture.body} /><PageThoughts id={id} /><div data-note-foot><WorksCitedFoot editor={editor} /><Mentions id={id} onOpen={elsewhere} /></div></>}
           onReady={(ready) => (words.ready(ready), setEditor(ready))}
           onChange={words.save}
           foot={(ready) => <WordCount editor={ready} whole={false} />}

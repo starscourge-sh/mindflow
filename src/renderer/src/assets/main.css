@@ -48,6 +48,9 @@
 /* The one tab switch (tab-chips.tsx) on a list page: its pill on the list's box edge and its words on the list's ink edge
    (qa/list-edges.mjs), so its tabs sit a little tighter there. */
 [data-list-tabs] [data-chips] [role='tab'] { padding-inline: 0.5rem; }
+/* The boxed look (Settings › Appearance › Page tabs) draws a track round the pills, its frame and inset 3px: the track
+   steps out by as much, so the pill stays on the box edge in either look. */
+:is([data-list-tabs], [data-period-steps]) [data-tab-look='boxed'] { margin-left: -3px; }
 /* A chart's or a page's big number: the one other place the heading face shows besides a page's title (the one type rule:
    the display face for titles and big numbers, the text font for everything else). */
 @utility mf-big-number {
@@ -1469,6 +1472,10 @@ html:is([data-width='page'], [data-width='wide']) [data-day-write] .haligtree-ed
   .note-column {
     --mf-padding: 1rem 1.5rem 1rem 3.25rem;
   }
+  .page-narrow[data-chrome] {
+    --mf-foot-left: 2.75rem;
+    --mf-foot-right: 1rem;
+  }
 }
 /* A column as narrow as a phone's sets its big headings smaller, as a phone
    does, so a title still reads in a line or two. */
@@ -1491,6 +1498,57 @@ html:is([data-width='page'], [data-width='wide']) [data-day-write] .haligtree-ed
 }
 html:is([data-width='page'], [data-width='wide']) .note-pane .note-column {
   max-width: calc(var(--mf-col-note) + 9.5rem);
+}
+/* Everything under a note's words (works cited, what links here, links out, more from this source, the page's
+   thoughts, the ask line) keeps the words' own column: one left edge and one width (the owner, 26 Nov: "dont look
+   aligned once again width-wise"). Each part is built on the narrow page column for the other pages it serves; in a
+   note it takes the note's measure and gutters instead. The measure is counted in the words' own size (the column
+   is 36em of the note's text), written in rem here so a part's smaller type does not shrink its column. */
+.note-pane .page-narrow[data-chrome] {
+  max-width: none;
+  padding-left: var(--mf-foot-left, 4.25rem);
+  padding-right: var(--mf-foot-right, 4.25rem);
+}
+html[data-width='page'] .note-pane .page-narrow[data-chrome] {
+  max-width: calc(36rem * var(--mf-text-scale, 1) + 9.5rem);
+}
+html[data-width='wide'] .note-pane .page-narrow[data-chrome] {
+  max-width: calc(52rem * var(--mf-text-scale, 1) + 9.5rem);
+}
+html[data-width='full'] .note-pane {
+  --mf-foot-left: 2.75rem;
+  --mf-foot-right: 1rem;
+}
+/* A note's foot (works cited, what links here, links out, more from this source) is one band set apart from the
+   words (the owner, 26 Nov: "i still have a tough time differentiating the note from its footer content"): edge to
+   edge in the note's scroller (its 0.75rem padding taken back), on the paper grain Today's three lies on at a quiet
+   strength, under one rule. No box; the parts inside keep the words' column and lose their own rules. Shown only with
+   something in it. */
+[data-note-foot]:has(> :not(:empty)) {
+  margin: 3.5rem -0.75rem -0.75rem;
+  padding: 0.25rem 0 1.5rem;
+  border-top: 1px solid var(--tt-border-color);
+  background-color: color-mix(in oklab, var(--foreground) 2.5%, transparent);
+  background-image: var(--reader-desk-grain);
+  background-size: 160px;
+}
+[data-note-foot] > [data-chrome] {
+  border-top-width: 0;
+}
+[data-note-foot] > [data-chrome]:first-child,
+[data-note-foot] > [data-chrome]:empty + [data-chrome] {
+  margin-top: 1.5rem;
+}
+[data-works-cited-foot] {
+  font-size: calc(1rem * var(--mf-text-scale, 1));
+}
+/* Its box on the foot's box edge, its words on the ink edge: where the note's words and every list under them start. */
+[data-note-foot] [data-works-cited-foot] .mf-works-cited {
+  margin-top: 0;
+  padding-inline: 0.5rem;
+}
+[data-note-foot] > [data-works-cited-foot] + [data-chrome] {
+  margin-top: 2rem;
 }
 .mf-read .haligtree-editor-wrapper:not(.is-line, .is-plain) .tiptap.ProseMirror.haligtree-editor {
   width: 100%;

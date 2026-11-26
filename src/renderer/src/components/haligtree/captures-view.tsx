@@ -1,5 +1,6 @@
 import { notePowers } from './note-powers'
 import { madeByLink } from '@/extensions/note-link'
+import { WorksCitedFoot } from '@/extensions/citation'
 import { PropertyStrip } from './property-strip'
 import { SimilarNotes } from './similar-notes'
 import { SameBook, pdfIn } from '@/components/pdf/same-book'
@@ -615,7 +616,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           </Tip>
         ) : chosen.length ? undefined : given_lead ?? (archived && !kept.length && !unloaded(all) ? (
           // Nothing archived yet: the line still opens on the left, as the Bin's count does, never only its buttons far right.
-          <span className="whitespace-nowrap" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}>Nothing archived yet</span>
+          <span className="whitespace-nowrap">Nothing archived yet</span>
         ) : undefined)}
         // The Inbox is a place to set things down, never a queue with a number on it.
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
@@ -921,7 +922,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                   <div data-chrome className="page-narrow mx-auto mt-1 w-full px-[4.5rem] text-control text-muted-foreground">
                     {/* Shown, so it can be put right: a click opens the details on who said it. */}
                     <Tip label="Change who said it">
-                      <button type="button" data-signed className="-mx-1.5 rounded-md px-1.5 text-left transition-colors hover:bg-accent" onClick={(event) => {
+                      <button type="button" data-signed className="rounded-md px-2 text-left transition-colors hover:bg-accent" onClick={(event) => {
                         const page = event.currentTarget.closest('.note-pane')
                         showDetails(true, inPane)
                         // Opened, and its group unfolded if folded shut, then the caret in it.
@@ -937,7 +938,11 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                 {/* Named after its page: offered, in place, to be named after its topic. */}
                 <PageThoughts id={open.id} />
                 {meta.kind === 'link' && <div data-chrome className="page-narrow mx-auto mt-1 w-full px-[4.5rem]"><TopicName id={open.id} /></div>}
-                {later && <Mentions id={open.id} editor={editor} onOpen={(type, id) => (type === 'capture' ? pick(id) : onOpen?.(type, id))} />}
+                {/* The note's foot band, as a gem's or a page's (items-view.tsx, main.css [data-note-foot]). */}
+                <div data-note-foot>
+                  <WorksCitedFoot editor={editor} />
+                  {later && <Mentions id={open.id} editor={editor} onOpen={(type, id) => (type === 'capture' ? pick(id) : onOpen?.(type, id))} />}
+                </div>
               </ReadsIn>}
               onReady={(ready) => (words.ready(ready), setEditor(ready))}
               onChange={words.save}

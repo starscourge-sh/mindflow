@@ -1,5 +1,5 @@
 import { Node, type Editor } from "@tiptap/core"
-import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react"
+import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type ReactNodeViewProps } from "@tiptap/react"
 import type { Node as PMNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
@@ -114,6 +114,36 @@ function citesTouched(before: PMNode, after: PMNode): boolean {
   return found
 }
 
+type CitedState = { list: CiteAttrs[]; set: DecorationSet }
+const worksCitedKey = new PluginKey<CitedState>("worksCited")
+/** Editors whose host draws their works cited in the note's foot (`WorksCitedFoot`), not after the last line. */
+const citedInFoot = new WeakSet<Editor>()
+const NONE: CiteAttrs[] = []
+
+/**
+ * A note's works cited, drawn in its foot: the first part on the foot's band, in the one column every part under the
+ * words shares (the owner, 26 Nov: the box stood wider and further left than the lists under it, and the foot did not
+ * read as apart from the words). The same box as in any other editor (`drawCited`), its list read by the editor's own
+ * plugin, so a long note is never read again for it.
+ */
+export function WorksCitedFoot({ editor }: { editor: Editor | null }): React.JSX.Element | null {
+  const list = useEditorState({ editor, selector: ({ editor: one }) => (one && !one.isDestroyed ? worksCitedKey.getState(one.state)?.list ?? NONE : NONE) }) ?? NONE
+  const [holder, setHolder] = useState<HTMLDivElement | null>(null)
+  // Taken out of the words while the foot holds it; given back if the foot goes (a transaction redraws the decorations).
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    citedInFoot.add(editor)
+    editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false))
+    return () => {
+      citedInFoot.delete(editor)
+      if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false))
+    }
+  }, [editor])
+  useEffect(() => void holder?.replaceChildren(...(list.length ? [drawCited(list)] : [])), [holder, list])
+  if (!list.length) return null
+  return <div ref={setHolder} data-chrome data-works-cited-foot className="page-narrow mx-auto mt-10 w-full px-[4.5rem]" />
+}
+
 /** The "Works cited" list at a note's foot: a fresh element each time it is placed. */
 function drawCited(list: CiteAttrs[]): HTMLElement {
   const box = document.createElement("section")
@@ -204,21 +234,23 @@ export const Citation = Node.create({
 
   addProseMirrorPlugins() {
     const editor = this.editor
-    const key = new PluginKey<DecorationSet>("worksCited")
-    const place = (doc: PMNode): DecorationSet => {
+    const key = worksCitedKey
+    const place = (doc: PMNode): CitedState => {
       const list = worksCited(doc)
-      if (!list.length) return DecorationSet.empty
+      if (!list.length) return { list: NONE, set: DecorationSet.empty }
       const sign = list.map(citedLine).join("\n")
-      return DecorationSet.create(doc, [Decoration.widget(doc.content.size, () => drawCited(list), { side: 1, key: `works-cited:${sign}`, ignoreSelection: true, stopEvent: () => true })])
+      return { list, set: DecorationSet.create(doc, [Decoration.widget(doc.content.size, () => drawCited(list), { side: 1, key: `works-cited:${sign}`, ignoreSelection: true, stopEvent: () => true })]) }
     }
     return [
-      new Plugin<DecorationSet>({
+      new Plugin<CitedState>({
         key,
         // Read again only when a change touched a citation, before or after it (lib/text-edit.ts `changedSpan`); else
         // the list only moves. Read on every change, a long note pasted a stretch at a time read the whole note each time.
-        state: { init: (_, state) => place(state.doc), apply: (tr, was) => (!tr.docChanged ? was : citesTouched(tr.before, tr.doc) ? place(tr.doc) : was.map(tr.mapping, tr.doc)) },
+        state: { init: (_, state) => place(state.doc), apply: (tr, was) => (!tr.docChanged ? was : citesTouched(tr.before, tr.doc) ? place(tr.doc) : { list: was.list, set: was.set.map(tr.mapping, tr.doc) }) },
         props: {
-          decorations: (state) => key.getState(state),
+          // A note draws its works cited in its foot instead (`WorksCitedFoot`), first on the foot's band: the same
+          // list, read once here.
+          decorations: (state) => (citedInFoot.has(editor) ? null : key.getState(state)?.set),
           // A DOI pasted alone on a line goes in as its words (a doi.org link, not a link card), and "Make it a citation?" is offered.
           handlePaste: (view, event) => {
             const text = event.clipboardData?.getData("text/plain") ?? ""

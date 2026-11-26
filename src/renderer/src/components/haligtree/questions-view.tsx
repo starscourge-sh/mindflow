@@ -45,6 +45,7 @@ import { readAgain, useWhole } from '@/lib/same-words'
 import { firstSentences, pageFor, useWiki } from '@/lib/wiki'
 import type { Answer } from '../../../../main/define'
 import BulbSvg from '@/components/ui/bulb-svg'
+import { WorksCitedFoot } from '@/extensions/citation'
 import { clipMiddle, quoted } from '../../../../main/clip'
 import { ArchiveRestore, Download, Eye, EyeOff, Orbit, Bookmark as Pin, Bookmark as PinOff, ArchiveRestore as RotateCcw } from '@/components/ui/icons'
 
@@ -470,7 +471,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
             defaultContent={((restored ? restored.body : item.body) as JSONContent | string | null) ?? ''}
             onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
             autofocus={false}
-            after={<><Clues item={item} onRead={readClues} /><Mentions id={item.id} onOpen={onOpen} /></>}
+            after={<><Clues item={item} onRead={readClues} /><div data-note-foot><WorksCitedFoot editor={editor} /><Mentions id={item.id} onOpen={onOpen} /></div></>}
             onReady={(instance) => void ((seen.current = JSON.stringify(instance.getJSON())), setEditor(instance))}
             foot={(instance) => <WordCount editor={instance} whole={false} />}
             onChange={(body) => {

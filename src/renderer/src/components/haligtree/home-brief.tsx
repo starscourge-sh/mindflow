@@ -93,11 +93,11 @@ export function HomeBrief({ onView, inbox }: { onView: (id: string, focus?: stri
   const picture = !!scene || !!grain || looking
   const time = clock(now)
   // Upright letters turned on their side, as a spine is lettered: the date reads up the left, the time down the right.
-  const margin = 'hidden shrink-0 self-center whitespace-nowrap text-[clamp(1.5rem,3.2cqi,2.25rem)] leading-none italic text-foreground tabular-nums [writing-mode:vertical-rl] @[44rem]/page:block'
+  const margin = 'pointer-events-none absolute top-1/2 hidden -translate-y-1/2 whitespace-nowrap text-[clamp(1.5rem,3.2cqi,2.25rem)] leading-none italic text-foreground tabular-nums [writing-mode:vertical-rl] @[64rem]/page:block'
   return (
     <section data-home-brief aria-label="Today" className="page-column relative w-full px-3 pt-3 pb-10">
-      <div className="flex items-stretch gap-3 @[44rem]/page:gap-5">
-        <p data-brief-date aria-hidden className={`${margin} rotate-180`} style={{ fontFamily: 'var(--mf-display)' }}>{dayjs(now).format('D MMM YYYY').toUpperCase()}</p>
+      <div className="relative">
+        <p data-brief-date aria-hidden className={`${margin} right-full mr-5 rotate-180`} style={{ fontFamily: 'var(--mf-display)' }}>{dayjs(now).format('D MMM YYYY').toUpperCase()}</p>
         <figure className="min-w-0 flex-1">
           {/* One height with a painting or without: the painting can come a beat after the page, which never moves when it does. */}
           <div className="relative isolate aspect-[16/7] max-h-[38vh] min-h-32 w-full overflow-hidden rounded-xl bg-foreground/[0.04]">
@@ -110,15 +110,15 @@ export function HomeBrief({ onView, inbox }: { onView: (id: string, focus?: stri
             <p data-brief-caption className="min-w-0 flex-1 text-[0.9375rem] leading-snug text-pretty italic text-(--mf-muted-strong)" style={{ fontFamily: 'var(--mf-display)' }}>
               {caption}
               {/* Narrow, the margins fold away: the date and time go on the caption's line. */}
-              <span className="not-italic @[44rem]/page:hidden"> {dayjs(now).format('D MMM')}, {time}.</span>
+              <span className="not-italic @[64rem]/page:hidden"> {dayjs(now).format('D MMM')}, {time}.</span>
             </p>
             {named && <span data-brief-credit className="max-w-[40%] pt-1 text-right font-mono text-[0.625rem] leading-snug tracking-[0.02em] text-muted-foreground">{named}</span>}
           </figcaption>
         </figure>
-        <p data-brief-time aria-hidden className={margin} style={{ fontFamily: 'var(--mf-display)' }}>{time.toUpperCase()}</p>
+        <p data-brief-time aria-hidden className={`${margin} left-full ml-5`} style={{ fontFamily: 'var(--mf-display)' }}>{time.toUpperCase()}</p>
       </div>
       {/* The day's one thing, with its sticker: the page's one accent. */}
-      <div className="@[44rem]/page:px-[calc(clamp(1.5rem,3.2cqi,2.25rem)+1.25rem)]">
+      <div>
         <div data-brief-call className="relative mt-6 grid gap-x-8 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div className="flex items-start justify-between gap-4 @[44rem]/page:flex-col">
             <SectionHead chip="Today" title="Start here" />

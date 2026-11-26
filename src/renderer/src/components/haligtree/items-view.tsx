@@ -36,6 +36,7 @@ import { keptDoc } from './haligtree-editor'
 import { Board, useBoard } from './board-view'
 import { textOf } from '../rot-cards'
 import { firstLineOf } from '@/extensions/tokens'
+import { WorksCitedFoot } from '@/extensions/citation'
 import { ReadThrough } from './read-through'
 import { enqueue } from '@/lib/reading-queue'
 import { CAPTURE_TYPES, CaptureKindPicker, kindOf, asksFor, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
@@ -805,7 +806,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         title={inFolder?.name ?? (tier === 'nugget' ? 'Gems' : questionsOnly ? 'Questions' : 'Writing')}
         // Questions' lists at the line's left before the count, the pill on the list's box edge and its words on the ink edge as Tasks' tabs (qa/list-edges.mjs).
         // Kept while rows are picked, so picking never moves the line.
-        lead={givenLead ?? (questionsOnly && onAsk ? <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink) - 3px)' }}><QuestionTabs on={ask ?? 'open'} pick={(one) => (onAsk(one), setCursor(-1))} /></div> : undefined)}
+        lead={givenLead ?? (questionsOnly && onAsk ? <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}><QuestionTabs on={ask ?? 'open'} pick={(one) => (onAsk(one), setCursor(-1))} /></div> : undefined)}
         // Every note on show, a folded group's too.
         count={chosen.length || groups.reduce((sum, [, list]) => sum + list.length, 0)}
         search={spread && !chosen.length && <ListSearch value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${inFolder?.name ?? (tier === 'nugget' ? 'Gems' : 'Writing')}`} />}
@@ -1329,10 +1330,15 @@ function NuggetDetail({ item, onOpen, top, back, board: place }: { item: ItemFul
               </div>
             )}
             <PageThoughts id={item.id} />
-            {later && <Mentions id={item.id} editor={ready} onOpen={onOpen} />}
-            {/* The foot: everything by them and from that work, after what links here (one rule over both). */}
-            <div data-chrome data-source-foot className="page-narrow mx-auto mt-10 mb-6 w-full border-t px-[4.5rem] pt-3 empty:hidden [[data-mentions]+&]:-mt-2 [[data-mentions]+&]:border-t-0 [[data-mentions]+&]:pt-0">
-              <SourceFoot part="links" who={item.attribution} where={item.medium} />
+            {/* The note's foot, one band set apart from the words under one rule (the owner, 26 Nov: "i still have a
+                tough time differentiating the note from its footer content"): its works cited, what links here, and
+                everything by them and from that work. main.css [data-note-foot]. */}
+            <div data-note-foot>
+              <WorksCitedFoot editor={ready} />
+              {later && <Mentions id={item.id} editor={ready} onOpen={onOpen} />}
+              <div data-chrome data-source-foot className="page-narrow mx-auto mt-10 mb-6 w-full border-t px-[4.5rem] pt-3 empty:hidden [[data-mentions]+&]:-mt-2 [[data-mentions]+&]:border-t-0 [[data-mentions]+&]:pt-0">
+                <SourceFoot part="links" who={item.attribution} where={item.medium} />
+              </div>
             </div>
           </ReadsIn>}
           foot={(instance) => <WordCount editor={instance} whole={false} />}
@@ -1625,7 +1631,7 @@ function AskLine({ onAsk }: { onAsk: (question: string) => void }): React.JSX.El
           className="h-9 text-control" />
       ) : (
         <button type="button" onClick={() => (chime('tap'), setAsking(true))}
-          className="group flex items-center gap-2 rounded-md py-1 text-left text-control text-muted-foreground transition-colors hover:text-foreground">
+          className="group flex items-center gap-2 rounded-md px-2 py-1 text-left text-control text-muted-foreground transition-colors hover:text-foreground">
           <Brain className="size-4 shrink-0 text-[var(--tt-color-text-purple)]" />
           <span><strong className="font-semibold text-foreground/85 group-hover:text-foreground">Ask yourself something about this,</strong> and it comes back in Review.</span>
         </button>

@@ -5165,7 +5165,8 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   /* Made by the app from the note's citations, never typed and never saved with its words: so it must not look like
      the writing (the user, 20 Nov 2026: "not a fan of areas that look like a part of my writing but aren't really").
      A quiet panel of its own, its heading in the footer's label style, its lines in the quiet ink. */
-  .mf-works-cited {
+  // In a note it stands first in the note's foot (citation.tsx `WorksCitedFoot`), outside the words: the same look.
+  @at-root .tiptap.ProseMirror.haligtree-editor .mf-works-cited, [data-works-cited-foot] .mf-works-cited {
     margin-top: 2.5em;
     padding: 0.75em 1em 0.85em;
     border-radius: 0.5rem;
