@@ -378,15 +378,48 @@ const dash = ({ path, unit }: Stroke, array: number[] | null, offset = 0): void 
  * All of it on uneven noise, never on a beat; moved by the layers' transform and opacity and the strokes' dashes alone.
  * Told 0 (`come`), it puts every stroke back as drawn.
  */
+/** A straight water stroke ('M x y h long') as it was drawn, kept so its ripple is laid on the same line each frame. */
+const drawn = new WeakMap<SVGPathElement, [number, number, number]>()
+/**
+ * A wave running along a water stroke: its line bends up and down by `amp` units (a fraction of the stroke's weight
+ * shows as a ripple, not a squiggle), about eleven units a crest, travelling slowly; the ends stay put, so the stroke's
+ * length and its dashes hold. Told 0, the stroke is straight again.
+ */
+function ripple(path: SVGPathElement, t: number, amp: number, seed: number): void {
+  let line = drawn.get(path)
+  if (!line) {
+    const m = /^M\s*([\d.-]+)\s+([\d.-]+)\s*h\s*([\d.-]+)\s*$/.exec(path.getAttribute('d') ?? '')
+    if (!m) return
+    drawn.set(path, (line = [Number(m[1]), Number(m[2]), Number(m[3])]))
+  }
+  const [x, y, long] = line
+  if (amp <= 0.001) return void path.setAttribute('d', `M${x} ${y} h ${long}`)
+  const steps = Math.max(6, Math.round(long / 1.5))
+  const swell = 0.75 + 0.25 * drift(t * 0.2, seed)
+  let d = `M${x} ${y.toFixed(2)}`
+  for (let k = 1; k <= steps; k++) {
+    const u = k / steps
+    // Tapered at both ends, so the stroke still starts and stops on its drawn line.
+    const taper = Math.sin(Math.PI * u)
+    const dy = amp * swell * taper * Math.sin(((x + u * long) / 11) * 2 * Math.PI - t * 1.6 + seed)
+    d += ` L${(x + u * long).toFixed(2)} ${(y + dy).toFixed(2)}`
+  }
+  path.setAttribute('d', d)
+}
+
 function water(s: { water: Water | null }, t: number, come: number, dt: number, n: Nodes): void {
   const w = (s.water ??= { strokes: {}, run: {}, swell: null, next: -1 })
   const of = (name: string): Stroke[] => (w.strokes[name] ??= strokesOf(n[name]))
   if (come <= 0) {
     for (const name of ['glint', ...WAVES.map((i) => `wave${i}`)]) {
-      for (const one of of(name)) (dash(one, null), (one.path.style.opacity = ''))
+      for (const one of of(name)) (dash(one, null), (one.path.style.opacity = ''), ripple(one.path, t, 0, 0))
       put(n[name], '', 1)
     }
     return
+  }
+  // Every water line ripples: a small wave runs along it, so the lines read as water at a glance, not as rules.
+  for (const [name, amp] of [['glint', 0.55], ...WAVES.map((i) => [`wave${i}`, i === 17 || i === 16 ? 0.8 : 1] as const)] as const) {
+    of(name).forEach((one, i) => ripple(one.path, t, come * amp, name.length * 7 + i))
   }
   // The reflection: each streak shown at a length from half to whole about its middle, its brightness wandering.
   of('glint').forEach((one, i) => {
@@ -508,24 +541,22 @@ function leaves(s: { leaves: Leaf[]; next: number }, t: number, come: number, ro
  * beats at about three a second, each a quick, strong downstroke (two fifths of the beat) and a slower recovery, the
  * body lifting a hair on each downstroke; then a glide of two to six seconds, wings held a little raised, the body
  * sinking slowly; now and then a slight bank, one way, and level again. Never a sine flap, never on a count. As a page
- * turns (`beat` changes, with `play`) a short run carries it to its place. Still with Reduce motion or Motion off.
+ * turns (`beat` changes, with `play`) it keeps flying and a short run carries it to its place; nothing pauses it. Still with Reduce motion or Motion off.
  */
 export function Gull({ beat, play, color, rest }: { beat: number; play: boolean; color: string; /** Seconds after a turn (or the opening) before it may move: the page has landed and its accent is done. */ rest: number }): React.JSX.Element {
   const body = useRef<SVGSVGElement>(null)
   const left = useRef<SVGPathElement>(null)
   const right = useRef<SVGPathElement>(null)
-  const state = useRef<Flight>({ beats: 0, glide: 1.5 + Math.random() * 2, p: 0, period: 0.33, wing: GLIDE, y: 0, vy: 0, bank: 0, banking: 0, nextBank: 4 + Math.random() * 6, beat, hold: rest, t: 0, asked: false })
+  const state = useRef<Flight>({ beats: 0, glide: 1.5 + Math.random() * 2, p: 0, period: 0.33, wing: GLIDE, y: 0, vy: 0, bank: 0, banking: 0, nextBank: 4 + Math.random() * 6, beat, asked: false })
   useEffect(() => {
-    // A page turned: it holds still while the page lands and its accent plays, then flies to its place with a short run.
-    if (state.current.beat !== beat && play) (state.current.hold = state.current.t + rest), (state.current.asked = true)
+    // A page turned: it keeps flying, and a short run of beats carries it to its place. It never stops for a turn.
+    if (state.current.beat !== beat && play) state.current.asked = true
     state.current.beat = beat
   }, [beat, play, rest])
-  // Its life comes in once, after the opening; a turn only holds it a moment (`hold`), never starts it afresh.
+  // Its life comes in once, after the opening; a turn never holds it or starts it afresh.
   const [settle] = useState(rest)
   useLiving(settle, (t, come, dt) => {
     const s = state.current
-    s.t = t
-    if (t < s.hold) return
     const awake = come
     let target = GLIDE + 1.2 * drift(t * 0.35, 23)
     if (s.beats > 0) {
@@ -577,7 +608,7 @@ export function Gull({ beat, play, color, rest }: { beat: number; play: boolean;
 
 /** The gull's flight: beats left in this run, the glide's time left, where it is in a beat and how long the beat is,
  * the wings' angle, the body's height and its drift, and its bank. */
-type Flight = { beats: number; glide: number; p: number; period: number; wing: number; y: number; vy: number; bank: number; banking: number; nextBank: number; beat: number; hold: number; t: number; asked: boolean }
+type Flight = { beats: number; glide: number; p: number; period: number; wing: number; y: number; vy: number; bank: number; banking: number; nextBank: number; beat: number; asked: boolean }
 /** Wing angles (up is positive): the top of a beat, its bottom, the glide's hold; and the downstroke's share of a beat. */
 const [UP, LOW, GLIDE, DOWN] = [11, -9, 3, 0.4]
 const inOut = (n: number): number => (n = clamp(n), n < 0.5 ? 2 * n * n : 1 - (-2 * n + 2) ** 2 / 2)

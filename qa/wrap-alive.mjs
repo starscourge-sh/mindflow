@@ -36,14 +36,19 @@ const watch = () => h.evaluate(async () => {
     }
   }
   const seen = { gull: new Set(), drawing: new Set() }
+  // The longest stretch the gull's wings and body stood exactly still, in readings 100 ms apart.
+  let still = 0, run = 0, before = null
   for (let i = 0; i < 20; i++) {
     const now = read()
+    run = now.gull === before ? run + 1 : 0
+    still = Math.max(still, run)
+    before = now.gull
     seen.gull.add(now.gull)
     seen.drawing.add(now.drawing)
     await new Promise((done) => setTimeout(done, 100))
   }
   const sheet = [...document.querySelectorAll('[data-wrap-sheet]')].at(-1)
-  return { gull: seen.gull.size, drawing: seen.drawing.size, living: sheet?.querySelector('[data-wrap-drawing]')?.getAttribute('data-wrap-drawing') ?? null, leaves: document.querySelectorAll('[data-wrap-leaf]').length }
+  return { gull: seen.gull.size, still: still * 100, drawing: seen.drawing.size, living: sheet?.querySelector('[data-wrap-drawing]')?.getAttribute('data-wrap-drawing') ?? null, leaves: document.querySelectorAll('[data-wrap-leaf]').length }
 })
 /** Turned on with › until a page with a living drawing shows (lamp, sprig, horizon, hourglass); a click on the page turns nothing. */
 const toLiving = async () => {
@@ -64,6 +69,10 @@ try {
   await wait(2500)
   const title = await watch()
   check('at rest on the title page, the gull keeps flying (its wings change over 2 s)', title.gull >= 5, JSON.stringify(title))
+  // Turned on with ›: the gull flies on through the turn, never standing still while the page changes.
+  await h.locator('button[aria-label="Next page"]').click({ force: true })
+  const turning = await watch()
+  check('through a page turn the gull never stops flying (still for no more than 0.4 s)', turning.still <= 400 && turning.gull >= 8, JSON.stringify(turning))
   const kind = await toLiving()
   check('a page with a living drawing is reached', !!kind, String(kind))
   if (kind) {
