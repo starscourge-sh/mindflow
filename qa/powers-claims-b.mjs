@@ -5,6 +5,7 @@
 //   npx electron-vite build --outDir out-pw
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-pw/main/index.js HALIGTREE_QA_AWAY=1 node qa/powers-claims-b.mjs
 import { sandbox } from './sandbox-lib.mjs'
+import { powerCard } from './powers-card.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const s = await sandbox({ width: 1280, height: 860 })
@@ -20,9 +21,9 @@ const click = (selector, words) => h.evaluate(([sel, w]) => {
   hit?.click()
   return !!hit
 }, [selector, words])
-/** A chip whose label rolls in (each letter drawn twice in the text), by its words. */
+/** A chip whose label rolls in (the whole label drawn twice in the text, one copy rolling in over the other), by its words. */
 const chip = (words) => h.evaluate((w) => {
-  const hit = [...document.querySelectorAll('button')].find((one) => (one.textContent ?? '').trim().replace(/(.)\1/g, '$1').replace(/\s+/g, ' ').startsWith(w))
+  const hit = [...document.querySelectorAll('button')].find((one) => (one.textContent ?? '').trim().replace(/^([\s\S]+)\1$/, '$1').replace(/\s+/g, ' ').startsWith(w))
   hit?.click()
   return !!hit
 }, words)
@@ -31,7 +32,12 @@ const until = async (test, ms = 4000) => { for (let t = 0; t < ms; t += 150) { i
 const results = []
 const say = (id, verdict, detail = '') => { results.push({ id, verdict }); console.log(`${verdict.padEnd(14)} ${id}${detail ? `  (${detail})` : ''}`) }
 const card = async (id, run) => {
-  try { await run() } catch (error) { say(id, 'FAIL', `threw: ${String(error?.message ?? error).split('\n')[0]}`) }
+  try { await run() } catch (error) {
+    say(id, 'FAIL', `threw: ${String(error?.message ?? error).split('\n')[0]}`)
+    // Whatever a failed card left open (a right-click menu holds every click on the page) is put away, so the next card starts clean.
+    for (let i = 0; i < 3; i++) await h.keyboard.press('Escape').catch(() => {})
+    await wait(300)
+  }
 }
 /** A gem with a question, graded as given, made due now. */
 const gem = async (words, prompt, grades = []) => {
@@ -72,7 +78,9 @@ try {
 
   // --- review: graded Good, a card comes back later each time ---------------------------
   await card('review', async () => {
-    const id = await gem('Mount Doom is in Mordor', 'Where is Mount Doom?')
+    // Once remembered already, so it is due as a review: a new card waits on the day's allowance of new ones, which the
+    // sandbox's own year of reviews may have used up today.
+    const id = await gem('Mount Doom is in Mordor', 'Where is Mount Doom?', [3])
     await onlyDue(id)
     await reviewTo('Where is Mount Doom?')
     await h.keyboard.press(' ')
@@ -80,9 +88,20 @@ try {
     await h.keyboard.press('3')
     await until(async () => (await v('item', id)).reviewed > 0)
     const first = (await v('item', id)).dueAt
+    const gap1 = new Date(first) - Date.now()
+    // Graded again on the day it comes back, not the same minute: a second Good on the same day rightly moves it
+    // no further. The main process's clock is moved on to that day for the one grade, then put back.
+    await s.electron.evaluate((_, ms) => {
+      const Real = (globalThis.__realDate ??= Date)
+      globalThis.Date = class Later extends Real {
+        constructor(...args) { if (args.length) super(...args); else super(Real.now() + ms) }
+        static now() { return Real.now() + ms }
+      }
+    }, gap1)
     await v('review:grade', id, 3, 8000)
+    await s.electron.evaluate(() => { globalThis.Date = globalThis.__realDate })
     const second = (await v('item', id)).dueAt
-    const gap1 = new Date(first) - Date.now(), gap2 = new Date(second) - Date.now()
+    const gap2 = new Date(second) - (Date.now() + gap1)
     say('review', first && gap2 > gap1 * 1.5 ? 'PASS' : 'FAIL', `Space then 3 in Review; next ${Math.round(gap1 / 864e5)}d, then ${Math.round(gap2 / 864e5)}d`)
   })
 
@@ -150,25 +169,33 @@ try {
     await blur()
     await h.keyboard.press('Meta+Shift+R')
     const opened = await until(() => has('[aria-label="Reading"], [data-read-progress]'), 3000)
-    const first = await text('[aria-label="Reading"]')
+    // The page's words, once they have come in: read at the moment it opened, the page was still loading. Not only
+    // its h1: a gem often has no title of its own, only its words.
+    const title = () => h.evaluate(() => (document.querySelector('[aria-label="Reading"] h1, [aria-label="Reading"] .tiptap')?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120))
+    await until(async () => !!(await title()), 4000)
+    const first = await title()
     await h.keyboard.press('j')
-    await wait(600)
-    const second = await text('[aria-label="Reading"]')
+    const moved = await until(async () => { const now = await title(); return !!now && now !== first }, 4000)
+    const second = await title()
     await h.keyboard.press('Escape')
     await wait(600)
-    say('readthrough', opened && first !== second ? 'PASS' : 'FAIL', `⇧⌘R opened: ${opened}; J moved on: ${first !== second}`)
+    say('readthrough', opened && !!first && moved ? 'PASS' : 'FAIL', `⇧⌘R opened: ${opened}; "${first.slice(0, 30)}" then J: "${second.slice(0, 30)}"`)
   })
 
   // --- queue: right-click a note, Add to queue / Read next; G B; Start reading; ] and ⇧→ ----
   await card('queue', async () => {
     const before = (await v('queue')).queue.length
+    // Whatever was read through before is shut first: open, it covers the list.
+    for (let i = 0; i < 3 && (await has('[role="dialog"][aria-label="Reading"]')); i++) { await h.keyboard.press('Escape'); await wait(500) }
+    await go('home')
     await go('nuggets')
-    await wait(800)
     const row = h.locator('[data-row]').nth(3)
+    await row.waitFor({ timeout: 8000 }).catch(() => {})
+    if (!(await row.count())) throw new Error(`Gems shows ${await h.locator('[data-row]').count()} rows: ${(await pageText()).slice(0, 160)}`)
     const name = (await row.textContent()).slice(0, 30)
     await row.click({ button: 'right' })
     await wait(500)
-    await h.locator('[role="menuitem"]', { hasText: /^Queue/ }).first().hover()
+    await h.locator('[role="menuitem"]', { hasText: /^Reading queue/ }).first().hover()
     await wait(500)
     const added = await click('[role="menuitem"]', 'Add to queue')
     await wait(800)
@@ -176,7 +203,7 @@ try {
     await h.keyboard.press('Escape')
     await h.locator('[data-row]').nth(5).click({ button: 'right' })
     await wait(500)
-    await h.locator('[role="menuitem"]', { hasText: /^Queue/ }).first().hover()
+    await h.locator('[role="menuitem"]', { hasText: /^Reading queue/ }).first().hover()
     await wait(500)
     const nexted = await click('[role="menuitem"]', 'Read next')
     await wait(800)
@@ -226,7 +253,7 @@ try {
   await card('suspend', async () => {
     const plain = (await v('items', 'nugget')).find((one) => !one.prompt && !one.suspended && !one.archivedAt)
     await openGem(plain.id)
-    const chipsNow = () => h.evaluate(() => ['Now and then', 'Often', 'Not at all', 'In Review, on a schedule'].filter((t) => [...document.querySelectorAll('button')].some((one) => one.textContent?.trim().replace(/(.)\1/g, '$1').replace(/\s+/g, ' ').startsWith(t))))
+    const chipsNow = () => h.evaluate(() => ['Now and then', 'Often', 'Not at all', 'In Review, on a schedule'].filter((t) => [...document.querySelectorAll('button')].some((one) => one.textContent?.trim().replace(/^([\s\S]+)\1$/, '$1').replace(/\s+/g, ' ').startsWith(t))))
     const chips = await chipsNow()
     await chip('Often')
     await wait(700)
@@ -309,10 +336,10 @@ try {
     // The rounds sit folded under “Practise”.
     await h.evaluate(() => document.querySelector('[data-practise]')?.click())
     await wait(600)
-    const chips = await h.evaluate(() => [...document.querySelectorAll('[data-focus-chips] button')].filter((one) => !one.hasAttribute('data-learn-new')).map((one) => one.textContent?.trim().replace(/(.)\1/g, '$1').replace(/\s+/g, ' ')))
+    const chips = await h.evaluate(() => [...document.querySelectorAll('[data-focus-chips] button')].filter((one) => !one.hasAttribute('data-learn-new')).map((one) => one.textContent?.trim().replace(/^([\s\S]+)\1$/, '$1').replace(/\s+/g, ' ')))
     const before = Object.fromEntries((await v('items', 'nugget')).map((one) => [one.id, one.dueAt]))
     const round = await v('review:round', 'new')
-    await h.evaluate(() => [...document.querySelectorAll('[data-focus-chips] button')].find((one) => /^New \d/.test(one.textContent?.trim().replace(/(.)\1/g, '$1').replace(/\s+/g, ' ') ?? ''))?.click())
+    await h.evaluate(() => [...document.querySelectorAll('[data-focus-chips] button')].find((one) => /^New \d/.test(one.textContent?.trim().replace(/^([\s\S]+)\1$/, '$1').replace(/\s+/g, ' ') ?? ''))?.click())
     await wait(1200)
     const extra = (await pageText()).includes('An extra round')
     await blur()
@@ -370,8 +397,9 @@ try {
   await card('learnhaligtree', async () => {
     const count = await v('learn:count')
     const again = await v('learn:add')
-    await go('powers')
-    await wait(1200)
+    // Offered on the tab its own card is on, as well as under Every page.
+    await powerCard(h, go, 'learnhaligtree')
+    await wait(800)
     const offer = await has('[data-learn]')
     const fresh = (await v('items', 'nugget')).filter((one) => String(one.body ?? '').includes('#learn-haligtree') || one.title).length
     const perDay = (await v('settings')).newPerDay
@@ -391,9 +419,18 @@ try {
     const choices = await h.evaluate(() => document.querySelectorAll('[data-choices] button').length)
     let typedSeen = false
     let bar = await has('[data-learn-mode] [role="progressbar"], [data-learn-mode] [aria-valuenow]')
+    // The written step comes only once every card has been picked right, and a miss comes round again: so a miss is
+    // learnt from, as a person would, and that card's right answer picked when it comes back.
+    const rightFor = {}
+    const choiceText = '[data-choices] button span.min-w-0'
     for (let i = 0; i < 40 && !(await has('[data-learn-done]')); i++) {
       if (await has('[data-choices]')) {
-        await h.keyboard.press('1')
+        const asked = await text('[data-learn-mode] h2')
+        const known = rightFor[asked]
+        const at = known ? await h.evaluate(([sel, k]) => [...document.querySelectorAll(sel)].findIndex((one) => one.textContent?.trim() === k), [choiceText, known]) : 0
+        await h.keyboard.press(String(Math.max(0, at) + 1))
+        await wait(200)
+        rightFor[asked] = await h.evaluate(() => [...document.querySelectorAll('[data-choices] button')].find((one) => one.className.includes('tt-color-text-green'))?.querySelector('span.min-w-0')?.textContent?.trim())
       } else {
         typedSeen = true
         await h.focus('[data-learn-mode] input')
@@ -419,7 +456,7 @@ try {
     await wait(700)
     await h.evaluate(() => document.querySelector('[data-practise]')?.click())
     await wait(600)
-    const chips = await h.evaluate(() => [...document.querySelectorAll('[data-focus-chips] button')].map((one) => one.textContent?.trim().replace(/(.)\1/g, '$1').replace(/\s+/g, ' ')))
+    const chips = await h.evaluate(() => [...document.querySelectorAll('[data-focus-chips] button')].map((one) => one.textContent?.trim().replace(/^([\s\S]+)\1$/, '$1').replace(/\s+/g, ' ')))
     const round = await v('review:round', 'starred')
     say('star', !!(await v('item', peru)).starredAt && /^Starred/.test(chips.at(-1) ?? '') && round.some((one) => one.id === peru) ? 'PASS' : 'FAIL', `S starred it; last chip Starred: ${/^Starred/.test(chips.at(-1) ?? '')}; Starred round holds it: ${round.some((one) => one.id === peru)}`)
   })
@@ -428,7 +465,8 @@ try {
     await h.focus('textarea')
     await h.keyboard.type('Lima on the coast')
     await h.keyboard.press('Meta+Enter')
-    await wait(900)
+    // This Mac's model takes some seconds to judge the meaning (main/understand.ts gives it 30 at most): waited for.
+    await until(async () => { const now = await text('[data-typed]'); return !!now && !/Checking what it means/.test(now) }, 35000)
     const said = await text('[data-typed]')
     await card('howitdecides', async () => {
       await h.evaluate(() => document.querySelector('[data-how] summary')?.click())
@@ -477,7 +515,7 @@ try {
     await wait(1500)
     await h.locator('[data-list-tabs] button[aria-label="Manage"]').click()
     await wait(800)
-    const labels = await h.evaluate(() => [...document.querySelectorAll('[data-tag-priority] button')].map((one) => one.textContent?.trim().replace(/(.)\1/g, '$1').replace(/\s+/g, ' ')))
+    const labels = await h.evaluate(() => [...document.querySelectorAll('[data-tag-priority] button')].map((one) => one.textContent?.trim().replace(/^([\s\S]+)\1$/, '$1').replace(/\s+/g, ' ')))
     await h.evaluate(() => document.querySelectorAll('[data-tag-priority] button')[2]?.click())
     await wait(800)
     const paused = await queue()
@@ -503,7 +541,8 @@ try {
     await wait(1200)
     const offered = await click('button', 'Make 3 cards')
     await wait(900)
-    const made = (await v('items', 'nugget')).filter((one) => ['Ephemeral', 'Laconic', 'Sanguine'].includes(one.prompt))
+    // Made as cards (or as gems, when Settings keeps cards as gems): looked for in both.
+    const made = [...(await v('items', 'card')), ...(await v('items', 'nugget'))].filter((one) => ['Ephemeral', 'Laconic', 'Sanguine'].includes(one.prompt))
     say('listcards', offered && made.length === 3 ? 'PASS' : 'FAIL', `toast offered Make 3 cards: ${offered}; cards made: ${made.length}`)
   })
 
@@ -512,7 +551,7 @@ try {
     await openGem(peru)
     await h.evaluate(() => document.querySelector('[data-strength]')?.scrollIntoView({ block: 'center' }))
     await wait(500)
-    const line = await has('[data-strength] polyline')
+    const line = await has('[data-strength] svg path')
     const history = await v('review:strength', peru)
     const near = await h.evaluate(() => document.querySelector('[data-strength]')?.closest('section, [data-island], div')?.parentElement?.textContent?.slice(0, 200) ?? '')
     say('strength', line && history.length >= 2 && history.every((one) => one.at && one.grade && one.days > 0) ? 'PASS' : 'FAIL', `${history.length} dated grades, days held ${history.map((one) => one.days).join(' → ')}; line drawn: ${line}`)
@@ -529,11 +568,14 @@ try {
     const disabled = await h.evaluate(() => [...document.querySelectorAll('[data-fit] button')].some((one) => one.textContent?.includes('Fit now') && one.disabled))
     const state = await v('review:fit:state')
     for (let i = state.reviews; i < 1000; i += 50) await h.evaluate(async ([id, n]) => { for (let k = 0; k < n; k++) await window.api.haligtree('review:grade', id, 3, 4000) }, [peru, 50])
+    // Settings forgets its section once left (it opens again on Your book), so Review is asked for again.
     await go('home')
+    await h.evaluate(() => localStorage.setItem('settings:section', 'Review'))
     await go('settings')
-    await wait(1200)
+    // After 700-odd grades in a row the page takes a while to catch up: the count read once it says a thousand.
+    await until(() => h.evaluate(() => [...document.querySelectorAll('[data-fit] button')].some((one) => one.textContent?.includes('Fit now') && !one.disabled)), 10000)
     const clicked = await click('[data-fit] button', 'Fit now')
-    await wait(1200)
+    await until(async () => (await text('[data-fit]')).includes('Fitted'), 6000)
     const fitted = await text('[data-fit]')
     await v('settings:set', { fsrsFirst: null })
     say('fit', disabled && /of 1,000 reviews/.test(waiting) && clicked && fitted.includes('Fitted') ? 'PASS' : 'FAIL', `before: "${waiting}" (button off: ${disabled}); after: "${fitted}"`)
@@ -544,10 +586,7 @@ try {
   for (const id of ids) {
     await card(`show:${id}`, async () => {
       await go('home')
-      await go('powers')
-      await wait(600)
-      const box = h.locator(`[data-power="${id}"]`)
-      await box.scrollIntoViewIfNeeded()
+      const box = await powerCard(h, go, id)
       await h.evaluate(() => { window.__toasts = []; if (!window.__listening) { window.__listening = true; addEventListener('haligtree:toast', (event) => window.__toasts.push(event.detail.text)) } })
       await box.getByRole('button', { name: /Try it/ }).click()
       await wait(3200)

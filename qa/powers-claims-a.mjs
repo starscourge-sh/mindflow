@@ -14,6 +14,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { sandbox } from './sandbox-lib.mjs'
+import { powerCard } from './powers-card.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 // Pasted embeds are looked for in the vaults Obsidian knows: a made-up list, never yours.
@@ -96,9 +97,7 @@ const clickText = (selector, words) => h.evaluate(([sel, w]) => {
 }, [selector, words])
 /** Show me on a card: the page it opens and what it points at. */
 async function showMe(id) {
-  await go('powers')
-  const el = h.locator(`[data-power="${id}"]`)
-  await el.scrollIntoViewIfNeeded()
+  const el = await powerCard(h, go, id)
   await el.getByRole('button', { name: /Try it/ }).click()
   await wait(1600)
   const pointed = await h.evaluate(() => { const el = document.querySelector('[data-pointed]'); return el ? (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 60) : null })
@@ -195,15 +194,24 @@ await card('tagtask', async () => {
   await go('tags')
   await rows('work').first().click()
   await wait(600)
-  await h.locator('[role="tab"]', { hasText: 'Manage' }).click()
+  // Read and Manage are two chips at the top of the tag, not tabs.
+  await h.locator('[data-list-tabs] button[aria-label="Manage"]').click()
   await wait(400)
   await h.locator('label', { hasText: 'Tagged notes become tasks' }).locator('[role="switch"]').click()
   await wait(600)
   expect((await v('tags')).find((one) => one.tag === 'work')?.action, '#work not marked as making a task')
+  // The card's second half: a day picked beside “dated:” is the day its tasks land on.
+  await h.locator('[data-tag-lands] button[aria-label="Tomorrow"]').click()
+  await wait(600)
+  expect((await v('tags')).find((one) => one.tag === 'work')?.lands === '1', `“dated:” Tomorrow not kept: ${(await v('tags')).find((one) => one.tag === 'work')?.lands}`)
   await boxType('Fix the printer #work')
   expect(await lit('task-tag') === 1, '#work not lit as a task in quick capture')
   await boxSend()
-  expect(await task('Fix the printer'), 'no task made from #work')
+  const made = await task('Fix the printer')
+  expect(made, 'no task made from #work')
+  const tomorrow = new Date(Date.now() + 864e5).toDateString()
+  const due = made.dueAt ?? made.due
+  expect(due && new Date(due).toDateString() === tomorrow, `the task from #work is due ${due}, not tomorrow`)
   const show = await showMe('tagtask')
   expect(show.pointed, 'Show me pointed at nothing')
 })
@@ -413,12 +421,20 @@ await card('fold', async () => {
   await h.keyboard.type('Lisbon in May', { delay: 10 })
   await h.keyboard.press('Enter')
   await h.keyboard.type('Porto after', { delay: 10 })
-  await h.keyboard.press('Meta+ArrowUp')
+  // The caret put in the heading as a person does, with a click on its words.
+  await h.locator(`${PAGE_EDITOR} h2`, { hasText: 'Trip ideas' }).first().click()
   await wait(200)
   await h.keyboard.press('Alt+Meta+BracketLeft')
   await wait(400)
   const hidden = await h.evaluate(() => document.querySelectorAll('.mf-fold-hidden').length)
-  expect(hidden >= 2, `⌥⌘[ hid ${hidden} lines`)
+  if (hidden < 2) {
+    // Which half is broken: the key, or folding itself (the heading's own arrow).
+    const said = await h.evaluate((sel) => { const ed = document.querySelector(sel); return { headings: ed?.querySelectorAll('h1,h2,h3').length ?? 0, arrows: ed?.querySelectorAll('.mf-fold').length ?? 0, html: (ed?.innerHTML ?? '').slice(0, 160) } }, PAGE_EDITOR)
+    await h.locator(`${PAGE_EDITOR} .mf-fold`).first().dispatchEvent('mousedown').catch(() => {})
+    await wait(400)
+    const byArrow = await h.evaluate(() => document.querySelectorAll('.mf-fold-hidden').length)
+    throw new Error(`⌥⌘[ hid ${hidden} lines; ${said.headings} headings, ${said.arrows} fold arrows; its arrow hid ${byArrow}; ${said.html}`)
+  }
   await h.keyboard.press('Alt+Meta+BracketLeft')
   await wait(300)
   expect(await h.evaluate(() => document.querySelectorAll('.mf-fold-hidden').length) === 0, 'a second ⌥⌘[ did not open it again')
@@ -465,9 +481,10 @@ await card('glossary', async () => {
 const windowUrls = () => electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed()).map((w) => w.webContents.getURL()))
 /** Settings, at a section, with the row holding these words. */
 async function setting(section, words) {
-  await h.evaluate((one) => localStorage.setItem('settings:section', one), section)
-  // Settings reads its section as it opens: from elsewhere, so a page already on Settings opens it afresh.
+  // Settings reads its section as it opens, and forgets it as it closes: so it is left first, then the section
+  // set (set while it was still open, its closing wiped it, and it opened on Your book).
   await go('today')
+  await h.evaluate((one) => localStorage.setItem('settings:section', one), section)
   await go('settings')
   await wait(500)
   return h.locator('[data-setting]', { hasText: words }).first()
@@ -592,7 +609,8 @@ await card('lock', async () => {
   await boxType('Wi-Fi password is on the fridge')
   await box.getByRole('button', { name: 'Options', exact: true }).click()
   await box.waitForTimeout(300)
-  await box.getByRole('menuitemcheckbox', { name: 'Lock', exact: true }).click()
+  // Each switch's name is said with its hint under it ("Lock", "Read only until you unlock it"): found by both.
+  await box.locator('[role="menuitemcheckbox"]', { hasText: 'Read only until you unlock it' }).first().click()
   await box.keyboard.press('Escape')
   await box.waitForTimeout(300)
   await box.click(EDITOR).catch(() => {})
@@ -662,7 +680,8 @@ await card('files', async () => {
   writeFileSync(join(dir, 'anki.txt'), '#separator:tab\nWho tutors Hermione in Arithmancy?\tProfessor Vector\n')
   await pick(['readwise.csv', 'My Clippings.txt', 'Notes.md', 'bookmarks.html', 'anki.txt'].map((one) => join(dir, one)))
   const row = await setting('Import and backups', 'Files…')
-  expect(await row.count(), 'no Files… import where Show me goes')
+  // Waited for: right after the vault came in, Settings takes a moment to draw its rows.
+  expect(await until(() => row.count(), 6000), `no Files… import where Try it goes; rows: ${(await h.evaluate(() => [...document.querySelectorAll('[data-setting-title]')].map((one) => one.getAttribute('data-setting-title')).join(', '))).slice(0, 160)}`)
   if (process.env.SHOTS) await h.screenshot({ path: `${process.env.SHOTS}/files.png` })
   await row.getByRole('button', { name: /Files/ }).click()
   // What came in is said on the page itself now, not in a message box.

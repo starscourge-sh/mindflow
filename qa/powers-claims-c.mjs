@@ -9,6 +9,7 @@
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-pw-c/main/index.js HALIGTREE_QA_AWAY=1 node qa/powers-claims-c.mjs
 import { mkdirSync } from 'fs'
 import { sandbox } from './sandbox-lib.mjs'
+import { powerCard } from './powers-card.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 // A stand-in for the Mac's calendar (main/mac-calendar.ts reads it in a QA run): one event today at 3pm.
@@ -76,78 +77,98 @@ const pill = async () => { for (let i = 0; i < 50; i++) { const found = electron
 await v('settings:set', { safeMode: false, hintRate: 0, rotCount: 0, motion: false, dayEnd: '23:59', dayHints: true })
 
 try {
-  // --- decision: a Look again date, and on that day it asks if it still holds
+  // --- checkback: a decision or a trial given a day and a question; on that day it asks, and keeps the answer.
+  // As the card's Try it says: quick capture, the kind "Check back", its day, then its question under the title.
+  // (Decision and Experiment were one kind before this; they are Check back now.)
   {
-    await c.go('kind:decision')
-    const rows = await h.locator('[data-row]').count()
-    check('decision', 'Decisions list their notes', rows > 0, `${rows} rows`)
-    const decisions = (await h.evaluate(() => window.api.captures.list())).filter((one) => one.kind === 'decision' && one.status !== 'discarded')
-    const one = decisions[0]
-    await c.send('capture', one.id)
+    await page.evaluate(() => window.api.showPrompt())
+    await page.waitForTimeout(300)
+    await c.qa.reset()
+    await page.keyboard.type('Decided: no phone after ten for two weeks', { delay: 15 })
+    await page.locator('[data-kind-chip]').first().click()
+    await page.waitForTimeout(500)
+    await page.locator('[cmdk-item]', { hasText: 'Check back' }).first().click()
+    await page.waitForTimeout(600)
+    // Picking the kind opens its day at once, the words field ready.
+    const when = page.locator('input[aria-label="When, in words"]')
+    // It opens by itself when picked (App.tsx backAsk); the card itself only says "then set its day", so a closed
+    // one is opened as a person would, by its “Which day?”, and said in the line rather than failed.
+    const asked = (await when.count()) > 0
+    if (!asked) { await page.locator('button, [role="button"]', { hasText: 'Which day?' }).first().click().catch(() => {}); await page.waitForTimeout(500) }
+    check('checkback', 'picking Check back gives it a day to set', (await when.count()) > 0, asked ? 'opened by itself' : 'opened from “Which day?” (it did not open by itself)')
+    if (await when.count()) { await when.fill('in 2 weeks'); await when.press('Enter'); await page.waitForTimeout(400) }
+    await page.keyboard.press('Meta+Enter')
+    await page.waitForTimeout(1300)
+    const made = (await h.evaluate(() => window.api.captures.list())).find((one) => (one.label ?? '').includes('no phone after ten'))
+    const kept = made ? await v('notes:fields', 'captures', made.id) : {}
+    const inDays = kept?.back ? Math.round((new Date(kept.back) - Date.now()) / 864e5) : null
+    check('checkback', 'caught as a Check back, its day kept', made?.kind === 'checkback' && inDays >= 13 && inDays <= 15, `kind ${made?.kind}; back ${kept?.back}`)
+    // Its question, under the title of the open note.
+    await c.send('capture', made.id)
     await wait(1200)
-    // Its fields are under Details, at the top right.
-    await details()
-    await wait(800)
-    await shot('decision-open')
-    check('decision', 'an open decision has a Look again field', (await h.locator('text=Look again').count()) > 0)
-    await v('notes:fields:set', 'captures', one.id, 'state', 'Decided')
-    await v('notes:fields:set', 'captures', one.id, 'revisit', new Date().toISOString())
-    const back = await v('returning')
-    check('decision', 'on its day it comes back', back.some((row) => row.id === one.id), back.map((row) => row.title).join(' | '))
+    await h.locator('[class*="@container/page"] [data-property="ask"]').first().click()
+    await wait(400)
+    await h.locator('textarea[aria-label="Then ask"]').fill('Did I sleep better?')
+    await h.keyboard.press('Enter')
+    await wait(700)
+    check('checkback', 'its question kept under the title', (await v('notes:fields', 'captures', made.id))?.ask === 'Did I sleep better?')
+    await h.keyboard.press('Escape')
+    // Its day come (moved to today: two weeks cannot be waited for), it comes back asking, on Home.
+    await v('notes:fields:set', 'captures', made.id, 'back', new Date().toISOString())
+    check('checkback', 'on its day it comes back (the day moved to today)', (await v('returning')).some((row) => row.id === made.id), '', true)
     await c.go('home')
     await wait(1500)
-    check('decision', 'Home asks: Still holds or Reopen', (await h.getByRole('button', { name: 'Still holds' }).count()) > 0 && (await h.locator('text=Look again today').count()) > 0)
-    await shot('decision-home')
+    const card = h.locator('[data-check-back]', { hasText: 'Did I sleep better?' }).first()
+    const shown = (await card.count()) > 0
+    check('checkback', 'Home asks its question', shown)
+    if (shown) {
+      await card.locator('[data-plain-field="Your answer"] .ProseMirror').click()
+      await h.keyboard.type('Yes, most nights', { delay: 15 })
+      await h.keyboard.press('Enter')
+      await wait(900)
+    }
+    const after = await v('notes:fields', 'captures', made.id)
+    check('checkback', 'the answer is kept, and it stops asking', after?.answer === 'Yes, most nights' && !!after?.answeredAt && !(await v('returning')).some((row) => row.id === made.id), JSON.stringify(after))
+    await shot('checkback-home')
   }
 
-  // --- experiment: a date, then Haligtree asks how it went
-  {
-    await c.go('kind:experiment')
-    check('experiment', 'Experiments list their notes', (await h.locator('[data-row]').count()) > 0)
-    const one = (await h.evaluate(() => window.api.captures.list())).find((row) => row.kind === 'experiment' && row.status !== 'discarded')
-    await c.send('capture', one.id)
-    await wait(1200)
-    await details()
-    await wait(800)
-    // Its fields' group starts folded in Details, as most do.
-    const group = h.locator('button[aria-expanded="false"]', { hasText: 'Experiment details' }).first()
-    if (await group.count()) { await group.click(); await wait(400) }
-    const fields = await v('notes:fields', 'captures', one.id)
-    await shot('experiment-open')
-    check('experiment', 'opened, it shows its date and how it went', (await h.locator('text=/Run until|Until/').count()) > 0, JSON.stringify(fields))
-    await v('notes:fields:set', 'captures', one.id, 'status', 'Running')
-    await v('notes:fields:set', 'captures', one.id, 'until', new Date(Date.now() - 86400000).toISOString())
-    check('experiment', 'past its date it comes back', (await v('returning')).some((row) => row.id === one.id))
-    await c.go('home')
-    await wait(1500)
-    check('experiment', 'Home asks What did you find?', (await h.locator('textarea[placeholder="What did you find?"]').count()) > 0)
-  }
-
-  // --- goals: a day, a line that fills, steps logged from quick capture with + and its name
+  // --- goals: G E opens on the goal that needs you now, days left large, “Log progress” under it; a task can turn into one.
+  // (+ and a goal's name in quick capture is the clue card's, in powers-claims-a.)
   {
     await gKey('e')
-    check('goals', 'G E opens Goals', (await text('header h1'))[0]?.includes('Goals'), (await text('header h1'))[0])
-    const goals = (await v('items', 'goal')).filter((one) => !one.closedAt)
-    const goal = goals[0]
-    check('goals', 'a goal has a day', !!goal?.goalAt, goal?.title)
+    // Goals has no page title of its own now: it opens straight on its cards, so those say it is Goals.
+    const onGoals = (await h.locator('[data-need-card]').count()) > 0 || !!(await text('header h1'))[0]?.includes('Goals')
+    check('goals', 'G E opens Goals', onGoals, (await text('header h1'))[0])
+    const need = h.locator('[data-need-card]').first()
+    const id = await need.getAttribute('data-need-card').catch(() => null)
+    const days = (await need.locator('[data-need-days]').textContent().catch(() => '')) ?? ''
+    check('goals', 'it opens on a goal that needs you, its days left large', !!id && /^\d|Today/.test(days.trim()), `days "${days}"`)
     await shot('goals')
-    await c.go('home')
-    await wait(1200)
-    check('goals', 'and a line that fills as the day comes closer (Home’s goal strip)', (await h.locator('[role="progressbar"][aria-label$="of the time gone"]').count()) > 0)
-    await c.send('goal', goal.id)
-    await wait(1200)
-    check('goals', 'opened, its road and its logs', (await h.locator('text=The road').count()) > 0)
-    await box(`+${goal.title.slice(0, 8)}`, false)
-    // The + picks the goal from a list: the first match, with Tab or Enter.
-    await page.keyboard.press('Enter')
-    await page.waitForTimeout(400)
-    await page.keyboard.type('read 40 pages', { delay: 15 })
-    await page.waitForTimeout(400)
-    const said = await page.evaluate((s) => document.querySelector(s)?.textContent ?? '', EDITOR)
-    await page.keyboard.press('Alt+Meta+Enter')
-    await page.waitForTimeout(1500)
-    const after = (await v('items', 'goal')).find((one) => one.id === goal.id)
-    check('goals', '+ and its name in quick capture logs a step', after.clues === goal.clues + 1, `${goal.clues} -> ${after.clues}, box said "${said}"`)
+    const goalNow = async () => (await v('items', 'goal')).find((one) => one.id === id)
+    const goal = id ? await goalNow() : null
+    const logs = goal?.clues ?? 0
+    await need.locator('[data-need-log]').click()
+    await wait(900)
+    await h.locator('[data-plain-field="Add a log"] .ProseMirror, [data-plain-field="Log a step"] .ProseMirror').first().click()
+    await h.keyboard.type('read 40 pages', { delay: 15 })
+    await h.keyboard.press('Enter')
+    await wait(900)
+    const after = id ? await goalNow() : null
+    check('goals', '“Log progress” keeps a log on it', (after?.clues ?? 0) === logs + 1, `${logs} -> ${after?.clues}`)
+    // Try it: right-click a task, “Turn into a goal…”: the New goal sheet opens with its name.
+    const task = await addToday('learn to juggle three balls')
+    await h.keyboard.press('Escape')
+    await c.go('today')
+    await wait(900)
+    for (let i = 0; i < 20 && !(await h.locator(`[data-row][data-id="${task.id}"]`).count()); i++) (await h.mouse.move(800, 600), await h.mouse.wheel(0, 600), await wait(200))
+    await h.locator(`[data-row][data-id="${task.id}"]`).click({ button: 'right' })
+    await wait(400)
+    await h.getByRole('menuitem', { name: /Turn into a goal/ }).first().click()
+    await wait(800)
+    const named = await h.locator('input[aria-label="The goal"]').inputValue().catch(() => '')
+    check('goals', 'a task’s “Turn into a goal…” opens New goal with its name', named.includes('learn to juggle'), named)
+    await h.keyboard.press('Escape')
+    await wait(400)
   }
 
   // --- matrix: four boxes, drag or 1 to 4
@@ -276,9 +297,9 @@ try {
     await wait(1500)
     // The brief's tasks (each with its tick), not the day's time log above them.
     const brief = await text('li:has([data-task-tick])')
-    // Tasks at a time sit in the brief's timeline by the hour, with the day's events; the frog leads the rest, "First, as you picked".
+    // Tasks at a time sit in the brief's timeline by the hour, with the day's events; the frog leads the rest, marked “One big thing”.
     const loose = brief.filter((one) => !/^\d{1,2}:\d\d/.test(one))
-    check('frog', 'and the day brief', (loose[0] ?? '').includes('return the library books') && loose[0].includes('First, as you picked'), brief.slice(0, 3).join(' | '))
+    check('frog', 'and the day brief', (loose[0] ?? '').includes('return the library books') && loose[0].includes('One big thing'), brief.slice(0, 3).join(' | '))
     await v('settings:set', { frog: null })
   }
 
@@ -329,6 +350,15 @@ try {
     await addToday('book the dentist this month')
     await h.keyboard.press('Escape')
     await gKey('z')
+    // Later groups by tag to start; the lists are its grouping “By list”, under F (as the card's Try it says).
+    await h.keyboard.press('f')
+    await wait(600)
+    await h.locator('button', { hasText: /^By tag$/ }).last().click().catch(() => {})
+    await wait(400)
+    await h.getByText('By list', { exact: true }).last().click().catch(() => {})
+    await wait(900)
+    await h.keyboard.press('Escape')
+    await wait(400)
     const heads = await text('h2, h3')
     check('later', 'G Z: This month, This year and Someday', ['This month', 'This year', 'Someday'].every((one) => heads.some((head) => head.startsWith(one))), heads.join(' | '))
     const rows = await h.$$eval('[data-row][data-id], h2, h3', (all) => all.map((one) => /^H[23]$/.test(one.tagName) ? `#${one.textContent}` : one.getAttribute('data-id')))
@@ -353,8 +383,12 @@ try {
   {
     await c.go('monthpage')
     await wait(1200)
-    await h.getByLabel('Season of life').fill('The month of the Hamlet essay')
-    await h.getByLabel('Season of life').blur()
+    // A plain field is a small editor inside a labelled box, not an input: typed into, as a person does.
+    const season = h.locator('[data-plain-field="Season of life"] [contenteditable="true"]').first()
+    await season.click()
+    await h.keyboard.press('Meta+a')
+    await h.keyboard.type('The month of the Hamlet essay', { delay: 10 })
+    await season.blur()
     await wait(800)
     await c.go('yearpage')
     await wait(1200)
@@ -377,11 +411,13 @@ try {
     await wait(1000)
     await h.locator(`[data-grid-day="${day(0)}"]`).click({ button: 'right' })
     await wait(400)
-    check('milestones', 'a right-click on a day offers to mark it', (await h.getByRole('menuitem', { name: /Mark (this day|it again)/ }).count()) === 1)
+    // The menu names it: “Name this day…”, or “Add another name…” on a day already marked.
+    check('milestones', 'a right-click on a day offers to mark it', (await h.getByRole('menuitem', { name: /Name this day|Add another name/ }).count()) === 1)
     await h.keyboard.press('Escape')
-    await c.go('home')
-    await wait(900)
-    check('milestones', 'Home counts down to the next one', (await text('[data-next-mark]')).some((one) => /\d+ days? to|tomorrow|today/i.test(one)), (await text('[data-next-mark]'))[0])
+    // The card says the Journal counts down: today's page, its brief.
+    await c.go('day')
+    await wait(1200)
+    check('milestones', 'the Journal counts down to the next one', (await text('[data-next-mark]')).some((one) => /\d+ days? to|tomorrow|today/i.test(one)), (await text('[data-next-mark]'))[0])
     const menu = await electron.evaluate(() => typeof globalThis !== 'undefined')
     check('milestones', 'the menu bar counts down too (setting Marked days is there)', menu && (await (async () => { await settingsSection('What comes back to you'); return settingRow('Marked days').count() })()) === 1, '', true)
   }
@@ -408,7 +444,8 @@ try {
     await wait(1800)
     const brief = await h.evaluate(() => document.body.textContent ?? '')
     check('maccalendar', 'its events in Today’s brief (a stand-in calendar; macOS asks for the real one)', brief.includes('Dentist'), '', true)
-    await c.go('week')
+    // The week is the Calendar's (G C): 'week' is no view, so this read whatever page was left open.
+    await c.go('calendar')
     await wait(1500)
     check('maccalendar', 'and the week', (await h.evaluate(() => document.body.textContent ?? '')).includes('Dentist'), '', true)
     await v('settings:set', { macCalendar: false })
@@ -497,15 +534,12 @@ try {
   }
 
   // --- Show me, for each card: it lands on its page and points at something
-  const SHOW = ['writeday', 'projectpicker', 'prioritytick', 'projectboard', 'goals', 'matrix', 'routines', 'focus', 'lengths', 'closeday', 'frog', '135', 'pickup', 'countin', 'later', 'pages', 'year', 'milestones', 'calendar', 'maccalendar', 'digest', 'book', 'wrapped', 'map']
+  const SHOW = ['checkback', 'writeday', 'projectpicker', 'prioritytick', 'projectboard', 'goals', 'matrix', 'routines', 'focus', 'lengths', 'closeday', 'frog', '135', 'pickup', 'countin', 'later', 'pages', 'year', 'milestones', 'calendar', 'maccalendar', 'digest', 'book', 'wrapped', 'map']
   const NO_POINT = new Set(['year', 'wrapped', 'map', 'projectboard'])
   await v('settings:set', { dayEnd: '23:59' })
   for (const id of SHOW) {
     await h.keyboard.press('Escape')
-    await c.go('powers')
-    await wait(300)
-    const card = h.locator(`[data-power="${id}"]`)
-    await card.scrollIntoViewIfNeeded()
+    const card = await powerCard(h, c.go, id)
     await h.evaluate(() => { window.__toasts = []; if (!window.__toastsOn) { window.__toastsOn = true; window.addEventListener('haligtree:toast', (event) => window.__toasts.push(event.detail.text)) } })
     await card.getByRole('button', { name: /Try it/ }).click()
     await wait(NO_POINT.has(id) ? 1500 : 3200)
