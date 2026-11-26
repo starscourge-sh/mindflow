@@ -3623,9 +3623,9 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   position: static;
   margin-left: 0.25rem;
   padding: 0 0 0 0.25rem;
-  border-left: 1px solid var(--tt-border-color);
   border-radius: 0;
-  background: none;
+  // The hairline before them, drawn as a short divider (as .mf-canvas-rule is), not a side border.
+  background: linear-gradient(var(--tt-border-color), var(--tt-border-color)) left center / 1px 70% no-repeat;
   box-shadow: none;
   opacity: 1;
 }
