@@ -3188,24 +3188,30 @@ function TaskProject({ task }: { task: Task }): React.JSX.Element {
  * would have there, that takes a task dropped on it (`data-row-drop`), or one picked from Today's list here.
  */
 function ThreeSlot({ n, choices, onPick }: { n: number; choices: Task[]; onPick: (id: string) => void }): React.JSX.Element {
+  // Built as a task's row is (TaskLine): the circle's column with its number, then a title line and a small line set at a
+  // today date's size, so a slot is exactly as tall as the row that fills it and the band never changes height (an empty
+  // slot drawn 56px against a row's 58 made the band jump 2px as a task came in or went out, 26 Nov). The dashed edge
+  // is an outline, which takes no room.
   return (
-    <div data-three-slot={n} data-row-drop={`three:${n}`} className={`relative flex h-14 items-start gap-3 rounded-md list-ink py-2 ${DROP_LIT}`}>
+    <div data-three-slot={n} data-row-drop={`three:${n}`} className={`relative flex items-start gap-3 rounded-md list-ink py-2 outline-1 -outline-offset-1 outline-dashed outline-muted-foreground/30 ${DROP_LIT}`}>
       <span className="flex shrink-0 flex-col items-center gap-1">
         <span aria-hidden className="mt-0.5 size-[18px] rounded-full border-[1.5px] border-dashed border-muted-foreground/50" />
         <ThreeMark n={n + 1} className="leading-4 opacity-60" />
       </span>
-      <div className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-md border border-dashed border-muted-foreground/30 px-3 text-control text-muted-foreground">
-        <span className="min-w-0 truncate">Drop a task here</span>
-        {choices.length > 0 && (
-          <DropdownMenu modal={false} onOpenChange={(open) => open && chime('open')}>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" data-three-pick className="ml-auto h-7 cursor-pointer px-2">Pick from Today</Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-80 max-w-80 text-control">
-              {choices.map((task) => <DropdownMenuItem key={task.id} onSelect={() => onPick(task.id)}><span className="truncate">{taskName(task.title).text}</span></DropdownMenuItem>)}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-muted-foreground">
+        <span className="flex max-w-full items-center gap-2"><span className="truncate">Drop a task here</span></span>
+        <span className="flex w-full items-center gap-x-3 text-control">
+          {choices.length > 0 ? (
+            <DropdownMenu modal={false} onOpenChange={(open) => open && chime('open')}>
+              <DropdownMenuTrigger asChild>
+                <button type="button" data-three-pick className="cursor-pointer rounded font-medium transition-colors hover:text-foreground">Pick from Today</button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="max-h-80 max-w-80 text-control">
+                {choices.map((task) => <DropdownMenuItem key={task.id} onSelect={() => onPick(task.id)}><span className="truncate">{taskName(task.title).text}</span></DropdownMenuItem>)}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : <span>or drag one up from your list</span>}
+        </span>
       </div>
     </div>
   )

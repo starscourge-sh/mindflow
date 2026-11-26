@@ -1067,7 +1067,8 @@ await part('One look: the board', async () => {
 // A drop always says where it went (point 6 of “One look for every drag”): on each list, the notice once with Undo, Undo, and ⌘Z.
 await part('A drop is said: Tasks', async () => {
   await h.reload(); await wait(1500); await c.go('today'); await wait(1000)
-  await dropSaid('Tasks', '[data-pane] [data-task-row]')
+  // Two of the list's own rows, under Today's three: a row of the three is a slot, dropped on rather than reordered.
+  await dropSaid('Tasks', '[data-pane] [data-task-row]:not([data-row-drop])')
 })
 await part('A drop is said: the Queue', async () => {
   await c.go('queue'); await wait(900)
@@ -1206,7 +1207,10 @@ await part('One look: 560 x 400', async () => {
   for (const old of await v('tasks')) if (old.status === 'open') await v('task:save', old.id, { status: 'dropped' })
   for (const title of ['Sweep the yard', 'Oil the hinges', 'Sort the post']) await addLine(title)
   await h.reload(); await wait(1500); await c.go('today'); await wait(900)
-  const rows = await h.evaluate(() => [...document.querySelectorAll('[data-pane] [data-sortable-id]')].filter((one) => { const r = one.getBoundingClientRect(); return r.top > 60 && r.bottom < innerHeight }).map((one) => one.dataset.sortableId))
+  // Today's three stands first, as three slots, and fills a window this small: the list is scrolled to, as a person
+  // scrolls down to their list, and its own rows (never a slot of the three) are carried between.
+  await h.evaluate(() => document.querySelector('[data-pane] [data-task-row]:not([data-row-drop])')?.scrollIntoView({ block: 'center' })); await wait(500)
+  const rows = await h.evaluate(() => [...document.querySelectorAll('[data-pane] [data-sortable-id]')].filter((one) => { const r = one.getBoundingClientRect(); return !one.querySelector('[data-row-drop]') && r.top > 60 && r.bottom < innerHeight }).map((one) => one.dataset.sortableId))
   if (rows.length >= 2) {
     const [a, b] = [await sortRow(rows[0]), await sortRow(rows[1])]
     const at = await hold({ x: a.x + 120, y: a.y + 14 }, { x: a.x + 120, y: b.y + b.h * 0.86 })
