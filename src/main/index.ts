@@ -823,7 +823,7 @@ function roomForPanel(win: BrowserWindow, place: Electron.Rectangle, room: Room)
  * room (the box carried near a screen's edge since it opened). Gives back the room and the window's size, which the
  * page lays itself out from.
  */
-function within(win: BrowserWindow, to?: Electron.Rectangle): Room & { width: number; height: number } {
+function within(win: BrowserWindow, to?: Electron.Rectangle): Room & { width: number; height: number; resized: boolean } {
   arriving?.()
   settle()
   // Where it is, read once any glide under way has landed.
@@ -841,8 +841,10 @@ function within(win: BrowserWindow, to?: Electron.Rectangle): Room & { width: nu
   roomInEnv()
   // The size the window has now, not the one asked for: the page waits to be laid out at it (lib/box-morph.ts), and a
   // size held back (by the window's least or most size) never came, so it waited for ever.
+  // `resized`: whether its size changed now, so the page knows a resize is coming to it (or came already) and never
+  // waits for one that is not.
   const now = BrowserWindow.prototype.getBounds.call(win)
-  return { ...room, width: now.width, height: now.height }
+  return { ...room, width: now.width, height: now.height, resized: now.width !== frame.width || now.height !== frame.height }
 }
 /**
  * The box's card at a new size inside the frame its window already has (roomForPanel keeps the box with its panel at

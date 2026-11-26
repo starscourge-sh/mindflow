@@ -16,7 +16,16 @@ import { EASE, still } from './motion'
  * opaque as with Reduce Transparency (data-morph, main.css), and back under the card once it has landed.
  * Motion off or Reduce motion: the new shape at once, no frame between.
  */
-export type BoxRoom = { left: number; top: number; right: number; bottom: number; width: number; height: number }
+export type BoxRoom = { left: number; top: number; right: number; bottom: number; width: number; height: number; /** Main changed the window's size for it. */ resized?: boolean }
+
+/**
+ * Every resize the page has had, counted from its start: a move asks main, and if main resized the window, waits for
+ * the page to hear it, unless it already did while main's answer was on its way (it could come first, and the move
+ * then waited for a resize that had been and gone).
+ */
+let resizes = 0
+addEventListener('resize', () => void resizes++)
+const resized = (since: number): Promise<void> => (resizes !== since ? Promise.resolve() : new Promise((done) => addEventListener('resize', () => done(), { once: true })))
 type Rect = { left: number; top: number; width: number; height: number }
 type Look = Rect & { radius: number }
 
@@ -123,6 +132,7 @@ export async function morphBox(open: boolean, toPill: boolean, ask: (open: boole
     if (mine !== run) return false
     root.setAttribute('data-frost-off', '')
   }
+  const heard = resizes
   const room = await ask(open)
   if (mine !== run) return false
   if (!room || !el || !moving) {
@@ -135,9 +145,10 @@ export async function morphBox(open: boolean, toPill: boolean, ask: (open: boole
     await rest(mine, seen)
     return mine === run
   }
-  // The window grown for it (the box carried near a screen's edge since it opened): laid out once the page has that size.
-  // The size main says the window has now, so the resize waited for is one that is coming (main/index.ts within).
-  if (Math.abs(room.width - innerWidth) > 1 || Math.abs(room.height - innerHeight) > 1) await new Promise((done) => addEventListener('resize', done, { once: true }))
+  // The window grown for it (the box carried near a screen's edge since it opened): laid out once the page has that
+  // size. Main says whether it changed the size (main/index.ts within), so the wait is only ever for a resize that
+  // happened; one heard already while main's answer came back counts, and is not waited for again.
+  if (room.resized) await resized(heard)
   if (mine !== run) return false
   // Where everything is drawn now: at rest, or mid-move if this press turned a move round.
   const from: Look = shown ?? { ...rectOf(el), radius: radiusOf(el) }
