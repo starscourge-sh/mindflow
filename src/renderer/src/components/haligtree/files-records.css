@@ -1,116 +1,109 @@
-/* A recording as a record in its sleeve (files-records.tsx): the sleeve square, the record behind it peeking out at
-   its right side. Transform and opacity alone move. */
+/* A recording as a record in its paper sleeve (files-records.tsx): the sleeve square, cream card with the paper's grain
+   and a hairline edge, one small ink drawing with one wash on it; the record behind it, matte soft black with a paper
+   label, peeking out at its right side. The same paper in a dark room, a little dimmed, as Wrapped's pages are.
+   Transform and opacity alone move. */
 .files-record {
+  --rec-paper: #fbf3e2;
+  --rec-ink: #2b2622;
   position: relative;
   display: block;
   aspect-ratio: 1;
+}
+.dark .files-record {
+  filter: brightness(0.9) saturate(0.92);
 }
 .files-record-sleeve {
   position: absolute;
   inset: 0;
   z-index: 1;
   overflow: hidden;
-  border-radius: 3px;
-  background: var(--rec-b);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.14), 0 8px 18px -8px rgb(0 0 0 / 0.35);
+  border-radius: 2px;
+  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, var(--rec-paper);
+  box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.28), 0 1px 2px rgb(40 30 20 / 0.12), 0 6px 14px -8px rgb(40 30 20 / 0.35);
 }
-/* A sleeve's paper: a faint light across it, and its fold along the open side where the record comes out. */
+/* The card's fold along the open side where the record comes out: a breath of shade, no shine. */
 .files-record-sleeve::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    linear-gradient(to left, rgb(0 0 0 / 0.18), transparent 6%),
-    linear-gradient(135deg, rgb(255 255 255 / 0.16), transparent 45%);
+  background: linear-gradient(to left, rgb(60 45 30 / 0.1), transparent 5%);
 }
+/* The drawing sits in the upper part of the face, with paper round it, as still1's sun over the sea does. */
 .files-record-art {
   position: absolute;
-  inset: 0;
-  transform: rotate(var(--rec-tilt));
-  transform-origin: 50% 50%;
+  inset: 14% 14% 30%;
+  display: grid;
+  place-items: center;
 }
-.files-record[data-motif='rings'] .files-record-art {
-  background: repeating-radial-gradient(circle at 30% 70%, var(--rec-a) 0 8%, var(--rec-b) 8% 14%, var(--rec-c) 14% 16%, var(--rec-b) 16% 24%);
+.files-record[data-size='small'] .files-record-art {
+  inset: 16%;
 }
-.files-record[data-motif='stripes'] .files-record-art {
-  inset: -30%;
-  background: repeating-linear-gradient(0deg, var(--rec-a) 0 9%, var(--rec-b) 9% 15%, var(--rec-c) 15% 17%, var(--rec-b) 17% 24%);
+.files-record-drawing {
+  width: 100%;
+  max-height: 100%;
 }
-.files-record[data-motif='sun'] .files-record-art {
-  background:
-    radial-gradient(circle at 50% 62%, var(--rec-c) 0 22%, transparent 22.5%),
-    linear-gradient(to top, var(--rec-a) 0 38%, var(--rec-b) 38%);
+/* The pen at the size it is shown: a fine line, never a hair so thin it vanishes on a row's small sleeve. */
+.files-record-drawing > g:last-of-type path {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 0.9px;
 }
-.files-record[data-motif='dots'] .files-record-art {
-  inset: -30%;
-  background: radial-gradient(circle, var(--rec-c) 0 22%, transparent 24%) 0 0 / 14% 14%, var(--rec-a);
+.files-record[data-size='small'] .files-record-drawing > g:last-of-type path {
+  stroke-width: 0.7px;
 }
-/* Its name printed small at the cover's foot, as a sleeve's title is. */
+/* Its name set small in the book serif at the face's foot, in ink. */
 .files-record-title {
   position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: 7%;
+  left: 10%;
+  right: 10%;
+  bottom: 9%;
   overflow: hidden;
-  color: white;
+  color: var(--rec-ink);
+  font-family: 'Fraunces Variable', Georgia, serif;
   font-size: 11px;
-  font-weight: 600;
+  font-style: italic;
+  font-weight: 450;
   line-height: 1.2;
-  letter-spacing: 0.01em;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
 }
 
 /* The record: as tall as the sleeve, a little in from its edges, out at the side; pointed at, further out. */
 .files-record-disc {
   position: absolute;
-  top: 3%;
-  left: 3%;
-  width: 94%;
-  height: 94%;
-  transform: translateX(22%);
+  top: 4%;
+  left: 4%;
+  width: 92%;
+  height: 92%;
+  transform: translateX(20%);
   transition: transform 320ms var(--mf-ease);
 }
 .files-record[data-size='small'] .files-record-disc {
-  transform: translateX(26%);
+  transform: translateX(24%);
 }
 @media (hover: hover) and (pointer: fine) {
   .files-record:hover .files-record-disc,
   .files-audio-row:hover .files-record-disc,
   .files-pile:hover .files-record[data-front] .files-record-disc {
-    transform: translateX(46%);
+    transform: translateX(42%);
   }
 }
 .files-record[data-playing] .files-record-disc {
-  transform: translateX(46%);
+  transform: translateX(42%);
 }
+/* Matte soft black: grooves only just there, a dull light, no sheen. */
 .files-record-spin {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   border-radius: 999px;
-  /* Its grooves: fine rings, and a sheen across them from the light. */
   background:
-    conic-gradient(from 30deg, transparent 0 8%, rgb(255 255 255 / 0.16) 12%, transparent 18% 50%, rgb(255 255 255 / 0.12) 62%, transparent 68%),
-    repeating-radial-gradient(circle, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 3px),
-    #111;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
-}
-.files-record[data-record='clear'] .files-record-spin {
-  background:
-    conic-gradient(from 30deg, transparent 0 8%, rgb(255 255 255 / 0.4) 12%, transparent 18% 50%, rgb(255 255 255 / 0.3) 62%, transparent 68%),
-    repeating-radial-gradient(circle, rgb(255 255 255 / 0.18) 0 1px, transparent 1px 3px),
-    color-mix(in oklab, var(--rec-c) 30%, rgb(200 210 215 / 0.55));
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.45), 0 1px 3px rgb(0 0 0 / 0.2);
-}
-.files-record[data-record='colour'] .files-record-spin {
-  background:
-    conic-gradient(from 30deg, transparent 0 8%, rgb(255 255 255 / 0.25) 12%, transparent 18% 50%, rgb(255 255 255 / 0.18) 62%, transparent 68%),
-    repeating-radial-gradient(circle, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 3px),
-    var(--rec-disc);
+    radial-gradient(circle at 38% 34%, rgb(255 250 240 / 0.06), transparent 60%),
+    repeating-radial-gradient(circle, rgb(255 250 240 / 0.025) 0 1px, transparent 1px 3px),
+    #2a2622;
+  box-shadow: 0 1px 3px rgb(40 30 20 / 0.3);
 }
 /* Playing, it turns slowly, as a record does. */
 .files-record[data-playing] .files-record-spin {
@@ -119,7 +112,7 @@
 @keyframes files-record-turn {
   to { transform: rotate(360deg); }
 }
-/* The paper label at its centre, with its hole. */
+/* The paper label at its centre, the sleeve's own card, with its hole. */
 .files-record-label {
   position: relative;
   display: flex;
@@ -132,9 +125,10 @@
   overflow: hidden;
   padding: 0 6%;
   border-radius: 999px;
-  background: var(--rec-label);
-  color: rgb(0 0 0 / 0.78);
+  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, #ece2cd;
+  color: var(--rec-ink);
   text-align: center;
+  font-family: 'Fraunces Variable', Georgia, serif;
 }
 .files-record-label::after {
   content: '';
@@ -146,7 +140,7 @@
   min-width: 3px;
   min-height: 3px;
   border-radius: 999px;
-  background: #111;
+  background: #2a2622;
   transform: translate(-50%, -50%);
 }
 .files-record-label-name,
@@ -159,17 +153,16 @@
   line-height: 1.15;
 }
 .files-record-label-name {
-  font-weight: 700;
+  font-weight: 600;
   transform: translateY(-3px);
 }
 .files-record-label-line {
   transform: translateY(3px);
-  opacity: 0.75;
+  opacity: 0.7;
 }
 
-/* The records on "All": sleeves standing one behind the other, each further back a little higher, in the frosted tray
-   the books and images stand in (files-shelves.tsx, Pile). */
-/* Each sleeve leans a hair its own way, as records flipped through in a crate never stand quite straight. */
+/* The records on "All": paper sleeves standing one behind the other, each further back a little higher, each leaning
+   a hair its own way, as records flipped through never stand quite straight (files-shelves.tsx, Pile). */
 .files-crate-sleeve {
   position: absolute;
   left: 50%;

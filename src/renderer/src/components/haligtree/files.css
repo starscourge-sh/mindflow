@@ -1,28 +1,44 @@
-/* Files: the piles on "All", the Recent row, Pictures' squares and Audio's lines. */
+/* Files: the stacks on "All", the Recent line, Pictures' squares and Audio's lines. */
 
+/*
+ * The stacks (files-shelves.tsx, Pile): each kind as the thing it is, in the book's own paper look (Wrapped's pages, the
+ * owner's still1): cream card with the paper's grain, a hairline edge and a soft shadow, a single muted wash at most.
+ * No glass, no screws. The same paper in a dark room, a little dimmed, as Wrapped's pages are.
+ */
+.files-pile {
+  --stack-paper: #fbf3e2;
+  --stack-ink: #2b2622;
+  --stack-edge: rgb(60 45 30 / 0.28);
+  --stack-shadow: 0 1px 2px rgb(40 30 20 / 0.12), 0 8px 18px -10px rgb(40 30 20 / 0.4);
+}
 .files-pile-box {
   transition: transform 220ms var(--mf-ease);
 }
-.files-pile:focus-visible .files-pile-front {
+.files-pile:focus-visible .files-pile-box {
   outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  outline-offset: 4px;
+  border-radius: 8px;
 }
-
-/* A cover stands on the pocket's floor, leans out from its foot, and leans a little further when the pile is pointed at. */
-.files-pile-cover {
-  left: calc(50% + var(--x));
-  transform-origin: 50% 100%;
-  transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
-  transition: transform 260ms var(--mf-ease);
+.dark :is(.files-print, .files-shelf, .files-sheaf) {
+  filter: brightness(0.9) saturate(0.92);
 }
-
-/* Pointed at with a mouse or trackpad (never a touch that would stick), the pile lifts and its covers lean further out. */
+/* Each stands on the page: a soft shade under it, never a tray. */
+.files-stack-floor {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 5%;
+  height: 10%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(40 30 20 / 0.16), transparent);
+}
+.dark .files-stack-floor {
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.5), transparent);
+}
+/* Pointed at with a mouse or trackpad (never a touch that would stick), the stack lifts a hair. */
 @media (hover: hover) and (pointer: fine) {
   .files-pile:hover .files-pile-box {
     transform: translateY(-3px);
-  }
-  .files-pile:hover .files-pile-cover {
-    transform: translateX(-50%) translateY(calc(var(--y) - 7%)) rotate(calc(var(--r) * 1.35));
   }
 }
 /* Pressed: 0.97, quicker than the lift, after the hover so it wins while the pointer is on it. */
@@ -31,53 +47,195 @@
   transition-duration: 120ms;
 }
 
-/*
- * The pocket: painted frost, opaque. Its own paint, over a blurred copy of the covers' colours (a filter on its own
- * pictures, never a backdrop blur), a light catching its top edge, a hairline round it and a soft shadow under it.
- */
-.files-pile-front {
-  background: color-mix(in oklab, var(--card) 95%, var(--foreground) 5%);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 45%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
-    0 10px 24px -14px rgb(0 0 0 / 0.45);
-}
-.dark .files-pile-front {
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 14%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent),
-    0 10px 24px -14px rgb(0 0 0 / 0.7);
-}
-.files-pile-frost {
-  filter: blur(14px) saturate(1.6);
-  opacity: 1;
-  transform: translateY(-38%) scale(1.25);
-}
-.files-pile-front::after {
-  content: '';
+/* Images: a loose pile of mounted prints, each in a margin of paper, lying its own way; pointed at, they spread. */
+.files-print {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(170deg, color-mix(in srgb, var(--card) 8%, transparent) 0%, color-mix(in srgb, var(--card) 22%, transparent) 60%, color-mix(in srgb, var(--card) 32%, transparent) 100%);
+  bottom: 12%;
+  left: calc(50% + var(--x));
+  display: block;
+  padding: 2.4%;
+  border-radius: 2px;
+  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, var(--stack-paper);
+  box-shadow: 0 0 0 0.5px var(--stack-edge), var(--stack-shadow);
+  transform-origin: 50% 100%;
+  transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
+  transition: transform 260ms var(--mf-ease);
 }
-.files-pile-screw {
-  z-index: 1;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, white 75%, var(--card)) 0%, color-mix(in srgb, var(--foreground) 30%, var(--card)) 75%);
-  box-shadow: 0 0.5px 0 color-mix(in srgb, white 40%, transparent), inset 0 0 0 0.5px color-mix(in srgb, var(--foreground) 35%, transparent);
+.files-print [data-cover] {
+  border-radius: 1px;
 }
-.files-pile-screw::after {
-  content: '';
-  position: absolute;
-  left: 1.5px;
-  right: 1.5px;
-  top: 3px;
-  height: 1px;
-  transform: rotate(-35deg);
-  background: color-mix(in srgb, var(--foreground) 45%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .files-pile:hover .files-print {
+    transform: translateX(-50%) translateY(calc(var(--y) - 4%)) rotate(calc(var(--r) * 1.4));
+  }
 }
 
+/* Books: a little shelf, the newest standing face out and leaning, the rest by their spines in thin washes. */
+.files-shelf {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 14%;
+  height: 70%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+}
+.files-shelf::after {
+  content: '';
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  bottom: -7px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, #d9cbb0;
+  box-shadow: 0 0 0 0.5px var(--stack-edge), 0 6px 12px -6px rgb(40 30 20 / 0.45);
+}
+.files-spine {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  padding: 10px 0;
+  border-radius: 1px 1px 0 0;
+  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, color-mix(in oklab, var(--spine) 34%, var(--stack-paper));
+  box-shadow: 0 0 0 0.5px var(--stack-edge);
+  transition: transform 260ms var(--mf-ease);
+}
+/* Two fine bands near its head and foot, as a cloth spine is tooled. */
+.files-spine::before,
+.files-spine::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0.5px;
+  background: rgb(43 38 34 / 0.35);
+}
+.files-spine::before { top: 6px; }
+.files-spine::after { bottom: 6px; }
+.files-spine-title {
+  overflow: hidden;
+  color: var(--stack-ink);
+  font-family: 'Fraunces Variable', Georgia, serif;
+  font-size: 9px;
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  writing-mode: vertical-rl;
+}
+.files-shelf-face {
+  position: relative;
+  width: 40%;
+  aspect-ratio: 3 / 4;
+  margin-left: 6px;
+  overflow: hidden;
+  border-radius: 1px 2px 2px 1px;
+  background: var(--stack-paper);
+  box-shadow: 0 0 0 0.5px var(--stack-edge), var(--stack-shadow);
+  transform-origin: 0 100%;
+  transform: rotate(5deg);
+  transition: transform 260ms var(--mf-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .files-pile:hover .files-shelf-face {
+    transform: rotate(8deg);
+  }
+  .files-pile:hover .files-spine:nth-child(2) {
+    transform: translateY(-4%);
+  }
+}
+
+/* Videos: a strip of film, matte soft black, its frames the newest films, its holes punched through to the paper. */
+.files-film {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 20%;
+  height: 46%;
+  display: flex;
+  gap: 4%;
+  padding: 7.5% 4%;
+  border-radius: 2px;
+  background: #2a2622;
+  box-shadow: 0 1px 2px rgb(40 30 20 / 0.2), 0 10px 20px -12px rgb(40 30 20 / 0.5);
+  transform: rotate(-3deg);
+  transition: transform 260ms var(--mf-ease);
+}
+.files-film::before,
+.files-film::after {
+  content: '';
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  height: 6%;
+  min-height: 4px;
+  border-radius: 1px;
+  background: repeating-linear-gradient(to right, #e9dfcb 0 5px, transparent 5px 11px);
+  opacity: 0.85;
+}
+.files-film::before { top: 3%; }
+.files-film::after { bottom: 3%; }
+.files-film-frame {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 1px;
+  filter: sepia(0.25) saturate(0.85);
+}
+@media (hover: hover) and (pointer: fine) {
+  .files-pile:hover .files-film {
+    transform: rotate(-1deg) translateY(-3%);
+  }
+}
+
+/* Documents: a small sheaf of paper under a clip, the newest page on top. */
+.files-sheaf {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  width: 42%;
+  aspect-ratio: 3 / 4;
+  transform: translateX(-50%);
+}
+.files-sheet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, var(--stack-paper);
+  box-shadow: 0 0 0 0.5px var(--stack-edge), var(--stack-shadow);
+  transform: translateX(var(--x)) rotate(var(--r));
+  transition: transform 260ms var(--mf-ease);
+}
+.files-sheet-front {
+  padding: 10% 9% 8%;
+}
+.files-sheet-front [data-cover] {
+  background: transparent;
+}
+.files-sheet-front [data-cover] img {
+  background: transparent !important;
+  mix-blend-mode: multiply;
+}
+.files-clip {
+  position: absolute;
+  top: -8%;
+  left: 50%;
+  z-index: 2;
+  width: 30%;
+  transform: translateX(-50%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .files-pile:hover .files-sheet:not(.files-sheet-front) {
+    transform: translateX(calc(var(--x) * 1.6)) rotate(calc(var(--r) * 1.6));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .files-print, .files-shelf-face, .files-spine, .files-film, .files-sheet { transition: none; }
+}
 .files-press {
   transition: transform 120ms var(--mf-ease);
 }
@@ -195,25 +353,87 @@
   [data-media-page] .overflow-y-auto { transition: none; }
 }
 
-/* Recent: a picture or a recording stands as a book does on the Books shelf (pdf.css, .pdf-book-cover), in the same
-   box and shadow, but never on a page's paper: "Paper pages" multiplies a book's cover into its paper, and would
-   darken a photo. */
+/* Recent (files-shelves.tsx, RecentGrid): things set down on one line, each at its own shape and a little larger or
+   smaller (--s), standing on the line's foot: a picture as a mounted print, a book by its cover, a recording by its
+   sleeve, a film as a print of its frame, a document as its page. Paper mounts with a hairline, a small radius. */
+.files-recent-stage {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 1.06;
+  margin-bottom: 0.35rem;
+}
+/* Each stands on the stage's foot, centred: placed, not laid out, so its own shape never changes the line's height. */
+.files-recent-stage > :is(.files-recent-book, .files-recent-print, .files-recent-face) {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease-out, opacity 180ms ease-out;
+}
+.pdf-book.files-recent:hover .files-recent-stage > * {
+  transform: translateY(-2px);
+}
+/* Its name in the book serif, set small and not heavy, as a label pencilled under a print; a long unbroken name wraps. */
+.files-recent .pdf-book-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.files-recent-book.pdf-book-cover {
+  width: auto;
+  height: calc(var(--s) * 100%);
+  margin-bottom: 0;
+  border-radius: 2px;
+}
+.files-recent-print,
 .files-recent-face {
   position: relative;
   display: block;
-  aspect-ratio: 3 / 4;
-  margin-bottom: 0.25rem;
   overflow: hidden;
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px var(--tt-border-color), 0 4px 12px rgb(0 0 0 / 0.1);
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease-out;
+  border-radius: 2px;
+  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, #fbf3e2;
+  box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.28), 0 1px 2px rgb(40 30 20 / 0.1), 0 6px 14px -8px rgb(40 30 20 / 0.35);
 }
-.pdf-book:hover .files-recent-face {
-  transform: translateY(-2px);
-  box-shadow: 0 0 0 1px var(--tt-border-color), 0 8px 20px rgb(0 0 0 / 0.14);
+/* A print: its picture inside a margin of paper, at its own shape (set inline), shown once that shape is known. */
+.files-recent-print {
+  max-width: calc(var(--s) * 100%);
+  max-height: calc(var(--s) * 100%);
+  padding: 5px;
+  opacity: 0;
+}
+.files-recent-print[data-shaped] {
+  opacity: 1;
+  transition: opacity 180ms ease-out, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.files-recent-print img {
+  border-radius: 1px;
+}
+.files-recent-face[data-recent-face='audio'] {
+  width: calc(var(--s) * 88%);
+  aspect-ratio: 1;
+}
+.files-recent-face[data-recent-face='video'] {
+  width: calc(var(--s) * 100%);
+  aspect-ratio: 4 / 3;
+  padding: 5px 5px 14px;
+}
+.files-recent-face[data-recent-face='document'] {
+  height: calc(var(--s) * 100%);
+  aspect-ratio: 3 / 4;
+  padding: 8%;
+}
+.files-recent-face[data-recent-face='document'] [data-cover] {
+  background: transparent;
+}
+.files-recent-face[data-recent-face='document'] [data-cover] img {
+  background: transparent !important;
+  mix-blend-mode: multiply;
+}
+.dark :is(.files-recent-print, .files-recent-face:not([data-recent-face='audio'])) {
+  filter: brightness(0.9) saturate(0.92);
 }
 @media (prefers-reduced-motion: reduce) {
-  .pdf-book:hover .files-recent-face { transform: none; }
+  .pdf-book.files-recent:hover .files-recent-stage > * { transform: none; }
 }
 
 /* Videos (files-shelves.tsx, VideoFront and VideoTile). A film's frame is kept whole (a portrait one too) on a dark

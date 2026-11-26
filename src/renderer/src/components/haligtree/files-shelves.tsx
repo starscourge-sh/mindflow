@@ -11,6 +11,7 @@ import { VirtualList } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { SoundPlayer, clock, soundTitle } from './sound-player'
 import { Sleeve, Vinyl } from './files-records'
+import { WASH } from './wrap-look'
 import { keepLength, placeOf, type Place } from '@/lib/media-opened'
 import { BookOpen, Play } from 'lucide-react'
 import { call } from '@/lib/haligtree'
@@ -119,21 +120,22 @@ export function Cover({ one, className = '', tiny = false }: { one: Media; class
   )
 }
 
-/** Where the fanned covers sit, back to front, and how far they lean, by how many there are: one stands in the middle. */
-const FANS: { x: number; r: number; y: number }[][] = [
-  [],
-  [{ x: 0, r: -2, y: 0 }],
-  [{ x: -11, r: -5, y: 4 }, { x: 11, r: 4, y: 0 }],
-  [{ x: -20, r: -8, y: 8 }, { x: 0, r: -1, y: 0 }, { x: 20, r: 7, y: 6 }],
-  [{ x: -20, r: -8, y: 10 }, { x: -7, r: -3, y: 2 }, { x: 7, r: 3, y: 4 }, { x: 20, r: 8, y: 11 }]
+/** How the loose prints lie, back to front: each its own way, a little apart, as photographs dropped on a table. */
+const PRINTS: { x: number; y: number; r: number; tall: boolean }[] = [
+  { x: -18, y: 4, r: -9, tall: false },
+  { x: 16, y: 6, r: 7, tall: true },
+  { x: -6, y: 0, r: -3, tall: true },
+  { x: 6, y: 2, r: 4, tall: false }
 ]
+/** A book's spine colours: Wrapped's washes laid thin over the paper, so a shelf reads pastel, never bright. */
+const SPINES = Object.values(WASH)
 
 /**
- * One kind as a pile, as a bookshop's "My books" shelf shows a genre: its
- * newest few covers fanned out of a frosted pocket with a screw at each
- * corner, the kind and its count under it. The frost is painted, opaque: the
- * pocket's own colour over the covers' colours blurred, never a see-through
- * glass that lets what is behind read through.
+ * One kind as the thing it is, on the page's paper, the book's own look (Wrapped's pages, the owner's still1): books
+ * on a little shelf, one face out and the rest by their spines; pictures as a loose pile of mounted prints; recordings
+ * as paper sleeves standing one behind the other; videos as a strip of film; documents as a small sheaf under a clip.
+ * Cream card, the paper's grain, a hairline edge and a soft shadow; no glass, no screws. Under it, the kind and its
+ * count. A kind with nothing in it is never drawn (media-view.tsx keeps only the kinds that hold something).
  */
 export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]; files: Media[]; onOpen: () => void }): React.JSX.Element {
   const top = files.slice(0, 4).reverse()
@@ -143,37 +145,55 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
       onPointerMove={(event) => { if (!heard.current && realMove(event)) (heard.current = true), chime('fan') }}
       onPointerLeave={() => (heard.current = false)}
       className="files-pile group/pile flex w-[82%] max-w-[280px] min-w-0 cursor-pointer flex-col gap-2.5 justify-self-center text-center outline-none">
-      {/* 82% of its column's width but as tall as a 5:4 shelf the column's full width: narrower, never shorter. */}
-      <span className="files-pile-box relative block aspect-[41/40] w-full">
+      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/34] w-full">
+        <span aria-hidden className="files-stack-floor" />
         {shelf.id === 'audio' ? (
-          // Recordings as records in the same frosted tray as the books and images (one family of three, 25 Nov: a
-          // wooden crate beside two glass trays read as a stray box): sleeves standing one behind the other, the newest
-          // in front, its record peeking out and sliding further when the tray is pointed at.
-          <>
-            {top.map((one, at) => (
-              <Vinyl key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
-                style={{ '--crate-y': `${-(top.length - 1 - at) * 7 - 2}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '22%', zIndex: at } as React.CSSProperties} />
+          top.map((one, at) => (
+            <Vinyl key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
+              style={{ '--crate-y': `${-(top.length - 1 - at) * 7}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '10%', zIndex: at } as React.CSSProperties} />
+          ))
+        ) : shelf.id === 'picture' ? (
+          top.map((one, at) => {
+            const lie = PRINTS[(top.length - 1 - at) % PRINTS.length]
+            return (
+              <span key={one.src} className={`files-print ${lie.tall ? 'w-[38%]' : 'w-[50%]'}`} style={{ '--x': `${lie.x}%`, '--y': `${lie.y}%`, '--r': `${lie.r}deg`, zIndex: at } as React.CSSProperties}>
+                <Cover one={one} className={lie.tall ? 'aspect-[4/5]' : 'aspect-[4/3]'} />
+              </span>
+            )
+          })
+        ) : shelf.id === 'pdf' ? (
+          <span className="files-shelf">
+            {top.slice(0, -1).map((one, at) => (
+              <span key={one.src} className="files-spine" style={{ '--spine': SPINES[(at * 2 + one.name.length) % SPINES.length], height: `${[70, 60, 76][at % 3]}%`, width: `${[11, 9, 12][at % 3]}%` } as React.CSSProperties}>
+                <span className={`files-spine-title ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>
+              </span>
             ))}
-          </>
-        ) : top.map((one, at) => {
-          const fan = FANS[top.length][at]
-          return (
-            <span key={one.src} className="files-pile-cover absolute bottom-[24%] left-1/2 block w-[42%] overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10"
-              style={{ '--x': `${fan.x}%`, '--r': `${fan.r}deg`, '--y': `${fan.y}%` } as React.CSSProperties}>
-              <Cover one={one} className="aspect-[3/4]" />
-            </span>
-          )
-        })}
-        <span className="files-pile-front absolute inset-x-0 bottom-0 z-[5] block h-[40%] overflow-hidden rounded-[8px]">
-          {/* The frost: the covers' own colours, blurred and washed out under the pocket's paint. */}
-          <span aria-hidden className="files-pile-frost absolute inset-0 flex items-start justify-center gap-1">
-            {top.map((one) => <Cover key={one.src} one={one} className="h-full w-[30%]" />)}
+            {top.at(-1) && <span className="files-shelf-face"><Cover one={top.at(-1)!} className="size-full" /></span>}
           </span>
-          {['top-2 left-2', 'top-2 right-2', 'bottom-2 left-2', 'bottom-2 right-2'].map((at) => <span key={at} aria-hidden className={`files-pile-screw absolute ${at}`} />)}
-        </span>
+        ) : shelf.id === 'video' ? (
+          <span className="files-film">
+            {[0, 1, 2].map((at) => {
+              const one = files[at % files.length]
+              return <span key={at} className="files-film-frame"><Cover one={one} className="size-full" tiny /></span>
+            })}
+          </span>
+        ) : (
+          <span className="files-sheaf">
+            <span className="files-sheet" style={{ '--r': '-5deg', '--x': '-6%' } as React.CSSProperties} />
+            <span className="files-sheet" style={{ '--r': '3deg', '--x': '5%' } as React.CSSProperties} />
+            <span className="files-sheet files-sheet-front" style={{ '--r': '-1deg', '--x': '0%' } as React.CSSProperties}>
+              {files[0] && <Cover one={files[0]} className="size-full" />}
+            </span>
+            <svg aria-hidden viewBox="0 0 40 26" className="files-clip">
+              <path d="M4 24 L 8 6 H 32 L 36 24 Z" fill="#cfc6b6" stroke="#2b2622" strokeWidth="1" strokeLinejoin="round" />
+              <path d="M12 6 C 12 -2, 28 -2, 28 6" fill="none" stroke="#2b2622" strokeWidth="1.1" strokeLinecap="round" />
+              <path d="M9 18 H 31" stroke="#2b2622" strokeWidth="0.6" opacity="0.5" />
+            </svg>
+          </span>
+        )}
       </span>
       <span className="flex min-w-0 items-baseline justify-center gap-1.5 px-0.5 text-body">
-        <span className="font-medium text-foreground">{shelf.label}</span>{' '}
+        <span className="files-pile-name font-medium text-foreground">{shelf.label}</span>{' '}
         <span className="text-muted-foreground tabular-nums">· {plural(files.length, shelf.one, shelf.many)}</span>
       </span>
     </button>
@@ -185,14 +205,17 @@ export const RECENT_CARD = 136
 export const RECENT_GAP = 16
 
 /**
- * The last few opened or added, any kind, as the Books shelf draws its books: a face standing up, the name in the
- * serif, a quiet line saying what it is and when. As many across as fit, two lines at most, and "Show all" for the
- * rest, in Table by last opened.
+ * The last few opened or added, any kind, laid out like things set down on the page: each at its own shape, standing
+ * on one line (a picture as a mounted print at its own proportions, a screenshot cropped to a small print, a book by
+ * its cover, a recording by its sleeve, a film as a print of its frame, a document as its page), a little larger or
+ * smaller each, never a row of equal tall boxes. Under each, something true: a picture by the note it is in, anything
+ * else by its name, then when. As many across as fit, two lines at most, and "Show all" for the rest, in Table by last
+ * opened.
  */
 export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, more }: {
   files: Media[]
   across: number
-  /** What its quiet line says of when: "Opened today", "Added 9 Nov", after its kind ("Image · Opened today"). */
+  /** What its quiet line says of when: "Opened today", "Added 9 Nov". */
   when: (one: Media) => string
   onOpen: (one: Media, event: React.MouseEvent) => void
   menuFor: (one: Media) => RowItem[]
@@ -210,24 +233,72 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
         )}
       </div>
       <div data-files-recent-grid className="grid" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`, gap: `${RECENT_GAP * 1.5}px ${RECENT_GAP}px` }}>
-        {files.map((one) => (
-          <RowMenu key={one.src} items={menuFor(one)}>
-            <button type="button" data-recent-file={one.kind} data-src={one.src} onClick={(event) => onOpen(one, event)} className="pdf-book min-w-0">
-              <span className={one.kind === 'pdf' ? 'pdf-book-cover' : 'files-recent-face'} data-pdf-peek={one.kind === 'pdf' && !one.gone ? one.src : undefined} data-pdf-peek-name={one.kind === 'pdf' ? one.name : undefined} data-pdf-peek-scrub={one.kind === 'pdf' && !one.gone ? '' : undefined}>
-                <Cover one={one} className="size-full" />
-              </span>
-              <span dir="auto" data-media-name className={`pdf-book-title ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>
-              {/* Its kind first, quietly, so a picture is told from a PDF or a book whatever its face shows (the user, 15 Nov 2026). */}
-              <span className="pdf-book-meta">{kindWord(one)} · {when(one)}</span>
-            </button>
-          </RowMenu>
-        ))}
+        {files.map((one) => {
+          const picture = one.kind === 'picture' || one.kind === 'gif'
+          const note = one.uses[0]?.title || one.title
+          // A picture goes by its own name if it came with one, else by its note, else by when; never "Picture" under
+          // every one, with "Image" said again under that.
+          const own = one.name ? bare(one.name) : ''
+          const title = picture ? own || note || when(one) : nameOf(one)
+          const meta = picture ? (own || note ? when(one) : 'In no note') : `${kindWord(one)} · ${when(one)}`
+          // A little larger or smaller each, the same for the same file, so the line reads as things set down by hand.
+          const scale = 0.84 + (hashText(one.src) % 17) / 100
+          return (
+            <RowMenu key={one.src} items={menuFor(one)}>
+              <button type="button" data-recent-file={one.kind} data-src={one.src} onClick={(event) => onOpen(one, event)} className="pdf-book files-recent min-w-0">
+                <span className="files-recent-stage" style={{ '--s': scale } as React.CSSProperties}>
+                  {one.kind === 'pdf' ? (
+                    <span className="pdf-book-cover files-recent-book" data-pdf-peek={!one.gone ? one.src : undefined} data-pdf-peek-name={one.name} data-pdf-peek-scrub={!one.gone ? '' : undefined}>
+                      <Cover one={one} className="size-full" />
+                    </span>
+                  ) : picture ? (
+                    <RecentPrint one={one} />
+                  ) : (
+                    <span data-recent-face={one.kind} className="files-recent-face">
+                      <Cover one={one} className="size-full" />
+                    </span>
+                  )}
+                </span>
+                <span dir="auto" data-media-name className={`pdf-book-title ${one.private ? 'private-text' : ''}`}>{title}</span>
+                <span className="pdf-book-meta">{meta}</span>
+              </button>
+            </RowMenu>
+          )
+        })}
       </div>
     </section>
   )
 }
 
-const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
+/** A number from words, the same for the same words. */
+const hashText = (text: string): number => {
+  let h = 2166136261
+  for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0
+  return h
+}
+/** The shapes a print may take: its own, but never thinner than a portrait print or wider than a postcard. */
+const PRINT_MIN = 0.72
+const PRINT_MAX = 1.42
+/** Proportions found so far, so a print scrolled away and back keeps its shape from its first frame. */
+const shapes = new Map<string, number>()
+
+/** A picture as a mounted print: its own proportions inside a margin of paper; a long screenshot cropped to a print's. */
+function RecentPrint({ one }: { one: Media }): React.JSX.Element {
+  const made = useSmallPicture(one.gone ? null : one.src, true)
+  const image = made === '' ? one.src : made
+  const [shape, setShape] = useState(() => shapes.get(one.src) ?? 0)
+  const ratio = Math.min(PRINT_MAX, Math.max(PRINT_MIN, shape || 1))
+  return (
+    <span data-recent-face="picture" data-shaped={shape || (made !== undefined && !image) ? '' : undefined} className={`files-recent-print ${one.private ? 'private-text' : ''}`}
+      style={{ aspectRatio: String(ratio), ...(ratio >= 1 ? { width: '100%' } : { height: '100%' }) }}>
+      {image && <img src={image} alt="" draggable={false} decoding="async" className="size-full object-cover object-top"
+        onLoad={(event) => { const img = event.currentTarget; if (!img.naturalWidth) return; const own = img.naturalWidth / img.naturalHeight; shapes.set(one.src, own); setShape(own) }}
+        onError={() => setShape(1)} />}
+    </span>
+  )
+}
+
+const MONTH =new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
 const monthOf = (iso: string): string => (iso ? MONTH.format(new Date(iso)) : 'Undated')
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 const dayOf = (iso: string): string => {
