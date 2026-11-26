@@ -1,7 +1,7 @@
 // Every page, one width (the owner, 26 Nov: "noticing an inconsistency in page width"). A person walks the sidebar
 // from Home to Settings at a wide window and a narrow one; on every page the header's words, the content's boxes and
 // the content's words start on the same three edges of the shared column (.page-column, main.css), and the boxes end
-// on its right edge, within 1px:
+// on the box edge from its right, within 1px. Boxes never sit on the word edge (the owner, 26 Nov: one rule):
 //   box edge    column left + --list-edge (12px): a box's or a row's border or fill
 //   word edge   column left + --list-ink (20px): the first letter or mark of the content
 //   head edge   the header line's first letter or mark, on the word edge
@@ -161,17 +161,18 @@ for (const width of [1440, 900]) {
     console.log(`LOOK ${width} ${name.padEnd(14)} ${JSON.stringify(m)}`)
     if (m?.id !== id) { check(`${width} ${name}: in front`, false, `front is ${m?.id}`); continue }
     const near = (v, want) => v !== null && Math.abs(v - want) <= 1
-    const onEdge = (v) => near(v, m.edge) || near(v, m.inkAt)
     if (what === 'own') { console.log(`  (${name}: its own three columns, the sections, the page and its contents, by design; not checked)`); continue }
     // A tab's pill sits 3px out from the box edge (data-list-tabs); a count, a switch's row or a framed button on it.
     if (m.head === null && id === 'home') console.log('  (Home has no header line)')
     else check(`${width} ${name}: the header starts on the box edge`, m.head !== null && m.head >= m.edge - 4 && m.head <= m.edge + 1, `${m.head} from the column, want ${m.edge - 3} to ${m.edge}`)
     if (what === 'head') { console.log(`  (${name}: its body runs the whole width by design; only its header is checked)`); continue }
-    // A box starts on the box edge or the word edge, or inside words that start on the word edge (on the Feed, inside the
-    // column its pictures start); never between, never out past them.
-    check(`${width} ${name}: boxes start on the box or word edge`, m.boxL === null || onEdge(m.boxL) || ((near(m.wordL, m.inkAt) || what === 'beside') && m.boxL > m.inkAt + 1), `${m.boxL}, want ${m.edge} or ${m.inkAt}`)
-    if (what !== 'beside') check(`${width} ${name}: boxes end on the box or word edge`, m.boxR === null || onEdge(m.boxR), `${m.boxR} from the right, want ${m.edge} or ${m.inkAt}`)
-    check(`${width} ${name}: words start on the word edge, or inside a box`, m.boxL === null ? near(m.wordL, m.inkAt) : m.wordL !== null && m.wordL >= m.boxL - 1, `${m.wordL}, boxes from ${m.boxL}`)
+    // One rule (the owner, 26 Nov): a box's edge sits on the box edge, never the word edge; only a box inside words that
+    // start on the word edge (a link's fill in a line), or the Feed's posts inside the column their pictures start, may
+    // start further in. Every box ends on the box edge, the Feed's side cards too; Stats' column stops short by design.
+    check(`${width} ${name}: boxes start on the box edge`, m.boxL === null || near(m.boxL, m.edge) || ((near(m.wordL, m.inkAt) || what === 'beside') && m.boxL > m.inkAt + 1), `${m.boxL}, want ${m.edge}`)
+    if (id !== 'stats') check(`${width} ${name}: boxes end on the box edge`, m.boxR === null || near(m.boxR, m.edge), `${m.boxR} from the right, want ${m.edge}`)
+    // Loose words on the word edge; words inside a box start on it or further in, never out on the box edge.
+    check(`${width} ${name}: words start on the word edge, or inside a box`, m.wordL !== null && (near(m.wordL, m.inkAt) || (m.boxL !== null && m.wordL > m.inkAt + 1)), `${m.wordL}, boxes from ${m.boxL}`)
   }
 }
 if (process.env.REPORT) writeFileSync(process.env.REPORT, JSON.stringify(report, null, 1))
