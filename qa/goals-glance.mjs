@@ -2,8 +2,9 @@
 // over the list ("Needs you now"): its days left large with "days left" said, a bar of the time gone and how often
 // it was logged, and one button, "Log progress". They press it: the goal opens beside the list with its log field
 // taking the keys, they write a line and press Return, and the card says it was logged today. Under the cards the
-// rest are rows in one column (never the panel's whole width), their days left all ending on one edge, and nothing
-// heavy sits over the first row (the drag line is at the list's foot, said once).
+// rest are rows in the app's one page column, their days left all ending on the column's word edge, the cards, the
+// rows' lit fill and the drag line all ending on its box edge, and nothing heavy over the first row (the drag line is
+// at the list's foot, said once).
 //   qa/run-one.sh out-x goals-glance
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -19,8 +20,9 @@ try {
   const seen = await h.evaluate(() => {
     const card = document.querySelector('[data-need-card]')
     const rows = [...document.querySelectorAll('[data-row][data-type="goal"]')]
-    const days = rows.map((row) => row.querySelector('[data-goal-days]')?.getBoundingClientRect().right ?? null)
-    const pane = document.querySelector('[data-goals-column]')?.closest('section')?.getBoundingClientRect().width ?? 0
+    const days = rows.map((row) => row.querySelector('[data-goal-days] input')?.getBoundingClientRect().right ?? null)
+    const right = (node) => node ? Math.round(node.getBoundingClientRect().right * 2) / 2 : null
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
     const first = rows[0]?.getBoundingClientRect().top ?? 0
     const hint = document.querySelector('[data-hint-line^="goals-drag"], [data-drag-hint]')?.getBoundingClientRect().top ?? null
     return {
@@ -29,16 +31,22 @@ try {
       bar: !!card?.querySelector('[role="progressbar"]'),
       listed: rows.map((row) => row.getAttribute('data-id')),
       days,
-      width: rows[0]?.getBoundingClientRect().width ?? 0,
-      pane,
+      // The column's own: Page's page-column, as Review and Writing have.
+      column: !!document.querySelector('[data-goals-column]')?.closest('.page-column'),
+      boxes: [right(card), right(rows[0]), right(document.querySelector('[data-hint-line^="goals-drag"] [role="note"], [data-hint-line^="goals-drag"]'))],
+      // Words on the ink edge: 0.5rem (list-ink less list-edge) in from the box edge.
+      inset: right(rows[0]) - (days[0] ?? 0),
+      want: 0.5 * rem,
       hintAbove: hint !== null && hint < first
     }
   })
-  check('the nearest goal is a card over the list, its days left said in words', /\d+days left|Today/.test(seen.text.replace(/\s+/g, '')) && /days? left|Today/.test(seen.text), seen.text)
+  check('the nearest goal is a card over the list, its days left said in words', /\d+\s*days? left|Today/.test(seen.text), seen.text)
   check('the card draws the time gone and how often it was logged', seen.bar && /of the time gone/.test(seen.text) && /(logs? in|no logs yet)/.test(seen.text), seen.text)
   check('the card\'s goal is not drawn twice: it is not also a row', !seen.listed.includes(seen.id), seen.listed.join(','))
   check('every row\'s days left end on one edge', seen.days.length > 1 && seen.days.every((x) => x !== null && Math.abs(x - seen.days[0]) < 1), seen.days.join(','))
-  check('the rows keep to one column, not the panel\'s whole width', seen.width > 0 && seen.width < 46 * 16 + 1 && seen.width < seen.pane - 40, `${seen.width} of ${seen.pane}`)
+  check('Goals stands in the app\'s one page column', seen.column)
+  check('the cards, the rows and the drag line end on one box edge', seen.boxes.every((x) => x !== null && Math.abs(x - seen.boxes[0]) <= 1), seen.boxes.join(','))
+  check('the days left end on the word edge, inside the box edge', Math.abs(seen.inset - seen.want) <= 1.5, `${seen.inset} vs ${seen.want}`)
   check('nothing heavy over the first row: no drag line above the goals', !seen.hintAbove)
 
   // Log progress from the card: the goal opens with its log field taking the keys.

@@ -8,13 +8,15 @@ import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 const { check, done } = checks()
 const c = await sandbox({ width: 900, height: 760 })
-const { h, v, go, errors, electron } = c
-const sql = (q, ...args) => electron.evaluate((_, [q, args]) => globalThis.qaFeedSql(q, ...args), [q, args])
+const { h, v, errors } = c
 try {
   await v('settings:set', { sounds: false })
-  const hab = (await sql("select id from projects where name like '%Hab%' limit 1"))[0]?.id
-  await go('projects')
-  await c.send('project', hab)
+  // A project of their own, with a few tasks, as one has after a week of use.
+  const pid = await v('projects:make', 'Kitchen garden', null)
+  const ids = []
+  for (const words of ['Plant the seed potatoes', 'Rig the water butt', 'Turn the compost', 'Net the brassicas']) ids.push((await v('task:add', words)).id)
+  await v('projects:file', ids, pid)
+  await c.send('project', pid)
   await h.waitForTimeout(1500)
   const search = h.locator('label[data-list-search="fold"]').first()
   await search.waitFor({ timeout: 10_000 })

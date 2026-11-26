@@ -91,7 +91,8 @@ const road = () => h.evaluate(() => {
     return steps.some((one) => one > Math.min(...steps) * 1.5)
   }).length, inside: [...(card?.querySelectorAll('[data-dot]') ?? [])].every((one) => { const r = one.getBoundingClientRect(), b = card.getBoundingClientRect(); return r.left >= b.left && r.right <= b.right }) }
 })
-const rowIds = () => h.evaluate(() => [...document.querySelectorAll('[data-row][data-type="goal"]')].map((row) => row.getAttribute('data-id')))
+// Every goal the list shows: the cards over it ("Needs you now") first, then its rows.
+const rowIds = () => h.evaluate(() => [...document.querySelectorAll('[data-need-card], [data-row][data-type="goal"]')].map((one) => one.getAttribute('data-need-card') ?? one.getAttribute('data-id')))
 const headOver = (id) => h.evaluate((id) => {
   // The heading the row sits under: the last heading above it in the list.
   const row = document.querySelector(`[data-row][data-id="${id}"]`)

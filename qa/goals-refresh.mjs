@@ -1,6 +1,6 @@
-// The Goals page, refreshed: list rows with no flag tile and the book's own bar, a
-// line that says the days and the logs, a thin bar of the time gone; goals on
-// the same day under that day's heading; the page's number said once; the
+// The Goals page, refreshed: what needs you now as cards over the list (the time gone
+// drawn on each), rows with their flag, their days and a line of their day and logs,
+// grouped by when; the page's number said once; the
 // road only from the day it was set, every marked dot named on the chart in
 // words, logged days lit, a "logged" count once something is; "of the way" said nowhere.
 // With SHOTS set, every state is filmed light and dark, wide and narrow,
@@ -48,29 +48,37 @@ try {
   await h.reload()
   await h.waitForTimeout(2500)
 
-  // Before anything is opened: the list.
+  // Before anything is opened: the list. What needs you now stands as cards over it (the nearest goal, and in a
+  // longer list the one left longest without a log); the rest are rows, each its flag in its colour, its name, its
+  // days at the right, and under it its day and its last log.
   await go('goals')
   await h.waitForTimeout(800)
   const rows = await h.evaluate(() => [...document.querySelectorAll('[data-row][data-type="goal"]')].map((row) => ({
     id: row.getAttribute('data-id'),
     tiles: row.querySelectorAll('[data-row-mark]').length,
-    dino: row.querySelectorAll('.pb-runner').length,
-    bar: row.querySelector('[role="progressbar"]')?.getAttribute('aria-label') ?? null,
+    flag: !!row.querySelector('[data-goal-flag]'),
     // The days chip is a field (drag it to move the day): its words are its value, not its text.
     text: `${row.querySelector('[data-goal-days] input')?.value ?? ''} ${row.innerText}`.replace(/\s+/g, ' ').trim()
   })))
-  const row = (id) => rows.find((one) => one.id === id) ?? { text: '', tiles: -1, dino: -1, bar: null }
-  check('every dated goal row is on the Goals tab, the someday one is not', [short, year, logged, past, twinA, twinB].every((id) => rows.some((one) => one.id === id)) && !rows.some((one) => one.id === life), rows.length)
-  check('no goal row has a flag tile', rows.every((one) => one.tiles === 0), rows.map((one) => one.tiles).join(','))
-  // Since ea6191c2b every bar in the book is drawn the way Settings says, the Goals page's rows too: with dinosaur bars on, the dinosaur.
-  check('every goal row wears the book\'s own bar: the dinosaur, with dinosaur bars on', rows.length > 0 && rows.every((one) => one.dino === 1), rows.map((one) => one.dino).join(','))
-  check('a goal with no logs: "N days, its date · No log yet · log progress"', /^9 days Pack for Lisbon \w{3} \d{1,2} \w{3} \d{4} · No log yet · log progress/.test(row(short).text), row(short).text)
-  check('a goal with logs: "last log today"', /^45 days Finish chapter three \w{3} \d{1,2} \w{3} \d{4} · last log today/.test(row(logged).text), row(logged).text)
-  check('a goal past its day asks how it went', /3 days past: did you make it\?/.test(row(past).text), row(past).text)
-  check('each dated row has a bar of the time gone', [short, year, logged, twinA].every((id) => /of the time gone$/.test(row(id).bar ?? '')), [short, year, logged, twinA].map((id) => row(id).bar).join(' | '))
+  const cards = await h.evaluate(() => [...document.querySelectorAll('[data-need-card]')].map((card) => ({
+    id: card.getAttribute('data-need-card'),
+    bar: card.querySelector('[role="progressbar"]')?.getAttribute('aria-label') ?? null,
+    text: card.innerText.replace(/\s+/g, ' ').trim()
+  })))
+  const row = (id) => rows.find((one) => one.id === id) ?? { text: '', tiles: -1, flag: false }
+  const card = (id) => cards.find((one) => one.id === id) ?? { text: '', bar: null }
+  const shown = [...cards.map((one) => one.id), ...rows.map((one) => one.id)]
+  check('every dated goal is on the Goals tab, as a card or a row; the someday one is not', [short, year, logged, past, twinA, twinB].every((id) => shown.includes(id)) && !shown.includes(life), shown.length)
+  check('no goal is drawn twice: a card\'s goal is not also a row', cards.every((one) => !rows.some((r) => r.id === one.id)))
+  check('no goal row has a tile; each starts with its flag', rows.length > 0 && rows.every((one) => one.tiles === 0 && one.flag), rows.map((one) => `${one.tiles}${one.flag ? 'f' : '-'}`).join(','))
+  check('a goal past its day is the first card, and asks how it went', cards[0]?.id === past && /3 days past/.test(card(past).text) && /Did you make it\?/.test(card(past).text), card(past).text)
+  check('the second card is the one never logged, and says so', cards[1]?.id === short && /Not logged yet/.test(card(short).text) && /no logs yet/.test(card(short).text), card(short).text)
+  check('each card draws the time gone', cards.every((one) => /of the time gone$/.test(one.bar ?? '')), cards.map((one) => one.bar).join(' | '))
+  check('a goal with logs: its days, its day, "last log today"', /^45 days Finish chapter three \w{3} \d{1,2} \w{3} \d{4} · last log today/.test(row(logged).text), row(logged).text)
+  check('a goal never logged in the list offers to log: "No log yet · log progress"', /No log yet · log progress/.test(row(twinA).text), row(twinA).text)
 
   const heads = await h.evaluate(() => [...document.querySelectorAll('[data-group-head]')].map((one) => one.getAttribute('data-group-head')))
-  check(`the two goals on ${longDay(key(120))} sit under that day's heading`, heads.includes(longDay(key(120))), heads.join(' | '))
+  check('the rest are grouped by when: "Later", then "More than a year away"', heads.includes('Later') && heads.at(-1) === 'More than a year away', heads.join(' | '))
   check('Someday is its own tab, not a group on Goals', !heads.includes('Someday'), heads.join(' | '))
   const listText = await h.evaluate(() => document.querySelector('main')?.innerText ?? document.body.innerText)
   check('the list never says "of the way"', !/of the way/.test(listText))
@@ -195,10 +203,6 @@ try {
   await shot('sibling-home')
   await go('upcoming')
   await shot('sibling-tasks')
-  const upcoming = await h.evaluate(() => { const one = document.querySelector('h2.list-ink'); if (!one) return null; const c = getComputedStyle(one); const n = one.querySelector('span'); return { size: c.fontSize, weight: c.fontWeight, rule: c.borderBottomWidth, ink: c.color, count: n ? getComputedStyle(n).color : '' } })
-  await go('goals')
-  const dayHead = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-group-head]')].find((h) => /2027|2026/.test(h.getAttribute('data-group-head'))); if (!one) return null; const c = getComputedStyle(one); const n = one.querySelector('span'); return { size: c.fontSize, weight: c.fontWeight, rule: c.borderBottomWidth, ink: c.color, count: n ? getComputedStyle(n).color : '' } })
-  check("a goal day's heading is drawn as Upcoming's: same size, weight, rule, ink, and its count set off in quieter ink", !!upcoming && !!dayHead && JSON.stringify(upcoming) === JSON.stringify(dayHead) && dayHead.count !== dayHead.ink, JSON.stringify({ upcoming, dayHead }))
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('ran to the end', false, String(error?.stack ?? error).slice(0, 400))
