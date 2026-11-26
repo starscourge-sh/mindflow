@@ -234,7 +234,7 @@ function StepButton({ by, label, keys, icon, pane, actions }: { by: -1 | 1; labe
   return (
     <RowMenu items={() => actions.history(pane, by)}>
       {/* The menu's trigger, around the tip: a tip passes nothing on to its button. A segment of its pill (mf-seg, main.css .mf-segs). */}
-      <span className="mf-seg flex">
+      <span className="group/step mf-seg flex">
       <Tip label={<span className="flex items-center gap-1.5">{label} <Pressed keys={keys} /></span>}>
         <button type="button" aria-label={label} data-tab-step={by < 0 ? 'back' : 'forward'} disabled={!actions.canStep(pane, by)}
           onPointerDown={(event) => {
@@ -249,7 +249,7 @@ function StepButton({ by, label, keys, icon, pane, actions }: { by: -1 | 1; labe
           }}
           onPointerUp={letGo} onPointerLeave={letGo}
           onClick={() => (held.current ? (held.current = false) : actions.step(pane, by))}
-          className="relative flex size-[22px] cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,scale] duration-[120ms] active:scale-[0.97] after:absolute after:-inset-0.5 after:rounded-full hover:bg-accent/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40">
+          className="relative flex size-[22px] cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,scale] duration-[160ms] ease-(--mf-ease) active:scale-[0.97] after:absolute after:-inset-0.5 after:rounded-full hover:bg-accent/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40 group-data-[state=open]/step:scale-[1.22] group-data-[state=open]/step:bg-accent group-data-[state=open]/step:text-foreground">
           <AliveIcon icon={icon} size={14} />
         </button>
       </Tip>
