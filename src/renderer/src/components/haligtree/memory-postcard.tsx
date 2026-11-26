@@ -51,7 +51,7 @@ export function Postmark({ at, className = '', color }: { at: string; className?
  * inside, and top right a stamp (the day's scene, when Scenery has pictures)
  * franked with the postmark. What it says is the hint card's, unchanged.
  */
-export function MemoryPostcard({ at, seed, className = '', hold = true, children }: { at?: string; seed: string; /** The print's own frame: its colour and shadow, when a place draws it differently. */ className?: string; /** Still while pointed at (off for one only to look at, as in the welcome). */ hold?: boolean; children: ReactNode }): React.JSX.Element {
+export function MemoryPostcard({ at, seed, className = '', hold = true, stamp, children }: { at?: string; seed: string; /** What the stamp shows in place of the day's scene (Wrapped's offer: the cloth its book is bound in). */ stamp?: ReactNode; /** The print's own frame: its colour and shadow, when a place draws it differently. */ className?: string; /** Still while pointed at (off for one only to look at, as in the welcome). */ hold?: boolean; children: ReactNode }): React.JSX.Element {
   return (
     <Float hold={hold}>
     <div className={`rounded-xl bg-(--mf-postcard) p-1.5 shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_10px_28px_-10px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)] ${className}`}>
@@ -63,9 +63,9 @@ export function MemoryPostcard({ at, seed, className = '', hold = true, children
         <div aria-hidden className="relative float-right -mt-1 -mr-0.5 mb-1 ml-3 h-14 w-[10.5rem] @max-[26rem]:float-none @max-[26rem]:ml-auto @max-[26rem]:mb-1.5">
           {/* The stamp: gone, with its border, when there is no scene to put in it. */}
           <div className="absolute top-0 right-0 h-[3.25rem] w-11 rotate-[4deg] rounded-[3px] bg-white p-[3px] shadow-[0_1px_3px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)] [&:not(:has(*))]:hidden">
-            <Stamp seed={seed}>
+            {stamp ?? <Stamp seed={seed}>
               <Scenery place="recap" seed={`memory:${seed}`} mood={['day', 'dusk', 'night', 'interior']} wide={false} soft className="relative size-full" rounded="rounded-[1px]" />
-            </Stamp>
+            </Stamp>}
           </div>
           {at && <Postmark at={at} className="absolute top-0.5 right-6 h-14 w-[9.25rem]" />}
         </div>

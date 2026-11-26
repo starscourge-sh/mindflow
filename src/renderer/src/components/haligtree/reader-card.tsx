@@ -7,7 +7,7 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import CopyIcon from '@/components/ui/copy-icon'
 import DownloadIcon from '@/components/ui/download-icon'
 import { call, haligtree, useLive } from '@/lib/haligtree'
-import { useShelf, type BookCard } from '@/lib/books'
+import { useShelf, type BookCard, type Hue } from '@/lib/books'
 import { useReading } from '@/lib/reads-in'
 import { useFitText } from '@/lib/fit-text'
 import { chime } from '@/lib/sound'
@@ -326,7 +326,7 @@ function CardCover({ name, size, seed, facts }: { name: string; size: BookSize; 
   )
 }
 
-export function ReaderCard({ seed: saved, point, named, bare = false, arrive, watching = false }: {
+export function ReaderCard({ seed: saved, point, named, bare = false, arrive, watching = false, cloth }: {
   seed: number | undefined
   /** The name to show in place of the open book's: the welcome's, as it is typed. */
   named?: string
@@ -338,6 +338,8 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
   arrive?: 'wait' | 'go'
   /** It watches the pointer anywhere on the page, as it does on the welcome. */
   watching?: boolean
+  /** A cloth of its own in place of the shelf's: Wrapped binds each span in one (a week, a month, a year). */
+  cloth?: Hue
 }): React.JSX.Element {
   const shelf = useShelf()
   const facts = useLive(() => call<Facts>('reader:card'), null as Facts | null)
@@ -481,7 +483,7 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
         <motion.div aria-hidden className="pointer-events-none absolute inset-x-6 -bottom-1.5 h-3 rounded-[50%] bg-black/40 blur-[6px]" style={{ x: shadowAt, scaleX: shadowWide }} />
         {/* The book (book-box.tsx): its colours set on the whole book, so the spine and the cover wear the same ink, and
             its cloth the one the shelf's book wears (clothOf). */}
-        <BookBox size={BOOK} pitch={pitched} turn={turned} lit={lit} scale={tilt.grow} perspective={1000} name={name} cloth={clothOf(shelf?.color)} ribbon
+        <BookBox size={BOOK} pitch={pitched} turn={turned} lit={lit} scale={tilt.grow} perspective={1000} name={name} cloth={clothOf(cloth ?? shelf?.color)} ribbon
           style={{ transition: '--mf-card-a 700ms ease-out, --mf-card-b 700ms ease-out, --mf-card-c 700ms ease-out', ...cardInks(hues) }}
           cover={{ 'data-reader-card': '', 'data-hues': hues.join(' ') }} label={{ ref: card, className: 'flex flex-col p-4' }}>
           <CardFace seed={seed} name={name} facts={facts} />

@@ -601,6 +601,8 @@ const DEFAULTS = {
   // After a month ends, its wrap is offered once, on the first open after the 1st; `wrapOffered` is the last month offered.
   wrapOffer: true,
   wrapOffered: '' as string,
+  // And after a year ends, the year's, once, on the first open of the new one: the last year offered.
+  wrapOfferedYear: '' as string,
   // Arc's Today tabs, for the Inbox: at the start of a day, a capture left
   // untouched this many days moves to Archived on its own (0: never).
   autoArchive: 30 as number,

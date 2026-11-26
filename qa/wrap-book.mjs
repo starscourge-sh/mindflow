@@ -1,0 +1,150 @@
+// Wrapped's book and its room, an everyday person's journey at the start of a month: the app offers last month's wrap
+// as a postcard in the window's bottom right corner (the stamp the month's red cloth), they press “Open”, the window
+// behind is frosted (still Haligtree, soft), the month is lit by Grainient on every page, and the last page shows their
+// book from Settings bound in the month's cloth. They close it, open the week's and the year's (each its own cloth and
+// its own background), and open the month again: the same cloth and the same background as the first time.
+//   qa/run-one.sh out-x wrap-book [QA_SHOTS=/some/folder]
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { sandbox } from './sandbox-lib.mjs'
+import { checks } from './harness.mjs'
+
+const SHOTS = process.env.QA_SHOTS ?? ''
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+const { check, done } = checks()
+const c = await sandbox({ width: 1280, height: 800 })
+const { h, v } = c
+const wait = (ms) => h.waitForTimeout(ms)
+const shot = async (name) => SHOTS && h.screenshot({ path: join(SHOTS, `book-${name}.png`) })
+const open = async (id) => {
+  await h.evaluate((one) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: one })), id)
+  await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
+  await wait(1200)
+}
+const closeIt = async () => {
+  await h.keyboard.press('Escape')
+  await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 }).catch(() => {})
+  await wait(400)
+}
+/** The backdrop drawn now, and on the last page the book: its span, its cloth as the page paints it. */
+const room = () => h.evaluate(() => {
+  const book = [...document.querySelectorAll('[data-wrap-book]')].at(-1)
+  const cover = book?.querySelector('[data-book-cover]')
+  let cloth = ''
+  if (cover) {
+    const dab = document.createElement('i')
+    dab.style.backgroundColor = getComputedStyle(cover).getPropertyValue('--mf-cloth')
+    cover.append(dab)
+    cloth = getComputedStyle(dab).backgroundColor
+    dab.remove()
+  }
+  return { backdrop: document.querySelector('[data-wrap-backdrop]')?.getAttribute('data-wrap-backdrop') ?? '', book: book?.getAttribute('data-wrap-book') ?? '', card: !!book?.querySelector('[data-reader-card]'), cloth }
+})
+/** Every page by ›, the backdrop read on each; ends on the last page. */
+const walk = async () => {
+  const seen = new Set()
+  for (let i = 0; i < 16; i++) {
+    seen.add((await room()).backdrop)
+    if (await h.locator('button[aria-label="Next page"]').isDisabled()) break
+    await h.locator('button[aria-label="Next page"]').click({ force: true })
+    await wait(1300)
+  }
+  await wait(1200)
+  return [...seen]
+}
+
+try {
+  await v('settings:set', { sounds: false, hintRate: 0 })
+  const span = await h.evaluate(() => {
+    const d = new Date()
+    const last = new Date(d.getFullYear(), d.getMonth() - 1, 1)
+    const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7))
+    const key = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`
+    return { month: key(last), week: `${key(monday)}-${String(monday.getDate()).padStart(2, '0')}`, year: String(d.getFullYear()), lastYear: String(d.getFullYear() - 1) }
+  })
+
+  // A new month: last month not yet offered, the year already. The postcard comes in at the bottom right.
+  await v('settings:set', { wrapOffer: true, wrapOffered: '2000-01', wrapOfferedYear: span.lastYear })
+  await h.reload()
+  const offered = await h.waitForSelector('[data-wrap-offer]', { timeout: 12000 }).then(() => true, () => false)
+  if (!offered) {
+    // Only offered with enough to tell: the failure says whether last month was too thin to offer.
+    await h.evaluate((one) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: one })), `month:${span.month}`)
+    await h.waitForSelector('[data-wrap-page-card]:not([data-wrap-page-card="loading"])', { timeout: 15000 }).catch(() => {})
+    const thin = (await h.locator('[data-wrap-card="quiet"]').count()) > 0
+    check(`last month (${span.month}) is offered as a postcard`, false, thin ? 'no card came: last month is too thin to wrap in this sandbox' : 'no card came, though last month has pages')
+    await closeIt()
+  } else {
+    await wait(600)
+    await shot('01-offer')
+    const card = await h.evaluate(() => {
+      const one = document.querySelector('[data-wrap-offer]')
+      const r = one.getBoundingClientRect()
+      const hit = [...document.querySelectorAll('button, [role="button"]')].filter((b) => !one.contains(b)).filter((b) => { const q = b.getBoundingClientRect(); return q.width && q.right > r.left && q.left < r.right && q.bottom > r.top && q.top < r.bottom }).map((b) => (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 20))
+      return { id: one.getAttribute('data-wrap-offer'), right: innerWidth - r.right, bottom: innerHeight - r.bottom, left: r.left, postcard: !!one.querySelector('[data-float]'), stamp: one.querySelector('[data-wrap-offer-stamp]')?.getAttribute('data-wrap-offer-stamp') ?? '', covers: hit, cards: document.querySelectorAll('[data-wrap-offer]').length }
+    })
+    check(`the offer is last month's (${span.month}), one card only`, card.id === `month:${span.month}` && card.cards === 1, JSON.stringify(card))
+    check('it sits in the bottom right corner, 12px or more from both edges, covering no button', card.right >= 12 && card.right < 40 && card.bottom >= 12 && card.left > 640 && !card.covers.length, JSON.stringify(card))
+    check('it is a postcard, its stamp the month\'s red cloth', card.postcard && card.stamp === 'red', JSON.stringify(card))
+    await h.locator('[data-wrap-open]').click()
+    await h.waitForSelector(`[data-wrap-story="month:${span.month}"]`, { timeout: 15000 }).then(() => check('“Open” opens that month\'s Wrapped', true), () => check('“Open” opens that month\'s Wrapped', false, 'no story'))
+    await wait(1200)
+    check('the offer is gone once opened', !(await h.locator('[data-wrap-offer]').count()))
+    await closeIt()
+  }
+
+  // The window behind is frosted: the app's frost, on a layer not inside the fading dialog, so it blurs from the first frame.
+  await open(`month:${span.month}`)
+  const frost = await h.evaluate(() => {
+    const one = document.querySelector('[data-wrap-frost]')
+    if (!one) return null
+    let inside = false
+    for (let at = one.parentElement; at && at !== document.documentElement; at = at.parentElement) {
+      const s = getComputedStyle(at)
+      if (Number(s.opacity) < 1 || s.maskImage !== 'none' || s.filter !== 'none' || s.transform !== 'none') inside = true
+    }
+    return { filter: getComputedStyle(one).backdropFilter, off: one.hasAttribute('data-frost-off'), inside, under: Number(getComputedStyle(one).zIndex) < Number(getComputedStyle(document.querySelector('[data-wrap-story]')).zIndex) }
+  })
+  check('the window behind Wrapped is blurred, from a layer under the dialog that nothing round it fades', !!frost && /blur\(/.test(frost.filter) && !frost.off && !frost.inside && frost.under, JSON.stringify(frost))
+  await shot('02-month-title')
+
+  // The month: Grainient on every page, the book in red cloth on the last.
+  const monthLooks = await walk()
+  const month1 = await room()
+  await shot('03-month-last')
+  check('the month is lit by Grainient on every page', monthLooks.join() === 'grain', monthLooks.join())
+  check('the last page shows the book from Settings, bound for the month', month1.book === 'month' && month1.card && !!month1.cloth, JSON.stringify(month1))
+  // It tips toward the pointer, as in Settings.
+  const hold = await h.locator('[data-wrap-book] [data-reader-hold]').boundingBox()
+  const pose = () => h.evaluate(() => document.querySelector('[data-wrap-book] .mf-book-case')?.style.transform ?? '')
+  const before = await pose()
+  await h.mouse.move(hold.x + hold.width * 0.9, hold.y + hold.height * 0.2, { steps: 6 })
+  await wait(500)
+  check('the book turns under the pointer', (await pose()) !== before, before)
+  await closeIt()
+
+  // The week and the year: each its own cloth and its own background.
+  await open(`week:${span.week}`)
+  const weekLooks = await walk()
+  const week = await room()
+  await shot('04-week-last')
+  await closeIt()
+  await open(`year:${span.year}`)
+  const yearLooks = await walk()
+  const year = await room()
+  await shot('05-year-last')
+  await closeIt()
+  check('the week is lit by Gradient Blinds on every page, the year by Silk', weekLooks.join() === 'blinds' && yearLooks.join() === 'silk', `${weekLooks} / ${yearLooks}`)
+  check('the week, the month and the year are bound in three different cloths', week.cloth && year.cloth && new Set([week.cloth, month1.cloth, year.cloth]).size === 3, JSON.stringify({ week: week.cloth, month: month1.cloth, year: year.cloth }))
+
+  // The month again: the same cloth, the same background, never dealt afresh.
+  await open(`month:${span.month}`)
+  const again = await walk()
+  const month2 = await room()
+  check('opened again, the month wears the same cloth and the same background', month2.cloth === month1.cloth && again.join() === 'grain', JSON.stringify({ first: month1.cloth, again: month2.cloth, looks: again }))
+  await closeIt()
+  check('no errors in the window', !c.errors.length, c.errors.slice(0, 3).join(' | '))
+} finally {
+  await c.close()
+}
+done()

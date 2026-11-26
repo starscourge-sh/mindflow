@@ -1,27 +1,28 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { createPortal } from 'react-dom'
-import { useCornerDock, useLayerOpen } from '@/lib/layer-watch'
+import { useLayerOpen } from '@/lib/layer-watch'
 import { chime } from '@/lib/sound'
 import { EASE, still } from '@/lib/motion'
 import { useSurface } from '@/lib/use-alive'
 import { call, useLive, haligtree, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { useHas } from '@/lib/needs'
-import { useShelf } from '@/lib/books'
+import { useShelf, type Hue } from '@/lib/books'
 import type { Voice, WrapPage } from '../../../../main/wrap-lines'
 import type { WrapBook } from '../../../../main/wrap-book'
 import { taskName } from '@/lib/tasks'
 import { Button } from '@/components/ui/button'
-import { X } from '@/components/ui/icons'
 import markLeaves from '@/assets/mark-gold-leaves.png'
 import { usePicturesFrom } from './recap-view'
-import { DateStamp, DropCap, Drawing, Gull, Flourish, Hand, Roll, WrapRest, type DrawingKind } from './wrap-art'
+import { DateStamp, DropCap, Drawing, Gull, Hand, Roll, WrapRest, type DrawingKind } from './wrap-art'
 import { WrapBackdrop } from './wrap-backdrop'
+import { ReaderCard } from './reader-card'
 import { Orb } from './orb'
 import { WrapMusic } from './wrap-music'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
-import { Tip, refuse, sayNow, toast } from './ui'
-import { Postmark } from './memory-postcard'
+import { refuse, sayNow, toast } from './ui'
+import { MemoryPostcard, Postmark } from './memory-postcard'
+import { clothOf } from './book-box'
 import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, timesSaid } from './site-block-field'
 import { dayjs, dayKey, howLong, num, plural } from '../../../../main/dates'
@@ -422,13 +423,21 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
   const play = !still()
   const button = 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25'
   const keepButton = 'h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-opacity hover:opacity-80 active:scale-[0.97] disabled:cursor-default disabled:opacity-50'
-  return (
+  // On the body, both: the frost under the dialog, each in the page's own stacking order (inside the app's tree, a
+  // parent's own layer put the frost over the pages).
+  return createPortal(
+    <>
+    {/* The window behind, frosted: the app's own frost (main.css .mf-frost, its fill taken to nothing), so the room
+        still reads as Haligtree, soft. A layer of its own beside the dialog, never inside it: the dialog fades in and
+        out, and a blur inside a fading parent sees nothing and shows the window sharp until the fade ends. */}
+    <motion.div aria-hidden data-wrap-frost className="mf-frost pointer-events-none fixed inset-0 z-[49]" style={{ '--mf-frost-fill': '0%' } as CSSProperties}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.2 }} />
     <motion.div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={kind ?? 'loading'} data-wrap-at={at}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.2 }}
       className="fixed inset-0 z-50 grid cursor-pointer place-items-center overflow-hidden [-webkit-app-region:no-drag]" style={{ background: STAGE.dim }}
       // Closed by a click that began and ended on the dim, never by a drag let go over it.
       onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && close()}>
-      <WrapBackdrop kind={litKind} wash={WASH_OF[litKind]} dark={ink === PAGES.dark} />
+      <WrapBackdrop period={spanOf(id).period} wash={WASH_OF[litKind]} first={litKind === 'intro'} dark={ink === PAGES.dark} />
       <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: STAGE.vignette }} />
       {!rise && slow && <div className="pointer-events-none absolute inset-0 grid place-items-center text-white/80"><Orb label="Gathering your pages…" /></div>}
       <motion.div ref={card} data-wrap-room data-wrap-page-card={kind ?? 'loading'} data-wrap-grain={grain ? '' : undefined}
@@ -444,7 +453,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
           <WrapRest.Provider value={restAt}>
           {facts && kind && !play && (
             <div key={`at${at}`} className="absolute inset-0" style={{ background: ink.page }}>
-              <PageOf kind={kind} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} />
+              <PageOf kind={kind} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} />
             </div>
           )}
           {play && <AnimatePresence key={turn.run} initial={false} custom={turn.dir}>
@@ -453,7 +462,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
                 initial={{ opacity: 0, x: turn.dir * TURN.drift }} animate={{ opacity: 1, x: 0 }} custom={turn.dir}
                 variants={{ gone: (dir: number) => ({ opacity: 0, x: -dir * TURN.drift }) }} exit="gone"
                 transition={{ duration: TURN.fade, ease: EASE }}>
-                <PageOf kind={kind} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} accent={accentKind ? accentAt : undefined} />
+                <PageOf kind={kind} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} accent={accentKind ? accentAt : undefined} />
               </motion.div>
             )}
           </AnimatePresence>}
@@ -483,6 +492,8 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
         )}
       </motion.div>
     </motion.div>
+    </>,
+    document.body
   )
 }
 
@@ -658,7 +669,7 @@ function Thread({ at, of, play, ink: color, rest }: { at: number; of: number; pl
 const ink = (kind: DrawingKind, wash: string, className: string): React.JSX.Element => <Drawing kind={kind} wash={wash} play={false} ink="currentColor" className={className} live />
 
 /** One page of the story. */
-function PageOf({ kind, f, lead, bookName, accent }: { kind: Kind; f: Facts; lead: string | null; bookName: string; /** When this page's one accent plays (ACCENT_OF), in seconds after it shows; none, and it is simply there. */ accent?: number }): React.JSX.Element {
+function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Facts; lead: string | null; bookName: string; /** The reader card's drawing (Settings › Your book), for the book on the last page. */ seed: number | undefined; /** When this page's one accent plays (ACCENT_OF), in seconds after it shows; none, and it is simply there. */ accent?: number }): React.JSX.Element {
   const b = f.book
   // The title page says the span in its own words below; a running head over it would only say it again.
   const head = kind === 'intro' ? '' : f.period === 'week' ? `Week of ${dayjs(f.from).format('D MMMM')}` : f.period === 'year' ? f.name : dayjs(f.from).format('MMMM YYYY')
@@ -1011,20 +1022,61 @@ function PageOf({ kind, f, lead, bookName, accent }: { kind: Kind; f: Facts; lea
             </tbody>
           </table>
         </>,
-        b: <div className="my-auto text-center">
-          {line ? <>
+        // The right half closes the span on your book, Settings' own (reader-card.tsx), bound in the span's cloth, with
+        // the line of the span and the last word under it.
+        b: <div data-wrap-close className="flex min-h-0 flex-1 flex-col items-center text-center">
+          <SpanBook period={f.period} seed={seed} />
+          {line && <div className="shrink-0">
             <div><Label>The line of the {f.period}</Label></div>
-            <Hand text={line.text} className="mt-[0.8em] text-[1.3em] leading-[1.25] text-balance" style={{ color: 'var(--wp-quiet)' }} />
+            <Hand text={cut(line.text, 150)} className="mt-[0.5em] text-[1.18em] leading-[1.25] text-balance" style={{ color: 'var(--wp-quiet)' }} />
             <div><Said who={line.who} from={line.from} /></div>
-          </> : ink('hourglass', WASH.sienna, 'mx-auto w-[30%]')}
-          <div className="mt-[1.8em]">
-            <Flourish className="mx-auto" />
-            <p className="m-0 mt-[0.7em] text-balance" style={{ ...ROLE.head, fontSize: '1.7em', color: 'var(--wp-quiet)' }}>That was {f.period === 'week' ? 'the week' : f.name}, kept as you wrote it.</p>
-          </div>
+          </div>}
+          <p className="m-0 mt-[0.7em] shrink-0 text-balance" style={{ ...ROLE.head, fontSize: '1.5em', color: 'var(--wp-quiet)' }}>That was {f.period === 'week' ? 'the week' : f.name}, kept as you wrote it.</p>
         </div>
       })
     }
   }
+}
+
+/**
+ * The cloth each span's book is bound in, fixed per span so a week, a month and a year never look alike and never
+ * change between openings: the theme's own blue, red and purple, deep enough for the spine's gold (book-box.tsx CLOTH).
+ */
+export const CLOTH_OF: Record<Period, Hue> = { week: 'blue', month: 'red', year: 'purple' }
+/** The book's own size in Settings (reader-card.tsx BOOK), with its shadow and its turned corner: what the slot fits. */
+const BOOK_ROOM = { wide: 320, high: 430 } as const
+
+/**
+ * Your book as Settings shows it, the same one (ReaderCard), fitted to the room the page has for it: it tips toward
+ * the pointer and turns in the hand. It comes up into its pose once the page is at rest, after the figure has
+ * counted, so only one thing moves at a time; with Reduce motion it simply stands there.
+ */
+function SpanBook({ period, seed }: { period: Period; seed: number | undefined }): React.JSX.Element {
+  const slot = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState(0)
+  // Measured by its own box (clientWidth, unmoved by the card's arriving scale), before it is first painted.
+  useLayoutEffect(() => {
+    const el = slot.current
+    if (!el) return
+    const measure = (): void => setFit(Math.min(0.78, el.clientWidth / BOOK_ROOM.wide, el.clientHeight / BOOK_ROOM.high))
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+  const rest = useContext(WrapRest)
+  const [arrive, setArrive] = useState<'wait' | 'go'>('wait')
+  useEffect(() => {
+    const up = setTimeout(() => setArrive('go'), rest * 1000)
+    return () => clearTimeout(up)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div ref={slot} data-wrap-book={period} data-cloth={CLOTH_OF[period]} className="relative min-h-[8em] w-full flex-1">
+      <div className="absolute top-1/2 left-1/2" style={{ transform: `translate(-50%, -50%) scale(${fit})` }}>
+        <ReaderCard seed={seed} bare cloth={CLOTH_OF[period]} arrive={arrive} />
+      </div>
+    </div>
+  )
 }
 
 const sumHours = (hours: number[], from: number, to: number): number => {
@@ -1132,61 +1184,79 @@ function JournalDays({ f, wash }: { f: Facts; wash: string }): React.JSX.Element
  * away with Not now; a line turns these offers off (Settings has it too). The very first time Haligtree sees a month go
  * by it only notes it, so a new book is never greeted with a month it was not there for.
  */
+/** The milestone card's arrival (celebrate.tsx Card): up from 96% at the corner, and away the same way. */
+const OFFER_IN = { duration: 0.22, ease: EASE } as const
+
+/**
+ * A finished span offered once, as a postcard in the window's bottom right corner: the month just ended, on the first
+ * open after the 1st, and the year just ended, on the first open of the new one (the year first: it holds December).
+ * A week has the Sunday digest. One card at a time, never while a menu or picker is open; its stamp is the cloth the
+ * span's book is bound in on Wrapped's last page, so it matches what it opens.
+ */
 export function WrapOffer(): React.JSX.Element | null {
   const settings = useLive(haligtree.settings, null as Settings | null)
-  const [offer, setOffer] = useState<string | null>(null)
+  const [offer, setOffer] = useState<{ id: string; period: Period; name: string; to: string } | null>(null)
   const month = dayjs().subtract(1, 'month').format('YYYY-MM')
+  const year = String(dayjs().year() - 1)
+  const asked = useRef(false)
   useEffect(() => {
-    if (!settings || settings.wrapOffer === false || offer) return
-    const seen = settings.wrapOffered ?? ''
-    if (seen >= month) return
-    if (!seen) return void haligtree.setSettings({ wrapOffered: month })
-    // Offered once, said so at once: a second window or a reload never offers it again.
-    void haligtree.setSettings({ wrapOffered: month })
-    // Offered only with something to tell (enough): a month of one page is not one.
-    void worthWrapping(`month:${month}`).then((worth) => {
-      if (!worth) return
-      setTimeout(() => (chime('noted'), setOffer(month)), 1500)
-    })
-  }, [settings, month]) // eslint-disable-line react-hooks/exhaustive-deps
-  const name = offer ? dayjs(`${offer}-01`).format('MMMM') : ''
+    if (!settings || settings.wrapOffer === false || asked.current) return
+    asked.current = true
+    const seenYear = settings.wrapOfferedYear ?? ''
+    const seenMonth = settings.wrapOffered ?? ''
+    // Offered once, said so at once: a second window or a reload never offers it again. The first time ever, nothing
+    // is offered, only noted. The year's comes in December's place.
+    const yearDue = seenYear < year
+    const monthDue = seenMonth < month
+    if (!yearDue && !monthDue) return
+    void haligtree.setSettings({ wrapOfferedYear: year, wrapOffered: month })
+    const show = (id: string, name: string): void => {
+      const span = spanOf(id)
+      setTimeout(() => (chime('post'), setOffer({ id, period: span.period, name, to: span.to })), 1500)
+    }
+    // Offered only with something to tell (enough): a span of one page is not one.
+    void (async () => {
+      if (yearDue && seenYear && (await worthWrapping(`year:${year}`))) return show(`year:${year}`, year)
+      if (monthDue && seenMonth && (await worthWrapping(`month:${month}`))) show(`month:${month}`, dayjs(`${month}-01`).format('MMMM'))
+    })()
+  }, [settings]) // eslint-disable-line react-hooks/exhaustive-deps
   const close = (): void => (chime('fold'), setOffer(null))
   const never = (): void => {
     close()
-    sayNow(haligtree.setSettings({ wrapOffer: false }), 'No more monthly wraps offered. Settings has them, under What comes back to you', () => void haligtree.setSettings({ wrapOffer: true }))
+    sayNow(haligtree.setSettings({ wrapOffer: false }), 'No more wraps offered. Settings has them, under What comes back to you', () => void haligtree.setSettings({ wrapOffer: true }))
   }
-  // A corner card as a milestone is: at the sidebar's foot where there is one, never while a menu or picker is open.
+  // Never while a menu, picker or dialog is open: it waits for it to close.
   const blocked = useLayerOpen(!!offer)
-  // With the sidebar folded there is no room that covers nothing: the offer waits, kept, until there is.
-  const dock = useCornerDock()
-  const card = (
-    <AnimatePresence>
-      {offer && !blocked && dock && <motion.aside data-wrap-offer={offer} aria-label={`Your ${name}, wrapped`}
-        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}
-        exit={{ opacity: 0, y: 8, transition: { duration: 0.15, ease: EASE } }}
-        className="mb-2 flex w-full flex-col gap-3 rounded-xl border bg-background p-4 shadow-(--mf-panel-shadow)">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="font-heading text-heading font-semibold text-foreground">Your {name}, wrapped</p>
-            <p className="mt-0.5 text-body text-foreground/85">{name} is over. A few pages on what it held: the lines you kept, what you read from, and the days you wrote.</p>
-          </div>
-          <Tip label="Not now"><button type="button" aria-label="Not now" onClick={close} className="cursor-pointer rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"><X className="size-3.5" /></button></Tip>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" data-wrap-open onClick={() => (setOffer(null), openWrap(`month:${offer}`))}>Open</Button>
-          <Button size="sm" variant="ghost" onClick={close}>Not now</Button>
-          <span className="flex-1" />
-          <Button size="sm" variant="ghost" onClick={never} className="text-muted-foreground">Don&apos;t offer these</Button>
-        </div>
-      </motion.aside>}
-    </AnimatePresence>
+  const quick = still() ? 0 : 1
+  return (
+    // Under menus, search and dialogs (z-50 and up), as the milestone card is; above the page's foot bar and its New.
+    <div data-wrap-offer-corner className="pointer-events-none fixed right-4 bottom-[6.5rem] z-[45] w-[22rem] max-w-[calc(100vw-2rem)]">
+      <AnimatePresence>
+        {offer && !blocked && <motion.aside key={offer.id} data-wrap-offer={offer.id} data-wrap-offer-period={offer.period} aria-label={`Your ${offer.name}, wrapped`}
+          initial={{ opacity: 0, transform: 'scale(0.96)' }} animate={{ opacity: 1, transform: 'scale(1)' }}
+          exit={{ opacity: 0, transform: 'scale(0.96)', transition: { duration: 0.15 * quick, ease: EASE } }}
+          transition={{ ...OFFER_IN, duration: OFFER_IN.duration * quick }} style={{ transformOrigin: 'bottom right' }}
+          className="pointer-events-auto">
+          <MemoryPostcard at={offer.to} seed={offer.id}
+            stamp={<span data-wrap-offer-stamp={CLOTH_OF[offer.period]} className="mf-cloth block size-full rounded-[1px]" style={{ '--mf-cloth': clothOf(CLOTH_OF[offer.period]), '--mf-weave': '4px' } as CSSProperties} />}>
+            <p className="font-heading text-heading font-semibold text-foreground">Your {offer.name}, wrapped</p>
+            <p className="mt-0.5 text-body text-foreground/85">{offer.name} is over. A few pages on what it held: the lines you kept, what you read from, and the days you wrote.</p>
+            <div className="clear-both mt-3 flex flex-wrap items-center gap-2">
+              <Button size="sm" data-wrap-open onClick={() => (setOffer(null), openWrap(offer.id))}>Open</Button>
+              <Button size="sm" variant="ghost" onClick={close}>Not now</Button>
+              <span className="flex-1" />
+              <Button size="sm" variant="ghost" onClick={never} className="text-muted-foreground">Don&apos;t offer these</Button>
+            </div>
+          </MemoryPostcard>
+        </motion.aside>}
+      </AnimatePresence>
+    </div>
   )
-  return dock ? createPortal(card, dock) : null
 }
 
 /** The Settings row's own words, so they read the same as the offer. */
 export const WRAP_SETTING: { title: string; note: string; more: string } = {
   title: 'Your month in notes, wrapped',
-  note: `After a month ends, the first time you open ${APP_NAME} it offers that month as a few pages, once.`,
+  note: `After a month or a year ends, the first time you open ${APP_NAME} it offers it as a few pages, once.`,
   more: `The lines you kept, copied out with who said them; a thought of yours beside the passage that sparked it; what you read from; an index of your themes and the words you used most; your pictures; the journal’s first and last lines; the days you wrote and the hour ideas came; what went well, focus, and planned against did; then the month in figures. ${num(MOST)} pages at most. Stats opens the year’s the same way. Nothing leaves this Mac.`
 }

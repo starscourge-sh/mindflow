@@ -187,6 +187,8 @@ const CUES = {
   memory: [[523, 0, 0.4, 0.04], [1046, 0.14, 0.5, 0.03]],
   // A recap's last page: a rising arpeggio that lands.
   wrapped: [[523, 0, 0.12], [659, 0.08, 0.12], [784, 0.16, 0.12], [1046, 0.24, 0.4]],
+  // A wrap offered in the corner: a postcard through the door, a soft low tap and the fifth above it, held.
+  post: [[392, 0, 0.08, 0.035], [587, 0.1, 0.5, 0.03, undefined, 0.06]],
   // A task put off to a later list: a note drifting down and away, unhurried.
   later: [[587, 0, 0.18, 0.04, 494, 0.02], [392, 0.1, 0.3, 0.035]],
   // Arriving in another book (the sandbox, or back to your own): a place unlocked, four notes climbing a major
