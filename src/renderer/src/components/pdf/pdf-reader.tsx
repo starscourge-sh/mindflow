@@ -4,7 +4,8 @@ import { markOpened } from '@/lib/media-opened'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useToolKeys } from "@/lib/tool-keys"
 import type { PDFDocumentProxy } from "pdfjs-dist"
-import { Sparkles } from "lucide-react"
+import { Presentation, Sparkles } from "lucide-react"
+import { Laser } from "./laser"
 import { BookOpen, Check, ChevronDown, ChevronUp, Copy, Gem, Minus, PanelLeft, PanelRight, Plus, Scissors, Search, SquareStack, X, ZoomIn } from "lucide-react"
 import { Button } from "@/components/tiptap-ui-primitive/button"
 import { Toolbar, ToolbarGroup } from "@/components/tiptap-ui-primitive/toolbar"
@@ -622,6 +623,9 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
   // Snip: a rectangle dragged over a page (a figure, a typeset equation, a
   // table) cut out as a picture, then made a card's answer or kept as a gem.
   const [snipping, setSnipping] = useState(false)
+  // The laser pointer, for showing the book on a shared screen: L, or its button in the bar; Esc puts it away.
+  const [laser, setLaser] = useState(false)
+  const toggleLaser = (): void => (chime(laser ? "fold" : "open"), setLaser(!laser))
   const [snip, setSnip] = useState<{ x: number; y: number; w: number; h: number; from?: { x: number; y: number } } | null>(null)
   // Its picture is saved as the bar shows: `src` settles once the PNG is written, and Card, Keep and Copy wait for it.
   const [snipped, setSnipped] = useState<{ src: Promise<string | null>; page: number; x: number; y: number; bottom: number } | null>(null)
@@ -1112,7 +1116,9 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
       const end = listEnd(event)
       if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented || !keysHere(pane)) return
       if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable=true], [role=menu], [role=dialog]")) return
+      if (event.key === "Escape" && laser) return void (event.preventDefault(), toggleLaser())
       if (picked || carding || looking || whyFor || snipping) return
+      if ((event.key === "l" || event.key === "L") && !event.shiftKey) return void (event.preventDefault(), toggleLaser())
       if (end) {
         event.preventDefault()
         const last = doc?.numPages ?? 1
@@ -1224,6 +1230,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
       )}
       {ai && <DropdownMenuItem data-tool="Five cards from this chapter" data-mac-needs="ai" onSelect={chapterCards}><Sparkles />{outline.length ? "Five cards from this chapter" : "Five cards from these pages"}{chaptering && <MenuCheck />}</DropdownMenuItem>}
       <DropdownMenuItem data-tool="Keep a figure" onSelect={() => (setSnipping(!snipping), setSnip(null), setSnipped(null))}><Scissors />Keep a figure{snipping && <MenuCheck />}</DropdownMenuItem>
+      <DropdownMenuItem data-tool="Laser pointer" onSelect={toggleLaser}><Presentation />Laser pointer{laser && <MenuCheck />}<DropdownMenuShortcut>L</DropdownMenuShortcut></DropdownMenuItem>
       <DropdownMenuItem data-tool="Find" onSelect={() => (finding ? closeFind() : (setFinding(true), requestAnimationFrame(() => findField.current?.focus())))}><Search />Find<DropdownMenuShortcut>⌘F</DropdownMenuShortcut></DropdownMenuItem>
       <DropdownMenuSeparator />
       {/* Not a line that closes the menu: each press steps the size, the menu staying open to step again. */}
@@ -1278,6 +1285,9 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
           )}
           <Button data-style="ghost" aria-label="Keep a figure" title="Keep a figure or an equation as a picture: drag over it" data-active-state={snipping ? "on" : "off"} onClick={() => (setSnipping(!snipping), setSnip(null), setSnipped(null))}>
             <Scissors className="tiptap-button-icon" />
+          </Button>
+          <Button data-style="ghost" aria-label="Laser pointer" title="Laser pointer, for showing the pages on a shared screen  L" data-laser-toggle data-active-state={laser ? "on" : "off"} onClick={toggleLaser}>
+            <Presentation className="tiptap-button-icon" />
           </Button>
           <Button data-style="ghost" aria-label="Find" title={finding ? undefined : "Find  ⌘F"} data-active-state={finding ? "on" : "off"} onClick={() => (finding ? closeFind() : (setFinding(true), requestAnimationFrame(() => findField.current?.focus())))}>
             <Search className="tiptap-button-icon" />
@@ -1406,6 +1416,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
           <div
             ref={scroller}
             className="pdf-reader-scroll"
+            data-laser={laser ? "" : undefined}
             onScroll={onScroll}
             onWheel={(event) => void (byHandScroll.current = !event.ctrlKey && !event.metaKey)}
             onPointerDown={() => void (byHandScroll.current = true)}
@@ -1551,6 +1562,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
           )}
         </ContextMenuContent>
       </ContextMenu>
+      {laser && <Laser over={scroller} />}
       </div>
       {chaptering && doc ? <ChapterCards doc={doc} title={title} outline={outline} page={page} marks={marks.filter((one) => !one.id.startsWith("find:"))} onGo={go} onClose={() => setChaptering(false)} onKeep={async (question, answer, at) => void (await cardOf(question, answer, at, true))} /> : detailsOut && detailsFit && <ReadDetails src={src} name={name} onPage={go} chapters={outline} cover={cover} title={title} author={author} pages={doc?.numPages} page={page} ribbon={ribbon ? { page: ribbon.page, hue: ribbon.hue ?? null, go: goRibbon } : null} marks={marks} lit={lit} onMark={goToMark} onGather={() => void gather()} onJoin={(group) => void joinStacked(group)} scan={<ScanDetail src={src} doc={doc} onRead={readAgain} />} />}
       </div>

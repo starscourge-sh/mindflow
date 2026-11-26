@@ -3052,3 +3052,17 @@ html.dark-pages {
 .ribbon-read-on-close:hover {
   background: color-mix(in oklab, var(--accent) 70%, var(--foreground) 8%);
 }
+
+/* The laser pointer (laser.tsx): drawn over the pages, never in the way of them; the pointer itself is the dot. */
+.pdf-laser {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pdf-reader-scroll[data-laser],
+.pdf-reader-scroll[data-laser] * {
+  cursor: none !important;
+}
