@@ -904,6 +904,32 @@ export const pictureSizeChoices = [
   { id: 'medium', label: 'Medium', show: <PicturedPage width="60%" /> },
   { id: 'small', label: 'Small', show: <PicturedPage width="35%" /> }
 ]
+/** A note in small, its title, its words, and its Properties (two quiet rows) above the words or in the right margin. */
+const PropsPage = ({ beside }: { beside: boolean }): React.JSX.Element => {
+  const rows = (
+    <span className="flex flex-col gap-[3px] rounded-[3px] bg-foreground/[0.07] p-[3px]">
+      {[0, 1].map((row) => (
+        <span key={row} className="flex gap-[3px]"><span className="block h-[2px] w-[35%] rounded-full bg-foreground/35" /><span className="block h-[2px] w-[45%] rounded-full bg-[color-mix(in_oklab,var(--tt-color-text-blue)_55%,transparent)]" /></span>
+      ))}
+    </span>
+  )
+  return (
+    <Screen>
+      <span className="absolute top-[10px] left-3 flex flex-col gap-[3px] transition-[right] duration-200" style={{ right: beside ? '38%' : '0.75rem' }}>
+        <span className="block h-[3px] w-[60%] rounded-full bg-foreground/55" />
+        {!beside && rows}
+        <span className="block h-[2px] w-[90%] rounded-full bg-foreground/30" />
+        <span className="block h-[2px] w-[80%] rounded-full bg-foreground/30" />
+        <span className="block h-[2px] w-[85%] rounded-full bg-foreground/30" />
+      </span>
+      {beside && <span className="absolute top-[16px] right-2 w-[30%] border-l border-foreground/15 pl-[3px]">{rows}</span>}
+    </Screen>
+  )
+}
+export const propsPlaceChoices = [
+  { id: 'above', label: 'Above the text', show: <PropsPage beside={false} /> },
+  { id: 'beside', label: 'Beside the page', show: <PropsPage beside /> }
+]
 export const widthChoices = [
   { id: 'narrow', label: 'Narrow', show: <Column width="48%" /> },
   { id: 'wide', label: 'Wide', show: <Column width="74%" /> },

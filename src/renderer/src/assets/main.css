@@ -2744,6 +2744,34 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
   html[data-width='wide'] .mf-margin-card > :where(:not(:first-child))::before { content: none; }
 }
 
+/* Properties "Beside the page" (Settings › Writing): a note's properties leave the room under its title for the
+   right margin, level with the first line of the words, 13rem wide, a thin rule on their left as the source card's
+   on its right. The words start right under the title. Only with room for it (the column, then 1.5rem and the strip
+   on the right, the same again mirrored on the left); narrower, they stay above the text. The source card that
+   rides in the same strip stacks at its top. */
+@container note (min-width: 66rem) {
+  html[data-width='page'][data-props-place='beside'] .tiptap.ProseMirror > .mf-property-holder { position: relative; height: 0; }
+  html[data-width='page'][data-props-place='beside'] .tiptap.ProseMirror > .mf-property-holder > .mf-property-strip {
+    position: absolute; top: 0; left: calc(100% + 1.5rem); width: 13rem; margin: 0;
+    padding-inline-start: 0.75rem; border-inline-start: 1px solid var(--border);
+  }
+  html[data-width='page'][data-props-place='beside'] .mf-property-strip .mf-margin-card {
+    position: static; width: auto; margin: 0 0 0.5rem; padding: 0; border: 0;
+    flex-direction: column; align-items: flex-start; text-align: left;
+  }
+}
+@container note (min-width: 82rem) {
+  html[data-width='wide'][data-props-place='beside'] .tiptap.ProseMirror > .mf-property-holder { position: relative; height: 0; }
+  html[data-width='wide'][data-props-place='beside'] .tiptap.ProseMirror > .mf-property-holder > .mf-property-strip {
+    position: absolute; top: 0; left: calc(100% + 1.5rem); width: 13rem; margin: 0;
+    padding-inline-start: 0.75rem; border-inline-start: 1px solid var(--border);
+  }
+  html[data-width='wide'][data-props-place='beside'] .mf-property-strip .mf-margin-card {
+    position: static; width: auto; margin: 0 0 0.5rem; padding: 0; border: 0;
+    flex-direction: column; align-items: flex-start; text-align: left;
+  }
+}
+
 /* A thought at the foot of a note's page (gloss-line.tsx, PageThoughts): the
    keeper's own words last, in the pen's hand, as in a commonplace book. */
 .mf-thought {
