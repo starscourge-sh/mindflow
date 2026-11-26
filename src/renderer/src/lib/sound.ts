@@ -1007,10 +1007,19 @@ export function sessionClock({ running, left, tick, level, sound, under }: Clock
   ticking = { key, sources }
 }
 let sample: Promise<AudioBufferSourceNode | null> | null = null
-/** A sound picked in Settings, heard for five seconds at the session's volume, rising in and dying away, so you know it before a session. */
-export function tickSample(sound: TickSound, level: number): void {
+let sampleUnder: Promise<AudioBufferSourceNode | null> | null = null
+/**
+ * A sound picked in Settings, heard for five seconds at the session's volume, rising in and dying away, so you know it
+ * before a session. `under`: a cinematic one with the made clock ticking quietly beneath it, as "Clock under cinematic
+ * sounds" plays it in a session, with the same rise and fall.
+ */
+export function tickSample(sound: TickSound, level: number, under = false): void {
   void sample?.then((source) => source?.stop())
-  sample = recording(tickOf(sound), 0.35 * level, `tick-sample ${sound}`, { loop: true, fadeIn: 0.6, fadeAt: 4.2, fadeOut: 0.8 })
+  void sampleUnder?.then((source) => source?.stop())
+  const fade = { loop: true, fadeIn: 0.6, fadeAt: 4.2, fadeOut: 0.8 }
+  sample = recording(tickOf(sound), 0.35 * level, `tick-sample ${sound}`, fade)
+  const cinematic = TICKS.find((one) => one.id === sound)?.kind === 'cinematic'
+  sampleUnder = under && cinematic ? recording(MADE, 0.12 * level, 'tick-sample-under', { ...fade, at: toNextSecond() }) : null
 }
 /** Time up: the alarm clock, short; the drawn bell if it cannot load. */
 export function alarm(): void {

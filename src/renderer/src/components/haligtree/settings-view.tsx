@@ -1032,16 +1032,26 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             }} />
           </Setting>
           <Setting under off={!settings.sounds ? <Needs what="Sounds" turnOn={() => set({ sounds: true })} /> : !settings.sessionTick && <Needs what="Session ticking" turnOn={() => set({ sessionTick: true })} />} title="Session sound volume" note="How loud the session's sound is; let go to hear it.">
-            <SettingSlider disabled={!settings.sounds || !settings.sessionTick} min={0} max={1} step={0.05} value={settings.sessionTickVolume ?? 0.5} onSave={(sessionTickVolume) => set({ sessionTickVolume })} sample={(level) => tickSample(settings.sessionTickSound ?? 'wall', level)} />
+            <SettingSlider disabled={!settings.sounds || !settings.sessionTick} min={0} max={1} step={0.05} value={settings.sessionTickVolume ?? 0.5} onSave={(sessionTickVolume) => set({ sessionTickVolume })} sample={(level) => tickSample(settings.sessionTickSound ?? 'wall', level, settings.sessionTickUnder === true)} />
           </Setting>
           <Setting under off={!settings.sounds ? <Needs what="Sounds" turnOn={() => set({ sounds: true })} /> : !settings.sessionTick && <Needs what="Session ticking" turnOn={() => set({ sessionTick: true })} />} title="Session sound" note="A clock, or something tenser, while you focus; pick one to hear it." keywords="tick ticking clock sound watch wall desk focus session heartbeat drone tense pulse ominous braam grandfather mantel">
             <div inert={!settings.sounds || !settings.sessionTick} className={settings.sounds && settings.sessionTick ? '' : 'opacity-50'}>
               <SessionSounds chosen={settings.sessionTickSound ?? 'wall'} pick={(sessionTickSound) => {
-                tickSample(sessionTickSound, settings.sessionTickVolume ?? 0.5)
+                tickSample(sessionTickSound, settings.sessionTickVolume ?? 0.5, settings.sessionTickUnder === true)
                 set({ sessionTickSound })
               }} />
             </div>
           </Setting>
+          {/* Only for a cinematic sound: the clocks are a clock already. */}
+          {TICKS.find((one) => one.id === (settings.sessionTickSound ?? 'wall'))?.kind === 'cinematic' && (
+            <Setting under off={!settings.sounds ? <Needs what="Sounds" turnOn={() => set({ sounds: true })} /> : !settings.sessionTick && <Needs what="Session ticking" turnOn={() => set({ sessionTick: true })} />} title="Clock under cinematic sounds" note="A quiet tick under the tenser sounds, so time is heard passing." keywords="clock tick under cinematic tense sound time passing seconds session">
+              <Switch disabled={!settings.sounds || !settings.sessionTick} checked={settings.sessionTickUnder === true} onCheckedChange={(sessionTickUnder) => {
+                // Heard as it will be: the chosen sound, with the clock under it when on.
+                tickSample(settings.sessionTickSound ?? 'wall', settings.sessionTickVolume ?? 0.5, sessionTickUnder)
+                set({ sessionTickUnder })
+              }} />
+            </Setting>
+          )}
           <Setting off={settings.focusShows === 'note' && <BubbleOff set={set} />} title="Gleam on the bubble" note="Now and then a light glides across the bubble, so you don't forget it." more="About every 45 seconds, faster near the end. With “Motion” off, a soft glow instead." keywords="gleam on the session bubble gleam shine reflection sweep glint focus session bubble pill timer attention remind">
             <MiniBubble gleam={settings.sessionGleam !== false} goal="Essay" className="w-44" />
             <Switch checked={settings.sessionGleam !== false} onCheckedChange={(sessionGleam) => set({ sessionGleam })} />
