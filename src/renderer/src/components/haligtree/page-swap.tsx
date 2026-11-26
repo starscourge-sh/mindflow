@@ -51,9 +51,14 @@ export function PageSwap({ id, children }: { id: string; children: ReactNode }):
   const picture = (): HTMLDivElement | null => (going ? boxes.current[places.current[going.id] ?? 0] : null)
   // A selection inside the page being put away is let go of before the page is: left in a page that is no longer
   // drawn, the browser looks for where to show it through everything the page held (seconds, in a long note).
+  // Asked only of a page that could hold one that costs that: one with the keys, or with a long note in it. Asking
+  // where the selection is had the browser lay out the whole window there and then, in the middle of the next page
+  // being drawn (some 70 ms as a long note opened).
   useInsertionEffect(() => {
-    const selection = leaving ? document.getSelection() : null
-    if (selection?.rangeCount && picture()?.contains(selection.anchorNode)) selection.removeAllRanges()
+    const page = leaving ? picture() : null
+    if (!page || !(page.contains(document.activeElement) || page.querySelector('[data-long]'))) return
+    const selection = document.getSelection()
+    if (selection?.rangeCount && page.contains(selection.anchorNode)) selection.removeAllRanges()
   }, [leaving]) // eslint-disable-line react-hooks/exhaustive-deps
   // Held, it is only a picture of where you were: it gives up the keys and takes none back (a slow Tags kept Home up
   // for a moment, and Home's arrows focused one of its cards there, which the next Enter opened).

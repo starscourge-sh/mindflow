@@ -86,6 +86,22 @@ function heightsKept(id: string): KeptHeights | null {
  * fitting and the rows never showed.
  */
 export function scrollerOf(element: Element): HTMLElement | null {
+  // Found before: still it, as long as it still holds the element and no box between them has been marked since.
+  // Each look asks the style of every box on the way up, and with anything about the window changed since it was
+  // last drawn, the first ask has the browser work out the whole window's styles there and then (some 70 ms on a
+  // note's first frame, asked by several parts of the page in turn).
+  const known = scrollers.get(element)
+  if (known?.isConnected && known.contains(element)) {
+    let at = element.parentElement
+    while (at && at !== known && !at.hasAttribute('data-scroll-held')) at = at.parentElement
+    if (at === known) return known
+  }
+  const found = lookUp(element)
+  if (found) scrollers.set(element, found)
+  return found
+}
+const scrollers = new WeakMap<Element, HTMLElement>()
+function lookUp(element: Element): HTMLElement | null {
   for (let at = element.parentElement; at; at = at.parentElement) {
     if (at.hasAttribute('data-scroll-held')) return at
     const { overflowY } = getComputedStyle(at)

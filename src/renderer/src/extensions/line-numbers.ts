@@ -356,11 +356,14 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     // right a beat after they were drawn (qa/no-flash.mjs, 19 Nov 2026).
     const grip = holder.classList.contains("has-handles") ? 4 + 1.5 * rem : 0
     const need = 1.75 * rem + layer.getBoundingClientRect().width + grip + 2
+    // Every place read before anything is written: a place read after a write had the browser lay the page out again.
+    // (The note's left edge is where it is whatever room it gives inside.)
+    const edge = view.dom.getBoundingClientRect().left - holder.getBoundingClientRect().left
     // The stylesheet's own room, read with the room given here taken off: it is another at another width of pane
-    // (a narrow note's is smaller), and the room given at the last width is no part of it.
+    // (a narrow note's is smaller), and the room given at the last width is no part of it. A style read, not a place.
     if (extra) view.dom.style.paddingLeft = ""
     const base = parseFloat(getComputedStyle(view.dom).paddingLeft) || 0
-    const have = view.dom.getBoundingClientRect().left + base - holder.getBoundingClientRect().left
+    const have = edge + base
     extra = Math.max(0, Math.ceil(need - have))
     view.dom.style.paddingLeft = extra ? `${base + extra}px` : ""
   }

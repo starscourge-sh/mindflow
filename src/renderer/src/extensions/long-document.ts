@@ -508,7 +508,10 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
     ownScrolls.set(scroller, scrolledItself(scroller) + scroller.scrollTop - before)
   }
   const rested = (event: Event): void => {
-    if (event.target instanceof Node && event.target.contains(view.dom)) rest()
+    if (!(event.target instanceof Node && event.target.contains(view.dom))) return
+    speed = 0
+    went = null
+    rest()
   }
   /**
    * What the person is looking at, held still while what is above it changes height by itself: a link card filling
@@ -621,11 +624,21 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
     const watch = (view as unknown as { domObserver: { stop: () => void; start: () => void } }).domObserver
     let stopped = false
     const hush = (): void => void (stopped || (watch.stop(), (stopped = true)))
+    // A block holding a video, a sound or a page of its own (a YouTube talk) is never taken off the page: taken off,
+    // what it plays stops, and a page in it loads again from the start when it comes back. Far from the screen it is
+    // hidden where it stands instead (`OFF`), and plays on: a talk listened to while the note is scrolled.
+    const playing = new Set<Element>()
+    for (const one of dom.querySelectorAll("iframe, video, audio")) {
+      let block: Element | null = one
+      while (block && block.parentElement !== dom) block = block.parentElement
+      if (block) playing.add(block)
+    }
     for (let i = 0; i < all.length; i++) {
       const one = all[i]
-      const off = !!band && i === 0 && band[0] > 0
+      const parked = !wanted(i) && playing.has(one)
+      const off = (!!band && i === 0 && band[0] > 0) || parked
       if (off !== one.hasAttribute(OFF)) (hush(), one.toggleAttribute(OFF, off))
-      if (!wanted(i) && one.parentNode === dom) (hush(), removeChild.call(dom, one), taken.add(one))
+      if (!wanted(i) && !parked && one.parentNode === dom) (hush(), removeChild.call(dom, one), taken.add(one))
     }
     // Put back from the end up, each before the next one on the page: they stand in the note's order.
     let next: Node | null = null
@@ -707,21 +720,49 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
    * The drawn blocks a step nearer to reaching `AROUND` blocks either side of `first`..`last` (the screen, or the
    * caret's block): the side that has come short gets `STEP` more, the other is cut back to `AROUND`.
    */
-  const step = (first: number, last: number): [number, number] => {
+  const step = (first: number, last: number, more = STEP): [number, number] => {
     const [from, to] = band!
-    return [first - from < SLACK ? Math.max(first - AROUND, from - STEP) : Math.max(from, first - AROUND), to - last < SLACK ? Math.min(last + AROUND, to + STEP) : Math.min(to, last + AROUND)]
+    return [first - from < SLACK ? Math.max(first - AROUND, from - more) : Math.max(from, first - AROUND), to - last < SLACK ? Math.min(last + AROUND, to + more) : Math.min(to, last + AROUND)]
+  }
+  /**
+   * How fast the screen is going through the note, in px a millisecond (down is more than none), from its last few
+   * scrolls; none once it rests. A fast fling comes to blocks not drawn yet sooner than the band's edge says: the
+   * blocks are brought as far ahead of the screen as it will go in `AHEAD` ms (`follow`), so it never meets a place
+   * with nothing drawn on it.
+   */
+  let speed = 0
+  let went: { top: number; at: number } | null = null
+  const AHEAD = 160
+  const pace = (scroller: Element): void => {
+    const now = performance.now()
+    const top = scroller.scrollTop
+    const by = went && now - went.at < 120 && now > went.at ? (top - went.top) / (now - went.at) : 0
+    speed = went && now - went.at < 120 ? speed * 0.4 + by * 0.6 : by
+    went = { top, at: now }
+  }
+  /** The block `px` further on from block `from` (down for more than none), by the heights known or guessed. */
+  const further = (from: number, px: number): number => {
+    const all = blocks()
+    let at = from
+    for (let left = Math.abs(px); left > 0 && (px > 0 ? at < all.length - 1 : at > 0); ) left -= tall(all[(at += px > 0 ? 1 : -1)])
+    return at
   }
   /** The drawn blocks brought round the screen, when it has come near their edge: whether they moved. */
   const follow = (): boolean => {
     if (!band || !view.dom.isConnected) return false
     const seen = onScreen()
     if (!seen) return false
-    const { first, last, anchor, at } = seen
+    const { anchor, at } = seen
+    // Where the screen will be shortly, at the pace it is going: the blocks are brought round that.
+    const lead = Math.max(-window.innerHeight * 8, Math.min(window.innerHeight * 8, speed * AHEAD))
+    const first = lead < 0 ? further(seen.first, lead) : seen.first
+    const last = lead > 0 ? further(seen.last, lead) : seen.last
     // Still well inside the band: nothing to change.
     if ((first - band[0] >= SLACK || band[0] === 0) && (band[1] - last >= SLACK || band[1] >= blocks().length - 1)) return false
-    // Gone outside the drawn blocks altogether: only the blocks round the screen for now. Else a step further.
+    // Gone outside the drawn blocks altogether: only the blocks round the screen for now (and ahead of it). Else a
+    // step further, as far as the screen is going.
     if (at !== undefined) shift(first - NEAR, last + NEAR, anchor, at)
-    else shift(...step(first, last), anchor)
+    else shift(...step(first, last, Math.max(STEP, first < seen.first ? seen.first - first : last - seen.last)), anchor)
     more()
     return true
   }
@@ -747,6 +788,7 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
   // held block before the scroll is held; what is held after it is what is on the screen then.
   const scrolled = (event: Event): void => {
     if (!(event.target instanceof Node && event.target.contains(view.dom))) return
+    if (event.target instanceof Element) pace(event.target)
     fit()
     keep()
     follow()
