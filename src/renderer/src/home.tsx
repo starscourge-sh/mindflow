@@ -3205,7 +3205,8 @@ export function Home(): React.JSX.Element {
           page's "Top" stands just over it in the same corner (ui.tsx BackToTop), lists keep room under their last row for
           it ([data-new-room], main.css), and the "Got it" hint under the page is never under it. Settings › Appearance hides it. */}
       <AnimatePresence>
-        {settings && settings.newButton !== false && (
+        {/* Not over the PDF reader: its side panel runs to the window's foot, and a new page has no place in a book being read. */}
+        {settings && settings.newButton !== false && view.id !== 'pdf' && (
           <motion.div key="new" ref={liftOnto} data-new-float className="pointer-events-none absolute right-5 bottom-5 z-30 flex"
             {...keyedMotion({ opacity: 0, transform: shift('translateY(10px) scale(0.96)') }, { opacity: 1, transform: shift('translateY(0px) scale(1)') }, { duration: 0.24, ease: EASE },
               { opacity: 0, transform: shift('translateY(10px) scale(0.96)'), transition: { duration: 0.14, ease: EASE } })}
