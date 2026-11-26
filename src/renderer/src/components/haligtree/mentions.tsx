@@ -310,7 +310,7 @@ function RelatedCard({ card, onOpen }: { card: Related[number]; onOpen?: (type: 
   ]
   return (
     <RowMenu items={items}>
-    <div data-private={card.private ? '' : undefined} className="group/card mf-over-host relative w-40 shrink-0 snap-start transition-transform duration-200 ease-out motion-safe:hover:-translate-y-0.5 motion-safe:focus-within:-translate-y-0.5">
+    <div data-related-card data-private={card.private ? '' : undefined} className="group/card mf-over-host relative w-40 shrink-0 snap-start transition-transform duration-200 ease-out motion-safe:hover:-translate-y-0.5 motion-safe:focus-within:-translate-y-0.5">
       <button
         type="button"
         data-row

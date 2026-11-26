@@ -24,10 +24,10 @@ const read = () => h.evaluate(() => {
   // The words' boxes: each block and each picture in the note (a picture can stand past its own line's box).
   const words = [...editor.children, ...editor.querySelectorAll('img')].filter((one) => one.getBoundingClientRect().height > 0).map(box)
   const lowest = Math.max(...words.map((one) => one.bottom))
-  const under = [...(pane.querySelectorAll('[data-kept-why], [data-gem-or-card], [data-mentions] h3, [data-mentions] [data-row]'))].map((one) => ({ what: one.getAttribute('data-gem-or-card') !== null ? 'meta row' : one.closest('[data-kept-why]') ? 'why I kept this' : one.tagName === 'H3' ? 'related heading' : 'related card', ...box(one) }))
+  const under = [...(pane.querySelectorAll('[data-kept-why], [data-gem-or-card], [data-mentions] h3, [data-related-card]'))].map((one) => ({ what: one.getAttribute('data-gem-or-card') !== null ? 'meta row' : one.closest('[data-kept-why]') ? 'why I kept this' : one.tagName === 'H3' ? 'related heading' : 'related card', ...box(one) }))
   const meta = pane.querySelector('[data-gem-or-card] span')
   const body = editor.querySelector('p')
-  const cards = [...pane.querySelectorAll('[data-mentions] [data-row]')].map((one) => ({ title: one.querySelector('span.truncate')?.textContent, picture: !!one.querySelector('img'), words: (one.querySelector('.line-clamp-4')?.textContent ?? '').trim() }))
+  const cards = [...pane.querySelectorAll('[data-related-card]')].map((one) => ({ title: one.querySelector('span.truncate')?.textContent, picture: !!one.querySelector('img, .private-text[style*="background"]'), words: (one.querySelector('.line-clamp-4')?.textContent ?? '').trim() }))
   return { lowest, under, meta: meta && parseFloat(getComputedStyle(meta).fontSize), body: body && parseFloat(getComputedStyle(body).fontSize), cards }
 })
 try {
