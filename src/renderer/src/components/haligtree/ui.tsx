@@ -360,7 +360,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], actions, se
   beside?: (box: HTMLDivElement | null) => ReactNode
   /** The body is exactly the window's height: a page of boxes or columns that each scroll inside themselves (the week, the Matrix), so the page itself never does. 'columns': only once there is room for two columns; narrower, the boxes stack and the page scrolls. */
   fit?: boolean | 'columns'
-  /** Every bit of the window's width, even with a page-wide reading column: a week of days needs the room. */
+  /** The body takes every bit of the window's width, even with a page-wide reading column: a week of days needs the room. The line above keeps the shared column, so its tabs never move between pages. */
   wide?: boolean
   /** What the count counts, one and many. */
   unit?: [string, string]
@@ -413,7 +413,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], actions, se
           carries what it shows (lead), the count and the actions, and goes when it has none. */}
       {(count !== undefined || actions || lead || search) && (
         // Clipped to its own column, so it never draws over the page beside it; beside an open item the list keeps the room its tabs and count need (leadNeed).
-        <header data-chrome={aside || undefined} className={`${wide ? '' : 'page-column '}flex h-10 min-w-0 shrink-0 items-center gap-2 overflow-hidden border-b px-5 text-muted-foreground`}>
+        <header data-chrome={aside || undefined} className={`page-column flex h-10 min-w-0 shrink-0 items-center gap-2 overflow-hidden border-b px-5 text-muted-foreground`}>
           {typeof title === 'string' && title.startsWith('#') ? <span className="font-medium text-foreground">{title}</span> : null}
           {lead && <span ref={leadBox} className="contents">{lead}</span>}
           {lead && aside && count !== undefined && <span aria-hidden data-count-room className="invisible absolute mr-2 border-l pl-3 text-xs whitespace-nowrap tabular-nums">{num(Math.max(count ?? 0, 888))} {unit[1]}</span>}
