@@ -133,13 +133,13 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
   // The column, for the contents beside it to read.
   const [column, setColumn] = useState<HTMLDivElement | null>(null)
   const [recap, setRecap] = useState<'month' | 'year' | 'cards' | null>(asked === 'month' ? asked : asked === 'yourmonth' ? 'cards' : null)
-  // Asked for the year (⌘K, the menu): its book opens over the window, once.
+  // Asked for the year (⌘K, the menu): its pages open over the window, once.
   useEffect(() => void (asked === 'year' && openWrap(yearToWrap())), [asked])
   // Which page of Stats: the few parts that matter most, or the rest by the month or the year. Asked for a recap, its page.
   const [part, setPart] = useState<Part>(asked === 'month' || asked === 'year' ? asked : asked === 'yourmonth' ? 'month' : 'now')
   useStepped(part, setPart)
   const wrap = (period: 'month' | 'year' | 'cards'): void => {
-    // The year is a book you turn the pages of (wrap-story.tsx), over the whole window; its own sound.
+    // The year's pages (wrap-story.tsx), over the whole window; its own sound.
     if (period === 'year') return openWrap(yearToWrap())
     chime('slide')
     setRecap(period)

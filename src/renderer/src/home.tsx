@@ -2333,10 +2333,10 @@ export function Home(): React.JSX.Element {
             { label: "Open the year's page", hint: 'Your seasons of life, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },
             ...noteActions({ day: false }),
             // The recap, Wrapped's way, over Stats.
-            { label: 'Your month in notes, wrapped', hint: 'The lines you kept, what you read from, your themes, the days you wrote and the journal, as a book you turn the pages of', cue: null, run: () => openWrap(monthToWrap()) },
-            { label: 'Your week, wrapped', hint: 'This week of your book, page by page', cue: null, run: () => openWrap(`week:${dayKey(dayjs().startOf('week'))}`) },
+            { label: 'Your month in notes, wrapped', hint: 'The lines you kept, what you read from, your themes, the days you wrote and the journal, a page at a time', cue: null, run: () => openWrap(monthToWrap()) },
+            { label: 'Your week, wrapped', hint: 'A few pages on this week', cue: null, run: () => openWrap(`week:${dayKey(dayjs().startOf('week'))}`) },
             { label: 'Your month in study, card by card', hint: 'Cards reviewed, days studied, how much stayed, the book you read most, one line of your own', run: () => setView({ id: 'stats', focus: 'yourmonth', nonce: Date.now() }) },
-            { label: 'Your year, wrapped', hint: 'Your year in the book, page by page', cue: null, run: () => openWrap(yearToWrap()) }
+            { label: 'Your year, wrapped', hint: 'Your year in notes, a page at a time', cue: null, run: () => openWrap(yearToWrap()) }
           // Each one says it came from ⌘K, for the usage counts.
           ] satisfies Action[]).map((one) => ({ ...one, run: () => (via('palette'), one.run()) }))}
           onClose={() => (setSearching(false), setSearchFor(''))}

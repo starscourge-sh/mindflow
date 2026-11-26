@@ -155,7 +155,7 @@ try {
   // (Media's "Recent pictures" row is gone: Files keeps pictures by month, checked in qa/files-piles.mjs.)
   for (let n = 1; n <= 12; n++) await make([para(`Picture note ${n}`), { type: 'image', attrs: { src: await picture(n) } }])
 
-  // (Wrapped no longer lays pictures out: it is the book itself, checked in qa/wrap-book-first.mjs.)
+  // (Wrapped's pictures page is checked in qa/wrap-first.mjs.)
 
   // --- Dark: every row, and the grain on the Journal banner.
   if (shots) {

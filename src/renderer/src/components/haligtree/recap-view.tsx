@@ -9,7 +9,7 @@ import { PictureRow } from './picture-row'
 
 /**
  * The pictures of a span of time, for the month told back (reflect-view.tsx): which there are, and a strip of them.
- * (The year's recap that lived here is now Wrapped's book, wrap-story.tsx.)
+ * (The year's recap that lived here is now Wrapped's pages, wrap-story.tsx.)
  */
 
 type Picture = { src: string; title: string; type: string; id: string; stored?: string }

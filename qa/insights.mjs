@@ -221,30 +221,30 @@ try {
   check('B. just finished: the lines are revealed in turn, not simply there', look.reveal === 'true', JSON.stringify(look))
   check('B. and settle, both shown', frames.at(-1) === '1.00/1.00', frames.at(-1))
 
-  // --- G. Any spread of Wrapped's book can be kept as a picture
+  // --- G. Any page of Wrapped can be kept as a picture
   await go('home')
   await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: `month:${new Date().toISOString().slice(0, 7)}` })))
-  await h.waitForSelector('[data-wrap-book]', { timeout: 15000 }).catch(() => null)
-  check('G. the sandbox month is a whole book, not the one thin spread', (await h.locator('[data-wrap-chrome]').count()) === 1)
-  // Once the book has landed (it rises into place as it opens), never while it is still arriving.
+  await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 }).catch(() => null)
+  check('G. the sandbox month is a whole story, not the one thin page', (await h.locator('[data-wrap-foot]').count()) === 1)
+  // Once the page has landed (it rises into place as it opens), never while it is still arriving.
   await h.waitForTimeout(1200)
-  // The keep row sits under the book, apart from it: turning the pages never moves it, nor does it move the book.
-  const rowAt = () => h.evaluate(() => JSON.stringify([document.querySelector('[data-wrap-keep]')?.getBoundingClientRect(), document.querySelector('[data-wrap-book]')?.parentElement?.getBoundingClientRect()]))
+  // The keep row sits in the page's foot: turning the pages never moves it, nor the page.
+  const rowAt = () => h.evaluate(() => JSON.stringify([document.querySelector('[data-wrap-keep]')?.getBoundingClientRect(), document.querySelector('[data-wrap-page-card]')?.getBoundingClientRect()]))
   const keptAt = await rowAt()
   const seen = []
   for (let i = 0; i < 4; i++) {
     seen.push(await h.evaluate(() => !!document.querySelector('[data-wrap-copy]') && !!document.querySelector('[data-wrap-save]')))
     await h.keyboard.press('ArrowRight')
   }
-  check('G. "Copy as picture" and "Save as picture…" on the cover and every spread', seen.every(Boolean), JSON.stringify(seen))
-  check('G. the keep row and the book never move as pages turn', keptAt === (await rowAt()))
+  check('G. "Copy as picture" and "Save as picture…" on every page', seen.every(Boolean), JSON.stringify(seen))
+  check('G. the keep row and the page never move as pages turn', keptAt === (await rowAt()))
   // Return on a keep button presses it, never turns or closes the book.
   const turned = await h.evaluate(() => { const was = document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-at'); document.querySelector('[data-wrap-copy]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return was === document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-at') })
   check('G. Return on a keep button is the button\'s own', turned)
-  await both('g-wrap-spread')
+  await both('g-wrap-page')
   // The picture the buttons keep, made as they make it (the clipboard and the save sheet are the person's own, so not touched).
-  const png = await h.evaluate(async () => { const box = document.querySelector('[data-wrap-book]').parentElement.getBoundingClientRect(); const bytes = await window.api.pictureOfRect({ x: box.left, y: box.top, width: box.width, height: box.height }); return bytes?.length ?? 0 })
-  check('G. the spread is made into a picture to keep', png > 1000, String(png))
+  const png = await h.evaluate(async () => { const box = document.querySelector('[data-wrap-page-card]').getBoundingClientRect(); const bytes = await window.api.pictureOfRect({ x: box.left, y: box.top, width: box.width, height: box.height }); return bytes?.length ?? 0 })
+  check('G. the page is made into a picture to keep', png > 1000, String(png))
   await h.keyboard.press('Escape')
   await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 }).catch(() => null)
 

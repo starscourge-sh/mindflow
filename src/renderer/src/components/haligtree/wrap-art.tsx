@@ -4,7 +4,7 @@ import { num } from '../../../../main/dates'
 import { PAPER, TYPE } from './wrap-look'
 
 /**
- * The drawn and set pieces of Wrapped's book: ink drawings with one watercolour wash (drawn here, never borrowed art),
+ * The drawn and set pieces of Wrapped's pages: ink drawings with one watercolour wash (drawn here, never borrowed art),
  * a woodcut drop cap, a line copied out by hand, and things set on the page one at a time, each with a little weight,
  * as a pop-up book builds itself. `play` says the page has just come into view: its pieces arrive; otherwise (a page
  * turned past, a key, Reduce motion) they are simply there.
@@ -35,7 +35,7 @@ export function Hand({ text, play, at = 0, className = '', style }: { text: stri
   const step = Math.min(0.07, 1.8 / Math.max(1, words.length / 2))
   let n = 0
   return (
-    <p data-wrap-hand className={`m-0 ${className}`} style={{ fontFamily: TYPE.hand, color: PAPER.ink, ...style }} aria-label={text}>
+    <p data-wrap-hand className={`m-0 ${className}`} style={{ fontFamily: TYPE.hand, color: `var(--wp-ink, ${PAPER.ink})`, ...style }} aria-label={text}>
       {words.map((word, i) => /\s/.test(word) ? word : (
         <motion.span key={i} aria-hidden className="inline-block" initial={play ? { opacity: 0, y: 1.5, filter: 'blur(1.2px)' } : false}
           animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.28, delay: at + n++ * step, ease: 'easeOut' }}>{word}</motion.span>
@@ -65,8 +65,8 @@ export function DropCap({ letter, play, at = 0 }: { letter: string; wash?: strin
   return (
     <motion.span aria-hidden data-wrap-dropcap className="relative isolate float-left mt-[0.06em] mr-[0.1em] -ml-[0.04em] text-[4.6em] leading-[0.82] font-bold"
       initial={play ? { opacity: 0, y: -6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ ...LAND, delay: at }}
-      style={{ fontFamily: TYPE.serif, color: PAPER.red, fontVariationSettings: "'SOFT' 0, 'WONK' 1, 'opsz' 144", textShadow: `0.015em 0.02em 0 color-mix(in srgb, ${PAPER.red} 35%, ${PAPER.page})` }}>
-      <svg aria-hidden viewBox="0 0 60 60" className="pointer-events-none absolute top-[0.18em] -left-[0.12em] -z-10 size-[0.72em] overflow-visible" fill="none" stroke={PAPER.red} strokeWidth="1" strokeLinecap="round" opacity="0.32">
+      style={{ fontFamily: TYPE.serif, color: RED, fontVariationSettings: "'SOFT' 0, 'WONK' 1, 'opsz' 144", textShadow: `0.015em 0.02em 0 color-mix(in srgb, ${RED} 35%, var(--wp-page, ${PAPER.page}))` }}>
+      <svg aria-hidden viewBox="0 0 60 60" className="pointer-events-none absolute top-[0.18em] -left-[0.12em] -z-10 size-[0.72em] overflow-visible" fill="none" style={{ stroke: RED }} strokeWidth="1" strokeLinecap="round" opacity="0.32">
         <path d="M6 54 C 4 36, 14 24, 30 22 C 44 20, 52 10, 48 4" />
         <path d="M30 22 C 24 16, 26 8, 34 6 M18 30 C 10 28, 8 20, 14 16 M42 16 C 48 18, 54 14, 54 8 M12 44 C 4 44, 2 36, 8 34" />
         <path d="M34 6 q -1 4 -4 5 M14 16 q 2 3 1 6 M54 8 q -3 1 -5 -1 M8 34 q 3 1 3 4" strokeWidth="2" />
@@ -76,12 +76,16 @@ export function DropCap({ letter, play, at = 0 }: { letter: string; wash?: strin
   )
 }
 
+/** The page's own inks where Wrapped sets them (its paper follows the app's light or dark), the cream page's elsewhere. */
+const RED = `var(--wp-red, ${PAPER.red})`
+const RULE = `var(--wp-rule, ${PAPER.rule})`
+
 /** A fine printer's rule with a lozenge at its middle, between parts of a page. */
 export function Ornament({ className = '' }: { className?: string }): React.JSX.Element {
   return (
     <svg aria-hidden viewBox="0 0 120 8" className={`block h-[0.6em] w-[7em] ${className}`}>
-      <path d="M2 4 H52 M68 4 H118" stroke={PAPER.rule} strokeWidth="0.8" />
-      <path d="M60 0.5 L64 4 L60 7.5 L56 4 Z" fill={PAPER.rule} />
+      <path d="M2 4 H52 M68 4 H118" style={{ stroke: RULE }} strokeWidth="0.8" />
+      <path d="M60 0.5 L64 4 L60 7.5 L56 4 Z" style={{ fill: RULE }} />
     </svg>
   )
 }
@@ -94,7 +98,7 @@ export type DrawingKind = 'horizon' | 'quill' | 'lamp' | 'books' | 'sprig' | 'ho
  * under the ink. Each drawing is a few hand-set strokes, made a little uneven by a fixed ripple so they read as pen
  * work, not vector art.
  */
-export function Drawing({ kind, wash, play, at = 0.4, className = '', ink = PAPER.ink }: { kind: DrawingKind; wash?: string; play: boolean; at?: number; className?: string; /** Another ink: foil, for a stamp on cloth (then no wash). */ ink?: string }): React.JSX.Element {
+export function Drawing({ kind, wash, play, at = 0.4, className = '', ink = PAPER.ink }: { kind: DrawingKind; wash?: string; play: boolean; at?: number; className?: string; /** Another ink: `currentColor` takes the page's own (Wrapped's dark paper). */ ink?: string }): React.JSX.Element {
   const id = useId().replace(/:/g, '')
   const art = ART[kind]
   return (
@@ -111,12 +115,12 @@ export function Drawing({ kind, wash, play, at = 0.4, className = '', ink = PAPE
         </filter>
       </defs>
       {/* The wash first, under the ink: a body of colour and its darker, pooled edge. */}
-      {wash && <motion.g filter={`url(#wash${id})`} style={{ mixBlendMode: 'multiply' }}
+      {wash && <motion.g filter={`url(#wash${id})`} style={{ mixBlendMode: 'var(--wp-blend, multiply)' as 'multiply' }}
         initial={play ? { opacity: 0, scale: 0.9 } : false} animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.9, delay: at + 0.75, ease: [0.16, 1, 0.3, 1] }}>
         {art.wash.map((d, i) => <path key={i} d={d} fill={wash} fillOpacity={0.5} stroke={wash} strokeOpacity={0.55} strokeWidth={1.4} />)}
       </motion.g>}
-      <g filter={`url(#pen${id})`} fill="none" stroke={ink} strokeLinecap="round" strokeLinejoin="round">
+      <g filter={`url(#pen${id})`} fill="none" style={{ stroke: ink }} strokeLinecap="round" strokeLinejoin="round">
         {art.ink.map((d, i) => (
           <motion.path key={i} d={d} strokeWidth={i < art.heavy ? 1.35 : 0.85}
             initial={play ? { pathLength: 0, opacity: 0 } : false} animate={{ pathLength: 1, opacity: 1 }}

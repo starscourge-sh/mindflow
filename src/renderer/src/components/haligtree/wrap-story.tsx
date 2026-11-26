@@ -1,31 +1,36 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import { AnimatePresence, animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { useCornerDock, useLayerOpen } from '@/lib/layer-watch'
 import { chime } from '@/lib/sound'
-import { EASE, still } from '@/lib/motion'
+import { EASE, shift, still } from '@/lib/motion'
 import { useSurface } from '@/lib/use-alive'
-import { call, useLive, haligtree, type Settings } from '@/lib/haligtree'
+import { call, useLive, haligtree, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { useHas } from '@/lib/needs'
 import { useShelf } from '@/lib/books'
 import type { Voice, WrapPage } from '../../../../main/wrap-lines'
 import type { WrapBook } from '../../../../main/wrap-book'
+import { taskName } from '@/lib/tasks'
 import { Button } from '@/components/ui/button'
 import { X } from '@/components/ui/icons'
-import { Arrive, DropCap, Drawing, Hand, Ornament, Roll } from './wrap-art'
-import { DESK, PAINTINGS, PAPER, RIBBON, TYPE, WASH, nextSeed, pick, seeded, type Painting } from './wrap-look'
-import { clothOf } from './book-box'
+import { usePicturesFrom } from './recap-view'
+import { Arrive, DropCap, Drawing, Hand, Ornament, Roll, type DrawingKind } from './wrap-art'
+import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { Tip, refuse, sayNow, toast } from './ui'
-import { dayjs, dayKey, num, plural } from '../../../../main/dates'
+import { plannedVsDid } from './planned-did'
+import { bySite, sentAwaySince, timesSaid } from './site-block-field'
+import { dayjs, dayKey, howLong, num, plural } from '../../../../main/dates'
 import { APP_NAME } from '../../../../main/name'
+import { quoted } from '../../../../main/clip'
 import { pictureOfElement } from '@/lib/offscreen-picture'
 
 /**
- * A week, a month or a year of your book, wrapped: the book itself, opened and read a spread at a time. Its cloth cover
- * with a painting cut into it, a title page, then the lines you kept copied out by hand, a thought of yours beside the
- * passage that sparked it, what you read from, an index of your themes, the span in figures, the journal's own pages,
- * and the line of the span before the back cover closes. Every number is counted from your own book, on this Mac.
- * The page turn is the cut; a silk ribbon hangs from the spine through every spread. ← → turn, Esc closes.
+ * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
+ * you kept copied out by hand with who said them, a passage beside your own note on it, what you read from, an index
+ * of your themes, the words you used most, your pictures, the journal's first and last lines, the days you wrote, the
+ * hour ideas came, what went well, focus, the sites kept off and planned against did, then the span in figures. One
+ * page at a time, never a book object: the app is already the book. Every number says what it counts. ← → turn,
+ * Esc closes; any page can be copied or saved as a picture. Made from your own notes, on this Mac.
  *
  * It comes to you: once a month ends, the first open after the 1st offers "Your October, wrapped" (WrapOffer), the
  * Sunday digest opens the week's, and Stats opens the year's.
@@ -46,90 +51,190 @@ const spanOf = (id: string): Span => {
   return { period, from: dayKey(from), to: dayKey(from.endOf(period)) }
 }
 
-/** What the book is made of: the span, its counts, and what main read from the book (main/wrap-book.ts). */
-type Facts = WrapBook & {
+/** Articles read in the reader in the span (main/read-time.ts): finished only with their end reached and half their reading time spent. */
+type Reads = { total: number; finished: number; left: { title: string; minutes: number; needs: number }[] }
+type Picture = { src: string; title: string; type: string; id: string; stored?: string }
+
+/** What the pages are made of: what main read from the book (main/wrap-book.ts), and the span's captures, focus and reading. */
+type Facts = {
   period: Period; from: string; to: string
   /** "November", "November 2025", "2026" or "the week of 16 November". */
   name: string
-  /** Things caught in it (the Inbox's own count), and in the span before, for the title page's line. */
+  book: WrapBook
+  /** Things caught in it (the Inbox's own count), and in the span before. */
   captures: number; before: number
+  /** Captures by hour of the day, and the hour most came in (null with too few to say). */
+  hours: number[]; hour: number | null
+  minutes: number; sessions: number; focusTasks: { name: string; minutes: number }[]
+  planned: number; did: number; planRows: { name: string; planned: number; did: number }[]
+  gems: number
+  well: string[]
+  sites: { site: string; count: number }[]
+  reads: Reads
+  /** Your own photos and art from the span, none of words (heroesOf). */
+  pictures: Picture[]
   /** Days in the span so far: a month still running counts to today. */
   days: number
-  /** Too little for a book: one honest spread in its stead, saying what there is. */
+  /** Too little for a story: one honest page in its stead, saying what there is. */
   thin: boolean
 }
 
-async function factsOf({ period, from, to }: Span): Promise<Facts> {
-  const since = dayjs(from).startOf('day').toISOString()
+async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'pictures' | 'thin'>> {
+  const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
   const prior = dayjs(from).subtract(1, period).startOf(period).toISOString()
-  const [recap, before, book] = await Promise.all([haligtree.recap(period, since), haligtree.recap(period, prior), call<WrapBook>('wrap:book', from, to)])
-  const end = dayKey() < to ? dayKey() : to
-  const facts = {
-    ...book, period, from, to, captures: recap.captures, before: before.captures,
-    name: period === 'year' ? dayjs(from).format('YYYY') : period === 'month' ? dayjs(from).format(dayjs(from).isSame(dayjs(), 'year') ? 'MMMM' : 'MMMM YYYY') : `the week of ${dayjs(from).format('D MMMM')}`,
-    days: Math.max(1, dayjs(end).diff(dayjs(from), 'day') + 1),
-    thin: false
+  const mondays: string[] = []
+  if (period !== 'year') for (let monday = dayjs(from).startOf('week'); dayKey(monday) <= to; monday = monday.add(1, 'week')) mondays.push(dayKey(monday))
+  const [recap, before, book, sessions, tasks, gems, pages, sent, read] = await Promise.all([
+    haligtree.recap(period, since) as Promise<Recap>,
+    haligtree.recap(period, prior) as Promise<Recap>,
+    call<WrapBook>('wrap:book', from, to),
+    haligtree.sessionsSpan(since, until) as Promise<SpanSession[]>,
+    haligtree.tasks() as Promise<Task[]>,
+    haligtree.items('nugget') as Promise<Item[]>,
+    Promise.all(mondays.map((monday) => haligtree.period(`week:${monday}`))),
+    sentAwaySince(since),
+    window.api.haligtree('read:stats', since) as Promise<{ rows: { title: string; minutes: number; needs: number; finished: boolean; lastAt: string }[] }>
+  ])
+  const minutes = new Map<string, number>()
+  let total = 0
+  for (const one of sessions) {
+    const n = Math.max(0, ((one.endedAt ? Date.parse(one.endedAt) : Date.now()) - Date.parse(one.startedAt) - (one.pausedMs || 0)) / 60_000)
+    minutes.set(one.taskId, (minutes.get(one.taskId) ?? 0) + n)
+    total += n
   }
-  return { ...facts, thin: !enough(facts) }
+  const named = new Map(tasks.map((task) => [task.id, taskName(task.title).text]))
+  const most = [...minutes].filter(([id, n]) => named.has(id) && n >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => ({ name: named.get(id)!, minutes: Math.round(n) }))
+  const plan = plannedVsDid(tasks, minutes, from, to)
+  // What went well, in your words: each week's summary from Close the week, and its page's wins.
+  const well = pages.flatMap((page) => [page.fields.summary, page.fields.wins]).flatMap((text) => (text ?? '').split('\n')).map((line) => line.replace(/^[-*•]\s*/, '').trim()).filter(Boolean)
+  const inSpan = read.rows.filter((one) => one.lastAt <= until)
+  const end = dayKey() < to ? dayKey() : to
+  return {
+    period, from, to, book,
+    name: period === 'year' ? dayjs(from).format('YYYY') : period === 'month' ? dayjs(from).format(dayjs(from).isSame(dayjs(), 'year') ? 'MMMM' : 'MMMM YYYY') : `the week of ${dayjs(from).format('D MMMM')}`,
+    captures: recap.captures, before: before.captures, hours: recap.hours, hour: thinkingHour(recap.hours),
+    minutes: Math.round(total), sessions: sessions.length, focusTasks: most,
+    planned: plan.planned, did: plan.did, planRows: plan.rows.map((row) => ({ name: taskName(row.task.title).text, planned: row.planned, did: row.did })),
+    gems: gems.filter((gem) => !gem.private && dayKey(gem.createdAt) >= from && dayKey(gem.createdAt) <= to).length,
+    well: [...new Set(well)],
+    sites: bySite(sent, since, until),
+    reads: { total: inSpan.length, finished: inSpan.filter((one) => one.finished).length, left: inSpan.filter((one) => !one.finished).map((one) => ({ title: one.title, minutes: one.minutes, needs: one.needs })) },
+    days: Math.max(1, dayjs(end).diff(dayjs(from), 'day') + 1)
+  }
 }
 
-/** Enough for a book: three or more things caught, gems kept or journal days. A week of one page is not one. */
-const enough = (f: Pick<Facts, 'captures' | 'kept' | 'journal'>): boolean => f.captures + f.kept + f.journal.days >= 3
+/** Enough to tell: three or more things caught, gems kept, journal days, focus sessions or articles finished. */
+const enough = (f: Omit<Facts, 'pictures' | 'thin'>): boolean => f.captures + f.book.kept + f.book.journal.days + f.sessions + f.reads.finished >= 3
 /** Whether a span ("week:2026-11-16", "month:2026-10") has enough to wrap: Home and the month's offer ask before offering it. */
-export const worthWrapping = (id: string): Promise<boolean> => factsOf(spanOf(id)).then((f) => !f.thin, () => false)
+export const worthWrapping = (id: string): Promise<boolean> => factsOf(spanOf(id)).then(enough, () => false)
+
+/** The hour most captures came in, when there are 8 or more and it holds more than the next hour does; else null. */
+const thinkingHour = (hours: number[]): number | null => {
+  const total = hours.reduce((sum, n) => sum + n, 0)
+  const order = hours.map((n, hour) => [n, hour] as const).sort((a, b) => b[0] - a[0])
+  return total >= 8 && order[0][0] > order[1][0] ? order[0][1] : null
+}
+
+/** What the Mac's Vision calls a picture of words, a page or a screen (main/picture-sight.ts): never shown as one of yours. */
+const WORDY = new Set(['document', 'screenshot', 'text', 'receipt', 'chart', 'diagram', 'table', 'spreadsheet', 'printed_page', 'handwriting', 'paper', 'letter', 'invoice', 'menu', 'whiteboard', 'blackboard', 'computer', 'monitor', 'screen', 'display', 'website', 'map', 'calendar', 'book', 'magazine', 'poster', 'sign', 'card', 'qr_code', 'barcode'])
+const nameIn = (src: string): string => src.replace(/^[a-z]+:\/\/assets\//, '').replace(/\?.*$/, '')
+/**
+ * Your pictures fit to show: photos and art, never a screenshot of a page of figures (it can be private, and it is no
+ * picture of the month). Taken only once the Mac has read it for words and found almost none, and Vision does not call
+ * it a page or a screen. One at a time, the span's order, until four are found or twelve were asked.
+ */
+async function picturesOf(pictures: Picture[]): Promise<Picture[]> {
+  const sight = await call<{ labels: Record<string, string[]> }>('pictures:sight').catch(() => ({ labels: {} as Record<string, string[]> }))
+  const labels = new Map(Object.entries(sight.labels).map(([src, said]) => [nameIn(src), said.map((one) => one.toLowerCase())]))
+  const found: Picture[] = []
+  let asked = 0
+  for (const one of pictures) {
+    if (!one.stored || one.type === 'gem' || found.length >= 4 || asked >= 12) continue
+    if ((labels.get(nameIn(one.stored)) ?? []).some((label) => WORDY.has(label))) continue
+    asked++
+    const words = await window.api.imageText(one.stored).catch(() => null)
+    if (words === null || words.split(/\s+/).filter((word) => /\p{L}|\d/u.test(word)).length > 6) continue
+    found.push(one)
+  }
+  return found
+}
+
+type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'reading' | 'themes' | 'words' | 'pictures' | 'journal' | 'days' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'figures'
+/** Each page's name: for the counter, the running head and screen readers. */
+const LABEL: Record<Kind, string> = {
+  quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', reading: 'What you read from',
+  themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', days: 'The days you wrote',
+  hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', figures: 'In figures'
+}
+/** At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. */
+const MOST = 12
+/** The order pages are read in. */
+const ORDER: Kind[] = ['intro', 'lines', 'thought', 'reading', 'themes', 'words', 'pictures', 'journal', 'days', 'hours', 'well', 'focus', 'sites', 'plan', 'figures']
+/** Which pages are kept when there are too many: what you kept and wrote first, focus and plans last. */
+const WORTH: Kind[] = ['lines', 'thought', 'journal', 'reading', 'themes', 'days', 'words', 'pictures', 'well', 'hours', 'focus', 'sites', 'plan']
+
+const kindsOf = (f: Facts): Kind[] => {
+  if (f.thin) return ['quiet']
+  const b = f.book
+  const has: Partial<Record<Kind, boolean>> = {
+    lines: b.lines.length > 0,
+    thought: !!b.thought,
+    reading: b.sources.length > 0 || b.finished.length > 0 || f.reads.total > 0,
+    themes: b.themes.length >= 2,
+    words: b.used.length >= 3,
+    pictures: f.pictures.length > 0,
+    journal: b.journal.days > 0,
+    days: b.wroteOn.length >= 2,
+    hours: f.hour !== null,
+    well: f.well.length > 0,
+    focus: f.minutes >= 1,
+    sites: f.sites.length > 0,
+    plan: f.planRows.length > 0
+  }
+  const kept = new Set(WORTH.filter((one) => has[one]).slice(0, MOST - 2))
+  return ORDER.filter((one) => one === 'intro' || one === 'figures' || kept.has(one))
+}
 
 /** `worst`: worst-case facts laid over the real ones, taken only under test (break-ui). */
 type Ask = { id: string; worst?: Partial<Facts> }
 
-/** The book, over the window, when asked for (openWrap). */
+/** The pages, over the window, when asked for (openWrap). */
 export function WrapSheet(): React.JSX.Element | null {
-  const [ask, setAsk] = useState<(Ask & { seed: number; n: number }) | null>(null)
+  const [ask, setAsk] = useState<(Ask & { n: number }) | null>(null)
   useEffect(() => {
     let n = 0
     const listen = (event: Event): void => {
       const detail = (event as CustomEvent<string | Ask>).detail
       const one = typeof detail === 'string' ? { id: detail } : detail
       chime('slide')
-      setAsk({ ...one, seed: nextSeed(), n: ++n })
+      setAsk({ ...one, n: ++n })
     }
     window.addEventListener('haligtree:wrap', listen)
     return () => window.removeEventListener('haligtree:wrap', listen)
   }, [])
-  return <AnimatePresence>{ask && <Story key={`${ask.id}:${ask.n}`} id={ask.id} seed={ask.seed} worst={window.api.quiet ? ask.worst : undefined} onClose={() => (chime('fold'), setAsk(null))} />}</AnimatePresence>
+  return <AnimatePresence>{ask && <Story key={`${ask.id}:${ask.n}`} id={ask.id} worst={window.api.quiet ? ask.worst : undefined} onClose={() => (chime('fold'), setAsk(null))} />}</AnimatePresence>
 }
 
-/** The window's size, as the book is laid out for it. */
-const useViewport = (): { w: number; h: number } => {
-  const read = useSyncExternalStore((on) => (window.addEventListener('resize', on), () => window.removeEventListener('resize', on)), () => `${window.innerWidth}x${window.innerHeight}`)
-  const [w, h] = read.split('x').map(Number)
-  return { w, h }
-}
-
-/** A page of the book: drawn with `play` when it has just come into view, `at` seconds into its turn. */
-type PageFn = (play: boolean, at: number) => ReactNode
-type Spread = { kind: string; label: string; left: PageFn; right: PageFn }
-/** What a book open at a spread says it is, by kind: for the counter's tip and for screen readers. */
-type Look = { cover: Painting; plate: Painting; sun: string; cloth: string; bookName: string }
-
-function Story({ id, seed, worst, onClose }: { id: string; seed: number; worst?: Partial<Facts>; onClose: () => void }): React.JSX.Element {
+function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onClose: () => void }): React.JSX.Element {
   const span = spanOf(id)
-  const [read, setRead] = useState<Facts | null>(null)
+  const [read, setRead] = useState<Omit<Facts, 'pictures' | 'thin'> | null>(null)
   useEffect(() => void factsOf(span).then(setRead), [id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const facts = useMemo(() => (read && worst ? { ...read, ...worst } : read), [read, worst])
+  const all = usePicturesFrom(dayjs(span.from).startOf('day').toISOString(), dayjs(span.to).endOf('day').toISOString())
+  const [pictures, setPictures] = useState<Picture[] | null>(null)
+  useEffect(() => {
+    if (!all) return
+    let live = true
+    void picturesOf(all).then((found) => live && setPictures(found), () => live && setPictures([]))
+    return () => void (live = false)
+  }, [all])
+  const facts = useMemo<Facts | null>(() => (read && pictures ? { ...read, pictures, thin: !enough(read), ...worst } : null), [read, pictures, worst])
   const shelf = useShelf()
-  const surface = useSurface()
-  const desk = DESK[surface]
-  const look = useMemo<Look>(() => {
-    const rand = seeded(seed)
-    const cover = pick(rand, PAINTINGS)
-    const plate = pick(rand, PAINTINGS.filter((one) => one !== cover))
-    return { cover, plate, sun: pick(rand, [WASH.ochre, WASH.rose, WASH.madder]), cloth: clothOf(shelf?.color ?? 'red'), bookName: shelf?.name ?? APP_NAME }
-  }, [seed, shelf?.color, shelf?.name])
-  // While the book is open, the corner's cards wait (main's showNudge), so nothing sits over it.
+  const ink = PAGES[useSurface()]
+  // While the pages are open, the corner's cards wait (main's showNudge), so nothing sits over them.
   useEffect(() => (window.api.wrapReading(true), () => window.api.wrapReading(false)), [])
 
-  // On a Mac with Apple Intelligence, the title page's one line (how the span went against the last) said again in the
-  // book's voice (main/wrap-lines.ts); without it, the plain statement. Never a number: the pages say those.
+  // On a Mac with Apple Intelligence, the title page's one line (how the span went against the last) said again in
+  // the story's voice (main/wrap-lines.ts); without it, the plain statement. Never a number: the pages say those.
   const ai = useHas('ai') && !worst
   const epigraph = useMemo(() => (facts && facts.period !== 'year' && !facts.thin ? opening(facts) : null), [facts])
   const [voiced, setVoiced] = useState<string | null>(null)
@@ -140,55 +245,37 @@ function Story({ id, seed, worst, onClose }: { id: string; seed: number; worst?:
       .then((said) => live && 'leads' in said && said.leads?.intro && setVoiced(said.leads.intro), () => undefined)
     return () => void (live = false)
   }, [ai, epigraph]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The line is fixed once the title page has shown it: nothing swaps under the reader.
+  const [lead, setLead] = useState<string | null>(null)
+  const leftIntro = useRef(false)
 
-  const spreads = useMemo(() => (facts ? spreadsOf(facts, look, voiced ?? epigraph?.says ?? null) : []), [facts, look, voiced, epigraph])
-  // Cover, the spreads' pages, back cover: an even count, two to a leaf.
-  // A thin span is one honest spread, the book already open at it: no cover to dress up a span with nothing in it.
-  const pages = useMemo<PageFn[]>(() => facts ? [(play, at) => !facts.thin && <Cover f={facts} look={look} play={play} at={at} />, ...spreads.flatMap((one) => [one.left, one.right]), () => !facts.thin && <BackCover f={facts} look={look} />] : [], [facts, look, spreads])
-  const last = spreads.length + 1
-  const lastPage = pages.length - 1
-
-  // A window under 900 points wide reads one page at a time, as a phone does; wider, the book lies open in spreads.
-  const view = useViewport()
-  const single = view.w < 900
-  // Where the book is open, kept as the page at the reader's left eye (`page`), so a window that changes width keeps it:
-  // a spread is the pair of pages at `at` (the cover alone at 0, the back cover alone at `last`).
-  const [shown, setShown] = useState(0)
-  const page = facts?.thin ? 1 : shown
-  const at = page === 0 ? 0 : page === lastPage ? last : Math.ceil(page / 2)
-  const spreadPage = (to: number): number => (to <= 0 ? 0 : to >= last ? lastPage : to * 2 - 1)
-  const kind = !facts ? 'loading' : page === 0 ? 'cover' : page === lastPage ? 'back' : spreads[Math.ceil(page / 2) - 1]?.kind ?? 'cover'
-  const label = page === 0 ? 'Cover' : page === lastPage ? 'Back cover' : spreads[Math.ceil(page / 2) - 1]?.label ?? ''
-  const units = single ? lastPage : last
-  const unit = single ? page : at
-
-  // How the book last moved: `n` counts the turns (each replays its pages' arrivals), `keyed` a turn by key (instant),
-  // `closing` the covers closing as it is put away.
-  const [move, setMove] = useState({ n: 0, keyed: false, dir: 1, closing: false })
-  const go = (to: number, keyed = false): void => {
-    if (!facts || facts.thin || move.closing) return
-    const next = Math.max(0, Math.min(units, to))
-    if (next === unit) return
-    chime(next === units ? 'wrapped' : unit === 0 ? 'riffle' : 'page')
-    setMove((was) => ({ n: was.n + 1, keyed, dir: next > unit ? 1 : -1, closing: false }))
-    setShown(single ? next : spreadPage(next))
-  }
-  // Put away: an open book closes its covers first (the leaves fall back to the front cover), then leaves.
-  const close = (): void => {
-    if (move.closing) return
-    if (!facts || facts.thin || single || at === 0 || at === last || still()) return onClose()
-    setMove((was) => ({ n: was.n + 1, keyed: false, dir: -1, closing: true }))
-    setShown(0)
+  const kinds = useMemo(() => (facts ? kindsOf(facts) : []), [facts])
+  const [at, setAt] = useState(0)
+  // Until the title page is turned past, its line may still be said again in the story's voice; after, it stays.
+  useEffect(() => {
+    if (at > 0) leftIntro.current = true
+    else if (!leftIntro.current) setLead(voiced ?? epigraph?.says ?? null)
+  }, [at, voiced, epigraph])
+  const [byKey, setByKey] = useState(false)
+  const [dir, setDir] = useState(1)
+  const last = kinds.length - 1
+  const go = (to: number, key = false): void => {
+    const next = Math.max(0, Math.min(last, to))
+    if (next === at) return
+    chime(next === last ? 'wrapped' : 'page')
+    setByKey(key)
+    setDir(next > at ? 1 : -1)
+    setAt(next)
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if ((event.key === 'Enter' || event.key === ' ') && (event.target as HTMLElement | null)?.closest?.('button')) return
-      if (event.key === 'Escape') close()
-      else if (['ArrowRight', ' ', 'Enter', 'l', 'j', 'PageDown'].includes(event.key)) go(unit + 1, true)
-      else if (['ArrowLeft', 'h', 'k', 'PageUp'].includes(event.key)) go(unit - 1, true)
+      if (event.key === 'Escape') onClose()
+      else if (['ArrowRight', ' ', 'Enter', 'l', 'j', 'PageDown'].includes(event.key)) go(at + 1, true)
+      else if (['ArrowLeft', 'h', 'k', 'PageUp'].includes(event.key)) go(at - 1, true)
       else if (event.key === 'Home') go(0, true)
-      else if (event.key === 'End') go(units, true)
+      else if (event.key === 'End') go(last, true)
       else return
       event.preventDefault()
       event.stopPropagation()
@@ -197,80 +284,94 @@ function Story({ id, seed, worst, onClose }: { id: string; seed: number; worst?:
     return () => window.removeEventListener('keydown', onKey, true)
   })
 
-  // The book's size: a spread three halves as wide as it is tall (one page three quarters), as large as the window
-  // allows above the ribbon and the counter.
-  const roomy = view.h >= 560
-  // Room kept under the counter for a notice (ui.tsx useClearSpot steps round the book), so none sits over it.
-  const room = view.h - (roomy ? 220 : 92)
-  const across = single ? 0.75 : 1.5
-  const w = Math.round(Math.min(view.w * (single ? 0.9 : 0.84), room * across, single ? 620 : 1240))
-  const h = Math.round(w / across)
-  const pw = single ? w : w / 2
+  // The page that shows, kept as a picture, to paste or to save: drawn off screen, without the controls round it.
+  const card = useRef<HTMLDivElement>(null)
+  const [keeping, setKeeping] = useState(false)
+  const kind = kinds[at]
+  const keep = async (save: boolean): Promise<void> => {
+    if (!card.current || !facts || keeping) return
+    setKeeping(true)
+    const png = await pictureOfElement(card.current, '[data-wrap-chrome], [data-wrap-foot]').catch(() => null)
+    setKeeping(false)
+    if (!png) return refuse('Could not make the picture', 'error')
+    const name = `${titleOf(facts)}, ${LABEL[kind].toLowerCase()}.png`
+    if (save) return void ((await window.api.savePicture(name, png)) && (chime('saved'), toast('Saved as a picture')))
+    if (!(await window.api.copyPicture(png))) return refuse('Could not put the picture on the clipboard', 'error')
+    chime('copy')
+    toast('Copied as a picture: paste it anywhere')
+  }
 
-  // A spread kept as a picture: drawn flat, off to one side, then photographed off screen (lib/offscreen-picture.ts).
-  const flat = useRef<HTMLDivElement>(null)
-  const [keeping, setKeeping] = useState<'copy' | 'save' | null>(null)
-  const kept = single ? [page] : at === 0 ? [0] : at === last ? [lastPage] : [at * 2 - 1, at * 2]
-  useEffect(() => {
-    if (!keeping || !flat.current || !facts) return
-    const save = keeping === 'save'
-    void (async () => {
-      const png = await pictureOfElement(flat.current!).catch(() => null)
-      setKeeping(null)
-      if (!png) return refuse('Could not make the picture', 'error')
-      const name = `${titleOf(facts)}, ${label.toLowerCase()}.png`
-      if (save) return void ((await window.api.savePicture(name, png)) && (chime('saved'), toast('Saved as a picture')))
-      if (!(await window.api.copyPicture(png))) return refuse('Could not put the picture on the clipboard', 'error')
-      chime('copy')
-      toast('Copied as a picture: paste it anywhere')
-    })()
-  }, [keeping]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const button = 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-[18px] leading-none transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25'
-  const keep = 'h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-opacity hover:opacity-80 active:scale-[0.97]'
+  const downOnDim = useRef(false)
+  const pressedAt = useRef(0)
+  const settings = useLive(haligtree.settings, null as Settings | null)
+  const grain = settings?.frameGrain !== false
+  // A page that has just come into view sets its pieces down one at a time; turned to by a key, it is simply there.
+  const play = !byKey && !still()
+  const button = 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25'
+  const keepButton = 'h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-opacity hover:opacity-80 active:scale-[0.97] disabled:cursor-default disabled:opacity-50'
   return (
-    <motion.div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={kind} data-wrap-at={at} data-wrap-p={page} data-wrap-single={single || undefined}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2, ease: EASE } }} transition={{ duration: 0.3, ease: EASE }}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden [-webkit-app-region:no-drag]" style={{ background: desk.ground, paddingBottom: roomy ? 72 : 0 }}>
-      <Tip label="Close  Esc">
-        <button type="button" aria-label="Close" onClick={close} className="absolute top-4 right-4 z-30 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-70 active:scale-[0.97]" style={{ color: desk.ink }}><X className="size-4" /></button>
-      </Tip>
-      {facts && (
-        <motion.div data-wrap-room className="relative" style={{ width: w, height: h }}
-          initial={still() ? false : { opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 14, scale: 0.97, transition: { duration: 0.22, ease: EASE } }}
-          transition={{ type: 'spring', stiffness: 140, damping: 20, mass: 1.1 }}>
-          {single
-            ? <Pages pages={pages} page={page} move={move} w={w} h={h} cloth={look.cloth} onTurn={(dir) => go(page + dir)} />
-            : <Book pages={pages} at={at} move={move} w={w} h={h} cloth={look.cloth} onTurn={(dir) => go(at + dir)} onClosed={onClose} />}
-        </motion.div>
-      )}
-      {facts && !facts.thin && (
-        <div data-wrap-chrome data-wrap-room className="relative z-20 flex h-9 items-center gap-3" style={{ width: Math.max(w, Math.min(view.w - 32, 560)), color: desk.ink, marginTop: Math.round(h * 0.075) + 10 }}>
-          <span className="min-w-0 flex-1" />
-          <Tip label="Back ←"><button type="button" aria-label="Previous page" disabled={unit === 0} onClick={() => go(unit - 1)} className={button}>‹</button></Tip>
-          <span data-wrap-count aria-live="polite" aria-label={`${label}, page ${num(unit + 1)} of ${num(units + 1)}`} className="min-w-[5.5em] text-center text-[13px] tabular-nums" style={{ fontFamily: TYPE.serif, color: desk.quiet }}>{num(unit + 1)} / {num(units + 1)}</span>
-          <Tip label="Next →"><button type="button" aria-label="Next page" disabled={unit === units} onClick={() => go(unit + 1)} className={button}>›</button></Tip>
-          <span className="flex flex-1 shrink-0 justify-end gap-2 whitespace-nowrap" data-wrap-keep>
-            <button type="button" data-wrap-copy disabled={!!keeping} onClick={() => setKeeping('copy')} className={keep} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${desk.ink} 30%, transparent)` }}>Copy as picture</button>
-            <button type="button" data-wrap-save disabled={!!keeping} onClick={() => setKeeping('save')} className={keep} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${desk.ink} 30%, transparent)` }}>Save as picture…</button>
-          </span>
+    <motion.div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={kind ?? 'loading'} data-wrap-at={at}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.25 }}
+      className="fixed inset-0 z-50 grid place-items-center overflow-hidden [-webkit-app-region:no-drag]" style={{ background: STAGE.dim }}
+      // Closed by a click that began and ended on the dim, never by a drag let go over it.
+      onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && onClose()}>
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: STAGE.vignette }} />
+      <motion.div ref={card} data-wrap-room data-wrap-page-card={kind ?? 'loading'} data-wrap-grain={grain ? '' : undefined}
+        initial={still() ? false : { opacity: 1, scale: 0.94, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
+        transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+        className="wrap-card @container relative flex flex-col overflow-hidden"
+        style={{ background: ink.page, color: ink.ink, boxShadow: STAGE.shadow, perspective: '1400px', fontFamily: TYPE.serif, ...vars(ink), ...(grain ? {} : { '--wp-grain': 'none' }) } as CSSProperties}>
+        <div className="relative z-[2] min-h-0 flex-1" onPointerDown={(event) => void (pressedAt.current = event.clientX)} onClick={(event) => {
+          // A click on the page turns it: on its left third back, anywhere else on. A drag to select words never does.
+          if (Math.abs(event.clientX - pressedAt.current) > 6 || (event.target as HTMLElement).closest('button, a') || window.getSelection()?.toString()) return
+          const box = event.currentTarget.getBoundingClientRect()
+          go(event.clientX - box.left > box.width / 3 ? at + 1 : at - 1)
+        }}>
+          {/* The next page comes up from under this one, the last pushes past: never a sideways slideshow. */}
+          <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+            {facts && kind && (
+              <motion.div key={at} className="absolute inset-0 origin-center" style={{ transformStyle: 'preserve-3d', background: ink.page }}
+                initial={byKey || still() ? false : { opacity: 1, transform: shift(dir > 0 ? 'scale(0.9) translateZ(-60px)' : 'scale(1.05) translateZ(30px)') }}
+                animate={{ opacity: 1, transform: shift('scale(1) translateZ(0px)'), transition: still() ? { duration: 0.12 } : { type: 'spring', stiffness: 240, damping: 26 } }}
+                custom={dir}
+                variants={{ gone: (to: number) => ({ opacity: 0, transform: shift(to > 0 ? 'scale(1.06) translateZ(40px)' : 'scale(0.92) translateZ(-48px)'), transition: { duration: byKey ? 0 : 0.22, ease: EASE } }) }}
+                exit="gone">
+                <PageOf kind={kind} f={facts} play={play} lead={lead} bookName={shelf?.name ?? APP_NAME} />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-      )}
-      {facts && keeping && (
-        // The picture's own copy of what shows: flat, at rest, drawn where no one sees it.
-        <div aria-hidden className="pointer-events-none fixed top-0 left-[-20000px]">
-          <div ref={flat} className="relative flex" style={{ width: pw * kept.length, height: h, fontSize: pw / 32 }}>
-            {kept.map((one) => {
-              const cloth = one === 0 || one === lastPage
-              return <div key={one} className={`${cloth ? 'mf-book-case mf-cloth ' : ''}relative h-full overflow-hidden`} style={{ width: pw, ...(cloth ? { '--mf-cloth': look.cloth, '--mf-weave': '5px' } as CSSProperties : { background: PAPER.page }) }}>{pages[one](false, 0)}</div>
-            })}
+        {/* The run of pages and the close, in the top lane, never over the page's words. */}
+        <div data-wrap-chrome className="absolute inset-x-0 top-0 z-20 flex h-12 items-center gap-3 px-[5%] pt-2">
+          <div className="flex flex-1 gap-1.5">
+            {kinds.length > 1 && kinds.map((one, index) => (
+              <Tip key={one} label={LABEL[one]}>
+                <button type="button" aria-label={`${LABEL[one]}, page ${num(index + 1)} of ${num(kinds.length)}`} aria-current={index === at || undefined} onClick={() => go(index)}
+                  className="h-5 flex-1 cursor-pointer py-2"><span className="block h-[3px] rounded-[2px] transition-opacity duration-200" style={{ background: ink.ink, opacity: index <= at ? 0.75 : 0.18 }} /></button>
+              </Tip>
+            ))}
           </div>
+          <Tip label="Close  Esc"><button type="button" aria-label="Close" onClick={onClose} className={button} style={{ color: ink.ink }}><X className="size-4" /></button></Tip>
         </div>
-      )}
+        {facts && !facts.thin && (
+          <div data-wrap-foot className="absolute inset-x-0 bottom-0 z-20 flex h-14 items-center gap-2 px-[5%] pb-1" style={{ color: ink.ink }}>
+            <Tip label="Back ←"><button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[18px]`}>‹</button></Tip>
+            <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="min-w-[3.6em] text-center text-[13px] tabular-nums" style={{ color: ink.quiet }}>{num(at + 1)} / {num(kinds.length)}</span>
+            <Tip label="Next →"><button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[18px]`}>›</button></Tip>
+            <span className="min-w-0 flex-1" />
+            <span data-wrap-keep className="flex shrink-0 gap-2">
+              <button type="button" data-wrap-copy disabled={keeping} onClick={() => void keep(false)} className={keepButton} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ink.ink} 30%, transparent)` }}>Copy as picture</button>
+              <button type="button" data-wrap-save disabled={keeping} onClick={() => void keep(true)} className={keepButton} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ink.ink} 30%, transparent)` }}>Save as picture…</button>
+            </span>
+          </div>
+        )}
+      </motion.div>
     </motion.div>
   )
 }
+
+/** The page's inks as CSS names, so the drawn pieces (wrap-art.tsx) take the page's own. */
+const vars = (ink: PageInk): CSSProperties => ({ '--wp-page': ink.page, '--wp-ink': ink.ink, '--wp-quiet': ink.quiet, '--wp-rule': ink.rule, '--wp-red': ink.red, '--wp-blend': ink.blend, '--wp-grain': ink.grain, '--wp-grain-blend': ink.grainBlend, '--wp-grain-opacity': ink.grainOpacity } as CSSProperties)
 
 /** "Your November, wrapped", "Your 2026, wrapped", "Your week, wrapped". */
 const titleOf = (f: Facts): string => (f.period === 'week' ? 'Your week, wrapped' : `Your ${f.name}, wrapped`)
@@ -283,257 +384,10 @@ const opening = (f: Facts): WrapPage | null => {
   return { page: 'intro', says: `You caught ${said} last ${f.period}.`, lean, names: [], span: f.period === 'week' ? 'week' : 'month' }
 }
 
-type Move = { n: number; keyed: boolean; dir: number; closing: boolean }
-
-/** Which pieces of a page arrive as it shows: only a page uncovered by the turn builds itself; the leaf turned is printed. */
-const arriving = (shows: boolean, move: Move, under: boolean): { play: boolean; at: number } =>
-  !shows || move.keyed || move.closing || still() || (move.n > 0 && !under) ? { play: false, at: 0 } : { play: true, at: move.n === 0 ? 0.45 : 0.3 }
-
-/**
- * The book in 3D: every leaf hinged at the spine, the ones turned lying on the left. A paper leaf bends as it turns
- * (Curl), a board turns stiff; the book slides so a closed cover sits in the middle. Only the leaf moving is lifted
- * above the rest. A key turns at once (nothing animates); the pointer turns the page; put away, the covers close.
- */
-function Book({ pages, at, move, w, h, cloth, onTurn, onClosed }: { pages: PageFn[]; at: number; move: Move; w: number; h: number; cloth: string; onTurn: (dir: number) => void; onClosed: () => void }): React.JSX.Element {
-  const leaves = pages.length / 2
-  const quiet = move.keyed || still()
-  const last = leaves
-  const x = at === 0 ? -w / 4 : at === last ? w / 4 : 0
-  // The leaf that moved last rides above every other until the next turn.
-  const lifted = move.dir > 0 ? at - 1 : at
-  // The board's overhang around the pages, as a hardback's case stands proud of its leaves.
-  const o = Math.round(w * 0.011)
-  const { sweep, open } = useRibbon(move, at > 0 && at < last, quiet)
-  return (
-    <motion.div data-wrap-book className="absolute inset-0 select-none" style={{ fontSize: w / 64 }}
-      initial={false} animate={{ x }} transition={quiet ? { duration: 0 } : { ...TURN, duration: 0.85, delay: move.closing ? 0.25 : 0 }}
-      onAnimationComplete={() => move.closing && onClosed()}
-      onClick={(event) => {
-        // Only the book itself turns: a closed book leaves half of this box empty desk, and a click there does nothing.
-        if (!(event.target as Element).closest('[data-wrap-leaf], [data-wrap-ribbon]')) return
-        const box = event.currentTarget.getBoundingClientRect()
-        onTurn(at === 0 ? 1 : at === last ? -1 : event.clientX - box.left < box.width / 2 ? -1 : 1)
-      }}>
-      {/* The page block's edges under the leaves: deeper on the side with more pages. */}
-      {at > 1 && <PageEdges side="left" n={Math.min(6, at - 1)} />}
-      {at < last - 1 && <PageEdges side="right" n={Math.min(6, last - 1 - at)} />}
-      {Array.from({ length: leaves }, (_, i) => {
-        const front = arriving(at === i, move, move.dir > 0)
-        const back = arriving(at === i + 1, move, move.dir < 0)
-        const board = i === 0 || i === leaves - 1
-        return (
-          <Leaf key={i} turned={at > i} quiet={quiet} delay={move.closing ? (at - 1 - i) * 0.05 : 0} z={i === lifted ? leaves * 2 : at > i ? i + 1 : leaves - i}
-            board={board ? (i === 0 ? 'front' : 'back') : null} o={o} cloth={cloth} width={w / 2} dir={move.dir}
-            front={<div key={front.play ? `p${move.n}` : 'rest'} className="contents">{pages[i * 2](front.play, front.at)}</div>}
-            back={<div key={back.play ? `p${move.n}` : 'rest'} className="contents">{pages[i * 2 + 1](back.play, back.at)}</div>} />
-        )
-      })}
-      <Ribbon sweep={sweep} open={open} spine={w / 2} page={w / 2} h={h} />
-    </motion.div>
-  )
-}
-
-/**
- * One page at a time, for a narrow window: each page a leaf hinged at its left edge; turned, it swings away over the
- * left edge and out of the frame, and the next one is under it. The cover and back cover are the book's cloth.
- */
-function Pages({ pages, page, move, w, h, cloth, onTurn }: { pages: PageFn[]; page: number; move: Move; w: number; h: number; cloth: string; onTurn: (dir: number) => void }): React.JSX.Element {
-  const quiet = move.keyed || still()
-  const lifted = move.dir > 0 ? page - 1 : page
-  const { sweep, open } = useRibbon(move, page > 0 && page < pages.length - 1, quiet)
-  return (
-    <>
-    <div data-wrap-book className="absolute inset-0 select-none overflow-hidden rounded-[3px]" style={{ fontSize: w / 32, boxShadow: '0 18px 40px -14px rgb(0 0 0 / 0.45), 0 4px 10px -4px rgb(0 0 0 / 0.25)' }}
-      onClick={(event) => {
-        const box = event.currentTarget.getBoundingClientRect()
-        onTurn(event.clientX - box.left < box.width / 3 ? -1 : 1)
-      }}>
-      {pages.map((one, i) => {
-        if (i < page - 1 || i > page + 1) return null
-        const face = arriving(page === i, move, move.dir > 0)
-        const cover = i === 0 || i === pages.length - 1
-        return (
-          <Leaf key={i} turned={page > i} quiet={quiet} delay={0} z={i === lifted ? pages.length * 2 : page > i ? i + 1 : pages.length - i} board={null} o={0} cloth={cloth} width={w} dir={move.dir} edge
-            clothFace={cover} front={<div key={face.play ? `p${move.n}` : 'rest'} className="contents">{one(face.play, face.at)}</div>} back={null} />
-        )
-      })}
-    </div>
-    <Ribbon sweep={sweep} open={open} spine={0} page={w} h={h} />
-    </>
-  )
-}
-
-/**
- * The ribbon's two motions: how far through its turn the moving leaf is (0 to 1), which lifts the ribbon with it, and
- * whether the book lies open (1) or shut (0), which lays it on the page or leaves only its tail at the spine.
- */
-function useRibbon(move: Move, opened: boolean, quiet: boolean): { sweep: MotionValue<number>; open: MotionValue<number> } {
-  const sweep = useMotionValue(0)
-  const open = useMotionValue(opened ? 1 : 0)
-  useEffect(() => {
-    sweep.set(0)
-    if (quiet || !move.n) return void open.set(opened ? 1 : 0)
-    const runs = [animate(sweep, [0, 1], TURN), animate(open, opened ? 1 : 0, { ...TURN, duration: 0.7 })]
-    return () => runs.forEach((one) => one.stop())
-  }, [move.n]) // eslint-disable-line react-hooks/exhaustive-deps
-  return { sweep, open }
-}
-
-/** One page turn, by the pointer: the leaf lifts slowly, crosses fast and lays down soft. */
-const TURN = { duration: 0.9, ease: [0.55, 0.02, 0.22, 1] as const }
-/** How many bands a paper leaf bends in as it turns, and how far each bends from the last at the middle of the turn. */
-const BANDS = 8
-const BEND = 5
-
-/**
- * One leaf: its front a right-hand page, its back a left-hand one, turned over the spine with light across it. While a
- * paper leaf turns it bends: drawn as bands hinged one to the next, each turned a little further than the one before,
- * so its free edge trails the spine and the page curves as paper does. A board turns stiff. At rest, it lies flat.
- */
-function Leaf({ turned, quiet, delay, z, board, o, cloth, width, dir, front, back, edge = false, clothFace = false }: {
-  turned: boolean; quiet: boolean; delay: number; z: number; board: 'front' | 'back' | null; o: number; cloth: string; width: number; dir: number
-  front: ReactNode; back: ReactNode
-  /** A single page swung out of a frame at its left edge, rather than a leaf of a spread at the spine. */
-  edge?: boolean
-  /** This single page is the book's cloth (its cover or back cover). */
-  clothFace?: boolean
-}): React.JSX.Element {
-  const turn = useMotionValue(turned ? -180 : 0)
-  const [moving, setMoving] = useState(false)
-  useEffect(() => {
-    const to = turned ? -180 : 0
-    if (quiet || turn.get() === to) return void turn.set(to)
-    setMoving(true)
-    const run = animate(turn, to, { ...TURN, delay })
-    void run.then(() => setMoving(false))
-    return () => run.stop()
-  }, [turned]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The face going away darkens as it tips from the light; the face coming down lightens as it lands.
-  const shadeFront = useTransform(turn, [0, -90], [0, 0.32])
-  const shadeBack = useTransform(turn, [-90, -180], [0.32, 0])
-  // Each band's bend past the one before: most at the middle of the turn, none at rest; trailing the way it turns.
-  const bend = useTransform(turn, (at) => (dir > 0 ? 1 : -1) * BEND * Math.sin((Math.PI * Math.abs(at)) / 180))
-  // A board stands proud of the pages by `o` at its head, foot and fore-edge.
-  const box: CSSProperties = edge ? { inset: 0 } : board ? { top: -o, bottom: -o, left: '50%', width: `calc(50% + ${o}px)` } : { top: 0, bottom: 0, left: '50%', width: '50%' }
-  const frontFace = <Face side="right" board={clothFace ? 'cover' : board === 'front' ? 'cover' : board === 'back' ? 'paste' : null} o={o} cloth={cloth} shade={shadeFront} edge={edge}>{front}</Face>
-  const backFace = <Face side="left" board={board === 'front' ? 'paste' : board === 'back' ? 'cover' : null} o={o} cloth={cloth} shade={shadeBack} edge={edge}>{back}</Face>
-  return (
-    <motion.div data-wrap-leaf className="absolute" style={{ ...box, zIndex: z, rotateY: turn, transformPerspective: 2600, transformOrigin: 'left center', transformStyle: 'preserve-3d' }}>
-      {moving && !board && !clothFace ? <Band i={0} width={width} bend={bend} front={frontFace} back={backFace} /> : <>{frontFace}{backFace}</>}
-    </motion.div>
-  )
-}
-
-/**
- * A band of a bending leaf: its slice of the front and of the back (each face drawn whole and cut to the band), and
- * the next band hinged at its far edge, turned `bend` further. Light catches each band by how far it is bent.
- */
-function Band({ i, width, bend, front, back }: { i: number; width: number; bend: MotionValue<number>; front: ReactNode; back: ReactNode }): React.JSX.Element {
-  const band = width / BANDS
-  const light = useTransform(bend, (b) => Math.min(0.1, (Math.abs(b) * i) / 360))
-  const slice = (face: ReactNode, from: number, flip: boolean): React.JSX.Element => (
-    <div className="absolute inset-0 overflow-hidden" style={{ backfaceVisibility: 'hidden', transform: flip ? 'rotateY(180deg)' : undefined }}>
-      <div className="absolute inset-y-0" style={{ left: -from * band, width }}>{face}</div>
-      <motion.div aria-hidden className="pointer-events-none absolute inset-0" style={{ opacity: light, background: 'rgb(30 20 10)' }} />
-    </div>
-  )
-  return (
-    <motion.div className="absolute inset-y-0" style={{ left: i ? band : 0, width: band, transformStyle: 'preserve-3d', transformOrigin: 'left center', rotateY: i ? bend : 0 }}>
-      {slice(front, i, false)}
-      {slice(back, BANDS - 1 - i, true)}
-      {i < BANDS - 1 && <Band i={i + 1} width={width} bend={bend} front={front} back={back} />}
-    </motion.div>
-  )
-}
-
-/**
- * One face of a leaf. A page is cream paper, darker toward the spine where it curves into the gutter. A board's outside
- * is the cloth itself; its inside is cloth with the endpaper pasted on, the cloth showing round it.
- */
-function Face({ side, board, o, cloth, shade, edge = false, children }: { side: 'left' | 'right'; board: 'cover' | 'paste' | null; o: number; cloth: string; shade: MotionValue<number>; edge?: boolean; children: ReactNode }): React.JSX.Element {
-  const left = side === 'left'
-  const spine = left ? 'right' : 'left'
-  return (
-    <div className={`${board ? 'mf-book-case mf-cloth ' : ''}absolute inset-0 overflow-hidden`} style={{ backfaceVisibility: 'hidden', transform: left ? 'rotateY(180deg)' : undefined, borderRadius: edge ? 0 : left ? '3px 0 0 3px' : '0 3px 3px 0', ...(board ? { '--mf-cloth': cloth, '--mf-weave': '5px' } as CSSProperties : {}) }}>
-      {board === 'paste'
-        ? <div className="absolute overflow-hidden" style={{ top: o, bottom: o, [left ? 'left' : 'right']: o, [spine]: 0, background: PAPER.page }}>{children}</div>
-        : board === 'cover' ? children
-          : <div className="absolute inset-0" style={{ background: PAPER.page }}>{children}</div>}
-      {/* The gutter: the page curving down into the spine, and the light falling off it. */}
-      {board !== 'cover' && !edge && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(to ${left ? 'left' : 'right'}, rgb(60 40 20 / 0.22), rgb(60 40 20 / 0.06) 4%, transparent 11%), linear-gradient(to ${left ? 'right' : 'left'}, rgb(60 40 20 / 0.06), transparent 3%)` }} />}
-      {board === 'cover' && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(to ${left ? 'left' : 'right'}, rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.08) 2.5%, rgb(255 255 255 / 0.05) 5%, transparent 9%), radial-gradient(ellipse 90% 70% at 40% 30%, rgb(255 255 255 / 0.07), transparent 70%)` }} />}
-      <motion.div aria-hidden className="pointer-events-none absolute inset-0" style={{ opacity: shade, background: `linear-gradient(to ${left ? 'left' : 'right'}, rgb(30 20 10 / 0.85), rgb(30 20 10 / 0.4))` }} />
-    </div>
-  )
-}
-
-/** The edges of the leaves not showing: fine lines stepping out from under the top page. */
-function PageEdges({ side, n }: { side: 'left' | 'right'; n: number }): React.JSX.Element {
-  const step = 1.4
-  const shadow = Array.from({ length: n }, (_, i) => `${side === 'left' ? -(i + 1) * step : (i + 1) * step}px ${(i + 1) * step * 0.6}px 0 ${i % 2 ? PAPER.page : PAPER.edge}`).join(', ')
-  return <div aria-hidden className={`absolute inset-y-0 w-1/2 ${side === 'left' ? 'left-0 rounded-l-[3px]' : 'right-0 rounded-r-[3px]'}`} style={{ background: PAPER.page, boxShadow: `${shadow}, 0 18px 40px -14px rgb(0 0 0 / 0.45), 0 4px 10px -4px rgb(0 0 0 / 0.25)` }} />
-}
-
-/**
- * The silk ribbon sewn into the spine: on an open book it lies across the page it marks, from the head of the spine
- * down over the page's foot, its tail hanging out under the book. A turn lifts it with the leaf toward the spine and
- * lays it down on the new page; closed, only its tail shows at the foot of the spine.
- */
-function Ribbon({ sweep, open, spine, page, h }: { sweep: MotionValue<number>; open: MotionValue<number>; spine: number; page: number; h: number }): React.JSX.Element {
-  const wide = Math.max(5, h * 0.016)
-  const tail = h * 0.075
-  const path = useTransform([sweep, open], ([s, o]: number[]) => {
-    const lift = Math.sin(Math.PI * s) * o
-    const top = { x: spine, y: (1 - o) * (h - 2) - o * 2 }
-    const end = { x: spine + page * 0.07 * o * (1 - lift * 0.6) + page * 0.25 * lift, y: h - h * 0.42 * lift }
-    const drop = tail * (1 - lift * 0.9)
-    // From the head of the spine over the page to its foot, a slight sag; then straight down off the book.
-    return `M ${top.x} ${top.y} Q ${(top.x + end.x) / 2 + o * 6} ${(top.y + end.y) / 2} ${end.x} ${end.y} L ${end.x + lift * 2} ${end.y + drop}`
-  })
-  return (
-    <svg aria-hidden data-wrap-ribbon className="pointer-events-none absolute top-0 left-0 overflow-visible" width={spine + page} height={h} style={{ zIndex: 1000 }}>
-      <motion.path d={path} fill="none" stroke={RIBBON.shade} strokeWidth={wide + 1} strokeLinejoin="round" opacity={0.35} style={{ translateY: 1.5 }} />
-      <motion.path d={path} fill="none" stroke={RIBBON.silk} strokeWidth={wide} strokeLinejoin="round" />
-      <motion.path d={path} fill="none" stroke={RIBBON.sheen} strokeWidth={wide * 0.28} strokeLinejoin="round" opacity={0.55} />
-    </svg>
-  )
-}
-
-/** The type of a page: a running head at the top, a folio at the foot, margins wider at the outer edge. */
-function Page({ side, head, folio, children, className = '' }: { side: 'left' | 'right'; head?: string; folio?: number; children: ReactNode; className?: string }): React.JSX.Element {
-  const left = side === 'left'
-  return (
-    <div data-wrap-page={side} className="absolute inset-0" style={{ color: PAPER.ink, fontFamily: TYPE.serif }}>
-      {head && <p className={`absolute top-[5.2%] m-0 text-[0.62em] tracking-[0.22em] uppercase ${left ? 'left-[12%]' : 'right-[12%]'}`} style={{ color: PAPER.quiet }}>{head}</p>}
-      <div className={`absolute top-[11%] bottom-[10%] flex flex-col ${left ? 'right-[9%] left-[12%]' : 'right-[12%] left-[9%]'} ${className}`}>{children}</div>
-      {folio !== undefined && <p className={`absolute bottom-[4.6%] m-0 text-[0.72em] ${left ? 'left-[12%]' : 'right-[12%]'}`} style={{ color: PAPER.quiet, fontVariantNumeric: 'oldstyle-nums' }}>{num(folio)}</p>}
-    </div>
-  )
-}
-
-/** A chapter's opening: its numeral and its title in the display serif. */
-function Chapter({ n, title, play, at, wash }: { n: string; title: string; play: boolean; at: number; wash: string }): React.JSX.Element {
-  return (
-    <Arrive play={play} at={at} className="mb-[1.1em]">
-      <p className="m-0 text-[0.7em] tracking-[0.3em] uppercase" style={{ color: `color-mix(in srgb, ${wash} 55%, ${PAPER.red})` }}>{n}</p>
-      <h2 className="m-0 mt-[0.15em] text-[2.15em] leading-[1.02] font-normal italic text-balance" style={{ fontFamily: TYPE.display }}>{title}</h2>
-    </Arrive>
-  )
-}
-
-/** Who said a line and where: the name in small capitals, the work in italic. */
-function Said({ who, from, className = '' }: { who: string | null; from: string | null; className?: string }): React.JSX.Element | null {
-  if (!who && !from) return null
-  return (
-    <p className={`m-0 mt-[0.35em] text-[0.78em] ${className}`} style={{ color: PAPER.quiet }}>
-      {who && <span className="tracking-[0.12em] uppercase">{who}</span>}{who && from ? ', ' : ''}{from && <i>{from}</i>}
-    </p>
-  )
-}
-
-const spanWord = (f: Facts): string => (f.period === 'week' ? 'this week' : f.period === 'year' ? `in ${f.name}` : `in ${f.name}`)
+const spanWord = (f: Facts): string => (f.period === 'week' ? 'this week' : `in ${f.name}`)
 const dayFull = (day: string): string => dayjs(day).format('D MMMM')
 const hourSaid = (hour: number): string => `${String(hour).padStart(2, '0')}:00`
+const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${num(n)} times`)
 /** Lines fitted to a page: in order, while their letters fit the room (`room` letters), at most `most`. */
 const fitted = <T extends { text: string }>(list: T[], room: number, most: number): T[] => {
   const out: T[] = []
@@ -546,338 +400,457 @@ const fitted = <T extends { text: string }>(list: T[], room: number, most: numbe
   return out
 }
 
-/** The spreads this span's book holds, in reading order; each only when it has something true to show. */
-function spreadsOf(f: Facts, look: Look, epigraph: string | null): Spread[] {
-  const spreads: Spread[] = []
-  let folio = 1
-  const add = (kind: string, label: string, left: (folio: number) => PageFn, right: (folio: number) => PageFn): void => {
-    spreads.push({ kind, label, left: left(folio), right: right(folio + 1) })
-    folio += 2
-  }
-  const head = f.period === 'week' ? `Week of ${dayjs(f.from).format('D MMMM')}` : f.period === 'year' ? f.name : `${dayjs(f.from).format('MMMM YYYY')}`
-
-  // The endpaper and the title page.
-  add('title', 'Title page', () => () => <Endpaper look={look} wash={look.sun} />, () => (play, at) => <TitlePage f={f} look={look} play={play} at={at} epigraph={epigraph} wash={look.sun} />)
-
-  if (f.thin) {
-    spreads.length = 0
-    add('quiet', 'Not much yet', () => (play, at) => <QuietPage f={f} side="left" play={play} at={at} wash={look.sun} head={head} />, () => (play, at) => <QuietPage f={f} side="right" play={play} at={at} wash={look.sun} head={head} />)
-    return spreads
-  } else {
-    let chapter = 0
-    const roman = (): string => ['I', 'II', 'III', 'IV', 'V', 'VI'][chapter++]
-    if (f.lines.length) {
-      const n = roman()
-      const lead = f.lines[0]
-      const more = fitted(f.lines.slice(1), 300, 3)
-      const c = WASH.indigo
-      add('lines', 'Lines kept', (folio) => (play, at) => (
-        <Page side="left" head={head} folio={folio}>
-          <Chapter n={n} title="Lines worth keeping" play={play} at={at} wash={c} />
-          <Arrive play={play} at={at + 0.25} className="text-[0.98em] leading-[1.55] text-pretty">
-            <DropCap letter="Y" wash={c} play={play} at={at + 0.2} />
-            ou kept {plural(f.quotes, 'line')} {spanWord(f)}{f.hands > 1 ? `, in ${num(f.hands)} voices besides your own` : ''}. Copied out again here, the {f.lines.length > 1 ? 'ones' : 'one'} most worth carrying.
-          </Arrive>
-          <div className="my-auto pt-[1em]">
-            <Hand text={lead.text} play={play} at={at + 0.8} className="text-[1.75em] leading-[1.2] text-pretty" />
-            <Arrive play={play} at={at + 1.6}><Said who={lead.who} from={lead.from} /></Arrive>
-          </div>
-        </Page>
-      ), (folio) => (play, at) => (
-        <Page side="right" head="Lines worth keeping" folio={folio}>
-          {more.length ? more.map((one, i) => (
-            <div key={one.id} className={i ? 'mt-[1.1em]' : ''}>
-              {i > 0 && <Ornament className="mx-auto mb-[1.1em]" />}
-              <Hand text={one.text} play={play} at={at + 0.2 + i * 1.1} className="text-[1.45em] leading-[1.22] text-pretty" />
-              <Arrive play={play} at={at + 0.9 + i * 1.1}><Said who={one.who} from={one.from} /></Arrive>
-            </div>
-          )) : <Arrive play={play} at={at + 0.2}><p className="m-0 text-[0.95em] italic" style={{ color: PAPER.quiet }}>One line this time. The next lines you keep as gems are copied out here.</p></Arrive>}
-          <Drawing kind="quill" wash={c} play={play} at={at + 0.6} className="mt-auto ml-auto w-[30%]" />
-        </Page>
-      ))
-    }
-    if (f.thought) {
-      const t = f.thought
-      const c = WASH.ochre
-      add('thought', 'A thought of yours', (folio) => (play, at) => (
-        <Page side="left" head={head} folio={folio}>
-          <Arrive play={play} at={at} className="my-auto">
-            <p className="m-0 text-[0.66em] tracking-[0.24em] uppercase" style={{ color: PAPER.quiet }}>The passage</p>
-            <p aria-hidden className="m-0 mt-[0.3em] h-[0.5em] text-[4em] leading-[0.9]" style={{ fontFamily: TYPE.display, color: c }}>“</p>
-            <p className="m-0 mt-[0.35em] text-[1.18em] leading-[1.5] italic text-pretty">{t.passage}</p>
-            <Said who={t.who} from={t.from} className="mt-[0.8em]" />
-          </Arrive>
-          <Drawing kind="lamp" wash={c} play={play} at={at + 0.4} className="w-[42%]" />
-        </Page>
-      ), (folio) => (play, at) => (
-        <Page side="right" head="And what you made of it" folio={folio}>
-          <div className="my-auto">
-          <Arrive play={play} at={at}>
-            <p className="m-0 text-[0.66em] tracking-[0.24em] uppercase" style={{ color: PAPER.quiet }}>Your note, {dayFull(t.at)}</p>
-          </Arrive>
-          <div className="relative mt-[1.2em]">
-            <svg aria-hidden viewBox="0 0 40 120" preserveAspectRatio="none" className="absolute top-0 -left-[11%] h-full w-[8%]">
-              <motion.path d="M34 4 C 12 10, 22 52, 4 60 C 22 68, 12 110, 34 116" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke"
-                initial={play ? { pathLength: 0 } : false} animate={{ pathLength: 1 }} transition={{ duration: 0.7, delay: at + 0.3, ease: [0.45, 0, 0.25, 1] }} />
-            </svg>
-            <Hand text={t.text} play={play} at={at + 0.5} className="text-[1.85em] leading-[1.22] text-pretty" />
-          </div>
-          </div>
-          {f.margins > 1 && <Arrive play={play} at={at + 1.6} className="text-center">
-            <Ornament className="mx-auto mb-[0.8em]" />
-            <p className="m-0 text-[0.85em] leading-[1.45] italic text-balance" style={{ color: PAPER.quiet }}>One of {plural(f.margins, 'note')} you wrote beside a passage {spanWord(f)}.</p>
-          </Arrive>}
-        </Page>
-      ))
-    }
-    if (f.sources.length || f.finished.length) {
-      const n = roman()
-      const c = WASH.madder
-      add('reading', 'What you read from', (folio) => (play, at) => (
-        <Page side="left" head={head} folio={folio}>
-          <Chapter n={n} title="What you read from" play={play} at={at} wash={c} />
-          {f.sources.length > 0 && <ol data-wrap-sources className="m-0 list-none p-0 text-[0.95em] leading-[1.4]">
-            {f.sources.slice(0, f.finished.length ? 4 : 6).map((one, i) => (
-              <Arrive key={one.title} play={play} at={at + 0.3 + i * 0.14} className="mb-[0.55em] pl-[1.4em] -indent-[1.4em]">
-                <li><i>{one.title}</i>{one.by ? <>, {one.by}</> : null}<span style={{ color: PAPER.quiet }}>. {plural(one.n, 'line')} kept.</span></li>
-              </Arrive>
-            ))}
-          </ol>}
-          {f.finished.length > 0 && <Arrive play={play} at={at + 0.9} className="mt-[0.6em]">
-            <Ornament className="mb-[0.9em]" />
-            <p className="m-0 text-[0.66em] tracking-[0.24em] uppercase" style={{ color: PAPER.quiet }}>Finished {spanWord(f)}</p>
-            {f.finished.slice(0, 3).map((one) => <p key={one.title} className="m-0 mt-[0.4em] text-[1em]"><i>{one.title}</i>{one.by ? <span style={{ color: PAPER.quiet }}>, {one.by}</span> : null}</p>)}
-          </Arrive>}
-          <Drawing kind="books" wash={c} play={play} at={at + 0.5} className="mt-auto w-[40%]" />
-        </Page>
-      ), (folio) => (play, at) => <Plate painting={look.plate} folio={folio} play={play} at={at} />)
-    }
-    if (f.themes.length >= 2 || f.used.length >= 2) {
-      const c = WASH.sap
-      add('index', 'Index of themes', (folio) => (play, at) => (
-        <Page side="left" head="Index" folio={folio}>
-          <Arrive play={play} at={at} className="mb-[0.9em]">
-            <h2 className="m-0 text-[2em] leading-none font-normal italic" style={{ fontFamily: TYPE.display }}>Index of themes</h2>
-            <p className="m-0 mt-[0.45em] text-[0.78em] italic" style={{ color: PAPER.quiet }}>What you came back to, and how many notes and gems carried each.</p>
-          </Arrive>
-          {f.themes.length > 0 ? <ul data-wrap-index className="m-0 list-none columns-2 gap-x-[1.6em] p-0 text-[0.92em] leading-[1.7]">
-            {f.themes.map((one, i) => (
-              <Arrive key={one.name} play={play} at={at + 0.25 + i * 0.07} className="break-inside-avoid">
-                <li className="flex items-baseline gap-[0.3em]"><span className="min-w-0 truncate">{one.name}</span><span aria-hidden className="mb-[0.25em] min-w-[0.6em] flex-1 border-b border-dotted" style={{ borderColor: PAPER.rule }} /><span className="shrink-0 tabular-nums" style={{ color: PAPER.quiet }}>{num(one.n)}</span></li>
-              </Arrive>
-            ))}
-          </ul> : <p className="m-0 text-[0.95em] italic" style={{ color: PAPER.quiet }}>Nothing tagged {spanWord(f)}. A #tag on a note puts it in this index.</p>}
-          <Drawing kind="sprig" wash={c} play={play} at={at + 0.7} className="mt-auto w-[42%]" />
-        </Page>
-      ), (folio) => (play, at) => (
-        <Page side="right" head="Index" folio={folio}>
-          {f.used.length >= 2 && <>
-            <Arrive play={play} at={at} className="mb-[0.7em]">
-              <h2 className="m-0 text-[1.5em] leading-none font-normal italic" style={{ fontFamily: TYPE.display }}>The words you used most</h2>
-            </Arrive>
-            <Specimen words={f.used} wash={WASH.sap} play={play} at={at + 0.2} />
-          </>}
-          {f.longest && <Arrive play={play} at={at + 1} className="mt-auto">
-            <Ornament className="mb-[0.9em]" />
-            <p className="m-0 text-[0.66em] tracking-[0.24em] uppercase" style={{ color: PAPER.quiet }}>The longest thing you wrote</p>
-            <p className="m-0 mt-[0.4em] text-[1.15em] leading-[1.3] italic text-pretty">{f.longest.title}</p>
-            <p className="m-0 mt-[0.2em] text-[0.85em]" style={{ color: PAPER.quiet }}>{plural(f.longest.words, 'word')}</p>
-          </Arrive>}
-        </Page>
-      ))
-    }
-    {
-      const n = roman()
-      const c = WASH.sienna
-      const rows: [string, ReactNode, string?][] = [
-        ['Words you wrote', null],
-        ['Days you wrote on', <>{num(f.wroteOn.length)} <span style={{ color: PAPER.quiet }}>of {num(f.days)}</span></>],
-        ...(f.streak.n >= 2 ? [['Longest run of days', `${num(f.streak.n)} days`, `${dayFull(f.streak.from)} to ${dayFull(f.streak.to)}`] as [string, ReactNode, string]] : []),
-        ...(f.hour ? [['Busiest hour', hourSaid(f.hour.hour), `${plural(f.hour.n, 'thing')} written then`] as [string, ReactNode, string]] : []),
-        ['Things caught', num(f.captures)],
-        ['Gems kept', num(f.kept)],
-        ...(f.pages ? [['Pages begun', num(f.pages)] as [string, ReactNode]] : [])
-      ]
-      add('figures', 'In figures', (folio) => (play, at) => (
-        <Page side="left" head={head} folio={folio}>
-          <Chapter n={n} title={`${f.period === 'week' ? 'The week' : f.name} in figures`} play={play} at={at} wash={c} />
-          <table data-wrap-figures className="w-full border-collapse text-[0.95em]">
-            <tbody>
-              {rows.map(([label, value, note], i) => (
-                <motion.tr key={label} initial={play ? { opacity: 0, y: -6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 22, delay: at + 0.25 + i * 0.11 }}>
-                  <td className="py-[0.32em] pr-[0.6em] align-baseline">{label}{note && <span className="block text-[0.78em] italic" style={{ color: PAPER.quiet }}>{note}</span>}</td>
-                  <td className="py-[0.32em] text-right align-baseline text-[1.15em] whitespace-nowrap tabular-nums" style={{ fontFamily: TYPE.display }}>{i === 0 ? <Roll n={f.words} play={play} at={at + 0.3} /> : value}</td>
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-          <Drawing kind="hourglass" wash={c} play={play} at={at + 0.6} className="mt-auto w-[24%]" />
-        </Page>
-      ), (folio) => (play, at) => (
-        <Page side="right" head="The days you wrote" folio={folio}>
-          <Almanac f={f} wash={c} play={play} at={at} />
-        </Page>
-      ))
-    }
-    if (f.journal.days) {
-      const j = f.journal
-      const n = roman()
-      const c = look.sun
-      add('journal', 'The journal', (folio) => (play, at) => (
-        <Page side="left" head={head} folio={folio}>
-          <Chapter n={n} title="The journal" play={play} at={at} wash={c} />
-          <Arrive play={play} at={at + 0.25} className="text-[0.98em] leading-[1.6] text-pretty">
-            <DropCap letter="Y" wash={c} play={play} at={at + 0.2} />
-            ou wrote in your journal on {plural(j.days, 'day')} {spanWord(f)}.{j.run.n >= 2 ? ` The longest run was ${num(j.run.n)} days in a row, ${dayFull(j.run.from)} to ${dayFull(j.run.to)}.` : ''}{j.word ? ` The word that came up most was “${j.word.word}”, ${j.word.n === 2 ? 'twice' : `${num(j.word.n)} times`}.` : ''}
-          </Arrive>
-          <Drawing kind="horizon" wash={c} play={play} at={at + 0.7} className="mt-auto w-full" />
-        </Page>
-      ), (folio) => (play, at) => (
-        <Page side="right" head="The journal" folio={folio}>
-          {j.first && <div className="mt-[6%]">
-            <Arrive play={play} at={at}><p className="m-0 text-[0.66em] tracking-[0.24em] uppercase" style={{ color: PAPER.quiet }}>{j.last ? 'The first line' : 'Its one day'}, {dayFull(j.first.day)}</p></Arrive>
-            <Hand text={j.first.line} play={play} at={at + 0.25} className="mt-[0.4em] text-[1.4em] leading-[1.25] text-pretty" />
-          </div>}
-          <JournalDays f={f} wash={c} play={play} at={at + 0.7} />
-          {j.last && <div className="mb-[4%]">
-            <Arrive play={play} at={at + 1.2}><p className="m-0 text-[0.66em] tracking-[0.24em] uppercase" style={{ color: PAPER.quiet }}>The last, {dayFull(j.last.day)}</p></Arrive>
-            <Hand text={j.last.line} play={play} at={at + 1.45} className="mt-[0.4em] text-[1.4em] leading-[1.25] text-pretty" />
-          </div>}
-        </Page>
-      ))
-    }
-  }
-  // The close: the span's line, and the endpaper with its colophon.
-  add('end', 'The last page', () => (play, at) => <LastPage f={f} play={play} at={at} wash={look.sun} />, () => () => <Endpaper look={look} wash={look.sun} colophon />)
-  return spreads
+/** A small capital label over a piece of the page: what it is, never a number with nothing to say what it counts. */
+function Label({ children, className = '' }: { children: ReactNode; className?: string }): React.JSX.Element {
+  return <p className={`m-0 text-[0.64em] tracking-[0.22em] uppercase ${className}`} style={{ color: 'var(--wp-quiet)' }}>{children}</p>
 }
 
-/** The cover: the book's cloth, a painting cut into it in a foil frame, the span's name blocked in foil, and the book's. */
-function Cover({ f, look, play, at }: { f: Facts; look: Look; play: boolean; at: number }): React.JSX.Element {
-  const big = f.period === 'year' ? f.name : f.period === 'month' ? dayjs(f.from).format('MMMM') : 'A week'
-  const small = f.period === 'year' ? 'A year in the book' : f.period === 'month' ? dayjs(f.from).format('YYYY') : `of ${dayjs(f.from).format('D MMMM YYYY')}`
+/** A quiet line under a figure or a heading, saying what it counts. */
+function Note({ children, className = '' }: { children: ReactNode; className?: string }): React.JSX.Element {
+  return <p className={`m-0 text-[0.86em] leading-[1.45] italic text-pretty ${className}`} style={{ color: 'var(--wp-quiet)' }}>{children}</p>
+}
+
+/** A part's opening: its title in the display serif, and one line under it. */
+function Heading({ title, note, play, at = 0, wash }: { title: ReactNode; note?: ReactNode; play: boolean; at?: number; wash: string }): React.JSX.Element {
   return (
-    <div data-wrap-cover className="absolute inset-0 flex flex-col items-center px-[13%] pt-[11%] pb-[9%] text-center" style={{ fontFamily: TYPE.display }}>
-      <Arrive play={play} at={at} rise={0} className="relative aspect-[4/3.1] w-full" style={{ padding: '0.35em', background: 'linear-gradient(135deg, var(--mf-foil-stops))' }}>
-        <img src={look.cover.src} alt="" draggable={false} className="size-full object-cover" style={{ objectPosition: look.cover.at, boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.3)' }} />
-      </Arrive>
-      <Arrive play={play} at={at + 0.25} className="my-auto">
-        <h1 className="m-0 text-[3.4em] leading-[0.95] font-normal" style={{ background: 'linear-gradient(to bottom, var(--mf-foil-stops))', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', filter: 'drop-shadow(0 -0.5px 0 rgb(0 0 0 / 0.35))' }}>{big}</h1>
-        <p className="m-0 mt-[0.3em] text-[1.25em] italic" style={{ color: 'var(--mf-foil-mid)' }}>{small}</p>
-      </Arrive>
-      <Arrive play={play} at={at + 0.4} className="w-full">
-        <div className="mx-auto mb-[0.8em] h-px w-[40%]" style={{ background: 'linear-gradient(to right, var(--mf-foil-stops))' }} />
-        <p className="m-0 text-[0.78em] tracking-[0.28em] uppercase" style={{ fontFamily: TYPE.serif, color: 'var(--mf-foil-mid)' }}>{look.bookName}</p>
-      </Arrive>
-    </div>
+    <Arrive play={play} at={at} className="mb-[1em]">
+      <span aria-hidden className="mb-[0.7em] block h-[2px] w-[2.2em]" style={{ background: wash }} />
+      <h2 className="m-0 text-[2.3em] leading-[1.02] font-normal italic text-balance" style={{ fontFamily: TYPE.display }}>{title}</h2>
+      {note && <Note className="mt-[0.5em]">{note}</Note>}
+    </Arrive>
   )
 }
 
-/** The back cover: the cloth, and the span said once more in foil as a closed book carries it. */
-function BackCover({ f, look }: { f: Facts; look: Look }): React.JSX.Element {
+/** Who said a line and where: the name in small capitals, the work in italic. */
+function Said({ who, from, className = '' }: { who: string | null; from: string | null; className?: string }): React.JSX.Element | null {
+  if (!who && !from) return null
   return (
-    <div data-wrap-back className="absolute inset-0 flex flex-col items-center justify-center px-[16%] text-center" style={{ fontFamily: TYPE.display }}>
-      <p className="m-0 text-[1.7em] leading-[1.15] italic" style={{ background: 'linear-gradient(to bottom, var(--mf-foil-stops))', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
-        {f.period === 'week' ? 'Your week' : `Your ${f.name}`}, page by page
-      </p>
-      <div className="mt-[1em] h-px w-[30%]" style={{ background: 'linear-gradient(to right, var(--mf-foil-stops))' }} />
-      <Drawing kind="sprig" ink="var(--mf-foil-mid)" play={false} className="mt-[2.4em] w-[30%] opacity-90" />
-      <p className="absolute bottom-[8%] m-0 text-[0.66em] tracking-[0.3em] uppercase" style={{ fontFamily: TYPE.serif, color: 'var(--mf-foil-lo)' }}>{look.bookName} · {APP_NAME}</p>
-    </div>
-  )
-}
-
-/** The endpaper: a printed pattern of small leaves in the wash, a bookplate in the middle; at the back, the colophon. */
-function Endpaper({ look, wash, colophon = false }: { look: Look; wash: string; colophon?: boolean }): React.JSX.Element {
-  // A printed diaper pattern, as old endpapers are: a fine lattice in the wash, a small four-petalled flower at each crossing.
-  const leaf = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><g stroke='${wash}' fill='none' stroke-width='0.7' opacity='0.5'><path d='M0 20 L20 0 L40 20 L20 40 Z'/></g><g fill='${wash}' opacity='0.6'><circle cx='20' cy='17.6' r='1.6'/><circle cx='20' cy='22.4' r='1.6'/><circle cx='17.6' cy='20' r='1.6'/><circle cx='22.4' cy='20' r='1.6'/></g><circle cx='20' cy='20' r='0.9' fill='${PAPER.page}'/><circle cx='0' cy='0' r='1' fill='${wash}' opacity='0.45'/><circle cx='40' cy='0' r='1' fill='${wash}' opacity='0.45'/><circle cx='0' cy='40' r='1' fill='${wash}' opacity='0.45'/><circle cx='40' cy='40' r='1' fill='${wash}' opacity='0.45'/></svg>`)}")`
-  return (
-    <div data-wrap-endpaper className="absolute inset-0" style={{ background: `${leaf}, color-mix(in srgb, ${wash} 10%, ${PAPER.page})`, backgroundSize: '2.6em 2.6em, auto' }}>
-      <div className="absolute inset-x-[18%] top-1/2 -translate-y-1/2 px-[1.4em] py-[1.6em] text-center" style={{ background: PAPER.page, boxShadow: `inset 0 0 0 1px ${PAPER.rule}, inset 0 0 0 5px ${PAPER.page}, inset 0 0 0 5.5px ${PAPER.rule}, 0 1px 2px rgb(60 40 20 / 0.12)`, color: PAPER.ink, fontFamily: TYPE.serif }}>
-        {colophon ? <>
-          <p className="m-0 text-[0.62em] tracking-[0.26em] uppercase" style={{ color: PAPER.quiet }}>Colophon</p>
-          <p className="m-0 mt-[0.8em] text-[0.8em] leading-[1.5] text-pretty">Set in Fraunces and Instrument Serif; the lines copied out in La Belle Aurore. Made on this Mac from your own book. Nothing in it left the Mac.</p>
-          <p className="m-0 mt-[0.8em] text-[0.72em] leading-[1.45] italic text-pretty" style={{ color: PAPER.quiet }}>On the cover, {look.cover.name}, {look.cover.by}, {look.cover.year}. Public domain.</p>
-        </> : <>
-          <p className="m-0 text-[0.62em] tracking-[0.3em] uppercase" style={{ color: PAPER.quiet }}>Ex libris</p>
-          <p className="m-0 mt-[0.3em] text-[1.9em] leading-[1.1] text-balance" style={{ fontFamily: TYPE.hand }}>{look.bookName}</p>
-          <Ornament className="mx-auto mt-[0.8em]" />
-        </>}
-      </div>
-    </div>
-  )
-}
-
-/** The title page: the span's name set large, a rule, what the book holds in one line each, and the low sun. */
-function TitlePage({ f, look, play, at, epigraph, wash }: { f: Facts; look: Look; play: boolean; at: number; epigraph: string | null; wash: string }): React.JSX.Element {
-  const held = [
-    f.captures > 0 && plural(f.captures, 'thing') + ' caught',
-    f.quotes > 0 && plural(f.quotes, 'line') + ' kept',
-    f.journal.days > 0 && plural(f.journal.days, 'day') + ' in the journal'
-  ].filter((one): one is string => !!one)
-  return (
-    <Page side="right" className="items-center text-center">
-      <Arrive play={play} at={at} className="mt-[10%]">
-        <p className="m-0 text-[0.66em] tracking-[0.3em] uppercase" style={{ color: PAPER.quiet }}>{look.bookName}</p>
-        <h1 className="m-0 mt-[0.4em] text-[3.3em] leading-[0.95] font-normal text-balance" style={{ fontFamily: TYPE.display }}>{f.period === 'week' ? 'A week' : f.name}</h1>
-        {f.period !== 'year' && <p className="m-0 mt-[0.25em] text-[1.1em] italic" style={{ fontFamily: TYPE.display, color: PAPER.quiet }}>{f.period === 'week' ? `${dayjs(f.from).format('D')} to ${dayjs(f.to).format('D MMMM YYYY')}` : dayjs(f.from).format('YYYY')}</p>}
-        <Ornament className="mx-auto mt-[1em]" />
-      </Arrive>
-      {epigraph && <Arrive play={play} at={at + 0.35} className="mt-[1.1em] max-w-[80%]"><p data-wrap-lead className="m-0 text-[1em] leading-[1.4] italic text-balance" style={{ color: PAPER.quiet }}>{epigraph}</p></Arrive>}
-      <div className="mt-[1.4em] space-y-[0.25em] text-[0.92em]">
-        {held.map((line, i) => <Arrive key={line} play={play} at={at + 0.5 + i * 0.14}><p className="m-0">{line}</p></Arrive>)}
-      </div>
-      <Drawing kind="horizon" wash={wash} play={play} at={at + 0.7} className="mt-auto w-[78%]" />
-    </Page>
-  )
-}
-
-/** A plate: a painting tipped in on its own page with its caption, as an old book has between its chapters. */
-function Plate({ painting, folio, play, at }: { painting: Painting; folio: number; play: boolean; at: number }): React.JSX.Element {
-  return (
-    <Page side="right" folio={folio} className="items-center justify-center">
-      <Arrive play={play} at={at + 0.2} rise={14} className="w-full">
-        <div className="relative aspect-[4/5] w-full p-[0.5em]" style={{ background: PAPER.page, boxShadow: `0 0 0 1px ${PAPER.rule}, 0 10px 24px -14px rgb(60 40 20 / 0.5)` }}>
-          <img src={painting.src} alt={`${painting.name}, ${painting.by}`} draggable={false} className="size-full object-cover" style={{ objectPosition: painting.at }} />
-        </div>
-      </Arrive>
-      <Arrive play={play} at={at + 0.6} className="mt-[1em] text-center">
-        <p className="m-0 text-[0.62em] tracking-[0.3em] uppercase" style={{ color: PAPER.quiet }}>Plate</p>
-        <p className="m-0 mt-[0.3em] text-[0.92em] italic">{painting.name}</p>
-        <p className="m-0 text-[0.78em]" style={{ color: PAPER.quiet }}>{painting.by}, {painting.year}</p>
-      </Arrive>
-    </Page>
+    <p className={`m-0 mt-[0.35em] text-[0.78em] ${className}`} style={{ color: 'var(--wp-quiet)' }}>
+      {who && <span className="tracking-[0.12em] uppercase">{who}</span>}{who && from ? ', ' : ''}{from && <i>{from}</i>}
+    </p>
   )
 }
 
 /**
+ * One page: the paper's grain and the lamp's light across it, a running head (the span on the left, the page's name
+ * on the right), and its words in two columns on a wide page, one under the other on a narrow one. One small ink
+ * drawing with its one wash sits in the foot of the first column where the page has room.
+ */
+function Sheet({ head, part, a, b, drawing, ratio = '1.05fr 1fr' }: { head: string; part: string; a: ReactNode; b?: ReactNode; drawing?: ReactNode; ratio?: string }): React.JSX.Element {
+  return (
+    <div data-wrap-sheet className="absolute inset-0 overflow-hidden">
+      <div aria-hidden data-wrap-paper-grain className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'var(--wp-grain-opacity)' as unknown as number }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 55% at 22% 14%, rgb(255 248 230 / 0.10), transparent 62%), radial-gradient(ellipse 90% 70% at 50% 115%, rgb(60 40 20 / 0.10), transparent 60%)' }} />
+      <div data-wrap-stage className="absolute inset-x-[6%] top-12 bottom-14 flex flex-col text-[clamp(12px,1.62cqi,17px)]">
+        <div className="mb-[1.4em] flex items-baseline justify-between gap-4">
+          <Label>{head}</Label>
+          <Label className="text-right">{part}</Label>
+        </div>
+        <div className="grid min-h-0 flex-1 gap-[2.4em] @2xl:grid-cols-[var(--wrap-cols)]" style={{ '--wrap-cols': ratio } as CSSProperties}>
+          <div className="flex min-h-0 min-w-0 flex-col">
+            {a}
+            {drawing && b && <div className="mt-auto hidden pt-[1em] @2xl:block">{drawing}</div>}
+          </div>
+          {/* With nothing for the second column, the page's drawing has it, larger, so no half of the page stands empty. */}
+          {b ? <div className="flex min-h-0 min-w-0 flex-col">{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&_svg]:!w-[62%]">{drawing}</div>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** A drawing for a page's foot, in the page's own ink. */
+const ink = (kind: DrawingKind, wash: string, play: boolean, className: string, at = 0.6): React.JSX.Element => <Drawing kind={kind} wash={wash} play={play} at={at} ink="currentColor" className={className} />
+
+/** One page of the story. */
+function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play: boolean; lead: string | null; bookName: string }): React.JSX.Element {
+  const b = f.book
+  const head = f.period === 'week' ? `Week of ${dayjs(f.from).format('D MMMM')}` : f.period === 'year' ? f.name : dayjs(f.from).format('MMMM YYYY')
+  const part = LABEL[kind]
+  const sheet = (props: Omit<Parameters<typeof Sheet>[0], 'head' | 'part'>): React.JSX.Element => <Sheet head={head} part={part} {...props} />
+  switch (kind) {
+    case 'quiet': {
+      const now = dayKey() <= f.to
+      const there = [
+        f.captures > 0 && `${plural(f.captures, 'thing')} caught`,
+        b.kept > 0 && `${plural(b.kept, 'gem')} kept`,
+        b.journal.days > 0 && `${plural(b.journal.days, 'day')} in the journal`,
+        b.pages > 0 && `${plural(b.pages, 'page')} begun`
+      ].filter((one): one is string => !!one)
+      return sheet({
+        a: <>
+          <Arrive play={play} at={0.1}><h2 data-wrap-quiet-head className="m-0 text-[2.2em] leading-[1.05] font-normal italic text-balance" style={{ fontFamily: TYPE.display }}>{f.period === 'week' ? (now ? 'Not much to wrap yet this week' : `Not much to wrap for ${f.name}`) : `Not much to wrap in ${f.name}${now ? ' yet' : ''}`}</h2></Arrive>
+          {there.length > 0 && <Arrive play={play} at={0.3} className="mt-[1em]"><ul data-wrap-quiet-has className="m-0 list-none space-y-[0.2em] p-0 text-[1.05em]">{there.map((line) => <li key={line}>{line}</li>)}</ul></Arrive>}
+          <Arrive play={play} at={0.5} className="mt-[1.2em]"><Note>Once a few more things are caught, kept or written in the journal, these pages fill with your own lines.</Note></Arrive>
+        </>,
+        b: <div className="my-auto">{ink('horizon', WASH.ochre, play, 'w-full', 0.3)}</div>
+      })
+    }
+    case 'intro': {
+      const held: [number, string][] = ([
+        [f.captures, f.captures === 1 ? 'thing caught' : 'things caught'],
+        [b.quotes, b.quotes === 1 ? 'line kept' : 'lines kept'],
+        [b.kept, b.kept === 1 ? 'gem kept' : 'gems kept'],
+        [b.journal.days, b.journal.days === 1 ? 'day in the journal' : 'days in the journal']
+      ] as [number, string][]).filter(([n]) => n > 0)
+      const big = f.period === 'year' ? f.name : f.period === 'month' ? dayjs(f.from).format('MMMM') : 'A week'
+      const small = f.period === 'year' ? `1 January to ${dayjs(f.days >= 365 ? f.to : dayKey()).format('D MMMM')}` : f.period === 'month' ? dayjs(f.from).format('YYYY') : `${dayjs(f.from).format('D')} to ${dayjs(f.to).format('D MMMM YYYY')}`
+      return sheet({
+        ratio: '1.1fr 1fr',
+        a: <>
+          <Arrive play={play} at={0.05}><Label>{bookName}, wrapped</Label></Arrive>
+          <Arrive play={play} at={0.15} className="mt-[0.5em]">
+            <h1 className="m-0 text-[4.4em] leading-[0.92] font-normal text-balance" style={{ fontFamily: TYPE.display }}>{big}</h1>
+            <p className="m-0 mt-[0.2em] text-[1.3em] italic" style={{ fontFamily: TYPE.display, color: 'var(--wp-quiet)' }}>{small}</p>
+          </Arrive>
+          <Arrive play={play} at={0.35}><Ornament className="mt-[1.2em]" /></Arrive>
+          {lead && <Arrive play={play} at={0.5} className="mt-[1em]"><p data-wrap-lead className="m-0 text-[1.1em] leading-[1.4] italic text-pretty">{lead}</p></Arrive>}
+        </>,
+        b: <div className="my-auto">
+          {ink('horizon', WASH.ochre, play, 'mb-[1.6em] w-full', 0.4)}
+          <ul data-wrap-held className="m-0 list-none space-y-[0.35em] p-0">
+            {held.map(([n, said], i) => (
+              <Arrive key={said} play={play} at={0.7 + i * 0.12}>
+                <li className="flex items-baseline gap-[0.5em]"><span className="min-w-[2.6em] text-right text-[1.6em] leading-none tabular-nums" style={{ fontFamily: TYPE.display }}><Roll n={n} play={play} at={0.8 + i * 0.12} /></span><span className="text-[1em]">{said}</span></li>
+              </Arrive>
+            ))}
+          </ul>
+        </div>
+      })
+    }
+    case 'lines': {
+      const [first, ...rest] = b.lines
+      const more = fitted(rest, 240, 2)
+      return sheet({
+        a: <>
+          <Heading title="Lines worth keeping" play={play} wash={WASH.indigo} />
+          <Arrive play={play} at={0.2} className="text-[1em] leading-[1.6] text-pretty">
+            <DropCap letter="Y" play={play} at={0.15} />
+            ou kept {plural(b.quotes, 'line')} {spanWord(f)}{b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}. Copied out again here, the {b.lines.length > 1 ? 'ones' : 'one'} most worth carrying.
+          </Arrive>
+          <div className="mt-[1.4em]">
+            <Hand text={first.text} play={play} at={0.6} className="text-[1.6em] leading-[1.25] text-pretty" />
+            <Arrive play={play} at={1.2}><Said who={first.who} from={first.from} /></Arrive>
+          </div>
+        </>,
+        drawing: ink('quill', WASH.indigo, play, 'w-[22%]', 1),
+        b: more.length ? <div className="my-auto">
+          {more.map((one, i) => (
+            <div key={one.id} className={i ? 'mt-[1.2em]' : ''}>
+              {i > 0 && <Ornament className="mb-[1.2em]" />}
+              <Hand text={one.text} play={play} at={0.9 + i * 0.9} className="text-[1.4em] leading-[1.25] text-pretty" />
+              <Arrive play={play} at={1.4 + i * 0.9}><Said who={one.who} from={one.from} /></Arrive>
+            </div>
+          ))}
+        </div> : undefined
+      })
+    }
+    case 'thought': {
+      const t = b.thought!
+      return sheet({
+        a: <>
+          <Heading title="A thought of yours" note="The passage, and what you wrote beside it." play={play} wash={WASH.ochre} />
+          <Arrive play={play} at={0.25}>
+            <Label>The passage</Label>
+            <p aria-hidden className="m-0 h-[0.45em] text-[3.6em] leading-[0.9]" style={{ fontFamily: TYPE.display, color: WASH.ochre }}>“</p>
+            <p className="m-0 mt-[0.3em] text-[1.12em] leading-[1.5] italic text-pretty">{quoted(t.passage, 300).replace(/^“|”$/g, '')}</p>
+            <Said who={t.who} from={t.from} className="mt-[0.7em]" />
+          </Arrive>
+        </>,
+        drawing: ink('lamp', WASH.ochre, play, 'w-[34%]', 1),
+        b: <div className="my-auto">
+          <Arrive play={play} at={0.6}><Label>Your note, {dayFull(t.at)}</Label></Arrive>
+          <div className="relative mt-[1em] pl-[1.4em]">
+            <svg aria-hidden viewBox="0 0 40 120" preserveAspectRatio="none" className="absolute top-0 left-0 h-full w-[0.9em]">
+              <motion.path d="M34 4 C 12 10, 22 52, 4 60 C 22 68, 12 110, 34 116" fill="none" style={{ stroke: WASH.ochre }} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke"
+                initial={play ? { pathLength: 0 } : false} animate={{ pathLength: 1 }} transition={{ duration: 0.7, delay: 0.7, ease: [0.45, 0, 0.25, 1] }} />
+            </svg>
+            <Hand text={t.text} play={play} at={0.9} className="text-[1.7em] leading-[1.25] text-pretty" />
+          </div>
+          {b.margins > 1 && <Arrive play={play} at={1.8} className="mt-[1.4em]"><Note>One of {plural(b.margins, 'note')} you wrote beside a passage {spanWord(f)}.</Note></Arrive>}
+        </div>
+      })
+    }
+    case 'reading': {
+      const { total, finished, left } = f.reads
+      return sheet({
+        a: <>
+          <Heading title="What you read from" note={b.sources.length ? 'Each work you kept lines from, and how many.' : undefined} play={play} wash={WASH.madder} />
+          {b.sources.length > 0 && <ol data-wrap-sources className="m-0 list-none p-0 text-[1em] leading-[1.4]">
+            {b.sources.slice(0, 6).map((one, i) => (
+              <Arrive key={one.title} play={play} at={0.25 + i * 0.12} className="mb-[0.55em] pl-[1.4em] -indent-[1.4em]">
+                <li><i>{one.title}</i>{one.by ? <>, {one.by}</> : null}<span style={{ color: 'var(--wp-quiet)' }}>. {plural(one.n, 'line')} kept.</span></li>
+              </Arrive>
+            ))}
+          </ol>}
+        </>,
+        drawing: ink('books', WASH.madder, play, 'w-[34%]', 0.9),
+        b: (b.finished.length > 0 || total > 0) ? <div className="my-auto space-y-[1.6em]">
+          {b.finished.length > 0 && <Arrive play={play} at={0.6}>
+            <Label>Books finished {spanWord(f)}</Label>
+            {b.finished.slice(0, 3).map((one) => <p key={one.title} className="m-0 mt-[0.4em] text-[1.05em]"><i>{one.title}</i>{one.by ? <span style={{ color: 'var(--wp-quiet)' }}>, {one.by}</span> : null}</p>)}
+          </Arrive>}
+          {total > 0 && <Arrive play={play} at={0.8}>
+            <Label>Articles in the reader</Label>
+            <p className="m-0 mt-[0.4em] text-[1.05em] leading-[1.4]">You finished {num(finished)} of the {plural(total, 'article')} you opened.</p>
+            {left.slice(0, 3).map((one, i) => (
+              <p key={one.title + i} className="m-0 mt-[0.35em] flex items-baseline gap-[0.6em] text-[0.92em]"><span className="min-w-0 flex-1 truncate italic">{one.title}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{one.minutes < 1 ? 'under a minute' : `${num(one.minutes)} min`} of {num(Math.max(1, one.needs))} read</span></p>
+            ))}
+            <Note className="mt-[0.6em]">Finished: read to its end, with at least half its reading time spent.</Note>
+          </Arrive>}
+        </div> : undefined
+      })
+    }
+    case 'themes':
+      return sheet({
+        ratio: '0.8fr 1.2fr',
+        a: <Heading title="Index of themes" note="What you came back to: each tag, and how many notes and gems carried it." play={play} wash={WASH.sap} />,
+        drawing: ink('sprig', WASH.sap, play, 'w-[60%]', 0.8),
+        b: <ul data-wrap-index className="m-0 my-auto list-none columns-2 gap-x-[1.8em] p-0 text-[1em] leading-[1.75]">
+          {b.themes.map((one, i) => (
+            <Arrive key={one.name} play={play} at={0.2 + i * 0.06} className="break-inside-avoid">
+              <li className="flex items-baseline gap-[0.3em]"><span className="min-w-0 truncate">{one.name}</span><span aria-hidden className="mb-[0.25em] min-w-[0.6em] flex-1 border-b border-dotted" style={{ borderColor: 'var(--wp-rule)' }} /><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{num(one.n)}</span></li>
+            </Arrive>
+          ))}
+        </ul>
+      })
+    case 'words':
+      return sheet({
+        ratio: '0.85fr 1.15fr',
+        a: <>
+          <Heading title="The words you used most" note={<>Each word set by how often you wrote it: “{b.used[0].word}” most, {times(b.used[0].n)}{b.used[1] ? <>; “{b.used[1].word}”, {times(b.used[1].n)}</> : null}. Common words like “the” and “with” left out.</>} play={play} wash={WASH.sap} />
+          {b.longest && <Arrive play={play} at={1} className="mt-[1em]">
+            <Label>The longest thing you wrote</Label>
+            <p className="m-0 mt-[0.35em] text-[1.1em] leading-[1.3] italic text-pretty">{quoted(b.longest.title, 80)}</p>
+            <p className="m-0 mt-[0.15em] text-[0.88em]" style={{ color: 'var(--wp-quiet)' }}>{plural(b.longest.words, 'word')}</p>
+          </Arrive>}
+        </>,
+        b: <Specimen words={b.used} wash={WASH.sap} play={play} at={0.2} />
+      })
+    case 'pictures': {
+      const n = f.pictures.length
+      const tilt = [-2.2, 1.6, -1.2, 2.4]
+      return sheet({
+        ratio: '0.75fr 1.25fr',
+        a: <Heading title="What you saw" note={`${n === 1 ? 'A picture' : `${num(n)} of the pictures`} you kept ${spanWord(f)}: photos and paintings, never a screenshot.`} play={play} wash={WASH.rose} />,
+        b: <div data-wrap-prints className={`my-auto grid gap-[1em] ${n > 1 ? 'grid-cols-2' : ''}`}>
+          {f.pictures.map((one, i) => (
+            <Arrive key={one.id} play={play} at={0.25 + i * 0.15} rise={14}>
+              <figure className="m-0 p-[0.35em] pb-[0.5em]" style={{ background: 'color-mix(in srgb, var(--wp-page) 88%, white)', boxShadow: '0 1px 0 rgb(0 0 0 / 0.08), 0 10px 22px -12px rgb(0 0 0 / 0.45)', rotate: `${tilt[i]}deg` }}>
+                <img src={one.stored ?? one.src} alt={one.title} draggable={false} className={`block w-full object-cover ${n > 2 ? 'aspect-[4/3]' : 'aspect-[4/3.4]'}`} />
+                <figcaption className="mt-[0.35em] truncate text-[0.72em] italic" style={{ color: 'var(--wp-quiet)' }}>{one.title}</figcaption>
+              </figure>
+            </Arrive>
+          ))}
+        </div>
+      })
+    }
+    case 'journal': {
+      const j = b.journal
+      return sheet({
+        a: <>
+          <Heading title="The journal" play={play} wash={WASH.ochre} />
+          <Arrive play={play} at={0.2} className="text-[1em] leading-[1.6] text-pretty">
+            <DropCap letter="Y" play={play} at={0.15} />
+            ou wrote in your journal on {plural(j.days, 'day')} {spanWord(f)}.{j.run.n >= 2 ? ` The longest run was ${num(j.run.n)} days in a row, ${dayFull(j.run.from)} to ${dayFull(j.run.to)}.` : ''}{j.word ? ` The word that came up most was “${j.word.word}”, ${times(j.word.n)}.` : ''}
+          </Arrive>
+          <JournalDays f={f} wash={WASH.ochre} play={play} at={0.6} />
+        </>,
+        drawing: ink('horizon', WASH.ochre, play, 'w-[70%]', 0.9),
+        b: <div className="my-auto space-y-[1.8em]">
+          {j.first && <div>
+            <Arrive play={play} at={0.5}><Label>{j.last ? 'The first line' : 'Its one day'}, {dayFull(j.first.day)}</Label></Arrive>
+            <Hand text={quoted(j.first.line, 200).replace(/^“|”$/g, '')} play={play} at={0.7} className="mt-[0.4em] text-[1.45em] leading-[1.25] text-pretty" />
+          </div>}
+          {j.last && <div>
+            <Arrive play={play} at={1.1}><Label>The last, {dayFull(j.last.day)}</Label></Arrive>
+            <Hand text={quoted(j.last.line, 200).replace(/^“|”$/g, '')} play={play} at={1.3} className="mt-[0.4em] text-[1.45em] leading-[1.25] text-pretty" />
+          </div>}
+        </div>
+      })
+    }
+    case 'days':
+      return sheet({
+        ratio: '0.9fr 1.1fr',
+        a: <>
+          <Heading title="The days you wrote" play={play} wash={WASH.sienna} />
+          <Arrive play={play} at={0.2}>
+            <p className="m-0 text-[4em] leading-[0.95] tabular-nums" style={{ fontFamily: TYPE.display }}><Roll n={b.wroteOn.length} play={play} at={0.3} /></p>
+            <Note className="mt-[0.3em]">days you wrote something on, a note, a gem, a page or the journal, of the {plural(f.days, 'day')} {f.period === 'year' ? 'of the year so far' : f.days < dayjs(f.to).diff(dayjs(f.from), 'day') + 1 ? 'so far' : `${f.period === 'week' ? 'in the week' : `in ${f.name}`}`}.</Note>
+          </Arrive>
+          {b.streak.n >= 2 && <Arrive play={play} at={0.5} className="mt-[1.2em]">
+            <Label>Your longest run</Label>
+            <p className="m-0 mt-[0.3em] text-[1.1em]">{num(b.streak.n)} days in a row, {dayFull(b.streak.from)} to {dayFull(b.streak.to)}.</p>
+            <Note className="mt-[0.2em]">Not a streak to keep: just how it went.</Note>
+          </Arrive>}
+        </>,
+        b: <Almanac f={f} wash={WASH.sienna} play={play} at={0.2} />
+      })
+    case 'hours': {
+      const hour = f.hour ?? 0
+      const bands = [['Morning', 5, 12], ['Afternoon', 12, 17], ['Evening', 17, 22], ['Night', 22, 29]] as const
+      const most = Math.max(1, ...bands.map(([, from, to]) => sumHours(f.hours, from, to)))
+      return sheet({
+        a: <>
+          <Heading title="When ideas came" play={play} wash={WASH.indigo} />
+          <Arrive play={play} at={0.2}>
+            <p className="m-0 text-[4em] leading-[0.95] tabular-nums" style={{ fontFamily: TYPE.display }}>{hourSaid(hour)}</p>
+            <Note className="mt-[0.3em]">{num(f.hours[hour])} of the {plural(f.captures, 'thing')} you caught came in that hour, more than in any other. A good time to keep free for thinking.</Note>
+          </Arrive>
+        </>,
+        drawing: ink('lamp', WASH.indigo, play, 'w-[34%]', 0.8),
+        b: <div data-wrap-hours className="my-auto space-y-[0.9em]">
+          <Label>Things caught, by time of day</Label>
+          {bands.map(([name, from, to], i) => {
+            const n = sumHours(f.hours, from, to)
+            const lit = (hour >= from && hour < to) || (name === 'Night' && hour < 5)
+            return (
+              <Arrive key={name} play={play} at={0.4 + i * 0.1}>
+                <p className="m-0 flex items-baseline justify-between gap-[1em] text-[1.05em]"><span style={lit ? { color: 'var(--wp-red)' } : undefined}>{name}{lit ? `, around ${hourSaid(hour)}` : ''}</span><span className="tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{plural(n, 'thing')}</span></p>
+                <span aria-hidden className="mt-[0.3em] block h-[2px]" style={{ width: `${Math.max(2, (n / most) * 100)}%`, background: lit ? WASH.indigo : 'var(--wp-rule)' }} />
+              </Arrive>
+            )
+          })}
+        </div>
+      })
+    }
+    case 'well': {
+      const lines = f.well.slice(0, 6)
+      const [a, c] = [lines.slice(0, 3), lines.slice(3)]
+      const list = (rows: string[], from: number): React.JSX.Element => (
+        <div className="flex flex-col gap-[0.9em]">
+          {rows.map((line, i) => <Hand key={line} text={quoted(line, 140).replace(/^“|”$/g, '')} play={play} at={0.4 + (from + i) * 0.35} className="text-[1.3em] leading-[1.25] text-pretty" />)}
+        </div>
+      )
+      return sheet({
+        a: <><Heading title="What went well" note={`From your weekly notes ${spanWord(f)}, in your words.`} play={play} wash={WASH.sap} />{list(a, 0)}</>,
+        b: c.length ? <div className="my-auto">{list(c, 3)}</div> : <div className="my-auto">{ink('sprig', WASH.sap, play, 'w-[70%]', 0.8)}</div>
+      })
+    }
+    case 'focus':
+      return sheet({
+        a: <>
+          <Heading title="Focus" play={play} wash={WASH.sienna} />
+          <Arrive play={play} at={0.2}>
+            <p className="m-0 text-[3.6em] leading-[0.95]" style={{ fontFamily: TYPE.display }}>{howLong(f.minutes)}</p>
+            <Note className="mt-[0.3em]">of focus {spanWord(f)}, over {plural(f.sessions, 'session')}.</Note>
+          </Arrive>
+        </>,
+        drawing: ink('hourglass', WASH.sienna, play, 'w-[20%]', 0.8),
+        b: f.focusTasks.length ? <div className="my-auto space-y-[0.6em]">
+          <Label>Where it went</Label>
+          {f.focusTasks.map((one, i) => (
+            <Arrive key={one.name} play={play} at={0.4 + i * 0.1}><p className="m-0 flex items-baseline gap-[1em] text-[1.05em]"><span className="min-w-0 flex-1 truncate">{one.name}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{howLong(one.minutes)}</span></p></Arrive>
+          ))}
+        </div> : undefined
+      })
+    case 'sites': {
+      const [first] = f.sites
+      const total = f.sites.reduce((n, one) => n + one.count, 0)
+      return sheet({
+        a: <>
+          <Heading title={<>Kept you off <span className="break-all">{first.site}</span> {timesSaid(first.count)}</>} note={`Sent away ${plural(total, 'time')} in all while you focused ${spanWord(f)}.`} play={play} wash={WASH.madder} />
+        </>,
+        b: <div className="my-auto space-y-[0.6em]">
+          <Label>Sites it sent away</Label>
+          {f.sites.slice(0, 6).map((one, i) => (
+            <Arrive key={one.site} play={play} at={0.3 + i * 0.1}><p className="m-0 flex items-baseline gap-[1em] text-[1.05em]"><span className="min-w-0 flex-1 truncate">{one.site}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{timesSaid(one.count)}</span></p></Arrive>
+          ))}
+        </div>
+      })
+    }
+    case 'plan': {
+      const rows = [...f.planRows].sort((a, c) => Math.abs(c.did - c.planned) - Math.abs(a.did - a.planned)).slice(0, 5)
+      return sheet({
+        a: <Heading title={<>You planned {howLong(f.planned)}{f.did ? <> and did {howLong(f.did)}</> : null}</>} note={`On ${plural(f.planRows.length, 'task')} with a time planned and a date ${spanWord(f)}.`} play={play} wash={WASH.sienna} />,
+        b: <div className="my-auto space-y-[0.6em]">
+          <Label>Planned, and done</Label>
+          {rows.map((row, i) => (
+            <Arrive key={row.name + i} play={play} at={0.3 + i * 0.1}><p className="m-0 flex items-baseline gap-[1em] text-[1.05em]"><span className="min-w-0 flex-1 truncate">{row.name}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{row.did ? `${howLong(row.did)} of ${howLong(row.planned)}` : `${howLong(row.planned)} planned, none done`}</span></p></Arrive>
+          ))}
+        </div>
+      })
+    }
+    case 'figures': {
+      const rows: [string, ReactNode, string?][] = [
+        ['Words you wrote', <Roll key="w" n={b.words} play={play} at={0.3} />, 'your own, quotes left out'],
+        ['Days you wrote on', <>{num(b.wroteOn.length)} <span style={{ color: 'var(--wp-quiet)' }}>of {num(f.days)}</span></>],
+        ...(b.streak.n >= 2 ? [['Longest run of days', `${num(b.streak.n)} days`, `${dayFull(b.streak.from)} to ${dayFull(b.streak.to)}`] as [string, ReactNode, string]] : []),
+        ...(b.hour ? [['Busiest hour', hourSaid(b.hour.hour), `${plural(b.hour.n, 'thing')} written then`] as [string, ReactNode, string]] : []),
+        ['Things caught', num(f.captures)],
+        ['Gems kept', num(b.kept)],
+        ...(b.quotes ? [['Lines kept', num(b.quotes), b.hands > 1 ? `in ${num(b.hands)} voices` : undefined] as [string, ReactNode, string?]] : []),
+        ...(b.pages ? [['Pages begun', num(b.pages)] as [string, ReactNode]] : []),
+        ...(f.minutes >= 1 ? [['Focus', howLong(f.minutes), `over ${plural(f.sessions, 'session')}`] as [string, ReactNode, string]] : [])
+      ]
+      const line = b.lines[0] ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
+      return sheet({
+        a: <>
+          <Heading title={`${f.period === 'week' ? 'The week' : f.name} in figures`} play={play} wash={WASH.sienna} />
+          <table data-wrap-figures className="w-full border-collapse text-[0.98em]">
+            <tbody>
+              {rows.slice(0, 8).map(([label, value, note], i) => (
+                <motion.tr key={label} initial={play ? { opacity: 0, y: -6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 22, delay: 0.2 + i * 0.08 }}
+                  style={{ borderBottom: '1px solid color-mix(in srgb, var(--wp-rule) 45%, transparent)' }}>
+                  <td className="py-[0.3em] pr-[0.6em] align-baseline">{label}{note && <span className="block text-[0.78em] italic" style={{ color: 'var(--wp-quiet)' }}>{note}</span>}</td>
+                  <td className="py-[0.3em] text-right align-baseline text-[1.2em] whitespace-nowrap tabular-nums" style={{ fontFamily: TYPE.display }}>{value}</td>
+                </motion.tr>
+              ))}
+            </tbody>
+          </table>
+        </>,
+        b: <div className="my-auto text-center">
+          {line ? <>
+            <Arrive play={play} at={0.6}><Label>The line of {f.period === 'week' ? 'the week' : f.name}</Label></Arrive>
+            <Hand text={line.text} play={play} at={0.9} className="mt-[0.8em] text-[1.7em] leading-[1.22] text-balance" />
+            <Arrive play={play} at={1.6}><Said who={line.who} from={line.from} /></Arrive>
+          </> : ink('hourglass', WASH.sienna, play, 'mx-auto w-[30%]', 0.6)}
+          <Arrive play={play} at={line ? 2 : 0.9} className="mt-[1.8em]">
+            <Ornament className="mx-auto" />
+            <p className="m-0 mt-[0.6em] text-[1.5em] italic" style={{ fontFamily: TYPE.display, color: 'var(--wp-quiet)' }}>That was {f.period === 'week' ? 'the week' : f.name}, kept as you wrote it.</p>
+          </Arrive>
+        </div>
+      })
+    }
+  }
+}
+
+const sumHours = (hours: number[], from: number, to: number): number => {
+  let n = 0
+  for (let h = from; h < to; h++) n += hours[h % 24] ?? 0
+  return n
+}
+
+/**
  * The days written, as an almanac prints a month: a grid of the span's days, each day written on ringed in the wash,
- * the longest run underlined. A year is twelve small months of dots.
+ * the longest run underlined, and a key saying what each mark means. A year is twelve small months of squares.
  */
 function Almanac({ f, wash, play, at }: { f: Facts; wash: string; play: boolean; at: number }): React.JSX.Element {
-  const wrote = new Set(f.wroteOn)
-  const inRun = (day: string): boolean => f.streak.n >= 2 && day >= f.streak.from && day <= f.streak.to
-  const months = f.period === 'year' ? Array.from({ length: 12 }, (_, i) => dayjs(f.from).add(i, 'month')) : [dayjs(f.from).startOf('month')]
-  const grid = (month: ReturnType<typeof dayjs>, small: boolean, n: number): React.JSX.Element => {
+  const b = f.book
+  const wrote = new Set(b.wroteOn)
+  const inRun = (day: string): boolean => b.streak.n >= 2 && day >= b.streak.from && day <= b.streak.to
+  const inSpan = (day: string): boolean => day >= f.from && day <= f.to
+  const year = f.period === 'year'
+  const months = year ? Array.from({ length: 12 }, (_, i) => dayjs(f.from).add(i, 'month')) : [dayjs(f.from).startOf('month')]
+  const grid = (month: ReturnType<typeof dayjs>, n: number): React.JSX.Element => {
     const first = month.startOf('month')
     const cells: (string | null)[] = Array.from({ length: (first.day() + 6) % 7 }, () => null)
     for (let d = first; d.isSame(first, 'month'); d = d.add(1, 'day')) cells.push(dayKey(d))
-    const inSpan = (day: string): boolean => day >= f.from && day <= f.to
     return (
-      <Arrive key={month.format('YYYY-MM')} play={play} at={at + 0.2 + n * (small ? 0.05 : 0)} className="min-w-0">
-        <p className={`m-0 ${small ? 'mb-[0.3em] text-[0.62em]' : 'mb-[0.7em] text-[0.7em]'} tracking-[0.24em] uppercase`} style={{ color: PAPER.quiet }}>{month.format(small ? 'MMM' : 'MMMM YYYY')}</p>
-        <div className={`grid grid-cols-7 ${small ? 'gap-[0.22em]' : 'gap-x-[0.35em] gap-y-[0.45em]'}`}>
-          {!small && ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="text-center text-[0.62em]" style={{ color: PAPER.quiet }}>{one}</span>)}
+      <Arrive key={month.format('YYYY-MM')} play={play} at={at + 0.1 + n * (year ? 0.04 : 0)} className="min-w-0">
+        <Label className={year ? 'mb-[0.3em] !text-[0.58em]' : 'mb-[0.7em]'}>{month.format(year ? 'MMM' : 'MMMM YYYY')}</Label>
+        <div className={`grid grid-cols-7 ${year ? 'gap-[0.2em]' : 'gap-x-[0.35em] gap-y-[0.3em]'}`}>
+          {!year && ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="text-center text-[0.62em]" style={{ color: 'var(--wp-quiet)' }}>{one}</span>)}
           {cells.map((day, i) => {
             if (!day) return <span key={i} />
             const on = wrote.has(day) && inSpan(day)
-            if (small) return <span key={day} className="aspect-square rounded-[1.5px]" style={{ background: on ? (inRun(day) ? PAPER.red : wash) : `color-mix(in srgb, ${PAPER.rule} 45%, ${PAPER.page})` }} />
+            if (year) return <span key={day} className="aspect-square rounded-[1.5px]" style={{ background: on ? (inRun(day) ? 'var(--wp-red)' : wash) : 'color-mix(in srgb, var(--wp-rule) 40%, transparent)' }} />
             return (
-              <span key={day} data-day={day} className="relative grid aspect-square place-items-center text-[0.82em] tabular-nums" style={{ color: inSpan(day) ? PAPER.ink : PAPER.rule }}>
-                {on && <motion.span aria-hidden className="absolute inset-[6%] rounded-[45%_55%_50%_50%/55%_45%_55%_45%]" style={{ background: `color-mix(in srgb, ${wash} 30%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${wash} 75%, ${PAPER.ink})`, mixBlendMode: 'multiply' }}
-                  initial={play ? { scale: 0.4, opacity: 0 } : false} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 18, delay: at + 0.5 + (i % 31) * 0.025 }} />}
+              <span key={day} data-day={day} className="relative grid aspect-square place-items-center text-[0.8em] tabular-nums" style={{ color: inSpan(day) ? 'var(--wp-ink)' : 'var(--wp-rule)' }}>
+                {on && <motion.span aria-hidden className="absolute inset-[8%] rounded-[45%_55%_50%_50%/55%_45%_55%_45%]" style={{ background: `color-mix(in srgb, ${wash} 30%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${wash} 80%, transparent)` }}
+                  initial={play ? { scale: 0.4, opacity: 0 } : false} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 18, delay: at + 0.3 + (i % 31) * 0.02 }} />}
                 <span className="relative">{dayjs(day).date()}</span>
-                {inRun(day) && <span aria-hidden className="absolute inset-x-[-12%] bottom-[2%] h-[1.5px]" style={{ background: PAPER.red }} />}
+                {inRun(day) && <span aria-hidden className="absolute inset-x-[-10%] bottom-[2%] h-[1.5px]" style={{ background: 'var(--wp-red)' }} />}
               </span>
             )
           })}
@@ -886,13 +859,11 @@ function Almanac({ f, wash, play, at }: { f: Facts; wash: string; play: boolean;
     )
   }
   return (
-    <div data-wrap-almanac className="flex h-full flex-col">
-      {f.period === 'year'
-        ? <div className="grid grid-cols-3 gap-x-[1.1em] gap-y-[0.9em]">{months.map((month, i) => grid(month, true, i))}</div>
-        : <div className="mt-[6%]">{grid(months[0], false, 0)}</div>}
-      <Arrive play={play} at={at + 1.2} className="mt-auto text-[0.78em] leading-[1.5]" style={{ color: PAPER.quiet }}>
-        <p className="m-0"><span aria-hidden className="mr-[0.5em] inline-block size-[0.8em] shrink-0 rounded-full align-[-0.1em]" style={{ background: wash }} />A day you wrote something: a note, a gem, a page or the journal.</p>
-        {f.streak.n >= 2 && <p className="m-0"><span aria-hidden className="mr-[0.5em] inline-block h-[1.5px] w-[0.8em] align-middle" style={{ background: PAPER.red }} />Your longest run, {num(f.streak.n)} days.</p>}
+    <div data-wrap-almanac className="my-auto">
+      {year ? <div className="grid grid-cols-4 gap-x-[1em] gap-y-[0.8em]">{months.map((month, i) => grid(month, i))}</div> : grid(months[0], 0)}
+      <Arrive play={play} at={at + 1} className="mt-[1em] space-y-[0.15em] text-[0.8em] leading-[1.45]" style={{ color: 'var(--wp-quiet)' }}>
+        <p className="m-0"><span aria-hidden className="mr-[0.5em] inline-block size-[0.8em] rounded-full align-[-0.1em]" style={{ background: `color-mix(in srgb, ${wash} 45%, transparent)`, boxShadow: `inset 0 0 0 1px ${wash}` }} />A day you wrote something on.</p>
+        {b.streak.n >= 2 && <p className="m-0"><span aria-hidden className="mr-[0.5em] inline-block h-[1.5px] w-[0.8em] align-middle" style={{ background: 'var(--wp-red)' }} />Your longest run, {num(b.streak.n)} days.</p>}
       </Arrive>
     </div>
   )
@@ -900,89 +871,48 @@ function Almanac({ f, wash, play, at }: { f: Facts; wash: string; play: boolean;
 
 /**
  * The words used most, set as a printer's specimen: each word in the display serif at a size by how often it was
- * written, the most used in the wash, roman and italic in turn; one line under it says what the sizes count.
+ * written, the most used in the wash, roman and italic in turn.
  */
 function Specimen({ words, wash, play, at }: { words: { word: string; n: number }[]; wash: string; play: boolean; at: number }): React.JSX.Element {
   const most = words[0]?.n ?? 1
-  // Set in a settled, seeded order (not most first), so the large ones fall through the block as type in a specimen does.
-  const order = words.map((one, i) => ({ ...one, i })).sort((a, b) => ((a.i * 7) % 5) - ((b.i * 7) % 5) || a.i - b.i)
+  // Set in a settled order (not most first), so the large ones fall through the block as type in a specimen does.
+  const order = words.slice(0, 12).map((one, i) => ({ ...one, i })).sort((a, b) => ((a.i * 7) % 5) - ((b.i * 7) % 5) || a.i - b.i)
   return (
     <div data-wrap-words className="my-auto">
-      <p className="m-0 flex flex-wrap items-baseline justify-center gap-x-[0.45em] gap-y-[0.1em] text-center" style={{ fontFamily: TYPE.display }}>
+      <p className="m-0 flex flex-wrap items-baseline justify-center gap-x-[0.45em] gap-y-[0.05em] text-center" style={{ fontFamily: TYPE.display }}>
         {order.map((one) => (
-          <Arrive key={one.word} play={play} at={at + one.i * 0.09} className="inline-block">
-            <span className={`leading-[1.05] ${one.i % 2 ? 'italic' : ''}`} style={{ fontSize: `${(1.05 + 2.3 * (one.n / most) ** 1.2).toFixed(2)}em`, color: one.i === 0 ? `color-mix(in srgb, ${wash} 70%, ${PAPER.ink})` : PAPER.ink }}>{one.word}</span>
+          <Arrive key={one.word} play={play} at={at + one.i * 0.08} className="inline-block">
+            <span className={`leading-[1.05] ${one.i % 2 ? 'italic' : ''}`} title={`${one.word}: ${times(one.n)}`} style={{ fontSize: `${(1.05 + 2.4 * (one.n / most) ** 1.2).toFixed(2)}em`, color: one.i === 0 ? `color-mix(in srgb, ${wash} 70%, var(--wp-ink))` : 'var(--wp-ink)' }}>{one.word}</span>
           </Arrive>
         ))}
       </p>
-      <Arrive play={play} at={at + 1} className="mt-[1em] text-center">
-        <p className="m-0 text-[0.8em] italic text-balance" style={{ color: PAPER.quiet }}>Each set by how often you wrote it: “{words[0].word}” most, {words[0].n === 2 ? 'twice' : `${num(words[0].n)} times`}{words[1] ? `; “${words[1].word}”, ${words[1].n === 2 ? 'twice' : `${num(words[1].n)} times`}` : ''}.</p>
-      </Arrive>
     </div>
   )
 }
 
 /** The journal's days as a strip of small squares, a month to a row: a day written in is filled in the wash. */
 function JournalDays({ f, wash, play, at }: { f: Facts; wash: string; play: boolean; at: number }): React.JSX.Element {
-  const wrote = new Set(f.journal.written)
-  const months = f.period === 'year' ? Array.from({ length: 12 }, (_, i) => dayjs(f.from).add(i, 'month')) : [dayjs(f.from)]
+  const wrote = new Set(f.book.journal.written)
+  const year = f.period === 'year'
+  const months = year ? Array.from({ length: 12 }, (_, i) => dayjs(f.from).add(i, 'month')) : [dayjs(f.from)]
   return (
-    <Arrive play={play} at={at} className="my-auto">
-      <p className="m-0 mb-[0.6em] text-[0.62em] tracking-[0.24em] uppercase" style={{ color: PAPER.quiet }}>The days you wrote in it</p>
-      <div data-wrap-journal-days className="grid gap-[0.28em]" style={{ gridTemplateColumns: f.period === 'year' ? 'auto 1fr' : '1fr' }}>
+    <Arrive play={play} at={at} className="mt-[1.4em]">
+      <Label className="mb-[0.6em]">The days you wrote in it</Label>
+      <div data-wrap-journal-days className="grid gap-[0.28em]" style={{ gridTemplateColumns: year ? 'auto 1fr' : '1fr' }}>
         {months.map((month) => {
           const days = Array.from({ length: f.period === 'week' ? 7 : month.daysInMonth() }, (_, d) => dayKey(f.period === 'week' ? dayjs(f.from).add(d, 'day') : month.date(d + 1)))
           return (
             <div key={month.format('YYYY-MM')} className="contents">
-              {f.period === 'year' && <span className="pr-[0.4em] text-[0.6em] leading-[0.8em]" style={{ color: PAPER.quiet }}>{month.format('MMM')}</span>}
-              <span className="flex gap-[0.16em]">
-                {days.map((day) => <span key={day} title={dayFull(day)} className="size-[0.62em] shrink-0 rounded-[1.5px]" style={wrote.has(day) ? { background: wash } : { boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${PAPER.rule} 70%, ${PAPER.page})` }} />)}
+              {year && <span className="pr-[0.4em] text-[0.6em] leading-[0.8em]" style={{ color: 'var(--wp-quiet)' }}>{month.format('MMM')}</span>}
+              <span className="flex flex-wrap gap-[0.16em]">
+                {days.map((day) => <span key={day} title={dayFull(day)} className="size-[0.62em] shrink-0 rounded-[1.5px]" style={wrote.has(day) ? { background: wash } : { boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--wp-rule) 80%, transparent)' }} />)}
               </span>
             </div>
           )
         })}
       </div>
-      {f.period !== 'year' && <p className="m-0 mt-[0.4em] flex justify-between text-[0.62em]" style={{ color: PAPER.quiet }}><span>{dayjs(f.from).format('D MMM')}</span><span>{dayjs(f.to).format('D MMM')}</span></p>}
+      {!year && <p className="m-0 mt-[0.4em] flex justify-between text-[0.62em]" style={{ color: 'var(--wp-quiet)' }}><span>{dayjs(f.from).format('D MMM')}</span><span>{dayjs(f.to).format('D MMM')}</span></p>}
     </Arrive>
-  )
-}
-
-/** The last page: the line of the span, copied out large, and the end. */
-function LastPage({ f, play, at, wash }: { f: Facts; play: boolean; at: number; wash: string }): React.JSX.Element {
-  const line = f.lines[0] ?? (f.journal.last ? { text: f.journal.last.line, who: null, from: `your journal, ${dayFull(f.journal.last.day)}` } : null)
-  return (
-    <Page side="left" className="items-center justify-center text-center">
-      {line ? <>
-        <Arrive play={play} at={at}><p className="m-0 text-[0.66em] tracking-[0.28em] uppercase" style={{ color: PAPER.quiet }}>The line of {f.period === 'week' ? 'the week' : f.name}</p></Arrive>
-        <Hand text={line.text} play={play} at={at + 0.3} className="mt-[0.8em] text-[1.9em] leading-[1.2] text-balance" />
-        <Arrive play={play} at={at + 1.4}><Said who={line.who} from={line.from} /></Arrive>
-      </> : null}
-      <Arrive play={play} at={at + (line ? 1.8 : 0.2)} className="mt-[2.2em]">
-        <Ornament className="mx-auto" />
-        <p className="m-0 mt-[0.7em] text-[1.6em] italic" style={{ fontFamily: TYPE.display, color: `color-mix(in srgb, ${wash} 40%, ${PAPER.ink})` }}>Finis</p>
-      </Arrive>
-    </Page>
-  )
-}
-
-/** A thin span: what there is, said plainly, and what makes it a book. */
-function QuietPage({ f, side, play, at, wash, head }: { f: Facts; side: 'left' | 'right'; play: boolean; at: number; wash: string; head: string }): React.JSX.Element {
-  const now = dayKey() <= f.to
-  const there = [
-    f.captures > 0 && `${plural(f.captures, 'thing')} caught`,
-    f.kept > 0 && `${plural(f.kept, 'gem')} kept`,
-    f.journal.days > 0 && `${plural(f.journal.days, 'day')} in the journal`,
-    f.pages > 0 && `${plural(f.pages, 'page')} begun`
-  ].filter((one): one is string => !!one)
-  if (side === 'right') return <Page side="right" head={head} className="items-center justify-center"><Drawing kind="horizon" wash={wash} play={play} at={at + 0.2} className="w-[86%]" /></Page>
-  return (
-    <Page side="left" head={head}>
-      <Arrive play={play} at={at} className="mt-[10%]">
-        <h2 data-wrap-quiet-head className="m-0 text-[2em] leading-[1.05] font-normal italic text-balance" style={{ fontFamily: TYPE.display }}>{f.period === 'week' ? (now ? 'Not much to wrap yet this week' : `Not much to wrap for ${f.name}`) : `Not much to wrap in ${f.name}${now ? ' yet' : ''}`}</h2>
-      </Arrive>
-      {there.length > 0 && <Arrive play={play} at={at + 0.3} className="mt-[1em]"><ul data-wrap-quiet-has className="m-0 list-none space-y-[0.2em] p-0 text-[1em]">{there.map((line) => <li key={line}>{line}</li>)}</ul></Arrive>}
-      <Arrive play={play} at={at + 0.5} className="mt-[1.2em]"><p className="m-0 text-[0.95em] leading-[1.5] italic text-pretty" style={{ color: PAPER.quiet }}>Once a few more things are caught, kept or written in the journal, these pages fill with your own lines.</p></Arrive>
-    </Page>
   )
 }
 
@@ -1002,7 +932,7 @@ export function WrapOffer(): React.JSX.Element | null {
     if (!seen) return void haligtree.setSettings({ wrapOffered: month })
     // Offered once, said so at once: a second window or a reload never offers it again.
     void haligtree.setSettings({ wrapOffered: month })
-    // Offered only with a book to show (enough): a month of one page is not one.
+    // Offered only with something to tell (enough): a month of one page is not one.
     void worthWrapping(`month:${month}`).then((worth) => {
       if (!worth) return
       setTimeout(() => (chime('noted'), setOffer(month)), 1500)
@@ -1027,7 +957,7 @@ export function WrapOffer(): React.JSX.Element | null {
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <p className="font-heading text-heading font-semibold text-foreground">Your {name}, wrapped</p>
-            <p className="mt-0.5 text-body text-foreground/85">{name} is over. Your book, opened at {name}: the lines you kept, where they came from, and the days you wrote.</p>
+            <p className="mt-0.5 text-body text-foreground/85">{name} is over. A few pages on what it held: the lines you kept, what you read from, and the days you wrote.</p>
           </div>
           <Tip label="Not now"><button type="button" aria-label="Not now" onClick={close} className="cursor-pointer rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"><X className="size-3.5" /></button></Tip>
         </div>
@@ -1035,7 +965,7 @@ export function WrapOffer(): React.JSX.Element | null {
           <Button size="sm" data-wrap-open onClick={() => (setOffer(null), openWrap(`month:${offer}`))}>Open</Button>
           <Button size="sm" variant="ghost" onClick={close}>Not now</Button>
           <span className="flex-1" />
-          <Button size="sm" variant="ghost" onClick={never} className="text-muted-foreground">Don't offer these</Button>
+          <Button size="sm" variant="ghost" onClick={never} className="text-muted-foreground">Don&apos;t offer these</Button>
         </div>
       </motion.aside>}
     </AnimatePresence>
@@ -1046,6 +976,6 @@ export function WrapOffer(): React.JSX.Element | null {
 /** The Settings row's own words, so they read the same as the offer. */
 export const WRAP_SETTING: { title: string; note: string; more: string } = {
   title: 'Your month in notes, wrapped',
-  note: `After a month ends, the first time you open ${APP_NAME} it offers that month as a book you turn the pages of, once.`,
-  more: 'The lines you kept, copied out with who said them; a thought of yours beside the passage that sparked it; what you read from; an index of your themes and the words you used most; the words you wrote, the days you wrote on and your longest run; the journal’s days and its first and last lines. Stats opens the year’s the same way. Nothing leaves this Mac.'
+  note: `After a month ends, the first time you open ${APP_NAME} it offers that month as a few pages, once.`,
+  more: `The lines you kept, copied out with who said them; a thought of yours beside the passage that sparked it; what you read from; an index of your themes and the words you used most; your pictures; the journal’s first and last lines; the days you wrote and the hour ideas came; what went well, focus, and planned against did; then the month in figures. ${num(MOST)} pages at most. Stats opens the year’s the same way. Nothing leaves this Mac.`
 }
