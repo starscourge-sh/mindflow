@@ -45,6 +45,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 119. "When opened from a collapsed note, open in place" (repeat of 14: "we spoke about this") | **branch** fold-continuity: list and sidebar halves both built
 - 120. PDF reader: the "New" button and the ↓ arrow sit over the info panel's rows | **done, not seen** 27 Nov, d8e82c4b5 ("New" kept off the PDF reader)
 - 121. Wrapped: "card in card": the moving backdrop inside an outer card (the slider), the paper page inside it | **working** (Wrapped helper)
+- 123. A task named with a possessive date ("next month’s vote") loses those words to a date | **working** (sweep helper): a when followed by ’s is never a date
 - 122. Wrapped arrives, never pops in: "similar to onboarding, it should start with a user being able to see the background, full screen, doesn't even realise it's there, then something arrives", as Arc does | **working** (Wrapped helper, with 121; also the window behind dimmed and blurred again)
 
 ## From 24 to 26 Nov, still open
