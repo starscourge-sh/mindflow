@@ -60,6 +60,7 @@ import { eventFromBin, eventToBin, eventsInBin, forgetEvents } from './events'
 import { forgetPractices, practiceFromBin, practiceToBin, practicesInBin } from './practices'
 import type { Nudge } from './nudge'
 import { isTagWord, nameWithoutTags, tagWritten, tagsIn, withoutTags } from './tag-words'
+import { tagLine } from './tags-off-name'
 import { mentionsIn } from './notes'
 import { cut, fittedTitle, quoted } from './clip'
 import { withAlways } from './site-hosts'
@@ -2113,7 +2114,9 @@ export function registerHaligtree(): void {
       return write({ ...made[0], resolved: [id], also: made.slice(1).map(({ id, existed }) => ({ id, existed })), said: tasksSaid(shaped.list), steps: shaped.list.reduce((sum, line) => sum + line.steps.length, 0) })
     }
     const task = addTask(capture.title, id, false, keptIn(capture.title, plain))
-    land(task, capture.title)
+    // Its tags read from its last line too: a name drops the tags that end it (tags-off-name.ts), so "Fix the
+    // printer #work" is named "Fix the printer", and #work's day was never found.
+    land(task, `${capture.title} ${tagLine(capture.body ?? '')}`)
     carryBody(task, id)
     db.prepare("update captures set status = 'resolved' where id = ?").run(id)
     return write({ ...task, resolved: [id] })
