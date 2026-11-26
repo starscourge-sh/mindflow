@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { useCornerDock, useLayerOpen } from '@/lib/layer-watch'
 import { chime } from '@/lib/sound'
-import { EASE, shift, still } from '@/lib/motion'
+import { EASE, still } from '@/lib/motion'
 import { useSurface } from '@/lib/use-alive'
 import { call, useLive, haligtree, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { useHas } from '@/lib/needs'
@@ -14,7 +14,7 @@ import { taskName } from '@/lib/tasks'
 import { Button } from '@/components/ui/button'
 import { X } from '@/components/ui/icons'
 import { usePicturesFrom } from './recap-view'
-import { Arrive, DateStamp, DropCap, Drawing, Hand, InkStamp, Ornament, Roll, type DrawingKind } from './wrap-art'
+import { Arrive, DateStamp, DropCap, Drawing, Hand, InkStamp, Ornament, Roll, WrapPace, type DrawingKind } from './wrap-art'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { Tip, refuse, sayNow, toast } from './ui'
 import { plannedVsDid } from './planned-did'
@@ -259,7 +259,8 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
   // Until the title page is turned past, its line may still be said again in the story's voice; after, it stays.
   useEffect(() => {
     if (at > 0) leftIntro.current = true
-    else if (!leftIntro.current) setLead(voiced ?? epigraph?.says ?? null)
+    // Once a line is on the page it stays: a voiced one that comes later never swaps under the reader.
+    else if (!leftIntro.current) setLead((was) => was ?? voiced ?? epigraph?.says ?? null)
   }, [at, voiced, epigraph])
   const [byKey, setByKey] = useState(false)
   const [dir, setDir] = useState(1)
@@ -339,18 +340,20 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
               <PageOf kind={kind} f={facts} play={false} lead={lead} bookName={shelf?.name ?? APP_NAME} />
             </div>
           )}
+          <WrapPace.Provider value={0.3}>
           {play && <AnimatePresence mode="popLayout" initial={false} custom={dir}>
             {facts && kind && (
               <motion.div key={at} className="absolute inset-0 origin-center" style={{ transformStyle: 'preserve-3d', background: ink.desk }}
-                initial={byKey || still() ? false : { opacity: 1, transform: shift(dir > 0 ? 'scale(0.9) translateZ(-60px)' : 'scale(1.05) translateZ(30px)') }}
-                animate={{ opacity: 1, transform: shift('scale(1) translateZ(0px)'), transition: still() ? { duration: 0.12 } : { type: 'spring', stiffness: 240, damping: 26 } }}
+                initial={byKey || still() ? false : { x: dir > 0 ? '9%' : '-9%', boxShadow: '-24px 0 32px -26px rgb(0 0 0 / 0.55)' }}
+                animate={{ x: '0%', boxShadow: '0 0 0 0 rgb(0 0 0 / 0)', transition: { type: 'spring', stiffness: 460, damping: 42, mass: 0.9 } }}
                 custom={dir}
-                variants={{ gone: (to: number) => ({ opacity: 0, transform: shift(to > 0 ? 'scale(1.06) translateZ(40px)' : 'scale(0.92) translateZ(-48px)'), transition: { duration: byKey ? 0 : 0.22, ease: EASE } }) }}
+                variants={{ gone: (to: number) => ({ x: to > 0 ? '-3%' : '3%', opacity: 0, transition: { duration: byKey ? 0 : 0.2, ease: EASE } }) }}
                 exit="gone">
                 <PageOf kind={kind} f={facts} play={play} lead={lead} bookName={shelf?.name ?? APP_NAME} />
               </motion.div>
             )}
           </AnimatePresence>}
+          </WrapPace.Provider>
         </div>
         {/* The run of pages and the close, in the top lane, never over the page's words. */}
         <div data-wrap-chrome className="absolute inset-x-0 top-0 z-20 flex h-12 items-center gap-3 px-[5%] pt-2">
@@ -370,7 +373,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
             <Tip label="Back ←"><button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[18px]`}>‹</button></Tip>
             <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="min-w-[3.6em] text-center text-[13px] tabular-nums" style={{ color: ink.quiet }}>{num(at + 1)} / {num(kinds.length)}</span>
             <Tip label="Next →"><button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[18px]`}>›</button></Tip>
-            <span className="min-w-0 flex-1" />
+            <Thread at={at} of={kinds.length} play={play} ink={ink.ink} />
             <span data-wrap-keep className="flex shrink-0 gap-2">
               <button type="button" data-wrap-copy disabled={keeping} onClick={() => void keep(false)} className={keepButton} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ink.ink} 30%, transparent)` }}>Copy as picture</button>
               <button type="button" data-wrap-save disabled={keeping} onClick={() => void keep(true)} className={keepButton} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ink.ink} 30%, transparent)` }}>Save as picture…</button>
@@ -425,13 +428,35 @@ function Note({ children, className = '' }: { children: ReactNode; className?: s
   return <p className={`m-0 text-[0.86em] leading-[1.45] italic text-pretty ${className}`} style={{ color: 'var(--wp-quiet)' }}>{children}</p>
 }
 
-/** A page's headline: the point of the page, said in the bold text serif, and one quiet line under it. */
-function Heading({ title, note, play, at = 0 }: { title: ReactNode; note?: ReactNode; play: boolean; at?: number; wash?: string }): React.JSX.Element {
+/** A headline set a word at a time, each rising out of a soft blur onto its line; at rest, simply the words. */
+function Words({ text, play, at }: { text: string; play: boolean; at: number }): React.JSX.Element {
+  const pace = useContext(WrapPace)
+  const words = text.split(' ')
   return (
-    <Arrive play={play} at={at} className="mb-[1em]">
-      <h2 className="m-0 text-[2.05em] leading-[1.06] font-semibold tracking-[-0.02em] text-balance" style={{ fontFamily: TYPE.serif, fontVariationSettings: "'opsz' 96" }}>{title}</h2>
-      {note && <Note className="mt-[0.5em]">{note}</Note>}
-    </Arrive>
+    <>{words.map((word, i) => (
+      <span key={i}>{i > 0 && ' '}<motion.span className="inline-block" initial={play ? { opacity: 0, y: '0.3em', filter: 'blur(5px)' } : false} animate={{ opacity: 1, y: '0em', filter: 'blur(0px)' }}
+        transition={{ duration: 0.32, delay: at * pace + i * 0.05, ease: [0.23, 1, 0.32, 1] }}>{word}</motion.span></span>
+    ))}</>
+  )
+}
+
+/** The month typed onto the title page a letter at a time, a caret blinking after it a moment, then gone. */
+function Typed({ text, play }: { text: string; play: boolean }): React.JSX.Element {
+  const step = 0.04
+  return (
+    <>{[...text].map((one, i) => <motion.span key={i} initial={play ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.01, delay: 0.05 + i * step }}>{one}</motion.span>)}
+      {play && <motion.span aria-hidden className="ml-[0.04em] inline-block w-[0.06em] translate-y-[0.06em] align-baseline" style={{ height: '0.78em', background: 'var(--wp-red)' }}
+        initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 1, 0, 1, 0] }} transition={{ duration: 0.9, delay: 0.05, times: [0, 0.05, 0.45, 0.6, 0.8, 1] }} />}</>
+  )
+}
+
+/** A page's headline: the point of the page, said in the bold text serif, and one quiet line under it. */
+function Heading({ title, note, play, at = 0, lead = false }: { title: ReactNode; note?: ReactNode; play: boolean; at?: number; wash?: string; lead?: boolean }): React.JSX.Element {
+  return (
+    <div className="mb-[0.9em]">
+      <h2 className={`m-0 ${lead ? 'text-[2.05em]' : 'text-[1.45em]'} leading-[1.08] font-semibold tracking-[-0.02em] text-balance`} style={{ fontFamily: TYPE.serif, fontVariationSettings: "'opsz' 96" }}>{typeof title === 'string' ? <Words text={title} play={play} at={at} /> : title}</h2>
+      {note && <Arrive play={play} at={at + 0.5} rise={0}><Note className="mt-[0.45em]">{note}</Note></Arrive>}
+    </div>
   )
 }
 
@@ -506,6 +531,29 @@ function Mounted({ picture, tilt, tall = false }: { picture: Picture; tilt: numb
   )
 }
 
+/**
+ * The one thing that goes through every page: a small ink bird on a fine horizon in the page's foot, flying to where
+ * this page sits in the run as the page turns, wings beating once as it goes. By key or with Reduce motion it is
+ * simply there.
+ */
+function Thread({ at, of, play, ink: color }: { at: number; of: number; play: boolean; ink: string }): React.JSX.Element {
+  const to = of > 1 ? at / (of - 1) : 0
+  return (
+    <span aria-hidden data-wrap-thread className="relative mx-3 h-6 min-w-0 flex-1">
+      <svg viewBox="0 0 200 6" preserveAspectRatio="none" className="absolute inset-x-0 top-1/2 h-[6px] w-full overflow-visible">
+        <path d="M0 3 C 40 2.2, 90 3.8, 140 2.8 S 190 3.2, 200 3" fill="none" style={{ stroke: color }} strokeWidth="0.9" vectorEffect="non-scaling-stroke" opacity={0.35} />
+      </svg>
+      <motion.span className="absolute top-0 block h-full w-0" initial={false} animate={{ left: `${to * 100}%` }} transition={play ? { type: 'spring', stiffness: 170, damping: 24 } : { duration: 0 }}>
+        <svg viewBox="0 0 24 12" className="absolute -top-[3px] -left-[11px] h-[12px] w-[22px] overflow-visible">
+          <motion.path key={at} fill="none" style={{ stroke: color }} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"
+            initial={false} animate={play ? { d: ['M2 7 Q 7 2, 12 7 Q 17 2, 22 7', 'M2 3 Q 7 9, 12 7 Q 17 9, 22 3', 'M2 7 Q 7 2, 12 7 Q 17 2, 22 7'] } : { d: 'M2 7 Q 7 2, 12 7 Q 17 2, 22 7' }}
+            transition={{ duration: 0.5, ease: 'easeInOut' }} />
+        </svg>
+      </motion.span>
+    </span>
+  )
+}
+
 /** A drawing for a page's foot, in the page's own ink. */
 const ink = (kind: DrawingKind, wash: string, play: boolean, className: string, at = 0.6): React.JSX.Element => <Drawing kind={kind} wash={wash} play={play} at={at} ink="currentColor" className={className} />
 
@@ -543,14 +591,14 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         [b.journal.days, b.journal.days === 1 ? 'day in the journal' : 'days in the journal']
       ] as [number, string][]).filter(([n]) => n > 0)
       const big = f.period === 'year' ? f.name : f.period === 'month' ? dayjs(f.from).format('MMMM') : 'A week'
-      const small = f.period === 'year' ? `1 January to ${dayjs(f.days >= 365 ? f.to : dayKey()).format('D MMMM')}` : f.period === 'month' ? dayjs(f.from).format('YYYY') : `${dayjs(f.from).format('D')} to ${dayjs(f.to).format('D MMMM YYYY')}`
+      const small = f.period === 'year' ? `1 January to ${dayjs(f.days >= 365 ? f.to : dayKey()).format('D MMMM')}` : f.period === 'month' ? `1 to ${dayjs(f.days < dayjs(f.to).date() ? dayKey() : f.to).format('D MMMM YYYY')}` : `${dayjs(f.from).format('D')} to ${dayjs(f.to).format('D MMMM YYYY')}`
       return sheet({
         ratio: '1.1fr 1fr',
         a: <>
           <Arrive play={play} at={0.05}><Label>{bookName}, wrapped</Label></Arrive>
           <Arrive play={play} at={0.15} className="mt-[0.5em]">
-            <h1 className="m-0 text-[4.4em] leading-[0.92] font-normal text-balance" style={{ fontFamily: TYPE.display }}>{big}
-              <span className="mt-[0.2em] block text-[0.3em] italic" style={{ color: 'var(--wp-quiet)' }}>{f.period === 'month' ? `${big} ${small}` : small}</span></h1>
+            <h1 className="m-0 text-[4.4em] leading-[0.92] font-normal text-balance" style={{ fontFamily: TYPE.display }}><Typed text={big} play={play} />
+              <span className="mt-[0.2em] block text-[0.3em] italic" style={{ color: 'var(--wp-quiet)' }}>{small}</span></h1>
           </Arrive>
           <Arrive play={play} at={0.35}><Ornament className="mt-[1.2em]" /></Arrive>
           {lead && <Arrive play={play} at={0.5} className="mt-[1em]"><p data-wrap-lead className="m-0 text-[1.1em] leading-[1.4] italic text-pretty">{lead}</p></Arrive>}
@@ -578,13 +626,13 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         stamp: { n: b.quotes, says: b.quotes === 1 ? 'line kept' : 'lines kept' },
         a: <>
           <Heading title="Lines you will want again" play={play} wash={WASH.indigo} />
-          <Arrive play={play} at={0.2} className="text-[1em] leading-[1.6] text-pretty">
-            <DropCap letter="Y" play={play} at={0.15} />
+          <Arrive play={play} at={0.9} rise={0} className="text-[0.9em] leading-[1.55] text-pretty" style={{ color: 'var(--wp-quiet)' }}>
+            <DropCap letter="Y" play={play} at={0.9} />
             ou kept {plural(b.quotes, 'line')} {spanWord(f)}{b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}. Copied out again here, the {b.lines.length > 1 ? 'ones' : 'one'} most worth carrying.
           </Arrive>
-          <div className="mt-[1.4em]">
-            <Hand text={first.text} play={play} at={0.6} className="text-[1.6em] leading-[1.25] text-pretty" />
-            <Arrive play={play} at={1.2}><Said who={first.who} from={first.from} /></Arrive>
+          <div className="mt-[1.2em]">
+            <Hand text={first.text} play={play} at={0.3} className="text-[2.05em] leading-[1.22] text-pretty" />
+            <Arrive play={play} at={1.1} rise={0}><Said who={first.who} from={first.from} /></Arrive>
           </div>
         </>,
         drawing: ink('quill', WASH.indigo, play, 'w-[22%]', 1),
@@ -592,8 +640,10 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
           {more.map((one, i) => (
             <div key={one.id} className={i ? 'mt-[1.2em]' : ''}>
               {i > 0 && <Ornament className="mb-[1.2em]" />}
-              <Hand text={one.text} play={play} at={0.9 + i * 0.9} className="text-[1.4em] leading-[1.25] text-pretty" />
-              <Arrive play={play} at={1.4 + i * 0.9}><Said who={one.who} from={one.from} /></Arrive>
+              <Arrive play={play} at={1.3 + i * 0.2} rise={0}>
+                <p data-wrap-hand aria-label={one.text} className="m-0 text-[1.15em] leading-[1.3] text-pretty" style={{ fontFamily: TYPE.hand, color: 'var(--wp-quiet)' }}>{one.text}</p>
+                <Said who={one.who} from={one.from} />
+              </Arrive>
             </div>
           ))}
         </div> : undefined
@@ -607,7 +657,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
           <Arrive play={play} at={0.25}>
             <Label>The passage</Label>
             <p aria-hidden className="m-0 h-[0.45em] text-[3.6em] leading-[0.9]" style={{ fontFamily: TYPE.display, color: WASH.ochre }}>“</p>
-            <p className="m-0 mt-[0.3em] text-[1.12em] leading-[1.5] italic text-pretty">{quoted(t.passage, 300).replace(/^“|”$/g, '')}</p>
+            <p className="m-0 mt-[0.3em] text-[1em] leading-[1.5] italic text-pretty" style={{ color: 'var(--wp-quiet)' }}>{quoted(t.passage, 300).replace(/^“|”$/g, '')}</p>
             <Said who={t.who} from={t.from} className="mt-[0.7em]" />
           </Arrive>
         </>,
@@ -619,7 +669,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
               <motion.path d="M34 4 C 12 10, 22 52, 4 60 C 22 68, 12 110, 34 116" fill="none" style={{ stroke: WASH.ochre }} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke"
                 initial={play ? { pathLength: 0 } : false} animate={{ pathLength: 1 }} transition={{ duration: 0.7, delay: 0.7, ease: [0.45, 0, 0.25, 1] }} />
             </svg>
-            <Hand text={t.text} play={play} at={0.9} className="text-[1.7em] leading-[1.25] text-pretty" />
+            <Hand text={t.text} play={play} at={0.3} className="text-[2em] leading-[1.22] text-pretty" />
           </div>
           {b.margins > 1 && <Arrive play={play} at={1.8} className="mt-[1.4em]"><Note>One of {plural(b.margins, 'note')} you wrote beside a passage {spanWord(f)}.</Note></Arrive>}
         </div>
@@ -631,7 +681,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         grid: 'quad',
         ...(b.sources.length ? { stamp: { n: b.sources.length, says: b.sources.length === 1 ? 'work read' : 'works read' } } : {}),
         a: <>
-          <Heading title="Where your lines came from" note={b.sources.length ? 'Each work you kept lines from, and how many.' : undefined} play={play} wash={WASH.madder} />
+          <Heading lead title="Where your lines came from" note={b.sources.length ? 'Each work you kept lines from, and how many.' : undefined} play={play} wash={WASH.madder} />
           {b.sources.length > 0 && <ol data-wrap-sources className="m-0 list-none p-0 text-[1em] leading-[1.4]">
             {b.sources.slice(0, 5).map((one, i) => (
               <Arrive key={one.title} play={play} at={0.25 + i * 0.12} className="mb-[0.55em] pl-[1.4em] -indent-[1.4em]">
@@ -662,7 +712,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         ratio: '0.8fr 1.2fr',
         grid: 'quad',
         stamp: { n: b.themes.length, says: 'themes' },
-        a: <Heading title="What you kept coming back to" note="An index of your tags, and how many notes and gems carried each." play={play} wash={WASH.sap} />,
+        a: <Heading lead title="What you kept coming back to" note="An index of your tags, and how many notes and gems carried each." play={play} wash={WASH.sap} />,
         drawing: ink('sprig', WASH.sap, play, 'w-[60%]', 0.8),
         b: <ul data-wrap-index className="m-0 my-auto list-none columns-2 gap-x-[1.8em] p-0 text-[1em] leading-[1.75]">
           {b.themes.map((one, i) => (
@@ -708,8 +758,8 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         stamp: { n: j.days, says: j.days === 1 ? 'day written' : 'days written' },
         a: <>
           <Heading title="The journal, first line to last" play={play} wash={WASH.ochre} />
-          <Arrive play={play} at={0.2} className="text-[1em] leading-[1.6] text-pretty">
-            <DropCap letter="Y" play={play} at={0.15} />
+          <Arrive play={play} at={0.9} rise={0} className="text-[0.9em] leading-[1.55] text-pretty" style={{ color: 'var(--wp-quiet)' }}>
+            <DropCap letter="Y" play={play} at={0.9} />
             ou wrote in your journal on {plural(j.days, 'day')} {spanWord(f)}.{j.run.n >= 2 ? ` The longest run was ${num(j.run.n)} days in a row, ${dayFull(j.run.from)} to ${dayFull(j.run.to)}.` : ''}{j.word ? ` The word that came up most was “${j.word.word}”, ${times(j.word.n)}.` : ''}
           </Arrive>
           <JournalDays f={f} wash={WASH.ochre} play={play} at={0.6} />
@@ -718,11 +768,11 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         b: <div className="my-auto space-y-[1.8em]">
           {j.first && <div>
             <Arrive play={play} at={0.5}><Label>{j.last ? 'The first line' : 'Its one day'}, {dayFull(j.first.day)}</Label></Arrive>
-            <Hand text={cut(j.first.line, 110)} play={play} at={0.7} className="mt-[0.4em] text-[1.45em] leading-[1.25] text-pretty" />
+            <Hand text={cut(j.first.line, 110)} play={play} at={0.3} className="mt-[0.4em] text-[1.9em] leading-[1.22] text-pretty" />
           </div>}
           {j.last && <div>
             <Arrive play={play} at={1.1}><Label>The last, {dayFull(j.last.day)}</Label></Arrive>
-            <Hand text={cut(j.last.line, 110)} play={play} at={1.3} className="mt-[0.4em] text-[1.45em] leading-[1.25] text-pretty" />
+            <Hand text={cut(j.last.line, 110)} play={play} at={1.2} className="mt-[0.4em] text-[1.2em] leading-[1.25] text-pretty" style={{ color: 'var(--wp-quiet)' }} />
           </div>}
         </div>
       })
@@ -777,7 +827,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       const [a, c] = [lines.slice(0, 3), lines.slice(3)]
       const list = (rows: string[], from: number): React.JSX.Element => (
         <div className="flex flex-col gap-[0.9em]">
-          {rows.map((line, i) => <Hand key={line} text={quoted(line, 140).replace(/^“|”$/g, '')} play={play} at={0.4 + (from + i) * 0.35} className="text-[1.3em] leading-[1.25] text-pretty" />)}
+          {rows.map((line, i) => <Hand key={line} text={quoted(line, 140).replace(/^“|”$/g, '')} play={play} at={from + i ? 1 + (from + i) * 0.15 : 0.3} className={`${from + i ? 'text-[1.15em]' : 'text-[1.75em]'} leading-[1.25] text-pretty`} style={from + i ? { color: 'var(--wp-quiet)' } : undefined} />)}
         </div>
       )
       return sheet({
@@ -807,7 +857,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       const total = f.sites.reduce((n, one) => n + one.count, 0)
       return sheet({
         a: <>
-          <Heading title={<>Kept you off <span className="break-all">{first.site}</span> {timesSaid(first.count)}</>} note={`Sent away ${plural(total, 'time')} in all while you focused ${spanWord(f)}.`} play={play} wash={WASH.madder} />
+          <Heading lead title={<>Kept you off <span className="break-all">{first.site}</span> {timesSaid(first.count)}</>} note={`Sent away ${plural(total, 'time')} in all while you focused ${spanWord(f)}.`} play={play} wash={WASH.madder} />
         </>,
         b: <div className="my-auto space-y-[0.6em]">
           <Label>Sites it sent away</Label>
@@ -820,7 +870,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
     case 'plan': {
       const rows = [...f.planRows].sort((a, c) => Math.abs(c.did - c.planned) - Math.abs(a.did - a.planned)).slice(0, 5)
       return sheet({
-        a: <Heading title={<>You planned {howLong(f.planned)}{f.did ? <> and did {howLong(f.did)}</> : null}</>} note={`On ${plural(f.planRows.length, 'task')} with a time planned and a date ${spanWord(f)}.`} play={play} wash={WASH.sienna} />,
+        a: <Heading lead title={<>You planned {howLong(f.planned)}{f.did ? <> and did {howLong(f.did)}</> : null}</>} note={`On ${plural(f.planRows.length, 'task')} with a time planned and a date ${spanWord(f)}.`} play={play} wash={WASH.sienna} />,
         b: <div className="my-auto space-y-[0.6em]">
           <Label>Planned, and done</Label>
           {rows.map((row, i) => (
@@ -861,7 +911,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         b: <div className="my-auto text-center">
           {line ? <>
             <Arrive play={play} at={0.6}><Label>The line of {f.period === 'week' ? 'the week' : f.name}</Label></Arrive>
-            <Hand text={line.text} play={play} at={0.9} className="mt-[0.8em] text-[1.7em] leading-[1.22] text-balance" />
+            <Hand text={line.text} play={play} at={1.1} className="mt-[0.8em] text-[1.3em] leading-[1.25] text-balance" style={{ color: 'var(--wp-quiet)' }} />
             <Arrive play={play} at={1.6}><Said who={line.who} from={line.from} /></Arrive>
           </> : ink('hourglass', WASH.sienna, play, 'mx-auto w-[30%]', 0.6)}
           <Arrive play={play} at={line ? 2 : 0.9} className="mt-[1.8em]">

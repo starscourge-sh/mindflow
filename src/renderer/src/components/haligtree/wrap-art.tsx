@@ -1,4 +1,4 @@
-import { useEffect, useId, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, type CSSProperties, type ReactNode } from 'react'
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { num } from '../../../../main/dates'
 import { PAPER, TYPE } from './wrap-look'
@@ -10,16 +10,25 @@ import { PAPER, TYPE } from './wrap-look'
  * turned past, a key, Reduce motion) they are simply there.
  */
 
+/**
+ * How fast a page's pieces arrive: 1 as written; Wrapped runs them faster (WrapPace), so a page has built itself within
+ * about six tenths of a second of showing, and a key pressed meanwhile is never kept waiting.
+ */
+export const WrapPace = createContext(1)
+
 /** How a piece lands: a short drop with weight, settling on a soft spring; never a bounce back past its place. */
 const LAND = { type: 'spring', stiffness: 170, damping: 22, mass: 1.1 } as const
 
 /** Something set on the page at `at` seconds after the page shows: lowered onto it from a hair above. */
-export function Arrive({ play, at = 0, children, className, style, rise = 10 }: { play: boolean; at?: number; children: ReactNode; className?: string; style?: CSSProperties; rise?: number }): React.JSX.Element {
+export function Arrive({ play, at: when = 0, children, className, style, rise = 10 }: { play: boolean; at?: number; children: ReactNode; className?: string; style?: CSSProperties; rise?: number }): React.JSX.Element {
+  const pace = useContext(WrapPace)
+  const at = when * pace
+  const land = pace < 1 ? { type: 'spring', stiffness: 420, damping: 36 } as const : LAND
   return (
     <motion.div className={className} style={style}
-      initial={play ? { opacity: 0, y: -rise, scale: 1.015 } : false}
+      initial={play ? { opacity: 0, y: -rise, scale: rise ? 1.015 : 1 } : false}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ ...LAND, delay: at, opacity: { duration: 0.35, delay: at, ease: 'easeOut' } }}>
+      transition={{ ...land, delay: at, opacity: { duration: 0.35 * Math.max(pace, 0.6), delay: at, ease: 'easeOut' } }}>
       {children}
     </motion.div>
   )
@@ -29,30 +38,34 @@ export function Arrive({ play, at = 0, children, className, style, rise = 10 }: 
  * A line copied out in the pen's hand, word by word in the rhythm it would be written, starting at `at`. The words are
  * there from the first frame for a screen reader; only their ink comes in.
  */
-export function Hand({ text, play, at = 0, className = '', style }: { text: string; play: boolean; at?: number; className?: string; style?: CSSProperties }): React.JSX.Element {
+export function Hand({ text, play, at: when = 0, className = '', style }: { text: string; play: boolean; at?: number; className?: string; style?: CSSProperties }): React.JSX.Element {
+  const pace = useContext(WrapPace)
+  const at = when * pace
   const words = text.split(/(\s+)/)
-  // A longer line is written a little faster per word, so no line takes more than about two seconds.
-  const step = Math.min(0.07, 1.8 / Math.max(1, words.length / 2))
+  // A longer line is written a little faster per word, so no line takes more than about two seconds (at its pace).
+  const step = Math.min(0.07, (pace < 1 ? 1.2 : 1.8) / Math.max(1, words.length / 2)) * pace
   let n = 0
   return (
     <p data-wrap-hand className={`m-0 ${className}`} style={{ fontFamily: TYPE.hand, color: `var(--wp-ink, ${PAPER.ink})`, ...style }} aria-label={text}>
       {words.map((word, i) => /\s/.test(word) ? word : (
         <motion.span key={i} aria-hidden className="inline-block" initial={play ? { opacity: 0, y: 1.5, filter: 'blur(1.2px)' } : false}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.28, delay: at + n++ * step, ease: 'easeOut' }}>{word}</motion.span>
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: pace < 1 ? 0.2 : 0.28, delay: at + n++ * step, ease: 'easeOut' }}>{word}</motion.span>
       ))}
     </p>
   )
 }
 
 /** A number counted up into place once, as the page shows it; at rest it is simply the number. */
-export function Roll({ n, play, at = 0.3 }: { n: number; play: boolean; at?: number }): React.JSX.Element {
+export function Roll({ n, play, at: when = 0.3 }: { n: number; play: boolean; at?: number }): React.JSX.Element {
+  const pace = useContext(WrapPace)
+  const at = when * pace
   const value = useMotionValue(play ? 0 : n)
   const shown = useTransform(value, (v) => num(Math.round(v)))
   useEffect(() => {
     if (!play) return void value.set(n)
-    const run = animate(value, n, { duration: Math.min(1.4, 0.5 + Math.log10(n + 1) * 0.3), delay: at, ease: [0.16, 1, 0.3, 1] })
+    const run = animate(value, n, { duration: Math.min(1.4, 0.5 + Math.log10(n + 1) * 0.3) * Math.max(pace, 0.5), delay: at, ease: [0.16, 1, 0.3, 1] })
     return () => run.stop()
-  }, [n, play, at, value])
+  }, [n, play, at, pace, value])
   return <motion.span aria-label={num(n)} className="tabular-nums">{shown}</motion.span>
 }
 
@@ -61,7 +74,8 @@ export function Roll({ n, play, at = 0.3 }: { n: number; play: boolean; at?: num
  * sunk three lines into the text, which runs on beside it ("Y" then "ou kept…"). A faint cut vine in the same red
  * curls behind its foot, as a woodcut initial has; no box round it.
  */
-export function DropCap({ letter, play, at = 0 }: { letter: string; wash?: string; play: boolean; at?: number }): React.JSX.Element {
+export function DropCap({ letter, play, at: when = 0 }: { letter: string; wash?: string; play: boolean; at?: number }): React.JSX.Element {
+  const at = when * useContext(WrapPace)
   return (
     <motion.span aria-hidden data-wrap-dropcap className="relative isolate float-left mt-[0.06em] mr-[0.1em] -ml-[0.04em] text-[4.6em] leading-[0.82] font-bold"
       initial={play ? { opacity: 0, y: -6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ ...LAND, delay: at }}
@@ -98,8 +112,10 @@ export type DrawingKind = 'horizon' | 'quill' | 'lamp' | 'books' | 'sprig' | 'ho
  * under the ink. Each drawing is a few hand-set strokes, made a little uneven by a fixed ripple so they read as pen
  * work, not vector art.
  */
-export function Drawing({ kind, wash, play, at = 0.4, className = '', ink = PAPER.ink }: { kind: DrawingKind; wash?: string; play: boolean; at?: number; className?: string; /** Another ink: `currentColor` takes the page's own (Wrapped's dark paper). */ ink?: string }): React.JSX.Element {
+export function Drawing({ kind, wash, play, at: when = 0.4, className = '', ink = PAPER.ink }: { kind: DrawingKind; wash?: string; play: boolean; at?: number; className?: string; /** Another ink: `currentColor` takes the page's own (Wrapped's dark paper). */ ink?: string }): React.JSX.Element {
   const id = useId().replace(/:/g, '')
+  const pace = useContext(WrapPace)
+  const at = when * pace
   const art = ART[kind]
   return (
     <svg aria-hidden data-wrap-drawing={kind} viewBox={art.box} className={`block overflow-visible ${className}`}>
@@ -117,14 +133,14 @@ export function Drawing({ kind, wash, play, at = 0.4, className = '', ink = PAPE
       {/* The wash first, under the ink: a body of colour and its darker, pooled edge. */}
       {wash && <motion.g filter={`url(#wash${id})`} style={{ mixBlendMode: 'var(--wp-blend, multiply)' as 'multiply' }}
         initial={play ? { opacity: 0, scale: 0.9 } : false} animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.9, delay: at + 0.75, ease: [0.16, 1, 0.3, 1] }}>
+        transition={{ duration: 0.9 * pace, delay: at + 0.75 * pace, ease: [0.16, 1, 0.3, 1] }}>
         {art.wash.map((d, i) => <path key={i} d={d} fill={wash} fillOpacity={0.5} stroke={wash} strokeOpacity={0.55} strokeWidth={1.4} />)}
       </motion.g>}
       <g filter={`url(#pen${id})`} fill="none" style={{ stroke: ink }} strokeLinecap="round" strokeLinejoin="round">
         {art.ink.map((d, i) => (
           <motion.path key={i} d={d} strokeWidth={i < art.heavy ? 1.35 : 0.85}
             initial={play ? { pathLength: 0, opacity: 0 } : false} animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ pathLength: { duration: 0.55, delay: at + Math.min(0.7, i * 0.05), ease: [0.45, 0, 0.25, 1] }, opacity: { duration: 0.05, delay: at + Math.min(0.7, i * 0.05) } }} />
+            transition={{ pathLength: { duration: 0.55 * Math.max(pace, 0.5), delay: at + Math.min(0.7, i * 0.05) * pace, ease: [0.45, 0, 0.25, 1] }, opacity: { duration: 0.05, delay: at + Math.min(0.7, i * 0.05) * pace } }} />
         ))}
       </g>
     </svg>
@@ -253,11 +269,20 @@ export function DateStamp({ label, color, className = '' }: { label: string; col
  * An inked ring round the page's one key figure, pressed on the page like a stamp, with what it counts set small
  * under it: never a number standing alone.
  */
-export function InkStamp({ n, says, color, play, at = 0.5 }: { n: number; says: string; color: string; play: boolean; at?: number }): React.JSX.Element {
+export function InkStamp({ n, says, color, play, at: when = 0.5 }: { n: number; says: string; color: string; play: boolean; at?: number }): React.JSX.Element {
+  const at = when * useContext(WrapPace)
   return (
-    <motion.span data-wrap-stamp className="inline-flex flex-col items-center" initial={play ? { opacity: 0, scale: 1.25 } : false} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 20, delay: at }}>
-      <span className="grid size-[3.1em] place-items-center rounded-[48%_52%_46%_54%/52%_46%_54%_48%] text-[1.1em] font-bold tabular-nums"
-        style={{ color, boxShadow: `inset 0 0 0 1.6px color-mix(in srgb, ${color} 80%, transparent), inset 0 0 0 4px color-mix(in srgb, ${color} 12%, transparent)`, background: `radial-gradient(circle at 38% 32%, color-mix(in srgb, ${color} 14%, transparent), transparent 60%)`, transform: `rotate(${lean(says, 16).toFixed(1)}deg)` }}>{num(n)}</span>
+    <motion.span data-wrap-stamp className="inline-flex flex-col items-center" initial={play ? { opacity: 0, scale: 1.3, y: -4 } : false} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 520, damping: 22, delay: at }}>
+      <span className="relative grid size-[3.1em] place-items-center text-[1.1em] font-bold tabular-nums"
+        style={{ color, background: `radial-gradient(circle at 38% 32%, color-mix(in srgb, ${color} 14%, transparent), transparent 60%)`, borderRadius: '50%', transform: `rotate(${lean(says, 16).toFixed(1)}deg)` }}>
+        {/* The ring, inked round as the stamp lands. */}
+        <svg aria-hidden viewBox="0 0 40 40" className="absolute inset-0 size-full -rotate-90 overflow-visible">
+          <motion.circle cx="20" cy="20" r="18.6" fill="none" style={{ stroke: color }} strokeWidth="1.5" strokeLinecap="round" opacity={0.85}
+            initial={play ? { pathLength: 0 } : false} animate={{ pathLength: 1 }} transition={{ duration: 0.32, delay: at + 0.06, ease: [0.45, 0, 0.25, 1] }} />
+          <circle cx="20" cy="20" r="16.4" fill="none" style={{ stroke: color }} strokeWidth="3" opacity={0.1} />
+        </svg>
+        <span className="relative">{num(n)}</span>
+      </span>
       <span className="mt-[0.35em] text-[0.58em] font-bold tracking-[0.16em] whitespace-nowrap uppercase" style={{ color }}>{says}</span>
     </motion.span>
   )
