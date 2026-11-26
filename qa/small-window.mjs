@@ -193,7 +193,8 @@ try {
     // 6. Auto-size: one line a time the words grow into the room the window holds under them (the card fills the
     // window, its thought bar at the foot, 25 Nov); the window changes size only when that room runs short, a step of
     // a few lines at once, never a row at a time.
-    const wordsTall = () => fresh.evaluate((sel) => document.querySelector(sel)?.offsetHeight ?? 0, EDITOR)
+    // The text's own height: from the editor's top to its last block's foot (the editor box itself fills the page).
+    const wordsTall = () => fresh.evaluate((sel) => { const ed = document.querySelector(sel); const last = ed?.lastElementChild; return ed && last ? Math.round(last.getBoundingClientRect().bottom - ed.getBoundingClientRect().top) : 0 }, EDITOR)
     const cards = [await cardHeight(fresh)]
     const lines = [await wordsTall()]
     const windows = [(await win(fresh.url())).height]
