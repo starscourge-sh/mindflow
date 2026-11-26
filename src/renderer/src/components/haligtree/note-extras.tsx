@@ -1,4 +1,5 @@
 import { useVim } from '@/lib/vim'
+import { openReader } from '@/lib/reader-here'
 import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -346,7 +347,7 @@ export function LinkField({ label, placeholder, ghost, does, value, onSave, onOp
       <Link2 className="size-4 shrink-0" />
       <span className="w-16 shrink-0 truncate text-meta">{label}</span>
       {value ? (
-        <button type="button" data-private={target?.private ? '' : undefined} onClick={() => target && (target.type === 'pdf' || target.type === 'web' ? (chime('tap'), window.api.openInHome(target.type, target.id)) : onOpen && (chime('tap'), onOpen(target.type, target.id)))}
+        <button type="button" data-private={target?.private ? '' : undefined} onClick={() => target && (target.type === 'pdf' || target.type === 'web' ? (chime('tap'), openReader(target.type, target.id)) : onOpen && (chime('tap'), onOpen(target.type, target.id)))}
           className="private-text min-w-0 flex-1 truncate text-left text-control text-foreground underline decoration-foreground/25 underline-offset-2 hover:decoration-foreground">
           {name}
         </button>

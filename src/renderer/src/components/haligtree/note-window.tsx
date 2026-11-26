@@ -41,11 +41,18 @@ import { Button } from '@/components/ui/button'
 import { APP_NAME } from '../../../../main/name'
 import { kMeansLink } from '@/extensions/link-tidy'
 import { WorksCitedFoot } from '@/extensions/citation'
+import { openReader, readHere } from '@/lib/reader-here'
+import { AnimatePresence, motion } from 'motion/react'
+import { ChevronLeft } from 'lucide-react'
+import { PdfReader, fromPdfFocus, pdfName } from '../pdf/pdf-reader'
+import { WebReader } from '../pdf/web-reader'
+import { EASE } from '@/lib/motion'
 
 type Capture = NonNullable<Awaited<ReturnType<typeof window.api.captures.get>>>
 
 /** Anything a link in here leads to opens in the main window, beside everything else. */
-const elsewhere = (type: string, id: string, heading?: string): void => window.api.openInHome(type, id, heading)
+/** A PDF or a web page is read here, a step on from the note (openReader). */
+const elsewhere = (type: string, id: string, heading?: string): void => openReader(type, id, heading)
 
 /**
  * One note in a window of its own, opened with ⌘-click from any list: its
@@ -74,6 +81,23 @@ export function NoteWindow({ link }: { link: string }): React.JSX.Element {
   // ⌘K: notes and actions; ⌘P: notes only, the same palette as the other windows.
   const [searching, setSearching] = useState<false | 'all' | 'notes'>(false)
   const gone = useGone(type, id)
+  // A PDF or a web page opened from the note, or from a link in what is being read: read here, a step on from the
+  // note, never sent to the main window (where Back could not come back to it). Back steps back to the note.
+  const [trail, setTrail] = useState<{ type: 'pdf' | 'web'; id: string; page?: string }[]>([])
+  useEffect(() => readHere((to, at, page) => (chime('open'), setTrail((all) => [...all, { type: to, id: at, page }]))), [])
+  const reading = trail.at(-1)
+  const back = (): void => (chime('back'), setTrail((all) => all.slice(0, -1)))
+  useEffect(() => {
+    if (!reading) return
+    // ⌘[ steps back, as in the main window.
+    const onKey = (event: KeyboardEvent): void => {
+      if (!event.metaKey || event.altKey || event.ctrlKey || event.shiftKey || event.key !== '[') return
+      event.preventDefault()
+      back()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [reading])
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!event.metaKey || event.altKey || event.ctrlKey || event.shiftKey || (event.code !== 'KeyK' && event.code !== 'KeyP')) return
@@ -122,6 +146,32 @@ export function NoteWindow({ link }: { link: string }): React.JSX.Element {
         <div data-drag-strip="" aria-hidden className="absolute inset-x-0 top-0 h-10" style={{ WebkitAppRegion: 'drag' } as CSSProperties} />
         <div className="@container/page relative flex min-h-0 flex-1 overflow-hidden pt-2 [&_[data-note-head]_:is(button,a,input,[role=button])]:[-webkit-app-region:no-drag]">
           {type === 'capture' ? <CaptureWindow id={id} /> : <ItemWindow id={id} />}
+          {/* What is read from the note, over it (the note stays as it was, caret and all, for Back). */}
+          <AnimatePresence initial={false}>
+            {reading && (
+              <motion.div key={`${reading.type}:${reading.id}:${trail.length}`} data-read-here={reading.type} className="absolute inset-0 z-20 flex flex-col bg-background"
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
+                <div className="flex h-8 shrink-0 items-center gap-1 pl-[4.75rem] pr-3 [-webkit-app-region:drag]">
+                  <Tip label="Back  ⌘[">
+                    <button type="button" aria-label="Back" data-read-back onClick={back}
+                      className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors [-webkit-app-region:no-drag] hover:bg-accent hover:text-foreground">
+                      <ChevronLeft className="size-4" strokeWidth={1.8} />
+                    </button>
+                  </Tip>
+                  <span className="min-w-0 truncate text-control text-muted-foreground">
+                    {reading.type === 'pdf' ? pdfName(fromPdfFocus(reading.id).src, fromPdfFocus(reading.id).name) : reading.id.replace(/^https?:\/\/(www\.)?/, '')}
+                  </span>
+                </div>
+                <div className="relative flex min-h-0 flex-1 flex-col">
+                  {reading.type === 'pdf' ? (
+                    <PdfReader key={reading.id} {...fromPdfFocus(reading.id)} page={Number(reading.page) || undefined} />
+                  ) : (
+                    <WebReader key={reading.id} href={reading.id} />
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           {/* Moved to the Bin (or merged) from another window: said here, the words out of reach, with the way back. */}
           {gone && (
             <div data-note-gone role="status" className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-background px-8 text-center">

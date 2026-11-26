@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { openReader } from "@/lib/reader-here"
 import { BookOpen, Gem } from "lucide-react"
 import { openArticle } from "./pdf-reader"
 import { call } from "@/lib/haligtree"
@@ -144,7 +145,7 @@ export function LookUpCard({ words, at, from, range, onClose }: { words: string;
           data-look-known={known.type}
           // No tip: one over the headword would hide the word it is about.
           aria-label={canSplit() ? "Open it. ⌥-click opens it to the side" : "Open it"}
-          onClick={(event) => (event.altKey && canSplit() ? openAside(known.type, known.id) : window.api.openInHome(known.type, known.id), onClose())}
+          onClick={(event) => (event.altKey && canSplit() ? openAside(known.type, known.id) : openReader(known.type, known.id), onClose())}
         >
           {known.type === "capture" ? `In your Lookups since ${dayOf(known.since)}` : "Kept as a gem"}
         </button>

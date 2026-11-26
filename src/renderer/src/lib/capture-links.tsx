@@ -1,4 +1,5 @@
 import { moveToBin, seeTheBin } from './to-bin'
+import { openReader } from '@/lib/reader-here'
 import { Images } from 'lucide-react'
 import { blockOf, looseFiles } from './media-files'
 import { via } from './usage'
@@ -458,7 +459,7 @@ export const follow = (link: string, open: (type: string, id: string) => void, h
   if (type === 'person' || type === 'character') void sources.page('attribution', id).then((page) => void (page || sources.set('attribution', id)))
   // A person or a tag is a place in the main window, not a note: their page in People, or the tag's page.
   // A PDF or a kept article opens in the reader there, wherever the link is.
-  if (type === 'person' || type === 'character' || type === 'tag' || type === 'pdf' || type === 'web') return side ? aside(type, id) : how === 'tab' ? openNewTab(type, id) : window.api.openInHome(type, id)
+  if (type === 'person' || type === 'character' || type === 'tag' || type === 'pdf' || type === 'web') return side ? aside(type, id) : how === 'tab' ? openNewTab(type, id) : openReader(type, id)
   if (type === 'capture') return void keptAs(id).then((to) => {
     go(to.type, to.id)
     if (heading) headingIn(to.type, to.id, heading)

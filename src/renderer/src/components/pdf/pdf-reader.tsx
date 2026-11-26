@@ -1,4 +1,5 @@
 import { BLANK } from "@/lib/blanks"
+import { openReader } from "@/lib/reader-here"
 import { markOpened } from '@/lib/media-opened'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useToolKeys } from "@/lib/tool-keys"
@@ -62,7 +63,7 @@ const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
 export const openPdf = (src: string, name: string, page?: number, mark?: string, aside = false): void => {
   markOpened(src)
   // Only the main window has the reader: the box and a note's own window send it there, at the page.
-  if (!canSplit()) return window.api.openInHome("pdf", pdfFocus(src, name), page ? String(page) : undefined)
+  if (!canSplit()) return openReader("pdf", pdfFocus(src, name), page ? String(page) : undefined)
   flashNext = mark ?? null
   window.dispatchEvent(new CustomEvent("haligtree:pdf", { detail: { src, name, page, aside } }))
 }
@@ -118,7 +119,7 @@ export const openArticle = (href: string, mark?: string, how?: "aside" | "tab", 
   if (!isReadable(href)) return void window.open(href, "_blank", "noopener")
   articleFlash = mark ?? null
   if (canSplit()) window.dispatchEvent(new CustomEvent("haligtree:web", { detail: { href, how, from } }))
-  else window.api.openInHome("web", href)
+  else openReader("web", href)
 }
 /**
  * Whether the reader can make an article of the page: any web page but a
@@ -150,7 +151,7 @@ export async function openWebPdf(href: string, aside = false): Promise<void> {
   const kept = await host().fetchPdf?.(href)
   if (!kept) return void said("That PDF could not be fetched", false)
   if (canSplit()) openPdf(kept.src, kept.name, undefined, undefined, aside)
-  else window.api.openInHome("pdf", pdfFocus(kept.src, kept.name))
+  else openReader("pdf", pdfFocus(kept.src, kept.name))
 }
 
 /** Titles read out of PDFs, by address: what the window's top bar and a pane's tab call it. */
