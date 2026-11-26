@@ -128,6 +128,11 @@
   margin-inline: var(--list-edge);
   padding-left: calc(var(--list-ink) - var(--list-edge) - 1px);
 }
+/* A box in a column whose words sit on the ink edge (px-5), pulled out to the
+   box edge, so its border lines up with every other page's boxes. */
+@utility list-out {
+  margin-inline: calc(var(--list-edge) - var(--list-ink));
+}
 /* A Lucide + leading a line: its drawn cross starts 5/24 into its square. */
 @utility list-plus {
   margin-left: calc(-5em / 24);
@@ -1700,6 +1705,8 @@ html:is([data-width='page'], [data-width='wide']) .page-dock-column,
   padding: 0;
   overflow: visible;
   border-left: 0;
+  /* Its cards end on the box edge, as every page's boxes do. */
+  margin-right: var(--list-edge);
 }
 @container (min-width: 48rem) {
   .feed-columns .page-dock-side { display: flex; }

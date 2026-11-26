@@ -538,7 +538,7 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
   const [leaving, left] = useLeaving(real ? src : undefined, card.id, picture)
   return (
     <RowMenu items={() => menuFor(card, actions, [card], 0)}>
-      <div data-home-feature className="relative mx-5 overflow-hidden rounded-xl" data-private={card.private ? '' : undefined}>
+      <div data-home-feature className="relative list-edge overflow-hidden rounded-xl" data-private={card.private ? '' : undefined}>
         <div aria-hidden className="absolute inset-0" style={{ background: `color-mix(in oklab, ${tint} 12%, var(--background))` }} />
         {picture && <img aria-hidden src={backdrop} alt="" className="absolute inset-0 size-full scale-125 object-cover opacity-40 blur-2xl saturate-150" />}
         <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-background/70 via-background/45 to-background/10" />
@@ -626,7 +626,7 @@ function ExampleHome(): React.JSX.Element {
   const held = exampleQuestions().filter((one) => !one.closedAt).slice(0, 3).map((one) => card(one, 'question', one.title, one.createdAt, { clue: null }))
   return (
     <div className="flex flex-col gap-8 pt-2 pb-10">
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2 px-5">
+      <div className="list-edge grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
         {tiles.map((one) => <Tile key={one.id} card={one} pinned={false} actions={none} onHover={() => undefined} />)}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2">
@@ -1113,7 +1113,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
                 chips, so a chip with no tiles never moves the chips under the pointer. */}
             {shownTiles.length > 0 && <div className="px-5"><Heading title={pins.length ? 'Favorites, and what you opened lately' : 'What you opened lately'} /></div>}
             {shownTiles.length > 0 && (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2 px-5">
+              <div className="list-edge grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
                 {shownTiles.map((card) => <Tile key={card.id} card={card} pinned={pinned.has(card.id)} actions={actions} onHover={(look) => startTransition(() => setHover(look))} />)}
               </div>
             )}

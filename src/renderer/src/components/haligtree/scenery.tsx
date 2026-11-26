@@ -528,7 +528,7 @@ export function PictureCredit({ children, className = '' }: { children: ReactNod
  * Today's page's banner: a painted strip of the day's scene, one a day and
  * the same all that day.
  */
-export function DayBanner({ day, seed = `day:${day}` }: { day: string; /** A week's or a month's own, so it is not the same picture as its first day's. */ seed?: string }): React.JSX.Element | null {
+export function DayBanner({ day, seed = `day:${day}`, className = '' }: { day: string; /** A week's or a month's own, so it is not the same picture as its first day's. */ seed?: string; className?: string }): React.JSX.Element | null {
   const { settings, scenes, loading, scanning } = useScenery()
   // Its page waits for it: a banner arriving a beat late pushed the whole page down. Its folders still being looked
   // through, its room is kept, unwaited, and the painting comes in place.
@@ -538,7 +538,7 @@ export function DayBanner({ day, seed = `day:${day}` }: { day: string; /** A wee
   const named = sceneCredit(ownScene(settings, scenes, seed) ?? choose(scenes, `${seed}:${settings.sceneryShuffle ?? 0}`, ['day', 'dusk', 'night', 'interior'], true))
   // The same band as every empty page's: its corners and its fade into the page, never a framed print (Postcards is for memories).
   return (
-    <figure className="mb-5">
+    <figure className={`mb-5 ${className}`}>
     {/* In a short window it gives way (a quarter of the height at most), so the page's own words are in the first screen. */}
     <div className="relative aspect-[4/1] max-h-[24vh] min-h-16 w-full [@media(min-height:640px)]:min-h-28">
       {/* Not the hour's mood: a day keeps one picture from morning to night. */}

@@ -272,7 +272,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
       {day === today && <MeetingItems since={new Date(Date.now() - 14 * 86400000).toISOString()} onOpen={(type, id) => onOpen?.(type, id)} className="mt-6" />}
       {day === today && <div className="mt-4"><DayMoments onOpen={onOpen} onView={onView} /></div>}
       <div className={`${day === today ? '' : 'page-narrow mx-auto w-full px-5'} pt-6 pb-16 [--mf-padding:0.5rem_0]`}>
-        {day !== today && <DayBanner day={day} />}
+        {day !== today && <DayBanner day={day} className="list-out" />}
         {/* Today, the brief says the date and its marks sit over the writing above. */}
         {day !== today && <h1 className="text-title font-semibold"><Rolling text={named(day)} by="word" /></h1>}
         {/* What the day is marked for, if anything: a chip each, to change it. */}

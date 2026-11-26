@@ -223,7 +223,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
   // No cards of your own yet (the example deck is not yours): the ways in, each with a tiny example, and the example deck to learn by doing.
   if (!shelves?.length && !own.some((deck) => deck.tag !== EXAMPLE_TAG))
     return (
-      <div data-deck-shelf data-deck-first className="grid grid-cols-[minmax(0,1fr)] gap-4 px-5 pt-4 pb-20">
+      <div data-deck-shelf data-deck-first className="grid grid-cols-[minmax(0,1fr)] gap-4 list-edge pt-4 pb-20">
         {top}
         {fresh && <div data-deck-grid className={GRID}>{fresh}</div>}
         {/* No year of empty squares under the ways in: "0 days, 0 cards, 0%" says nothing to someone who has not begun. */}
@@ -232,7 +232,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
     )
   if (look === 'list')
     return (
-      <div data-deck-shelf data-deck-look="list" className="grid grid-cols-[minmax(0,1fr)] gap-4 px-5 pt-4 pb-20">
+      <div data-deck-shelf data-deck-look="list" className="grid grid-cols-[minmax(0,1fr)] gap-4 list-edge pt-4 pb-20">
         {top}
         <StudyYear compact />
         <StudySets sets={sets} onStudy={onStudy} from={setFrom} onNamed={() => setSetFrom(null)} />
@@ -271,7 +271,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
       onClick={() => (deck.cards ? (chime('riffle'), onStudy(deck.tag)) : (chime('open'), onPaste(deck.tag, true)))} />
   )
   return (
-    <div data-deck-shelf data-deck-look="pockets" className="grid grid-cols-[minmax(0,1fr)] gap-4 px-5 pt-4 pb-20">
+    <div data-deck-shelf data-deck-look="pockets" className="grid grid-cols-[minmax(0,1fr)] gap-4 list-edge pt-4 pb-20">
       {top}
       <StudyYear compact />
       <StudySets sets={sets} onStudy={onStudy} from={setFrom} onNamed={() => setSetFrom(null)} />

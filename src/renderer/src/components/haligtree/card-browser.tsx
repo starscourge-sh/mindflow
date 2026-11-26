@@ -551,7 +551,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     : <PasteCards key={`${aimed?.deck}`} deck={aimed?.deck ?? undefined} onClose={closePaste} onShow={onShow} />
   if (!cards.length)
     return (
-      <div className="flex flex-col gap-3 px-5 pt-4 pb-10">
+      <div className="list-edge flex flex-col gap-3 pt-4 pb-10">
         {paste ?? <Empty title="No cards yet" action={<span className="flex flex-wrap items-center gap-2"><Button size="sm" data-make-open onClick={() => (chime('open'), setAimed({ deck: null, one: true }), setPasting(true))}>Make a card</Button><Button variant="ghost" size="sm" data-paste-open onClick={() => (chime('open'), setAimed(null), setPasting(true))}>Add many at once</Button><Button variant="ghost" size="sm" data-cards-import onClick={() => (chime('open'), void window.api.importFrom('files'))}>Import from Anki or a spreadsheet</Button></span>}>Make one card, paste a list or a spreadsheet of them, or bring in an Anki deck (.apkg, .colpkg) or a CSV.</Empty>}
       </div>
     )
@@ -674,7 +674,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   )
 
   return (
-    <div data-card-browser data-density={density} data-group={view.group} className="flex flex-col gap-3 px-5 pt-4 pb-20">
+    <div data-card-browser data-density={density} data-group={view.group} className="list-edge flex flex-col gap-3 pt-4 pb-20">
       {/* Its own controls in the toolbar's right end, never a row of their own. */}
       <TabControls>
         <div className={compact ? 'w-28' : 'w-44'}><ListSearch value={query} onChange={setQuery} onDone={() => {}} placeholder={compact ? 'Search' : 'Search cards'} /></div>

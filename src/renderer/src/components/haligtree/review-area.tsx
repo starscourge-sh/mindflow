@@ -149,12 +149,12 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
         <ToolbarSlot.Provider value={slot}><ToolbarCompact.Provider value={compact}>
           <div data-review-page={tab} className="page-sheet mx-auto w-full">
             {/* The toolbar, the same on every tab and whatever is open: forms open under it. */}
-            <div className="px-5 pt-4"><ReviewToolbar open={formOpen} onSlot={setSlot} onCompact={setCompact} onMake={() => openForm(true)} onMany={() => openForm(false)} onPicture={() => picture ? (chime('fold'), setPicture(null)) : (chime('open'), setAim(null), setPicture({ deck: null }))} /></div>
-            {picture && <div className="px-5 pt-4"><PictureCards deck={picture.deck} onClose={() => (chime('fold'), setPicture(null))} onShow={show} /></div>}
+            <div className="list-edge pt-4"><ReviewToolbar open={formOpen} onSlot={setSlot} onCompact={setCompact} onMake={() => openForm(true)} onMany={() => openForm(false)} onPicture={() => picture ? (chime('fold'), setPicture(null)) : (chime('open'), setAim(null), setPicture({ deck: null }))} /></div>
+            {picture && <div className="list-edge pt-4"><PictureCards deck={picture.deck} onClose={() => (chime('fold'), setPicture(null))} onShow={show} /></div>}
             {/* One form at a time: "From a picture" opening shuts Make a card and Add many, even one opened from inside the list. */}
             {tab === 'cards' && <CardBrowser open={card} onOpenCard={setCard} key={(aim ? `${aim.deck}:${aim.one}` : only ? `only:${only.length}` : '') + (picture ? ':picture' : '')} onOpen={onOpen} aim={aim} only={only} newest={only ? null : newest} onAll={() => (chime('undo'), setOnly(null), setNewest(null))} onShow={show} onAimDone={() => setAim(null)} />}
             {tab === 'decks' && <DeckShelf place={place} onPlace={setPlace} onOpen={onOpen} onStudy={(tag) => (setStudying(tag), setTab('today'))} onPaste={(deck, one = false) => (setPicture(null), setAim({ deck, one }), setTab('cards'))} onPicture={(deck) => (chime('open'), setAim(null), setPicture({ deck }))} onShow={show} />}
-            {tab === 'stats' && <div data-review-stats className="px-5 pt-4 pb-20"><StudySection /></div>}
+            {tab === 'stats' && <div data-review-stats className="list-edge pt-4 pb-20"><StudySection /></div>}
           </div>
         </ToolbarCompact.Provider></ToolbarSlot.Provider>
       </Page>

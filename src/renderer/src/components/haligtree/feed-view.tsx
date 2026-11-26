@@ -487,7 +487,8 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
     ) : undefined}>
       {/* A narrow column of posts with the side column beside it, as a social feed. */}
       <FeedColumns side={!feed.safe && !preview && day.length > 0 ? <SideColumn onOpen={onOpen} /> : null}>
-      <div ref={root} data-feed className="flex min-w-0 flex-col px-5 pt-4 pb-16">
+      {/* Its words start on the word edge; its pictures and quotes end on the box edge, as every page's boxes do. */}
+      <div ref={root} data-feed className="flex min-w-0 flex-col pr-[var(--list-edge)] pl-[var(--list-ink)] pt-4 pb-16">
         {shown ? (
           <Thread post={shown} onBack={back} onOpen={() => open(shown.type, shown.id)} onOpenOther={open} />
         ) : feed.safe ? (

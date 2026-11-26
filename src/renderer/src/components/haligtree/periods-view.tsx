@@ -294,7 +294,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
       }
     >
       <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16 [--mf-padding:0.5rem_0]">
-        <DayBanner day={monday} seed={`week:${monday}`} />
+        <DayBanner day={monday} seed={`week:${monday}`} className="list-out" />
         <Masthead parts={[weekSpan(monday), current && 'This week']}
           headline={fields.theme || fields.summary?.split(/(?<=[.!?])\s|\n/)[0] || weekName(monday)} named={!!(fields.theme || fields.summary)} />
         <p className="mt-2 min-h-lh text-meta text-muted-foreground">
@@ -304,7 +304,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
           {page && !page.exists && <Typed key={key} text="Nothing written for this week yet. Type in any box below and the page is kept." step={28} />}
         </p>
         {/* The week's seven days, each wearing its mark: right-click one to mark it. */}
-        <div data-week-carried className="mt-5 empty:hidden">
+        <div data-week-carried className="list-out mt-5 empty:hidden">
           <CarriedOver lines={[
             ['Last week you meant to', before?.fields.intentions ?? ''],
             [`${monthName(inMonth, false)}'s focus`, monthPage?.fields.focus ?? '', { period: `month:${inMonth}`, field: 'focus' }],
@@ -339,12 +339,12 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         </div>}
         <WeekTasks monday={monday} onOpen={onOpen} />
         {current && <WeekCaught onOpen={onOpen} />}
-        <div className="mt-8"><DayGrid label="The week's days" days={Array.from({ length: 7 }, (_, at) => addDays(monday, at))} onOpenDay={onDay} /></div>
+        <div className="list-out mt-8"><DayGrid label="The week's days" days={Array.from({ length: 7 }, (_, at) => addDays(monday, at))} onOpenDay={onDay} /></div>
         {page && (
           <div key={key} className="mt-6">
             {/* Apple Intelligence's paragraph of the week, kept as its summary only when asked (ai-offers.tsx). */}
             <WeekParagraph monday={monday} had={fields.summary ?? ''} onKeep={(text) => saveField(key, 'summary', text)} />
-            <Island>
+            <Island className="list-out">
               <Field label="Summary" long value={fields.summary ?? ''} placeholder="How did the week go, in a sentence or two?" onSave={(text) => saveField(key, 'summary', text)} />
               <Field label="People" value={fields.people ?? ''} placeholder="Who was in it" onSave={(text) => saveField(key, 'people', text)} />
               <Field label="Theme" value={fields.theme ?? ''} placeholder="What it was about, or what you were going for" onSave={(text) => saveField(key, 'theme', text)} />
@@ -358,7 +358,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
                 {milestones.map((line) => <li key={line} className="flex items-center gap-2 text-body text-foreground"><Flag className="size-4 shrink-0 text-muted-foreground" />{line}</li>)}
               </ul>
             )}
-            <div data-week-review><Island>
+            <div data-week-review className="list-out"><Island>
               <Field label="Wins" long value={fields.wins ?? ''} placeholder="What went well, big or small" onSave={(text) => saveField(key, 'wins', text)} />
               <Field label="What failed" long value={fields.failed ?? ''} placeholder="What did not work, said plainly" onSave={(text) => saveField(key, 'failed', text)} />
               <Field label="What I learned" long value={fields.learned ?? ''} placeholder="What it taught you" onSave={(text) => saveField(key, 'learned', text)} />
