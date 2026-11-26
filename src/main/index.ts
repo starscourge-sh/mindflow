@@ -1193,9 +1193,12 @@ let pillByHand = false
 let pillGliding: (() => void) | null = null
 /** Where it sat before it rose to open whole above the screen's bottom edge (`focus:size`): it goes back there as it shuts. */
 let pillRaisedFrom: number | null = null
+/** Where the glide under way for a change of size (`focus:size`) is taking the pill: null when none is. */
+let pillSizedTo: number | null = null
 const pillGlide = (to: Point): void => {
   if (!focusPill || focusPill.isDestroyed()) return
   pillGliding?.()
+  pillSizedTo = null
   pillGliding = glideTo(focusPill, to, () => void (pillGliding = null))
 }
 function pillStepsAside(at: Point): void {
@@ -1229,7 +1232,12 @@ function showFocus(on: boolean): void {
   // it is what rings and glows when the time is up.
   if (!on || !focusBubbleShown()) focusPill?.hide()
   // Put away, its window goes back to the pill's own size for next time.
-  if (!on && focusPill && !focusPill.isDestroyed()) (focusPill.setBounds({ ...focusPill.getBounds(), y: pillRaisedFrom ?? focusPill.getBounds().y, height: PILL_REST }), (pillRaisedFrom = null))
+  if (!on && focusPill && !focusPill.isDestroyed()) {
+    const to = pillRaisedFrom ?? pillSizedTo ?? focusPill.getBounds().y
+    if (pillSizedTo !== null) (pillGliding?.(), (pillGliding = null), (pillSizedTo = null))
+    focusPill.setBounds({ ...focusPill.getBounds(), y: to, height: PILL_REST })
+    pillRaisedFrom = null
+  }
   if (!on) return
   if (focusPill && !focusPill.isDestroyed()) return void (placeFocus(), pillUp() && focusPill.showInactive())
   // Top centre of the screen you are on, hung just under the menu bar the way
@@ -6331,13 +6339,22 @@ app.whenReady().then(() => {
     const bounds = win.getBounds()
     const next = Math.round(Math.max(PILL_REST, Math.min(640, Number(height) || PILL_REST)))
     // Opened where the screen's bottom would cut it (put at the bottom right by hand, 17 Nov: its lower half went off
-    // the screen): it rises as far as it must to show whole, and comes back to its place as it shuts.
-    const { workArea } = screen.getDisplayMatching(bounds)
-    const home = pillRaisedFrom ?? bounds.y
+    // the screen): it rises as far as it must to show whole, and comes back to its place as it shuts. It glides there,
+    // never jumps (26 Nov: "the position of the pill jumps as i move my cursor about"): the window takes its new height
+    // where it is, then glides up or down, whole. Mid-glide, where it is going counts as where it is.
+    const at = pillGliding && pillSizedTo !== null ? pillSizedTo : bounds.y
+    const { workArea } = screen.getDisplayMatching({ ...bounds, y: at })
+    const home = pillRaisedFrom ?? at
     const onScreen = home >= workArea.y && home < workArea.y + workArea.height
     const y = next > PILL_OPEN && onScreen ? Math.max(workArea.y, Math.min(home, workArea.y + workArea.height - next)) : home
     pillRaisedFrom = y !== home ? home : null
-    if (next !== bounds.height || y !== bounds.y) win.setBounds({ ...bounds, y, height: next })
+    if (next !== bounds.height) win.setBounds({ ...bounds, height: next })
+    if (y !== at) {
+      pillGliding?.()
+      pillSizedTo = y
+      pillGliding = glideTo(win, { x: bounds.x, y }, () => void ((pillGliding = null), (pillSizedTo = null)))
+      if (!pillGliding) pillSizedTo = null
+    }
     // Back at rest with the pointer already lying beside it (it opens for a moment as a session begins, and whenever
     // it is pointed at): it steps aside now, as it would have had it been at rest when the pointer stopped.
     if (bounds.height > PILL_OPEN && next <= PILL_OPEN && rested >= REST_MS && stepsAside()) pillStepsAside(screen.getCursorScreenPoint())

@@ -509,8 +509,11 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   const target = open || stage === 'capsule' || stage === 'above' ? Math.max(restH, full) : restH
   // Under the notch a tip opens below what it names (never up into the notch): room for it while one is open.
   const [tipping, setTipping] = useState(false)
-  // Open, room for the spring to overshoot as well as for the shadow.
-  const want = Math.ceil(Math.max(REST, target) + top + BELOW + (target > restH ? 16 : 0) + (tipping ? TIP_ROOM : 0))
+  // Open, room for the spring to overshoot as well as for the shadow, and for a tip the whole time it is open: the
+  // window never changes size as tips come and go under the pointer. Grown for each tip, a pill at the bottom of the
+  // screen rose by the tip's height and dropped back, over and over (26 Nov: "the position of the pill jumps").
+  const tipRoom = tipping || target > restH ? TIP_ROOM : 0
+  const want = Math.ceil(Math.max(REST, target) + top + BELOW + (target > restH ? 16 : 0) + tipRoom)
   // Asked for once as it mounts, whatever size an earlier session left it.
   const [room, setRoom] = useState(0)
   useEffect(() => {
@@ -520,7 +523,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
     const later = setTimeout(() => void window.api.focusSize(want).then(() => setRoom(want)), calm ? 0 : 650)
     return () => clearTimeout(later)
   }, [want, room, calm])
-  const height = Math.max(restH, Math.min(target, room - top - BELOW - (target > restH ? 16 : 0) - (tipping ? TIP_ROOM : 0)))
+  const height = Math.max(restH, Math.min(target, room - top - BELOW - (target > restH ? 16 : 0) - tipRoom))
 
   // A new session: up from under the menu bar as a capsule, then open, then
   // after a moment the pill. With Motion off or Reduce motion, a fade.
@@ -1483,8 +1486,6 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
 function After({ stage, id, notch, onDone, away = null, early = false, bare = false, practice, onBack, onFold }: { stage: 'ask' | 'pickup' | 'abandoned' | 'away' | 'bye'; id: string; notch: number; onDone: () => void; away?: Away | null; /** A practice ended (not undefined): What stuck? asks instead. */ practice?: Ended | null; /** Ended before its time: Keep going is offered. */ early?: boolean; /** The session had no task: its log is the day's. */ bare?: boolean; /** The session is running again: the band gives way to the pill. */ onBack?: () => void; /** Left alone, the whole band folds away. */ onFold?: () => void }): React.JSX.Element {
   const calm = useRef(still()).current
   const tucked = notch > 0
-  // Under the notch, tips open below the band: room for one while it is open.
-  const [tipping, setTipping] = useState(false)
   const top = tucked ? 0 : TOP
   // Under the notch the band hangs from it, as the pill does: the notch's own black above the line.
   // Said after the Mac slept, it takes two lines: when it slept, then what became of the session.
@@ -1505,8 +1506,9 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
   }, [leaving]) // eslint-disable-line react-hooks/exhaustive-deps
   // A stage that is over: How did it go hands on to Pick up; the others fold away.
   const next = (): void => (stage === 'ask' ? onDone() : setLeaving(true))
-  // The window: grown at once if the band needs more, shrunk only once the spring has settled.
-  const room = tipping ? TIP_ROOM : 0
+  // The window: grown at once if the band needs more, shrunk only once the spring has settled. Room for a tip the whole
+  // time, so it keeps one size as tips come and go under the pointer.
+  const room = TIP_ROOM
   useEffect(() => {
     const later = setTimeout(() => void window.api.focusSize(top + band + BELOW + room), calm || band + room >= from.height ? 0 : 650)
     return () => clearTimeout(later)
@@ -1515,7 +1517,7 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
   const [startShape] = useState<Shape>(() => ({ w: WIDE, h: calm ? band : Math.max(from.height, tucked ? notch : 0) }))
   const shape = useShape(startShape, leaving && !calm ? fold : { w: WIDE, h: band }, { w: calm ? { duration: 0 } : SPRING, h: calm ? { duration: 0 } : SPRING }, tucked)
   return (
-    <TipPlace.Provider value={tucked ? { side: 'bottom', clearTop: notch + 2, inset: 14, onShow: setTipping } : { side: 'bottom', inset: 14, onShow: setTipping }}>
+    <TipPlace.Provider value={tucked ? { side: 'bottom', clearTop: notch + 2, inset: 14 } : { side: 'bottom', inset: 14 }}>
     <div className="mf-floating flex h-screen items-start justify-center overflow-hidden" style={{ paddingTop: top, ...(tucked ? NOTCH_INKS : {}) }}>
       <motion.div
         className="relative"
