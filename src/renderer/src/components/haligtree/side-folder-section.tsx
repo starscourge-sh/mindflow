@@ -7,7 +7,7 @@ import { openItems } from '@/lib/split'
 import { Branches } from './branches'
 import { NameInPlace } from './name-in-place'
 import { FolderMark, GroupIcon, GroupTile, IconChoice } from './kept-groups'
-import { ROW_PAD, ROW_SHAPE, ROW_TILE } from './row-shape'
+import { ROW_PAD, ROW_SHAPE, ROW_TILE, tileTint } from './row-shape'
 import { cn } from '@/lib/cn'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Unfold, Weighted } from './glide'
@@ -17,7 +17,10 @@ import { Count, Tip, quietly, refuse, sayNow, toast, typing } from './ui'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
-import { call, haligtree, useLive } from '@/lib/haligtree'
+import { call, haligtree, splitTags, useLive } from '@/lib/haligtree'
+import { EntryRow, type Entry } from './note-list'
+import { kindOf } from '../capture-kinds/capture-kind-picker'
+import { voiceOf, type Voice } from '@/lib/sources'
 import { chime } from '@/lib/sound'
 import { moveOneToBookItem } from '@/lib/books'
 import { FOLDER_DEPTH, askFolder, askFolderFor, folders, writeFrom, keepIn, pathOf, useFolders, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
@@ -47,12 +50,15 @@ export const deepCount = (all: Folder[], id: string): number =>
 /** The kinds a folder holds in Writing, writing first. */
 const KINDS_SAID = [['pages', 'page'], ['notes', 'note'], ['gems', 'gem']] as const
 /**
- * What one folder holds, its folders' too, in words by kind, as Writing's folder rows said "4 pages": "41 notes",
- * "4 pages, 2 gems". Nothing for an empty folder (a "0" reads as something to see to).
+ * What one folder holds right inside it, as Finder counts a folder: its pages, notes and gems by kind, then its
+ * folders, on the quiet line under its name ("3 pages · 1 folder"). "Empty" for none: a blank line read as a count
+ * gone missing, and a "0" as something to see to.
  */
-export const heldSaid = (all: Folder[], id: string): string => {
-  const deep = (at: string, kind: (typeof KINDS_SAID)[number][0]): number => all.reduce((sum, one) => sum + (one.id === at ? one[kind] : one.parent === at ? deep(one.id, kind) : 0), 0)
-  return KINDS_SAID.map(([kind, one]) => [deep(id, kind), one] as const).filter(([n]) => n > 0).map(([n, one]) => plural(n, one)).join(', ')
+export const insideSaid = (all: Folder[], id: string): string => {
+  const one = all.find((folder) => folder.id === id)
+  const kinds = KINDS_SAID.map(([kind, word]) => [one?.[kind] ?? 0, word] as const)
+  const parts = [...kinds, [all.filter((folder) => folder.parent === id).length, 'folder'] as const].filter(([n]) => n > 0)
+  return parts.map(([n, word]) => plural(n, word)).join(' · ') || 'Empty'
 }
 
 /** Whether `inner` is `outer` or sits anywhere inside it. */
@@ -319,7 +325,9 @@ export type TreeKind = {
 /** How long a carried thing rests on a folded row before it springs open, as Finder's folders do. */
 const SPRING_MS = 600
 
-export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRename, onOpen, onFold, onAdd, page = false, picked = false, onPick, many, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; onAdd: () => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
+export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRename, onOpen, onFold, onAdd, page = false, inner = false, picked = false, onPick, many, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; onAdd: () => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
+  /** On a page, a folder unfolded under another: its fold sits with its "…" and "+", clear of the tree's lines. */
+  inner?: boolean
   /** Picked with others (⌘-click, ⇧-click, ⌘A), and what a press with ⌘ or ⇧ does: true when it picked rather than opened. */
   picked?: boolean; onPick?: (event: React.MouseEvent) => boolean
   /** Right-clicked while picked with others: the menu for all of them. */
@@ -340,7 +348,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
   if (naming)
     return (
       <div className={page ? cn(ROW_SHAPE, ROW_PAD) : 'flex w-full min-w-0 items-center gap-2 py-1 pr-2 pl-2'}>
-        {page ? (kind ? <span data-row-mark="" className={ROW_TILE}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />) :<span className="flex size-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} /></span>}
+        {page ? (kind ? <span data-row-mark="" className={ROW_TILE} style={tileTint(tintOf(folder.color))}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />) :<span className="flex size-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} /></span>}
         <NameInPlace initial={folder.name} data-folder-name={folder.id} label="Folder name" placeholder="Name the folder" onDone={name}
           // As Finder names a new folder: a field as wide as the name, a fine ring round it, never a bar across the row (23 Nov).
           className={cn('min-w-[5rem] max-w-full rounded-[4px] bg-background px-1 text-foreground outline-none ring-2 ring-ring/45 [field-sizing:content]', page && 'text-control font-medium')} />
@@ -359,7 +367,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
   const adds = kind ? !!kind.add : true
   // The room the buttons at the right take while they show (each 20px, 2px apart, off the row's edge, and 4px clear):
   // the name ends short of them then, never under them ("Words worth know…" under its chevron, "…" and "+", 25 Nov).
-  const tools = (onFold && !page ? 1 : 0) + 1 + (adds ? 1 : 0)
+  const tools = (onFold && (!page || inner) ? 1 : 0) + 1 + (adds ? 1 : 0)
   const toolsRoom = `${tools * 20 + (tools - 1) * 2 + (page ? 8 : 6) + 4}px`
   const roomy = 'group-hover/fold:pr-(--tools) group-focus-within/fold:pr-(--tools) [:root[data-dragging]_&]:!pr-2'
   // A button at the row's right wears the app's hover fill when reached by keys too, never a ring drawn round it.
@@ -386,12 +394,13 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
             <>
               {/* Finder's list view: the fold's chevron hangs in the margin left of the drawing (below), so every folder's
                   drawing stands on the page's one left edge, as a page's thumbnail does. */}
-              {kind ? <span data-row-mark="" className={ROW_TILE}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />}
-              <span data-folder-row-name="" data-title="" className="min-w-0 flex-1 truncate text-control font-medium text-foreground">{folder.name}</span>
-              {/* Pointed at, the count gives its place to the row's "…" and "+". */}
-              {/* Every row on a page says what it holds, an empty one "Empty": a blank in the column read as a count gone
-                  missing ("Trips to write up", 25 Nov). The sidebar's numbers stay blank for none, as Finder's do. */}
-              {(n || !all.some((sub) => sub.parent === folder.id)) && <span data-folder-held="" className="shrink-0 text-meta text-muted-foreground tabular-nums transition-opacity duration-80 group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100">{kind ? kind.held : !n ? 'Empty' : heldSaid(all, folder.id)}</span>}
+              {kind ? <span data-row-mark="" className={ROW_TILE} style={tileTint(tintOf(folder.color))}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />}
+              {/* A page's two lines (note-list.tsx ListRow): its name, and under it the quiet line saying what it holds
+                  ("3 pages · 1 folder", "Empty"), where a page says its age. The sidebar's numbers stay blank for none. */}
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span data-folder-row-name="" data-title="" className="min-w-0 truncate text-control text-foreground">{folder.name}</span>
+                <span data-folder-held="" className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">{kind ? kind.held : insideSaid(all, folder.id)}</span>
+              </span>
             </>
           ) : (
             <>
@@ -406,14 +415,14 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
         </button>
         {/* On a page, Finder's disclosure: always there on a folder that holds something, opening what it holds in place
             under it on the tree's lines. A press on the row itself still opens the folder's page. */}
-        {onFold && page && <button type="button" data-folder-page-fold={folder.id} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
+        {onFold && page && !inner && <button type="button" data-folder-page-fold={folder.id} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
           // In the row's own margin left of the drawing (the list's 12px edge and the row's 8px in), never past the
           // column's edge, where it was cut to a tick ("✓ Renaissance", 25 Nov).
           className="absolute top-1/2 -left-3 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-80 hover:bg-accent hover:text-foreground focus-visible:!outline-none focus-visible:bg-accent focus-visible:text-foreground">
           <ChevronRight className={cn('size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none', open && 'rotate-90')} />
         </button>}
         <span className={`absolute ${page ? 'top-1/2 right-2 -translate-y-1/2' : 'top-[0.1875rem] right-1.5'} flex items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root[data-dragging]_&]:!opacity-0`}>
-          {onFold && !page && <button type="button" data-folder-fold={folder.id} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
+          {onFold && (!page || inner) && <button type="button" {...(page ? { 'data-folder-page-fold': folder.id } : { 'data-folder-fold': folder.id })} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
             className={tool}>
             <ChevronRight className={`size-3.5 transition-transform duration-80 ${open ? 'rotate-90' : ''}`} />
           </button>}
@@ -487,13 +496,15 @@ export function FolderRows({ parent, onPlace, onOpenItem }: { parent: string | n
       // Every level at the page's row size, as Finder's list view draws a folder's folders under it.
       <FolderRow key={one.id} page folder={one} all={live} here={false} n={n || null} naming={naming === one.id} onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)}
         onOpen={() => onPlace(one.id)} open={open} onFold={holds ? () => fold(one.id) : undefined} onAdd={() => void addPageIn(one, onOpenItem)}
-        picked={top && picked.includes(one.id)} onPick={top ? (event) => pick(one.id, event) : undefined} many={top ? many(one.id) : undefined} />,
+        inner={!top} picked={top && picked.includes(one.id)} onPick={top ? (event) => pick(one.id, event) : undefined} many={top ? many(one.id) : undefined} />,
       // Unfolded, what it holds hangs under it on the tree's lines: its folders (carried as these are), then its pages
-      // and notes. Its own presses (lib/own-press.ts): a folder carried from in here is that one, never the one above.
+      // and notes, each the very row a loose page has (note-list.tsx EntryRow), one step in. The trunk drops from under
+      // the folder's tile and each twig runs on to its row's tile, meeting its middle. Its own presses (lib/own-press.ts):
+      // a folder carried from in here is that one, never the one above.
       ...(open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="" data-folder-page-in={one.id}>
-        <Branches className="ml-5 flex flex-col gap-px">
+        <Branches rows="[data-folder-open], [data-row]" reach className="ml-[1.875rem] flex flex-col gap-px">
           {kids.length > 0 && level(kids, false)}
-          <FolderThings key={`${one.id}:things`} folder={one} onOpen={(type, id) => onOpenItem(type, id, one.id)} onAll={() => onPlace(one.id)} />
+          <PageThings key={`${one.id}:things`} folder={one} onOpen={(type, id) => onOpenItem(type, id, one.id)} onAll={() => onPlace(one.id)} />
         </Branches>
       </div>] : [])
     ]
@@ -589,6 +600,64 @@ function FolderThings({ folder, lit, onOpen, onAll }: { folder: Folder; lit?: st
 }
 
 /**
+ * What an unfolded folder holds on Writing's page, under its folders: the first four (newest first), each drawn as the
+ * very row a loose page is drawn with (its picture or icon in the tile, its title, its dot and age under it), then "See
+ * all", the folder's page. A cramped sidebar line here read as a different kind of thing (the owner, 26 Nov).
+ */
+function PageThings({ folder, onOpen, onAll }: { folder: Folder; onOpen: (type: string, id: string) => void; onAll: () => void }): React.JSX.Element | null {
+  const things = useLive(() => folders.items(folder.id), null as FolderItem[] | null, [folder.id], undefined, `folders:items:${folder.id}`)
+  if (!things) return null
+  const shown = things.filter((one) => !one.archived && one.type !== 'task')
+  if (!shown.length) return null
+  return (
+    <>
+      {shown.slice(0, TREE_SHOWN).map((one) => (
+        <EntryRow key={one.id} entry={thingEntry(one, folder.name, onOpen)} onPick={() => (chime('page'), onOpen(one.type, one.id))}
+          attrs={{ 'data-folder-thing': one.id, 'data-drag-open': `${one.type}:${one.id}`, 'data-drag-kind': one.type }} />
+      ))}
+      {shown.length > TREE_SHOWN && (
+        <button type="button" data-folder-show-more={folder.id} onClick={() => (chime('page'), onAll())}
+          className={cn(ROW_SHAPE, 'group/more min-h-9 cursor-pointer py-1 text-control text-muted-foreground hover:bg-accent/60 hover:text-foreground')}>
+          {/* In the tiles' column, so it never reads as a row with its picture missing. */}
+          <span className="flex w-9 shrink-0 items-center justify-center"><ArrowRight aria-hidden className="size-3.5 transition-transform duration-150 group-hover/more:translate-x-0.5" /></span>
+          See all {num(shown.length)}
+        </button>
+      )}
+    </>
+  )
+}
+
+/** A thing in a folder as a list's row reads it: the same title, tags, sign, dot and age as its row in Writing or Gems. */
+const thingEntry = (one: FolderItem, from: string, onOpen: (type: string, id: string) => void): Entry => {
+  const { text, tags } = splitTags(one.title)
+  const gem = one.type === 'nugget'
+  return {
+    id: one.id,
+    type: one.type,
+    title: text,
+    tags,
+    icon: KIND_ICON[one.type] ?? FileText,
+    // A gem with no source is a note of yours, drawn as one (items-view.tsx `rowOf`).
+    tint: gem ? kindOf(!one.attribution?.trim() && !one.medium?.trim() && one.kind !== 'quote' ? 'note' : one.kind ?? 'note').tint : undefined,
+    age: age(one.made ?? one.at),
+    voice: one.kind === 'word' ? undefined : voiced(one),
+    wrap: gem,
+    menu: thingMenu(one, from, onOpen)
+  }
+}
+const voiced = (one: FolderItem): Voice => voiceOf({ type: one.type, kind: one.kind ?? 'note', attribution: one.attribution, medium: one.medium, label: one.title })
+
+/** A thing's menu under its folder, in the sidebar or on the page: open it, keep it elsewhere, or take it out. */
+const thingMenu = (one: { type: FolderKind; id: string }, from: string | undefined, onOpen: (type: string, id: string) => void): RowItem[] => [
+  { label: 'Open', run: () => onOpen(one.type, one.id) },
+  ...openItems(one.type, one.id),
+  'separator',
+  { label: 'Keep in folder…', run: () => askFolder([{ type: one.type, id: one.id }]) },
+  !!from && { label: `Take out of ${from}`, hint: one.type === 'capture' ? 'Back to the Inbox' : one.type === 'task' ? 'Stays in Tasks' : 'Back to the top of Writing', run: () => void keepIn([{ type: one.type, id: one.id }], null) },
+  moveOneToBookItem(one.type, one.id)
+]
+
+/**
  * One thing under a fold in the sidebar, with its own sign: a folder's page, note, gem or task, or one of Writing's
  * pages (side-writing.tsx). Lit while it is the one open; its right click opens it, keeps it in a folder, or (`from`,
  * the folder it is in) takes it out.
@@ -596,14 +665,7 @@ function FolderThings({ folder, lit, onOpen, onAll }: { folder: Folder; lit?: st
 export function ThingRow({ thing: one, lit: here, onOpen, from }: { thing: { type: FolderKind; id: string; title: string }; lit: boolean; onOpen: (type: string, id: string) => void; from?: string }): React.JSX.Element {
   const Icon = KIND_ICON[one.type] ?? FileText
   return (
-    <RowMenu items={() => [
-      { label: 'Open', run: () => onOpen(one.type, one.id) },
-      ...openItems(one.type, one.id),
-      'separator',
-      { label: 'Keep in folder…', run: () => askFolder([{ type: one.type, id: one.id }]) },
-      !!from && { label: `Take out of ${from}`, hint: one.type === 'capture' ? 'Back to the Inbox' : one.type === 'task' ? 'Stays in Tasks' : 'Back to the top of Writing', run: () => void keepIn([{ type: one.type, id: one.id }], null) },
-      moveOneToBookItem(one.type, one.id)
-    ]}>
+    <RowMenu items={() => thingMenu(one, from, onOpen)}>
       {/* Carried as a pin is (split-drop.tsx `data-drag-open`): onto another folder, into the page beside, the one card. */}
       <button type="button" data-side-row data-side-thing={one.id} data-type={one.type} data-drag-open={`${one.type}:${one.id}`} data-drag-kind={one.type} aria-current={here ? 'page' : undefined} title={one.title}
         onClick={() => (chime('page'), onOpen(one.type, one.id))}
