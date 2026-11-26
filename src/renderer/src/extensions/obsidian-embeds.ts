@@ -275,6 +275,8 @@ const bringsWaiting = (tr: Transaction): boolean =>
  */
 /** The mark on what a note copies or cuts: a paste of it is Haligtree's own, its words kept exactly as they were. */
 export const OWN = "application/x-haligtree-copy"
+/** The words of the last copy or cut from a note in this window. */
+let lastCopied: string | null = null
 
 export const ObsidianEmbeds = Extension.create({
   name: "obsidianEmbeds",
@@ -302,9 +304,9 @@ export const ObsidianEmbeds = Extension.create({
               // pictures; a path on a line or a name written as words (`!\[\[…\]\]`) stays words.
               const data = event.clipboardData
               const fromHtml = !!data && /data-pm-slice=/.test(data.getData("text/html"))
-              const own = fromHtml || (!!data && data.types.includes(OWN))
-              pasting = !fromHtml && !(view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey
               const words = data?.getData("text/plain") ?? ""
+              const own = fromHtml || (!!data && data.types.includes(OWN)) || (!!words && words === lastCopied)
+              pasting = !fromHtml && !(view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey
               named = words ? namedIn(words, own) : null
               setTimeout(() => ((pasting = false), (named = null)))
               return false
@@ -325,7 +327,12 @@ export const ObsidianEmbeds = Extension.create({
         },
         view: (view) => {
           // Every copy and cut from a note marked as the app's own, beside the words and HTML ProseMirror puts there.
-          const mark = (event: ClipboardEvent): void => void event.clipboardData?.setData(OWN, "1")
+          // Its words kept too: a clipboard that comes back without the mark (some carry only plain text) is still
+          // known as the app's own when it holds just those words.
+          const mark = (event: ClipboardEvent): void => {
+            event.clipboardData?.setData(OWN, "1")
+            lastCopied = event.clipboardData?.getData("text/plain") || null
+          }
           view.dom.addEventListener("copy", mark)
           view.dom.addEventListener("cut", mark)
           let seen = key.getState(view.state)
