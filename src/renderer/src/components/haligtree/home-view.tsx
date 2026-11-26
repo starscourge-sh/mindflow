@@ -248,11 +248,11 @@ function Tile({ card, pinned, actions, onHover }: { card: Card; pinned: boolean;
           onFocus={() => onHover(look)}
           onBlur={() => onHover(null)}
           data-picked={actions.picked?.(card) || undefined} data-drag-open={`${card.type}:${card.id}`} onClick={(event) => actions.open(card, event)}
-          className="flex h-12 w-full min-w-0 items-center gap-3 overflow-hidden rounded-md bg-foreground/[0.05] pr-10 text-left outline-none transition-colors duration-150 hover:bg-foreground/[0.09] focus-visible:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="flex h-12 w-full min-w-0 items-center gap-3 overflow-hidden rounded-md bg-foreground/[0.05] pr-10 pl-[calc(var(--list-ink)-var(--list-edge))] text-left outline-none transition-colors duration-150 hover:bg-foreground/[0.09] focus-visible:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           {src && !broken
-            ? <span className="relative aspect-square h-full shrink-0 overflow-hidden rounded-l-md shadow-[2px_0_10px_-4px_color-mix(in_oklab,var(--mf-shadow-ink)_30%,transparent)]"><Picture src={src} onBroken={() => setBroken(true)} /><LeavingPicture src={leaving} onDone={left} /></span>
-            : <span className="relative aspect-square h-full shrink-0 overflow-hidden rounded-l-md"><KindMark card={card} className="size-full" /><LeavingPicture src={leaving} onDone={left} /></span>}
+            ? <span className="relative size-8 shrink-0 overflow-hidden rounded-[4px] shadow-[0_1px_4px_-1px_color-mix(in_oklab,var(--mf-shadow-ink)_30%,transparent)]"><Picture src={src} onBroken={() => setBroken(true)} /><LeavingPicture src={leaving} onDone={left} /></span>
+            : <span className="relative size-8 shrink-0 overflow-hidden rounded-[4px]"><KindMark card={card} className="size-full" /><LeavingPicture src={leaving} onDone={left} /></span>}
           <span className="private-text line-clamp-2 min-w-0 flex-1 text-control leading-tight font-medium hyphens-auto [overflow-wrap:break-word] text-foreground">{nameOf(card)}</span>
           {pinned && <Pin className="absolute right-3 size-3.5 text-muted-foreground transition-opacity group-focus-within/tile:opacity-0 group-hover/tile:opacity-0" aria-label="In Favorites" />}
         </button>

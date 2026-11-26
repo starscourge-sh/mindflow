@@ -386,11 +386,11 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
   )
 }
 
-/** What the month's marks mean, small, under the days. */
+/** What the month's marks mean, small, under the days: loose words, so on the word edge, in from the days' box edge. */
 function CalendarKey(): React.JSX.Element {
   const item = 'flex items-center gap-1.5'
   return (
-    <div data-month-legend className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.75rem] text-muted-foreground">
+    <div data-month-legend className="list-ink mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.75rem] text-muted-foreground">
       <span className={item}><span aria-hidden className="size-[6px] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />A page written</span>
       <span className={item}><span aria-hidden className="h-3 w-4 rounded-[3px]" style={{ background: 'color-mix(in oklab, var(--tt-color-text-purple) 18%, transparent)' }} />Reviews done</span>
       <span className={item}><span aria-hidden className="h-3 w-4 rounded-[3px]" style={{ outline: '1.5px solid var(--tt-brand-color-400)', outlineOffset: '-1.5px' }} />A marked day</span>
