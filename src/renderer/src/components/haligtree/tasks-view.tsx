@@ -1647,6 +1647,16 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       chime('tuck')
       return (move({ after: above, step: above, text: read.text }), true)
     }
+    // ⌥↑ ⌥↓, as a row moves on every list: the line being written moves up or down a place among the day's tasks, its
+    // words with it, and the task it makes lands there. A step stays in its task.
+    if (event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      if (writing.step) return (chime('nope'), true)
+      const place = writing.before ? shown.findIndex((task) => task.id === writing.before) : writing.after ? shown.findIndex((task) => task.id === writing.after) + 1 : shown.length
+      const to = place + (event.key === 'ArrowUp' ? -1 : 1)
+      if (place < 0 || to < 0 || to > shown.length) return (chime('nope'), true)
+      chime('shift')
+      return (move({ after: shown[to - 1]?.id ?? null, before: shown[to]?.id, text: read.text }), true)
+    }
     if (event.key === 'Backspace' && !read.text) return (chime('off'), stopWriting(false), true)
     if (event.key === 'Escape') return (event.stopPropagation(), stopWriting(true, read), true)
     return false
