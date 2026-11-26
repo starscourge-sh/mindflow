@@ -622,7 +622,8 @@ export function PdfPages({
   const [width, setWidth] = useState(0)
   const [tall, setTall] = useState(0)
   // The pages drawn, each with how wanted it is: in view, or one either side of those.
-  const [shown, setShown] = useState<Map<number, number>>(() => new Map([[1, IN_VIEW]]))
+  // Opened at a page (a link from a note to page 120), that page is the one drawn first, never page 1 on the way.
+  const [shown, setShown] = useState<Map<number, number>>(() => new Map([[land && land > 1 ? land : 1, IN_VIEW]]))
 
   useEffect(() => {
     let live = true
