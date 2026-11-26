@@ -737,6 +737,9 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
   let speed = 0
   let went: { top: number; at: number } | null = null
   const AHEAD = 250
+  const AHEAD_UP = 160
+  /** Drawn ahead going up, at most, in px. */
+  const UP = 1800
   /** At most this many blocks drawn ahead in one step, however far the screen is going. */
   const LEAD = 150
   const pace = (scroller: Element): void => {
@@ -750,7 +753,7 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
   const further = (from: number, px: number): number => {
     const all = blocks()
     let at = from
-    for (let left = Math.abs(px); left > 0 && Math.abs(at - from) < LEAD && (px > 0 ? at < all.length - 1 : at > 0); ) left -= tall(all[(at += px > 0 ? 1 : -1)])
+    for (let left = Math.abs(px); left > 0 && Math.abs(at - from) < (px > 0 ? LEAD : 36) && (px > 0 ? at < all.length - 1 : at > 0); ) left -= tall(all[(at += px > 0 ? 1 : -1)])
     return at
   }
   /** The drawn blocks brought round the screen, when it has come near their edge: whether they moved. */
@@ -760,7 +763,10 @@ function nearScreen(view: EditorView): { view: EditorView; release: () => void; 
     if (!seen) return false
     const { anchor, at } = seen
     // Where the screen will be shortly, at the pace it is going: the blocks are brought round that.
-    const lead = Math.abs(speed) < 0.05 ? 0 : Math.sign(speed) * Math.min(window.innerHeight * 6, Math.max(window.innerHeight, Math.abs(speed) * AHEAD))
+    // Up, less and with no least reach: blocks drawn above the screen come in at their real height in place of a guess,
+    // and the more of them at once, the more the words on the screen had to be held against them (a screen ahead going
+    // up moved the words back by up to 123 px in two frames of ten pushes up).
+    const lead = Math.abs(speed) < 0.05 ? 0 : speed > 0 ? Math.min(window.innerHeight * 6, Math.max(window.innerHeight, speed * AHEAD)) : Math.max(-UP, speed * AHEAD_UP)
     const first = lead < 0 ? further(seen.first, lead) : seen.first
     const last = lead > 0 ? further(seen.last, lead) : seen.last
     // Still well inside the band: nothing to change.

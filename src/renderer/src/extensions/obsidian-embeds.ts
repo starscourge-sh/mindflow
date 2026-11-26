@@ -5,7 +5,7 @@ import type { Node as ProseMirrorNode, Schema } from "@tiptap/pm/model"
 import type { Transaction } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
 import { host } from "@/lib/host"
-import { cleanRef, embedsIn, nameOf, onlyEmbeds, type EmbedAt } from "../../../main/embeds"
+import { barePath, cleanRef, embedsIn, nameOf, onlyEmbeds, type EmbedAt } from "../../../main/embeds"
 
 /** What a reference became in the store. */
 type Brought = { src: string; name: string; size: number; image: boolean }
@@ -63,20 +63,35 @@ const plainText = (node: ProseMirrorNode): boolean =>
 /**
  * The pictures the pasted words themselves name, as Obsidian writes them: `![[name.png]]` as it is, never one written
  * as words (`!\[\[name.png\]\]`, as a note's own copy writes a name it holds only as words). Both read as the same
- * words once parsed, so they are told apart here, from what was pasted; null when the paste brought no words to read.
- * (A note holding "![[Pasted image 20260326224214.png]]" as words, copied whole and pasted back, lost those words: they
- * were taken for a picture to bring, which was nowhere.)
+ * words once parsed, so each is told apart here from what was pasted, in the order they come: for each name, whether
+ * each time it is written it names a picture. Null when the paste brought no words to read. (A note holding "![[Pasted
+ * image 20260326224214.png]]" as words, and a picture by that name not found, copied whole and pasted back, lost the
+ * words: the picture's own `![[…]]` in the copy had the name taken for a picture wherever it stood.)
  */
-let named: Set<string> | null = null
-const namedIn = (text: string): Set<string> =>
-  new Set([...embedsIn(text), ...text.split("\n").flatMap((line) => onlyEmbeds(line.trim()) ?? [])].map((one) => one.ref))
-const meant = (embed: EmbedAt): boolean => !named || named.has(embed.ref)
+let named: { times: Map<string, boolean[]>; paths: Set<string> } | null = null
+const namedIn = (text: string): NonNullable<typeof named> => {
+  const times = new Map<string, boolean[]>()
+  for (const match of text.matchAll(/!(\\?)\[\\?\[([^\n]+?)\\?\]\\?\](?!\\?\])/g)) {
+    const ref = cleanRef(match[2].replace(/\\(.)/g, "$1").split("|")[0])
+    if (ref) times.set(ref, [...(times.get(ref) ?? []), !match[1]])
+  }
+  const paths = new Set(text.split("\n").map((line) => barePath(line.trim())).filter((one): one is string => !!one))
+  return { times, paths }
+}
+/** Whether the next time this picture's name stands in the pasted words, it names the picture (and not words). */
+const meant = (embed: EmbedAt): boolean => {
+  if (!named || named.paths.has(embed.ref)) return true
+  return named.times.get(embed.ref)?.shift() ?? false
+}
 
 function cut(paragraph: ProseMirrorNode, schema: Schema): ProseMirrorNode[] | null {
   const allText = paragraph.childCount > 0 && paragraph.content.content.every(plainText)
   const only = allText ? onlyEmbeds(paragraph.textContent) : null
-  const whole = only && only.every(meant) ? only : null
-  if (whole) return whole.map((embed) => waiting(schema, embed))
+  if (only) {
+    // Each told once, in order: a line naming pictures only, all of them meant, is the pictures; else it stays words.
+    const meants = only.map(meant)
+    return meants.every(Boolean) ? only.map((embed) => waiting(schema, embed)) : null
+  }
   const blocks: ProseMirrorNode[] = []
   let line: ProseMirrorNode[] = []
   let any = false
