@@ -366,7 +366,7 @@ while let text = readLine(strippingNewline: true) {
         do {
           answer(id, free ? ["text": try await session(instructions).respond(to: prompt).content] : try await shaped(request))
         } catch {
-          refuse(id, "failed", "Apple Intelligence could not write it: \(why(error))")
+          refuse(id, "failed", "Hal AI could not write it: \(why(error))")
         }
       }
       continue
@@ -418,7 +418,7 @@ while let text = readLine(strippingNewline: true) {
         do {
           answer(id, try await study(op, request))
         } catch {
-          refuse(id, "failed", "Apple Intelligence could not do it: \(why(error))")
+          refuse(id, "failed", "Hal AI could not do it: \(why(error))")
         }
       }
       continue
