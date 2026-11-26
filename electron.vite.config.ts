@@ -114,6 +114,10 @@ export default defineConfig({
       }
     },
     plugins: [react(), tailwindcss(), shims(), named()],
+    // Harper (grammar and spelling fixes) finds its WebAssembly beside its own file. Bundled ahead of time under the
+    // dev server it moved to node_modules/.vite/deps without it, the dev server answered with the app's page, and
+    // the editor's spelling fixes failed ("expected magic word 00 61 73 6d"). Left as it ships, it finds the file.
+    optimizeDeps: { exclude: ['harper.js'] },
     // The built app's code is shrunk (spaces out, inner names short) so it
     // loads faster; the source is untouched and dev is not shrunk. A map file
     // is written beside each piece, not linked from it and left out of the
