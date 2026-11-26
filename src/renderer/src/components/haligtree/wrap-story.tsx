@@ -843,8 +843,8 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
           <table data-wrap-figures className="w-full border-collapse text-[0.98em]">
             <tbody>
               {rows.slice(0, 8).map(([label, value, note], i) => (
-                <motion.tr key={label} initial={play ? { opacity: 0, y: -6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 22, delay: 0.2 + i * 0.08 }}
-                  style={{ borderBottom: '1px solid color-mix(in srgb, var(--wp-rule) 45%, transparent)' }}>
+                <motion.tr key={label} className="border-b" initial={play ? { opacity: 0, y: -6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 22, delay: 0.2 + i * 0.08 }}
+                  style={{ borderColor: 'color-mix(in srgb, var(--wp-rule) 45%, transparent)' }}>
                   <td className="py-[0.3em] pr-[0.6em] align-baseline">{label}{note && <span className="block text-[0.78em] italic" style={{ color: 'var(--wp-quiet)' }}>{note}</span>}</td>
                   <td className="py-[0.3em] text-right align-baseline text-[1.2em] whitespace-nowrap tabular-nums" style={{ fontFamily: TYPE.display }}>{value}</td>
                 </motion.tr>

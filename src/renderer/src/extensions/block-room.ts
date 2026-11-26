@@ -2,7 +2,7 @@ import { Extension } from "@tiptap/core"
 import { Plugin } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
-import { blocksOf } from "./long-document"
+import { blocksOf } from "../lib/blocks-of.ts"
 
 // The room over a block that depends on what is before it, kept on the block as a class: a paragraph after a
 // paragraph ("mf-after-p") or after a heading ("mf-after-h"), put on by BlockRoom (main.css, the reading rhythm), and

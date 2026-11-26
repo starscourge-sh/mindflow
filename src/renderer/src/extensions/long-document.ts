@@ -2,6 +2,7 @@ import { Extension, type Editor } from "@tiptap/core"
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@tiptap/pm/state"
 import { DecorationSet, type EditorView } from "@tiptap/pm/view"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
+import { blocksOf } from "@/lib/blocks-of"
 
 /** Past this many positions (about 60,000 words) a document counts as long. */
 const LONG = 200_000
@@ -244,10 +245,7 @@ const OFF = "data-off"
  * drew for each block. The page's own children are only the drawn ones in a long note, so a block's place among
  * them is not its place in the note.
  */
-export const blocksOf = (view: EditorView): Element[] => {
-  const docView = (view as unknown as { docView?: { children: { dom: Node }[] } }).docView
-  return docView ? docView.children.map((one) => one.dom).filter((dom): dom is Element => dom instanceof Element) : [...view.dom.children]
-}
+export { blocksOf }
 /** The mark on a long note while a change's blocks arrive, before they are marked: none of them is laid out. */
 const ARRIVING = "data-arriving"
 

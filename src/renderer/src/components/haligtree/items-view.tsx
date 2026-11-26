@@ -2154,7 +2154,7 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
       namedSay.current = setTimeout(() => {
         const all = namedNow.current.splice(0)
         if (!all.length) return
-        news(all.length === 1 ? `Named “${all[0].name}” from its notes` : `${all.length} groups named from their notes`, () => {
+        news(all.length === 1 ? `Named “${all[0].name}” from its notes` : `${plural(all.length, 'group')} named from their notes`, () => {
           // Back only where the name is still the one given here: a name typed since stays.
           for (const one of all) void noteGroupsApi.set(one.id, { name: one.was, ifName: one.name })
           chime('undo')
