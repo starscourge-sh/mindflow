@@ -437,8 +437,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
       className="fixed inset-0 z-50 grid cursor-pointer place-items-center overflow-hidden [-webkit-app-region:no-drag]" style={{ background: STAGE.dim }}
       // Closed by a click that began and ended on the dim, never by a drag let go over it.
       onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && close()}>
-      <WrapBackdrop period={spanOf(id).period} wash={WASH_OF[litKind]} first={litKind === 'intro'} dark={ink === PAGES.dark} />
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: STAGE.vignette }} />
+      <WrapBackdrop period={spanOf(id).period} wash={WASH_OF[litKind]} first={litKind === 'intro'} />
       {!rise && slow && <div className="pointer-events-none absolute inset-0 grid place-items-center text-white/80"><Orb label="Gathering your pages…" /></div>}
       <motion.div ref={card} data-wrap-room data-wrap-page-card={kind ?? 'loading'} data-wrap-grain={grain ? '' : undefined}
         initial={still() ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 24 }} animate={rise ? { opacity: 1, scale: 1, y: 0 } : undefined} exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}

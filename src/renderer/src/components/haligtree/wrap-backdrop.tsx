@@ -12,8 +12,8 @@ import { useStill } from '@/lib/motion'
  *   page's own wash, laid faintly over the dimmed window.
  * - a month: Grainient, as React Bits shows it: its own palette and its own settings, at full strength. Each page moves
  *   only its hue (the same lightness and saturation ramp) so its key orange lands on the page's wash; the first page,
- *   and any page whose wash is already orange, wear the published palette as it is. Drawn full in the middle and fading
- *   out toward the window's edges, where the frosted window (wrap-story.tsx WrapFrost) still shows it is Haligtree.
+ *   and any page whose wash is already orange, wear the published palette as it is,
+ *   edge to edge.
  * - a year: Silk, slow folds of silk with a sheen, in the wash, laid faintly over the dimmed window.
  * Only one is drawn at a time; the page's colour changes (a fade) only once a turned page has come to rest
  * (wrap-story.tsx), and each draws nothing while the window is hidden. With Reduce motion or the app's Motion off they
@@ -63,16 +63,15 @@ const grainFor = (wash: string | null): string[] => {
   })
 }
 
-export function WrapBackdrop({ period, wash, first, dark }: { period: keyof typeof LOOK_OF; wash: string; /** The title page: Grainient wears its published palette. */ first: boolean; dark: boolean }): React.JSX.Element {
+export function WrapBackdrop({ period, wash, first }: { period: keyof typeof LOOK_OF; wash: string; /** The title page: Grainient wears its published palette. */ first: boolean }): React.JSX.Element {
   const calm = useStill()
   const look = LOOK_OF[period]
   const w = rgbOf(wash)
   return (
     <div aria-hidden data-wrap-backdrop={look} className="pointer-events-none absolute inset-0">
       <AnimatePresence initial={false}>
-        <motion.div key={`${look}:${wash}:${first}`} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: look === 'grain' ? 1 : dark ? 0.42 : 0.5 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}
-          // Grainient at full strength in the middle, thinning out toward the edges, where the frosted window shows.
-          style={look === 'grain' ? { maskImage: 'radial-gradient(ellipse 75% 80% at 50% 50%, black 45%, transparent 100%)' } : undefined}>
+        {/* Edge to edge, as React Bits draws them, at three quarters, so the frosted window still shows through. */}
+        <motion.div key={`${look}:${wash}:${first}`} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 0.75 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}>
           {look === 'blinds'
             ? <GradientBlinds gradientColors={[hexOf(mix(BROWN, w, 0.3)), hexOf(mix(w, CREAM, 0.3))]} lightColor={hexOf(CREAM)} angle={-8} noise={0.45} blindCount={11} spotlightRadius={0.6} spotlightOpacity={0.8} shine={0.3} relief={0.4} glow={0.25} sway={0.25} speed={0.5} mouseDampening={0.3} clickEffect="none" intro={false} paused={calm} dpr={1} />
             : look === 'grain'
