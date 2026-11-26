@@ -65,8 +65,11 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       pictureSize: document.documentElement.dataset.pictureSize ?? "full",
       // Held shorter than its width by the height a note shows at once (a tall screenshot): then it is not at the width
       // it follows, and that size is not lit as if it were (the user, 22 Nov: "why is this claiming to be L").
+      // Only with a picture picked: looked for on every change (a right-click, a key) in a note of thousands of
+      // blocks, finding the picked place's element cost 37 ms each time, and laid the page out to measure nothing.
       held: (() => {
-        const img = instance?.view.nodeDOM(instance.state.selection.from)
+        if (!instance?.isActive("image")) return false
+        const img = instance.view.nodeDOM(instance.state.selection.from)
         const pic = img instanceof HTMLImageElement ? img : img instanceof HTMLElement ? img.querySelector("img") : null
         const column = instance?.view.dom.clientWidth ?? 0
         const share = ({ full: 1, medium: 0.6, small: 0.35 } as Record<string, number>)[document.documentElement.dataset.pictureSize ?? "full"] ?? 1

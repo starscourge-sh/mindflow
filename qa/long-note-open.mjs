@@ -7,7 +7,7 @@
 //   qa/run-one.sh out-x long-note-open+book        a copy of a real book (its longest note: "Exam Cliff Notes")
 // QA_PROFILE=1: a CPU profile of each first open, its costliest functions printed (a profiled open is slower).
 import { DatabaseSync } from 'node:sqlite'
-import { readFileSync, existsSync } from 'fs'
+import { readFileSync, existsSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { loadavg } from 'os'
 import { sandbox } from './sandbox-lib.mjs'
@@ -44,7 +44,7 @@ try {
   await c.v('settings:set', { sounds: false, hintRate: 0, countIn: false }).catch(() => {})
   const real = longest()
   // The two made notes, through the app's own door.
-  const made = await h.evaluate(async ([a, b]) => Promise.all([a, b].map((body) => window.api.captures.create({ body }).then((one) => one.id))), [twentyK(), bigDoc()])
+  const made = await h.evaluate(async ([a, b]) => Promise.all([a, b].map((body) => window.api.captures.create({ body }).then((one) => (typeof one === 'string' ? one : one?.id)))), [twentyK(), bigDoc()])
   const notes = [[`the book's longest (${Math.round(real.size / 1024)} KB, ${real.blocks} blocks)`, real.id, real.blocks], ['a 20,000-word note', made[0], twentyK().content.length], ['the 3,100-block note', made[1], bigDoc().content.length]]
   // The window restarted, so nothing it read before is kept: each first open below is a cold one.
   await h.reload(); await h.waitForLoadState('domcontentloaded'); await h.waitForTimeout(4000)
@@ -86,10 +86,11 @@ try {
     const got = await run()
     const { profile } = await cdp.send('Profiler.stop')
     console.log(`(profile: ${profile.nodes.length} functions, ${profile.samples?.length ?? 0} samples)`)
+    if (process.env.QA_PROFILE_DIR) writeFileSync(join(process.env.QA_PROFILE_DIR, `open-${Date.now()}.cpuprofile`), JSON.stringify(profile))
     const byId = new Map(profile.nodes.map((node) => [node.id, node]))
     const parent = new Map()
     for (const node of profile.nodes) for (const child of node.children ?? []) parent.set(child, node.id)
-    const where = (node) => `${node.callFrame.functionName || '(anon)'} ${node.callFrame.url.split('/').pop()}:${node.callFrame.lineNumber + 1}`
+    const where = (node) => `${node.callFrame.functionName || '(anon)'} ${node.callFrame.url.split('/').pop()}:${node.callFrame.lineNumber + 1}:${node.callFrame.columnNumber}`
     const self = new Map(), total = new Map()
     profile.samples.forEach((id, at) => {
       const us = profile.timeDeltas[at] ?? 0
@@ -124,6 +125,31 @@ try {
     }
   }
   for (const [name, list] of times) check(`${name}: its first screen of words within 150 ms, first open and coming back`, list.every((ms) => ms <= 150), `${list.join(', ')} ms`)
+
+  // Then, on the longest note, a right-click on its words: its menu drawn within 100 ms, three times.
+  await openTimed(real.id, real.blocks); await h.waitForTimeout(2500)
+  const menus = []
+  for (let i = 0; i < 3; i++) {
+    const box = await h.evaluate(() => {
+      const ed = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)')].sort((a, b) => b.editor.state.doc.childCount - a.editor.state.doc.childCount)[0]
+      const p = [...ed.querySelectorAll(':scope > p')].find((one) => { const r = one.getBoundingClientRect(); return r.top > 120 && r.bottom < innerHeight - 80 && one.textContent.trim().length > 10 })
+      const r = p.getBoundingClientRect()
+      window.__menu = null
+      document.addEventListener('contextmenu', () => {
+        const t0 = performance.now()
+        const look = () => (document.querySelector('[role="menu"]') ? requestAnimationFrame(() => setTimeout(() => (window.__menu = Math.round(performance.now() - t0)))) : performance.now() - t0 < 5000 && requestAnimationFrame(look))
+        requestAnimationFrame(look)
+      }, { capture: true, once: true })
+      return { x: r.left + 20, y: r.top + r.height / 2 }
+    })
+    const press = async () => { await h.mouse.click(box.x, box.y, { button: 'right' }); await h.waitForFunction(() => window.__menu !== null, null, { timeout: 6000 }).catch(() => {}) }
+    if (i === 0) await profiled(press); else await press()
+    await h.waitForFunction(() => window.__menu !== null, null, { timeout: 6000 }).catch(() => {})
+    menus.push(await h.evaluate(() => window.__menu ?? 99999))
+    await h.keyboard.press('Escape'); await h.waitForTimeout(800)
+  }
+  console.log(`a right-click's menu on the longest note: ${menus.join(', ')} ms`)
+  check('a right-click on the longest note shows its menu within 100 ms (the median)', [...menus].sort((a, b) => a - b)[1] <= 100, `${menus.join(', ')} ms`)
   check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

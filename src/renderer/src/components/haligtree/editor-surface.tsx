@@ -44,7 +44,9 @@ export function EditorSurface({ editor, innerRef, ...rest }: { editor: Editor | 
     if (!editor || !element || !from) return
     if (from !== element) {
       element.append(...from.childNodes)
-      editor.setOptions({ element })
+      // Kept as an option only (TipTap reads it once, as it is made). Through `setOptions` it also drew the whole note
+      // again with nothing changed: 121 ms as the 6,672-block "Exam Cliff Notes" opened, before its first frame.
+      editor.options.element = element
     }
     // From here a new React block (one typed, pasted or brought back) is drawn in the same breath as its place.
     ;(editor as Held).isEditorContentInitialized = true

@@ -12,6 +12,7 @@ import { edgeScroll } from "@/lib/edge-scroll"
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model"
 import { EditorContext, useEditor } from "@tiptap/react"
 import { EditorSurface, holdViews } from "@/components/haligtree/editor-surface"
+import { batchPlugins } from "@/lib/plugin-batch"
 import { followLink, followPdfLink, isReadable } from "@/components/pdf/pdf-reader"
 import { canSplit } from "@/lib/split"
 import { PLACED, sentElsewhere, useNotePlace } from "@/lib/note-place"
@@ -1731,6 +1732,7 @@ function Surface({
     // Its React blocks have somewhere to be drawn from before it builds its page, so the page is built once (editor-surface.tsx).
     onBeforeCreate: ({ editor: instance }) => {
       holdViews(instance)
+      batchPlugins(instance)
       // A picture or rule stored inside a line of words is put on a line of its own before the page is built from
       // it, with this editor's own schema (lib/lift-blocks.ts): left in, the first edit near it threw. Only shown
       // so: it is saved in this shape when the person next edits the note, never on opening, so those pictures
@@ -1916,16 +1918,25 @@ function Surface({
     // Not on a locked note, whose menu would still delete, nor inside a drawing,
     // which has a menu of its own. Inside a table it is the table's menu, as
     // with the grip: a cell's line pulled out on its own breaks the table.
+    // Looked for inside the one top-level block clicked, found from the page: asked of every block in the note, each
+    // asked for its element from the note's start, a right-click on the 6,672-block "Exam Cliff Notes" took 217 ms
+    // before its menu could open.
     const atomUnder = (target: Node): number | null => {
+      let top: Node | null = target
+      while (top && top.parentNode !== editor.view.dom) top = top.parentNode
+      const desc = (top as unknown as { pmViewDesc?: { node?: ProseMirrorNode | null; posBefore: number } } | null)?.pmViewDesc
+      if (!desc?.node) return null
       let at: number | null = null
-      editor.state.doc.descendants((node, pos) => {
+      const look = (node: ProseMirrorNode, pos: number): boolean => {
         if (at !== null) return false
         const drawn = editor.view.nodeDOM(pos)
         if (!(drawn instanceof HTMLElement) || !drawn.contains(target)) return false
         // Blocks only: an inline atom (a note link) keeps its own menu, from the click.
         if (node.isAtom && node.isBlock) at = pos
         return !node.isAtom
-      })
+      }
+      const from = desc.posBefore
+      if (look(desc.node, from)) desc.node.descendants((node, offset) => look(node, from + 1 + offset))
       return at
     }
     const onContext = (event: MouseEvent): void => {
@@ -2268,7 +2279,9 @@ function Surface({
     </>
   )
 
-  // The floating bars (picture, table, selection) join once the note has been painted: placed as
+  // The floating bars (picture, table, selection) and the grip join once the note has been painted, their plugins
+  // added in one step (lib/plugin-batch.ts): the grip's own, added as the note was made, drew the whole note again
+  // before its first frame (136 ms on "Exam Cliff Notes"). Placed as
   // they join, they read where their words are, and read in the frame the note opens in (⌘⌫ opening
   // the next one) that laid the whole new note out there and then, 110 to 130ms.
   const [painted, setPainted] = useState<typeof editor | null>(null)
@@ -2309,7 +2322,7 @@ function Surface({
         <TableControls editor={editor} />
         {floats && <TableMenu editor={editor} />}
 
-        {handles && editor && (
+        {handles && floats && (
           <DragHandle
             editor={editor}
             // Per-item handles for lists, but never the parts of a collapsible
