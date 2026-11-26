@@ -1,6 +1,6 @@
 // An everyday person on a folder with a cover: at rest the picture is whole, no button on it; pointed at, "Change cover"
 // pops in at its corner; pointer gone, it fades away; reached by Tab it shows too. Its menu says what happens to the
-// picture (a picture with a plus, a crop mark, a picture with a minus), never the stock arrow or bin. Frames light and
+// picture (a picture with a plus, a crop mark, a crossed-out picture), never the stock arrow or bin. Frames light and
 // dark, and 50ms frames of one pop-in, go to QA_SHOTS.
 //
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/cover-popin.mjs
@@ -70,7 +70,7 @@ try {
   await h.locator('[data-folder-front="cover"] [data-cover-menu]').click()
   await wait(400)
   const icons = await h.evaluate(() => ['[data-cover-own]', '[data-cover-reposition]', '[data-cover-reset]'].map((s) => document.querySelector(`${s} svg`)?.getAttribute('class') ?? ''))
-  check('the cover menu draws a picture with a plus, a crop, a picture with a minus', /image-plus/.test(icons[0]) && /crop/.test(icons[1]) && /image-minus/.test(icons[2]), JSON.stringify(icons))
+  check('the cover menu draws a picture with a plus, a crop, a crossed-out picture', /image-plus/.test(icons[0]) && /crop/.test(icons[1]) && /image-off/.test(icons[2]), JSON.stringify(icons))
   await shot('menu')
   await h.locator('[data-folder-front="cover"] [data-cover-menu]').click()
   await h.mouse.move(5, 400)
