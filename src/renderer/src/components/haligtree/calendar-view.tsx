@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { TaskSite } from './task-site'
 import { CardAt, CarriedCard, swallowRelease } from './carry'
 import { useReading, useReadsIn, useSeen } from '@/lib/reads-in'
-import { CalendarClock, CalendarX2, Check, ChevronDown, PanelLeft, Plus, Repeat as RepeatIcon } from 'lucide-react'
+import { CalendarClock, CalendarX2, Check, ChevronDown, Hourglass, PanelLeft, Plus, Repeat as RepeatIcon } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
@@ -871,6 +871,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
             </IslandBox>
             {/* What is coming in the next seven days, under them: as tall as what it holds, and not there when nothing is coming. */}
             <Upcoming tasks={shownTasks} name={calendarName} onEvent={(one, at) => (goTo(dayjs(one.start)), openEvent(one.key, at))} onTask={(task, at) => (goTo(dayjs(task.dueAt!)), openTask(task.id, at))} />
+            {/* Where the week shown went, by calendar: what makes a calendar worth keeping (18 Nov, "calendars that earn their place"). */}
+            <TimeWent events={shownEvents} week={anchor.startOf('week')} name={calendarName} />
             </div>
           </>)
           return <SlideSide width={leftRem} grip={leftGrip} over={daysBox} out={side} onOut={setSideRaw} takeKeys={sideByKeys}>{inner}</SlideSide>
@@ -1237,6 +1239,61 @@ function Upcoming({ tasks, name, onEvent, onTask }: { tasks: Task[]; name: (one:
     </IslandBox>
     </section>
     </>
+  )
+}
+
+/**
+ * Where your time went: the week shown, its timed events up to now, as hours by calendar, longest first. One line on
+ * top says the point ("Most went to Work: 12 h of 20 h"); each calendar is a row of its colour, its name, a bar as long
+ * as its share of the week's hours, and its hours and share in words. All-day events and cancelled ones count no time.
+ */
+function TimeWent({ events, week, name }: { events: Shown[]; week: Dayjs; name: (one: Shown) => string }): React.JSX.Element | null {
+  const now = useMinute()
+  const from = week.valueOf()
+  const to = Math.min(week.add(7, 'day').valueOf(), now.getTime())
+  const by = new Map<string, { name: string; color: string; minutes: number }>()
+  for (const one of events) {
+    if (one.allDay || one.cancelled) continue
+    const start = Math.max(from, dayjs(one.start).valueOf())
+    const end = Math.min(to, dayjs(one.end).valueOf())
+    if (end <= start) continue
+    const named = name(one)
+    const was = by.get(named) ?? { name: named, color: one.color, minutes: 0 }
+    by.set(named, { ...was, minutes: was.minutes + (end - start) / 60_000 })
+  }
+  const rows = [...by.values()].map((one) => ({ ...one, minutes: Math.round(one.minutes) })).filter((one) => one.minutes > 0).sort((a, b) => b.minutes - a.minutes)
+  const total = rows.reduce((sum, one) => sum + one.minutes, 0)
+  const island = useFold('calendar.time-went', { total: rows.length })
+  if (!total) return null
+  const top = rows[0]
+  const share = (minutes: number): number => Math.round((minutes / total) * 100)
+  const thisWeek = week.isSame(dayjs(), 'week')
+  return (
+    <section data-cal-time-went>
+      <IslandBox name="Where your time went" island={island} shown={rows.length} unit={['calendar', 'calendars']} icon={<Hourglass aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
+        <div className="flex flex-col gap-1.5 px-2 py-1.5">
+          {/* The point first, in words: on its own line, the body's size. */}
+          <p data-cal-time-point className="text-body text-foreground">
+            {rows.length === 1 ? `All of ${thisWeek ? 'this week so far' : 'that week'} went to ${top.name}: ${lengthSaid(top.minutes)}.` : `Most of ${thisWeek ? 'this week so far' : 'that week'} went to ${top.name}: ${lengthSaid(top.minutes)} of ${lengthSaid(total)}.`}
+          </p>
+          <ul className="flex flex-col gap-1">
+            {rows.map((one) => (
+              <li key={one.name} data-cal-time-row={one.name} className="flex flex-col gap-0.5">
+                <span className="flex items-baseline gap-2 text-control">
+                  <span aria-hidden className="size-2 shrink-0 self-center rounded-[2px]" style={{ background: one.color }} />
+                  <span className="min-w-0 flex-1 truncate text-foreground">{one.name}</span>
+                  <span className="shrink-0 text-muted-foreground tabular-nums">{lengthSaid(one.minutes)}, {share(one.minutes)}%</span>
+                </span>
+                {/* Its share of the week's hours, as long as the share: the longest reaches furthest. */}
+                <span aria-hidden className="ml-4 h-1 rounded-full bg-muted">
+                  <span className="block h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${share(one.minutes)}%`, background: one.color }} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </IslandBox>
+    </section>
   )
 }
 
