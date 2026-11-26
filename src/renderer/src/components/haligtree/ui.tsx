@@ -2836,6 +2836,12 @@ function aboveScreen(item: VirtualItem, delta: number, list: Virtualizer<HTMLEle
   return list.itemSizeCache.has(item.key) ? at.bottom - delta <= edge && list.scrollDirection !== 'backward' : at.top < edge
 }
 
+/**
+ * Asked of a list on window's `haligtree:keep-row`, in a layout effect: the row holding `id` (a key `holds` knows) put
+ * with its top at `top` on screen, its rows drawn there in the same frame, then `then` called. `taken` says a list did.
+ */
+export type KeepRow = { id: string; top: number; within: HTMLElement; then: () => void; taken: boolean }
+
 export function VirtualList<T>({ items, keyOf, holds, held, cursor, estimate = 48, sizeOf, className = '', rowClass = 'pb-0.5', children }: {
   items: T[]
   /** Whether a row holds this id, where a row is more than one (a line of tiles): its key is asked otherwise. */
@@ -2988,6 +2994,35 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, estimate = 4
     window.addEventListener('haligtree:show-row', show)
     return () => window.removeEventListener('haligtree:show-row', show)
   }, [scroller]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A grid pinched onto a new count (grid-pinch.ts `KeepRow`): the row holding the picture under the fingers put where
+  // that picture was seen, and the rows round it drawn there, before the frame is painted. Moved by the scroll alone,
+  // the list drew the rows of where it had been for a frame, and the picture sat a row or a screen away from the fingers.
+  const [kept, setKept] = useState(0)
+  const afterKept = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (!scroller) return
+    const keep = (event: Event): void => {
+      const ask = (event as CustomEvent<KeepRow>).detail
+      const list = box.current
+      if (ask.taken || !list?.isConnected || !ask.within.contains(list)) return
+      const { items, keyOf, holds } = now.current
+      const at = items.findIndex((one) => keyOf(one) === ask.id || !!holds?.(one, ask.id))
+      const row = at >= 0 ? rows.measurementsCache[at] : undefined
+      if (!row) return
+      ask.taken = true
+      scroller.scrollTop = row.start - (ask.top - scroller.getBoundingClientRect().top - scroller.clientTop)
+      rows.scrollOffset = scroller.scrollTop
+      afterKept.current = ask.then
+      setKept((n) => n + 1)
+    }
+    window.addEventListener('haligtree:keep-row', keep)
+    return () => window.removeEventListener('haligtree:keep-row', keep)
+  }, [scroller]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const then = afterKept.current
+    afterKept.current = null
+    then?.()
+  }, [kept])
   const drawn = rows.getVirtualItems()
   // Out of the rows drawn, the row in hand stands on its own at its place, so the list's flow under it never moves. Not
   // named, it is the one a list round it carries (carry.tsx): a row carried as itself stays drawn under the pointer

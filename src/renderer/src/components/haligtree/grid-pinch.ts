@@ -3,12 +3,13 @@ import { still } from '@/lib/motion'
 import { detent } from '@/lib/haptics'
 import { rubber, spring } from '@/lib/snap'
 import { frameLoop } from './year-zoom'
+import type { KeepRow } from './ui'
 
 /**
  * A grid of pictures pinched as Photos does it: the grid follows the fingers the whole way, growing or shrinking
  * about the point under them, with no steps while they move. When they lift, the grid settles on the column count
- * nearest the size it was left at, and springs there from exactly what was on screen: the picture that was under
- * the fingers stays under them. Only transform is changed while the fingers move, with no `will-change`, so the
+ * nearest the size it was left at, and each picture glides there from exactly where it was on screen: the one that
+ * was under the fingers keeps its height, the rest flow round it as Photos re-lays its grid. Only transform is changed while the fingers move, with no `will-change`, so the
  * pictures are drawn again at each size and stay sharp. With Reduce motion or Motion off the grid simply takes the
  * nearest count when the fingers lift.
  */
@@ -21,7 +22,22 @@ const STIFF = 900
 const GIVE = 0.35
 
 type Held = { lz: number; at: { x: number; y: number }; origin: { x: number; y: number } }
-type Landing = { src: string; rect: DOMRect }
+type Seen = { tiles: Map<string, DOMRect>; heads: Map<string, DOMRect> }
+type Landing = { src: string; rect: DOMRect; seen: Seen }
+
+/** How long each picture takes to glide to its place on the new count, and its curve: it starts from still, as the fingers have stopped, then settles softly. */
+const GLIDE = 300
+const CURVE = 'cubic-bezier(0.2, 0, 0, 1)'
+
+/** The pictures (by `data-src`) and month headings (by their words) on screen in `el`, where each is drawn. */
+const shownNow = (el: HTMLElement): Seen => {
+  const inSight = (r: DOMRect): boolean => r.bottom > 0 && r.top < innerHeight
+  const tiles = new Map<string, DOMRect>()
+  const heads = new Map<string, DOMRect>()
+  for (const one of el.querySelectorAll<HTMLElement>('[data-src]')) ((r) => inSight(r) && tiles.set(one.dataset.src!, r))(one.getBoundingClientRect())
+  for (const one of el.querySelectorAll<HTMLElement>('[data-files-group]')) ((r) => inSight(r) && heads.set(one.textContent ?? '', r))(one.getBoundingClientRect())
+  return { tiles, heads }
+}
 
 /**
  * `body` is the grid itself (what grows); `box` is where a pinch is heard. `steps` are the counts across it may
@@ -89,9 +105,11 @@ export function useGridPinch(box: RefObject<HTMLElement | null>, body: RefObject
       const to = steps.reduce((best, one) => (Math.abs(Math.log(one / wanted)) < Math.abs(Math.log(best / wanted)) ? one : best), steps[0])
       if (to === across) return true
       // The picture under the fingers, or the nearest one (they may be over a gap or a month's heading).
-      const near = (one: HTMLElement): number => ((r) => Math.hypot(Math.max(r.left - was.at.x, 0, was.at.x - r.right), Math.max(r.top - was.at.y, 0, was.at.y - r.bottom)))(one.getBoundingClientRect())
-      const under = [...el.querySelectorAll<HTMLElement>('[data-src]')].reduce<HTMLElement | null>((best, one) => (!best || near(one) < near(best) ? one : best), null)
-      landing.current = under ? { src: under.dataset.src!, rect: under.getBoundingClientRect() } : null
+      // Every picture and heading in sight, where it is drawn now, so each can glide from there to its new place.
+      const seen = shownNow(el)
+      const near = (r: DOMRect): number => Math.hypot(Math.max(r.left - was.at.x, 0, was.at.x - r.right), Math.max(r.top - was.at.y, 0, was.at.y - r.bottom))
+      const under = [...seen.tiles].reduce<[string, DOMRect] | null>((best, one) => (!best || near(one[1]) < near(best[1]) ? one : best), null)
+      landing.current = under ? { src: under[0], rect: under[1], seen } : null
       if (!under) paint(1, 0, 0)
       detent()
       land(to)
@@ -137,8 +155,8 @@ export function useGridPinch(box: RefObject<HTMLElement | null>, body: RefObject
     window.addEventListener('wheel', wheel, { passive: false })
     return () => (window.removeEventListener('wheel', wheel), frames.stop(), paint(1, 0, 0))
   }, [box, body])
-  // The new count is laid out: the picture that was under the fingers is put back where it was seen, at the size it
-  // was seen, and the spring takes the grid from there to rest. The page scrolls first so the spring has least to do.
+  // The new count is laid out: the grid is back to its own size, the page scrolled so the picture that was under the
+  // fingers keeps its height on screen, and every picture glides from where it was seen to its new place.
   useLayoutEffect(() => {
     const was = landing.current
     landing.current = null
@@ -147,21 +165,29 @@ export function useGridPinch(box: RefObject<HTMLElement | null>, body: RefObject
     el.style.transform = ''
     el.style.transformOrigin = ''
     shown.current = { k: 1, tx: 0, ty: 0 }
+    // On the new count, every picture that was in sight glides from where it was seen to its new place, as Photos
+    // re-lays its grid: the one under the fingers stays under them, the rest flow round it. Moving the whole grid as
+    // one, only that picture was where it had been: every other one on screen was swapped for another in one frame.
+    // Each glides on its own transform (the compositor's), so a busy frame cannot stall it. One new to the screen fades in.
+    const flip = (): void => {
+      if (still()) return
+      const now = shownNow(el)
+      const glide = (one: Element, from: DOMRect | undefined, to: DOMRect): void => void (from
+        ? one.animate([{ transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: GLIDE, easing: CURVE })
+        : one.animate([{ opacity: 0 }, { opacity: 1 }], { duration: GLIDE, easing: 'ease-out' }))
+      for (const one of el.querySelectorAll<HTMLElement>('[data-src]')) ((to) => to && glide(one, was.seen.tiles.get(one.dataset.src!), to))(now.tiles.get(one.dataset.src!))
+      for (const one of el.querySelectorAll<HTMLElement>('[data-files-group]')) ((to) => to && glide(one, ((from) => from && new DOMRect(from.left, from.top, to.width, to.height))(was.seen.heads.get(one.textContent ?? '')), to))(now.heads.get(one.textContent ?? ''))
+    }
+    // A list that draws only the rows in sight (ui.tsx VirtualList) puts the picture's row where it was seen and draws
+    // the rows round it, in this same frame; the grid is then flipped from there.
+    const ask: KeepRow = { id: was.src, top: was.rect.top, within: el, then: flip, taken: false }
+    window.dispatchEvent(new CustomEvent('haligtree:keep-row', { detail: ask }))
+    if (ask.taken) return
     const now = el.querySelector<HTMLElement>(`[data-src="${CSS.escape(was.src)}"]`)
     if (!now) return
     let scroller: HTMLElement | null = el.parentElement
     while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
     if (scroller) scroller.scrollTop += now.getBoundingClientRect().top - was.rect.top
-    if (still()) return
-    const frame = el.getBoundingClientRect()
-    const rect = now.getBoundingClientRect()
-    const k = was.rect.width / rect.width
-    // Where its corner is drawn, with the grid grown by k from its own corner, is where it was seen.
-    const tx = was.rect.left - frame.left - k * (rect.left - frame.left)
-    const ty = was.rect.top - frame.top - k * (rect.top - frame.top)
-    shown.current = { k, tx, ty }
-    el.style.transformOrigin = '0 0'
-    el.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`
-    settle.current?.()
+    flip()
   }, [across, body])
 }

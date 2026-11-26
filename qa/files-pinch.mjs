@@ -4,6 +4,8 @@
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/files-pinch.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
@@ -27,6 +29,14 @@ const pinch = async (x, y, spread) => {
 }
 try {
   await v('settings:set', { sounds: false, hintRate: 0, motion: true })
+  // A library the size of the owner's (about 400 pictures), so the grid scrolls and a pinch re-lays a lot: the sandbox's
+  // own paintings added again through Files' "Add", each made its own by a few bytes after its end (Files keeps one per hash).
+  const art = new URL('../src/renderer/src/assets/sandbox/', import.meta.url).pathname
+  const pics = join(process.env.QA_DATA, 'pinch-pictures')
+  mkdirSync(pics, { recursive: true })
+  const names = readdirSync(art).filter((one) => one.endsWith('.webp'))
+  const items = Array.from({ length: 360 }, (_, i) => { const path = join(pics, `${i}-${names[i % names.length]}`); writeFileSync(path, Buffer.concat([readFileSync(join(art, names[i % names.length])), Buffer.from(`pad${i}`)])); return { path } })
+  for (let at = 0; at < items.length; at += 60) await v('media:add', items.slice(at, at + 60))
   await c.go('media'); await h.waitForTimeout(1200)
   await h.locator('[data-page=media] [data-media-kinds] button', { hasText: 'Images' }).first().click().catch(() => {})
   await h.waitForTimeout(1200)
@@ -63,6 +73,55 @@ try {
   if (shots) await c.both(`${shots}/files-years`)
   await h.keyboard.press('Meta+0'); await h.waitForTimeout(500)
   check('item 41: ⌘0 from the mosaic puts the grid back', !(await mosaic()).by && (await across()) === fit, String(await across()))
+  // 26 Nov, "zooming in and out has a jarring jolt": an everyday user scrolled into their pictures pinches out two
+  // counts, back in past nine into the mosaic and out again, and every frame is read. In the frame the grid takes its
+  // new count, every picture that was in sight is still where it was (it glides to its new place from there; before,
+  // all but the one under the fingers were swapped for others in one frame), no part of the grid on screen is empty,
+  // and the page keeps its place.
+  await h.mouse.move(650, 500); await h.mouse.wheel(0, 700); await h.waitForTimeout(800)
+  const film = await h.evaluate(async () => {
+    const body = document.querySelector('[data-pinch-body]')
+    const grid = document.querySelector('[data-media-grid]')
+    const g = grid.getBoundingClientRect()
+    const finger = { x: Math.round(g.left + g.width * 0.42), y: Math.round(Math.max(g.top, 0) + (innerHeight - Math.max(g.top, 0)) * 0.4) }
+    const count = () => body.querySelector('[data-mosaic]') ? 'mosaic' : (/repeat\((\d+)/.exec(body.querySelector('.grid')?.style.gridTemplateColumns ?? '') ?? [])[1]
+    const frames = []
+    let on = true
+    const rec = () => {
+      const vis = {}
+      for (const one of body.querySelectorAll('[data-src]')) { const r = one.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) vis[one.dataset.src] = [r.left, r.top] }
+      const b = grid.getBoundingClientRect()
+      let hole = 0
+      for (let i = 1; i < 6; i++) for (let j = 1; j < 6; j++) { const e = document.elementFromPoint(b.left + b.width * i / 6, Math.max(b.top, 0) + (innerHeight - Math.max(b.top, 0)) * j / 6); if (!e || !body.contains(e)) hole++ }
+      frames.push({ vis, hole, count: count() })
+      if (on) requestAnimationFrame(rec)
+    }
+    requestAnimationFrame(rec)
+    const frame = () => new Promise((go) => requestAnimationFrame(go))
+    let top = Infinity
+    // Each: frames of one wheel event a frame (spread < 0), then the fingers lift for a moment.
+    for (const [n, dy] of [[30, -2.2], [30, -2.2], [40, 2.2], [40, 2.2], [40, -2.2]]) {
+      for (let i = 0; i < n; i++) {
+        ;(document.elementFromPoint(finger.x, finger.y) ?? body).dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: dy, clientX: finger.x, clientY: finger.y, bubbles: true, cancelable: true }))
+        await frame()
+      }
+      await new Promise((go) => setTimeout(go, 600))
+      let s = body.parentElement
+      while (s && !/(auto|scroll)/.test(getComputedStyle(s).overflowY)) s = s.parentElement
+      if (body.querySelector('[data-mosaic]') === null) top = Math.min(top, s?.scrollTop ?? 0)
+    }
+    on = false
+    const swaps = []
+    for (let i = 1; i < frames.length; i++) {
+      if (frames[i].count === frames[i - 1].count) continue
+      const [a, b] = [frames[i - 1].vis, frames[i].vis]
+      const both = Object.keys(b).filter((k) => k in a)
+      swaps.push({ to: frames[i].count, kept: both.length, leapt: both.filter((k) => Math.hypot(b[k][0] - a[k][0], b[k][1] - a[k][1]) > 2).length })
+    }
+    return { frames: frames.length, swaps, holes: frames.filter((one) => one.hole > 2).length, top: Math.round(top) }
+  })
+  check('26 Nov: in the frame a pinch lands on a new count, every picture in sight is where it was, and glides on from there', film.swaps.length >= 4 && film.swaps.some((one) => one.to === 'mosaic') && film.swaps.every((one) => one.kept > 0 && one.leapt === 0), JSON.stringify(film))
+  check('26 Nov: no part of the grid on screen is ever empty while pinching, and the page keeps its place', film.holes === 0 && film.top > 100, JSON.stringify(film))
 } finally {
   await c.close()
 }

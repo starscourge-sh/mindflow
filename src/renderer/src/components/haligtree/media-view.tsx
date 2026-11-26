@@ -482,7 +482,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
           ) : mixed ? (
             <div ref={pinchBody} data-pinch-body><UnlinkedDays files={shown} across={across} books={booksAcross} cursor={cursor} chosen={chosen} keyOf={keyOf} menuFor={menuFor} onClick={clickTile} onUse={(use, src) => openUse(use, src, onOpen)} /></div>
           ) : kind === 'picture' ? (
-            <div ref={pinchBody} data-pinch-body><PictureMonths files={shown} across={across} cursor={cursor} chosen={chosen} keyOf={keyOf} menuFor={menuFor} onClick={clickTile} /></div>
+            <div ref={pinchBody} data-pinch-body><PictureMonths files={shown} across={across} width={width} cursor={cursor} chosen={chosen} keyOf={keyOf} menuFor={menuFor} onClick={clickTile} /></div>
           ) : kind === 'audio' ? (
             <AudioDays files={shown} cursor={cursor} chosen={chosen} keyOf={keyOf} menuFor={menuFor} onClick={clickTile} onUse={(use, src) => openUse(use, src, onOpen)} />
           ) : kind === 'video' ? (

@@ -321,7 +321,8 @@ function grouped(files: Media[], headOf: (one: Media) => string, across: number)
     let end = at
     while (end < files.length && headOf(files[end]) === head) end++
     out.push({ key: `h:${head}:${at}`, head, count: end - at })
-    for (let from = at; from < end; from += across) out.push({ key: files[from].src, files: files.slice(from, Math.min(from + across, end)), from })
+    // Keyed by the count too: a line's height is kept by its key, and the line that starts at the same picture at another count is another height.
+    for (let from = at; from < end; from += across) out.push({ key: `${across}:${files[from].src}`, files: files.slice(from, Math.min(from + across, end)), from })
     at = end
   }
   return out
@@ -412,25 +413,43 @@ export const PICTURE_GAP = 10
  * Pointed at, a picture's name and note rise out of a soft shade at its foot. Only the
  * rows in sight are drawn, so five thousand scroll as five do.
  */
-export function PictureMonths({ files, across, cursor, chosen, keyOf, menuFor, onClick }: {
-  files: Media[]; across: number; cursor: number; chosen: string[]; keyOf: (one: Media) => string
+export function PictureMonths({ files, across, width, cursor, chosen, keyOf, menuFor, onClick }: {
+  files: Media[]; across: number; /** The grid's width, so each line's height is known before it is drawn. */ width: number; cursor: number; chosen: string[]; keyOf: (one: Media) => string
   menuFor: (one: Media) => RowItem[]; onClick: (one: Media, event: React.MouseEvent) => void
 }): React.JSX.Element {
   const ways = useTileWays(menuFor, onClick)
-  const lines = useMemo(() => grouped(files, (one) => monthOf(one.at), across), [files, across])
   // Pinched in past Photos' nine across: every picture in one close mosaic, no headings, as Photos' "Years" and
   // "Months": the first picture of each month (or year) carries its name on a small pill over it.
   const dense = across >= DENSE.years ? 'years' : across >= DENSE.months ? 'months' : null
-  if (dense) return <PictureMosaic files={files} across={across} by={dense} cursor={cursor} chosen={chosen} keyOf={keyOf} ways={ways} />
+  const lines = useMemo(() => (dense ? mosaicLines(files, across) : grouped(files, (one) => monthOf(one.at), across)), [files, across, dense])
+  const gap = dense === 'years' ? 1 : dense ? 2 : PICTURE_GAP
+  // A line is a square and the gap under it: known exactly from the width, so a pinch that lands on a new count draws
+  // every line at its place in the first frame, never at a guess that the measure then moves.
+  const line = width > 0 ? Math.round((width - (across - 1) * gap) / across + gap) : PICTURE + PICTURE_GAP
   const cursorKey = files[cursor] ? keyOf(files[cursor]) : null
+  const name = (one: Media): string => (one.at ? (dense === 'years' ? YEAR : MONTH_SHORT).format(new Date(one.at)) : 'Undated')
+  // The grid and the mosaics are one list, so a pinch from one to the other keeps the list, its scroll and its place.
   return (
     <>
     <StuckHead lines={lines} />
-    <VirtualList items={lines} keyOf={(line) => line.key} rowClass="" estimate={PICTURE + PICTURE_GAP}
-      sizeOf={(line) => ('head' in line ? HEAD : PICTURE + PICTURE_GAP)}
+    <VirtualList items={lines} keyOf={(line) => line.key} rowClass="" estimate={line}
+      sizeOf={(one) => ('head' in one ? HEAD : line)}
       holds={(line, key) => 'files' in line && line.files.some((one) => keyOf(one) === key)}
       cursor={cursorKey ? lines.findIndex((line) => 'files' in line && line.files.some((one) => keyOf(one) === cursorKey)) : undefined}>
-      {(line) => 'head' in line ? <Head line={line} /> : (
+      {(line) => 'head' in line ? <Head line={line} /> : dense ? (
+        <div data-mosaic={dense} className="grid" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`, gap, paddingBottom: gap }}>
+          {line.files.map((one, at) => {
+            const index = line.from + at
+            const label = index === 0 || name(files[index - 1]) !== name(one) ? name(one) : null
+            return (
+              <span key={keyOf(one)} className="relative block">
+                <Square one={one} here={index === cursor} picked={chosen.includes(keyOf(one))} ways={ways} small />
+                {label && <span data-mosaic-label className="pointer-events-none absolute top-1 left-1 z-[1] rounded-full bg-background px-1.5 py-px text-[11px] font-semibold whitespace-nowrap text-foreground shadow-sm">{label}</span>}
+              </span>
+            )
+          })}
+        </div>
+      ) : (
         <div className="grid" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`, gap: PICTURE_GAP, paddingBottom: PICTURE_GAP }}>
           {line.files.map((one, at) => {
             const key = keyOf(one)
@@ -447,46 +466,17 @@ export function PictureMonths({ files, across, cursor, chosen, keyOf, menuFor, o
   )
 }
 
+/** The mosaics' lines: every picture, `across` a line, no headings. */
+const mosaicLines = (files: Media[], across: number): Line[] => {
+  const out: Line[] = []
+  for (let from = 0; from < files.length; from += across) out.push({ key: `${across}:${files[from].src}`, files: files.slice(from, from + across), from })
+  return out
+}
+
 /** How many across a grid of pictures turns into Photos' close mosaics: by month, then by year. */
 export const DENSE = { months: 15, years: 30 }
 const YEAR = new Intl.DateTimeFormat('en-GB', { year: 'numeric' })
 const MONTH_SHORT = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' })
-
-/**
- * Pictures as Photos' "Months" and "Years": one close mosaic of small squares, a hairline apart, newest first, only
- * the rows in sight drawn; a small pill names each month ("Feb 2026") or year ("2024") on its first picture. Each
- * square is the same tile (its menu, its click, its pick), only smaller and without its name rising on hover.
- */
-function PictureMosaic({ files, across, by, cursor, chosen, keyOf, ways }: { files: Media[]; across: number; by: 'months' | 'years'; cursor: number; chosen: string[]; keyOf: (one: Media) => string; ways: TileWays }): React.JSX.Element {
-  const name = (one: Media): string => (one.at ? (by === 'years' ? YEAR : MONTH_SHORT).format(new Date(one.at)) : 'Undated')
-  const lines = useMemo(() => {
-    const out: { key: string; files: Media[]; from: number }[] = []
-    for (let from = 0; from < files.length; from += across) out.push({ key: files[from].src, files: files.slice(from, from + across), from })
-    return out
-  }, [files, across])
-  const gap = by === 'years' ? 1 : 2
-  const cursorKey = files[cursor] ? keyOf(files[cursor]) : null
-  return (
-    <VirtualList items={lines} keyOf={(line) => line.key} rowClass="" estimate={40}
-      holds={(line, key) => line.files.some((one) => keyOf(one) === key)}
-      cursor={cursorKey ? lines.findIndex((line) => line.files.some((one) => keyOf(one) === cursorKey)) : undefined}>
-      {(line) => (
-        <div data-mosaic={by} className="grid" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`, gap, paddingBottom: gap }}>
-          {line.files.map((one, at) => {
-            const index = line.from + at
-            const label = index === 0 || name(files[index - 1]) !== name(one) ? name(one) : null
-            return (
-              <span key={keyOf(one)} className="relative block">
-                <Square one={one} here={index === cursor} picked={chosen.includes(keyOf(one))} ways={ways} small />
-                {label && <span data-mosaic-label className="pointer-events-none absolute top-1 left-1 z-[1] rounded-full bg-background px-1.5 py-px text-[11px] font-semibold whitespace-nowrap text-foreground shadow-sm">{label}</span>}
-              </span>
-            )
-          })}
-        </div>
-      )}
-    </VirtualList>
-  )
-}
 
 /** The page's ways in, held still for its tiles, as FilesTable holds them for its rows. */
 type Ways = { menuFor: (one: Media) => RowItem[]; onClick: (one: Media, event: React.MouseEvent) => void; onUse?: (use: MediaUse, src: string) => void }
