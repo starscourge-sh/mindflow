@@ -20,7 +20,6 @@ import sessionApproachingUrl from '@/assets/sounds/session-approaching.m4a'
 import sessionBraamUrl from '@/assets/sounds/session-braam.m4a'
 import sessionOminousUrl from '@/assets/sounds/session-ominous.m4a'
 import sessionDroneUrl from '@/assets/sounds/session-drone.m4a'
-import sessionSuspenseUrl from '@/assets/sounds/session-suspense.m4a'
 import sessionGrandfatherUrl from '@/assets/sounds/session-grandfather.m4a'
 import sessionMantelUrl from '@/assets/sounds/session-mantel.m4a'
 import { markKeyed } from './motion'
@@ -719,6 +718,45 @@ const heard: string[] = []
 const hear = (name: string): void => void (heard.push(name), heard.length > 50 && heard.shift())
 
 /**
+ * A recording made to repeat without a seam. A compressed file starts and ends
+ * with a little padding (the decoder's silence), which a plain loop plays as a
+ * click or a gap at every turn: that silence is cut off, and the last moment of
+ * the sound is faded into its first (an equal-power crossfade), so the end runs
+ * into the start as one sound. Made once per file.
+ */
+const loopable = new WeakMap<AudioBuffer, AudioBuffer>()
+function seamless(context: BaseAudioContext, sound: AudioBuffer): AudioBuffer {
+  const kept = loopable.get(sound)
+  if (kept) return kept
+  const rate = sound.sampleRate
+  const channels = Array.from({ length: sound.numberOfChannels }, (_, at) => sound.getChannelData(at))
+  const loud = (at: number): boolean => channels.some((data) => Math.abs(data[at]) > 0.0008)
+  let first = 0
+  while (first < sound.length - 1 && !loud(first)) first++
+  let last = sound.length - 1
+  while (last > first && !loud(last)) last--
+  const length = last - first + 1
+  // The crossfade: 80 ms, or a tenth of the sound when it is very short.
+  const blend = Math.min(Math.round(rate * 0.08), Math.floor(length / 10))
+  if (blend < 2) return (loopable.set(sound, sound), sound)
+  const out = context.createBuffer(sound.numberOfChannels, length - blend, rate)
+  const end = length - blend
+  channels.forEach((data, channel) => {
+    const into = out.getChannelData(channel)
+    // The body as it is, from just after the blend to just before the tail...
+    into.set(data.subarray(first + blend, first + end), blend)
+    // ...and its opening made of the tail fading out over the head fading in, so the
+    // last sample of the loop runs straight into the first.
+    for (let at = 0; at < blend; at++) {
+      const t = at / blend
+      into[at] = data[first + at] * Math.sin((t * Math.PI) / 2) + data[first + end + at] * Math.cos((t * Math.PI) / 2)
+    }
+  })
+  loopable.set(sound, out)
+  return out
+}
+
+/**
  * Play a recording once (or on a loop), through the same switch and volume as
  * every other sound. Resolves to what is playing, so a loop can be stopped,
  * or to null when nothing could be (sounds off, or the file would not load).
@@ -731,7 +769,7 @@ function recording(url: string, level: number, name: string, options: { loop?: b
     // Turned off while it loaded: nothing after all.
     if (!sound || !enabled || !volume) return null
     const source = context.createBufferSource()
-    source.buffer = sound
+    source.buffer = options.loop ? seamless(context, sound) : sound
     source.loop = Boolean(options.loop)
     // Played faster, the same paper sounds lighter and shorter: a smaller sheet.
     source.playbackRate.value = options.rate ?? 1
@@ -897,7 +935,6 @@ export const TICKS = [
   { id: 'braam', label: 'Braam', url: sessionBraamUrl, kind: 'cinematic' },
   { id: 'ominous', label: 'Ominous', url: sessionOminousUrl, kind: 'cinematic' },
   { id: 'drone', label: 'Deep drone', url: sessionDroneUrl, kind: 'cinematic' },
-  { id: 'suspense', label: 'Soft suspense', url: sessionSuspenseUrl, kind: 'cinematic' }
 ] as const
 export type TickSound = (typeof TICKS)[number]['id']
 const tickOf = (sound?: TickSound): string => (TICKS.find((one) => one.id === (sound ?? 'wall')) ?? TICKS[1]).url

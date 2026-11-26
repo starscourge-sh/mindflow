@@ -10,7 +10,7 @@ const s = await sandbox({ width: 1300, height: 900 })
 const { h, v, go, close } = s
 const wait = (ms) => h.waitForTimeout(ms)
 const CLOCKS = ['Old clock', 'Wall clock', 'Pocket watch', 'Desk clock', 'Mantel clock', 'Grandfather clock']
-const CINEMATIC = ['Dark pulse', 'Heartbeat', 'Tense loop', 'Approaching', 'Braam', 'Ominous', 'Deep drone', 'Soft suspense']
+const CINEMATIC = ['Dark pulse', 'Heartbeat', 'Tense loop', 'Approaching', 'Braam', 'Ominous', 'Deep drone']
 try {
   await v('settings:set', { sounds: true, sessionTick: true, hintRate: 0 })
   await go('settings'); await wait(800)

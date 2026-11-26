@@ -26,6 +26,5 @@ own as sound files; the sources are named here anyway. Not checked on Pixabay's 
   session-braam.m4a        "SFX Cinematic Suspenseful and Intense Braam Styled Sound Effect" by fronbondi_skegs (Pixabay, 359408)
   session-ominous.m4a      "Ominous Soundscape for Intense Moments" by universfield (Pixabay, 158460)
   session-drone.m4a        "Drone Cinematic Slow Driving Subbass Ambient Background" by fronbondi_skegs (Pixabay, 456761)
-  session-suspense.m4a     "Soft Suspense Music" by freesound_community (Pixabay, 28126)
   session-grandfather.m4a  "Clock" by freesound_community (Pixabay, 24340)
   session-mantel.m4a       "Clock Ticking" by universfield (Pixabay, 149907)
