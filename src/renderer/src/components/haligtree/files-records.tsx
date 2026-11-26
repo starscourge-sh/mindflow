@@ -54,37 +54,47 @@ export function whorlOf(name: string, fine = false): string {
   const kept = whorls.get(key)
   if (kept) return kept
   const r = seeded(hashOf(name))
-  const cx = 24 + r() * 52
-  const cy = 22 + r() * 56
-  const twist = (r() - 0.5) * 0.09
-  const step = (0.95 + r() * 0.6) * (fine ? 1.7 : 1)
+  // Its centre pushed off toward a corner, so the vortex sweeps across the card and runs off its edges.
+  const cx = r() < 0.5 ? 12 + r() * 26 : 62 + r() * 26
+  const cy = r() < 0.5 ? 10 + r() * 28 : 62 + r() * 28
+  const twist = (r() - 0.5) * 0.06
+  // Rings close together (a small sleeve's a little further apart, so it reads as lines, not a grey smudge).
+  const step = (0.85 + r() * 0.3) * (fine ? 2.2 : 1)
   const thick = r() * Math.PI * 2
-  const contrast = 0.55 + r() * 0.4
-  const run = 9 + r() * 14
-  const gap = 0.6 + r() * 1.8
+  const contrast = 0.5 + r() * 0.4
+  // Long, smooth strokes, many reaching far round, with short gaps.
+  const run = 16 + r() * 22
+  const gap = 0.3 + r() * 0.8
+  // How far each stroke winds outward as it goes: the vortex.
+  const sweep = 0.5 + r() * 1.1
+  // Empty bands: rings where the pen mostly lifts.
+  const bands = 0.05 + r() * 0.09
+  const bandAt = r() * Math.PI * 2
   const reach = Math.max(Math.hypot(cx, cy), Math.hypot(100 - cx, cy), Math.hypot(cx, 100 - cy), Math.hypot(100 - cx, 100 - cy))
   const at = (n: number): string => n.toFixed(1)
   const out: string[] = []
-  for (let ring = 1.2; ring < reach; ring += step * (0.85 + r() * 0.3)) {
+  for (let ring = 1.5; ring < reach; ring += step * (0.8 + r() * 0.4)) {
     const turn = ring * twist
     // Further out, the thin side thins more: the whorl ends in a few stray lines.
-    const fade = Math.min(1, ring / 70)
+    const fade = Math.min(1, ring / 80)
+    const empty = 0.5 + 0.5 * Math.sin(ring * bands + bandAt) > 0.86
     let angle = r() * Math.PI * 2
     const end = angle + Math.PI * 2
     while (angle < end) {
-      const length = Math.min((run * (0.4 + r() * 1.2)) / ring, Math.PI * 0.9)
+      const length = Math.min((run * (0.35 + r() * 1.3)) / Math.max(ring, 2), 0.8)
       const to = Math.min(end, angle + length)
       const side = 0.5 + 0.5 * Math.cos(angle - thick - turn)
-      if (r() < 1 - contrast * (1 - side) - fade * 0.35 * (1 - side)) {
-        // A breath of spiral in each stroke: its far end a hair further out.
-        const r0 = ring
-        const r1 = ring + step * 0.35 * (to - angle)
-        const x0 = cx + r0 * Math.cos(angle), y0 = cy + r0 * Math.sin(angle)
+      const keep = (1 - contrast * (1 - side) - fade * 0.3 * (1 - side)) * (empty ? 0.12 : 1)
+      if (r() < keep) {
+        // Each stroke winds a little outward as it runs.
+        const r1 = ring + step * sweep * (to - angle)
+        const x0 = cx + ring * Math.cos(angle), y0 = cy + ring * Math.sin(angle)
         const x1 = cx + r1 * Math.cos(to), y1 = cy + r1 * Math.sin(to)
         const midX = cx + ring * Math.cos((angle + to) / 2), midY = cy + ring * Math.sin((angle + to) / 2)
-        if (midX > -4 && midX < 104 && midY > -4 && midY < 104) out.push(`M${at(x0)} ${at(y0)}A${at(ring)} ${at(ring)} 0 0 1 ${at(x1)} ${at(y1)}`)
+        const rad = (ring + r1) / 2
+        if (midX > -20 && midX < 120 && midY > -20 && midY < 120) out.push(`M${at(x0)} ${at(y0)}A${at(rad)} ${at(rad)} 0 0 1 ${at(x1)} ${at(y1)}`)
       }
-      angle = to + (gap * (0.3 + r() * 1.4)) / Math.max(ring, 3)
+      angle = to + (gap * (0.3 + r() * 1.2)) / Math.max(ring, 3)
     }
   }
   const d = out.join('')
