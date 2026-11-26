@@ -1477,7 +1477,8 @@ function Grid({ days, wide, startTop, tasks, marks, study, onHead, onPoint, cale
               </span>
             ))}
             {/* Now, in a small red pill on the hours. */}
-            {showsToday && <span data-cal-now-pill className="absolute right-1 z-10 -translate-y-1/2 rounded-[5px] px-1.5 py-px text-meta font-semibold text-white tabular-nums" style={{ top: (nowMinute / 60) * HOUR, background: RED }}>{hm(now)}</span>}
+            {/* Centred on the line, but never above the first hour's top, where the all-day lane would cut it (just after midnight). */}
+            {showsToday && <span data-cal-now-pill className="absolute right-1 z-10 -translate-y-1/2 rounded-[5px] px-1.5 py-px text-meta font-semibold text-white tabular-nums" style={{ top: `max(${(nowMinute / 60) * HOUR}px, 0.75rem)`, background: RED }}>{hm(now)}</span>}
           </div>
           {/* Now, as a thin line across the week; strong on today's own column. */}
           {showsToday && days.length > 1 && <div aria-hidden className="pointer-events-none absolute right-0 z-[3] h-px opacity-50" style={{ left: gutterOf(zone), top: (nowMinute / 60) * HOUR, background: RED }} />}
