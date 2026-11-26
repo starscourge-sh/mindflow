@@ -19,7 +19,7 @@
   outline-offset: 4px;
   border-radius: 8px;
 }
-.dark :is(.files-print, .files-shelf, .files-sheaf) {
+.dark :is(.files-print, .files-pile-cover, .files-sheaf) {
   filter: brightness(0.9) saturate(0.92);
 }
 /* The tray's shade on the page under it. */
@@ -162,81 +162,17 @@
   }
 }
 
-/* Books: a little shelf, the newest standing face out and leaning, the rest by their spines in thin washes. */
-.files-shelf {
-  position: absolute;
-  left: 14%;
-  right: 14%;
-  bottom: 24%;
-  height: 66%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2px;
-}
-.files-shelf::after {
-  content: '';
-  position: absolute;
-  left: -8%;
-  right: -8%;
-  bottom: -7px;
-  height: 7px;
-  border-radius: 1px;
-  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, #d9cbb0;
-  box-shadow: 0 0 0 0.5px var(--stack-edge), 0 6px 12px -6px rgb(40 30 20 / 0.45);
-}
-.files-spine {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  overflow: hidden;
-  padding: 10px 0;
-  border-radius: 1px 1px 0 0;
-  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, color-mix(in oklab, var(--spine) 34%, var(--stack-paper));
-  box-shadow: 0 0 0 0.5px var(--stack-edge);
-  transition: transform 260ms var(--mf-ease);
-}
-/* Two fine bands near its head and foot, as a cloth spine is tooled. */
-.files-spine::before,
-.files-spine::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 0.5px;
-  background: rgb(43 38 34 / 0.35);
-}
-.files-spine::before { top: 6px; }
-.files-spine::after { bottom: 6px; }
-.files-spine-title {
-  overflow: hidden;
-  color: var(--stack-ink);
-  font-family: 'Fraunces Variable', Georgia, serif;
-  font-size: 9px;
-  line-height: 1;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  writing-mode: vertical-rl;
-}
-.files-shelf-face {
-  position: relative;
-  width: 40%;
-  aspect-ratio: 3 / 4;
-  margin-left: 6px;
-  overflow: hidden;
-  border-radius: 1px 2px 2px 1px;
-  background: var(--stack-paper);
-  box-shadow: 0 0 0 0.5px var(--stack-edge), var(--stack-shadow);
-  transform-origin: 0 100%;
-  transform: rotate(5deg);
+/* Books, as they stood before the redesign (restored 27 Nov): a cover stands on its foot behind the glass, leans out
+   from it, and leans a little further when the pile is pointed at. */
+.files-pile-cover {
+  left: calc(50% + var(--x));
+  transform-origin: 50% 100%;
+  transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
   transition: transform 260ms var(--mf-ease);
 }
 @media (hover: hover) and (pointer: fine) {
-  .files-pile:hover .files-shelf-face {
-    transform: rotate(8deg);
-  }
-  .files-pile:hover .files-spine:nth-child(2) {
-    transform: translateY(-4%);
+  .files-pile:hover .files-pile-cover {
+    transform: translateX(-50%) translateY(calc(var(--y) - 7%)) rotate(calc(var(--r) * 1.35));
   }
 }
 
@@ -283,7 +219,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .files-print, .files-shelf-face, .files-spine, .files-sheet { transition: none; }
+  .files-print, .files-sheet { transition: none; }
 }
 .files-press {
   transition: transform 120ms var(--mf-ease);

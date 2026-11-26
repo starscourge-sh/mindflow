@@ -11,7 +11,6 @@ import { VirtualList } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { SoundPlayer, soundTitle } from './sound-player'
 import { Sleeve, Vinyl } from './files-records'
-import { WASH } from './wrap-look'
 import { BookOpen, Play } from 'lucide-react'
 import { call } from '@/lib/haligtree'
 import { dayMonth, daysFromToday, num, plural } from '../../../../main/dates'
@@ -134,8 +133,14 @@ const PRINTS: { x: number; y: number; r: number; tall: boolean }[] = [
   { x: -6, y: 0, r: -3, tall: true },
   { x: 6, y: 2, r: 4, tall: false }
 ]
-/** A book's spine colours: Wrapped's washes laid thin over the paper, so a shelf reads pastel, never bright. */
-const SPINES = Object.values(WASH)
+/** Where the fanned covers sit, back to front, and how far they lean, by how many there are: one stands in the middle. */
+const FANS: { x: number; r: number; y: number }[][] = [
+  [],
+  [{ x: 0, r: -2, y: 0 }],
+  [{ x: -11, r: -5, y: 4 }, { x: 11, r: 4, y: 0 }],
+  [{ x: -20, r: -8, y: 8 }, { x: 0, r: -1, y: 0 }, { x: 20, r: 7, y: 6 }],
+  [{ x: -20, r: -8, y: 10 }, { x: -7, r: -3, y: 2 }, { x: 7, r: 3, y: 4 }, { x: 20, r: 8, y: 11 }]
+]
 
 /** The four newest a stack shows, back to front; Pictures keeps its newest film among them when it holds one. */
 const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
@@ -147,8 +152,7 @@ const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
 }
 
 /**
- * One kind as the thing it is, standing in a frosted glass tray: books on a little shelf, one face out and the rest by
- * their spines; pictures as a loose pile of mounted prints (a film as a frame of film among them); recordings as
+ * One kind as the thing it is, standing in a frosted glass tray: books as their newest covers fanned up out of it; pictures as a loose pile of mounted prints (a film as a frame of film among them); recordings as
  * paper sleeves standing one behind the other; documents as a small sheaf under a clip. Their feet go down into the
  * tray, a pane of frosted glass with a screw at each corner, the frost their own paper and colours blurred and greyed
  * (a filter on copies of them, never a backdrop blur). Under it, the kind and its count. A kind with nothing in it is
@@ -180,14 +184,17 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
             )
           })
         ) : shelf.id === 'pdf' ? (
-          <span className="files-shelf">
-            {top.slice(0, -1).map((one, at) => (
-              <span key={one.src} className="files-spine" style={{ '--spine': SPINES[(at * 2 + one.name.length) % SPINES.length], height: `${[70, 60, 76][at % 3]}%`, width: `${[11, 9, 12][at % 3]}%` } as React.CSSProperties}>
-                <span className={`files-spine-title ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>
+          // Books as they stood before (the owner, 27 Nov: "with the books behind it"): the newest four covers fanned
+          // up out of the glass, each standing on its foot and leaning its own way, leaning further when pointed at.
+          top.map((one, at) => {
+            const fan = FANS[top.length][at]
+            return (
+              <span key={one.src} data-fan-cover className="files-pile-cover absolute bottom-[24%] left-1/2 block w-[42%] overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10"
+                style={{ '--x': `${fan.x}%`, '--r': `${fan.r}deg`, '--y': `${fan.y}%`, zIndex: at } as React.CSSProperties}>
+                <Cover one={one} className="aspect-[3/4]" />
               </span>
-            ))}
-            {top.at(-1) && <span className="files-shelf-face"><Cover one={top.at(-1)!} className="size-full" /></span>}
-          </span>
+            )
+          })
         ) : (
           <span className="files-sheaf">
             <span className="files-sheet" style={{ '--r': '-5deg', '--x': '-6%' } as React.CSSProperties} />
