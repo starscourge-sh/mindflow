@@ -73,6 +73,7 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
   const filtering = !!look || colour !== undefined
   const stacked = useMemo(() => stackedOf(marks), [marks])
   const book = useLive(readLibrary, [] as Book[]).find((one) => one.src === src)
+  const [openedAt] = useState(() => new Date().toISOString())
   return (
     // A frame that does not scroll, for the way back up to sit on. The book's head (cover, title, the page bar) holds still;
     // only the lists under it scroll, each heading held at the top as its rows pass, the edges shaded where there is more.
@@ -164,7 +165,8 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
         )}
         </Grows>
       </section>
-      {book && <BookInfo one={book} linked={inNotes(cited).length} />}
+      {/* Open now, so opened now: "Last opened: Not yet" beside the book's own pages was untrue. */}
+      {book && <BookInfo one={{ ...book, readAt: openedAt }} linked={inNotes(cited).length} />}
       </div>
     </aside>
     <BackToTop target={box} />

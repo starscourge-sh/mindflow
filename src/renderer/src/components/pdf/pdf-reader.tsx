@@ -855,7 +855,8 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
       placed.current = true
       const total = doc.numPages
       void Promise.all([call<{ page: number } | null>("pdf:place", src), readRibbon(src)]).then(([place, laid]) => {
-        if (laid?.page === start) return void (place && place.page > start && setReadOn(place.page))
+        // Opened is opened: the time stamped at once ("Last opened" in Files and the library), the page kept as it was.
+        if (laid?.page === start) return void (call("pdf:read", src, place?.page ?? start, total), place && place.page > start && setReadOn(place.page))
         // Not the ribbon's page: the page opened at is kept, as before.
         if (holdPlace.current) (holdPlace.current = false), void call("pdf:read", src, start, total)
       })
@@ -870,6 +871,9 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
         if (place && place.page > laid.page) setReadOn(place.page)
       } else if (place && place.page > 1) go(place.page)
       placed.current = true
+      // Opened is opened: the time stamped at once, the page kept as it was. A book never read before stayed "Not yet"
+      // in Files until a page was turned, because the page kept as you read changes only when the page does.
+      void call("pdf:read", src, place?.page ?? laid?.page ?? 1, doc.numPages)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, start])
