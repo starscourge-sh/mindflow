@@ -10,7 +10,7 @@ import iconBronze from '@/assets/app-icon/bronze.png'
 import iconGold from '@/assets/app-icon/gold.png'
 import { WorkdaySample } from './week-fit'
 import { lengthSaid } from '../../../../main/day-load'
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStepped } from '@/lib/nav'
 import { PACKS, SCAPES, TICKS, scapeSample, type Scape, chime, click, setVolume, soundOn, step, tickSample, type PackName, type TickSound } from '@/lib/sound'
 import { NOTE_FONTS } from '@/lib/editor-setup'
@@ -643,6 +643,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
   // Which windows show in screen recordings, each kind on its own; ⌘K turns them all at once.
   const recorded = settings.inRecordings
   const searching = !!query.trim()
+  // The rows a search finds are drawn behind the letters, never before them: the field shows each letter at once, and the
+  // first letters (which match rows from every section, all drawn anew) draw in the gaps between frames, giving way to the
+  // next letter as it comes.
+  const found = useDeferredValue(query)
+  const listing = !!found.trim()
 
   // The section list and the search over it on the left, the section on the
   // right. Under 44rem of page (a window under about 1000px with the sidebar open) the list folds to its tiles, like the main
@@ -665,11 +670,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
       <div className={`relative col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col @[44rem]/page:row-span-2 @[44rem]/page:row-start-1`}>
       <PageContents page={column} scroller={scroller} label="Settings on this page" />
       <div ref={setScroller} className="mf-more min-h-0 flex-1 overflow-y-auto">
-      <Query.Provider value={{ query, all: false }}>
+      <Query.Provider value={{ query: found, all: false }}>
       <Shown.Provider value={section}>
       <div ref={holdColumn} className="w-full max-w-2xl px-6 pt-4 pb-16 [&:has([data-setting])>[data-none]]:hidden">
-        {!searching && <h2 className="px-1 text-lg font-semibold text-foreground"><Term>{section}</Term></h2>}
-        <p data-none className="px-1 text-body text-muted-foreground">Nothing here matches {quoted(query, 80)}. Try fewer letters, or what it changes.</p>
+        {!listing && <h2 className="px-1 text-lg font-semibold text-foreground"><Term>{section}</Term></h2>}
+        <p data-none className="px-1 text-body text-muted-foreground">Nothing here matches {quoted(found, 80)}. Try fewer letters, or what it changes.</p>
         <Group section="Appearance" title="Colours">
           <Setting title="Theme" note={settings.themePreview ? 'Point at one to try it on, click to keep it.' : 'Click one to wear it.'} below={<ThemeTiles preview={settings.themePreview === true} />} keywords={`${allThemes().map(themeName).join(' ')} preview hover try`}>
             <span className="text-muted-foreground">Preview on hover</span>
