@@ -1220,8 +1220,9 @@ export const LongDocument = Extension.create({
             const parent = view.dom.parentNode
             // Never while it holds the caret (Undo bringing back a long note):
             // taken off the page, it lost it. Its far blocks are hidden by then
-            // (`ahead`), so there is little to lay out.
-            if (away || !parent || !view.dom.isConnected || view.hasFocus()) return
+            // (`ahead`), so there is little to lay out. Nor while it holds something playing (a video, a sound, a
+            // YouTube talk): taken off the page for a moment, it stops, and a talk loads again from its start.
+            if (away || !parent || !view.dom.isConnected || view.hasFocus() || view.dom.querySelector("iframe, video, audio")) return
             const next = view.dom.nextSibling
             away = true
             // Its selection goes first: taken off the page with one in it, the browser kept it at the place the
