@@ -90,7 +90,7 @@ export function listFolders(): Folder[] {
     return one
   }
   for (const row of db.prepare(`select folder_id as id, tier, archived_at is not null as archived, count(*) as n from nuggets
-      where folder_id is not null and binned_at is null and superseded_by is null group by 1, 2, 3`).all() as { id: string; tier: string; archived: number; n: number }[]) {
+      where folder_id is not null and tier != 'deck' and binned_at is null and superseded_by is null group by 1, 2, 3`).all() as { id: string; tier: string; archived: number; n: number }[]) {
     const one = tally(row.id)
     if (row.archived) one.hidden += row.n
     else if (row.tier === 'article') one.pages += row.n
@@ -123,7 +123,7 @@ export function folderItems(id: string): { type: Kind; id: string; title: string
       order by coalesce(updated_at, created_at) desc`).all() as { type: Kind; id: string; title: string; at: string; archived: number }[]
   const kept = db.prepare(`select case when tier = 'article' then 'article' when tier = 'question' then 'question' else 'nugget' end as type, id,
       coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, coalesce(updated_at, created_at) as at, created_at as made, kind, attribution, medium, archived_at is not null as archived from nuggets
-      where folder_id = ? and binned_at is null and superseded_by is null`).all(id)
+      where folder_id = ? and tier != 'deck' and binned_at is null and superseded_by is null`).all(id)
   const notes = db.prepare(`select 'capture' as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, coalesce(edited_at, captured_at) as at, captured_at as made, archived_at is not null as archived from captures
       where folder_id = ? and status != 'discarded'`).all(id)
   const tasks = db.prepare(`select 'task' as type, id, title, coalesce(completed_at, created_at) as at, 0 as archived from tasks
@@ -357,6 +357,10 @@ export function registerFolders(): void {
     void ipcMain.handle(`haligtree:${channel}`, (_event, ...args) => run(...(args as never[])))
   handle('folders', () => listFolders())
   handle('folders:items', (id: string) => folderItems(id))
+  // The Anki decks filed in a folder (an import's "Anki" folder): each deck's name and how many cards, for the folder's
+  // page to list. Their cards are studied on Review's Decks shelf, never listed as gems.
+  handle('folders:decks', (id: string) =>
+    database().prepare("select coalesce(deck, '') as deck, count(*) as cards from nuggets where folder_id = ? and tier = 'deck' and binned_at is null group by 1 order by 1").all(id))
   handle('folders:make', (name: string, parent: string | null = null) => makeFolder(name, parent))
   handle('folders:file', (things: Thing[], folder: string | null) => {
     const was = fileThings(things, folder)

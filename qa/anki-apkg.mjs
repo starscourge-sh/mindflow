@@ -101,6 +101,15 @@ try {
   const notice = await h.evaluate(() => document.querySelector('[data-import-done]')?.textContent ?? '')
   check('the notice counts what came in', /^8 cards are in/.test(notice) && /From Biology: Cells/.test(notice) && /8 cards, 1 picture/.test(notice) && /A card as Review asks it/.test(notice) && !/Biology\.apkg/.test(notice) && /1 picture/.test(notice) && /1 sound/.test(notice), notice)
   check('the notice says what Anki\'s words are here, and where shared decks are', /Coming from Anki\? A deck sits on Review › Decks/.test(notice) && /Review › All cards/.test(notice) && /ankiweb\.net\/shared\/decks/.test(notice), notice)
+  // Filed with every other import (25 Nov): a folder "Anki", the deck a folder in it listing its cards, none counted as gems.
+  const filed = await h.evaluate(async () => {
+    const all = await window.api.haligtree('folders')
+    const anki = all.find((one) => one.name === 'Anki' && !one.parent)
+    const inside = all.filter((one) => one.parent === anki?.id)
+    const decks = (await Promise.all(inside.map((one) => window.api.haligtree('folders:decks', one.id)))).flat()
+    return { anki: !!anki, gems: anki ? all.filter((one) => one.id === anki.id || one.parent === anki.id).reduce((n, one) => n + one.gems, 0) : -1, cards: decks.reduce((n, one) => n + one.cards, 0) }
+  })
+  check('the deck is filed in Folders under "Anki", its cards listed as a deck and never as gems', filed.anki && filed.cards >= 8 && filed.gems === 0, JSON.stringify(filed))
   await h.screenshot({ path: join(process.env.QA_SHOTS ?? dir, 'anki-apkg-notice.png') })
   // One click from the notice shows just the cards this import made.
   check('the notice offers "Show the new cards"', await h.evaluate(() => !!document.querySelector('[data-show-new]')))

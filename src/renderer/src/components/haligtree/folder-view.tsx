@@ -4,7 +4,7 @@ import type { JSONContent } from '@tiptap/react'
 import { HaligtreeEditor } from './haligtree-editor'
 import { saveImage } from '@/extensions/image-drop'
 import { quietly, sayNow } from './ui'
-import { ChevronRight, FileText, FolderPlus, ImagePlus, ListTodo, MoreHorizontal, PenLine, Text } from 'lucide-react'
+import { ChevronRight, FileText, FolderPlus, ImagePlus, Layers, ListTodo, MoreHorizontal, PenLine, Text } from 'lucide-react'
 import { folderProjectItem, useProjects } from '@/lib/projects'
 import { OnceHint } from './page-hint'
 import { FolderGems, FolderGemsOffer, useGemsOfferItem } from './folder-gems'
@@ -83,6 +83,8 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
   useCalendars()
   const top = id === TOP
   const coming = useLive(() => (top ? Promise.resolve(null) : events.ofFolder(id)), null as Awaited<ReturnType<typeof events.ofFolder>> | null, [id])
+  // The Anki decks brought in here: listed in an island of their own, each studied on Review's Decks shelf.
+  const decks = useLive(() => (top ? Promise.resolve([]) : folders.decks(id)), [] as { deck: string; cards: number }[], [id], undefined, `folders:decks:${id}`)
   const folder = all.find((one) => one.id === id)
   const path = top ? [] : pathOf(all, id)
   const inside = all.filter((one) => (one.parent ?? null) === (top ? null : id) && !one.archived)
@@ -159,7 +161,20 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
       {/* The lines it offered, opened with "See them" (folder-gems.tsx). */}
       {folder && <FolderGems key={folder.id} folder={folder} open={gemsOpen} onClose={() => setGemsOpen(false)} />}
       {/* Empty: one line saying how something gets in. "Nothing in it yet" over an empty page said what the page shows. */}
-      {!top && items && !shown.length && !inside.length && <p data-folder-fact="" className="mt-4 text-control text-muted-foreground">Drag a page, note or gem onto {name} in the sidebar, or choose “Keep in folder…” on it.</p>}
+      {!top && items && !shown.length && !inside.length && !decks.length && <p data-folder-fact="" className="mt-4 text-control text-muted-foreground">Drag a page, note or gem onto {name} in the sidebar, or choose “Keep in folder…” on it.</p>}
+      {/* Anki decks imported into this folder: each deck and its cards, opening Review, where decks are studied. */}
+      {decks.length > 0 && (
+        <Island title={`Anki decks · ${num(decks.reduce((all, one) => all + one.cards, 0))} cards`}>
+          {decks.map((one) => (
+            <button key={one.deck} type="button" data-folder-deck={one.deck} onClick={() => (chime('open'), onOpen('view', 'review'))}
+              className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 px-3 py-2 text-left hover:bg-accent/60">
+              <Layers aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">{one.deck.split('::').at(-1)?.trim() || 'Deck'}</span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{num(one.cards)} {one.cards === 1 ? 'card' : 'cards'}</span>
+            </button>
+          ))}
+        </Island>
+      )}
       {/* The calendars that keep their notes here: their next four weeks, each opening on the Calendar. */}
       {!!coming?.calendars.length && (
         <Island title={`Coming up on ${coming.calendars.map((one) => one.name).join(', ')} · ${num(coming.events.length)}`}>
