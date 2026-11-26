@@ -1303,7 +1303,9 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
       <div ref={chip} className="pdf-zoom-chip" aria-hidden />
       <PageLabel.Provider value={label}>
       <div ref={body} className="pdf-reader-body" data-rail-squeeze={squeeze}>
-      {railShown && doc && (
+      {/* In from the first frame, its thumbnails coming with the book: the pages are fitted once, to the room left them,
+          never first to the whole width and then shrunk as the rail arrives with the book. */}
+      {railShown && (
         <PdfSide doc={doc} page={page} outline={outline} tab={railShown} onTab={(tab) => (setTabByHand(true), showRail(tab))} onGo={go} narrow={squeeze === "narrow"} onDrag={() => setByHand(true)} layout={layout} />
       )}
       {/* The pages' own column: find floats over its top right, over the pages and never over Details. */}

@@ -338,7 +338,7 @@ export const chapterAt = (outline: OutlineRow[], page: number): number =>
 /** A book's spreads as it opens: the cover alone, then two pages a spread. */
 const spreadsOf = (count: number): number[][] => [[1], ...Array.from({ length: Math.ceil((count - 1) / 2) }, (_, at) => [2 + at * 2, 3 + at * 2].filter((one) => one <= count))]
 
-export function PdfSide({ doc, page, outline, tab, onTab, onGo, narrow, onDrag, layout }: { doc: PDFDocumentProxy; page: number; outline: OutlineRow[]; tab: RailTab; onTab: (tab: RailTab) => void; onGo: (page: number) => void; narrow?: boolean; onDrag?: () => void; /** How the pages lie: the thumbnails follow it (it is chosen in the bar's "View" menu, its one home). */ layout?: PageLayout }): React.JSX.Element {
+export function PdfSide({ doc, page, outline, tab, onTab, onGo, narrow, onDrag, layout }: { doc: PDFDocumentProxy | null; page: number; outline: OutlineRow[]; tab: RailTab; onTab: (tab: RailTab) => void; onGo: (page: number) => void; narrow?: boolean; onDrag?: () => void; /** How the pages lie: the thumbnails follow it (it is chosen in the bar's "View" menu, its one home). */ layout?: PageLayout }): React.JSX.Element {
   const hereAt = chapterAt(outline, page)
   const shown = tab === "outline" && !outline.length ? "pages" : tab
   // One handler for every thumbnail that never changes, so a page turned leaves the others as they were.
@@ -356,7 +356,7 @@ export function PdfSide({ doc, page, outline, tab, onTab, onGo, narrow, onDrag, 
   return (
     <PdfRail tab={shown} tabs={[{ id: "pages", label: "Pages" }, ...(outline.length ? [{ id: "outline" as const, label: "Outline" }] : [])]} onTab={onTab} narrow={narrow} onDrag={onDrag}>
       {/* In "Two pages" the thumbnails lie as the spread does: the cover alone on the right, then pairs. */}
-      {shown === "pages" && layout === "spread"
+      {!doc ? null : shown === "pages" && layout === "spread"
         ? spreadsOf(doc.numPages).map((pair) => (
             <div key={pair.join("-")} className="pdf-thumb-pair" data-thumb-pair={pair.join("-")}>
               {pair[0] === 1 && <span aria-hidden className="pdf-thumb-gap" />}

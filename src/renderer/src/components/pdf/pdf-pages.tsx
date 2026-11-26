@@ -1,5 +1,6 @@
 import { DARK_PAGE } from "./paper"
 import { cleanTitle } from "@/lib/clean-title"
+import { still } from "@/lib/motion"
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { GlobalWorkerOptions, OPS, TextLayer, Util, getDocument, type PDFDocumentProxy, type PDFPageProxy } from "pdfjs-dist"
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url"
@@ -652,15 +653,21 @@ export function PdfPages({
     // while this runs (a parent's refs come after a child's layout effects), so it is found as the box around these pages.
     const view = scroller?.current ?? el.parentElement ?? el
     const measure = (): void => {
-      setWidth(el.clientWidth)
       const pad = getComputedStyle(view)
+      // Two pages are as wide as they are drawn (max-content, so a zoom scrolls sideways): their own box only ever said
+      // how wide they already were. A book reopened in two pages was fitted before the rail came in beside it, kept that
+      // width under the rail and Details (the cover cut off on the right, the left half empty), and shrank a pixel a
+      // frame from there, redrawing the pages in view on every frame while the thumbnails waited behind them. Their
+      // room is what scrolls them, less its padding: the free space between the open panels.
+      const room = view.clientWidth - parseFloat(pad.paddingLeft || "0") - parseFloat(pad.paddingRight || "0")
+      setWidth(spread && view !== el ? room : el.clientWidth)
       setTall(view.clientHeight - parseFloat(pad.paddingTop || "0") - parseFloat(pad.paddingBottom || "0"))
     }
     const watch = new ResizeObserver(measure)
     watch.observe(el)
     if (view !== el) watch.observe(view)
     return () => watch.disconnect()
-  }, [scroller])
+  }, [scroller, spread])
 
   // Which way you are reading: down (1) or up (-1), from the last scroll.
   const heading = useRef(1)
@@ -762,6 +769,19 @@ export function PdfPages({
     const r = sheet.getBoundingClientRect()
     view.scrollTop += r.top + kept.f * r.height - view.getBoundingClientRect().top
   }, [scale, scroller])
+  // The room changed (a side panel opened or shut, the window sized): the pages are laid out at once at their new
+  // size, then drawn from their old one and glide to it, round the top of the view, so they never jump. A zoom has
+  // its own glide round the pointer (pdf-reader.tsx); the first fit has nothing to glide from.
+  const was = useRef({ scale: 0, zoom })
+  useLayoutEffect(() => {
+    const before = was.current
+    was.current = { scale, zoom }
+    const el = box.current
+    const view = scroller?.current ?? el?.parentElement
+    if (!el || !view || !before.scale || !scale || before.zoom !== zoom || Math.abs(before.scale / scale - 1) < 0.002 || still()) return
+    const top = view.getBoundingClientRect().top - el.getBoundingClientRect().top
+    el.animate([{ transform: `scale(${before.scale / scale})`, transformOrigin: `50% ${top}px` }, { transform: "scale(1)", transformOrigin: `50% ${top}px` }], { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" })
+  }, [scale, zoom, scroller])
 
   // Each page's marks, gathered once: a page whose marks did not change is handed the same list, and is not drawn again.
   const byPage = useMemo(() => {
