@@ -142,6 +142,15 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
   const [dragging, setDragging] = useState<number | null>(null)
   const shown = dragging ?? (props.node.attrs.height as number)
 
+  // Light or dark, read off the page, so the picture is drawn again when the theme turns (a dark picture kept
+  // light ink on a light page, and the other way round). Only a flip between the two draws it again.
+  const [light, setLight] = useState(() => isLight(currentTheme()))
+  useEffect(() => {
+    const watch = new MutationObserver(() => setLight(isLight(currentTheme())))
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-light'] })
+    return () => watch.disconnect()
+  }, [])
+
   useEffect(() => {
     // Nothing to draw a picture of, or the real thing is on screen already.
     const elements = scene?.elements ?? []
@@ -157,7 +166,7 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
         // No background, and the inversion a dark canvas draws under (only
         // then: on a light theme it turned black ink pale grey), so the
         // picture matches what was drawn.
-        appState: { exportBackground: false, exportWithDarkMode: !isLight(currentTheme()) }
+        appState: { exportBackground: false, exportWithDarkMode: !light }
       })
       // The export sizes itself in the drawing's own units. The block has a
       // height of its own, and the viewBox keeps the drawing's shape inside it.
@@ -171,7 +180,7 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
     return () => {
       live = false
     }
-  }, [editing, scene])
+  }, [editing, scene, light])
 
   // The block's own: full screen, a window of its own, and done.
   const tools = (
