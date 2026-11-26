@@ -435,7 +435,7 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
       ? <span data-goal-mark="dated">{settledSaid(item)} · {logsSaid(item.clues)}</span>
       : <GoalWhen item={item} today={today} onLog={onLog} />,
     marks: <>
-      {item.private && <EyeOff className="size-3 shrink-0 text-muted-foreground" aria-label="Private" />}
+      {!!item.private && <EyeOff className="size-3 shrink-0 text-muted-foreground" aria-label="Private" />}
       {!item.closedAt && <GoalDays item={item} today={today} live={!!onLog} />}
     </>,
     dim: !!item.closedAt,
@@ -449,17 +449,16 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
 export const FAR_HEAD = 'More than a year away'
 /** The goals page's one column: never the panel's whole width, as Things and Reminders hold a list. */
 const GOALS_COLUMN = '46rem'
-/** The open list's other headings, by when: this calendar month, then later within the year. */
-const SOON_HEAD = 'This month'
+/** The open list's other headings, by when: within a month (31 days), then later within the year. */
+const SOON_HEAD = 'Within a month'
 const LATER_HEAD = 'Later'
 /**
- * The open list's sections, by when, as Things and Reminders group a list: "This month", "Later" (within the year),
+ * The open list's sections, by when, as Things and Reminders group a list: "Within a month", "Later" (within the year),
  * and "More than a year away" at its foot, drawn a dot a week until they come within a year, when they move up on
  * their own. The list is nearest first already. With only one section, one plain list with no heading.
  */
 const sectionsOf = (dated: Item[], today: string): Map<string, string> | undefined => {
-  const month = today.slice(0, 7)
-  const headOf = (one: Item): string => (farOff(one.goalAt!, today) ? FAR_HEAD : one.goalAt!.slice(0, 7) <= month ? SOON_HEAD : LATER_HEAD)
+  const headOf = (one: Item): string => (farOff(one.goalAt!, today) ? FAR_HEAD : daysLeft(one.goalAt!, today) <= 31 ? SOON_HEAD : LATER_HEAD)
   const heads = new Map(dated.filter((one) => one.goalAt).map((one) => [one.id, headOf(one)]))
   return new Set(heads.values()).size > 1 ? heads : undefined
 }
@@ -483,19 +482,20 @@ const needingYou = (open: Item[], today: string): Item[] => {
  * days left large with "days left" said, a fine bar of the time gone beside how often it was logged, its last log,
  * and one thing to do, “Log progress”. Past its day, it asks how it went instead. Pressed, the goal opens.
  */
-function NeedCard({ item, today, open, onPick, onLog, menu }: { item: Item; today: string; open: boolean; onPick: (id: string) => void; onLog: (id: string) => void; menu: MenuItem[] }): React.JSX.Element {
+function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Item; today: string; /** Here for its silence (the longest without a log), not its day. */ quiet: boolean; open: boolean; onPick: (id: string) => void; onLog: (id: string) => void; menu: MenuItem[] }): React.JSX.Element {
   const left = daysLeft(item.goalAt!, today)
   const from = item.goalFrom ?? dayKey(item.createdAt)
   const way = wayThrough(from, item.goalAt!)
   const span = Math.max(1, daysBetween(from, today) + 1)
   const quietFor = item.lastLog ? daysBetween(dayKey(item.lastLog), today) : null
-  const why = left < 0 ? 'Its day has passed' : left <= 14 ? 'Nearest day' : quietFor === null ? 'Not logged yet' : quietFor >= 7 ? `No log for ${plural(quietFor, 'day')}` : 'Nearest day'
+  // Why this one is here, the real reason: its day (passed, or the nearest), or how long it has gone without a log.
+  const why = left < 0 ? 'Its day has passed' : !quiet ? 'Nearest day' : quietFor === null ? 'Not logged yet' : quietFor === 0 ? 'Logged today' : `No log for ${plural(quietFor, 'day')}`
   return (
     <RowMenu items={menu}>
       <div role="button" tabIndex={0} data-need-card={item.id} data-open={open ? '' : undefined}
         onClick={() => (chime('open'), onPick(item.id))}
         onKeyDown={(event) => event.target === event.currentTarget && event.key === 'Enter' && (event.preventDefault(), onPick(item.id))}
-        className="group/need flex min-w-0 cursor-pointer flex-col gap-3 rounded-xl border border-foreground/[0.08] bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] p-4 text-left outline-none transition-colors hover:border-foreground/15 focus-visible:border-ring data-[open]:border-foreground/25">
+        className="group/need flex h-full min-w-0 cursor-pointer flex-col gap-3 rounded-xl border border-foreground/[0.08] bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] p-4 text-left outline-none transition-colors hover:border-foreground/15 focus-visible:border-ring data-[open]:border-foreground/25">
         <span className="flex min-w-0 items-start gap-2">
           <Flag aria-hidden className="mt-[0.2rem] size-4 shrink-0" style={{ color: goalInk(item) }} />
           <span className="private-text min-w-0 flex-1 text-body font-medium text-foreground [overflow-wrap:break-word]">{item.title}</span>
@@ -509,7 +509,7 @@ function NeedCard({ item, today, open, onPick, onLog, menu }: { item: Item; toda
           </span>
         ) : (
           <span className="flex items-baseline gap-2">
-            <span data-need-days {...loud(leftLoud(left), 'font-heading text-[2.25rem] leading-none font-semibold tabular-nums')} style={{ color: left > 30 ? 'var(--foreground)' : undefined }}>{left === 0 ? 'Today' : num(left)}</span>
+            <span data-need-days data-important={leftLoud(left)} className="font-heading text-[2.25rem] leading-none font-semibold tabular-nums" style={{ color: left > 30 ? 'var(--foreground)' : `color-mix(in oklab, ${warmth(left)} 80%, var(--foreground))` }}>{left === 0 ? 'Today' : num(left)}</span>
             {left > 0 && <span className="text-control text-muted-foreground">{left === 1 ? 'day left' : 'days left'}</span>}
           </span>
         )}
@@ -523,7 +523,8 @@ function NeedCard({ item, today, open, onPick, onLog, menu }: { item: Item; toda
           </span>
         </span>
         {left >= 0 && (
-          <span className="flex items-center gap-2">
+          // Pinned to the card's foot, so two cards side by side end on one line whatever their names.
+          <span className="mt-auto flex items-center gap-2 pt-1">
             <Button variant="outline" size="sm" data-need-log className="h-7 cursor-pointer px-3" {...HELD} onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}>
               <Plus className="size-3.5" />Log progress
             </Button>
@@ -772,7 +773,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
             <section data-need-you aria-label="Needs you now" className="list-edge mt-3 mb-1">
               <h3 className="px-[calc(var(--list-ink)-var(--list-edge))] pb-2 text-xs text-muted-foreground">Needs you now</h3>
               <div className="grid gap-3 @[34rem]/page:grid-cols-2">
-                {needs.map((one) => <NeedCard key={one.id} item={one} today={today} open={(coming ?? open?.id) === one.id} onPick={pick} onLog={logOn} menu={menuFor(one)} />)}
+                {needs.map((one, at) => <NeedCard key={one.id} item={one} today={today} quiet={at > 0} open={(coming ?? open?.id) === one.id} onPick={pick} onLog={logOn} menu={menuFor(one)} />)}
               </div>
             </section>
           )}
