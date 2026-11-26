@@ -49,7 +49,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 
 ## From 24 to 26 Nov, still open
 
-- 25. Folder over folder drop "impossible", a race | **branch** fold-continuity (F), 4d5e70e45
+- 25. Folder over folder drop "impossible", a race | **branch** fold-continuity: qa/folder-tree-drag 14/14 (drops in every time); folders-look and groups still fail one check each
 - 26. A task dropped on a task makes a subtask everywhere | **done** 26 Nov, Tasks merge
 - 27. One Archive (yes go, 24 Nov) | **done** 26 Nov, 46d0e3392; repairs your book once on first start (backup first)
 - 28. Folder page tree lines: trunk off-centre, twigs short, last curls | **working** H1
@@ -59,7 +59,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 32. "Maximum update depth" while typing a capture | **working** H1 (no record in your logs)
 - 33. Sticky guide lines move while aligning | **working** H1
 - 34. ⌘K remembers what you open (frecency) and speed | **branch** worktree-agent-ad5ff5cd6f5921191, in test
-- 35. A Year page edge fix | **dropped**: its fix clashes with the one-column merge, which already passes qa/page-edges 38/38 on the Year page
+- 35. A Year page edge fix | **done** 27 Nov, c81bc207a (page-edges 38/38)
 - 36. A #tag's day lands on its tasks | **done** 26 Nov, Tasks merge
 - 37. Wrapped: Grainient, Silk and Blinds as React Bits ships them | see 7
 
