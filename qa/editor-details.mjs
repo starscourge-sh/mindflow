@@ -116,14 +116,7 @@ try {
 
   // 8a. The card's buttons: the hand, and they are what the pointer hits.
   const cards = await h.evaluate((sel) => [...document.querySelectorAll(`${sel} .tiptap-bookmark`)].map((one) => { const r = one.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }), sel)
-  // Brought to the middle of the page first, as a person reads it there: at the window's foot the floating "New" stands
-  // over the card's right end (by design: it floats over what scrolls), and a card left under it is not what this asks.
-  const hoverCard = async (index) => {
-    await h.evaluate(([sel, index]) => document.querySelectorAll(`${sel} .tiptap-bookmark`)[index].scrollIntoView({ block: 'center' }), [sel, index]); await wait(300)
-    const b = await h.evaluate(([sel, index]) => { const r = document.querySelectorAll(`${sel} .tiptap-bookmark`)[index].getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }, [sel, index])
-    cards[index] = b
-    await h.mouse.move(b.x + b.w / 2, b.y + b.h / 2, { steps: 3 }); await wait(300)
-  }
+  const hoverCard = async (index) => { const b = cards[index]; await h.mouse.move(b.x + b.w / 2, b.y + b.h / 2, { steps: 3 }); await wait(300) }
   const buttonsOn = (index) => h.evaluate(([sel, index]) => [...document.querySelectorAll(`${sel} .tiptap-bookmark`)[index].querySelectorAll('button')].map((one) => {
     const r = one.getBoundingClientRect()
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
@@ -187,6 +180,32 @@ try {
   check('8c. and ⌘] goes forward to the reader again', await h.evaluate(() => !!document.querySelector('.web-reader')))
   await h.keyboard.press('Meta+BracketLeft')
   await wait(1200)
+
+  // 8d. A short page whose last block is a link card, scrolled to its foot with the wheel as a person does: the
+  // floating "New" stands at the window's foot, and the page keeps room for it, so the card's "Copy URL" comes clear
+  // of it and is what the pointer hits.
+  await set([p('A line to hover.'), table(3, 3), p('Between.'), card(WEB, 'An essay to read'), card(YT, 'A video')])
+  await wait(800)
+  const lastCard = await (h.evaluate((sel) => { const r = [...document.querySelectorAll(`${sel} .tiptap-bookmark`)].at(-1).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }, sel))
+  await h.mouse.move(lastCard.x + lastCard.w / 2, Math.min(lastCard.y + lastCard.h / 2, 860), { steps: 3 })
+  for (let i = 0; i < 6; i++) { await h.mouse.wheel(0, 400); await wait(120) }
+  await wait(500)
+  const footCopy = await h.evaluate((sel) => {
+    const yt = [...document.querySelectorAll(`${sel} .tiptap-bookmark`)].at(-1)
+    const r = yt.getBoundingClientRect()
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+  }, sel)
+  await h.mouse.move(footCopy.x, footCopy.y, { steps: 3 }); await wait(300)
+  const atFoot = await h.evaluate((sel) => {
+    const yt = [...document.querySelectorAll(`${sel} .tiptap-bookmark`)].at(-1)
+    const copy = [...yt.querySelectorAll('button')].find((one) => one.getAttribute('aria-label') === 'Copy URL')
+    const r = copy?.getBoundingClientRect()
+    const hit = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    const fab = document.querySelector('div[data-new-float]')?.getBoundingClientRect()
+    return { copy: r && [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)], fab: fab && [Math.round(fab.left), Math.round(fab.top), Math.round(fab.right), Math.round(fab.bottom)], hits: !!hit && copy.contains(hit), hit: hit ? `${hit.tagName}.${String(hit.className).slice(0, 50)}` : null }
+  }, sel)
+  check('8d. a short page ending on a link card, scrolled to its foot: “Copy URL” comes clear of “New” and the pointer lands on it', atFoot.hits, JSON.stringify(atFoot))
+  if (shots) await h.screenshot({ path: `${shots}/card-at-foot.png` })
 
   // 8c again, from a note (not a Page), scrolled down to its card: Back lands on the note at that place.
   const longNote = { type: 'doc', content: [...Array.from({ length: 40 }, (_, i) => p(`Line ${i + 1} of a long note.`)), card(WEB, 'An essay further down'), p('After the card.')] }

@@ -189,17 +189,36 @@ function Folding({ kept, held, here, head, children }: { kept: FoldKey; held: bo
 /** The top bar's buttons, one size and one look, each named with its key on hover. */
 /**
  * Room under a page's last row for the floating "New": a list that scrolls down (any page's own scroller, met on its
- * first scroll) is marked once, and main.css gives it a spacer at its foot ([data-new-room]::after), so its last row
- * scrolls clear of the button. Only a box laid out as a column takes the spacer: in a row or a grid it would be a cell.
+ * first scroll) is marked once, and main.css gives it a spacer at its foot ([data-new-room]::after, as tall as
+ * --mf-new-room), so its last row scrolls clear of the button. Only a box laid out as a column takes the spacer: in a
+ * row or a grid it would be a cell.
  */
-const roomForNew = (event: React.UIEvent): void => {
-  const box = event.target as HTMLElement
-  if (box.nodeType !== 1 || box.hasAttribute('data-new-room') || box.scrollHeight <= box.clientHeight + 1) return
+const markRoom = (box: HTMLElement): void => {
   const style = getComputedStyle(box)
   const column = style.display === 'block' || (style.display === 'flex' && style.flexDirection === 'column')
   // One with a foot of its own drawn by ::after keeps it.
   const free = getComputedStyle(box, '::after').content === 'none'
   box.setAttribute('data-new-room', column && free && /auto|scroll/.test(style.overflowY) ? '' : 'no')
+}
+const roomForNew = (event: React.UIEvent): void => {
+  const box = event.target as HTMLElement
+  if (box.nodeType !== 1 || box.hasAttribute('data-new-room') || box.scrollHeight <= box.clientHeight + 1) return
+  markRoom(box)
+}
+/**
+ * A page a little shorter than its box never scrolls, so a last row under "New" could never be brought clear of it:
+ * the first wheel over it marks its scroller too, and with the room it scrolls (only boxes made to scroll, up to the page).
+ */
+const roomOnWheel = (event: React.WheelEvent): void => {
+  if (event.deltaY <= 0) return
+  for (let box = event.target as HTMLElement | null; box && box !== event.currentTarget; box = box.parentElement) {
+    if (box.hasAttribute('data-new-room')) return
+    if (!/auto|scroll/.test(getComputedStyle(box).overflowY)) continue
+    // A page's own scroller reaches down under the button; a table's or a code block's sideways scroll does not.
+    const fab = document.querySelector('div[data-new-float]')?.getBoundingClientRect()
+    const own = box.getBoundingClientRect()
+    if (fab && own.bottom >= fab.top && own.height >= innerHeight / 3) return markRoom(box)
+  }
 }
 
 const TOOL = 'flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground [&_svg]:size-4'
@@ -3109,7 +3128,7 @@ export function Home(): React.JSX.Element {
 
       <div className="flex min-w-0 flex-1 flex-col">
       {/* The page itself, a card like the sidebar's; the main landmark, for VoiceOver to jump to. */}
-      <div role="main" className="relative flex min-h-0 flex-1 gap-2" onScrollCapture={settings?.newButton !== false ? roomForNew : undefined}>
+      <div role="main" className="relative flex min-h-0 flex-1 gap-2" onScrollCapture={settings?.newButton !== false ? roomForNew : undefined} onWheelCapture={settings?.newButton !== false ? roomOnWheel : undefined}>
       <SplitDrop onDrop={dropAside} onRow={dropOnRow} />
       <SplitPanes
         // One row at the window's top, as Dia's: the window's own controls ride the tab rows (panes.tsx), the sidebar's

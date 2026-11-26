@@ -4362,13 +4362,16 @@ textarea[data-talking]::selection {
    line still scrolls clear of the bar. A note's word count and session line, and "Top", rise above it too. */
 [data-docked] > :is([data-thought-dock], [data-read-dock]) { margin-top: calc(-1 * var(--mf-dock-h, 0px)); }
 [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content,
-[data-docked] > [data-dock-scroll] { padding-bottom: calc(var(--mf-dock-h, 0px) + 3.25rem); }
+[data-docked] > [data-dock-scroll] { padding-bottom: calc(var(--mf-dock-h, 0px) + max(3.25rem, var(--mf-new-room, 0px))); }
 [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain) > :is(.tiptap-word-count, .mf-session-foot),
 [data-docked] [data-back-to-top] { margin-bottom: var(--mf-dock-h, 0px); }
 
-/* The floating "New" at the main window's bottom right (home.tsx): a page's scroller, marked on its first scroll, keeps
-   room at its foot so its last row scrolls clear of the button. */
-:root[data-new-float] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: 3.5rem; pointer-events: none; }
+/* The floating "New" at the main window's bottom right (home.tsx): its height and its gap from the window's foot,
+   the one room every page keeps under its last row so it scrolls clear of the button (h-9 at bottom-5). A page's
+   scroller, marked on its first scroll or wheel (home.tsx roomForNew), keeps it at its foot; a note over its thought
+   bar keeps at least it (above, [data-docked]), New standing over the bar. */
+:root[data-new-float] { --mf-new-room: calc(var(--spacing) * 14); }
+:root[data-new-float] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: var(--mf-new-room); pointer-events: none; }
 
 /* A small dot is a whole number of pixels across, or the screen draws it lopsided. Sizes scale with the text
    (6.38px at the default size), so each round dot is snapped to the nearest whole pixel, both ways alike. */
