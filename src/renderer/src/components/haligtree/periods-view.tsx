@@ -421,13 +421,13 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
       }
     >
       <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16">
-        <DayBanner day={`${month}-01`} seed={`month:${month}`} />
+        <DayBanner day={`${month}-01`} seed={`month:${month}`} className="list-out" />
         <Masthead parts={[!!fields.season && dayjs(`${month}-01`).format('MMMM YYYY'), current && 'This month']}
           headline={fields.season || monthName(month)} named={!!fields.season} />
         {/* Both fields empty: the same two, filled in, to show the kind of thing
             that goes in them. Above the days, so it is seen without scrolling. */}
         {page && !fields.focus && !fields.season && (
-          <Example flush className="mt-4" tryIt="write a “Focus” as the month starts, and name its “Season of life” as it ends.">
+          <Example flush className="list-out mt-4" tryIt="write a “Focus” as the month starts, and name its “Season of life” as it ends.">
             <Island>
               {([['Focus', exampleMonth.focus], ['Season of life', exampleMonth.season]] as const).map(([label, text]) => (
                 <p key={label} className="flex flex-col gap-0.5 px-4 py-2.5">
@@ -438,11 +438,11 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
             </Island>
           </Example>
         )}
-        <div data-month-carried className="mt-5 empty:hidden"><CarriedOver lines={[[`Last month you meant to`, before?.fields.intentions ?? '']]} /></div>
+        <div data-month-carried className="list-out mt-5 empty:hidden"><CarriedOver lines={[[`Last month you meant to`, before?.fields.intentions ?? '']]} /></div>
         {/* The month's days, each wearing its mark: right-click one to mark it. */}
-        <div className="mt-5"><DayGrid key={month} calendar label={`${monthName(month)}, day by day`} days={Array.from({ length: dayjs(`${month}-01`).daysInMonth() }, (_, at) => `${month}-${String(at + 1).padStart(2, '0')}`)} onOpenDay={onDay} /></div>
+        <div className="list-out mt-5"><DayGrid key={month} calendar label={`${monthName(month)}, day by day`} days={Array.from({ length: dayjs(`${month}-01`).daysInMonth() }, (_, at) => `${month}-${String(at + 1).padStart(2, '0')}`)} onOpenDay={onDay} /></div>
         {page && (
-          <Island key={key} className="mt-6">
+          <Island key={key} className="list-out mt-6">
             <Field label="Focus" long lined hint="Looking ahead: where to put your energy this month." value={fields.focus ?? ''}
               placeholder="e.g. Finish the draft; protect mornings" onSave={(text) => saveField(key, 'focus', text)} />
             <Field label="Season of life" long lined hint="Looking back: was there a story happening that you did not notice at the time?" value={fields.season ?? ''}
