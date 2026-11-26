@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process'
-import { dirname } from 'node:path'
+import { existsSync, writeFileSync } from 'node:fs'
+import { readdir } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { app, BrowserWindow, ipcMain, nativeImage, nativeTheme, screen, shell, systemPreferences } from 'electron'
 import { screenAccess } from './shots'
 
@@ -19,7 +21,7 @@ import { screenAccess } from './shots'
  * the window's next focus, as for real. What would have opened is kept in globalThis.__qaPermits for a probe.
  */
 
-export type PermitId = 'screen' | 'camera' | 'mic' | 'reminders' | 'contacts'
+export type PermitId = 'screen' | 'camera' | 'mic' | 'reminders' | 'contacts' | 'documents'
 /** `restart`: allowed since Haligtree started; macOS lets it be used once Haligtree opens again. */
 export type Stand = 'granted' | 'unasked' | 'denied' | 'restart'
 
@@ -28,12 +30,13 @@ const PANES: Record<PermitId, string> = {
   camera: 'Privacy_Camera',
   mic: 'Privacy_Microphone',
   reminders: 'Privacy_Reminders',
-  contacts: 'Privacy_Contacts'
+  contacts: 'Privacy_Contacts',
+  documents: 'Privacy_FilesAndFolders'
 }
 
 const QA = !!process.env.HALIGTREE_QA_AWAY
 const fake: Record<PermitId, Stand> | null = QA
-  ? { screen: 'unasked', camera: 'unasked', mic: 'unasked', reminders: 'unasked', contacts: 'unasked', ...(JSON.parse(process.env.HALIGTREE_QA_PERMISSIONS || '{}') as Partial<Record<PermitId, Stand>>) }
+  ? { screen: 'unasked', camera: 'unasked', mic: 'unasked', reminders: 'unasked', contacts: 'unasked', documents: 'unasked', ...(JSON.parse(process.env.HALIGTREE_QA_PERMISSIONS || '{}') as Partial<Record<PermitId, Stand>>) }
   : null
 const qaSeen = ((globalThis as { __qaPermits?: { opened: string[]; helper: number } }).__qaPermits ??= { opened: [], helper: 0 })
 
@@ -89,12 +92,31 @@ function screenStand(): Stand {
   return systemPreferences.getMediaAccessStatus('screen') === 'not-determined' ? 'unasked' : 'denied'
 }
 
+/**
+ * The Documents folder, where "Book as a folder" writes and where vaults to import usually live. macOS has no way to
+ * read this permission without asking, and any look inside the folder asks; so it is looked at only once Haligtree has
+ * asked (a mark in its own folder), and until then it reads as not asked.
+ */
+const DOCS = (): string => join(app.getPath('home'), 'Documents')
+const ASKED_DOCS = (): string => join(app.getPath('userData'), 'asked-documents')
+async function documentsStand(ask = false): Promise<Stand> {
+  if (!ask && !existsSync(ASKED_DOCS())) return 'unasked'
+  try {
+    await readdir(DOCS())
+    return 'granted'
+  } catch {
+    return 'denied'
+  } finally {
+    if (ask) try { writeFileSync(ASKED_DOCS(), new Date().toISOString()) } catch { /* the mark only spares a question */ }
+  }
+}
+
 /** Every one, as macOS has it now. */
 export async function permits(): Promise<Record<PermitId, Stand>> {
   if (fake) return { ...fake }
-  if (process.platform !== 'darwin') return { screen: 'granted', camera: 'granted', mic: 'granted', reminders: 'denied', contacts: 'denied' }
+  if (process.platform !== 'darwin') return { screen: 'granted', camera: 'granted', mic: 'granted', reminders: 'denied', contacts: 'denied', documents: 'granted' }
   const said = await frameworks()
-  return { screen: screenStand(), camera: media('camera'), mic: media('microphone'), ...said }
+  return { screen: screenStand(), camera: media('camera'), mic: media('microphone'), ...said, documents: await documentsStand() }
 }
 
 /** Haligtree's own bundle, the thing System Settings' list takes: in development, the Electron.app running it. */
@@ -183,6 +205,7 @@ async function grant(id: PermitId): Promise<Stand | 'settings'> {
   if (now === 'granted') return now
   if (id === 'screen' || now !== 'unasked') return toSettings(id).then(() => 'settings' as const)
   if (fake) return (fake[id] = 'granted')
+  if (id === 'documents') return documentsStand(true)
   if (id === 'camera' || id === 'mic') return (await systemPreferences.askForMediaAccess(id === 'mic' ? 'microphone' : 'camera').catch(() => false)) ? 'granted' : 'denied'
   return (await frameworks(id))[id]
 }
