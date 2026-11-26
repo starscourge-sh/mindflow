@@ -124,3 +124,28 @@ export function leadFor(said: unknown, page: WrapPage): string {
  * probe sees the check drop it and that page show its plain statement.
  */
 export const standLine = (page: WrapPage, n: number): { line: string } => ({ line: n === 0 ? 'Twice the stand-in counted 3 things.' : `${page.says.replace(/\.$/, '')} (stand-in).` })
+
+/**
+ * Hand-written lines in the story's pulp voice, for a Mac without Apple Intelligence and for when the model's line fails
+ * its check: the title page still opens with swagger, never the bare statement. By page, then by the statement's lean
+ * (`first`: a story with nothing before it); `{span}` is the story's own word, week or month. Every line passes
+ * `whyDropped` against its page (test/wrap-pulp.test.ts), so a written line keeps the rules a model's line keeps.
+ */
+export const PULP: Record<string, Record<'up' | 'down' | 'same' | 'first', string[]>> = {
+  intro: {
+    first: ['First haul on the books. More to come.', 'Opening night. You caught more than ever.'],
+    up: ['You hauled in more than last {span}.', 'Bigger haul this {span}. The vault keeps filling.', 'The haul grew this {span}. Nobody asked questions.', 'You picked more pockets than last {span}.'],
+    down: ['A lighter haul this {span}. Lay low.', 'Fewer catches this {span}. Even crooks take breaks.', 'A smaller haul than last {span}. It happens.', 'You pulled less this {span}. Heat was on.'],
+    same: ['Same haul as last {span}. Steady hands.', 'You caught about as much. Business as usual.', 'The haul held steady this {span}. Clean work.']
+  }
+}
+
+/** A page's pulp line, picked by its lean and by the story's id, so one story always opens on the same line. */
+export function pulpFor(page: WrapPage, id: string, first = false): string {
+  const bank = PULP[page.page]
+  const lines = !bank ? [] : first ? bank.first : page.lean ? bank[page.lean] : []
+  if (!lines.length) return page.says
+  let hash = 0
+  for (const letter of id) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0
+  return lines[hash % lines.length].replaceAll('{span}', page.span)
+}

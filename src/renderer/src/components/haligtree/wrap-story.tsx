@@ -8,7 +8,7 @@ import { useSurface } from '@/lib/use-alive'
 import { call, useLive, haligtree, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { useHas } from '@/lib/needs'
 import { useShelf, type Hue } from '@/lib/books'
-import type { Voice, WrapPage } from '../../../../main/wrap-lines'
+import { pulpFor, type Voice, type WrapPage } from '../../../../main/wrap-lines'
 import type { WrapBook } from '../../../../main/wrap-book'
 import { taskName } from '@/lib/tasks'
 import { Button } from '@/components/ui/button'
@@ -315,15 +315,18 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
   useEffect(() => (window.api.wrapReading(true), () => window.api.wrapReading(false)), [])
 
   // On a Mac with Apple Intelligence, the title page's one line (how the span went against the last) said again in
-  // the story's voice (main/wrap-lines.ts); without it, the plain statement. Never a number: the pages say those.
+  // the story's voice (main/wrap-lines.ts); without it, or when its line fails the check (main hands back the plain
+  // statement), a hand-written pulp line picked by the page's lean (PULP). Never a number: the pages say those.
   const ai = useHas('ai') && !worst
   const epigraph = useMemo(() => (facts && facts.period !== 'year' && !facts.thin ? opening(facts) : null), [facts])
-  const [voiced, setVoiced] = useState<string | null>(null)
+  const pulp = useMemo(() => (epigraph && facts ? pulpFor(epigraph, id, !facts.before) : null), [epigraph]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The model's line; `false` once it has failed or said only the plain statement back. Without the model there is no wait.
+  const [voiced, setVoiced] = useState<string | false | null>(null)
   useEffect(() => {
     if (!ai || !epigraph) return
     let live = true
     void window.api.haligtree<{ leads: Record<string, string> | null } | { error: string }>('ai:wrap', id, [epigraph], false, 'pulp' satisfies Voice)
-      .then((said) => live && 'leads' in said && said.leads?.intro && setVoiced(said.leads.intro), () => undefined)
+      .then((said) => live && setVoiced('leads' in said && said.leads?.intro && said.leads.intro !== epigraph.says ? said.leads.intro : false), () => live && setVoiced(false))
     return () => void (live = false)
   }, [ai, epigraph]) // eslint-disable-line react-hooks/exhaustive-deps
   // The line is fixed once the title page has shown it: nothing swaps under the reader.
@@ -334,10 +337,12 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
   const [at, setAt] = useState(0)
   // Until the title page is turned past, its line may still be said again in the story's voice; after, it stays.
   useEffect(() => {
-    if (at > 0) leftIntro.current = true
-    // Once a line is on the page it stays: a voiced one that comes later never swaps under the reader.
-    else if (!leftIntro.current) setLead((was) => was ?? voiced ?? epigraph?.says ?? null)
-  }, [at, voiced, epigraph])
+    // Turned past before the model answered: the pulp line waits there for the way back.
+    if (at > 0) (leftIntro.current = true), setLead((was) => was ?? pulp)
+    // Once a line is on the page it stays: a voiced one that comes later never swaps under the reader. With the model,
+    // the line waits for its answer (and fades in where it stands); without it, the pulp line is there at once.
+    else if (!leftIntro.current) setLead((was) => was ?? (voiced || (ai && voiced === null ? null : pulp)))
+  }, [at, voiced, pulp, ai])
   // A key turns the page at once, however fast the keys come: each turn is one crossfade, and a new one simply starts
   // from where the last one is.
   // `run` counts turns pressed before the last had faded: the page still fading goes in that frame, so never more
@@ -760,7 +765,8 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
             <p className="m-0 mt-[0.5em]" style={{ ...ROLE.lead, color: 'var(--wp-quiet)' }}>{small}</p>
           </div>
           {/* A wider gap, as a title page leaves, before the line under it: space, not a rule. */}
-          {lead && <p data-wrap-lead className="m-0 mt-[2.2em] text-pretty" style={ROLE.lead}>{lead}</p>}
+          {/* Fades in where it stands when it comes after the page (the model's answer); nothing above it moves. */}
+          {lead && <motion.p data-wrap-lead initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: EASE }} className="m-0 mt-[2.2em] text-pretty" style={ROLE.lead}>{lead}</motion.p>}
         </>,
         b: <div className="my-auto">
           {/* One of your own pictures from the span, as a postcard; with none, the low sun drawn in ink. */}
