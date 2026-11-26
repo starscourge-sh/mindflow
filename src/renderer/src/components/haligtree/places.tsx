@@ -192,7 +192,7 @@ export const startPageOf = (settings: Settings | null, offered: string[] = SECTI
 }
 
 /** A list kept in your own order, and which list's order each show-setting goes with. */
-export type Ordered = 'sidebarOrder' | 'boxTabsOrder' | 'pinOrder' | 'tagOrder'
+export type Ordered = 'sidebarOrder' | 'boxTabsOrder' | 'pinOrder' | 'tagOrder' | 'selectionBarOrder'
 const ORDER_OF: Record<Shown, Ordered> = { sidebarShown: 'sidebarOrder', boxTabs: 'boxTabsOrder' }
 const same = (id: string): string => id
 

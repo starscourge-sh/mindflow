@@ -5,8 +5,11 @@
 //      drawn off screen): no picture frame ever shows inside the window.
 //   3. Writing help (⌃⌘W's menu) opens from its button, on the side away from the picked words, never over them; its
 //      keys are keycaps.
-//   4. A right-click on the bar opens "Customize selection bar"; switching off "Sync" takes it out of the bar at once
-//      (the bar is the preview), the bar's "…" still offers it, and Settings keeps it.
+//   4. A right-click on the bar opens its checkmark menu ("Show on the bar"); unticking "Sync" takes it out of the bar
+//      at once, the bar's "…" still offers it, and Settings keeps it.
+//   5. Settings, Selection bar, where the bar is the control: Sync clicked there is hidden (faint, struck through) and
+//      gone from the real bar but in its "…"; Gem dragged to the front stands first on the real bar; "Icons and text"
+//      puts the words on the real bar's buttons; "Restore defaults" brings it all back.
 // Never touches the clipboard: "Copy" is not pressed, and "Copy as picture" lands on main's stand-in pasteboard under QA.
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 [SHOTS=<dir>] node qa/selection-bar-choice.mjs
 import { checks } from './harness.mjs'
@@ -87,20 +90,60 @@ try {
   // 4. Right-click the bar, switch off "Sync".
   await pick('Before the break', 'Before the break we looked'.length); await wait(700)
   await h.click('[data-selection-bar]', { button: 'right', position: { x: 6, y: 6 } }); await wait(400)
-  check('a right-click on the bar opens "Customize selection bar"', await shown('[data-bar-customize]'))
-  check('Sync is on the bar to start with', await shown('[data-selection-bar] [data-pull-out]'))
-  await h.click('[data-bar-customize] [data-bar-choice="sync"] button[role=switch]'); await wait(250)
-  check('switched off, Sync leaves the bar at once, the bar still up', !(await shown('[data-selection-bar] [data-pull-out]')) && (await shown('[data-selection-bar]')))
+  check('a right-click on the bar opens its checkmark menu', await shown('[data-bar-customize] [role=menuitemcheckbox]'))
+  check('Sync is on the bar to start with, ticked', (await shown('[data-selection-bar] [data-pull-out]')) && (await h.getAttribute('[data-bar-choice="sync"]', 'aria-checked')) === 'true')
+  await h.click('[data-bar-customize] [data-bar-choice="sync"]'); await wait(250)
+  check('unticked, Sync leaves the bar at once, the bar still up', !(await shown('[data-selection-bar] [data-pull-out]')) && (await shown('[data-selection-bar]')))
   if (shots) await h.screenshot({ path: `${shots}/customize.png` })
   await h.keyboard.press('Escape'); await wait(300)
   check('Settings keeps it switched off', ((await v('settings')).selectionBarHidden ?? []).includes('sync'))
   await pick('Before the break', 'Before the break we looked'.length); await wait(700)
   await h.click('[data-selection-bar] button[aria-label="More on the bar"]'); await wait(300)
   check('the bar\'s "…" still offers Sync', await shown('[data-bar-use="sync"]'))
+  await h.keyboard.press('Escape'); await wait(300)
+
+  // 5. Settings, Selection bar: the bar is the control.
+  await v('settings:set', { selectionBarHidden: [], selectionBarOrder: [], barWords: false })
+  await c.go('settings'); await h.click('[data-section="Appearance"]'); await wait(700)
+  await h.locator('[data-bar-live]').scrollIntoViewIfNeeded(); await wait(300)
+  await h.click('[data-bar-live-button="sync"]'); await wait(300)
+  check('clicked in Settings, Sync is hidden: it stays in its place, faint', (await h.getAttribute('[data-bar-live-button="sync"]', 'aria-pressed')) === 'false' && ((await v('settings')).selectionBarHidden ?? []).includes('sync'))
+  if (shots) await h.screenshot({ path: `${shots}/settings-bar.png` })
+  // Gem carried to the front of the bar.
+  const at = (id) => h.locator(`[data-bar-live-button="${id}"]`).boundingBox()
+  const gem = await at('gem'), bold = await at('bold')
+  await h.mouse.move(gem.x + gem.width / 2, gem.y + gem.height / 2); await h.mouse.down()
+  for (let step = 1; step <= 12; step++) { await h.mouse.move(gem.x + gem.width / 2 + (bold.x - 6 - gem.x - gem.width / 2) * step / 12, gem.y + gem.height / 2); await wait(30) }
+  await h.mouse.up(); await wait(700)
+  check('Gem dragged to the front is first in Settings\' bar', ((await v('settings')).selectionBarOrder ?? [])[0] === 'gem', JSON.stringify((await v('settings')).selectionBarOrder))
+  await h.click('[data-choices="Buttons show"] [data-choice="words"]'); await wait(300)
+  check('"Icons and text" chosen', (await v('settings')).barWords === true)
+  // The real bar, over words in the note.
+  await c.send('article', id); await wait(1200)
+  await pick('Before the break', 'Before the break we looked'.length); await wait(700)
+  const bar = await h.evaluate(() => {
+    const shownOnes = [...document.querySelectorAll('[data-selection-bar] button')].filter((one) => one.getClientRects().length)
+    const left = (one) => one.getBoundingClientRect().left
+    const gem = shownOnes.find((one) => one.matches('[aria-label="Gem"]')), bold = shownOnes.find((one) => one.matches('[aria-label="Bold"]'))
+    const sync = shownOnes.some((one) => one.matches('[data-pull-out]'))
+    const words = [...document.querySelectorAll('[data-selection-bar] .tiptap-button-text')].filter((one) => one.getClientRects().length).map((one) => one.textContent.trim())
+    return { gemFirst: !!gem && !!bold && left(gem) < left(bold), sync, words }
+  })
+  check('the real bar: Gem stands first', bar.gemFirst, JSON.stringify(bar))
+  check('the real bar: Sync is gone from it', !bar.sync)
+  check('the real bar: its buttons carry their words ("Move out" among them)', bar.words.includes('Move out'), JSON.stringify(bar.words))
+  if (shots) await h.screenshot({ path: `${shots}/real-bar-ordered.png` })
+  await h.click('[data-selection-bar] button[aria-label="More on the bar"]'); await wait(300)
+  check('Sync is in the real bar\'s "…"', await shown('[data-bar-use="sync"]'))
+  await h.keyboard.press('Escape'); await wait(300)
+  await c.go('settings'); await h.click('[data-section="Appearance"]'); await wait(700)
+  await h.locator('[data-bar-restore]').scrollIntoViewIfNeeded(); await h.click('[data-bar-restore]'); await wait(400)
+  const back = await v('settings')
+  check('"Restore defaults": every button shown, in the usual order', !(back.selectionBarHidden ?? []).length && !(back.selectionBarOrder ?? []).length)
 } catch (error) {
   check('the run finished', false, error.message.split('\n')[0])
 } finally {
-  await v('settings:set', { selectionBarHidden: [] }).catch(() => {})
+  await v('settings:set', { selectionBarHidden: [], selectionBarOrder: [], barWords: false }).catch(() => {})
   await c.close?.()
 }
 done()

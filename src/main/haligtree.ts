@@ -417,6 +417,8 @@ const DEFAULTS = {
   barWords: false,
   // The selection bar's buttons switched off (bar-choice.tsx), by name; still in the bar's "…".
   selectionBarHidden: [] as string[],
+  // The selection bar's buttons in your own order, by name (bar-choice.tsx); empty is the usual order.
+  selectionBarOrder: [] as string[],
   // A picture in a note tips toward the pointer. Off by default: a lot for a
   // page of notes. Focus and full screen tilt anyway.
   tiltPictures: false,

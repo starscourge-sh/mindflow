@@ -57,7 +57,7 @@ import { SectionSearch, SectionTabs } from './section-tabs'
 import { ReaderCard, ShelfCover, sinceSaid, type Facts } from './reader-card'
 import { DeckFace } from './deck-shelf'
 import { BringBack, StartFresh } from './start-fresh'
-import { BarChoices, BarSample } from './bar-choice'
+import { BarCustomize } from './bar-choice'
 import { CoverChoice, DimPreview, FolderStrips, InFinder, isBuiltInScenery } from './settings-looks'
 import { builtInScenery } from '@/lib/built-in-scenery'
 import { sourceOf } from '../../../../main/moment-source'
@@ -92,7 +92,7 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
-import { StepAsideSample, BarWordsSample, BlurSample, DatesSample, OffersSample, CentredSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, HomeMonthSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, TuckSample, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample } from './settings-show'
+import { StepAsideSample, BlurSample, DatesSample, OffersSample, CentredSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, HomeMonthSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, TuckSample, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -781,14 +781,8 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
         {/* The bar over selected words, its two settings side by side in one island. */}
         <Group section="Appearance" title="Selection bar">
-          <Setting title="Words on its buttons" note="Off, the bar over words you select shows icons only, and pointing at one says what it does." keywords="selection bar toolbar labels words icons text capture gem task bubble"
-            ><BarWordsSample words={!!settings.barWords} />
-            <Switch checked={!!settings.barWords} onCheckedChange={(barWords) => set({ barWords })} />
-          </Setting>
-          <Setting title="Which buttons show" note="Switch them on and off, as “Customize sidebar…” does; a right-click on the bar does the same. One switched off is still in the bar's “…”." keywords="selection bar toolbar buttons customize customise hide show bold italic link capture gem task sync card picture writing help"
-            below={<BarChoices hidden={settings.selectionBarHidden ?? []} wide />}>
-            <BarSample hidden={settings.selectionBarHidden ?? []} />
-          </Setting>
+          <Setting title="Buttons" note="The bar over words you select." keywords="selection bar toolbar buttons customize customise hide show order reorder drag labels words icons text bold italic link capture gem task sync card picture writing help"
+            below={<BarCustomize words={!!settings.barWords} setWords={(barWords) => set({ barWords })} />} />
         </Group>
         <Group section="Appearance" title="Window placement">
           <Setting title="Keep quick capture centred" note="Quick capture grows on both sides when its panel opens, so it stays centred." more="Off, it grows to the right." keywords="box window centre center grow panel expand position place">

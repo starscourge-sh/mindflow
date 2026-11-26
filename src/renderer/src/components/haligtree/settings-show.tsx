@@ -1,4 +1,4 @@
-import { AudioLines, Camera, CircleCheck, FileOutput, Gem, Inbox, MousePointer2, Repeat2 } from 'lucide-react'
+import { AudioLines, MousePointer2 } from 'lucide-react'
 import { tidySpeech } from '@/lib/fillers'
 import { Orb } from './orb'
 import { PlaceIcon, SECTIONS } from './places'
@@ -399,18 +399,6 @@ export const handChoices = (): { id: string; label: string; show: ReactNode }[] 
   HANDS.map(([id, label, family]) => ({
     id, label, show: <span className="absolute inset-0 grid place-items-center px-2 text-center text-[1.2rem] leading-tight text-foreground/85" style={{ fontFamily: `${family}, serif` }}>Lines worth keeping</span>
   }))
-
-/** The selection bar as it shows, its words beside its icons or not: what "Words on its buttons" (Settings, Selection bar) changes. */
-export function BarWordsSample({ words }: { words: boolean }): React.JSX.Element {
-  const parts: [React.ComponentType<{ className?: string }>, string][] = [[Inbox, 'Capture'], [Gem, 'Gem'], [CircleCheck, 'Task'], [FileOutput, 'Move out'], [Repeat2, 'Sync'], [Camera, 'Picture']]
-  return (
-    <span aria-hidden data-bar-words-sample className="flex items-center gap-0.5 rounded-lg border px-1 py-1 text-control text-muted-foreground shadow-xs" style={{ background: 'color-mix(in srgb, var(--accent) 55%, var(--background))' }}>
-      {parts.map(([Icon, label]) => (
-        <span key={label} className="flex h-7 items-center gap-1.5 rounded-md px-1.5"><Icon className="size-4" />{words && label}</span>
-      ))}
-    </span>
-  )
-}
 
 /** "Lines" and "Emoji" icons, each as a few of the sidebar's rows would show. */
 export const menuIconChoices = (): { id: string; label: string; show: ReactNode }[] =>

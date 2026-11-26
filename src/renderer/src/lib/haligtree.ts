@@ -1052,7 +1052,7 @@ export function useAppearance(): void {
     document.documentElement.dataset.menuIcons = settings.menuIcons ?? 'lines'
     document.documentElement.dataset.iconColour = settings.iconColour === false ? 'off' : 'on'
     document.documentElement.dataset.barWords = settings.barWords ? 'on' : 'off'
-    wearBarHidden(settings.selectionBarHidden ?? [])
+    wearBarHidden(settings.selectionBarHidden ?? [], settings.selectionBarOrder ?? [])
     document.documentElement.dataset.marks = settings.marks === false ? 'off' : 'on'
     document.documentElement.dataset.bars = settings.progressBars ?? 'line'
     document.documentElement.toggleAttribute('data-noblur', settings.blur === false)
@@ -1076,7 +1076,7 @@ export function useAppearance(): void {
     soundOn(settings.sounds)
     setVolume(settings.volume)
     setPack(settings.soundPack)
-  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.linkPictures, settings?.avatars, settings?.smoothScroll, settings?.motion, settings?.postcards, settings?.postcardBorder, settings?.highlights, settings?.tagLook, settings?.paper, settings?.handFont, settings?.pictureSize, settings?.menuIcons, settings?.iconColour, settings?.barWords, settings?.selectionBarHidden, settings?.marks, settings?.progressBars, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack])
+  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.linkPictures, settings?.avatars, settings?.smoothScroll, settings?.motion, settings?.postcards, settings?.postcardBorder, settings?.highlights, settings?.tagLook, settings?.paper, settings?.handFont, settings?.pictureSize, settings?.menuIcons, settings?.iconColour, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.marks, settings?.progressBars, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack])
 }
 
 /** The settings as this window last read them, for code that is not a component (a row's menu). */
