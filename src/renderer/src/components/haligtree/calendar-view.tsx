@@ -21,7 +21,7 @@ import { CALM, land as landOn, type Landing } from '@/lib/snap'
 import { call, unloaded, useLive, haligtree, whenInLine, type Task } from '@/lib/haligtree'
 import { lengthSaid } from '../../../../main/day-load'
 import { dayjs, dayKey, num, plural, type Dayjs } from '../../../../main/dates'
-import { Island, POP_ISLANDS, Rolling, Tip, stage, typing } from './ui'
+import { Island, POP_ISLANDS, Rolling, Tip, listEnd, stage, typing, useScrollEnds } from './ui'
 import { MORE_STEP } from './show-more'
 import { IslandBox, useFold } from './islands'
 import { RowMenu, type RowItem } from './row-menu'
@@ -499,6 +499,10 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       if (key === 'Escape' && !panel && !openNow && !add && pickedDay) return take(() => (chime('away'), setPickedDay(null)))
       if (key === '.') return take(() => (chime('open'), setJump(true)))
       if (key === 'ArrowLeft' || key === 'ArrowRight') return take(() => step(key === 'ArrowLeft' ? -1 : 1))
+      // g g and G, as on every list: in the month its first and last day, picked (the day and week glide to their
+      // first and last hour, the grid's own, below).
+      const end = mode === 'month' ? listEnd(event) : null
+      if (end) return take(() => (chime('tap'), setPickedDay(dayKey(end === 'first' ? anchor.startOf('month') : anchor.endOf('month')))))
     }
     // ⌘C, ⌘X and ⌘D on the event picked, ⌘V where the pointer is (or the day shown, at its time), as Notion Calendar has them.
     const onCopy = (event: KeyboardEvent): void => {
@@ -1311,6 +1315,8 @@ function Grid({ days, wide, startTop, tasks, marks, study, onHead, onPoint, cale
   const zone = useSecondZone()
   const now = useMinute()
   const scroller = useRef<HTMLDivElement>(null)
+  // g g and G: the day's first hour and its last, gliding.
+  useScrollEnds(scroller)
   // More in the all-day lane than it shows: its foot fades until scrolled to the end, so the rest is never just missing.
   const lane = useRef<HTMLDivElement>(null)
   const [below, setBelow] = useState(false)

@@ -1119,6 +1119,15 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
       // the line, the caret staying in it, and ↵ opens the row they reached unless the line took it first.
       if (inBox && !chord && document.activeElement?.closest('[data-list-line]')) {
         if (by && !event.shiftKey) return move(at < 0 ? 0 : at + by * across)
+        // g g and G once ↓ has walked into the list and the line is empty: its first and last row, as every list's.
+        // Neither g is typed then; with words in the line, or before ↓, they are words.
+        const line = document.activeElement as HTMLInputElement | null
+        if (at >= 0 && (event.key === 'g' || event.key === 'G') && !line?.value) {
+          event.preventDefault()
+          const end = listEnd(event)
+          if (end) move(end === 'last' ? count - 1 : 0)
+          return
+        }
         if (event.key === 'Enter' && onOpen && at >= 0 && at < count) (event.preventDefault(), onOpen(at))
       }
       if (inBox) return

@@ -1,0 +1,97 @@
+// A power user on keys in the Calendar, never touching the pointer (27 Nov, items 36 and 37): in Week, G glides the
+// hours to the day's end and g g back to its start; in Month, G picks the month's last day and g g its first; then at
+// 560 by 400, N in Month and in Week opens a new event on a day, whole inside the window, its line taking the keys.
+// Last, quick capture: picking the kind “Check back” opens its day box at once, its words field taking the keys (item 38).
+//
+//   qa/run-one.sh out-gate calendar-keys            (QA_SHOTS=dir keeps a picture of each step)
+import { mkdirSync } from 'node:fs'
+import { sandbox } from './sandbox-lib.mjs'
+process.env.QA_ARGS ??= '--sandbox'
+
+const shots = process.env.QA_SHOTS
+if (shots) mkdirSync(shots, { recursive: true })
+const results = []
+const check = (name, ok, detail = '') => (results.push(!!ok), console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${String(detail).slice(0, 400)})` : ''}`), !!ok)
+const c = await sandbox({ width: 1300, height: 860 })
+const { h, go, size, page } = c
+const wait = (ms) => h.waitForTimeout(ms)
+const shot = async (name, target = h) => shots && target.screenshot({ path: `${shots}/${name}.png` }).catch(() => {})
+const pad = (n) => String(n).padStart(2, '0')
+const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+try {
+  await go('calendar')
+  await h.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {})
+  await h.keyboard.press('w')
+  await wait(700)
+  const hours = () => h.evaluate(() => { const el = document.querySelector('[data-cal-level] [data-cal-scroll]'); return el ? { top: Math.round(el.scrollTop), end: Math.round(el.scrollHeight - el.clientHeight) } : null })
+  let at = await hours()
+  await h.keyboard.press('Shift+G')
+  await wait(900)
+  let now = await hours()
+  check('Week, G: the hours glide to the day’s end', !!now && now.top >= now.end - 2, JSON.stringify({ was: at, now }))
+  await h.keyboard.press('g')
+  await h.keyboard.press('g')
+  await wait(900)
+  now = await hours()
+  check('…g g: back to the day’s first hour', !!now && now.top <= 1, JSON.stringify(now))
+  await shot('week-gg')
+
+  await h.keyboard.press('m')
+  await wait(900)
+  const picked = () => h.evaluate(() => document.querySelector('style')?.textContent && [...document.querySelectorAll('style')].map((one) => one.textContent.match(/\[data-day="(\d{4}-\d{2}-\d{2})"\] \[data-day-number\]/)?.[1]).find(Boolean) ?? null)
+  const month = new Date()
+  await h.keyboard.press('Shift+G')
+  await wait(400)
+  const last = dayKey(new Date(month.getFullYear(), month.getMonth() + 1, 0))
+  check(`Month, G: the month’s last day is picked (${last})`, (await picked()) === last, String(await picked()))
+  await h.keyboard.press('g')
+  await h.keyboard.press('g')
+  await wait(400)
+  const first = dayKey(new Date(month.getFullYear(), month.getMonth(), 1))
+  check(`…g g: its first day (${first})`, (await picked()) === first, String(await picked()))
+  await shot('month-gg')
+  await h.keyboard.press('Escape')
+  await wait(300)
+
+  // 560 by 400: N makes a new event on a day, in Month and in Week.
+  await size(560, 400)
+  await wait(700)
+  for (const [key, name] of [['m', 'Month'], ['w', 'Week']]) {
+    await h.keyboard.press(key)
+    await wait(800)
+    await h.keyboard.press('n')
+    await wait(900)
+    const s = await h.evaluate(() => {
+      const pop = document.querySelector('[data-cal-add]')
+      const r = pop?.getBoundingClientRect()
+      const draft = document.querySelector('[data-cal-level] [data-cal-draft]')
+      const focused = !!pop && pop.contains(document.activeElement)
+      return { pop: r ? { x: r.x, y: r.y, r: r.right, b: r.bottom } : null, focused, draft: !!draft, day: draft?.closest('[data-day], [data-cal-col]')?.getAttribute('data-day') ?? draft?.closest('[data-cal-col]')?.getAttribute('data-cal-col') ?? null, win: [innerWidth, innerHeight] }
+    })
+    await shot(`narrow-n-${name.toLowerCase()}`)
+    check(`560 by 400, ${name}: N opens a new event on a day, its line taking the keys`, !!s.pop && s.focused && s.draft, JSON.stringify(s))
+    check(`…whole inside the window`, !!s.pop && s.pop.x >= 0 && s.pop.y >= 0 && s.pop.r <= s.win[0] && s.pop.b <= s.win[1], JSON.stringify(s))
+    await h.keyboard.press('Escape')
+    await wait(500)
+  }
+  await size(1300, 860)
+
+  // Quick capture: “Check back” picked from the kind chip opens its day box straight away, its words field focused.
+  await page.evaluate(() => window.api.showPrompt())
+  await wait(900)
+  await page.click('[data-kind-chip]')
+  await wait(500)
+  await page.keyboard.type('Check back')
+  await page.keyboard.press('Enter')
+  await wait(900)
+  const box = await page.evaluate(() => ({ open: !!document.querySelector('[data-when-panes]'), focused: document.activeElement?.getAttribute('aria-label') ?? null }))
+  await shot('check-back', page)
+  check('quick capture: “Check back” opens its day box at once, “When, in words” taking the keys', box.open && box.focused === 'When, in words', JSON.stringify(box))
+  await page.keyboard.press('Escape')
+} finally {
+  console.log(c.errors.length ? c.errors.join('\n') : 'no page errors')
+  console.log(`${results.filter(Boolean).length}/${results.length}`)
+  await c.close()
+}
+process.exit(results.length && results.every(Boolean) ? 0 : 1)
