@@ -44,19 +44,13 @@ const roomTop = (): number => parseFloat(getComputedStyle(document.documentEleme
 /** The card's height: with room round it, the window is taller than the card by that room (a small window's below it). */
 const cardHeight = (): number => (ROOM || SMALL ? (document.querySelector<HTMLElement>('.app-container')?.offsetHeight ?? window.innerHeight) : window.innerHeight)
 /**
- * A small window growing with its words (main/small-window.ts): its card drawn at `height` in this frame, inside the
- * clear room its window holds below it, the window itself growing only when that room runs short (main.css,
- * data-small-auto). Never taller than the window has room for: past that its words scroll until the window has grown.
+ * A small window growing with its words (main/small-window.ts): the window grows in steps, a few lines more than its
+ * words, and its card fills it (main.css, data-small-auto), the room under the words the writing's and the thought bar
+ * at the foot, so no band of empty paper shows under the bar. Past the window its words scroll until it has grown.
  */
 const drawSmall = (height: number): void => {
-  if (SMALL && height > 0) document.documentElement.style.setProperty('--mf-small-card', `${Math.min(Math.max(height, SMALL_LEAST), window.innerHeight)}px`)
+  if (SMALL && height > 0) document.documentElement.style.setProperty('--mf-small-card', `${window.innerHeight}px`)
 }
-/**
- * The least a small window is ever made (main/small-window.ts SHORT): a page shorter than that is drawn that tall, its
- * thought bar at the foot. Drawn as short as its words, the window, never shorter than this, showed a band of empty paper
- * under the bar (16 and 18 Nov: "about 100 px blank under the thought bar").
- */
-const SMALL_LEAST = 280
 
 /** The card held at `height` (quick capture's overhang), whatever room the window keeps under it; and let go. */
 const pin = (height: number): void => {

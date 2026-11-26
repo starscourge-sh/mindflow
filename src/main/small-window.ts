@@ -31,6 +31,12 @@ const WIDTH = 520
 /** The least it is ever made, as the user marked it (16 Nov, shot 20-a: about 500 by 280): narrower, its words stacked a letter a line. */
 const LEAST = 500
 const SHORT = 280
+/**
+ * How much more than its words the window is made when it grows, about six lines: it grows in steps, never a line at a
+ * time, the room under the words the writing's own (its thought bar at the window's foot, the page as tall as the
+ * window, lib/fit-box.ts drawSmall), and gives it back only once its words are a step shorter than the window.
+ */
+const STEP = 160
 /** Grown no nearer the screen's foot than this. */
 const MARGIN = 40
 /** How far it rises into place as it arrives, as a note's own window does (notes.ts). */
@@ -127,8 +133,9 @@ export function fitSmall(win: BrowserWindow, height: number): boolean {
   // As tall as its card: the window is opaque now, so room kept under the card for it to grow into (quick capture's way,
   // index.ts keptRoom) showed as empty paper under the thought bar (16 Nov, shot 03-a).
   const past = now.y + now.height > foot || now.height > foot - top
-  if (now.height === card && !past) return true
-  const next = Math.min(foot - top, card)
+  // Room enough, and not a step too much: it stays as it is while the words are written into the room it holds.
+  if (card <= now.height && card > now.height - STEP && !past) return true
+  const next = Math.min(foot - top, card > now.height ? card + STEP : card)
   const y = Math.max(top, Math.min(now.y, foot - next))
   if (next !== now.height || y !== now.y) win.setBounds({ ...now, y, height: next }, false)
   return true

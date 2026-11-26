@@ -190,17 +190,20 @@ try {
     const short = (await win(fresh.url())).height
     await typeIn(fresh, 'Distilling the report')
     check('typed, the title is its first line', /Distilling the report/.test(await title()), await title())
-    // 6. Auto-size: one line a time the card grows, drawn by the page in the room its window already holds below it;
-    // the window changes size only when that room runs short, in one step (QC2's mechanism, as quick capture grows).
+    // 6. Auto-size: one line a time the words grow into the room the window holds under them (the card fills the
+    // window, its thought bar at the foot, 25 Nov); the window changes size only when that room runs short, a step of
+    // a few lines at once, never a row at a time.
+    const wordsTall = () => fresh.evaluate((sel) => document.querySelector(sel)?.offsetHeight ?? 0, EDITOR)
     const cards = [await cardHeight(fresh)]
+    const words = [await wordsTall()]
     const windows = [(await win(fresh.url())).height]
     for (let i = 0; i < 6; i++) {
       await fresh.keyboard.press('Enter'); await fresh.keyboard.type(`point ${i + 1}`, { delay: 10 })
       await wait(350)
-      cards.push(await cardHeight(fresh)); windows.push((await win(fresh.url())).height)
+      cards.push(await cardHeight(fresh)); words.push(await wordsTall()); windows.push((await win(fresh.url())).height)
     }
     const grown = windows.at(-1)
-    check('the card grows with every row written', cards.every((one, n) => !n || one > cards[n - 1]), cards.join(' → '))
+    check('the words grow with every row written, the card filling its window', words.every((one, n) => !n || one > words[n - 1]) && cards.every((one, n) => Math.abs(one - windows[n]) <= 1), `words ${words.join(' → ')}; cards ${cards.join(',')} in ${windows.join(',')}`)
     check('the card is never taller than its window', cards.every((one, n) => one <= windows[n]), `${cards.join(',')} in ${windows.join(',')}`)
     const resized = windows.filter((one, n) => n && one !== windows[n - 1]).length
     check('the window changes size at most once in six rows, never a row at a time', resized <= 1, windows.join(' → '))

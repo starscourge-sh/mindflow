@@ -1442,9 +1442,13 @@ if (!BOOK) await part('One look, kept in order: Goals', async () => {
   const laterHead = heads.find((one) => one.part === 'Later')
   check('Goals: a “Later” heading stands over the rows', !!laterHead, heads.map((one) => one.part).join(' | '))
   if (laterHead) {
+    // In the middle of the list first: held near a scroller's top or foot the list scrolls by itself (by design), and the
+    // heading would scroll away from under the pointer. Carried from Alder, the row of its own day below it.
+    await h.evaluate(() => [...document.querySelectorAll('[data-row-part="Later"]')].find((el) => !el.closest('aside[data-chrome]') && el.getClientRects().length)?.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await wait(400)
     was = await paneBoxes()
-    const f0 = await paneRow(far[0])
-    // Read where it stands now (earlier carries may have scrolled the page), its words' line, not the room above them.
+    const f0 = await paneRow(g.Alder)
+    // Read where it stands now, its words' line, not the room above them.
     const later = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-row-part="Later"]')].find((el) => !el.closest('aside[data-chrome]') && el.getClientRects().length); const r = one?.getBoundingClientRect(); return r && { y: r.y, h: r.height, words: one.firstChild ? (() => { const range = document.createRange(); range.selectNodeContents(one); const b = range.getBoundingClientRect(); return b.y + b.height / 2 })() : r.y + r.height / 2 } })
     at = await hold({ x: f0.x + 200, y: f0.y + 16 }, { x: f0.x + 200, y: later.words })
     await wait(450)
