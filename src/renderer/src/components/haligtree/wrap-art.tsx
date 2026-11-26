@@ -228,3 +228,37 @@ const ART: Record<DrawingKind, { box: string; heavy: number; ink: string[]; wash
     wash: ['M46 120 C 49 105, 56 101, 60 99 C 64 101, 71 105, 74 120 Z', 'M52 40 C 54 50, 58 56, 60 60 C 62 56, 66 50, 68 40 Z']
   }
 }
+
+/** A small fixed tilt from a word, so a stamp lands the same way every time it is drawn. */
+const lean = (word: string, spread: number): number => {
+  let h = 7
+  for (const one of word) h = (h * 31 + one.charCodeAt(0)) >>> 0
+  return ((h % 1000) / 1000 - 0.5) * spread
+}
+
+/** A rubber date stamp (NOV 26): an inked box, a little crooked, its ink a little thin in one corner. */
+export function DateStamp({ label, color, className = '' }: { label: string; color: string; className?: string }): React.JSX.Element {
+  return (
+    <span aria-hidden data-wrap-date className={`inline-grid place-items-center px-[0.5em] py-[0.15em] text-[0.72em] font-bold tracking-[0.18em] uppercase ${className}`}
+      style={{
+        color, border: `1.5px solid color-mix(in srgb, ${color} 78%, transparent)`, borderRadius: '3px 4px 2px 5px',
+        background: `radial-gradient(ellipse at 35% 45%, color-mix(in srgb, ${color} 12%, transparent), transparent 70%)`,
+        opacity: 0.88, transform: `rotate(${lean(label, 9).toFixed(1)}deg)`,
+        textShadow: `0.35px 0.25px 0.5px color-mix(in srgb, ${color} 50%, transparent)`
+      }}>{label}</span>
+  )
+}
+
+/**
+ * An inked ring round the page's one key figure, pressed on the page like a stamp, with what it counts set small
+ * under it: never a number standing alone.
+ */
+export function InkStamp({ n, says, color, play, at = 0.5 }: { n: number; says: string; color: string; play: boolean; at?: number }): React.JSX.Element {
+  return (
+    <motion.span data-wrap-stamp className="inline-flex flex-col items-center" initial={play ? { opacity: 0, scale: 1.25 } : false} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 20, delay: at }}>
+      <span className="grid size-[3.1em] place-items-center rounded-[48%_52%_46%_54%/52%_46%_54%_48%] text-[1.1em] font-bold tabular-nums"
+        style={{ color, boxShadow: `inset 0 0 0 1.6px color-mix(in srgb, ${color} 80%, transparent), inset 0 0 0 4px color-mix(in srgb, ${color} 12%, transparent)`, background: `radial-gradient(circle at 38% 32%, color-mix(in srgb, ${color} 14%, transparent), transparent 60%)`, transform: `rotate(${lean(says, 16).toFixed(1)}deg)` }}>{num(n)}</span>
+      <span className="mt-[0.35em] text-[0.58em] font-bold tracking-[0.16em] whitespace-nowrap uppercase" style={{ color }}>{says}</span>
+    </motion.span>
+  )
+}

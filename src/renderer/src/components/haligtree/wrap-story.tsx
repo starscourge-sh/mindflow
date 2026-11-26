@@ -14,7 +14,7 @@ import { taskName } from '@/lib/tasks'
 import { Button } from '@/components/ui/button'
 import { X } from '@/components/ui/icons'
 import { usePicturesFrom } from './recap-view'
-import { Arrive, DropCap, Drawing, Hand, Ornament, Roll, type DrawingKind } from './wrap-art'
+import { Arrive, DateStamp, DropCap, Drawing, Hand, InkStamp, Ornament, Roll, type DrawingKind } from './wrap-art'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { Tip, refuse, sayNow, toast } from './ui'
 import { plannedVsDid } from './planned-did'
@@ -161,6 +161,11 @@ async function picturesOf(pictures: Picture[]): Promise<Picture[]> {
 
 type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'reading' | 'themes' | 'words' | 'pictures' | 'journal' | 'days' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'figures'
 /** Each page's name: for the counter, the running head and screen readers. */
+/** The word down each page's margin, as a notebook's section tab. */
+const TAB: Record<Kind, string> = {
+  quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', reading: 'Read', themes: 'Themes', words: 'Words', pictures: 'Seen',
+  journal: 'Journal', days: 'Days', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', figures: 'Figures'
+}
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', reading: 'What you read from',
   themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', days: 'The days you wrote',
@@ -320,7 +325,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
         initial={still() ? false : { opacity: 1, scale: 0.94, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
         transition={{ type: 'spring', stiffness: 260, damping: 28 }}
         className="wrap-card @container relative flex flex-col overflow-hidden"
-        style={{ background: ink.page, color: ink.ink, boxShadow: STAGE.shadow, perspective: '1400px', fontFamily: TYPE.serif, ...vars(ink), ...(grain ? {} : { '--wp-grain': 'none' }) } as CSSProperties}>
+        style={{ background: ink.desk, color: ink.ink, boxShadow: STAGE.shadow, perspective: '1400px', fontFamily: TYPE.serif, ...vars(ink), ...(grain ? {} : { '--wp-grain': 'none' }) } as CSSProperties}>
         <div className="relative z-[2] min-h-0 flex-1" onPointerDown={(event) => void (pressedAt.current = event.clientX)} onClick={(event) => {
           // A click on the page turns it: on its left third back, anywhere else on. A drag to select words never does.
           if (Math.abs(event.clientX - pressedAt.current) > 6 || (event.target as HTMLElement).closest('button, a') || window.getSelection()?.toString()) return
@@ -330,7 +335,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
           {/* The next page comes up from under this one, the last pushes past: never a sideways slideshow. */}
           <AnimatePresence mode="popLayout" initial={false} custom={dir}>
             {facts && kind && (
-              <motion.div key={at} className="absolute inset-0 origin-center" style={{ transformStyle: 'preserve-3d', background: ink.page }}
+              <motion.div key={at} className="absolute inset-0 origin-center" style={{ transformStyle: 'preserve-3d', background: ink.desk }}
                 initial={byKey || still() ? false : { opacity: 1, transform: shift(dir > 0 ? 'scale(0.9) translateZ(-60px)' : 'scale(1.05) translateZ(30px)') }}
                 animate={{ opacity: 1, transform: shift('scale(1) translateZ(0px)'), transition: still() ? { duration: 0.12 } : { type: 'spring', stiffness: 240, damping: 26 } }}
                 custom={dir}
@@ -355,6 +360,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
         </div>
         {facts && !facts.thin && (
           <div data-wrap-foot className="absolute inset-x-0 bottom-0 z-20 flex h-14 items-center gap-2 px-[5%] pb-1" style={{ color: ink.ink }}>
+            <span data-wrap-brand className="mr-2 text-[11px] font-bold tracking-[0.12em] uppercase" style={{ color: ink.quiet }}>{APP_NAME}</span>
             <Tip label="Back ←"><button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[18px]`}>‹</button></Tip>
             <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="min-w-[3.6em] text-center text-[13px] tabular-nums" style={{ color: ink.quiet }}>{num(at + 1)} / {num(kinds.length)}</span>
             <Tip label="Next →"><button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[18px]`}>›</button></Tip>
@@ -410,12 +416,11 @@ function Note({ children, className = '' }: { children: ReactNode; className?: s
   return <p className={`m-0 text-[0.86em] leading-[1.45] italic text-pretty ${className}`} style={{ color: 'var(--wp-quiet)' }}>{children}</p>
 }
 
-/** A part's opening: its title in the display serif, and one line under it. */
-function Heading({ title, note, play, at = 0, wash }: { title: ReactNode; note?: ReactNode; play: boolean; at?: number; wash: string }): React.JSX.Element {
+/** A page's headline: the point of the page, said in the bold text serif, and one quiet line under it. */
+function Heading({ title, note, play, at = 0 }: { title: ReactNode; note?: ReactNode; play: boolean; at?: number; wash?: string }): React.JSX.Element {
   return (
     <Arrive play={play} at={at} className="mb-[1em]">
-      <span aria-hidden className="mb-[0.7em] block h-[2px] w-[2.2em]" style={{ background: wash }} />
-      <h2 className="m-0 text-[2.3em] leading-[1.02] font-normal italic text-balance" style={{ fontFamily: TYPE.display }}>{title}</h2>
+      <h2 className="m-0 text-[2.05em] leading-[1.06] font-semibold tracking-[-0.02em] text-balance" style={{ fontFamily: TYPE.serif, fontVariationSettings: "'opsz' 96" }}>{title}</h2>
       {note && <Note className="mt-[0.5em]">{note}</Note>}
     </Arrive>
   )
@@ -436,26 +441,58 @@ function Said({ who, from, className = '' }: { who: string | null; from: string 
  * on the right), and its words in two columns on a wide page, one under the other on a narrow one. One small ink
  * drawing with its one wash sits in the foot of the first column where the page has room.
  */
-function Sheet({ head, part, a, b, drawing, ratio = '1.05fr 1fr' }: { head: string; part: string; a: ReactNode; b?: ReactNode; drawing?: ReactNode; ratio?: string }): React.JSX.Element {
+type SheetProps = {
+  head: string; date: string; tab: string; play: boolean
+  a: ReactNode; b?: ReactNode; drawing?: ReactNode; ratio?: string
+  /** The page's one key figure, inked in a ring with what it counts under it. */
+  stamp?: { n: number; says: string }
+  /** Squared paper or dotted. */
+  grid?: 'quad' | 'dot'
+}
+function Sheet({ head, date, tab, play, a, b, drawing, ratio = '1.05fr 1fr', stamp, grid = 'dot' }: SheetProps): React.JSX.Element {
+  const field = grid === 'quad'
+    ? { backgroundImage: 'linear-gradient(color-mix(in srgb, var(--wp-ink) 8%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--wp-ink) 8%, transparent) 1px, transparent 1px)', backgroundSize: '16px 16px' }
+    : { backgroundImage: 'radial-gradient(circle, color-mix(in srgb, var(--wp-ink) 16%, transparent) 0.85px, transparent 1px)', backgroundSize: '13px 13px' }
   return (
     <div data-wrap-sheet className="absolute inset-0 overflow-hidden">
       <div aria-hidden data-wrap-paper-grain className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'var(--wp-grain-opacity)' as unknown as number }} />
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 55% at 22% 14%, rgb(255 248 230 / 0.10), transparent 62%), radial-gradient(ellipse 90% 70% at 50% 115%, rgb(60 40 20 / 0.10), transparent 60%)' }} />
-      <div data-wrap-stage className="absolute inset-x-[6%] top-12 bottom-14 flex flex-col text-[clamp(12px,1.62cqi,17px)]">
-        <div className="mb-[1.4em] flex items-baseline justify-between gap-4">
-          <Label>{head}</Label>
-          <Label className="text-right">{part}</Label>
-        </div>
-        <div className="grid min-h-0 flex-1 gap-[2.4em] @2xl:grid-cols-[var(--wrap-cols)]" style={{ '--wrap-cols': ratio } as CSSProperties}>
-          <div className="flex min-h-0 min-w-0 flex-col">
-            {a}
-            {drawing && b && <div className="mt-auto hidden pt-[1em] @2xl:block">{drawing}</div>}
+      {/* The notebook page laid on the card: its own paper, squared or dotted, a red margin rule, the lamp across it. */}
+      <div data-wrap-paper className="absolute inset-x-[4.5%] top-12 bottom-14 overflow-hidden text-[clamp(12px,1.55cqi,16.5px)]" style={{ background: 'var(--wp-page)', boxShadow: '0 1px 2px rgb(0 0 0 / 0.12), 0 10px 26px -14px rgb(0 0 0 / 0.35)' }}>
+        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ ...field, backgroundPosition: '10px 8px', opacity: 0.8 }} />
+        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'calc(var(--wp-grain-opacity) * 0.6)' as unknown as number }} />
+        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 55% at 22% 12%, rgb(255 248 230 / 0.14), transparent 62%), radial-gradient(ellipse 90% 70% at 50% 115%, rgb(60 40 20 / 0.10), transparent 60%)' }} />
+        <div aria-hidden className="absolute inset-y-0 left-[9.5%] w-px" style={{ background: 'color-mix(in srgb, var(--wp-red) 55%, transparent)' }} />
+        {/* The section's name down the margin, as a notebook's tab is written. */}
+        <p aria-hidden data-wrap-tab className="pointer-events-none absolute top-[10%] left-[3.2%] m-0 text-[1.5em] leading-none font-semibold tracking-[0.14em] whitespace-nowrap uppercase" style={{ color: 'color-mix(in srgb, var(--wp-red) 70%, var(--wp-ink))', writingMode: 'vertical-rl', transform: 'rotate(180deg)', fontFamily: TYPE.serif }}>{tab}</p>
+        <div data-wrap-stage className="absolute top-[5.5%] right-[4%] bottom-[5%] left-[13%] flex flex-col">
+          <div className="mb-[1.1em] flex items-start justify-between gap-4">
+            <Label className="pt-[0.3em]">{head}</Label>
+            <div className="flex shrink-0 flex-col items-end gap-[0.6em]">
+              <DateStamp label={date} color="var(--wp-red)" />
+              {stamp && <InkStamp n={stamp.n} says={stamp.says} color="var(--wp-red)" play={play} />}
+            </div>
           </div>
-          {/* With nothing for the second column, the page's drawing has it, larger, so no half of the page stands empty. */}
-          {b ? <div className="flex min-h-0 min-w-0 flex-col">{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&_svg]:!w-[62%]">{drawing}</div>}
+          <div className={`grid min-h-0 flex-1 gap-[2.2em] @2xl:grid-cols-[var(--wrap-cols)] ${stamp ? '-mt-[4.2em]' : '-mt-[1em]'}`} style={{ '--wrap-cols': ratio } as CSSProperties}>
+            <div className="flex min-h-0 min-w-0 flex-col">
+              {a}
+              {drawing && b && <div className="mt-auto hidden pt-[1em] @2xl:block">{drawing}</div>}
+            </div>
+            {/* With nothing for the second column, the page's drawing has it, larger, so no half of the page stands empty. */}
+            {b ? <div className={`flex min-h-0 min-w-0 flex-col ${stamp ? 'pt-[4.2em]' : 'pt-[1em]'}`}>{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&_svg]:!w-[62%]">{drawing}</div>}
+          </div>
         </div>
       </div>
     </div>
+  )
+}
+
+/** One of your pictures mounted on the page: a pale mat, a little tilt, a soft shadow under it, its note's name under it. */
+function Mounted({ picture, tilt, tall = false }: { picture: Picture; tilt: number; tall?: boolean }): React.JSX.Element {
+  return (
+    <figure data-wrap-tipped className="m-0 p-[0.35em] pb-[0.5em]" style={{ background: 'color-mix(in srgb, var(--wp-page) 80%, white)', boxShadow: '0 1px 0 rgb(0 0 0 / 0.08), 0 12px 24px -10px rgb(0 0 0 / 0.5)', rotate: `${tilt}deg` }}>
+      <img src={picture.stored ?? picture.src} alt={picture.title} draggable={false} className={`block w-full object-cover ${tall ? 'aspect-[4/3.4]' : 'aspect-[4/3]'}`} />
+      <figcaption className="mt-[0.35em] truncate text-[0.72em] italic" style={{ color: 'var(--wp-quiet)' }}>{picture.title}</figcaption>
+    </figure>
   )
 }
 
@@ -466,8 +503,10 @@ const ink = (kind: DrawingKind, wash: string, play: boolean, className: string, 
 function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play: boolean; lead: string | null; bookName: string }): React.JSX.Element {
   const b = f.book
   const head = f.period === 'week' ? `Week of ${dayjs(f.from).format('D MMMM')}` : f.period === 'year' ? f.name : dayjs(f.from).format('MMMM YYYY')
-  const part = LABEL[kind]
-  const sheet = (props: Omit<Parameters<typeof Sheet>[0], 'head' | 'part'>): React.JSX.Element => <Sheet head={head} part={part} {...props} />
+  // The date stamp: the span's last day, or today while it still runs.
+  const date = dayjs(dayKey() < f.to ? dayKey() : f.to).format('MMM D').toUpperCase()
+  const tab = kind === 'intro' ? (f.period === 'month' ? dayjs(f.from).format('MMMM') : f.period === 'year' ? f.name : 'Week') : TAB[kind]
+  const sheet = (props: Omit<SheetProps, 'head' | 'date' | 'tab' | 'play'>): React.JSX.Element => <Sheet head={head} date={date} tab={tab} play={play} {...props} />
   switch (kind) {
     case 'quiet': {
       const now = dayKey() <= f.to
@@ -507,7 +546,10 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
           {lead && <Arrive play={play} at={0.5} className="mt-[1em]"><p data-wrap-lead className="m-0 text-[1.1em] leading-[1.4] italic text-pretty">{lead}</p></Arrive>}
         </>,
         b: <div className="my-auto">
-          {ink('horizon', WASH.ochre, play, 'mb-[1.6em] w-full', 0.4)}
+          {/* One of your own pictures from the span, mounted on the page; with none, the low sun drawn in ink. */}
+          {f.pictures[0]
+            ? <Arrive play={play} at={0.3} rise={14} className="mb-[1.6em] ml-auto w-[78%]"><Mounted picture={f.pictures[0]} tilt={2.2} /></Arrive>
+            : ink('horizon', WASH.ochre, play, 'mb-[1.6em] w-full', 0.4)}
           <ul data-wrap-held className="m-0 list-none space-y-[0.35em] p-0">
             {held.map(([n, said], i) => (
               <Arrive key={said} play={play} at={0.7 + i * 0.12}>
@@ -522,8 +564,10 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       const [first, ...rest] = b.lines
       const more = fitted(rest, 240, 2)
       return sheet({
+        grid: 'quad',
+        stamp: { n: b.quotes, says: b.quotes === 1 ? 'line kept' : 'lines kept' },
         a: <>
-          <Heading title="Lines worth keeping" play={play} wash={WASH.indigo} />
+          <Heading title="Lines you will want again" play={play} wash={WASH.indigo} />
           <Arrive play={play} at={0.2} className="text-[1em] leading-[1.6] text-pretty">
             <DropCap letter="Y" play={play} at={0.15} />
             ou kept {plural(b.quotes, 'line')} {spanWord(f)}{b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}. Copied out again here, the {b.lines.length > 1 ? 'ones' : 'one'} most worth carrying.
@@ -549,7 +593,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       const t = b.thought!
       return sheet({
         a: <>
-          <Heading title="A thought of yours" note="The passage, and what you wrote beside it." play={play} wash={WASH.ochre} />
+          <Heading title="A passage, and what you made of it" play={play} wash={WASH.ochre} />
           <Arrive play={play} at={0.25}>
             <Label>The passage</Label>
             <p aria-hidden className="m-0 h-[0.45em] text-[3.6em] leading-[0.9]" style={{ fontFamily: TYPE.display, color: WASH.ochre }}>“</p>
@@ -574,8 +618,10 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
     case 'reading': {
       const { total, finished, left } = f.reads
       return sheet({
+        grid: 'quad',
+        ...(b.sources.length ? { stamp: { n: b.sources.length, says: b.sources.length === 1 ? 'work read' : 'works read' } } : {}),
         a: <>
-          <Heading title="What you read from" note={b.sources.length ? 'Each work you kept lines from, and how many.' : undefined} play={play} wash={WASH.madder} />
+          <Heading title="Where your lines came from" note={b.sources.length ? 'Each work you kept lines from, and how many.' : undefined} play={play} wash={WASH.madder} />
           {b.sources.length > 0 && <ol data-wrap-sources className="m-0 list-none p-0 text-[1em] leading-[1.4]">
             {b.sources.slice(0, 6).map((one, i) => (
               <Arrive key={one.title} play={play} at={0.25 + i * 0.12} className="mb-[0.55em] pl-[1.4em] -indent-[1.4em]">
@@ -604,7 +650,9 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
     case 'themes':
       return sheet({
         ratio: '0.8fr 1.2fr',
-        a: <Heading title="Index of themes" note="What you came back to: each tag, and how many notes and gems carried it." play={play} wash={WASH.sap} />,
+        grid: 'quad',
+        stamp: { n: b.themes.length, says: 'themes' },
+        a: <Heading title="What you kept coming back to" note="An index of your tags, and how many notes and gems carried each." play={play} wash={WASH.sap} />,
         drawing: ink('sprig', WASH.sap, play, 'w-[60%]', 0.8),
         b: <ul data-wrap-index className="m-0 my-auto list-none columns-2 gap-x-[1.8em] p-0 text-[1em] leading-[1.75]">
           {b.themes.map((one, i) => (
@@ -618,7 +666,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       return sheet({
         ratio: '0.85fr 1.15fr',
         a: <>
-          <Heading title="The words you used most" note={<>Each word set by how often you wrote it: “{b.used[0].word}” most, {times(b.used[0].n)}{b.used[1] ? <>; “{b.used[1].word}”, {times(b.used[1].n)}</> : null}. Common words like “the” and “with” left out.</>} play={play} wash={WASH.sap} />
+          <Heading title="The words you reach for" note={<>Each word set by how often you wrote it: “{b.used[0].word}” most, {times(b.used[0].n)}{b.used[1] ? <>; “{b.used[1].word}”, {times(b.used[1].n)}</> : null}. Common words like “the” and “with” left out.</>} play={play} wash={WASH.sap} />
           {b.longest && <Arrive play={play} at={1} className="mt-[1em]">
             <Label>The longest thing you wrote</Label>
             <p className="m-0 mt-[0.35em] text-[1.1em] leading-[1.3] italic text-pretty">{quoted(b.longest.title, 80)}</p>
@@ -632,14 +680,13 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       const tilt = [-2.2, 1.6, -1.2, 2.4]
       return sheet({
         ratio: '0.75fr 1.25fr',
+        grid: 'quad',
+        stamp: { n, says: n === 1 ? 'picture' : 'pictures' },
         a: <Heading title="What you saw" note={`${n === 1 ? 'A picture' : `${num(n)} of the pictures`} you kept ${spanWord(f)}: photos and paintings, never a screenshot.`} play={play} wash={WASH.rose} />,
         b: <div data-wrap-prints className={`my-auto grid gap-[1em] ${n > 1 ? 'grid-cols-2' : ''}`}>
           {f.pictures.map((one, i) => (
             <Arrive key={one.id} play={play} at={0.25 + i * 0.15} rise={14}>
-              <figure className="m-0 p-[0.35em] pb-[0.5em]" style={{ background: 'color-mix(in srgb, var(--wp-page) 88%, white)', boxShadow: '0 1px 0 rgb(0 0 0 / 0.08), 0 10px 22px -12px rgb(0 0 0 / 0.45)', rotate: `${tilt[i]}deg` }}>
-                <img src={one.stored ?? one.src} alt={one.title} draggable={false} className={`block w-full object-cover ${n > 2 ? 'aspect-[4/3]' : 'aspect-[4/3.4]'}`} />
-                <figcaption className="mt-[0.35em] truncate text-[0.72em] italic" style={{ color: 'var(--wp-quiet)' }}>{one.title}</figcaption>
-              </figure>
+              <Mounted picture={one} tilt={tilt[i]} tall={n <= 2} />
             </Arrive>
           ))}
         </div>
@@ -648,8 +695,9 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
     case 'journal': {
       const j = b.journal
       return sheet({
+        stamp: { n: j.days, says: j.days === 1 ? 'day written' : 'days written' },
         a: <>
-          <Heading title="The journal" play={play} wash={WASH.ochre} />
+          <Heading title="The journal, first line to last" play={play} wash={WASH.ochre} />
           <Arrive play={play} at={0.2} className="text-[1em] leading-[1.6] text-pretty">
             <DropCap letter="Y" play={play} at={0.15} />
             ou wrote in your journal on {plural(j.days, 'day')} {spanWord(f)}.{j.run.n >= 2 ? ` The longest run was ${num(j.run.n)} days in a row, ${dayFull(j.run.from)} to ${dayFull(j.run.to)}.` : ''}{j.word ? ` The word that came up most was “${j.word.word}”, ${times(j.word.n)}.` : ''}
@@ -673,7 +721,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       return sheet({
         ratio: '0.9fr 1.1fr',
         a: <>
-          <Heading title="The days you wrote" play={play} wash={WASH.sienna} />
+          <Heading title={b.wroteOn.length * 2 > f.days ? 'You wrote on most days' : 'The days you wrote'} play={play} wash={WASH.sienna} />
           <Arrive play={play} at={0.2}>
             <p className="m-0 text-[4em] leading-[0.95] tabular-nums" style={{ fontFamily: TYPE.display }}><Roll n={b.wroteOn.length} play={play} at={0.3} /></p>
             <Note className="mt-[0.3em]">days you wrote something on, a note, a gem, a page or the journal, of the {plural(f.days, 'day')} {f.period === 'year' ? 'of the year so far' : f.days < dayjs(f.to).diff(dayjs(f.from), 'day') + 1 ? 'so far' : `${f.period === 'week' ? 'in the week' : `in ${f.name}`}`}.</Note>
@@ -692,7 +740,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       const most = Math.max(1, ...bands.map(([, from, to]) => sumHours(f.hours, from, to)))
       return sheet({
         a: <>
-          <Heading title="When ideas came" play={play} wash={WASH.indigo} />
+          <Heading title={`Your ideas came in the ${hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : hour >= 17 && hour < 22 ? 'evening' : 'night'}`} play={play} wash={WASH.indigo} />
           <Arrive play={play} at={0.2}>
             <p className="m-0 text-[4em] leading-[0.95] tabular-nums" style={{ fontFamily: TYPE.display }}>{hourSaid(hour)}</p>
             <Note className="mt-[0.3em]">{num(f.hours[hour])} of the {plural(f.captures, 'thing')} you caught came in that hour, more than in any other. A good time to keep free for thinking.</Note>
@@ -730,7 +778,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
     case 'focus':
       return sheet({
         a: <>
-          <Heading title="Focus" play={play} wash={WASH.sienna} />
+          <Heading title="Where your focus went" play={play} wash={WASH.sienna} />
           <Arrive play={play} at={0.2}>
             <p className="m-0 text-[3.6em] leading-[0.95]" style={{ fontFamily: TYPE.display }}>{howLong(f.minutes)}</p>
             <Note className="mt-[0.3em]">of focus {spanWord(f)}, over {plural(f.sessions, 'session')}.</Note>
@@ -785,6 +833,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
       ]
       const line = b.lines[0] ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
       return sheet({
+        grid: 'quad',
         a: <>
           <Heading title={`${f.period === 'week' ? 'The week' : f.name} in figures`} play={play} wash={WASH.sienna} />
           <table data-wrap-figures className="w-full border-collapse text-[0.98em]">
