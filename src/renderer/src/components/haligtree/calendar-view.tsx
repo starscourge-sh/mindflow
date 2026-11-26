@@ -1416,7 +1416,9 @@ function Grid({ days, wide, startTop, tasks, marks, study, onHead, onPoint, cale
               )
             })}
           </div>
-          <div ref={lane} onScroll={laneFade} className={`pointer-events-none relative grid min-h-8 gap-x-1 gap-y-[3px] overflow-y-auto py-[3px] pl-[3px] ${days.length === 1 ? 'pr-10' : 'pr-[3px]'} ${folded ? 'max-h-8 overflow-hidden' : days.length === 1 ? 'max-h-[276px]' : 'max-h-[138px]'} ${below && !folded ? '[mask-image:linear-gradient(to_bottom,#000_calc(100%-16px),transparent)]' : ''}`}
+          {/* Never more than a share of the window's height: at 560 by 400 a full lane left the hours one strip under
+              it, with no empty hour in sight to add on (26 Nov). What does not fit scrolls under its fading foot. */}
+          <div ref={lane} onScroll={laneFade} className={`pointer-events-none relative grid min-h-8 gap-x-1 gap-y-[3px] overflow-y-auto py-[3px] pl-[3px] ${days.length === 1 ? 'pr-10' : 'pr-[3px]'} ${folded ? 'max-h-8 overflow-hidden' : days.length === 1 ? 'max-h-[min(276px,30vh)]' : 'max-h-[min(138px,22vh)]'} ${below && !folded ? '[mask-image:linear-gradient(to_bottom,#000_calc(100%-16px),transparent)]' : ''}`}
             style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`, gridAutoFlow: 'row dense', gridAutoRows: '24px' }}>
             {/* Bars over more than one day first, so they keep the top rows; a one-day event joins its day's list below. */}
             {events.filter((one) => one.allDay && manyDays(one) && dayKey(one.start) <= keys[keys.length - 1] && dayKey(dayjs(one.end).subtract(1, 'minute')) >= keys[0]).map((one) => {
