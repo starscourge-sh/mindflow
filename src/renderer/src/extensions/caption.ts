@@ -6,8 +6,8 @@ import { onlyWordsChanged } from "@/lib/tiptap-utils"
 import { isAudio } from "@/lib/transcribe"
 import { under } from "./block-room"
 
-/** What can carry a caption: a picture, a YouTube video, a stored video or recording. */
-const MEDIA = new Set(["image", "youtube", "attachment", "graph"])
+/** What can carry a caption: a picture, a YouTube video, a stored video or recording, a graph or a drawing. */
+const MEDIA = new Set(["image", "youtube", "attachment", "graph", "excalidraw"])
 
 type State = { editing: number | null; set: DecorationSet }
 const key = new PluginKey<State>("caption")

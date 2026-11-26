@@ -2,6 +2,7 @@ import { Node, mergeAttributes } from '@tiptap/core'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 
 import { ExcalidrawView } from '@/components/excalidraw/excalidraw-view'
+import { captioned } from '@/extensions/caption'
 
 import type { BinaryFiles } from '@excalidraw/excalidraw/types'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
@@ -91,9 +92,7 @@ export const ExcalidrawDiagram = Node.create({
    * Export as JSON to keep the drawing itself; this is so a reader can see
    * that something was here rather than a silent gap.
    */
-  renderMarkdown(): string {
-    return '*(drawing)*'
-  },
+  renderMarkdown: (node) => captioned('*(drawing)*', node),
 
   addNodeView() {
     return ReactNodeViewRenderer(ExcalidrawView, {
