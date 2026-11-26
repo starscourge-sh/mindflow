@@ -305,8 +305,14 @@ function StandIn({ stands }: { stands: Stands }): React.JSX.Element {
   useLayoutEffect(() => {
     const el = self.current
     const from = document.querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(stands.id)}"]`)?.getBoundingClientRect()
-    if (!el || still()) return
+    if (!el) return
     const here = el.getBoundingClientRect()
+    // Its circle and words sit where the carried row's own do (that row's tick, `data-twig-anchor`), not at the band's edge.
+    const anchor = el.parentElement?.querySelector<HTMLElement>('[data-twig-anchor]')?.getBoundingClientRect()
+    const words = el.lastElementChild as HTMLElement | null
+    // (The stand-in's circle lies 10px down its box: its 8px padding and the circle's own 2px, as a task row's.)
+    if (anchor && words && stands.tick) words.style.translate = `${Math.round(anchor.left - here.left)}px ${Math.round(anchor.top - here.top - 10)}px`
+    if (still()) return
     const dy = from ? from.top - here.top : -8
     const anim = el.animate([{ translate: `0 ${dy}px`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 240, easing: OUT })
     return () => anim.cancel()
