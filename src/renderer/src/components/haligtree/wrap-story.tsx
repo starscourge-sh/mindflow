@@ -333,7 +333,13 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
           go(event.clientX - box.left > box.width / 3 ? at + 1 : at - 1)
         }}>
           {/* The next page comes up from under this one, the last pushes past: never a sideways slideshow. */}
-          <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+          {/* Turned by a key or with Reduce motion: the new page simply replaces the old, in the same frame. */}
+          {facts && kind && !play && (
+            <div key={`at${at}`} className="absolute inset-0" style={{ background: ink.desk }}>
+              <PageOf kind={kind} f={facts} play={false} lead={lead} bookName={shelf?.name ?? APP_NAME} />
+            </div>
+          )}
+          {play && <AnimatePresence mode="popLayout" initial={false} custom={dir}>
             {facts && kind && (
               <motion.div key={at} className="absolute inset-0 origin-center" style={{ transformStyle: 'preserve-3d', background: ink.desk }}
                 initial={byKey || still() ? false : { opacity: 1, transform: shift(dir > 0 ? 'scale(0.9) translateZ(-60px)' : 'scale(1.05) translateZ(30px)') }}
@@ -344,7 +350,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
                 <PageOf kind={kind} f={facts} play={play} lead={lead} bookName={shelf?.name ?? APP_NAME} />
               </motion.div>
             )}
-          </AnimatePresence>
+          </AnimatePresence>}
         </div>
         {/* The run of pages and the close, in the top lane, never over the page's words. */}
         <div data-wrap-chrome className="absolute inset-x-0 top-0 z-20 flex h-12 items-center gap-3 px-[5%] pt-2">
@@ -394,6 +400,9 @@ const spanWord = (f: Facts): string => (f.period === 'week' ? 'this week' : `in 
 const dayFull = (day: string): string => dayjs(day).format('D MMMM')
 const hourSaid = (hour: number): string => `${String(hour).padStart(2, '0')}:00`
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${num(n)} times`)
+/** Words cut at a word to at most `most` letters, ending in an ellipsis when cut. */
+const cut = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most).replace(/\s+\S*$/, '')}…`)
+
 /** Lines fitted to a page: in order, while their letters fit the room (`room` letters), at most `most`. */
 const fitted = <T extends { text: string }>(list: T[], room: number, most: number): T[] => {
   const out: T[] = []
@@ -486,9 +495,6 @@ function Sheet({ head, date, tab, play, a, b, drawing, ratio = '1.05fr 1fr', sta
   )
 }
 
-/** A caption cut at a word to at most `most` letters, ending in an ellipsis when cut. */
-const cut = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most).replace(/\s+\S*$/, '')}…`)
-
 /** One of your pictures mounted on the page: a pale mat, a little tilt, a soft shadow under it, its note's name under it. */
 function Mounted({ picture, tilt, tall = false }: { picture: Picture; tilt: number; tall?: boolean }): React.JSX.Element {
   return (
@@ -543,8 +549,8 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         a: <>
           <Arrive play={play} at={0.05}><Label>{bookName}, wrapped</Label></Arrive>
           <Arrive play={play} at={0.15} className="mt-[0.5em]">
-            <h1 className="m-0 text-[4.4em] leading-[0.92] font-normal text-balance" style={{ fontFamily: TYPE.display }}>{big}</h1>
-            <p className="m-0 mt-[0.2em] text-[1.3em] italic" style={{ fontFamily: TYPE.display, color: 'var(--wp-quiet)' }}>{small}</p>
+            <h1 className="m-0 text-[4.4em] leading-[0.92] font-normal text-balance" style={{ fontFamily: TYPE.display }}>{big}
+              <span className="mt-[0.2em] block text-[0.3em] italic" style={{ color: 'var(--wp-quiet)' }}>{f.period === 'month' ? `${big} ${small}` : small}</span></h1>
           </Arrive>
           <Arrive play={play} at={0.35}><Ornament className="mt-[1.2em]" /></Arrive>
           {lead && <Arrive play={play} at={0.5} className="mt-[1em]"><p data-wrap-lead className="m-0 text-[1.1em] leading-[1.4] italic text-pretty">{lead}</p></Arrive>}
@@ -627,9 +633,9 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         a: <>
           <Heading title="Where your lines came from" note={b.sources.length ? 'Each work you kept lines from, and how many.' : undefined} play={play} wash={WASH.madder} />
           {b.sources.length > 0 && <ol data-wrap-sources className="m-0 list-none p-0 text-[1em] leading-[1.4]">
-            {b.sources.slice(0, 6).map((one, i) => (
+            {b.sources.slice(0, 5).map((one, i) => (
               <Arrive key={one.title} play={play} at={0.25 + i * 0.12} className="mb-[0.55em] pl-[1.4em] -indent-[1.4em]">
-                <li><i>{one.title}</i>{one.by ? <>, {one.by}</> : null}<span style={{ color: 'var(--wp-quiet)' }}>. {plural(one.n, 'line')} kept.</span></li>
+                <li><i>{cut(one.title, 44)}</i>{one.by ? <>, {cut(one.by, 26)}</> : null}<span style={{ color: 'var(--wp-quiet)' }}>. {plural(one.n, 'line')} kept.</span></li>
               </Arrive>
             ))}
           </ol>}
@@ -638,13 +644,13 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         b: (b.finished.length > 0 || total > 0) ? <div className="my-auto space-y-[1.6em]">
           {b.finished.length > 0 && <Arrive play={play} at={0.6}>
             <Label>Books finished {spanWord(f)}</Label>
-            {b.finished.slice(0, 3).map((one) => <p key={one.title} className="m-0 mt-[0.4em] text-[1.05em]"><i>{one.title}</i>{one.by ? <span style={{ color: 'var(--wp-quiet)' }}>, {one.by}</span> : null}</p>)}
+            {b.finished.slice(0, 3).map((one) => <p key={one.title} className="m-0 mt-[0.4em] text-[1.05em]"><i>{cut(one.title, 48)}</i>{one.by ? <span style={{ color: 'var(--wp-quiet)' }}>, {cut(one.by, 26)}</span> : null}</p>)}
           </Arrive>}
           {total > 0 && <Arrive play={play} at={0.8}>
             <Label>Articles in the reader</Label>
             <p className="m-0 mt-[0.4em] text-[1.05em] leading-[1.4]">You finished {num(finished)} of the {plural(total, 'article')} you opened.</p>
             {left.slice(0, 3).map((one, i) => (
-              <p key={one.title + i} className="m-0 mt-[0.35em] flex items-baseline gap-[0.6em] text-[0.92em]"><span className="min-w-0 flex-1 truncate italic">{one.title}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{one.minutes < 1 ? 'under a minute' : `${num(one.minutes)} min`} of {num(Math.max(1, one.needs))} read</span></p>
+              <p key={one.title + i} className="m-0 mt-[0.35em] flex items-baseline gap-[0.6em] text-[0.92em]"><span className="min-w-0 flex-1 italic">{cut(one.title, 36)}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{one.minutes < 1 ? 'under a minute' : `${num(one.minutes)} min`} of {num(Math.max(1, one.needs))} read</span></p>
             ))}
             <Note className="mt-[0.6em]">Finished: read to its end, with at least half its reading time spent.</Note>
           </Arrive>}
@@ -661,7 +667,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         b: <ul data-wrap-index className="m-0 my-auto list-none columns-2 gap-x-[1.8em] p-0 text-[1em] leading-[1.75]">
           {b.themes.map((one, i) => (
             <Arrive key={one.name} play={play} at={0.2 + i * 0.06} className="break-inside-avoid">
-              <li className="flex items-baseline gap-[0.3em]"><span className="min-w-0 truncate">{one.name}</span><span aria-hidden className="mb-[0.25em] min-w-[0.6em] flex-1 border-b border-dotted" style={{ borderColor: 'var(--wp-rule)' }} /><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{num(one.n)}</span></li>
+              <li className="flex items-baseline gap-[0.3em]"><span className="min-w-0 whitespace-nowrap">{cut(one.name, 16)}</span><span aria-hidden className="mb-[0.25em] min-w-[0.6em] flex-1 border-b border-dotted" style={{ borderColor: 'var(--wp-rule)' }} /><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{num(one.n)}</span></li>
             </Arrive>
           ))}
         </ul>
@@ -712,11 +718,11 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         b: <div className="my-auto space-y-[1.8em]">
           {j.first && <div>
             <Arrive play={play} at={0.5}><Label>{j.last ? 'The first line' : 'Its one day'}, {dayFull(j.first.day)}</Label></Arrive>
-            <Hand text={quoted(j.first.line, 200).replace(/^“|”$/g, '')} play={play} at={0.7} className="mt-[0.4em] text-[1.45em] leading-[1.25] text-pretty" />
+            <Hand text={cut(j.first.line, 110)} play={play} at={0.7} className="mt-[0.4em] text-[1.45em] leading-[1.25] text-pretty" />
           </div>}
           {j.last && <div>
             <Arrive play={play} at={1.1}><Label>The last, {dayFull(j.last.day)}</Label></Arrive>
-            <Hand text={quoted(j.last.line, 200).replace(/^“|”$/g, '')} play={play} at={1.3} className="mt-[0.4em] text-[1.45em] leading-[1.25] text-pretty" />
+            <Hand text={cut(j.last.line, 110)} play={play} at={1.3} className="mt-[0.4em] text-[1.45em] leading-[1.25] text-pretty" />
           </div>}
         </div>
       })
@@ -727,8 +733,8 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         a: <>
           <Heading title={b.wroteOn.length * 2 > f.days ? 'You wrote on most days' : 'The days you wrote'} play={play} wash={WASH.sienna} />
           <Arrive play={play} at={0.2}>
-            <p className="m-0 text-[4em] leading-[0.95] tabular-nums" style={{ fontFamily: TYPE.display }}><Roll n={b.wroteOn.length} play={play} at={0.3} /></p>
-            <Note className="mt-[0.3em]">days you wrote something on, a note, a gem, a page or the journal, of the {plural(f.days, 'day')} {f.period === 'year' ? 'of the year so far' : f.days < dayjs(f.to).diff(dayjs(f.from), 'day') + 1 ? 'so far' : `${f.period === 'week' ? 'in the week' : `in ${f.name}`}`}.</Note>
+            <p className="m-0"><span className="block text-[4em] leading-[0.95] tabular-nums" style={{ fontFamily: TYPE.display }}><Roll n={b.wroteOn.length} play={play} at={0.3} /></span>
+            <span className="mt-[0.3em] block text-[0.86em] leading-[1.45] italic text-pretty" style={{ color: 'var(--wp-quiet)' }}>days you wrote something on, a note, a gem, a page or the journal, of the {plural(f.days, 'day')} {f.period === 'year' ? 'of the year so far' : f.days < dayjs(f.to).diff(dayjs(f.from), 'day') + 1 ? 'so far' : `${f.period === 'week' ? 'in the week' : `in ${f.name}`}`}.</span></p>
           </Arrive>
           {b.streak.n >= 2 && <Arrive play={play} at={0.5} className="mt-[1.2em]">
             <Label>Your longest run</Label>
@@ -746,8 +752,8 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         a: <>
           <Heading title={`Your ideas came in the ${hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : hour >= 17 && hour < 22 ? 'evening' : 'night'}`} play={play} wash={WASH.indigo} />
           <Arrive play={play} at={0.2}>
-            <p className="m-0 text-[4em] leading-[0.95] tabular-nums" style={{ fontFamily: TYPE.display }}>{hourSaid(hour)}</p>
-            <Note className="mt-[0.3em]">{num(f.hours[hour])} of the {plural(f.captures, 'thing')} you caught came in that hour, more than in any other. A good time to keep free for thinking.</Note>
+            <p className="m-0"><span className="block text-[4em] leading-[0.95] tabular-nums" style={{ fontFamily: TYPE.display }}>{hourSaid(hour)}</span>
+              <span className="mt-[0.3em] block text-[0.86em] leading-[1.45] italic text-pretty" style={{ color: 'var(--wp-quiet)' }}>{num(f.hours[hour])} of the {plural(f.captures, 'thing')} you caught came in that hour, more than in any other. A good time to keep free for thinking.</span></p>
           </Arrive>
         </>,
         drawing: ink('lamp', WASH.indigo, play, 'w-[34%]', 0.8),
@@ -784,15 +790,15 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         a: <>
           <Heading title="Where your focus went" play={play} wash={WASH.sienna} />
           <Arrive play={play} at={0.2}>
-            <p className="m-0 text-[3.6em] leading-[0.95]" style={{ fontFamily: TYPE.display }}>{howLong(f.minutes)}</p>
-            <Note className="mt-[0.3em]">of focus {spanWord(f)}, over {plural(f.sessions, 'session')}.</Note>
+            <p className="m-0"><span className="block text-[3.6em] leading-[0.95]" style={{ fontFamily: TYPE.display }}>{howLong(f.minutes)}</span>
+              <span className="mt-[0.3em] block text-[0.86em] leading-[1.45] italic" style={{ color: 'var(--wp-quiet)' }}>of focus {spanWord(f)}, over {plural(f.sessions, 'session')}.</span></p>
           </Arrive>
         </>,
         drawing: ink('hourglass', WASH.sienna, play, 'w-[20%]', 0.8),
         b: f.focusTasks.length ? <div className="my-auto space-y-[0.6em]">
           <Label>Where it went</Label>
           {f.focusTasks.map((one, i) => (
-            <Arrive key={one.name} play={play} at={0.4 + i * 0.1}><p className="m-0 flex items-baseline gap-[1em] text-[1.05em]"><span className="min-w-0 flex-1 truncate">{one.name}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{howLong(one.minutes)}</span></p></Arrive>
+            <Arrive key={one.name} play={play} at={0.4 + i * 0.1}><p className="m-0 flex items-baseline gap-[1em] text-[1.05em]"><span className="min-w-0 flex-1">{cut(one.name, 48)}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{howLong(one.minutes)}</span></p></Arrive>
           ))}
         </div> : undefined
       })
@@ -806,7 +812,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         b: <div className="my-auto space-y-[0.6em]">
           <Label>Sites it sent away</Label>
           {f.sites.slice(0, 6).map((one, i) => (
-            <Arrive key={one.site} play={play} at={0.3 + i * 0.1}><p className="m-0 flex items-baseline gap-[1em] text-[1.05em]"><span className="min-w-0 flex-1 truncate">{one.site}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{timesSaid(one.count)}</span></p></Arrive>
+            <Arrive key={one.site} play={play} at={0.3 + i * 0.1}><p className="m-0 flex items-baseline gap-[1em] text-[1.05em]"><span className="min-w-0 flex-1 break-all">{cut(one.site, 40)}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{timesSaid(one.count)}</span></p></Arrive>
           ))}
         </div>
       })
@@ -818,7 +824,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
         b: <div className="my-auto space-y-[0.6em]">
           <Label>Planned, and done</Label>
           {rows.map((row, i) => (
-            <Arrive key={row.name + i} play={play} at={0.3 + i * 0.1}><p className="m-0 flex items-baseline gap-[1em] text-[1.05em]"><span className="min-w-0 flex-1 truncate">{row.name}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{row.did ? `${howLong(row.did)} of ${howLong(row.planned)}` : `${howLong(row.planned)} planned, none done`}</span></p></Arrive>
+            <Arrive key={row.name + i} play={play} at={0.3 + i * 0.1}><p className="m-0 flex items-baseline gap-[1em] text-[1.05em]"><span className="min-w-0 flex-1">{cut(row.name, 48)}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{row.did ? `${howLong(row.did)} of ${howLong(row.planned)}` : `${howLong(row.planned)} planned, none done`}</span></p></Arrive>
           ))}
         </div>
       })
