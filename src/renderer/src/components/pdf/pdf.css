@@ -1248,6 +1248,14 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   cursor: pointer;
 }
 
+/* A long book's rail lays out and paints only the pages near its view (a 1,011-page book had every one laid out as it
+   opened); the rest hold a page's room, and the size each had once shown. Scrolling keeps what is in view still (the
+   browser's scroll anchoring) as they come in. */
+.pdf-rail-list > :is(.pdf-thumb, .pdf-thumb-pair) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 11rem;
+}
+
 .pdf-thumb-sheet {
   display: block;
   width: 100%;

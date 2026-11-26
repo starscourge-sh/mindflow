@@ -204,12 +204,12 @@ export type RibbonMark = { page: number; hue: Hue | null; go: () => void }
 export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }: { src: string; name: string; pages: number; page?: number | null; /** In the reader, where the ribbon lies. */ ribbon?: RibbonMark | null; cited: Cited[]; marks: Mark[]; /** In the reader: go to the page there. */ onPage?: (page: number) => void }): React.JSX.Element {
   const strip = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
-  useLayoutEffect(() => {
+  // Its width from the size watch alone, which tells it as soon as the page is laid out: read by hand as the reader
+  // opened, it made the browser lay out the whole window there and then (182 ms of a book's open).
+  useEffect(() => {
     const el = strip.current
     if (!el) return
-    const measure = (): void => setWidth(Math.floor(el.clientWidth))
-    measure()
-    const watch = new ResizeObserver(measure)
+    const watch = new ResizeObserver(([entry]) => entry && setWidth(Math.floor(entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width)))
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
