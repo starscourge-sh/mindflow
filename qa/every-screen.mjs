@@ -165,6 +165,12 @@ const audit = (win, { lights, overlay, edges = true }) => win.evaluate(({ lights
     const said = new Set()
     for (const { el, r } of controls) if (inLights(r) && onTop(el, r)) (said.add(el), say('lights', el, `at ${Math.round(r.left)},${Math.round(r.top)}`))
     for (const { el, r } of lines) if (inLights(r) && !said.has(el) && !controls.some((one) => one.el.contains(el)) && onTop(el, r)) (said.add(el), say('lights', el, `words at ${Math.round(r.left)},${Math.round(r.top)}`))
+    // The sidebar's list scrolls under a top edge of its own, below the lights at every size (the wide sidebar's
+    // search row, the narrow rail's): a row scrolled up is cut there, never drawn beside the window's buttons.
+    for (const list of document.querySelectorAll('aside[data-chrome] .overflow-y-auto')) {
+      const top = list.getBoundingClientRect().top
+      if (list.getClientRects().length && top < 52) say('lights', list, `the sidebar's list starts at ${Math.round(top)}, inside the lights' 52`)
+    }
   }
 
   // A fade drawn over its end (a tab's name): either spelling of the mask, since one of them reads 'none' while the other
