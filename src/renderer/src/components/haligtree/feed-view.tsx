@@ -3,7 +3,7 @@ import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'r
 import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
 import { hoverNote, hoverThought } from './note-preview'
-import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Heart, CornerDownRight, EyeOff, ImageDown, HelpCircle, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Share, Shuffle, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Heart, CornerDownRight, EyeOff, ImageDown, HelpCircle, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Share, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
 
 import { call, haligtree, splitTags, unloaded, unread, useLive, type Gloss } from '@/lib/haligtree'
 import { thumbsRead, useThumb } from '@/lib/notes'
@@ -24,6 +24,8 @@ import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
 import { ListSearch, matches } from './note-list'
 import { Switch } from '@/components/ui/switch'
 import { Avatar } from './avatar'
+import { motion } from 'motion/react'
+import { EASE, motionNow } from '@/lib/motion'
 import { GlossLine, cutWords, openGloss } from './gloss-line'
 import { MenuButton } from './collection-header'
 import { copyLinkItem, type MenuItem } from './row-menu'
@@ -91,7 +93,7 @@ const SAMPLE_POSTS: FeedPost[] = ([
 }))
 const react = (post: FeedPost, reaction: Reaction | null): Promise<Reaction | null> => call<Reaction | null>('feed:react', `${post.type}:${post.id}`, reaction)
 
-const KIND_WORD: Record<FeedPost['type'], string> = { nugget: 'Gem', capture: 'Note', article: 'Page', question: 'Question', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Quiz card', pair: 'Thread', insight: 'Insight', checkback: 'Check back' }
+const KIND_WORD: Record<FeedPost['type'], string> = { nugget: 'Gem', capture: 'Note', article: 'Page', question: 'Question', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Check back' }
 export const kindWord = (post: { kind: string; type: FeedPost['type'] }): string => (post.kind === 'quote' ? 'Quote' : KIND_WORD[post.type])
 
 /** A date: "4 Mar", with the year once it is not this year's, or always (`years`) in a thread that spans years. */
@@ -1251,11 +1253,30 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
   return (
     <li data-feed-post="quiz" data-feed-id={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-feed-graded={graded?.grade ?? undefined} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
       <CursorRing on={!!mark?.cursor} />
+      {/* Unmistakably a review, never a post of your words: "Review" over it as an insight names its kind, a card's
+          mark in the avatar's place, and the card itself, its question on the face, turned over to its answer. */}
+      <p data-feed-context data-feed-review-label className="w-fit pl-12 text-control text-muted-foreground">Review<span aria-hidden> · </span>{graded ? 'graded here' : 'due now'}</p>
       <div className="flex gap-3">
-        <div className="flex w-9 shrink-0 flex-col items-center"><Avatar name="You" size={36} className="mt-0.5 shrink-0" /></div>
+        <div className="flex w-9 shrink-0 flex-col items-center">
+          <span aria-hidden className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--foreground)_6%,var(--background))] text-(--mf-muted-strong)"><SquareStack className="size-4" /></span>
+        </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <PostHead post={post} />
-          <p data-feed-quiz-prompt className="text-body font-semibold hyphens-auto [overflow-wrap:break-word] text-foreground">{quiz.prompt}</p>
+          <div data-feed-quiz-card className="max-w-[34rem] [perspective:900px]">
+            <motion.div key={shown ? 'answer' : 'question'} data-feed-quiz-side={shown ? 'answer' : 'question'}
+              initial={motionNow() === 'all' ? { rotateX: -80, opacity: 0 } : motionNow() === 'fade' ? { opacity: 0 } : false}
+              animate={{ rotateX: 0, opacity: 1 }} transition={{ duration: 0.26, ease: EASE }}
+              className="flex origin-top flex-col gap-2 rounded-md border bg-card px-4 py-3.5 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_4px_12px_-6px_rgb(0_0_0/0.12)]">
+              <span className="text-meta font-medium text-muted-foreground">Question</span>
+              <p data-feed-quiz-prompt className="text-body font-semibold hyphens-auto [overflow-wrap:break-word] text-foreground">{quiz.prompt}</p>
+              {shown && (
+                <>
+                  <hr className="my-1 border-dashed" />
+                  <span className="text-meta font-medium text-muted-foreground">Answer</span>
+                  <p data-feed-quiz-answer className="line-clamp-[8] text-body leading-relaxed whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground">{quiz.answer}</p>
+                </>
+              )}
+            </motion.div>
+          </div>
           {shown ? (
             <>
               {said.trim() && (
@@ -1263,7 +1284,6 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
                   <span className="font-medium text-foreground">{exactly ? 'Word for word. ' : 'You wrote: '}</span>{exactly ? 'You had it.' : said.trim()}
                 </p>
               )}
-              <p data-feed-quiz-answer className="line-clamp-[8] rounded-lg border bg-accent/25 px-4 py-3 text-body leading-relaxed whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground">{quiz.answer}</p>
               <div className={cn('grid max-w-[28rem] gap-2', two ? 'grid-cols-2' : 'grid-cols-4')}>
                 {grades.map(({ grade: value, label, hint, tone }) => (
                   <Tip key={value} label={`${hint}: back ${backIn(intervals[value])}`}>
@@ -1302,7 +1322,7 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
                 </div>
               </div>
               <span className="flex items-center gap-3">
-                <button type="button" data-feed-quiz-show onClick={reveal} className="h-8 w-[9rem] rounded-md border text-control font-medium text-foreground transition-colors hover:bg-foreground/[0.06]">Show answer</button>
+                <button type="button" data-feed-quiz-show onClick={reveal} className="h-8 w-[9rem] cursor-pointer rounded-md border text-control font-medium text-foreground transition-colors hover:bg-foreground/[0.06]">Show answer</button>
                 {!typingOn && (
                   <button type="button" data-feed-quiz-typing onClick={() => (chime('open'), setTyping(true), requestAnimationFrame(() => field.current?.focus({ preventScroll: true })))}
                     className="h-8 rounded-md px-2 text-control text-(--mf-muted-strong) transition-colors hover:bg-foreground/[0.06] hover:text-foreground">Type the answer</button>
