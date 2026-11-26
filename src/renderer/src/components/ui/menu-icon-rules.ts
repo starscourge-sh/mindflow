@@ -8,7 +8,7 @@ import {
   Library, Lightbulb, Link, List, ListChecks, ListStart, Lock, LockOpen, LogOut, Map as MapIcon, Maximize2, Merge, MessageCircleQuestion, MessageSquare, Minimize2, Monitor,
   MonitorUp, MoveRight, NotebookText, Palette, Languages, Scissors, Pause, Play, Scale, ScanText, PanelLeft, PanelRight, Pencil, Pin, PinOff, Plus, Quote, Repeat, RotateCcw, Search, Settings, Shapes, Shield,
   ShieldCheck, Smile, Snowflake, Sparkles, SquareCheck, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
-  PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, type LucideIcon
+  PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, ImagePlus, ImageMinus, Crop, type LucideIcon
 } from 'lucide-react'
 
 /**
@@ -24,6 +24,11 @@ const RULES: [RegExp, LucideIcon][] = [
   [/^recently (changed|edited|opened)$/i, ClockArrowDown],
   [/^longest unchanged$|^least recently/i, ClockArrowUp],
   [/^a to z$|^alphabetical|^by name$/i, ArrowDownAZ],
+  // A picture's own ways (a cover, a face): what happens to the picture, never the stock arrow or bin (the owner, 26 Nov:
+  // "tacky looking overly used icons"). Paste keeps the clipboard: it says where the picture comes from.
+  [/^(your own picture|(add|change|choose) (a |the )?(picture|photo|cover))/i, ImagePlus],
+  [/^reposition/i, Crop],
+  [/^(remove|take off) (the )?(picture|photo|cover)|^take the picture off/i, ImageMinus],
   // Projects, where tasks live (side-projects.tsx, projects-view.tsx): a project wears the group's stack, as its row does.
   [/^all projects/i, Layers],
   [/^new project/i, FolderPlus],

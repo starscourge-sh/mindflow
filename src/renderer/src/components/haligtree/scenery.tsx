@@ -12,10 +12,11 @@ import { useLive, haligtree, type Mood, type Scene, type Settings } from '@/lib/
 import { dayOf } from '@/lib/notes'
 import { dayjs } from '../../../../main/dates'
 import { chime } from '@/lib/sound'
-import { ImageIcon, MoveVertical, RotateCcw, Shuffle, Trash2, Upload } from 'lucide-react'
+import { ImageIcon, RotateCcw, Shuffle } from 'lucide-react'
 import { Island, POP_ISLANDS, Tip, toast } from './ui'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
+import { MenuGlyph } from '@/components/ui/menu-icon'
 
 /**
  * Scenery: a picture from your own folders at the moments that are rest, not
@@ -805,9 +806,9 @@ export function CoverMenu({ page, kept }: { page: string; kept?: { cover: string
       <PopoverContent align="end" className={`w-[22rem] gap-2 p-3 ${POP_ISLANDS}`} data-cover-pick>
         <Island compact title="Cover">
           <div className="flex flex-col p-1">
-            <button type="button" data-cover-own className={COVER_ROW} onClick={() => file.current?.click()}><Upload className="size-4 shrink-0 text-muted-foreground" />Your own picture…</button>
-            <button type="button" data-cover-reposition className={COVER_ROW} onClick={reposition}><MoveVertical className="size-4 shrink-0 text-muted-foreground" />Reposition</button>
-            {kept ? kept.cover && <button type="button" data-cover-reset className={COVER_ROW} onClick={() => (setOpen(false), kept.set(null))}><Trash2 className="size-4 shrink-0 text-muted-foreground" />Remove cover</button>
+            <button type="button" data-cover-own className={COVER_ROW} onClick={() => file.current?.click()}><MenuGlyph label="Your own picture" />Your own picture…</button>
+            <button type="button" data-cover-reposition className={COVER_ROW} onClick={reposition}><MenuGlyph label="Reposition" />Reposition</button>
+            {kept ? kept.cover && <button type="button" data-cover-reset className={COVER_ROW} onClick={() => (setOpen(false), kept.set(null))}><MenuGlyph label="Remove cover" />Remove cover</button>
               : own && <button type="button" data-cover-reset className={COVER_ROW} onClick={() => (setOpen(false), keepCover(settings, page, null, 'Cover: the day’s painting again'))}><RotateCcw className="size-4 shrink-0 text-muted-foreground" />Back to the day’s painting</button>}
           </div>
         </Island>
