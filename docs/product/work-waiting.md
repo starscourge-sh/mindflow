@@ -52,12 +52,12 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 25. Folder over folder drop "impossible", a race | **branch** fold-continuity: qa/folder-tree-drag 14/14 (drops in every time); folders-look and groups still fail one check each
 - 26. A task dropped on a task makes a subtask everywhere | **done** 26 Nov, Tasks merge
 - 27. One Archive (yes go, 24 Nov) | **done** 26 Nov, 46d0e3392; repairs your book once on first start (backup first)
-- 28. Folder page tree lines: trunk off-centre, twigs short, last curls | **working** H1
+- 28. Folder page tree lines: trunk off-centre, twigs short, last curls | **done** (checked 27 Nov): the folder page and sidebar draw one tree; trunk within 0.3 px of the icon centre, same 3.5 px corners; the 08:20 note predates 878263e02
 - 29. Projects at scale: ⌘A ⇧⌘M, merge, fold all | **done** 26 Nov, Tasks merge
 - 30. Settings' 7 doubtful rows | **done** 26 Nov, fbf493f20 (2 cut, 5 kept)
-- 31. Sidebar rows under the traffic lights at 560x400 | **working** H1
-- 32. "Maximum update depth" while typing a capture | **working** H1 (no record in your logs)
-- 33. Sticky guide lines move while aligning | **working** H1
+- 31. Sidebar rows under the traffic lights at 560x400 | **not a fault** (checked 27 Nov): the report came from an older sweep that counted scrolled-out rows; list top 81 px clear of the lights at 560x400; the sweep now guards it
+- 32. "Maximum update depth" while typing a capture | **not reproduced** (27 Nov): 50 long captures on the dev build, 0 errors; no effect found that can loop; qa/capture-long-typing.mjs now guards it
+- 33. Sticky guide lines move while aligning | **holds** (27 Nov): the guides keep one drawing through 16 hand steps and 12 window steps; qa/snap-guides.mjs now fires the event that caused it
 - 34. ⌘K remembers what you open (frecency) and speed | **branch** worktree-agent-ad5ff5cd6f5921191, in test
 - 35. A Year page edge fix | **done** 27 Nov, c81bc207a (page-edges 38/38)
 - 36. A #tag's day lands on its tasks | **done** 26 Nov, Tasks merge
@@ -66,9 +66,9 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 ## The older queue, still open
 
 Tasks
-- 38. Board cards carried in the one drag look (12 Nov) | **queued**
-- 39. "Write out my day" and the list as one (8 Nov) | **queued**
-- 40. The ticked-task flicker; "Make it a task" lag (210-244 ms vs 100) | **queued**
+- 38. Board cards carried in the one drag look (12 Nov) | **working** (queued-batch helper)
+- 39. "Write out my day" and the list as one (8 Nov) | **working** (queued-batch helper)
+- 40. The ticked-task flicker; "Make it a task" lag (210-244 ms vs 100) | **working** (queued-batch helper)
 
 Editor (H2 working)
 - 41. React blocks drawn twice on open | **done** 27 Nov: each of the nine blocks renders once (qa/blocks-drawn-once 20/20), branch worktree-agent-ac393b1a1ed07a8f4
@@ -87,7 +87,7 @@ Editor (H2 working)
 - 54. Copy text from paused videos (Live Text) | **queued**
 
 Review and study
-- 55. A question asked from a deck opens far from it | **queued**
+- 55. A question asked from a deck opens far from it | **working** (queued-batch helper)
 - 56. Review skills pass | **queued**
 
 Calendar and Journal (H4 working)
@@ -115,7 +115,7 @@ Files, PDF and reader (H3 working)
 - 74. Anki decks into "Anki" | **working** H3
 - 75. Web reader keeps links whole and pictures true | **working** H3
 - 76. Clear saved pages' pictures (setting) | **working** H3; fetching Fandom pictures **needs your OK**
-- 77. ⌘K "Copy link" for the reader | **queued**
+- 77. ⌘K "Copy link" for the reader | **working** (queued-batch helper)
 - 78. Article ribbon on the section you were reading | **queued**
 
 Wrapped
@@ -132,7 +132,7 @@ Stickies and floating windows (H4 working)
 
 Settings
 - 87. Settings skills pass | **queued**
-- 88. Choose what the selection bar shows, from ⌘K | **queued**
+- 88. Choose what the selection bar shows, from ⌘K | **working** (queued-batch helper)
 
 Onboarding and sandbox
 - 89. Rebuild the test book from all your books | **queued**
@@ -146,9 +146,9 @@ Look, app-wide
 - 95. The painting breathes, a slow drift | **queued**
 - 96. Share spread, colours from a picture | **queued**
 - 97. Progressive blur at a view's foot | **queued**
-- 98. "Another picture" does nothing on a page with its own cover | **queued**
-- 99. Goals rows as one island like Month's | **queued**
-- 100. The sidebar toggle somewhere that suits a phone too | **queued**
+- 98. "Another picture" does nothing on a page with its own cover | **working** (queued-batch helper)
+- 99. Goals rows as one island like Month's | **working** (queued-batch helper)
+- 100. The sidebar toggle somewhere that suits a phone too | **working** (queued-batch helper)
 
 Other
 - 101. The popover freeze (floating-ui walking scroll parents) | **queued**
@@ -160,7 +160,7 @@ Other
 - 107. "What Haligtree can do" feels sluggish | **queued**
 - 108. Three transcripts: insights, then an artifact | **queued**
 - 109. 20 more public-domain landscapes | **queued**
-- 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **queued**
+- 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **working** (queued-batch helper)
 - 111. Old test checks to update; probes known to fail (one-drag's 10, gestures' 2, no-flash's 1) | **queued**
 - 112. Imported notes with broken picture and YouTube links ("Exam Cliff Notes") | **needs your OK** (writes your data)
 
