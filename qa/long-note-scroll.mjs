@@ -549,7 +549,10 @@ try {
       const frame = block().querySelector('iframe')
       window.__talk = { frame, loads: 0, pos }
       frame.addEventListener('load', () => void window.__talk.loads++)
-      await new Promise((go) => setTimeout(go, 1500))
+      // Its first load seen first (with no outside services it can take seconds to fail): only a load after that is
+      // the player loading again. A first load still to come counted as one more.
+      await until(() => window.__talk.loads > 0, 10000)
+      await new Promise((go) => setTimeout(go, 800))
       return { loads: window.__talk.loads }
     })
     if (played.none) console.log(`(a talk played on: not run, ${played.none})`)

@@ -95,10 +95,22 @@ try {
     const refused = (window.__wnpRefused = [])
     document.addEventListener('securitypolicyviolation', (event) => void (refused.length < 6 && refused.push(`${event.violatedDirective} refused ${event.blockedURI.replace(/^(https?:\/\/[^/]+).*/, '$1')} asked by ${event.sourceFile || '(the page itself)'}:${event.lineNumber}:${event.columnNumber}${event.sample ? ` "${event.sample.slice(0, 80)}"` : ''}`)))
     window.__wnpWords = { text: editor.storage.markdown.manager.serialize(editor.getJSON()), html: kind === 'html' ? editor.getHTML() : '' }
+    // Copied from the note itself (unless SOURCE=obsidian), the whole of it picked and a copy event sent to it, as ⌘C
+    // does: what the app puts on the clipboard is what is pasted back (the Mac's own clipboard is never touched).
+    if (window.__wnpOwn) {
+      const { state, view } = editor
+      const was = state.selection
+      editor.commands.selectAll()
+      const copied = new DataTransfer()
+      view.dom.dispatchEvent(new ClipboardEvent('copy', { clipboardData: copied, bubbles: true, cancelable: true }))
+      editor.view.dispatch(editor.state.tr.setSelection(was.map(editor.state.doc, editor.state.tr.mapping)))
+      window.__wnpCopied = [...copied.types]
+      if (copied.getData('text/plain')) window.__wnpWords.text = copied.getData('text/plain')
+    }
     const nav = document.querySelector('nav[aria-label="Document outline"]')
-    return { blocks: editor.state.doc.childCount, text: window.__wnpWords.text.length, html: window.__wnpWords.html.length, outline: nav ? nav.querySelectorAll('[data-level]').length : -1, count: (document.querySelector('[data-note-size]')?.getAttribute('aria-label') || document.querySelector('.tiptap-word-count')?.textContent || '') }
+    return { copied: (window.__wnpCopied ?? []).join(' '), blocks: editor.state.doc.childCount, text: window.__wnpWords.text.length, html: window.__wnpWords.html.length, outline: nav ? nav.querySelectorAll('[data-level]').length : -1, count: (document.querySelector('[data-note-size]')?.getAttribute('aria-label') || document.querySelector('.tiptap-word-count')?.textContent || '') }
   }, KIND)
-  console.log(`(open: ${made.blocks} blocks; the copy is ${made.text} characters of Markdown${KIND === 'html' ? ` and ${made.html} of HTML` : ''}; the contents list ${made.outline} headings; count "${made.count}")`)
+  console.log(`(open: ${made.blocks} blocks; the copy (${made.copied || "made, not copied"}) is ${made.text} characters of Markdown${KIND === 'html' ? ` and ${made.html} of HTML` : ''}; the contents list ${made.outline} headings; count "${made.count}")`)
 
   // What each plugin costs, by step (PROF=1): its state worked out, the passes it adds to a change, its marks, its view.
   await page(h, (ed) => {
