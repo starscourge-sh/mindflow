@@ -271,6 +271,9 @@ const bringsWaiting = (tr: Transaction): boolean =>
  * so, and a click on it chooses the file. The words land at once either way.
  * A note already here gets its pictures when it opens, if they can be found.
  */
+/** The mark on what a note copies or cuts: a paste of it is Haligtree's own, its words kept exactly as they were. */
+export const OWN = "application/x-haligtree-copy"
+
 export const ObsidianEmbeds = Extension.create({
   name: "obsidianEmbeds",
 
@@ -290,9 +293,14 @@ export const ObsidianEmbeds = Extension.create({
         props: {
           handleDOMEvents: {
             paste: (view, event) => {
-              // Shift pastes anything as it is, paths too.
-              pasting = !(view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey
-              const words = event.clipboardData?.getData("text/plain") ?? ""
+              // Shift pastes anything as it is, paths too. And so does a paste of Haligtree's own copy, every word kept
+              // exactly: its pictures are pictures already, and what it holds as words (a path on a line, a "![[…]]"
+              // name) it holds as words. Told by the mark the app's copy leaves (`OWN`), or ProseMirror's own on the
+              // HTML of a copy from any editor of the app.
+              const data = event.clipboardData
+              const own = !!data && (data.types.includes(OWN) || /data-pm-slice=/.test(data.getData("text/html")))
+              pasting = !own && !(view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey
+              const words = data?.getData("text/plain") ?? ""
               named = words ? namedIn(words) : null
               setTimeout(() => ((pasting = false), (named = null)))
               return false
@@ -312,6 +320,10 @@ export const ObsidianEmbeds = Extension.create({
           },
         },
         view: (view) => {
+          // Every copy and cut from a note marked as the app's own, beside the words and HTML ProseMirror puts there.
+          const mark = (event: ClipboardEvent): void => void event.clipboardData?.setData(OWN, "1")
+          view.dom.addEventListener("copy", mark)
+          view.dom.addEventListener("cut", mark)
           let seen = key.getState(view.state)
           // Once the note is laid out (a Markdown one is read in just after): pictures left waiting, and old paths.
           const opened = setTimeout(() => void settle(view, true).then(() => mend(view, readInLine.get(editor))), 300)
@@ -322,7 +334,11 @@ export const ObsidianEmbeds = Extension.create({
               seen = now
               setTimeout(() => void settle(next))
             },
-            destroy: () => clearTimeout(opened),
+            destroy: () => {
+              clearTimeout(opened)
+              view.dom.removeEventListener("copy", mark)
+              view.dom.removeEventListener("cut", mark)
+            },
           }
         },
       }),

@@ -1,5 +1,6 @@
 // A whole long note pasted back into itself, emptied: the user's largest note emptied with ⌘A and ⌫, then all of
-// it pasted in again as Obsidian puts it on the clipboard (its Markdown as plain text, or HTML with it). Run on a
+// it pasted in again as its own copy puts it on the clipboard (its Markdown as plain text, or HTML with it, and the
+// app's mark; SOURCE=obsidian without the mark, as Obsidian puts it). Run on a
 // COPY of a book (QA_DATA), never the book itself:
 //
 //   KIND=text QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/whole-note-paste.mjs
@@ -87,6 +88,7 @@ try {
   }, ED, { timeout: 90000 })
   await wait(2500)
   // What a person copies out of Obsidian: the note's Markdown (and, for `html`, its HTML too), made by the note's own editor.
+  await h.evaluate((own) => void (window.__wnpOwn = own), process.env.SOURCE !== 'obsidian')
   const made = await page(h, (ed, kind) => {
     const { editor } = ed
     // What the page's own rules refuse from here on, and what asked for it (a page error names only the address).
@@ -262,6 +264,10 @@ try {
       requestAnimationFrame(beat)
       const data = new DataTransfer()
       data.setData('text/plain', window.__wnpWords.text)
+      // Copied from the note itself, so the app's own mark is on it (extensions/obsidian-embeds.ts OWN): every word comes
+      // back exactly, a path on a line and a "![[…]]" name held as words too. SOURCE=obsidian pastes without it, as from
+      // Obsidian, where those lines bring their pictures in (and the letters then differ by them).
+      if (window.__wnpOwn) data.setData('application/x-haligtree-copy', '1')
       if (window.__wnpWords.html) data.setData('text/html', window.__wnpWords.html)
       view.dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
       log.landed = performance.now()
