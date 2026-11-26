@@ -1506,7 +1506,7 @@ html:is([data-width='page'], [data-width='wide']) .note-pane .note-column {
    is 36em of the note's text), written in rem here so a part's smaller type does not shrink its column. */
 .note-pane .page-narrow[data-chrome] {
   max-width: none;
-  padding-left: var(--mf-foot-left, 4.25rem);
+  padding-left: calc(var(--mf-foot-left, 4.25rem) + var(--mf-lines-extra, 0px));
   padding-right: var(--mf-foot-right, 4.25rem);
 }
 html[data-width='page'] .note-pane .page-narrow[data-chrome] {

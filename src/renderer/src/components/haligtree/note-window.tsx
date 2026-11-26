@@ -209,7 +209,7 @@ function CaptureWindow({ id }: { id: string }): React.JSX.Element | null {
     {/* Taken by a small window (one note, one window): its place here says so, with its way there and back, as the
         main window's does; back, it is read afresh. */}
     <Apart type="capture" id={id} title={meta.label} hidden={!!meta.private} onBack={() => window.api.captures.get(id).then((found) => found && (setCapture(found), setRev((n) => n + 1)))}>
-    <div className="note-pane flex min-w-0 flex-1 flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem]">
+    <div className="note-pane flex min-w-0 flex-1 flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem]">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <NoteHeader back={<OpenHere />} place={<CapturePlace capture={meta} />} table="captures" id={id} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })} onRestored={() => void window.api.captures.get(id).then((found) => {
             setCapture(found)

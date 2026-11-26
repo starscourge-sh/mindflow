@@ -346,7 +346,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
   // there is enough; it goes back when the numbers go.
   let extra = kept?.extra ?? 0
   const roomy = (): void => {
-    const holder = view.dom.closest(".haligtree-editor-wrapper")
+    const holder = view.dom.closest<HTMLElement>(".haligtree-editor-wrapper")
     if (!holder || !layer.isConnected) return
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
     // The fold arrow's room, the column, 4px, the grip where the note has one, and 2px from the edge. Whether it has
@@ -366,6 +366,9 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     const have = edge + base
     extra = Math.max(0, Math.ceil(need - have))
     view.dom.style.paddingLeft = extra ? `${base + extra}px` : ""
+    // Told to the holder too, so what sits under the words (a note's foot, main.css .note-pane .page-narrow) moves
+    // its left edge with them and keeps one column.
+    holder.style.setProperty("--mf-lines-extra", `${extra}px`)
   }
 
   // Whether the column stands, as last told (`LINES`): told again only when it comes, goes or changes width.
@@ -407,6 +410,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
       fresh.clear()
       // The room given for the numbers goes with them.
       if (extra) ((extra = 0), (view.dom.style.paddingLeft = ""), (sized = false))
+      view.dom.closest<HTMLElement>(".haligtree-editor-wrapper")?.style.removeProperty("--mf-lines-extra")
       told(false)
       return
     }
