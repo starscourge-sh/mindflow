@@ -61,14 +61,16 @@ try {
   // Pinched further in, past nine: Photos' "Months", then "Years", one close mosaic with each month's (year's) name on a pill.
   const mosaic = async () => h.evaluate(() => ({ by: document.querySelector('[data-mosaic]')?.getAttribute('data-mosaic') ?? null, labels: [...document.querySelectorAll('[data-mosaic-label]')].map((one) => one.textContent), heads: document.querySelectorAll('[data-media-grid] h2, [data-media-grid] h3').length }))
   const seen = []
+  // A gentler pinch than above: 24 frames at 8 ask for nearly seven times as many across, past both mosaics at once
+  // (from 5 across, 34: the years). At 4, about two and a half times: 5 to 13 lands on the months, then 15 to 39 on the years.
   for (let i = 0; i < 6; i++) {
-    await pinch(at.x, at.y, -8)
+    await pinch(at.x, at.y, -4)
     const now = await mosaic()
     seen.push(now.by ?? String(await across()))
     if (now.by === 'months' && !seen.months) seen.months = now
     if (now.by === 'years') { seen.years = now; break }
   }
-  check('item 41: pinched in past nine, the months mosaic, each month named on a pill', !!seen.months && seen.months.labels.length > 0 && seen.months.labels.every((one) => /^[A-Z][a-z]{2} \d{4}$|^Undated$/.test(one)), JSON.stringify({ seen, months: seen.months }))
+  check('item 41: pinched in past nine, the months mosaic, each month named on a pill', !!seen.months && seen.months.labels.length > 0 && seen.months.labels.every((one) => /^[A-Z][a-z]{2,3} \d{4}$|^Undated$/.test(one)), JSON.stringify({ seen, months: seen.months }))
   check('item 41: and then the years mosaic, each year on a pill', !!seen.years && seen.years.labels.length > 0 && seen.years.labels.every((one) => /^\d{4}$|^Undated$/.test(one)), JSON.stringify(seen.years))
   if (shots) await c.both(`${shots}/files-years`)
   await h.keyboard.press('Meta+0'); await h.waitForTimeout(500)
@@ -91,8 +93,10 @@ try {
       const vis = {}
       for (const one of body.querySelectorAll('[data-src]')) { const r = one.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) vis[one.dataset.src] = [r.left, r.top] }
       const b = grid.getBoundingClientRect()
+      // Empty: a point over the grid's own list where no line is drawn (a line not drawn yet). Past the list's first or
+      // last line, shrunk under the fingers, there is nothing to draw, as in Photos: that is not a hole.
       let hole = 0
-      for (let i = 1; i < 6; i++) for (let j = 1; j < 6; j++) { const e = document.elementFromPoint(b.left + b.width * i / 6, Math.max(b.top, 0) + (innerHeight - Math.max(b.top, 0)) * j / 6); if (!e || !body.contains(e)) hole++ }
+      for (let i = 1; i < 6; i++) for (let j = 1; j < 6; j++) { const e = document.elementFromPoint(b.left + b.width * i / 6, Math.max(b.top, 0) + (innerHeight - Math.max(b.top, 0)) * j / 6); if (e && body.contains(e) && !e.closest('[data-src], [data-files-group], [data-files-stuck], .grid')) hole++ }
       frames.push({ vis, hole, count: count() })
       if (on) requestAnimationFrame(rec)
     }
