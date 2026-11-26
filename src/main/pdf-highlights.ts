@@ -87,7 +87,7 @@ export function registerPdfHighlights(): void {
   })
   // A mark changed after it was made: its colour, the gem it became, its note.
   ipcMain.handle('haligtree:pdf:mark', (_event, id: unknown, change: unknown) => {
-    const given = (change ?? {}) as { color?: string | null; gemId?: string | null; note?: string | null; quote?: string; start?: number; end?: number }
+    const given = (change ?? {}) as { color?: string | null; gemId?: string | null; note?: string | null; quote?: string; start?: number; end?: number; prefix?: string; suffix?: string }
     const sets = Object.entries({ color: given.color, gem_id: given.gemId, note: given.note }).filter(([, value]) => value !== undefined)
     // Its words moved (extended, or cut to part of them): the words and where they sit on the page, together.
     const moved = typeof given.quote === 'string' && given.quote.trim() && Number.isInteger(given.start) && Number.isInteger(given.end) && given.end! > given.start!
@@ -95,6 +95,8 @@ export function registerPdfHighlights(): void {
     const values: (string | number | null)[] = sets.map(([, value]) => (typeof value === 'string' && value ? value : null))
     const names = sets.map(([name]) => `${name} = ?`)
     if (moved) (names.push('quote = ?', 'start = ?', 'end = ?'), values.push(given.quote!.trim(), given.start!, given.end!))
+    // The words either side too when given (an article's highlight reached to new words), so it is found again by them.
+    if (moved && typeof given.prefix === 'string' && typeof given.suffix === 'string') (names.push('prefix = ?', 'suffix = ?'), values.push(given.prefix, given.suffix))
     // Its words put right where a line end had run two together ("thenature"): the gem it made reads them right too.
     const was = moved ? (db.prepare('select quote, gem_id as gem from pdf_highlights where id = ?').get(String(id)) as { quote: string; gem: string | null } | undefined) : undefined
     const quote = given.quote?.trim() ?? ''

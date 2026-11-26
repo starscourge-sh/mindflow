@@ -209,8 +209,14 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     // A highlight whose words are no longer in the article (it was read again, rewritten): kept, and said to have moved.
     setMoved(new Set(marks.filter((mark) => !drawn.current.some((one) => one.mark === mark)).map((mark) => mark.id)))
     // One list per colour: the book's own, then each of the others.
+    // Two colours over the same words never blend into a third (the browser lays each colour's wash over the last):
+    // where highlights overlap, the one kept later is drawn alone, as the PDF reader draws them.
+    const colour = (mark: PdfMark): boolean => mark.color !== 'later'
+    const bare = drawn.current.map(({ mark, range }, index) =>
+      colour(mark) ? drawn.current.slice(index + 1).filter((later) => colour(later.mark)).reduce((parts, later) => parts.flatMap((part) => outside(part, later.range)), [range]) : [range]
+    )
     for (const one of MARK_COLORS)
-      CSS.highlights.set(markName(names, one.id), new Highlight(...drawn.current.filter(({ mark }) => (mark.color ?? null) === one.id).map(({ range }) => range)))
+      CSS.highlights.set(markName(names, one.id), new Highlight(...drawn.current.flatMap(({ mark }, index) => ((mark.color ?? null) === one.id ? bare[index] : []))))
     // A gem's link back: its words lit until the next click, and brought into view.
     const lit = drawn.current.find((one) => one.mark.id === flash)?.range
     CSS.highlights.set(`${names}-flash`, new Highlight(...(lit ? [lit] : [])))
@@ -289,6 +295,26 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
   /** The picked words marked in a colour; kept as a gem too when asked. */
   const mark = async (color: MarkColor, gem: boolean): Promise<void> => {
     if (!picked || !article) return
+    // Over words already highlighted: that highlight takes the new colour, reaching to the new words too, never a second
+    // one stacked on it (two in one place blended into brown and were listed twice), as the PDF reader does.
+    const under = color === 'later' ? [] : marks.filter((one) => one.color !== 'later' && one.start < picked.end && picked.start < one.end)
+    if (under.length) {
+      const into = under.find((one) => one.gemId) ?? under[0]
+      const start = Math.min(picked.start, ...under.map((one) => one.start))
+      const end = Math.max(picked.end, ...under.map((one) => one.end))
+      const text = body.current?.textContent ?? ''
+      const to = { color, start, end, quote: text.slice(start, end), prefix: text.slice(Math.max(0, start - 32), start), suffix: text.slice(end, end + 32) }
+      const gone = under.filter((one) => one.id !== into.id)
+      await call('pdf:mark', into.id, to)
+      for (const one of gone) await call('pdf:unhighlight', one.id)
+      setMarks((all) => all.filter((one) => !gone.some((left) => left.id === one.id)).map((one) => (one.id === into.id ? { ...one, ...to } : one)))
+      if (gem && !into.gemId) await keepMark({ ...into, ...to })
+      getSelection()?.removeAllRanges()
+      setPicked(null)
+      if (!gem) said(gone.length ? 'Highlights joined into one' : start < into.start || end > into.end ? 'Highlight extended' : 'Highlight colour changed', true, undefined, { cue: 'saved' })
+      else if (into.gemId) chime('saved')
+      return
+    }
     const id = crypto.randomUUID()
     const chosen = getSelection()
     const section = sectionAt(chosen?.rangeCount ? chosen.getRangeAt(0).startContainer : null)
@@ -1173,6 +1199,23 @@ const pictureName = (img: HTMLImageElement): string =>
   (img.getAttribute('alt') || img.closest('figure')?.querySelector('figcaption')?.textContent || 'Picture').replace(/\s+/g, ' ').trim().slice(0, 80)
 
 /** The highlight list a colour's marks are drawn by: the book's own is the plain `-mark`. */
+/** The parts of a range not covered by another: itself when they do not meet, else what is left either side. */
+function outside(range: Range, over: Range): Range[] {
+  if (range.compareBoundaryPoints(Range.START_TO_END, over) <= 0 || range.compareBoundaryPoints(Range.END_TO_START, over) >= 0) return [range]
+  const left: Range[] = []
+  if (range.compareBoundaryPoints(Range.START_TO_START, over) < 0) {
+    const before = range.cloneRange()
+    before.setEnd(over.startContainer, over.startOffset)
+    left.push(before)
+  }
+  if (range.compareBoundaryPoints(Range.END_TO_END, over) > 0) {
+    const after = range.cloneRange()
+    after.setStart(over.endContainer, over.endOffset)
+    left.push(after)
+  }
+  return left
+}
+
 const markName = (names: string, color: string | null): string => `${names}-mark${color ? `-${color}` : ''}`
 
 /** What a site groups an article's blocks in: Wikipedia's sections, an article, a plain div. */
