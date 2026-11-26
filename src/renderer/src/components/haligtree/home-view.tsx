@@ -52,6 +52,7 @@ import { GettingStarted, LINGER } from './getting-started'
 import { useOnboarding } from '@/lib/onboarding'
 import { PowersLine } from './powers-view'
 import { WhatsNewCard } from './whats-new'
+import { HomeBrief, MadeFrom } from './home-brief'
 import { TodaysFeedCard } from './feed-view'
 import { CloseDayOffer } from './close-day'
 import { PracticeNow } from './practice-now'
@@ -1011,6 +1012,9 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
     return () => watch.disconnect()
   }, [])
   const shownTiles = tiles.slice(0, wide ? 8 : 4)
+  const inboxOpen = captures.filter((one) => one.status === 'open' && !one.archivedAt).length
+  // Everything Home read to lay itself out: what is on show, your open tasks and the Inbox, each once.
+  const madeFrom = new Set([...onShow.map((one) => one.id), ...tasks.filter((task) => task.status === 'open').map((task) => task.id), ...captures.filter((one) => one.status === 'open' && !one.archivedAt).map((one) => one.id)]).size
   const nothing = !loading && !feature && !nextUp.length && !jump.length && !back.length && !questions.length && !tidy.length && !again.length && !tagRows.length && !week.length
 
   return provide(
@@ -1027,6 +1031,8 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {opened && <BookOpened opened={opened} />}
       {/* Back after a long absence: the one thing you were last in, one click back. */}
       <WelcomeBack onOpen={onOpen} onView={onView} />
+      {/* The morning brief: today's painting, the date and time in its margins, and the day's one thing to do. */}
+      {!empty && <HomeBrief onView={onView} inbox={inboxOpen} />}
       {/* Your goals, quiet, above everything else, once asked for: the nearest few or the ones chosen (Settings, “Goals on Home”; a goal's “Show on Home”). */}
       <GoalStrip onOpen={(type, id) => (type === 'view' ? onView(id) : onOpen(type, id))} className="page-column relative w-full px-3 pt-3" />
       {/* Now: the one card that fits the moment on top, the rest behind "2
@@ -1186,6 +1192,8 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           {settings?.safeMode && <p data-safe-note className="px-5 text-body text-foreground"><strong className="font-semibold">Safe mode is on</strong>, so nothing comes back on its own.</p>}
         </div>
       )}
+      {/* What the page was made from, counted, as a brief signs off. */}
+      {!empty && !loading && <MadeFrom things={madeFrom} />}
       {reading && <ReadThrough items={reading.items} start={reading.start} onClose={() => setReading(null)} />}
     </div>
   ) as React.JSX.Element
