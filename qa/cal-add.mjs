@@ -518,6 +518,8 @@ try {
     check('with Motion off the week is simply there, with no light left', l.mode === 'week' && !l.landed && l.lit.length === 0, JSON.stringify(l))
     await h.evaluate(() => document.documentElement.removeAttribute('data-motion'))
   }
+  // The parts after are read at the usual size ("narrow" leaves the window at 1000 by 700).
+  await c.size(1440, 900)
 
 
   const SEL = {
@@ -744,6 +746,9 @@ try {
       check(`560 by 400: the popover on the ${kind} is inside the window, never over it, with nothing cut (what does not fit scrolls inside it)`, inside(s) && clear(s, await thing(SEL[kind], label, false)) && cut?.out === 0, `side ${s.pop?.side}; ${cut?.out} cut; scrolls ${cut?.scrolls}; ${JSON.stringify(s.pop && [Math.round(s.pop.x), Math.round(s.pop.y), Math.round(s.pop.r), Math.round(s.pop.b)])}`)
       await shut()
     }
+    // Back to the usual size for the parts after.
+    await c.size(1440, 900)
+    await wait(500)
     }
   }
 

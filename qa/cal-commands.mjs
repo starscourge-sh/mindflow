@@ -218,8 +218,11 @@ try {
   const offer = await h.locator('[data-wrap-offer]').innerText().catch(() => '')
   check('after the 1st, the month\'s wrap is offered', offer.includes(`Your ${MONTHS[last.getMonth()]}, wrapped`), offer.replace(/\n/g, ' | '))
   await shot('wrap-offer')
-  await h.locator('[data-wrap-open]').click(); await h.waitForTimeout(1500)
-  const cards = await h.locator('[data-wrap-story] [aria-label^="Card "]').count()
+  await h.locator('[data-wrap-open]').click()
+  // Wrapped's pages, counted from its foot ("1 / 8") once the title page is up.
+  await h.waitForSelector('[data-wrap-story][data-wrap-card="intro"]', { timeout: 15000 }).catch(() => {})
+  await h.waitForTimeout(900)
+  const cards = Number(((await h.locator('[data-wrap-count]').textContent().catch(() => '')) ?? '').split('/')[1]?.trim() || 0)
   check('Open shows the story, 5 to 12 cards', await h.locator('[data-wrap-story]').count() === 1 && cards >= 5 && cards <= 12, String(cards))
   for (let i = 0; i < cards; i++) {
     await h.waitForTimeout(2600)
@@ -233,8 +236,10 @@ try {
 
   // --- 6. The Sunday digest's week
   const monday = new Date(); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
-  await send('wrap', `week:${key(monday)}`); await h.waitForTimeout(1800)
-  check('the digest\'s click opens the week\'s wrap', (await h.locator('[data-wrap-story]').getAttribute('data-wrap-story').catch(() => '')) === `week:${key(monday)}` && (await h.locator('[data-wrap-story]').innerText()).includes('Your week, wrapped'))
+  await send('wrap', `week:${key(monday)}`)
+  await h.waitForSelector('[data-wrap-story]:not([data-wrap-card="loading"])', { timeout: 15000 }).catch(() => {})
+  await h.waitForTimeout(600)
+  check('the digest\'s click opens the week\'s wrap', (await h.locator('[data-wrap-story]').getAttribute('data-wrap-story').catch(() => '')) === `week:${key(monday)}` && (await h.locator('[data-wrap-story]').getAttribute('aria-label').catch(() => '')) === 'Your week, wrapped')
   await shot('wrap-week-intro')
   await h.keyboard.press('ArrowRight'); await h.waitForTimeout(2600)
   await shot('wrap-week-2')
