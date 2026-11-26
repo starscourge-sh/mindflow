@@ -177,12 +177,17 @@ try {
   for (const id of cards.slice(0, 5)) (add.run(id, 3, iso(40), 1), add.run(id, 3, iso(10), 0))
   // Today: 40 remembered, more than any earlier day.
   for (let i = 0; i < 40; i++) add.run(cards[i % cards.length], 3, new Date(Date.now() - (i + 1) * 60000).toISOString(), 0)
+  // The app keeps its card list until a card changes on its own connection (main's card_stamp triggers): a write made
+  // here, on another connection, is unseen. A setting written through the app moves that stamp, as a person's own
+  // change to a card would.
+  const touched = () => h.evaluate(() => window.api.haligtree('settings:set', { qaCardsTouched: Date.now() }))
   const grown = await v('review:grown')
   check('B. the numbers: a record today and cards known up on a month ago', grown.remembered > grown.best && grown.daysBefore >= 7 && grown.known > grown.knownMonthAgo, JSON.stringify(grown))
   for (const look of ['light', 'dark']) {
     await c.look(look)
     // Nothing due, so Review opens on its end: the lines are simply there, no reveal (come back to later).
     db.prepare("update nuggets set due_at = ? where coalesce(prompt, '') != ''").run(iso(-30))
+    await touched()
     await go('home')
     await go('review', ':today')
     await h.waitForSelector('[data-review-finished]', { timeout: 10000 }).catch(() => null)
@@ -195,6 +200,7 @@ try {
   await c.look('light')
   // Just finished: a real sitting, then frames every 50ms through the reveal.
   db.prepare("update nuggets set due_at = ? where id in (select id from nuggets where coalesce(prompt, '') != '' limit 3)").run(iso(1))
+  await touched()
   await go('home')
   await go('review', ':today')
   // Frames from inside the page: each line's opacity every animation frame from the moment the lines first exist.
