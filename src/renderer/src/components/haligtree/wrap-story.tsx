@@ -486,12 +486,16 @@ function Sheet({ head, date, tab, play, a, b, drawing, ratio = '1.05fr 1fr', sta
   )
 }
 
+/** A caption cut at a word to at most `most` letters, ending in an ellipsis when cut. */
+const cut = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most).replace(/\s+\S*$/, '')}…`)
+
 /** One of your pictures mounted on the page: a pale mat, a little tilt, a soft shadow under it, its note's name under it. */
 function Mounted({ picture, tilt, tall = false }: { picture: Picture; tilt: number; tall?: boolean }): React.JSX.Element {
   return (
     <figure data-wrap-tipped className="m-0 p-[0.35em] pb-[0.5em]" style={{ background: 'color-mix(in srgb, var(--wp-page) 80%, white)', boxShadow: '0 1px 0 rgb(0 0 0 / 0.08), 0 12px 24px -10px rgb(0 0 0 / 0.5)', rotate: `${tilt}deg` }}>
-      <img src={picture.stored ?? picture.src} alt={picture.title} draggable={false} className={`block w-full object-cover ${tall ? 'aspect-[4/3.4]' : 'aspect-[4/3]'}`} />
-      <figcaption className="mt-[0.35em] truncate text-[0.72em] italic" style={{ color: 'var(--wp-quiet)' }}>{picture.title}</figcaption>
+      <img src={picture.stored ?? picture.src} alt={picture.title} draggable={false} className={`block w-full object-cover ${tall ? 'aspect-[4/3.4]' : 'aspect-[3/2]'}`} />
+      {/* Cut to what the mat holds, in words: a caption never runs past the picture (a clipped line still reaches past it). */}
+      <figcaption className="mt-[0.35em] overflow-hidden text-[0.72em] whitespace-nowrap italic" style={{ color: 'var(--wp-quiet)' }}>{cut(picture.title, tall ? 56 : 30)}</figcaption>
     </figure>
   )
 }
@@ -553,7 +557,7 @@ function PageOf({ kind, f, play, lead, bookName }: { kind: Kind; f: Facts; play:
           <ul data-wrap-held className="m-0 list-none space-y-[0.35em] p-0">
             {held.map(([n, said], i) => (
               <Arrive key={said} play={play} at={0.7 + i * 0.12}>
-                <li className="flex items-baseline gap-[0.5em]"><span className="min-w-[2.6em] text-right text-[1.6em] leading-none tabular-nums" style={{ fontFamily: TYPE.display }}><Roll n={n} play={play} at={0.8 + i * 0.12} /></span><span className="text-[1em]">{said}</span></li>
+                <li className="flex items-baseline gap-[0.5em]"><span className="min-w-[2.6em] text-right text-[1.6em] leading-none tabular-nums" style={{ fontFamily: TYPE.display }}>{num(n)}</span><span className="text-[1em]">{said}</span></li>
               </Arrive>
             ))}
           </ul>
