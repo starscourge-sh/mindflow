@@ -43,7 +43,7 @@ export const labelFor = (src: string, n: number): string => printed(labelsOf(src
  * first when the book numbers its own ("p. xii, 12 of 535"). The last page's printed number ("of 511") read as a
  * second total beside the bar's 535.
  */
-export const pageOf = (src: string, n: number, pages: number): string => {
+export const pageAndCount = (src: string, n: number, pages: number): string => {
   const printedAs = labelFor(src, n)
   const of = `${num(n)} of ${num(pages)}`
   return printedAs === String(n) ? `p. ${of}` : `p. ${printedAs}, ${of}`

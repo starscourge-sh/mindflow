@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { labelFor, pageOf } from "./pdf-labels"
+import { labelFor, pageAndCount } from "./pdf-labels"
 import { call } from "@/lib/haligtree"
 import type { PdfCover } from "./pdf-cover"
 import { Grows } from "@/components/haligtree/ui"
@@ -52,7 +52,7 @@ export function BookInfo({ one, linked }: { one: Book; linked: number }): React.
   const rows: [string, string][] = [
     ["Added", day(one.addedAt)],
     ["Last opened", day(one.readAt)],
-    ["Last page read", one.page ? (one.pages ? pageOf(one.src, one.page, one.pages) : `p. ${labelFor(one.src, one.page)}`) : "Not yet"],
+    ["Last page read", one.page ? (one.pages ? pageAndCount(one.src, one.page, one.pages) : `p. ${labelFor(one.src, one.page)}`) : "Not yet"],
     ...(one.finishBy ? [["Your pace", paceLine(one).replace(/^done/, "Done")] as [string, string]] : []),
     ["Highlights", one.highlights ? one.highlights.toLocaleString() : "None"],
     ["Gems from it", one.gems ? one.gems.toLocaleString() : "None"],
