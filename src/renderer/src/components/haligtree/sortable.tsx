@@ -303,6 +303,12 @@ function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, plac
   const { rested, undwell } = useRest(() => read.current())
   // A place on the page, or another part's heading, lit while the carried row would go there (carry.tsx, one for every list).
   const targets = useTargets(places, parts, !!shot, () => read.current())
+  // A place aimed at is told so, and told again when it is left or the row let go: it may draw the carried one in itself.
+  const placeAimed = aim?.act === 'place' ? aim.target : null
+  const tell = useRef(places?.aimed)
+  tell.current = places?.aimed
+  // Before the frame is painted, so the slot's ghost and the gap's stand-in come and go together.
+  useLayoutEffect(() => tell.current?.(placeAimed, placeAimed ? carrying.current?.id ?? null : null), [placeAimed])
   // The rows' names, once a draw: asked on every move of the pointer.
   const known = useMemo(() => new Set(keys), [keys])
   // The rows as the page draws them, drawn again only when the page or their order changes. Each new place while carrying

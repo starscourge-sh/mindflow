@@ -933,7 +933,8 @@ export function useRest(again: () => void): { rested: (key: string) => boolean; 
  * `data-row-drop` with what it is. Lit while the row is over one, and the card says what letting go there does
  * (`said`; null: that place takes nothing from this row, and stays unlit).
  */
-export type Places = { drop: (id: string, place: string) => void; said: (place: string, id: string) => string | null; /** A place that trades: the row it gives up, shown where the carried one was. */ stands?: (place: string, id: string) => Stands | null }
+export type Places = { drop: (id: string, place: string) => void; said: (place: string, id: string) => string | null; /** A place that trades: the row it gives up, shown where the carried one was. */ stands?: (place: string, id: string) => Stands | null
+  /** Told the place aimed at as it changes (null: none, and at the drop), and what is carried: a place may draw the carried one in itself. */ aimed?: (place: string | null, id: string | null) => void }
 /**
  * Rows standing in parts under a heading each (Overdue, Today; a goal's day), where a rule of the part's own says
  * what is in it. Carried over another part's rows, nothing opens: that part's heading (`data-row-part`) lights and

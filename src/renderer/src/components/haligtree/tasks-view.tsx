@@ -1543,6 +1543,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     if (!there) return threeIds.includes(id) ? 'Move to this slot' : 'Make it one of today’s three'
     return threeIds.includes(id) ? `Change places with ${name(there)}` : `Swap with ${name(there)}`
   }
+  // The slot a task is carried over, and that task: drawn in the slot itself, faded, until the pointer leaves it or lets go.
+  const [ghost, setGhost] = useState<{ n: number; id: string } | null>(null)
+  const ghostTitle = ghost ? splitTags(tasks.find((one) => one.id === ghost.id)?.title ?? '').text : ''
+  const ghostOn = (id: string): boolean => !!ghost && ghost.id !== id && threeIds[ghost.n] === id
   /** The task a full slot gives up for the one carried onto it: drawn faded where the carried one was, so the trade shows. */
   const slotGives = (id: string, n: number): Stands | null => {
     const there = threeIds[n]
@@ -1913,7 +1917,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {/* A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches). */}
           <Branches kids>
           <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} onNest={example || several.chosen.length ? undefined : project ? groupRow : nestRow} nests={nests} nestSays={project ? undefined : (title) => `Make it a subtask of “${title}”`}
-            places={sortable ? { drop: (id, place) => (place.startsWith('three:') ? dropOnSlot(id, Number(place.slice(6))) : dropOnTab(id, place)), stands: (place, id) => (place.startsWith('three:') ? slotGives(id, Number(place.slice(6))) : null), said: (place, id) => (place.startsWith('three:') ? slotSays(id, Number(place.slice(6))) : place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Later, someday') } : undefined}
+            places={sortable ? { drop: (id, place) => (place.startsWith('three:') ? dropOnSlot(id, Number(place.slice(6))) : dropOnTab(id, place)), stands: (place, id) => (place.startsWith('three:') ? slotGives(id, Number(place.slice(6))) : null), aimed: (place, id) => setGhost(place?.startsWith('three:') && id ? { n: Number(place.slice(6)), id } : null), said: (place, id) => (place.startsWith('three:') ? slotSays(id, Number(place.slice(6))) : place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Later, someday') } : undefined}
             anchored={threeOn ? threeIds : undefined}
             parts={sortable ? { of: (id) => partOf.get(id), take: takenBy, drop: dropInPart } : undefined}>
           {(order) => (
@@ -1926,7 +1930,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
             className="list-edge mb-6"
           >
             {(row) => {
-              if ('slot' in row) return <ThreeSlot n={row.slot} choices={today.filter((task) => task.status === 'open' && !threeIds.includes(task.id) && !nested.has(task.id))} onPick={(id) => dropOnSlot(id, row.slot)} />
+              if ('slot' in row) return <ThreeSlot n={row.slot} ghost={ghost?.n === row.slot ? ghostTitle : undefined} choices={today.filter((task) => task.status === 'open' && !threeIds.includes(task.id) && !nested.has(task.id))} onPick={(id) => dropOnSlot(id, row.slot)} />
               if ('writer' in row)
                 return (
                   // A row like every row: the circle its tick will be, the words where a title's are.
@@ -2008,6 +2012,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-task-row
                         // One of today's three is a slot: carried over, it is dropped on, never made room beside.
                         data-row-drop={threeOn && partOf.get(task.id) === THREE && !nested.has(task.id) ? `three:${threeIds.indexOf(task.id)}` : undefined}
+                        // Aimed at with a task carried: the task coming in shows here, faded, its number kept; its own words step aside.
+                        data-ghosted={ghostOn(task.id) || undefined}
                         // Sorted by a drag on Today, but its side-by-side places still wait for the page's very edge (split-drop.tsx).
                         data-split-edge={sortable || undefined}
                         data-open={task.id === (coming ?? open?.id) || undefined}
@@ -2017,11 +2023,17 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-subtask-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
                         data-twig-id={parents.has(task.id) ? task.id : undefined}
                         data-twig-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
-                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''}`}
+                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''}`}
                         style={fresh(task.id) > 0 ? { animationDelay: `${Math.min(fresh(task.id), 8) * 30}ms` } : undefined}
                       >
                         {/* Rested on as a drop's target: where the task will land, one step in, under it, drawn as every drop's
                             line is (carry.tsx DropLine), as Todoist shows the indent before you let go. */}
+                        {ghostOn(task.id) && (
+                          // The task coming in, on the title's own line (past the circle's 18px column and its 12px gap), faded.
+                          <span aria-hidden data-three-ghost={ghost?.id} className="pointer-events-none absolute inset-0 list-ink py-2">
+                            <span className="private-text ml-[30px] block truncate text-foreground opacity-50">{ghostTitle}</span>
+                          </span>
+                        )}
                         {!project && <span aria-hidden data-nest-preview className="pointer-events-none absolute shrink-0 right-2 bottom-0 left-[36px] hidden h-0.5 rounded-full bg-(--tt-brand-color-400) before:absolute before:-top-[3px] before:-left-2 before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background in-data-[nest-hot]:block" />}
                         {/* Tasks' own row (TaskLine), the one the Journal's "Today's tasks" and the Calendar's lists draw too. */}
                         <TaskLine task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} frog={task.id === frog} time={time} project={!!project}
@@ -3246,7 +3258,7 @@ function TaskProject({ task }: { task: Task }): React.JSX.Element {
  * An empty one of today's three: a quiet dashed slot the height of a task's row, with the circle and number a task
  * would have there, that takes a task dropped on it (`data-row-drop`), or one picked from Today's list here.
  */
-function ThreeSlot({ n, choices, onPick }: { n: number; choices: Task[]; onPick: (id: string) => void }): React.JSX.Element {
+function ThreeSlot({ n, choices, onPick, ghost }: { n: number; choices: Task[]; onPick: (id: string) => void; /** A task carried over it: its words shown here, faded. */ ghost?: string }): React.JSX.Element {
   // Built as a task's row is (TaskLine): the circle's column with its number, then a title line and a small line set at a
   // today date's size, so a slot is exactly as tall as the row that fills it and the band never changes height (an empty
   // slot drawn 56px against a row's 58 made the band jump 2px as a task came in or went out, 26 Nov). The dashed edge
@@ -3258,8 +3270,10 @@ function ThreeSlot({ n, choices, onPick }: { n: number; choices: Task[]; onPick:
         <ThreeMark n={n + 1} className="leading-4 opacity-60" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-muted-foreground">
-        <span className="flex max-w-full items-center gap-2"><span className="truncate">Drop a task here</span></span>
-        <span className="flex w-full items-center gap-x-3 text-control">
+        <span className="flex max-w-full items-center gap-2">{ghost
+          ? <span data-three-ghost="" className="private-text truncate text-foreground opacity-50">{ghost}</span>
+          : <span className="truncate">Drop a task here</span>}</span>
+        <span className={`flex w-full items-center gap-x-3 text-control ${ghost ? 'invisible' : ''}`}>
           {choices.length > 0 ? (
             <DropdownMenu modal={false} onOpenChange={(open) => open && chime('open')}>
               <DropdownMenuTrigger asChild>

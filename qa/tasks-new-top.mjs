@@ -89,7 +89,10 @@ try {
     const card = document.querySelector('[data-carried-card], [data-lifted]')?.textContent ?? ''
     // The carried row's own place: over a full slot, the task that slot gives up stands there, faded (26 Nov).
     const stand = document.querySelector('[data-stand-in]')
-    return { stand: stand ? { id: stand.getAttribute('data-stand-in'), text: stand.textContent ?? '' } : null, tall: Math.round(bands.reduce((n, one) => n + one.height, 0)), bottom: Math.max(...bands.map((one) => one.bottom)), head: head?.top ?? null, over: !!head && three.some((r) => r.bottom > head.top + 1 && r.top < head.bottom - 1), card }
+    // The slot aimed at shows the task coming in, faded (27 Nov); and where each of the three's places stands: none moves while carrying.
+    const ghost = [...document.querySelectorAll('[data-three-ghost]')].map((one) => one.textContent ?? '').join('|')
+    const slots = [...document.querySelectorAll('[data-row-drop^="three:"]')].map((one) => `${one.getAttribute('data-row-drop')}@${Math.round(one.getBoundingClientRect().top)}`).join(' ')
+    return { ghost, slots, stand: stand ? { id: stand.getAttribute('data-stand-in'), text: stand.textContent ?? '' } : null, tall: Math.round(bands.reduce((n, one) => n + one.height, 0)), bottom: Math.max(...bands.map((one) => one.bottom)), head: head?.top ?? null, over: !!head && three.some((r) => r.bottom > head.top + 1 && r.top < head.bottom - 1), card }
   })
   const carry = async (name, fromSel, toSel) => {
     const a = await box(fromSel); const b = await box(toSel)
@@ -107,13 +110,18 @@ try {
   // In: a Today task onto the empty slot.
   const into = await carry('in', `[data-task-row][data-id="${ids[3]}"] [data-title]`, '[data-three-slot]')
   check('in: onto an empty slot, nothing stands in the carried row\'s place', into.every((one) => !one.stand), JSON.stringify(into.find((one) => one.stand)))
+  check('in: while held over the empty slot, it shows the carried task faded, and the three stay where they were', into.slice(1, 11).some((one) => one.ghost.length > 0) && into.slice(1, 11).every((one) => one.slots === into[0].slots), JSON.stringify({ ghosts: [...new Set(into.map((one) => one.ghost))], before: into[0].slots, seen: [...new Set(into.slice(1, 11).map((one) => one.slots))] }))
   check('in: the empty slot takes it', JSON.parse(await h.evaluate(() => localStorage.getItem(`three:${new Date().toLocaleDateString('en-CA')}`))).includes(ids[3]))
   await wait(500)
   // Swap: with the three full, another Today task onto slot 2; the card says "Swap with", and the gap it left in Today
   // holds the task slot 2 gives up, faded, so the trade shows (the owner, 26 Nov: an empty tinted band read as broken).
   const given = await h.evaluate(() => document.querySelector('[data-row-drop="three:1"]')?.getAttribute('data-id'))
   const givenTitle = await h.locator(`[data-row-drop="three:1"] [data-title]`).innerText()
+  const incoming = await h.locator(`[data-task-row][data-id="${ids[4]}"] [data-title]`).innerText()
   const swap = await carry('swap', `[data-task-row][data-id="${ids[4]}"] [data-title]`, `[data-row-drop="three:1"]`)
+  // The owner, 27 Nov: "no real good visual cue of what is about to happen ... why the items still can move out of the way".
+  check('swap: while held over slot 2, the slot shows the carried task\'s title, faded', swap.slice(1, 11).some((one) => one.ghost.includes(incoming)), JSON.stringify({ incoming, ghosts: [...new Set(swap.map((one) => one.ghost))] }))
+  check('swap: no row of the three moves while it is carried, every frame where it was before the drag', swap.slice(1, 11).every((one) => one.slots === swap[0].slots), JSON.stringify({ before: swap[0].slots, seen: [...new Set(swap.slice(1, 11).map((one) => one.slots))] }))
   check('swap: the card says "Swap with …" over a full slot', swap.some((one) => /Swap with/.test(one.card)), JSON.stringify(swap.map((one) => one.card).filter(Boolean).slice(0, 2)))
   check('swap: the gap holds the swapped-out task\'s title while aiming', swap.some((one) => one.stand?.id === given && one.stand.text.includes(givenTitle)), JSON.stringify({ given, givenTitle, stands: swap.map((one) => one.stand).filter(Boolean).slice(0, 2) }))
   await wait(500)
