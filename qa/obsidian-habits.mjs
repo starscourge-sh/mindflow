@@ -103,8 +103,16 @@ try {
   check('$$ math is math', [...types].some((one) => /math/i.test(one)) && !text.includes('$$'))
   check('no page error after the paste', !errors.some((one) => one.startsWith('PAGEERROR')), errors.find((one) => one.startsWith('PAGEERROR')))
 
-  // Typing as in Obsidian, on a fresh line at the end.
-  await h.keyboard.press('Meta+ArrowDown')
+  // Typing as in Obsidian, on a fresh line after the last of the words. Not ⌘↓: the footnotes stay last in a note
+  // (extensions/footnotes.ts), so the end of the note is inside the footnote "Eliot, 1871.", where a "## " or a task
+  // is a footnote's words, as it is in Obsidian's own footnote line. The caret goes where a person would click: the
+  // end of the line "Inline … math.".
+  await h.$$eval(MINE, (all) => {
+    const editor = all.at(-1).editor
+    let end = -1
+    editor.state.doc.descendants((node, pos) => { if (node.isTextblock && node.textContent.endsWith(' math.')) end = pos + node.nodeSize - 1 })
+    editor.chain().focus().setTextSelection(end).run()
+  })
   await h.keyboard.press('Enter')
   await h.keyboard.type('## Typed heading')
   await h.keyboard.press('Enter')
@@ -122,7 +130,7 @@ try {
   check('%%hidden%% is set apart as a comment as typed', !typed.text.includes('%%hidden%%') || JSON.stringify(tail).includes('comment'))
   await h.keyboard.type('[[')
   await wait(500)
-  const linkMenu = await h.evaluate(() => !!document.querySelector('[data-note-link-menu], [data-suggest], .mf-suggest, [role="listbox"]'))
+  const linkMenu = await h.evaluate(() => !!document.querySelector('[data-note-side], [data-note-picker]'))
   check('[[ opens the link picker', linkMenu)
   await h.keyboard.press('Escape')
   // Round trip: the Markdown it would write keeps the Obsidian forms.

@@ -18,7 +18,8 @@ const ITEMS = [
   ['Checklist', (b) => b.type === 'taskList'],
   ['Quote', (b) => b.type === 'blockquote'],
   ['Code', (b) => b.type === 'codeBlock'],
-  ['Math', (b) => /math/i.test(b.type)],
+  // Math asks for its formula first (a block with nothing in it has nothing to show): answered, the block goes in.
+  ['Math', (b, all) => all.some((one) => one.type === 'blockMath' && one.attrs?.latex === 'E = mc^2')],
   ['Inline math', (b) => /math/i.test(JSON.stringify(b))],
   ['Footnote', (b) => /footnote/i.test(JSON.stringify(b))],
   ['Divider', (b, all) => all.some((one) => one.type === 'horizontalRule')],
@@ -84,6 +85,12 @@ try {
     const peek = await h.evaluate(() => document.querySelector('[data-slash-peek], [data-peek]')?.textContent?.slice(0, 160) ?? '')
     await h.keyboard.press('Enter')
     await wait(450)
+    if (title === 'Math') {
+      // Its question: “The formula, in LaTeX”, the field already holding the keys.
+      await h.keyboard.type('E = mc^2')
+      await h.keyboard.press('Enter')
+      await wait(450)
+    }
     const got = await here()
     if (title === 'Heading 1') {
       const focus = await h.evaluate(() => { const el = document.activeElement; return `${el?.tagName}.${el?.className?.toString().slice(0, 60)} mine=${el?.hasAttribute?.('data-mine')}` })
