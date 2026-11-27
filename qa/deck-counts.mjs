@@ -48,7 +48,7 @@ try {
   await decks()
   await lookAs('pockets')
   const tile = (await text('[data-own-deck="alpha"] [data-deck-counts]')).trim()
-  check('1. the tile says "not studied yet"', /^\d+ due · 8 not studied yet$/.test(tile), tile)
+  check('1. the tile says "not studied yet", and no "0 due" beside it', /^(?:[1-9]\d* due · )?8 not studied yet$/.test(tile), tile)
   check('1. no deck count on the shelf says "new"', !(await h.evaluate(() => [...document.querySelectorAll('[data-deck-counts]')].some((one) => /\bnew\b/.test(one.textContent ?? '')))))
   await shoot('shelf-tiles')
   await lookAs('list')
