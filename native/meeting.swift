@@ -971,6 +971,14 @@ if args.first == "--mics" {
 }
 if args.first == "--apps" {
   // The apps open now with a window or a Dock icon: the ones that make sound. This program itself never.
+  // With the Mac's screen recording service not answering, the list comes from the Dock's apps alone after 5 s, never a wait for ever.
+  DispatchQueue.global().asyncAfter(deadline: .now() + 5) {
+    let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !($0.bundleIdentifier ?? "").hasPrefix("com.starskourge.haligtree") }
+      .compactMap { app in app.bundleIdentifier.map { ["bundle": $0, "name": app.localizedName ?? $0] } }
+      .sorted { ($0["name"] ?? "").localizedCaseInsensitiveCompare($1["name"] ?? "") == .orderedAscending }
+    say(["apps": apps])
+    exit(0)
+  }
   Task {
     let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
     let regular = Set(NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.compactMap { $0.bundleIdentifier })
@@ -1070,7 +1078,12 @@ func begin() {
       let ready = DispatchSemaphore(value: 0)
       var failed: Error?
       Task { do { try await sound.start() } catch { failed = error }; ready.signal() }
-      ready.wait()
+      // macOS's screen and sound service (replayd) can stop answering; without a deadline the card said "Getting ready…"
+      // for ever (27 Nov: the main thread sat here 4 minutes). Said plainly, so the person knows it is the Mac's.
+      if ready.wait(timeout: .now() + 15) == .timedOut {
+        engine.stop()
+        fail("mac-sound", "This Mac's screen recording service is not answering, so its sound can't be recorded. Restarting the Mac fixes it; until then, turn off “Sound from” to record your microphone only.")
+      }
       if let failed {
         engine.stop()
         let denied = !CGPreflightScreenCaptureAccess()
