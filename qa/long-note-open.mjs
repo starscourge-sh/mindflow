@@ -168,7 +168,7 @@ try {
       await h.waitForTimeout(1500)
     }
   }
-  for (const [name, list] of times) check(`${name}: its first screen of words within 150 ms, first open and coming back`, list.every((ms) => ms <= 150), `${list.join(', ')} ms; the Mac's load ${load()} (one-minute average: above 8, timings run slow and are run again)`)
+  for (const [name, list] of times) check(`${name}: its first screen of words within 150 ms, first open and coming back`, list.every((ms) => ms <= 150), `${list.join(', ')} ms; the Mac's load ${load()}, its one-minute average (a timing taken above 8 is too slow to count and is run again)`)
 
   // Then, on the longest note, a right-click on its words: its menu drawn within 100 ms, three times.
   await openTimed(real.id, real.blocks); await h.waitForTimeout(2500)
@@ -190,7 +190,7 @@ try {
   for (let i = 0; i < 3; i++) {
     const box = await h.evaluate(() => {
       const ed = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)')].sort((a, b) => b.editor.state.doc.childCount - a.editor.state.doc.childCount)[0]
-      const p = [...ed.querySelectorAll(':scope > p')].find((one) => { const r = one.getBoundingClientRect(); return r.top > 120 && r.bottom < innerHeight - 80 && one.textContent.trim().length > 10 })
+      const p = [...ed.querySelectorAll(':scope > p, :scope > :is(ul, ol) > li > p, :scope > :is(h2, h3, h4)')].find((one) => { const r = one.getBoundingClientRect(); return r.top > 120 && r.bottom < innerHeight - 80 && one.textContent.trim().length > 10 })
       const r = p.getBoundingClientRect()
       window.__menu = null
       document.addEventListener('contextmenu', () => {

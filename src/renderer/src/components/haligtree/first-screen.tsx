@@ -27,8 +27,24 @@ import { lineNumbersShown } from "@/extensions/line-numbers"
  *   line-numbers.ts works it out.
  */
 
-/** A note counts as long from this many blocks: below it the editor is made inside a frame anyway. */
-export const LONG_BLOCKS = 400
+/**
+ * Whether a note's editor would miss the 150 ms budget, by what making it costs: the size of the note, not its count
+ * of blocks. Measured on the owner's books (27 Nov, load under 4): an 80-block note of 89 KB took about 200 ms to
+ * show its words through its editor, so the line is drawn well below that, at about 6 KB of words or 40 blocks.
+ * Read from the stored document with a walk that stops as soon as either is reached.
+ */
+const WORTH_WORDS = 6000
+const WORTH_BLOCKS = 40
+function worthIt(doc: JSONContent): boolean {
+  if ((doc.content?.length ?? 0) >= WORTH_BLOCKS) return true
+  let words = 0
+  const walk = (node: JSONContent): boolean => {
+    if (node.type === "text") words += node.text?.length ?? 0
+    else for (const child of node.content ?? []) if (walk(child)) return true
+    return words >= WORTH_WORDS
+  }
+  return walk(doc)
+}
 /** About a tall window's worth of words, drawn from the document: past the screen's foot, never short of it. */
 const ROOM = 9000
 const MOST = 90
@@ -39,7 +55,7 @@ type Doc = JSONContent & { content: JSONContent[] }
 export function longDoc(content: unknown, shape: string, documentId: string | number | undefined): Doc | null {
   if (shape !== "document" || documentId == null || !content || typeof content !== "object" || Array.isArray(content)) return null
   const doc = content as JSONContent
-  if (doc.type !== "doc" || !Array.isArray(doc.content) || doc.content.length < LONG_BLOCKS) return null
+  if (doc.type !== "doc" || !Array.isArray(doc.content) || !worthIt(doc)) return null
   // A link to a heading in it: the editor goes there, a screen nobody can draw from here.
   if (headingPending(String(documentId))) return null
   return doc as Doc
@@ -122,7 +138,7 @@ const keyOf = (id: string): string => `${SCREENS}:${id}`
  */
 export function keepScreen(id: string, view: EditorView, scroller: HTMLElement): void {
   const dom = view.dom
-  if (!dom.isConnected || !scroller.clientHeight || view.state.doc.childCount < LONG_BLOCKS) return
+  if (!dom.isConnected || !scroller.clientHeight || (view.state.doc.childCount < WORTH_BLOCKS && view.state.doc.content.size < WORTH_WORDS)) return
   const edge = scroller.getBoundingClientRect()
   const html: string[] = []
   const blocks: number[] = []
