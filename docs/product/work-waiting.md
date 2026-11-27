@@ -94,16 +94,16 @@ Review and study
 Calendar and Journal (H4 working)
 - 57. Check back opens the day box at once | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
 - 58. gg and G in Calendar and quick capture | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
-- 59. Calendar scrolling, no frame over 16 ms | **queued**
+- 59. Calendar scrolling, no frame over 16 ms | **working** (scroll helper)
 - 60. Calendar at 560x400, a new event | **done** 27 Nov, merged: N in Month at 560x400 draws the draft on its day
-- 61. Calendars that earn their place: tag picks colour, event shows notes and recording, where time went | **done** 27 Nov, merged: "where your time went"; tag picks a calendar colour and event notes/recording still **queued**
+- 61. Calendars that earn their place: tag picks colour, event shows notes and recording, where time went | **branch** worktree-agent-a605b2a179427887c, typecheck and look run in progress
 - 62. Journal and task insights about yourself | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
 
 Home and Feed (H3 working)
 - 63. Feed: Stretch and Surprise me | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
 - 64. A review card in the Feed unmistakable | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
 - 65. Save preview in the Feed | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
-- 66. Feed leftovers: brand logos as huge heroes, tall app screenshots, tasks shown as notes | **queued**
+- 66. Feed leftovers: brand logos as huge heroes, tall app screenshots, tasks shown as notes | **branch** worktree-agent-a605b2a179427887c, typecheck and look run in progress
 
 Files, PDF and reader (H3 working)
 - 67. Two highlights on one line turn muddy and list twice | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
@@ -117,7 +117,7 @@ Files, PDF and reader (H3 working)
 - 75. Web reader keeps links whole and pictures true | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
 - 76. Clear saved pages' pictures (setting) | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
 - 77. ⌘K "Copy link" for the reader | **done** 27 Nov, merged 6e323009e
-- 78. Article ribbon on the section you were reading | **queued**
+- 78. Article ribbon on the section you were reading | **done** before (b2de0f658)
 
 Wrapped
 - 79. Hand-written pulp lines when the model fails or is missing | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (15 hand-written lines; the model's line now can win)
@@ -143,10 +143,10 @@ Look, app-wide
 - 91. Every menu, context menu and popover for relevance | **branch** worktree-agent-a011e8bc23808b008, in test
 - 92. Continuity pass: one tab bar (Review, Stats), the strip walk | **branch** worktree-agent-a011e8bc23808b008, in test
 - 93. One-app pass: one type rule, one card material, one tab switch, one time-chart | **branch** worktree-agent-a011e8bc23808b008, in test
-- 94. Animation audit, then narrow windows at 390, 560, 820 | **branch** worktree-agent-a011e8bc23808b008 (narrow Bin fixed; the window can't go below 560; Stats' "Jun" clipped at 560 still queued); the animation audit **queued**
-- 95. The painting breathes, a slow drift | **queued**
-- 96. Share spread, colours from a picture | **queued**
-- 97. Progressive blur at a view's foot | **queued**
+- 94. Animation audit, then narrow windows at 390, 560, 820 | **partly**: the Bin at 560 merged; three motion faults fixed on branch a605; "Jun" label and the frames walk **working** (scroll helper)
+- 95. The painting breathes, a slow drift | **done** before (3a16410b7, 11de54047)
+- 96. Share spread, colours from a picture | **working** (scroll helper)
+- 97. Progressive blur at a view's foot | **branch** worktree-agent-a605b2a179427887c, typecheck and look run in progress
 - 98. "Another picture" does nothing on a page with its own cover | **done** before (4416d2366, 25 Nov): hidden on a page with its own cover
 - 99. Goals rows as one island like Month's | **done** 27 Nov, merged 6e323009e
 - 100. The sidebar toggle somewhere that suits a phone too | **done** before (ea1c823d5): the toggle sits on the sidebar's own top edge, ⌘B
@@ -155,14 +155,14 @@ Other
 - 101. The popover freeze (floating-ui walking scroll parents) | **partly** (branch worktree-agent-a011e8bc23808b008): page-wide :has() rules and editor tips' scroll listening removed; the freeze never reproduced
 - 102. Your own handbook, after the rule clean-up | **queued**
 - 103. Backup: a full iCloud, pictures in backups and exports, proven | **queued**
-- 104. The Mac's powers: "Who said it", context on capture | **queued**
-- 105. Meetings: same person, live line highlight, mic switch | **queued**
-- 106. The Map at 10,000 notes | **queued**
+- 104. The Mac's powers: "Who said it", context on capture | **working** (capture context helper)
+- 105. Meetings: same person, live line highlight, mic switch | **branch** worktree-agent-ae26bf3c3b2cc06a5, in test: "Same person as", a Microphone row and live switch; the live line already lit
+- 106. The Map at 10,000 notes | **working** (Map helper)
 - 107. "What Haligtree can do" feels sluggish | **branch** worktree-agent-a011e8bc23808b008, in test
 - 108. Three transcripts: insights, then an artifact | **queued**
 - 109. 20 more public-domain landscapes | **queued**
-- 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **partly done** before: word stays lit, quick capture closes on click-away, fold-all by the search; still queued: windows left after a hard quit, three code simplifications
-- 111. Old test checks to update; probes known to fail (one-drag's 10, gestures' 2, no-flash's 1) | **queued**
+- 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **branch** worktree-agent-ae26bf3c3b2cc06a5, in test: empty small windows and binned stickies no longer come back after a crash; one name formula (54 copies), one Esc rule (8 copies)
+- 111. Old test checks to update; probes known to fail (one-drag's 10, gestures' 2, no-flash's 1) | **working** (scroll helper)
 - 112. Imported notes with broken picture and YouTube links ("Exam Cliff Notes") | **needs your OK** (writes your data)
 
 Waiting on you (not asks): Desmos extras and "Explain this graph"; Shiki for code; delete "Nebulous"; fetch Fandom pictures; tags page revamp's scope.
