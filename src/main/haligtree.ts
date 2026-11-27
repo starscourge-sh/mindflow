@@ -411,6 +411,8 @@ const DEFAULTS = {
   tagLook: 'solid' as 'solid' | 'dot',
   // The paper a page is written on, as a notebook's: plain, dotted or squared.
   paper: 'plain' as 'plain' | 'dots',
+  // A note's foot band (links, mentions, works cited): a strip under one rule, or running on to the foot of the page.
+  noteFoot: 'strip' as 'strip' | 'full',
   // How wide a picture shows in a note when it was given no size of its own (its menu's S, M, L give one).
   pictureSize: 'full' as 'full' | 'medium' | 'small',
   // Where a note's Properties sit: 'above' the text, under the title, or 'beside' the page, in its right margin

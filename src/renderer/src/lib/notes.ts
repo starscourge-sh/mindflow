@@ -301,6 +301,10 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
   const width: Action = fullWidth()
     ? { label: 'Contained width', hint: 'The words in a reading column', cue: null, run: () => setFullWidth(false) }
     : { label: 'Full width', hint: 'The words across the whole window', cue: null, run: () => setFullWidth(true) }
+  // The foot band's look (the owner, 27 Nov): the strip as it was, or running on to the foot of the page.
+  const foot: Action = document.documentElement.dataset.footLook === 'full'
+    ? { label: 'Footer as a strip', hint: 'Links and mentions on a band under one rule', cue: null, run: () => (chime('fold'), void haligtree.setSettings({ noteFoot: 'strip' })) }
+    : { label: 'Footer to the bottom', hint: 'Links and mentions on paper that runs to the foot of the page', cue: null, run: () => (chime('slide'), void haligtree.setSettings({ noteFoot: 'full' })) }
   // The page in front, read aloud by the Mac's voice, a word lit at a time; the same line stops it.
   const read: Action[] = frontEditor()?.textContent?.trim()
     ? [readingNow() ? { label: 'Stop reading', hint: 'The voice stops where it is', keys: 'esc', cue: null, run: stopReading } : { label: 'Read it to me', hint: 'Aloud, in your Mac\'s voice', cue: null, run: readFront }]
@@ -314,7 +318,7 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
     : lit ? captureWays(lit, note ? { merge: () => void window.dispatchEvent(new CustomEvent('haligtree:merge', { detail: lit.id })) } : {})
       .map((way) => ({ label: way.label, hint: way.hint ?? (note ? 'This note' : 'The highlighted capture'), keys: way.keys, cue: null, own: true, run: way.run }))
     : []
-  if (!note) return [...page, ...ways, ...read, width, all]
+  if (!note) return [...page, ...ways, ...read, width, foot, all]
   // Marked as this note's own, so search ranks them above going somewhere.
   return [
     ...page,
@@ -336,6 +340,7 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       ...(note.table === 'captures' || note.table === 'nuggets' ? [{ label: 'Publish as a website…', hint: 'This note and the notes it links to, as web pages', cue: null, run: () => void publishSite(note.id) }] : []),
     ] as Action[]).map((one) => ({ ...one, own: true })),
     width,
+    foot,
     all
   ]
 }

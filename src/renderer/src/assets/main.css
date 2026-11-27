@@ -1520,28 +1520,35 @@ html[data-width='full'] .note-pane {
    strength, under one rule. No box; the parts inside keep the words' column and lose their own rules. Shown only with
    something in it. */
 [data-note-foot]:has(> :not(:empty)) {
+  margin-top: 3.5rem;
+  padding: 0.25rem 0 1.5rem;
+  border-top: 1px solid var(--tt-border-color);
+  background-color: color-mix(in oklab, var(--foreground) 2.5%, transparent);
+  background-image: var(--reader-desk-grain);
+  background-size: 160px;
+}
+/* "Footer to the bottom" (the note's ⋯ menu, setting noteFoot): the same paper, coming in by degrees with no rule and
+   running on to the foot of the page, under the room kept for the thought bar. The editor's scroller is a column
+   (haligtree-editor.scss), so what comes after the words grows to fill it and the band with it. */
+html[data-foot-look='full'] [data-note-foot]:has(> :not(:empty)) {
   position: relative;
   isolation: isolate;
   margin-top: 2.5rem;
-  padding: 0.75rem 0 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 0;
+  background: none;
 }
-/* The band's paper comes in by degrees: its tint and grain rise over the first 1.5rem from nothing, with no rule, and fade
-   in as the foot first shows (the owner, 27 Nov: "the background appears too abruptly"). */
-/* It runs to the foot of the note, never ending short of it with a strip of bare page under it (the owner, 27 Nov:
-   "its a footer that ends"): the editor's scroller is a column (haligtree-editor.scss), so what comes after the words
-   grows to fill it and the band with it; its paper runs on under the scroller's own bottom room (the word count's 2.5rem). */
-.haligtree-editor-content > div:has(> [data-note-foot] > :not(:empty)) {
+html[data-foot-look='full'] .haligtree-editor-content > div:has(> [data-note-foot] > :not(:empty)) {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
 }
-.haligtree-editor-content > div > [data-note-foot]:has(> :not(:empty)) {
+html[data-foot-look='full'] .haligtree-editor-content > div > [data-note-foot]:has(> :not(:empty)) {
   flex: 1 0 auto;
 }
-[data-note-foot]:has(> :not(:empty))::before {
+html[data-foot-look='full'] [data-note-foot]:has(> :not(:empty))::before {
   content: '';
   position: absolute;
-  /* On under the pane's own room below it, kept for the thought bar ([data-dock-scroll]'s padding), never past it. */
   inset: 0 0 calc(-1 * (var(--mf-dock-h, 0px) + max(3.25rem, var(--mf-new-room, 0px))));
   z-index: -1;
   pointer-events: none;
@@ -1550,11 +1557,7 @@ html[data-width='full'] .note-pane {
   background-size: 160px;
   mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
-  animation: mf-foot-in 600ms var(--mf-ease) both;
 }
-@keyframes mf-foot-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { [data-note-foot]:has(> :not(:empty))::before { animation: none; } }
-html[data-motion='off'] [data-note-foot]:has(> :not(:empty))::before { animation: none; }
 [data-note-foot] > [data-chrome] {
   border-top-width: 0;
 }

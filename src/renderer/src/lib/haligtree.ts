@@ -1047,6 +1047,7 @@ export function useAppearance(): void {
     document.documentElement.dataset.highlights = settings.highlights ?? 'soft'
     document.documentElement.dataset.tagLook = settings.tagLook ?? 'solid'
     document.documentElement.dataset.paper = settings.paper ?? 'plain'
+    document.documentElement.dataset.footLook = settings.noteFoot ?? 'strip'
     document.documentElement.dataset.hand = settings.handFont ?? 'caveat'
     document.documentElement.dataset.pictureSize = settings.pictureSize ?? 'full'
     document.documentElement.dataset.propsPlace = settings.propsPlace ?? 'above'
