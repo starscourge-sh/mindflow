@@ -1520,13 +1520,29 @@ html[data-width='full'] .note-pane {
    strength, under one rule. No box; the parts inside keep the words' column and lose their own rules. Shown only with
    something in it. */
 [data-note-foot]:has(> :not(:empty)) {
+  position: relative;
+  isolation: isolate;
   margin-top: 3.5rem;
-  padding: 0.25rem 0 1.5rem;
-  border-top: 1px solid var(--tt-border-color);
+  padding: 2.5rem 0 1.5rem;
+}
+/* The band's paper comes in by degrees: its tint and grain rise over the first 4rem from nothing, with no rule, and fade
+   in as the foot first shows (the owner, 27 Nov: "the background appears too abruptly"). */
+[data-note-foot]:has(> :not(:empty))::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-color: color-mix(in oklab, var(--foreground) 2.5%, transparent);
   background-image: var(--reader-desk-grain);
   background-size: 160px;
+  mask-image: linear-gradient(to bottom, transparent, #000 4rem);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 4rem);
+  animation: mf-foot-in 600ms var(--mf-ease) both;
 }
+@keyframes mf-foot-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { [data-note-foot]:has(> :not(:empty))::before { animation: none; } }
+html[data-motion='off'] [data-note-foot]:has(> :not(:empty))::before { animation: none; }
 [data-note-foot] > [data-chrome] {
   border-top-width: 0;
 }
