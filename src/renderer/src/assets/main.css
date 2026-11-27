@@ -1522,10 +1522,10 @@ html[data-width='full'] .note-pane {
 [data-note-foot]:has(> :not(:empty)) {
   position: relative;
   isolation: isolate;
-  margin-top: 3.5rem;
-  padding: 2.5rem 0 1.5rem;
+  margin-top: 2.5rem;
+  padding: 0.75rem 0 1.5rem;
 }
-/* The band's paper comes in by degrees: its tint and grain rise over the first 4rem from nothing, with no rule, and fade
+/* The band's paper comes in by degrees: its tint and grain rise over the first 1.5rem from nothing, with no rule, and fade
    in as the foot first shows (the owner, 27 Nov: "the background appears too abruptly"). */
 [data-note-foot]:has(> :not(:empty))::before {
   content: '';
@@ -1536,8 +1536,8 @@ html[data-width='full'] .note-pane {
   background-color: color-mix(in oklab, var(--foreground) 2.5%, transparent);
   background-image: var(--reader-desk-grain);
   background-size: 160px;
-  mask-image: linear-gradient(to bottom, transparent, #000 4rem);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 4rem);
+  mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
   animation: mf-foot-in 600ms var(--mf-ease) both;
 }
 @keyframes mf-foot-in { from { opacity: 0; } to { opacity: 1; } }
