@@ -4610,6 +4610,9 @@ textarea[data-talking]::selection {
   .mf-blur-edge.mf-blur-foot > span:nth-child(2) { backdrop-filter: blur(4px); mask-image: linear-gradient(to top, black 0%, transparent 55%); }
 }
 [data-own-foot] > .mf-blur-foot { display: none; }
+/* Its room: a page's last row scrolls clear of it. With "New" floating every page keeps New's taller room
+   (--mf-new-room, below); without it, the foot's own 2.5rem. */
+:root:not([data-new-float], [data-collect-on]) [data-pane-card]:not([data-own-foot]) [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: 2.5rem; pointer-events: none; }
 /* Its blur layers keep to the fade over the bar: under the bar the wash is whole and a blur there would draw nothing. */
 .mf-blur-bar > span { bottom: auto; height: 3rem; }
 .mf-blur-bar::before, .mf-blur-bar > span { transition: opacity 300ms var(--mf-ease); }
