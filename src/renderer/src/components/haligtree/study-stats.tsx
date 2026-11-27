@@ -79,17 +79,32 @@ function DayCells({ days, say, onHover, rows, cell, left, right }: { days: { day
   // well: spaced-out cells read as low effort, memory compact-dots), a faint tick under each Monday; a year in week columns, as the year
   // above the decks. The same chart at two zooms.
   const single = rows === 1
+  // The year, on a card too narrow for all its weeks (a 560px window): only the newest whole weeks it holds, today
+  // still the last, never a column cut through at either edge; "a year ago" then says how far back it reaches.
+  const box = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState(0)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el || single) return
+    const watch = new ResizeObserver(() => setRoom(el.clientWidth))
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [single])
+  const weeks = Math.ceil(days.length / rows)
+  const fit = single || !room ? weeks : Math.max(4, Math.min(weeks, Math.floor((room - 8 + 3) / (cell + 3))))
+  const shown = single || fit === weeks ? days : days.slice(days.length - (days.length % rows || rows) - (fit - 1) * rows)
+  const from = single || fit === weeks ? left : `${fit} weeks ago`
   const flow = single ? { gridTemplateColumns: `repeat(${days.length}, ${cell}px)`, gridTemplateRows: `${cell}px` } : { gridTemplateRows: `repeat(${rows}, ${cell}px)`, gridAutoColumns: `${cell}px`, gridAutoFlow: 'column' as const }
   return (
-    <div className={`-m-1 flex ${single ? 'justify-start' : 'justify-center'} overflow-hidden p-1`}>
+    <div ref={box} className={`-m-1 flex ${single ? 'justify-start' : 'justify-center'} overflow-hidden p-1`}>
       {/* The labels share the cells' width, so "30 days ago" sits under the first cell and "today" under the last. */}
       <div className="grid shrink-0 gap-1">
         <div data-day-cells className="grid" style={{ ...flow, gap: 3 }} onPointerLeave={() => (setOn(null), onHover(null))}>
-          {days.map((one) => <span key={one.day} data-day={one.day} data-n={one.n} {...(on === one.day ? { 'data-day-on': '' } : {})} onPointerEnter={() => (setOn(one.day), onHover(say(one)))}
+          {shown.map((one) => <span key={one.day} data-day={one.day} data-n={one.n} {...(on === one.day ? { 'data-day-on': '' } : {})} onPointerEnter={() => (setOn(one.day), onHover(say(one)))}
             className={`${single ? '' : 'aspect-square'} rounded-[2px] ${on === one.day ? 'transition-none' : 'transition-[box-shadow] duration-[120ms]'}`} style={{ background: shadeOf(stepOf(one.n, most)), boxShadow: ringOf(one.day === today, on === one.day) }} />)}
         </div>
         {single && <div aria-hidden data-day-mondays className="grid h-1" style={{ gridTemplateColumns: `repeat(${days.length}, ${cell}px)`, gap: 3 }}>{days.map((day) => <span key={day.day} className={`mx-auto h-1 w-px ${dayjs(day.day).day() === 1 ? 'bg-foreground/35' : ''}`} />)}</div>}
-        <Ends left={left} right={right} />
+        <Ends left={from} right={right} />
       </div>
     </div>
   )
