@@ -72,12 +72,12 @@ Tasks
 - 40. The ticked-task flicker; "Make it a task" lag (210-244 ms vs 100) | **done** 27 Nov, merged 6e323009e
 
 Editor (H2 working)
-- 41. React blocks drawn twice on open | **done** 27 Nov: each of the nine blocks renders once (qa/blocks-drawn-once 20/20), branch worktree-agent-ac393b1a1ed07a8f4
+- 41. React blocks drawn twice on open | **done** 27 Nov, editor branch merged (each block draws once, 20/20)
 - 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **branch** worktree-agent-ab39f290ba94abad8: first words 47-106 ms (was 420-530 ms) on Exam Cliff Notes; closing the first-open jump and the missing-picture jump
-- 43. Every slash command validated | **branch** worktree-agent-ac393b1a1ed07a8f4 (journey written, not run)
-- 44. Break the editor as an Obsidian user would | **branch** worktree-agent-ac393b1a1ed07a8f4 (journey written, not run)
-- 45. Properties beside the page / above the text, a setting | **branch** worktree-agent-ac393b1a1ed07a8f4 (built, not seen)
-- 46. Blocks side by side, columns | **branch** worktree-agent-ac393b1a1ed07a8f4 (columns exist; resize/delete journey written, not run)
+- 43. Every slash command validated | **done** 27 Nov, editor branch merged (every slash command, 60/60)
+- 44. Break the editor as an Obsidian user would | **done** 27 Nov, editor branch merged (Obsidian paste and habits, 24/24: frontmatter to properties, embeds, %% comments)
+- 45. Properties beside the page / above the text, a setting | **done** 27 Nov, editor branch merged (Properties beside the page, 8/8)
+- 46. Blocks side by side, columns | **done** 27 Nov, editor branch merged (columns: delete from the grip, resize strip on the gap, 14/14)
 - 47. "nugget" still in about 174 files: one name per thing in code | **branch** worktree-agent-ab39f290ba94abad8, waiting for test ("nugget" left only in database names and stored values)
 - 48. Typing sounds ("a deep full thock") and a session target line on Today | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (typing sounds made in code; "120 of 500 words today" on Today)
 - 49. Citations: Zotero, CSL styles, footnote modes, Word export with live fields | **branch** worktree-agent-a858bf3f51f32bbbc, in test: APA, MLA, Chicago (own rules; citeproc-js is AGPL), footnotes/endnotes, Zotero, Word export
