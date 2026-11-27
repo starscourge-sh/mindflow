@@ -19,7 +19,7 @@ export const CameContext = createContext<Came | null>(null)
 
 /** Pages whose focus is a note of the nuggets table: a page, a gem or a question. */
 export const NOTE_PAGES = new Set(['articles', 'nuggets', 'questions', 'folders'])
-const MOST = 5
+const MOST = 4
 
 /** The trail behind step `at`: the notes back to the first page that is not one, newest last, at most five notes. */
 export function cameSteps(views: { id: string; focus?: string }[], at: number): CameStep[] {
@@ -30,7 +30,8 @@ export function cameSteps(views: { id: string; focus?: string }[], at: number): 
     const one = views[index]
     if (one.focus && NOTE_PAGES.has(one.id)) {
       // The same note twice in a row (a tab or a fold kept as a step) is one stop.
-      if (one.focus !== here.focus && one.focus !== steps[0]?.id) steps.unshift({ at: index, id: one.focus })
+      // A note met again further back (a walk that went round) counts once, at its latest visit: the trail is the way here, not every lap.
+      if (one.focus !== here.focus && !steps.some((step) => step.id === one.focus)) steps.unshift({ at: index, id: one.focus })
       continue
     }
     steps.unshift({ at: index, page: one.id })
@@ -74,12 +75,12 @@ export function CameBy({ id }: { id: string }): React.JSX.Element | null {
   if (!came || !steps.length) return null
   return (
     <motion.nav data-came-by aria-label="How I got here" initial={{ opacity: 0, transform: 'translateY(-3px)' }} animate={{ opacity: 1, transform: 'translateY(0px)' }} transition={{ duration: 0.2, ease: EASE }}
-      className="flex min-w-0 items-center gap-1 px-3 pb-1 text-meta text-muted-foreground @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)]">
+      className="flex min-w-0 items-center gap-1 px-3 mb-3.5 text-meta text-muted-foreground @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)]">
       <Tip label="The notes you came through: each one goes back to it">
         <span className="flex shrink-0 items-center gap-1 pr-0.5 text-muted-foreground/70"><CornerUpLeft aria-hidden className="size-3.5" /><span>How I got here</span></span>
       </Tip>
       {steps.map((one, index) => (
-        <span key={`${one.at}-${one.id ?? one.page}`} className="flex min-w-0 items-center gap-1">
+        <span key={`${one.at}-${one.id ?? one.page}`} className={`flex items-center gap-1 ${one.page ? 'shrink-0' : 'min-w-[4.5rem] shrink'}`}>
           {index > 0 && <span aria-hidden className="shrink-0 text-muted-foreground/60">›</span>}
           <button type="button" data-came-step={one.at} onClick={() => (chime('page'), came.to(one.at))}
             className={`min-w-0 cursor-pointer truncate rounded-md px-1 py-0.5 transition-colors hover:bg-accent hover:text-foreground ${one.page ? 'shrink-0' : 'max-w-[14rem]'}`}>
