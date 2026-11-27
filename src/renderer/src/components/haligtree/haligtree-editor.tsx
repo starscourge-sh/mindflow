@@ -62,6 +62,7 @@ import { ImageDrop } from "@/extensions/image-drop"
 import { DragOut } from "@/extensions/drag-out"
 import { ImagePlaceholder } from "@/extensions/image-placeholder"
 import { ObsidianEmbeds, readInLine } from "@/extensions/obsidian-embeds"
+import { ObsidianComment } from "@/extensions/obsidian-comment"
 import { GripLetsGo } from "@/extensions/grip-lets-go"
 import { BlockColor } from "@/extensions/block-color"
 import { JoinLists } from "@/extensions/join-lists"
@@ -1271,6 +1272,16 @@ function Surface({
       clipboardTextParser: (text, $context, plain, view) => {
         const editor = (view.dom as HTMLElement & { editor?: Editor }).editor
         if (plain || !editor || $context.parent.type.spec.code || !MARKDOWN_SIGNS.test(text)) return null as unknown as Slice
+        // A page copied out of Obsidian whole starts with its frontmatter: its lines are the note's properties, kept
+        // as a "Name:: value" line is, never left as a rule and words at the top of the note.
+        const front = propertyLineRef.current ? /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text) : null
+        if (front) {
+          for (const line of front[1].split(/\r?\n/)) {
+            const pair = /^([^:#\s][^:]*):\s*(.*)$/.exec(line)
+            if (pair && pair[2].trim()) propertyLineRef.current?.(pair[1].trim(), pair[2].trim().replace(/^\[(.*)\]$/, "$1"))
+          }
+          text = text.slice(front[0].length)
+        }
         return new Slice(view.state.schema.nodeFromJSON(markdownToDocument(editor, text)).content, 0, 0)
       },
       // A heading gets a blank line above it, if it did not arrive with one.
@@ -1468,6 +1479,8 @@ function Surface({
         },
       }),
       ...(has("highlight") ? [Highlight.configure({ multicolor: true }), FullLineHighlight] : []),
+      // Obsidian's `%%comment%%`, kept in faint ink and written back as it came.
+      ObsidianComment,
       // "question :: answer": a review card, marked at the line's end; the mark opens the card.
       LineCards.configure({ source: () => cardSource(documentId) }),
       // "Author:: Ursula Le Guin": a property, kept on Enter; and the strip of them under the title.

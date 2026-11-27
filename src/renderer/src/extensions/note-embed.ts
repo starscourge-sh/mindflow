@@ -51,6 +51,23 @@ export const NoteEmbed = Node.create({
     return `![[${label || id || ""}${block ? `#^${block}` : ""}]]\n\n`
   },
 
+  /**
+   * Obsidian's `![[Name]]` alone on its line, pasted or read from Markdown: the note shown here, found by its name as
+   * the block opens (note-embed-view.tsx). A name with a file's ending (`![[cat.png]]`, `![[paper.pdf]]`) is a file
+   * and is left to the pictures' own reading (obsidian-embeds.ts); so is an address.
+   */
+  markdownTokenizer: {
+    name: "noteEmbed",
+    level: "block",
+    start: (src: string) => src.search(/^!\[\[/m),
+    tokenize: (src: string) => {
+      const match = /^!\[\[([^\]|#^]+)(?:#\^([\w-]+))?(?:\|[^\]]*)?\]\][ \t]*(?:\n|$)/.exec(src)
+      if (!match || /\.[a-z0-9]{2,5}$/i.test(match[1].trim()) || /^https?:/i.test(match[1])) return undefined
+      return { type: "noteEmbed", raw: match[0], label: match[1].trim(), block: match[2] ?? "" }
+    },
+  },
+  parseMarkdown: (token) => ({ type: "noteEmbed", attrs: { id: "", label: String(token.label ?? ""), block: String(token.block ?? "") } }),
+
   addCommands() {
     return {
       insertNoteEmbed:

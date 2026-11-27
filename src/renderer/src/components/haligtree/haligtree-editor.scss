@@ -4812,6 +4812,12 @@ html[data-motion="off"] .tiptap.ProseMirror :is(.mf-kept, .mf-kept-icon button) 
 }
 
 /* A voice note's words under it (lib/transcribe.ts): quieter than the note's own, in Faded Ink, each line led by its time. */
+/* An Obsidian `%%comment%%` (extensions/obsidian-comment.ts): the person's own aside, in faint ink, never the note's words. */
+.tiptap.ProseMirror.haligtree-editor .mf-obsidian-comment {
+  color: var(--mf-muted);
+  font-style: italic;
+}
+
 .tiptap.ProseMirror.haligtree-editor .mf-transcript-line {
   color: var(--mf-muted);
   font-size: 0.94em;
