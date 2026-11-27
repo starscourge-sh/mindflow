@@ -542,10 +542,11 @@ if (c) try {
   await c.h.reload()
   await c.h.waitForTimeout(1500)
   await articles(c)
-  // In another sort the groups are still groups, kept together at the top, and nothing switches the sort.
+  // In another sort the groups are still groups, kept together at the top, and nothing switches the sort. No group is
+  // drawn as a chip; the page's own tabs (Pages, Gems, Recent: tab-chips.tsx under [data-list-tabs]) are not groups.
   const heads = await c.h.locator('[data-group-row]').count()
   const firstRows = await c.h.evaluate(() => [...document.querySelectorAll('[data-group-row], [data-row]:not([data-lifted] *)')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((one) => (one.hasAttribute('data-group-row') ? 'group' : 'row')))
-  check('in another sort, groups still show as groups, at the top, with no chips', heads === 2 && firstRows[0] === 'group' && (await c.h.locator('[data-chip]').count()) === 0, firstRows.slice(0, 4).join(','))
+  check('in another sort, groups still show as groups, at the top, with no chips', heads === 2 && firstRows[0] === 'group' && (await c.h.locator('[data-chip]:not([data-list-tabs] *)').count()) === 0, `${firstRows.slice(0, 4).join(',')} | chips ${await c.h.locator('[data-chip]:not([data-list-tabs] *)').count()} | heads ${heads}`)
   await c.h.mouse.move(900, 700)
   await frames(c, 'o-newest-dark', 1, 0)
   // The loose rows a press reaches: one drawn below the window's foot (or under the sandbox's notice there) was pressed

@@ -123,7 +123,9 @@ async function measure(page, width, note = false) {
   // The column: the box edge most parts share on the left, and the right edge most wide panels share.
   const left = mode(counted.map((one) => [one.edge, one.height]))
   const panels = counted.filter((one) => one.wide)
-  const right = panels.length ? mode(panels.map((one) => [one.right, one.height])) : mode(counted.map((one) => [one.right, one.height]))
+  // With no wide panel the column's right edge is drawn by nothing: words are ragged there, so the right is where the
+  // furthest of them ends (a folder's list of short titles under a long header line set it 245 px short, 27 Nov).
+  const right = panels.length ? mode(panels.map((one) => [one.right, one.height])) : Math.max(...counted.map((one) => one.right))
   const off = counted.filter((one) => Math.abs(one.edge - left) > 2 || (one.wide ? Math.abs(one.right - right) > 2 : one.right > right + 2))
   if (loud) console.log(`${page} @${width}: box edge ${left}, ink edge ${left + INK}, right ${right}\n` + found.map((one) => `   ${String(one.left).padStart(5)} ${String(one.right).padStart(5)}  ${one.wide ? 'panel' : one.panel ? 'box  ' : 'words'}  ${excused(one) ? '(excused) ' : ''}${one.name}${one.via ? `  via ${one.via}` : ''}`).join('\n'))
   check(`${page} at ${width}: every part starts on the column (box ${left}, words ${left + INK}) and ends on its right (${right})`, counted.length > 0 && !off.length,

@@ -82,8 +82,16 @@ try {
   const tries = []
   for (let n = 0; n < 10; n++) {
     await until(async () => (await row(maps).count()) === 1 && (await row(road).count()) === 1)
-    const a2 = await row(maps).boundingBox()
-    const b2 = await row(road).boundingBox()
+    // Read once the rows stand still, as a hand reaches for a row it sees resting: just after ⌘Z put Maps back, the rows
+    // were still gliding to their places, so the first try aimed at where Road notes was 12 px ago and missed its middle.
+    let a2 = await row(maps).boundingBox(), b2 = await row(road).boundingBox()
+    for (let k = 0; k < 20; k++) {
+      await wait(60)
+      const [a3, b3] = [await row(maps).boundingBox(), await row(road).boundingBox()]
+      const still = Math.abs(a3.y - a2.y) < 0.5 && Math.abs(b3.y - b2.y) < 0.5
+      ;[a2, b2] = [a3, b3]
+      if (still) break
+    }
     await h.mouse.move(a2.x + a2.width / 2, a2.y + a2.height / 2)
     await h.mouse.down()
     for (let i = 1; i <= 12; i++) await (h.mouse.move(a2.x + a2.width / 2, a2.y + a2.height / 2 + (b2.y + b2.height / 2 - a2.y - a2.height / 2) * (i / 12)), wait(25))
