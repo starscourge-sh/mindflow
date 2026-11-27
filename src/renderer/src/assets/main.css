@@ -3663,11 +3663,10 @@ html[data-book-hue] [data-book-tint] {
    rows (haligtree-editor.scss `th`): the same fine dot screen, fainter (the user, 13 Nov: "use the same styling ...
    for the table headers, but fainter"). On each day's cell, so a weekend's tint and a carry's light keep their colour
    under it, and on the "All-day" label beside the lane. */
-/* The readers' desk (pdf.css .pdf-reader-scroll): squared paper in the theme's ink under a fine grain, shared so the
-   Calendar's all-day lane wears the same (the user, 18 Nov: "i want the background here to match the background that
-   you used for the reader"). */
+/* The readers' desk's fine grain (pdf.css .pdf-reader-scroll), shared with the Calendar's all-day lane and the month's
+   own days (the user, 18 Nov: "i want the background here to match the background that you used for the reader"); the
+   Calendar wears the grain without the squares (27 Nov). */
 :root {
-  --reader-desk-line: color-mix(in oklab, var(--foreground) 7%, transparent);
   --reader-desk-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .45 0 0 0 -.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 :root {
@@ -3702,11 +3701,9 @@ html[data-book-hue] [data-book-tint] {
 :is(span, div):has(+ [data-cal-allday-lane]),
 [data-month-run] [data-day]:not([data-outside]),
 [data-day-in] {
-  background-image:
-    var(--reader-desk-grain),
-    linear-gradient(var(--reader-desk-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--reader-desk-line) 1px, transparent 1px);
-  background-size: 160px, 24px 24px, 24px 24px;
+  /* Grain only, no squared lines (the owner, 27 Nov: "remove the grids of the grainy background"). */
+  background-image: var(--reader-desk-grain);
+  background-size: 160px;
 }
 /* On that grainy lane every chip wears a faint version of the ring a picked one wears (calendar-view.tsx, RING), so it
    stands off the paper (the user, 18 Nov: "a very feint version of the border highlight on default"); the picked one
