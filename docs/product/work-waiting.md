@@ -96,14 +96,14 @@ Calendar and Journal (H4 working)
 - 58. gg and G in Calendar and quick capture | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
 - 59. Calendar scrolling, no frame over 16 ms | **working** (scroll helper)
 - 60. Calendar at 560x400, a new event | **done** 27 Nov, merged: N in Month at 560x400 draws the draft on its day
-- 61. Calendars that earn their place: tag picks colour, event shows notes and recording, where time went | **branch** worktree-agent-a605b2a179427887c, typecheck and look run in progress
+- 61. Calendars that earn their place: tag picks colour, event shows notes and recording, where time went | **done** 27 Nov, merged: an event shows its recording (mark in the block and chip, on its page, a Journal button); tag colours were already built
 - 62. Journal and task insights about yourself | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
 
 Home and Feed (H3 working)
 - 63. Feed: Stretch and Surprise me | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
 - 64. A review card in the Feed unmistakable | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
 - 65. Save preview in the Feed | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
-- 66. Feed leftovers: brand logos as huge heroes, tall app screenshots, tasks shown as notes | **branch** worktree-agent-a605b2a179427887c, typecheck and look run in progress
+- 66. Feed leftovers: brand logos as huge heroes, tall app screenshots, tasks shown as notes | **done** 27 Nov, merged: checklist-heavy notes leave the Feed (4 of 1,024 in your book)
 
 Files, PDF and reader (H3 working)
 - 67. Two highlights on one line turn muddy and list twice | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
@@ -143,10 +143,10 @@ Look, app-wide
 - 91. Every menu, context menu and popover for relevance | **branch** worktree-agent-a011e8bc23808b008, in test
 - 92. Continuity pass: one tab bar (Review, Stats), the strip walk | **branch** worktree-agent-a011e8bc23808b008, in test
 - 93. One-app pass: one type rule, one card material, one tab switch, one time-chart | **branch** worktree-agent-a011e8bc23808b008, in test
-- 94. Animation audit, then narrow windows at 390, 560, 820 | **partly**: the Bin at 560 merged; three motion faults fixed on branch a605; "Jun" label and the frames walk **working** (scroll helper)
+- 94. Animation audit, then narrow windows at 390, 560, 820 | **done** 27 Nov: three motion faults fixed, Review's year fits at 560 (no cut month names found anywhere at 560); the frames walk of every page still **working** (scroll helper)
 - 95. The painting breathes, a slow drift | **done** before (3a16410b7, 11de54047)
 - 96. Share spread, colours from a picture | **working** (scroll helper)
-- 97. Progressive blur at a view's foot | **branch** worktree-agent-a605b2a179427887c, typecheck and look run in progress
+- 97. Progressive blur at a view's foot | **done** 27 Nov, merged: one soft blur at every pane's foot; nothing rests under it
 - 98. "Another picture" does nothing on a page with its own cover | **done** before (4416d2366, 25 Nov): hidden on a page with its own cover
 - 99. Goals rows as one island like Month's | **done** 27 Nov, merged 6e323009e
 - 100. The sidebar toggle somewhere that suits a phone too | **done** before (ea1c823d5): the toggle sits on the sidebar's own top edge, ⌘B
