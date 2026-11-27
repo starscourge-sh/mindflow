@@ -1,6 +1,6 @@
 // A student lays two ideas side by side: "/Two columns" and ↵, a line in each, then drags the gap between them to
 // give the left one more room (the gap shows the resize arrows; the share lands on a rest, and ⌘Z puts it back), then
-// opens the right column's grip menu and picks "Delete": the row of one left goes back to plain lines, and ⌘Z brings
+// presses the right column's grip (it is picked) and ⌫: the row of one left goes back to plain lines, and ⌘Z brings
 // the column back. Dragging a block beside another and the column's own grip are walked in qa/block-carry.mjs.
 //   QA_DATA=<copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/columns-journey.mjs
 import { checks } from './harness.mjs'
@@ -12,9 +12,10 @@ const c = await sandbox({ width: 1400, height: 900 })
 const { h, v, errors } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line)'
-// The open note's own editor, never the thought bar's under it: the editor holding the note's first line.
+// The open note's own editor: the one you can write in, in the note's pane, holding the note's first line (never the
+// thought bar's, nor a list row's read-only preview of the same note).
 const MINE = `${EDITOR}[data-mine]`
-const mark = (first) => h.$$eval(EDITOR, (all, first) => all.forEach((one) => one.toggleAttribute('data-mine', (one.firstElementChild?.textContent ?? '').startsWith(first))), first)
+const mark = (first) => h.$$eval(EDITOR, (all, first) => all.forEach((one) => one.toggleAttribute('data-mine', one.isContentEditable && !!one.closest('.note-pane') && (one.firstElementChild?.textContent ?? '').startsWith(first))), first)
 const outline = () => h.$$eval(MINE, (all) => all.at(-1).editor.getJSON().content.map((one) => one.type === 'columns' ? `[${one.content.map((col) => `${col.attrs?.width ?? 1}:${col.content.map((b) => b.content?.map((t) => t.text).join('') ?? '').join('+')}`).join(' | ')}]` : (one.content?.map((t) => t.text).join('') ?? '')).filter(Boolean).join(' / '))
 const boxes = () => h.$$eval(`${MINE} .mf-column`, (all) => all.map((one) => { const r = one.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width } }))
 try {
@@ -41,7 +42,8 @@ try {
   const y = (before[0].top + before[0].bottom) / 2
   await h.mouse.move(x, y)
   await wait(150)
-  const cursor = await h.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [x, y])
+  const cursor = await h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return `${getComputedStyle(el).cursor} on ${el.tagName}.${el.className.toString().slice(0, 50)}` }, [x, y])
+  if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/columns-gap.png` })
   check('pointing at the gap shows the resize arrows', /resize/.test(cursor), cursor)
   await h.mouse.down()
   for (let i = 1; i <= 10; i++) { await h.mouse.move(x + i * 14, y); await wait(16) }
@@ -54,20 +56,21 @@ try {
   await wait(300)
   const undone = await boxes()
   check('⌘Z puts the gap back', Math.abs(undone[0].width - before[0].width) < 2, `${Math.round(undone[0].width)} vs ${Math.round(before[0].width)}`)
-  // Delete the right column by its grip's menu.
+  // Delete the right column: its grip, pressed, picks it; ⌫ takes it out.
   await h.mouse.move(undone[1].left + 30, undone[1].top + 8)
   await wait(300)
-  const grip = h.locator('.mf-column-grip').last()
-  await grip.click()
-  await wait(400)
-  const del = h.getByRole('menuitem', { name: /^Delete/ }).first()
-  const offered = await del.count()
-  check('the column\'s grip menu offers Delete', offered === 1)
-  if (offered) {
-    await del.click()
+  const grip = h.locator('.mf-column-grip:not([hidden])').last()
+  const shown = await grip.count()
+  check('the column shows its grip while the pointer is in it', shown === 1)
+  if (shown) {
+    await grip.click()
+    await wait(300)
+    const picked = await h.$$eval(MINE, (all) => { const s = all.at(-1).editor.state.selection; return s.node?.type.name ?? s.constructor.name })
+    if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/columns-picked.png` })
+    check('a press on the grip picks the column', picked === 'column', picked)
+    await h.keyboard.press('Backspace')
     await wait(400)
-    check('deleting a column of two leaves the other as plain lines', (await outline()) === 'Two readings / Book', await outline())
-    await h.locator(MINE).last().focus()
+    check('⌫ on a picked column of two leaves the other as plain lines', (await outline()) === 'Two readings / Book', await outline())
     await h.keyboard.press('Meta+z')
     await wait(300)
     check('⌘Z brings the column back', /\[.*Book.*\|.*Film.*\]/.test(await outline()), await outline())

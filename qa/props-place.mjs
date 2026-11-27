@@ -13,9 +13,10 @@ const { h, v, go, errors, size } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const shots = process.env.QA_SHOTS
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line)'
-// The open note's own editor, never the thought bar's under it: the editor holding the note's first line.
+// The open note's own editor: the one you can write in, in the note's pane, holding the note's first line (never the
+// thought bar's, nor a list row's read-only preview of the same note).
 const MINE = `${EDITOR}[data-mine]`
-const mark = (first) => h.$$eval(EDITOR, (all, first) => all.forEach((one) => one.toggleAttribute('data-mine', (one.firstElementChild?.textContent ?? '').startsWith(first))), first)
+const mark = (first) => h.$$eval(EDITOR, (all, first) => all.forEach((one) => one.toggleAttribute('data-mine', one.isContentEditable && !!one.closest('.note-pane') && (one.firstElementChild?.textContent ?? '').startsWith(first))), first)
 const measure = () => h.$$eval(MINE, (all) => {
   const root = all.at(-1)
   const strip = root.querySelector(':scope > .mf-property-holder > .mf-property-strip')
@@ -26,12 +27,16 @@ const measure = () => h.$$eval(MINE, (all) => {
 })
 try {
   await v('settings:set', { sounds: false, hintRate: 0, pageWidth: 'narrow' })
-  await go('settings', 'Writing')
-  await wait(800)
+  // Settings shows one section at a time: Writing's tab first.
+  await go('settings')
+  await h.locator('[data-section="Writing"]').first().click()
+  await wait(600)
+  await h.locator('[data-choices="Properties"]').scrollIntoViewIfNeeded().catch(() => {})
   const tile = h.locator('[data-choices="Properties"] [data-choice="beside"]')
   check('Settings › Writing offers Properties: Beside the page', (await tile.count()) === 1)
   if (shots) await h.locator('[data-choices="Properties"]').screenshot({ path: `${shots}/props-place-choices.png` }).catch(() => {})
-  await tile.click()
+  if (await tile.count()) await tile.click()
+  else await v('settings:set', { propsPlace: 'beside' })
   await wait(400)
   check('picking it marks the page', (await h.evaluate(() => document.documentElement.dataset.propsPlace)) === 'beside')
   const made = await h.evaluate(() => window.api.captures.create({ kind: 'note', fields: { Author: 'George Eliot', Year: '1871' }, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Middlemarch' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'A study of provincial life, and of what a town makes of its people.' }] }] } }))

@@ -53,9 +53,10 @@ const c = await sandbox({ width: 1280, height: 900 })
 const { h, v, errors } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line)'
-// The open note's own editor, never the thought bar's under it: the editor holding the note's first line.
+// The open note's own editor: the one you can write in, in the note's pane, holding the note's first line (never the
+// thought bar's, nor a list row's read-only preview of the same note).
 const MINE = `${EDITOR}[data-mine]`
-const mark = (first) => h.$$eval(EDITOR, (all, first) => all.forEach((one) => one.toggleAttribute('data-mine', (one.firstElementChild?.textContent ?? '').startsWith(first))), first)
+const mark = (first) => h.$$eval(EDITOR, (all, first) => all.forEach((one) => one.toggleAttribute('data-mine', one.isContentEditable && !!one.closest('.note-pane') && (one.firstElementChild?.textContent ?? '').startsWith(first))), first)
 const json = () => h.$$eval(MINE, (all) => all.at(-1).editor.getJSON())
 /** A fresh note holding a title line and an empty line, the cursor on the empty one. */
 const fresh = async () => {
@@ -84,6 +85,11 @@ try {
     await h.keyboard.press('Enter')
     await wait(450)
     const got = await here()
+    if (title === 'Heading 1') {
+      const focus = await h.evaluate(() => { const el = document.activeElement; return `${el?.tagName}.${el?.className?.toString().slice(0, 60)} mine=${el?.hasAttribute?.('data-mine')}` })
+      check('the keys go to the note being written in', /mine=true/.test(focus), `${focus}; ${await h.locator(MINE).count()} editors marked`)
+      if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/slash-after-heading.png` })
+    }
     const right = ok(got.block ?? {}, got.all)
     check(`/${title} makes what its name says`, right, `${got.block?.type} ${JSON.stringify(got.block).slice(0, 140)} | peek: ${peek}`)
     await h.keyboard.press('Escape')

@@ -65,9 +65,10 @@ const c = await sandbox({ width: 1280, height: 900 })
 const { h, v, errors } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line)'
-// The open note's own editor, never the thought bar's under it: the editor holding the note's first line.
+// The open note's own editor: the one you can write in, in the note's pane, holding the note's first line (never the
+// thought bar's, nor a list row's read-only preview of the same note).
 const MINE = `${EDITOR}[data-mine]`
-const mark = (first) => h.$$eval(EDITOR, (all, first) => all.forEach((one) => one.toggleAttribute('data-mine', (one.firstElementChild?.textContent ?? '').startsWith(first))), first)
+const mark = (first) => h.$$eval(EDITOR, (all, first) => all.forEach((one) => one.toggleAttribute('data-mine', one.isContentEditable && !!one.closest('.note-pane') && (one.firstElementChild?.textContent ?? '').startsWith(first))), first)
 try {
   await v('settings:set', { sounds: false, hintRate: 0 })
   const made = await h.evaluate(() => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Obsidian paste' }] }, { type: 'paragraph' }] } }))
