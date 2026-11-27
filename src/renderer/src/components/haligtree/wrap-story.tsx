@@ -478,7 +478,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     {/* The window behind, frosted: the app's own frost (main.css .mf-frost, its fill taken to nothing), so the room
         still reads as Haligtree, soft. A layer of its own beside the dialog, never inside it: the dialog fades in and
         out, and a blur inside a fading parent sees nothing and shows the window sharp until the fade ends. */}
-    <motion.div aria-hidden data-wrap-frost className="mf-frost pointer-events-none fixed inset-0 z-[49]" style={{ '--mf-frost-fill': '0%', backdropFilter: 'blur(2.5px) saturate(1.15)', WebkitBackdropFilter: 'blur(2.5px) saturate(1.15)' } as CSSProperties}
+    <motion.div aria-hidden data-wrap-frost className="mf-frost pointer-events-none fixed inset-0 z-[49]" style={{ '--mf-frost-fill': '0%', backdropFilter: 'blur(1.5px) saturate(1.1)', WebkitBackdropFilter: 'blur(1.5px) saturate(1.1)' } as CSSProperties}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: OPEN.room, ease: ENTER }} />
     <div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={rise ? (kind ?? 'loading') : 'loading'} data-wrap-at={at} data-wrap-stage={stage}
       className="fixed inset-0 z-50 cursor-pointer overflow-hidden [-webkit-app-region:no-drag]"
