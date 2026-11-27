@@ -10,7 +10,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 ## Tonight (26 Nov)
 
 - 1. Gem page: hint over words, "Also in Review" at body size, blank related cards, tall pictures over everything | **done** 26 Nov, 384499277..2b56a7f38
-- 2. Folder lists: the same folder looks different unfolded vs opened ("breaks continuity") | **branch** fold-continuity (F), in test
+- 2. Folder lists: the same folder looks different unfolded vs opened ("breaks continuity") | **done** 27 Nov, fold-continuity merged (c68556a22): folder-tree-drag 14/14, groups 88/88, folders-look 16/16, page-edges 38/38
 - 3. Today's three: a ghost of the task in the slot, the three never move | **done** 26 Nov, Tasks merge d795484d9
 - 4. Permissions panel like Rex | **done** 26 Nov, fcd6300c8
 - 5. Wrapped's last page: the Settings book, a cloth colour per week, month, year | **done** 26 Nov, 8467e9ba0
@@ -22,7 +22,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 11. The sun glows | **on main, not seen** (frames being taken)
 - 12. Settings crash "Rendered more hooks" | **done** 26 Nov, 25c482c2a
 - 13. "More from this source" narrower than the links above | **done** 26 Nov, 837bd65cc
-- 14. A page opened from under an unfolded folder opens in place | **branch** fold-continuity: list and sidebar halves both built
+- 14. A page opened from under an unfolded folder opens in place | **done** 27 Nov, fold-continuity merged (c68556a22): folder-tree-drag 14/14, groups 88/88, folders-look 16/16, page-edges 38/38
 - 15. "Pop in rule" on the folder cover's picture button | **on main, not seen in your setup** (qa/cover-popin 7/7 passes; your screenshot's state not reproduced)
 - 16. Table menu: stray dots, "Toggle" | **done** 26 Nov, cd692e028
 - 17. Tables full width until changed | **done** 26 Nov, 50b4e636b
@@ -42,7 +42,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 116. Calendar week: the all-day lane's grain sits over the "00:00" now-line label | **done, not seen** 27 Nov, bc6e239dd
 - 117. Calendar: "controls being centred on a page like this feels unnatural" (toolbar centred) | **done, not seen** 27 Nov (27 Nov): the bar spans the grid, tabs left, "New event" right
 - 118. Month grids: the grain belongs on the current month's days, not the other months' | **done, not seen** 27 Nov, 67194ab8f
-- 119. "When opened from a collapsed note, open in place" (repeat of 14: "we spoke about this") | **branch** fold-continuity: list and sidebar halves both built
+- 119. "When opened from a collapsed note, open in place" (repeat of 14: "we spoke about this") | **done** 27 Nov, fold-continuity merged (c68556a22): folder-tree-drag 14/14, groups 88/88, folders-look 16/16, page-edges 38/38
 - 120. PDF reader: the "New" button and the ↓ arrow sit over the info panel's rows | **done, not seen** 27 Nov, d8e82c4b5 ("New" kept off the PDF reader)
 - 121. Wrapped: "card in card": the moving backdrop inside an outer card (the slider), the paper page inside it | **working** (Wrapped helper)
 - 123. A task named with a possessive date ("next month’s vote") loses those words to a date | **branch** worktree-agent-a5554a631fe1ebdf6: fixed, unit test 6/6
@@ -50,7 +50,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 
 ## From 24 to 26 Nov, still open
 
-- 25. Folder over folder drop "impossible", a race | **branch** fold-continuity: qa/folder-tree-drag 14/14 (drops in every time); folders-look and groups still fail one check each
+- 25. Folder over folder drop "impossible", a race | **done** 27 Nov, fold-continuity merged (c68556a22): folder-tree-drag 14/14, groups 88/88, folders-look 16/16, page-edges 38/38
 - 26. A task dropped on a task makes a subtask everywhere | **done** 26 Nov, Tasks merge
 - 27. One Archive (yes go, 24 Nov) | **done** 26 Nov, 46d0e3392; repairs your book once on first start (backup first)
 - 28. Folder page tree lines: trunk off-centre, twigs short, last curls | **done** (checked 27 Nov): the folder page and sidebar draw one tree; trunk within 0.3 px of the icon centre, same 3.5 px corners; the 08:20 note predates 878263e02
