@@ -5,7 +5,7 @@ Copied from the live work list on 23 Nov 2026. From now on this file is the sour
 The owner's call on 27 Nov: finish three things, put everything else on ice.
 
 **Finish (the only open work):**
-- Desk stage two (items 80, 83): Calm / Balanced / Present, recording when a call starts. Branch `worktree-agent-aedfc4bd7df518136` (worktree `.claude/worktrees/agent-aedfc4bd7df518136`). Every probe passed (sticky-drag 22/22, desk-tabs 14/14, desk-pill-glass 19/19, call-starts 8/8, sticky-keys 15/15, card-minus 9/9) except desk-level, now fixed in aad9b455c (arrow keys stepped from the saved setting, not the focused tile). Retest desk-level + settings-walk, then merge.
+- DONE 27 Nov (desk merged). Desk stage two (items 80, 83): Calm / Balanced / Present, recording when a call starts. Branch `worktree-agent-aedfc4bd7df518136` (worktree `.claude/worktrees/agent-aedfc4bd7df518136`). Every probe passed (sticky-drag 22/22, desk-tabs 14/14, desk-pill-glass 19/19, call-starts 8/8, sticky-keys 15/15, card-minus 9/9) except desk-level, now fixed in aad9b455c (arrow keys stepped from the saved setting, not the focused tile). Retest desk-level + settings-walk, then merge.
 - DONE 27 Nov (8158056ce), calendar commits left out. Share spread (item 96): a note shared as an open book. Branch `worktree-agent-a8c8ca76071487846`. Passes gestures 145/145, no-flash 44/44 (the header jump fixed in ui.tsx FitActions), page-edges 38/38. cal-add fails 19 on it: the branch also carries a calendar change (month-plan.tsx runOutside, item 59, which gained no frames) and a cal-add probe change; compare with cal-add on main, and if main does not fail the same, drop those two calendar commits (58a089cd9 and c5cbfee8e) and merge the rest.
 - Missed asks (item 110): quick capture's click-away MERGED 27 Nov (4b81f7690, look-up-and-away 7/7). Left: the fold-all button leaves a folder open (qa/side-folds 3 of 9 fail on main), helper a36998c29c76dfd0f fixing. Was branch `missed-asks` (worktree `.claude/worktrees/agent-a36998c29c76dfd0f`). The lit word and the fold-all button were already built; quick capture now closes when you click another app (src/main/index.ts). Probe qa/look-up-and-away.mjs (7/7 for the helper). Test with look-up-and-away, side-folds, box-parity, then merge.
 
@@ -140,10 +140,10 @@ Wrapped
 - 79. Hand-written pulp lines when the model fails or is missing | **done** 27 Nov, merged with the long-note branch (b4bed411d); video-live-text 16/16, typing-target 6/6
 
 Stickies and floating windows (H4 working)
-- 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **branch** worktree-agent-aedfc4bd7df518136: "On your desk": Calm / Balanced / Present replaces seven rows; cards come forward only at a real pause; in test
+- 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **done** 27 Nov, merged: Calm / Balanced / Present in one Settings choice; goal cards come out only at a pause; desk-level 5/5, sticky-drag 22/22, desk-tabs 14/14
 - 81. Stickies against the reference video | **working** (desk helper): building the strip that grows into tabs, upright tabs, "+" for a new note, swatches/Delete/Complete on the foot; your 25 Nov choices kept
 - 82. "Click wallpaper to reveal desktop" pulls the pill and stickies off | **done** 27 Nov, merged (stationary windows; check on your Mac by clicking the wallpaper)
-- 83. Recording starts when a call starts: Ask / By itself / Off | **branch** worktree-agent-aedfc4bd7df518136: Ask / Start by itself / Off; the call card; stops and opens the meeting page when the call ends; in test
+- 83. Recording starts when a call starts: Ask / By itself / Off | **done** 27 Nov, merged: "When a call starts": Ask, By itself or Off; call-starts 8/8, meeting-record 36/36
 - 84. The small note window follows across workspaces | **needs your call**: on 16 Nov you asked it to follow you across workspaces, which it does now; keep that?
 - 85. Quick capture glance tabs for Calendar and Review | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
 - 86. box-morph waits forever, frames before first paint, 8 ms polling, cards lost on a locked Mac | **branch** worktree-agent-aedfc4bd7df518136: blank first frames hidden, drag poll replaced by move events, the lost corner card fixed; in test
