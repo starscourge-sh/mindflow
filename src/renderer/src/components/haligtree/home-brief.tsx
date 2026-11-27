@@ -88,7 +88,7 @@ export function HomeBrief({ onView, inbox, more }: { onView: (id: string, focus?
       <RowMenu items={() => [{ label: 'Hide until tomorrow', run: hideToday }, { label: 'Don’t show “Start here”', hint: 'Turn it on again in Settings', run: never }]}>
       <div data-brief-call className="group/card relative grid gap-x-8 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex items-start justify-between gap-4 @[44rem]/page:flex-col">
-          <SectionHead chip="Today" title="Start here" />
+          <SectionHead title="Start here" />
           <span className="@[44rem]/page:-mb-9 @[44rem]/page:-ml-2"><Sticker label={call.go} onClick={() => (chime('open'), call.run())} /></span>
         </div>
         <button type="button" onClick={() => (chime('open'), call.run())} className="group/call min-w-0 cursor-pointer self-start text-left outline-none @[44rem]/page:mt-[1.875rem]">
