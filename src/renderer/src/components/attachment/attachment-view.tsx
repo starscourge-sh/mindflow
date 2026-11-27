@@ -18,7 +18,6 @@ import { usePdfCover } from "@/components/pdf/pdf-cover"
 import { PdfSide, usePdfOutline, type RailTab } from "@/components/pdf/pdf-rail"
 import type { PDFDocumentProxy } from "pdfjs-dist"
 import { chime } from "@/lib/sound"
-import { canSplit } from "@/lib/split"
 import { isNodeSelected } from "@/extensions/selected-nodes"
 import { hasWords, heardOf, isTranscribing, onTranscribing, stopTranscribing, transcribe, transcriptOf } from "@/lib/transcribe"
 import { bubblesOf } from "@/lib/bubbles"
@@ -355,9 +354,10 @@ function PdfBlock(props: NodeViewProps): React.JSX.Element {
     el.addEventListener("mf:pdf-view", hear)
     return () => el.removeEventListener("mf:pdf-view", hear)
   })
-  // Full size in a pane of the main window; a note's own window has no panes, so the system's viewer there.
+  // Full size in the app's own reader: a pane of the main window, or in a note's own window that window itself, a step
+  // on from the note with Back (openPdf, lib/reader-here.ts); it went to the Mac's viewer there, out of the app.
   // At the page last read in the block, never the page a hover over its name or cover turned to (that page opens from the preview card).
-  const open = (): void => (canSplit() ? openPdf(src, name, page > 1 ? page : undefined) : void host().openFile?.(src, name))
+  const open = (): void => openPdf(src, name, page > 1 ? page : undefined)
   const tool = (label: string, on: boolean, run: () => void, icon: React.ReactNode, title = label): React.JSX.Element => (
     <Button data-style="ghost" aria-label={label} title={title} data-active-state={on ? "on" : "off"} onClick={(event) => (event.stopPropagation(), run())}>{icon}</Button>
   )
