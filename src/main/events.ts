@@ -163,7 +163,7 @@ const noteCounts = (): Map<string, number> =>
  */
 const recordingsBetween = (from: string, to: string): { id: string; title: string; started: string }[] =>
   (db.prepare(`select id, coalesce(nullif(trim(title), ''), 'Recording') as title, coalesce(json_extract(body, '$.content[1].attrs.startedAt'), captured_at) as started
-    from captures where source = 'Meeting' and status != 'discarded' and captured_at >= ? and captured_at < ? and json_valid(body)`).all(from, dayjs(to).add(1, 'day').toISOString()) as { id: string; title: string; started: string }[])
+    from captures where source = 'Meeting' and status != 'discarded' and captured_at >= ? and json_valid(body)`).all(from) as { id: string; title: string; started: string }[])
     .filter((one) => one.started < to)
 const heardIn = (one: Occurrence, heard: { id: string; title: string; started: string }[]): Occurrence => {
   if (one.allDay || one.readOnly) return one
