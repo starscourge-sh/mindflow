@@ -1518,6 +1518,7 @@ function showNudge(nudge: Nudge): boolean {
   } else win.setBounds({ ...under, width: NUDGE_WIDTH, height: win.getBounds().height })
   if (win.webContents.isLoading()) held.waiting.push(nudge)
   else win.webContents.send('nudge', nudge)
+  nudgeSent.add(win)
   win.showInactive()
   return true
 }
@@ -2029,6 +2030,8 @@ let deskTold = ''
  */
 const nudgesAway = new Set<BrowserWindow>()
 const nudgeTall = new WeakMap<BrowserWindow, number>()
+/** A card window sent a card it has not yet said it shows (its height above none): its "empty" until then is old. */
+const nudgeSent = new WeakSet<BrowserWindow>()
 const nudgeKinds = new WeakMap<BrowserWindow, Set<string>>()
 const OFFERED = ['review', 'practice']
 const onlyOffered = (win: BrowserWindow): boolean => [...(nudgeKinds.get(win) ?? [])].every((kind) => OFFERED.includes(kind))
@@ -2490,6 +2493,22 @@ function inHomeQuietly(event: string, detail: unknown): void {
   if (home && !home.isDestroyed()) whenHomeDrawn(() => void home!.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent(${JSON.stringify(event)}, { detail: ${JSON.stringify(detail)} }))`).catch(() => undefined))
 }
 
+/**
+ * The main window shown with its page already in it. A window kept hidden has its page drawn, but the Mac puts up the
+ * window a frame or three (17 to 54 ms) before the page's picture reaches it, so the window's bare dark ground showed
+ * first. So it comes up see-through and turns solid once the page has drawn a frame since being shown: one moment,
+ * the whole window. A page that never answers (it broke) is shown all the same after PATIENCE.
+ */
+function showWhole(win: BrowserWindow): void {
+  if (win.isVisible()) return win.show()
+  win.setOpacity(0)
+  win.show()
+  let solid = false
+  const done = (): void => void (solid || win.isDestroyed() || ((solid = true), win.setOpacity(1)))
+  void win.webContents.executeJavaScript('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))').then(done, done)
+  setTimeout(done, PATIENCE)
+}
+
 function openHome(): void {
   if (!home?.isVisible()) recordOpen('home')
   beaconMoment('open')
@@ -2515,7 +2534,7 @@ function openHome(): void {
       // welcome plays plainly, or under the scene's fog once that is whole (placeForWelcome). If its page never asks
       // (it broke), it is shown all the same a moment later.
       if (firstRun() && !startTimes.shown) setTimeout(() => void (!win.isDestroyed() && !win.isVisible() && !scene && win.show()), 4000)
-      else win.show()
+      else showWhole(win)
       // Started by a run that is waiting to go: it can now, with this window up in its place.
       arrived()
       if (!seen) setTimeout(() => void bringHere(win, here).then((now) => void (now && aerospace('workspace', here))), 60)
@@ -6516,6 +6535,11 @@ app.whenReady().then(() => {
     const win = nudgeHeld(event.sender)?.win
     if (!win) return
     const next = Math.round(Math.max(0, Math.min(520, Number(height) || 0)))
+    // "Empty" said before the page had the card just sent is old news: its last card slid away as the new one was on
+    // its way (late on a locked Mac, where the page draws no frames and its slide ends late). Taken as said, it hid the
+    // window with the new card in it, and that card was never seen. The page says its new height once the card is in.
+    if (!next && nudgeSent.has(win)) return
+    if (next) nudgeSent.delete(win)
     nudgeTall.set(win, next)
     if (!next) nudgeKinds.delete(win)
     if (!next) return void win.hide()

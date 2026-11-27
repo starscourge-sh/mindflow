@@ -5,7 +5,7 @@
 // else it does nothing, which is what is wanted.
 //
 // Plain N-API (node_api.h), so the one binary loads in any Electron.
-// Also `cursorInBackground()` (below).
+// Also `cursorInBackground()` and `buttonDown()` (below).
 // Built by native/build-haptic.sh into resources/haptic.node.
 #import <AppKit/AppKit.h>
 #include <node_api.h>
@@ -38,7 +38,17 @@ static napi_value CursorInBackground(napi_env env, napi_callback_info info) {
   return result;
 }
 
+// Whether the main mouse button (or a click on the trackpad) is held this moment: what hand.ts asks once a window
+// carried by hand has stopped, to know it was let go. Read in the app itself, where it asked a new osascript each time.
+static napi_value ButtonDown(napi_env env, napi_callback_info info) {
+  napi_value result;
+  napi_get_boolean(env, ([NSEvent pressedMouseButtons] & 1) == 1, &result);
+  return result;
+}
+
 NAPI_MODULE_INIT() {
+  napi_value button;
+  if (napi_create_function(env, "buttonDown", NAPI_AUTO_LENGTH, ButtonDown, NULL, &button) == napi_ok) napi_set_named_property(env, exports, "buttonDown", button);
   napi_value cursor;
   if (napi_create_function(env, "cursorInBackground", NAPI_AUTO_LENGTH, CursorInBackground, NULL, &cursor) == napi_ok) napi_set_named_property(env, exports, "cursorInBackground", cursor);
   napi_value fn;

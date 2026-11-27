@@ -56,3 +56,22 @@ export function cursorInBackground(): boolean {
   }
   return cursorShown
 }
+
+/**
+ * Whether the Mac's main mouse button is held now (native/haptic.mm, read in the app itself); null off a Mac or
+ * should the module not load. A test run reads it too: it only reads, never moves or presses anything.
+ */
+let pressed: (() => boolean) | null | undefined
+export function buttonDown(): boolean | null {
+  if (process.platform !== 'darwin') return null
+  if (pressed === undefined) {
+    try {
+      const module = { exports: {} as { buttonDown?: () => boolean } }
+      process.dlopen(module, hapticFile)
+      pressed = module.exports.buttonDown ?? null
+    } catch {
+      pressed = null
+    }
+  }
+  return pressed ? pressed() : null
+}
