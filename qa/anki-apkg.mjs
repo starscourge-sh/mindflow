@@ -105,9 +105,12 @@ try {
   const filed = await h.evaluate(async () => {
     const all = await window.api.haligtree('folders')
     const anki = all.find((one) => one.name === 'Anki' && !one.parent)
-    const inside = all.filter((one) => one.parent === anki?.id)
+    // The deck's folder and its sub-decks' folders, however deep ("Biology::Cells" is Anki › Biology › Cells).
+    const under = []
+    for (let wave = anki ? [anki.id] : []; wave.length; wave = all.filter((one) => wave.includes(one.parent)).map((one) => one.id)) under.push(...wave)
+    const inside = all.filter((one) => under.includes(one.id))
     const decks = (await Promise.all(inside.map((one) => window.api.haligtree('folders:decks', one.id)))).flat()
-    return { anki: !!anki, gems: anki ? all.filter((one) => one.id === anki.id || one.parent === anki.id).reduce((n, one) => n + one.gems, 0) : -1, cards: decks.reduce((n, one) => n + one.cards, 0) }
+    return { anki: !!anki, gems: inside.reduce((n, one) => n + one.gems, 0), cards: decks.reduce((n, one) => n + one.cards, 0), folders: inside.map((one) => one.name) }
   })
   check('the deck is filed in Folders under "Anki", its cards listed as a deck and never as gems', filed.anki && filed.cards >= 8 && filed.gems === 0, JSON.stringify(filed))
   await h.screenshot({ path: join(process.env.QA_SHOTS ?? dir, 'anki-apkg-notice.png') })

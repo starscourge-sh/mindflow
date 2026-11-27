@@ -43,7 +43,10 @@ try {
   check('the notice names each file and what it made', /Thesis draft\.docx: one page/.test(notice) && /Walking\.epub: 2 chapters/.test(notice) && /refs\.bib: 2 works added to Sources/.test(notice), notice)
   const pages = await v('items', 'article')
   const draft = pages.find((one) => one.title === 'Thesis draft')
-  check('the Word file is one page, its bold words kept', !!draft && /\*\*second chapter\*\*/.test(JSON.stringify((await v('item', draft.id))?.body ?? '')), draft?.title)
+  // Bold as the page keeps it: Markdown's ** as it came in, or a bold mark once the editor has read it.
+  const draftBody = draft ? JSON.stringify((await v('item', draft.id))?.body ?? '') : ''
+  const bold = /\*\*second chapter\*\*/.test(draftBody) || /"marks":\[[^\]]*"bold"[^\]]*\][^}]*"text":"second chapter"|"text":"second chapter"[^}]*"marks":\[[^\]]*"bold"/.test(draftBody)
+  check('the Word file is one page, its bold words kept', pages.filter((one) => one.title === 'Thesis draft').length === 1 && bold, draftBody.slice(0, 300))
   check('the book is a page a chapter', ['The first steps', 'Cities on foot'].every((title) => pages.some((one) => one.title === title)))
   const folders = await v('folders')
   const files = folders.find((one) => one.name === 'Files' && !one.parent)

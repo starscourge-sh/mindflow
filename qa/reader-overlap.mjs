@@ -70,7 +70,7 @@ try {
   // The list under the bar's highlighter names the words once.
   await h.locator('[data-marks-count]').locator('xpath=..').click().catch(() => {})
   await wait(400)
-  check('listed once', await h.locator('.pdf-marks-list button').count() === 1, await h.locator('.pdf-marks-list button').count())
+  check('listed once', await h.locator('.pdf-marks-list button:not(.pdf-gather)').count() === 1, await h.locator('.pdf-marks-list button:not(.pdf-gather)').count())
   // Drawn once: the yellow wash has no range left under the blue one.
   const washes = await h.evaluate(() => [...CSS.highlights.entries()].filter(([name]) => /-mark/.test(name)).map(([name, set]) => [name, set.size]))
   check('one colour drawn over the words', washes.filter(([, size]) => size > 0).length === 1, JSON.stringify(washes))
