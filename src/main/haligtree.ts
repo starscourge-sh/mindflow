@@ -3236,7 +3236,10 @@ export function registerHaligtree(): void {
     const pace = (db.prepare('select avg(min(ms, 60000)) ms from review_log where ms is not null and reviewed_at >= ?').get(since) as { ms: number | null }).ms
     const best = db.prepare(`select r.item_id as id, julianday(r.reviewed_at) - julianday((select max(p.reviewed_at) from review_log p where p.item_id = r.item_id and p.reviewed_at < r.reviewed_at)) as gap
       from review_log r where r.reviewed_at >= ? and r.grade > 1 order by gap desc limit 1`).get(since) as { id: string; gap: number | null } | undefined
-    const prompt = best?.gap && best.gap >= 7 ? (db.prepare('select prompt from nuggets where id = ?').get(best.id) as { prompt: string | null } | undefined)?.prompt : null
+    const card = best?.gap && best.gap >= 7 ? (db.prepare("select prompt, label('', body) as answer from nuggets where id = ?").get(best.id) as { prompt: string | null; answer: string | null } | undefined) : undefined
+    // A fill-in card is said by its whole sentence (its words, as lists name it), never with the blank: "daughters of
+    // Zeus and Mnemosyne", not "and _____".
+    const prompt = card?.prompt?.includes('_____') ? card.answer?.trim() || card.prompt : card?.prompt
     // How many were reviewed today, and when the last was: Review counts the day, not the sitting.
     const day = db.prepare('select count(*) n, max(reviewed_at) last from review_log where reviewed_at >= ?').get(since) as { n: number; last: string | null }
     // Days reviewed in the last seven, today included: one day off cannot break it, unlike a run.

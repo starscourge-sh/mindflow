@@ -200,7 +200,7 @@ export const POWERS: Power[] = [
     show: { view: 'review', text: 'Turn a card over, then open “How it decides” under the grades.' } },
   { id: 'fit', group: 'Remembering', name: 'Review fitted to your memory', tryIt: 'In Settings, Review, choose “Fit now” once you have a thousand reviews.', line: `After a thousand reviews, ${APP_NAME} works out how long a new card lasts for you.`,
     show: { view: 'settings', settings: 'Review', find: 'Fit to my memory', at: '[data-setting]', text: 'It counts your reviews until there are enough.' } },
-  { id: 'daysinarow', group: 'Remembering', name: 'Days in a row, rest days banked', line: 'Review counts the days in a row you reviewed, and each full week banks a rest day, so one day off never ends the run.',
+  { id: 'daysinarow', group: 'Remembering', name: 'Days in a row, rest days in hand', line: 'Review counts the days in a row you reviewed, and each full week banks a rest day, so one day off never ends the run.',
     show: { view: 'review', text: 'The count sits at the top left of Review, and under Done, once you have two days in a row.' } },
   { id: 'reviewreminder', group: 'Remembering', name: 'A reminder to review', tryIt: 'In Settings, turn on “Review reminder” and pick a time.', line: 'At the time you pick, a notification says how many cards are due, and stays quiet when none are.',
     show: { view: 'settings', settings: 'Review', find: 'Review reminder', at: '[data-setting]', text: 'Turn it on and pick a time. Never in quiet hours.' } },

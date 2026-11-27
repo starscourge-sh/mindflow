@@ -374,8 +374,9 @@ function DeckTile({ id, own = false, drag, name, title, due, fresh, all, held, c
           ? <NameInPlace initial={name} placeholder="Name the deck" label="Deck name" onDone={onNamed} className={`${NAME_FIELD} mr-7`} style={nameFit(name, '1.75rem')} />
           : <h3 className="line-clamp-2 pr-7 font-serif leading-snug text-foreground hyphens-manual [overflow-wrap:normal]" style={nameFit(name, '1.75rem')}>{softBreaks(name)}</h3>}
         <span data-deck-counts className="text-sm text-muted-foreground tabular-nums">
+          {/* "0 due" left off when some are not studied yet: it wrapped to a line of its own over "25 not studied yet". */}
           {all ? <CountLine parts={[
-            { key: 'due', said: `${num(due)} due`, className: due ? 'font-semibold text-foreground' : '', mark: { 'data-count-due': due } },
+            ...(due || !fresh ? [{ key: 'due', said: `${num(due)} due`, className: due ? 'font-semibold text-foreground' : '', mark: { 'data-count-due': due } }] : []),
             { key: 'fresh', said: `${num(fresh)} not studied yet`, mark: { 'data-count-fresh': fresh } },
             ...(held > 0 ? [{ key: 'held', said: `${num(held)} held` }] : [])
           ]} /> : <span data-deck-empty>Empty: click to make a card</span>}

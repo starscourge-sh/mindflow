@@ -1030,11 +1030,11 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
         {!shown && (
           <div className="-mt-3 flex flex-wrap items-center gap-1 self-start">
             <Button variant="ghost" size="sm" onClick={bury} className="text-muted-foreground">
-              {round ? 'Skip' : 'Not today'}
+              {round ? 'Skip' : 'Not today'} <Kbd>B</Kbd>
             </Button>
             {last && (
               <Button variant="ghost" size="sm" data-undo-grade onClick={undoLast} className="text-muted-foreground">
-                {last.grade ? `Undo ${quoted(gradeName(last.grade), 80)}` : 'Undo “Not today”'}
+                {last.grade ? `Undo ${quoted(gradeName(last.grade), 80)}` : 'Undo “Not today”'} <Kbd>⌘Z</Kbd>
               </Button>
             )}
           </div>
@@ -1069,7 +1069,7 @@ function TopLine({ at, total, fresh: today, exams, onPick, onLearn, onTrim }: { 
       <div className="grid grid-cols-1 items-center gap-y-2 @lg:grid-cols-[1fr_auto_1fr]">
         <span className="order-3 flex min-w-0 flex-wrap items-center gap-1 @lg:order-none">
           {/* The run, readable at a glance: its number in bold, the rest days after it. */}
-          {days && days.run >= 2 && <span data-days-in-a-row className="mr-1 text-control text-foreground tabular-nums"><strong className="font-semibold">{num(days.run)} days</strong> in a row{days.banked ? <span className="text-muted-foreground">, {num(days.banked)} rest {days.banked === 1 ? 'day' : 'days'} banked</span> : ''}</span>}
+          {days && days.run >= 2 && <span data-days-in-a-row className="mr-1 text-control text-foreground tabular-nums"><strong className="font-semibold">{num(days.run)} days</strong> in a row{days.banked ? <span className="text-muted-foreground">, {num(days.banked)} rest {days.banked === 1 ? 'day' : 'days'} in hand</span> : ''}</span>}
           {exams.slice(0, 2).map((exam) => (
             <Tip key={exam.tag} label={<span className="block w-60 py-1"><Readiness exam={exam} /></span>}>
               <span data-exam-chip tabIndex={0} className={`${quiet} -ml-1.5 cursor-default`}>
@@ -1285,7 +1285,7 @@ function Finished({ count, total, later = 0, compact, onPick, onLearn, ids = [] 
             : null}
           {/* The week first, which one day off cannot break; the run after it. */}
           {!milestone && !!sitting?.week && (done || today > 0) && <p data-week-days className="text-control text-foreground tabular-nums"><strong className="font-semibold">{num(sitting.week)} of the last 7 days</strong> reviewed{days && days.run >= 2 ? <span className="text-muted-foreground">, {num(days.run)} in a row</span> : ''}.</p>}
-          {!milestone && !(sitting?.week && (done || today > 0)) && days && days.run >= 2 && <p data-days-in-a-row className="text-control text-foreground tabular-nums"><strong className="font-semibold">{num(days.run)} days</strong> in a row{days.banked ? <span className="text-muted-foreground">, {num(days.banked)} rest {days.banked === 1 ? 'day' : 'days'} banked</span> : ''}.</p>}
+          {!milestone && !(sitting?.week && (done || today > 0)) && days && days.run >= 2 && <p data-days-in-a-row className="text-control text-foreground tabular-nums"><strong className="font-semibold">{num(days.run)} days</strong> in a row{days.banked ? <span className="text-muted-foreground">, {num(days.banked)} rest {days.banked === 1 ? 'day' : 'days'} in hand</span> : ''}.</p>}
           <div className="mt-2 flex flex-col items-start gap-2.5">
             {next ? (
               <Button data-onward size="lg" onClick={next.run} className="gap-2">

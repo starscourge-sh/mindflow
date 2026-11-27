@@ -1164,7 +1164,7 @@ const SlippingDemo: Demo = ({ live }) => {
     <Col>
       <div className="rounded-lg border px-3 py-2" style={{ borderColor: 'color-mix(in srgb, var(--tt-color-text-orange) 35%, var(--border))' }}>
         <div className="text-control font-semibold" style={{ color: 'var(--tt-color-text-orange)' }}>This one keeps slipping</div>
-        <div className="text-meta text-muted-foreground">Missed 4 times</div>
+        <div className="text-meta text-muted-foreground">Forgotten 4 times</div>
       </div>
       <div className="grid grid-cols-3 gap-1">
         {SLIP_WAYS.map((way, i) => (
@@ -1355,7 +1355,7 @@ const DaysDemo: Demo = ({ live }) => {
   return (
     <Col className="items-center">
       <div className="flex gap-1">{Array.from({ length: 9 }, (_, i) => <span key={i} className="size-3 rounded-sm" style={{ background: i === 6 ? 'transparent' : 'var(--tt-color-text-green)', border: i === 6 ? '1px dashed var(--muted-foreground)' : 'none', opacity: i <= 6 + at ? 1 : 0.2 }} />)}</div>
-      <div className="text-meta text-muted-foreground tabular-nums">{7 + at} days in a row, 1 rest day banked</div>
+      <div className="text-meta text-muted-foreground tabular-nums">{7 + at} days in a row, 1 rest day in hand</div>
     </Col>
   )
 }

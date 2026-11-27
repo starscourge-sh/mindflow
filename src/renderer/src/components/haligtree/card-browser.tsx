@@ -374,12 +374,15 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     for (const card of cards ?? []) for (const one of card.tags) count.set(one, (count.get(one) ?? 0) + 1)
     return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([one]) => one)
   }, [cards])
-  // The top of each tag, the most used first: what the pockets and the chips are named by.
+  // The top of each tag, the most used first: what the pockets and the chips are named by. A tag is under another only
+  // when that one is a deck too, as Decks draws them (decks.tsx `deckTitle`): #greek-myth alone is the deck "Greek
+  // myth", never "Greek" (its chip read "Other" for "Other worlds").
   const tops = useMemo(() => {
+    const topOf = (t: string): string => tags.filter((one) => t.startsWith(`${one}-`)).sort((a, b) => a.length - b.length)[0] ?? t
     const count = new Map<string, number>()
-    for (const card of cards ?? []) for (const one of new Set(card.tags.map((t) => t.split('-')[0]))) count.set(one, (count.get(one) ?? 0) + 1)
+    for (const card of cards ?? []) for (const one of new Set(card.tags.map(topOf))) count.set(one, (count.get(one) ?? 0) + 1)
     return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([one]) => one)
-  }, [cards])
+  }, [cards, tags])
   // A group's name as shown: a deck by its name ("Biology / Cells"), never as its #tag.
   const shownGroup = (name: string): string => (name.startsWith('#') ? deckTitle(name.slice(1), tags) : name)
   const sources = useMemo(() => [...new Set((cards ?? []).map((one) => one.source).filter(Boolean))].sort(), [cards])

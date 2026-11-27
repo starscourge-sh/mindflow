@@ -146,12 +146,12 @@ function StudyCards({ studied }: { studied: Studied }): React.JSX.Element {
       <div data-study-month className="@[40rem]/page:col-span-2" {...(span === 'year' ? { 'data-study-year': '' } : {})}>
         <MonoCard name="reviews" title={span === 'month' ? 'Cards reviewed each day' : 'Days you reviewed'} value={span === 'month' ? reviews : yearTotal} unit={`${(span === 'month' ? reviews : yearTotal) === 1 ? 'review' : 'reviews'} in ${span === 'month' ? '30 days' : 'a year'}`}
           side={<Switch options={[{ id: 'month', label: '30 days' }, { id: 'year', label: 'Year' }]} value={span} pick={setSpan} />}
-          hovered={onReviews} point="A square a day: the darker, the more cards." enough={reviewDays >= DRAW_DAYS}
+          hovered={onReviews} point="A square a day: the bolder, the more cards." enough={reviewDays >= DRAW_DAYS}
           sparse={reviewDays ? `Reviewed on ${plural(reviewDays, 'day', 'days')} so far. Review on ${DRAW_DAYS} days to see each day here.` : `No reviews ${span === 'month' ? 'in 30 days' : 'this year'} yet: a review in Review shows here.`}>
           <DayCells key={span} days={days} say={reviewsSaid} onHover={sayReviews} rows={span === 'month' ? 1 : 7} cell={SQUARE} left={span === 'month' ? '30 days ago' : 'a year ago'} right="today" />
         </MonoCard>
       </div>
-      <MonoCard name="minutes" title="Minutes reviewing each day" value={Math.round(shownMinutes.reduce((sum, one) => sum + one.n, 0))} unit={`${Math.round(shownMinutes.reduce((sum, one) => sum + one.n, 0)) === 1 ? 'minute' : 'minutes'} in ${range === 'week' ? '7' : '30'} days`} chips={studiedDays ? <Chip>{plural(studiedDays, 'day', 'days')}</Chip> : undefined}
+      <MonoCard name="minutes" title="Minutes reviewing each day" value={Math.round(shownMinutes.reduce((sum, one) => sum + one.n, 0))} unit={`${Math.round(shownMinutes.reduce((sum, one) => sum + one.n, 0)) === 1 ? 'minute' : 'minutes'} in ${range === 'week' ? '7' : '30'} days`} chips={studiedDays ? <Chip>{`${num(studiedDays)} of ${range === 'week' ? '7' : '30'} days studied`}</Chip> : undefined}
         side={<Switch options={[{ id: 'week', label: '7 days' }, { id: 'month', label: '30 days' }]} value={range} pick={setRange} />}
         hovered={onMinutes} point={studied.seconds !== null ? `About ${plural(studied.seconds, 'second', 'seconds')} a card.` : 'Counted from your next review on.'} enough={studiedDays >= DRAW_DAYS}
         sparse={studiedDays ? `Time spent on ${plural(studiedDays, 'day', 'days')} so far. Review on ${DRAW_DAYS} days to see each day here.` : 'No time spent reviewing in these days yet.'}>
@@ -294,14 +294,14 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
       {/* Four across when they fit, else two and two: never three and one left alone. */}
       <div className="@container"><div data-year-numbers className="grid grid-cols-2 gap-x-4 gap-y-2 @[38rem]:grid-cols-4">
         {numbers.map(([value, label]) => (
-          <p key={label} data-year-number={label} className="grid min-w-0">
+          <p key={label} data-year-number={label} className="grid min-w-0 content-start">
             <span className="mf-big-number text-xl leading-tight text-foreground">{value}</span>
             <span className="text-sm text-muted-foreground">{label}</span>
           </p>
         ))}
       </div></div>
       {/* What a square is, in one line, its key drawn as the squares themselves. */}
-      <DotRule className="flex flex-wrap items-center gap-x-1.5">Each square is a day, the darker the more cards you reviewed
+      <DotRule className="flex flex-wrap items-center gap-x-1.5">Each square is a day, the bolder the more cards you reviewed
         <span aria-hidden data-year-key className="inline-flex items-center gap-[3px]">{INK.map((_, step) => <span key={step} className="rounded-[2px]" style={{ width: cell, height: cell, background: shade(step) }} />)}</span>
       </DotRule>
       {/* The latest weeks always show: on a narrow window the oldest are cut on the left. The months under the squares. */}

@@ -6,7 +6,7 @@ import { plural } from '../../../../main/dates'
 import { toast } from './ui'
 import type { BrowsedCard } from './card-browser'
 import { ChevronDown, Layers } from 'lucide-react'
-import { EXAMPLE_TAG } from '../../../../main/name'
+import { APP_NAME, EXAMPLE_TAG } from '../../../../main/name'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 /**
@@ -21,7 +21,11 @@ export const deckTagOf = (words: string): string =>
   words.trim().toLowerCase().replace(/^#/, '').split(/::|\//).map((part) => part.replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '')).filter(Boolean).join('-')
 
 /** A part of a deck's name as a person reads it: "psychology-cognition" is "Psychology cognition". */
-export const sayDeck = (words: string): string => { const plain = words.replace(/-+/g, ' ').trim(); return plain.charAt(0).toUpperCase() + plain.slice(1) }
+export const sayDeck = (words: string): string => {
+  // The app's own name keeps its capital wherever it falls ("Learn Haligtree", never "Learn haligtree").
+  const plain = words.replace(/-+/g, ' ').trim().replace(new RegExp(`\\b${APP_NAME}\\b`, 'gi'), APP_NAME)
+  return plain.charAt(0).toUpperCase() + plain.slice(1)
+}
 
 /**
  * A deck's name as Review shows it, never as a #tag: its words with a capital,

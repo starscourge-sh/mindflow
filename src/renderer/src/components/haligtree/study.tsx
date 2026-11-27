@@ -1,7 +1,7 @@
 import { deckTitle } from './decks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 
 import { chime } from '@/lib/sound'
 import { makeTask } from '@/lib/tasks'
@@ -89,7 +89,10 @@ export function HowItDecides({ id, back }: { id: string; back: { again: string; 
   const target = why ? Math.round(why.retention * 100) : 90
   return (
     <details data-how open={open} onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)} className="-mt-2 text-sm text-muted-foreground">
-      <summary className="cursor-pointer select-none text-xs hover:text-foreground">How it decides</summary>
+      {/* The app's own fold chevron (archive-view.tsx), never the browser's triangle. */}
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 select-none text-xs hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden className={`size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />How it decides
+      </summary>
       {why && (
         <div className="mt-2 flex flex-col gap-1.5 leading-relaxed">
           <p><strong className="font-semibold text-foreground">{APP_NAME} aims for you to still know {target}% of what comes back.</strong> You set that in Settings, Review: higher means more reviews.</p>
@@ -187,7 +190,7 @@ export function Slipping({ card, splitting, onRewrite, onSplit, onAside, onKeep,
         </h2>
         <p className="mt-2 text-base leading-relaxed">{quoted(asked(card), 80)}</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          <strong className="font-semibold text-foreground">Missed {num(card.lapses)} times.</strong> A card missed again and again is usually asking too much at once, or the wrong thing.
+          <strong className="font-semibold text-foreground">Forgotten {num(card.lapses)} times.</strong> A card forgotten again and again is usually asking too much at once, or the wrong thing.
         </p>
       </div>
       {splitting ? <SplitForm card={card} onDone={onSplitDone} onCancel={onKeep} /> : (
@@ -307,14 +310,14 @@ export function StrugglingShelf(): React.JSX.Element | null {
   return (
     <section aria-label="Struggling" data-struggling className="mx-5 mt-8 mb-6 flex flex-col gap-2 border-t pt-5">
       <h3 className="text-base font-semibold">Struggling</h3>
-      <p className="text-sm text-muted-foreground">Missed four times or more. Rewrite or split each to make it stick, or pause it for now.</p>
+      <p className="text-sm text-muted-foreground">Forgotten four times or more. Rewrite or split each to make it stick, or pause it for now.</p>
       <ul className="flex flex-col">
         {rows.map((item) => (
           // Too narrow for the question and its four actions on one line, the actions wrap under it, never over its words.
           <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-2 py-1.5 hover:bg-accent/40" data-private={item.private ? '' : undefined}>
             <button type="button" onClick={() => open(item)} className="private-text -my-0.5 min-w-48 flex-1 basis-0 cursor-pointer truncate py-0.5 text-left text-sm">{asked(item)}</button>
             <span className={`shrink-0 text-sm tabular-nums ${item.suspended ? 'text-muted-foreground' : 'text-[var(--tt-color-text-orange)]'}`}>
-              {item.suspended ? 'Paused' : `Missed ${num(item.lapses)} times`}
+              {item.suspended ? 'Paused' : `Forgotten ${num(item.lapses)} times`}
             </span>
             {/* The rewrite given a when, or worked out at length: a task linked to it with no day (the Calendar's Unscheduled), or a page in Writing. */}
             <Button variant="ghost" size="sm" className="shrink-0" data-struggling-task onClick={() => void rewriteTask(item)}>Make it a task</Button>
