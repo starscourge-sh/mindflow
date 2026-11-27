@@ -282,7 +282,7 @@ export function DayBrief({ day, onOpen, onListed, between }: {
         {/* One height with a picture or without: the day's picture can come a beat after
             the page, and the page under it never moves when it does. */}
         {/* On the box edge, as the Week's and Month's pictures are (list-out): the sheet's words stand on the ink edge. */}
-        <div className="list-out relative isolate h-[clamp(6rem,20vh,12rem)] overflow-hidden rounded-2xl">
+        <div className="mf-over-host list-out relative isolate h-[clamp(6rem,20vh,12rem)] overflow-hidden rounded-2xl">
           {(scene || grain || looking) && (
             <>
               {/* Still looking through the folders: the last painting's colours, or a paper wash, never a bare box. */}
@@ -316,20 +316,23 @@ export function DayBrief({ day, onOpen, onListed, between }: {
             </span>
           </h2>
           {scene && <CoverDrag page={`day:${day}`} rounded="rounded-2xl" />}
+          {/* Over the picture's corner, shown on hover, as a folder's cover has them (folder-view.tsx). */}
+          {named && <span className="mf-over absolute right-2 bottom-2 z-10 flex rounded-lg bg-popover p-0.5 shadow-sm"><AnotherPicture page={`day:${day}`} /><CoverMenu page={`day:${day}`} /></span>}
         </div>
       </div>
       <div className="pt-2.5">
         <div className="flex items-start gap-6">
           {/* With a painting, or one coming, the greeting keeps to the room its credit leaves: the credit arriving with the
               painting rewrapped the words beside it. */}
-          <p data-day-greeting className={`relative line-clamp-2 min-h-[2lh] min-w-0 flex-1 text-[0.9375rem] leading-snug text-pretty text-muted-foreground ${scene || looking ? 'max-w-[calc(65%_-_1.5rem)]' : ''}`}>
+          <p data-day-greeting className={`relative line-clamp-2 min-h-[2lh] min-w-0 flex-1 text-[0.9375rem] leading-snug text-pretty italic text-(--mf-muted-strong) ${scene || looking ? 'max-w-[calc(65%_-_1.5rem)]' : ''}`} style={{ fontFamily: 'var(--mf-display)' }}>
             {/* Two lines kept from the first frame, the most it ever shows: a one-line greeting that ran to two as it
                 typed, or as a late read (a review due, a mark coming) made it longer, dropped the page under it 22px.
                 Only once everything it speaks of is read, so it is said once, never changed a moment later. Plain words, not
                 typed in: the Journal's box below types its own hints, and two lines typing at once fought for the eye. */}
+            {/* In the display face's italic, as Home's brief line was (the owner, 27 Nov: the Journal's banner, Home's caption). */}
             {heard && greeting}
           </p>
-          {named && <span className="flex max-w-[35%] items-start justify-end gap-1"><PictureCredit className="pt-0.5 text-right">{named}</PictureCredit><AnotherPicture page={`day:${day}`} /><CoverMenu page={`day:${day}`} /></span>}
+          {named && <span className="ml-auto flex max-w-[35%] items-start justify-end gap-1"><PictureCredit className="pt-0.5 text-right">{named}</PictureCredit></span>}
         </div>
       </div>
       {/* The next marked day, counted down: a click changes it. */}

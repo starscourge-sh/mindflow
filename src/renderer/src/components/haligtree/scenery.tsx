@@ -561,12 +561,14 @@ export function DayBanner({ day, seed = `day:${day}`, className = '' }: { day: s
   return (
     <figure className={`mb-5 ${className}`}>
     {/* In a short window it gives way (a quarter of the height at most), so the page's own words are in the first screen. */}
-    <div className="relative aspect-[4/1] max-h-[24vh] min-h-16 w-full [@media(min-height:640px)]:min-h-28">
+    <div className="mf-over-host relative aspect-[4/1] max-h-[24vh] min-h-16 w-full [@media(min-height:640px)]:min-h-28">
       {/* Not the hour's mood: a day keeps one picture from morning to night. */}
       <Scenery place="today" seed={seed} mood={['day', 'dusk', 'night', 'interior']} fade className="absolute inset-0" rounded="rounded-xl" soft />
       <CoverDrag page={seed} rounded="rounded-xl" />
+      {/* Over the picture's corner, shown on hover, as a folder's cover has them (folder-view.tsx), the owner asking for one way (27 Nov). */}
+      {named && <span className="mf-over absolute right-2 bottom-2 flex rounded-lg bg-popover p-0.5 shadow-sm"><AnotherPicture page={seed} /><CoverMenu page={seed} /></span>}
     </div>
-    {named && <figcaption className="mt-1.5 flex items-center justify-end gap-1"><PictureCredit className="text-right">{named}</PictureCredit><AnotherPicture page={seed} /><CoverMenu page={seed} /></figcaption>}
+    {named && <figcaption className="mt-1.5 flex items-center justify-end gap-1"><PictureCredit className="text-right">{named}</PictureCredit></figcaption>}
     </figure>
   )
 }
