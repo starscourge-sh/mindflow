@@ -68,8 +68,8 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 
 Tasks
 - 38. Board cards carried in the one drag look (12 Nov) | **done** before (df1cca559, 13 Nov): board cards already use carry.tsx's card
-- 39. "Write out my day" and the list as one (8 Nov) | **branch** worktree-agent-a1a04f5f3c95ddabb: ⌥↑ ⌥↓ move the line being written; ↵ and ⇥ already worked
-- 40. The ticked-task flicker; "Make it a task" lag (210-244 ms vs 100) | **branch** worktree-agent-a1a04f5f3c95ddabb: a new 2 px jump on ticking fixed; "Make it a task" 211 ms from press, 160 ms of it the menu's macOS blink, 49 ms after it
+- 39. "Write out my day" and the list as one (8 Nov) | **done** 27 Nov, merged 6e323009e
+- 40. The ticked-task flicker; "Make it a task" lag (210-244 ms vs 100) | **done** 27 Nov, merged 6e323009e
 
 Editor (H2 working)
 - 41. React blocks drawn twice on open | **done** 27 Nov: each of the nine blocks renders once (qa/blocks-drawn-once 20/20), branch worktree-agent-ac393b1a1ed07a8f4
@@ -88,7 +88,7 @@ Editor (H2 working)
 - 54. Copy text from paused videos (Live Text) | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (YouTube added; recordings already had it)
 
 Review and study
-- 55. A question asked from a deck opens far from it | **not reproduced** (27 Nov); "Delete deck…" sheet now hangs from the deck however opened (branch worktree-agent-a1a04f5f3c95ddabb)
+- 55. A question asked from a deck opens far from it | **not reproduced**; "Delete deck…" hangs from the deck, merged 6e323009e
 - 56. Review skills pass | **queued**
 
 Calendar and Journal (H4 working)
@@ -116,7 +116,7 @@ Files, PDF and reader (H3 working)
 - 74. Anki decks into "Anki" | **branch** worktree-agent-abb79dce8bb7a1766, in test
 - 75. Web reader keeps links whole and pictures true | **branch** worktree-agent-abb79dce8bb7a1766, in test
 - 76. Clear saved pages' pictures (setting) | **branch** worktree-agent-abb79dce8bb7a1766, in test (setting only)
-- 77. ⌘K "Copy link" for the reader | **branch** worktree-agent-a1a04f5f3c95ddabb
+- 77. ⌘K "Copy link" for the reader | **done** 27 Nov, merged 6e323009e
 - 78. Article ribbon on the section you were reading | **queued**
 
 Wrapped
@@ -133,7 +133,7 @@ Stickies and floating windows (H4 working)
 
 Settings
 - 87. Settings skills pass | **queued**
-- 88. Choose what the selection bar shows, from ⌘K | **branch** worktree-agent-a1a04f5f3c95ddabb
+- 88. Choose what the selection bar shows, from ⌘K | **done** 27 Nov, merged 6e323009e
 
 Onboarding and sandbox
 - 89. Rebuild the test book from all your books | **queued**
@@ -148,7 +148,7 @@ Look, app-wide
 - 96. Share spread, colours from a picture | **queued**
 - 97. Progressive blur at a view's foot | **queued**
 - 98. "Another picture" does nothing on a page with its own cover | **done** before (4416d2366, 25 Nov): hidden on a page with its own cover
-- 99. Goals rows as one island like Month's | **branch** worktree-agent-a1a04f5f3c95ddabb (the island came back; 300..1227 like the cards)
+- 99. Goals rows as one island like Month's | **done** 27 Nov, merged 6e323009e
 - 100. The sidebar toggle somewhere that suits a phone too | **done** before (ea1c823d5): the toggle sits on the sidebar's own top edge, ⌘B
 
 Other
