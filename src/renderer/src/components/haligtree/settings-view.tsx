@@ -1163,6 +1163,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <span className={SLIDER_VALUE}><Rolling text={(settings.recentDays ?? 7) === 1 ? '1 day' : `${settings.recentDays ?? 7} days`} /></span>
           </Setting>
         </Group>
+        <Group section="What comes back to you" title="Start here">
+          <Setting title="“Start here” on Home" note="The card at the top of Home: the day's one thing, your Inbox and today's Feed." more="Its × hides it until tomorrow; this turns it off until you turn it back on." keywords="home start here today card sticker inbox feed morning hide">
+            <Switch checked={settings.homeStartHere !== false} onCheckedChange={(homeStartHere) => set({ homeStartHere })} aria-label="“Start here” on Home" />
+          </Setting>
+        </Group>
         <Group section="What comes back to you" title="Goals">
           <Setting title="Goals on Home" note="Your goals in a slim strip at the top of Home and of today in the Journal." more="Off to start. “Nearest” shows the next few by their day. “Chosen” shows only the goals you pick, in the order you put them: right-click any goal and choose “Show on Home”, or add one here. Each says its days left, a line of the time gone, and when you last logged." keywords="goals strip home journal today countdown hide show visibility at the top nearest closest chosen pick order opt in">
             <Chips className="shrink-0" options={[{ id: 'off', label: 'Off' }, { id: 'nearest', label: 'Nearest' }, { id: 'chosen', label: 'Chosen' }]}

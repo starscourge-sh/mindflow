@@ -499,7 +499,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   justify-content: center;
   width: 1.5rem;
   height: 1.5rem;
-  border-radius: 0.375rem;
+  border-radius: 999px;
   cursor: pointer;
   transition: background-color 120ms ease-out;
 }

@@ -645,7 +645,7 @@ export function OpenPopover({ opened, event, task, level, onClose, onPage, onKey
   }
   const kind = opened.kind
   const mark = event
-    ? <span aria-hidden className="size-3 shrink-0 rounded-[4px]" style={{ background: event.color }} />
+    ? <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: event.color }} />
     : <span aria-hidden className="size-3 shrink-0 rounded-full border-[1.5px]" style={{ borderColor: TASK_INK }} />
   const slot = event
     ? { day: dayKey(event.start), minute: event.allDay ? null : dayjs(event.start).hour() * 60 + dayjs(event.start).minute(), length: Math.max(15, dayjs(event.end).diff(dayjs(event.start), 'minute')) }

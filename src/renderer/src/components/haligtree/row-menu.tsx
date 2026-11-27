@@ -99,9 +99,9 @@ export function nest(items: RowItem[]): RowItem[] {
 export const flat = (items: RowItem[]): MenuItem[] =>
   fits(items).flatMap((item): MenuItem[] => (item && item !== 'separator' && 'items' in item ? flat(item.items) : item && item !== 'separator' && ('heading' in item || 'swatches' in item || 'panel' in item) ? [] : [item as MenuItem]))
 
-/** One colour to pick, as every row of them draws it (a menu's swatches, a book's nine in Settings): a small square of it, ticked and outlined when it is the one in use. */
+/** One colour to pick, as every row of them draws it (a menu's swatches, a book's nine in Settings): a small round of it, ticked and ringed when it is the one in use (the owner, 27 Nov: round across the app). */
 export const Swatch = ({ color, on }: { color: string; on: boolean }): React.JSX.Element => (
-  <span aria-hidden data-swatch={on ? 'on' : ''} className={`flex size-4 shrink-0 items-center justify-center rounded-[4px] ${on ? 'outline-2 outline-offset-1 outline-foreground/60' : ''}`} style={{ background: color }}>
+  <span aria-hidden data-swatch={on ? 'on' : ''} className={`flex size-4 shrink-0 items-center justify-center rounded-full ${on ? 'outline-2 outline-offset-1 outline-foreground/60' : ''}`} style={{ background: color }}>
     {on && <svg viewBox="0 0 12 12" className="size-3 text-background"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
   </span>
 )
@@ -118,7 +118,7 @@ export const lines =(items: Shown[]): React.ReactNode =>
           // user, 22 Nov: "I don't like that clicking on a colour closes the menu"); Esc or a click away shuts it.
           <Tip key={one.label} label={one.label}>
             <ContextMenuItem aria-label={one.label} aria-checked={one.on} role="menuitemradio" onSelect={(event) => (one.closes || event.preventDefault(), one.run())}
-              className={`flex items-center justify-center rounded-md p-0 focus:bg-accent ${one.word ? `h-11 min-w-0 flex-1 flex-col gap-1 px-0.5 ${one.on ? 'bg-accent' : ''}` : one.icon ? `size-8 ${one.on ? 'bg-accent' : ''}` : 'size-6'}`}>
+              className={`flex items-center justify-center ${one.word || one.icon ? 'rounded-md' : 'rounded-full'} p-0 focus:bg-accent ${one.word ? `h-11 min-w-0 flex-1 flex-col gap-1 px-0.5 ${one.on ? 'bg-accent' : ''}` : one.icon ? `size-8 ${one.on ? 'bg-accent' : ''}` : 'size-6'}`}>
               {one.icon ?? <Swatch color={one.color} on={one.on} />}
               {one.word && <span className="max-w-full truncate text-[11px] leading-none text-muted-foreground">{one.word}</span>}
             </ContextMenuItem>

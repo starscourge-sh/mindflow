@@ -661,6 +661,8 @@ const DEFAULTS = {
   frameGrain: true,
   // How much of the day, week, month and year has gone, on Home: off until turned on in Settings.
   homeTimeGone: false,
+  // Home's "Start here" card: on until turned off (its right-click, or Settings).
+  homeStartHere: true,
   // This season's habits, ticked on Close the day: their names, in order.
   habits: [] as string[],
   closeDayAt: '18:00',

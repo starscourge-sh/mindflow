@@ -1,3 +1,4 @@
+import { FoldTitle, useFolded } from './fold-title'
 import { isMorning } from '../../../../main/day-parts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useReading } from '@/lib/reads-in'
@@ -74,6 +75,8 @@ export function DayBrief({ day, onOpen, onListed, between }: {
   /** The tasks the brief lists, so the page below does not list them again. */
   onListed?: (ids: string[]) => void
 }): React.JSX.Element {
+  // Folded by whoever would rather not see today's tasks here, kept from day to day.
+  const [tasksFolded, foldTasks] = useFolded('journal-tasks')
   const now = useMinute()
   const taskNow = useTaskNow()
   const taskTime = useTaskTime()
@@ -355,7 +358,7 @@ export function DayBrief({ day, onOpen, onListed, between }: {
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-4">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <p className="text-lg leading-tight font-semibold text-foreground">{todos.length ? 'Today’s tasks' : 'Coming back to you'}</p>
+                <FoldTitle folded={tasksFolded} onToggle={foldTasks}><span className="text-lg leading-tight font-semibold text-foreground">{todos.length ? 'Today’s tasks' : 'Coming back to you'}</span></FoldTitle>
                 {todos.length > 0 && settings?.dayHints === true && (
                   <p data-day-count className="text-sm tabular-nums" style={{ color: finished === todos.length ? 'var(--tt-color-text-green)' : 'var(--muted-foreground)' }}>
                     <Rolling text={todaySaid(todos.length - finished, finished)} by="word" />
@@ -370,7 +373,7 @@ export function DayBrief({ day, onOpen, onListed, between }: {
                 )}
               </div>
             </div>
-            <ul className="min-w-0 divide-y divide-border/50">
+            {!tasksFolded && <ul className="min-w-0 divide-y divide-border/50">
               {shown.map((task) => (
                 <TaskRow key={task.id} task={task} first={task.id === frog} done={struck(task)} onTick={() => tick(task)} now={taskNow} time={taskTime} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : undefined} />
               ))}
@@ -395,7 +398,7 @@ export function DayBrief({ day, onOpen, onListed, between }: {
                   {row.extra && <div className="mt-2 pl-[1.875rem]">{row.extra}</div>}
                 </li>
               ))}
-            </ul>
+            </ul>}
           </div>
         </section>
       )}

@@ -1,3 +1,4 @@
+import { FoldTitle, useFolded } from './fold-title'
 import { useState } from 'react'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
@@ -62,14 +63,16 @@ export function DayLog({ day, given, only, onOpen, lengths, title = 'The day, ho
   const [all, setAll] = useState(false)
   // The time on the day's tasks and the session running on one (task-time.tsx).
   const time = useTaskTime()
+  // Folded by whoever would rather not see the day's hours here (the owner, 27 Nov), kept from day to day.
+  const [folded, fold] = useFolded('journal-hours')
   if (!read || read.day !== day) return null
   const every = dayLog(read, only)
   const rows = all ? every : every.slice(-FEW)
   if (!rows.length && !empty) return null
   return (
     <section data-day-log aria-label={title} className={className}>
-      <h3 className="mb-1 text-control font-semibold tracking-[0.01em] text-foreground">{title}</h3>
-      {!rows.length ? <p className="text-body text-muted-foreground">{empty}</p> : (
+      <h3 className="mb-1 text-control font-semibold tracking-[0.01em] text-foreground"><FoldTitle folded={folded} onToggle={fold}>{title}</FoldTitle></h3>
+      {folded ? null : !rows.length ? <p className="text-body text-muted-foreground">{empty}</p> : (
         <ol className="flex flex-col">
           {rows.map((row) => {
             const kind = row.type === 'capture' ? CAPTURE_TYPES.find((type) => type.id === row.kind) : undefined

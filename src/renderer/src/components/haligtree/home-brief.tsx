@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { RowMenu } from './row-menu'
+import { SectionHead, Tip, toast } from './ui'
+import { X } from 'lucide-react'
 import { useReading } from '@/lib/reads-in'
 import { openInboxSort, sortDue } from '@/lib/sort-out'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
 import { onToday } from '@/lib/tasks'
-import { num } from '../../../../main/dates'
-import { SectionHead } from './ui'
+import { dayKey, num } from '../../../../main/dates'
 import { BookOpen, ListTodo } from '@/components/ui/icons'
 import { CalendarDays as Calendar } from 'lucide-react'
 
@@ -20,6 +22,8 @@ const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(
 
 /** The day's one thing to do, most pressing first: the cards due, the Inbox, today's tasks, else today's page. */
 type Call = { title: string; text: string; go: string; run: () => void }
+/** The day "Start here" was put away with its ×. */
+const AWAY = 'start-here:away'
 
 /** A starburst, as a sticker is cut: 14 points round a circle. */
 const BURST = Array.from({ length: 28 }, (_, at) => {
@@ -34,7 +38,8 @@ export function Sticker({ label, onClick, small = false, ...marks }: { label: st
     <button type="button" data-brief-go={small ? undefined : ''} {...marks} aria-label={label} onClick={onClick}
       className={`group/burst relative grid ${small ? 'size-[4.25rem]' : 'size-[5.5rem]'} shrink-0 cursor-pointer place-items-center text-primary-foreground outline-none transition-transform duration-300 ease-(--mf-ease) [transform:rotate(-9deg)] hover:[transform:rotate(-2deg)_scale(1.04)] focus-visible:[transform:rotate(-2deg)_scale(1.04)] active:[transform:rotate(-2deg)_scale(0.97)]`}>
       <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full drop-shadow-[0_6px_14px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)]">
-        <polygon points={BURST} className="fill-primary" />
+        {/* The theme's accent, richer: its own chroma raised (the owner, 27 Nov: "the dia yellow is richer"), so a pale accent still reads as a sticker's ink. */}
+        <polygon points={BURST} style={{ fill: 'oklch(from var(--primary) calc(l * 0.98) min(calc(c * 1.7), 0.2) h)' }} />
       </svg>
       <span className={`relative text-center ${small ? 'text-[0.875rem]' : 'text-[1.0625rem]'} leading-[1.05] italic group-focus-visible/burst:underline`} style={{ fontFamily: 'var(--mf-display)' }}>
         Let’s<br />go →
@@ -53,6 +58,7 @@ export function HomeBrief({ onView, inbox, more }: { onView: (id: string, focus?
   useReading(unloaded(tasks) || due === null)
   const open = tasks.filter(onToday)
   const reviews = due ?? 0
+  const [away, setAway] = useState(() => { try { return localStorage.getItem(AWAY) === dayKey(new Date()) } catch { return false } })
   const call: Call = reviews
     ? { title: 'Go through today’s review', text: `${cap(say(reviews))} ${reviews === 1 ? 'card is' : 'cards are'} due. A few minutes now and they stay with you longer.`, go: 'Start the review', run: () => onView('review') }
     : inbox
@@ -62,11 +68,25 @@ export function HomeBrief({ onView, inbox, more }: { onView: (id: string, focus?
       : open.length
         ? { title: 'Get on with today', text: `${cap(say(open.length))} ${open.length === 1 ? 'task is' : 'tasks are'} on Today, ${open[0].title ? `“${open[0].title.slice(0, 60)}” first` : 'in your order'}.`, go: 'Open Today', run: () => onView('today') }
         : { title: 'Write today’s page', text: 'Nothing is waiting on you. A line or two on today is the best way to remember it.', go: 'Open today’s page', run: () => onView('day') }
+  // Hidden for today with its ×, or for good from its menu or Settings (the owner, 27 Nov: "what if a person wants to remove + maybe option for never show again").
+  if (away || settings?.homeStartHere === false) return <></>
+  const hideToday = (): void => {
+    chime('fold')
+    try { localStorage.setItem(AWAY, dayKey(new Date())) } catch { /* shown again, then */ }
+    setAway(true)
+    toast('“Start here” is hidden until tomorrow', () => { try { localStorage.removeItem(AWAY) } catch { /* kept hidden */ } setAway(false) })
+  }
+  const never = (): void => {
+    chime('fold')
+    void haligtree.setSettings({ homeStartHere: false })
+    toast('“Start here” is off. Turn it on again in Settings', () => void haligtree.setSettings({ homeStartHere: true }))
+  }
   // No painting here (the owner, 27 Nov: "remove the home banner"): the day's painting is the Journal's, so Home opens on the day's one thing.
   return (
     <section data-home-brief aria-label="Today" className="page-column relative w-full px-3 pt-3 pb-6">
       {/* The day's one thing, with its sticker: the page's one accent. */}
-      <div data-brief-call className="relative grid gap-x-8 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <RowMenu items={() => [{ label: 'Hide until tomorrow', run: hideToday }, { label: 'Don’t show “Start here”', hint: 'Turn it on again in Settings', run: never }]}>
+      <div data-brief-call className="group/card relative grid gap-x-8 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex items-start justify-between gap-4 @[44rem]/page:flex-col">
           <SectionHead chip="Today" title="Start here" />
           <span className="@[44rem]/page:-mb-9 @[44rem]/page:-ml-2"><Sticker label={call.go} onClick={() => (chime('open'), call.run())} /></span>
@@ -75,8 +95,10 @@ export function HomeBrief({ onView, inbox, more }: { onView: (id: string, focus?
           <span className="block text-[0.9375rem] font-semibold text-foreground underline-offset-4 group-hover/call:underline group-hover/call:decoration-foreground/30 group-focus-visible/call:underline">{call.title}</span>
           <span className="mt-1 block text-control leading-relaxed text-pretty text-muted-foreground">{call.text}</span>
         </button>
+        <Tip label="Hide until tomorrow"><button type="button" data-brief-away aria-label="Hide until tomorrow" onClick={hideToday} className="absolute top-3 right-3 grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover/card:opacity-100 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100"><X className="size-3.5" /></button></Tip>
         {more && <div data-brief-more className="flex flex-col gap-1.5 border-t border-foreground/[0.06] pt-3 empty:hidden @[44rem]/page:col-start-2">{more}</div>}
       </div>
+      </RowMenu>
     </section>
   )
 }
@@ -90,7 +112,7 @@ export function MadeFrom({ things }: { things: number }): React.JSX.Element | nu
     <span className="whitespace-nowrap text-foreground"><Icon aria-hidden className="mr-1 inline size-[0.85em] -translate-y-px" />{children}</span>
   )
   return (
-    <p data-home-made className="mx-auto max-w-[34rem] px-5 pt-4 pb-12 text-center text-[1.1875rem] leading-snug text-balance text-muted-foreground" style={{ fontFamily: 'var(--mf-display)' }}>
+    <p data-home-made className="mx-auto max-w-[34rem] px-5 pt-20 pb-12 text-center text-[1.1875rem] leading-snug text-balance text-muted-foreground" style={{ fontFamily: 'var(--mf-display)' }}>
       Made for you from {things > 20 ? 'about ' : ''}{num(things)} {things === 1 ? 'thing' : 'things'} in <em>your</em> <Source icon={BookOpen}>book</Source>{calendar ? ', ' : ' and '}{calendar && <><Source icon={Calendar}>calendar</Source> and </>}<Source icon={ListTodo}>tasks</Source>.
     </p>
   )

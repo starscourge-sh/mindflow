@@ -1354,7 +1354,7 @@ const DaysDemo: Demo = ({ live }) => {
   const at = useSteps([900, 900, 1800], live, 2)
   return (
     <Col className="items-center">
-      <div className="flex gap-1">{Array.from({ length: 9 }, (_, i) => <span key={i} className="size-3 rounded-sm" style={{ background: i === 6 ? 'transparent' : 'var(--tt-color-text-green)', border: i === 6 ? '1px dashed var(--muted-foreground)' : 'none', opacity: i <= 6 + at ? 1 : 0.2 }} />)}</div>
+      <div className="flex gap-1">{Array.from({ length: 9 }, (_, i) => <span key={i} className="size-3 rounded-full" style={{ background: i === 6 ? 'transparent' : 'var(--tt-color-text-green)', border: i === 6 ? '1px dashed var(--muted-foreground)' : 'none', opacity: i <= 6 + at ? 1 : 0.2 }} />)}</div>
       <div className="text-meta text-muted-foreground tabular-nums">{7 + at} days in a row, 1 rest day in hand</div>
     </Col>
   )

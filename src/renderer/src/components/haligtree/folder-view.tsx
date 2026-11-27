@@ -181,7 +181,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
           {coming.events.length ? coming.events.map((one) => (
             <button key={one.key} type="button" data-folder-event={one.key} onClick={() => (chime('open'), onOpen('event', one.key))}
               className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 px-3 py-2 text-left hover:bg-accent/60">
-              <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: calendarInk(coming.calendars.find((cal) => cal.id === one.calendarId)) }} />
+              <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: calendarInk(coming.calendars.find((cal) => cal.id === one.calendarId)) }} />
               <span className="min-w-0 flex-1 truncate">{one.title}</span>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{dayjs(one.start).format('ddd D MMM')}{one.allDay ? '' : ` ${clock(one.start)}`}</span>
             </button>

@@ -255,7 +255,7 @@ function Tile({ card, pinned, actions, onHover }: { card: Card; pinned: boolean;
         </button>
         {readable(card) && (
           <RoundRead onRead={() => actions.read([card], 0)}
-            className="absolute top-1/2 right-2.5 -translate-y-1/2 translate-x-1 opacity-0 group-focus-within/tile:translate-x-0 group-focus-within/tile:opacity-100 group-hover/tile:translate-x-0 group-hover/tile:opacity-100" />
+            className="absolute top-1/2 right-2.5 -translate-y-[calc(50%-4px)] opacity-0 group-focus-within/tile:-translate-y-1/2 group-focus-within/tile:opacity-100 group-hover/tile:-translate-y-1/2 group-hover/tile:opacity-100" />
         )}
       </div>
     </RowMenu>
@@ -1056,7 +1056,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       <div data-now={4} className="page-column relative w-full px-3 pt-3 empty:hidden"><WhatsNewCard onView={onView} /></div>
       </NowSlot>
       {/* On Home: the time gone, once turned on in Settings, and what waits in the Inbox. */}
-      <div data-home-plan className="page-column relative flex w-full flex-col gap-6 px-5 pt-4">
+      <div data-home-plan className="page-column relative flex w-full flex-col gap-6 px-5 pt-4 empty:hidden">
         {/* The first week of a month: last month, card by card, Wrapped's way. */}
         {dayjs().date() <= 7 && <p data-home-your-month className="text-body text-(--mf-muted-strong)"><button type="button" className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60" onClick={() => (chime('slide'), onView('stats', 'yourmonth'))}>Your {dayjs().subtract(1, 'month').format('MMMM')} is ready</button>, card by card.</p>}
         {settings?.homeTimeGone === true && <TimeGone heading={<Heading chip="Time" title="Time gone" />} />}
