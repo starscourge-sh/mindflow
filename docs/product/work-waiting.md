@@ -14,8 +14,8 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 3. Today's three: a ghost of the task in the slot, the three never move | **done** 26 Nov, Tasks merge d795484d9
 - 4. Permissions panel like Rex | **done** 26 Nov, fcd6300c8
 - 5. Wrapped's last page: the Settings book, a cloth colour per week, month, year | **done** 26 Nov, 8467e9ba0
-- 6. Wrapped: the app behind blurred, frosted, still visible | **on main, not seen** (lightened to 0.5 and 0.25; screenshots being taken)
-- 7. Wrapped: one backdrop per cadence; Grainient exactly like reactbits.dev | **on main, not seen** (Grainient alone matched the demo; final strength not seen)
+- 6. Wrapped: the app behind blurred, frosted, still visible | **done** 27 Nov: dimmed 60% and blurred again around the card-in-card (601d936aa)
+- 7. Wrapped: one backdrop per cadence; Grainient exactly like reactbits.dev | **done** 27 Nov: Grainient at full strength inside the card (601d936aa)
 - 8. Wrapped offer: a postcard like the milestone card, at the right | **done** 26 Nov, 550b9da1c; notices step left of it 27 Nov, a313f7e5c
 - 9. The gull never pauses on a page turn | **done** 26 Nov, c2948f26c (wrap-alive 9/9)
 - 10. The water lines ripple | **on main, not seen** (c2948f26c; frames being taken)
@@ -44,9 +44,9 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 118. Month grids: the grain belongs on the current month's days, not the other months' | **done, not seen** 27 Nov, 67194ab8f
 - 119. "When opened from a collapsed note, open in place" (repeat of 14: "we spoke about this") | **done** 27 Nov, fold-continuity merged (c68556a22): folder-tree-drag 14/14, groups 88/88, folders-look 16/16, page-edges 38/38
 - 120. PDF reader: the "New" button and the ↓ arrow sit over the info panel's rows | **done, not seen** 27 Nov, d8e82c4b5 ("New" kept off the PDF reader)
-- 121. Wrapped: "card in card": the moving backdrop inside an outer card (the slider), the paper page inside it | **working** (Wrapped helper)
+- 121. Wrapped: "card in card": the moving backdrop inside an outer card (the slider), the paper page inside it | **done** 27 Nov, merged 601d936aa (wrap-book 16/16, wrap-alive 9/9, wrap-first 50/50)
 - 123. A task named with a possessive date ("next month’s vote") loses those words to a date | **branch** worktree-agent-a5554a631fe1ebdf6: fixed, unit test 6/6
-- 122. Wrapped arrives, never pops in: "similar to onboarding, it should start with a user being able to see the background, full screen, doesn't even realise it's there, then something arrives", as Arc does | **working** (Wrapped helper, with 121; also the window behind dimmed and blurred again)
+- 122. Wrapped arrives, never pops in: "similar to onboarding, it should start with a user being able to see the background, full screen, doesn't even realise it's there, then something arrives", as Arc does | **done** 27 Nov, merged 601d936aa (wrap-book 16/16, wrap-alive 9/9, wrap-first 50/50)
 
 ## From 24 to 26 Nov, still open
 
