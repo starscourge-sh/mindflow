@@ -720,7 +720,8 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       // At rest (nothing arriving, lit, replayed, springing, gliding into place or breathing where it shows), the washes,
       // lines and dots are what they were last frame if nothing moved and the view is the same: stamped from the
       // picture kept of them. Otherwise drawn, and kept again when at rest.
-      const steady = !growing && !shown && !amount && cut === null && !springs.size && !easing(now) && !drag && !(breathing && view.k * 1.4 >= 0.3)
+      // (Never while the canvas has no size yet: a picture of nothing cannot be stamped.)
+      const steady = el.width > 0 && el.height > 0 && !growing && !shown && !amount && cut === null && !springs.size && !easing(now) && !drag && !(breathing && view.k * 1.4 >= 0.3)
       let key = ''
       if (steady) {
         let sum = 0
