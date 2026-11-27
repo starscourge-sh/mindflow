@@ -1088,6 +1088,9 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
     if (!same) showRow(row)
   }, [at]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Whether ↓ or ↑ walked into the list from its line since the line last had the caret or a word: only then are g g
+  // and G its ends. The first row is lit from the start (so ↵ works at once), and a name starting with G was eaten.
+  const walked = useRef(false)
   useEffect(() => {
     if (!enabled) return
     const onKey = (event: KeyboardEvent): void => {
@@ -1118,11 +1121,11 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
       // A list's own line (data-list-line: quick capture's glance line, box-glance.tsx): ↓ and ↑ walk the list from
       // the line, the caret staying in it, and ↵ opens the row they reached unless the line took it first.
       if (inBox && !chord && document.activeElement?.closest('[data-list-line]')) {
-        if (by && !event.shiftKey) return move(at < 0 ? 0 : at + by * across)
+        if (by && !event.shiftKey) return ((walked.current = true), move(at < 0 ? 0 : at + by * across))
         // g g and G once ↓ has walked into the list and the line is empty: its first and last row, as every list's.
         // Neither g is typed then; with words in the line, or before ↓, they are words.
         const line = document.activeElement as HTMLInputElement | null
-        if (at >= 0 && (event.key === 'g' || event.key === 'G') && !line?.value) {
+        if (walked.current && at >= 0 && (event.key === 'g' || event.key === 'G') && !line?.value) {
           event.preventDefault()
           const end = listEnd(event)
           if (end) move(end === 'last' ? count - 1 : 0)
@@ -1144,8 +1147,12 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
       }
       if (event.key === 'Escape' && onEscape) onEscape()
     }
+    // A word typed, or the line taking the caret again (a tab picked, the box shown): no longer walked in.
+    const reset = (event: Event): void => void ((event.target as Element | null)?.closest?.('[data-list-line]') && (walked.current = false))
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('input', reset, true)
+    window.addEventListener('focusin', reset, true)
+    return () => (window.removeEventListener('keydown', onKey), window.removeEventListener('input', reset, true), window.removeEventListener('focusin', reset, true))
   }, [enabled])
 
   return [at, setAt]
