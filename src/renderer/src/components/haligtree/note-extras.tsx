@@ -1,5 +1,6 @@
 import { useVim } from '@/lib/vim'
 import { openReader } from '@/lib/reader-here'
+import { CameBy } from './came-by'
 import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -676,6 +677,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const collectingInto = useCollecting()
   return (
     <>
+    <CameBy id={String(versions.id)} />
     <div data-note-head className={`@container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>
       {reading && <ReadThrough items={[{ type, id: versions.id }]} onClose={() => setReading(false)} />}
       {/* Where it lives first, then the list's stepper: the stepper comes with the list, so nothing beside it ever moves when it does. */}

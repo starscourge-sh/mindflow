@@ -7,6 +7,7 @@ import { useRemindersInStep } from '@/lib/reminders'
 import { useBackLine } from '@/lib/back-line'
 import { toolTakes } from '@/lib/tool-keys'
 import { askCaret, whatNote } from '@/lib/what-note'
+import { CameContext, cameSteps, type Came } from '@/components/haligtree/came-by'
 import { keyFor } from '@/lib/keys'
 import { useToday } from '@/lib/use-today'
 import { showInList } from '@/lib/show-in-list'
@@ -479,6 +480,17 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
   }), [does, key, tab, view])
   // ⌘K's places for a pane's own picker: each runs the window's newest.
   const places = useMemo(() => (view.id === 'pick' ? does.placesTo(key).map((one, at) => ({ ...one, run: () => does.placesTo(key)[at].run() })) : []), [does, key, view.id])
+  // "How I got here" over the open note (came-by.tsx): the notes this tab came through to it, each a step back.
+  const came = useMemo<Came | null>(() => {
+    const pane = splitRef.current.panes.find((one) => one.key === key)
+    const trail = pane?.tabs.find((one) => one.key === tab)?.trail
+    const steps = trail && view.focus ? cameSteps(trail.views, trail.at) : []
+    return steps.length && view.focus ? {
+      here: view.focus, steps,
+      to: (at) => does.setTrail(key, (now) => (at < now.views.length ? { ...now, at } : now), tab),
+      name: (page) => SECTIONS.find((one) => one.id === page)?.label ?? (page === 'home' ? 'Home' : page === 'feed' ? 'Feed' : 'Back')
+    } : null
+  }, [does, key, tab, view, splitRef])
   return (
     // Views are switched all day, as Finder and Mail switch them: the new
     // one goes on show whole the frame its reads are in, the old one staying
@@ -490,6 +502,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
     // Two tabs on one kind of page share it, as Back and Forward do: only the note changes, so a switch never builds the list again.
     <PageSwap id={view.id}>
     <NavContext.Provider value={nav}>
+    <CameContext.Provider value={came}>
     <motion.div
       key={view.id}
       data-page={view.id}
@@ -595,6 +608,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <SettingsView focus={view.focus} nonce={view.nonce} />
       )}
     </motion.div>
+    </CameContext.Provider>
     </NavContext.Provider>
     </PageSwap>
   )
