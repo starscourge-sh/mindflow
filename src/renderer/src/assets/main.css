@@ -1684,6 +1684,14 @@ button:not(:disabled):not(.tiptap-drag-handle *):active {
 button[data-row]:not(:disabled):active {
   transition-property: transform;
 }
+/* A press that belongs to a control inside the row (a goal's days dragged sideways, any field) is that control's, not
+   the row's: the row neither gives nor fills, or it reads as lifted out of its list (the owner, 27 Nov: "this look
+   while dragging for day looks tacky"). */
+button[data-row]:active:has(:is(input, [data-scrub-field]):active),
+html[data-scrubbing] button[data-row]:active {
+  transform: none;
+  background-color: transparent !important;
+}
 @media (prefers-reduced-motion: reduce) {
   button:not(:disabled):not(.tiptap-drag-handle *):active {
     transform: none;

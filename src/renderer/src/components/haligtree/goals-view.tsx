@@ -1645,9 +1645,10 @@ const HELD = {
  * The days chip on a goal's row: quiet words at rest, a faint tint under the pointer, a field only while typed in,
  * so it still drags (Figma's number fields) and takes a number, and never leaves a box standing on a row.
  */
-// Its words on the row's word edge, lit or not: no padding of its own, and a box only while dragged or typed in (a ring
-// drawn outside it, so nothing moves), never on a plain hover, where the row's own fill is the one lit look.
-const DAYS_CHIP = 'h-6 w-full cursor-ew-resize rounded-sm bg-transparent px-0 text-right font-semibold tabular-nums outline-none transition-[box-shadow,background-color] focus:cursor-text focus:bg-input/20 focus:shadow-[0_0_0_4px_var(--background),0_0_0_5px_var(--ring)] [html[data-scrubbing]_&:hover]:bg-foreground/[0.06] [html[data-scrubbing]_&:hover]:shadow-[0_0_0_4px_color-mix(in_oklab,var(--foreground)_6%,transparent)]'
+// Its words on the row's word edge, lit or not: no padding of its own, and a box only while typed in (a ring drawn
+// outside it, so nothing moves). Dragged, the row's own fill is the one lit look: a second box inside it read as tacky
+// (the owner, 27 Nov).
+const DAYS_CHIP = 'h-6 w-full cursor-ew-resize rounded-sm bg-transparent px-0 text-right font-semibold tabular-nums outline-none transition-[box-shadow,background-color] focus:cursor-text focus:bg-input/20 focus:shadow-[0_0_0_4px_var(--background),0_0_0_5px_var(--ring)]'
 const daysSaid = (n: number): string => (n === 0 ? 'Today' : plural(n, 'day'))
 /** A number typed in the days chip: "30", "30 days"; else null, and the words are worked out as a sum ("+7"). */
 const daysTyped = (typed: string): number | null => (/^\s*[\d,]+\s*(days?)?\s*$/i.test(typed) ? Number(typed.replace(/\D/g, '')) : null)
