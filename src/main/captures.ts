@@ -986,6 +986,13 @@ export function keepMeeting(title: string, body: unknown): string {
   return id
 }
 
+/** A new empty note in the Inbox, for the desk's “+” (index.ts, stack:new-note): stuck open, ready to write in. */
+export function blankNote(): string {
+  const { id } = insert({ title: '', kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph' }] } as never, source: '' }, new Date().toISOString())
+  changed()
+  return id
+}
+
 /**
  * Collect what I copy (collect.ts): the note the copies go into, new in the Inbox under its own name, empty. Named
  * "Copied · 26 Nov"; a second one the same day says its time too ("Copied · 26 Nov, 9:41"), so the two are told apart.

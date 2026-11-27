@@ -3961,8 +3961,8 @@ html[data-sticky-window][data-tint] { --mf-pill-dot: oklch(0.7 0.13 var(--mf-tin
 /* Paper prints everything flat: frosted still, as its glass card is, square and with its hairline only. */
 :root[data-style='paper'][data-glass] [data-desk-pill] { box-shadow: none; }
 html[data-pill-open] :is(.mf-card, [data-goal-card]) { scale: 1 !important; }
-/* Laid from the pill (desk-pill.tsx): the card's paper at the pill's own x and width, on either side. */
-html[data-pill-open] #root { position: fixed; top: 0; bottom: 0; left: var(--pill-left); width: var(--pill-card); }
+/* Laid where main put the card beside the stack (desk-pill.tsx): its own room in the window, the tab beside it. */
+html[data-pill-open] #root { position: fixed; top: var(--pill-top, 0px); height: var(--pill-tall, 100%); left: var(--pill-left); width: var(--pill-card); }
 /* While the pill grows into its card (and folds back), the card's paper is the shape from the first frame; its first
    line comes in as the pill's words go, the rest once the shape is mostly open (desk-pill.tsx draws the two amounts). */
 #root[data-growing] :is([data-goal-card], [data-goals-sticky], .mf-card) > :not([aria-hidden]) { opacity: var(--pill-body, 1); }

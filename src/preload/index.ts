@@ -92,7 +92,7 @@ heard.on('video:refused', (_event, src: string) => window.dispatchEvent(new Cust
 
 type RoomHere = { left: number; top: number; right: number; bottom: number; side?: 'above' | 'below' | 'left' | 'right' | null; menu?: number; pill?: number }
 /** A sticky as its pill in the desk's stack (main's shapeCard): the stack's edge, and, opened, where the pill stands in the window and how wide the card is. */
-export type PillPeek = { side: 'left' | 'right'; nudge: boolean; width: number; opened?: { pill: { x: number; y: number; width: number; height: number }; size: { width: number; height: number } } }
+export type PillPeek = { side: 'left' | 'right'; nudge: boolean; width: number; opened?: { pill: { x: number; y: number; width: number; height: number }; card: { x: number; y: number; width: number; height: number }; size: { width: number; height: number } } }
 /** Quick capture's window: the one page that is not another kind's (main's pages.ts), and the only one with room round its card.
  * A small window (main/small-window.ts) is the same page in a window that is all card: never the box's room. */
 const boxHere = /\/index\.html$/.test(window.location.pathname) && !new URLSearchParams(window.location.search).has('small')
@@ -523,6 +523,21 @@ const api = {
   },
   /** That pill clicked: the cards it stands for, listed in the app's own menu at the point clicked. */
   pillMore: (x: number, y: number): void => ipcRenderer.send('sticky:more', x, y),
+  /** The pointer near the desk's stack, or gone from it: every tab slides out of its strip, or back (main's stackNear). */
+  onStackNear: (listen: (near: boolean) => void): (() => void) => {
+    const relay = (_event: unknown, near: boolean): void => listen(near === true)
+    heard.on('stack:near', relay)
+    void (ipcRenderer.invoke('stack:near:now') as Promise<boolean>).then((near) => listen(near === true))
+    return () => void heard.off('stack:near', relay)
+  },
+  /** Whether this tab is the stack's last, carrying the “+” under it, and which edge the stack stands on. */
+  onPillPlus: (listen: (plus: boolean, side: 'left' | 'right') => void): (() => void) => {
+    const relay = (_event: unknown, plus: boolean, side: 'left' | 'right'): void => listen(plus === true, side === 'left' ? 'left' : 'right')
+    heard.on('pill:plus', relay)
+    return () => void heard.off('pill:plus', relay)
+  },
+  /** The stack's “+”: a new empty note, out on the desktop. */
+  newStickyNote: (): void => ipcRenderer.send('stack:new-note'),
   /** A card opened out of its pill, the pointer gone from it: fold it back into the pill (true), or, the pointer back on it midway, open again (false). */
   onBeaconFold: (listen: (on: boolean) => void): (() => void) => {
     const relay = (_event: unknown, on: boolean): void => listen(on)

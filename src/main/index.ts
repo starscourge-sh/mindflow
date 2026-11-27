@@ -55,7 +55,7 @@ import iconGold from '../../resources/icon-gold.png?asset'
 import { registerUsage, type Via } from './usage'
 import { resolveWaiting, resolveWithin } from './renames'
 import { importApkg, HOLD_OVER, type ApkgAsk, type ApkgChoice } from './anki-apkg'
-import { alreadyImported, sourceChanged, captureText, changed, rescueDrawing, database, shutDatabase, importAnki, importBookmarks, importHighlights, importMarkdown, importNote, linkImported, recordOpen, registerCaptures, registerImportConversion, whenChanged, dropDuplicateTags, setImporting, type Imported } from './captures'
+import { alreadyImported, blankNote, sourceChanged, captureText, changed, rescueDrawing, database, shutDatabase, importAnki, importBookmarks, importHighlights, importMarkdown, importNote, linkImported, recordOpen, registerCaptures, registerImportConversion, whenChanged, dropDuplicateTags, setImporting, type Imported } from './captures'
 import { isPrivateFile, looksPrivate, withoutNotionId } from './import'
 import { warmChrono } from './lazy/chrono'
 import { warmEmoji } from './lazy/emoji'
@@ -1825,6 +1825,8 @@ function afterHome(go: () => void): void {
 /** When each sticky came on screen, beside the main window's own times, for a probe (qa/stickies-after-home.mjs). */
 const stickyTimes: number[] = []
 ;(globalThis as { haligtreeStickyTimes?: number[] }).haligtreeStickyTimes = stickyTimes
+/** Where a sticky on its way comes in from, when not from just above its place (the stack's “+”). */
+const arriveFrom = new Map<string, Electron.Point>()
 function arriveSticky(win: BrowserWindow): void {
   if (win.isDestroyed() || win.isVisible()) return
   stickyTimes.push(Math.round(performance.now()))
@@ -1838,21 +1840,25 @@ function arriveSticky(win: BrowserWindow): void {
     const key = keyOfSticky(win)
     if (win.isDestroyed() || win.isVisible() || (key && (!stickyUp(key) || stackHidden.has(key)))) return
     const rest = win.getBounds()
+    // A note made by the stack's “+” comes out of the “+”, gliding toward the screen's middle to its place.
+    const from = arriveFrom.get(key ?? '')
+    arriveFrom.delete(key ?? '')
+    const start = from ?? { x: rest.x, y: rest.y - drop }
     win.setOpacity(0)
-    placed.set(win, { x: rest.x, y: rest.y - drop })
-    win.setPosition(rest.x, rest.y - drop)
+    placed.set(win, start)
+    win.setPosition(start.x, start.y)
     win.showInactive()
     qaTrace(`sticky-${(key ?? '').replace(/[^a-z0-9]+/gi, '-')}`, win, { ready: stickyReady.has(win), key, bounds: rest, peek: peeking.has(key ?? '') })
     if (!quiet) win.webContents.send('sticky:arrive')
     moving.add(win)
-    tween(180, (t) => {
+    tween(from ? 360 : 180, (t) => {
       if (win.isDestroyed()) return false
       win.setOpacity(outCubic(Math.min(1, t * 1.4)))
       // Taken by your hand on the way: it stays where you have it.
       if (!ours(win)) return true
-      const y = Math.round(rest.y - drop + drop * overshoot(t))
-      placed.set(win, { x: rest.x, y })
-      win.setPosition(rest.x, y)
+      const at = from ? { x: Math.round(start.x + (rest.x - start.x) * outCubic(t)), y: Math.round(start.y + (rest.y - start.y) * outCubic(t)) } : { x: rest.x, y: Math.round(rest.y - drop + drop * overshoot(t)) }
+      placed.set(win, at)
+      win.setPosition(at.x, at.y)
       return true
     }, () => (moving.delete(win), !win.isDestroyed() && win.setOpacity(1)))
   }
@@ -3228,16 +3234,20 @@ const peeking = new Map<string, Electron.Rectangle>()
 /** Peeked out by itself, till then. */
 const peekingOut = new Map<string, number>()
 /**
- * The desk's one stack: every card folded is a pill, one line at the screen's edge, and all of them stand in one
- * column on the right, from STACK_TOP down: Today first, then the goals nearest first, then the notes most lately
- * touched. A pill is PILL_H tall, PILL_GAP from the next and PILL_IN in from the edge, all of it on the screen; it is
- * as wide as its own card (pillWide), so opening grows only downward, never sideways. Its window keeps clear room round it for
- * its lift (the session bubble's), which lets clicks through to the app behind (lib/clear-room.ts).
+ * The desk's one stack: every card folded is a tab, and all of them stand in one column at the screen's edge (the
+ * right to start), from STACK_TOP down: Today first, then the goals nearest first, then the notes most lately touched,
+ * and under the last a “+” for a new note. As the reference's stickies are (work-waiting 81): at rest each tab is a
+ * thin strip of its colour against the edge; the pointer coming near the stack slides them all out into upright tabs,
+ * each with its name set sideways (desk-pill.tsx, told by stackNear). A tab is TAB_W wide and TAB_H tall, TAB_GAP
+ * from the next, flush with the edge. Its window keeps clear room on its inner side and above and below for its lift,
+ * which lets clicks through to the app behind (lib/clear-room.ts) and hears the pointer coming near.
  */
-const PILL_H = 28
-const PILL_GAP = 6
-const PILL_IN = 8
-const PILL_ROOM = { side: 6, top: 2, bottom: 6 }
+const TAB_W = 26
+const TAB_H = 104
+const TAB_GAP = 4
+const TAB_ROOM = { side: 10, top: 4, bottom: 6 }
+/** The “+” under the last tab: its height, and so how much longer the last tab's window is. */
+const PLUS_H = 24
 const STACK_TOP = 0.18
 /**
  * Where the stack stands: its edge, its first pill's top, and its screen. The right edge 18% down the main screen to
@@ -3301,7 +3311,7 @@ const pillWide = cardWide
  * the window that grew out of the pill holds the card beside the stack and the pill's own column.
  */
 const fromPill = new Map<string, Electron.Rectangle>()
-type Peek = { side: 'left' | 'right'; nudge: boolean; width: number; opened?: { pill: Electron.Rectangle; size: { width: number; height: number } } }
+type Peek = { side: 'left' | 'right'; nudge: boolean; width: number; opened?: { pill: Electron.Rectangle; card: Electron.Rectangle; size: { width: number; height: number } } }
 /** What each pill was last told it is, asked for again by its page as it loads (a reload, or told before it listened). */
 const peekSaid = new Map<string, Peek>()
 ipcMain.handle('beacon:peek:now', (event) => {
@@ -3377,31 +3387,81 @@ function stackPlaces(): { area: Electron.Rectangle; at: Map<string, Electron.Rec
   const all = stackKeys()
   const more = all.length > STACK_MAX ? all.slice(STACK_MAX - 1) : []
   const keys = all.slice(0, STACK_MAX)
-  const step = PILL_H + PILL_GAP
-  const tall = keys.length * step - PILL_GAP
-  const wanted = Math.max(area.y + PILL_IN, Math.min(stackTop ?? area.y + Math.round(area.height * STACK_TOP), area.y + area.height - PILL_IN - tall))
+  const step = TAB_H + TAB_GAP
+  // The tabs and the “+” under them.
+  const tall = keys.length * step + PLUS_H
+  const wanted = Math.max(area.y + TAB_GAP, Math.min(stackTop ?? area.y + Math.round(area.height * STACK_TOP), area.y + area.height - TAB_GAP - tall))
   // Never over an open card's words: the stack's band steps below any card standing in its column, where there is
   // room; with none, it stays where it was wanted.
-  const widest = Math.max(...keys.map(pillWide))
-  const column = stackSide === 'right' ? { x: area.x + area.width - PILL_IN - widest, right: area.x + area.width } : { x: area.x, right: area.x + PILL_IN + widest }
+  const column = stackSide === 'right' ? { x: area.x + area.width - TAB_W - TAB_ROOM.side, right: area.x + area.width } : { x: area.x, right: area.x + TAB_W + TAB_ROOM.side }
   const cards = [...stickies].filter(([key, win]) => !win.isDestroyed() && win.isVisible() && !peeking.has(key) && !fromPill.has(key))
     .map(([key, win]) => cardOf(win.getBounds(), insetOf(key)))
     .filter((one) => one.x < column.right && one.x + one.width > column.x)
     .sort((a, b) => a.y - b.y)
   let top = wanted
-  for (const one of cards) if (top < one.y + one.height + PILL_GAP && top + tall > one.y - PILL_GAP) top = one.y + one.height + PILL_GAP
-  if (top + tall > area.y + area.height - PILL_IN) top = wanted
+  for (const one of cards) if (top < one.y + one.height + TAB_GAP && top + tall > one.y - TAB_GAP) top = one.y + one.height + TAB_GAP
+  if (top + tall > area.y + area.height - TAB_GAP) top = wanted
   const at = new Map<string, Electron.Rectangle>()
   keys.forEach((key, nth) => {
-    const width = pillWide(key)
-    const x = stackSide === 'right' ? area.x + area.width - PILL_IN - width : area.x + PILL_IN
-    at.set(key, { x, y: top + nth * step, width, height: PILL_H })
+    const x = stackSide === 'right' ? area.x + area.width - TAB_W : area.x
+    at.set(key, { x, y: top + nth * step, width: TAB_W, height: TAB_H })
   })
   return { area, at, more }
 }
-/** The window round a pill: the pill and its clear room. */
-const pillWindow = (pill: Electron.Rectangle): Electron.Rectangle =>
-  ({ x: pill.x - PILL_ROOM.side, y: pill.y - PILL_ROOM.top, width: pill.width + 2 * PILL_ROOM.side, height: PILL_H + PILL_ROOM.top + PILL_ROOM.bottom })
+/**
+ * The window round a tab: the tab, its clear room on the inner side (none past the screen's edge: the Mac pushes a
+ * window that reaches past it back in), and under the last tab room for the “+”.
+ */
+const pillWindow = (pill: Electron.Rectangle, plus = false): Electron.Rectangle =>
+  ({ x: stackSide === 'right' ? pill.x - TAB_ROOM.side : pill.x, y: pill.y - TAB_ROOM.top, width: TAB_W + TAB_ROOM.side, height: TAB_H + TAB_ROOM.top + TAB_ROOM.bottom + (plus ? PLUS_H : 0) })
+/** Which tab's window carries the “+” (the last in the stack) and on which edge the stack stands, as each was last told. */
+const plusSaid = new Map<string, string>()
+/**
+ * The pointer near the stack: on any tab's window (the tab or the clear room beside it, heard from the window's own
+ * pointer events, main's sticky:pointer), so every tab slides out of its strip at once. Gone from them all, they slide
+ * back a moment later (STACK_LEAVE), so a pointer crossing the gap between two tabs keeps them out.
+ */
+let stackNear = false
+let stackLeave: ReturnType<typeof setTimeout> | undefined
+const STACK_LEAVE = 450
+function tellStackNear(near: boolean): void {
+  if (stackNear === near) return
+  stackNear = near
+  for (const [key, win] of stickies) if (!win.isDestroyed() && peeking.has(key)) win.webContents.send('stack:near', near)
+}
+function stackPointer(): void {
+  const on = [...stickies].some(([key, win]) => !win.isDestroyed() && peeking.has(key) && pointerOn.get(win) === true)
+  clearTimeout(stackLeave)
+  if (on) return tellStackNear(true)
+  stackLeave = setTimeout(() => tellStackNear(false), STACK_LEAVE)
+}
+ipcMain.handle('stack:near:now', () => stackNear)
+/** A probe's pointer near the stack: its windows are parked off screen, where no real pointer can reach them. */
+;(globalThis as { haligtreeStackNear?: (near: boolean) => void }).haligtreeStackNear = (near) => (clearTimeout(stackLeave), tellStackNear(near))
+/**
+ * The stack's “+”: a new empty note, stuck on the desktop open and ready to write in, as a note stuck by hand is. It
+ * comes out of the “+” and glides toward the screen's middle, level with the “+”, to a place clear of the stack.
+ */
+ipcMain.on('stack:new-note', (event) => {
+  const from = BrowserWindow.fromWebContents(event.sender)
+  if (!from || from.isDestroyed()) return
+  const id = blankNote()
+  const key = `capture:${id}`
+  const { area } = stackPlaces()
+  const at = from.getBounds()
+  const glass = stickyGlass() && !nativeTheme.prefersReducedTransparency
+  const size = madeSize('capture', glass)
+  // The card's own frame, without the clear room a paper card's window keeps round it (insetOf).
+  const room = glass ? 0 : 20
+  const plusY = at.y + at.height - PLUS_H
+  const y = Math.max(area.y, Math.min(plusY - Math.round(size.height / 3), area.y + area.height - size.height))
+  const x = stackSide === 'right' ? Math.round(area.x + area.width * 0.62 - size.width / 2) : Math.round(area.x + area.width * 0.38 - size.width / 2)
+  arriveFrom.set(key, { x: stackSide === 'right' ? at.x - size.width + TAB_W : at.x, y: plusY - Math.round(size.height / 2) })
+  byHand(key)
+  handStuck.add(key)
+  stick('capture', id, true, { x: x + room, y: y + room, width: size.width - 2 * room, height: size.height - 2 * room })
+  handStuck.delete(key)
+})
 /** Every pill set in its place in the stack; a window already there is left alone. Past the sixth, they wait in the last. */
 function layStack(): void {
   const { at, more } = stackPlaces()
@@ -3419,10 +3479,18 @@ function layStack(): void {
     moreSaid.set(key, count)
     win.webContents.send('pill:more', count)
   }
+  const last = [...at.keys()].at(-1)
+  for (const [key, win] of stickies) {
+    const plus = key === last
+    const said = `${plus}:${stackSide}`
+    if (win.isDestroyed() || plusSaid.get(key) === said) continue
+    plusSaid.set(key, said)
+    win.webContents.send('pill:plus', plus, stackSide)
+  }
   for (const [key, pill] of at) {
     const win = stickies.get(key)
     if (!win || win.isDestroyed() || !peeking.has(key)) continue
-    const box = pillWindow(pill)
+    const box = pillWindow(pill, key === last)
     const now = win.getBounds()
     if (now.x === box.x && now.y === box.y && now.width === box.width && now.height === box.height) continue
     madeOver(win)
@@ -3505,6 +3573,8 @@ const hearPointer = (win: BrowserWindow, listen: () => void): (() => void) => {
 }
 const pointerSaid = (win: BrowserWindow, on: boolean): void => {
   pointerOn.set(win, on)
+  const key = keyOfSticky(win)
+  if (key && peeking.has(key)) stackPointer()
   for (const listen of [...(pointerHeard.get(win) ?? [])]) listen()
 }
 ipcMain.on('sticky:pointer', (event, on: unknown) => {
@@ -3551,7 +3621,8 @@ function shapeCard(key: string, win: BrowserWindow, lay = true): void {
   const spot = stackPlaces().at.get(key)
   const rest = peeking.get(key)!
   peeking.delete(key)
-  const pill = spot ? pillWindow(spot) : win.getBounds()
+  const tab = spot ?? { ...win.getBounds(), width: TAB_W, height: TAB_H }
+  const pill = pillWindow(tab)
   if (!beaconHeld.has(key)) {
     // Opened by your hand (pinned, ⌃⌥⌘H) or by the clock: its whole card at its own place, at once.
     showCard(key, win, rest)
@@ -3570,9 +3641,10 @@ function shapeCard(key: string, win: BrowserWindow, lay = true): void {
   // top are the pill's own, so it grows from where the pill hangs, over the stack below it while it is out. Its top
   // rises only if the screen's foot is nearer (and drops only under the menu bar). The window never reaches past the
   // screen: the Mac pushed one that did back in (11 points), so the card stood short of the pill's edge.
-  const pillTop = pill.y + PILL_ROOM.top
-  const top = Math.max(area.y, Math.min(pillTop - inset.top, area.y + area.height - rest.height))
-  const card = { x: pill.x + PILL_ROOM.side - inset.left, y: top, width: wide + inset.left + inset.right, height: rest.height }
+  // Beside the tabs, its top level with its own tab's: it comes out of the stack toward the screen's middle.
+  const top = Math.max(area.y, Math.min(tab.y - inset.top, area.y + area.height - rest.height))
+  const paperX = stackSide === 'right' ? tab.x - TAB_GAP * 2 - wide : tab.x + TAB_W + TAB_GAP * 2
+  const card = { x: paperX - inset.left, y: top, width: wide + inset.left + inset.right, height: rest.height }
   // The window holds the card and the pill's place both, inside the screen: the card's clear room on the stack's side
   // is cut to what the screen allows (its page lays the card out past the window there, desk-pill.tsx), so the card's
   // edge is still the pill's.
@@ -3581,7 +3653,7 @@ function shapeCard(key: string, win: BrowserWindow, lay = true): void {
   const box = { x, y, width: Math.min(area.x + area.width, Math.max(card.x + card.width, pill.x + pill.width)) - x, height: Math.max(card.y + card.height, pill.y + pill.height) - y }
   openedAt.set(key, rest)
   fromPill.set(key, card)
-  const peek: Peek = { side: stackSide, nudge: false, width: wide, opened: { pill: { x: pill.x + PILL_ROOM.side - box.x, y: pill.y + PILL_ROOM.top - box.y, width: wide, height: PILL_H }, size: { width: box.width, height: box.height } } }
+  const peek: Peek = { side: stackSide, nudge: false, width: wide, opened: { pill: { x: tab.x - box.x, y: tab.y - box.y, width: TAB_W, height: TAB_H }, card: { x: card.x - box.x, y: card.y - box.y, width: card.width, height: card.height }, size: { width: box.width, height: box.height } } }
   peekSaid.set(key, peek)
   win.webContents.send('beacon:peek', peek, byKey)
   win.setMaximumSize(4000, 4000)
@@ -3746,7 +3818,7 @@ function freeSpot(area: Electron.Rectangle, width: number, height: number, inset
   if (band.length) {
     const x = Math.min(...band.map((one) => one.x))
     const y = band[0].y
-    taken.push({ x, y, width: Math.max(...band.map((one) => one.x + one.width)) - x, height: band.at(-1)!.y + PILL_H - y })
+    taken.push({ x, y, width: Math.max(...band.map((one) => one.x + one.width)) - x, height: band.at(-1)!.y + TAB_H + PLUS_H - y })
   }
   const card = cardOf({ x: 0, y: 0, width, height }, inset)
   const clear = (spot: Electron.Rectangle): boolean =>
