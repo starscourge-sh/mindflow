@@ -578,7 +578,8 @@ if (part('looks')) {
       if (shots) await page.screenshot({ path: `${shots}/glance-look-${theme}-${size}-${id}.png` }).catch(() => {})
     }
     await pick('write')
-    check(`text size ${size}, ${theme}: the pill is one line (${base.card.h}px), the tabs stand on it, each line and glance in place`, base.card.h === 56 && said.every((one) => one.endsWith('ok')), said.join(' | '))
+    // One line: 56px up to 100%, taller with the text from there (75px at 160%), never two lines' worth.
+    check(`text size ${size}, ${theme}: the pill is one line (${base.card.h}px), the tabs stand on it, each line and glance in place`, base.pill && (size <= 1 ? base.card.h === 56 : base.card.h > 56 && base.card.h < 84) && said.every((one) => one.endsWith('ok')), said.join(' | '))
   }
 }
 
@@ -635,11 +636,13 @@ if (part('off')) {
   if (shots) await row.screenshot({ path: `${shots}/glance-setting-off.png` }).catch(() => {})
   await row.locator('[role=switch]').click()
   await h.waitForTimeout(700)
-  check('…and on again: the sample has its tabs, and so has the box', (await v('settings')).boxGlance === true && (await sample()) === '1' && (await drawn()).tabs.length === 5)
+  // The sample plays its tabs in: read once it has come to rest.
+  await h.waitForFunction(() => getComputedStyle(document.querySelector('[data-capture-preview="glance"] > span > span')).opacity === '1', null, { timeout: 3000 }).catch(() => {})
+  check('…and on again: the sample has its tabs, and so has the box', (await v('settings')).boxGlance === true && (await sample()) === '1' && (await drawn()).tabs.length === 5, JSON.stringify({ setting: (await v('settings')).boxGlance, sample: await sample(), tabs: (await drawn()).tabs.length }))
   await v('settings:set', { boxOneLine: false })
   await h.waitForTimeout(700)
   const why = await row.textContent()
-  check('with “One line to start” off, the row says why the tabs wait, and the box is the whole box', /“One line to start” is off/.test(why ?? '') && (await drawn()).tabs.length === 0 && !(await drawn()).pill, (why ?? '').slice(0, 200))
+  check('with “One line to start” off, the row says why the tabs wait, and the box is the whole box', /Works with “One line to start”, now off/.test(why ?? '') && (await drawn()).tabs.length === 0 && !(await drawn()).pill, (why ?? '').slice(0, 200))
   await v('settings:set', { boxOneLine: true })
   await h.waitForTimeout(700)
   // The Keys page: every key the tabs answer.
