@@ -2,12 +2,14 @@
 // two days of writing, each day's copy read back and counted against the book; a note deleted for good and brought
 // back from the copy; the whole book restored from a copy and compared with it row for row; the plug pulled
 // mid-backup, then the app started again; a backup folder that cannot be written to, said plainly; Settings saying
-// when the copy was checked, not only made.
+// when the copy was checked, not only made. Three real paintings put in a note: each is in the backup, and in the book
+// restored from it, byte for byte, and opens there as a picture; a restore into a folder that refuses says so.
 //
 //   qa/run-one.sh out-gate backup-trust+book            (a copy of qa/local.noindex/book-master, never the real folder)
-import { chmodSync, existsSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { sandbox } from './sandbox-lib.mjs'
 
@@ -31,6 +33,8 @@ const differ = (a, b) => {
     return names(one).filter((name) => !right.has(name) || text(one, name) !== text(two, name))
   } finally { one.close(); two.close() }
 }
+/** Three of the app's own landscapes, real pictures of different sizes. */
+const PAINTINGS = ['the-oxbow', 'hay-wain', 'cotopaxi'].map((name) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src/renderer/src/assets/scenery', `${name}.webp`)))
 const paragraph = (text) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
 
 if (!DATA) throw new Error('QA_DATA is not set: run through qa/run-one.sh with +book')
@@ -47,8 +51,22 @@ try {
 
   // --- Day one: a thought written, a backup made, the copy read back and counted ----------------------------------
   const first = await h.evaluate((doc) => window.api.captures.create({ body: doc }), paragraph('Day one: the Lindisfarne Gospels were made on an island'))
+  // Three paintings dropped into a note, stored the way a pasted picture is (content-named in the book's assets).
+  const srcs = await h.evaluate(async (all) => Promise.all(all.map((bytes) => window.api.saveImage('image/webp', new Uint8Array(bytes)))), PAINTINGS.map((bytes) => [...bytes]))
+  const pictures = srcs.map((src) => String(src).split('/').pop())
+  await h.evaluate((all) => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Three landscapes to remember' }] }, ...all.map((src) => ({ type: 'image', attrs: { src } }))] } }), srcs)
+  check(pictures.length === 3 && pictures.every((name) => /^[a-f0-9]{64}\.webp$/.test(name ?? '')), 'three pictures are kept in the book', srcs)
+  /** Each picture at `folder` is the very bytes that went in, and the page can draw it: its widths, 0 for one that fails. */
+  const sameAndOpens = async (folder) => {
+    const files = pictures.map((name) => join(folder, name))
+    const same = files.every((file, n) => existsSync(file) && readFileSync(file).equals(PAINTINGS[n]))
+    const widths = same ? await h.evaluate(async (all) => Promise.all(all.map(async (bytes) => (await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/webp' })).catch(() => ({ width: 0 }))).width)), files.map((file) => [...readFileSync(file)])) : []
+    return { same, widths }
+  }
   let status = await v('backups:now')
   check(!status.failing && status.checked?.matched === true, 'a backup is checked row for row against the book when it is made', status)
+  const backedUp = await sameAndOpens(join(where, 'assets'))
+  check(backedUp.same && backedUp.widths.every((w) => w >= 1600), 'the backup holds each picture byte for byte, and each opens', backedUp)
   const copyToday = join(dir, `haligtree-${today}.db`)
   check(existsSync(`${copyToday}.checked.json`), 'what was proven is kept beside the copy', readdirSync(dir))
   // As if that copy were made yesterday: the next one is today's.
@@ -102,6 +120,13 @@ try {
   const restoredFile = restored ? join(DATA, 'books', restored, 'haligtree.db') : ''
   check(!!restored && existsSync(restoredFile), 'the copy becomes a new book on the shelf', restored)
   if (restoredFile) check(differ(copyToday, restoredFile).length === 0, 'the restored book matches its copy in every table, row for row', differ(copyToday, restoredFile))
+  const restoredPictures = restored ? await sameAndOpens(join(DATA, 'books', restored, 'assets')) : { same: false }
+  check(restoredPictures.same && restoredPictures.widths.every((w) => w >= 1600), 'the restored book has every picture, byte for byte, and each opens', restoredPictures)
+
+  // --- A restore into a folder that refuses says why, not the sandbox's polite no ---------------------------------
+  chmodSync(join(DATA, 'books'), 0o555)
+  const refused = await v('snapshots:restore', today).finally(() => chmodSync(join(DATA, 'books'), 0o755))
+  check(/can't be written to/.test(refused?.failed ?? ''), 'a restore into a folder that cannot be written to is said plainly', refused)
 
   // --- A folder that cannot be written to says so plainly --------------------------------------------------------
   const locked = mkdtempSync(join(tmpdir(), 'haligtree-locked-'))

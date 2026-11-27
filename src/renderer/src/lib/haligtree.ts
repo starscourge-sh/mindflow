@@ -354,9 +354,9 @@ export const haligtree = {
   snapshotBring: (day: string, table: 'captures' | 'nuggets', id: string) => call<{ id: string } | null>('snapshots:bring', day, table, id),
   snapshotUnbring: (table: 'captures' | 'nuggets', id: string) => call<boolean>('snapshots:unbring', table, id),
   /** The copy as a new book beside this one. Null in the sandbox, and when there is no such copy. */
-  snapshotRestore: (day: string) => call<string | null>('snapshots:restore', day),
+  snapshotRestore: (day: string) => call<string | { failed: string } | null>('snapshots:restore', day),
   deletedBooks: () => call<{ name: string; day: string | null; bytes: number; folder: string }[]>('deleted-books:list'),
-  bringDeleted: (folder: string) => call<string | null>('deleted-books:bring', folder),
+  bringDeleted: (folder: string) => call<string | { failed: string } | null>('deleted-books:bring', folder),
   dropDeleted: (folder: string) => call<boolean>('deleted-books:drop', folder),
   /** The scenes in these folders so far; copies of new pictures are made in the background. */
   scenery: (folders: string[], use: 'scenery' | 'covers' = 'scenery') => call<{ scenes: Scene[]; scanning: boolean }>('scenery', folders, use),

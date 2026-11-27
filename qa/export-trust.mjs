@@ -5,14 +5,13 @@
 //
 //   qa/run-one.sh out-gate export-trust+book            (a copy of qa/local.noindex/book-master, never the real folder)
 //
-// The book master in qa/local.noindex has no pictures (its assets/ folders are empty), so a run on it proves nothing
-// about pictures, and says so ("pictures: 0 in the book store"). To prove them, make a master that has them: copy a
-// data folder WITH each book's assets/ (never the real one in place; a copy, e.g. `cp -cR` of a backup or an old
-// copy) to a folder of its own and run
-//   BOOK_MASTER=<that folder> qa/run-one.sh out-gate export-trust+book
+// The book master holds databases only (qa/make-book-master.mjs), so the run first puts three real paintings in a
+// note, the way a pasted picture is kept: the export must hold each byte for byte, the note's file must point at it,
+// and each must open as a picture.
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { sandbox } from './sandbox-lib.mjs'
 
@@ -20,14 +19,18 @@ const fails = []
 const check = (ok, name, got) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : `: ${JSON.stringify(got)?.slice(0, 400)}`}`); if (!ok) fails.push(name) }
 const pick = (electron, folder) => electron.evaluate(({ dialog }, folder) => void (dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })), folder)
 const count = (file, sql) => { const db = new DatabaseSync(`file:${file}?mode=ro`, { readOnly: true }); try { return Number(db.prepare(sql).get().n) } catch { return 0 } finally { db.close() } }
+const PAINTINGS = ['the-oxbow', 'hay-wain', 'cotopaxi'].map((name) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src/renderer/src/assets/scenery', `${name}.webp`)))
 const made = []
 const folder = () => { const one = mkdtempSync(join(tmpdir(), 'haligtree-export-')); made.push(one); return one }
 
 let c = await sandbox({ width: 1100, height: 800, seeded: false })
 try {
-  const { v, electron } = c
+  const { h, v, electron } = c
   await v('settings:set', { sounds: false, hintRate: 0 })
   const book = join(await electron.evaluate(({ app }) => app.getPath('userData')), 'haligtree.db')
+  const srcs = await h.evaluate(async (all) => Promise.all(all.map((bytes) => window.api.saveImage('image/webp', new Uint8Array(bytes)))), PAINTINGS.map((bytes) => [...bytes]))
+  const pictures = srcs.map((src) => String(src).split('/').pop())
+  await h.evaluate((all) => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Three landscapes to remember' }] }, ...all.map((src) => ({ type: 'image', attrs: { src } }))] } }), srcs)
 
   // --- The export, counted against the book ----------------------------------------------------------------------
   const into = folder()
@@ -75,6 +78,11 @@ try {
   console.log(`pictures: ${inStore} in the book store, ${exported} exported; ${absent} picture links point at files the store does not have`)
   check(exported >= inStore, 'every picture and file in the book store is in the export', { inStore, exported })
   check(!missing.length, 'every picture a note shows is in the export', { count: missing.length, first: missing.slice(0, 4) })
+  const theirs = pictures.map((name) => join(out, 'assets', name ?? ''))
+  const same = theirs.every((file, n) => existsSync(file) && readFileSync(file).equals(PAINTINGS[n]))
+  const widths = same ? await h.evaluate(async (all) => Promise.all(all.map(async (bytes) => (await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/webp' })).catch(() => ({ width: 0 }))).width)), theirs.map((file) => [...readFileSync(file)])) : []
+  const shown = md.filter((name) => pictures.every((one) => readFileSync(join(out, name), 'utf8').includes(`assets/${one}`)))
+  check(same && widths.every((w) => w >= 1600) && shown.length === 1, 'the three paintings are in the export byte for byte, open as pictures, and their note points at each', { same, widths, notes: shown })
   check(!readdirSync(into).some((name) => /unfinished/.test(name)), 'nothing unfinished is left beside it', readdirSync(into))
 
   // --- A folder that cannot be written to ------------------------------------------------------------------------

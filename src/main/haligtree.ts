@@ -9,7 +9,7 @@ import { Notification, app, dialog, ipcMain, net, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { copyFile, cp, mkdir, readdir, rename, rm, writeFile } from 'fs/promises'
 import { begin, end as endJob } from './jobs'
-import { existsSync, readFileSync, watch, type FSWatcher } from 'fs'
+import { constants, existsSync, readFileSync, watch, type FSWatcher } from 'fs'
 import { basename, dirname, join } from 'path'
 import { homedir } from 'os'
 import { reviewsADay } from './review-cost'
@@ -28,7 +28,7 @@ import { backUpWatched, backupBase, backupDir, backupStatus, checkMarkdown, choo
 import { copyBook, here as hereBook, nameOf as nameOfBook } from './books'
 import { bookFolder, bookIn, clearOldCopy, keepFolder, kept as keptFolder, oldCopyFiles, writeBack } from './book-folder'
 import { SANDBOX, bookRoot, handedOff, readShelf, writeShelf } from './sandbox'
-import { differences, listDeleted, listSnapshots, pruneDeleted, safeFolder, saidDay, snapshotRow, snapshotRows, snapshotText } from './snapshots-read'
+import { deletedName, differences, listDeleted, listSnapshots, pruneDeleted, safeFolder, saidDay, snapshotRow, snapshotRows, snapshotText } from './snapshots-read'
 import { openOutside } from './app-folder'
 import { retireKinds, tagged as hasTag } from './kinds'
 import { cardWords, plain } from './card-words'
@@ -1753,25 +1753,30 @@ export function registerHaligtree(): void {
    * The copy becomes a new book on the shelf. The open book is never replaced.
    * The sandbox refuses: a new book would be written into the real shelf.
    */
-  handle('snapshots:restore', async (day: unknown): Promise<string | null> => {
+  handle('snapshots:restore', async (day: unknown): Promise<string | { failed: string } | null> => {
     if (SANDBOX) return null
     const file = copyFileOf(day)
     if (!file) return null
     const id = `b-${randomBytes(5).toString('hex')}`
     const folder = bookRoot(id)
-    await mkdir(folder, { recursive: true })
     // Copied under a passing name and counted against the copy, table by table, before it is renamed in and put on
     // the shelf: a quit or a full disk mid-restore leaves no half book standing, and nothing goes on the shelf unproven.
     const part = join(folder, `haligtree.db.${process.pid}.part`)
     try {
+      await mkdir(folder, { recursive: true })
       await copyFile(file, part)
       const short = differences(file, part)
       if (short.length) throw new Error(`the restored book did not match its copy (${short.slice(0, 3).join(', ')})`)
+      // Its pictures and files too, or every picture in the new book is a broken frame: those kept with the backups,
+      // then the open book's own. Named by their contents, so one already there is the same file; cloned, not copied.
+      for (const from of [join(backupDir(), 'assets'), join(app.getPath('userData'), 'assets')])
+        if (existsSync(from)) await cp(from, join(folder, 'assets'), { recursive: true, force: false, mode: constants.COPYFILE_FICLONE })
       await rename(part, join(folder, 'haligtree.db'))
     } catch (error) {
       await rm(folder, { recursive: true, force: true }).catch(() => undefined)
       console.error('Restore failed:', error)
-      return null
+      // A full disk or a folder that refuses is said in its own words, never as the sandbox's polite no.
+      return { failed: why(error, 'the folder your books are kept in', 'the restored book') }
     }
     const shelf = readShelf()
     writeShelf({ ...shelf, books: [...shelf.books, { id, name: `Book from ${saidDay(String(day))}`, createdAt: new Date().toISOString() }] })
@@ -1784,17 +1789,23 @@ export function registerHaligtree(): void {
     return listDeleted(removedBooks())
   })
   /** A deleted book back on the shelf, as a new book. Never over the open one. The sandbox refuses, same as a restore. */
-  handle('deleted-books:bring', async (folder: unknown): Promise<string | null> => {
+  handle('deleted-books:bring', async (folder: unknown): Promise<string | { failed: string } | null> => {
     if (SANDBOX) return null
     const name = safeFolder(String(folder ?? ''))
     const from = name && join(removedBooks(), name, 'haligtree.db')
     if (!from || !existsSync(from)) return null
     const id = `b-${randomBytes(5).toString('hex')}`
     const dest = bookRoot(id)
-    await mkdir(dest, { recursive: true })
-    await cp(join(removedBooks(), name), dest, { recursive: true })
+    try {
+      await mkdir(dest, { recursive: true })
+      await cp(join(removedBooks(), name), dest, { recursive: true })
+    } catch (error) {
+      await rm(dest, { recursive: true, force: true }).catch(() => undefined)
+      console.error('Bring back failed:', error)
+      return { failed: why(error, 'the folder your books are kept in', 'the book') }
+    }
     const shelf = readShelf()
-    const title = name.replace(/\s+\d{4}-\d{2}-\d{2}\s+b-[a-z0-9]+$/i, '').trim() || 'A book'
+    const title = deletedName(name) || 'A book'
     writeShelf({ ...shelf, books: [...shelf.books, { id, name: title, createdAt: new Date().toISOString() }] })
     return id
   })

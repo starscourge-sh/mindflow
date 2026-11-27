@@ -134,10 +134,8 @@ async function backUp(fresh = false): Promise<void> {
   // Every other book has its copy for today too, though it is not open.
   if (!SANDBOX) await backUpOthers(backupDirFor).catch((error) => console.error('Backup of the other books failed:', error))
 
-  // Named by their contents, so a name already there is the same file.
-  // A test run (its own data folder) keeps no copy of the pictures: each run
-  // would otherwise copy the whole picture store, gigabytes, all over again.
-  if (apart()) return
+  // Named by their contents, so a name already there is the same file. Test runs and the sandbox copy theirs too
+  // (cloned, copy-new.ts), so a probe proves the pictures are in the backup, not only the words.
   const from = join(app.getPath('userData'), 'assets')
   const to = join(backupDir(), 'assets')
   await mkdir(to, { recursive: true })

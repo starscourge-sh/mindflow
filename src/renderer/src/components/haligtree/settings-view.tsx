@@ -1838,7 +1838,7 @@ function DailyCopies(): React.JSX.Element {
             <div key={copy.day} className="flex flex-wrap items-center gap-1.5" data-snapshot={copy.day}>
               <span className="min-w-0 flex-1 text-sm text-foreground">{copy.said}</span>
               <Button variant="ghost" size="sm" data-snapshot-open={copy.day} onClick={() => look(copy.day)}>Open</Button>
-              <Button variant="outline" size="sm" data-snapshot-restore={copy.day} onClick={() => void haligtree.snapshotRestore(copy.day).then((id) => id ? (chime('done'), toast('Restored as a new book beside this one')) : refuse('That copy stays a copy. It is not written over this book.'))}>Restore as a new book</Button>
+              <Button variant="outline" size="sm" data-snapshot-restore={copy.day} onClick={() => void haligtree.snapshotRestore(copy.day).then((got) => typeof got === 'string' ? (chime('done'), toast('Restored as a new book beside this one')) : got ? refuse(`That copy wasn't restored: ${got.failed}`, 'error') : refuse('That copy stays a copy. It is not written over this book.'))}>Restore as a new book</Button>
             </div>
           ))}
         </div>
@@ -1868,7 +1868,7 @@ function DailyCopies(): React.JSX.Element {
           {removed.map((book) => (
             <div key={book.folder} className="flex flex-wrap items-center gap-1.5" data-deleted-book={book.folder}>
               <span className="min-w-0 flex-1 text-sm">{book.name} · {saidBytes(book.bytes)}</span>
-              <Button variant="ghost" size="sm" data-deleted-bring={book.folder} onClick={() => void haligtree.bringDeleted(book.folder).then((id) => id ? (chime('done'), toast(`${book.name} is back on the shelf`)) : refuse('That book stays in Deleted books. It is not written over this one.'))}>Bring back</Button>
+              <Button variant="ghost" size="sm" data-deleted-bring={book.folder} onClick={() => void haligtree.bringDeleted(book.folder).then((got) => typeof got === 'string' ? (chime('done'), toast(`${book.name} is back on the shelf`)) : got ? refuse(`${book.name} wasn't brought back: ${got.failed}`, 'error') : refuse('That book stays in Deleted books. It is not written over this one.'))}>Bring back</Button>
               <HoldAway label="Hold to delete" onDone={() => void haligtree.dropDeleted(book.folder).then((ok) => ok && (load(), toast(`${book.name} is gone for good`)))} />
             </div>
           ))}

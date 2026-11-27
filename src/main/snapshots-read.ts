@@ -175,7 +175,7 @@ export async function listDeleted(dir: string): Promise<DeletedBook[]> {
     const info = await stat(path).catch(() => null)
     if (!info?.isDirectory()) continue
     const day = /(\d{4}-\d{2}-\d{2})/.exec(folder)?.[1] ?? null
-    out.push({ name: folder.replace(/\s+\d{4}-\d{2}-\d{2}\s+b-[a-z0-9]+$/i, '').trim() || folder, day, bytes: await bytesOf(path), folder })
+    out.push({ name: deletedName(folder) || folder, day, bytes: await bytesOf(path), folder })
   }
   return out.sort((a, b) => (b.day ?? '').localeCompare(a.day ?? ''))
 }
@@ -211,3 +211,6 @@ export async function pruneDeleted(dir: string, keepDays = 30, today = new Date(
 export function safeFolder(name: string): string | null {
   return typeof name === 'string' && name && !name.includes('/') && !name.includes('\\') && name !== '.' && name !== '..' ? name : null
 }
+
+/** A deleted book's name from its folder ("Caelid 2026-11-22 b-8f34e0e4d4"); the old first book's id is "default". */
+export const deletedName = (folder: string): string => folder.replace(/\s+\d{4}-\d{2}-\d{2}\s+(b-[a-z0-9]+|default)$/i, '').trim()
