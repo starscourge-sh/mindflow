@@ -911,7 +911,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Today's list is written in where it stands: a new line under a task (or at the end), or a step of one.
   // "Write out my day", from the bar, ⌘K, a hint or the Powers page, puts the caret on a new line at the end.
   // The line being written: an editor line, as the "For tomorrow" box's, so @ picks a note there too (day-line.tsx).
-  const lineRef = useRef<LineHandle | null>(null)
+  // Known by its place, so the caret goes only to the line where the writing now stands: a line on its way out (a step
+  // fading under its task after an empty ↵) still holds the caret for a moment, and taking that one for the new line left
+  // the caret on nothing, so the next words went elsewhere.
+  const lineRef = useRef<{ key: string; line: LineHandle } | null>(null)
+  const lineKeyOf = (now: typeof writing): string => (!now ? '' : now.step ? `step:${now.step}` : `line:${now.after}:${now.before}`)
   // Moved by a key (↵ after a task is made, ⇥, ⇧⇥): the line leaving its old place is not leaving the writing.
   const moving = useRef(false)
   const startWriting = (after: string | null): void => (chime('tap'), setWriting({ after, text: '' }))
@@ -934,7 +938,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   useLayoutEffect(() => {
     if (!writing) return
     caretWanted.current = true
-    const put = (): void => void (lineRef.current && takeCaret(lineRef.current))
+    const put = (): void => void (lineRef.current?.key === lineKeyOf(writing) && takeCaret(lineRef.current.line))
     // A menu still closing hands the caret back to its row as it goes: the line waits for that, then takes it.
     if (!document.querySelector('[role="menu"]')) put()
     if (!caretWanted.current) return
@@ -1662,12 +1666,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     return false
   }
   /** The line itself, in the list's own words: a task line or a step under its task. */
-  const writeLine = (step: boolean): React.JSX.Element => (
-    <DayLine key={step ? `step:${writing?.step}` : `line:${writing?.after}:${writing?.before}`} lineKey={step ? 'write-step' : 'write'} value={writing?.text ?? ''}
+  const writeLine = (step: boolean, key = lineKeyOf(writing)): React.JSX.Element => (
+    <DayLine key={key} lineKey={step ? 'write-step' : 'write'} value={writing?.text ?? ''}
       // Drawn again in a new place (the list coming in, the made-up tasks giving way), it takes the caret back unless something else holds it.
       register={(line, was) => {
-        if (!line) return void (lineRef.current === was && (lineRef.current = null))
-        lineRef.current = line
+        if (!line) return void (lineRef.current?.line === was && (lineRef.current = null))
+        lineRef.current = { key, line }
         if ((caretWanted.current || !document.activeElement || document.activeElement === document.body) && !document.querySelector('[role="menu"]')) takeCaret(line)
       }}
       onText={(text) => setWriting((now) => (now ? { ...now, text } : now))} onKey={writeKeys}
