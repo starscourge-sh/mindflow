@@ -56,7 +56,7 @@ export function PictureRow({ items, onOpen, menuFor, direct = false, counter = '
   if (still) wasStill.current = true
   const bridging = !still && wasStill.current && !drawn
   const carousel = (
-    <FlexCarousel onReady={() => setDrawn(true)} items={items} cardHeight={cardHeight} onOpen={onOpen} onUnder={(at) => (under.current = at)} direct={direct} counter={counter} label={label} />
+    <FlexCarousel onReady={() => setDrawn(true)} items={items} radius={items.every((one) => one.pdf) ? 0 : 10} cardHeight={cardHeight} onOpen={onOpen} onUnder={(at) => (under.current = at)} direct={direct} counter={counter} label={label} />
   )
   return (
     // Its own clicks and drags stay its own. (The moving row fades out at its sides itself, inside its turn buttons.)
@@ -142,7 +142,8 @@ function StillPicture({ src, height, pdf }: { src: FlexCarouselItem['src']; heig
   }, [src])
   return (
     // A book's cover pages through under the pointer in its own box (pdf-peek.tsx draws the page over it): nothing moves.
-    <span className={`relative block w-full overflow-hidden rounded-[10px] bg-accent${pdf ? ' pdf-face-cover' : ''}`} style={{ height }}
+    // A book's cover is square at its corners, as a printed book is (the owner, 27 Nov: "border radius 0"); a picture keeps its rounding.
+    <span className={`relative block w-full overflow-hidden ${pdf ? 'rounded-none pdf-face-cover' : 'rounded-[10px]'} bg-accent`} style={{ height }}
       data-pdf-peek={pdf?.src} data-pdf-peek-name={pdf?.name} data-pdf-peek-scrub={pdf ? '' : undefined}>
       {url && <img src={url} alt="" draggable={false} decoding="async" className="size-full object-cover" />}
     </span>
