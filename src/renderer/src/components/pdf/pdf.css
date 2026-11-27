@@ -3072,3 +3072,9 @@ html.dark-pages {
 .pdf-reader-scroll[data-laser] * {
   cursor: none !important;
 }
+/* Pointing is not picking: a drag with the laser draws its trail and never selects the words under it (the owner, 27 Nov). */
+.pdf-reader-scroll[data-laser],
+.pdf-reader-scroll[data-laser] * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}

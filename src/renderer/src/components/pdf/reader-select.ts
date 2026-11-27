@@ -161,6 +161,8 @@ function readerAt(event: MouseEvent): { scroller: HTMLElement; near: (x: number,
   const scroller = target?.closest?.<HTMLElement>(".pdf-reader-scroll")
   // On the page or the desk round it: never a card or a field floating over them, a picture (it is dragged out to
   // other apps), or a scrollbar (the pane's own, or a wide table's).
+  // The laser pointer is on (pdf-reader.tsx data-laser): a drag points, it never picks words.
+  if (scroller?.hasAttribute("data-laser")) return null
   if (!scroller || !(target === scroller || target!.closest(".pdf-pages, .web-reader-page")) || target!.closest("a[href]:not(.web-reader-body a), button, input, textarea, img, video, iframe, [data-pdf-snip]")) return null
   if ((target!.scrollWidth > target!.clientWidth || target!.scrollHeight > target!.clientHeight) && (event.offsetX > target!.clientWidth || event.offsetY > target!.clientHeight)) return null
   const column = scroller.querySelector(".web-reader-column")
