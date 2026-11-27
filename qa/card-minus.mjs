@@ -43,7 +43,10 @@ try {
   const goal = await goalWin()
   const pageOf = () => c.electron.windows().find((p) => p.url() === goal.url)
   let page = pageOf()
-  // Laid down as a pill: they click it, and it opens.
+  // Laid down as a tab at the screen's edge: the pointer near the stack brings it out of its strip (stood in: the
+  // windows are parked off screen), they click it, and it opens.
+  await c.electron.evaluate(() => globalThis.haligtreeStackNear(true))
+  await wait(600)
   const pill = await page.evaluate(() => { const p = document.querySelector('[data-desk-pill]'); if (!p || getComputedStyle(p).visibility === 'hidden') return null; const r = p.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })
   if (pill) {
     await page.mouse.click(pill[0], pill[1])

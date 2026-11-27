@@ -1,9 +1,10 @@
 // A desk pill on glass (ask 73, 14 Nov: "is there a reason this does not follow the standard of having a frosted/blured
 // background?"): a glass card folded into its pill has the Mac's own blur under the pill, told to main as the pill's
 // shape, and its words on the page's own colour over it, opaque (21 Nov: a see-through pill let another app's words
-// show through), at 4.5:1 with a white or a black desktop behind (the Mac's own tint left out). Opened out of its pill, the card stays solid
-// while it grows by its clip out of the pill's own shape, the pill hidden meanwhile (one surface, no blur told);
-// pinned, the card wears its glass again.
+// show through), at 4.5:1 with a white or a black desktop behind (the Mac's own tint left out). The pill is the desk's
+// upright tab now (work-waiting 81), read with the pointer near the stack (globalThis.haligtreeStackNear: every window
+// is parked off screen). Opened out of its tab, the card stays solid while it slides out whole from behind the
+// stack's side, the tab hidden meanwhile (one surface, no blur told); pinned, the card wears its glass again.
 // A paper card's pill stays solid. In both looks; with QA_SHOTS, the pill laid over a white page and a dark one.
 //
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 [QA_SHOTS=<dir>] node qa/desk-pill-glass.mjs
@@ -95,6 +96,8 @@ try {
   // Folded as ⌃⌥⌘H folds it (its − takes it off the desktop since 25 Nov).
   await page.evaluate(() => window.api.pinSticky(false))
   check('folded, it is its pill', await until(async () => (await state(goal.id))?.pill?.state === 'folded', 4000))
+  // The pointer near the stack: its tab out of its strip, whole, to be read and clicked.
+  await c.electron.evaluate(() => globalThis.haligtreeStackNear(true))
   await wait(900)
 
   for (const look of ['light', 'dark']) {
@@ -102,8 +105,8 @@ try {
     await wait(700)
     const s = await state(goal.id)
     const pill = s.pill
-    // The pill's ground, clear of its words and its lit top edge: a row 5 points down, between its round ends.
-    const ground = [[pill.x + pill.h / 2 + 2, pill.y + 5], [pill.x + pill.w / 2, pill.y + 5], [pill.x + pill.w - pill.h / 2 - 2, pill.y + 5]]
+    // The tab's ground, clear of its sideways name, its ring and its lit edge: across its foot, 4 points up.
+    const ground = [[pill.x + 6, pill.y + pill.h - 4], [pill.x + pill.w / 2, pill.y + pill.h - 4], [pill.x + pill.w - 6, pill.y + pill.h - 4]]
     const seen = await over(s, ground)
     const glassUnder = s.told.length === 1 && covers(s.told[0], pill, 1)
     check(`${look}: folded, the Mac's blur is told to main under the pill, its shape and nowhere else`, glassUnder, JSON.stringify({ told: s.told, pill: [pill.x, pill.y, pill.w, pill.h].map(Math.round) }))
@@ -128,7 +131,7 @@ try {
   await c.look('light')
   await wait(500)
 
-  // Clicked: the card grows out of its pill beside the stack, solid, the blur under the pill alone; the pill lit.
+  // Clicked: the card slides out of the stack beside its tab, solid, the blur under the tab alone.
   goal = await goalWin()
   let s = await state(goal.id)
   await page.mouse.click(s.pill.x + s.pill.w / 2, s.pill.y + s.pill.h / 2)
@@ -142,8 +145,8 @@ try {
   // Its last reading still growing: once grown it is pinned, the card alone in its window.
   const opened = [...seenOpen].reverse().find((one) => one?.open) ?? seenOpen.at(-1)
   check('clicked, its card opens out of the pill', opened?.open && opened.card && opened.card.w > 200, JSON.stringify(opened?.card))
-  // While it grows out of the pill (data-pill-open); once grown it is pinned and wears its glass (checked below).
-  check('while it grows, no blur under the card: every shape told is the pill\'s', seenOpen.filter((one) => one.open).every((one) => one.told.every((shape) => shape[3] <= 30)), JSON.stringify([...new Set(seenOpen.map((one) => JSON.stringify(one.told)))]))
+  // While it slides out (data-pill-open); once out it is pinned and wears its glass (checked below).
+  check('while it grows, no blur under the card: every shape told is the pill\'s', seenOpen.filter((one) => one.open).every((one) => one.told.every((shape) => shape[2] <= 40)), JSON.stringify([...new Set(seenOpen.map((one) => JSON.stringify(one.told)))]))
   check('and the card is solid meanwhile (its paper whole: no wash let through)', seenOpen.filter((one) => one.open).every((one) => one.wash === '100%'), JSON.stringify([...new Set(seenOpen.map((one) => one.wash))]))
   const centre = opened?.card ? await over(opened, [[opened.card.x + opened.card.w / 2, opened.card.y + 40]]) : null
   check('the open card\'s ground is opaque', centre?.alpha[0] === 255, JSON.stringify(centre?.alpha))
@@ -162,16 +165,17 @@ try {
   // Folded as ⌃⌥⌘H folds it (its − takes it off the desktop since 25 Nov).
   await paper.evaluate(() => window.api.pinSticky(false))
   check('the paper card folds into its pill', await until(async () => (await state(goal.id))?.pill?.state === 'folded', 4000))
+  await c.electron.evaluate(() => globalThis.haligtreeStackNear(true))
   await wait(900)
   s = await state(goal.id)
-  const solid = await over(s, [[s.pill.x + s.pill.w / 2, s.pill.y + 5]])
+  const solid = await over(s, [[s.pill.x + s.pill.w / 2, s.pill.y + s.pill.h - 4]])
   check('a paper card\'s pill is solid: no blur told, its ground opaque', !s.told.length && solid?.alpha[0] === 255, JSON.stringify({ told: s.told, alpha: solid?.alpha }))
   await frame(s, '#ffffff', 'desk-pill-paper-over-white.png')
   // Clicked, a paper card grows out of its pill too, the pill hidden, its paper whole everywhere (ask 32's card
   // showed Settings through it), and stays so once pinned.
   await paper.mouse.click(s.pill.x + s.pill.w / 2, s.pill.y + s.pill.h / 2)
   let out = null
-  // Read once grown and pinned: early in the spring most of the card is still cut away by its clip.
+  // Read once out and pinned: early in the spring most of the card is still behind the stack's side.
   for (let n = 0; n < 40 && !(out?.card?.w > 200 && !out.open && !out.pill); n++) (out = await state(goal.id)), await wait(50)
   const spots = out?.card ? [[0.1, 0.1], [0.5, 0.15], [0.9, 0.5], [0.5, 0.5], [0.15, 0.85], [0.85, 0.9]].map(([fx, fy]) => [out.card.x + out.card.w * fx, out.card.y + out.card.h * fy]) : []
   const ground = out?.card ? await over(out, spots) : null

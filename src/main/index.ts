@@ -3081,8 +3081,6 @@ function cardWide(key: string): number {
   const saved = stuckAs(key)?.bounds?.width
   return saved ? Math.round(Math.max(220 - room, Math.min(480 - room, saved))) : made
 }
-/** A card's own width, for qa/pill-grows.mjs to hold the pill and the card to. */
-;(globalThis as { haligtreeCardWide?: (key: string) => number }).haligtreeCardWide = (key) => cardWide(key)
 /** At most this many goal cards on their own; more share the goals sticky. */
 const GOAL_CARDS = 3
 /** Goals made this close together came in together (an import), not one by one. */

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { animate, motion, motionValue } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
-import { tapeReady } from '@/lib/pill-open'
 import { chime } from '@/lib/sound'
 import { wornStyle } from '@/lib/theme'
 import { LIFT, SOLID } from '@/lib/float'
@@ -29,19 +28,18 @@ export function usePillWords(words: PillWords | null): void {
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** The pill's own slide in from the edge (the tabs' own spring before pills). */
+/** A tab's slide in from the edge, and out of its strip and back. */
 const SPRING = { type: 'spring', stiffness: 420, damping: 34, mass: 0.8 } as const
 /**
- * The pill opening into its card: the session pill's island spring in feel (a little give past the end, focus-pill.tsx),
- * timed for a card ten times the pill's height so the growth is spread over the whole opening (about 480ms, no 50ms
- * stretch past about 60 points on a 300-point card) rather than gathered into one burst.
+ * A tab's card sliding out: the session pill's island spring in feel (a little give past the end, focus-pill.tsx),
+ * about 480ms, so a card's whole width travels as one glide rather than one burst.
  */
 const OPEN = { type: 'spring', visualDuration: 0.48, bounce: 0.18 } as const
-/** Folding back: quicker and plain, no give, still spread enough that it never jumps. */
+/** Sliding back: quicker and plain, no give, still spread enough that it never jumps. */
 const CLOSE = { type: 'spring', visualDuration: 0.38, bounce: 0 } as const
 type Box = { x: number; y: number; width: number; height: number }
-/** The pill and the card it grows into, in window points, measured once per opening. */
-type Shape = { start: Box; paper: Box; edge: 'left' | 'right'; round: number; corner: number; room: { width: number; height: number } }
+/** The card a tab opens, in its own room's points, measured once per opening. */
+type Shape = { paper: Box; edge: 'left' | 'right'; room: { width: number; height: number } }
 /** A glass card's window (the setting): its pill is frosted on the Mac's blur, as the card is. */
 const GLASS = new URLSearchParams(location.search).has('glass')
 /** Glass fills its window; paper keeps room round the card for its lean and shadow (main's insetOf). */
@@ -57,11 +55,11 @@ const TAB_TOP = 4
 const STRIP = 5
 
 /**
- * A card folded at the screen's edge (main's shapeCard and layStack): one line in the desk's stack, read at a glance,
- * the session bubble's own pill (same paper, edge, lift, type and round ends). Clicked, the pill itself grows into
- * its card beside the stack (one surface: the pill is hidden while its card is out), and once grown the card is pinned
- * open where it stands. Pointing at a pill opens nothing (25 Nov: it opened on its own under the pointer that had just
- * pressed its card's −). The card stays drawn under it, only hidden, so it comes out whole with nothing to load.
+ * A card folded at the screen's edge (main's shapeCard and layStack): a tab in the desk's stack. Clicked, its card
+ * slides out whole from behind the stack's side, level with the tab (one surface: the tab is hidden while its card is
+ * out), and once out the card is pinned open where it stands. Pointing at a tab opens nothing (25 Nov: it opened on its
+ * own under the pointer that had just pressed its card's −). The card stays drawn under it, only hidden, so it comes
+ * out whole with nothing to load.
  */
 export function DeskPill(): React.JSX.Element | null {
   const [peek, setPeek] = useState<PillPeek | null>(null)
@@ -92,24 +90,19 @@ export function DeskPill(): React.JSX.Element | null {
     const draw = (): void => {
       if (!shape) return
       const p = grown.get()
-      const t = clamp(p)
-      const { start, paper, edge, round, corner, room } = shape
-      const mix = (a: number, b: number): number => a + (b - a) * t
-      // The paper comes out of its tab: a sliver at the stack's side of the card, level with the tab, opening toward the
-      // screen's middle and down to the card's own size, the corners from the tab's to the card's own (concentric with
-      // the room round it). It stops at the card's own size (the spring may pass 1; the card does not stretch past it).
-      const left = mix(start.x, paper.x)
-      const top = mix(start.y, paper.y)
-      const width = mix(start.width, paper.width)
-      const height = mix(start.height, paper.height)
-      root.style.clipPath = `inset(${top}px ${room.width - left - width}px ${room.height - top - height}px ${left}px round ${mix(round, corner)}px)`
-      // A little slide out of the stack as it opens.
-      root.style.transform = `translateX(${(edge === 'right' ? 14 : -14) * (1 - t)}px)`
-      // The card's own words: its first line comes in as the shape opens, the rest once it is mostly open.
-      root.style.setProperty('--pill-head', String(clamp((p - 0.25) / 0.3)))
-      root.style.setProperty('--pill-body', String(clamp((p - 0.55) / 0.4)))
-      // The tape hangs above the card. It stays hidden until the clip has cleared it, so it is never shown cut.
-      root.style.setProperty('--pill-later', String(tapeReady(p, paper.y)))
+      const { paper, edge, room } = shape
+      // The card comes out whole, at its own size, from behind the stack's side (21 Nov: "don't like expansion includes
+      // width"): it slides toward the screen's middle, fading in, and what has not yet cleared the stack's side is
+      // hidden, as if drawn out of a slot there. Closing slides it back the same way. Nothing grows or shrinks.
+      const away = (edge === 'right' ? 1 : -1) * (paper.width + INSET) * (1 - p)
+      root.style.transform = `translateX(${away}px)`
+      // The window's own part of the card, held still while the card moves under it (a clip moves with its element).
+      const from = Math.max(0, paper.x - INSET - away)
+      const to = Math.max(0, room.width - (paper.x + paper.width + INSET - away))
+      root.style.clipPath = `inset(0px ${to}px 0px ${from}px)`
+      root.style.opacity = String(clamp(p / 0.45))
+      // Its tape and grabber come with it, whole: nothing on it waits for a shape to clear.
+      root.style.setProperty('--pill-later', '1')
     }
     grown.on('change', draw)
     // Grown all the way (or opened by a key): the card as it is, nothing cut, moved or faded.
@@ -123,23 +116,14 @@ export function DeskPill(): React.JSX.Element | null {
       root.style.clipPath = ''
       root.style.transform = ''
       root.style.transformOrigin = ''
-      root.style.removeProperty('--pill-head')
-      root.style.removeProperty('--pill-body')
+      root.style.opacity = ''
       root.style.removeProperty('--pill-later')
     }
-    // The tab and the card it opens into, in the card's own room (the root, laid where main put the card), measured
-    // once per opening: the card's paper, and where its tab stands beside it.
+    // The card's paper in its own room (the root, laid where main put the card), measured once per opening.
     const measure = (now: PillPeek): Shape => {
-      const { pill: tab, card } = now.opened!
+      const { card } = now.opened!
       const paper = { x: INSET, y: INSET, width: card.width - 2 * INSET, height: card.height - 2 * INSET }
-      // Level with the tab, inside the paper: the sliver it opens from, on the paper's side toward the stack.
-      const y = Math.min(paper.y + paper.height - 1, Math.max(paper.y, tab.y - card.y))
-      const height = Math.max(1, Math.min(tab.height, paper.y + paper.height - y))
-      const start = { x: now.side === 'right' ? paper.x + paper.width : paper.x, y, width: 0, height }
-      const element = root.querySelector<HTMLElement>('[data-goal-card], [data-goals-sticky], .mf-card')
-      const round = wornStyle() === 'paper' ? 0 : 8
-      const corner = element ? parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0 : 0
-      return { start, paper, edge: now.side, round, corner, room: { width: card.width, height: card.height } }
+      return { paper, edge: now.side, room: { width: card.width, height: card.height } }
     }
     // One motion at a time, from wherever the last one was (Motion carries its speed on); only the one still running says it has ended.
     const spring = (to: number, how: typeof OPEN | typeof CLOSE, then: () => void): void => {
@@ -149,7 +133,7 @@ export function DeskPill(): React.JSX.Element | null {
       run = me
       void me.then(() => run === me && ((run = undefined), then()))
     }
-    // Reduce motion or the app's Motion off: the card fades in or out where it stands, nothing grows.
+    // Reduce motion or the app's Motion off: the card fades in or out where it stands, nothing moves.
     const fade = (into: boolean, then: () => void): void => {
       fading?.cancel()
       const me = root.animate([{ opacity: into ? 0 : 1 }, { opacity: into ? 1 : 0 }], { duration: into ? 160 : 120, easing: 'ease-out', fill: 'forwards' })
@@ -184,8 +168,8 @@ export function DeskPill(): React.JSX.Element | null {
       const pin = (): void => (settle(), window.api.pinSticky(true))
       if (byKey) return pin()
       if (still()) return fade(true, pin)
-      // Clicked, the pill becomes the card: drawn as the pill in this same task, before the window's new size is
-      // drawn, then sprung open on the session pill's own spring, the card's words coming in as it opens.
+      // Clicked, the card is drawn hidden behind the stack's side in this same task, before the window's new size is
+      // drawn, then slides out whole on the session pill's own spring.
       shape = measure(now)
       grown.jump(0)
       draw()
@@ -235,7 +219,7 @@ export function DeskPill(): React.JSX.Element | null {
   const tone = words.dot ?? words.ring?.ink ?? 'var(--mf-pill-dot)'
   const name = more ? `${more} more` : words.words.trim()
   const lift = { ['--pill-solid' as string]: SOLID, ['--pill-lift' as string]: wornStyle() === 'paper' ? 'none' : LIFT }
-  // Outside the card's own root: the card grows, moves and is cut while the tab stays where it stands, drawn over nothing.
+  // Outside the card's own root: the card slides and is cut while the tab stays where it stands, drawn over nothing.
   return createPortal(
     <div data-clear className="pointer-events-none fixed inset-0 z-50" style={{ visibility: 'visible' }}>
       <motion.button

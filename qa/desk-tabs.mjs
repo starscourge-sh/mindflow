@@ -1,6 +1,7 @@
 // An everyday person with a few sticky notes folded at the screen's edge, as the reference's stickies are (work-waiting
 // 81, the video in ~/Documents/haligtree): at rest each is a thin strip of its colour; the pointer near the stack
-// slides them out into upright tabs with their names set sideways; a tab clicked opens its card beside the stack; the
+// slides them out into upright tabs with their names set sideways; a tab clicked slides its card out whole beside the
+// stack, never growing (it took over qa/pill-grows.mjs's still-true checks); the
 // "+" under the last tab makes a new note that comes out toward the middle; a note's foot changes its colour, marks
 // it complete (into the Archive, with "Bring it back") and deletes it (into the Bin, with "Bring it back").
 // The pointer near the stack is stood in by globalThis.haligtreeStackNear: every window is parked off screen.
@@ -49,10 +50,41 @@ try {
   await wait(2000)
   check('the "+" under the stack makes a new note on the desktop', pressed && stickies().length === before + 1)
 
-  // A tab clicked opens its card beside the stack.
+  // A tab clicked: its card slides out whole from behind the stack's side, level with the tab, never growing (the
+  // owner's 21 Nov rule, "don't like expansion includes width"), one surface (the tab hidden while its card is out),
+  // and lands whole on the screen. Read every frame by the page's own clock. (These were qa/pill-grows.mjs's, for the
+  // pill the tab replaced.)
   await near(true); await wait(400)
-  await byNote(office).click('[data-desk-pill]'); await wait(1200)
-  check('a tab clicked opens its card', (await byNote(office).evaluate(() => document.querySelector('[data-desk-pill]')?.getAttribute('data-desk-pill'))) !== 'folded')
+  const tabPage = byNote(office)
+  const frames = tabPage.evaluate(() => new Promise((resolve) => {
+    const seen = []
+    const at = performance.now()
+    const tick = () => {
+      const root = document.getElementById('root')
+      const tab = document.querySelector('[data-desk-pill]')
+      const m = (root?.style.transform ?? '').match(/translateX\((-?[\d.]+)px\)/)
+      const box = root?.getBoundingClientRect()
+      seen.push({ open: document.documentElement.hasAttribute('data-pill-open'), x: m ? Math.abs(Number(m[1])) : 0, w: box ? Math.round(box.width) : 0, h: box ? Math.round(box.height) : 0, tab: tab ? getComputedStyle(tab).visibility : 'gone' })
+      if (performance.now() - at < 700) requestAnimationFrame(tick)
+      else resolve(seen)
+    }
+    requestAnimationFrame(tick)
+  }))
+  await tabPage.click('[data-desk-pill]')
+  const out = (await frames).filter((one) => one.open)
+  check('a tab clicked: its card slides out from behind the stack (more than 100 points to travel)', out.length > 3 && Math.max(...out.map((one) => one.x)) > 100, JSON.stringify(out.map((one) => Math.round(one.x))))
+  check('it never grows: one width and height all the way out', new Set(out.map((one) => `${one.w}x${one.h}`)).size === 1, JSON.stringify([...new Set(out.map((one) => `${one.w}x${one.h}`))]))
+  check('one surface: the tab is hidden while its card is out', out.every((one) => one.tab !== 'visible'), JSON.stringify([...new Set(out.map((one) => one.tab))]))
+  await wait(900)
+  check('out, it is pinned open (no tab left)', (await tabPage.evaluate(() => document.querySelector('[data-desk-pill]')?.getAttribute('data-desk-pill') ?? null)) === null)
+  const whole = await electron.evaluate(({ BrowserWindow, screen }, id) => {
+    const w = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes(`id=${id}`))
+    if (!w) return null
+    const b = w.getBounds()
+    const area = screen.getDisplayMatching(b).workArea
+    return { b, area, inside: b.x >= area.x && b.x + b.width <= area.x + area.width && b.y >= area.y }
+  }, office)
+  check('it stands whole on the screen, inside its work area', !!whole?.inside, JSON.stringify(whole))
 
   // Mark complete and Delete, from the foot.
   const open = byNote(office)

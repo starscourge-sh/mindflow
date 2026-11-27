@@ -29,7 +29,10 @@ try {
     await wait(1500)
     const goal = await goalWin()
     const page = c.electron.windows().find((p) => p.url() === goal.url)
-    // Folded into its pill at the screen's edge (the sandbox's way): a click on the pill keeps the card out.
+    // Folded into its tab at the screen's edge (the sandbox's way): with the pointer near the stack (stood in: the
+    // windows are parked off screen) the tab is out of its strip, and a click on it keeps the card out.
+    await c.electron.evaluate(() => globalThis.haligtreeStackNear(true))
+    await wait(600)
     const pill = await page.evaluate(() => { const p = document.querySelector('[data-desk-pill]'); if (!p || getComputedStyle(p).visibility === 'hidden') return null; const r = p.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })
     if (pill) {
       await page.mouse.click(pill[0], pill[1])
