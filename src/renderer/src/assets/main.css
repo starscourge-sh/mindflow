@@ -1527,10 +1527,22 @@ html[data-width='full'] .note-pane {
 }
 /* The band's paper comes in by degrees: its tint and grain rise over the first 1.5rem from nothing, with no rule, and fade
    in as the foot first shows (the owner, 27 Nov: "the background appears too abruptly"). */
+/* It runs to the foot of the note, never ending short of it with a strip of bare page under it (the owner, 27 Nov:
+   "its a footer that ends"): the editor's scroller is a column (haligtree-editor.scss), so what comes after the words
+   grows to fill it and the band with it; its paper runs on under the scroller's own bottom room (the word count's 2.5rem). */
+.haligtree-editor-content > div:has(> [data-note-foot] > :not(:empty)) {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.haligtree-editor-content > div > [data-note-foot]:has(> :not(:empty)) {
+  flex: 1 0 auto;
+}
 [data-note-foot]:has(> :not(:empty))::before {
   content: '';
   position: absolute;
-  inset: 0;
+  /* On under the pane's own room below it, kept for the thought bar ([data-dock-scroll]'s padding), never past it. */
+  inset: 0 0 calc(-1 * (var(--mf-dock-h, 0px) + max(3.25rem, var(--mf-new-room, 0px))));
   z-index: -1;
   pointer-events: none;
   background-color: color-mix(in oklab, var(--foreground) 2.5%, transparent);
