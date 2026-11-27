@@ -4762,3 +4762,19 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
   50%, 62% { transform: translateX(var(--mf-marquee-x)); }
   100% { transform: translateX(0); }
 }
+
+/* Every note gives at least five lines of room to write under its title: on a one or two line note the page below
+   looked writable and a press there found no note (the owner, 27 Nov). The room is the editor's own (a spacer after its
+   last line, as tall as the lines it is short of five), so a press in it lands in the note and lib/press-under.ts begins
+   a fresh line there. The title is the first block; four body blocks or more need none. */
+.note-pane .haligtree-editor-wrapper:not(.is-line, .is-plain) .tiptap.ProseMirror.haligtree-editor:not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))))::after {
+  content: '';
+  display: block;
+  height: calc(1.75em * var(--mf-short-by, 0));
+  pointer-events: none;
+}
+.note-pane .tiptap.ProseMirror.haligtree-editor:has(> :nth-child(2 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))):not(:has(> :nth-child(3 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false'])))) { --mf-short-by: 4; }
+.note-pane .tiptap.ProseMirror.haligtree-editor:has(> :nth-child(3 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))):not(:has(> :nth-child(4 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false'])))) { --mf-short-by: 3; }
+.note-pane .tiptap.ProseMirror.haligtree-editor:has(> :nth-child(4 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))):not(:has(> :nth-child(5 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false'])))) { --mf-short-by: 2; }
+.note-pane .tiptap.ProseMirror.haligtree-editor:has(> :nth-child(5 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))):not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false'])))) { --mf-short-by: 1; }
+.note-pane .tiptap.ProseMirror.haligtree-editor:not(:has(> :nth-child(2 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false'])))) { --mf-short-by: 5; }

@@ -15,7 +15,18 @@ export function pressUnderLastLine(view: EditorView, event: MouseEvent): boolean
   const last = doc.lastChild ? view.nodeDOM(doc.content.size - doc.lastChild.nodeSize) : null
   if (!(last instanceof HTMLElement) || !last.getClientRects().length || event.clientY < last.getBoundingClientRect().bottom) return false
   event.preventDefault()
-  view.dispatch(view.state.tr.setSelection(Selection.atEnd(doc)))
+  // A line to write on: the last block is the title, or holds words, so a new empty line is made under it and the caret
+  // put there (the owner, 27 Nov: a press on what looks like page under a short note found no note there).
+  const tail = doc.lastChild
+  const blank = !!tail && tail.type.name === 'paragraph' && tail.content.size === 0
+  // Just under the last line, the caret goes to its end as before (Notes, Obsidian); well below it, or under the title
+  // alone, a new line is begun there.
+  const gap = event.clientY - last.getBoundingClientRect().bottom
+  const lineHeight = parseFloat(getComputedStyle(last).lineHeight) || 24
+  if (!blank && tail?.isTextblock && (tail.type.name === 'heading' || gap > lineHeight * 1.5)) {
+    const tr = view.state.tr.insert(doc.content.size, view.state.schema.nodes.paragraph.create())
+    view.dispatch(tr.setSelection(Selection.atEnd(tr.doc)))
+  } else view.dispatch(view.state.tr.setSelection(Selection.atEnd(doc)))
   view.focus()
   return true
 }
