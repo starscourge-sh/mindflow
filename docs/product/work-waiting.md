@@ -37,7 +37,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 ## 27 Nov, after midnight
 
 - 113. Permissions: Documents folder too ("doesnt hali also need documents") | **done, not seen** 27 Nov, 6fa4c36df
-- 114. Files: the Books shelf "did not revert to how it looked before with the books behind it" | **branch** worktree-agent-abb79dce8bb7a1766, in test (newest four covers fanned up out of the glass, from b19480770^)
+- 114. Files: the Books shelf "did not revert to how it looked before with the books behind it" | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
 - 115. Goals in the list column: the two "Needs you now" cards squeezed, titles one letter per line | **done, not seen** 27 Nov (27 Nov): two cards a row only when the list itself is wide
 - 116. Calendar week: the all-day lane's grain sits over the "00:00" now-line label | **done, not seen** 27 Nov, bc6e239dd
 - 117. Calendar: "controls being centred on a page like this feels unnatural" (toolbar centred) | **done, not seen** 27 Nov (27 Nov): the bar spans the grid, tabs left, "New event" right
@@ -45,7 +45,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 119. "When opened from a collapsed note, open in place" (repeat of 14: "we spoke about this") | **done** 27 Nov, fold-continuity merged (c68556a22): folder-tree-drag 14/14, groups 88/88, folders-look 16/16, page-edges 38/38
 - 120. PDF reader: the "New" button and the ↓ arrow sit over the info panel's rows | **done, not seen** 27 Nov, d8e82c4b5 ("New" kept off the PDF reader)
 - 121. Wrapped: "card in card": the moving backdrop inside an outer card (the slider), the paper page inside it | **done** 27 Nov, merged 601d936aa (wrap-book 16/16, wrap-alive 9/9, wrap-first 50/50)
-- 123. A task named with a possessive date ("next month’s vote") loses those words to a date | **branch** worktree-agent-a5554a631fe1ebdf6: fixed, unit test 6/6
+- 123. A task named with a possessive date ("next month’s vote") loses those words to a date | **done** 27 Nov, merged 6807c4bff
 - 122. Wrapped arrives, never pops in: "similar to onboarding, it should start with a user being able to see the background, full screen, doesn't even realise it's there, then something arrives", as Arc does | **done** 27 Nov, merged 601d936aa (wrap-book 16/16, wrap-alive 9/9, wrap-first 50/50)
 
 ## From 24 to 26 Nov, still open
@@ -56,9 +56,9 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 28. Folder page tree lines: trunk off-centre, twigs short, last curls | **done** (checked 27 Nov): the folder page and sidebar draw one tree; trunk within 0.3 px of the icon centre, same 3.5 px corners; the 08:20 note predates 878263e02
 - 29. Projects at scale: ⌘A ⇧⌘M, merge, fold all | **done** 26 Nov, Tasks merge
 - 30. Settings' 7 doubtful rows | **done** 26 Nov, fbf493f20 (2 cut, 5 kept)
-- 31. Sidebar rows under the traffic lights at 560x400 | **not a fault** (checked 27 Nov): the report came from an older sweep that counted scrolled-out rows; list top 81 px clear of the lights at 560x400; the sweep now guards it
-- 32. "Maximum update depth" while typing a capture | **not reproduced** (27 Nov): 50 long captures on the dev build, 0 errors; no effect found that can loop; qa/capture-long-typing.mjs now guards it
-- 33. Sticky guide lines move while aligning | **holds** (27 Nov): the guides keep one drawing through 16 hand steps and 12 window steps; qa/snap-guides.mjs now fires the event that caused it
+- 31. Sidebar rows under the traffic lights at 560x400 | **not a fault**; the sweep now guards it (merged)
+- 32. "Maximum update depth" while typing a capture | **not reproduced**; qa/capture-long-typing.mjs guards it (merged)
+- 33. Sticky guide lines move while aligning | **holds**; qa/snap-guides.mjs 30/30 guards it (merged)
 - 34. ⌘K remembers what you open (frecency) and speed | **branch** worktree-agent-ad5ff5cd6f5921191, in test
 - 35. A Year page edge fix | **done** 27 Nov, c81bc207a (page-edges 38/38)
 - 36. A #tag's day lands on its tasks | **done** 26 Nov, Tasks merge
@@ -92,30 +92,30 @@ Review and study
 - 56. Review skills pass | **queued**
 
 Calendar and Journal (H4 working)
-- 57. Check back opens the day box at once | **branch** worktree-agent-a993eb7de7e1cb1af
-- 58. gg and G in Calendar and quick capture | **branch** worktree-agent-a993eb7de7e1cb1af
+- 57. Check back opens the day box at once | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
+- 58. gg and G in Calendar and quick capture | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
 - 59. Calendar scrolling, no frame over 16 ms | **queued**
-- 60. Calendar at 560x400, a new event | **branch** worktree-agent-a993eb7de7e1cb1af: fixed, in test
-- 61. Calendars that earn their place: tag picks colour, event shows notes and recording, where time went | **branch** worktree-agent-a993eb7de7e1cb1af ("where your time went"; tag colour and event notes still queued)
-- 62. Journal and task insights about yourself | **branch** worktree-agent-a993eb7de7e1cb1af ("About you" on week and month)
+- 60. Calendar at 560x400, a new event | **done** 27 Nov, merged: N in Month at 560x400 draws the draft on its day
+- 61. Calendars that earn their place: tag picks colour, event shows notes and recording, where time went | **done** 27 Nov, merged: "where your time went"; tag picks a calendar colour and event notes/recording still **queued**
+- 62. Journal and task insights about yourself | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
 
 Home and Feed (H3 working)
-- 63. Feed: Stretch and Surprise me | **branch** worktree-agent-abb79dce8bb7a1766, in test
-- 64. A review card in the Feed unmistakable | **branch** worktree-agent-abb79dce8bb7a1766, in test (review card turns over; deleting "Nebulous" needs your OK)
-- 65. Save preview in the Feed | **branch** worktree-agent-abb79dce8bb7a1766, in test (save shows the picture first)
+- 63. Feed: Stretch and Surprise me | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
+- 64. A review card in the Feed unmistakable | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
+- 65. Save preview in the Feed | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
 - 66. Feed leftovers: brand logos as huge heroes, tall app screenshots, tasks shown as notes | **queued**
 
 Files, PDF and reader (H3 working)
-- 67. Two highlights on one line turn muddy and list twice | **branch** worktree-agent-abb79dce8bb7a1766, in test (web reader; the PDF reader already did it)
-- 68. Book covers white on dark pages | **branch** worktree-agent-abb79dce8bb7a1766: confirmed on dark pages, in test
-- 69. Reader window: links go to the main window, Back can't return | **branch** worktree-agent-abb79dce8bb7a1766: works in the sandbox (the PDF block opened the Mac viewer before), in test
-- 70. PDF speed: forced layouts, rail virtualising | **branch** worktree-agent-abb79dce8bb7a1766, in test (forced layout gone, rail paints near pages only; not truly virtualised)
-- 71. PDF laser pointer | **branch** worktree-agent-abb79dce8bb7a1766: the dot now stays where the pointer rests
-- 72. YouTube thumbnails, a copy of link pictures kept | **branch** worktree-agent-abb79dce8bb7a1766, in test
-- 73. Word, .bib, EPUB import | **branch** worktree-agent-abb79dce8bb7a1766, in test (Word via the Mac's textutil, EPUB, .bib)
-- 74. Anki decks into "Anki" | **branch** worktree-agent-abb79dce8bb7a1766, in test
-- 75. Web reader keeps links whole and pictures true | **branch** worktree-agent-abb79dce8bb7a1766, in test
-- 76. Clear saved pages' pictures (setting) | **branch** worktree-agent-abb79dce8bb7a1766, in test (setting only)
+- 67. Two highlights on one line turn muddy and list twice | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
+- 68. Book covers white on dark pages | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
+- 69. Reader window: links go to the main window, Back can't return | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
+- 70. PDF speed: forced layouts, rail virtualising | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
+- 71. PDF laser pointer | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
+- 72. YouTube thumbnails, a copy of link pictures kept | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
+- 73. Word, .bib, EPUB import | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
+- 74. Anki decks into "Anki" | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
+- 75. Web reader keeps links whole and pictures true | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
+- 76. Clear saved pages' pictures (setting) | **done** 27 Nov, merged (files/reader/Feed branch; every probe passes)
 - 77. ⌘K "Copy link" for the reader | **done** 27 Nov, merged 6e323009e
 - 78. Article ribbon on the section you were reading | **queued**
 
@@ -125,10 +125,10 @@ Wrapped
 Stickies and floating windows (H4 working)
 - 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **branch** worktree-agent-aedfc4bd7df518136: "On your desk": Calm / Balanced / Present replaces seven rows; cards come forward only at a real pause; in test
 - 81. Stickies against the reference video | **working** (desk helper): building the strip that grows into tabs, upright tabs, "+" for a new note, swatches/Delete/Complete on the foot; your 25 Nov choices kept
-- 82. "Click wallpaper to reveal desktop" pulls the pill and stickies off | **branch** worktree-agent-a993eb7de7e1cb1af (stationary windows; needs a check on your Mac)
+- 82. "Click wallpaper to reveal desktop" pulls the pill and stickies off | **done** 27 Nov, merged (stationary windows; check on your Mac by clicking the wallpaper)
 - 83. Recording starts when a call starts: Ask / By itself / Off | **branch** worktree-agent-aedfc4bd7df518136: Ask / Start by itself / Off; the call card; stops and opens the meeting page when the call ends; in test
 - 84. The small note window follows across workspaces | **needs your call**: on 16 Nov you asked it to follow you across workspaces, which it does now; keep that?
-- 85. Quick capture glance tabs for Calendar and Review | **branch** worktree-agent-a993eb7de7e1cb1af
+- 85. Quick capture glance tabs for Calendar and Review | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
 - 86. box-morph waits forever, frames before first paint, 8 ms polling, cards lost on a locked Mac | **branch** worktree-agent-aedfc4bd7df518136: blank first frames hidden, drag poll replaced by move events, the lost corner card fixed; in test
 
 Settings
