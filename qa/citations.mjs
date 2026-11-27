@@ -258,6 +258,7 @@ try {
   // 11. Her history teacher wants Chicago with footnotes: two tiles in Settings › Writing › Citations, and the note's
   // chips become numbers, its foot "Footnotes · Chicago" in Chicago's note form, then the Bibliography.
   await c.go('settings'); await wait(600)
+  await h.click('[data-section="Writing"]'); await wait(600)
   const tile = (label, choice) => h.locator(`[data-choices="${label}"] [data-choice="${choice}"]`)
   await tile('Citation style', 'chicago').scrollIntoViewIfNeeded(); await wait(300)
   for (const name of ['light', 'dark']) { await c.look(name); await shot(`settings-citations-${name}`) }
