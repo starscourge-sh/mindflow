@@ -66,20 +66,22 @@ try {
   await film(m, 'start', 300)
   await m.click('[data-meeting-start]')
 
-  // 2. Live: lines come in, the newest bright, the earlier faded; the others told apart by voice.
-  await m.waitForSelector('[data-meeting-card="live"]', { timeout: 8000 })
-  await film(m, 'live', 5200)
-  const live = await m.evaluate(() => [...document.querySelectorAll('[data-meeting-live-line]')].map((p) => ({ text: p.textContent, opacity: Number(getComputedStyle(p).opacity), color: getComputedStyle(p).color })))
-  check('live lines appear as they are said', live.length >= 2, JSON.stringify(live))
-  check('the newest line is in the ink and the ones before it in Faded Ink, none see-through', live.every((one) => one.opacity === 1) && live.slice(0, -1).every((one) => one.color !== live.at(-1)?.color), JSON.stringify(live.map((one) => [one.opacity, one.color])))
+  // 2. Live: a pill that hears you, never the words (the owner, 27 Nov: "the words can be distracting", Granola's way).
+  await m.waitForSelector('[data-meeting-card="pill"]', { timeout: 8000 })
+  await film(m, 'pill-live', 4200)
+  const pillNow = await m.evaluate(() => ({ levels: document.querySelectorAll('[data-meeting-card="pill"] [role="img"]').length, words: document.querySelectorAll('[data-meeting-live-line]').length, text: document.querySelector('[data-meeting-card]').textContent }))
+  check('recording starts as a pill: a level for you and one for the others, no words', pillNow.levels === 2 && pillNow.words === 0 && /Listening/.test(pillNow.text), JSON.stringify(pillNow))
   const time = await m.evaluate(() => document.querySelector('[data-meeting-time]')?.textContent)
   check('the time runs', /^0:0[3-9]$/.test(time ?? ''), time)
+  await m.click('[aria-label="Show the recording\'s controls"]')
+  await m.waitForSelector('[data-meeting-card="live"]')
+  check('opened, the card is its line and its controls, no words', await m.evaluate(() => !!document.querySelector('[data-meeting-mark]') && !document.querySelector('[data-meeting-live-line]') && !!document.querySelector('[data-meeting-stop]')))
 
-  // 3. Note this moment: kept with the line being said.
+  // 3. Mark this moment: kept with the line being said.
   await m.click('[data-meeting-mark]')
   await wait(300)
-  const marks = await m.evaluate(() => document.querySelectorAll('[data-meeting-live-line] [aria-label="Moment noted"]').length)
-  check('"Note this moment" marks the line being said', marks === 1, marks)
+  const marks = (await v('meeting:state')).moments?.length ?? 0
+  check('"Mark" keeps the moment', marks === 1, marks)
 
   // 4. Pause holds the clock; Go on carries on.
   await m.click('[data-meeting-pause]')
@@ -97,13 +99,13 @@ try {
   const pill = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=meeting')).getBounds())
   check('tucked, the card is a small pill', pill.height < 100 && pill.width < 300, JSON.stringify(pill))
   await film(m, 'pill', 400)
-  await m.click('[aria-label="Show the words"]')
+  await m.click('[aria-label="Show the recording\'s controls"]')
   await m.waitForSelector('[data-meeting-card="live"]')
 
   // 6. To the end of the meeting, then stop: the meeting's page opens in the main window.
   // On to the last line, settled.
   const end = Date.now() + 25000
-  while (Date.now() < end && !(await m.evaluate(() => [...document.querySelectorAll('[data-meeting-live-line][data-final]')].some((p) => /by the way/.test(p.textContent))))) await film(m, 'live-end', 250)
+  while (Date.now() < end && !((await v('meeting:state')).lines ?? []).some((line) => line.final && /by the way/.test(line.text))) await film(m, 'live-end', 250)
   await m.click('[data-meeting-stop]')
   await film(m, 'stop', 600)
   await h.waitForSelector('[data-meeting-page]', { timeout: 30000 })

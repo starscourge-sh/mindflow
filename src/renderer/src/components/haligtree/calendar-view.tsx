@@ -815,7 +815,10 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
             <PopoverContent align="start" className={`w-[19rem] gap-0 p-3 ${POP_ISLANDS}`} data-cal-jump-month>
               <Island compact title="Jump to">
                 <div className="p-2">
-                  <MiniMonth anchor={anchor} days={mode === 'month' ? [] : days} onPick={(day) => (chime('tap'), setOpened(null), setAnchor(day), setJump(false))} />
+                  {/* Month shows a month: it jumps by months (the owner, 27 Nov: "this should make me choose a month not a day"). */}
+                  {mode === 'month'
+                    ? <MiniYear anchor={anchor} onPick={(month) => (chime('tap'), setOpened(null), setAnchor(month.startOf('month')), setJump(false))} />
+                    : <MiniMonth anchor={anchor} days={days} onPick={(day) => (chime('tap'), setOpened(null), setAnchor(day), setJump(false))} />}
                 </div>
               </Island>
             </PopoverContent>
@@ -1128,6 +1131,34 @@ function SlideSide({ width, grip, over, out, onOut, takeKeys, children }: { widt
 }
 
 /** A small month beside the grid: the days shown are a band, today a filled pill, and a day clicked goes there. */
+/** Month's own jump: the year's twelve months, the one shown in a band, this month in red; a year at a time with the arrows. */
+function MiniYear({ anchor, onPick }: { anchor: Dayjs; onPick: (month: Dayjs) => void }): React.JSX.Element {
+  const [year, setYear] = useState(anchor.startOf('year'))
+  useEffect(() => setYear(anchor.startOf('year')), [anchor])
+  const now = dayjs().format('YYYY-MM')
+  const shown = anchor.format('YYYY-MM')
+  return (
+    <div data-cal-mini-year className="flex flex-col gap-1.5">
+      <div className="flex h-7 items-center gap-0.5 pl-1">
+        <span className="flex-1 text-body font-semibold text-foreground">{year.format('YYYY')}</span>
+        <Tip label="The year before"><Button variant="ghost" size="icon-sm" aria-label="The year before" onClick={() => (chime('tap'), setYear(year.subtract(1, 'year')))}><ChevronLeft /></Button></Tip>
+        <Tip label="The year after"><Button variant="ghost" size="icon-sm" aria-label="The year after" onClick={() => (chime('tap'), setYear(year.add(1, 'year')))}><ChevronRight /></Button></Tip>
+      </div>
+      <div className="grid grid-cols-3 gap-1">
+        {Array.from({ length: 12 }, (_, at) => year.add(at, 'month')).map((month) => {
+          const key = month.format('YYYY-MM')
+          return (
+            <button key={key} type="button" data-cal-mini-month={key} aria-label={month.format('MMMM YYYY')} aria-current={key === shown ? 'date' : undefined} onClick={() => onPick(month)}
+              className={`flex h-9 items-center justify-center rounded-md text-control outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${key === now ? 'bg-[var(--tt-color-text-red)] font-semibold text-white' : key === shown ? 'bg-accent font-medium text-foreground' : 'text-foreground hover:bg-foreground/8'}`}>
+              {month.format('MMM')}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function MiniMonth({ anchor, days, onPick }: { anchor: Dayjs; days: Dayjs[]; onPick: (day: Dayjs) => void }): React.JSX.Element {
   const [month, setMonth] = useState(anchor.startOf('month'))
   useEffect(() => setMonth(anchor.startOf('month')), [anchor])

@@ -47,6 +47,9 @@ try {
   check('"My microphone" turned off', await m.evaluate(() => document.querySelector('[data-meeting-mic]').getAttribute('aria-checked') === 'false'))
   if (FRAMES) await c.both(join(FRAMES, 'sound-from-chosen'), m)
   await m.click('[data-meeting-start]')
+  // It starts as the pill (no words); opened for its controls.
+  await m.waitForSelector('[data-meeting-card="pill"]')
+  await m.click('[aria-label="Show the recording\'s controls"]')
   await m.waitForSelector('[data-meeting-card="live"]')
   await wait(800)
   let state = await v('meeting:state')
@@ -54,7 +57,8 @@ try {
   check('the meeting program listens to the microphone picked', state.recording?.device === 'headset-1', JSON.stringify(state.recording))
   // Changed while it records, from the live card.
   await m.click('[data-meeting-from-button]'); await m.click('[data-meeting-from="all"]'); await wait(600)
-  await m.click('[data-meeting-mic]'); await wait(600)
+  await m.click('[data-meeting-device-button]'); await m.click('[data-meeting-from="off"]'); await wait(600)
+  check('"Off" is in the microphone menu while it records', (await v('meeting:state')).recording?.mic === false)
   state = await v('meeting:state')
   await m.click('[data-meeting-device-button]'); await m.click('[data-meeting-from="default"]'); await wait(600)
   check('back to the Mac\'s own microphone from the live card, at once', (await v('meeting:state')).recording?.device === null, JSON.stringify((await v('meeting:state')).recording))
