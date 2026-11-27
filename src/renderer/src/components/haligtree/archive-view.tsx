@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { openApart } from '@/lib/apart'
+import { hoverNote } from './note-preview'
 import { ArchiveRestore, ListChecks, Trash2, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { haligtree, unloaded, useLive } from '@/lib/haligtree'
@@ -81,7 +83,7 @@ const itemOf = (key: string): Item | null => {
   return key.startsWith('t:') ? { kind: 'thing', table: table as 'nuggets' | 'captures', id: id.join(':') } : null
 }
 
-export function ArchiveView({ onOpen }: { onOpen?: (type: string, id: string) => void }): React.JSX.Element {
+export function ArchiveView(_: { onOpen?: (type: string, id: string) => void }): React.JSX.Element {
   const list = useLive(archived, { folders: [], things: [] } as ArchiveList)
   const [typed, setTyped] = useState('')
   const words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -198,15 +200,18 @@ export function ArchiveView({ onOpen }: { onOpen?: (type: string, id: string) =>
       sub: when === 'now' ? 'Archived just now' : `Archived ${when} ago`,
       menu: menuFor(key, [
         { label: 'Bring back', hint: one.folder ? 'Into the folder it came from' : 'Back where it was', keys: '↵', run: () => back([key]) },
-        !!onOpen && { label: 'Open', run: () => onOpen(OPENS[one.type], one.id) }
+        // In a window of its own, which reads it by itself: opened in the page, an archived note is in no list, and the
+        // window fell through to another page (the owner, 27 Nov: "open somehow lands me in settings").
+        { label: 'Open', hint: 'In a window of its own, still archived', run: () => openApart(OPENS[one.type], one.id) }
       ])
     }
     return (
       <div key={key} data-archive-row={one.type} data-id={one.id} data-picked={chosen.includes(key) || undefined} data-cursor={index === cursor || undefined}
         onClickCapture={(event) => void ((event.metaKey || event.shiftKey) && !(event.target as Element).closest('[data-archive-back]') && (event.preventDefault(), event.stopPropagation(), click(key, event)))}
-        onDoubleClick={() => onOpen?.(OPENS[one.type], one.id)}
+        onDoubleClick={() => openApart(OPENS[one.type], one.id)}
         className={cn('group/arch relative rounded-md', lit(key, index))}>
-        <EntryRow entry={entry} onPick={() => click(key, { metaKey: false, shiftKey: false, altKey: false, ctrlKey: false } as React.MouseEvent)} />
+        {/* Seen before acting on it: the card an @ link shows, tied to the row (a box of its own, so the card is placed by it), as the Bin has it. */}
+        <div {...hoverNote(OPENS[one.type], one.id, { kind: one.kind })}><EntryRow entry={entry} onPick={() => click(key, { metaKey: false, shiftKey: false, altKey: false, ctrlKey: false } as React.MouseEvent)} /></div>
         {backButton([key])}
       </div>
     )
