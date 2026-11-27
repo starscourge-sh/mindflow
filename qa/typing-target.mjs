@@ -18,7 +18,10 @@ const thocks = () => h.evaluate(() => window.haligtreeThocks?.asked ?? 0)
 
 try {
   await v('settings:set', { sounds: true, writeTarget: 40 })
+  // Settings shows one section at a time: Writing, from its list on the left.
   await c.go('settings')
+  await wait(800)
+  await h.click('[data-section="Writing"]')
   await wait(800)
   const row = h.locator('[role=switch][aria-label="Typing sounds"]')
   await row.scrollIntoViewIfNeeded()
