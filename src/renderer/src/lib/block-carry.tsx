@@ -88,7 +88,7 @@ type Held = {
 }
 
 let held: Held | null = null
-let down: { view: EditorView; pos: number; x: number; y: number } | null = null
+let down: { view: EditorView; pos: number; x: number; y: number; column?: boolean } | null = null
 
 /** The editor a grip belongs to: it sits beside the page it carries in. */
 function viewOf(handle: HTMLElement): EditorView | null {
@@ -600,7 +600,19 @@ function heardAway(event: Event): void {
   if (drag.type === 'drop') (now.landed = true), end(takes, takes)
 }
 const up = (event: PointerEvent): void => {
-  if (!held) return void ((down = null), stopListening())
+  if (!held) {
+    // A column's grip pressed and let go where it was: the column is picked, as a block's grip picks its block, so ⌫
+    // takes it out (extensions/columns.ts) and ⌘C copies it.
+    const was = down
+    down = null
+    stopListening()
+    if (was?.column && was.view.state.doc.nodeAt(was.pos)?.type.name === 'column') {
+      was.view.dispatch(was.view.state.tr.setSelection(NodeSelection.create(was.view.state.doc, was.pos)))
+      was.view.focus()
+      chime('tap')
+    }
+    return
+  }
   event.preventDefault()
   swallowClick()
   end(true)
@@ -638,7 +650,7 @@ function press(event: PointerEvent): void {
   // No text picked and no focus moved by the press: a press alone still clicks (the grip's menu, the +).
   event.preventDefault()
   end(false)
-  down = { view, pos, x: event.clientX, y: event.clientY }
+  down = { view, pos, x: event.clientX, y: event.clientY, column: !!column }
   window.addEventListener('pointermove', move, true)
   window.addEventListener('pointerup', up, true)
   window.addEventListener('pointercancel', cancel, true)

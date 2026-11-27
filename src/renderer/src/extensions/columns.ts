@@ -101,6 +101,29 @@ export const Columns = Node.create({
     return [columnDrop(), columnResize()]
   },
 
+  // A column picked by its grip (lib/block-carry.tsx) goes with ⌫ or Delete, in one step ⌘Z takes back: from a row of
+  // three or four it leaves the others; from a row of two the one left goes back to plain lines in the note.
+  addKeyboardShortcuts() {
+    const drop = (): boolean => {
+      const { state, view } = this.editor
+      const picked = state.selection
+      if (!(picked instanceof NodeSelection) || picked.node.type.name !== "column") return false
+      const $at = state.doc.resolve(picked.from)
+      const row = $at.parent
+      const rowPos = $at.before()
+      const tr = state.tr
+      if (row.childCount > 2) tr.delete(picked.from, picked.to)
+      else {
+        const other = row.firstChild === picked.node ? row.lastChild! : row.firstChild!
+        tr.replaceWith(rowPos, rowPos + row.nodeSize, other.content)
+      }
+      view.dispatch(tr.scrollIntoView())
+      click("tick")
+      return true
+    }
+    return { Backspace: drop, Delete: drop }
+  },
+
   renderMarkdown(node, { renderChildren }) {
     const columns = (node.content ?? []).map((column: JSONContent) => renderChildren(column, "\n\n"))
     return [node.attrs?.look === "cards" ? OPEN_CARDS : OPEN, columns.join(`\n\n${SPLIT}\n\n`), CLOSE].join("\n\n")
