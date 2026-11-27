@@ -80,11 +80,11 @@ Editor (H2 working)
 - 46. Blocks side by side, columns | **branch** worktree-agent-ac393b1a1ed07a8f4 (columns exist; resize/delete journey written, not run)
 - 47. "nugget" still in about 174 files: one name per thing in code | **branch** worktree-agent-ab39f290ba94abad8, waiting for test ("nugget" left only in database names and stored values)
 - 48. Typing sounds ("a deep full thock") and a session target line on Today | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (typing sounds made in code; "120 of 500 words today" on Today)
-- 49. Citations: Zotero, CSL styles, footnote modes, Word export with live fields | **working** (citations helper)
-- 50. Kinds and dates: custom kinds from tags, date ranges, "Dated this day", "@" makes a page of a kind, scrapbook look | **working** (citations helper)
-- 51. Obsidian CEO video: a 1 to 7 rating and its page, a random note button, rhythm pages, unwritten links | **working** (citations helper)
-- 52. "How I got here" trail | **working** (citations helper)
-- 53. The essay: a monthly "let go", one pinned "what" note | **working** (citations helper)
+- 49. Citations: Zotero, CSL styles, footnote modes, Word export with live fields | **branch** worktree-agent-a858bf3f51f32bbbc, in test: APA, MLA, Chicago (own rules; citeproc-js is AGPL), footnotes/endnotes, Zotero, Word export
+- 50. Kinds and dates: custom kinds from tags, date ranges, "Dated this day", "@" makes a page of a kind, scrapbook look | **branch** worktree-agent-a858bf3f51f32bbbc, in test: "@" makes a page of a kind, "Dated this day", scrapbook look
+- 51. Obsidian CEO video: a 1 to 7 rating and its page, a random note button, rhythm pages, unwritten links | **branch** worktree-agent-a858bf3f51f32bbbc, in test: 1-7 rating and "Everything rated", random note ⌥⌘J, the year in forty questions
+- 52. "How I got here" trail | **branch** worktree-agent-a858bf3f51f32bbbc, in test
+- 53. The essay: a monthly "let go", one pinned "what" note | **done** before (7989bb81c, b1397229b)
 - 54. Copy text from paused videos (Live Text) | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (YouTube added; recordings already had it)
 
 Review and study
