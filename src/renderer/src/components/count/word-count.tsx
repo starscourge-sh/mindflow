@@ -241,12 +241,16 @@ function useVimWord(editor: Editor | null): string | null {
     if (!editor) return
     const read = (): void => {
       const vim = vimPluginKey.getState(editor.state)
-      const next = !vim?.enabled ? null : vim.mode === "insert" ? "Insert" : vim.mode === "visual" || vim.mode === "visualLine" ? "Visual" : "Normal"
+      // Only while this note holds the caret: a mode said under a page's writing that nobody is in read as the page
+      // having put the caret there on its own (the Week's page, 27 Nov: "Insert" under "This week in notes").
+      const next = !vim?.enabled || !editor.isFocused ? null : vim.mode === "insert" ? "Insert" : vim.mode === "visual" || vim.mode === "visualLine" ? "Visual" : "Normal"
       setWord((was) => (was === next ? was : next))
     }
     read()
     editor.on("transaction", read)
-    return () => void editor.off("transaction", read)
+    editor.on("focus", read)
+    editor.on("blur", read)
+    return () => void (editor.off("transaction", read), editor.off("focus", read), editor.off("blur", read))
   }, [editor])
   return word
 }
