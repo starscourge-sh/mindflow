@@ -4259,11 +4259,14 @@ function createWindow(): void {
   const toOtherWindow = (_e: Electron.Event, win: BrowserWindow): void => {
     if (win !== box && win.getParentWindow() !== box && boxMayGo()) hideWindow(box)
   }
-  // Off macOS there is no "resigned": a blur with none of the app's windows focused is the same thing.
+  // A blur with none of the app's windows focused: the click went to another app or the desktop. On macOS too: summoned
+  // over another app, the box is a panel that never makes Haligtree the active app (`type: 'panel'`), so there is no
+  // "resigned" to hear, and a click away left it standing (the owner's missed ask, 27 Nov). Its words are safe: they
+  // are kept as they are typed (App.tsx `putDraft`), and a hidden box keeps its page.
   const blurred = (): void => void (!BrowserWindow.getFocusedWindow() && toOtherApp())
   app.on('did-resign-active', toOtherApp)
   app.on('browser-window-focus', toOtherWindow)
-  if (process.platform !== 'darwin') mainWindow.on('blur', blurred)
+  mainWindow.on('blur', blurred)
   // Kept open (auto-hide off) and you click or switch to something under it or close by: it glides, whole, to the
   // corner of its screen furthest from the pointer, so what you went to use is free (10 Nov). The Mac tells a window
   // where the pointer is, not where another app's clicks or keys land, so this is the moment it can act on.
