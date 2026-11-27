@@ -1682,7 +1682,10 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
         if (!at.width || !at.height) continue
         // A popover you are writing in (the Calendar's new event, `data-takes-keys`) is stepped round like a panel, never
         // faded under: hidden under it, the notice of what was just made took its Undo out of reach while you wrote the next.
-        if (one.matches('[role="menu"],[data-slot="popover-content"]:not([data-takes-keys])')) {
+        // A dialog over the page (⌘K's search, a sheet) is held still and faded under too: a notice that flew to the top
+        // of the window to clear it read as the notice moving on its own (the owner, 27 Nov: "toasts are moved up when
+        // something else opens"). It comes back where it was once the dialog closes.
+        if (one.matches('[role="menu"],[data-slot="popover-content"]:not([data-takes-keys]),[role="dialog"]:not([data-wrap-story]):not([aria-label="Reading"]):not([data-pass]):not([data-takes-keys])')) {
           menus.push(at)
           continue
         }
