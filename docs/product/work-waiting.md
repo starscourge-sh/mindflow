@@ -45,7 +45,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 119. "When opened from a collapsed note, open in place" (repeat of 14: "we spoke about this") | **branch** fold-continuity: list and sidebar halves both built
 - 120. PDF reader: the "New" button and the ↓ arrow sit over the info panel's rows | **done, not seen** 27 Nov, d8e82c4b5 ("New" kept off the PDF reader)
 - 121. Wrapped: "card in card": the moving backdrop inside an outer card (the slider), the paper page inside it | **working** (Wrapped helper)
-- 123. A task named with a possessive date ("next month’s vote") loses those words to a date | **working** (sweep helper): a when followed by ’s is never a date
+- 123. A task named with a possessive date ("next month’s vote") loses those words to a date | **branch** worktree-agent-a5554a631fe1ebdf6: fixed, unit test 6/6
 - 122. Wrapped arrives, never pops in: "similar to onboarding, it should start with a user being able to see the background, full screen, doesn't even realise it's there, then something arrives", as Arc does | **working** (Wrapped helper, with 121; also the window behind dimmed and blurred again)
 
 ## From 24 to 26 Nov, still open
@@ -73,18 +73,18 @@ Tasks
 
 Editor (H2 working)
 - 41. React blocks drawn twice on open | **done** 27 Nov: each of the nine blocks renders once (qa/blocks-drawn-once 20/20), branch worktree-agent-ac393b1a1ed07a8f4
-- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **working** (editor helper, its own round)
+- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **branch** worktree-agent-ab39f290ba94abad8: first words 47-106 ms (was 420-530 ms) on Exam Cliff Notes; closing the first-open jump and the missing-picture jump
 - 43. Every slash command validated | **branch** worktree-agent-ac393b1a1ed07a8f4 (journey written, not run)
 - 44. Break the editor as an Obsidian user would | **branch** worktree-agent-ac393b1a1ed07a8f4 (journey written, not run)
 - 45. Properties beside the page / above the text, a setting | **branch** worktree-agent-ac393b1a1ed07a8f4 (built, not seen)
 - 46. Blocks side by side, columns | **branch** worktree-agent-ac393b1a1ed07a8f4 (columns exist; resize/delete journey written, not run)
 - 47. "nugget" still in about 174 files: one name per thing in code | **branch** worktree-agent-ab39f290ba94abad8, waiting for test ("nugget" left only in database names and stored values)
 - 48. Typing sounds ("a deep full thock") and a session target line on Today | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (typing sounds made in code; "120 of 500 words today" on Today)
-- 49. Citations: Zotero, CSL styles, footnote modes, Word export with live fields | **queued**
-- 50. Kinds and dates: custom kinds from tags, date ranges, "Dated this day", "@" makes a page of a kind, scrapbook look | **queued**
-- 51. Obsidian CEO video: a 1 to 7 rating and its page, a random note button, rhythm pages, unwritten links | **queued**
-- 52. "How I got here" trail | **queued**
-- 53. The essay: a monthly "let go", one pinned "what" note | **queued**
+- 49. Citations: Zotero, CSL styles, footnote modes, Word export with live fields | **working** (citations helper)
+- 50. Kinds and dates: custom kinds from tags, date ranges, "Dated this day", "@" makes a page of a kind, scrapbook look | **working** (citations helper)
+- 51. Obsidian CEO video: a 1 to 7 rating and its page, a random note button, rhythm pages, unwritten links | **working** (citations helper)
+- 52. "How I got here" trail | **working** (citations helper)
+- 53. The essay: a monthly "let go", one pinned "what" note | **working** (citations helper)
 - 54. Copy text from paused videos (Live Text) | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (YouTube added; recordings already had it)
 
 Review and study
@@ -95,7 +95,7 @@ Calendar and Journal (H4 working)
 - 57. Check back opens the day box at once | **branch** worktree-agent-a993eb7de7e1cb1af
 - 58. gg and G in Calendar and quick capture | **branch** worktree-agent-a993eb7de7e1cb1af
 - 59. Calendar scrolling, no frame over 16 ms | **queued**
-- 60. Calendar at 560x400, a new event | **reproduced** 27 Nov (N in Month at 560x400 opens no draft); **working** (sweep helper)
+- 60. Calendar at 560x400, a new event | **branch** worktree-agent-a993eb7de7e1cb1af: fixed, in test
 - 61. Calendars that earn their place: tag picks colour, event shows notes and recording, where time went | **branch** worktree-agent-a993eb7de7e1cb1af ("where your time went"; tag colour and event notes still queued)
 - 62. Journal and task insights about yourself | **branch** worktree-agent-a993eb7de7e1cb1af ("About you" on week and month)
 
@@ -107,10 +107,10 @@ Home and Feed (H3 working)
 
 Files, PDF and reader (H3 working)
 - 67. Two highlights on one line turn muddy and list twice | **branch** worktree-agent-abb79dce8bb7a1766, in test (web reader; the PDF reader already did it)
-- 68. Book covers white on dark pages | **branch** worktree-agent-abb79dce8bb7a1766, in test
-- 69. Reader window: links go to the main window, Back can't return | **branch** worktree-agent-abb79dce8bb7a1766, in test (read in the note window, Back ⌘[)
+- 68. Book covers white on dark pages | **branch** worktree-agent-abb79dce8bb7a1766: confirmed on dark pages, in test
+- 69. Reader window: links go to the main window, Back can't return | **branch** worktree-agent-abb79dce8bb7a1766: works in the sandbox (the PDF block opened the Mac viewer before), in test
 - 70. PDF speed: forced layouts, rail virtualising | **branch** worktree-agent-abb79dce8bb7a1766, in test (forced layout gone, rail paints near pages only; not truly virtualised)
-- 71. PDF laser pointer | **branch** worktree-agent-abb79dce8bb7a1766, in test
+- 71. PDF laser pointer | **branch** worktree-agent-abb79dce8bb7a1766: the dot now stays where the pointer rests
 - 72. YouTube thumbnails, a copy of link pictures kept | **branch** worktree-agent-abb79dce8bb7a1766, in test
 - 73. Word, .bib, EPUB import | **branch** worktree-agent-abb79dce8bb7a1766, in test (Word via the Mac's textutil, EPUB, .bib)
 - 74. Anki decks into "Anki" | **branch** worktree-agent-abb79dce8bb7a1766, in test
@@ -123,13 +123,13 @@ Wrapped
 - 79. Hand-written pulp lines when the model fails or is missing | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (15 hand-written lines; the model's line now can win)
 
 Stickies and floating windows (H4 working)
-- 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **queued**
-- 81. Stickies against the reference video | **queued**
+- 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **working** (desk helper)
+- 81. Stickies against the reference video | **working** (desk helper)
 - 82. "Click wallpaper to reveal desktop" pulls the pill and stickies off | **branch** worktree-agent-a993eb7de7e1cb1af (stationary windows; needs a check on your Mac)
-- 83. Recording starts when a call starts: Ask / By itself / Off | **queued**
+- 83. Recording starts when a call starts: Ask / By itself / Off | **working** (desk helper)
 - 84. The small note window follows across workspaces | **needs your call**: on 16 Nov you asked it to follow you across workspaces, which it does now; keep that?
 - 85. Quick capture glance tabs for Calendar and Review | **branch** worktree-agent-a993eb7de7e1cb1af
-- 86. box-morph waits forever, frames before first paint, 8 ms polling, cards lost on a locked Mac | **branch** worktree-agent-a993eb7de7e1cb1af (box-morph fixed; the rest queued)
+- 86. box-morph waits forever, frames before first paint, 8 ms polling, cards lost on a locked Mac | **working** (desk helper)
 
 Settings
 - 87. Settings skills pass | **queued**
@@ -140,10 +140,10 @@ Onboarding and sandbox
 - 90. Own keycaps in the welcome | **queued** (may be moot after 23)
 
 Look, app-wide
-- 91. Every menu, context menu and popover for relevance | **working** (look helper)
-- 92. Continuity pass: one tab bar (Review, Stats), the strip walk | **working** (look helper)
-- 93. One-app pass: one type rule, one card material, one tab switch, one time-chart | **working** (look helper)
-- 94. Animation audit, then narrow windows at 390, 560, 820 | **working** (look helper)
+- 91. Every menu, context menu and popover for relevance | **branch** worktree-agent-a011e8bc23808b008, in test
+- 92. Continuity pass: one tab bar (Review, Stats), the strip walk | **branch** worktree-agent-a011e8bc23808b008, in test
+- 93. One-app pass: one type rule, one card material, one tab switch, one time-chart | **branch** worktree-agent-a011e8bc23808b008, in test
+- 94. Animation audit, then narrow windows at 390, 560, 820 | **branch** worktree-agent-a011e8bc23808b008 (narrow Bin fixed; the window can't go below 560; Stats' "Jun" clipped at 560 still queued); the animation audit **queued**
 - 95. The painting breathes, a slow drift | **queued**
 - 96. Share spread, colours from a picture | **queued**
 - 97. Progressive blur at a view's foot | **queued**
@@ -152,13 +152,13 @@ Look, app-wide
 - 100. The sidebar toggle somewhere that suits a phone too | **done** before (ea1c823d5): the toggle sits on the sidebar's own top edge, ⌘B
 
 Other
-- 101. The popover freeze (floating-ui walking scroll parents) | **working** (look helper)
+- 101. The popover freeze (floating-ui walking scroll parents) | **partly** (branch worktree-agent-a011e8bc23808b008): page-wide :has() rules and editor tips' scroll listening removed; the freeze never reproduced
 - 102. Your own handbook, after the rule clean-up | **queued**
 - 103. Backup: a full iCloud, pictures in backups and exports, proven | **queued**
 - 104. The Mac's powers: "Who said it", context on capture | **queued**
 - 105. Meetings: same person, live line highlight, mic switch | **queued**
 - 106. The Map at 10,000 notes | **queued**
-- 107. "What Haligtree can do" feels sluggish | **working** (look helper)
+- 107. "What Haligtree can do" feels sluggish | **branch** worktree-agent-a011e8bc23808b008, in test
 - 108. Three transcripts: insights, then an artifact | **queued**
 - 109. 20 more public-domain landscapes | **queued**
 - 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **partly done** before: word stays lit, quick capture closes on click-away, fold-all by the search; still queued: windows left after a hard quit, three code simplifications
