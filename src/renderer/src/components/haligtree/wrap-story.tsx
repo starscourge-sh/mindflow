@@ -464,7 +464,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
     {/* The window behind, frosted: the app's own frost (main.css .mf-frost, its fill taken to nothing), so the room
         still reads as Haligtree, soft. A layer of its own beside the dialog, never inside it: the dialog fades in and
         out, and a blur inside a fading parent sees nothing and shows the window sharp until the fade ends. */}
-    <motion.div aria-hidden data-wrap-frost className="mf-frost pointer-events-none fixed inset-0 z-[49]" style={{ '--mf-frost-fill': '0%' } as CSSProperties}
+    <motion.div aria-hidden data-wrap-frost className="mf-frost pointer-events-none fixed inset-0 z-[49]" style={{ '--mf-frost-fill': '0%', backdropFilter: 'blur(7px) saturate(1.3)', WebkitBackdropFilter: 'blur(7px) saturate(1.3)' } as CSSProperties}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: still() ? 0.2 : OPEN.room, ease: 'easeOut' }} />
     <motion.div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={rise ? (kind ?? 'loading') : 'loading'} data-wrap-at={at} data-wrap-stage={stage}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: still() ? 0.2 : OPEN.room, ease: 'easeOut' }}
@@ -480,7 +480,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
         initial={false} animate={{ clipPath: stage === 'set' ? box : 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.slider }} transition={{ duration: still() ? 0 : OPEN.settle, ease: [0.22, 1, 0.36, 1] }}>
         <WrapBackdrop period={spanOf(id).period} wash={WASH_OF[litKind]} first={litKind === 'intro'} />
         <div className="wrap-slot">
-      {settled && !facts && slow && <div className="pointer-events-none absolute inset-0 grid place-items-center text-white/80"><Orb label="Gathering your pages…" /></div>}
+      {settled && !facts && slow && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.45)]"><Orb label="Gathering your pages…" /></div>}
       <motion.div ref={card} data-wrap-room data-wrap-page-card={kind ?? 'loading'} data-wrap-grain={grain ? '' : undefined}
         initial={still() ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={rise ? { opacity: 1, y: 0 } : undefined} exit={{ opacity: 0, transition: CLOSE.page }}
         transition={still() ? { duration: 0.25 } : ARRIVE}
