@@ -11,7 +11,7 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 
 ## State on 27 Nov 2026
 
-- The owner is away until their limits reset. What to finish and what is on ice is the first block of `docs/product/work-waiting.md` ("Handover, 27 Nov"). Only three things are open: the desk, the share spread, the missed asks; everything else is on ice.
+- The owner is away until their limits reset. What to finish and what is on ice is the first block of `docs/product/work-waiting.md` ("Handover, 27 Nov"). The desk, the share spread and the missed asks were finished and merged on 27 Nov; nothing is open, everything else is on ice.
 - Merged 27 Nov: Review and Settings passes, backups keep pictures (backup-trust, export-trust byte for byte), 20 more paintings (57), the test shelf from all 4 of the owner's books, "Who said it", meetings (Same person as, microphone), the Sources person menu, crash-left windows, long notes on their first screen.
 - Every commit gets a "Co-authored-by: Starscourge" line from the owner's own Cursor hook (core.hookspath under ~/.cursor/agent-hooks); left alone, it credits the owner.
 
@@ -43,6 +43,7 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - `qa/ctrl-l-stall.mjs` dark typed-* checks and one deck-count check in `qa/deck-counts.mjs`: failing on main for a while.
 
 - 26 Nov: `qa/wrap-book.mjs` "covers no control or notice": at 21:00 on the Journal the month's offer postcard lands over the practice reminder notice when both are up at once (the room between "Versions" and the notice is too short for it). Rare (the offer comes once a month); fix would move notices left of the card while it shows (`--toast-right`).
+- 27 Nov: `qa/side-folds.mjs` on the sandbox (not `+book`): 1 of 5 section drags never starts ("pinned over tags: line none, dragging false"); passes 9/9 on `+book`. `qa/cal-add.mjs`: 1 to 4 fail when the day it picks sits below the month view (probe; a fix that scrolls is on branch a8c8-with-calendar with a calendar change that broke 15 more checks).
 - 26 Nov baselines on main: `qa/one-drag.mjs` 10 fail from the Matrix part on (one state left in the window; not traced); `qa/gestures.mjs` 2 Today-page checks; `qa/no-flash.mjs` "open:task" (the Today bar's find field drawn then gone); `qa/tasks-new-top.mjs` "out: … no row of the three lies on it" counts the carried row itself (probe at fault).
 
 ## Decided recently (keep to these)
