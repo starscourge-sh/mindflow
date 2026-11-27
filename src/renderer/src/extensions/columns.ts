@@ -445,89 +445,121 @@ function quietly(view: EditorView, change: () => void): void {
  * resize arrows and a line in the gap, and a drag moves the share between the
  * two, drawn into halves, thirds and quarters as it passes them. Letting go
  * keeps it, in one step ⌘Z takes back.
+ *
+ * The handle is a thin strip of its own laid over the gap, outside the note (as a column's grip is, lib/block-carry.tsx),
+ * wearing the resize arrows and the line. Drawn inside the note, on the row or the editor, the arrows never held: the
+ * editor writes its own element back whenever its look is redrawn, and a hover on a block redraws it.
  */
-/** The row whose gap the pointer is over, marked `data-on-seam`. */
-let seamRow: HTMLElement | null = null
+let strip: HTMLElement | null = null
+let stripAt: { view: EditorView; seam: Seam } | null = null
+let resizing = false
+
+/** The strip laid exactly over the gap between the two columns, edge to edge, as tall as the taller of them. */
+function lay(seam: Seam): void {
+  const a = seam.left.getBoundingClientRect()
+  const b = seam.right.getBoundingClientRect()
+  const top = Math.min(a.top, b.top)
+  if (!strip) {
+    strip = Object.assign(document.createElement("div"), { className: "mf-column-seam" })
+    strip.setAttribute("aria-hidden", "true")
+    strip.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || !stripAt || !stripAt.view.editable) return
+      event.preventDefault()
+      event.stopPropagation()
+      startResize(stripAt.view, stripAt.seam, event)
+    })
+  }
+  strip.style.left = `${a.right}px`
+  strip.style.top = `${top}px`
+  strip.style.width = `${Math.max(4, b.left - a.right)}px`
+  strip.style.height = `${Math.max(a.bottom, b.bottom) - top}px`
+  if (!strip.isConnected) document.body.append(strip)
+  strip.hidden = false
+}
+function putAway(): void {
+  if (resizing) return
+  stripAt = null
+  if (strip) strip.hidden = true
+}
+
+/** A drag from the strip: the share between the two columns, drawn into halves, thirds and quarters as it passes. */
+function startResize(view: EditorView, seam: Seam, event: PointerEvent): void {
+  const leftPos = columnPos(view, seam.left)
+  const rightPos = columnPos(view, seam.right)
+  const leftNode = view.state.doc.nodeAt(leftPos)
+  const rightNode = view.state.doc.nodeAt(rightPos)
+  if (leftNode?.type.name !== "column" || rightNode?.type.name !== "column") return
+  const a = seam.left.getBoundingClientRect().width
+  const b = seam.right.getBoundingClientRect().width
+  const share = (Number(leftNode.attrs.width) || 1) + (Number(rightNode.attrs.width) || 1)
+  const startX = event.clientX
+  let ratio = a / (a + b)
+  let rest: number | null = null
+  resizing = true
+  strip?.setAttribute("data-held", "")
+  quietly(view, () => view.dom.classList.add("mf-resizing"))
+  const move = (next: PointerEvent): void => {
+    const raw = Math.min(Math.max(a + next.clientX - startX, NARROWEST), a + b - NARROWEST) / (a + b)
+    const near = RESTS.find((one) => Math.abs(raw - one) < PULL) ?? null
+    if (near !== null && near !== rest) {
+      click("tick")
+      ;(window as { api?: { tap?: () => void } }).api?.tap?.()
+    }
+    rest = near
+    ratio = near ?? raw
+    quietly(view, () => {
+      seam.left.style.flexGrow = String(share * ratio)
+      seam.right.style.flexGrow = String(share * (1 - ratio))
+    })
+    lay(seam)
+  }
+  const up = (): void => {
+    window.removeEventListener("pointermove", move, true)
+    window.removeEventListener("pointerup", up, true)
+    window.removeEventListener("pointercancel", up, true)
+    resizing = false
+    strip?.removeAttribute("data-held")
+    quietly(view, () => view.dom.classList.remove("mf-resizing"))
+    const round = (n: number): number => Math.round(n * 1000) / 1000
+    const left = view.state.doc.nodeAt(leftPos)
+    const right = view.state.doc.nodeAt(rightPos)
+    if (left?.type.name !== "column" || right?.type.name !== "column") return putAway()
+    view.dispatch(
+      view.state.tr
+        .setNodeMarkup(leftPos, undefined, { ...left.attrs, width: round(share * ratio) })
+        .setNodeMarkup(rightPos, undefined, { ...right.attrs, width: round(share * (1 - ratio)) }),
+    )
+    // Let go, the strip goes; the next move over the gap lays it again where the gap now is.
+    putAway()
+  }
+  window.addEventListener("pointermove", move, true)
+  window.addEventListener("pointerup", up, true)
+  window.addEventListener("pointercancel", up, true)
+}
 
 export const columnResize = (): Plugin =>
   new Plugin({
-    // The pointer over a gap is watched on the editor's element itself, not through the editor's own event props:
-    // there an earlier plugin's handler (the block grip's, on every move) takes the move first and this one never
-    // heard it, so the arrows never showed. Marked on the row the gap is in, never on the editor's element, whose
-    // classes the editor writes back whenever its look is redrawn.
     view: (editorView) => {
-      const move = (event: MouseEvent): void => {
-        if (event.buttons) return
-        const row = seamAt(editorView, event)?.row ?? null
-        if (row === seamRow) return
-        quietly(editorView, () => (seamRow?.removeAttribute("data-on-seam"), row?.setAttribute("data-on-seam", "")))
-        seamRow = row
+      // Watched on the window, before anything in the note can take the move: over a gap of this note the strip is
+      // laid on it; over the strip itself it stays; anywhere else it goes.
+      const move = (event: PointerEvent): void => {
+        if (event.buttons || resizing) return
+        if (event.target === strip) return
+        if (!editorView.dom.contains(event.target as globalThis.Node)) return void (stripAt?.view === editorView && putAway())
+        const seam = seamAt(editorView, event)
+        if (!seam) return void (stripAt?.view === editorView && putAway())
+        stripAt = { view: editorView, seam }
+        lay(seam)
       }
-      const leave = (): void => {
-        if (seamRow) quietly(editorView, () => seamRow?.removeAttribute("data-on-seam"))
-        seamRow = null
-      }
-      editorView.dom.addEventListener("mousemove", move)
-      editorView.dom.addEventListener("mouseleave", leave)
+      const gone = (): void => void (stripAt?.view === editorView && putAway())
+      window.addEventListener("pointermove", move, { capture: true, passive: true })
+      window.addEventListener("scroll", gone, { capture: true, passive: true })
       return {
         destroy: () => {
-          editorView.dom.removeEventListener("mousemove", move)
-          editorView.dom.removeEventListener("mouseleave", leave)
-          leave()
+          window.removeEventListener("pointermove", move, true)
+          window.removeEventListener("scroll", gone, true)
+          gone()
         },
       }
-    },
-    props: {
-      handleDOMEvents: {
-        mousedown: (view, event) => {
-          if (event.button !== 0 || !view.editable) return false
-          const seam = seamAt(view, event)
-          if (!seam) return false
-          event.preventDefault()
-          const leftPos = columnPos(view, seam.left)
-          const rightPos = columnPos(view, seam.right)
-          const leftNode = view.state.doc.nodeAt(leftPos)
-          const rightNode = view.state.doc.nodeAt(rightPos)
-          if (leftNode?.type.name !== "column" || rightNode?.type.name !== "column") return false
-          const a = seam.left.getBoundingClientRect().width
-          const b = seam.right.getBoundingClientRect().width
-          const share = (Number(leftNode.attrs.width) || 1) + (Number(rightNode.attrs.width) || 1)
-          const startX = event.clientX
-          let ratio = a / (a + b)
-          let rest: number | null = null
-          quietly(view, () => view.dom.classList.add("mf-resizing"))
-          const move = (next: MouseEvent): void => {
-            const raw = Math.min(Math.max(a + next.clientX - startX, NARROWEST), a + b - NARROWEST) / (a + b)
-            const near = RESTS.find((one) => Math.abs(raw - one) < PULL) ?? null
-            if (near !== null && near !== rest) {
-              click("tick")
-              ;(window as { api?: { tap?: () => void } }).api?.tap?.()
-            }
-            rest = near
-            ratio = near ?? raw
-            quietly(view, () => {
-              seam.left.style.flexGrow = String(share * ratio)
-              seam.right.style.flexGrow = String(share * (1 - ratio))
-            })
-          }
-          const up = (): void => {
-            window.removeEventListener("mousemove", move)
-            window.removeEventListener("mouseup", up)
-            quietly(view, () => view.dom.classList.remove("mf-resizing"))
-            const round = (n: number): number => Math.round(n * 1000) / 1000
-            const left = view.state.doc.nodeAt(leftPos)
-            const right = view.state.doc.nodeAt(rightPos)
-            if (left?.type.name !== "column" || right?.type.name !== "column") return
-            view.dispatch(
-              view.state.tr
-                .setNodeMarkup(leftPos, undefined, { ...left.attrs, width: round(share * ratio) })
-                .setNodeMarkup(rightPos, undefined, { ...right.attrs, width: round(share * (1 - ratio)) }),
-            )
-          }
-          window.addEventListener("mousemove", move)
-          window.addEventListener("mouseup", up)
-          return true
-        },
-      },
     },
   })

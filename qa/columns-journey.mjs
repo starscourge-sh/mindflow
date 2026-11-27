@@ -37,16 +37,48 @@ try {
   await h.keyboard.type('Film')
   check('a line in each', (await outline()).includes('Book') && (await outline()).includes('Film'), await outline())
   const before = await boxes()
-  // The gap: between the two, half way down.
+  // The gap: between the two, half way down. The row under it, and whether the same row is still there a frame
+  // after the pointer arrives (it was drawn again under the pointer, which once took the arrows off with it).
   const x = (before[0].right + before[1].left) / 2
   const y = (before[0].top + before[0].bottom) / 2
+  await h.evaluate(([x, y]) => (window.__rowAt = document.elementFromPoint(x, y)?.closest('.mf-columns-row') ?? null), [x, y])
   await h.mouse.move(x, y)
   await wait(150)
-  const cursor = await h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return `${getComputedStyle(el).cursor} on ${el.tagName}.${el.className.toString().slice(0, 50)} seam=${el.closest(".mf-columns-row")?.hasAttribute("data-on-seam")}` }, [x, y])
-  if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/columns-gap.png` })
-  check('pointing at the gap shows the resize arrows', /resize/.test(cursor), cursor)
+  const kept = await h.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(`row kept a frame later: ${!!window.__rowAt?.isConnected}`))))
+  console.log(kept)
+  // The strip laid over the gap: exactly on it (±1 px), wearing the arrows, at two window widths.
+  const onGap = async (label) => {
+    const cols = await boxes()
+    const got = await h.evaluate(([gx, gy]) => {
+      const strip = document.querySelector('.mf-column-seam:not([hidden])')
+      const r = strip?.getBoundingClientRect()
+      const el = document.elementFromPoint(gx, gy)
+      return { strip: r && { left: r.left, right: r.right, top: r.top, bottom: r.bottom }, cursor: `${getComputedStyle(el).cursor} on ${el.tagName}.${el.className.toString().slice(0, 40)}` }
+    }, [(cols[0].right + cols[1].left) / 2, (cols[0].top + cols[0].bottom) / 2])
+    const s = got.strip
+    const exact = s && Math.abs(s.left - cols[0].right) <= 1 && Math.abs(s.right - cols[1].left) <= 1 && Math.abs(s.top - Math.min(cols[0].top, cols[1].top)) <= 1
+    console.log(`${label}: gap ${cols[0].right.toFixed(1)} to ${cols[1].left.toFixed(1)}, strip ${s ? `${s.left.toFixed(1)} to ${s.right.toFixed(1)}, top ${s.top.toFixed(1)}` : 'none'}; ${got.cursor}`)
+    check(`${label}: pointing at the gap shows the resize arrows`, /col-resize/.test(got.cursor), got.cursor)
+    check(`${label}: the strip sits exactly on the gap (±1 px)`, !!exact, JSON.stringify({ s, gap: [cols[0].right, cols[1].left] }))
+  }
+  await onGap('1400 wide')
+  if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/columns-gap-hover.png` })
+  await c.size(1100, 900)
+  await wait(500)
+  {
+    const cols = await boxes()
+    await h.mouse.move(cols[0].right - 30, (cols[0].top + cols[0].bottom) / 2)
+    await h.mouse.move((cols[0].right + cols[1].left) / 2, (cols[0].top + cols[0].bottom) / 2)
+    await wait(150)
+    await onGap('1100 wide')
+  }
+  await c.size(1400, 900)
+  await wait(500)
+  await h.mouse.move(x - 30, y)
+  await h.mouse.move(x, y)
+  await wait(150)
   await h.mouse.down()
-  for (let i = 1; i <= 10; i++) { await h.mouse.move(x + i * 14, y); await wait(16) }
+  for (let i = 1; i <= 10; i++) { await h.mouse.move(x + i * 14, y); await wait(16); if (i === 5 && process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/columns-gap-drag.png` }) }
   await h.mouse.up()
   await wait(300)
   const after = await boxes()

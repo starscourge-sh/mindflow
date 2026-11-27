@@ -2327,33 +2327,35 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   }
 }
 
-// The gap between two columns is a handle: the arrows over it, and a quiet line
-// in it while pointed at or dragged.
-// The row whose gap is pointed at wears `data-on-seam` (extensions/columns.ts); while dragging, the editor wears
-// `mf-resizing`.
-.tiptap.ProseMirror.haligtree-editor .mf-columns-row[data-on-seam],
+// The gap between two columns is a handle: a strip of its own laid over it (extensions/columns.ts, outside the note,
+// as a column's grip is), wearing the arrows and a quiet line down its middle, the line firmer while dragged. While
+// dragging, the editor wears `mf-resizing` so the arrows hold wherever the pointer runs.
 .tiptap.ProseMirror.haligtree-editor.mf-resizing,
-.tiptap.ProseMirror.haligtree-editor.mf-resizing .mf-columns-row {
+.tiptap.ProseMirror.haligtree-editor.mf-resizing * {
   cursor: col-resize;
 }
 
-.tiptap.ProseMirror.haligtree-editor .mf-column + .mf-column::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(-0.875rem - 1px);
-  width: 2px;
-  border-radius: 1px;
-  background: color-mix(in oklab, var(--foreground) 22%, transparent);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms var(--mf-ease);
-}
+.mf-column-seam {
+  position: fixed;
+  z-index: 40;
+  cursor: col-resize;
+  touch-action: none;
 
-.tiptap.ProseMirror.haligtree-editor .mf-columns-row[data-on-seam] > .mf-column + .mf-column::before,
-.tiptap.ProseMirror.haligtree-editor.mf-resizing .mf-columns-row:hover > .mf-column + .mf-column::before {
-  opacity: 1;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - 1px);
+    width: 2px;
+    border-radius: 1px;
+    background: color-mix(in oklab, var(--foreground) 22%, transparent);
+    animation: mf-fade-in 120ms var(--mf-ease);
+  }
+
+  &[data-held]::before {
+    background: color-mix(in oklab, var(--foreground) 40%, transparent);
+  }
 }
 
 // Each column keeps room for a few words: two stack under 380px, three under
