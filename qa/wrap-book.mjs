@@ -127,10 +127,12 @@ try {
   const rest = shown.at(-1)?.w ?? 0
   const shrank = shown.filter((one, i) => i && one.w < shown[i - 1].w - 0.5).map((one) => one.t)
   const over = shown.filter((one) => one.w > rest + 0.5).map((one) => one.t)
-  const sizes = [...new Set(film.map((one) => one.canvas).filter(Boolean))]
+  // Read only where the slider shows: React Bits' canvases are 300x150 for the one frame between being laid down and
+  // their first sizing (their effect), which falls in the room's lead, while the slider is still unseen.
+  const sizes = [...new Set(shown.map((one) => one.canvas).filter(Boolean))]
   check('opening: the room dims and softens first, with no card on it yet', !!first && first.op !== null && first.op < 0.02 && first.page < 0.02, JSON.stringify(first))
   check('then the slider grows to its place in one motion: never smaller than a frame before, never larger than at rest', shown.length > 5 && !shrank.length && !over.length, JSON.stringify({ frames: shown.length, rest, shrank, over }))
-  check('the moving light inside it is drawn at one size from its first frame (never resized or drawn afresh)', sizes.length === 1, sizes.join(' then '))
+  check('the moving light inside it is drawn at one size from the first frame it shows (never resized or drawn afresh)', sizes.length === 1 && !!shown[0]?.canvas, sizes.join(' then '))
   check('the page comes up only once the slider shows', !film.some((one) => one.page > 0.05 && !(one.op > 0.5)), JSON.stringify(film.find((one) => one.page > 0.05)))
   const set = await h.evaluate(() => {
     const r = document.querySelector('[data-wrap-slider]').getBoundingClientRect()
