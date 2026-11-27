@@ -37,7 +37,8 @@ const tally = (one: { count: number; quotes: number }): string => {
   return [one.quotes ? plural(one.quotes, 'quote') : '', rest ? plural(rest, one.quotes ? 'other note' : 'note') : ''].filter(Boolean).join(' · ')
 }
 import { avatarOf, isMe, setAvatar, pickAvatar, useAvatar, useMe } from '@/lib/people'
-import { PersonMenu, binSource, copySourceLink, markMe, turnCharacter } from './avatar'
+import { PersonMenu, markMe, turnCharacter } from './avatar'
+import { binSource, copySourceLink } from './source-lines'
 import type { Character, SourceCard, SourceFacts, SourcePage } from '@/lib/sources'
 import { notes, type NoteTable } from '@/lib/notes'
 import { bookOf, pdfIn } from '@/lib/pdf-in'
