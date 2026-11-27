@@ -30,7 +30,8 @@ import { tintFor } from '@/lib/pictures'
 import { notes, readFront, useSmallPicture, useThumb, type GraphNode, type MapEdge, type NoteTable, type Version } from '@/lib/notes'
 import { useLive, haligtree } from '@/lib/haligtree'
 import { CHIP, CHIP_QUIET, Chips } from './display'
-import { RowMenu, copy, fits, flat, openFromGrip, type MenuItem, type RowItem } from './row-menu'
+import { Hinted, RowMenu, copy, fits, openFromGrip, tidy, type MenuItem, type RowItem } from './row-menu'
+import { MENU_LINE } from '@/lib/float'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import BookIcon from '@/components/ui/book-icon'
@@ -40,11 +41,10 @@ import { canSplit, usePane, usePaneWidth } from '@/lib/split'
 import { openApart } from '@/lib/apart'
 import ExternalLinkIcon from '@/components/ui/external-link-icon'
 import { ReadThrough } from './read-through'
-import { Island, POP_ISLANDS, Prop, PropInput, Rolling, Tip, Typed, ask, refuse, toast, quietly, useSmoothScrollOn } from './ui'
+import { ISLAND, Island, POP_ISLANDS, Prop, PropInput, Rolling, Tip, Typed, ask, refuse, toast, quietly, useSmoothScrollOn } from './ui'
 import { Does, GHOST, GhostText } from './ghost'
 import { cn } from '@/lib/cn'
 import ExpandIcon from '@/components/ui/expand-icon'
-import { menuIcon } from '@/components/ui/menu-icon'
 import { GraphCanvas, showOnMap, type Graph } from './graph-canvas'
 import { age, dated as datedAs, dayKey, dayMonth, dayjs, daysFromToday, noon, num, howLong, plural } from '../../../../main/dates'
 import { Switch } from './mono-card'
@@ -655,7 +655,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // In a narrow pane, "Edited 2m": shorter, never cut off mid-word.
   const short = `${verb} ${old === 'now' ? 'now' : old}`
   // The header's own lines are not said twice when the note's menu has them too.
-  const OWN = ['Add to Favorites', 'Remove from Favorites', 'Copy link', 'Version history', 'Read']
+  const OWN = ['Add to Favorites', 'Remove from Favorites', 'Version history', 'Read', ...(copyKey ? ['Copy link'] : [])]
   // Opened away from its own list (search, a link, its own window): that list, the main window's, opened on it, which shows its row.
   const show = useShowLine() ?? { label: 'Show in list', run: () => window.api.openInHome(type, String(versions.id), 'show-in-list') }
   // "Date it…": when the note is about, a year to a day (dated-this-day.tsx), on every note's menu.
@@ -671,17 +671,96 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     'Open in a new window': 'A window of its own',
     'Open in a small window': 'Keeps writing there while quick capture stays free'
   }
-  const viewed = all.flatMap((item) => (item !== 'separator' && !('items' in item) && item.label in VIEW_SAYS ? [item as { label: string; run: () => void; keys?: string }] : []))
-  const items = all.filter((item) => item === 'separator' || 'items' in item || !(item.label in VIEW_SAYS))
+  // The menu in a few groups, each in an island, so it reads as five choices and not twenty-seven lines (the owner,
+  // 27 Nov): where to open it, how to read it and how it looks, each one line that opens the rest beside it; then
+  // keeping it, changing it, taking it out; the Bin last and alone. A line is placed by its name, whichever list gave
+  // it (a capture's, a gem's, a question's); one no group names stays at the top, as the note's own.
+  type Line = Exclude<MenuItem, 'separator' | false | null | undefined> & { on?: boolean; keep?: boolean }
+  type Nest = { label: string; items: RowItem[] }
+  const given = all.filter((item): item is Line | Nest => item !== 'separator')
+  const named = (test: (label: string) => boolean): (Line | Nest)[] => given.filter((item) => test(item.label))
+  const OPEN_IN = ['Open in a new tab', 'Open to the side', 'Open in a new window', 'Open in a small window', 'Stick on the desktop']
+  const LOOK = /^(Writing room|Leave the writing room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details|Show in |Scrapbook look|Plain look)/
+  const KEEP = /^(Keep in folder…|Move .*book|Add a tag…|Hide until…|Hidden until |Date it…)/
+  const CHANGE = /^(Change kind…|Make it private|Make it not private|Proofread|See the original|Give it a title|Writing tools|Turn it into)/
+  const says = (item: Line | Nest): Line | Nest => ('run' in item && VIEW_SAYS[item.label] ? { ...item, hint: VIEW_SAYS[item.label] } : item)
+  const opens = named((label) => OPEN_IN.includes(label)).sort((a, b) => OPEN_IN.indexOf(a.label) - OPEN_IN.indexOf(b.label)).map(says)
+  const looks = named((label) => LOOK.test(label)).map(says)
+  const queue = named((label) => label === 'Reading queue')
+  const keeps = named((label) => KEEP.test(label))
+  const changes = named((label) => CHANGE.test(label))
+  const exported = named((label) => label === 'Export')
+  const archives = named((label) => label === 'Archive' || label === 'Unarchive')
+  const binned = given.filter((item) => 'run' in item && item.danger)
+  const placed = new Set([...opens, ...looks, ...queue, ...keeps, ...changes, ...exported, ...archives, ...binned].map((item) => item.label))
+  const rest = given.filter((item) => !placed.has(item.label))
   const [reading, setReading] = useState(false)
   const detailsOut = useDetailsShown()
   const inPane = usePane()
   // A capture's or gem's kind is picked in its details: ⌃L with them put away brings them out, the list open.
   useKindKeyBehindDetails(details && !detailsOut && (versions.table === 'captures' || versions.table === 'nuggets'), useCallback(() => showDetails(true, inPane), [inPane]))
-  const width = widthOf(useLive(haligtree.settings, null))
+  const settings = useLive(haligtree.settings, null)
+  const width = widthOf(settings)
   // Its line says Vim's keys only to someone who has Vim on.
   const vim = useVim()
   const collectingInto = useCollecting()
+  // One line of the menu: its name, at the top alone; one step in, with what it means under it.
+  const line = (one: Line, hinted = false): React.ReactNode => (
+    <DropdownMenuItem key={one.label} data-menu-line={one.label} variant={one.danger ? 'destructive' : 'default'}
+      onSelect={(event) => (one.keep && event.preventDefault(), one.run())} {...(one.on !== undefined ? { role: 'menuitemcheckbox', 'aria-checked': one.on } : {})}>
+      {hinted && one.hint ? <Hinted label={one.label} hint={one.hint} icon={one.icon} /> : one.icon ? <>{one.icon}<span className={MENU_LINE}>{one.label}</span></> : one.label}
+      {one.trail && <span className="ml-auto flex">{one.trail}</span>}
+      {one.keys && keyFor(one.keys) && <DropdownMenuShortcut>{keyFor(one.keys)}</DropdownMenuShortcut>}
+      {one.on !== undefined && <span className="ml-auto flex w-3.5 justify-center">{one.on && <Check />}</span>}
+    </DropdownMenuItem>
+  )
+  const shown = (items: RowItem[]): (Line | Nest | 'separator')[] => tidy(fits(items).filter((one): one is Line | Nest | 'separator' => !!one && (one === 'separator' || 'run' in one || 'items' in one)))
+  // A line that opens the rest beside it; never a submenu of one line: that one is shown in its place.
+  const nest = (label: string, items: (Line | Nest | 'separator')[], extra?: React.ReactNode, hinted = true): React.ReactNode => {
+    const real = items.filter((one) => one !== 'separator')
+    if (!extra && !real.length) return null
+    if (!extra && real.length === 1) return entry(real[0], false)
+    return (
+      <DropdownMenuSub key={label}>
+        <DropdownMenuSubTrigger data-menu-line={label}>{label}</DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className="min-w-56">
+          {extra}
+          {extra && real.length > 0 && <DropdownMenuSeparator />}
+          {items.map((one, at) => (one === 'separator' ? <DropdownMenuSeparator key={`separator-${at}`} /> : entry(one, hinted)))}
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+    )
+  }
+  const entry = (one: Line | Nest, hinted = false): React.ReactNode => ('items' in one ? nest(one.label, shown(one.items)) : line(one, hinted))
+  // An island of lines, named over it when its name helps; nothing drawn when nothing is in it.
+  const island = (name: string, said: boolean, children: React.ReactNode[]): React.ReactNode => {
+    const real = children.filter(Boolean)
+    return real.length > 0 && (
+      <div key={name} role="group" aria-label={name} data-menu-group={name} className="mt-1.5 first:mt-0">
+        {said && <DropdownMenuLabel className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">{name}</DropdownMenuLabel>}
+        <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>{real}</div>
+      </div>
+    )
+  }
+  const readLines: Line[] = [
+    { label: 'Read', hint: vim ? 'Read it through; Vim and ⌘L to edit; L opens its links in place' : 'Read it through; ⌘L to edit; L opens its links in place', run: () => (chime('open'), setReading(true)) },
+    { label: 'Read it to me', hint: 'Aloud, in your Mac’s voice, each word lit as it is said; Esc stops it', run: readFront },
+    ...(board ? [{ label: 'Board view', hint: 'Its lines as cards on a board', run: board.toggle, keys: '⌥⌘B', on: board.on }] : [])
+  ]
+  const lookExtra = (
+    <>
+      <PageWidthMenu width={width} />
+      {/* The foot of every note: the strip as it was, or paper running on to the page's foot (⌘K has both lines too). */}
+      <DropdownMenuRadioGroup value={settings?.noteFoot ?? 'strip'} onValueChange={(next) => (chime(next === 'full' ? 'slide' : 'fold'), void haligtree.setSettings({ noteFoot: next as 'strip' | 'full' }))}>
+        <DropdownMenuRadioItem value="strip" data-menu-line="Footer as a strip" onSelect={(event) => event.preventDefault()}>Footer as a strip</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="full" data-menu-line="Footer to the bottom" onSelect={(event) => event.preventDefault()}>Footer to the bottom</DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+      {/* App-wide, as Page width is: every page and note glides when scrolled, or moves as the Mac moves it. */}
+      {line({ label: 'Smooth scrolling', keep: true, on: smoothOn, run: () => (chime('tap'), void haligtree.setSettings({ smoothScroll: !smoothOn })) })}
+      {details && line({ label: detailsOut ? 'Hide details' : 'Show details', run: () => showDetails(!detailsOut, inPane) })}
+    </>
+  )
+  const copyLine: Line | false = !!copyKey && { label: 'Copy link', hint: 'Paste it into any note to link here', run: () => copy(copyKey, 'Copied a link: paste it into any note') }
   return (
     <>
     <CameBy id={String(versions.id)} />
@@ -727,59 +806,33 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                   <button type="button" aria-label="More" className={TOOL}><AliveIcon icon={DotsHorizontalIcon} size={16} /></button>
                 </DropdownMenuTrigger>
               </Tip>
-              <DropdownMenuContent align="end" className="w-72">
-                {onPin && <DropdownMenuItem onSelect={onPin}>{pinned ? 'Remove from Favorites' : 'Add to Favorites'}</DropdownMenuItem>}
-                {copyKey && <DropdownMenuItem onSelect={() => copy(copyKey, 'Copied a link: paste it into any note')}>Copy link</DropdownMenuItem>}
-                <DropdownMenuItem onSelect={open}>Version history</DropdownMenuItem>
-                {/* Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too. */}
-                {type === 'capture' && <DropdownMenuItem data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make study questions</DropdownMenuItem>}
-                {/* Everything copied on this Mac goes into this note, until you stop (main/collect.ts); the pill says so in every window. */}
-                {type === 'capture' && (collectingInto?.id === String(versions.id)
-                  ? <DropdownMenuItem data-collect-here onSelect={stopCollect}>Stop collecting into this note</DropdownMenuItem>
-                  : <DropdownMenuItem data-collect-here onSelect={() => startCollect(String(versions.id))}>Collect what I copy into this note</DropdownMenuItem>)}
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel data-view-group>View</DropdownMenuLabel>
-                {[
-                  { label: 'Read it to me', says: 'Aloud, in your Mac’s voice, each word lit as it is said; Esc stops it', run: readFront },
-                  { label: 'Read', says: vim ? 'Read it through; Vim and ⌘L to edit; L opens its links in place' : 'Read it through; ⌘L to edit; L opens its links in place', run: () => (chime('open'), setReading(true)) },
-                  ...(board ? [{ label: 'Board view', says: 'Its lines as cards on a board', run: board.toggle, keys: '⌥⌘B', on: board.on }] : []),
-                  ...viewed.map((item) => ({ label: item.label, says: VIEW_SAYS[item.label], run: item.run, keys: item.keys }))
-                ].map((one) => (
-                  <DropdownMenuItem key={one.label} data-view={one.label} onSelect={one.run} className="items-start" {...('on' in one ? { role: 'menuitemcheckbox', 'aria-checked': one.on } : {})}>
-                    {(() => { const Icon = menuIcon(one.label); return <Icon aria-hidden data-menu-icon="" className="mt-[0.2rem] size-3.5 shrink-0 text-muted-foreground" /> })()}
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span>{one.label}</span>
-                      <span className="text-xs text-muted-foreground">{one.says}</span>
-                    </span>
-                    {one.keys && keyFor(one.keys) && <DropdownMenuShortcut>{keyFor(one.keys)}</DropdownMenuShortcut>}
-                    {'on' in one && <span className="flex w-3.5 justify-center">{one.on && <Check />}</span>}
-                  </DropdownMenuItem>
-                ))}
-                <DropdownMenuSeparator />
-                <PageWidthMenu width={width} />
-                {/* App-wide, as Page width is: every page and note glides when scrolled, or moves as the Mac moves it. */}
-                <DropdownMenuItem data-smooth-scroll-toggle onSelect={(event) => (event.preventDefault(), chime('tap'), void haligtree.setSettings({ smoothScroll: !smoothOn }))}>
-                  <span className="flex-1">Smooth scrolling</span>
-                  <span className="flex w-3.5 justify-center">{smoothOn && <Check />}</span>
-                </DropdownMenuItem>
-                {details && <DropdownMenuItem onSelect={() => showDetails(!detailsOut, inPane)}>{detailsOut ? 'Hide details' : 'Show details'}</DropdownMenuItem>}
-                {items.map((item, index) =>
-                  item === 'separator' ? (
-                    items[index - 1] !== 'separator' && index < items.length - 1 && <DropdownMenuSeparator key={`separator-${index}`} />
-                  ) : 'items' in item ? (
-                    <DropdownMenuSub key={item.label}>
-                      <DropdownMenuSubTrigger>{item.label}</DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent>
-                        {flat(item.items).map((one, at) => one === 'separator' ? <DropdownMenuSeparator key={`separator-${at}`} /> : one && <DropdownMenuItem key={one.label} onSelect={one.run}>{one.icon}{one.label}{one.trail && <span className="ml-auto flex">{one.trail}</span>}{one.keys && keyFor(one.keys) && <DropdownMenuShortcut>{keyFor(one.keys)}</DropdownMenuShortcut>}</DropdownMenuItem>)}
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                  ) : (
-                    <DropdownMenuItem key={item.label} variant={item.danger ? 'destructive' : 'default'} onSelect={item.run}>
-                      {item.label}
-                      {item.keys && keyFor(item.keys) && <DropdownMenuShortcut>{keyFor(item.keys)}</DropdownMenuShortcut>}
-                    </DropdownMenuItem>
-                  )
-                )}
+              <DropdownMenuContent align="end" className="w-64">
+                {island('This note', false, rest.map((one) => entry(one)))}
+                {island('Open and look', false, [
+                  nest('Open in…', opens),
+                  nest('Read', [...readLines, ...queue]),
+                  nest('Look', looks, lookExtra)
+                ])}
+                {island('Keep', true, [
+                  onPin && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
+                  ...keeps.map((one) => entry(one))
+                ])}
+                {island('Change', true, [
+                  ...changes.map((one) => entry(one)),
+                  line({ label: 'Version history', run: open }),
+                  /* Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too. */
+                  type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make study questions</DropdownMenuItem>,
+                  /* Everything copied on this Mac goes into this note, until you stop (main/collect.ts); the pill says so in every window. */
+                  type === 'capture' && (collectingInto?.id === String(versions.id)
+                    ? <DropdownMenuItem key="collect" data-collect-here onSelect={stopCollect}>Stop collecting into this note</DropdownMenuItem>
+                    : <DropdownMenuItem key="collect" data-collect-here onSelect={() => startCollect(String(versions.id))}>Collect what I copy into this note</DropdownMenuItem>)
+                ])}
+                {/* Taking it out: its link with the rest of its copies, then out of sight. */}
+                {island('Out', false, [
+                  ...(exported.length ? exported.map((one) => ('items' in one ? nest(one.label, [...(copyLine ? [copyLine] : []), ...shown(one.items)]) : entry(one))) : [copyLine && line(copyLine)]),
+                  ...archives.map((one) => entry(one))
+                ])}
+                {island('Bin', false, binned.map((one) => entry(one)))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

@@ -25,6 +25,8 @@ const answer = async (words) => {
 }
 const more = async (line) => {
   await h.click('[data-open] [data-note-head] button[aria-label="More"]'); await wait(400)
+  // "Scrapbook look" sits one step in, under "Look" (the menu's islands, 27 Nov).
+  if (/look$/i.test(line)) { await h.getByRole('menuitem', { name: /^Look/ }).first().hover(); await wait(450) }
   await h.getByRole('menuitem', { name: new RegExp(`^${line}`) }).first().click(); await wait(400)
 }
 
