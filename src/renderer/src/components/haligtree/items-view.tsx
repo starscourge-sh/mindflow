@@ -1606,7 +1606,7 @@ export function SourceRow({ icon: Icon, name, label, tip, open, peek, editing, s
       <Tip label="Edit">
         <button type="button" data-source-edit={name} aria-label={name === 'source' ? 'Edit who it came from' : 'Edit where it came from'}
           onClick={() => (chime('tap'), setEditing(true))}
-          className="mr-1 shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover/source:opacity-100 hover:bg-background/60 hover:text-foreground focus-visible:opacity-100">
+          className="mr-1 shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/source:opacity-100 hover:bg-background/60 hover:text-foreground focus-visible:opacity-100">
           <Pencil className="size-3.5" />
         </button>
       </Tip>

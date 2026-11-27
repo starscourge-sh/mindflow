@@ -100,7 +100,7 @@ export function InboxLines({ held = 0 }: { held?: number }): React.JSX.Element |
             <button type="button" className={link} onClick={line.run}>{line.act}</button>
           </span>
           <button type="button" aria-label="Not today" title="Not today" onClick={() => hide(line.id)}
-            className="mf-hit relative rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover/line:opacity-100 focus-visible:opacity-100 hover:bg-foreground/[0.05] hover:text-foreground">
+            className="mf-hit relative rounded-md p-1 text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/line:opacity-100 focus-visible:opacity-100 hover:bg-foreground/[0.05] hover:text-foreground">
             <X className="size-3.5" />
           </button>
         </p>

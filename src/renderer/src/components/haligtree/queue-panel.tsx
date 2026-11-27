@@ -127,7 +127,7 @@ function Line({ row, now, read, grab, onClick, ...menu }: { row: QueueRow; now?:
             const box = event.currentTarget.getBoundingClientRect()
             event.currentTarget.closest('[data-queue-line]')?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom }))
           }}
-          className="mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover/ql:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
+          className="mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/ql:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
           <AliveIcon icon={DotsHorizontalIcon} size={16} />
         </button>
       </Tip>

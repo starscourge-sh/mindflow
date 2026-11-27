@@ -965,7 +965,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       </Tip>
       <Tip label={bare ? "Open today's page" : 'Open the task'}>
         <button type="button" data-session-open aria-label={bare ? "Open today's page" : 'Open the task'} onClick={openSession}
-          className="grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground opacity-0 transition-opacity group-hover/goal:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
+          className="grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/goal:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
           <ArrowUpRight className="size-3" />
         </button>
       </Tip>

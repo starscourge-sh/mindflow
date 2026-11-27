@@ -270,6 +270,13 @@ function Before({ live, onChoose }: { live: Live; onChoose: (what: 'sound' | 'mi
     {isBrowser(live.from.bundle) && <p data-meeting-browser className="text-foreground">Every tab in {live.from.name} is heard: mute the others.</p>}
     {live.first && <p data-meeting-consent className="text-foreground">Let people know you are recording. In many places you must.</p>}
   </>, <>
+    {/* Put up by a call: one press turns it off for good, so it never nags (the owner, 27 Nov); Settings' "When a call starts" turns it back on. */}
+    {live.call && (
+      <Tip label="Turn it back on in Settings, “When a call starts”">
+        <button type="button" data-meeting-never onClick={() => void call('settings:set', { callRecord: 'off' }).then(() => call('meeting:stop'))}
+          className={cn(BUTTON, 'mr-auto -ml-2 text-meta text-muted-foreground hover:bg-accent hover:text-foreground')}>Don’t ask again</button>
+      </Tip>
+    )}
     {close}
     <button type="button" data-meeting-start autoFocus onClick={() => void call('meeting:begin')} className={cn(BUTTON, 'bg-[var(--tt-brand-color-500)] mf-on-accent hover:brightness-110')}>Start recording</button>
   </>)
