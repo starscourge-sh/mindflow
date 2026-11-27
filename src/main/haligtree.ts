@@ -744,6 +744,8 @@ const DEFAULTS = {
   stepAway: true,
   // And in quiet hours too, only if asked: off to start, quiet hours leave the stickies and goal cards as they are.
   quietDesk: false,
+  // When another app takes the microphone (a call starting): the recording card asks, recording starts by itself, or nothing (call-start.ts).
+  callRecord: 'ask' as 'ask' | 'auto' | 'off',
   // Keys you changed: { the keys it came with: yours, or null for none }.
   keys: {} as Record<string, string | null>
 }
@@ -1046,6 +1048,11 @@ export function gate(): { blackout: boolean; hidePrivate: boolean; meeting: bool
 /** Told when “Step away in meetings” is switched: the desk follows at once. */
 let stepAwayTold: () => void = () => undefined
 export const whenStepAway = (tell: () => void): void => void (stepAwayTold = tell)
+/** “When a call starts”: what the recording card does (call-start.ts). */
+export const callRecord = (): 'ask' | 'auto' | 'off' => {
+  const mode = settings().callRecord
+  return mode === 'auto' || mode === 'off' ? mode : 'ask'
+}
 /** What “Step away in meetings” sees now, for its row in Settings. */
 export const meetingSeen = (): string => seenSaid(meetingSignals())
 /** What the row under “Quiet hours” says now: whether it is quiet hours, and where the stickies are (`hidden`: off the desktop this moment). */

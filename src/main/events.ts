@@ -483,6 +483,13 @@ export function peopleNow(at = Date.now()): { on: boolean; next: number } {
   return { on: met.some((one) => Date.parse(one.start) <= at && Date.parse(one.end) > at), next: Math.min(at + day, ...edges) }
 }
 
+/** The event with other people on now, as a recording names it: what a call that starts now is most likely to be. */
+export function meetingOnNow(at = Date.now()): { title: string; start: string; end: string; people: string[] } | null {
+  const one = eventsBetween(new Date(at - 86_400_000).toISOString(), new Date(at + 60_000).toISOString())
+    .find((one) => !one.allDay && !one.cancelled && one.people.length > 0 && Date.parse(one.start) <= at + 60_000 && Date.parse(one.end) > at)
+  return one ? { title: one.title, start: one.start, end: one.end, people: one.people } : null
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined
 function checkReminders(): number {
   const { blackout, hidePrivate } = gate()

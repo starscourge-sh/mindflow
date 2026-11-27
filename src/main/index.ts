@@ -65,7 +65,7 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, onMenuShut, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { HINT_ROOM, hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, soundsOn, stickyGlass, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, sunPlace } from './haligtree'
+import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, soundsOn, stickyGlass, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, callRecord, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { PEEK_OUT_MS, cardComesDown, peeksOut, restNow, type Rest } from './goal-tuck'
 import { cursorInBackground, cursorShown, tap, tapKinds, taps } from './haptic'
@@ -82,8 +82,9 @@ import { registerFolderGems } from './folder-gems'
 import { registerPeriods } from './periods'
 import { registerWrapBook } from './wrap-book'
 import { nextMilestones, registerMilestones } from './milestones'
-import { peopleNow, registerEvents, whenEvents } from './events'
-import { followEvents, forgetAnyway, setSignal, showAnyway, shownAnyway, watchMac, whenMeeting } from './in-meeting'
+import { meetingOnNow, peopleNow, registerEvents, whenEvents } from './events'
+import { followEvents, forgetAnyway, meetingSignals, setSignal, showAnyway, shownAnyway, watchMac, whenMeeting } from './in-meeting'
+import { callOn, callTurn } from './call-start'
 import { anywayKept, deskAway } from './meeting-away'
 import { registerReadingQueue } from './reading-queue'
 import { registerReadTime } from './read-time'
@@ -101,7 +102,7 @@ import { registerUnused } from './unused'
 import { registerMedia } from './media'
 import { collecting, keepPicturesWith, registerCollect, startCollect, stop as stopCollect, toggleCollect, whenCollecting } from './collect'
 import { registerTranscribe } from './transcribe'
-import { meetingNow, meetingState, registerMeeting, startMeeting, stopMeeting, type Live } from './meeting'
+import { meetingBusy, meetingByCall, meetingNow, meetingState, registerMeeting, startMeeting, stopMeeting, type Live } from './meeting'
 import { Stopped, begin, end as endJob, registerJobs } from './jobs'
 import { registerLabels } from './labels'
 import { registerDefaultApp } from './default-app'
@@ -6651,6 +6652,18 @@ app.whenReady().then(() => {
   // A meeting or quiet hours: the desk steps away, and comes back as it was (applyDesk). Each signal is an event:
   // the Mac's own (a camera or microphone in use, the screen mirrored), the Calendar's, the recorder's (sendMeeting).
   whenMeeting(applyDesk)
+  // A call starting (another app taking the microphone): the recording card asks, or recording starts by itself, as
+  // Settings' “When a call starts” says; the call ending stops what it started, and the meeting's page opens (call-start.ts).
+  let callWas = callOn(meetingSignals())
+  whenMeeting(() => {
+    const now = callOn(meetingSignals())
+    const turn = callTurn(callWas, now, callRecord(), meetingByCall(), meetingBusy() || !!meetingWin?.isVisible())
+    callWas = now
+    // Safe mode brings nothing up unasked.
+    if ((turn === 'offer' || turn === 'start') && gate().blackout) return
+    if (turn === 'offer' || turn === 'start') void startMeeting(meetingOnNow(), turn === 'offer' ? 'ask' : 'auto')
+    else if (turn === 'end') void stopMeeting()
+  })
   whenStepAway(applyDesk)
   watchMac()
   const lookAtEvents = followEvents(peopleNow)

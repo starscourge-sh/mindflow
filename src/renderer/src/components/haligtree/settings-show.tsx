@@ -846,6 +846,38 @@ export function TuckSample({ on }: { on: boolean }): React.JSX.Element {
   )
 }
 
+/**
+ * “When a call starts”, small: a call's window on the screen, and the recording card at its foot as each choice has
+ * it: asking with its two buttons, recording (the red dot, the time running), or no card at all.
+ */
+function CallCard({ mode }: { mode: 'ask' | 'auto' | 'off' }): React.JSX.Element {
+  return (
+    <Screen>
+      {/* The call, in its own app: two faces. */}
+      <span className="absolute top-2 left-1/2 flex h-6 w-16 -translate-x-1/2 gap-[3px] rounded-[4px] bg-foreground/15 p-[3px]">
+        <span className="flex-1 rounded-[2px] bg-foreground/20" />
+        <span className="flex-1 rounded-[2px] bg-foreground/20" />
+      </span>
+      {mode !== 'off' && (
+        <span data-preview-card={mode} className="absolute bottom-1 left-1/2 flex h-4 w-14 -translate-x-1/2 items-center gap-1 rounded-[5px] border border-foreground/15 bg-popover px-1 shadow-[0_3px_6px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)]">
+          {mode === 'ask' ? <>
+            <span className="block h-[2px] flex-1 rounded-full bg-foreground/40" />
+            <span className="block h-2 w-3 rounded-full bg-[var(--tt-brand-color-500)]" />
+          </> : <>
+            <span className="block size-1.5 shrink-0 animate-pulse rounded-full bg-[var(--tt-color-text-red)] motion-reduce:animate-none" />
+            <span className="block h-[2px] flex-1 rounded-full bg-foreground/40" />
+          </>}
+        </span>
+      )}
+    </Screen>
+  )
+}
+export const callRecordChoices = [
+  { id: 'ask', label: 'Ask', said: 'The card asks; you press “Start recording”.' },
+  { id: 'auto', label: 'Start by itself', said: 'Recording starts, and the card says so.' },
+  { id: 'off', label: 'Off', said: 'Nothing comes up; ⌃⌥⌘M still records.' }
+].map((one) => ({ ...one, show: <CallCard mode={one.id as 'ask'} /> }))
+
 // --- Where things go ------------------------------------------------------------
 
 /** A screen, small: its menu bar, and whatever sits on it. */
