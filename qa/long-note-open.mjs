@@ -168,7 +168,7 @@ try {
       await h.waitForTimeout(1500)
     }
   }
-  for (const [name, list] of times) check(`${name}: its first screen of words within 150 ms, first open and coming back`, list.every((ms) => ms <= 150), `${list.join(', ')} ms`)
+  for (const [name, list] of times) check(`${name}: its first screen of words within 150 ms, first open and coming back`, list.every((ms) => ms <= 150), `${list.join(', ')} ms; the Mac's load ${load()} (one-minute average: above 8, timings run slow and are run again)`)
 
   // Then, on the longest note, a right-click on its words: its menu drawn within 100 ms, three times.
   await openTimed(real.id, real.blocks); await h.waitForTimeout(2500)

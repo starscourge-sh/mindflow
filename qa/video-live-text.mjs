@@ -124,7 +124,8 @@ try {
   const player = h.locator('[data-youtube-video] iframe')
   await player.waitFor({ timeout: 8000 })
   await h.waitForSelector('[data-youtube-video] iframe[data-loaded]', { timeout: 8000 })
-  await player.scrollIntoViewIfNeeded()
+  // In the middle of the window: brought only just into view it sits under the note's bottom bar, which takes the click.
+  await player.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await wait(400)
   check('a YouTube film playing offers no Live Text', (await h.locator('[data-youtube-video] [data-video-live-text]').count()) === 0)
   // Paused by a click on the player, at its foot, away from the words.
