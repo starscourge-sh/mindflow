@@ -150,7 +150,9 @@ try {
     ['Inbox, dealt with too', 'all'], ['Inbox', 'inbox'], ['Archived', 'archived'], ['Gems', 'nuggets'], ['Writing', 'articles'],
     ['Questions', 'questions'], ['Goals', 'goals'], ['Tasks', 'today'], ['Upcoming', 'upcoming'], ['Routines', 'routines'], ['Later', 'later'], ['Today page', 'day'], ['Home', 'home']
   ]
-  for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'day' && id !== 'home', emptied: id === 'inbox', kept: id === 'day' })
+  // The Today page's own list is the day's log (its [data-pick] rows): the brief over it draws today's tasks as Tasks'
+  // own rows (TaskLine, data-row), a list of their own that ⌘A on the page does not take, so they are not tried here.
+  for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'day' && id !== 'home', emptied: id === 'inbox', kept: id === 'day', rows: id === 'day' ? '[data-pick]' : undefined })
 
   // Quick capture's lists: its Inbox, and Saved.
   await box.evaluate(() => window.api.showPrompt())

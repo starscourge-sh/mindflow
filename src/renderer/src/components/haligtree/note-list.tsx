@@ -1066,8 +1066,6 @@ export function NoteRail({
  * what is shown as you type. Escape empties it and gives the keys back to the
  * list; ↓ or Enter go to the first match.
  */
-/** The line's width under which a folding search is its magnifier alone (46rem). */
-const SEARCH_ROOM = 736
 export function ListSearch({
   value,
   onChange,
@@ -1091,17 +1089,6 @@ export function ListSearch({
   fold?: boolean
 }): React.JSX.Element {
   const box = useRef<HTMLLabelElement>(null)
-  // Measured on the line it sits on (the page's header), not the window: a list beside an open item is short of room too.
-  const [short, setShort] = useState(false)
-  useLayoutEffect(() => {
-    const line = fold ? box.current?.closest('header') ?? box.current?.parentElement : null
-    if (!line) return setShort(false)
-    const measure = (): void => setShort(line.clientWidth < SEARCH_ROOM)
-    const watch = new ResizeObserver(measure)
-    watch.observe(line)
-    measure()
-    return () => watch.disconnect()
-  }, [fold])
   useEffect(() => {
     if (!fold) return
     const onKey = (event: KeyboardEvent): void => {
@@ -1119,9 +1106,12 @@ export function ListSearch({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [fold])
+  // Folded by the width of the line it sits on (the page's header, a `line` container, ui.tsx Page), under 696px between its edges (736 with them):
+  // a list beside an open item is short of room too. Read by the style itself, so a field is drawn folded from its first
+  // frame: measured once it was laid out, it came in open and then glided shut (qa/no-flash.mjs "open:task", 41px).
   return (
-    <label ref={box} data-list-search={fold ? 'fold' : ''} data-short={short ? '' : undefined} data-typed={value ? '' : undefined}
-      className={`flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-out data-[short]:w-7 data-[short]:px-[0.4375rem] data-[short]:focus-within:w-40 data-[short]:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
+    <label ref={box} data-list-search={fold ? 'fold' : ''} data-typed={value ? '' : undefined}
+      className={`flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-out @max-[696px]/line:w-7 @max-[696px]/line:px-[0.4375rem] @max-[696px]/line:focus-within:w-40 @max-[696px]/line:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
       <SearchIcon className="size-3.5 shrink-0" />
       <input
         value={value}
