@@ -322,6 +322,8 @@ export type TreeKind = {
   add: { label: string; run: () => void } | null
   /** Folded, with rows inside: a carried thing rested on it opens it. */
   spring?: () => void
+  /** On a page's row, its drawing when it is not a project's: Archive's folders, decks and loose things (archive-view.tsx). */
+  tile?: React.ReactNode
 }
 
 /** How long a carried thing rests on a folded row before it springs open, as Finder's folders do. */
@@ -396,7 +398,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
             <>
               {/* Finder's list view: the fold's chevron hangs in the margin left of the drawing (below), so every folder's
                   drawing stands on the page's one left edge, as a page's thumbnail does. */}
-              {kind ? <span data-row-mark="" className={ROW_TILE} style={tileTint(tintOf(folder.color))}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />}
+              {kind?.tile ?? (kind ? <span data-row-mark="" className={ROW_TILE} style={tileTint(tintOf(folder.color))}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />)}
               {/* A page's two lines (note-list.tsx ListRow): its name, and under it the quiet line saying what it holds
                   ("3 pages · 1 folder", "Empty"), where a page says its age. The sidebar's numbers stay blank for none. */}
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">

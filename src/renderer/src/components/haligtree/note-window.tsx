@@ -207,7 +207,15 @@ function useGone(type: string, id: string): 'bin' | 'deleted' | null {
   return gone
 }
 
-function CaptureWindow({ id }: { id: string }): React.JSX.Element | null {
+/** Beside a list in the main window that does not hold the note (Archive): its head's left, and where its links go. */
+type InPane = { top: React.ReactNode; onOpen: (type: string, id: string) => void }
+
+/**
+ * One note by itself: its window's whole page, or (`pane`) beside a list in the main window, as Archive opens what is
+ * archived. In a pane it leaves the window's name and the keys to the list, and its links open in the main window.
+ */
+export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): React.JSX.Element | null {
+  const away = pane?.onOpen ?? elsewhere
   const [capture, setCapture] = useState<Capture | null>(null)
   const meta = useCaptures(true).find((one) => one.id === id)
   // An earlier version shown in place of the words, and a new key once one is restored.
@@ -231,7 +239,7 @@ function CaptureWindow({ id }: { id: string }): React.JSX.Element | null {
   const [tools, setTools] = useState<HTMLElement | null>(null)
   useEffect(() => setPropsOut(false), [boardShown])
   // P, R, D and H take that exit here too, as the menu says, when no field has the keys.
-  const open = meta?.status === 'open'
+  const open = meta?.status === 'open' && !pane
   useEffect(() => {
     if (!open || boardShown) return
     let afterG = false
@@ -251,17 +259,17 @@ function CaptureWindow({ id }: { id: string }): React.JSX.Element | null {
     return () => window.removeEventListener('keydown', onKey)
   }, [id, open, boardShown])
   // A private note's words never become its window's name: titles show in a screen share.
-  useEffect(() => void (document.title = (!meta?.private && meta?.label && shownName(meta.label)) || 'Note'), [meta?.label, meta?.private])
-  if (!capture || !meta) return null
+  useEffect(() => void (!pane && (document.title = (!meta?.private && meta?.label && shownName(meta.label)) || 'Note')), [meta?.label, meta?.private]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!capture || !meta) return pane ? <NoteWaiting title={meta?.label} /> : null
   return (
     // Drawn once every part of it has read what it shows (lib/reads-in.tsx).
     <ReadsIn className="contents">
     {/* Taken by a small window (one note, one window): its place here says so, with its way there and back, as the
         main window's does; back, it is read afresh. */}
     <Apart type="capture" id={id} title={meta.label} hidden={!!meta.private} onBack={() => window.api.captures.get(id).then((found) => found && (setCapture(found), setRev((n) => n + 1)))}>
-    <div className="note-pane flex min-w-0 flex-1 flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem]">
+    <div data-open={pane ? id : undefined} className={`note-pane flex min-w-0 flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] ${pane ? 'flex-[1.4] @[56rem]/page:border-l' : 'flex-1'}`}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <NoteHeader back={<OpenHere />} place={<CapturePlace capture={meta} />} table="captures" id={id} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })} onRestored={() => void window.api.captures.get(id).then((found) => {
+        <NoteHeader back={pane ? undefined : <OpenHere />} left={pane?.top} place={<CapturePlace capture={meta} />} table="captures" id={id} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })} onRestored={() => void window.api.captures.get(id).then((found) => {
             setCapture(found)
             setRev((n) => n + 1)
           })}
@@ -276,10 +284,10 @@ function CaptureWindow({ id }: { id: string }): React.JSX.Element | null {
         <HaligtreeEditor
           key={`${id}-${rev}`}
           typewriter
-          {...notePowers({ table: 'captures', id, kind: capture.kind, fields: capture.fields, text: capture.label, created: capture.capturedAt, updated: capture.editedAt, origin: { captureId: id, from: id }, cites: { who: capture.attribution, where: capture.medium }, onOpen: elsewhere })}
+          {...notePowers({ table: 'captures', id, kind: capture.kind, fields: capture.fields, text: capture.label, created: capture.capturedAt, updated: capture.editedAt, origin: { captureId: id, from: id }, cites: { who: capture.attribution, where: capture.medium }, onOpen: away })}
           defaultContent={(capture.body as JSONContent | string | null) ?? ''}
-          onOpenNote={(to, heading) => (to === id && heading ? headingIn('capture', id, heading) : follow(to, (type, at) => elsewhere(type, at, heading)))}
-          after={<><SourceFoot who={capture.attribution} where={capture.medium} quote={capture.kind === 'quote'} cite={{ table: 'captures', id, fields: capture.fields }} body={capture.body} /><PageThoughts id={id} /><div data-note-foot><WorksCitedFoot editor={editor} /><Mentions id={id} onOpen={elsewhere} /></div></>}
+          onOpenNote={(to, heading) => (to === id && heading ? headingIn('capture', id, heading) : follow(to, (type, at) => (pane ? pane.onOpen(type, at) : elsewhere(type, at, heading))))}
+          after={<><SourceFoot who={capture.attribution} where={capture.medium} quote={capture.kind === 'quote'} cite={{ table: 'captures', id, fields: capture.fields }} body={capture.body} /><PageThoughts id={id} /><div data-note-foot><WorksCitedFoot editor={editor} /><Mentions id={id} onOpen={away} /></div></>}
           onReady={(ready) => (words.ready(ready), setEditor(ready))}
           onChange={words.save}
           foot={(ready) => <WordCount editor={ready} whole={false} />}
@@ -289,14 +297,15 @@ function CaptureWindow({ id }: { id: string }): React.JSX.Element | null {
         {boardShown && <Board key={`${id}-${rev}`} editor={editor} id={id} tools={tools} />}
         <ThoughtDock id={id} hidden={boardShown} />
       </div>
-      {(!boardShown || propsOut) && <CaptureProps capture={meta} onOpen={elsewhere} fold={!boardShown} />}
+      {(!boardShown || propsOut) && <CaptureProps capture={meta} onOpen={away} fold={!boardShown} />}
     </div>
     </Apart>
     </ReadsIn>
   )
 }
 
-function ItemWindow({ id }: { id: string }): React.JSX.Element | null {
+/** A gem, page, question or card by itself: its window's page, or (`pane`) beside a list that does not hold it (CaptureWindow). */
+export function ItemWindow({ id, pane }: { id: string; pane?: InPane }): React.JSX.Element | null {
   const [item, setItem] = useState<ItemFull | null>(null)
   // Read again on any change, so a gloss or a question added shows here too.
   useEffect(() => {
@@ -304,6 +313,11 @@ function ItemWindow({ id }: { id: string }): React.JSX.Element | null {
     load()
     return window.api.captures.onChange(load)
   }, [id])
-  useEffect(() => void (document.title = (!item?.private && item?.title && shownName(item.title)) || 'Note'), [item?.title, item?.private])
+  useEffect(() => void (!pane && (document.title = (!item?.private && item?.title && shownName(item.title)) || 'Note')), [item?.title, item?.private]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (pane) return item?.id === id ? (
+    <Apart type={item.tier} id={id} title={item.title} hidden={!!item.private} onBack={() => haligtree.item(id).then((fresh) => fresh && setItem(fresh))}>
+      <ItemDetail key={id} item={item} onOpen={pane.onOpen} top={pane.top} />
+    </Apart>
+  ) : <NoteWaiting />
   return item ? <ItemDetail key={id} item={item} onOpen={elsewhere} back={<OpenHere />} /> : null
 }

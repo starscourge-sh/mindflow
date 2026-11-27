@@ -66,12 +66,31 @@ try {
   const found = await h.evaluate(() => window.api.captures.find('Wintersalt'))
   await check('search does not find it', !found.some((it) => it.id === a || it.id === gems.a), JSON.stringify(found.map((it) => it.id)))
 
-  // The Archive page: the gem once, then its “Bring back”.
+  // An empty folder they made and archived, as an everyday user tidying up leaves one.
+  const empty = await h.evaluate(() => window.api.haligtree('folders:make', 'Odds and ends', null))
+  await v('archive:folders', [empty])
+
+  // The Archive page works as Writing does: the gem once, a press opens it beside the list (never Settings), still archived.
   await c.go('archived'); await wait(900)
   if (process.env.QA_SHOTS) await h.screenshot({ path: join(process.env.QA_SHOTS, 'archive-gem-hint.png') })
   await check('Archive lists the gem once, and not its note beside it',
     (await h.locator(`[data-archive-row][data-id="${gems.a}"]`).count()) === 1 && (await h.locator(`[data-archive-row][data-id="${a}"]`).count()) === 0)
   const row = h.locator(`[data-archive-row][data-id="${gems.a}"]`)
+  await row.locator('button[data-row]').click(); await wait(900)
+  if (process.env.QA_SHOTS) await h.screenshot({ path: join(process.env.QA_SHOTS, 'archive-open.png') })
+  await check('a press on the row opens the gem beside the list, in this page, not Settings',
+    (await h.locator(`.note-pane[data-open="${gems.a}"]`).count()) === 1 && (await h.locator('[data-archive-list]').count()) === 1
+      && !(await h.evaluate(() => document.querySelector('[data-tab-label], [role="tab"][aria-selected="true"]')?.textContent ?? '')).includes('Settings'))
+  await check('and it stays archived while open', !!one('select archived_at from nuggets where id = ?', gems.a)?.archived_at)
+
+  // The empty folder's own menu, as Writing's folders have one: “Move to the Bin” takes it away, Undo brings it back.
+  const folderRow = h.locator(`[data-archive-group="folder"][data-name="Odds and ends"]`)
+  await folderRow.click({ button: 'right' }); await wait(300)
+  await h.getByRole('menuitem', { name: /Move to the Bin/ }).click(); await wait(900)
+  await check('“Move to the Bin” on the empty folder takes it off the page', (await folderRow.count()) === 0 && !one('select id from note_groups where id = ?', empty))
+  await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click(); await wait(900)
+  await check('Undo brings the folder back into Archive', (await folderRow.count()) === 1 && !!one('select id from note_groups where id = ?', empty))
+
   await row.hover(); await wait(250)
   await row.locator('[data-archive-back]').click(); await wait(900)
   await check('“Bring back” returns the gem and the note it was kept from',

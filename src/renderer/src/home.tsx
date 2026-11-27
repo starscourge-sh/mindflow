@@ -536,7 +536,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <CapturesView title="Questions" lookups keep={keep.lookups} focus={view.focus} onOpen={go}
           lead={<div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}><QuestionTabs on="looked" pick={(one) => does.setView({ id: 'questions', folder: one }, key)} /></div>} said={<QuestionsSaid on="looked" />} />
       ) : view.id === 'archived' ? (
-        <ArchiveView onOpen={go} />
+        <ArchiveView onOpen={go} focus={view.focus} />
       ) : view.id === 'inbox' ? (
         <CapturesView title={SECTIONS.find((section) => section.id === view.id)!.label} keep={keep[view.id]} focus={view.focus} onOpen={go} inbox />
       ) : view.id === 'day' ? (
