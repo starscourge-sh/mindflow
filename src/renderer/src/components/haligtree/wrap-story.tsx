@@ -1186,22 +1186,21 @@ function Almanac({ f, wash }: { f: Facts; wash: string }): React.JSX.Element {
 }
 
 /**
- * The words used most, set as a printer's specimen: each word in the display serif at a size by how often it was
- * written, the most used in the wash.
+ * The words used most, most first, each over its count: set in a row they read as a sentence that meant nothing
+ * ("book wrote frankenstein three leonardo…", the owner, 27 Nov), so each word now stands as its own tally.
  */
 function Specimen({ words, wash }: { words: { word: string; n: number }[]; wash: string }): React.JSX.Element {
   const most = words[0]?.n ?? 1
-  // Set in a settled order (not most first), so the large ones fall through the block as type in a specimen does.
-  const order = words.slice(0, 12).map((one, i) => ({ ...one, i })).sort((a, b) => ((a.i * 7) % 5) - ((b.i * 7) % 5) || a.i - b.i)
   return (
     <div data-wrap-words className="my-auto">
-      <p className="m-0 flex flex-wrap items-baseline justify-center gap-x-[0.45em] gap-y-[0.05em] text-center" style={{ fontFamily: TYPE.display }}>
-        {order.map((one) => (
-          <div key={one.word} className="inline-block">
-            <span className="leading-[1.05]" title={`${one.word}: ${times(one.n)}`} style={{ fontSize: `${(1.05 + 2.4 * (one.n / most) ** 1.2).toFixed(2)}em`, color: one.i === 0 ? `color-mix(in srgb, ${wash} 70%, var(--wp-ink))` : 'var(--wp-ink)' }}>{one.word}</span>
-          </div>
+      <ol className="m-0 flex list-none flex-wrap items-end justify-center gap-x-[1.1em] gap-y-[0.6em] p-0 text-center" style={{ fontFamily: TYPE.display }}>
+        {words.slice(0, 12).map((one, i) => (
+          <li key={one.word} className="flex flex-col items-center">
+            <span className="leading-[1.05]" style={{ fontSize: `${(1.05 + 2.4 * (one.n / most) ** 1.2).toFixed(2)}em`, color: i === 0 ? `color-mix(in srgb, ${wash} 70%, var(--wp-ink))` : 'var(--wp-ink)' }}>{one.word}</span>
+            <span className="mt-[0.15em] text-[0.62em] tracking-[0.04em] text-[var(--wp-ink)] opacity-55 tabular-nums" style={{ fontFamily: TYPE.label }}>{one.n}×</span>
+          </li>
         ))}
-      </p>
+      </ol>
     </div>
   )
 }
