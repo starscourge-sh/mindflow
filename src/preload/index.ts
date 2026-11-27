@@ -453,13 +453,15 @@ const api = {
   putStickyBack: (): void => ipcRenderer.send('sticky:putback'),
   /** A sticky's own paper colour, kept by main; null for plain. */
   stickyTint: (): Promise<string | null> => ipcRenderer.invoke('sticky:tint'),
+  /** A sticky's paper colour chosen on its own foot (plain, butter, rose, sage, sky). */
+  setStickyTint: (tint: string): void => ipcRenderer.send('sticky:tint:set', tint),
   /** "Open it": the note in the main window, growing out of the sticky; with `alt`, the sticky comes down. */
   openSticky: (tier: string, id: string, title: string, alt: boolean): void => ipcRenderer.send('sticky:open', tier, id, title, alt),
   /** A menu over a sticky, drawn in Haligtree's menu window at `at` (a point in this window); resolves to the place of the line chosen, or null. */
   stickyMenu: (items: unknown[], at?: { x: number; y: number }): Promise<number[] | null> => ipcRenderer.invoke('sticky:menu', items, at),
   /** A sticky's own lines chosen in its menu: open it, or take it down at once. */
-  onStickyDo: (listen: (what: 'open' | 'down') => void): (() => void) => {
-    const relay = (_event: unknown, what: 'open' | 'down'): void => listen(what)
+  onStickyDo: (listen: (what: 'open' | 'down' | 'complete' | 'bin') => void): (() => void) => {
+    const relay = (_event: unknown, what: 'open' | 'down' | 'complete' | 'bin'): void => listen(what)
     heard.on('sticky:do', relay)
     return () => void heard.off('sticky:do', relay)
   },

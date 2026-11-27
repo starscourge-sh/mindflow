@@ -2313,7 +2313,12 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
       // A pill's menu is its card's, and the way to keep the card open.
       ...(peeking.has(key) || fromPill.has(key) ? [{ label: 'Keep open', run: () => pinCard(key, win) }] : []),
       { label: `Open in ${APP_NAME}`, run: () => page.send('sticky:do', 'open') },
-      { label: 'Take it down', keys: '⌘W', run: () => page.send('sticky:do', 'down') }
+      { label: 'Take it down', keys: '⌘W', run: () => page.send('sticky:do', 'down') },
+      // A note's own end, as its foot has them: done with (into the Archive), or into the Bin; each says so on the card with “Bring it back”.
+      ...(type === 'capture' ? [
+        { label: 'Mark complete', run: () => page.send('sticky:do', 'complete') },
+        { label: 'Delete', danger: true, run: () => page.send('sticky:do', 'bin') }
+      ] : [])
     ]
     // Its paper's colour, kept with it; a goal's card and the goals together keep their own.
     const now = stuckAs(key)?.tint ?? 'plain'
@@ -6594,6 +6599,11 @@ app.whenReady().then(() => {
   ipcMain.on('sticky:putback', () => putStickyBack())
   // A sticky's page asks its paper's colour as it starts (a reload keeps it too).
   ipcMain.handle('sticky:tint', (event) => stuckAs(keyOfSticky(BrowserWindow.fromWebContents(event.sender)) ?? '')?.tint ?? null)
+  // A swatch on the note's own foot (sticky-note.tsx StickyFoot): the same colour its right-click menu gives.
+  ipcMain.on('sticky:tint:set', (event, tint: unknown) => {
+    const key = keyOfSticky(BrowserWindow.fromWebContents(event.sender))
+    if (key && typeof tint === 'string' && STICKY_TINTS.some(([one]) => one === tint)) tintSticky(key, tint)
+  })
   // A task's right-click menu is taller and wider than a sticky's small window, so it opens in the menu
   // window over it (popup-menu.ts), at the point right-clicked; the place of the line chosen goes back to the page.
   type Line = { label?: string; keys?: string; danger?: boolean; separator?: boolean; submenu?: Line[] }

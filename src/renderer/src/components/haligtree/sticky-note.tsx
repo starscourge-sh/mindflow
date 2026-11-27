@@ -23,7 +23,7 @@ import { captionOf } from '@/components/image/image-look'
 import { Rolling, Tags, Tip, toast } from './ui'
 import { itemName } from '@/lib/tasks'
 import { chime, paper } from '@/lib/sound'
-import { useAppearance, useLive, haligtree } from '@/lib/haligtree'
+import { call, useAppearance, useLive, haligtree } from '@/lib/haligtree'
 import { doneById, shownDone, taskAt } from '../../../../main/linked-lines'
 import { useSameWords } from '@/lib/same-words'
 import { StickyCelebration, type Moment } from './celebrate'
@@ -383,6 +383,41 @@ export function CardControls({ openLabel, onOpen, onDown }: { openLabel: string;
   )
 }
 
+/** Each paper colour's swatch on a note's foot: the paper itself for plain, the pastel laid over it for the rest. */
+const FOOT_TINTS: [string, string, string][] = [['plain', 'Plain', 'var(--mf-paper)'], ...Object.entries(TINT_HUE).map(([tint, hue]): [string, string, string] => [tint, tint[0].toUpperCase() + tint.slice(1), `color-mix(in oklab, ${hue} 55%, var(--mf-paper))`])]
+
+/**
+ * A note's foot, as the reference's stickies have it (work-waiting 81): its paper colours on the left, the chosen one
+ * ringed, and on the right “Delete” (into the Bin) and “Mark complete” (into the Archive), each said on the card with
+ * “Bring it back”. Shown while the pointer is on the card, fading in as the grip does, so a note at rest is its words
+ * alone. The right-click menu keeps all three.
+ */
+function StickyFoot({ onComplete, onBin }: { onComplete: () => void; onBin: () => void }): React.JSX.Element {
+  const [tint, setTint] = useState('plain')
+  useEffect(() => {
+    void window.api.stickyTint().then((now) => setTint(now ?? 'plain'))
+    return window.api.onStickyMotion((what, value) => void (what === 'tint' && setTint(String(value))))
+  }, [])
+  const word = 'cursor-pointer rounded-md px-1.5 py-0.5 text-xs font-medium transition-colors hover:bg-foreground/8'
+  return (
+    <div data-sticky-foot className="absolute inset-x-0 bottom-0 z-[5] flex items-center gap-1 pr-5 pl-3 pb-2 opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none" style={STILL}>
+      <div role="radiogroup" aria-label="Paper colour" className="flex items-center gap-1">
+        {FOOT_TINTS.map(([id, label, color]) => (
+          <Tip key={id} label={label}>
+            <button type="button" role="radio" aria-checked={tint === id} aria-label={label} data-sticky-swatch={id}
+              onClick={() => tint !== id && window.api.setStickyTint(id)}
+              className={`size-3.5 cursor-pointer rounded-full border border-foreground/25 transition-[box-shadow,scale] duration-150 active:scale-90 ${tint === id ? 'ring-2 ring-foreground/45 ring-offset-1 ring-offset-transparent' : 'hover:scale-110'}`}
+              style={{ background: color }} />
+          </Tip>
+        ))}
+      </div>
+      <span className="flex-1" />
+      <button type="button" data-sticky-bin onClick={onBin} className={`${word} text-(--tt-color-text-red)`}>Delete</button>
+      <button type="button" data-sticky-complete onClick={onComplete} className={`${word} text-foreground`}>Mark complete</button>
+    </div>
+  )
+}
+
 /**
  * Its corner grip: the window is not resizable by the system (see stick in
  * main), so the size is sent, once a frame at most; past its limits the
@@ -432,9 +467,9 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
   useAppearance()
   const note = useLive(
     () => (type === 'capture'
-      ? window.api.captures.get(id).then((found) => found && { title: found.title || '', body: found.body, private: !!found.private, tier: 'capture', who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: found.status === 'discarded' })
-      : haligtree.item(id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, tier: found.tier as string, who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: !!(found as { binnedAt?: string | null }).binnedAt })),
-    undefined as { title: string; body: unknown; private: boolean; tier: string; who: string | null; where?: string | null; year?: string | null; binned: boolean } | null | undefined,
+      ? window.api.captures.get(id).then((found) => found && { title: found.title || '', body: found.body, private: !!found.private, tier: 'capture', who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: found.status === 'discarded', done: !!found.archivedAt })
+      : haligtree.item(id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, tier: found.tier as string, who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: !!(found as { binnedAt?: string | null }).binnedAt, done: false })),
+    undefined as { title: string; body: unknown; private: boolean; tier: string; who: string | null; where?: string | null; year?: string | null; binned: boolean; done?: boolean } | null | undefined,
     [type, id]
   )
   // A see-through window: only the card is drawn.
@@ -448,9 +483,15 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
   const titleNow = useRef('')
   const takeDown = (): void => window.api.takeDownSticky(titleNow.current)
   // Its right-click menu's own lines: open it as its ↗ does, and take it down as its − does.
+  // A note's own end, from its foot or its right-click menu: done with (into the Archive) or into the Bin. The card says
+  // which, with “Bring it back”, then peels off the desktop (the `gone` panel below).
+  const complete = (): void => (chime('tuck'), void call('notes:archive', 'captures', [id], true))
+  const bin = (): void => (chime('away'), void window.api.captures.save(id, { status: 'discarded', bin: true }))
   useStickyDo({
     open: () => (chime('open'), window.api.openSticky(note?.tier ?? type, id, titleNow.current, false)),
-    down: () => (chime('unstick'), takeDown())
+    down: () => (chime('unstick'), takeDown()),
+    complete,
+    bin
   })
   // ⌘W does just what its − does (the window has no close of its own, so macOS would not).
   useEffect(() => {
@@ -466,9 +507,9 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
   // Its note put in the Bin (or deleted for good) since it was stuck: the card
   // greys over 300ms and says so, with the way back while it can be had; four
   // seconds on, it peels off the desktop. Brought back in time, it stays.
-  const gone = note === null ? 'deleted' : note?.binned ? 'bin' : null
+  const gone = note === null ? 'deleted' : note?.binned ? 'bin' : note?.done ? 'done' : null
   // The peel waits while the pointer rests on the card or it is hidden, so “Bring it back” is still there to reach.
-  const peel = usePatience(gone === 'bin' ? 4000 : 2500, () => window.api.stick(type, id, false), !!gone)
+  const peel = usePatience(gone === 'bin' || gone === 'done' ? 4000 : 2500, () => window.api.stick(type, id, false), !!gone)
   const card = useRef<HTMLDivElement>(null)
   const tilt = tiltOf(id, Number(new URLSearchParams(location.search).get('nth')) || 0)
   useStickyMotion(card, GLASS ? 0 : tilt)
@@ -766,15 +807,17 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
           // The paper itself, washed grey over its words: the same material, faded, not a panel laid over it.
           style={{ ...STILL, backgroundImage: 'linear-gradient(color-mix(in oklab, color-mix(in oklab, var(--mf-paper) 86%, var(--muted-foreground)) 84%, transparent), color-mix(in oklab, color-mix(in oklab, var(--mf-paper) 86%, var(--muted-foreground)) 84%, transparent))' }}>
           {gone && <>
-            <p className="text-control leading-snug font-medium text-foreground">{gone === 'bin' ? 'This note went to the Bin' : 'This note was deleted'}</p>
-            {gone === 'bin' && (
-              <button type="button" onClick={() => (chime('back'), void haligtree.restore(note?.tier ?? type, id))}
+            <p className="text-control leading-snug font-medium text-foreground">{gone === 'bin' ? 'This note went to the Bin' : gone === 'done' ? 'Marked complete, kept in the Archive' : 'This note was deleted'}</p>
+            {(gone === 'bin' || gone === 'done') && (
+              <button type="button" onClick={() => (chime('back'), void (gone === 'done' ? call('notes:archive', 'captures', [id], false) : haligtree.restore(note?.tier ?? type, id)))}
                 className="rounded-md px-1.5 py-0.5 -ml-1.5 text-control font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:bg-foreground/8 hover:decoration-foreground/60">
                 Bring it back
               </button>
             )}
           </>}
         </div>
+        {/* A note's foot, shown on hover as its grip is: its paper colours, “Delete” and “Mark complete”. */}
+        {type === 'capture' && !gone && !editing && <StickyFoot onComplete={complete} onBin={bin} />}
         {/* Its size, from the corner: shown on hover. */}
         <Grip />
         {cheer && <StickyCelebration moment={cheer} onDone={() => setCheer(null)} />}
