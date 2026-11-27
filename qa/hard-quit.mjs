@@ -24,6 +24,9 @@ if (kept) await run.page.evaluate((id) => window.api.haligtree('small:open', `ca
 await run.page.evaluate(() => window.api.haligtree('small:open', null, null))
 await wait(2500)
 const data = await app.evaluate(({ app: a }) => a.getPath('userData'))
+// The folder the app was started on (HALIGTREE_USER_DATA), which is not the book's own folder above under --sandbox or a
+// book: started again on `data` itself, the sandbox made a new one inside it, so nothing of this run was there to restore.
+const root = await app.evaluate(() => process.env.HALIGTREE_USER_DATA)
 // The window moved and a sticky's list saved, so the small files are written while the app is killed.
 await app.evaluate(({ BrowserWindow }) => { for (const w of BrowserWindow.getAllWindows()) w.setBounds({ ...w.getBounds(), x: w.getBounds().x + 3 }) })
 const kids = execSync(`pgrep -P ${pid} || true`).toString().trim().split('\n').filter(Boolean)
@@ -38,11 +41,13 @@ walk(data)
 const broken = files.filter((f) => { try { JSON.parse(readFileSync(f, 'utf8')); return false } catch { return true } })
 check('every small state file reads whole', broken.length === 0, broken.join(', ') || `${files.length} files`)
 
-// The next start, on the same data: no empty window is left over from before the crash.
-process.env.QA_DATA = data
+// The next start, on the same data (the same folder and the same QA_ARGS): no empty window is left over from before the crash.
+process.env.QA_DATA = root
 const again = await open()
 await wait(5000)
-const smalls = await again.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL()).filter((url) => url.includes('small=')).map((url) => decodeURIComponent(url.slice(url.indexOf('small=') + 6))))
+const same = await again.electron.evaluate(({ app: a }) => a.getPath('userData'))
+check('it starts again on the same book', same === data, `${same} vs ${data}`)
+const smalls = await again.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL()).map((url) => (URL.canParse(url) ? new URL(url).searchParams.get('small') : null)).filter(Boolean))
 check('after the crash, the empty small window does not come back', smalls.every((link) => link === `capture:${kept}`), smalls.join(', '))
 check('and the one written in comes back', smalls.includes(`capture:${kept}`), smalls.join(', '))
 const listed = JSON.parse(readFileSync(join(data, 'small-windows.json'), 'utf8'))
