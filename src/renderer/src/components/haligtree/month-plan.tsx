@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { cloneElement, isValidElement, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { dragWords } from '@/lib/drag-words'
 import { useReading } from '@/lib/reads-in'
 import { AnimatePresence, motion } from 'motion/react'
@@ -791,7 +791,7 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
   )
 }
 
-function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, onAdd, onPress, onPick, menu, onDay, onLine, onPickLine, lineMenu, onItem, room, reserve = 0, extra = [] }: {
+function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, onAdd, onPress, onPick, menu, onDay, onLine, onPickLine, lineMenu, onItem, room, reserve = 0, extra: given = [] }: {
   /** A press on the day's empty part, which may become a drag across days. */
   onPress?: (event: React.PointerEvent) => void
   /** Room for each thing by name; narrow (a small window), a dot for each and the count. */
@@ -829,7 +829,12 @@ function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, 
   const { setNodeRef, isOver } = useDroppable({ id: key })
   // As many one-line chips as the day has room for (each marked day takes one), events first. All of them when they
   // fit; otherwise one line is kept for "+N more", which opens the rest.
-  const roomy = Math.max(1, room - flags.length)
+  // The new event or task being written here (its key 'draft', cal-add.tsx DraftMark) is drawn whatever the room: in a
+  // narrow day, beside its date; wide, first, never folded into "+N more". Left out, N in a small window's month opened a
+  // popover tied to no day (item 60).
+  const draft = given.find((one) => isValidElement(one) && one.key === 'draft')
+  const extra = draft ? given.filter((one) => one !== draft) : given
+  const roomy = Math.max(1, room - flags.length - (draft ? 1 : 0))
   const total = extra.length + lines.length + flags.length
   const all = extra.length + lines.length <= roomy
   const events = all ? extra : extra.slice(0, Math.max(0, roomy - 1))
@@ -860,11 +865,14 @@ function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, 
             <button type="button" data-day-dots tabIndex={-1} onClick={() => (chime('open'), onDay(key))} className="flex h-5 items-center rounded-sm px-1 transition-colors hover:bg-accent"><DayDots opened={count} caught={caught} /></button>
           </Tip>
         )}
+        {/* Narrow, the draft stands on the date's own row, beside it: under it there is no room, and it pushed the date up out of the day. */}
+        {!wide && isValidElement<{ style?: React.CSSProperties }>(draft) && cloneElement(draft, { style: { ...draft.props.style, flexShrink: 1, minWidth: 0, marginTop: 0 } })}
       </div>
       {/* The bars' lanes; a bar's chip keeps its own 2px under the date, as every tinted chip does. */}
       {reserve > 0 && <span aria-hidden className="shrink-0" style={{ height: reserve * LINE() }} />}
       {/* Wide enough, each thing by name; narrow (a small window), a dot for each and the count, never words cut to a letter. */}
       {wide && <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {draft}
         {flags.map((one) => <MarkLine key={one.id} one={one} onItem={onItem} onDay={onDay} />)}
         {events}
         {lines.slice(0, shown).map((line) => <LineChip key={lineKey(line)} line={line} late={gone} onOpen={onLine} onPick={onPickLine} menu={lineMenu} />)}
