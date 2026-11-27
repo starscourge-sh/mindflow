@@ -73,7 +73,7 @@ Tasks
 
 Editor (H2 working)
 - 41. React blocks drawn twice on open | **done** 27 Nov, editor branch merged (each block draws once, 20/20)
-- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **branch** worktree-agent-ab39f290ba94abad8: first words 47-106 ms (was 420-530 ms) on Exam Cliff Notes; closing the first-open jump and the missing-picture jump
+- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **partly**, merged 27 Nov (b4bed411d): any note big enough to miss 150 ms opens on its first screen (was only 400+ blocks); Exam Cliff Notes 47-106 ms; the shelf's 89 KB note 204 → 168 ms at load 4.4 (139 at load 3.4). Open: that note's first open still 168 ms
 - 43. Every slash command validated | **done** 27 Nov, editor branch merged (every slash command, 60/60)
 - 44. Break the editor as an Obsidian user would | **done** 27 Nov, editor branch merged (Obsidian paste and habits, 24/24: frontmatter to properties, embeds, %% comments)
 - 45. Properties beside the page / above the text, a setting | **done** 27 Nov, editor branch merged (Properties beside the page, 8/8)
