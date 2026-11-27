@@ -155,7 +155,7 @@ Other
 - 101. The popover freeze (floating-ui walking scroll parents) | **partly** (branch worktree-agent-a011e8bc23808b008): page-wide :has() rules and editor tips' scroll listening removed; the freeze never reproduced
 - 102. Your own handbook, after the rule clean-up | **queued**
 - 103. Backup: a full iCloud, pictures in backups and exports, proven | **branch** worktree-agent-a36998c29c76dfd0f, in test: a restored book now keeps its pictures (it lost them all before); errors say the real reason
-- 104. The Mac's powers: "Who said it", context on capture | **working** (capture context helper)
+- 104. The Mac's powers: "Who said it", context on capture | **done** 27 Nov, merged: a quote typed over a web page offers that page's named author ("Use it ⇥"); box-who 13/13. Where you captured from was already kept
 - 105. Meetings: same person, live line highlight, mic switch | **branch** worktree-agent-ae26bf3c3b2cc06a5, in test: "Same person as", a Microphone row and live switch; the live line already lit
 - 106. The Map at 10,000 notes | **working** (Map helper)
 - 107. "What Haligtree can do" feels sluggish | **branch** worktree-agent-a011e8bc23808b008, in test
