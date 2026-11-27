@@ -1,7 +1,8 @@
 import type { Editor } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 
-import { call } from './haligtree'
+import { call, haligtree, useLive, type Settings } from './haligtree'
+import type { CiteMode, CiteStyle } from '../../../main/cite-style'
 import { chime } from './sound'
 import { ask, refuse, toast } from '@/components/haligtree/ui'
 import { doiIn, isbnIn, names, surname } from '../../../main/cite-ids'
@@ -11,6 +12,15 @@ import type { Citer, LookupResult, Work } from '../../../main/cite'
 
 export type { Citer, Work } from '../../../main/cite'
 export { loneDoi, chipLabel } from '../../../main/cite-ids'
+
+/** How citations are written, as Settings › Writing › Citations last said: kept here for what draws outside React. */
+export const citeLook: { style: CiteStyle; mode: CiteMode } = { style: 'apa', mode: 'in-text' }
+export function useCiteLook(): { style: CiteStyle; mode: CiteMode } {
+  const settings = useLive(haligtree.settings, null as Settings | null)
+  citeLook.style = settings?.citeStyle ?? 'apa'
+  citeLook.mode = settings?.citeMode ?? 'in-text'
+  return { style: citeLook.style, mode: citeLook.mode }
+}
 
 export const cite = {
   lookup: (text: string) => call<LookupResult>('cite:lookup', text),
@@ -123,6 +133,26 @@ export async function citeInto(editor: Editor, given?: string, range?: { from: n
   const known = (await cite.works()).find((one) => personKey(one.title) === personKey(text))
   const work = known ?? (await fillByHand({ title: text }))
   if (work) place(attrsOf(work, page))
+}
+
+type ZoteroAnswer = { count: number; fresh: number; from: 'zotero' | 'library' | 'file' } | { error: string } | null
+const ZOTERO_FROM = { zotero: 'from Zotero', library: 'from your Zotero library', file: 'from that file' }
+
+/**
+ * "From Zotero" (the Sources page, Settings › Writing › Citations): every work in your Zotero library kept as a
+ * source, so a citation finds it by its title. With no library to read, the reason said and a Better BibTeX export
+ * offered instead (`file` goes straight to it).
+ */
+export async function fromZotero(waiting: (on: boolean) => void = () => undefined, how: 'library' | 'file' = 'library'): Promise<void> {
+  waiting(true)
+  const said = await call<ZoteroAnswer>('cite:zotero', how).finally(() => waiting(false))
+  if (!said) return
+  if ('error' in said) {
+    chime('nope')
+    return void toast(said.error, undefined, 'warning', how === 'file' ? undefined : { label: 'Pick a Better BibTeX export', key: 'B', run: () => void fromZotero(waiting, 'file') })
+  }
+  chime('done')
+  toast(`Brought in ${said.count === 1 ? 'one work' : `${said.count.toLocaleString()} works`} ${ZOTERO_FROM[said.from]}${said.fresh < said.count ? `, ${said.fresh.toLocaleString()} of them new` : ''}. Cite any by its title`, undefined, 'info')
 }
 
 /** "Add from DOI or ISBN" on the Sources page: the work kept as a source, and its page opened. */

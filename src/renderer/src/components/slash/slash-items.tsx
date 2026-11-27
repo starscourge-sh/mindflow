@@ -519,7 +519,7 @@ export const slashItems: SlashItem[] = [
     group: 'Export',
     icon: <Download />,
     // Offered only where the host can write the file.
-    when: () => Boolean(format === 'pdf' ? host().exportPdf : host().exportText),
+    when: () => Boolean(format === 'pdf' ? host().exportPdf : format === 'docx' ? host().exportBytes : host().exportText),
     // The title is the app's, not the editor's, so the filename falls back to
     // the first heading or line of the document itself.
     run: (editor: Editor) => {

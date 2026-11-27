@@ -9,18 +9,22 @@ import { useEffect, useState } from "react"
 import { NameInPlace } from "@/components/haligtree/name-in-place"
 import { Orb } from "@/components/haligtree/orb"
 import { toast } from "@/components/haligtree/ui"
-import { chipLabel, citeInto, citedLine, fillChip, looking, loneDoi, type CiteAttrs } from "@/lib/cite"
+import { chipLabel, citeInto, citeLook, fillChip, looking, loneDoi, useCiteLook, type CiteAttrs } from "@/lib/cite"
 import { openSource } from "@/lib/sources"
 import { chime } from "@/lib/sound"
 import { changedSpan } from "@/lib/text-edit"
 import { personKey } from "../../../main/names"
 import { num } from "../../../main/dates"
+import { entry, entryText, inText, note, STYLES, type CiteMode, type CiteStyle, type Run } from "../../../main/cite-style"
 
 /**
- * A citation in a note: "(Shelley 1831, p. 82)" as a chip that opens its
+ * A citation in a note: "(Shelley, 1831, p. 82)" as a chip that opens its
  * work's page, keeping a copy of the work's details so it reads offline. The
- * works a note cites gather at its foot under "Works cited", one plain line
- * each, copyable as text; never part of the saved words, always as the chips say.
+ * works a note cites gather at its foot under "References" (or "Works Cited",
+ * or "Bibliography": the style chosen in Settings › Writing › Citations), one
+ * entry each, copyable as text; never part of the saved words, always as the
+ * chips say. With footnotes or endnotes chosen, each chip is its note's number
+ * and the notes stand first at the foot.
  */
 
 declare module "@tiptap/core" {
@@ -45,6 +49,10 @@ function CitationView({ node, editor, getPos }: ReactNodeViewProps): React.JSX.E
   const waiting = !!attrs.pending && !attrs.work && looking.has(attrs.pending)
   const missing = !!attrs.pending && !attrs.work && !waiting
   const [editing, setEditing] = useState(false)
+  const { style, mode } = useCiteLook()
+  // Footnotes or endnotes: the chip is its note's number, counted down the note (`numberAt`).
+  const number = useEditorState({ editor, selector: ({ editor: one }) => (mode === "in-text" || one.isDestroyed ? 0 : numberAt(one.state.doc, getPos() ?? -1)) }) ?? 0
+  const numbered = !!attrs.work && mode !== "in-text" && number > 0
   useEffect(() => {
     const open = (event: Event): void => {
       if ((event as CustomEvent<number>).detail !== getPos()) return
@@ -68,7 +76,8 @@ function CitationView({ node, editor, getPos }: ReactNodeViewProps): React.JSX.E
   const width = (words: string): string => `${Math.max(3, words.length + 1)}ch`
   return (
     <NodeViewWrapper as="span" className="mf-citation" data-citation={attrs.work || attrs.pending} data-citation-missing={missing ? "" : undefined} data-citation-editing={editing ? "" : undefined}
-      title={waiting ? undefined : missing ? "Not found: click to fill it in by hand" : undefined}
+      data-citation-note={numbered && !editing ? "" : undefined}
+      title={waiting ? undefined : missing ? "Not found: click to fill it in by hand" : numbered ? inText(attrs, style) : undefined}
       onMouseDown={(event: React.MouseEvent) => event.button === 0 && !editing && event.preventDefault()}
       onClick={() => {
         if (waiting || editing) return
@@ -79,28 +88,48 @@ function CitationView({ node, editor, getPos }: ReactNodeViewProps): React.JSX.E
       {waiting ? <Orb label="Looking up…" /> : editing ? (
         // The chip's own words, its page a field where the number stands, as Finder names a file in place.
         <>
-          {`${chipLabel({ ...attrs, page: "" }).slice(0, -1)}, p. `}
+          {`${inText({ ...attrs, page: "" }, style).slice(0, -1)}${style === "apa" ? ", p. " : style === "mla" ? " " : ", "}`}
           <NameInPlace initial={attrs.page} label="Page" placeholder="82" onDone={done} data-cite-page=""
             style={{ width: width(attrs.page || "82") }}
             onInput={(event) => (event.currentTarget.style.width = width(event.currentTarget.value))}
             className="rounded-md bg-accent/60 px-1 text-foreground outline-none" />
           {")"}
         </>
-      ) : chipLabel(attrs)}
+      ) : numbered ? String(number) : attrs.work ? inText(attrs, style) : chipLabel(attrs)}
     </NodeViewWrapper>
   )
 }
 
-/** The works cited, once each, in the order of their authors' surnames. */
-export function worksCited(doc: PMNode): CiteAttrs[] {
-  const seen = new Map<string, CiteAttrs>()
+/** Every citation with its work, in the order it stands in the note: its notes, numbered from 1. */
+export function citesInOrder(doc: PMNode): CiteAttrs[] {
+  const all: CiteAttrs[] = []
   doc.descendants((node) => {
-    if (node.type.name !== "citation" || !node.attrs.work) return true
-    const key = personKey(String(node.attrs.work))
-    if (!seen.has(key)) seen.set(key, node.attrs as CiteAttrs)
-    return false
+    if (node.type.name === "citation" && node.attrs.work) all.push(node.attrs as CiteAttrs)
+    return node.type.name !== "citation"
   })
-  return [...seen.values()].sort((a, b) => citedLine(a).localeCompare(citedLine(b)))
+  return all
+}
+
+/** The works cited, once each, in the order the style sorts them (by their entries, so by surname). */
+export function worksCited(all: CiteAttrs[], style: CiteStyle = citeLook.style): CiteAttrs[] {
+  const seen = new Map<string, CiteAttrs>()
+  for (const one of all) if (!seen.has(personKey(one.work))) seen.set(personKey(one.work), one)
+  return [...seen.values()].sort((a, b) => entryText(a, style).localeCompare(entryText(b, style)))
+}
+
+/** A citation's note number by where it stands: read once a document, for every chip in it. */
+const numbers = new WeakMap<PMNode, Map<number, number>>()
+function numberAt(doc: PMNode, pos: number): number {
+  let known = numbers.get(doc)
+  if (!known) {
+    const made = new Map<number, number>()
+    doc.descendants((node, at) => {
+      if (node.type.name === "citation" && node.attrs.work) made.set(at, made.size + 1)
+      return node.type.name !== "citation"
+    })
+    numbers.set(doc, (known = made))
+  }
+  return known.get(pos) ?? 0
 }
 
 /** Whether the stretch a change touched holds a citation, before it or after it. */
@@ -115,6 +144,7 @@ function citesTouched(before: PMNode, after: PMNode): boolean {
 }
 
 type CitedState = { list: CiteAttrs[]; set: DecorationSet }
+type Look = { style: CiteStyle; mode: CiteMode }
 const worksCitedKey = new PluginKey<CitedState>("worksCited")
 /** Editors whose host draws their works cited in the note's foot (`WorksCitedFoot`), not after the last line. */
 const citedInFoot = new WeakSet<Editor>()
@@ -129,6 +159,7 @@ const NONE: CiteAttrs[] = []
 export function WorksCitedFoot({ editor }: { editor: Editor | null }): React.JSX.Element | null {
   const list = useEditorState({ editor, selector: ({ editor: one }) => (one && !one.isDestroyed ? worksCitedKey.getState(one.state)?.list ?? NONE : NONE) }) ?? NONE
   const [holder, setHolder] = useState<HTMLDivElement | null>(null)
+  const { style, mode } = useCiteLook()
   // Taken out of the words while the foot holds it; given back if the foot goes (a transaction redraws the decorations).
   useEffect(() => {
     if (!editor || editor.isDestroyed) return
@@ -139,21 +170,40 @@ export function WorksCitedFoot({ editor }: { editor: Editor | null }): React.JSX
       if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false))
     }
   }, [editor])
-  useEffect(() => void holder?.replaceChildren(...(list.length ? [drawCited(list)] : [])), [holder, list])
+  useEffect(() => void holder?.replaceChildren(...(list.length ? [drawCited(list, { style, mode })] : [])), [holder, list, style, mode])
   if (!list.length) return null
   return <div ref={setHolder} data-chrome data-works-cited-foot className="page-narrow mx-auto mt-10 w-full px-[4.5rem]" />
 }
 
-/** The "Works cited" list at a note's foot: a fresh element each time it is placed. */
-function drawCited(list: CiteAttrs[]): HTMLElement {
-  const box = document.createElement("section")
-  box.className = "mf-works-cited"
-  box.contentEditable = "false"
-  box.dataset.worksCited = ""
+/** Runs of words as nodes, the titles in italics. */
+const spans = (runs: Run[]): globalThis.Node[] => runs.map((run) => {
+  if (!run.italic) return document.createTextNode(run.text)
+  const em = document.createElement("em")
+  em.textContent = run.text
+  return em
+})
+
+const heading = (words: string, copy?: HTMLElement): HTMLElement => {
   const head = document.createElement("div")
   head.className = "mf-works-cited-head"
   const title = document.createElement("h3")
-  title.textContent = "Works cited · made from your citations"
+  title.textContent = words
+  head.append(title, ...(copy ? [copy] : []))
+  return head
+}
+
+/**
+ * The works cited at a note's foot, written in the chosen style under its own name ("References" in APA); with
+ * footnotes or endnotes, the numbered notes first, one for each citation. A fresh element each time it is placed.
+ */
+function drawCited(all: CiteAttrs[], look: Look = citeLook): HTMLElement {
+  const { style, mode } = look
+  const named = STYLES.find((one) => one.id === style) ?? STYLES[0]
+  const list = worksCited(all, style)
+  const box = document.createElement("section")
+  box.className = "mf-works-cited"
+  box.contentEditable = "false"
+  box.dataset.worksCited = style
   const copy = document.createElement("button")
   copy.type = "button"
   copy.className = "mf-works-cited-copy"
@@ -161,31 +211,48 @@ function drawCited(list: CiteAttrs[]): HTMLElement {
   copy.textContent = "Copy"
   copy.addEventListener("mousedown", (event) => event.preventDefault())
   copy.addEventListener("click", () => {
-    void navigator.clipboard.writeText(list.map(citedLine).join("\n")).then(() => {
+    const notes = mode === "in-text" ? [] : [mode === "footnote" ? "Footnotes" : "Endnotes", ...all.map((one, at) => `${at + 1}. ${note(one, style).map((run) => run.text).join("")}`), "", named.list]
+    void navigator.clipboard.writeText([...notes, ...list.map((one) => entryText(one, style))].join("\n")).then(() => {
       chime("copy")
       toast(list.length === 1 ? "Copied the work cited" : `Copied ${num(list.length)} works cited`, undefined, "info")
     })
   })
-  head.append(title, copy)
+  if (mode !== "in-text") {
+    // The notes the numbers in the words point at, in their order: the same work cited twice is two notes.
+    const notes = document.createElement("ol")
+    notes.className = "mf-works-cited-notes"
+    notes.dataset.citeNotes = mode
+    for (const one of all) {
+      const row = document.createElement("li")
+      row.append(...spans(note(one, style)))
+      notes.append(row)
+    }
+    box.append(heading(`${mode === "footnote" ? "Footnotes" : "Endnotes"} · ${named.label}`, copy), notes)
+  }
+  const head = heading(`${named.list} · ${mode === "in-text" ? `${named.label}, ` : ""}made from your citations`, mode === "in-text" ? copy : undefined)
+  if (mode !== "in-text") head.dataset.second = ""
   const items = document.createElement("div")
   for (const one of list) {
     const row = document.createElement("p")
     row.dataset.workCited = ""
-    const line = citedLine(one)
+    const runs = entry(one, style)
     const link = one.doi ? `https://doi.org/${one.doi}` : ""
+    const last = runs.at(-1)
+    const at = link && last ? last.text.indexOf(link) : -1
     const words = document.createElement("button")
     words.type = "button"
     words.className = "mf-works-cited-work"
-    words.textContent = link ? line.slice(0, line.length - link.length).trimEnd() : line
+    // The words open the work's page; its DOI stays a link of its own after them.
+    words.append(...spans(at >= 0 ? [...runs.slice(0, -1), { ...last!, text: last!.text.slice(0, at).trimEnd() }] : runs))
     words.addEventListener("click", () => (chime("page"), openSource("medium", one.work)))
     row.append(words)
-    if (link) {
+    if (at >= 0) {
       const anchor = document.createElement("a")
       anchor.href = link
       anchor.target = "_blank"
       anchor.rel = "noreferrer"
       anchor.textContent = link
-      row.append(" ", anchor)
+      row.append(" ", anchor, last!.text.slice(at + link.length))
     }
     items.append(row)
   }
@@ -236,9 +303,9 @@ export const Citation = Node.create({
     const editor = this.editor
     const key = worksCitedKey
     const place = (doc: PMNode): CitedState => {
-      const list = worksCited(doc)
+      const list = citesInOrder(doc)
       if (!list.length) return { list: NONE, set: DecorationSet.empty }
-      const sign = list.map(citedLine).join("\n")
+      const sign = `${citeLook.style}:${citeLook.mode}:${list.map((one) => `${one.work}|${one.page}|${one.authors}|${one.year}`).join("\n")}`
       return { list, set: DecorationSet.create(doc, [Decoration.widget(doc.content.size, () => drawCited(list), { side: 1, key: `works-cited:${sign}`, ignoreSelection: true, stopEvent: () => true })]) }
     }
     return [

@@ -3,12 +3,17 @@
 // an ISBN, a DOI not found and one offline (plain words, filled in by hand), a
 // DOI pasted alone on a line ("Make it a citation?"), "Works cited" at the foot
 // and its "Copy", a chip opening its work's page with the notes citing it,
-// "Add from DOI or ISBN" on the Sources page, and ⌘K finding the work.
+// "Add from DOI or ISBN" on the Sources page, ⌘K finding the work, "From Zotero" (a library file of the probe's own),
+// Chicago with footnotes chosen in Settings, and "Export as Word" read back as Word's own footnotes.
 // Crossref and Open Library are never called: a server here answers as they do
 // (HALIGTREE_QA_CITE). Frames under QA_SHOTS.
 //   QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/citations.mjs
 import { createServer } from 'node:http'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { unzipSync, strFromU8 } from 'fflate'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { copiedText } from './pasteboard.mjs'
@@ -27,6 +32,27 @@ const server = createServer((req, res) => {
 })
 await new Promise((done) => server.listen(0, '127.0.0.1', done))
 process.env.HALIGTREE_QA_CITE = `http://127.0.0.1:${server.address().port}`
+
+// A Zotero library of the probe's own, laid out as Zotero 7 keeps zotero.sqlite: two books, and one in Zotero's bin.
+const zoteroDir = mkdtempSync(join(tmpdir(), 'haligtree-zotero-qa-'))
+process.env.HALIGTREE_QA_ZOTERO = join(zoteroDir, 'zotero.sqlite')
+{
+  const z = new DatabaseSync(process.env.HALIGTREE_QA_ZOTERO)
+  z.exec(`create table itemTypes (itemTypeID integer primary key, typeName text); create table items (itemID integer primary key, itemTypeID int);
+    create table fields (fieldID integer primary key, fieldName text); create table itemDataValues (valueID integer primary key, value text);
+    create table itemData (itemID int, fieldID int, valueID int); create table creators (creatorID integer primary key, firstName text, lastName text);
+    create table itemCreators (itemID int, creatorID int, orderIndex int); create table deletedItems (itemID int);
+    insert into itemTypes values (1, 'book'), (2, 'attachment'); insert into fields values (1, 'title'), (2, 'date'), (3, 'publisher');`)
+  const books = [[1, 'Thinking, Fast and Slow', '2011-10-25', 'Farrar, Straus and Giroux', ['Daniel', 'Kahneman']], [2, 'The Name of the Rose', '1983', 'Harcourt', ['Umberto', 'Eco']], [3, 'A book thrown away', '1990', 'Nobody', ['No', 'One']]]
+  let value = 0
+  for (const [item, title, date, publisher, [first, last]] of books) {
+    z.prepare('insert into items values (?, 1)').run(item)
+    for (const [field, text] of [[1, title], [2, date], [3, publisher]]) { z.prepare('insert into itemDataValues values (?, ?)').run(++value, text); z.prepare('insert into itemData values (?, ?, ?)').run(item, field, value) }
+    z.prepare('insert into creators values (?, ?, ?)').run(item, first, last); z.prepare('insert into itemCreators values (?, ?, 0)').run(item, item)
+  }
+  z.exec('insert into items values (9, 2); insert into deletedItems values (3)')
+  z.close()
+}
 
 const { check, done } = checks()
 // Wide enough that the Sources page keeps "Add from DOI or ISBN" on its bar (below about 1,300px it folds behind "⋯").
@@ -71,7 +97,7 @@ try {
   await ed((editor) => editor.chain().setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'The creature reads Milton' }] }] }).focus('end').run())
   await wait(200)
 
-  // 1. "/" "cite", a DOI with a page: the chip at once, the orb in it, typing goes on, then "(Shelley 1831, p. 82)".
+  // 1. "/" "cite", a DOI with a page: the chip at once, the orb in it, typing goes on, then "(Shelley, 1831, p. 82)" (APA, the style a book starts with).
   const picked = await cite('10.1000/frankenstein p. 82', false)
   check('"/" "cite" picks "Cite a source"', /Cite a source/.test(picked), picked)
   await film('looking', 4)
@@ -82,19 +108,19 @@ try {
   check('typing goes on while it is looked up', typed.endsWith(' and weeps.'), typed)
   await h.waitForFunction(() => /Shelley/.test(document.querySelector('.mf-citation')?.textContent ?? ''), null, { timeout: 6000 })
   await film('filled', 4)
-  check('the chip fills in as "(Shelley 1831, p. 82)"', (await chipTexts())[0] === '(Shelley 1831, p. 82)', JSON.stringify(await chipTexts()))
+  check('the chip fills in as "(Shelley, 1831, p. 82)"', (await chipTexts())[0] === '(Shelley, 1831, p. 82)', JSON.stringify(await chipTexts()))
   check('Crossref was asked with the app named in User-Agent and no email', asked.some((one) => /frankenstein/.test(one.url) && /Haligtree/.test(one.agent) && !/@|mailto/.test(one.url + one.agent)), JSON.stringify(asked.at(-1)))
   const foot = await h.evaluate(() => ({ head: document.querySelector('[data-works-cited] h3')?.textContent, rows: [...document.querySelectorAll('[data-works-cited] [data-work-cited]')].map((one) => one.textContent), link: document.querySelector('[data-works-cited] a')?.getAttribute('href') }))
-  check('"Works cited" at the foot: author, year, title, publisher, DOI link', foot.head === 'Works cited · made from your citations' && foot.rows[0] === 'Shelley, Mary. 1831. Frankenstein; or, The Modern Prometheus. Henry Colburn and Richard Bentley. https://doi.org/10.1000/frankenstein' && foot.link === 'https://doi.org/10.1000/frankenstein', JSON.stringify(foot))
+  check('"References" at the foot, in APA: author, year, title, publisher, DOI link', foot.head === 'References · APA, made from your citations' && foot.rows[0] === 'Shelley, M. (1831). Frankenstein; or, The Modern Prometheus. Henry Colburn and Richard Bentley. https://doi.org/10.1000/frankenstein' && foot.link === 'https://doi.org/10.1000/frankenstein', JSON.stringify(foot))
   const lastBlock = await h.evaluate((sel) => { const box = document.querySelector(sel); return box.lastElementChild?.matches('[data-works-cited]') || !!box.querySelector(':scope > [data-works-cited]') }, sel)
   check('"Works cited" sits inside the note, at its end', lastBlock)
 
   // 2. An ISBN, and a second DOI with two authors.
   await cite('9780141439518'); await h.waitForFunction(() => /Austen/.test(document.body.innerText), null, { timeout: 6000 }); await wait(200)
-  await cite('https://doi.org/10.1000/pair, pp. 3-5'); await h.waitForFunction(() => /Lee and Park/.test(document.body.innerText), null, { timeout: 6000 }); await wait(200)
+  await cite('https://doi.org/10.1000/pair, pp. 3-5'); await h.waitForFunction(() => /Lee & Park/.test(document.body.innerText), null, { timeout: 6000 }); await wait(200)
   const texts = await chipTexts()
-  check('an ISBN is looked up in Open Library: "(Austen 2003)"', texts.includes('(Austen 2003)'), JSON.stringify(texts))
-  check('a doi.org link with pp.: "(Lee and Park 2021, p. 3-5)"', texts.includes('(Lee and Park 2021, p. 3-5)'), JSON.stringify(texts))
+  check('an ISBN is looked up in Open Library: "(Austen, 2003)"', texts.includes('(Austen, 2003)'), JSON.stringify(texts))
+  check('a doi.org link with pp.: "(Lee & Park, 2021, pp. 3-5)"', texts.includes('(Lee & Park, 2021, pp. 3-5)'), JSON.stringify(texts))
   const rows = await h.evaluate(() => [...document.querySelectorAll('[data-works-cited] [data-work-cited]')].map((one) => one.textContent.slice(0, 20)))
   check('three works cited, by surname', rows.length === 3 && rows[0].startsWith('Austen') && rows[1].startsWith('Lee') && rows[2].startsWith('Shelley'), JSON.stringify(rows))
   await shot('three')
@@ -102,7 +128,7 @@ try {
   // 3. Copy: the lines as plain text, one each.
   await h.click('[data-works-cited-copy]'); await wait(300)
   const copied = await copiedText(c.electron)
-  check('"Copy" puts the three lines on the clipboard', copied?.split('\n').length === 3 && copied.includes('Austen, Jane. 2003. Pride and Prejudice. Penguin Classics. ISBN 9780141439518'), JSON.stringify(copied))
+  check('"Copy" puts the three lines on the clipboard', copied?.split('\n').length === 3 && copied.includes('Austen, J. (2003). Pride and Prejudice. Penguin Classics.'), JSON.stringify(copied))
   check('and says so', /Copied 3 works cited/.test(await toastText()), await toastText())
 
   // 4. Not found: plain words, and filled in by hand.
@@ -113,7 +139,7 @@ try {
   check('"Fill it in by hand" is offered', await toastAction('Fill it in by hand'))
   await answer('Notes on the Analytical Engine'); await answer('Ada Lovelace'); await answer('1843'); await skip()
   await wait(300)
-  check('filled by hand, the chip reads "(Lovelace 1843)"', (await chipTexts()).includes('(Lovelace 1843)'), JSON.stringify(await chipTexts()))
+  check('filled by hand, the chip reads "(Lovelace, 1843)"', (await chipTexts()).includes('(Lovelace, 1843)'), JSON.stringify(await chipTexts()))
 
   // 5. The lookup did not answer (503) with the Mac online: said as that, never "offline" (the user's rule 1, 15 Nov 2026:
   // "dont have catchall errors when you can be more specific"); then the same with the Mac offline (main's net says so).
@@ -131,7 +157,7 @@ try {
   const pasted = await ed((editor) => editor.state.doc.lastChild.textContent)
   check('the DOI goes in as pasted, and "Make it a citation?" is asked', pasted === 'https://doi.org/10.1000/frankenstein' && /Make it a citation\?/.test(await toastText()), JSON.stringify({ pasted, toast: await toastText() }))
   check('"Make it a citation" pressed', await toastAction('Make it a citation'))
-  await h.waitForFunction(() => [...document.querySelectorAll('.mf-citation')].filter((one) => /Shelley 1831\)/.test(one.textContent)).length === 1, null, { timeout: 6000 })
+  await h.waitForFunction(() => [...document.querySelectorAll('.mf-citation')].filter((one) => /Shelley, 1831\)/.test(one.textContent)).length === 1, null, { timeout: 6000 })
   const line = await ed((editor) => ({ text: editor.state.doc.lastChild.textContent, kinds: editor.state.doc.lastChild.content.content.map((one) => one.type.name) }))
   check('the pasted words become the chip', line.text === '' && line.kinds.join() === 'citation', JSON.stringify(line))
   const once = await h.evaluate(() => [...document.querySelectorAll('[data-works-cited] [data-work-cited]')].filter((one) => one.textContent.startsWith('Shelley')).length)
@@ -159,25 +185,25 @@ try {
     await h.waitForSelector('[data-cite-page]', { timeout: 3000 })
     return menu
   }
-  const menu = await editVia('Shelley 1831, p. 82', 'page-edit')
+  const menu = await editVia('Shelley, 1831, p. 82', 'page-edit')
   check('right-click on a citation: its own lines, "Open the work" and "Edit the page"', menu.group === 'Citation, p. 82' && menu.lines.some((one) => /Open the work/.test(one)) && menu.lines.some((one) => /Edit the page/.test(one)), JSON.stringify(menu))
   const field = await h.evaluate(() => { const input = document.querySelector('[data-cite-page]'); return { value: input?.value, focused: document.activeElement === input, picked: input && input.selectionStart === 0 && input.selectionEnd === input.value.length, chip: input?.closest('.mf-citation')?.textContent } })
-  check('"Edit the page" puts a field in the chip where the page stands, focused, its number picked', field.value === '82' && field.focused && field.picked && field.chip.startsWith('(Shelley 1831, p.'), JSON.stringify(field))
+  check('"Edit the page" puts a field in the chip where the page stands, focused, its number picked', field.value === '82' && field.focused && field.picked && field.chip.startsWith('(Shelley, 1831, p.'), JSON.stringify(field))
   await type('90'); if (shots) await film('page-typed', 3)
   await h.keyboard.press('Enter'); await wait(300); if (shots) await film('page-kept', 4)
-  check('Enter keeps it: "(Shelley 1831, p. 90)", the field gone', (await pageOfChip('Frankenstein')) === '90' && (await chipTexts()).includes('(Shelley 1831, p. 90)') && !(await h.locator('[data-cite-page]').count()), JSON.stringify(await chipTexts()))
+  check('Enter keeps it: "(Shelley, 1831, p. 90)", the field gone', (await pageOfChip('Frankenstein')) === '90' && (await chipTexts()).includes('(Shelley, 1831, p. 90)') && !(await h.locator('[data-cite-page]').count()), JSON.stringify(await chipTexts()))
   const caret = await ed((editor) => editor.isFocused)
   check('the writing has the keys again', caret)
   await h.keyboard.press('Meta+z'); await wait(300)
   check('⌘Z puts the old page back', (await pageOfChip('Frankenstein')) === '82', String(await pageOfChip('Frankenstein')))
-  await editVia('Shelley 1831, p. 82')
+  await editVia('Shelley, 1831, p. 82')
   await type('100'); await h.keyboard.press('Escape'); await wait(300)
   check('Esc leaves the page as it was', (await pageOfChip('Frankenstein')) === '82' && !(await h.locator('[data-cite-page]').count()), String(await pageOfChip('Frankenstein')))
-  const none = await editVia('Austen 2003\\)')
+  const none = await editVia('Austen, 2003\\)')
   check('a citation with no page offers "Add a page"', none.lines.some((one) => /Add a page/.test(one)), JSON.stringify(none.lines))
   await type('p. 12'); await h.keyboard.press('Enter'); await wait(300)
-  check('"p. 12" typed reads as page 12: "(Austen 2003, p. 12)"', (await chipTexts()).includes('(Austen 2003, p. 12)'), JSON.stringify(await chipTexts()))
-  for (const name of ['light', 'dark']) { await c.look(name); await editVia('Austen 2003, p. 12'); await shot(`page-field-${name}`); await h.keyboard.press('Escape'); await wait(200) }
+  check('"p. 12" typed reads as page 12: "(Austen, 2003, p. 12)"', (await chipTexts()).includes('(Austen, 2003, p. 12)'), JSON.stringify(await chipTexts()))
+  for (const name of ['light', 'dark']) { await c.look(name); await editVia('Austen, 2003, p. 12'); await shot(`page-field-${name}`); await h.keyboard.press('Escape'); await wait(200) }
 
   // 7. The chip opens its work's page: its details, and this note among those citing it.
   for (const name of ['light', 'dark']) { await c.look(name); await shot(`note-${name}`) }
@@ -217,9 +243,57 @@ try {
   await wait(900)
   check('and opens its page, with the notes citing it', !!opened && /Frankenstein/.test(await h.evaluate(() => document.querySelector('[data-source-name]')?.textContent ?? '')) && await h.evaluate(() => document.body.innerText.includes('Notes citing it')))
 
+  // 10. The same student, a week on: Zotero first. "From Zotero" on the Sources page brings the library in (its bin
+  // and attachments left out), and a work is then cited by its title alone, with no questions asked.
+  await h.keyboard.press('Escape'); await wait(200)
+  await c.go('sources'); await wait(300)
+  await h.click('[data-from-zotero]'); await wait(900)
+  check('"From Zotero" says what came in and from where', /Brought in 2 works from your Zotero library/.test(await toastText()), await toastText())
+  for (const name of ['light', 'dark']) { await c.look(name); await shot(`zotero-${name}`) }
+  await c.look('light')
+  await c.send('article', id); await wait(1200)
+  await cite('Thinking, Fast and Slow p. 20')
+  check('a Zotero work is cited by its title: "(Kahneman, 2011, p. 20)"', (await chipTexts()).includes('(Kahneman, 2011, p. 20)') && !(await h.locator('[data-ask]').count()), JSON.stringify(await chipTexts()))
+
+  // 11. Her history teacher wants Chicago with footnotes: two tiles in Settings › Writing › Citations, and the note's
+  // chips become numbers, its foot "Footnotes · Chicago" in Chicago's note form, then the Bibliography.
+  await c.go('settings'); await wait(600)
+  const tile = (label, choice) => h.locator(`[data-choices="${label}"] [data-choice="${choice}"]`)
+  await tile('Citation style', 'chicago').scrollIntoViewIfNeeded(); await wait(300)
+  for (const name of ['light', 'dark']) { await c.look(name); await shot(`settings-citations-${name}`) }
+  await c.look('light')
+  await tile('Citation style', 'chicago').click(); await wait(200)
+  await tile('Cite as', 'footnote').click(); await wait(400)
+  check('Settings keeps Chicago and Footnotes', await tile('Citation style', 'chicago').getAttribute('aria-checked') === 'true' && await tile('Cite as', 'footnote').getAttribute('aria-checked') === 'true')
+  await c.send('article', id); await wait(1500)
+  const numbered = await h.evaluate(() => [...document.querySelectorAll('.mf-citation')].filter((one) => one.hasAttribute('data-citation-note')).map((one) => one.textContent))
+  check('every chip with a work is its footnote number, 1 on', numbered.length >= 5 && numbered.every((one, at) => one === String(at + 1)), JSON.stringify(numbered))
+  const notes = await h.evaluate(() => ({ heads: [...document.querySelectorAll('[data-works-cited] h3')].map((one) => one.textContent), first: document.querySelector('[data-cite-notes] li')?.textContent }))
+  check('the foot lists "Footnotes · Chicago", then the Bibliography', notes.heads[0] === 'Footnotes · Chicago' && /^Bibliography/.test(notes.heads[1] ?? ''), JSON.stringify(notes))
+  check('a footnote in Chicago note form', notes.first === 'Mary Shelley, Frankenstein; or, The Modern Prometheus (Henry Colburn and Richard Bentley, 1831), 82.', notes.first)
+  for (const name of ['light', 'dark']) { await c.look(name); await h.evaluate(() => document.querySelector('[data-works-cited]')?.scrollIntoView({ block: 'center' })); await wait(300); await shot(`footnotes-${name}`) }
+  await c.look('light')
+
+  // 12. "Export as Word" from "/": a .docx whose citations are Word's own footnotes, and the Bibliography at its end.
+  const wordFile = join(zoteroDir, 'On monsters.docx')
+  await c.electron.evaluate(({ dialog }, path) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: path }) }, wordFile)
+  await ed((editor) => editor.commands.focus('end')); await h.keyboard.press('Enter')
+  await type('/'); await wait(300); await type('export as word'); await wait(400)
+  const exportPicked = await h.evaluate(() => document.querySelector('.tiptap-slash-menu .is-selected')?.textContent ?? '')
+  await h.keyboard.press('Enter'); await wait(1500)
+  const word = (() => { try { return unzipSync(readFileSync(wordFile)) } catch { return null } })()
+  const xml = (name) => (word?.[name] ? strFromU8(word[name]) : '')
+  const refs = (xml('word/document.xml').match(/<w:footnoteReference /g) ?? []).length
+  check('"/" "export as word" picks "Export as Word"', /Export as Word/.test(exportPicked), exportPicked)
+  check('the .docx has a Word footnote for each citation in the words', refs === numbered.length, `${refs} of ${numbered.length}`)
+  check('its footnotes are in Chicago note form', xml('word/footnotes.xml').includes('Mary Shelley, ') && xml('word/footnotes.xml').includes('Modern Prometheus'), xml('word/footnotes.xml').slice(0, 200))
+  const entries = (xml('word/document.xml').match(/w:val="Bibliography"/g) ?? []).length
+  check('and the Bibliography ends it, a hanging line for each work cited', xml('word/document.xml').includes('>Bibliography<') && entries >= 5, String(entries))
+
   check('no page errors', !errors.filter((one) => !/ResizeObserver/.test(one)).length, errors.join(' | '))
 } finally {
   await c.close()
   server.close()
+  rmSync(zoteroDir, { recursive: true, force: true })
 }
 done()

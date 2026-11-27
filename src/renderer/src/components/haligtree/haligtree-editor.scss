@@ -5166,6 +5166,15 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
       display: inline-flex;
       vertical-align: middle;
     }
+
+    // Footnotes or endnotes: the chip is its note's number, raised as a footnote mark is (the footnotes' own size).
+    &[data-citation-note] {
+      padding: 0 0.2em;
+      font-size: 0.72em;
+      font-variant-numeric: tabular-nums;
+      vertical-align: super;
+      line-height: 0;
+    }
   }
 
   .ProseMirror-selectednode > .mf-citation,
@@ -5224,6 +5233,29 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
       padding: 0;
       color: var(--foreground);
       overflow-wrap: anywhere;
+    }
+
+    // With footnotes or endnotes, the notes first and the list under them, a step apart.
+    .mf-works-cited-head[data-second] {
+      margin-top: 0.9em;
+    }
+
+    .mf-works-cited-notes {
+      margin: 0 0 0.2em;
+      padding-left: 1.5em;
+      list-style: decimal;
+      color: var(--foreground);
+      overflow-wrap: anywhere;
+
+      li {
+        margin: 0.3em 0;
+        padding-left: 0.15em;
+      }
+
+      li::marker {
+        color: var(--muted-foreground);
+        font-variant-numeric: tabular-nums;
+      }
     }
 
     .mf-works-cited-work {

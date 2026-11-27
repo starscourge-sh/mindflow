@@ -4,6 +4,9 @@ import { cut } from "../../../main/clip"
 import { withBlockMarks } from "../../../main/blocks"
 import { currentTheme, isLight } from "@/lib/theme"
 import { blocksOf } from "@/extensions/long-document"
+import { haligtree } from "@/lib/haligtree"
+import { citeLook } from "@/lib/cite"
+import { noteToDocx } from "@/lib/docx"
 
 /** A document as Markdown, written by an editor's own serializer: its own document, or any other of the same kind
  * (a note whose editor is not open). Through the manager: `getMarkdown` is a command on the editor, but the
@@ -15,12 +18,13 @@ export const markdownOf = (editor: Editor, doc: JSONContent): string =>
 /** The editor's document as Markdown. */
 export const toMarkdown = (editor: Editor): string => markdownOf(editor, editor.getJSON())
 
-type ExportFormat = "markdown" | "json" | "html" | "pdf"
+type ExportFormat = "markdown" | "json" | "html" | "pdf" | "docx"
 
 /** What each format is called and what it is saved as. */
 export const EXPORTS: Array<{ format: ExportFormat; label: string; extension: string }> = [
   { format: "markdown", label: "Markdown", extension: "md" },
   { format: "pdf", label: "PDF", extension: "pdf" },
+  { format: "docx", label: "Word", extension: "docx" },
   { format: "json", label: "JSON", extension: "json" },
   { format: "html", label: "HTML", extension: "html" },
 ]
@@ -89,6 +93,12 @@ export async function exportDocument(
   // A host with no PDF renderer simply has no PDF: the slash menu leaves the
   // entry out, and this is the other end of that.
   if (format === "pdf") return (await host().exportPdf?.(name, withPictures(editor))) ?? false
+  // Word: its citations in the style chosen in Settings › Writing › Citations, as Word's own footnotes if chosen.
+  if (format === "docx") {
+    const settings = await haligtree.settings().catch(() => null)
+    const bytes = noteToDocx(editor.getJSON(), title, settings?.citeStyle ?? citeLook.style, settings?.citeMode ?? citeLook.mode)
+    return (await host().exportBytes?.(name, bytes)) ?? false
+  }
 
   const text =
     format === "json"

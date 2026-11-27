@@ -21,7 +21,7 @@ import { RowMenu, type RowItem } from './row-menu'
 import { IslandBox, useIslands } from './islands'
 import { withoutTags } from '../../../../main/tag-words'
 import { useReading } from '@/lib/reads-in'
-import { addWork, cite, type Citer, type Work } from '@/lib/cite'
+import { addWork, cite, fromZotero, type Citer, type Work } from '@/lib/cite'
 import { firstSentences, pageFor, useWiki } from '@/lib/wiki'
 import { cn } from '@/lib/cn'
 import { personKey } from '../../../../main/names'
@@ -1001,6 +1001,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
   const [allMissing, setAllMissing] = useState(false)
   const picking = usePicking(shown, live, setChosen)
   const [looking, setLooking] = useState(false)
+  const [zotero, setZotero] = useState(false)
   return (
     // Waits for both its reads: drawn before, "No sources yet" showed for a beat, and the quotes with no source came in above the list.
     <Page title="Sources" search={!unloaded(list) && list.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find a person or a source" className="w-40" />} waiting={unloaded(list) || unloaded(missing)} count={live.length || list.length} unit={live.length ? ['selected', 'selected'] : ['person or work', 'people and works']} actions={<>
@@ -1009,10 +1010,12 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
       <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-new-source="attribution" onClick={() => void make('attribution')}><Plus className="size-3.5" />New person</Button>
       <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-new-source="medium" onClick={() => void make('medium')}><Plus className="size-3.5" />New source</Button>
       <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-add-work aria-busy={looking || undefined} onClick={() => void addWork(setLooking)}><span className="-ml-1 grid size-5 place-items-center">{looking ? <Orb /> : <BookMarked className="size-3.5" />}</span>Add from DOI or ISBN</Button>
+      <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-from-zotero aria-busy={zotero || undefined} onClick={() => void fromZotero(setZotero)}><span className="-ml-1 grid size-5 place-items-center">{zotero ? <Orb /> : <Library className="size-3.5" />}</span>From Zotero</Button>
       <MenuRows group="new">
         <FoldItem icon={Plus} label="New person" onSelect={() => void make('attribution')} />
         <FoldItem icon={Plus} label="New source" onSelect={() => void make('medium')} />
         <FoldItem icon={BookMarked} label="Add from DOI or ISBN" disabled={looking} onSelect={() => void addWork(setLooking)} />
+        <FoldItem icon={Library} label="From Zotero" disabled={zotero} onSelect={() => void fromZotero(setZotero)} />
       </MenuRows>
     </>}>
       <div className="page-column pb-16">

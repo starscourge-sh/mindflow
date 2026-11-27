@@ -19,6 +19,7 @@ import { Struck, Ring as Circled } from './marks'
 import { Chips } from './display'
 import { Button } from '@/components/ui/button'
 import { Kbd, refuse, toast } from './ui'
+import { entry, inText, MODES, STYLES } from '../../../../main/cite-style'
 
 /**
  * What a setting will look like, shown where it is chosen: a thumbnail for
@@ -490,6 +491,31 @@ export const linkChoices = [
         <span className="block h-[3px] w-[80%] rounded-full bg-foreground/60" />
         <span className="block h-[3px] w-[55%] rounded-full bg-foreground/25" />
       </span>
+    </span>
+  )
+}))
+
+/** Citation styles, each tile the same work written its way: the cite in the words, and its entry in the list. */
+const SAMPLE_WORK = { work: 'Frankenstein', authors: 'Mary Shelley', year: '1831', publisher: 'Henry Colburn', page: '82' }
+export const citeStyleChoices = STYLES.map((one) => ({
+  id: one.id,
+  label: one.label,
+  show: (
+    <span data-cite-sample={one.id} className="absolute inset-1.5 flex flex-col justify-center gap-0.5 overflow-hidden rounded-md border bg-popover px-2 text-left text-[9px] leading-snug">
+      <span className="text-foreground">…a new life {inText(SAMPLE_WORK, one.id)}.</span>
+      <span className="truncate text-muted-foreground">{entry({ ...SAMPLE_WORK, page: '' }, one.id).map((run, at) => (run.italic ? <em key={at}>{run.text}</em> : run.text))}</span>
+    </span>
+  )
+}))
+export const citeModeChoices = MODES.map((one) => ({
+  id: one.id,
+  label: one.label,
+  show: (
+    <span data-cite-mode-sample={one.id} className="absolute inset-1.5 flex flex-col justify-between overflow-hidden rounded-md border bg-popover px-2 py-1.5 text-left text-[9px] leading-snug">
+      <span className="text-foreground">…a new life{one.id === 'in-text' ? ' (Shelley, 1831).' : <><sup>1</sup>.</>}</span>
+      {/* A footnote at the page's foot, an endnote after a line that says the piece has ended. */}
+      {one.id === 'in-text' ? <span className="h-[3px] w-[60%] rounded-full bg-foreground/20" />
+        : <span className={`flex flex-col gap-0.5 ${one.id === 'endnote' ? 'border-t border-dashed border-foreground/25 pt-0.5' : 'border-t border-foreground/15 pt-0.5'}`}><span className="text-muted-foreground"><sup>1</sup> Shelley, <em>Frankenstein</em></span></span>}
     </span>
   )
 }))

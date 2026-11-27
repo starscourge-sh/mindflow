@@ -142,6 +142,10 @@ const api = {
   exportText: (name: string, text: string): Promise<boolean> =>
     ipcRenderer.invoke('export-text', name, text),
 
+  /** Write bytes (a Word document) to a file the user picks. */
+  exportBytes: (name: string, bytes: Uint8Array): Promise<boolean> =>
+    ipcRenderer.invoke('export-bytes', name, bytes),
+
   /** Render HTML to a PDF at a path the user picks. */
   exportPdf: (name: string, html: string): Promise<boolean> =>
     ipcRenderer.invoke('export-pdf', name, html),

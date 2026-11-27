@@ -7055,6 +7055,15 @@ app.whenReady().then(() => {
     return true
   })
 
+  // Bytes the renderer made (a Word document) to a file the user picks, as export-text does.
+  ipcMain.handle('export-bytes', async (_event, name: unknown, bytes: unknown) => {
+    if (typeof name !== 'string' || !(bytes instanceof Uint8Array)) return false
+    const { canceled, filePath } = await dialog.showSaveDialog({ defaultPath: name })
+    if (canceled || !filePath) return false
+    await busy(() => writeFile(filePath, bytes))
+    return true
+  })
+
   // A PDF, laid out by the same engine that drew the document on screen. An
   // offscreen window rather than the real one, so printing cannot disturb what
   // is on the page, and a small sheet because the editor's own styles are not

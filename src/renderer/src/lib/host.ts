@@ -36,6 +36,8 @@ export interface HaligtreeHost {
   fetchLinkMetadata?: (url: string) => Promise<LinkMetadata>
   /** Write text to a file the user picks. */
   exportText?: (name: string, text: string) => Promise<boolean>
+  /** Write bytes (a Word document) to a file the user picks. */
+  exportBytes?: (name: string, bytes: Uint8Array) => Promise<boolean>
   /** Render HTML to a PDF at a path the user picks. */
   exportPdf?: (name: string, html: string) => Promise<boolean>
   /** Copy a stored file somewhere the user picks, under its original name. */
@@ -96,6 +98,11 @@ const BROWSER: HaligtreeHost = {
 
   exportText: async (name, text) => {
     download(name, new Blob([text], { type: "text/plain" }))
+    return true
+  },
+
+  exportBytes: async (name, bytes) => {
+    download(name, new Blob([bytes as BlobPart]))
     return true
   },
 

@@ -1,9 +1,10 @@
-import { ipcMain } from 'electron'
+import { dialog, ipcMain } from 'electron'
 
 import { LABEL, changed, database } from './captures'
 import { personKey } from './names'
 import { fetchOutside, unreached } from './outside'
 import { doiIn, isbnIn } from './cite-ids'
+import { fromExport, readZotero, type ZoteroRead } from './zotero'
 
 /**
  * Works a note cites: a book or an article, found by its DOI (Crossref) or its
@@ -115,6 +116,33 @@ export function registerCite(): void {
     if (!kept) return null
     changed()
     return works().find((one) => personKey(one.title) === kept.key) ?? kept.work
+  })
+
+  /**
+   * Works brought in from Zotero (zotero.ts): your library as it is (`library`), or a file Better BibTeX exported
+   * (`file`, picked here). Each kept as a source page by its title, as a work looked up is; one already kept gains
+   * the facts it lacked. Says how many came in and how many were new, or what stood in the way.
+   */
+  ipcMain.handle('haligtree:cite:zotero', async (_event, how: unknown): Promise<{ count: number; fresh: number; from: string } | { error: string } | null> => {
+    let read: ZoteroRead
+    if (how === 'file') {
+      const picked = await dialog.showOpenDialog({ title: 'A Better BibTeX export', buttonLabel: 'Bring in', properties: ['openFile'], filters: [{ name: 'Better BibTeX or CSL JSON', extensions: ['bib', 'json'] }] })
+      if (picked.canceled || !picked.filePaths[0]) return null
+      read = await fromExport(picked.filePaths[0])
+    } else read = await readZotero()
+    if ('error' in read) return read
+    const had = new Set(works().map((one) => personKey(one.title)))
+    const found = read.works.map(clean).filter((one): one is Work => !!one)
+    db.exec('begin')
+    try {
+      for (const work of found) keepWork(work)
+      db.exec('commit')
+    } catch (error) {
+      db.exec('rollback')
+      return { error: `Could not keep the works: ${(error as Error).message}` }
+    }
+    changed()
+    return { count: found.length, fresh: found.filter((one) => !had.has(personKey(one.title))).length, from: read.from }
   })
 
   /** The notes that cite a work, read from the citations in their words. */

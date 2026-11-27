@@ -1,0 +1,41 @@
+// Run with: node --test test/cite-style.test.ts
+// A student brings their Zotero collection in as a Better BibTeX file, then writes the same essay for three teachers:
+// one wants APA, one MLA, one Chicago with footnotes. Each cite, note and works-cited line must be the style's own.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+
+import { entryText, inText, note } from '../src/main/cite-style.ts'
+import { fromBibtex } from '../src/main/zotero.ts'
+
+const BIB = `@comment{jabref-meta: databaseType:bibtex;}
+@book{shelley1831,
+  title = {{Frankenstein}: Or, the Modern Prometheus},
+  author = {Shelley, Mary},
+  year = {1831},
+  publisher = {Henry Colburn},
+}
+@article{kuhn2012, title = "The Structure of Scientific Revolutions", author = {Kuhn, Thomas S. and Hacking, Ian},
+  journaltitle = {University of Chicago Press}, date = {2012-04-30}, doi = {10.7208/chicago/9780226458144.001.0001}}
+`
+
+test('a Better BibTeX file comes in as works, then reads right in APA, MLA and Chicago', () => {
+  const [shelley, kuhn] = fromBibtex(BIB)
+  assert.equal(fromBibtex(BIB).length, 2, 'the @comment is not a work')
+  assert.deepEqual([shelley.title, shelley.authors, shelley.year, shelley.what], ['Frankenstein: Or, the Modern Prometheus', 'Shelley, Mary', '1831', 'Book'])
+  assert.deepEqual([kuhn.authors, kuhn.year, kuhn.publisher], ['Kuhn, Thomas S.; Hacking, Ian', '2012', 'University of Chicago Press'])
+
+  const cited = { ...shelley, work: shelley.title, page: '82' }
+  assert.equal(inText(cited, 'apa'), '(Shelley, 1831, p. 82)')
+  assert.equal(inText(cited, 'mla'), '(Shelley 82)')
+  assert.equal(inText(cited, 'chicago'), '(Shelley 1831, 82)')
+  assert.equal(inText({ ...kuhn, work: kuhn.title }, 'apa'), '(Kuhn & Hacking, 2012)')
+
+  assert.equal(entryText(cited, 'apa'), 'Shelley, M. (1831). Frankenstein: Or, the Modern Prometheus. Henry Colburn.')
+  assert.equal(entryText(cited, 'mla'), 'Shelley, Mary. Frankenstein: Or, the Modern Prometheus. Henry Colburn, 1831.')
+  assert.equal(entryText({ ...kuhn, work: kuhn.title }, 'chicago'),
+    'Kuhn, Thomas S., and Ian Hacking. The Structure of Scientific Revolutions. University of Chicago Press, 2012. https://doi.org/10.7208/chicago/9780226458144.001.0001')
+
+  // Chicago's footnote is its own form, first name first, the publisher in brackets, then the page.
+  assert.equal(note(cited, 'chicago').map((run) => run.text).join(''), 'Mary Shelley, Frankenstein: Or, the Modern Prometheus (Henry Colburn, 1831), 82.')
+  assert.ok(note(cited, 'chicago').some((run) => run.italic && run.text.startsWith('Frankenstein')), 'the title is in italics')
+})

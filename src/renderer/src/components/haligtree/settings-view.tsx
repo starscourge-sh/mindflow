@@ -34,6 +34,7 @@ import { useCaptures, inInboxWindow } from '../capture-list'
 import { appSizeOf, call, unloaded, useLive, haligtree, windowRootSize, type BackupStatus, type GiphyMedia, type GiphyPin, type Item, type MomentKind, type Settings } from '@/lib/haligtree'
 import { wearFinish } from './review-toolbar'
 import { Chips } from './display'
+import { fromZotero } from '@/lib/cite'
 import { AS_YOU_TYPE } from '@/lib/free-sites'
 import { HOME_GOALS, goalsForHome, moveOnHome, openOnes, setOnHome, useHomeGoals } from './goals-view'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -94,7 +95,7 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
-import { StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, TuckSample, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample } from './settings-show'
+import { StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, TuckSample, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -1026,6 +1027,16 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
         </Group>
 
+        <Group section="Writing" title="Citations">
+          <Setting title="Style" note="How a citation reads in your words, and its entry in the list at the note's foot." more="APA calls the list “References”, MLA “Works Cited”, Chicago “Bibliography”. Every note follows it, and so does “Export as Word”." keywords="citation cite style apa mla chicago references works cited bibliography academic"
+            below={<Choices label="Citation style" min="9rem" options={citeStyleChoices} on={(id) => id === (settings.citeStyle ?? 'apa')} pick={(citeStyle) => set({ citeStyle: citeStyle as Settings['citeStyle'] })} />} />
+          <Setting title="Cite as" note="In the text as “(Shelley, 1831)”, or a small number to a note." more="Footnotes stand at the foot of each page once exported to Word, endnotes at its end; in a note both are listed at its foot, above the works cited." keywords="citation footnote endnote in text in-text parenthetical notes number"
+            below={<Choices label="Cite as" min="9rem" options={citeModeChoices} on={(id) => id === (settings.citeMode ?? 'in-text')} pick={(citeMode) => set({ citeMode: citeMode as Settings['citeMode'] })} />} />
+          <Setting title="Zotero" note="Every work in your Zotero library, kept here as a source to cite by its title." more="Read from Zotero while it is open, else from its library file; never changed. Or a collection Better BibTeX exported, as Better CSL JSON or BibTeX." keywords="zotero better bibtex bib csl json library import references works">
+            <Button variant="outline" size="sm" onClick={() => void fromZotero()}>Bring in</Button>
+            <Button variant="outline" size="sm" onClick={() => void fromZotero(undefined, 'file')}>Better BibTeX file…</Button>
+          </Setting>
+        </Group>
         <Group section="Sound" title="What you hear">
           <Setting title="Sounds" note="A soft click as you point and scroll, and a sound for each thing you do.">
             <Switch checked={settings.sounds} onCheckedChange={(sounds) => {
