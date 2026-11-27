@@ -89,6 +89,8 @@ const STIFF = (2 * Math.PI / RESPONSE) ** 2, DAMP = (4 * Math.PI * DAMPING) / RE
 const FOLLOW = 450
 /** How many dots show their picture, and only close up: the busiest few hubs. */
 const PICTURED = 5
+/** How many dots make a map big enough to be laid out off the page (map-layout.worker.ts). */
+const OFF_PAGE = 1500
 
 /**
  * Groups of notes that link mostly among themselves, by passing labels: each
@@ -271,6 +273,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     const frame = box.current
     if (!el || !frame || !map.nodes.length) return
     const context = el.getContext('2d')!
+    el.dataset.seen = ''
     const dots: Dot[] = map.nodes.map((node) => {
       const r0 = node.id === centre ? 8 : node.id === you ? 6.5 : Math.round(radius(node.links, small) * 2) / 2
       const r = small ? r0 : Math.round(r0 * tuned.current.dotSize * 2) / 2
@@ -288,6 +291,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     const named = middle ? [middle, ...busiest.slice(0, 5)] : busiest.slice(0, 24)
     // On the Map, any dot may be named once it is big enough on the screen: the busiest first.
     const ranked = [...dots].sort((a, b) => b.links - a.links)
+    const busiestSix = new Set(ranked.slice(0, 6))
     const ringGap = small ? 2 : 2.5
     // Groups washed faintly in their most common colour: big enough to be a
     // group, never most of the map.
@@ -313,6 +317,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       const [r, g, b] = (ring.match(/[\d.]+/g) ?? ['255', '255', '255']).map(Number)
       dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 128
       sprites.clear()
+      specks.clear()
     }
     const tokenOf = (dot: Dot): string => (dot === middle || dot.id === you ? 'var(--tt-brand-color-400)' : painted.current?.(dot) ?? tintOf(dot))
     // A colour (with lighter and darker steps kept for whatever wants them).
@@ -339,6 +344,21 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     // ring inside and the kind's icon. Made again at another zoom or theme.
     type Chip = { image: HTMLCanvasElement; half: number; picture: boolean }
     const sprites = new Map<string, Chip>()
+    // A plain disc in one colour, for a dot too small on the screen to show more: one small picture a colour.
+    const specks = new Map<string, HTMLCanvasElement>()
+    const speckOf = (colour: string): HTMLCanvasElement => {
+      let made = specks.get(colour)
+      if (made) return made
+      made = document.createElement('canvas')
+      made.width = made.height = 16
+      const c = made.getContext('2d')!
+      c.beginPath()
+      c.arc(8, 8, 8, 0, Math.PI * 2)
+      c.fillStyle = colour
+      c.fill()
+      specks.set(colour, made)
+      return made
+    }
     // Two layers a dot: its disc (or a hub's picture), and its kind's icon on its own, so the icon can fade in and
     // out as the dot grows on the screen or lights, never popping on or off.
     const chipOf = (dot: Dot, scale: number, layer: 'disc' | 'icon' = 'disc'): Chip => {
@@ -668,7 +688,15 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         context.fill(wash.path)
       }
       context.strokeStyle = edge
-      const quietLines = lines.filter((line) => !shown || (line.source !== shown && line.target !== shown))
+      // Only the lines that can cross the frame: on a big map zoomed in close most are out of sight (the bend reaches
+      // at most an eighth of the line's length off its straight course).
+      const crossing = (line: Line): boolean => {
+        const { px: x0, py: y0 } = line.source, { px: x1, py: y1 } = line.target
+        const bend = (Math.abs(x1 - x0) + Math.abs(y1 - y0)) * 0.13
+        return Math.max(x0, x1) + bend >= frame[0] && Math.min(x0, x1) - bend <= frame[2] && Math.max(y0, y1) + bend >= frame[1] && Math.min(y0, y1) - bend <= frame[3]
+      }
+      const inSight = lines.filter(crossing)
+      const quietLines = inSight.filter((line) => !shown || (line.source !== shown && line.target !== shown))
       if (growing || middle || cut !== null) {
         // One by one while they fade in, or as far out as they reach.
         for (const line of quietLines) {
@@ -682,10 +710,16 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       } else {
         // One stroke for each thickness.
         context.globalAlpha = faded
+        // A few hundred lines a stroke: one shape of thousands of curves is drawn far slower than many small ones.
         for (const weight of [1, 2, 3]) {
           context.lineWidth = thickness({ weight } as Line) / view.k
           context.beginPath()
-          for (const line of quietLines) if (Math.min(3, line.weight) === weight) curve(context, line)
+          let held = 0
+          for (const line of quietLines) {
+            if (Math.min(3, line.weight) !== weight) continue
+            curve(context, line)
+            if (++held % 300 === 0) (context.stroke(), context.beginPath())
+          }
           context.stroke()
         }
       }
@@ -712,11 +746,13 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       if (tuned.current.arrows && !small) {
         // In step with the dots, so small dots never wear heads bigger than themselves.
         const size = (5 * Math.sqrt(tuned.current.dotSize)) / view.k
-        for (const line of lines) {
+        // Only on the lines in sight, and none on a line under two heads long on the screen: there the head hid it.
+        for (const line of inSight) {
           if (!line.way) continue
           const hot = !!shown && (line.source === shown || line.target === shown)
           context.globalAlpha = hot ? amount * (growing ? seen(shown!, now) : 1) : faded * Math.min(alpha(line.source), alpha(line.target))
           if (!context.globalAlpha) continue
+          if (!hot && Math.hypot(line.target.px - line.source.px, line.target.py - line.source.py) < size * 2) continue
           context.fillStyle = hot ? glow : arrow
           context.beginPath()
           if (line.way & 1) arrowAt(line, true, size)
@@ -730,19 +766,39 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       // springing out is drawn under the rest, so it slides out from behind its first link, never over it.
       const settled = springs.size ? [...dots.filter((one) => springs.has(one)), ...dots.filter((one) => !springs.has(one))] : dots
       const order = shown ? [...settled.filter((one) => !on(one)), ...settled.filter(on)] : settled
+      // A dot under about 3 pixels across on the screen shows none of its shading, edge or icon: it is drawn as a plain
+      // disc in its colour, stamped from one small picture a colour, under the bigger ones. A map of thousands seen
+      // whole is nearly all such dots, and drawing each one's backing and chip held it at a few frames a second.
+      const stamped: { dot: Dot; shade: number; grow: number }[] = []
+      let drew = false
       for (const dot of middle ? [...order.filter((one) => one !== middle), middle] : order) {
         // A neighbour lights as its link arrives; the dot pointed at at once.
         const lit = !shown || dot === shown ? 1 : faded + (1 - faded) * Math.max(0, Math.min(1, (reach - 0.55) / 0.45))
-        context.globalAlpha = (on(dot) ? lit : faded) * alpha(dot)
-        if (!context.globalAlpha) continue
+        const shade = (on(dot) ? lit : faded) * alpha(dot)
+        if (!shade) continue
+        drew = true
         // Arriving, a dot grows from most of its size as it fades in, so it lands rather than blinks on; in the replay
-      // it grows from a third of its size as it springs out from its first link.
+        // it grows from a third of its size as it springs out from its first link.
         const sprung = springs.get(dot)
         const grow = (growing ? (still() ? 1 : calm ? 0.85 + 0.15 * seen(dot, now) : 0.7 + 0.3 * seen(dot, now)) : 1) * (sprung ? Math.max(0, sprung.s) : 1)
+        // Out of sight: not drawn (its ring and shadow reach a little past it).
+        const out = dot.r * 1.5 + dot.rings * ringGap + 4 / view.k
+        if (dot.px < frame[0] - out || dot.px > frame[2] + out || dot.py < frame[1] - out || dot.py > frame[3] + out) continue
+        if (dot.r * grow * view.k >= 1.6 || dot === middle || dot === shown) {
+          stamped.push({ dot, shade, grow })
+          continue
+        }
+        context.globalAlpha = shade
+        const r = dot.r * grow
+        context.drawImage(speckOf(shadesOf(tokenOf(dot)).base), dot.px - r, dot.py - r, r * 2, r * 2)
+      }
+      // For a probe: whether any dot is in sight yet (a big map waits for its layout before it fades in).
+      if (drew && !el.dataset.seen) el.dataset.seen = '1'
+      for (const { dot, shade, grow } of stamped) {
+        context.globalAlpha = shade
         const chip = chipOf(dot, scale), half = chip.half * grow
         // The page under the dot first, as solid as the dot is there: a faded or tinted dot reads paler, never
         // see-through, so the lines that run to it never show across its face.
-        const shade = context.globalAlpha
         context.globalAlpha = Math.min(1, shade * 2)
         context.beginPath()
         context.arc(dot.px, dot.py, dot.r * grow, 0, Math.PI * 2)
@@ -800,6 +856,25 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         const nearby = small ? dots : dots.filter((dot) => inFrame(dot, 40 / view.k))
         const from = shown ?? middle
         const reachOf = (dot: Dot): number => dot.r + (shown ? 0 : dot.rings * ringGap)
+        // The dots in sight filed by where they sit, 48 screen pixels a square, so a name asks only the dots around
+        // its own box whether it is in their way: on a map of thousands, asking every dot for every place tried took
+        // most of each frame.
+        const cell = 48 / view.k
+        const filed = new Map<number, Dot[]>()
+        const square = (x: number, y: number): number => (Math.floor(x / cell) + 32768) * 65536 + Math.floor(y / cell) + 32768
+        let widest = 0
+        for (const dot of nearby) {
+          const at = square(dot.x!, dot.y!)
+          ;(filed.get(at) ?? filed.set(at, []).get(at)!).push(dot)
+          widest = Math.max(widest, reachOf(dot))
+        }
+        /** The dots in sight that could touch this box: those filed in the squares it and a dot's reach cover. */
+        const around = (box: number[]): Dot[] => {
+          const pad = widest + 2 / view.k, found: Dot[] = []
+          const [x0, x1, y0, y1] = [Math.floor((box[0] - pad) / cell), Math.floor((box[2] + pad) / cell), Math.floor((box[1] - pad) / cell), Math.floor((box[3] + pad) / cell)]
+          for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (const dot of filed.get((x + 32768) * 65536 + y + 32768) ?? []) found.push(dot)
+          return found
+        }
         // On the Map a name keeps off every dot, not only the named ones, or is left out.
         const clear = !small
         const taken = [...(shown ? [shown] : []), ...(clear && !shown ? [] : say)].map((dot) => ({ dot, box: [dot.x! - reachOf(dot), dot.y! - reachOf(dot), dot.x! + reachOf(dot), dot.y! + reachOf(dot)] }))
@@ -835,7 +910,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         let said = 0
         // Named whatever the crowd: the busiest hubs, and every tag (a tag dot is a cluster's name, and with none it
         // is a dot nobody can read; note: one tag near #garden at 500 captures had no name).
-        const must = (dot: Dot): boolean => ranked.indexOf(dot) < 6 || dot.type === 'tag'
+        const must = (dot: Dot): boolean => busiestSix.has(dot) || dot.type === 'tag'
         for (const dot of say) {
           if (clear && !shown && said >= most + (sayings.get(dot)?.want ? 3 : 0) && !must(dot)) continue
           const words = titleOf(dot)
@@ -879,10 +954,10 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
             !lines.some((one) => one.dot !== dot && crosses(one.line, box)) &&
             // A name cut off by the frame's edge is left out on a small map.
             !(small && (box[0] < frame[0] || box[2] > frame[2] || box[1] < frame[1] || box[3] > frame[3])) &&
-            !(clear && nearby.some((other) => other !== dot && blocks(other) && touches(box, other))) &&
+            !(clear && around(box).some((other) => other !== dot && blocks(other) && touches(box, other))) &&
             // Never over a tag's dot, even on its pill: a tag is its cluster's name, and with another name over it, every
             // line out to its own name ran through that one (#money's over #health's at 50 captures: #health had none).
-            !nearby.some((other) => other !== dot && other.type === 'tag' && touches(box, other))
+            !around(box).some((other) => other !== dot && other.type === 'tag' && touches(box, other))
           }
           const boxesAt = (further: number): number[][] => spots.map(([x, y], at) => {
             // Pushed straight out from the dot: right, left, up or down.
@@ -894,7 +969,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
           // A name already shown keeps its spot while no other name, name's line or big dot comes onto it: small dots
           // crowding in as the map zooms out never push it off and back (a hub's name came and went three times in
           // one slow zoom).
-          const kept = (box: number[]): boolean => !touches(box, dot) && !nearby.some((other) => other !== dot && (other.rings > 0 || other.r >= 7) && touches(box, other)) && !taken.some((one) => one.dot !== dot && overlaps(box, one.box)) && !lines.some((one) => one.dot !== dot && crosses(one.line, box))
+          const kept = (box: number[]): boolean => !touches(box, dot) && !around(box).some((other) => other !== dot && (other.rings > 0 || other.r >= 7) && touches(box, other)) && !taken.some((one) => one.dot !== dot && overlaps(box, one.box)) && !lines.some((one) => one.dot !== dot && crosses(one.line, box))
           const had = remembered ? sayings.get(dot) : undefined
           const old = had?.want ? had.goal.map((value, i) => (i % 2 ? dot.y! : dot.x!) + value / view.k) : undefined
           // Its very spot last frame, then the side it had, then the first free side.
@@ -910,7 +985,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
             const crossesNone = (box: number[]): boolean => {
               const tx = Math.max(box[0], Math.min(dot.x!, box[2])) - dot.x!, ty = Math.max(box[1], Math.min(dot.y!, box[3])) - dot.y!
               const long = tx * tx + ty * ty || 1
-              return !nearby.some((other) => {
+              return !around([Math.min(dot.x!, box[0]), Math.min(dot.y!, box[1]), Math.max(dot.x!, box[2]), Math.max(dot.y!, box[3])]).some((other) => {
                 if (other === dot) return false
                 const t = Math.max(0, Math.min(1, ((other.x! - dot.x!) * tx + (other.y! - dot.y!) * ty) / long))
                 return Math.hypot(dot.x! + t * tx - other.x!, dot.y! + t * ty - other.y!) < reachOf(other) + 2 / view.k
@@ -1073,6 +1148,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     }
 
     // --- the simulation: settled before it is seen when motion is off
+    const offPage = calm && !small && dots.length > OFF_PAGE
     const sim: Simulation<Dot, Line> = forceSimulation(dots)
       .force('link', forceLink<Dot, Line>(lines).distance((line) => (small ? 10 : 18) + line.source.r + line.target.r).strength((line) => (middle && (line.source === middle || line.target === middle) ? 0.15 : 0.6)))
       .force('charge', forceManyBody<Dot>().strength((dot) => (small ? -18 : -40) - dot.r * 6).distanceMax(small ? 160 : 320))
@@ -1103,6 +1179,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     forces()
     // A little heat, so the dots move to the new settings (or, with motion off, a few steps taken out of sight).
     const settle = (heat: number): void => {
+      if (!still() && offPage) return layOff(heat, 60)
       if (!still()) return void sim.alpha(Math.max(sim.alpha(), heat)).restart()
       sim.alpha(heat)
       const until = performance.now() + 80
@@ -1125,7 +1202,46 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     }
     repaint.current = () => ((washes = null), redraw())
     const fresh = dots.filter((dot) => !placed.current.has(dot.id))
-    if (still() || !fresh.length) {
+    // A map of thousands is laid out off the page (map-layout.worker.ts), so every frame is still drawn on time while it
+    // settles: on the page each step of 10,000 dots took most of a frame, and the Map crawled at a dozen frames a second
+    // for the ten seconds it took. The dots take each answer as it comes; the view stays fitted while nobody moves it.
+    let layout: Worker | null = null
+    let answered: (() => void) | null = null
+    function layOff(heat: number, wait: number): void {
+      layout ??= new Worker(new URL('./map-layout.worker.ts', import.meta.url), { type: 'module' })
+      const t = tuned.current
+      const flat = new Float64Array(dots.length * 5)
+      const index = new Map(dots.map((dot, n) => [dot, n]))
+      dots.forEach((dot, n) => flat.set([dot.x ?? 0, dot.y ?? 0, dot.r, dot.r + dot.rings * ringGap + 2, near.get(dot.id)!.size ? 1 : 0], n * 5))
+      const pairs = new Uint32Array(lines.length * 2)
+      lines.forEach((line, n) => ((pairs[n * 2] = index.get(line.source)!), (pairs[n * 2 + 1] = index.get(line.target)!)))
+      layout.onmessage = ({ data }: MessageEvent<{ at: Float64Array; done: boolean }>) => {
+        if (gone) return
+        dots.forEach((dot, n) => {
+          // A dot held by the hand stays in the hand.
+          if (dot.fx == null) ((dot.x = data.at[n * 2]), (dot.y = data.at[n * 2 + 1]))
+          dot.vx = dot.vy = 0
+        })
+        reach = Math.max(40, ...dots.map((dot) => Math.hypot(dot.x!, dot.y!)))
+        washes = null
+        if (asFitted && !following && !drag && !goal && width) Object.assign(view, fitted())
+        answered?.()
+        answered = null
+        if (data.done) for (const dot of dots) placed.current.set(dot.id, { x: dot.x!, y: dot.y! })
+        redraw()
+      }
+      layout.postMessage({ dots: flat, links: pairs, heat, big: true, look: { linkLength: t.linkLength, linkPull: t.linkPull, push: t.push, centre: t.centre }, hold, wait }, [flat.buffer, pairs.buffer])
+    }
+    if (offPage && !still()) {
+      sim.stop()
+      // A new map waits out of sight for the first answer, most of a blink of steps in, then fades in as any map does.
+      if (fresh.length) {
+        for (const dot of fresh) arrive.set(dot, Infinity)
+        arriving = Infinity
+        answered = () => arriveFrom(performance.now() + 30)
+      }
+      layOff(fresh.length ? 1 : 0.05, fresh.length ? 400 : 60)
+    } else if (still() || !fresh.length) {
       sim.stop()
       if (fresh.length) sim.alpha(1)
       else sim.alpha(0.05)
@@ -1151,14 +1267,14 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     reach = Math.max(40, ...dots.map((dot) => Math.hypot(dot.x!, dot.y!)))
     // New dots fade in, the nearest the middle first: the whole map over about
     // 850ms, or a few joining an old map over less.
-    if (fresh.length && !still()) {
-      const start = performance.now() + 30
+    function arriveFrom(start: number): void {
       const span = fresh.length === dots.length ? (calm ? ARRIVE_SPAN : 360) : calm ? 160 : 120
       const out = Math.max(...fresh.map((dot) => Math.hypot(dot.x!, dot.y!)), 1)
       for (const dot of fresh) arrive.set(dot, start + span * Math.sqrt(Math.hypot(dot.x!, dot.y!) / out))
       arriving = start + span + arrival
       began = start
     }
+    if (fresh.length && !still() && !offPage) arriveFrom(performance.now() + 30)
 
     // The whole map in view, with a margin.
     /** `top`: room kept clear at the top of the frame (the replay bar floats there). */
@@ -1344,7 +1460,8 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       if (on === breathing) return
       breathing = on
       clearInterval(beat)
-      if (on) beat = window.setInterval(redraw, 40)
+      // A breath under a third of a pixel on the screen (a map of thousands seen whole) cannot be seen: not drawn for.
+      if (on) beat = window.setInterval(() => view.k * 1.4 >= 0.3 && redraw(), 40)
       else redraw()
     }
     const sight = new IntersectionObserver(([entry]) => ((inSight = entry.isIntersecting), wake()))
@@ -1417,7 +1534,8 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         // Arranged by hand: the view stays where it is.
         asFitted = false
         // With motion off, only the dot moves; with it on, its neighbours follow.
-        if (still()) ((drag.dot.x = x), (drag.dot.y = y), (washes = null), redraw())
+        // A map laid out off the page moves only the dot too: stepping its thousands on the page held every frame up.
+        if (still() || offPage) ((drag.dot.x = x), (drag.dot.y = y), (washes = null), redraw())
         else sim.alphaTarget(0.25).restart()
         point(drag.dot, event)
       } else {
@@ -1510,6 +1628,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       reduced.removeEventListener('change', wake)
       document.removeEventListener('visibilitychange', wake)
       sim.stop()
+      layout?.terminate()
       cancelAnimationFrame(queued)
       cancelAnimationFrame(fading)
       cancelAnimationFrame(gliding)
