@@ -295,7 +295,8 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     const ringGap = small ? 2 : 2.5
     // Groups washed faintly in their most common colour: big enough to be a
     // group, never most of the map.
-    const groups = groupsOf(dots, near).filter((group) => group.length >= (small ? 4 : 5) && group.length <= dots.length * 0.6)
+    const everyGroup = groupsOf(dots, near)
+    const groups = everyGroup.filter((group) => group.length >= (small ? 4 : 5) && group.length <= dots.length * 0.6)
 
     // --- colours, read again whenever the theme changes
     type Shades = { base: string; light: string; rim: string; ring: string }
@@ -317,7 +318,9 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       const [r, g, b] = (ring.match(/[\d.]+/g) ?? ['255', '255', '255']).map(Number)
       dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 128
       sprites.clear()
+      madeAt.clear()
       specks.clear()
+      speckFor.clear()
     }
     const tokenOf = (dot: Dot): string => (dot === middle || dot.id === you ? 'var(--tt-brand-color-400)' : painted.current?.(dot) ?? tintOf(dot))
     // A colour (with lighter and darker steps kept for whatever wants them).
@@ -344,8 +347,12 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     // ring inside and the kind's icon. Made again at another zoom or theme.
     type Chip = { image: HTMLCanvasElement; half: number; picture: boolean }
     const sprites = new Map<string, Chip>()
+    /** The last chip made for each look, whatever the zoom, and until when this frame may make new ones. */
+    const madeAt = new Map<string, Chip>()
+    let chipBudget = 0, chipsOwed = false
     // A plain disc in one colour, for a dot too small on the screen to show more: one small picture a colour.
     const specks = new Map<string, HTMLCanvasElement>()
+    const speckFor = new Map<Dot, HTMLCanvasElement>()
     const speckOf = (colour: string): HTMLCanvasElement => {
       let made = specks.get(colour)
       if (made) return made
@@ -374,6 +381,12 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       const key = `${token}|${dot.r}|${dot.rings}|${shows === 'picture' ? dot.picture : shows === 'icon' ? iconId(dot.kind) + (emoji ? '|emoji' : '') : shows}|${scale}`
       let made = sprites.get(key)
       if (made) return made
+      // Zoomed to a new size, a big map has hundreds of chips to make at once, which held a frame for 50 to 80ms: a
+      // few are made each frame, and until its turn a dot is stamped from the same chip made at another zoom, a
+      // little soft for a frame or two.
+      const same = key.slice(0, key.lastIndexOf('|'))
+      const other = madeAt.get(same)
+      if (other && performance.now() > chipBudget) return ((chipsOwed = true), other)
       if (sprites.size > 800) sprites.clear()
       // Room for the ring and, but on Brutal, the soft shadow under the dot.
       const half = dot.r + Math.max(dot.rings * ringGap + px, brutal ? 2 * px : Math.max(5 * px, dot.r * 0.22 + 2 * px))
@@ -474,6 +487,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       }
       made = { image, half, picture: shows === 'picture' }
       sprites.set(key, made)
+      madeAt.set(same, made)
       return made
     }
     colours()
@@ -488,7 +502,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         const image = new Image()
         image.onload = () => {
           pictures.set(src, image)
-          if (!gone) (sprites.clear(), redraw())
+          if (!gone) (sprites.clear(), madeAt.clear(), redraw())
         }
         image.src = data
       }).catch(() => undefined)
@@ -592,7 +606,21 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         if (Math.abs(one.ox) + Math.abs(one.oy) < 0.05 && Math.abs(one.vx) + Math.abs(one.vy) < 0.5 && Math.abs(one.s - 1) < 0.002 && Math.abs(one.vs) < 0.01) springs.delete(dot)
       }
     }
+    // --- a big map laid out off the page: each answer's places eased into over the time until the next, so the dots
+    // glide as the layout refines rather than stepping every few frames
+    let easeFrom: Float64Array | null = null, easeTo: Float64Array | null = null, easeAt = 0, easeFor = 1
+    const easing = (now: number): boolean => !!easeTo && now < easeAt + easeFor
     const breath = (now: number): void => {
+      if (easeTo && easeFrom) {
+        const t = Math.min(1, (now - easeAt) / easeFor), e = 1 - (1 - t) * (1 - t)
+        for (let n = 0; n < dots.length; n++) {
+          const dot = dots[n]
+          if (dot.fx != null) continue
+          dot.x = easeFrom[n * 2] + (easeTo[n * 2] - easeFrom[n * 2]) * e
+          dot.y = easeFrom[n * 2 + 1] + (easeTo[n * 2 + 1] - easeFrom[n * 2 + 1]) * e
+        }
+        if (t >= 1) easeFrom = easeTo = null
+      }
       spring(now)
       const amp = breathing ? 1.4 : 0
       for (let at = 0; at < dots.length; at++) {
@@ -659,6 +687,8 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     }
     const draw = (): void => {
       const now = performance.now()
+      chipBudget = now + 4
+      chipsOwed = false
       const dpr = devicePixelRatio
       const growing = arrive.size > 0
       follow(now)
@@ -771,26 +801,31 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       // whole is nearly all such dots, and drawing each one's backing and chip held it at a few frames a second.
       const stamped: { dot: Dot; shade: number; grow: number }[] = []
       let drew = false
+      const plainMap = !shown && !growing && cut === null && !springs.size && !middle
+      const litBy = (dot: Dot): number => (!shown || dot === shown ? 1 : faded + (1 - faded) * Math.max(0, Math.min(1, (reach - 0.55) / 0.45)))
+      const edgePad = 4 / view.k, motionOff = still()
+      let shownAlpha = -1
       for (const dot of middle ? [...order.filter((one) => one !== middle), middle] : order) {
+        // Out of sight: not drawn (its ring and shadow reach a little past it).
+        const out = dot.r * 1.5 + dot.rings * ringGap + edgePad
+        if (dot.px < frame[0] - out || dot.px > frame[2] + out || dot.py < frame[1] - out || dot.py > frame[3] + out) continue
         // A neighbour lights as its link arrives; the dot pointed at at once.
-        const lit = !shown || dot === shown ? 1 : faded + (1 - faded) * Math.max(0, Math.min(1, (reach - 0.55) / 0.45))
-        const shade = (on(dot) ? lit : faded) * alpha(dot)
+        const shade = plainMap ? 1 : (on(dot) ? litBy(dot) : faded) * alpha(dot)
         if (!shade) continue
         drew = true
         // Arriving, a dot grows from most of its size as it fades in, so it lands rather than blinks on; in the replay
         // it grows from a third of its size as it springs out from its first link.
-        const sprung = springs.get(dot)
-        const grow = (growing ? (still() ? 1 : calm ? 0.85 + 0.15 * seen(dot, now) : 0.7 + 0.3 * seen(dot, now)) : 1) * (sprung ? Math.max(0, sprung.s) : 1)
-        // Out of sight: not drawn (its ring and shadow reach a little past it).
-        const out = dot.r * 1.5 + dot.rings * ringGap + 4 / view.k
-        if (dot.px < frame[0] - out || dot.px > frame[2] + out || dot.py < frame[1] - out || dot.py > frame[3] + out) continue
+        const sprung = plainMap ? undefined : springs.get(dot)
+        const grow = plainMap ? 1 : (growing ? (motionOff ? 1 : calm ? 0.85 + 0.15 * seen(dot, now) : 0.7 + 0.3 * seen(dot, now)) : 1) * (sprung ? Math.max(0, sprung.s) : 1)
         if (dot.r * grow * view.k >= 1.6 || dot === middle || dot === shown) {
           stamped.push({ dot, shade, grow })
           continue
         }
-        context.globalAlpha = shade
+        if (shade !== shownAlpha) context.globalAlpha = shownAlpha = shade
         const r = dot.r * grow
-        context.drawImage(speckOf(shadesOf(tokenOf(dot)).base), dot.px - r, dot.py - r, r * 2, r * 2)
+        let speck = speckFor.get(dot)
+        if (!speck) speckFor.set(dot, (speck = speckOf(shadesOf(tokenOf(dot)).base)))
+        context.drawImage(speck, dot.px - r, dot.py - r, r * 2, r * 2)
       }
       // For a probe: whether any dot is in sight yet (a big map waits for its layout before it fades in).
       if (drew && !el.dataset.seen) el.dataset.seen = '1'
@@ -1121,7 +1156,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       if (growing && now >= arriving) arrive.clear()
     }
     let queued = 0
-    const redraw = (): void => void (queued ||= requestAnimationFrame(() => ((queued = 0), draw(), (arrive.size || springs.size || chasing) && redraw())))
+    const redraw = (): void => void (queued ||= requestAnimationFrame(() => ((queued = 0), draw(), (arrive.size || springs.size || chasing || chipsOwed || easing(performance.now())) && redraw())))
 
     // A fade in and out, so the light follows the pointer rather than snapping. The whole map dims for it, a big
     // change of light, so it eases out fast, as a hover answers at once (and quicker back).
@@ -1200,13 +1235,14 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       }
       redraw()
     }
-    repaint.current = () => ((washes = null), redraw())
+    repaint.current = () => ((washes = null), speckFor.clear(), redraw())
     const fresh = dots.filter((dot) => !placed.current.has(dot.id))
     // A map of thousands is laid out off the page (map-layout.worker.ts), so every frame is still drawn on time while it
     // settles: on the page each step of 10,000 dots took most of a frame, and the Map crawled at a dozen frames a second
     // for the ten seconds it took. The dots take each answer as it comes; the view stays fitted while nobody moves it.
     let layout: Worker | null = null
     let answered: (() => void) | null = null
+    let lastAnswer = 0, washedAt = 0
     function layOff(heat: number, wait: number): void {
       layout ??= new Worker(new URL('./map-layout.worker.ts', import.meta.url), { type: 'module' })
       const t = tuned.current
@@ -1217,17 +1253,29 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       lines.forEach((line, n) => ((pairs[n * 2] = index.get(line.source)!), (pairs[n * 2 + 1] = index.get(line.target)!)))
       layout.onmessage = ({ data }: MessageEvent<{ at: Float64Array; done: boolean }>) => {
         if (gone) return
+        const now = performance.now()
+        // The first answer is taken as it is (the map is not in sight yet); later ones are eased into over about the
+        // time since the last, so the dots glide while the layout refines. A dot held by the hand stays in the hand.
+        const first = !lastAnswer
+        easeFor = first ? 1 : Math.max(40, Math.min(160, now - lastAnswer))
+        lastAnswer = now
+        const from = new Float64Array(dots.length * 2)
         dots.forEach((dot, n) => {
-          // A dot held by the hand stays in the hand.
-          if (dot.fx == null) ((dot.x = data.at[n * 2]), (dot.y = data.at[n * 2 + 1]))
+          from[n * 2] = dot.x!
+          from[n * 2 + 1] = dot.y!
+          if (first && dot.fx == null) ((dot.x = data.at[n * 2]), (dot.y = data.at[n * 2 + 1]))
           dot.vx = dot.vy = 0
         })
-        reach = Math.max(40, ...dots.map((dot) => Math.hypot(dot.x!, dot.y!)))
-        washes = null
+        if (!first) ((easeFrom = from), (easeTo = data.at), (easeAt = now))
+        // Fitted to where the dots are going, so the view does not chase each step.
+        let far = 40
+        for (let n = 0; n < dots.length; n++) far = Math.max(far, Math.hypot(data.at[n * 2], data.at[n * 2 + 1]))
+        reach = far
+        if (data.done || now - washedAt > 300) ((washes = null), (washedAt = now))
         if (asFitted && !following && !drag && !goal && width) Object.assign(view, fitted())
         answered?.()
         answered = null
-        if (data.done) for (const dot of dots) placed.current.set(dot.id, { x: dot.x!, y: dot.y! })
+        if (data.done) dots.forEach((dot, n) => placed.current.set(dot.id, { x: data.at[n * 2], y: data.at[n * 2 + 1] }))
         redraw()
       }
       layout.postMessage({ dots: flat, links: pairs, heat, big: true, look: { linkLength: t.linkLength, linkPull: t.linkPull, push: t.push, centre: t.centre }, hold, wait }, [flat.buffer, pairs.buffer])
@@ -1240,7 +1288,25 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         arriving = Infinity
         answered = () => arriveFrom(performance.now() + 30)
       }
-      layOff(fresh.length ? 1 : 0.05, fresh.length ? 400 : 60)
+      // A first rough layout, so the first answer can come early and already reads as the map: each group of notes
+      // that link among themselves gathered round its own middle, the groups spiralled out from the biggest, every dot
+      // as far from the next as d3's own start leaves them (10 units a step of the spiral).
+      if (fresh.length === dots.length) {
+        let before = 0
+        ;[...everyGroup].sort((a, b) => b.length - a.length).forEach((group, g) => {
+          const out = 10 * Math.sqrt(before + group.length / 2), turn = g * 2.39996
+          const cx = g ? Math.cos(turn) * out * 1.15 : 0, cy = g ? Math.sin(turn) * out * 1.15 : 0
+          group.forEach((dot, i) => {
+            if (dot.fx != null) return
+            const r = 10 * Math.sqrt(0.5 + i), a = i * 2.39996
+            dot.x = cx + Math.cos(a) * r
+            dot.y = cy + Math.sin(a) * r
+          })
+          before += group.length
+        })
+      }
+      // Shown after a short run of steps from there (it was 400ms from d3's own spiral), then refined in sight.
+      layOff(fresh.length ? 1 : 0.05, fresh.length ? 120 : 60)
     } else if (still() || !fresh.length) {
       sim.stop()
       if (fresh.length) sim.alpha(1)
@@ -1365,14 +1431,19 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         const dot = order[at]
         let by: Dot | undefined
         for (const id of near.get(dot.id)!) if (rank.get(byId.get(id)!)! < at && (by = byId.get(id))) break
-        const turn = at * 2.39996, gap = by ? (small ? 10 : tuned.current.linkLength) + by.r + dot.r : 0
-        dot.x = (by?.x ?? 0) + Math.cos(turn) * gap
-        dot.y = (by?.y ?? 0) + Math.sin(turn) * gap
-        dot.vx = dot.vy = 0
-        springs.set(dot, { ox: by ? by.x! - dot.x : 0, oy: by ? by.y! - dot.y : 0, vx: 0, vy: 0, s: 0.35, vs: 0 })
+        if (!offPage) {
+          const turn = at * 2.39996, gap = by ? (small ? 10 : tuned.current.linkLength) + by.r + dot.r : 0
+          dot.x = (by?.x ?? 0) + Math.cos(turn) * gap
+          dot.y = (by?.y ?? 0) + Math.sin(turn) * gap
+          dot.vx = dot.vy = 0
+        }
+        springs.set(dot, { ox: by ? by.x! - dot.x! : 0, oy: by ? by.y! - dot.y! : 0, vx: 0, vy: 0, s: 0.35, vs: 0 })
       }
       for (let at = n; at < count; at++) springs.delete(order[at])
       count = n
+      // A big map keeps its layout through the replay (laying thousands out again on the page crawled): each dot
+      // springs out from its first link to the place it has on the whole map, and the others stay where they are.
+      if (offPage) return redraw()
       const inside = n === dots.length ? dots : order.slice(0, n)
       sim.nodes(inside)
       ;(sim.force('link') as ForceLink<Dot, Line>).links(n === dots.length ? lines : lines.filter((line) => rank.get(line.source)! < n && rank.get(line.target)! < n))

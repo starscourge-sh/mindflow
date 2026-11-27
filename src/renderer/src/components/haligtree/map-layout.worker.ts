@@ -35,7 +35,8 @@ self.onmessage = ({ data }: MessageEvent<Ask>) => {
     .force('x', forceX<Dot>(0).strength(pull))
     .force('y', forceY<Dot>(0).strength(pull))
     .force('center', forceCenter(0, 0))
-  if (big) sim.alphaDecay(0.05)
+  // A big map settles in about 90 steps, not 135: still and quiet a second or so sooner, nearly the same shape.
+  if (big) sim.alphaDecay(0.075)
   // The first answer after most of a blink of steps, so the map first seen is nearly in shape; then a frame or so at a time.
   let wait = data.wait
   sim.alpha(heat)
