@@ -36,10 +36,30 @@ import ryeUrl from '@/assets/scenery/rye.webp'
 import dnieperMoonlightUrl from '@/assets/scenery/dnieper-moonlight.webp'
 import lakeGeorgeUrl from '@/assets/scenery/lake-george.webp'
 import approachingThunderStormUrl from '@/assets/scenery/approaching-thunder-storm.webp'
+import theMagpieUrl from '@/assets/scenery/the-magpie.webp'
+import wheatfieldWithCrowsUrl from '@/assets/scenery/wheatfield-with-crows.webp'
+import avenueAtMiddelharnisUrl from '@/assets/scenery/avenue-at-middelharnis.webp'
+import pastoralStateUrl from '@/assets/scenery/pastoral-state.webp'
+import niagaraUrl from '@/assets/scenery/niagara.webp'
+import aboveEternalPeaceUrl from '@/assets/scenery/above-eternal-peace.webp'
+import goldenAutumnUrl from '@/assets/scenery/golden-autumn.webp'
+import shipGroveUrl from '@/assets/scenery/ship-grove.webp'
+import seaOfIceUrl from '@/assets/scenery/sea-of-ice.webp'
+import norhamCastleUrl from '@/assets/scenery/norham-castle.webp'
+import floodAtPortMarlyUrl from '@/assets/scenery/flood-at-port-marly.webp'
+import lackawannaValleyUrl from '@/assets/scenery/lackawanna-valley.webp'
+import autumnOnTheHudsonUrl from '@/assets/scenery/autumn-on-the-hudson.webp'
+import dresdenByMoonlightUrl from '@/assets/scenery/dresden-by-moonlight.webp'
+import wheatFieldsUrl from '@/assets/scenery/wheat-fields.webp'
+import progressUrl from '@/assets/scenery/progress.webp'
+import valleyOfTheYosemiteUrl from '@/assets/scenery/valley-of-the-yosemite.webp'
+import impressionSunriseUrl from '@/assets/scenery/impression-sunrise.webp'
+import riverOfLightUrl from '@/assets/scenery/river-of-light.webp'
+import morningInTheTropicsUrl from '@/assets/scenery/morning-in-the-tropics.webp'
 
 /** The public-domain landscapes Haligtree ships with, written to a folder of its own; that folder's path. */
 export async function builtInScenery(): Promise<string> {
-  const files = await Promise.all(([['wanderer.webp', wandererUrl], ['mont-blanc.webp', montBlancUrl], ['lake-tahoe.webp', tahoeUrl], ['landers-peak.webp', landersUrl], ['bernina.webp', berninaUrl], ['evening-prairie.webp', prairieUrl], ['jungfrau.webp', jungfrauUrl], ['harbor-entrance.webp', harborUrl], ['grand-manan.webp', mananUrl], ['lake-lucerne.webp', lucerneUrl], ['penobscot-bay.webp', penobscotUrl], ['sierra-nevada.webp', sierraUrl], ['the-oxbow.webp', oxbowUrl], ['twilight-wilderness.webp', twilightUrl], ['fighting-temeraire.webp', temeraireUrl], ['pine-forest.webp', pineUrl], ['ninth-wave.webp', waveUrl], ['hay-wain.webp', haywainUrl], ['yellowstone.webp', yellowstoneUrl], ['heart-of-the-andes.webp', andesUrl], ['storm-rocky-mountains.webp', stormRockyMountainsUrl], ['yosemite-valley.webp', yosemiteValleyUrl], ['cotopaxi.webp', cotopaxiUrl], ['the-icebergs.webp', theIcebergsUrl], ['savage-state.webp', savageStateUrl], ['schroon-mountain.webp', schroonMountainUrl], ['green-river-cliffs.webp', greenRiverCliffsUrl], ['moonrise-over-the-sea.webp', moonriseOverTheSeaUrl], ['riesengebirge.webp', riesengebirgeUrl], ['rain-steam-speed.webp', rainSteamSpeedUrl], ['dido-building-carthage.webp', didoBuildingCarthageUrl], ['salisbury-cathedral.webp', salisburyCathedralUrl], ['wivenhoe-park.webp', wivenhoeParkUrl], ['rye.webp', ryeUrl], ['dnieper-moonlight.webp', dnieperMoonlightUrl], ['lake-george.webp', lakeGeorgeUrl], ['approaching-thunder-storm.webp', approachingThunderStormUrl]] as const)
+  const files = await Promise.all(([['wanderer.webp', wandererUrl], ['mont-blanc.webp', montBlancUrl], ['lake-tahoe.webp', tahoeUrl], ['landers-peak.webp', landersUrl], ['bernina.webp', berninaUrl], ['evening-prairie.webp', prairieUrl], ['jungfrau.webp', jungfrauUrl], ['harbor-entrance.webp', harborUrl], ['grand-manan.webp', mananUrl], ['lake-lucerne.webp', lucerneUrl], ['penobscot-bay.webp', penobscotUrl], ['sierra-nevada.webp', sierraUrl], ['the-oxbow.webp', oxbowUrl], ['twilight-wilderness.webp', twilightUrl], ['fighting-temeraire.webp', temeraireUrl], ['pine-forest.webp', pineUrl], ['ninth-wave.webp', waveUrl], ['hay-wain.webp', haywainUrl], ['yellowstone.webp', yellowstoneUrl], ['heart-of-the-andes.webp', andesUrl], ['storm-rocky-mountains.webp', stormRockyMountainsUrl], ['yosemite-valley.webp', yosemiteValleyUrl], ['cotopaxi.webp', cotopaxiUrl], ['the-icebergs.webp', theIcebergsUrl], ['savage-state.webp', savageStateUrl], ['schroon-mountain.webp', schroonMountainUrl], ['green-river-cliffs.webp', greenRiverCliffsUrl], ['moonrise-over-the-sea.webp', moonriseOverTheSeaUrl], ['riesengebirge.webp', riesengebirgeUrl], ['rain-steam-speed.webp', rainSteamSpeedUrl], ['dido-building-carthage.webp', didoBuildingCarthageUrl], ['salisbury-cathedral.webp', salisburyCathedralUrl], ['wivenhoe-park.webp', wivenhoeParkUrl], ['rye.webp', ryeUrl], ['dnieper-moonlight.webp', dnieperMoonlightUrl], ['lake-george.webp', lakeGeorgeUrl], ['approaching-thunder-storm.webp', approachingThunderStormUrl], ['the-magpie.webp', theMagpieUrl], ['wheatfield-with-crows.webp', wheatfieldWithCrowsUrl], ['avenue-at-middelharnis.webp', avenueAtMiddelharnisUrl], ['pastoral-state.webp', pastoralStateUrl], ['niagara.webp', niagaraUrl], ['above-eternal-peace.webp', aboveEternalPeaceUrl], ['golden-autumn.webp', goldenAutumnUrl], ['ship-grove.webp', shipGroveUrl], ['sea-of-ice.webp', seaOfIceUrl], ['norham-castle.webp', norhamCastleUrl], ['flood-at-port-marly.webp', floodAtPortMarlyUrl], ['lackawanna-valley.webp', lackawannaValleyUrl], ['autumn-on-the-hudson.webp', autumnOnTheHudsonUrl], ['dresden-by-moonlight.webp', dresdenByMoonlightUrl], ['wheat-fields.webp', wheatFieldsUrl], ['progress.webp', progressUrl], ['valley-of-the-yosemite.webp', valleyOfTheYosemiteUrl], ['impression-sunrise.webp', impressionSunriseUrl], ['river-of-light.webp', riverOfLightUrl], ['morning-in-the-tropics.webp', morningInTheTropicsUrl]] as const)
     .map(async ([name, url]) => ({ name, bytes: new Uint8Array(await (await fetch(url)).arrayBuffer()) })))
   return call<string>('sandbox:scenery', files)
 }
