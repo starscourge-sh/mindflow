@@ -5,6 +5,7 @@ import { meets, useCaps, useHas } from '@/lib/needs'
 import { useReading } from '@/lib/reads-in'
 import { chime } from '@/lib/sound'
 import { Orb } from './orb'
+import { Grows } from './ui'
 
 /**
  * What Apple Intelligence writes for you on this Mac (main/write.ts), only where
@@ -16,37 +17,42 @@ import { Orb } from './orb'
 type Written = { text: string } | { error: string }
 const ON_THIS_MAC = 'Written on this Mac by Hal AI, from your notes. Change it as you like.'
 
-/** "Your week, in a paragraph": asked for, read, and kept as the week's summary only with "Keep it". */
+/**
+ * "Your week, in a paragraph": written on its own as the Week's page opens, no button to ask (the owner, 27 Nov: "do
+ * this automatically"). Main keeps it a week at a time and writes it again only when the week's notes changed since
+ * (main/write.ts), so opening the page again reads it back at once. The orb's shimmering words while this Mac writes;
+ * nothing at all where Hal AI is not, or when there is nothing to sum up. Kept as the week's summary only with "Keep it".
+ */
 export function WeekParagraph({ monday, had, onKeep }: { monday: string; had: string; onKeep: (text: string) => void }): React.JSX.Element | null {
   const has = useHas('ai')
-  const [state, setState] = useState<'idle' | 'writing' | Written>('idle')
-  useEffect(() => setState('idle'), [monday])
+  const [said, setSaid] = useState<Written | null>(null)
+  useEffect(() => {
+    if (!has) return
+    let live = true
+    setSaid(null)
+    void window.api.haligtree<Written>('ai:week', monday).then((one) => live && setSaid(one), (error: Error) => live && setSaid({ error: error.message }))
+    return () => void (live = false)
+  }, [has, monday])
   if (!has) return null
-  const ask = (): void => {
-    chime('tap')
-    setState('writing')
-    void window.api.haligtree<Written>('ai:week', monday).then(setState, () => setState({ error: 'It could not be written just now' }))
-  }
+  const text = said && 'text' in said ? said.text.trim() : ''
+  // Not written (nothing kept this week, the model busy or away): the page says nothing about it.
+  if (said && !text) return null
+  const inSummary = !!text && had.includes(text)
   return (
-    <section data-mac-needs="ai" data-ai-week className="mt-6">
-      {state === 'idle' && (
-        <button type="button" data-ai-week-ask onClick={ask} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-control font-medium text-foreground/85 transition-colors hover:bg-accent hover:text-foreground active:scale-[0.97]">
-          <Sparkles className="size-4 text-muted-foreground" aria-hidden /> Your week, in a paragraph
-        </button>
-      )}
-      {state === 'writing' && <Orb label="Writing your week on this Mac…" />}
-      {typeof state === 'object' && 'error' in state && <p className="text-control text-muted-foreground">{state.error}.</p>}
-      {typeof state === 'object' && 'text' in state && (
-        <div data-ai-week-text className="rounded-xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] px-4 py-3">
-          <p className="text-body text-foreground text-pretty">{state.text}</p>
+    // Its height glides from the orb's line to the paragraph, so the fields under it slide down, never jump.
+    <Grows data-mac-needs="ai" data-ai-week={said ? 'written' : 'writing'} className="mb-6">
+      {!said ? <Orb label="Writing your week on this Mac…" /> : (
+        <div data-ai-week-text className="animate-in fade-in-0 rounded-xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] px-4 py-3 duration-200">
+          <p className="text-body text-foreground text-pretty">{text}</p>
           <p className="mt-1.5 text-meta text-muted-foreground">{ON_THIS_MAC}</p>
-          <div className="mt-2 flex items-center gap-1.5">
-            <button type="button" data-ai-keep className="mf-note-offer-button" onClick={() => (chime('noted'), onKeep(had.trim() ? `${had.trim()}\n\n${state.text}` : state.text), setState('idle'))}>{had.trim() ? 'Add it to the summary' : 'Keep it as the summary'}</button>
-            <button type="button" className="mf-note-offer-button" onClick={() => (chime('fold'), setState('idle'))}>Not now</button>
-          </div>
+          {!inSummary && (
+            <div className="mt-2 flex items-center gap-1.5">
+              <button type="button" data-ai-keep className="mf-note-offer-button" onClick={() => (chime('noted'), onKeep(had.trim() ? `${had.trim()}\n\n${text}` : text))}>{had.trim() ? 'Add it to the summary' : 'Keep it as the summary'}</button>
+            </div>
+          )}
         </div>
       )}
-    </section>
+    </Grows>
   )
 }
 

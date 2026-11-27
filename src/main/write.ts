@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { ipcMain } from 'electron'
 import { database } from './captures'
 import { caps, shaped, understand } from './understand'
@@ -76,7 +77,7 @@ function ownWriting(db: ReturnType<typeof database>): string[] {
 export function registerWrite(): void {
   const db = database()
   // A week's notes (made that week, not private), a few hundred words each at most, as the model's prompt.
-  ipcMain.handle('haligtree:ai:week', (_event, monday: unknown) => {
+  ipcMain.handle('haligtree:ai:week', async (_event, monday: unknown) => {
     const from = new Date(`${String(monday)}T00:00`)
     const to = new Date(from.getTime() + 7 * 86_400_000)
     const rows = db.prepare(
@@ -85,8 +86,17 @@ export function registerWrite(): void {
     ).all(from.toISOString(), to.toISOString(), from.toISOString(), to.toISOString()) as { title: string; text: string }[]
     if (!rows.length) return { error: 'Nothing was written this week to sum up' }
     const notes = rows.map((row) => `- ${row.title}: ${(row.text ?? '').replace(/\s+/g, ' ').slice(0, 300)}`).join('\n')
-    return write(`You sum up someone's week from the notes they kept, in one short paragraph of three to five sentences, speaking to them as "you". ${PLAIN}`, notes,
+    // Written once a week and kept, apart from the person's own page (never one of its fields, so it is never taken for
+    // their words): written again only when the week's notes changed since (the owner, 27 Nov: "do this automatically").
+    db.exec('create table if not exists week_paragraphs (monday text primary key, sign text not null, text text not null, at text not null)')
+    const sign = createHash('sha1').update(notes).digest('hex')
+    const kept = db.prepare('select sign, text from week_paragraphs where monday = ?').get(String(monday)) as { sign: string; text: string } | undefined
+    if (kept?.sign === sign) return { text: kept.text }
+    const said = await write(`You sum up someone's week from the notes they kept, in one short paragraph of three to five sentences, speaking to them as "you". ${PLAIN}`, notes,
       `This week you kept ${plural(rows.length, 'note')}, among them “${rows[0].title.replace(/[.!?]+$/, '')}”. (Written by a stand-in for Hal AI, for a test.)`)
+    if ('text' in said && said.text.trim()) db.prepare(`insert into week_paragraphs (monday, sign, text, at) values (?, ?, ?, ?)
+      on conflict (monday) do update set sign = excluded.sign, text = excluded.text, at = excluded.at`).run(String(monday), sign, said.text.trim(), new Date().toISOString())
+    return said
   })
   ipcMain.handle('haligtree:ai:name', async (_event, text: unknown) => {
     const words = String(text ?? '').trim()

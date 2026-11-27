@@ -47,16 +47,21 @@ for (const level of ['every', 'macos15', 'macos26', 'ai']) {
       check(`${level}: a gem with a very long title is ${ai ? 'offered a shorter name' : 'offered none'}`, ai ? /A shorter name: “.+”\?/.test(short ?? '') && /whole title stays/.test(short) : short === null, short)
     } else console.log('NOTE  no gem in this book: the long title not driven')
     // The Week page.
+    // Written on its own as the page opens, no button to ask for it (the owner, 27 Nov: "do this automatically").
     await c.go('weekpage')
-    await wait(1500)
-    const ask = await h.evaluate(() => !!document.querySelector('[data-ai-week-ask]'))
-    check(`${level}: the Week page ${ai ? 'offers' : 'does not offer'} “Your week, in a paragraph”`, ask === ai)
+    let text = ''
+    for (let t = 0; t < 6000 && ai && !text; t += 300) (await wait(300), (text = await h.evaluate(() => document.querySelector('[data-ai-week-text]')?.textContent ?? '')))
+    if (!ai) (await wait(1500), (text = await h.evaluate(() => document.querySelector('[data-ai-week]')?.textContent ?? '')))
+    check(`${level}: the Week page ${ai ? 'writes' : 'does not write'} “Your week, in a paragraph” on its own, with no button`, (ai ? /This week you kept/.test(text) : !text) && !(await h.$('[data-ai-week-ask]')), text.slice(0, 120))
     if (ai) {
-      await h.evaluate(() => document.querySelector('[data-ai-week-ask]')?.scrollIntoView({ block: 'center' }))
-      await h.click('[data-ai-week-ask]')
-      await wait(1500)
-      const text = await h.evaluate(() => document.querySelector('[data-ai-week-text]')?.textContent ?? '')
-      check('ai: the paragraph is shown first, said to be written on this Mac, not kept yet', /This week you kept/.test(text) && /Written on this Mac/.test(text), text.slice(0, 160))
+      check('ai: the paragraph is said to be written on this Mac, not kept yet', /Written on this Mac/.test(text), text.slice(0, 160))
+      // Opened again, the week unchanged: read back at once, never written again (main/write.ts week_paragraphs).
+      await c.go('home')
+      await wait(600)
+      await c.go('weekpage')
+      await wait(400)
+      const back = await h.evaluate(() => document.querySelector('[data-ai-week]')?.getAttribute('data-ai-week'))
+      check('ai: opened again with the week unchanged, the kept paragraph is back at once', back === 'written', String(back))
       if (process.env.SHOT) await c.both(`${process.env.SHOT}/ai-week`)
       await h.click('[data-ai-keep]')
       await wait(1200)

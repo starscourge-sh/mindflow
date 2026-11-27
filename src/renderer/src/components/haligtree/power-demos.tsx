@@ -2240,18 +2240,17 @@ const AnotherWayDemo: Demo = ({ live }) => {
   )
 }
 
-/** The week written in a few sentences, kept only if you say. */
+/** The week written in a few sentences as its page opens, kept as the summary only if you say. */
 const WeekParagraphDemo: Demo = ({ live }) => {
   const at = useSteps([1300, 3200], live, 1)
   return (
     <div className="relative w-full max-w-[17rem]">
-      <span className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-control font-medium text-foreground/85 transition-colors ${at === 0 ? '' : 'bg-accent'}`}><Sparkles className="size-4 text-muted-foreground" />Your week, in a paragraph</span>
-      <div className={`mt-1.5 rounded-xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] px-3 py-2 transition-opacity duration-300 ${at === 1 ? '' : 'opacity-0'}`}>
+      <span className={`flex items-center gap-2 px-2 py-1.5 text-control text-muted-foreground transition-opacity duration-300 ${at === 0 ? '' : 'opacity-0'}`}><Sparkles className="size-4" /><span className="mf-shimmer" data-text="Writing your week on this Mac…">Writing your week on this Mac…</span></span>
+      <div className={`-mt-8 rounded-xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] px-3 py-2 transition-opacity duration-300 ${at === 1 ? '' : 'opacity-0'}`}>
         <p className="text-meta text-foreground">You finished Meditations, kept four quotes on judgement and planted the raised beds on Saturday.</p>
         <p className="mt-1 text-meta text-muted-foreground">Written on this Mac.</p>
-        <div className="mt-1.5 flex gap-1.5"><Btn>Keep it as the summary</Btn><Btn className="text-muted-foreground">Not now</Btn></div>
+        <div className="mt-1.5 flex gap-1.5"><Btn>Keep it as the summary</Btn></div>
       </div>
-      {live && <Pointer x={at === 0 ? 150 : 120} y={at === 0 ? 30 : 16} press={at === 1} />}
     </div>
   )
 }
