@@ -95,7 +95,7 @@ Calendar and Journal (H4 working)
 - 57. Check back opens the day box at once | **branch** worktree-agent-a993eb7de7e1cb1af
 - 58. gg and G in Calendar and quick capture | **branch** worktree-agent-a993eb7de7e1cb1af
 - 59. Calendar scrolling, no frame over 16 ms | **queued**
-- 60. Calendar at 560x400, a new event | **queued** (not reproduced; a probe now presses N at 560x400)
+- 60. Calendar at 560x400, a new event | **reproduced** 27 Nov (N in Month at 560x400 opens no draft); **working** (sweep helper)not reproduced; a probe now presses N at 560x400)
 - 61. Calendars that earn their place: tag picks colour, event shows notes and recording, where time went | **branch** worktree-agent-a993eb7de7e1cb1af ("where your time went"; tag colour and event notes still queued)
 - 62. Journal and task insights about yourself | **branch** worktree-agent-a993eb7de7e1cb1af ("About you" on week and month)
 
