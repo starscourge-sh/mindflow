@@ -57,8 +57,9 @@ try {
     seen.observe({ type: 'longtask' })
     const t0 = performance.now()
     const shows = () => {
-      // The note's own editor: the one holding as many blocks as it has.
-      const ed = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)')].find((one) => one.editor && (blocks == null ? one.editor.state.doc.childCount > 50 : Math.abs(one.editor.state.doc.childCount - blocks) <= Math.max(3, blocks * 0.05)))
+      // The note's own editor: the one holding as many blocks as it has. Or, before it is made, the long note's first
+      // screen of words, drawn read-only where the editor will draw them (first-screen.tsx).
+      const ed = document.querySelector('[data-first-screen]') ?? [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)')].find((one) => one.editor && (blocks == null ? one.editor.state.doc.childCount > 50 : Math.abs(one.editor.state.doc.childCount - blocks) <= Math.max(3, blocks * 0.05)))
       if (!ed) return false
       const view = ed.getBoundingClientRect()
       if (view.height < 40) return false
@@ -71,7 +72,9 @@ try {
       return false
     }
     const look = () => {
-      if (shows()) return requestAnimationFrame(() => setTimeout(() => { seen.disconnect(); resolve({ ms: Math.round(performance.now() - t0), long }) }, 0))
+      // Timed in the frame the words are drawn in: the browser paints it as this callback ends. (Timed at the frame
+      // after, a long note's editor, made in the task after its first screen is painted, was counted as the wait.)
+      if (shows()) { const ms = Math.round(performance.now() - t0); return requestAnimationFrame(() => setTimeout(() => { seen.disconnect(); resolve({ ms, long }) }, 0)) }
       if (performance.now() - t0 < 15000) requestAnimationFrame(look)
       else resolve({ ms: 99999, long, saw: [...document.querySelectorAll('.tiptap.ProseMirror')].map((one) => one.editor?.state.doc.childCount ?? -1) })
     }
@@ -160,6 +163,8 @@ try {
       if (round === 'first' && id === real.id) await restyled()
       console.log(`${name}, ${round} open: ${got.ms} ms; long tasks ${JSON.stringify(got.long)}  [load ${load()}]${got.saw ? ` (editors held ${got.saw.join(', ')} blocks, wanted ${blocks})` : ''}`)
       times.get(name).push(got.ms)
+      // The editor itself in place of the first screen before the next open.
+      await h.waitForFunction(() => !document.querySelector('[data-first-screen]'), null, { timeout: 15000 }).catch(() => {})
       await h.waitForTimeout(1500)
     }
   }

@@ -361,6 +361,7 @@ import "@/components/haligtree/haligtree-editor.scss"
 import { GripVertical } from '@/components/ui/icons'
 import { BackToTop } from '@/components/haligtree/ui'
 import { domOf, useEditorDom } from '@/lib/editor-dom'
+import { FirstScreen, longDoc } from "@/components/haligtree/first-screen"
 import { gripOn, installBlockCarry } from '@/lib/block-carry'
 import { markdownOf } from '@/lib/export'
 
@@ -769,7 +770,26 @@ export function HaligtreeEditor({
   ...props
 }: HaligtreeEditorProps = {}): React.JSX.Element | null {
   if (documentId === null) return null
-  return <Surface key={documentId ?? undefined} documentId={documentId} {...props} />
+  return <Opening key={documentId ?? undefined} documentId={documentId} {...props} />
+}
+
+/**
+ * A long note opens on its first screen of words (first-screen.tsx), drawn at once, and its editor is made in the
+ * task after that frame is painted: made in the same render as the first frame, nothing of the note showed for most
+ * of a second. The editor's first commit is the one that takes the first screen away, so the swap is one frame.
+ * Every other note is its editor from the first frame, as before.
+ */
+function Opening(props: HaligtreeEditorProps): React.JSX.Element {
+  const { documentId, defaultContent, shape = "document", handles = true, className = "", style } = props
+  const [first] = useState(() => longDoc(defaultContent, shape, documentId ?? undefined))
+  const [made, setMade] = useState(!first)
+  useEffect(() => (made ? undefined : afterPaint(() => setMade(true))), []) // eslint-disable-line react-hooks/exhaustive-deps
+  if (made || !first || documentId == null) return <Surface {...props} />
+  // The wrapper and scroller as Surface draws them for a note's page (has-handles, the scroller's padding), so its
+  // words stand where the editor's will.
+  return <FirstScreen doc={first} documentId={documentId} style={style}
+    wrapperClass={["relative haligtree-editor-wrapper", handles ? "has-handles" : "", className].filter(Boolean).join(" ")}
+    contentClass="haligtree-editor-content relative p-3 overflow-auto" />
 }
 
 function Surface({

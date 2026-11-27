@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/core'
 import type { EditorView } from '@tiptap/pm/view'
 
 import { blocksOf, heightsOf, placeHeld, screenBlocks, scrolledItself, showBlock, takeHeights, type KeptHeights } from '@/extensions/long-document'
+import { keepScreen } from '@/components/haligtree/first-screen'
 
 /**
  * Where you were in each note: the block at the top of the screen (and how
@@ -18,6 +19,8 @@ type Place = {
   /** The block at the top of the screen, as its position in the note, and how far the screen's top edge is into it. */
   block?: number
   into?: number
+  /** That block's place among the note's top blocks: what a note's first screen is drawn from before its editor is made (first-screen.tsx). */
+  index?: number
   /** Left within its last screen: read to its end. */
   done?: boolean
 }
@@ -154,7 +157,7 @@ export const sentElsewhere = (editor: Editor): void => {
  * starts. `seen`: the blocks on the screen as a long note itself tells them (most of its blocks are off the page,
  * and looking through them by halves ended on the note's last block, so a long note was never found again).
  */
-function anchorOf(view: EditorView, scroller: HTMLElement, seen: { first: number; last: number } | null): { block: number; into: number } | null | undefined {
+function anchorOf(view: EditorView, scroller: HTMLElement, seen: { first: number; last: number } | null): { block: number; into: number; index: number } | null | undefined {
   const blocks = blocksOf(view)
   if (!blocks.length) return null
   const edge = scroller.getBoundingClientRect().top
@@ -177,10 +180,21 @@ function anchorOf(view: EditorView, scroller: HTMLElement, seen: { first: number
   try {
     const at = view.posAtDOM(top, 0)
     const $at = view.state.doc.resolve(at)
-    return { block: $at.depth ? $at.before(1) : at, into: edge - top.getBoundingClientRect().top }
+    return { block: $at.depth ? $at.before(1) : at, into: edge - top.getBoundingClientRect().top, index: $at.index(0) }
   } catch {
     return null
   }
+}
+
+/**
+ * Where a note about to open will be put (the rules `useNotePlace` holds it by, below): its kept top block and how far
+ * into it the screen starts, or null for its top. For a note's first screen, drawn before its editor is made
+ * (components/haligtree/first-screen.tsx), so the words it shows are the ones the editor then shows in the same place.
+ */
+export function placeToOpen(id: string): { block: number; into: number; index: number | null } | null {
+  const kept = placeOf(id)
+  if (!kept || !(kept.top > 0) || (kept.done && !returned) || kept.block == null || kept.into == null) return null
+  return { block: kept.block, into: kept.into, index: kept.index ?? null }
 }
 
 /**
@@ -221,7 +235,7 @@ export function useNotePlace(editor: Editor | null, id: string | null, on: boole
     let holding = !!scroller && !!kept && kept.top > 0 && (!done || returned)
     // Left as kept until you move it: a note closed again before that keeps its place.
     let top = holding && kept ? kept.top : (scroller?.scrollTop ?? 0)
-    let anchor = holding && kept?.block != null && kept.into != null ? { block: kept.block, into: kept.into } : null
+    let anchor = holding && kept?.block != null && kept.into != null ? { block: kept.block, into: kept.into, index: kept.index ?? -1 } : null
     let from = editor.state.selection.from
     // Where the scroller stood when last looked at, and how far a long note had by then moved it by itself: what
     // it has moved by since, beyond the note's own share, is someone else's doing. Looked at after each scroll made
@@ -286,6 +300,15 @@ export function useNotePlace(editor: Editor | null, id: string | null, on: boole
       if (kept.from > 0 && kept.from < size) editor.commands.setTextSelection(kept.from)
       put()
     }
+    // The screen as drawn now, kept for a long note's next opening (first-screen.tsx): once the note has come to rest
+    // after it opens or is scrolled, in an idle moment, never on every scroll.
+    let resting = 0
+    let idle = 0
+    const snap = (): void => {
+      clearTimeout(resting)
+      cancelIdleCallback(idle)
+      resting = window.setTimeout(() => void (idle = requestIdleCallback(() => scroller && !holding && keepScreen(id, view, scroller), { timeout: 2000 })), 700)
+    }
     // Where you are now, read when you scroll and when the note changes size under a still screen (a picture loads above it).
     const read = (): void => {
       // Not as the note is taken off the page (closed, or its pane hidden): nothing is where it was then, the
@@ -298,6 +321,7 @@ export function useNotePlace(editor: Editor | null, id: string | null, on: boole
       anchor = found
       // Within its last screen: read to its end (`done`, above). The place itself is kept all the same.
       done = now > 0 && scroller.scrollHeight - scroller.clientHeight - now < scroller.clientHeight
+      snap()
     }
     // Held there as the note grows above it: told after each layout, before it is painted. And as what stands
     // beside the note in the same scroller changes size (the strip under its title, what comes after its words:
@@ -345,10 +369,13 @@ export function useNotePlace(editor: Editor | null, id: string | null, on: boole
       if (heights) keepHeights(id, heights)
     }
     window.addEventListener('pagehide', save)
+    snap()
     // Asked before the note's window goes or another takes it up (the welcome played again, main: remakeHome): its place goes first, as its words do.
     window.addEventListener('haligtree:flush', save)
     return () => {
       save()
+      clearTimeout(resting)
+      cancelIdleCallback(idle)
       if (lettingGo.get(editor) === stop) lettingGo.delete(editor)
       placeHeld(dom, null)
       grows.disconnect()

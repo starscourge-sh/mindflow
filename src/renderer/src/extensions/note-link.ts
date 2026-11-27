@@ -192,6 +192,9 @@ let pending: { documentId: string | null; heading: string } | null = null
  * the note takes to open. It was given up after two seconds by the clock, so a link into a very long note (or
  * into any note on a busy Mac) opened it at its top.
  */
+/** Whether a link has asked for a heading in this note (read, not taken): the note then opens there, not at its first screen. */
+export const headingPending = (documentId: string | null): boolean => !!pending && (pending.documentId === null || pending.documentId === documentId)
+
 export function takePendingHeading(documentId: string | null): string | null {
   // Left by a click in a note, which knows the note and not the kind of page it opens as: the next note to open.
   if (!pending || (pending.documentId !== null && pending.documentId !== documentId)) return null
