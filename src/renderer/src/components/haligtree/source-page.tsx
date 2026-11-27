@@ -7,6 +7,7 @@ import { Camera, Fit } from '@/components/ui/icons'
 import { openLook } from '@/components/image/image-look'
 
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { kindOf } from '@/components/capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
 import { heroOpen } from '@/lib/hero'
@@ -1009,12 +1010,22 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
         sorts={[{ id: 'recents', label: 'Recents' }, { id: 'added', label: 'Recently added' }, { id: 'name', label: 'A to Z' }, { id: 'most', label: 'Most notes' }]} />
       <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-new-source="attribution" onClick={() => void make('attribution')}><Plus className="size-3.5" />New person</Button>
       <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-new-source="medium" onClick={() => void make('medium')}><Plus className="size-3.5" />New source</Button>
-      <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-add-work aria-busy={looking || undefined} onClick={() => void addWork(setLooking)}><span className="-ml-1 grid size-5 place-items-center">{looking ? <Orb /> : <BookMarked className="size-3.5" />}</span>Add from DOI or ISBN</Button>
-      <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-from-zotero aria-busy={zotero || undefined} onClick={() => void fromZotero(setZotero)}><span className="-ml-1 grid size-5 place-items-center">{zotero ? <Orb /> : <Library className="size-3.5" />}</span>From Zotero</Button>
+      {/* Every way a work comes in, behind one button: a DOI or ISBN looked up, or your Zotero library. Two buttons
+          were too wide for the page's line, which then folded every action behind ⋯ at any window width. */}
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-add-work aria-busy={looking || zotero || undefined}><span className="-ml-1 grid size-5 place-items-center">{looking || zotero ? <Orb /> : <BookMarked className="size-3.5" />}</span>Add a work</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem data-add-work-doi onSelect={() => void addWork(setLooking)}><BookMarked className="size-3.5 text-muted-foreground" />From its DOI or ISBN…</DropdownMenuItem>
+          <DropdownMenuItem data-from-zotero onSelect={() => void fromZotero(setZotero)}><Library className="size-3.5 text-muted-foreground" />From Zotero</DropdownMenuItem>
+          <DropdownMenuItem data-from-bibtex onSelect={() => void fromZotero(setZotero, 'file')}><FileText className="size-3.5 text-muted-foreground" />From a Better BibTeX file…</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <MenuRows group="new">
         <FoldItem icon={Plus} label="New person" onSelect={() => void make('attribution')} />
         <FoldItem icon={Plus} label="New source" onSelect={() => void make('medium')} />
-        <FoldItem icon={BookMarked} label="Add from DOI or ISBN" disabled={looking} onSelect={() => void addWork(setLooking)} />
+        <FoldItem icon={BookMarked} label="Add a work from its DOI or ISBN" disabled={looking} onSelect={() => void addWork(setLooking)} />
         <FoldItem icon={Library} label="From Zotero" disabled={zotero} onSelect={() => void fromZotero(setZotero)} />
       </MenuRows>
     </>}>

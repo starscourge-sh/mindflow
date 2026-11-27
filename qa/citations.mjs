@@ -55,7 +55,7 @@ process.env.HALIGTREE_QA_ZOTERO = join(zoteroDir, 'zotero.sqlite')
 }
 
 const { check, done } = checks()
-// Wide enough that the Sources page keeps "Add from DOI or ISBN" on its bar (below about 1,300px it folds behind "⋯").
+// The Sources page keeps "Add a work" on its bar at 1320 and 1600 (its DOI or ISBN, Zotero and Better BibTeX ways are its menu).
 const c = await sandbox({ width: 1320, height: 800 })
 const { h, v, errors } = c
 const shots = process.env.QA_SHOTS
@@ -222,12 +222,12 @@ try {
 
   // 8. Sources page: "Add from DOI or ISBN".
   await c.go('sources')
-  await h.click('[data-add-work]'); await wait(300)
+  await h.click('[data-add-work]'); await wait(300); await h.click('[data-add-work-doi]'); await wait(300)
   await answer('10.1000/pair')
   await h.waitForFunction(() => /On Two Minds/.test(document.querySelector('[data-source-name]')?.textContent ?? ''), null, { timeout: 6000 })
   check('"Add from DOI or ISBN" opens the work\'s page', true)
   await c.go('sources'); await wait(300)
-  await h.click('[data-add-work]'); await wait(300)
+  await h.click('[data-add-work]'); await wait(300); await h.click('[data-add-work-doi]'); await wait(300)
   await answer('not a number')
   check('words that are neither say what a DOI and an ISBN look like', /not a DOI or an ISBN/.test(await toastText()), await toastText())
   for (const name of ['light', 'dark']) { await c.look(name); await shot(`sources-${name}`) }
@@ -248,7 +248,7 @@ try {
   // and attachments left out), and a work is then cited by its title alone, with no questions asked.
   await h.keyboard.press('Escape'); await wait(200)
   await c.go('sources'); await wait(300)
-  await h.click('[data-from-zotero]'); await wait(900)
+  await h.click('[data-add-work]'); await wait(300); await h.click('[data-from-zotero]'); await wait(900)
   check('"From Zotero" says what came in and from where', /Brought in 2 works from your Zotero library/.test(await toastText()), await toastText())
   for (const name of ['light', 'dark']) { await c.look(name); await shot(`zotero-${name}`) }
   await c.look('light')
