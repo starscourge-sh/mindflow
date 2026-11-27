@@ -293,6 +293,10 @@ export function FitActions({ children, menu, keep, room }: { children: ReactNode
     const watch = new ResizeObserver(() => flushSync(fit))
     watch.observe(box)
     if (box.firstElementChild) watch.observe(box.firstElementChild)
+    // The frame it comes on show, measured now as well: the observer's first word came a frame after the page was
+    // painted, so a list sent here beside a task showed its actions whole, then folded them behind ⋯ and slid its count
+    // and find field 26 to 38px right (qa/no-flash.mjs open:task). The page is laid out to be painted anyway.
+    if (seen) fit()
     return () => watch.disconnect()
   }, [folded, room, seen])
   useEffect(() => void (!folded && setOpen(false)), [folded])
