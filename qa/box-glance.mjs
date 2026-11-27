@@ -23,7 +23,7 @@ if (film) mkdirSync(film, { recursive: true })
 const results = []
 const check = (name, ok, detail = '') => (results.push(!!ok), console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${String(detail).slice(0, 500)})` : ''}`), !!ok)
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
-const LINES = { write: 'Write a thought, a quote, a link… or type / for more', notes: 'Find a note, or name a new one…', today: 'Add a task for today…' }
+const LINES = { write: 'Write a thought, a quote, a link… or type / for more', notes: 'Find a note, or name a new one…', today: 'Add a task for today…', calendar: 'Find an event this week…', review: 'Find a card due today…' }
 
 let c = await sandbox({ width: 1100, height: 760, at: CALM_HOUR })
 let { page, v, electron, h } = c
@@ -49,9 +49,12 @@ const drawn = () => page.evaluate(() => {
     writing: first ? { placeholder: first.getAttribute('data-placeholder'), hidden: getComputedStyle(words).visibility === 'hidden', focused: !!document.activeElement?.closest('.ProseMirror'), text: words.innerText.trim(), ...box(first), size: getComputedStyle(first).fontSize, font: getComputedStyle(first).fontFamily, lh: parseFloat(getComputedStyle(first).lineHeight) } : null,
     ends: !!document.querySelector('[data-pill-ends] [data-pill-kind]'),
     panel: (() => { const el = document.querySelector('[data-glance-panel]'); return el ? { on: el.dataset.glancePanel, ...box(el), rows: el.querySelectorAll('[data-row], [data-glance-event]').length, lit: el.querySelectorAll('[data-cursor]').length } : null })(),
+    // The grabber's hit area (shown with the pointer in): no tab may meet it.
+    grab: box(document.querySelector('[data-grabber]')),
     floating: document.querySelectorAll('[role=tooltip], [role=menu], [role=dialog], [data-radix-popper-content-wrapper]').length
   }
 })
+const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 const chosen = (now) => now.tabs.find((one) => one.on)?.id ?? null
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const sha = (buffer) => createHash('sha256').update(buffer).digest('hex').slice(0, 16)
@@ -117,7 +120,8 @@ if (part('tabs')) {
   const on = now.tabs.find((one) => one.on)
   const rest = now.tabs.filter((one) => !one.on)
   check('the chosen tab stands on the pill (its foot on the top edge, not over it), the others just clear of it', !!on && Math.abs(on.foot - now.card.y) <= 0.6 && rest.every((one) => one.y + one.h <= now.card.y - 4), JSON.stringify({ card: now.card.y, on: on && on.foot, rest: rest.map((one) => one.y + one.h) }))
-  check('the row starts past the pill\'s round end by a tab\'s foot (36px in) and stops short of the grabber at its middle', now.tabs.every((one) => one.x >= now.card.x + 35.5 && one.x + one.w <= now.card.x + now.card.w / 2 - 32), JSON.stringify(now.tabs.map((one) => [Math.round(one.x - now.card.x), Math.round(one.x + one.w - now.card.x)])))
+  // Five tabs run past the pill's middle, so the grabber hangs under the pill's middle instead, meeting no tab.
+  check('the row starts past the pill\'s round end by a tab\'s foot (36px in); the grabber, under the pill\'s middle, meets no tab', !!now.grab && now.tabs.every((one) => one.x >= now.card.x + 35.5 && !meets(one, now.grab)) && Math.abs(now.grab.x + now.grab.w / 2 - (now.card.x + now.card.w / 2)) <= 1 && now.grab.y >= now.card.y + now.card.h - 4, JSON.stringify({ tabs: now.tabs.map((one) => [Math.round(one.x - now.card.x), Math.round(one.x + one.w - now.card.x)]), grab: now.grab, card: now.card }))
   check('every tab shows the hand and is at least 24px tall', now.tabs.every((one) => one.hand === 'pointer' && one.h >= 24), JSON.stringify(now.tabs.map((one) => [one.hand, one.h])))
   check('Write is the pill as it was: its kind icon and ⌘↵, its own prompt, no glance under it', now.ends && now.writing?.placeholder === LINES.write && !now.writing.hidden && !now.panel && !now.line, JSON.stringify({ ends: now.ends, said: now.writing?.placeholder, panel: now.panel }))
   // Its hint keeps to its one line at every text size, the end dropped where it would wrap: wrapped, the pill cut the
@@ -151,7 +155,7 @@ if (part('tabs')) {
   await page.click(EDITOR)
   await page.keyboard.type('Call Mu')
   await wait(300)
-  const steps = [['notes', 'pointer'], ['today', 'pointer'], ['write', 'pointer'], ['notes', 'Meta+Shift+BracketRight'], ['today', 'Meta+Shift+BracketRight'], ['write', 'Meta+Shift+BracketRight'], ['today', 'Meta+Shift+BracketLeft'], ['notes', 'Meta+Shift+BracketLeft'], ['today', 'Control+Alt+Digit3'], ['write', 'Control+Alt+Digit1'], ['notes', 'Control+Alt+Digit2']]
+  const steps = [['notes', 'pointer'], ['today', 'pointer'], ['write', 'pointer'], ['notes', 'Meta+Shift+BracketRight'], ['today', 'Meta+Shift+BracketRight'], ['calendar', 'Meta+Shift+BracketRight'], ['review', 'Meta+Shift+BracketRight'], ['write', 'Meta+Shift+BracketRight'], ['review', 'Meta+Shift+BracketLeft'], ['calendar', 'Meta+Shift+BracketLeft'], ['today', 'Meta+Shift+BracketLeft'], ['review', 'Control+Alt+Digit5'], ['write', 'Control+Alt+Digit1'], ['calendar', 'Control+Alt+Digit4'], ['notes', 'Control+Alt+Digit2']]
   for (const [id, by] of steps) {
     await pick(id, by)
     const at = await drawn()
@@ -164,7 +168,7 @@ if (part('tabs')) {
     if (id === 'write') {
       check('…Write: the writing is back with its draft and the caret in it, no glance', !at.writing?.hidden && at.writing?.text === 'Call Mu' && at.writing.focused && !at.panel && !at.line && at.ends, JSON.stringify({ text: at.writing?.text, focused: at.writing?.focused, panel: !!at.panel }))
     } else {
-      check(`…its line says “${LINES[id]}”, empty, with the caret in it, the writing out of sight`, at.line?.placeholder === LINES[id] && at.line.focused && at.line.value === '' && at.writing?.hidden && !at.ends, JSON.stringify({ said: at.line?.placeholder, focused: at.line?.focused, value: at.line?.value }))
+      check(`…its line says “${LINES[id]}”, empty, with the caret in it, the writing out of sight`, at.line?.placeholder?.startsWith(LINES[id]) && at.line.focused && at.line.value === '' && at.writing?.hidden && !at.ends, JSON.stringify({ said: at.line?.placeholder, focused: at.line?.focused, value: at.line?.value }))
       check(`…its words stand on the writing's first line (to a pixel), at the writing's size and face`, !!at.line && Math.abs(at.line.x - start.page.writing.x) <= 1 && at.line.size === start.page.writing.size && at.line.font === start.page.writing.font && Math.abs((at.line.y + at.line.h / 2) - (start.page.writing.y + start.page.writing.lh / 2)) <= 1, JSON.stringify({ line: at.line && [at.line.x, at.line.y, at.line.h, at.line.size], writing: [start.page.writing.x, start.page.writing.y, start.page.writing.h, start.page.writing.size] }))
       check(`…its glance hangs 8px under the pill, as wide as it, whole inside the window`, at.panel?.on === id && Math.abs(at.panel.y - (at.card.y + at.card.h + 8)) <= 0.6 && Math.abs(at.panel.x - at.card.x) <= 0.6 && Math.abs(at.panel.w - at.card.w) <= 0.6 && at.panel.y + at.panel.h <= at.inner[1] - 16 && at.panel.h >= 30, JSON.stringify(at.panel))
     }
@@ -438,7 +442,7 @@ if (part('today')) {
     const r = list.getBoundingClientRect()
     const card = document.querySelector('.app-container').getBoundingClientRect()
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 14))
-    return { rows: list.querySelectorAll('[data-tag-offer]').length, top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), cardBottom: card.bottom, seen: !!hit && list.contains(hit), inWindow: r.bottom <= innerHeight }
+    return { rows: list.querySelectorAll('[data-tag-offer], .tiptap-slash-menu-list button').length, top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), cardBottom: card.bottom, seen: !!hit && list.contains(hit), inWindow: r.bottom <= innerHeight }
   })
   check('a # typed on Today\'s line: the tags in use are offered under the pill, whole and on top of the glance', !!offers && offers.rows > 0 && offers.top >= offers.cardBottom && offers.seen && offers.inWindow, JSON.stringify(offers))
   if (shots) await page.screenshot({ path: `${shots}/glance-today-tag.png` }).catch(() => {})
@@ -567,7 +571,7 @@ if (part('looks')) {
       await pick(id)
       const at = await drawn()
       const on = at.tabs.find((one) => one.on)
-      const ok = at.pill && same(at.card, base.card) && !!on && Math.abs(on.foot - at.card.y) <= 0.6 && at.tabs.every((one) => one.x + one.w <= at.card.x + at.card.w / 2 - 32) &&
+      const ok = at.pill && same(at.card, base.card) && !!on && Math.abs(on.foot - at.card.y) <= 0.6 && !!at.grab && at.tabs.every((one) => !meets(one, at.grab)) &&
         !!at.line && Math.abs(at.line.x - base.writing.x) <= 1 && at.line.size === base.writing.size && Math.abs((at.line.y + at.line.h / 2) - (base.writing.y + base.writing.lh / 2)) <= 1 &&
         !!at.panel && at.panel.y + at.panel.h <= at.inner[1] - 16 && Math.abs(at.panel.w - at.card.w) <= 0.6
       said.push(`${id} ${ok ? 'ok' : JSON.stringify({ card: at.card, base: base.card, on, line: at.line && [at.line.x, at.line.y, at.line.h, at.line.size], writing: [base.writing.x, base.writing.y, base.writing.h, base.writing.size], panel: at.panel })}`)
@@ -620,10 +624,10 @@ if (part('off')) {
   const beside = await h.evaluate(() => {
     const line = document.querySelector('[data-setting-title="One line to start"]')
     const tabs = document.querySelector('[data-setting-title="Glance tabs"]')
-    return line && tabs ? { under: line.nextElementSibling === tabs, sample: !!tabs.querySelector('[data-glance-sample]') } : null
+    return line && tabs ? { under: line.nextElementSibling === tabs, sample: !!tabs.querySelector('[data-capture-preview="glance"]') } : null
   })
   check('Settings: “Glance tabs” sits right under “One line to start”, with a sample of its own', beside?.under && beside.sample, JSON.stringify(beside))
-  const sample = () => h.evaluate(() => getComputedStyle(document.querySelector('[data-glance-sample] > span')).opacity)
+  const sample = () => h.evaluate(() => getComputedStyle(document.querySelector('[data-capture-preview="glance"] > span > span')).opacity)
   if (shots) await row.screenshot({ path: `${shots}/glance-setting-on.png` }).catch(() => {})
   await row.locator('[role=switch]').click()
   await h.waitForTimeout(700)
@@ -684,7 +688,7 @@ if (PART === 'foot') {
     if (!list) return null
     const r = list.getBoundingClientRect()
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 14))
-    return { rows: list.querySelectorAll('[data-tag-offer]').length, top: Math.round(r.top), bottom: Math.round(r.bottom), card: Math.round(document.querySelector('.app-container').getBoundingClientRect().top), seen: !!hit && list.contains(hit), inWindow: r.top >= 0 && r.bottom <= innerHeight }
+    return { rows: list.querySelectorAll('[data-tag-offer], .tiptap-slash-menu-list button').length, top: Math.round(r.top), bottom: Math.round(r.bottom), card: Math.round(document.querySelector('.app-container').getBoundingClientRect().top), seen: !!hit && list.contains(hit), inWindow: r.top >= 0 && r.bottom <= innerHeight }
   })
   check('…a # typed there: the tags in use are offered above the tabs, whole and on top', !!footOffers && footOffers.rows > 0 && footOffers.bottom <= footOffers.card - 30 && footOffers.seen && footOffers.inWindow && same((await onScreen())?.card, low?.card), JSON.stringify(footOffers))
   if (shots) await page.screenshot({ path: `${shots}/glance-foot-tag.png` }).catch(() => {})

@@ -715,6 +715,14 @@ html[data-overhang] [data-grabber] {
   opacity: 0;
   transition: opacity 150ms var(--mf-ease);
 }
+/* With the glance tabs standing on the pill, its top edge is taken: Write to Review run past its middle and the round
+   controls fill the rest. The grabber hangs under the pill's middle instead, in the same 8px gap, its bar just below
+   the edge (a glance, when one shows, hangs 8px under the pill and starts past it). */
+html[data-overhang] .app-container[data-glance] [data-grabber] {
+  top: calc(var(--mf-room-top) + var(--mf-pill-h) - 2px);
+  height: 10px;
+  padding-top: 4px;
+}
 /* The same grabber on every floating card (grabber.tsx): stickies, goal cards, the meeting and nudge cards and the
    focus pill. Absolute in the card, centred, just above its top edge in the clear room round it (inside the top edge
    when the window has none), shown with the pointer on the card. Look, hover and press are quick capture's, below. */
