@@ -37,7 +37,7 @@ const tally = (one: { count: number; quotes: number }): string => {
   return [one.quotes ? plural(one.quotes, 'quote') : '', rest ? plural(rest, one.quotes ? 'other note' : 'note') : ''].filter(Boolean).join(' · ')
 }
 import { avatarOf, isMe, setAvatar, pickAvatar, useAvatar, useMe } from '@/lib/people'
-import { PersonMenu, markMe, turnCharacter } from './avatar'
+import { PersonMenu, binSource, copySourceLink, markMe, turnCharacter } from './avatar'
 import type { Character, SourceCard, SourceFacts, SourcePage } from '@/lib/sources'
 import { notes, type NoteTable } from '@/lib/notes'
 import { menuOpen } from '@/lib/menu-keys'
@@ -965,7 +965,10 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
       ...(field !== 'attribution' ? [] : one.work ? [{ label: 'Change the work…', run: () => void turnCharacter(one.name, 'character') }, { label: 'Make a real person', run: () => void turnCharacter(one.name, 'person') }] : [{ label: 'Make a character of a work…', run: () => void turnCharacter(one.name, 'character') }]),
       // You, among the people (avatar.tsx's markMe): the line reads as it would undo.
       ...(field !== 'attribution' || one.work ? [] : [{ label: me && isMe(one.name) ? 'This is not me' : 'This is me', run: () => void markMe(one.name) }]),
-      ...(one.count ? [] : [{ label: 'Remove the page', run: () => void sources.dropAll([{ field, name: one.name }]).then((undo) => toast(`Removed ${one.name}’s page`, undo)) }])
+      'separator' as const,
+      { label: 'Copy link', hint: 'Paste it into any note to link here', run: () => copySourceLink(field, one.name) },
+      // As every kind's menu ends: their notes to the Bin with their page (an empty page simply goes), with Undo.
+      { label: 'Move to the Bin', hint: one.count ? `${plural(one.count, 'note')} and the page; they can come back` : 'The page; it can come back', danger: true, run: () => void binSource(field, one.name) }
     ]
   }))
   const people = entries('attribution')

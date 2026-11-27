@@ -458,9 +458,19 @@ export function registerSources(): void {
   })
 
   // A page made by hand and left empty can go again; one with notes from it is there because of them.
+  // Gives back the whole page it removed (its photo's line, facts, citation and all), for its Undo to put back as it was.
   ipcMain.handle('haligtree:source:drop', (_event, field: unknown, name: unknown) => {
-    if (!isField(field) || typeof name !== 'string') return false
+    if (!isField(field) || typeof name !== 'string') return null
+    const row = db.prepare('select * from source_pages where field = ? and key = ?').get(field, personKey(name)) as Record<string, string> | undefined
     db.prepare('delete from source_pages where field = ? and key = ?').run(field, personKey(name))
+    changed()
+    return row ?? null
+  })
+  ipcMain.handle('haligtree:source:put-back', (_event, row: unknown) => {
+    if (!row || typeof row !== 'object' || !isField((row as { field?: unknown }).field) || typeof (row as { key?: unknown }).key !== 'string') return false
+    const columns = new Set((db.prepare('pragma table_info(source_pages)').all() as { name: string }[]).map((one) => one.name))
+    const kept = Object.entries(row as Record<string, unknown>).filter(([column, value]) => columns.has(column) && typeof value === 'string')
+    db.prepare(`insert or replace into source_pages (${kept.map(([column]) => column).join(', ')}) values (${kept.map(() => '?').join(', ')})`).run(...kept.map(([, value]) => value as string))
     changed()
     return true
   })

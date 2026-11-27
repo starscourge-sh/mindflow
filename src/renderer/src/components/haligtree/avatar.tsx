@@ -5,7 +5,12 @@ import { useState, type CSSProperties, type ReactElement } from 'react'
 
 import { YOU, avatarOf, hueOf, initials, isMe, pasteAvatar, peopleRead, pickAvatar, setAvatar, setMe, useAvatar, useMe } from '@/lib/people'
 import { useDecoded } from '@/lib/decoded'
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { moveToBin } from '@/lib/to-bin'
+import { copyLink } from './row-menu'
+import { askSure, toast } from './ui'
+import { plural } from '../../../../main/dates'
+import type { SourceField } from '@/lib/sources'
 import { SHAPES, TINTS } from './coolshapes'
 import './box-extras.css'
 
@@ -145,6 +150,27 @@ export async function markMe(name: string): Promise<void> {
 }
 
 /**
+ * A person's or a source's way to the Bin, as every kind's menu has one: their notes go (asked first when there
+ * are several), and their page with them; one Undo brings back both. A page with no notes simply goes, with Undo.
+ */
+export async function binSource(field: SourceField, name: string): Promise<void> {
+  const page = await sources.page(field, name)
+  const items = page?.items ?? []
+  if (!items.length) {
+    const undo = await sources.dropAll([{ field, name }])
+    chime('off')
+    toast(`Removed ${name}’s page`, undo)
+    return
+  }
+  if (items.length > 1 && !(await askSure(`Move everything from ${name} to the Bin?`, `Their ${plural(items.length, 'note')} go to the Bin, and their page with them. Undo, or the Bin, brings them back.`, 'Move to the Bin', { danger: true }))) return
+  const undoPage = await sources.dropAll([{ field, name }])
+  await moveToBin(items.map((one) => ({ type: one.type, id: one.id, status: one.status ?? undefined })), undoPage)
+}
+
+/** A person's or a source's link, as "Copy link" says it on every kind: paste it into any note to link to their page. */
+export const copySourceLink = (field: SourceField, name: string): void => copyLink(`${field === 'attribution' ? 'person' : 'medium'}:${name}`, name)
+
+/**
  * What a right click on a person offers: a picture from a file or the
  * clipboard, or none, and making them a character of a work (or a real person
  * again). Always the same wrapper, so a field inside it keeps its caret as the
@@ -183,7 +209,10 @@ export function PersonMenu({ name, work, children }: { name: string; work?: stri
           : <ContextMenuItem data-make-character onSelect={() => void turnCharacter(who, 'character')}>Make a character of a work…</ContextMenuItem>}
         {/* You, among the people: they wear your photo. Never a character. Read as it reads, so it is turned off where it was turned on. */}
         {!inWork && <ContextMenuItem data-this-is-me={me && isMe(who) ? 'on' : 'off'} onSelect={() => void markMe(who)}>{me && isMe(who) ? 'This is not me' : 'This is me'}</ContextMenuItem>}
+        <ContextMenuSeparator />
+        <ContextMenuItem data-person-copy-link onSelect={() => copySourceLink('attribution', who)}>Copy link</ContextMenuItem>
         {avatar && <ContextMenuItem variant="destructive" onSelect={() => void setAvatar(who, null)}>Remove the picture</ContextMenuItem>}
+        <ContextMenuItem data-person-bin variant="destructive" onSelect={() => void binSource('attribution', who)}>Move to the Bin</ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   )

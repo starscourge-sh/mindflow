@@ -16,11 +16,10 @@ export const sources = {
   /** The card in a note's margin, from its who and where. */
   card: (who: string | null | undefined, where: string | null | undefined) => call<SourceCard | null>('source:card', who ?? '', where ?? ''),
   set: (field: SourceField, name: string, thoughts?: string) => call<boolean>('source:set', field, name, thoughts),
-  /** Remove empty pages, and the Undo that brings each back with the thoughts written on it. */
+  /** Remove pages, and the Undo that brings each back whole, as it was (its thoughts, line, facts and citation). */
   dropAll: async (list: { field: SourceField; name: string }[]): Promise<() => void> => {
-    const had = await Promise.all(list.map((one) => call<SourcePage | null>('source', one.field, one.name)))
-    await Promise.all(list.map((one) => call<boolean>('source:drop', one.field, one.name)))
-    return () => void Promise.all(list.map((one, at) => call<boolean>('source:set', one.field, one.name, had[at]?.thoughts ?? '')))
+    const had = await Promise.all(list.map((one) => call<Record<string, string> | null>('source:drop', one.field, one.name)))
+    return () => void Promise.all(had.map((row) => row && call<boolean>('source:put-back', row)))
   },
   /** A line or two about them: Wikipedia's with its url, or your own words with none. */
   bio: (field: SourceField, name: string, bio: string, url = '') => call<boolean>('source:bio', field, name, bio, url),
