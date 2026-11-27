@@ -272,7 +272,15 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     const el = canvas.current
     const frame = box.current
     if (!el || !frame || !map.nodes.length) return
-    const context = el.getContext('2d')!
+    const screenContext = el.getContext('2d')!
+    // What the drawing goes into: the canvas, or, on a map at rest, the picture of its dots and lines kept between
+    // frames (`layer` below).
+    let context = screenContext
+    // The washes, lines and dots of a map at rest, drawn once and stamped each frame until something moves: on a big
+    // map they were drawn again at every frame though nothing had changed, most of a frame's time.
+    const layer = document.createElement('canvas')
+    const layerContext = layer.getContext('2d')!
+    let layerKey = '', layerVersion = 0
     el.dataset.seen = ''
     const dots: Dot[] = map.nodes.map((node) => {
       const r0 = node.id === centre ? 8 : node.id === you ? 6.5 : Math.round(radius(node.links, small) * 2) / 2
@@ -320,6 +328,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       sprites.clear()
       madeAt.clear()
       specks.clear()
+      layerVersion++
       speckFor.clear()
     }
     const tokenOf = (dot: Dot): string => (dot === middle || dot.id === you ? 'var(--tt-brand-color-400)' : painted.current?.(dot) ?? tintOf(dot))
@@ -502,7 +511,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         const image = new Image()
         image.onload = () => {
           pictures.set(src, image)
-          if (!gone) (sprites.clear(), madeAt.clear(), redraw())
+          if (!gone) (sprites.clear(), madeAt.clear(), layerVersion++, redraw())
         }
         image.src = data
       }).catch(() => undefined)
@@ -708,6 +717,26 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       // What the frame shows, in the map's own units.
       const frame = [-width / 2 - view.x, -height / 2 - view.y, width / 2 - view.x, height / 2 - view.y].map((at) => at / view.k)
       const inFrame = (dot: Dot, margin = 0): boolean => dot.x! >= frame[0] - margin && dot.x! <= frame[2] + margin && dot.y! >= frame[1] - margin && dot.y! <= frame[3] + margin
+      // At rest (nothing arriving, lit, replayed, springing, gliding into place or breathing where it shows), the washes,
+      // lines and dots are what they were last frame if nothing moved and the view is the same: stamped from the
+      // picture kept of them. Otherwise drawn, and kept again when at rest.
+      const steady = !growing && !shown && !amount && cut === null && !springs.size && !easing(now) && !drag && !(breathing && view.k * 1.4 >= 0.3)
+      let key = ''
+      if (steady) {
+        let sum = 0
+        for (let n = 0; n < dots.length; n++) sum += dots[n].px * 1.31 + dots[n].py * 0.71 + n * 1e-7
+        key = [view.x, view.y, view.k, width, height, dpr, sum, layerVersion, dark ? 1 : 0, edge, JSON.stringify(tuned.current)].join('|')
+      }
+      const reuse = steady && key === layerKey
+      if (steady && !reuse) {
+        if (layer.width !== el.width || layer.height !== el.height) ((layer.width = el.width), (layer.height = el.height))
+        layerContext.setTransform(dpr, 0, 0, dpr, 0, 0)
+        layerContext.clearRect(0, 0, width, height)
+        layerContext.translate(width / 2 + view.x, height / 2 + view.y)
+        layerContext.scale(view.k, view.k)
+        context = layerContext
+      }
+      if (!reuse) {
       // The groups' washes, faint, under everything.
       const grown = growing ? Math.max(0, Math.min(1, (now - began) / Math.max(1, arriving - began))) : 1
       // Only from far off, where they say where the groups are; close up they fade away.
@@ -745,9 +774,13 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
           context.lineWidth = thickness({ weight } as Line) / view.k
           context.beginPath()
           let held = 0
+          const short = 6 / view.k
           for (const line of quietLines) {
             if (Math.min(3, line.weight) !== weight) continue
-            curve(context, line)
+            if (Math.abs(line.target.px - line.source.px) + Math.abs(line.target.py - line.source.py) < short) {
+              context.moveTo(line.source.px, line.source.py)
+              context.lineTo(line.target.px, line.target.py)
+            } else curve(context, line)
             if (++held % 300 === 0) (context.stroke(), context.beginPath())
           }
           context.stroke()
@@ -847,6 +880,17 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         context.globalAlpha *= share
         const icon = chipOf(dot, scale, 'icon'), inner = icon.half * grow
         context.drawImage(icon.image, dot.px - inner, dot.py - inner, inner * 2, inner * 2)
+      }
+      }
+      if (steady) {
+        context = screenContext
+        // Kept only once every chip is made at this zoom (a chip standing in from another zoom is soft).
+        if (!reuse) layerKey = chipsOwed ? '' : key
+        context.save()
+        context.setTransform(1, 0, 0, 1, 0, 0)
+        context.globalAlpha = 1
+        context.drawImage(layer, 0, 0)
+        context.restore()
       }
       // Names, the busiest first, each beside its dot on the side away from
       // the middle, else the other side, above or below; one that would run
@@ -1235,7 +1279,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       }
       redraw()
     }
-    repaint.current = () => ((washes = null), speckFor.clear(), redraw())
+    repaint.current = () => ((washes = null), speckFor.clear(), layerVersion++, redraw())
     const fresh = dots.filter((dot) => !placed.current.has(dot.id))
     // A map of thousands is laid out off the page (map-layout.worker.ts), so every frame is still drawn on time while it
     // settles: on the page each step of 10,000 dots took most of a frame, and the Map crawled at a dozen frames a second

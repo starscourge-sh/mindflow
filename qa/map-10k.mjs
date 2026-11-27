@@ -1,5 +1,7 @@
 // A power user with a big book (10,000 linked notes, 15,000 links, tagged in a dozen clusters) opens the Map and
-// drags across it: it opens in under a second and every frame, as it fades in, at rest, dragged and zoomed, is on time. The normal
+// drags across it: it opens in under a second and every frame, as it fades in, at rest, dragged, zoomed, resting zoomed
+// in and in the Replay ("Replay how the map grew"), is on time. With QA_SHOTS, light and dark pictures of each map as it
+// opened and zoomed in, to read the names' colours by eye. The normal
 // sandbox is measured the same way first, so a change that speeds the big map never slows the usual one.
 //   qa/run-one.sh out-x map-10k QA_SHOTS=/some/folder
 // Each frame is timed in the page, from one frame's start to the next (requestAnimationFrame's own clock): at 60
@@ -76,8 +78,19 @@ const measure = async (label, want, picture) => {
   if (picture && shots) await c.both(`${shots}/map-${label}`)
   const panned = await frames(drag)
   const close = await frames(zoomIn)
-  console.log(label, JSON.stringify({ opened, arriving, idle, panned, close }))
-  return { opened, arriving, idle, panned, close }
+  // Left there, zoomed in: every frame on time while nothing moves.
+  const closeRest = await frames(() => h.waitForTimeout(1500))
+  if (picture && shots) await c.both(`${shots}/map-${label}-close`)
+  // "Replay how the map grew", from the zoomed-in view, for three seconds, then stopped.
+  const replayed = await frames(async () => {
+    await h.locator('[data-map-replay]').click()
+    await h.waitForTimeout(3000)
+  })
+  const grew = await h.evaluate((s) => Number(document.querySelector(s)?.dataset.replayed || 0), canvas)
+  await h.locator('[data-map-replay]').click()
+  await h.waitForTimeout(800)
+  console.log(label, JSON.stringify({ opened, arriving, idle, panned, close, closeRest, replayed, grew }))
+  return { opened, arriving, idle, panned, close, closeRest, replayed, grew }
 }
 
 try {
@@ -123,6 +136,8 @@ try {
   check('at rest every frame is on time', large.idle.p95 < 20, JSON.stringify(large.idle))
   check('a drag across it draws every frame on time', large.panned.count > 20 && large.panned.p95 < 20, JSON.stringify(large.panned))
   check('zoomed in close every frame is still on time', large.close.p95 < 20, JSON.stringify(large.close))
+  check('left zoomed in, every frame is on time', large.closeRest.p95 < 20, JSON.stringify(large.closeRest))
+  check('the Replay grows the map with every frame on time', large.grew > 0 && large.replayed.p95 < 20, JSON.stringify({ ...large.replayed, grew: large.grew }))
   check('no errors on the page', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

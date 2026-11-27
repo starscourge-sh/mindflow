@@ -46,11 +46,14 @@ self.onmessage = ({ data }: MessageEvent<Ask>) => {
     self.postMessage({ at, done }, { transfer: [at.buffer] })
   }
   // A few steps, then sent, then the next few after a breath, so a new ask (the settings changed) is heard between.
+  // A big map stops refining a second and a half after it is first seen: by then it is in its shape, and the rest
+  // of the cooling only nudged dots by less than a dot while every frame was drawn again for it.
+  const started = performance.now() + wait
   const run = (): void => {
     const until = performance.now() + wait
     wait = 60
     while (sim.alpha() > sim.alphaMin() && performance.now() < until) sim.tick()
-    const done = sim.alpha() <= sim.alphaMin()
+    const done = sim.alpha() <= sim.alphaMin() || (big && performance.now() > started + 1500)
     send(done)
     running = done ? null : setTimeout(run, 0)
   }
