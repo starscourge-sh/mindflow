@@ -123,13 +123,13 @@ Wrapped
 - 79. Hand-written pulp lines when the model fails or is missing | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (15 hand-written lines; the model's line now can win)
 
 Stickies and floating windows (H4 working)
-- 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **working** (desk helper)
-- 81. Stickies against the reference video | **working** (desk helper)
+- 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **branch** worktree-agent-aedfc4bd7df518136: "On your desk": Calm / Balanced / Present replaces seven rows; cards come forward only at a real pause; in test
+- 81. Stickies against the reference video | **working** (desk helper): building the strip that grows into tabs, upright tabs, "+" for a new note, swatches/Delete/Complete on the foot; your 25 Nov choices kept
 - 82. "Click wallpaper to reveal desktop" pulls the pill and stickies off | **branch** worktree-agent-a993eb7de7e1cb1af (stationary windows; needs a check on your Mac)
-- 83. Recording starts when a call starts: Ask / By itself / Off | **working** (desk helper)
+- 83. Recording starts when a call starts: Ask / By itself / Off | **branch** worktree-agent-aedfc4bd7df518136: Ask / Start by itself / Off; the call card; stops and opens the meeting page when the call ends; in test
 - 84. The small note window follows across workspaces | **needs your call**: on 16 Nov you asked it to follow you across workspaces, which it does now; keep that?
 - 85. Quick capture glance tabs for Calendar and Review | **branch** worktree-agent-a993eb7de7e1cb1af
-- 86. box-morph waits forever, frames before first paint, 8 ms polling, cards lost on a locked Mac | **working** (desk helper)
+- 86. box-morph waits forever, frames before first paint, 8 ms polling, cards lost on a locked Mac | **branch** worktree-agent-aedfc4bd7df518136: blank first frames hidden, drag poll replaced by move events, the lost corner card fixed; in test
 
 Settings
 - 87. Settings skills pass | **queued**
