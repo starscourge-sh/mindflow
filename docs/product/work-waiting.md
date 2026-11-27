@@ -89,7 +89,7 @@ Editor (H2 working)
 
 Review and study
 - 55. A question asked from a deck opens far from it | **not reproduced**; "Delete deck…" hangs from the deck, merged 6e323009e
-- 56. Review skills pass | **branch** worktree-agent-a36998c29c76dfd0f, in test: 11 Review faults fixed (whole deck names, the end screen's whole sentence, one word each for "in hand" and "Forgotten", key hints)
+- 56. Review skills pass | **done** 27 Nov, merged: 11 Review faults fixed (review-walk 23/23, deck-counts 17/17)
 
 Calendar and Journal (H4 working)
 - 57. Check back opens the day box at once | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
@@ -132,11 +132,11 @@ Stickies and floating windows (H4 working)
 - 86. box-morph waits forever, frames before first paint, 8 ms polling, cards lost on a locked Mac | **branch** worktree-agent-aedfc4bd7df518136: blank first frames hidden, drag poll replaced by move events, the lost corner card fixed; in test
 
 Settings
-- 87. Settings skills pass | **branch** worktree-agent-a36998c29c76dfd0f, in test: 4 Settings faults fixed
+- 87. Settings skills pass | **done** 27 Nov, merged: 4 Settings faults fixed
 - 88. Choose what the selection bar shows, from ⌘K | **done** 27 Nov, merged 6e323009e
 
 Onboarding and sandbox
-- 89. Rebuild the test book from all your books | **branch** worktree-agent-a36998c29c76dfd0f, in test: the test shelf rebuilt from copies of all 4 of your books
+- 89. Rebuild the test book from all your books | **done** 27 Nov, merged: the test shelf rebuilt from read-only copies of all 4 of your books
 - 90. Own keycaps in the welcome | **queued** (may be moot after 23)
 
 Look, app-wide
@@ -154,13 +154,13 @@ Look, app-wide
 Other
 - 101. The popover freeze (floating-ui walking scroll parents) | **partly** (branch worktree-agent-a011e8bc23808b008): page-wide :has() rules and editor tips' scroll listening removed; the freeze never reproduced
 - 102. Your own handbook, after the rule clean-up | **queued**
-- 103. Backup: a full iCloud, pictures in backups and exports, proven | **branch** worktree-agent-a36998c29c76dfd0f, in test: a restored book now keeps its pictures (it lost them all before); errors say the real reason
+- 103. Backup: a full iCloud, pictures in backups and exports, proven | **done** 27 Nov, merged: a restored book keeps its pictures (backup-trust 24/24, export-trust 15/15, byte for byte); errors say the real reason
 - 104. The Mac's powers: "Who said it", context on capture | **done** 27 Nov, merged: a quote typed over a web page offers that page's named author ("Use it ⇥"); box-who 13/13. Where you captured from was already kept
 - 105. Meetings: same person, live line highlight, mic switch | **branch** worktree-agent-ae26bf3c3b2cc06a5, in test: "Same person as", a Microphone row and live switch; the live line already lit
 - 106. The Map at 10,000 notes | **working** (Map helper)
 - 107. "What Haligtree can do" feels sluggish | **branch** worktree-agent-a011e8bc23808b008, in test
 - 108. Three transcripts: insights, then an artifact | **queued**
-- 109. 20 more public-domain landscapes | **branch** worktree-agent-a36998c29c76dfd0f, in test: 20 public-domain landscapes added (57 in all)
+- 109. 20 more public-domain landscapes | **done** 27 Nov, merged: 20 public-domain landscapes added, 57 in all
 - 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **branch** worktree-agent-ae26bf3c3b2cc06a5, in test: empty small windows and binned stickies no longer come back after a crash; one name formula (54 copies), one Esc rule (8 copies)
 - 111. Old test checks to update; probes known to fail (one-drag's 10, gestures' 2, no-flash's 1) | **working** (scroll helper)
 - 112. Imported notes with broken picture and YouTube links ("Exam Cliff Notes") | **needs your OK** (writes your data)
