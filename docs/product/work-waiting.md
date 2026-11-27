@@ -1,5 +1,22 @@
 Copied from the live work list on 23 Nov 2026. From now on this file is the source of truth: keep it current (see AGENTS.md, "Keep the handover true"). Claude mirrors it to a web page for the owner.
 
+# Handover, 27 Nov 2026 (the owner is away until their limits reset)
+
+The owner's call on 27 Nov: finish three things, put everything else on ice.
+
+**Finish (the only open work):**
+- Desk stage two (items 80, 83): Calm / Balanced / Present, recording when a call starts. Branch `worktree-agent-aedfc4bd7df518136` (worktree `.claude/worktrees/agent-aedfc4bd7df518136`). Every probe passed (sticky-drag 22/22, desk-tabs 14/14, desk-pill-glass 19/19, call-starts 8/8, sticky-keys 15/15, card-minus 9/9) except desk-level, now fixed in aad9b455c (arrow keys stepped from the saved setting, not the focused tile). Retest desk-level + settings-walk, then merge.
+- Share spread (item 96): a note shared as an open book. Branch `worktree-agent-a8c8ca76071487846`. Passes gestures 145/145, no-flash 44/44 (the header jump fixed in ui.tsx FitActions), page-edges 38/38. cal-add fails 19 on it: the branch also carries a calendar change (month-plan.tsx runOutside, item 59, which gained no frames) and a cal-add probe change; compare with cal-add on main, and if main does not fail the same, drop those two calendar commits (58a089cd9 and c5cbfee8e) and merge the rest.
+- Missed asks (item 110): branch `missed-asks` (worktree `.claude/worktrees/agent-a36998c29c76dfd0f`). The lit word and the fold-all button were already built; quick capture now closes when you click another app (src/main/index.ts). Probe qa/look-up-and-away.mjs (7/7 for the helper). Test with look-up-and-away, side-folds, box-parity, then merge.
+
+**On ice (do not start until the owner says):**
+- The Map at 10,000 notes (106): branch `map-10k-done` (worktree `.claude/worktrees/agent-ae26bf3c3b2cc06a5`). Opens in 341 ms (was 627), 9 of 11 checks pass; fading in and zooming still one frame in twenty late. Rebased on main its build runs out of memory (4 GB heap, `electron-vite build`), while main builds in 22 s: find what in graph-canvas.tsx / map-layout.worker.ts blows up the bundle before anything else.
+- New idea from the owner (27 Nov), item 124 below: Sources and People on the Map.
+- The look-pass branch (`worktree-agent-a011e8bc23808b008`, items 91, 92, 93, 101, 107) with the "Jun" label fix on top (`a8c8-stats-jun`): 3 of its 4 failing probes fixed there, context-menu still stops on a tag token (same on main).
+- Everything else below not marked done.
+
+**Accepted as is:** long notes (42): the shelf's longest real note opens in 168 ms; the owner: "this is acceptable".
+
 # The one list (rebuilt 26 Nov 2026, 23:55)
 
 Every ask still open, from every list before this one (the 25 Nov list, parts 1 to 5 below, BACKLOG.md, the Missed Asks of 6 Nov, and every message from 24 to 26 Nov). One line each. Update the status in place the moment it changes: a merged item says "done" with the date and commit; an item merged but never looked at by eye says "on main, not seen". Nothing leaves this list without a status.
@@ -73,19 +90,19 @@ Tasks
 
 Editor (H2 working)
 - 41. React blocks drawn twice on open | **done** 27 Nov, editor branch merged (each block draws once, 20/20)
-- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **partly**, merged 27 Nov (b4bed411d): any note big enough to miss 150 ms opens on its first screen (was only 400+ blocks); Exam Cliff Notes 47-106 ms; the shelf's 89 KB note 204 → 168 ms at load 4.4 (139 at load 3.4). Open: that note's first open still 168 ms
+- 42. Long notes open in 150 ms ("Exam Cliff Notes" 0.8 s) | **done** 27 Nov, merged b4bed411d: any note that would miss 150 ms opens on its first screen; the shelf's 89 KB note 168 ms, accepted by the owner ("this is acceptable")
 - 43. Every slash command validated | **done** 27 Nov, editor branch merged (every slash command, 60/60)
 - 44. Break the editor as an Obsidian user would | **done** 27 Nov, editor branch merged (Obsidian paste and habits, 24/24: frontmatter to properties, embeds, %% comments)
 - 45. Properties beside the page / above the text, a setting | **done** 27 Nov, editor branch merged (Properties beside the page, 8/8)
 - 46. Blocks side by side, columns | **done** 27 Nov, editor branch merged (columns: delete from the grip, resize strip on the gap, 14/14)
 - 47. "nugget" still in about 174 files: one name per thing in code | **branch** worktree-agent-ab39f290ba94abad8, waiting for test ("nugget" left only in database names and stored values)
-- 48. Typing sounds ("a deep full thock") and a session target line on Today | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (typing sounds made in code; "120 of 500 words today" on Today)
+- 48. Typing sounds ("a deep full thock") and a session target line on Today | **done** 27 Nov, merged with the long-note branch (b4bed411d); video-live-text 16/16, typing-target 6/6
 - 49. Citations: Zotero, CSL styles, footnote modes, Word export with live fields | **done** 27 Nov, citations branch merged (citations 50/50: APA/MLA/Chicago, footnotes/endnotes, Zotero, Word export; one "Add a work" button)
 - 50. Kinds and dates: custom kinds from tags, date ranges, "Dated this day", "@" makes a page of a kind, scrapbook look | **done** 27 Nov, citations branch merged (kinds-dates 11/11)
 - 51. Obsidian CEO video: a 1 to 7 rating and its page, a random note button, rhythm pages, unwritten links | **done** 27 Nov, citations branch merged (rate-wander 9/9)
 - 52. "How I got here" trail | **done** 27 Nov, citations branch merged (came-by 8/8: only followed links count)
 - 53. The essay: a monthly "let go", one pinned "what" note | **done** before (7989bb81c, b1397229b)
-- 54. Copy text from paused videos (Live Text) | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (YouTube added; recordings already had it)
+- 54. Copy text from paused videos (Live Text) | **done** 27 Nov, merged with the long-note branch (b4bed411d); video-live-text 16/16, typing-target 6/6
 
 Review and study
 - 55. A question asked from a deck opens far from it | **not reproduced**; "Delete deck…" hangs from the deck, merged 6e323009e
@@ -120,7 +137,7 @@ Files, PDF and reader (H3 working)
 - 78. Article ribbon on the section you were reading | **done** before (b2de0f658)
 
 Wrapped
-- 79. Hand-written pulp lines when the model fails or is missing | **branch** worktree-agent-ab39f290ba94abad8, waiting for test (15 hand-written lines; the model's line now can win)
+- 79. Hand-written pulp lines when the model fails or is missing | **done** 27 Nov, merged with the long-note branch (b4bed411d); video-live-text 16/16, typing-target 6/6
 
 Stickies and floating windows (H4 working)
 - 80. Desk revamp stage two: one stack, forward at a pause, Calm / Balanced / Present | **branch** worktree-agent-aedfc4bd7df518136: "On your desk": Calm / Balanced / Present replaces seven rows; cards come forward only at a real pause; in test
@@ -316,4 +333,5 @@ You said "yes to all". These are the biggest; they change how the app is organis
 - **The sidebar toggle** moves somewhere that also makes sense on a phone (beside the sidebar's own top edge, or a swipe from the left edge), rather than next to the traffic lights.
 - Old test checks to update: notes in Fraunces, "Start here" in the sidebar, the drop hint, and any test that scrolls by script after Back.
 
-The book's test copy holds only two of your books; rebuild it from all of them before the next round.
+The book's test copy was rebuilt 27 Nov from all 4 of the owner's books (qa/make-book-master.mjs).
+- 124. The Map: bring Sources and People into it, since notes already reference them (owner 27 Nov: "i think it would be cool if we integrate sources and people into it since we already have those references") | **on ice**

@@ -9,6 +9,12 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## State on 27 Nov 2026
+
+- The owner is away until their limits reset. What to finish and what is on ice is the first block of `docs/product/work-waiting.md` ("Handover, 27 Nov"). Only three things are open: the desk, the share spread, the missed asks; everything else is on ice.
+- Merged 27 Nov: Review and Settings passes, backups keep pictures (backup-trust, export-trust byte for byte), 20 more paintings (57), the test shelf from all 4 of the owner's books, "Who said it", meetings (Same person as, microphone), the Sources person menu, crash-left windows, long notes on their first screen.
+- Every commit gets a "Co-authored-by: Starscourge" line from the owner's own Cursor hook (core.hookspath under ~/.cursor/agent-hooks); left alone, it credits the owner.
+
 ## State on 26 Nov 2026 (evening)
 
 - Merged 26 Nov evening: one Archive (repairs the owner's book once on first start, backup first), permissions panel (Settings > Help and the welcome), Wrapped one backdrop per span with React Bits' Grainient, the Settings book on the last page, frosted window, offer postcard at the right; graph full view redesign; Tasks (subtask drop everywhere, ⇧⌘M on a selection, Merge into…, Fold all, a #tag's day lands); gem page layout; Dia references (Home Brief, What's new, painted cards); Settings hooks crash fixed. In flight: one page column app-wide plus the foot band and full-width tables (branch worktree-agent-a8f4d93efe60fa229), folder continuity and open-in-place (fold-continuity). The owner's full ask ledger is in the lead's scratchpad LEDGER.md; rule added: measure every new part's edges (memory one-page-edge).
