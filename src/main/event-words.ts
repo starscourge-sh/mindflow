@@ -1,6 +1,6 @@
 import dayjs from 'dayjs'
 import type { Repeat } from './event-repeat'
-import { dateReader, stampSpans } from './task-words.ts'
+import { dateReader, possessive, stampSpans } from './task-words.ts'
 
 /**
  * An event read out of one line of words, the way Google Calendar's quick
@@ -73,7 +73,7 @@ export function readEvent(words: string, now = new Date(), known: string[] = [])
   // A place in a recording ("[0:03]") is no time of day either.
   const stamps = stampSpans(text)
   const found = dateReader().parse(text, now, { forwardDate: true }).find((one) => !/^(?:right )?now$/i.test(one.text.trim())
-    && !stamps.some((stamp) => one.index < stamp.to && one.index + one.text.length > stamp.from))
+    && !stamps.some((stamp) => one.index < stamp.to && one.index + one.text.length > stamp.from) && !possessive(text, one.index + one.text.length))
   if (found) {
     start = found.start.date()
     end = found.end?.date() ?? null

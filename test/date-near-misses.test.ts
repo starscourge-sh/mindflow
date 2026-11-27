@@ -56,3 +56,16 @@ test('100 ordinary task and note lines: none is given a date', () => {
   assert.equal(lines.length, 100)
   assert.deepEqual(lines.filter(dated), [])
 })
+
+test('a when that owns what follows ("next month’s vote") keeps its words and is never the date', () => {
+  for (const words of ['Put three books up for next month’s vote', 'Prep for tomorrow’s meeting', "Read Friday's notes"]) {
+    const read = readTask(words, at)
+    assert.equal(read.title, words, words)
+    assert.equal(read.due, null, words)
+    assert.equal(read.deadline, null, words)
+    assert.equal(readEvent(words, at).start, null, words)
+  }
+  // Said plainly, the same whens are still dates.
+  assert.notEqual(readTask('Prep the meeting tomorrow', at).due, null)
+  assert.notEqual(readEvent('Meeting tomorrow at 10', at).start, null)
+})

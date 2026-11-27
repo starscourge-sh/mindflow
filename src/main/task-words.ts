@@ -133,13 +133,19 @@ export const stampSpans = (text: string): { from: number; to: number }[] =>
 /** A transcript's line: it starts at a place in its recording. */
 export const isTranscriptLine = (text: string): boolean => /^\s*\[\d{1,2}(?::\d{2}){1,2}\]/.test(text)
 
+/**
+ * A when that owns what follows ("next month’s vote", "tomorrow’s meeting", "Friday's notes") is part of the words,
+ * never the task's or event's date: `to` is where the when ends in `text`.
+ */
+export const possessive = (text: string, to: number): boolean => /^['’]s(?![\p{L}\p{N}])/u.test(text.slice(to))
+
 export function datesIn(text: string, at = new Date()): DateFound[] {
   const { fixed, starts, ends, edits } = mend(text)
   const tags = [...tagSpans(text), ...stampSpans(text)]
   return dateReader().parse(fixed, at, { forwardDate: true }).filter((found) => {
     const [from, to] = [starts[found.index], ends[found.index + found.text.length - 1]]
     // "you now have" is no time: "now" alone is how people talk, never when a task is for.
-    return !/^(?:right )?now$/i.test(found.text.trim()) && !tags.some((tag) => from < tag.to && to > tag.from)
+    return !/^(?:right )?now$/i.test(found.text.trim()) && !tags.some((tag) => from < tag.to && to > tag.from) && !possessive(text, to)
   }).map((found) => {
     const from = starts[found.index]
     const to = ends[found.index + found.text.length - 1]
@@ -364,7 +370,11 @@ export function readTask(text: string, at = new Date(), plain: { from: number; t
     spans.push({ from, to, kind, ...more })
     rest = rest.slice(0, from) + ' '.repeat(to - from) + rest.slice(to)
   }
-  const find = (pattern: RegExp): RegExpExecArray | null => pattern.exec(rest)
+  // A when that owns what follows ("next month’s vote") is part of the name, never read (possessive).
+  const find = (pattern: RegExp): RegExpExecArray | null => {
+    const match = pattern.exec(rest)
+    return match && possessive(rest, match.index + match[0].length) ? null : match
+  }
 
   // The ways people say a repeat without the word "every". "Weekly" and the
   // rest are a repeat only where they say when: at the end, or before a
