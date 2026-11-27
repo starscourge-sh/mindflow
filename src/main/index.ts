@@ -2374,10 +2374,15 @@ async function restoreStickies(): Promise<void> {
     const read = JSON.parse(await readFile(stickyFile(), 'utf8')) as Stuck[]
     // The goal stack, from before each goal had a card of its own: its place is the first card's.
     stackWas = read.find((one) => one.type === 'goal' && one.id === 'stack')?.bounds
-    const saved = read.filter((one) => !(one.type === 'goal' && one.id === 'stack'))
+    // A note's sticky whose note is gone (deleted or in the Bin while the app was down, or a hard quit before its card
+    // came off the list) is left over, an empty card: it stays down.
+    const gone = (one: Stuck): boolean => one.type === 'capture' ? !database().prepare("select 1 from captures where id = ? and status != 'discarded'").get(one.id)
+      : one.type === 'nugget' || one.type === 'article' ? !database().prepare('select 1 from nuggets where id = ? and binned_at is null').get(one.id) : false
+    const saved = read.filter((one) => !(one.type === 'goal' && one.id === 'stack') && !gone(one))
     // Kept as each was: one left open stays open, pinned; with every sticky tucked at the edge before pills, each is a pill.
     if (wasTucked()) for (const one of saved) one.pill ??= true
     stuck = saved
+    if (saved.length + (stackWas ? 1 : 0) < read.length) keepStuck()
     // One that covers more than half of an earlier one is fanned out from it, and kept there.
     const covers = (a: Electron.Rectangle, b: Electron.Rectangle): boolean =>
       Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *

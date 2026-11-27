@@ -1,8 +1,9 @@
 import { app, BrowserWindow, ipcMain, screen } from 'electron'
-import { readFileSync, writeFileSync } from 'fs'
+import { readFileSync } from 'fs'
 import { join } from 'path'
 import { changed, database, emptyNote } from './captures'
 import { centredOn, glide, onScreen, stillNow } from './glide'
+import { writeWholeSync } from './write-whole'
 
 /**
  * A note in a small window of its own, apart from quick capture, as Raycast Notes is apart from Raycast's launcher:
@@ -82,11 +83,11 @@ export function closeSmall(link: string, but: BrowserWindow | null = null): bool
 }
 
 const file = (): string => join(app.getPath('userData'), 'small-windows.json')
-/** What is open, as it is now: read back at the next start. */
+/** What is open, as it is now: read back at the next start. Written whole, so a hard quit mid-write never leaves half a list. */
 const save = (): void => {
   for (const [win, kept] of smalls) if (!win.isDestroyed()) kept.bounds = win.getBounds()
   try {
-    writeFileSync(file(), JSON.stringify([...smalls.values()]))
+    writeWholeSync(file(), JSON.stringify([...smalls.values()]))
   } catch (error) {
     console.error('small-windows.json', error)
   }
@@ -317,13 +318,23 @@ export function registerSmallWindows({ load, guard, stepAside, passThrough, park
     } catch {
       return
     }
+    const seen = new Set<string>()
     for (const one of Array.isArray(list) ? list : []) {
       // One never told its note (closed before its page made it) has nothing to come back to.
-      if (!one || typeof one.link !== 'string' || !one.link || !one.bounds) continue
+      if (!one || typeof one.link !== 'string' || !one.link || !one.bounds || seen.has(one.link)) continue
       const id = one.link.startsWith('capture:') ? one.link.slice('capture:'.length) : ''
       if (id && !database().prepare("select 1 from captures where id = ? and status != 'discarded'").get(id)) continue
+      // Left over by a hard quit (a crash, a force quit, the power): a window that was never written in had its empty
+      // note waiting to go as it closed, and it never closed. Its note goes now, and no empty window comes back.
+      if (id && emptyCapture(id)) {
+        dropIfEmpty(one.link)
+        continue
+      }
+      seen.add(one.link)
       open(one.link, null, { link: one.link, bounds: one.bounds, auto: one.auto !== false, aside: one.aside !== false, top: one.top !== false })
     }
+    // The list as it is now: what did not come back is off it.
+    save()
   }
   return { open: (link, from) => open(link, from), restore }
 }
