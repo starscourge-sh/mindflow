@@ -39,7 +39,8 @@ try {
 
   await h.keyboard.press('m')
   await wait(900)
-  const picked = () => h.evaluate(() => document.querySelector('style')?.textContent && [...document.querySelectorAll('style')].map((one) => one.textContent.match(/\[data-day="(\d{4}-\d{2}-\d{2})"\] \[data-day-number\]/)?.[1]).find(Boolean) ?? null)
+  // The picked day, as the month draws it: the style rule that lights its number.
+  const picked = () => h.evaluate(() => [...document.querySelectorAll('style')].map((one) => one.textContent?.match(/\[data-day="(\d{4}-\d{2}-\d{2})"\] \[data-day-number\]/)?.[1]).find(Boolean) ?? null)
   const month = new Date()
   await h.keyboard.press('Shift+G')
   await wait(400)
