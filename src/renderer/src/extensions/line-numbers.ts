@@ -33,6 +33,8 @@ export const LINES = "mf:lines"
 
 /** Whether notes show their line numbers, and counted out from the caret's line, for every editor on the page at once (Settings, “Line numbers” and “Relative”). */
 let on = true
+/** Whether notes show line numbers now: a long note's first screen leaves their room before its editor is made (first-screen.tsx). */
+export const lineNumbersShown = (): boolean => on
 let counted = false
 const views = new Set<EditorView>()
 export function setLineNumbers(shown: boolean, relative: boolean): void {

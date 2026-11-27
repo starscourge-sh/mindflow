@@ -337,7 +337,7 @@ import { NoteEmbed } from "@/extensions/note-embed"
 import { embedRenderer, noteLinkRenderer, tagRenderer, wikiRenderer } from "@/components/note-link/note-link-menu"
 import { ImageMenu } from "@/components/image/image-menu"
 import { ImageLook } from "@/components/image/image-look"
-import { holdPlace, webWhy } from "@/lib/pictures"
+import { drawMissing, heldMissing, holdPlace, keepMissing, webWhy } from "@/lib/pictures"
 import { codeBlockNodeView } from "@/components/code/code-block-node-view"
 import { slashRenderer } from "@/components/slash/slash-menu"
 import { slashItems, slashMedia } from "@/components/slash/slash-items"
@@ -780,14 +780,14 @@ export function HaligtreeEditor({
  * Every other note is its editor from the first frame, as before.
  */
 function Opening(props: HaligtreeEditorProps): React.JSX.Element {
-  const { documentId, defaultContent, shape = "document", handles = true, className = "", style } = props
+  const { documentId, defaultContent, shape = "document", handles = true, className = "", style, belowTitle, stripFirst } = props
   const [first] = useState(() => longDoc(defaultContent, shape, documentId ?? undefined))
   const [made, setMade] = useState(!first)
   useEffect(() => (made ? undefined : afterPaint(() => setMade(true))), []) // eslint-disable-line react-hooks/exhaustive-deps
   if (made || !first || documentId == null) return <Surface {...props} />
   // The wrapper and scroller as Surface draws them for a note's page (has-handles, the scroller's padding), so its
   // words stand where the editor's will.
-  return <FirstScreen doc={first} documentId={documentId} style={style}
+  return <FirstScreen doc={first} documentId={documentId} style={style} strip={belowTitle} stripFirst={stripFirst}
     wrapperClass={["relative haligtree-editor-wrapper", handles ? "has-handles" : "", className].filter(Boolean).join(" ")}
     contentClass="haligtree-editor-content relative p-3 overflow-auto" />
 }
@@ -1558,6 +1558,8 @@ function Surface({
           const at = getPos() ?? Infinity
           img.loading = at < 3000 ? "eager" : "lazy"
           img.decoding = "async"
+          // One found gone before is its small box from the first frame, never first the size its file once had.
+          if (node.attrs.src && heldMissing(img, String(node.attrs.src))) return { dom: img, update: (next) => next.sameMarkup(node) }
           if (node.attrs.src) img.setAttribute("src", node.attrs.src)
           holdPlace(img, at < 1200)
           return { dom: img, update: (next) => next.sameMarkup(node) }
@@ -2117,14 +2119,9 @@ function Surface({
       const end = decodeURIComponent(img.src.split(/[?#]/)[0].split("/").pop() ?? "")
       const name = img.alt || (/^[a-f0-9]{64}\./.test(end) || !end ? "A picture" : end)
       img.dataset.missing = "1"
-      const say = (label: string): void => {
-        const width = Math.min(520, Math.max(220, label.length * 7 + 56))
-        const text = label.replace(/[<&>"]/g, (one) => `&#${one.charCodeAt(0)};`)
-        img.alt = label
-        img.style.visibility = ""
-        // Grey at part strength reads calmly on a light page and a dark one.
-        img.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="64"><rect x=".5" y=".5" width="${width - 1}" height="63" rx="10" fill="#888" fill-opacity=".06" stroke="#888" stroke-opacity=".35" stroke-dasharray="4 4"/><g fill="none" stroke="#888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(18 23)"><rect width="18" height="18" rx="3"/><circle cx="6" cy="6" r="1.5"/><path d="m18 12-4-4-9 9"/></g><text x="48" y="33" dominant-baseline="middle" font-family="-apple-system, system-ui" font-size="13" fill="#888">${text}</text></svg>`)}`
-      }
+      // Kept as gone, so the next time it is drawn it is this box from the first frame (lib/pictures.ts heldMissing).
+      const was = img.getAttribute("src") ?? ""
+      const say = (label: string): void => (drawMissing(img, label), keepMissing(was, label))
       // A picture from another site says why it is not here, as its site or the connection answered (src/main/
       // web-pictures.ts keeps the answer): "isn't here" was said of pictures that are, behind their site's sign-in.
       // Hidden, not broken, for the moment it takes to ask.

@@ -4,6 +4,7 @@ import type { EditorView } from "@tiptap/pm/view"
 import { PLACED, placeToOpen } from "@/lib/note-place"
 import { headingPending } from "@/extensions/note-link"
 import { markRoom } from "@/extensions/block-room"
+import { lineNumbersShown } from "@/extensions/line-numbers"
 
 /**
  * A long note's first screen of words, drawn at once, before its editor is made.
@@ -21,8 +22,9 @@ import { markRoom } from "@/extensions/block-room"
  *   shows, and the place the note opens at among them.
  * - else, from the stored document: its blocks as the editor draws them (a paragraph as `p.mf-p`, a heading as
  *   `h2.mf-h`, lists, quotes), up to the first kind only the editor knows the height of (a picture, a card, a
- *   table), so nothing drawn here moves when the editor comes; what comes after simply appears under it. At the
- *   note's top, the strip under its title is held open at the height it last had.
+ *   table), so nothing drawn here moves when the editor comes; what comes after simply appears under it. The
+ *   strip under the title is the note's own strip component, read-only, and the line numbers' room is worked out as
+ *   line-numbers.ts works it out.
  */
 
 /** A note counts as long from this many blocks: below it the editor is made inside a frame anyway. */
@@ -112,8 +114,6 @@ const dress = (element: HTMLElement | null, kept: Record<string, string> | undef
 const SCREENS = "first-screens"
 const KEEP = 8
 const keyOf = (id: string): string => `${SCREENS}:${id}`
-/** The strip under a note's title, as tall as it last stood: held open at the top of a note with no screen kept. */
-const STRIP = "first-screen-strip"
 
 /**
  * The screen of a long note as its editor draws it now, kept for the next time it opens: the column's elements
@@ -143,7 +143,6 @@ export function keepScreen(id: string, view: EditorView, scroller: HTMLElement):
       }
     }
     if (index >= 0) words += `${index}\u0000${view.state.doc.child(index).textContent}\u0001`
-    if (one.classList.contains("mf-property-holder")) try { localStorage.setItem(STRIP, String(Math.round(box.height))) } catch { /* kept for this run only */ }
     html.push(one.outerHTML)
     blocks.push(index)
   }
@@ -238,27 +237,77 @@ function block(node: JSONContent, key: number): ReactNode | null {
       const inside = parts()
       return inside && <blockquote key={key}>{inside}</blockquote>
     }
+    // A divider, as its node draws it (horizontal-rule-node-extension.ts): a box holding the rule.
+    case "horizontalRule": {
+      const ribbon = node.attrs?.variant === "ribbon"
+      return <div key={key} data-type="horizontalRule" contentEditable={false} {...(ribbon ? { "data-variant": "ribbon", className: "mf-ribbon" } : {})}><hr /></div>
+    }
     default:
       return null
   }
 }
 
-/** The blocks from `from` on: in order, until the room is full or a block only the editor draws. */
-function screenFrom(doc: Doc, from: number): ReactNode[] {
+/** Where the strip under the title goes, as property-lines.ts `spot` puts it: after the title line, else at the very start. */
+const stripAfterTitle = (doc: Doc, top: boolean): boolean => {
+  const first = doc.content[0]
+  return !top && ["paragraph", "heading"].includes(first?.type ?? "") && !(doc.content.length > 1 && !textOf(first).trim())
+}
+
+/**
+ * The blocks from `from` on: in order, until the room is full or a block only the editor draws. At the note's top,
+ * the strip under its title is the note's own (`strip`, the same component the editor draws there, read-only), in the
+ * same holder, so the words under it stand where the editor's will.
+ */
+function screenFrom(doc: Doc, from: number, strip: ReactNode, stripFirst: boolean): ReactNode[] {
   const out: ReactNode[] = []
+  const holder = (): ReactNode => (
+    <div key="strip" className="mf-property-holder ProseMirror-widget" contentEditable={false} inert>
+      <div className="mf-property-strip" contentEditable={false}>{strip}</div>
+    </div>
+  )
+  const after = stripAfterTitle(doc, stripFirst)
+  if (strip && from === 0 && !after) out.push(holder())
   let used = 0
   for (let i = from; i < doc.content.length && out.length < MOST && used < ROOM; i++) {
     const one = block(doc.content[i], i)
     if (!one) break
     out.push(one)
     used += Math.max(80, textOf(doc.content[i]).length)
-    // The strip under the title, held open as tall as it last stood, so the words under it are where they will be.
-    if (i === 0 && from === 0) {
-      const strip = Number(localStorage.getItem(STRIP)) || 0
-      if (strip) out.push(<div key="strip" className="mf-property-holder" style={{ height: strip }} />)
-    }
+    if (strip && i === 0 && after) out.push(holder())
   }
   return out
+}
+
+/** How many lines the margin numbers in a stored note: lib/note-size.ts `linesIn`, read from the stored blocks. */
+const LIST_KINDS = new Set(["bulletList", "orderedList", "taskList"])
+function linesOf(node: JSONContent): number {
+  if (LIST_KINDS.has(node.type ?? "")) return (node.content ?? []).reduce((sum, item) => sum + 1 + (item.content ?? []).reduce((inner, child) => inner + (LIST_KINDS.has(child.type ?? "") ? linesOf(child) : 0), 0), 0)
+  if (node.type === "blockquote") return Math.max(1, (node.content ?? []).reduce((sum, child) => sum + linesOf(child), 0))
+  return 1
+}
+
+/**
+ * The room the line numbers take, as line-numbers.ts `roomy` gives it: the fold arrow's room, the column as wide as
+ * the note's last number, the grip, 2px; the column's left room grows by what is missing. Worked out here from the
+ * stored note, with a stand-in column of the same class measured in place, so the words wrap where the editor's will.
+ */
+function makeRoom(doc: Doc, wrapper: HTMLElement, scroller: HTMLElement, column: HTMLElement): void {
+  column.setAttribute("data-lines", "")
+  const lines = doc.content.reduce((sum, one) => sum + linesOf(one), 0)
+  const layer = document.createElement("div")
+  layer.className = "mf-lines"
+  layer.style.setProperty("--mf-line-digits", String(Math.max(2, String(lines).length)))
+  scroller.append(layer)
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const grip = wrapper.classList.contains("has-handles") ? 4 + 1.5 * rem : 0
+  const need = 1.75 * rem + layer.getBoundingClientRect().width + grip + 2
+  layer.remove()
+  column.style.paddingLeft = ""
+  const edge = column.getBoundingClientRect().left - wrapper.getBoundingClientRect().left
+  const base = parseFloat(getComputedStyle(column).paddingLeft) || 0
+  const extra = Math.max(0, Math.ceil(need - (edge + base)))
+  column.style.paddingLeft = extra ? `${base + extra}px` : ""
+  wrapper.style.setProperty("--mf-lines-extra", `${extra}px`)
 }
 
 /**
@@ -266,38 +315,45 @@ function screenFrom(doc: Doc, from: number): ReactNode[] {
  * sets them), its blocks from the kept place, and the scroller moved so the kept block's top stands where
  * note-place.ts puts it (that far above the scroller's top edge).
  */
-export function FirstScreen({ doc, documentId, wrapperClass, contentClass, style }: { doc: Doc; documentId: string | number; wrapperClass: string; contentClass: string; style?: CSSProperties }): React.JSX.Element {
+export function FirstScreen({ doc, documentId, wrapperClass, contentClass, style, strip, stripFirst = false }: { doc: Doc; documentId: string | number; wrapperClass: string; contentClass: string; style?: CSSProperties; /** The note's strip under its title (the editor's `belowTitle`). */ strip?: ReactNode; stripFirst?: boolean }): React.JSX.Element {
   const id = String(documentId)
   const place = placeToOpen(id)
   const at = place ? indexOf(doc, place) : 0
   const kept = keptFor(id, doc, at, !!place)
-  // Dressed as the editor last dressed a long note: its classes and inline styles, so the words wrap at its width.
+  // Dressed as the editor last dressed a long note: its classes and inline styles, so the words wrap at its width. From
+  // the document, the column's own room is this note's (`makeRoom`), never another note's.
   const look = kept?.look ?? lastLook()
+  const own = kept ? look : look && { ...look, column: Object.fromEntries(Object.entries(look.column).filter(([name]) => name !== "style" && name !== "data-lines")) }
   const wrapper = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const column = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const box = scroller.current
     const holder = column.current
-    if (!box || !holder) return
-    dress(wrapper.current, look?.wrapper, style)
-    dress(box, look?.scroller)
-    dress(holder, look?.column)
-    if (!kept) markRoom(holder)
+    if (!box || !holder || !wrapper.current) return
+    dress(wrapper.current, own?.wrapper, style)
+    dress(box, own?.scroller)
+    dress(holder, own?.column)
+    if (!kept) {
+      markRoom(holder)
+      // The block under the strip, as block-room.ts `under` marks it.
+      holder.querySelector(":scope > .mf-property-holder + *")?.classList.add("mf-under-widget")
+      if (lineNumbersShown()) makeRoom(doc, wrapper.current, box, holder)
+    }
     if (!place) return
     // The kept block: its element among those kept, else the first drawn (drawn from the document, it is the first).
     // Put there at once: the scroller may glide its scrolls (is-smooth).
     const target = kept ? holder.children[kept.blocks.indexOf(at)] : holder.firstElementChild
     if (target) box.scrollTo({ top: box.scrollTop + target.getBoundingClientRect().top - box.getBoundingClientRect().top + place.into, behavior: "instant" })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const columnProps = props(look?.column, "tiptap ProseMirror haligtree-editor")
+  const columnProps = props(own?.column, "tiptap ProseMirror haligtree-editor")
   return (
-    <div ref={wrapper} data-first-screen-wrapper {...props(look?.wrapper, wrapperClass)} style={look?.wrapper.style == null ? style : undefined} data-document={id}>
-      <div ref={scroller} role="presentation" {...props(look?.scroller, contentClass)} {...{ [PLACED]: "" }}>
+    <div ref={wrapper} data-first-screen-wrapper {...props(own?.wrapper, wrapperClass)} style={own?.wrapper.style == null ? style : undefined} data-document={id}>
+      <div ref={scroller} role="presentation" {...props(own?.scroller, contentClass)} {...{ [PLACED]: "" }}>
         {kept ? (
           <div ref={column} {...columnProps} data-first-screen="kept" aria-busy="true" dangerouslySetInnerHTML={{ __html: kept.html.join("") }} />
         ) : (
-          <div ref={column} {...columnProps} data-first-screen="doc" aria-busy="true">{screenFrom(doc, at)}</div>
+          <div ref={column} {...columnProps} data-first-screen="doc" aria-busy="true">{screenFrom(doc, at, strip ?? null, stripFirst)}</div>
         )}
       </div>
     </div>

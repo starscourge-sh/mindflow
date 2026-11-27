@@ -159,6 +159,77 @@ export function holdPlace(img: HTMLImageElement, soon = false): void {
 }
 
 /**
+ * A picture whose file is gone, drawn as a quiet box saying so (`label`), the size of its words, in place of the
+ * browser's broken-picture icon. Only what is drawn changes: the note keeps its link.
+ */
+export function drawMissing(img: HTMLImageElement, label: string): void {
+  const width = Math.min(520, Math.max(220, label.length * 7 + 56))
+  const text = label.replace(/[<&>"]/g, (one) => `&#${one.charCodeAt(0)};`)
+  img.dataset.missing = "1"
+  img.alt = label
+  img.style.visibility = ""
+  // Grey at part strength reads calmly on a light page and a dark one.
+  img.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="64"><rect x=".5" y=".5" width="${width - 1}" height="63" rx="10" fill="#888" fill-opacity=".06" stroke="#888" stroke-opacity=".35" stroke-dasharray="4 4"/><g fill="none" stroke="#888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(18 23)"><rect width="18" height="18" rx="3"/><circle cx="6" cy="6" r="1.5"/><path d="m18 12-4-4-9 9"/></g><text x="48" y="33" dominant-baseline="middle" font-family="-apple-system, system-ui" font-size="13" fill="#888">${text}</text></svg>`)}`
+}
+
+/**
+ * Pictures found gone, by address, with what their box said: kept between runs (the last 1,000), so a note opened
+ * again draws each one as the small box it ends as, from its first frame. Drawn at the size its file once had, then
+ * swapped for the small box when the file was not found, the words under it jumped up by most of a screen.
+ */
+const GONE = "missing-pictures"
+let gone: Record<string, string> | null = null
+const goneAll = (): Record<string, string> => {
+  if (gone) return gone
+  try {
+    gone = (JSON.parse(localStorage.getItem(GONE) ?? "{}") as Record<string, string>) ?? {}
+  } catch {
+    gone = {}
+  }
+  return gone
+}
+const saveGone = (): void => {
+  try {
+    localStorage.setItem(GONE, JSON.stringify(goneAll()))
+  } catch {
+    // Kept for this run only.
+  }
+}
+/** A picture found gone, and what its box said. */
+export function keepMissing(src: string, label: string): void {
+  const all = goneAll()
+  if (all[src] === label) return
+  delete all[src]
+  all[src] = label
+  const srcs = Object.keys(all)
+  for (const old of srcs.slice(0, Math.max(0, srcs.length - 1000))) delete all[old]
+  saveGone()
+}
+/**
+ * A picture found gone before: its box drawn at once, and its file asked for once more behind it. Found again (put
+ * back in the folder, synced), it is shown in its place as any picture is. False for one not known to be gone.
+ */
+export function heldMissing(img: HTMLImageElement, src: string): boolean {
+  const label = goneAll()[src]
+  if (!label) return false
+  const alt = img.getAttribute("alt")
+  drawMissing(img, label)
+  const probe = new Image()
+  probe.onload = () => {
+    delete goneAll()[src]
+    saveGone()
+    if (!img.dataset.missing) return
+    delete img.dataset.missing
+    if (alt === null) img.removeAttribute("alt")
+    else img.alt = alt
+    img.setAttribute("src", src)
+    holdPlace(img)
+  }
+  probe.src = src
+  return true
+}
+
+/**
  * A stand-in painted behind a picture, stretched to the picture's own box and
  * drawn once: left to the page's defaults it tiled at its own size, which
  * showed outside a note's editor (the only place its sizing rules reached).
