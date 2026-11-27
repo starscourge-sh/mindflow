@@ -28,3 +28,17 @@ Two things it has to do that are easy to get wrong: type slowly enough that the
 input rules keep up, and let each keypress settle before the next click: a
 command re-renders the document, and acting too soon acts on the shape that was
 there a moment ago.
+
+## The test book shelf (`+book` probes)
+
+`qa/run-one.sh out-x <probe>+book` runs a probe on a copy of `qa/local.noindex/book-master`, a data folder
+holding a copy of every book the owner has, so book probes meet real variety: a large book (Garden of Loose
+Ends, about 940 notes), an old-schema book from before the move to books (My book, about 1,225), a small one
+(Haligtree, 59) and an empty one (Caelid).
+
+Rebuild it whenever the owner's books change: `node qa/make-book-master.mjs` (or give another destination).
+It reads the shelf in `~/Library/Application Support/haligtree/books.json` and every whole copy under
+"deleted books" in the backup folders, clones each `haligtree.db` with its `-wal` into a temp folder, and has
+SQLite write one clean copy from the clone into the master, then checks it (`PRAGMA quick_check`). It never
+opens, writes or locks the originals, refuses a destination inside the owner's folders, and copies databases
+only: no pictures, caches or window state. The old "My book" (id `default`) gets the id `b-d0fa017b00`.
