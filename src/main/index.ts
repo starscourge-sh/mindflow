@@ -114,6 +114,7 @@ import { glassShapes, nonActivating, registerGlass, stationary, watchScroll } fr
 import { registerPeople } from './people'
 import { registerSources } from './sources'
 import { registerCite } from './cite'
+import { registerRatings } from './ratings'
 import { registerFeed } from './feed'
 import { noteTyped, registerInsights } from './insights'
 import { growFrom } from './grow'
@@ -5838,6 +5839,7 @@ app.whenReady().then(() => {
   registerPeople()
   registerSources()
   registerCite()
+  registerRatings()
   registerFeed()
   registerInsights(aiStudyOn)
   registerDefine()

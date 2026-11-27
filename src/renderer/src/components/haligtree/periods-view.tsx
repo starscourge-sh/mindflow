@@ -559,7 +559,44 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
           })}
         </ol>
         </Example>
+        {/* The yearly look back: forty questions, ten at a time, answered on the year's own page. */}
+        <YearQuestions key={year} year={year} />
       </div>
     </Page>
+  )
+}
+
+/** Forty questions to look back on a year by, in four parts of ten: what happened, what you thought, how the days went, what comes next. */
+export const YEAR_QUESTIONS: { part: 'back' | 'mind' | 'days' | 'ahead'; label: string; asks: string[] }[] = [
+  { part: 'back', label: 'Looking back', asks: ['What was the best thing that happened this year?', 'What was the hardest?', 'What did you do for the first time?', 'Where did you go, and which place stayed with you?', 'Who did you grow closer to?', 'Who did you drift from?', 'What did you make that you are proud of?', 'What did you finish?', 'What did you give up on, and was it right?', 'What surprised you?'] },
+  { part: 'mind', label: 'What you thought', asks: ['Which book, film or song mattered most?', 'What idea changed how you see something?', 'What did you learn that you use every week?', 'What did you change your mind about?', 'What did you keep noting down?', 'Which note would you keep if you lost the rest?', 'What question did you carry all year?', 'What did you stop believing?', 'What were you curious about and never followed?', 'What did you read that you want to read again?'] },
+  { part: 'days', label: 'How the days went', asks: ['Which habit helped most?', 'Which habit did you drop?', 'How did you rest?', 'What took too much of your time?', 'What got too little of it?', 'When did you feel most like yourself?', 'What drained you?', 'What gave you energy?', 'What did you buy that was worth it?', 'How was your health, in a sentence?'] },
+  { part: 'ahead', label: 'What comes next', asks: ['What one word sums up this year?', 'What would you tell yourself on the first of January?', 'What are you grateful for?', 'What do you want more of next year?', 'What do you want less of?', 'What will you start?', 'What will you stop?', 'Who do you want to see more?', 'What do you want to learn?', 'What one word do you want next year to be?'] }
+]
+
+function YearQuestions({ year }: { year: string }): React.JSX.Element | null {
+  const key = `year:${year}`
+  const page = usePeriod(key)
+  const [part, setPart] = useState<(typeof YEAR_QUESTIONS)[number]['part']>('back')
+  if (!page) return null
+  const fields = page.fields ?? {}
+  const answered = YEAR_QUESTIONS.flatMap((one, at) => one.asks.map((_, index) => `q${at * 10 + index + 1}`)).filter((one) => fields[one]?.trim()).length
+  const shown = YEAR_QUESTIONS.findIndex((one) => one.part === part)
+  return (
+    <section data-year-questions className="mt-10">
+      <h2 className="mb-1 flex items-baseline gap-2 text-body font-semibold text-foreground">
+        The year in forty questions
+        <span data-year-answered className="text-meta font-normal text-muted-foreground tabular-nums">{answered ? `${num(answered)} of 40 answered` : 'none answered yet'}</span>
+      </h2>
+      <div className="mb-3 flex">
+        <TabChips name="Part of the year's questions" tabs={YEAR_QUESTIONS.map((one) => ({ value: one.part, label: one.label }))} value={part} onChange={setPart} />
+      </div>
+      <Island key={part} className="list-out">
+        {YEAR_QUESTIONS[shown].asks.map((ask, index) => {
+          const field = `q${shown * 10 + index + 1}`
+          return <Field key={field} label={`${shown * 10 + index + 1}. ${ask}`} long value={fields[field] ?? ''} placeholder="A line or two" onSave={(text) => saveField(key, field, text)} />
+        })}
+      </Island>
+    </section>
   )
 }

@@ -8,6 +8,9 @@ import { useBackLine } from '@/lib/back-line'
 import { toolTakes } from '@/lib/tool-keys'
 import { askCaret, whatNote } from '@/lib/what-note'
 import { CameContext, cameSteps, type Came } from '@/components/haligtree/came-by'
+import { RatedView } from '@/components/haligtree/rated-view'
+import { EVERYTHING_RATED } from '@/components/haligtree/rate-it'
+import { wander } from '@/lib/wander'
 import { keyFor } from '@/lib/keys'
 import { useToday } from '@/lib/use-today'
 import { showInList } from '@/lib/show-in-list'
@@ -317,7 +320,7 @@ function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[
   )
 }
 const SETTINGS_PLACE: Place = { id: 'settings', label: 'Settings', icon: SettingsLine, alive: GearIcon, emoji: '⚙️', tint: 'gray' }
-const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'powers', 'whatsnew', 'settings', 'review', 'queue', 'calendar', 'practices', 'kind:practice', 'pdf', 'web'].includes(id)
+const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'powers', 'whatsnew', 'rated', 'settings', 'review', 'queue', 'calendar', 'practices', 'kind:practice', 'pdf', 'web'].includes(id)
 /** A step onto a note (not a task, a day or an event): the page that shows it turns, as a book's does. */
 const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'week', 'matrix', 'discarded'].includes(view.id)
 /** Where one thing opens: a view by name, a day's page, or a note or task in its section. */
@@ -598,6 +601,8 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <PdfReader key={view.focus} {...fromPdfFocus(view.focus)} page={Number(view.tab) || undefined} onPage={(page) => nav.keep({ tab: String(page) })} />
       ) : view.id === 'web' && view.focus ? (
         <WebReader key={view.focus} href={view.focus} />
+      ) : view.id === 'rated' ? (
+        <RatedView onOpen={go} />
       ) : view.id === 'whatsnew' ? (
         <WhatsNewPage focus={view.focus} onView={(id, focus) => does.setView({ id, focus }, key)} />
       ) : view.id === 'feed' ? (
@@ -1047,6 +1052,12 @@ export function Home(): React.JSX.Element {
     const onGo = (): void => (chime('page'), setView({ id: 'articles' }))
     window.addEventListener('haligtree:show-writing', onGo)
     return () => window.removeEventListener('haligtree:show-writing', onGo)
+  })
+  // "Everything rated", from a note's rating (rate-it.tsx).
+  useEffect(() => {
+    const onRated = (): void => setView({ id: 'rated' })
+    window.addEventListener(EVERYTHING_RATED, onRated)
+    return () => window.removeEventListener(EVERYTHING_RATED, onRated)
   })
   // What's new, asked for by the card, ⌘K or the Haligtree menu: its built-in pages.
   useEffect(() => {
@@ -1673,6 +1684,12 @@ export function Home(): React.JSX.Element {
         event.preventDefault()
         return toggleHistory()
       }
+      // ⌥⌘J: a random note, then a way on through its links (lib/wander.ts).
+      if (event.metaKey && event.altKey && !event.shiftKey && !event.ctrlKey && event.code === 'KeyJ') {
+        event.preventDefault()
+        event.stopPropagation()
+        return void wander(open)
+      }
       // ⌥⌘W: the "What" note, the few things you must remember (lib/what-note.ts), made on the first press; pressed on
       // it, back to where you were.
       if (event.metaKey && event.altKey && !event.shiftKey && !event.ctrlKey && event.code === 'KeyW') {
@@ -1867,7 +1884,7 @@ export function Home(): React.JSX.Element {
   /** A page's name, for the top bar; a pane is named by its note first (paneName). */
   // A folder's page is named for the folder in its tab, as a note's is for the note.
   const folderLabel = (focus?: string): string => (!focus || focus === 'all' || focus === 'unfiled' ? 'Writing' : everyFolder.find((one) => one.id === focus)?.name ?? 'Folder')
-  const labelOf = (view: View): string => datedName(view) ?? (view.id === 'folders' ? folderLabel(view.folder) : null) ?? (view.id === 'project' ? everyProject.find((one) => one.id === view.folder)?.name ?? 'Project' : null) ?? (view.id === 'matrix' ? 'Urgent and important' : TASK_PAGES.includes(view.id) ? 'Tasks' : view.id === 'questions' || view.id === 'lookups' ? 'Questions' : null) ?? SECTIONS.find((section) => section.id === view.id)?.label ?? kind(view)?.label ?? (view.id === 'source' ? view.focus?.slice(view.focus.indexOf(':') + 1) || 'Source' : view.id === 'settings' ? 'Settings' : view.id === 'pick' ? 'New tab' : view.id === 'whatsnew' ? "What's new" : view.id === 'pdf' ? pdfName(fromPdfFocus(view.focus ?? '').src, fromPdfFocus(view.focus ?? '').name) : view.id === 'web' ? articleName(view.focus ?? '') : view.id === 'practices' ? 'Practices' : view.id === 'yearpage' ? 'Year' : view.id === 'day' ? 'Day' : view.id === 'weekpage' ? 'Week' : view.id === 'monthpage' ? 'Month' : '')
+  const labelOf = (view: View): string => datedName(view) ?? (view.id === 'folders' ? folderLabel(view.folder) : null) ?? (view.id === 'project' ? everyProject.find((one) => one.id === view.folder)?.name ?? 'Project' : null) ?? (view.id === 'matrix' ? 'Urgent and important' : TASK_PAGES.includes(view.id) ? 'Tasks' : view.id === 'questions' || view.id === 'lookups' ? 'Questions' : null) ?? SECTIONS.find((section) => section.id === view.id)?.label ?? kind(view)?.label ?? (view.id === 'source' ? view.focus?.slice(view.focus.indexOf(':') + 1) || 'Source' : view.id === 'settings' ? 'Settings' : view.id === 'pick' ? 'New tab' : view.id === 'whatsnew' ? "What's new" : view.id === 'rated' ? 'Everything rated' : view.id === 'pdf' ? pdfName(fromPdfFocus(view.focus ?? '').src, fromPdfFocus(view.focus ?? '').name) : view.id === 'web' ? articleName(view.focus ?? '') : view.id === 'practices' ? 'Practices' : view.id === 'yearpage' ? 'Year' : view.id === 'day' ? 'Day' : view.id === 'weekpage' ? 'Week' : view.id === 'monthpage' ? 'Month' : '')
   const paneWidth = (key: string, width: PaneWidth): void => {
     chime(width === 'narrow' ? 'fold' : 'slide')
     setSplit((now) => ({ ...now, panes: now.panes.map((one) => (one.key === key ? { ...one, width } : one)) }))
@@ -2264,6 +2281,8 @@ export function Home(): React.JSX.Element {
             ]),
             { label: `What can ${APP_NAME} do?`, hint: 'Every power, with a way to try it', cue: null, run: () => setView({ id: 'powers' }) },
             { label: "What's new", hint: `The latest in ${APP_NAME}, with a way to try each`, cue: null, run: openWhatsNew },
+            { label: 'Everything rated', hint: 'All you gave a 1 to 7, from what changed your life down', words: 'ratings rated score scores best', cue: null, run: () => (chime('page'), setView({ id: 'rated' })) },
+            { label: 'Open a random note', hint: 'A page or gem by chance, then follow its links', words: 'random shuffle surprise wander serendipity', keys: '⌥⌘J', cue: null, run: () => void wander(open) },
             { label: 'Close the day', first: true, hint: "What got done, and tomorrow's first task", cue: null, run: openCloseDay },
             { label: 'Sort out the Inbox', hint: 'About ten minutes: where each capture goes', cue: null, run: openInboxSort },
             { label: 'Close the week', hint: 'What went well, what moves on, and the one thing for next week', cue: null, run: openCloseWeek },

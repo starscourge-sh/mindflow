@@ -1,6 +1,7 @@
 import { useVim } from '@/lib/vim'
 import { openReader } from '@/lib/reader-here'
 import { CameBy } from './came-by'
+import { RateIt } from './rate-it'
 import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -696,6 +697,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
               </button>
             </Tip>
             {tools}
+            {(versions.table === 'captures' || versions.table === 'nuggets') && <RateIt type={type} id={String(versions.id)} className={TOOL} />}
             <Tip label="Read">
               <button type="button" aria-label="Read" onClick={() => (chime('open'), setReading(true))} className={TOOL}><AliveIcon icon={BookIcon} size={16} /></button>
             </Tip>
