@@ -33,7 +33,8 @@ export function Laser({ over }: { over: React.RefObject<HTMLElement | null> }): 
     const draw = (): void => {
       frame = 0
       const now = performance.now()
-      trail = trail.filter((one) => now - one.at < FADE)
+      // The trail fades; the newest point stays, so the dot rests where the pointer does.
+      trail = trail.filter((one, at) => at === trail.length - 1 || now - one.at < FADE)
       ink.clearRect(0, 0, paper.width, paper.height)
       ink.lineCap = "round"
       ink.lineJoin = "round"
