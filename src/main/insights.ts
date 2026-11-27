@@ -4,7 +4,7 @@ import { changed, database } from './captures'
 import { gate } from './haligtree'
 import { dayKey, dayjs } from './dates'
 import { ask } from './reader'
-import { caps, shaped } from './understand'
+import { caps, shaped, type Shape } from './understand'
 import { meets } from './needs'
 import { meetingNow } from './meeting'
 import { dictating } from './dictation'
@@ -79,7 +79,15 @@ export function registerInsights(aiOn: () => boolean): void {
   const ai = async (): Promise<boolean> => meets(await caps(), 'ai') && aiOn()
   // A Reframe kept before its check grew stricter is checked again as it is shown: one that only says the view again
   // goes, whenever it was made (the user, 25 Nov: "pdf export looks like dogshit" still showed after the fix).
-  const stillSays = (row: Row): boolean => row.level !== 'reframe' || !row.quote || !!checkReframe(row.quote, row.words, row.quote)
+  // Every kind is read again by today's checks as it is shown: a turn on a to-do, a bug or a plain word ("create") goes too
+  // (the owner, 27 Nov, worth.ts).
+  const stillSays = (row: Row): boolean => {
+    if (!row.quote) return true
+    const both = `${row.quote} ${row.words}`
+    if (row.level === 'reframe') return !!checkReframe(row.quote, row.words, row.quote)
+    if (row.level === 'stretch') return !!checkStretch(row.quote, row.words, row.quote)
+    return !!checkConnect(row.quote, row.words, [both, both])
+  }
   const shownOf = (rows: Row[], withAi: boolean): Row[] => (withAi ? rows.filter((row) => row.state !== 'failed' && row.state !== 'dismissed' && !!row.quote && stillSays(row)) : [])
   const doneOf = (rows: Row[], withAi: boolean): boolean => !withAi || rows.filter((row) => row.state !== 'failed').length >= DAY_BATCH || rows.length >= TRIES
   // Typing: a key since the making began (the ⌘K search that opened the Feed is not), within the last few seconds.
@@ -105,6 +113,10 @@ export function registerInsights(aiOn: () => boolean): void {
   const write = async (level: CardLevel, passages: Passage[]): Promise<{ quote: string; words: string } | null> => {
     const given = passages.map((one, at) => `Note ${at + 1}, “${cut(one.title.replace(/\s+/g, ' '), 80)}”:\n${one.text}`).join('\n\n')
     const rules = 'Use only what the notes say. Never add a fact, a name, a date, a number or a quotation from anywhere else. Speak to the person as “you”, plainly, in the language of the notes. No lists, no quotation marks around the whole.'
+    // Hal AI's own yes/no, asked first: whether the note is worth turning over at all (worth.ts holds the rules in code;
+    // this is Hal AI's read). And last, on its own answer: a turn that only says the note again in other words is no turn.
+    const WORTH: Shape & { name: string } = { name: 'worth', type: 'string', choices: ['yes', 'no'], description: 'yes only when Note 1 says something worth thinking about again: a claim, an image, a rule, or someone\'s words. no for a to-do, a bug or complaint about software, an idea for an app feature, a meeting transcript, a list of links, titles or names, or a fragment' }
+    const ADDS: Shape & { name: string } = { name: 'adds', type: 'string', choices: ['yes', 'no'], description: 'yes only when your second line says something Note 1 does not already say; no when it only rewords the quoted line' }
     let kept: { quote: string; words: string } | null = null
     if (level === 'connect' || level === 'surprise') {
       if (passages.length < 2) return null
@@ -112,7 +124,7 @@ export function registerInsights(aiOn: () => boolean): void {
         `You read two notes from one person's own notebook, written at different times about different things, and find the one real thread between them: a shared idea, a tension, a pattern or a question they both circle. ${rules}`,
         given,
         { type: 'object', properties: [
-          { name: 'belong', type: 'string', choices: ['yes', 'no'], description: 'yes when the two notes truly share an idea; no when any link would be forced' },
+          { name: 'belong', type: 'string', choices: ['yes', 'no'], description: 'yes when the two notes truly share an idea worth thinking about; no when any link would be forced, or either note is a to-do, a bug, an app feature idea, a transcript or a list of links' },
           { name: 'thread', type: 'string', description: 'A word or short phrase, one to four words, that appears word for word in both notes and names what they share' },
           { name: 'why', type: 'string', description: 'One plain sentence, under 30 words, saying what the two notes share, naming something from each' }
         ] },
@@ -122,33 +134,37 @@ export function registerInsights(aiOn: () => boolean): void {
       kept = checked && { quote: checked.thread, words: checked.why }
     } else if (level === 'stretch') {
       const note = `${passages[0].title}\n${passages[0].text}`
-      const answer = await shaped<{ line: string; open: string }>(
+      const answer = await shaped<{ worth: string; line: string; open: string; adds: string }>(
         `You read one note from a person's own notebook and stretch their thinking: find the question it raises and does not answer, or the less obvious thing that follows from it that the note never says. First quote the line it comes from, word for word from Note 1, as it is written there. Then say the open question, or what follows, plainly, about the same things the note names. Never summarise it, never praise it, never repeat it as a question. ${rules}`,
         given,
         { type: 'object', properties: [
+          WORTH,
           { name: 'line', type: 'string', description: 'The line the question comes from: a phrase of 4 to 20 words copied word for word from Note 1' },
-          { name: 'open', type: 'string', description: 'The question the note leaves open, or the less obvious thing that follows from it, in at most 24 words' }
+          { name: 'open', type: 'string', description: 'The question the note leaves open, or the less obvious thing that follows from it, in at most 24 words' },
+          ADDS
         ] },
         () => {
           const view = QA_REFRAME(passages[0]).view
           const key = [...view.toLowerCase().matchAll(/\p{L}{5,}/gu)].map((word) => word[0]).sort((a, b) => b.length - a.length)[0] ?? 'this'
-          return { line: view, open: `What would change if the ${key} turned out not to matter at all here?` }
+          return { worth: 'yes', line: view, open: `What would change if the ${key} turned out not to matter at all here?`, adds: 'yes' }
         })
-      if ('error' in answer) return null
+      if ('error' in answer || answer.worth === 'no' || answer.adds === 'no') return null
       const checked = checkStretch(answer.line, tidy(answer.open), note)
       kept = checked && { quote: checked.line, words: checked.open }
     } else {
       // The view is the first note's (the others are only what it links to, for context).
       const note = `${passages[0].title}\n${passages[0].text}`
-      const answer = await shaped<{ view: string; other: string }>(
+      const answer = await shaped<{ worth: string; view: string; other: string; adds: string }>(
         `You take one view a person holds in their own notebook and show them the other side of it. First quote the view, word for word from Note 1, as it is written there. Then say the other side: the same matter seen from the opposite position, plainly and concretely, about the same things the note names. Never summarise it, never praise it, never ask a question that only repeats it. ${rules}`,
         given,
         { type: 'object', properties: [
+          WORTH,
           { name: 'view', type: 'string', description: 'The view the note holds: a phrase of 4 to 20 words copied word for word from Note 1' },
-          { name: 'other', type: 'string', description: 'The other side of that view, about the same things, in at most 20 words' }
+          { name: 'other', type: 'string', description: 'The other side of that view, about the same things, in at most 20 words' },
+          ADDS
         ] },
-        () => QA_REFRAME(passages[0]))
-      if ('error' in answer) return null
+        () => ({ worth: 'yes', ...QA_REFRAME(passages[0]), adds: 'yes' }))
+      if ('error' in answer || answer.worth === 'no' || answer.adds === 'no') return null
       const checked = checkReframe(answer.view, tidy(answer.other), note)
       kept = checked && { quote: checked.view, words: checked.other }
     }

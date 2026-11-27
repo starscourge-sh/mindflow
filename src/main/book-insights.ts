@@ -7,6 +7,8 @@ import { LEARN_TAG, OLDER_CAPTURES } from './name'
 import { dayKey, dayjs } from './dates'
 import { pickPassages, type Level, type Passage, type Picked, type Signal } from './insight-pick'
 import { forInsights, isDecision, sharedWord } from './insight-checks'
+import { lineNotWorth, notWorth } from './worth'
+import { standsAlone } from './gem-worth'
 
 /** Pairs drawn for one Connect before the turn is given up. */
 const CONNECT_DRAWS = 8
@@ -114,6 +116,9 @@ export function bookInsights(db: DatabaseSync) {
       const said = ((row.type === 'day' ? text : text.toLowerCase().includes(title.toLowerCase()) ? text : `${title} ${text}`).match(/[\p{L}\p{N}]+/gu) ?? [])
       const pictured = /(haligtree|mindflow):\/\/assets\/[^"\s)]+\.(png|jpe?g|gif|webp|heic|avif)/i.test(row.body ?? '')
       if (!pictured && (said.length < 3 || (said.length <= 5 && /^(test|testing|this is a test)\b/i.test(said.join(' '))))) continue
+      // Nor one not worth a reader's attention (worth.ts): a transcript, a to-do, a bug, a link or a list with little
+      // else (the owner, 27 Nov: a meeting's song lyrics came back "From the archives").
+      if (notWorth(text, { title: row.type === 'day' ? '' : title, tags, kind: row.kind, pictured })) continue
       let fields: Record<string, unknown> | null = null
       try { fields = row.fields ? JSON.parse(row.fields) as Record<string, unknown> : null } catch { /* None to read. */ }
       out.push({
@@ -129,6 +134,7 @@ export function bookInsights(db: DatabaseSync) {
     try {
       for (const one of db.prepare('select * from pdf_highlights where gem_id is null').all() as { id: string; src: string; page: number; quote: string; note: string | null; created_at: string; surfacing_weight?: number | null }[]) {
         const text = [one.quote, one.note].filter(Boolean).join('\n')
+        if (notWorth(text, { kind: 'highlight' })) continue
         // Its page come back to a day or more after it was marked: a re-read (pdf_reading keeps only the page each PDF was
         // last left at, so the reading that marked it, still on that page, does not count).
         const read = reading.get(one.src)
@@ -151,8 +157,11 @@ export function bookInsights(db: DatabaseSync) {
   // post on its date (feed.ts) with the words it was decided in.
   // A Connect is only asked of two notes that share a word that means something (a fact the app finds, insight-checks.ts
   // `sharedWord`): up to eight pairs are drawn for the turn, each the same every time, before the turn is given up.
+  // An insight is only made from a note with a line that stands alone read cold, as a gem must (gem-worth.ts): Hal AI is
+  // never asked to turn over a to-do, a question about a feature or a list of titles, nor a note with a link, code, the
+  // app or a bug anywhere in it (worth.ts `lineNotWorth`, read over the whole note).
   const pick = ({ day, turn, level, rested }: InsightAsk): Picked | null => {
-    const from = forInsights(pool(), level)
+    const from = forInsights(pool(), level).filter((one) => standsAlone(one.text) && !lineNotWorth(one.text))
     if (level !== 'connect') return pickPassages(from, level, day, turn, new Set(rested))
     for (let draw = 0; draw < CONNECT_DRAWS; draw++) {
       const picked = pickPassages(from, level, day, turn + draw * 1000, new Set(rested))

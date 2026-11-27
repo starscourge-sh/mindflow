@@ -3,8 +3,10 @@
  * commonplace book and still understand read cold months later. The owner, 26 Nov, on four picks: "poor suggestions"
  * (a note about the note, a line about the app, "Locke kept one" with nothing saying one what).
  *
- * The rules come first and are cheap; Hal AI (where it is on) then rates what is left (folder-gems.ts).
+ * The rules come first and are cheap; Hal AI (where it is on) then rates what is left (folder-gems.ts). The rules every
+ * suggestion shares (a transcript, a link, code, the app, a bug) are worth.ts's.
  */
+import { lineNotWorth } from './worth.ts'
 
 /** Words that point back to something the line does not say. */
 const BACK = /^(it|its|it's|this|that|these|those|they|them|their|theirs|he|she|him|her|his|hers|there|then|so|but|and|or|also|too|however|still|thus|hence|such|both|which|here|another|other|others|same|instead|otherwise|yes|no)\b/i
@@ -52,7 +54,7 @@ export function whyNot(text: string): string | null {
   if (PROVENANCE.test(line)) return 'about the note, not an idea'
   if (SOFTWARE.test(line)) return 'about software'
   if (TODO.test(opening(line))) return 'a thing to do'
-  return null
+  return lineNotWorth(line)
 }
 
 /**
@@ -64,6 +66,13 @@ export function ownLines(lines: string[]): string[] {
   const first = lines.findIndex(tryIt)
   return lines.slice(first + 1).filter((line) => !tryIt(line))
 }
+
+/**
+ * A note an insight may be made from (book-insights.ts): one with at least one line that stands alone read cold, as a
+ * gem must. A to-do, a question about a feature or a list of titles has none, so Hal AI is never asked to turn it over
+ * (the owner's Reframes of 23 to 26 Nov: "have a TTL list feature...?", "pdf export looks like dogshit").
+ */
+export const standsAlone = (text: string): boolean => ownLines(text.split('\n').map((line) => line.trim()).filter(Boolean)).some((line) => gemPieces(line).length > 0)
 
 /**
  * The pieces of a paragraph worth offering: the paragraph itself when it stands alone, else each sentence that does,

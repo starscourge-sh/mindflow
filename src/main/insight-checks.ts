@@ -3,6 +3,7 @@
  * the model only rewords, and what fails a check is dropped, never shown. No Electron and no database in it, so a unit
  * test runs it as it is (test/insight-checks.test.ts).
  */
+import { lineNotWorth } from './worth.ts'
 
 /** Words too common to say what a line is about. */
 const STOP = new Set(('also about after again against always another anything because been before being both could does doing done each even ever every '
@@ -40,8 +41,10 @@ export const checkReframe = (view: string, other: string, note: string): Reframe
   const v = clean(view)
   const o = clean(other)
   if (wordsOf(v).length < 4 || !quotedIn(v, note)) return null
-  // A to-do is no view to turn around ("Delete unused resources today" → "Keep unused resources today", the user, 22 Nov).
-  if (INSTRUCTION.test(v)) return null
+  // A to-do is no view to turn around ("Delete unused resources today" → "Keep unused resources today", the user, 22 Nov),
+  // nor a bug, a line about the app, a link or a transcript's line ("pdf export looks like dogshit", 27 Nov: worth.ts).
+  // A question is no view either ("why is it that the 'Note' kind cant get attribution?", 27 Nov).
+  if (INSTRUCTION.test(v) || lineNotWorth(v) || /\?$/.test(v)) return null
   const count = wordsOf(o).length
   if (count < 3 || count > 20) return null
   const said = meaningful(o)
@@ -65,7 +68,7 @@ export type Stretch = { line: string; open: string }
 export const checkStretch = (line: string, open: string, note: string): Stretch | null => {
   const l = clean(line)
   const o = clean(open)
-  if (wordsOf(l).length < 4 || !quotedIn(l, note) || INSTRUCTION.test(l)) return null
+  if (wordsOf(l).length < 4 || !quotedIn(l, note) || INSTRUCTION.test(l) || lineNotWorth(l)) return null
   const count = wordsOf(o).length
   if (count < 4 || count > 24) return null
   const said = meaningful(o)
@@ -87,9 +90,13 @@ export type Connect = { thread: string; why: string }
  * Kept only when it names the thread: `thread` is said in each note (a meaningful word in it), and `why` is at most 30
  * words and shares a meaningful word with each note. Anything else: null.
  */
+/** A thread too plain to say what two notes share: any two notes "create" or "use" something. */
+const PLAIN = new Set(('create creating made making build building start started using used work working thing people time life good great better '
+  + 'best need needs help today tomorrow later first last part kind type able going getting look looks feel feels world right wrong').split(' '))
 export const checkConnect = (thread: string, why: string, notes: [string, string]): Connect | null => {
   const t = clean(thread)
   const w = clean(why)
+  if (wordsOf(t).every((word) => PLAIN.has(word) || STOP.has(word) || word.length < 4)) return null
   if (!meaningful(t).size || wordsOf(t).length > 6 || !notes.every((one) => quotedIn(t, one))) return null
   const count = wordsOf(w).length
   if (count < 4 || count > 30) return null
