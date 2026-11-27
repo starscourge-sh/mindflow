@@ -344,12 +344,13 @@ function RowCard({ card, list, at, actions }: { card: Card; list: Card[]; at: nu
 }
 
 /** A part's heading: the one section head (ui.tsx SectionHead), its chip numbered down the page, Show all at its end. */
-function Heading({ title, chip, onAll, extra }: { title: ReactNode; /** The small letterspaced word over it. */ chip?: string; onAll?: () => void; extra?: ReactNode }): React.JSX.Element {
+function Heading({ title, chip, onAll, extra, plain = false }: { title: ReactNode; /** The small letterspaced word over it. */ chip?: string; onAll?: () => void; extra?: ReactNode; /** On a page whose parts are headed in the text face (the Week's page), its heading as theirs. */ plain?: boolean }): React.JSX.Element {
+  if (plain) return <div data-section-head className="flex min-w-0 items-baseline gap-3"><h2 className="min-w-0 flex-1 text-body font-semibold text-foreground">{title}</h2>{extra}</div>
   return <SectionHead chip={chip} title={title} onAll={onAll} extra={extra} />
 }
 
 /** A row that scrolls sideways, with › and ‹ on hover and its edges faded where there is more. */
-function Row({ title, chip, lead, onAll, menu, children }: { title: ReactNode; /** The small letterspaced word over the title. */ chip?: string; /** Held still at the left while the cards slide beside it, under its own heading. */ lead?: { over: string; title: ReactNode; node: ReactNode }; onAll?: () => void; /** The row's own choices, last in the group on the right. */ menu?: MenuItem[]; children: ReactNode }): React.JSX.Element {
+function Row({ title, chip, lead, onAll, menu, plain = false, children }: { title: ReactNode; /** Headed as the page around it heads its parts (Heading `plain`). */ plain?: boolean; /** The small letterspaced word over the title. */ chip?: string; /** Held still at the left while the cards slide beside it, under its own heading. */ lead?: { over: string; title: ReactNode; node: ReactNode }; onAll?: () => void; /** The row's own choices, last in the group on the right. */ menu?: MenuItem[]; children: ReactNode }): React.JSX.Element {
   const scroller = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ left: false, right: false })
   // Where the row is, for the dot track under it: what share is in view, and from where.
@@ -396,7 +397,7 @@ function Row({ title, chip, lead, onAll, menu, children }: { title: ReactNode; /
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
       <div className={lead ? 'px-5 @[44rem]/page:pr-5 @[44rem]/page:pl-0' : 'px-5'}>
-        <Heading title={title} chip={chip} onAll={onAll} extra={(edges.left || edges.right || menu) && (
+        <Heading plain={plain} title={title} chip={chip} onAll={onAll} extra={(edges.left || edges.right || menu) && (
           <span className="flex shrink-0 items-center gap-1 self-center">
             {(edges.left || edges.right) && (['left', 'right'] as const).map((side) => (
               <Tip key={side} label={side === 'left' ? 'Back' : 'More'}>
@@ -812,7 +813,7 @@ export function WeekCaught({ onOpen }: { onOpen?: (type: string, id: string) => 
       // Opened from Home's Show all: brought into view once, as it first shows.
       if (box && sessionStorage.getItem(TO_CAUGHT)) (sessionStorage.removeItem(TO_CAUGHT), box.scrollIntoView({ block: 'start', behavior: glideWay() }))
     }}>
-      <Row title="Caught this week">
+      <Row plain title="Caught this week">
         {week.map((card, at) => <RowCard key={`${card.type}:${card.id}`} card={card} list={week} at={at} actions={actions} />)}
       </Row>
       {reading && <ReadThrough items={reading.items} start={reading.start} onClose={() => setReading(null)} />}
