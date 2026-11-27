@@ -13,6 +13,7 @@ import BookmarkIconDrawing from '@/components/ui/bookmark-icon'
 import BrainCircuitIconDrawing from '@/components/ui/brain-circuit-icon'
 import BrightnessDownIconDrawing from '@/components/ui/brightness-down-icon'
 import BulbSvgDrawing from '@/components/ui/bulb-svg'
+import CabinetIconDrawing from '@/components/ui/cabinet-icon'
 import CameraIconDrawing from '@/components/ui/camera-icon'
 import ChartBarIconDrawing from '@/components/ui/chart-bar-icon'
 import CheckedIconDrawing from '@/components/ui/checked-icon'
@@ -85,6 +86,8 @@ export const X = /* @__PURE__ */ alive(XIconDrawing)
 export const Check = /* @__PURE__ */ alive(SimpleCheckedIconDrawing)
 export const CheckCircle2 = /* @__PURE__ */ alive(DoubleCheckIconDrawing)
 export const ListTodo = /* @__PURE__ */ alive(CheckedIconDrawing)
+/** A project (the owner's example: a cabinet of two drawers). */
+export const Cabinet = /* @__PURE__ */ alive(CabinetIconDrawing)
 export const ChevronRight = /* @__PURE__ */ alive(RightChevronDrawing)
 export const ChevronDown = /* @__PURE__ */ alive(DownChevronDrawing)
 export const ChevronLeft = /* @__PURE__ */ alive(RightChevronDrawing, 'rotate-180')

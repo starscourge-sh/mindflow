@@ -1,9 +1,9 @@
 import { archiveFolders } from '@/lib/archive'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { folderProjectItem, projects } from '@/lib/projects'
-import { ArrowRight, CalendarDays, Check, ChevronRight, CircleCheck, FileText, HelpCircle, ListTodo, MoreHorizontal, Plus, StickyNote } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, ChevronRight, CircleCheck, FileText, HelpCircle, MoreHorizontal, Plus, StickyNote } from 'lucide-react'
 import type { Places } from './carry'
-import { Gem } from '@/components/ui/icons'
+import { Cabinet, Gem } from '@/components/ui/icons'
 import { openItems } from '@/lib/split'
 import { Branches } from './branches'
 import { glideInto } from '@/lib/fold-glide'
@@ -25,6 +25,7 @@ import { kindOf } from '../capture-kinds/capture-kind-picker'
 import { voiceOf, type Voice } from '@/lib/sources'
 import { chime } from '@/lib/sound'
 import { moveOneToBookItem } from '@/lib/books'
+import { binItem } from '@/lib/to-bin'
 import { FOLDER_DEPTH, askFolder, askFolderFor, folders, writeFrom, keepIn, pathOf, useFolders, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
 import { calendarInk, calendarsNow, events, type Calendar } from '@/lib/events'
 
@@ -303,10 +304,10 @@ function TreeIcon({ folder, project, empty }: { folder: { icon: string | null; c
 }
 
 /** A project's own mark, wherever it shows (the sidebar, the Projects tab, its page's head, its sub-project rows): the
- * icon you gave it, else a checklist in its colour; never a folder's drawing. */
+ * icon you gave it, else a cabinet of two drawers in its colour (the owner's example, 26 Nov); never a folder's drawing. */
 export function ProjectMark({ project, className = 'size-3.5' }: { project: { icon: string | null; color: string | null }; className?: string }): React.JSX.Element {
   if (project.icon) return <GroupIcon icon={project.icon} color={project.color} className={className} />
-  return <ListTodo aria-hidden className={cn(className, 'shrink-0', !tintOf(project.color) && 'text-muted-foreground')} style={{ color: tintOf(project.color) }} />
+  return <Cabinet aria-hidden className={cn(className, 'shrink-0', !tintOf(project.color) && 'text-muted-foreground')} style={{ color: tintOf(project.color) }} />
 }
 
 export type TreeKind = {
@@ -690,14 +691,17 @@ const thingEntry = (one: FolderItem, from: string, onOpen: (type: string, id: st
 }
 const voiced = (one: FolderItem): Voice => voiceOf({ type: one.type, kind: one.kind ?? 'note', attribution: one.attribution, medium: one.medium, label: one.title })
 
-/** A thing's menu under its folder, in the sidebar or on the page: open it, keep it elsewhere, or take it out. */
+/** A thing's menu under its folder, in the sidebar or on the page: open it, keep it elsewhere, take it out, or move it
+ * to the Bin (the owner, 27 Nov: "i cant delete from here??"). */
 const thingMenu = (one: { type: FolderKind; id: string }, from: string | undefined, onOpen: (type: string, id: string) => void): RowItem[] => [
   { label: 'Open', run: () => onOpen(one.type, one.id) },
   ...openItems(one.type, one.id),
   'separator',
   { label: 'Keep in folder…', run: () => askFolder([{ type: one.type, id: one.id }]) },
   !!from && { label: `Take out of ${from}`, hint: one.type === 'capture' ? 'Back to the Inbox' : one.type === 'task' ? 'Stays in Tasks' : 'Back to the top of Writing', run: () => void keepIn([{ type: one.type, id: one.id }], null) },
-  moveOneToBookItem(one.type, one.id)
+  moveOneToBookItem(one.type, one.id),
+  'separator',
+  binItem([{ type: one.type, id: one.id }])
 ]
 
 /**

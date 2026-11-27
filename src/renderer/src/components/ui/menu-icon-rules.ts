@@ -1,5 +1,5 @@
 import {
-  BookA, SquareMinus, ListTodo,
+  BookA, SquareMinus,
   ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, ClockArrowDown, ClockArrowUp,
   AlarmClock, AppWindow, PictureInPicture2, ArrowUpRight, BellOff, Archive, ArchiveRestore, BookPlus, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Ban, Bell, Braces, BookCopy, BookOpen, Bookmark, BookmarkMinus, BookmarkPlus, Brain, Calendar,
   CalendarClock, CalendarDays, CalendarPlus, CalendarX, Camera, CameraOff, ChartBar, CheckCheck, ChevronsDownUp, ChevronsUpDown, CircleCheck, CircleOff,
@@ -10,6 +10,7 @@ import {
   ShieldCheck, Smile, Snowflake, Sparkles, SquareCheck, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
   PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, ImagePlus, ImageOff, Crop, type LucideIcon
 } from 'lucide-react'
+import { Cabinet } from '@/components/ui/icons'
 
 /**
  * One icon for every line of a menu, app-wide: a right click on a row, a ⋯
@@ -32,14 +33,14 @@ const RULES: [RegExp, LucideIcon][] = [
   [/^(your own picture|(add|change|choose) (a |the )?(picture|photo|cover))/i, ImagePlus],
   [/^reposition/i, Crop],
   [/^(remove|take off) (the )?(picture|photo|cover)|^take the picture off/i, ImageOff],
-  // Projects, where tasks live (side-projects.tsx, projects-view.tsx): a project wears the group's stack, as its row does.
-  [/^all projects/i, Layers],
+  // Projects, where tasks live (side-projects.tsx, projects-view.tsx): a project wears its cabinet, as its row does.
+  [/^all projects/i, Cabinet],
   [/^new project/i, FolderPlus],
   // A task grown into a goal (tasks-view.tsx): the goal's own flag.
   [/^turn into a goal/i, Flag],
   [/^define a word/i, BookA],
   [/^take off the board/i, SquareMinus],
-  [/^make a project for this folder/i, ListTodo],
+  [/^make a project for this folder/i, Cabinet],
   [/^move (?:[0-9,]+ )?to project/i, FolderInput],
   [/^archive project$/i, Archive],
   [/^bring back from the archive$/i, ArchiveRestore],
