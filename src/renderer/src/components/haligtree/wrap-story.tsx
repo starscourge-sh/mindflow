@@ -681,7 +681,12 @@ function Postcard({ picture, tilt, tall = false }: { picture: Picture; tilt: num
     <figure data-wrap-postcard className="relative m-0 rounded-[10px] p-[0.3em]"
       style={{ background: paper, rotate: `${tilt}deg`, boxShadow: '0 1px 2px rgb(0 0 0 / 0.18), 0 14px 30px -12px rgb(0 0 0 / 0.5)' }}>
       <div className="overflow-hidden rounded-[7px]" style={{ boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--wp-ink) 10%, transparent)' }}>
-        <img src={picture.stored ?? picture.src} alt={picture.title} draggable={false} className={`block w-full object-cover ${tall ? 'aspect-[4/3.2]' : 'aspect-[3/2]'}`} />
+        {/* As the Journal's banner: its room and a paper wash from the first frame, the picture fading in once decoded,
+            never dropping in as it loads (the owner, 27 Nov: "these images glitch downwards the first time"). */}
+        <img src={picture.stored ?? picture.src} alt={picture.title} draggable={false} decoding="async"
+          onLoad={(event) => void (event.currentTarget.style.opacity = '1')} ref={(img) => void (img?.complete && img.naturalWidth && (img.style.opacity = '1'))}
+          className={`block w-full object-cover opacity-0 transition-opacity duration-500 ease-out motion-reduce:transition-none ${tall ? 'aspect-[4/3.2]' : 'aspect-[3/2]'}`}
+          style={{ background: 'color-mix(in srgb, var(--wp-ink) 8%, var(--wp-page))' }} />
         <div className="relative flex h-[2.5em] items-center pr-[6.6em] pl-[0.6em]" style={{ background: paper }}>
           {/* Cut to what the strip holds, in words: a caption never runs under the stamp. */}
           <figcaption className="min-w-0 truncate text-[1.05em] leading-none" style={{ ...ROLE.hand, color: 'var(--wp-ink)' }}>{cut(picture.title, tall ? 36 : 18)}</figcaption>
