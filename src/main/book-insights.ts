@@ -24,6 +24,27 @@ export type Kept = Passage & { kind: string; body: string | null; who: string | 
 const textOf = (body: string | null): string => {
   try { return plain(JSON.parse(body ?? '')) } catch { return cardWords(body ?? '') }
 }
+/**
+ * How much of a note's words sit in its checklist's tasks (0 to 1). A note that is mostly a to-do list ("today",
+ * then six tasks) is work to do, not something kept: in the Feed it read as a task shown as a note.
+ */
+export const checklistShare = (body: string | null): number => {
+  if (!body?.includes('"taskItem"')) return 0
+  let all = 0
+  let tasks = 0
+  const walk = (node: { type?: string; text?: string; content?: unknown[] }, inTask: boolean): void => {
+    const task = inTask || node.type === 'taskItem'
+    if (typeof node.text === 'string') {
+      const n = node.text.trim().length
+      all += n
+      if (task) tasks += n
+    }
+    for (const one of node.content ?? []) if (one && typeof one === 'object') walk(one as typeof node, task)
+  }
+  try { walk(JSON.parse(body), false) } catch { return 0 }
+  return all ? tasks / all : 0
+}
+
 /** A Journal day comes back once it is this many days old. */
 const DAY_AFTER = 7
 
@@ -85,6 +106,8 @@ export function bookInsights(db: DatabaseSync) {
       if (tags.includes('bit') || tags.includes(LEARN_TAG)) continue
       // Nor work to do (#todo, #bug): a reminder brought back weeks late is noise, not something kept (the user, 22 Nov).
       if (tags.includes('todo') || tags.includes('bug')) continue
+      // Nor a to-do list kept as a note: half its words or more in its tasks (a Journal day too).
+      if (checklistShare(row.body) >= 0.5) continue
       // Its name as the card shows it, its #tags taken out ("Primavera #renaissance" reads "Primavera").
       const title = row.type === 'day' ? row.title : row.title.replace(/(?<=^|\s)#\p{L}[\p{L}\p{N}_/-]*/gu, '').replace(/\s+/g, ' ').trim() || row.title
       // Nor a note with too little to say: "test 2", a one-word quote, a Journal day of "[[". A picture says enough.
