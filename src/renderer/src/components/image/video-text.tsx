@@ -17,17 +17,41 @@ type Film = HTMLVideoElement | HTMLIFrameElement
 const ownFilm = (film: Film): film is HTMLVideoElement => film instanceof HTMLVideoElement
 
 /**
+ * The part of a YouTube player on show: its box cut by the window and by every box round it that clips (the note's
+ * scroller), in pixels from the player's own top left. Read whole, a player cut by the window's foot was never read
+ * at all, and one under the scroller's edge was read with what covered it.
+ */
+function seenPart(player: HTMLIFrameElement): { left: number; top: number; width: number; height: number } | null {
+  const at = player.getBoundingClientRect()
+  let [left, top, right, bottom] = [Math.max(0, at.left), Math.max(0, at.top), Math.min(innerWidth, at.right), Math.min(innerHeight, at.bottom)]
+  for (let box = player.parentElement; box && box !== document.body; box = box.parentElement) {
+    if (getComputedStyle(box).overflow === "visible") continue
+    const edge = box.getBoundingClientRect()
+    ;[left, top, right, bottom] = [Math.max(left, edge.left), Math.max(top, edge.top), Math.min(right, edge.right), Math.min(bottom, edge.bottom)]
+  }
+  if (right - left < 40 || bottom - top < 40) return null
+  return { left: left - at.left, top: top - at.top, width: right - left, height: bottom - top }
+}
+
+/**
  * A YouTube player's paused frame, as the window shows it (main's picture-of-rect, as fly-home takes a row): its page
- * is from elsewhere, so no canvas can draw it. Only when it is whole on screen: a frame cut by the window's edge is not
- * read. Its own title along the top and its control bar along the foot are left out of the words (`playerChrome`).
+ * is from elsewhere, so no canvas can draw it. Only the part on show is taken (`seenPart`).
  */
 async function playerFrame(player: HTMLIFrameElement): Promise<Uint8Array | null> {
+  const part = seenPart(player)
+  if (!part) return null
   const at = player.getBoundingClientRect()
-  if (at.width < 40 || at.height < 40 || at.top < 0 || at.left < 0 || at.bottom > innerHeight || at.right > innerWidth) return null
-  return (await window.api?.pictureOfRect?.({ x: at.left, y: at.top, width: at.width, height: at.height }).catch(() => null)) ?? null
+  return (await window.api?.pictureOfRect?.({ x: at.left + part.left, y: at.top + part.top, width: part.width, height: part.height }).catch(() => null)) ?? null
 }
-/** The bands of a YouTube player its own words sit in when paused (title and buttons above, the bar and "More videos" below), as shares of its height. */
-const playerChrome = (line: PictureLine): boolean => line.y < 0.11 || line.y + line.h > 0.86
+/**
+ * The bands of a YouTube player its own words sit in when paused (title and buttons above, the bar and "More videos"
+ * below), as shares of the player's height; `part` is the piece of it the words were read from.
+ */
+const playerChrome = (line: PictureLine, part: { top: number; height: number }, tall: number): boolean => {
+  const top = (part.top + line.y * part.height) / tall
+  const bottom = (part.top + (line.y + line.h) * part.height) / tall
+  return top < 0.11 || bottom > 0.86
+}
 
 /** The paused frame as a PNG's bytes, drawn from the video itself; null when it cannot be read (a film from another origin). */
 async function frameOf(media: Film): Promise<Uint8Array | null> {
@@ -49,8 +73,8 @@ async function frameOf(media: Film): Promise<Uint8Array | null> {
 
 /** Where the frame is drawn inside the video's box (object-fit: contain), in pixels from its top left. */
 function drawnBox(media: Film): { left: number; top: number; width: number; height: number } | null {
-  // A player's frame fills it: the window's picture of it is the whole box.
-  if (!ownFilm(media)) return media.clientWidth && media.clientHeight ? { left: 0, top: 0, width: media.clientWidth, height: media.clientHeight } : null
+  // A player's frame fills it: the window's picture is of the part of it on show.
+  if (!ownFilm(media)) return seenPart(media)
   const { videoWidth: w, videoHeight: h, clientWidth: boxW, clientHeight: boxH } = media
   if (!w || !h || !boxW || !boxH) return null
   const scale = Math.min(boxW / w, boxH / h)
@@ -96,8 +120,9 @@ export function VideoText({ media, paused, touched, onPicked, at }: {
       const png = await frameOf(film)
       const read = png ? await ask(png).catch(() => null) : null
       if (!live || (ownFilm(film) && !film.paused) || mine !== asked) return
-      const found = ownFilm(film) ? read : read?.filter((line) => !playerChrome(line))
-      setBox(drawnBox(film))
+      const part = drawnBox(film)
+      const found = ownFilm(film) || !part ? read : read?.filter((line) => !playerChrome(line, part, film.clientHeight))
+      setBox(part)
       setLines(found?.length ? found : null)
     }
     // Moved along: the old frame's words go at once.
