@@ -403,7 +403,7 @@ function ripple(path: SVGPathElement, t: number, amp: number, seed: number): voi
     const u = k / steps
     // Tapered at both ends, so the stroke still starts and stops on its drawn line.
     const taper = Math.sin(Math.PI * u)
-    const dy = amp * swell * taper * Math.sin(((x + u * long) / 11) * 2 * Math.PI - t * 1.6 + seed)
+    const dy = amp * swell * taper * Math.sin(((x + u * long) / 14) * 2 * Math.PI - t * 2.2 + seed)
     d += ` L${(x + u * long).toFixed(2)} ${(y + dy).toFixed(2)}`
   }
   path.setAttribute('d', d)
@@ -420,7 +420,8 @@ function water(s: { water: Water | null }, t: number, come: number, dt: number, 
     return
   }
   // Every water line ripples: a small wave runs along it, so the lines read as water at a glance, not as rules.
-  for (const [name, amp] of [['glint', 0.55], ...WAVES.map((i) => [`wave${i}`, i === 17 || i === 16 ? 0.8 : 1] as const)] as const) {
+  // Big enough to be seen: at 1 unit (about 0.3 on screen once tapered) the lines read as straight (the owner, 27 Nov).
+  for (const [name, amp] of [['glint', 1.4], ...WAVES.map((i) => [`wave${i}`, i === 17 || i === 16 ? 2.2 : 2.8] as const)] as const) {
     of(name).forEach((one, i) => ripple(one.path, t, come * amp, name.length * 7 + i))
   }
   // The reflection: each streak shown at a length from half to whole about its middle, its brightness wandering.
