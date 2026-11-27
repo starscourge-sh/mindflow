@@ -102,20 +102,38 @@ try {
     await closeIt()
   }
 
-  // Opening: the room changes first. A third of a second in, the moving light fills the view, frosted and dimmed round
-  // nothing yet, and no card or page shows; then the slider draws in and the page comes up inside it.
-  await h.evaluate((one) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: one })), `month:${span.month}`)
-  await wait(300)
-  const opening = await h.evaluate(() => {
-    const slider = document.querySelector('[data-wrap-slider]')
-    const page = document.querySelector('[data-wrap-page-card]')
-    return { stage: slider?.getAttribute('data-stage'), light: !!slider?.querySelector('[data-wrap-backdrop] canvas'), clip: slider ? getComputedStyle(slider).clipPath : '', page: page ? Number(getComputedStyle(page).opacity) : -1, foot: !!document.querySelector('[data-wrap-foot]') }
+  // Opening, from ⌘K's middle: the room changes first (the window behind dims and softens, no card yet), then the slider
+  // grows to its place in one motion. Read every frame from the ask to rest: the slider only ever grows, never past its
+  // size at rest, and the moving light inside it is drawn at one size throughout (never resized, never drawn afresh).
+  await h.evaluate(() => {
+    const t0 = performance.now()
+    const rows = (window.__wrapOpening = [])
+    const opacityOf = (sel) => { const one = document.querySelector(sel); return one ? Number(getComputedStyle(one).opacity) : null }
+    const tick = () => {
+      const slider = document.querySelector('[data-wrap-slider]')
+      const canvas = slider?.querySelector('[data-wrap-backdrop] canvas')
+      const r = slider?.getBoundingClientRect()
+      rows.push({ t: Math.round(performance.now() - t0), w: r ? r.width : null, op: slider ? Number(getComputedStyle(slider).opacity) : null, canvas: canvas ? `${canvas.width}x${canvas.height}/${canvas.clientWidth}x${canvas.clientHeight}` : null, page: opacityOf('[data-wrap-page-card]'), frost: opacityOf('[data-wrap-frost]') })
+      if (performance.now() - t0 < 2500) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
   })
-  check('opening: the backdrop shows alone before any card (the light over the whole view, no page, no foot)', opening.stage === 'room' && opening.light && /inset\(0px/.test(opening.clip) && opening.page >= 0 && opening.page < 0.05 && !opening.foot, JSON.stringify(opening))
+  await h.evaluate((one) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: one })), `month:${span.month}`)
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
-  await wait(1500)
+  await wait(2600)
+  const film = await h.evaluate(() => window.__wrapOpening)
+  const shown = film.filter((one) => one.w !== null && one.op > 0.02)
+  const first = film.find((one) => one.frost !== null && one.frost > 0.1)
+  const rest = shown.at(-1)?.w ?? 0
+  const shrank = shown.filter((one, i) => i && one.w < shown[i - 1].w - 0.5).map((one) => one.t)
+  const over = shown.filter((one) => one.w > rest + 0.5).map((one) => one.t)
+  const sizes = [...new Set(film.map((one) => one.canvas).filter(Boolean))]
+  check('opening: the room dims and softens first, with no card on it yet', !!first && first.op !== null && first.op < 0.02 && first.page < 0.02, JSON.stringify(first))
+  check('then the slider grows to its place in one motion: never smaller than a frame before, never larger than at rest', shown.length > 5 && !shrank.length && !over.length, JSON.stringify({ frames: shown.length, rest, shrank, over }))
+  check('the moving light inside it is drawn at one size from its first frame (never resized or drawn afresh)', sizes.length === 1, sizes.join(' then '))
+  check('the page comes up only once the slider shows', !film.some((one) => one.page > 0.05 && !(one.op > 0.5)), JSON.stringify(film.find((one) => one.page > 0.05)))
   const set = await h.evaluate(() => {
-    const r = document.querySelector('[data-wrap-slider-shadow]').getBoundingClientRect()
+    const r = document.querySelector('[data-wrap-slider]').getBoundingClientRect()
     const p = document.querySelector('[data-wrap-page-card]').getBoundingClientRect()
     return { slider: [r.left, r.top, r.right, r.bottom].map(Math.round), inset: [p.left - r.left, p.top - r.top, r.right - p.right, r.bottom - p.bottom].map(Math.round), stage: document.querySelector('[data-wrap-slider]').getAttribute('data-stage'), w: innerWidth, h: innerHeight }
   })

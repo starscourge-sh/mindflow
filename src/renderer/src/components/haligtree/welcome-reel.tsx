@@ -49,7 +49,7 @@ export const leadMs = (text: string): number => Math.max(1200, (text.trim().spli
 /** The camera: every shared-element morph. */
 export const CAM = { type: 'spring' as const, duration: 0.55, bounce: 0 }
 /** The caught words shrinking into their slot: slow enough to follow with the eye. */
-const MORPH = { type: 'spring' as const, duration: 0.75, bounce: 0 }
+export const MORPH = { type: 'spring' as const, duration: 0.75, bounce: 0 }
 /** An object set down: the postcard, the radar. The only bounce in the reel. */
 export const LAND = { type: 'spring' as const, duration: 0.45, bounce: 0.18 }
 

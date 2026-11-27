@@ -5,6 +5,7 @@ import { useLayerOpen } from '@/lib/layer-watch'
 import { chime } from '@/lib/sound'
 import { Sticker } from './home-brief'
 import { EASE, still } from '@/lib/motion'
+import { CAM, ENTER, MORPH, MOVE } from './welcome-reel'
 import { useSurface } from '@/lib/use-alive'
 import { call, useLive, haligtree, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { useHas } from '@/lib/needs'
@@ -48,15 +49,19 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
  * page's idle life. Nothing on a page builds itself in; every page is whole the moment it shows. Seconds; the code
  * reads every number from OPEN and TURN below.
  *
+ * The opening is the welcome's own way in (welcome-scene.tsx SCENE: the desktop softens under a veil first, then the
+ * thing arrives), at a sheet's pace, and on the welcome's springs (welcome-reel.tsx CAM, MORPH) and its ease (ENTER):
  *   step        what moves                       how                                         then
- *   0.00        the room                         the window behind frosts and dims, and the  nothing to read yet: it reads as
- *                                                span's moving light fills the whole view,   the room changing
- *                                                one fade, 0.55 ease-out
- *   0.55        the slider                       the light draws in from the whole window to the window behind shows round it,
- *                                                its rounded card (clip-path), 0.7, no scale  soft and dark
- *   1.25        the page                         the paper page and the foot under it come    waits for its facts (the orb shows
- *                                                up inside the slider: opacity, 12 px rise,   in the slider meanwhile)
- *                                                0.45 ease-out, no scale
+ *   0.00        the room                         the window behind frosts and dims: one fade, nothing to read yet, no card: the
+ *                                                0.4 ENTER (OPEN.room)                       room changing is the anticipation
+ *   0.20        the slider                       the rounded card with the span's moving     waits for its facts (at most
+ *               (or once its facts are read)     light grows from where it was asked for     OPEN.wait), so the page is ready
+ *                                                (the postcard, or the middle) to its place, when it lands; past that it comes
+ *                                                one spring with no bounce, never past its   with the orb and the page fades in
+ *                                                size; its light is drawn at its rest size   in place
+ *                                                from the first frame (never resized)
+ *   +0.30       the page                         the paper page and the foot come up inside  as the card is settling: one motion
+ *                                                it: 8 px rise (0.35 ENTER), an even fade (0.4 MOVE)
  *   +0.60       one accent                       the date stamp thumps on (the title page)    the music resolves on it
  *   +1.20       rest                             the page's living drawing and the gull's     idle life, after the page has arrived
  *                                                own flight (it keeps flying, page to page)
@@ -66,23 +71,20 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
  *                                                Figures); the title page's stamp
  *   rest        the gull flies to its place,     then the living drawing comes in             the gull never moves during a turn
  *               a short run of beats
- *   closing     the page and foot, then the      each a short fade, 0.35 in all (CLOSE)       the room clears last: nothing
- *               slider, then the room                                                         sharp shows under a fading page
+ *   closing     the slider with its page, then   one plain reverse, 0.24 in all (CLOSE): the  the room clears a beat behind:
+ *               the room                         card sinks to 96% and fades, 0.16           nothing sharp under a fading page
  * The light in the slider changes to the new page's wash only once the page has come to rest. The music is its own
- * (wrap-music.ts). Reduce motion: the slider stands set, the page fades in, pages are simply replaced, nothing is alive.
+ * (wrap-music.ts). Reduce motion or Motion off: nothing grows or rises; the room, then the card with its page, fade in
+ * place; pages are simply replaced, nothing is alive.
  */
-const OPEN = { room: 0.55, settle: 0.7, page: 0.45, land: 0.2, accent: 0.6, rest: 1.2 } as const
-/**
- * Closing, the opening in reverse and quicker, all in 0.35 s: the page and its foot go first, then the slider, then the
- * room (the frost and the dim) last, so the window behind is never seen sharp under a page still fading.
- */
+const OPEN = { room: 0.4, lead: 0.2, wait: 0.6, page: 0.3, land: 0.2, accent: 0.6, rest: 1.2 } as const
+/** Closing, the opening in reverse and quicker: the slider (its page in it) goes, and the room a beat behind it. */
 const CLOSE = {
-  page: { duration: 0.12, ease: 'easeIn' },
-  slider: { duration: 0.12, delay: 0.1, ease: 'easeIn' },
-  room: { duration: 0.15, delay: 0.2, ease: 'easeOut' }
+  slider: { duration: 0.16, ease: ENTER },
+  room: { duration: 0.2, delay: 0.04, ease: ENTER }
 } as const
-/** The page coming up inside the slider: from 12 px low and nothing, eased in, never scaled. */
-const ARRIVE = { duration: OPEN.page, ease: [0.22, 1, 0.36, 1] } as const
+/** The page coming up inside the slider: from 8 px low, never scaled; its fade even (MOVE), so paper over the light never flashes on. */
+const ARRIVE = { duration: 0.35, ease: ENTER, opacity: { duration: 0.4, ease: MOVE } } as const
 const TURN = { fade: 0.22, drift: 5, accent: 0.25, rest: 0.25, resolve: 0.45 } as const
 /** How long an accent takes. */
 const ACCENT = 0.6
@@ -113,8 +115,8 @@ const ROLE = {
   hand: { fontFamily: TYPE.hand }
 } as const satisfies Record<string, CSSProperties>
 
-/** "month:2026-10", "week:2026-10-12" or "year:2026". */
-export const openWrap = (id: string): void => void window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: id }))
+/** "month:2026-10", "week:2026-10-12" or "year:2026"; `from`, the box it was asked from (the postcard), to grow out of. */
+export const openWrap = (id: string, from?: WrapFrom): void => void window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: from ? { id, from } : id }))
 /** The month to wrap now: the one before until the 7th, as the recap reads it. */
 export const monthToWrap = (): string => `month:${(dayjs().date() < 7 ? dayjs().subtract(1, 'month') : dayjs()).format('YYYY-MM')}`
 /** The year to wrap now: the one before until 7 January. */
@@ -278,7 +280,7 @@ const kindsOf = (f: Facts): Kind[] => {
 }
 
 /** `worst`: worst-case facts laid over the real ones, taken only under test (break-ui). */
-type Ask = { id: string; worst?: Partial<Facts> }
+type Ask = { id: string; worst?: Partial<Facts>; from?: WrapFrom }
 
 /** The pages, over the window, when asked for (openWrap). */
 export function WrapSheet(): React.JSX.Element | null {
@@ -294,10 +296,10 @@ export function WrapSheet(): React.JSX.Element | null {
     window.addEventListener('haligtree:wrap', listen)
     return () => window.removeEventListener('haligtree:wrap', listen)
   }, [])
-  return <AnimatePresence>{ask && <Story key={`${ask.id}:${ask.n}`} id={ask.id} worst={window.api.quiet ? ask.worst : undefined} onClose={() => (chime('fold'), setAsk(null))} />}</AnimatePresence>
+  return <AnimatePresence>{ask && <Story key={`${ask.id}:${ask.n}`} id={ask.id} origin={ask.from} worst={window.api.quiet ? ask.worst : undefined} onClose={() => (chime('fold'), setAsk(null))} />}</AnimatePresence>
 }
 
-function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onClose: () => void }): React.JSX.Element {
+function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Facts>; /** Where it was asked for: the postcard's box. */ origin?: WrapFrom; onClose: () => void }): React.JSX.Element {
   const span = spanOf(id)
   const [read, setRead] = useState<Omit<Facts, 'pictures' | 'thin'> | null>(null)
   useEffect(() => void factsOf(span).then(setRead), [id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -374,31 +376,43 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
     early.current = null
     go(to)
   }, [kinds.length]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The opening, one mover at a time: the room (frost, dim and the moving light over the whole view), then the slider
-  // draws in to its card, then the page comes up inside it, whole, once its facts are read (the orb shows meanwhile).
-  const [stage, setStage] = useState<'room' | 'set'>(() => (still() ? 'set' : 'room'))
-  const [settled, setSettled] = useState(() => still())
-  // Where the slider comes to rest (main.css .wrap-slot): its clip, in pixels, so the draw-in eases from the whole view.
-  const [box, setBox] = useState(slotClip)
-  useEffect(() => {
-    const fit = (): void => setBox(slotClip())
-    addEventListener('resize', fit)
-    return () => removeEventListener('resize', fit)
-  }, [])
-  useEffect(() => {
-    if (still()) return
-    const set = setTimeout(() => setStage('set'), OPEN.room * 1000)
-    const done = setTimeout(() => setSettled(true), (OPEN.room + OPEN.settle) * 1000)
-    return () => (clearTimeout(set), clearTimeout(done))
-  }, [])
-  useEffect(() => void (facts && settled && setRise(true)), [facts, settled])
+  // The opening (the timing table above): the room alone first, then the slider grows from where it was asked for, its
+  // page in it once its facts are read. `stage`: 'room' while only the room changes, 'card' once the slider is on its
+  // way (it never changes size or place again), 'set' once it has come to rest.
+  const [stage, setStage] = useState<'room' | 'card' | 'set'>('room')
+  // The room's lead, then the card's longest wait for its facts: past that it comes with the orb.
+  const [led, setLed] = useState(false)
   const [slow, setSlow] = useState(false)
   useEffect(() => {
-    const wait = setTimeout(() => setSlow(true), 300)
-    return () => clearTimeout(wait)
+    const lead = setTimeout(() => setLed(true), (still() ? 0.1 : OPEN.lead) * 1000)
+    const wait = setTimeout(() => setSlow(true), OPEN.wait * 1000)
+    return () => (clearTimeout(lead), clearTimeout(wait))
   }, [])
-  // The pages are drawn only once the page comes up, so the accent and rest count from there.
-  const shift = 0
+  // The page is laid down, unseen, the moment its facts are read, while only the room moves: the card never carries the
+  // work of drawing it, and sets off only once it is down. It comes up as the card settles (OPEN.page after the card
+  // sets off), or, read only after the card came (`late`), it fades in in place over the orb. `gap`: how long the laid
+  // page waits for the card, so its accent and rest still count from the card.
+  const [late, setLate] = useState(false)
+  const [openedAt] = useState(() => performance.now())
+  const [gap, setGap] = useState(0)
+  useEffect(() => {
+    if (!facts || rise) return
+    setGap(stage === 'room' ? Math.max(0, OPEN.lead - (performance.now() - openedAt) / 1000) : 0)
+    setRise(true)
+  }, [facts]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (stage !== 'room' || !led || !(rise || slow)) return
+    setStage('card')
+    setLate(!rise)
+  }, [stage, led, rise, slow])
+  const up = rise && stage !== 'room'
+  // Where the slider sets off from: the postcard it was opened from, else the middle of where it rests, a little
+  // smaller and lower. Measured once, as it opens; a uniform scale, so its light and its corners keep their shape.
+  const [from] = useState(() => launchFrom(origin))
+  // The page's own start after the card's: it comes up as the card settles, its accent and rest counted from there.
+  const shift = late || still() ? 0 : -(OPEN.page + gap)
+  // The page and its foot: as the card settles, or at once when they come after it; with Reduce motion, a fade.
+  const pageIn = still() ? { duration: 0.25, ease: ENTER } : { ...ARRIVE, delay: late ? 0 : OPEN.page, opacity: { ...ARRIVE.opacity, delay: late ? 0 : OPEN.page } }
   const openingNow = firstShow.current && at === 0
   const shownKind = kinds[at] as Kind | undefined
   const accentKind = shownKind ? ACCENT_OF[shownKind] : undefined
@@ -465,25 +479,32 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
         still reads as Haligtree, soft. A layer of its own beside the dialog, never inside it: the dialog fades in and
         out, and a blur inside a fading parent sees nothing and shows the window sharp until the fade ends. */}
     <motion.div aria-hidden data-wrap-frost className="mf-frost pointer-events-none fixed inset-0 z-[49]" style={{ '--mf-frost-fill': '0%', backdropFilter: 'blur(2.5px) saturate(1.15)', WebkitBackdropFilter: 'blur(2.5px) saturate(1.15)' } as CSSProperties}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: still() ? 0.2 : OPEN.room, ease: 'easeOut' }} />
-    <motion.div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={rise ? (kind ?? 'loading') : 'loading'} data-wrap-at={at} data-wrap-stage={stage}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: still() ? 0.2 : OPEN.room, ease: 'easeOut' }}
-      className="fixed inset-0 z-50 cursor-pointer overflow-hidden [-webkit-app-region:no-drag]" style={{ background: STAGE.dim }}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: OPEN.room, ease: ENTER }} />
+    <div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={rise ? (kind ?? 'loading') : 'loading'} data-wrap-at={at} data-wrap-stage={stage}
+      className="fixed inset-0 z-50 cursor-pointer overflow-hidden [-webkit-app-region:no-drag]"
       // Closed by a click that began and ended on the dim, never by a drag let go over it.
       onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && close()}>
-      {/* The slider's shadow on the dimmed room, once it has drawn in. */}
-      <motion.div aria-hidden data-wrap-slider-shadow className="wrap-slot wrap-slot-shadow pointer-events-none" data-stage={stage}
-        initial={false} animate={{ opacity: stage === 'set' ? 1 : 0 }} exit={{ opacity: 0, transition: CLOSE.slider }} transition={{ duration: OPEN.settle, ease: 'easeOut' }} />
-      {/* The slider: the span's moving light, over the whole view at first, then drawn in to a rounded card (its
-          clip-path, main.css .wrap-slider), holding the page and the foot. A click outside it falls to the dim. */}
-      <motion.div data-wrap-slider data-stage={stage} className="wrap-slider absolute inset-0 cursor-default"
-        initial={false} animate={{ clipPath: stage === 'set' ? box : 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.slider }} transition={{ duration: still() ? 0 : OPEN.settle, ease: [0.22, 1, 0.36, 1] }}>
+      {/* The dim, the room's other half: a layer of its own, so the slider's fade is never multiplied by it. */}
+      <motion.div aria-hidden data-wrap-dim className="pointer-events-none absolute inset-0" style={{ background: STAGE.dim }}
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: OPEN.room, ease: ENTER }} />
+      {/* The slider: a rounded card (main.css .wrap-slider) holding the span's moving light, the page and the foot,
+          laid out at its rest size from the first frame; it arrives by a transform only (its place and a uniform
+          scale), so its light is never resized or drawn again. A click outside it falls to the dim. */}
+      <motion.div data-wrap-slider data-stage={stage} className="wrap-slider cursor-default"
+        // A whole transform string, so the browser runs it off the page's thread: drawing the page never stalls it.
+        initial={still() ? { opacity: 0 } : { opacity: 0, transform: `translate(${from.x}px, ${from.y}px) scale(${from.scale})` }}
+        animate={stage === 'room' ? undefined : { opacity: 1, transform: 'translate(0px, 0px) scale(1)' }}
+        exit={still() ? { opacity: 0, transition: CLOSE.slider } : { opacity: 0, transform: 'translate(0px, 0px) scale(0.96)', transition: CLOSE.slider }}
+        transition={still() ? { duration: 0.25, ease: ENTER } : { default: from.far ? MORPH : CAM, opacity: { duration: from.far ? 0.2 : 0.3, ease: MOVE } }}
+        onAnimationComplete={() => setStage((was) => (was === 'card' ? 'set' : was))}>
         <WrapBackdrop period={spanOf(id).period} wash={WASH_OF[litKind]} first={litKind === 'intro'} />
-        <div className="wrap-slot">
-      {settled && !facts && slow && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.45)]"><Orb label="Gathering your pages…" /></div>}
+      <AnimatePresence>
+        {late && !rise && <motion.div key="orb" className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.45)]"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2, ease: ENTER } }} transition={{ duration: 0.2, ease: ENTER }}><Orb label="Gathering your pages…" /></motion.div>}
+      </AnimatePresence>
       <motion.div ref={card} data-wrap-room data-wrap-page-card={kind ?? 'loading'} data-wrap-grain={grain ? '' : undefined}
-        initial={still() ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={rise ? { opacity: 1, y: 0 } : undefined} exit={{ opacity: 0, transition: CLOSE.page }}
-        transition={still() ? { duration: 0.25 } : ARRIVE}
+        initial={still() ? { opacity: 0 } : { opacity: 0, transform: 'translateY(8px)' }} animate={up ? { opacity: 1, transform: 'translateY(0px)' } : undefined}
+        transition={pageIn}
         className="wrap-card @container flex cursor-default flex-col overflow-hidden"
         style={{ background: ink.page, color: ink.ink, boxShadow: STAGE.shadow, perspective: '1400px', fontFamily: TYPE.serif, ...vars(ink), ...(grain ? {} : { '--wp-grain': 'none' }) } as CSSProperties}>
         {/* A click on the page does nothing: its drawings take their own clicks. Pages turn by ‹ › and the arrow keys. */}
@@ -518,7 +539,7 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
         {/* The foot under the page, the slider's own: a tray floating on the moving light, as Dia's ask card sits on its painting. */}
         {facts && !facts.thin && rise && (
           <motion.div data-wrap-foot className="wrap-foot flex items-center px-[2.5%]" style={{ color: ink.ink, background: ink.tray, boxShadow: STAGE.shadow }}
-            initial={still() ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={rise ? { opacity: 1, y: 0 } : undefined} exit={{ opacity: 0, transition: CLOSE.page }} transition={still() ? { duration: 0.25 } : ARRIVE}>
+            initial={still() ? { opacity: 0 } : { opacity: 0, transform: 'translateY(8px)' }} animate={up ? { opacity: 1, transform: 'translateY(0px)' } : undefined} transition={pageIn}>
             <div data-wrap-controls className="flex min-w-0 flex-1 items-center gap-2">
             <span data-wrap-brand={hint ? undefined : ''} data-wrap-close-hint={hint ? '' : undefined} className={`mr-2 whitespace-nowrap ${hint ? 'text-[12.5px] font-medium' : 'text-[11px] font-semibold tracking-[0.12em] uppercase'}`} style={{ color: hint ? ink.ink : ink.quiet, fontFamily: TYPE.label }}>{hint ? 'Esc or click outside to close' : APP_NAME}</span>
             <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[18px]`}>‹</button>
@@ -533,20 +554,31 @@ function Story({ id, worst, onClose }: { id: string; worst?: Partial<Facts>; onC
             </div>
           </motion.div>
         )}
-        </div>
       </motion.div>
-    </motion.div>
+    </div>
     </>,
     document.body
   )
 }
 
-/** The slider at rest as a clip of the whole view: main.css .wrap-slot's size and corner, the whole window when small. */
-const slotClip = (): string => {
-  if (innerWidth < 640 || innerHeight < 560) return 'inset(0px 0px 0px 0px round 0px)'
-  const side = (innerWidth - Math.min(1040, innerWidth * 0.92)) / 2
-  const top = (innerHeight - Math.min(700, innerHeight * 0.9)) / 2
-  return `inset(${top}px ${side}px ${top}px ${side}px round 22px)`
+/** A box in the window, in pixels. */
+export type WrapFrom = { x: number; y: number; w: number; h: number }
+/** The slider at rest: main.css .wrap-slider's size, in the middle; the whole window when small. */
+const restBox = (): WrapFrom => {
+  const small = innerWidth < 640 || innerHeight < 560
+  const w = small ? innerWidth : Math.min(1040, innerWidth * 0.92)
+  const h = small ? innerHeight : Math.min(700, innerHeight * 0.9)
+  return { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2, w, h }
+}
+/**
+ * Where the slider sets off from, as a move and a uniform scale of its rest box: over the postcard it was opened from
+ * (as wide as it, centred on it: `far`, on the welcome's slower spring), else from the middle, a little smaller and
+ * lower. Never larger than at rest.
+ */
+const launchFrom = (from?: WrapFrom): { x: number; y: number; scale: number; far: boolean } => {
+  if (!from || !from.w) return { x: 0, y: 12, scale: 0.94, far: false }
+  const rest = restBox()
+  return { x: from.x + from.w / 2 - (rest.x + rest.w / 2), y: from.y + from.h / 2 - (rest.y + rest.h / 2), scale: Math.max(0.2, Math.min(0.94, from.w / rest.w)), far: true }
 }
 
 /** Set once the pages have been closed the first time: the foot's "Esc or click outside to close" is not said again. */
@@ -1323,7 +1355,7 @@ export function WrapOffer(): React.JSX.Element | null {
       <p className="mt-0.5 text-body text-foreground/85">The lines you kept, what you read and the days you wrote, in a few pages.</p>
       <div className="clear-both mt-3 flex flex-wrap items-center gap-2">
         {/* Home's sticker, the one "go" of the moment (the owner, 27 Nov: the sticker's look, found a place in Wrapped). */}
-        <span className="-my-2 -ml-1"><Sticker small label={`Open your ${offer.name}, wrapped`} data-wrap-open onClick={() => (chime('open'), setOffer(null), openWrap(offer.id))} /></span>
+        <span className="-my-2 -ml-1"><Sticker small label={`Open your ${offer.name}, wrapped`} data-wrap-open onClick={() => (chime('open'), openWrap(offer.id, boxOf(document.querySelector('[data-wrap-offer]'))), setOffer(null))} /></span>
         <Button size="sm" variant="ghost" onClick={close}>Not now</Button>
         <Button size="sm" variant="ghost" onClick={never} className="ml-auto px-1.5 text-meta text-muted-foreground">Don&apos;t offer these</Button>
       </div>
@@ -1357,6 +1389,11 @@ export function WrapOffer(): React.JSX.Element | null {
   )
 }
 
+/** An element's box in the window, for openWrap to grow out of. */
+const boxOf = (one: Element | null): WrapFrom | undefined => {
+  const r = one?.getBoundingClientRect()
+  return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : undefined
+}
 /** The offer's room from the page frame's edges. */
 const EDGE = 16
 /** What shows at the foot that a corner card keeps clear of: anything to press, a notice, a page's hint line. */

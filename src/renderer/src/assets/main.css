@@ -4687,16 +4687,14 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
 
 
 /* Wrapped (wrap-story.tsx), card in card: the slider (the span's moving light in a rounded card, over the frosted,
-   dimmed app) holds the paper page inset in it and the foot under the page. Opening, the slider first fills the whole
-   view, then draws in to its card (its clip-path, eased, wrap-story.tsx slotClip); the slot is where it comes to rest. On a small window the
-   slider stays the whole window, as on a phone. */
-.wrap-slot { position: absolute; left: calc((100vw - var(--wrap-w)) / 2); top: calc((100vh - var(--wrap-h)) / 2); width: var(--wrap-w); height: var(--wrap-h); }
-.wrap-slider, .wrap-slot-shadow { --wrap-w: 100vw; --wrap-h: 100vh; --wrap-r: 0px; }
-.wrap-slot-shadow { border-radius: var(--wrap-r); box-shadow: 0 40px 120px -24px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06); }
+   dimmed app) holds the paper page inset in it and the foot under the page. It is laid out at this size from its first
+   frame and arrives by a transform only (wrap-story.tsx launchFrom), so the light in it is never resized. On a small
+   window the slider is the whole window, as on a phone. */
+.wrap-slider { --wrap-w: 100vw; --wrap-h: 100vh; --wrap-r: 0px; position: absolute; left: calc((100vw - var(--wrap-w)) / 2); top: calc((100vh - var(--wrap-h)) / 2); width: var(--wrap-w); height: var(--wrap-h); overflow: hidden; border-radius: var(--wrap-r); box-shadow: 0 40px 120px -24px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06); }
 .wrap-card { position: absolute; inset: 0 0 64px; border-radius: 0; }
 .wrap-foot { position: absolute; left: 12px; right: 12px; bottom: 8px; height: 48px; border-radius: 12px; }
 @media (min-width: 640px) and (min-height: 560px) {
-  .wrap-slider, .wrap-slot-shadow { --wrap-w: min(1040px, 92vw); --wrap-h: min(700px, 90vh); --wrap-r: 22px; }
+  .wrap-slider { --wrap-w: min(1040px, 92vw); --wrap-h: min(700px, 90vh); --wrap-r: 22px; }
   .wrap-card { inset: 28px 28px 88px; border-radius: 12px; }
   .wrap-foot { left: 28px; right: 28px; bottom: 20px; height: 52px; border-radius: 14px; }
 }
