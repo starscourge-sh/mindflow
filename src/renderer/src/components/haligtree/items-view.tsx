@@ -48,7 +48,7 @@ import { exampleIdeas, exampleWords, exampleQuestions, exampleWriting } from '@/
 import { Example } from './example'
 import { LIFECYCLE } from './page-hint'
 import { makeTask, makeTasks } from '@/lib/tasks'
-import { useSelectAll } from '@/lib/select-all'
+import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { binItem, moveToBin, useCameBack } from '@/lib/to-bin'
 import { ShowInListContext, useShowInList } from '@/lib/show-in-list'
@@ -111,7 +111,6 @@ import { loud } from '@/lib/loud'
 import { pictureItems } from '@/lib/note-picture'
 import { cardItem } from '@/lib/share-card'
 import { ArchiveRestore, BookOpen, Brain, Download, Eye, EyeOff, FileText, Gem, History, Layers, Pencil, Bookmark as Pin, Quote, Repeat as RefreshCw, TriangleAlert, X } from '@/components/ui/icons'
-import { menuOpen } from '@/lib/menu-keys'
 
 
 /**
@@ -650,12 +649,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
       }
       // Escape lets the selection go, and only that: taken first, so the
       // list does not also close what is open.
-      // An open menu takes its own Escape: closing it keeps what is picked.
-      if (event.key === 'Escape' && chosen.length && !menuOpen()) {
-        event.preventDefault()
-        chime('off')
-        return setChosen([])
-      }
+      if (escapeLetsGo(event, chosen.length, () => (chime('off'), setChosen([])))) return
       if (event.key !== 'x' || event.metaKey || event.ctrlKey || event.altKey) return
       const item = items[at.current]
       if (item) toggle(item.id)

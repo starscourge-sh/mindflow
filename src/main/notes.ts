@@ -407,7 +407,7 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     if (file) return { ...file, private: 0 }
     return (kind === 'capture'
       ? db.prepare(`select 'capture' as type, id, ${LABEL} as title, private from captures where id = ?`).get(id)
-      : db.prepare("select tier as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, private from nuggets where id = ?").get(id)) as Node | undefined
+      : db.prepare("select tier as type, id, gem_name(title, body) as title, private from nuggets where id = ?").get(id)) as Node | undefined
   }
   const linksIn = (body: string | null | undefined): Set<string> => new Set(mentionsIn(body).keys())
   handle('notes:graph', (id: string) => {
@@ -416,7 +416,7 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     const out = linksIn(row?.body)
     // In: every note whose words hold a link to this one.
     const into = db.prepare(`select 'capture' as type, id, ${LABEL} as title, private from captures where status != 'discarded' and (body like ? or body like ? or body like ? or body like ?)
-      union all select tier, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)), private from nuggets where tier not in ('card', 'deck') and (body like ? or body like ? or body like ? or body like ?)`)
+      union all select tier, id, gem_name(title, body), private from nuggets where tier not in ('card', 'deck') and (body like ? or body like ? or body like ? or body like ?)`)
       .all(...[0, 1].flatMap(() => [`%"id":"${id}"%`, `%"id":"%:${id}"%`, `%[[@%${id}|%`, `%[[@%${id}#%`])) as Node[]
     return {
       out: [...out].map(nodeOf).filter((node): node is Node => !!node && node.id !== id),
@@ -432,9 +432,9 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
   // --- every picture and file, under the names they came with
   handle('notes:attachments', async (notes?: { table: string; id: string }[]) => {
     const rows = (notes?.length
-      ? notes.map(({ table: name, id }) => db.prepare(`select id, ${table(name) === 'captures' ? `'${NOTE_KEY}-' || number || ' ' || ${LABEL}` : "coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body))"} as name, body from ${table(name)} where id = ?`).get(id))
+      ? notes.map(({ table: name, id }) => db.prepare(`select id, ${table(name) === 'captures' ? `'${NOTE_KEY}-' || number || ' ' || ${LABEL}` : "gem_name(title, body)"} as name, body from ${table(name)} where id = ?`).get(id))
       : [...db.prepare(`select id, '${NOTE_KEY}-' || number || ' ' || ${LABEL} as name, body from captures where body like '%haligtree://assets/%'`).all(),
-         ...db.prepare("select id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as name, body from nuggets where body like '%haligtree://assets/%'").all()]
+         ...db.prepare("select id, gem_name(title, body) as name, body from nuggets where body like '%haligtree://assets/%'").all()]
     ).filter(Boolean) as { id: string; name: string; body: string }[]
     // The store names each file by its hash; the note is what remembers what
     // it was called: an attachment's name, a picture's description.
@@ -522,7 +522,7 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
       // Everything caught that day stays listed, let go or not: the page shows it struck through.
       captured: db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, status, private, captured_at as at from captures where archived_at is null and ${on('captured_at')} order by captured_at`).all(day),
       resolved: db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, status, private, exited_at as at from captures where status != 'open' and archived_at is null and ${on('exited_at')} order by exited_at`).all(day),
-      studied: db.prepare(`select n.tier as type, n.id, coalesce(nullif(nullif(trim(n.title), 'Untitled'), ''), label('', n.body)) as title, n.kind, n.private, min(r.reviewed_at) as at from review_log r join nuggets n on n.id = r.item_id where n.archived_at is null and n.tier not in ('card', 'deck') and ${on('r.reviewed_at')} group by n.id order by at`).all(day),
+      studied: db.prepare(`select n.tier as type, n.id, gem_name(n.title, n.body) as title, n.kind, n.private, min(r.reviewed_at) as at from review_log r join nuggets n on n.id = r.item_id where n.archived_at is null and n.tier not in ('card', 'deck') and ${on('r.reviewed_at')} group by n.id order by at`).all(day),
       done: db.prepare(`select 'task' as type, t.id, t.title, 0 as private, max(d.done_at) as at from task_done d join tasks t on t.id = d.task_id where ${on('d.done_at')} and t.status != 'dropped' group by t.id order by at`).all(day),
       // Tasks dated for the day, by when they were meant for or due by: the day's time log puts them at that hour.
       dated: db.prepare(`select 'task' as type, id, title, status, 0 as private, coalesce(case when ${on('due_at')} then due_at end, deadline_at) as at, all_day as allDay from tasks

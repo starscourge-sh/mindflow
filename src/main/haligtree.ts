@@ -2275,7 +2275,7 @@ export function registerHaligtree(): void {
   // `line`: one still called the “Untitled” it began with shows its first line in lists instead.
   // A fill-in-the-blank card named by its question ("E = _____.") is listed by its whole sentence, its words' first
   // line: the blank belongs to Review alone.
-  const ITEM = `id, tier, kind, case when instr(title, '_____') > 0 then coalesce(nullif(label('', body), ''), title) else coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) end as title, case when trim(coalesce(title, '')) in ('', 'Untitled') then label('', body) end as line, prompt, private, pinned_at as pinnedAt, due_at as dueAt, suspended,
+  const ITEM = `id, tier, kind, case when instr(title, '_____') > 0 then coalesce(nullif(label('', body), ''), title) else gem_name(title, body) end as title, case when trim(coalesce(title, '')) in ('', 'Untitled') then label('', body) end as line, prompt, private, pinned_at as pinnedAt, due_at as dueAt, suspended,
     state is not null as reviewed, created_at as createdAt, updated_at as updatedAt, capture_id as captureId, remind_at as remindAt,
     (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) as lapses, attribution, medium, context, mode, superseded_by as supersededBy, archived_at as archivedAt, revisions, why,
     closed_at as closedAt, closed_how as closedHow, passage, (select count(*) from glosses where item_id = nuggets.id) as clues,
@@ -2446,7 +2446,7 @@ export function registerHaligtree(): void {
       union all
       select 'task', id, title, 'todo', coalesce(completed_at, created_at), case when trim(title) in ('', 'Untitled') then label('', notes) end from tasks where status = 'dropped' and step_of is null
       union all
-      select tier, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)), kind, binned_at, case when trim(coalesce(title, '')) in ('', 'Untitled') then label('', body) end from nuggets where binned_at is not null
+      select tier, id, gem_name(title, body), kind, binned_at, case when trim(coalesce(title, '')) in ('', 'Untitled') then label('', body) end from nuggets where binned_at is not null
     ) order by at desc limit 1000`).all().concat(eventsInBin(), practicesInBin(), mediaInBin()).sort((a, b) => String((b as { at: string }).at).localeCompare(String((a as { at: string }).at))))
   // One thing in the Bin, to look inside before it is restored or deleted:
   // its words whole, its tags, its kind, and when it was made and binned.
@@ -2491,7 +2491,7 @@ export function registerHaligtree(): void {
       ? db.prepare(`select ${LABEL} as title, kind, body, private, captured_at as madeAt, exited_at as binnedAt, attribution from captures where id = ?`).get(id)
       : type === 'task'
         ? db.prepare("select title, 'todo' as kind, notes as body, 0 as private, created_at as madeAt, completed_at as binnedAt, null as attribution from tasks where id = ?").get(id)
-        : db.prepare("select coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, kind, body, private, created_at as madeAt, binned_at as binnedAt, attribution from nuggets where id = ?").get(id)) as
+        : db.prepare("select gem_name(title, body) as title, kind, body, private, created_at as madeAt, binned_at as binnedAt, attribution from nuggets where id = ?").get(id)) as
       { title: string; kind: string; body: string | null; private: number; madeAt: string; binnedAt: string | null; attribution: string | null } | undefined
     if (!row) return null
     let doc: unknown = row.body
@@ -2637,7 +2637,7 @@ export function registerHaligtree(): void {
     // sentence should not cost months. Once per review, not once per save, or
     // typing would shrink it to nothing. "Meaningful" is more than a few
     // letters: what differs once the shared start and end are taken off.
-    const before = db.prepare("select prompt, state, due_at, edited_since_review, updated_at, unsorted, private, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as name from nuggets where id = ?").get(id) as
+    const before = db.prepare("select prompt, state, due_at, edited_since_review, updated_at, unsorted, private, gem_name(title, body) as name from nuggets where id = ?").get(id) as
       { prompt: string | null; state: string | null; due_at: string | null; edited_since_review: number; updated_at: string | null; unsorted: number; private: number; name: string } | undefined
     // The words as they were and as they are now, each read out of its document once, and only for a question
     // below that needs them (does it come back sooner, was it rewritten, did it gain a tag, is #bit new): the
@@ -3928,7 +3928,7 @@ export function registerHaligtree(): void {
       ? (db.prepare("select 'day' as type, day as id, day as title, body from day_pages where day = ?").get(key) as Record<string, unknown> | undefined)
       : type === 'capture'
         ? (db.prepare(`select 'capture' as type, id, ${LABEL} as title, body from captures where id = ?`).get(key) as Record<string, unknown> | undefined)
-        : (db.prepare("select tier as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, body from nuggets where id = ?").get(key) as Record<string, unknown> | undefined)
+        : (db.prepare("select tier as type, id, gem_name(title, body) as title, body from nuggets where id = ?").get(key) as Record<string, unknown> | undefined)
     return row ? body(row) : null
   }
 
@@ -4423,7 +4423,7 @@ export function registerHaligtree(): void {
     const seen = db.prepare('select count(*) as n, coalesce(sum(grade > 1), 0) as recalled from review_log where first = 0 and reviewed_at >= ? and reviewed_at < ?').get(since, until) as { n: number; recalled: number }
     const perDay = new Map((db.prepare("select date(reviewed_at, 'localtime') as day, count(*) n from review_log where reviewed_at >= ? and reviewed_at < ? group by day").all(since, until) as { day: string; n: number }[]).map((row) => [row.day, row.n]))
     const days = Array.from({ length: start.daysInMonth() }, (_, at) => { const day = start.add(at, 'day').format('YYYY-MM-DD'); return { day, n: perDay.get(day) ?? 0 } })
-    const longest = db.prepare(`select coalesce(nullif(nullif(trim(n.title), 'Untitled'), ''), label('', n.body)) as title, g.gap from (select item_id, grade, reviewed_at, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log) g
+    const longest = db.prepare(`select gem_name(n.title, n.body) as title, g.gap from (select item_id, grade, reviewed_at, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log) g
       join nuggets n on n.id = g.item_id where g.grade > 1 and g.gap is not null and g.reviewed_at >= ? and g.reviewed_at < ? and n.private = 0 and n.archived_at is null order by g.gap desc limit 1`).get(since, until) as { title: string; gap: number } | undefined
     // Cards made in the month counted to its end, not to this moment: a card stamped a second ahead of
     // the clock (as the sandbox lays its cards down) would otherwise come and go between two reads.
@@ -4462,7 +4462,7 @@ export function registerHaligtree(): void {
         .sort((a, b) => b[1] - a[1]).slice(0, limit).map(([name, n]) => ({ name, n }))
     const busiestDay = top(rows.map((row) => dayKey(row.at)), 1)[0] ?? null
     const busiestMonth = period === 'year' ? top(rows.map((row) => String(dayjs(row.at).month())), 1)[0] ?? null : null
-    const reviewed = db.prepare(`select coalesce(nullif(nullif(trim(n.title), 'Untitled'), ''), label('', n.body)) as title, count(*) n from review_log r join nuggets n on n.id = r.item_id
+    const reviewed = db.prepare(`select gem_name(n.title, n.body) as title, count(*) n from review_log r join nuggets n on n.id = r.item_id
       where r.reviewed_at >= ? and r.reviewed_at < ? and n.private = 0 and n.archived_at is null
       group by r.item_id order by n desc limit 1`).get(since, until) as { title: string; n: number } | undefined
     // The books begun in it, finished or still going, each with the lines kept
@@ -4999,7 +4999,7 @@ export function registerHaligtree(): void {
     return db
       .prepare(
         `select id, 'capture' as type, kind, ${LABEL} as title, pinned_at as pinnedAt, private from captures where pinned_at is not null and archived_at is null and status != 'discarded' ${privacy}
-         union all select id, tier as type, kind, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, pinned_at, private from nuggets where pinned_at is not null and archived_at is null ${privacy}
+         union all select id, tier as type, kind, gem_name(title, body) as title, pinned_at, private from nuggets where pinned_at is not null and archived_at is null ${privacy}
          order by pinnedAt desc`
       )
       .all()
@@ -5857,7 +5857,7 @@ export function registerHome(): void {
   ipcMain.handle('haligtree:home:recent-opened', (_event, limit: number) => {
     const want = Math.max(1, Math.min(40, Number(limit) || 6))
     const capture = db.prepare(`select id, 'capture' as type, ${LABEL} as title, kind, private from captures where id = ? and status != 'discarded' and archived_at is null`)
-    const nugget = db.prepare(`select id, tier as type, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, kind, private from nuggets where id = ? and archived_at is null and superseded_by is null and tier not in ('card')`)
+    const nugget = db.prepare(`select id, tier as type, gem_name(title, body) as title, kind, private from nuggets where id = ? and archived_at is null and superseded_by is null and tier not in ('card')`)
     const found: { id: string; type: string; title: string; kind: string | null; private: number; at?: string }[] = []
     // A PDF opened in the reader, kept as its pane's `src|name`: named by the title it carries once read, else its file name.
     const pdf = (focus: string): (typeof found)[number] => {

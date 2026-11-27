@@ -26,7 +26,7 @@ import { addWork, cite, fromZotero, type Citer, type Work } from '@/lib/cite'
 import { firstSentences, pageFor, useWiki } from '@/lib/wiki'
 import { cn } from '@/lib/cn'
 import { personKey } from '../../../../main/names'
-import { useSelectAll } from '@/lib/select-all'
+import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { age, ago, num, plural } from '../../../../main/dates'
 
@@ -40,7 +40,6 @@ import { avatarOf, isMe, setAvatar, pickAvatar, useAvatar, useMe } from '@/lib/p
 import { PersonMenu, binSource, copySourceLink, markMe, turnCharacter } from './avatar'
 import type { Character, SourceCard, SourceFacts, SourcePage } from '@/lib/sources'
 import { notes, type NoteTable } from '@/lib/notes'
-import { menuOpen } from '@/lib/menu-keys'
 import { bookOf, pdfIn } from '@/lib/pdf-in'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { quoted } from '../../../../main/clip'
@@ -991,11 +990,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
   useSelectAll(() => shown, live, setChosen, { onDelete: remove, deleteSaid: '⌫ removes the empty ones', titleOf: (id) => summary(id)?.name })
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || !count || typing() || menuOpen()) return
-      event.preventDefault()
-      event.stopPropagation()
-      chime('off')
-      setChosen([])
+      if (!typing()) escapeLetsGo(event, count, () => (chime('off'), setChosen([])), { stop: true })
     }
     const count = live.length
     window.addEventListener('keydown', onKey, true)

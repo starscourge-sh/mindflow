@@ -86,7 +86,7 @@ export function bookInsights(db: DatabaseSync) {
       // A day keeps no weight of its own: each like in the Feed is a step up, as a note's heart is.
       .map((day) => ({ ...day, weight: Math.min(4, 1.5 ** (day.weight ?? 0)) }))
     const rows = [
-      ...db.prepare(`select case when tier = 'question' then 'question' when tier = 'article' then 'article' else 'nugget' end as type, id, kind, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, body, created_at as made,
+      ...db.prepare(`select case when tier = 'question' then 'question' when tier = 'article' then 'article' else 'nugget' end as type, id, kind, gem_name(title, body) as title, body, created_at as made,
           attribution as who, last_visited_at as visited, surfacing_weight as weight, (coalesce(source, '') != '') as archive, updated_at as edited, fields, private
         from nuggets where tier in ('nugget', 'question', 'article') ${kept} and suspended = 0 and binned_at is null and superseded_by is null and archived_at is null and (tier != 'question' or closed_at is null)`).all(),
       // Put away on its own (Older captures, in Archived), it still comes back here: only what you archived yourself stays out.

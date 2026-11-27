@@ -76,9 +76,9 @@ export function registerIssues(): void {
     const tagCounts = count(shown.flatMap((row) => noteTags(row.title, row.body, row.fields)))
     const sources = [...count(shown.map((row) => row.attribution ?? '').filter(Boolean))].sort((a, b) => b[1] - a[1]).slice(0, 3)
     const made = (tier: string): { title: string }[] =>
-      db.prepare(`select coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title from nuggets where tier = ? and private = 0 and created_at >= ? and created_at < ? order by created_at`).all(tier, since, until) as { title: string }[]
+      db.prepare(`select gem_name(title, body) as title from nuggets where tier = ? and private = 0 and created_at >= ? and created_at < ? order by created_at`).all(tier, since, until) as { title: string }[]
     const kept = (db.prepare("select count(*) n from nuggets where tier = 'nugget' and created_at >= ? and created_at < ?").get(since, until) as { n: number }).n
-    const reviewed = db.prepare(`select coalesce(nullif(nullif(trim(n.title), 'Untitled'), ''), label('', n.body)) as title, count(*) n from review_log r join nuggets n on n.id = r.item_id
+    const reviewed = db.prepare(`select gem_name(n.title, n.body) as title, count(*) n from review_log r join nuggets n on n.id = r.item_id
       where r.reviewed_at >= ? and r.reviewed_at < ? and n.private = 0 group by r.item_id order by n desc limit 1`).get(since, until) as { title: string; n: number } | undefined
     const before = (db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ?').get(start.subtract(1, 'month').toISOString(), since) as { n: number }).n
     const page = db.prepare('select fields from period_pages where period = ?').get(`month:${month}`) as { fields: string | null } | undefined

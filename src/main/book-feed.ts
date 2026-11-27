@@ -93,7 +93,7 @@ export function bookFeed(db: DatabaseSync) {
     const id = key.slice(key.indexOf(':') + 1)
     if (type === 'day') return db.prepare("select 'day' as type, day as id, 'day' as kind, day as title, body, null as who, day as made, null as visited, 1 as weight, null as fields from day_pages where day = ?").get(id) as Row | undefined
     if (type === 'capture') return db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, attribution as who, captured_at as made, surfaced_at as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields from captures where id = ? and private = 0 and status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id)`).get(id) as Row | undefined
-    if (type === 'nugget' || type === 'question' || type === 'article') return db.prepare(`select ? as type, id, kind, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, body, attribution as who, created_at as made, last_visited_at as visited, surfacing_weight as weight, fields from nuggets where id = ? and private = 0 and binned_at is null and archived_at is null and superseded_by is null`).get(type, id) as Row | undefined
+    if (type === 'nugget' || type === 'question' || type === 'article') return db.prepare(`select ? as type, id, kind, gem_name(title, body) as title, body, attribution as who, created_at as made, last_visited_at as visited, surfacing_weight as weight, fields from nuggets where id = ? and private = 0 and binned_at is null and archived_at is null and superseded_by is null`).get(type, id) as Row | undefined
     if (type === 'highlight') {
       const one = db.prepare('select * from pdf_highlights where id = ?').get(id) as { id: string; src: string; page: number; quote: string; note: string | null; created_at: string; surfacing_weight?: number | null } | undefined
       if (!one) return undefined
@@ -373,7 +373,7 @@ export function bookFeed(db: DatabaseSync) {
     }
     // Every note of yours that may be shown, not only those the Feed picks from.
     const notes = [
-      ...db.prepare("select case when tier = 'question' then 'question' else 'nugget' end as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, body, attribution as who, created_at as made, last_visited_at as visited, fields from nuggets where private = 0 and archived_at is null and superseded_by is null and binned_at is null and tier in ('nugget', 'question', 'article')").all(),
+      ...db.prepare("select case when tier = 'question' then 'question' else 'nugget' end as type, id, gem_name(title, body) as title, body, attribution as who, created_at as made, last_visited_at as visited, fields from nuggets where private = 0 and archived_at is null and superseded_by is null and binned_at is null and tier in ('nugget', 'question', 'article')").all(),
       ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, body, attribution as who, captured_at as made, surfaced_at as visited, fields from captures where private = 0 and status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) and id not in (select capture_id from nuggets where capture_id is not null)`).all()
     ] as Row[]
     for (const row of notes) {

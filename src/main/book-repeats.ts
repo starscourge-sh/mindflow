@@ -43,7 +43,7 @@ export function bookRepeats(db: DatabaseSync) {
       const own = gramsOf(mine.id, mine.title)
       const like = all.filter((row) => row.id === id || (row.title.trim().length >= 12 && overlap(own, gramsOf(row.id, row.title)) >= 0.5))
       if (like.length < 3) continue
-      const article = db.prepare(`select id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title from nuggets where tier = 'article' and archived_at is null and body like ? order by created_at desc limit 1`)
+      const article = db.prepare(`select id, gem_name(title, body) as title from nuggets where tier = 'article' and archived_at is null and body like ? order by created_at desc limit 1`)
         .get(`%"id":"${id}"%`) as { id: string; title: string } | undefined
       out[id] = { n: like.length, ids: like.map(({ id, number, title }) => ({ id, number, title })), article: article ?? null }
     }

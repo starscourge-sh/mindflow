@@ -38,7 +38,7 @@ import { useKept, useNav as useNavNow } from '@/lib/nav'
 import { Switch } from '@/components/ui/switch'
 import { splitTags, unloaded, useInboxDays, useLastAsked, useLive, haligtree, type Settings, type Task, type TaskFull } from '@/lib/haligtree'
 import { makeTasks, oneTask, picked, taskName } from '@/lib/tasks'
-import { useSelectAll } from '@/lib/select-all'
+import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { manyTaskItems } from './late-tasks'
 import { binItem, moveToBin, useCameBack } from '@/lib/to-bin'
@@ -419,12 +419,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       if (afterG) return
       // Escape lets a selection go, the way Linear's does.
       // Taken first, so the list does not also close what is open.
-      // An open menu takes its own Escape: closing it keeps what is picked.
-      if (event.key === 'Escape' && chosen.length && !menuOpen()) {
-        event.preventDefault()
-        chime('off')
-        return setChosen([])
-      }
+      if (escapeLetsGo(event, chosen.length, () => (chime('off'), setChosen([])))) return
       // A menu that is open takes the keys its own lines show (row-menu.tsx), on what it was opened for: the list
       // under it stands down, or one press took the way out twice, once here and once there, and the second said no.
       if (menuOpen()) return

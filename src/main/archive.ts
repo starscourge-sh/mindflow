@@ -13,7 +13,7 @@ import { LABEL, atomically, changed, database } from './captures'
 
 const AWAY = 'fresh_away'
 const now = (): string => new Date().toISOString()
-const TITLE = "coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body))"
+const TITLE = "gem_name(title, body)"
 
 export type Table = 'nuggets' | 'captures' | 'note_groups'
 /** One row as it was before a change: put back whole by `restore`. */

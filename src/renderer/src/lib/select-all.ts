@@ -3,6 +3,7 @@ import { chime } from './sound'
 import { ownKeys, refuse, toast, typing } from '@/components/haligtree/ui'
 import { num } from '../../../main/dates'
 import { listInFront } from './list-front'
+import { menuOpen } from './menu-keys'
 import { heirAt } from './room'
 
 // What was last used to reach a row. A pointer resting on one row while the arrow keys walk another must not lose the row in front of the keys.
@@ -28,6 +29,19 @@ function pointedRow(keys: string[]): string | null | undefined {
   // A queue's row is keyed by its place in the queue, and names the note it holds as data-id.
   const id = row?.dataset.queueRow ?? row?.dataset.id
   return (id ? keys.find((key) => key === id || key.endsWith(`:${id}`)) : undefined) ?? (heir ? null : undefined)
+}
+
+/**
+ * Escape lets go of what is picked in a list, and only that, the way Linear's does: the one way every list takes it.
+ * An open menu takes its own Escape (closing it keeps what is picked). Taken (default prevented, and with `stop` not
+ * passed on to the page) so the list does not also close what is open. True when it took the key.
+ */
+export function escapeLetsGo(event: KeyboardEvent, picked: number, letGo: () => void, { stop = false }: { stop?: boolean } = {}): boolean {
+  if (event.key !== 'Escape' || !picked || menuOpen()) return false
+  event.preventDefault()
+  if (stop) event.stopPropagation()
+  letGo()
+  return true
 }
 
 /**

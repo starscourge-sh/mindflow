@@ -182,7 +182,7 @@ export function registerFeed(): void {
     const where = "kind in ('decision', 'checkback') and private = 0 and archived_at is null and json_valid(fields) and json_extract(fields, '$.state') = 'Decided'"
     return [
       ...db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, fields, captured_at as made from captures where ${where} and status != 'discarded' and id not in (select capture_id from nuggets where capture_id is not null) ${one}`).all(...args),
-      ...db.prepare(`select 'nuggets' as \`table\`, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, fields, created_at as made from nuggets where ${where} and binned_at is null and superseded_by is null ${one}`).all(...args)
+      ...db.prepare(`select 'nuggets' as \`table\`, id, gem_name(title, body) as title, fields, created_at as made from nuggets where ${where} and binned_at is null and superseded_by is null ${one}`).all(...args)
     ] as Decision[]
   }
   const fieldsOf = (one: Decision): Record<string, unknown> => { try { return JSON.parse(one.fields) as Record<string, unknown> } catch { return {} } }
@@ -238,7 +238,7 @@ export function registerFeed(): void {
     const args = id ? [id] : []
     return [
       ...(table !== 'nuggets' ? db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, kind, fields, captured_at as made from captures where ${where} and status != 'discarded' and id not in (select capture_id from nuggets where capture_id is not null) ${one}`).all(...args) : []),
-      ...(table !== 'captures' ? db.prepare(`select 'nuggets' as \`table\`, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, kind, fields, created_at as made from nuggets where ${where} and binned_at is null and superseded_by is null ${one}`).all(...args) : [])
+      ...(table !== 'captures' ? db.prepare(`select 'nuggets' as \`table\`, id, gem_name(title, body) as title, kind, fields, created_at as made from nuggets where ${where} and binned_at is null and superseded_by is null ${one}`).all(...args) : [])
     ] as Decided[]
   }
   const parsed = (fields: string): Record<string, unknown> => { try { return JSON.parse(fields) as Record<string, unknown> } catch { return {} } }
@@ -414,7 +414,7 @@ export function registerFeed(): void {
     const today = dayKey()
     if (gate().blackout) return { day: today, today: null, pages: [], safe: true }
     const opens = new Map((db.prepare('select id, at from note_opens').all() as { id: string; at: string }[]).map((row) => [row.id, row.at]))
-    const rows = db.prepare(`select n.id, coalesce(nullif(nullif(trim(n.title), 'Untitled'), ''), label('', n.body)) as title, n.body, n.created_at as made, n.last_visited_at as visited, n.pinned_at as pinned,
+    const rows = db.prepare(`select n.id, gem_name(n.title, n.body) as title, n.body, n.created_at as made, n.last_visited_at as visited, n.pinned_at as pinned,
         g.name as groupName, g.icon as groupIcon, g.color as groupColor
       from nuggets n left join note_groups g on g.id = n.group_id
       where n.tier = 'article' and n.private = 0 and n.archived_at is null and n.superseded_by is null and n.binned_at is null`).all() as

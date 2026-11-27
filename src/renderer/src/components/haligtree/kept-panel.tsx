@@ -8,7 +8,7 @@ import { unloaded, useLive, haligtree, type Item } from '@/lib/haligtree'
 import { exampleIdeas, exampleQuestions, exampleWriting } from '@/lib/examples'
 import { Example } from './example'
 import { makeTask, makeTasks } from '@/lib/tasks'
-import { useSelectAll } from '@/lib/select-all'
+import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { binItem, moveToBin } from '@/lib/to-bin'
 import { archive } from '@/lib/notes'
@@ -24,7 +24,6 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import { questionEntry, startQuestion } from './questions-view'
 import { num } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
-import { menuOpen } from '@/lib/menu-keys'
 
 const TIERS = [{ id: 'nugget', label: 'Gems' }, { id: 'article', label: 'Writing' }, { id: 'question', label: 'Questions' }] as const
 
@@ -62,11 +61,7 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
         chime('tap')
         return setGlossing(items[cursor].id)
       }
-      if (event.key === 'Escape' && chosen.length && !menuOpen()) {
-        event.preventDefault()
-        chime('off')
-        return setChosen([])
-      }
+      if (escapeLetsGo(event, chosen.length, () => (chime('off'), setChosen([])))) return
       const row = items[cursor]
       if (event.key === 'x' && row) choose(row.id)
     }

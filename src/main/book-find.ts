@@ -75,7 +75,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
            (${LABEL} || ' ' || words(id, body) || char(31) || coalesce(medium, '') || ' ' || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || coalesce(aliases, '')) as text
            from captures where status not in ('discarded', 'promoted') and (archived_at is null or id in (select id from put_away where folder is not null))
          union all
-         select tier, id, null, case when tier = 'goal' then (case when goal_at is null then 'someday' when closed_how = 'on ice' then 'iced' else 'dated' end) else kind end, 'open', '', attribution, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)), created_at,
+         select tier, id, null, case when tier = 'goal' then (case when goal_at is null then 'someday' when closed_how = 'on ice' then 'iced' else 'dated' end) else kind end, 'open', '', attribution, gem_name(title, body), created_at,
            (coalesce(title, '') || ' ' || ${SHOWN_WORDS} || char(31) || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || coalesce(aliases, '')) from nuggets where tier not in ('card', 'deck') and binned_at is null and archived_at is null
          union all
          select 'task', id, number, 'todo', status, '', null, title, created_at, (title || ' ' || coalesce(words('task:' || id, notes), '')) from tasks where status != 'dropped'
@@ -229,7 +229,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
 
   // What @ offers besides captures: gems and articles by name.
   const items = (query: unknown): Record<string, unknown>[] =>
-    db.prepare("select id, tier, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as name, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, updated_at as updatedAt, goal_at as goalAt, closed_how as closedHow from nuggets where tier not in ('card', 'deck') and (name like ? escape '\\' or coalesce(aliases, '') like ? escape '\\') and superseded_by is null and archived_at is null order by updated_at desc limit 6")
+    db.prepare("select id, tier, gem_name(title, body) as name, gem_name(title, body) as title, updated_at as updatedAt, goal_at as goalAt, closed_how as closedHow from nuggets where tier not in ('card', 'deck') and (name like ? escape '\\' or coalesce(aliases, '') like ? escape '\\') and superseded_by is null and archived_at is null order by updated_at desc limit 6")
       .all(`%${like(String(query))}%`, `%${like(String(query))}%`) as Record<string, unknown>[]
 
   // A link written by name, or `@` and some letters, asked the three above one after the other, each a wait on

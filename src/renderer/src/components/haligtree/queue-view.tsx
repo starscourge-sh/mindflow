@@ -9,7 +9,7 @@ import { chime } from '@/lib/sound'
 import { EASE } from '@/lib/motion'
 import { unloaded } from '@/lib/haligtree'
 import { dequeue, enqueue, finishAll, kindOf, moveSaid, openLink, readQueue, readingQueue, saidOf, useQueue, type QueueRow } from '@/lib/reading-queue'
-import { useSelectAll } from '@/lib/select-all'
+import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { canSplit, useHere } from '@/lib/split'
 import { Button } from '@/components/ui/button'
 import { ProgressBar } from './progress-bar'
@@ -29,7 +29,6 @@ import { Example } from './example'
 import { exampleQueue } from '@/lib/examples'
 import { ago, dayMonth, num } from '../../../../main/dates'
 import { X } from '@/components/ui/icons'
-import { menuOpen } from '@/lib/menu-keys'
 
 /**
  * The reading queue, in the main window: what you mean to read next, in
@@ -213,11 +212,7 @@ export function QueueView(): React.JSX.Element {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here() || typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      if (event.key === 'Escape' && (now.current.live.length || now.current.readLive.length) && !menuOpen()) {
-        event.preventDefault()
-        event.stopPropagation()
-        return void (chime('off'), setChosen([]), setReadChosen([]))
-      }
+      if (escapeLetsGo(event, now.current.live.length + now.current.readLive.length, () => (chime('off'), setChosen([]), setReadChosen([])), { stop: true })) return
       const readRow = focusedRead()
       if (event.key === 'x' && readRow) return void (event.preventDefault(), readToggle(readRow))
       const id = now.current.ids[now.current.cursor]

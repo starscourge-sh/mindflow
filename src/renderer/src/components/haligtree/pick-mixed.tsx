@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { chime } from '@/lib/sound'
-import { useSelectAll } from '@/lib/select-all'
+import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { manyTaskItems } from './late-tasks'
 import { binItem, moveToBin } from '@/lib/to-bin'
@@ -11,7 +11,6 @@ import { num } from '../../../../main/dates'
 import { Button } from '@/components/ui/button'
 import { Tip, typing } from './ui'
 import type { MenuItem, RowItem } from './row-menu'
-import { menuOpen } from '@/lib/menu-keys'
 
 /** A thing on a page that mixes kinds (Home, a tag, search): enough to act on it. */
 export type Pickable = { type: string; id: string; title: string; status?: string; private?: boolean | number }
@@ -75,11 +74,7 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      if (event.key === 'Escape' && now.current.length && !menuOpen() && (!typing() || !keys)) {
-        event.preventDefault()
-        event.stopPropagation()
-        return clear()
-      }
+      if ((!typing() || !keys) && escapeLetsGo(event, now.current.length, clear, { stop: true })) return
       if (!keys || typing() || event.key !== 'x') return
       const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-pick], [data-drag-open]')
       const key = row?.dataset.pick ?? row?.dataset.dragOpen

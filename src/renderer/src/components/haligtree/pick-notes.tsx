@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { FolderInput, ListChecks, Trash2, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
-import { useSelectAll } from '@/lib/select-all'
+import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking, type Picking } from '@/lib/pick-range'
 import { binItem, moveToBin } from '@/lib/to-bin'
 import { num } from '../../../../main/dates'
 import { Button } from '@/components/ui/button'
 import { FoldItem, MenuRows, Tip, typing } from './ui'
 import type { MenuItem } from './row-menu'
-import { menuOpen } from '@/lib/menu-keys'
 
 /**
  * Picking several kept notes (questions, goals), the way the Inbox and Gems
@@ -42,11 +41,7 @@ export function usePickNotes(shown: string[], cursor: number, { here, noun, tier
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here() || typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      if (event.key === 'Escape' && now.current.live.length && !menuOpen()) {
-        event.preventDefault()
-        event.stopPropagation()
-        return clear()
-      }
+      if (escapeLetsGo(event, now.current.live.length, clear, { stop: true })) return
       const id = now.current.shown[now.current.cursor]
       if (event.key === 'x' && id) {
         event.preventDefault()

@@ -25,6 +25,8 @@ export const like = (text: string): string => text.replace(/[\\%_]/g, '\\$&')
 // `named` is 1 for a note that came with a name of its own (a vault note is
 // called by its file name): that name wins over whatever its first line says.
 export const LABEL = 'label(title, body, named)'
+/** The name a gem (any row of `nuggets`) is shown by: its title, or its first line when it has none or "Untitled". */
+export const GEM_NAME = 'gem_name(title, body)'
 // A capture taken out of the Inbox into a question (as its first clue) or as a clue in one is
 // "promoted" too: `keptIn` says which, with the question's name, so the row can say where it went.
 export const KEPT_IN = `case when status = 'promoted' then coalesce(
@@ -55,7 +57,7 @@ export function bookFunctions(db: DatabaseSync, pictureWords: (src: unknown) => 
   const HEAD = 8192
   // The tags on a note's last line, where a name's tags go (tags-off-name.ts): shown on its row beside the name's.
   db.function('tag_line', (body) => tagLine(typeof body === 'string' ? body : ''))
-  db.function('label', { varargs: true }, (title, body, named) => {
+  const label = (title: unknown, body: unknown, named?: unknown): string => {
     if (named && title) return String(title)
     const raw = String(body ?? '')
     const long = raw.length > HEAD
@@ -84,6 +86,13 @@ export function bookFunctions(db: DatabaseSync, pictureWords: (src: unknown) => 
       kept += key.length
     }
     return name
+  }
+  db.function('label', { varargs: true }, label)
+  // The one name a gem, a piece of writing or any other kept thing is shown by (GEM_NAME): its own title, unless it
+  // has none or only "Untitled", else its first line, as a capture's.
+  db.function('gem_name', (title, body) => {
+    const own = typeof title === 'string' ? title.trim() : ''
+    return own && own !== 'Untitled' ? own : label('', body)
   })
   // What search reads of a note: its words, and the addresses and names its
   // links and cards hold; never the editor's own JSON ("paragraph", "type",

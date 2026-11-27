@@ -127,7 +127,7 @@ export function bookOffers(db: DatabaseSync, { keptFile, understand, named }: Of
       `select id as key, label(title, body, named) as title, words(id, body) as text, coalesce(edited_at, captured_at) as stamp, null as "group", null as list, kind, fields
          from captures where status not in ('discarded', 'promoted') and private = 0 and archived_at is null
        union all
-       select tier || ':' || id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)), words(id, body), coalesce(updated_at, created_at), group_id, tier, kind, fields
+       select tier || ':' || id, gem_name(title, body), words(id, body), coalesce(updated_at, created_at), group_id, tier, kind, fields
          from nuggets where tier in ('nugget', 'article', 'question') and private = 0 and binned_at is null and archived_at is null`
     ).all() as Row[]
   }
@@ -176,7 +176,7 @@ export function bookOffers(db: DatabaseSync, { keptFile, understand, named }: Of
   /** The work a note is about, when it is one (tagged #book or #film, or a book's own note): its title, without its tags. */
   function workOfNote(key: string, text: string): { work: string; author: string } | null {
     const row = (key.includes(':')
-      ? db.prepare("select coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, kind, attribution from nuggets where id = ?").get(key.slice(key.indexOf(':') + 1))
+      ? db.prepare("select gem_name(title, body) as title, kind, attribution from nuggets where id = ?").get(key.slice(key.indexOf(':') + 1))
       : db.prepare(`select ${LABEL} as title, kind, attribution from captures where id = ?`).get(key)) as { title: string | null; kind: string | null; attribution: string | null } | undefined
     const about = aboutAWork(tagsIn(text), row?.kind)
     const work = withoutTags(row?.title || text.split('\n')[0] || '').replace(/\s+/g, ' ').trim()

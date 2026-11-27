@@ -27,7 +27,7 @@ const ago = (days: number): string => dayjs().subtract(days, 'day').toISOString(
 export function bookHome(db: DatabaseSync) {
   // Every note in view, as a shelf shows it: newest change first.
   const NOTES = `select id, 'capture' as type, ${LABEL} as title, kind, private, coalesce(edited_at, captured_at) as at, captured_at as made, body, attribution as who, medium as "where", case when json_valid(fields) then nullif(cast(json_extract(fields, '$.year') as text), '') end as year, fields from captures where status != 'discarded' and archived_at is null
-    union all select id, tier, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)), kind, private, coalesce(updated_at, created_at), created_at, body, attribution, medium, case when json_valid(fields) then nullif(cast(json_extract(fields, '$.year') as text), '') end, fields from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck')`
+    union all select id, tier, gem_name(title, body), kind, private, coalesce(updated_at, created_at), created_at, body, attribution, medium, case when json_valid(fields) then nullif(cast(json_extract(fields, '$.year') as text), '') end, fields from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck')`
   // Who said it, only for a quote: its card signs it, with where it is from and its year, as the capture page does.
   const strip = ({ type, id, title, kind, private: hidden, at, who, where, year }: Shelved): Shelved => ({ type, id, title, kind, private: hidden, at, ...(kind === 'quote' && who ? { who, where, year } : {}) })
 
@@ -39,7 +39,7 @@ export function bookHome(db: DatabaseSync) {
   const returning = (): Returning[] => {
     const end = dayjs().endOf('day').toISOString()
     const rows = db.prepare(`select id, 'capture' as type, ${LABEL} as title, kind, private, fields from captures where status != 'discarded' and archived_at is null and kind = 'checkback' and fields is not null
-      union all select id, tier, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)), kind, private, fields from nuggets where archived_at is null and superseded_by is null and (kind = 'checkback' or (json_valid(fields) and json_extract(fields, '$.back') is not null and json_extract(fields, '$.ask') is not null)) and fields is not null`).all() as (Shelved & { fields: string })[]
+      union all select id, tier, gem_name(title, body), kind, private, fields from nuggets where archived_at is null and superseded_by is null and (kind = 'checkback' or (json_valid(fields) and json_extract(fields, '$.back') is not null and json_extract(fields, '$.ask') is not null)) and fields is not null`).all() as (Shelved & { fields: string })[]
     return rows.flatMap(({ fields, ...row }) => {
       let f: Record<string, string> = {}
       try { f = JSON.parse(fields) } catch { return [] }

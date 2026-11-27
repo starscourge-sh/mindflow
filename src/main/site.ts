@@ -128,7 +128,7 @@ function gather(start: string): Page[] {
   const db = database()
   const read = (id: string): Omit<Page, 'file'> | undefined =>
     (db.prepare(`select id, ${LABEL} as title, body from captures where id = ? and private = 0 and status != 'discarded'`).get(id) ??
-      db.prepare("select id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, body from nuggets where id = ? and private = 0 and binned_at is null and tier not in ('card', 'deck')").get(id)) as Omit<Page, 'file'> | undefined
+      db.prepare("select id, gem_name(title, body) as title, body from nuggets where id = ? and private = 0 and binned_at is null and tier not in ('card', 'deck')").get(id)) as Omit<Page, 'file'> | undefined
   const found = new Map<string, Omit<Page, 'file'>>()
   const first = read(start)
   if (!first) return []
