@@ -179,6 +179,27 @@ const shortPage = (url: string): string => {
 }
 
 /** The apps and pages notes came from, most first: shown under "Where your notes come from" while it is on. */
+/**
+ * Under “Keep the words you had picked”, once it is on: whether the Mac lets Haligtree read them. Asked once as it is
+ * switched on (the Mac's own question); refused, a line says so with the way to allow it. Read again as you come back.
+ */
+function PickedAccess(): React.JSX.Element | null {
+  const [allowed, setAllowed] = useState<boolean | null>(null)
+  useEffect(() => {
+    const look = (): void => void window.api.haligtree<boolean>('box:picked-access', 'look').then(setAllowed, () => setAllowed(false))
+    look()
+    window.addEventListener('focus', look)
+    return () => window.removeEventListener('focus', look)
+  }, [])
+  if (allowed !== false) return null
+  return (
+    <span data-picked-access className="flex flex-wrap items-center gap-x-2 gap-y-1 animate-in fade-in-0 duration-200">
+      Your Mac does not let Haligtree read picked words yet. Allow it under Privacy & Security, Accessibility.
+      <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => (chime('tap'), void window.api.haligtree('box:picked-access', 'open'))}>Open Accessibility…</Button>
+    </span>
+  )
+}
+
 function FromStat(): React.JSX.Element {
   const stat = useLive(haligtree.captureFromStat, null as { apps: { name: string; n: number }[]; pages: { url: string; n: number }[] } | null, [], ['capture'])
   if (!stat) return <div className="h-6" />
@@ -1442,6 +1463,13 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Where your notes come from" note="Counts which app and web page each note saved in quick capture came from." more="Off to start. Each note keeps the app and page on its chip already, and × in quick capture leaves them off that note. A private browser window is never read, so its pages are never kept or counted. Nothing leaves this Mac." keywords="apps links pages websites sites stat statistics source from capture where browser private incognito count"
             below={settings.captureApps === true && <FromStat />}>
             <Switch checked={settings.captureApps === true} onCheckedChange={(captureApps) => set({ captureApps })} />
+          </Setting>
+          <Setting title="Keep the words you had picked" note="A note saved in quick capture keeps the words you had picked in the app or page you were in, shown in its details." more="Off to start. It needs your Mac's Accessibility permission, asked once as you switch it on. A private browser window is never read, and × in quick capture leaves the app, the page and the words off that note. Nothing leaves this Mac." keywords="selection selected picked highlighted words text context capture from app page browser accessibility private incognito"
+            below={settings.captureSelection === true && <PickedAccess />}>
+            <Switch checked={settings.captureSelection === true} onCheckedChange={(captureSelection) => {
+              set({ captureSelection })
+              if (captureSelection) void window.api.haligtree('box:picked-access', 'ask')
+            }} />
           </Setting>
         </Group>
 

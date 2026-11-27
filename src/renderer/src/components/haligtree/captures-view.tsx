@@ -46,7 +46,7 @@ import { ShowInListContext, useShowInList } from '@/lib/show-in-list'
 import { readAgain, useSameWords } from '@/lib/same-words'
 import { Apart } from '@/lib/apart'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
-import { quoted } from '../../../../main/clip'
+import { clip, quoted } from '../../../../main/clip'
 import { Act, MenuRows, Empty, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, Pressed, quietly, guarded, askClearWho } from './ui'
 import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
@@ -54,7 +54,7 @@ import { ThoughtDock } from './thought-bar'
 import { RemindMe, SourceRow, sourceField } from './items-view'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { bookOf } from '@/lib/pdf-in'
-import { BookOpen, Quote } from 'lucide-react'
+import { BookOpen, Quote, TextSelect } from 'lucide-react'
 import { keepAsking } from './questions-view'
 import { ReadThrough } from './read-through'
 import { enqueue, readQueue } from '@/lib/reading-queue'
@@ -1192,6 +1192,8 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack }: { cap
         {capture.source && <Prop icon={FileText}><Lead>Came from</Lead>{capture.source.replace(/\.md$/, '')}{capture.windowTitle ? `: ${quoted(capture.windowTitle, 60)}` : ''}</Prop>}
         {/* The page quick capture was opened over, its address opened in the browser. */}
         {capture.pageUrl && <Prop icon={Link} onClick={() => (chime('page'), void window.open(capture.pageUrl!))}><Lead>Page</Lead><span className="truncate">{capture.pageUrl.replace(/^https?:\/\/(www\.)?/, '')}</span></Prop>}
+        {/* The words you had picked there, with Settings' “Keep the words you had picked” on; whole in its tip. */}
+        {capture.pickedText && <Prop icon={TextSelect} tip={clip(capture.pickedText, 400)}><Lead>You had picked</Lead><span data-picked-text className="truncate">{quoted(capture.pickedText, 80)}</span></Prop>}
         {/* Editable, because a system you can catch up on beats one you
             cannot fall behind in: a note from last Tuesday can say so. */}
         <DatePicker key={capture.id} value={capture.capturedAt} lead="Caught" className="w-full" onChange={(at) => at && void haligtree.setCapture(capture.id, 'capturedAt', at)} />

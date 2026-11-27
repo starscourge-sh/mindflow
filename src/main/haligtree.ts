@@ -329,6 +329,9 @@ const DEFAULTS = {
   boxAutoHide: true,
   // Which apps and pages notes came from, counted in Settings. Off until asked. A private window is never in it.
   captureApps: false,
+  // The words you had picked in the app in front as quick capture came up, kept on the note. Off until asked, it needs the
+  // Mac's Accessibility permission, and a private browser window is never read.
+  captureSelection: false,
   // Where "Book as a folder" keeps this book when chosen with "Change…" (null: ~/Documents/Haligtree/<book>).
   bookFolderAt: null as string | null,
   // Left for another app, the box dims as every window does; off, it stays at full strength.
@@ -876,6 +879,8 @@ export const spotlightOn = (): boolean => settings().spotlight !== false
 export const aiStudyOn = (): boolean => settings().aiStudy !== false
 export const nameLongOn = (): boolean => settings().nameLong === true
 export const focusToolsOn = (): boolean => settings().focusTools === true
+/** Quick capture keeps the words you had picked in the app in front (Settings, “Keep the words you had picked”). */
+export const pickedOn = (): boolean => settings().captureSelection === true
 /** Whether websites are blocked in a focus round, and which (Settings, “Blocking websites”). */
 export const blockPrefs = (): Pick<Settings, 'siteBlock' | 'blockSites'> => {
   const { siteBlock, blockSites, alwaysBlock, focusTools } = settings()
@@ -1252,6 +1257,8 @@ export function registerHaligtree(): void {
   // What you were in as quick capture came up: its window's (or page's) name, and the page's address.
   column('captures', 'window_title text')
   column('captures', 'page_url text')
+  // The words you had picked there, with “Keep the words you had picked” on.
+  column('captures', 'picked_text text')
   column('captures', 'surfacing_weight real not null default 1')
   column('captures', 'origin_id text')
   // Tags the box was told to keep as plain text when it was sent ("#book"

@@ -788,7 +788,7 @@ export default function App(): React.JSX.Element {
     toast(`Tagged ${tags.map((tag) => `#${tag}`).join(' ')}`, () => editor.commands.undo())
   }
   const fromKept = (): BoxFrom | undefined => (from?.app && !fromOff && !SMALL ? from : undefined)
-  const fromSaid = (one: BoxFrom): { app: string; title: string; url: string; page: string } => ({ app: one.app, title: one.title, url: one.url, page: one.page })
+  const fromSaid = (one: BoxFrom): { app: string; title: string; url: string; page: string; picked: string } => ({ app: one.app, title: one.title, url: one.url, page: one.page, picked: one.picked })
   /** The page in front as the note is saved. × leaves this note with none. A read that sees nothing keeps the chip's page. */
   const sourceNow = async (): Promise<ReturnType<typeof fromSaid> | undefined> => {
     if (fromOffNow.current || SMALL) return undefined
@@ -796,7 +796,9 @@ export default function App(): React.JSX.Element {
     const one = said?.app ? said : fromNow.current
     if (!one?.app) return undefined
     if (said?.app) setFrom(said)
-    return fromSaid(one)
+    // The words picked as the box came up, kept if the same app no longer shows them picked (its focus moved on).
+    const before = fromNow.current
+    return fromSaid({ ...one, picked: one.picked || (before?.app === one.app ? before.picked : '') || '' })
   }
   // Each time the window comes up, the box has the caret, ready to type, not
   // whichever button the focus was last left on.
@@ -919,6 +921,25 @@ export default function App(): React.JSX.Element {
   // once; read again when the kind, the questions or the action tags change.
   const boxContext = useRef<BoxContext>({ off: true, kind, chosen, held: [], actionTags: [] })
   const [plan, setPlan] = useState<BoxPlan | null>(null)
+  // A quote with no Who or Where yet, written with a web page in front: the author that page states (main's
+  // page-said.ts), offered under the words for one click; never filled by itself, and nothing when the page names none.
+  const [pageSaid, setPageSaid] = useState<{ url: string; who: string; site: string } | null>(null)
+  const quoteUrl = !editing && (plan?.kind ?? kind) === 'quote' && !attribution.trim() && !medium.trim() ? (fromKept()?.url ?? '') : ''
+  useEffect(() => {
+    if (!quoteUrl) return
+    let live = true
+    void window.api.haligtree<{ who: string; site: string } | null>('box:said-from', quoteUrl).then((said) => live && setPageSaid(said?.who ? { url: quoteUrl, ...said } : null), () => undefined)
+    return () => void (live = false)
+  }, [quoteUrl])
+  const saidOffer = quoteUrl && pageSaid?.url === quoteUrl ? pageSaid : null
+  const takePageSaid = (): void => {
+    if (!saidOffer) return
+    chime('noted')
+    setAskSource(true)
+    setAttribution(saidOffer.who)
+    setMedium(saidOffer.site)
+    toast(`Who said it: ${saidOffer.who}, ${saidOffer.site}`, () => (setAttribution(''), setMedium('')))
+  }
   const [tokenHover, setTokenHover] = useState<{ token: BoxToken; rect: DOMRect } | null>(null)
   // Kept plain: said, with Undo, which lights it again.
   const keptPlain = (token: BoxToken, seq: number): void => {
@@ -2797,7 +2818,7 @@ export default function App(): React.JSX.Element {
                   <span data-box-from={from!.app} className="inline-flex min-w-0 items-center gap-1">
                     <span className="inline-flex min-w-0 items-center gap-1">
                       <AppWindow aria-hidden className="size-3 shrink-0" />
-                      <span className="truncate">{alone ? 'From' : 'from'} {from!.app}{from!.page || from!.title ? <>: {quoted(from!.page || from!.title, 40)}</> : null}</span>
+                      <span className="truncate">{alone ? 'From' : 'from'} {from!.app}{from!.page || from!.title ? <>: {quoted(from!.page || from!.title, 40)}</> : null}{from!.picked ? <span data-box-from-picked>, with the words you had picked</span> : null}</span>
                     </span>
                     {from!.ask === 'ask' && (
                       <Tip label={`Keeps the address of the page open in ${from!.browser}. Your Mac asks you once`}>
@@ -2907,7 +2928,7 @@ export default function App(): React.JSX.Element {
             {/* Where else it could go, the questions kept in view and the open goals, on
                 one quiet line, and only once a few words are written: an empty box asks nothing. */}
             {started && !plus && !focus && !lesson && textOf(body).trim().split(/\s+/).length >= 3 && (
-              <div data-under-tall-toast><BoxOffers quietAsk={plan?.kind === 'todo' || !!loneQuestion(plan, boxText)} words={textOf(body)} linked={JSON.stringify(body)} all={offersAll} onHidden={setOffersHidden} onClue={clueToPinned} onLog={logToGoal} onAsk={keepAsQuestion} onTag={tagFromBox} /></div>
+              <div data-under-tall-toast><BoxOffers quietAsk={plan?.kind === 'todo' || !!loneQuestion(plan, boxText)} words={textOf(body)} linked={JSON.stringify(body)} all={offersAll} onHidden={setOffersHidden} onClue={clueToPinned} onLog={logToGoal} onAsk={keepAsQuestion} onTag={tagFromBox} author={saidOffer} onSaid={takePageSaid} /></div>
             )}
             {/* A hint: a glance at something you wrote once, while you are here to write. Usually empty. In a
                 note's own window it sits at the foot of the card; in quick capture, in the room above it (below). */}
