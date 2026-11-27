@@ -74,7 +74,7 @@ export function EarlierPages({ scale, current, onPick }: { scale: 'week' | 'mont
     <section className="list-out mt-16 border-t pt-8" aria-label={scale === 'week' ? 'Earlier weeks' : 'Earlier months'}>
       {/* Headed as every other part of the Week's and Month's pages is ("The week's review", "Keep or drop"): the text
           face, semibold, at the page's left edge, not a centred display title of its own (the owner, 27 Nov). */}
-      <h2 className="mb-3 text-body font-semibold text-foreground">{scale === 'week' ? 'Earlier weeks' : 'Earlier months'}</h2>
+      <h2 className="mb-3 list-ink text-body font-semibold text-foreground">{scale === 'week' ? 'Earlier weeks' : 'Earlier months'}</h2>
       <ol ref={cards} data-hover-quiet {...hover.handlers} className="relative isolate grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11.5rem,1fr))]">
         <Highlight light={hover.light} className="rounded-xl bg-accent/45" />
         {past.map((issue, index) => {

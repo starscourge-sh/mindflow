@@ -345,7 +345,7 @@ function RowCard({ card, list, at, actions }: { card: Card; list: Card[]; at: nu
 
 /** A part's heading: the one section head (ui.tsx SectionHead), its chip numbered down the page, Show all at its end. */
 function Heading({ title, chip, onAll, extra, plain = false }: { title: ReactNode; /** The small letterspaced word over it. */ chip?: string; onAll?: () => void; extra?: ReactNode; /** On a page whose parts are headed in the text face (the Week's page), its heading as theirs. */ plain?: boolean }): React.JSX.Element {
-  if (plain) return <div data-section-head className="flex min-w-0 items-baseline gap-3"><h2 className="min-w-0 flex-1 text-body font-semibold text-foreground">{title}</h2>{extra}</div>
+  if (plain) return <div data-section-head className="flex min-w-0 items-baseline gap-3"><h2 className="ml-0.5 min-w-0 flex-1 text-body font-semibold text-foreground">{title}</h2>{extra}</div>
   return <SectionHead chip={chip} title={title} onAll={onAll} extra={extra} />
 }
 
