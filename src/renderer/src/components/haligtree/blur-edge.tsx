@@ -1,21 +1,50 @@
-import { useLayoutEffect, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { cn } from '@/lib/cn'
+
+/** The feet of their own showing in each pane (a note's bar, the Map's): while any shows, the pane's own foot (PaneFoot) steps aside. */
+const feet = new WeakMap<HTMLElement, Set<Element>>()
+const ownFoot = (card: HTMLElement, one: Element, shown: boolean): void => {
+  const set = feet.get(card) ?? new Set<Element>()
+  feet.set(card, set)
+  if (shown) set.add(one)
+  else set.delete(one)
+  card.toggleAttribute('data-own-foot', set.size > 0)
+}
 
 /**
  * The soft blur along a foot (main.css .mf-blur-edge): four layers, each blurring more over less of the band. With
  * `bar` it sits under a bar at a view's foot, as tall as the bar and its fade above it, so what scrolls under the bar
  * blurs out and never runs sharp into it. Only where nothing round it fades, masks or filters for good: there a
- * backdrop blur sees nothing (qa/foot-blur.mjs looks at each one's parents).
+ * backdrop blur sees nothing (qa/foot-blur.mjs looks at each one's parents). One at a pane's foot is told to the
+ * pane while it shows (a page kept behind another measures nothing), so the pane's own foot never blurs it twice.
  */
-export function BlurEdge({ bar, hide, className }: { bar?: boolean; /** Faded out (a bar that comes and goes): its layers fade, never the edge itself. */ hide?: boolean; className?: string }): React.JSX.Element {
+export function BlurEdge({ bar, hide, className, ...data }: { bar?: boolean; /** Faded out (a bar that comes and goes): its layers fade, never the edge itself. */ hide?: boolean; className?: string } & { [key: `data-${string}`]: string | boolean | undefined }): React.JSX.Element {
+  const self = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const el = self.current
+    const card = el?.closest<HTMLElement>('[data-pane-card]')
+    if (!el || !card) return
+    const watch = new ResizeObserver(([one]) => ownFoot(card, el, one.contentRect.height > 0 && !hide))
+    watch.observe(el)
+    return () => (watch.disconnect(), ownFoot(card, el, false))
+  }, [hide])
   return (
-    <span aria-hidden data-hide={hide || undefined} className={cn('mf-blur-edge', bar && 'mf-blur-bar', className)}>
+    <span ref={self} aria-hidden data-hide={hide || undefined} {...data} className={cn('mf-blur-edge', bar && 'mf-blur-bar', className)}>
       <span />
       <span />
       <span />
       <span />
     </span>
   )
+}
+
+/**
+ * The pane's own foot: lists, grids and pages that run on under the window's foot blur out there, as a note's words
+ * do under its bar, instead of stopping at a hard edge. Two light layers over the last 2.5rem, never moving (it sits
+ * outside the page that scrolls); with nothing under it, it draws nothing. Steps aside for a foot of the page's own.
+ */
+export function PaneFoot(): React.JSX.Element {
+  return <span aria-hidden data-pane-foot className="mf-blur-edge mf-blur-foot"><span /><span /></span>
 }
 
 /**

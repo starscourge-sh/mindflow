@@ -4596,6 +4596,20 @@ textarea[data-talking]::selection {
   inset: 0;
   background: linear-gradient(to top, var(--background) calc(100% - 3rem), color-mix(in oklab, var(--background) 92%, transparent) calc(100% - 2.6rem), color-mix(in oklab, var(--background) 76%, transparent) calc(100% - 2.1rem), color-mix(in oklab, var(--background) 52%, transparent) calc(100% - 1.5rem), color-mix(in oklab, var(--background) 26%, transparent) calc(100% - 0.9rem), color-mix(in oklab, var(--background) 8%, transparent) calc(100% - 0.4rem), transparent);
 }
+/* A pane's own foot (PaneFoot, blur-edge.tsx): what runs on under the window's foot (a list, a grid, a page) blurs
+   out over its last 2.5rem instead of stopping at a hard line, the page's colour washing in at the very edge. Two
+   light layers, as a bar's, over the pages that scroll and under anything that floats (z 5). It steps aside where the
+   page keeps a foot of its own (a note's bar, read mode's, the Map's: data-own-foot), never blurring one twice. */
+.mf-blur-edge.mf-blur-foot {
+  z-index: 5;
+  height: 2.5rem;
+  background: linear-gradient(to top, color-mix(in oklab, var(--background) 70%, transparent), color-mix(in oklab, var(--background) 25%, transparent) 45%, transparent);
+}
+@media (prefers-reduced-transparency: no-preference) {
+  .mf-blur-edge.mf-blur-foot > span:nth-child(1) { backdrop-filter: blur(1.5px); mask-image: linear-gradient(to top, black 0%, black 30%, transparent 100%); }
+  .mf-blur-edge.mf-blur-foot > span:nth-child(2) { backdrop-filter: blur(4px); mask-image: linear-gradient(to top, black 0%, transparent 55%); }
+}
+[data-own-foot] > .mf-blur-foot { display: none; }
 /* Its blur layers keep to the fade over the bar: under the bar the wash is whole and a blur there would draw nothing. */
 .mf-blur-bar > span { bottom: auto; height: 3rem; }
 .mf-blur-bar::before, .mf-blur-bar > span { transition: opacity 300ms var(--mf-ease); }

@@ -9,6 +9,7 @@ import { PANE_GAP, PANE_MIN, PaneContext, PaneWidthContext, panesFit, type PaneW
 import { jumpTo } from './ui'
 import { placedHere } from '@/lib/note-place'
 import { TabRow, type TabActions, type TabGroup, type TabShown } from './tab-row'
+import { PaneFoot } from './blur-edge'
 import type { Scrolled } from '@/lib/nav'
 
 /** What the main window needs of a pane to keep Back exact: how its page is scrolled. */
@@ -441,6 +442,7 @@ function PaneFrame({ pane, apis, split, front, hidden, least, groups, actions, s
           <PaneContext.Provider value={pane.key}>
             <PaneWidthContext.Provider value={split ? width : null}>{pane.node}</PaneWidthContext.Provider>
           </PaneContext.Provider>
+          <PaneFoot />
         </div>
       </motion.div>
       {/* The leftmost pane leaving takes the gap after it along, as the pane now first lets its own go. */}
