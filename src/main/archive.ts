@@ -1,7 +1,12 @@
-import { ipcMain } from 'electron'
+import { app, ipcMain } from 'electron'
+import { mkdir } from 'fs/promises'
+import { join } from 'path'
 import type { DatabaseSync } from 'node:sqlite'
 
-import { LABEL, atomically, changed, database } from './captures'
+import { LABEL, atomically, changed, database, setting } from './captures'
+import { backupDir } from './backup'
+import { copyBook } from './books'
+import { dayKey } from './dates'
 
 /**
  * The one Archive (24 Nov 2026). Anything archived (a page, gem, card, note, or a folder with all it holds) is out of
@@ -153,7 +158,8 @@ export function archiveList(): ArchiveList {
         from nuggets where archived_at is not null and binned_at is null and superseded_by is null and tier != 'goal'`).all() as Thing[]),
     ...(db.prepare(`select 'captures' as "table", id, 'note' as type, kind, ${LABEL} as title, archived_at as at, folder_id as folder, null as deck,
         ${has(db, 'put_away') ? '(select p.folder from put_away p where p.id = captures.id)' : 'null'} as rest
-        from captures where archived_at is not null and status != 'discarded'`).all() as Thing[])
+        from captures where archived_at is not null and status != 'discarded'
+          and not exists (select 1 from nuggets n where n.capture_id = captures.id and n.archived_at = captures.archived_at)`).all() as Thing[])
   ].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
   const all = db.prepare("select id, name, parent_id as parent, archived_at is not null as archived, icon, color, archived_at as at from note_groups where list = 'folders'").all() as (Omit<ArchiveFolder, 'archived'> & { archived: number })[]
   const byId = new Map(all.map((one) => [one.id, one]))
@@ -171,7 +177,71 @@ export function archiveList(): ArchiveList {
   }
 }
 
+/**
+ * A gem and the note it was kept from go away and come back as one (27 Nov 2026). Keeping a note as a gem leaves the
+ * note behind, marked 'promoted', and every reader of notes (hints, Feed, Home, search, Map, similar notes, Wrapped)
+ * shows it unless its own `archived_at` says otherwise. So the database itself moves the note with its gem: whenever a
+ * gem's `archived_at` is set (archived, binned, Start fresh, a folder archived, an Undo) its kept-from note is archived
+ * at the same moment, unless another current gem still holds it; when that gem comes back (Bring back, out of the
+ * bin, an Undo) the note archived with it comes back too, its pin and reminder as they were. One place, every writer.
+ */
+const SHADOW = `
+  create trigger if not exists gem_note_away after update of archived_at on nuggets
+    when new.capture_id is not null and old.archived_at is null and new.archived_at is not null
+  begin
+    update captures set archived_at = new.archived_at, archived_was = json_object('pinned_at', pinned_at, 'remind_at', remind_at), pinned_at = null, remind_at = null
+      where id = new.capture_id and status = 'promoted' and archived_at is null
+        and not exists (select 1 from nuggets o where o.capture_id = new.capture_id and o.id != new.id and o.archived_at is null and o.superseded_by is null);
+  end;
+  create trigger if not exists gem_note_back after update of archived_at on nuggets
+    when new.capture_id is not null and old.archived_at is not null and new.archived_at is null
+  begin
+    update captures set archived_at = null, archived_was = null,
+        pinned_at = coalesce(pinned_at, json_extract(archived_was, '$.pinned_at')), remind_at = coalesce(remind_at, json_extract(archived_was, '$.remind_at'))
+      where id = new.capture_id and status = 'promoted' and archived_at = old.archived_at;
+  end;`
+
+/** The kept-from notes still in sight though every gem made from them is archived or binned. */
+const STRANDED = `select c.id, (select n.archived_at from nuggets n where n.capture_id = c.id order by n.superseded_by is null desc, n.archived_at desc limit 1) as at
+  from captures c where c.status = 'promoted' and c.archived_at is null
+    and exists (select 1 from nuggets n where n.capture_id = c.id)
+    and not exists (select 1 from nuggets n where n.capture_id = c.id and n.archived_at is null and n.superseded_by is null)`
+
+/**
+ * Once, for a book whose gems were archived before their notes went with them (Start fresh on 22 Nov archived 607 gems
+ * and left every note they were kept from in sight, so the hint kept showing them): each such note archived at its
+ * gem's moment, so "Bring back" on the gem brings it too. A copy of the book is made first; the ids changed are written
+ * to the setting 'gemNoteRepair' so it can be undone by hand.
+ */
+export async function repairGemNotes(copy: (to: string) => Promise<void> = (to) => copyBook(join(app.getPath('userData'), 'haligtree.db'), to)): Promise<{ done: boolean; why?: string; backup?: string; moved?: number }> {
+  const db = database()
+  if (setting<unknown>('gemNoteRepair', null)) return { done: false, why: 'repaired already' }
+  if (!(db.prepare(STRANDED).all() as unknown[]).length) {
+    db.prepare("insert or replace into settings (key, value) values ('gemNoteRepair', ?)").run(JSON.stringify({ at: now(), moved: [] }))
+    return { done: false, why: 'nothing to repair' }
+  }
+  const backup = join(backupDir(), 'database', `haligtree-before-gem-notes-${dayKey()}.db`)
+  try {
+    await mkdir(join(backupDir(), 'database'), { recursive: true })
+    await copy(backup)
+  } catch (error) {
+    return { done: false, why: `The copy failed: ${(error as Error)?.message ?? 'unknown'}` }
+  }
+  let moved = 0
+  atomically(() => {
+    const rows = db.prepare(STRANDED).all() as { id: string; at: string }[]
+    const put = db.prepare("update captures set archived_at = ?, archived_was = json_object('pinned_at', pinned_at, 'remind_at', remind_at), pinned_at = null, remind_at = null where id = ? and archived_at is null")
+    for (const one of rows) put.run(one.at, one.id)
+    moved = rows.length
+    db.prepare("insert or replace into settings (key, value) values ('gemNoteRepair', ?)").run(JSON.stringify({ at: now(), backup, moved: rows.map((one) => one.id) }))
+  })
+  changed()
+  return { done: true, backup, moved }
+}
+
 export function registerArchive(): void {
+  database().exec(SHADOW)
+  void repairGemNotes().catch((error) => console.error('[haligtree] gem notes repair:', error))
   const handle = (channel: string, run: (...args: never[]) => unknown): void =>
     void ipcMain.handle(`haligtree:${channel}`, (_event, ...args) => run(...(args as never[])))
   handle('archive:list', () => archiveList())
