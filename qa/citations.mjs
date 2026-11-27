@@ -112,8 +112,9 @@ try {
   check('Crossref was asked with the app named in User-Agent and no email', asked.some((one) => /frankenstein/.test(one.url) && /Haligtree/.test(one.agent) && !/@|mailto/.test(one.url + one.agent)), JSON.stringify(asked.at(-1)))
   const foot = await h.evaluate(() => ({ head: document.querySelector('[data-works-cited] h3')?.textContent, rows: [...document.querySelectorAll('[data-works-cited] [data-work-cited]')].map((one) => one.textContent), link: document.querySelector('[data-works-cited] a')?.getAttribute('href') }))
   check('"References" at the foot, in APA: author, year, title, publisher, DOI link', foot.head === 'References · APA, made from your citations' && foot.rows[0] === 'Shelley, M. (1831). Frankenstein; or, The Modern Prometheus. Henry Colburn and Richard Bentley. https://doi.org/10.1000/frankenstein' && foot.link === 'https://doi.org/10.1000/frankenstein', JSON.stringify(foot))
-  const lastBlock = await h.evaluate((sel) => { const box = document.querySelector(sel); return box.lastElementChild?.matches('[data-works-cited]') || !!box.querySelector(':scope > [data-works-cited]') }, sel)
-  check('"Works cited" sits inside the note, at its end', lastBlock)
+  // In the note's foot band, first part under the words, never inside the words themselves (WorksCitedFoot, 26 Nov).
+  const placed = await h.evaluate((sel) => { const box = document.querySelector('[data-works-cited]'); const foot = box?.closest('[data-note-foot]'); return { inFoot: !!box?.closest('[data-works-cited-foot]') && !!foot, inWords: !!document.querySelector(sel)?.contains(box), first: foot?.firstElementChild?.matches('[data-works-cited-foot]') ?? false } }, sel)
+  check('"References" stands first in the note’s foot, under the words, not in them', placed.inFoot && !placed.inWords && placed.first, JSON.stringify(placed))
 
   // 2. An ISBN, and a second DOI with two authors.
   await cite('9780141439518'); await h.waitForFunction(() => /Austen/.test(document.body.innerText), null, { timeout: 6000 }); await wait(200)
@@ -270,6 +271,7 @@ try {
   const numbered = await h.evaluate(() => [...document.querySelectorAll('.mf-citation')].filter((one) => one.hasAttribute('data-citation-note')).map((one) => one.textContent))
   check('every chip with a work is its footnote number, 1 on', numbered.length >= 5 && numbered.every((one, at) => one === String(at + 1)), JSON.stringify(numbered))
   const notes = await h.evaluate(() => ({ heads: [...document.querySelectorAll('[data-works-cited] h3')].map((one) => one.textContent), first: document.querySelector('[data-cite-notes] li')?.textContent }))
+  check('the footnotes stand in the note’s foot with the Bibliography, in one box', await h.evaluate(() => { const box = document.querySelector('[data-note-foot] [data-works-cited-foot] [data-works-cited]'); return !!box?.querySelector('[data-cite-notes]') && !!box.querySelector('[data-work-cited]') }))
   check('the foot lists "Footnotes · Chicago", then the Bibliography', notes.heads[0] === 'Footnotes · Chicago' && /^Bibliography/.test(notes.heads[1] ?? ''), JSON.stringify(notes))
   check('a footnote in Chicago note form', notes.first === 'Mary Shelley, Frankenstein; or, The Modern Prometheus (Henry Colburn and Richard Bentley, 1831), 82.', notes.first)
   for (const name of ['light', 'dark']) { await c.look(name); await h.evaluate(() => document.querySelector('[data-works-cited]')?.scrollIntoView({ block: 'center' })); await wait(300); await shot(`footnotes-${name}`) }
