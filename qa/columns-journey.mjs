@@ -42,7 +42,7 @@ try {
   const y = (before[0].top + before[0].bottom) / 2
   await h.mouse.move(x, y)
   await wait(150)
-  const cursor = await h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return `${getComputedStyle(el).cursor} on ${el.tagName}.${el.className.toString().slice(0, 50)}` }, [x, y])
+  const cursor = await h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return `${getComputedStyle(el).cursor} on ${el.tagName}.${el.className.toString().slice(0, 50)} seam=${el.closest(".mf-columns-row")?.hasAttribute("data-on-seam")}` }, [x, y])
   if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/columns-gap.png` })
   check('pointing at the gap shows the resize arrows', /resize/.test(cursor), cursor)
   await h.mouse.down()

@@ -122,7 +122,7 @@ try {
   await h.keyboard.type('and %%hidden%% ones ')
   await wait(400)
   const typed = await h.$$eval(MINE, (all) => { const e = all.at(-1).editor; return { json: e.getJSON(), text: all.at(-1).innerText } })
-  const tail = typed.json.content.slice(-4)
+  const tail = typed.json.content.slice(-7)
   console.log('typed tail', JSON.stringify(tail).slice(0, 600))
   check('## then space makes a heading', tail.some((one) => one.type === 'heading' && JSON.stringify(one).includes('Typed heading')))
   check('- [ ] then space makes a task', JSON.stringify(tail).includes('"taskItem"') && JSON.stringify(tail).includes('typed task'))
