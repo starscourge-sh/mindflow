@@ -55,7 +55,11 @@ export function Choices({ options, on, pick, label, min = '7.5rem', tall = false
         const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
         if (!by) return
         event.preventDefault()
-        const at = options.findIndex((one) => on(one.id))
+        // From the tile that has the focus, which the keys moved to at once: the setting may not have come back from
+        // the last press yet, and read from it two quick presses moved one tile (Present, ←, ← stopped at Balanced).
+        const from = (event.target as HTMLElement).closest<HTMLElement>('[data-choice]')?.dataset.choice
+        const focused = options.findIndex((one) => one.id === from)
+        const at = focused >= 0 ? focused : options.findIndex((one) => on(one.id))
         const next = options[(at + by + options.length) % options.length]
         chime('tap')
         pick(next.id)
