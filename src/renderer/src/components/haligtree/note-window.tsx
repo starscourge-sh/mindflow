@@ -151,7 +151,7 @@ export function NoteWindow({ link }: { link: string }): React.JSX.Element {
             {reading && (
               <motion.div key={`${reading.type}:${reading.id}:${trail.length}`} data-read-here={reading.type} className="absolute inset-0 z-20 flex flex-col bg-background"
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
-                <div className="flex h-8 shrink-0 items-center gap-1 pl-[4.75rem] pr-3 [-webkit-app-region:drag]">
+                <div className="flex h-12 shrink-0 items-center gap-1 pl-[4.75rem] pr-3 [-webkit-app-region:drag]">
                   <Tip label="Back  ⌘[">
                     <button type="button" aria-label="Back" data-read-back onClick={back}
                       className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors [-webkit-app-region:no-drag] hover:bg-accent hover:text-foreground">
