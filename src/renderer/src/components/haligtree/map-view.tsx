@@ -200,20 +200,24 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
         <Example on={example} flush className="min-h-0 flex-1" tryIt={<>type <TypedMark>@</TypedMark> in any note and pick another one. The two show up here as dots, joined by a line.</>}>
         {dots ? <GraphCanvas map={map!} onOpen={open} fit={fit} fly={fly} replay={replay} calm look={example ? undefined : canvasLook} paint={example ? undefined : paint} className="flex-1">
           {/* The map's foot, as Obsidian keeps its graph bare: the key on the left (what the colours and icons mean,
-              opened on a click), the replay's timeline in the middle while it plays, the notes left off on the right. */}
+              opened on a click) and the notes left off beside it, the replay's timeline in the middle while it plays. */}
           <BlurEdge data-map-foot-blur />
           <div data-map-foot className="@container/foot pointer-events-none absolute inset-x-4 bottom-3 grid grid-cols-[1fr_minmax(0,30rem)_1fr] items-end gap-3" style={panel && !example ? { right: 'calc(18rem + 1.5rem)' } : undefined}>
-            <Popover onOpenChange={(open) => open && chime('open')}>
-              <PopoverTrigger asChild>
-                <Button data-map-key-button variant="outline" size="sm" className="pointer-events-auto justify-self-start gap-1.5 bg-background text-muted-foreground hover:text-foreground dark:bg-background">
-                  <Palette className="size-3.5" />Key
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="start" side="top" className="flex w-72 flex-col gap-2.5 p-3 text-meta text-muted-foreground">{legend()}</PopoverContent>
-            </Popover>
+            <div className="flex items-end gap-2">
+              <Popover onOpenChange={(open) => open && chime('open')}>
+                <PopoverTrigger asChild>
+                  <Button data-map-key-button variant="outline" size="sm" className="pointer-events-auto justify-self-start gap-1.5 bg-background text-muted-foreground hover:text-foreground dark:bg-background">
+                    <Palette className="size-3.5" />Key
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" side="top" className="flex w-72 flex-col gap-2.5 p-3 text-meta text-muted-foreground">{legend()}</PopoverContent>
+              </Popover>
+              {map!.alone && !example ? <Lonely count={map!.alone} notes={map!.lonely ?? []} onOpen={onOpen} /> : null}
+            </div>
             <div className="min-w-0">{replaying && !example && <Replay nodes={map!.nodes} show={replay} onClose={() => (chime('off'), setReplaying(false))} />}</div>
             {/* The notes left off, one click away: each opens, ready for an @ to put it on the map. */}
-            <div className="flex justify-end">{map!.alone && !example ? <Lonely count={map!.alone} notes={map!.lonely ?? []} onOpen={onOpen} /> : null}</div>
+            {/* The bottom right is New's (it floats there on every page): the notes left off sit beside the key instead. */}
+            <div />
           </div>
           {panel && !example && <MapPanel look={now} groups={groups} onChange={change} onClose={() => (chime('fold'), setPanel(false))} />}
         </GraphCanvas> : (
@@ -511,13 +515,13 @@ function Lonely({ count, notes: list, onOpen }: { count: number; notes: NonNulla
     <Popover onOpenChange={(open) => open && chime('open')}>
       <PopoverTrigger asChild>
         
-        <Button data-map-lonely variant="outline" size="sm" className="pointer-events-auto ml-auto min-w-0 shrink-0 gap-1.5 bg-background text-muted-foreground hover:text-foreground dark:bg-background">
+        <Button data-map-lonely variant="outline" size="sm" className="pointer-events-auto min-w-0 shrink-0 gap-1.5 bg-background text-muted-foreground hover:text-foreground dark:bg-background">
           <Unlink className="size-3.5" />
           <span className="tabular-nums">{num(count)} on {count === 1 ? 'its' : 'their'} own</span>
         </Button>
       </PopoverTrigger>
       {/* A plain list: the islanded popovers' heading and frame (display.tsx), what to do with them its first row. */}
-      <PopoverContent align="end" side="top" className={`w-80 gap-0 p-2 text-control ${POP_ISLANDS}`}>
+      <PopoverContent align="start" side="top" className={`w-80 gap-0 p-2 text-control ${POP_ISLANDS}`}>
         <Island compact title={`${num(count)} on ${count === 1 ? 'its' : 'their'} own`}>
         <p className="px-2 py-1.5 text-foreground"><span className="font-semibold">Find them company.</span> Open one and type <TypedMark>@</TypedMark> to link it to another note. Linked, it joins the map.</p>
         <ul className="max-h-72 overflow-y-auto p-1">

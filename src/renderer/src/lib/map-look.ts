@@ -34,8 +34,9 @@ export type MapLook = {
 
 export const MAP_LOOK: MapLook = {
   tags: false, files: true, pictures: false, hideLonely: true, search: '', groups: null,
-  names: 12.3, dotSize: 0.5, lineSize: 0.3, arrows: true,
-  centre: 0, push: 1, linkPull: 0.3, linkLength: 35,
+  // Line thickness 31% and pull to the middle 15% of their sliders, the owner's picks (27 Nov).
+  names: 12.3, dotSize: 0.5, lineSize: 1.3, arrows: true,
+  centre: 0.09, push: 1, linkPull: 0.3, linkLength: 35,
   open: { filters: true, groups: true, look: true, layout: false }
 }
 
