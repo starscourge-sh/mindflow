@@ -51,7 +51,8 @@ try {
   await h.waitForTimeout(900)
   const after = await v('bin:list')
   check('Undo brings every one back out of the Bin', !aged.slice(1).some((id) => after.some((one) => one.id === id)))
-  check('and the kept one is not asked about again this month', !(await v('let-go')).rows.some((row) => row.id === keepOne))
+  // Undo takes the keeping back too (f5494a119, 25 Nov): the month is as it was, the kept one asked about again.
+  check('and Undo takes the keeping back: the kept one is asked about again', (await v('let-go')).rows.some((row) => row.id === keepOne))
 
   // 2. Why I kept this, on a gem's page.
   const gem = aged[1]
