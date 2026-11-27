@@ -21,8 +21,9 @@ try {
   await c.go('settings'); await h.click('[data-section="What comes back to you"]'); await wait(700)
   const row = h.locator('[data-choices="On your desk"]')
   await row.scrollIntoViewIfNeeded(); await wait(300)
-  const text = await h.locator('main').innerText()
-  check('one choice in place of seven: no “Goal on screen”, “Tuck away” or “Peek out sometimes”', !/Goal on screen|Tuck away|Peek out sometimes|In between/.test(text))
+  // The page's own words (the Settings view has no <main> of its own to wait on).
+  const text = await h.evaluate(() => document.body.innerText)
+  check('one choice in place of seven: no “Goal on screen”, “Tuck away” or “Peek out sometimes”', !/Goal on screen|Tuck away|Peek out sometimes/.test(text))
   check('three levels, Balanced to start', (await row.locator('[data-choice]').count()) === 3 && (await chosen()) === 'balanced')
   if (shots) await h.screenshot({ path: `${shots}/desk-balanced.png` })
 

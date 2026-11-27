@@ -27,14 +27,7 @@ try {
     globalThis.qaButton = false
     const real = screen.getCursorScreenPoint.bind(screen)
     screen.getCursorScreenPoint = () => globalThis.qaCursor ?? real()
-    const cp = process.getBuiltinModule('child_process')
-    const exec = cp.execFile
-    cp.execFile = function (file, args, ...rest) {
-      if (file !== 'osascript' || !String(args).includes('pressedMouseButtons')) return exec.call(this, file, args, ...rest)
-      const done = rest.find((one) => typeof one === 'function')
-      setTimeout(() => done(null, globalThis.qaButton ? '1\n' : '0\n', ''), 100)
-      return { kill() {} }
-    }
+    // The button: main reads globalThis.qaButton in a test run (haptic.ts buttonDown), never the Mac's own.
   })
   const stickyWins = () => electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents.getURL().includes('view=sticky')).map((w) => ({ id: w.id, url: w.webContents.getURL() })))
   await v('settings:set', { stickiesGlass: false, motion: true })

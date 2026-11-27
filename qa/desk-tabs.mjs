@@ -9,6 +9,9 @@
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
+// Each window keeps the place it was given as its own while it is really parked off screen, so where the card lands is
+// read as the app placed it, never as the parked window's place past the screen's edge.
+process.env.HALIGTREE_QA_VIRTUAL ??= '1'
 const { check, done } = checks()
 const c = await sandbox({ width: 1200, height: 860 })
 const { h, v, electron } = c

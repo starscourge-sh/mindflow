@@ -64,6 +64,9 @@ export function cursorInBackground(): boolean {
 let pressed: (() => boolean) | null | undefined
 export function buttonDown(): boolean | null {
   if (process.platform !== 'darwin') return null
+  // A probe's button (globalThis.qaButton, qa/sticky-drag.mjs): in a test run the Mac's own button is never the one held.
+  const stood = (globalThis as { qaButton?: unknown }).qaButton
+  if (process.env.HALIGTREE_QA_AWAY && typeof stood === 'boolean') return stood
   if (pressed === undefined) {
     try {
       const module = { exports: {} as { buttonDown?: () => boolean } }

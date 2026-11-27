@@ -8,7 +8,7 @@
 // A paper card's pill stays solid. In both looks; with QA_SHOTS, the pill laid over a white page and a dark one.
 //
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 [QA_SHOTS=<dir>] node qa/desk-pill-glass.mjs
-import { writeFileSync } from 'fs'
+import { mkdirSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -21,6 +21,8 @@ const until = async (test, ms) => {
   return test()
 }
 const shots = process.env.QA_SHOTS
+// Its pictures' folder made first: a folder named that did not exist yet stopped the run (ENOENT).
+if (shots) mkdirSync(shots, { recursive: true })
 const luminance = ([r, g, b]) => [r, g, b].map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)
 const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
 

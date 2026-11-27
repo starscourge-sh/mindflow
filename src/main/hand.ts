@@ -50,6 +50,7 @@ export function whenLetGo(win: BrowserWindow, done: () => void, step?: (at: Elec
   const stop = (): void => {
     clearTimeout(timer)
     win.off('move', moved)
+    win.off('moved', moved)
     watching.delete(win)
     grips.delete(win)
   }
@@ -76,7 +77,10 @@ export function whenLetGo(win: BrowserWindow, done: () => void, step?: (at: Elec
     clearTimeout(timer)
     timer = setTimeout(look, STILL)
   }
+  // Both: a Mac says each step as either, and a test run's parked window moves without saying 'move' at all, so the
+  // look below also reads the place itself whenever it comes round.
   win.on('move', moved)
+  win.on('moved', moved)
   timer = setTimeout(look, STILL)
   watching.set(win, stop)
 }
