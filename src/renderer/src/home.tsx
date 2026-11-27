@@ -1358,7 +1358,17 @@ export function Home(): React.JSX.Element {
   const everyFolder = useFolders()
   const everyProject = useProjects()
   // The button beside the search: every fold in the sidebar at once, Folders' tree too (lib/side-folds.ts).
-  const everyFold = useEveryFold(everyFolder.filter((one) => !one.archived).map((one) => one.id))
+  const folds = useEveryFold(everyFolder.filter((one) => !one.archived).map((one) => one.id))
+  // Tasks' projects hang under it as a tree too (side-projects.tsx), each one holding others with a fold of its own,
+  // kept with the project (`folded`). The button reached every fold but these: one stayed open after "fold everything".
+  const projectFolds = everyProject.filter((one) => !one.archived && everyProject.some((kid) => kid.parent === one.id && !kid.archived))
+  const everyFold = {
+    anyOpen: folds.anyOpen || projectFolds.some((one) => !one.folded),
+    set: (open: boolean): void => {
+      folds.set(open)
+      for (const one of projectFolds) if (!one.folded !== open) void projects.set(one.id, { folded: !open })
+    }
+  }
   const tags = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>)
   // Pinned from a tag's page: those first, then the most used.
   // In your order once dragged (tagOrder), the rest by use after them.

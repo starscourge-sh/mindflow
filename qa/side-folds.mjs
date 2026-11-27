@@ -1,9 +1,9 @@
 // The sidebar's folds and sections, on a real book (QA_DATA a copy of one): the one button beside the search folds
 // every fold in the sidebar (each section heading, each folder in Folders' tree, Writing's pages, Journal's scales,
-// Favorites, Recent, Library, Tags) and unfolds them all again, its tip saying which it will do; and every section
-// carried by its heading (Folders, Favorites, Library, Recent, Tags), let go within 100ms of reaching its spot, lands where
-// its line showed, 5 moves, Favorites above Folders among them, with Folders left unfolded as the user keeps it, and the
-// order survives a reload. Frames of each, light and dark, go to QA_SHOTS.
+// Favorites, Recent, Library, Tags, each project holding others under Tasks) and unfolds them all again, its tip saying
+// which it will do; and every section carried by its heading (Favorites, Library, Recent, Tags), let go within 100ms of
+// reaching its spot, lands where its line showed, 5 moves, Favorites among them, and the order survives a
+// reload. Folders live in Writing's fold since 5297ac2fa, no section of their own. Frames of each, light and dark, go to QA_SHOTS.
 //
 //   cp -cR <a copy of a book's data folder> <copy>
 //   QA_ARGS= QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/side-folds.mjs
@@ -58,7 +58,7 @@ try {
   await button().click()
   await wait(900)
   const opened = await folds()
-  check('unfolded: every fold in the sidebar is open', opened.shut.length === 0 && opened.open.length >= 5 && opened.open.includes('folder') && opened.open.includes('folders'), JSON.stringify(opened))
+  check('unfolded: every fold in the sidebar is open', opened.shut.length === 0 && opened.open.length >= 5 && opened.open.includes('folder') && opened.open.includes('article'), JSON.stringify(opened))
   check('unfolded: folders\' things and Writing\'s pages are drawn', opened.rows[0] > 0 && opened.rows[5] + opened.rows[0] > 0, JSON.stringify(opened.rows))
   // Kept: a reload shows them as they were left.
   await h.reload()
@@ -66,15 +66,9 @@ try {
   const kept = await folds()
   check('a reload keeps them all open', kept.shut.length === 0, JSON.stringify(kept))
 
-  // 2. Sections carried by their headings, Folders unfolded as the user keeps it (only its tree folded back to how it
-  //    started, so the sidebar is as tall as theirs).
+  // 2. Sections carried by their headings, everything folded so the sidebar is short enough to carry them in.
   await button().click()
   await wait(500)
-  for (const id of ['folders', 'pinned', 'recent', 'library', 'tags']) {
-    const handle = h.locator(`aside [data-side-section-handle="${id}"]`)
-    if ((await handle.count()) && (await handle.getAttribute('aria-expanded')) === 'false' && id === 'folders') await handle.click()
-    await wait(200)
-  }
   const sections = () => h.evaluate(() => [...document.querySelectorAll('aside nav [data-side-section]')].filter((one) => one.offsetHeight > 0)
     .filter((one, n, all) => all.findIndex((other) => other.dataset.sideSection === one.dataset.sideSection) === n)
     .map((one) => ({ id: one.dataset.sideSection, top: one.getBoundingClientRect().top, bottom: one.getBoundingClientRect().bottom, head: one.querySelector('[data-side-section-handle]')?.getBoundingClientRect() }))
@@ -83,7 +77,8 @@ try {
   await shot('sections-before')
   const landed = []
   // Each: the section carried (by name), and the one it is let go just over (its top edge), or past the last ('end').
-  const moves = [['pinned', 'folders'], ['folders', 'tags'], ['tags', 'pinned'], ['library', 'end'], ['folders', 'pinned']]
+  // Each one changes the order (a section let go over the one already under it stays put, and says nothing).
+  const moves = [['pinned', 'tags'], ['library', 'tags'], ['tags', 'recent'], ['recent', 'end'], ['pinned', 'tags']]
   for (const [carryId, ontoId] of moves) {
     const before = await sections()
     const one = before.find((s2) => s2.id === carryId)
@@ -113,7 +108,7 @@ try {
     const ok = shown === wanted && (shown === 'end' ? after.at(-1) === one.id : after[after.indexOf(one.id) + 1] === shown)
     landed.push(`${one.id} over ${ontoId}: line ${shown ?? 'none'}${state}, ${ok ? 'ok' : `landed ${after.join(',')}`}`)
   }
-  check('each section let go within 100ms lands where its line showed, Favorites above Folders among them, 5 times', landed.length === 5 && landed.every((one) => one.endsWith(', ok')), landed.join(' | '))
+  check('each section let go within 100ms lands where its line showed, Favorites among them, 5 times', landed.length === 5 && landed.every((one) => one.endsWith(', ok')), landed.join(' | '))
   const order = (await sections()).map((s2) => s2.id).join()
   await shot('sections-after')
   await h.reload()
