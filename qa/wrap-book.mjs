@@ -106,12 +106,12 @@ try {
   // nothing yet, and no card or page shows; then the slider draws in and the page comes up inside it.
   await h.evaluate((one) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: one })), `month:${span.month}`)
   await wait(300)
-  const room = await h.evaluate(() => {
+  const opening = await h.evaluate(() => {
     const slider = document.querySelector('[data-wrap-slider]')
     const page = document.querySelector('[data-wrap-page-card]')
     return { stage: slider?.getAttribute('data-stage'), light: !!slider?.querySelector('[data-wrap-backdrop] canvas'), clip: slider ? getComputedStyle(slider).clipPath : '', page: page ? Number(getComputedStyle(page).opacity) : -1, foot: !!document.querySelector('[data-wrap-foot]') }
   })
-  check('opening: the backdrop shows alone before any card (the light over the whole view, no page, no foot)', room.stage === 'room' && room.light && /inset\(0px/.test(room.clip) && room.page >= 0 && room.page < 0.05 && !room.foot, JSON.stringify(room))
+  check('opening: the backdrop shows alone before any card (the light over the whole view, no page, no foot)', opening.stage === 'room' && opening.light && /inset\(0px/.test(opening.clip) && opening.page >= 0 && opening.page < 0.05 && !opening.foot, JSON.stringify(opening))
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
   await wait(1500)
   const set = await h.evaluate(() => {
