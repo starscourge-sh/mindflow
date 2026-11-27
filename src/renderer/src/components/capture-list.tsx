@@ -276,8 +276,8 @@ export const captureMenu = (capture: CaptureMeta, onPick?: (id: string) => void)
     { label: 'Save attachments…', hint: 'Its pictures and files, to a folder', run: () => void saveAttachments([{ table: 'captures', id: capture.id }]) },
     { label: 'Publish as a website…', hint: 'With the notes it links to, as web pages', run: () => void publishSite(capture.id) },
     ...pictureItems(`capture-${capture.id}`, capture.label),
-    // A quote waiting in the Inbox can go out as a card too: its line, who said it and where.
-    ...(capture.kind === 'quote' ? [cardItem({ body: () => window.api.captures.get(capture.id).then((one) => one?.body), title: capture.label, attribution: capture.attribution, medium: capture.medium })] : [])
+    // Any capture can go out as a picture: a book open on a desk, in its picture's colours, or a card.
+    cardItem({ body: () => window.api.captures.get(capture.id).then((one) => one?.body), title: capture.label, attribution: capture.attribution, medium: capture.medium })
   ] },
   // Housekeeping last, as on every card's menu.
   capture.status !== 'discarded' && 'separator',

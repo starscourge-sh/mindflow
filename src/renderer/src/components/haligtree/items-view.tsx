@@ -1014,8 +1014,8 @@ const itemMenu = (item: Item): (MenuItem | { label: string; items: RowItem[] })[
     { label: 'Publish as a website…', hint: 'With the notes it links to, as web pages', run: () => void publishSite(item.id) },
     { label: 'Copy title', run: () => copy(item.title) },
     ...pictureItems(`item-${item.id}`, item.title),
-    // A gem as a card to post: its words, who said them and where.
-    ...(item.tier === 'nugget' ? [cardItem({ ...item, body: () => haligtree.item(item.id).then((one) => one?.body) })] : [])
+    // A gem or a page as a picture to post: a book open on a desk, in its picture's colours, or a card.
+    cardItem({ ...item, body: () => haligtree.item(item.id).then((one) => one?.body) })
   ] }
 ]
 
