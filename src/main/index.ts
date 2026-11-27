@@ -6645,10 +6645,13 @@ app.whenReady().then(() => {
   powerMonitor.on('resume', () => beaconMoment('wake'))
   // The goal cards' tuck-away rules follow the clock, a focus session and the days out of sight.
   setInterval(applyRules, 30_000)
-  // At the Mac (touched in the last two minutes) and three hours since the last: out again.
+  // Three hours since the last, and you at a pause: still at the Mac (touched in the last two minutes) but not in the
+  // middle of something (nothing typed or moved for ten seconds). A card never slides out under a sentence being
+  // typed (the desk's second stage, 12 Nov: "only about 60% happy"). The Mac keeps the idle time; reading it is free.
   setInterval(() => {
-    if (powerMonitor.getSystemIdleTime() < 120 && Date.now() - lastAppear >= 3 * 3600_000) beaconMoment('active')
-  }, 5 * 60_000)
+    const idle = powerMonitor.getSystemIdleTime()
+    if (idle >= 10 && idle < 120 && Date.now() - lastAppear >= 3 * 3600_000) beaconMoment('active')
+  }, 60_000)
   // A meeting or quiet hours: the desk steps away, and comes back as it was (applyDesk). Each signal is an event:
   // the Mac's own (a camera or microphone in use, the screen mirrored), the Calendar's, the recorder's (sendMeeting).
   whenMeeting(applyDesk)

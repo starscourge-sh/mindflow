@@ -95,7 +95,7 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
-import { StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, TuckSample, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, callRecordChoices, TypingSample } from './settings-show'
+import { StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, callRecordChoices, deskChoices, deskLevel, DESK_RULES, TypingSample } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -1182,34 +1182,8 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Marked days" note="The next three marked days in the menu bar's menu, with the days to go." more="A day is marked from its page, a right-click on any day, or !milestone in quick capture." keywords="marked days in the menu bar milestones marked days exam launch birthday menu bar countdown">
             <Switch checked={settings.milestonesInMenu !== false} onCheckedChange={(milestonesInMenu) => set({ milestonesInMenu })} />
           </Setting>
-          <Setting title="Goal on screen" note="A small card on your desktop with the days left to each goal." more="“Now and then” shows it once a day and every few hours, for a minute; in a goal's last week it stays. They step away whenever the sticky notes do. A goal can choose its own." keywords="goals beacon on screen window stack cards always sometimes off">
-            <Chips className="shrink-0" options={[{ id: 'always', label: 'Always' }, { id: 'sometimes', label: 'Now and then' }, { id: 'off', label: 'Off' }]}
-              on={(id) => id === (settings.goalBeacon ?? 'sometimes')} pick={(goalBeacon) => set({ goalBeacon: goalBeacon as Settings['goalBeacon'] })} />
-          </Setting>
-          <Setting title="Tuck away" note="Cards set to “Always” step aside by the clock, so they are seen without being always in the way." more="Shown as you keep them before and after the hours you set, and folded to their pill at the screen's edge in between: point at the pill and the card opens out of it. A focus session tucks them right away." keywords="tuck away hide peek pill edge work hours focus session goal cards rules clock time of day">
-            <TuckSample on={settings.goalTuck === true} />
-            <Switch checked={settings.goalTuck === true} onCheckedChange={(goalTuck) => set({ goalTuck })} />
-          </Setting>
-          {settings.goalTuck === true && (<>
-            <Setting under title="Shown in full" note="Before the first time and from the second; the rest of the day, as “In between” says." keywords="tuck away shown full hours morning evening work day">
-              <TimeField label="Shown until" value={settings.goalShowUntil ?? '09:00'} onChange={(goalShowUntil) => set({ goalShowUntil })} />
-              <span className="text-muted-foreground">and from</span>
-              <TimeField label="Shown from" value={settings.goalShowFrom ?? '17:00'} onChange={(goalShowFrom) => set({ goalShowFrom })} />
-            </Setting>
-            <Setting under title="In between" note="Its pill at the screen's edge with the days left, or out of sight." keywords="tuck away peek pill hide between work hours">
-              <Chips className="shrink-0" options={[{ id: 'peek', label: 'Peek' }, { id: 'tuck', label: 'Out of sight' }]}
-                on={(id) => id === (settings.goalBetween ?? 'peek')} pick={(goalBetween) => set({ goalBetween: goalBetween as Settings['goalBetween'] })} />
-            </Setting>
-            {focus && <>
-            <Setting under title="During a focus session" note="So the session has your eye to itself, whatever the clock says." keywords="tuck away focus session timer hide peek">
-              <Chips className="shrink-0" options={[{ id: 'tuck', label: 'Out of sight' }, { id: 'peek', label: 'Peek' }, { id: 'stay', label: 'As the clock says' }]}
-                on={(id) => id === (settings.goalInFocus ?? 'tuck')} pick={(goalInFocus) => set({ goalInFocus: goalInFocus as Settings['goalInFocus'] })} />
-            </Setting>
-            </>}
-            <Setting under title="Peek out sometimes" note="A card out of sight for two days peeks out as its pill once a day, with a little wiggle." keywords="tuck away nudge reminder peek out now and then wiggle days hidden forget">
-              <Switch checked={settings.goalPeekOut !== false} onCheckedChange={(goalPeekOut) => set({ goalPeekOut })} />
-            </Setting>
-          </>)}
+          <Setting title="On your desk" note="How much your goal cards come out onto the desktop, beside your sticky notes." more="Balanced brings a card out at a pause: when you come back to the Mac, open Haligtree, or stop typing for a moment every few hours; it goes again after a minute, and in a goal's last week it stays. Present keeps them out, folded to pills at the screen's edge from 9 to 5 and during a focus session; point at a pill to open it. Every card steps away in meetings. A goal can choose its own." keywords="goals beacon on screen desk desktop cards stack calm balanced present always sometimes off tuck away hide peek pill edge work hours focus session"
+            below={<Choices label="On your desk" options={deskChoices} on={(id) => id === deskLevel(settings)} pick={(id) => set({ ...DESK_RULES[id as DeskLevel] })} />} />
           <Setting title="Goal nudges" note="A goal with no progress logged for a week says so in quick capture." more="More often as the quiet goes on or the day comes near; never in quiet hours." keywords="goals nudge reminder log">
             <Switch checked={settings.goalNudges !== false} onCheckedChange={(goalNudges) => set({ goalNudges })} />
           </Setting>

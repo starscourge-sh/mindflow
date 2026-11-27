@@ -821,32 +821,6 @@ export const stickyChoices = [
 ].map((one) => ({ ...one, show: <Sticky made={one.id as 'paper'} /> }))
 
 /**
- * A goal's card tucked away by the clock, small: on, it waits as its pill at
- * the desktop's edge and grows out of it while pointed at, as the real one does.
- */
-export function TuckSample({ on }: { on: boolean }): React.JSX.Element {
-  const [open, setOpen] = useState(false)
-  const out = !on || open
-  return (
-    <span data-preview="tuck" onPointerEnter={() => setOpen(true)} onPointerLeave={() => setOpen(false)}
-      className="relative block h-9 w-20 overflow-hidden rounded-md border" style={{ background: WALL }}>
-      <span data-preview-card={out ? 'card' : 'pill'}
-        className="absolute top-1 right-1.5 flex items-start gap-1 overflow-hidden border border-foreground/10 bg-popover p-1 shadow-[0_3px_6px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)] transition-[width,height,border-radius] duration-300 ease-(--mf-ease) motion-reduce:transition-none"
-        style={out ? { width: 44, height: 28, borderRadius: 4 } : { width: 30, height: 11, borderRadius: 999, paddingBlock: 2 }}>
-        <svg viewBox="0 0 10 10" className="size-2.5 shrink-0 -rotate-90" aria-hidden>
-          <circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" strokeOpacity={0.2} strokeWidth={1.6} />
-          <circle cx="5" cy="5" r="3.6" fill="none" stroke="var(--tt-color-text-orange)" strokeWidth={1.6} strokeDasharray="14 23" />
-        </svg>
-        <span className={`flex flex-1 flex-col gap-[3px] ${out ? 'mt-0.5' : 'mt-[2px]'}`}>
-          <span className="block h-[2px] w-full rounded-full bg-foreground/50" />
-          {out && <span className="block h-[2px] w-2/3 rounded-full bg-foreground/30" />}
-        </span>
-      </span>
-    </span>
-  )
-}
-
-/**
  * “When a call starts”, small: a call's window on the screen, and the recording card at its foot as each choice has
  * it: asking with its two buttons, recording (the red dot, the time running), or no card at all.
  */
@@ -877,6 +851,60 @@ export const callRecordChoices = [
   { id: 'auto', label: 'Start by itself', said: 'Recording starts, and the card says so.' },
   { id: 'off', label: 'Off', said: 'Nothing comes up; ⌃⌥⌘M still records.' }
 ].map((one) => ({ ...one, show: <CallCard mode={one.id as 'ask'} /> }))
+
+/**
+ * “On your desk”: one choice for how much the goal cards come out, in place of the seven switches it replaced (“Goal on
+ * screen”, “Tuck away” and the five under it). Each is the set of those it stands for; picking one writes them all, and
+ * the one chosen is read back from them, so what shows is always what the desk does. A goal can still choose its own.
+ */
+export type DeskLevel = 'calm' | 'balanced' | 'present'
+type DeskRules = { goalBeacon: 'off' | 'sometimes' | 'always'; goalTuck: boolean; goalShowUntil: string; goalShowFrom: string; goalBetween: 'peek' | 'tuck'; goalInFocus: 'tuck' | 'peek' | 'stay'; goalPeekOut: boolean }
+const DESK_BASE = { goalShowUntil: '09:00', goalShowFrom: '17:00', goalPeekOut: true } as const
+export const DESK_RULES: Record<DeskLevel, DeskRules> = {
+  calm: { ...DESK_BASE, goalBeacon: 'off', goalTuck: false, goalBetween: 'peek', goalInFocus: 'tuck' },
+  balanced: { ...DESK_BASE, goalBeacon: 'sometimes', goalTuck: false, goalBetween: 'peek', goalInFocus: 'tuck' },
+  present: { ...DESK_BASE, goalBeacon: 'always', goalTuck: true, goalBetween: 'peek', goalInFocus: 'peek' }
+}
+/** Which level the desk is at now, read from the settings it stands for. */
+export const deskLevel = (settings: { goalBeacon?: string }): DeskLevel =>
+  settings.goalBeacon === 'off' ? 'calm' : settings.goalBeacon === 'always' ? 'present' : 'balanced'
+
+/**
+ * The desk in small, as each level keeps it: the app's window, and at the screen's right edge the stack of pills
+ * (Today, a goal) with a goal's card out as it comes. Pointed at, Balanced plays what happens: its card slides away and
+ * out again, as it does at a pause. Calm has no card on the desk; Present has two pills at the edge and a card out.
+ */
+function Desk({ level }: { level: DeskLevel }): React.JSX.Element {
+  const desk = useWallpaper()
+  const pill = 'block h-[5px] w-6 rounded-full border border-foreground/15 bg-popover shadow-[0_1px_2px_rgb(0_0_0/0.25)]'
+  return (
+    <span className="absolute inset-0" style={{ background: desk }}>
+      {/* The app, where you work. */}
+      <span className="absolute top-2 left-2 block h-10 w-14 rounded-[4px] bg-background/90 shadow-[0_4px_10px_-3px_rgb(0_0_0/0.4)]">{NOTE_LINES('color-mix(in oklab, var(--foreground) 45%, transparent)')}</span>
+      {level !== 'calm' && (
+        <span className="absolute top-2 right-1.5 flex flex-col items-end gap-[3px]">
+          <span className={pill} />
+          {level === 'present' && <span className={pill} />}
+        </span>
+      )}
+      {level !== 'calm' && (
+        <span data-preview-card={level}
+          className={`absolute right-1.5 bottom-2 flex h-5 w-9 items-start gap-1 rounded-[4px] border border-foreground/10 bg-popover p-1 shadow-[0_3px_6px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)] ${level === 'balanced' ? 'group-hover:animate-[mf-desk-pause_3.2s_ease-in-out_infinite] motion-reduce:animate-none' : ''}`}>
+          <svg viewBox="0 0 10 10" className="size-2 shrink-0 -rotate-90" aria-hidden>
+            <circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" strokeOpacity={0.2} strokeWidth={1.6} />
+            <circle cx="5" cy="5" r="3.6" fill="none" stroke="var(--tt-color-text-orange)" strokeWidth={1.6} strokeDasharray="14 23" />
+          </svg>
+          <span className="mt-0.5 block h-[2px] flex-1 rounded-full bg-foreground/50" />
+        </span>
+      )}
+    </span>
+  )
+}
+export const deskChoices = [
+  { id: 'calm', label: 'Calm', said: 'Goal cards stay in the app, unless a goal asks for its own.' },
+  { id: 'balanced', label: 'Balanced', said: 'A card comes out for a minute when you pause or come back.' },
+  { id: 'present', label: 'Present', said: 'Always out: pills at the edge in the day, whole cards before 9 and after 5.' }
+].map((one) => ({ ...one, show: <Desk level={one.id as DeskLevel} /> }))
 
 // --- Where things go ------------------------------------------------------------
 

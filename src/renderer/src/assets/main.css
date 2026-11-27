@@ -451,6 +451,8 @@
 .mf-caption-in { animation: mf-caption-in 160ms var(--mf-ease) both; }
 .mf-caption-out { animation: mf-caption-out 120ms var(--mf-ease) both; pointer-events: none; }
 @keyframes mf-caption-in { from { opacity: 0; } }
+/* Settings' “On your desk”, Balanced, pointed at: its goal card slides away and out again, as at a pause (settings-show.tsx Desk). */
+@keyframes mf-desk-pause { 0%, 100% { opacity: 1; translate: 0 0; } 35%, 55% { opacity: 0; translate: 10px 0; } }
 /* Shown only once a wait has lasted 150ms: a quick one never flashes it (note-coming.tsx). */
 @keyframes mf-after-a-beat { from { visibility: hidden; } to { visibility: visible; } }
 .mf-after-a-beat { animation: mf-after-a-beat 1ms 150ms step-end both; }
