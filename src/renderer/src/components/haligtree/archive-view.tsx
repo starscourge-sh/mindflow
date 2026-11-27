@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { folders } from '@/lib/folders'
 import { openApart } from '@/lib/apart'
 import { hoverNote } from './note-preview'
 import { ArchiveRestore, ListChecks, Trash2, X } from 'lucide-react'
@@ -125,14 +126,26 @@ export function ArchiveView(_: { onOpen?: (type: string, id: string) => void }):
     const under = (group: Group): Thing[] => [...group.things, ...group.subs.flatMap(under)]
     const find = (key: string, list: Group[]): Group | undefined => { for (const one of list) { const hit = one.key === key ? one : find(key, one.subs); if (hit) return hit } return undefined }
     const things = [...new Map(picked.flatMap((key) => (key.startsWith('t:') ? list.things.filter((one) => thingKey(one) === key) : under(find(key, groups) ?? { things: [], subs: [] } as unknown as Group))).map((one) => [thingKey(one), one])).values()]
-    if (!things.length) return
+    // The folders picked go too, after what they held (the owner, 27 Nov: "delete folder" did nothing: an empty folder
+    // had no things, so the line returned, and a full one left its folder behind, empty).
+    const folderIds = picked.filter((key) => key.startsWith('f:')).map((key) => key.slice(2))
+    if (!things.length && !folderIds.length) return
     setPicked([])
+    if (!things.length) {
+      chime('away')
+      void Promise.all(folderIds.map((id) => folders.remove(id))).then((was) => {
+        const kept = was.filter((one): one is NonNullable<typeof one> => !!one)
+        toast(folderIds.length === 1 ? 'Folder moved to the Bin' : `${num(folderIds.length)} folders moved to the Bin`, () => void Promise.all(kept.map((one) => folders.restore(one))).then(() => chime('undo')))
+      })
+      return
+    }
     const gems = things.filter((one) => one.table === 'nuggets').map((one) => one.id)
     const notes = things.filter((one) => one.table === 'captures').map((one) => one.id)
     chime('away')
     toast(things.length === 1 ? `Moved ${quoted(things[0].title, 41)} to the Bin` : `Moved ${num(things.length)} to the Bin`,
       () => void haligtree.restoreMany(things.map((one) => ({ type: one.table === 'captures' ? 'capture' : OPENS[one.type], id: one.id }))).then(() => chime('undo')))
     void Promise.all([gems.length ? haligtree.toBinMany(gems) : null, notes.length ? window.api.captures.saveMany(notes.map((id) => ({ id, patch: { status: 'discarded', bin: true } }))) : null])
+      .then(() => Promise.all(folderIds.map((id) => folders.remove(id))))
   }
   const [cursor, setCursor] = useListKeys(order.length, { onOpen: (index) => back(chosen.length ? chosen : [order[index]]), onExtend: (from, to) => picking.extend(order[from], order[to]) })
   const picking = usePicking(order, chosen, setPicked)
