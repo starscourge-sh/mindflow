@@ -41,7 +41,7 @@ import { ScrubField } from "./scrub-field"
 import { PageLabel, usePageLabels } from "./pdf-labels"
 import { cleanTitle } from "@/lib/clean-title"
 import { drawing } from "./pdf-draw"
-import { motionNow, still } from "@/lib/motion"
+import { byKeys, glides, motionNow, still } from "@/lib/motion"
 import { plural, num } from '../../../../main/dates'
 import { isYouTube } from '../../../../main/video-thumbs'
 
@@ -954,7 +954,8 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
     setRibbonBounce((n) => n + 1)
     const box = scroller.current
     const sheet = box?.querySelector<HTMLElement>(`.pdf-page[data-page="${ribbon.page}"]`)
-    if (!box || !sheet || motionNow() !== "all") return go(ribbon.page)
+    // By its key (⇧⌘D) it arrives at once, as every key does; by a click it glides, where scrolls may glide.
+    if (!box || !sheet || motionNow() !== "all" || !glides() || byKeys()) return go(ribbon.page)
     byHandScroll.current = false
     box.scrollBy({ top: sheet.getBoundingClientRect().top - box.getBoundingClientRect().top - 24, behavior: "smooth" })
   }

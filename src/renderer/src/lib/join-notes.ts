@@ -5,7 +5,7 @@ import { expectBack, stays } from './room'
 import { tear } from './sound'
 import { readMarkdownGently } from '@/components/haligtree/haligtree-editor'
 import { refuse, toast } from '@/components/haligtree/ui'
-import { still } from './motion'
+import { glideWay, still } from './motion'
 
 /** A note as an offer or a link names it, its id for a capture or "tier:id" for a gem, a page or the rest: one side of a join. */
 export const sideOf = (key: string): NoteSide => (key.includes(':') ? { table: 'nuggets', id: key.slice(key.indexOf(':') + 1) } : { table: 'captures', id: key })
@@ -77,7 +77,7 @@ export function showJoined(mark: string, opens: string, id: string): void {
 }
 
 const land = (divider: HTMLElement): void => {
-  divider.scrollIntoView({ block: 'center', behavior: still() ? 'auto' : 'smooth' })
+  divider.scrollIntoView({ block: 'center', behavior: glideWay() })
   // Lit by a rule of its own, not by marks on the lines: the editor draws its lines again and would take marks away.
   const mark = CSS.escape(divider.dataset.joinedAt ?? '')
   const rule = document.createElement('style')

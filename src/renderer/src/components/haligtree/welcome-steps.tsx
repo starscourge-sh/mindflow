@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Play } from 'lucide-react'
-import { EASE } from '@/lib/motion'
+import { EASE, glideWay } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { DEMOS, DemoLive } from './power-demos'
 import { PermissionCount, PermissionRows, usePermissions } from './permissions'
@@ -51,7 +51,7 @@ export function Tiles({ still, wait }: { still: boolean; /** How long the step's
     // Still, a tile plays only when clicked, and only once.
     const timer = setTimeout(() => (setOn(still ? -1 : (on + 1) % TILES.length), setRound((n) => n + 1)), TILES[on].ms)
     // Out of sight in a short window: brought into view, gliding (at once with Reduce motion).
-    grid.current?.querySelector<HTMLElement>(`[data-tile="${TILES[on].id}"]`)?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
+    grid.current?.querySelector<HTMLElement>(`[data-tile="${TILES[on].id}"]`)?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : glideWay() })
     return () => clearTimeout(timer)
   }, [on, round, still])
   return (
