@@ -61,13 +61,12 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
   }, [hint?.id, hint?.title]) // eslint-disable-line react-hooks/exhaustive-deps
   // Fixing it where it stands: the words in a field, Enter keeps them.
   const [fixing, setFixing] = useState<string | null>(null)
-  // A long hint shows three lines, never more of the box than that; a click
-  // on it opens the rest, and another closes it. The pencil edits.
-  const [whole, setWhole] = useState(false)
-  useEffect(() => setWhole(false), [hint?.id])
+  // A hint shows three lines at most, never more of the box than that; a click on it opens the note it shows, in its
+  // place (the owner, 27 Nov: "can't be clicked to open"). Its words are fixed from its right-click menu.
   useEffect(() => setFixing(null), [hint?.id])
   const open = (): void => {
     if (!hint) return
+    chime('open')
     onOpen(hint.id === hint.captureId ? 'capture' : ((hint as { tier?: string }).tier ?? 'nugget'), hint.id)
     setHint(null)
   }
@@ -339,8 +338,11 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
             ) : (
               <div
                 data-hint-words
-                className={`cursor-pointer whitespace-pre-line font-sans text-sm leading-snug text-foreground ${whole ? 'max-h-40 overflow-y-auto' : 'line-clamp-3'}`}
-                onClick={() => (said.length > 160 ? setWhole(!whole) : fix())}
+                role="button"
+                tabIndex={0}
+                className="line-clamp-3 cursor-pointer whitespace-pre-line rounded-sm font-sans text-sm leading-snug text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={open}
+                onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), open())}
               >
                 {/* The words roll in when it arrives, a hint being dealt; a long one, which must wrap, comes whole at
                     once: typed in, its box stood empty with only the cut-off's "…" showing until the words caught up. */}
