@@ -15,9 +15,9 @@ const shots = process.env.QA_SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
 const wait = (ms) => h.waitForTimeout(ms)
 const shot = async (name) => shots && h.screenshot({ path: `${shots}/came-by-${name}.png` })
-const sel = '[data-open] .tiptap:not(.is-line):not(.is-plain)'
+const sel = '.note-pane[data-open] .tiptap:not(.is-line):not(.is-plain)'
 const trail = () => h.evaluate(() => [...document.querySelectorAll('[data-came-by] [data-came-step]')].map((one) => one.textContent))
-const openTitle = () => h.evaluate(() => document.querySelector('[data-open]')?.getAttribute('data-open') ?? '')
+const openTitle = () => h.evaluate(() => document.querySelector('.note-pane[data-open]')?.getAttribute('data-open') ?? '')
 const follow = async (words) => {
   const link = h.locator(`${sel} .tiptap-note-link`, { hasText: words }).first()
   await link.click(); await wait(1400)

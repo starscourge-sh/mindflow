@@ -143,7 +143,7 @@ import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { onRemoveKey, pinFromSide, sideMenu, useFullMenu } from '@/components/haligtree/side-menu'
 import { touch as touchOpen } from '@/lib/open-today'
 import { useStoredFlag } from '@/lib/use-stored-flag'
-import { NavContext, type Nav, type Scrolled, type Step } from '@/lib/nav'
+import { NavContext, byLink, type Nav, type Scrolled, type Step } from '@/lib/nav'
 import { SplitPanes, type PaneApi } from '@/components/haligtree/panes'
 import { SplitDrop, type Carried } from '@/components/haligtree/split-drop'
 import { dropLayout, PinnedSplit, pinLayout, sameLayout, short, usePinnedLayouts, type PaneName } from '@/components/haligtree/split-pairs'
@@ -490,8 +490,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
     const steps = trail && view.focus ? cameSteps(trail.views, trail.at) : []
     return steps.length && view.focus ? {
       here: view.focus, steps,
-      to: (at) => does.setTrail(key, (now) => (at < now.views.length ? { ...now, at } : now), tab),
-      name: (page) => SECTIONS.find((one) => one.id === page)?.label ?? (page === 'home' ? 'Home' : page === 'feed' ? 'Feed' : 'Back')
+      to: (at) => does.setTrail(key, (now) => (at < now.views.length ? { ...now, at } : now), tab)
     } : null
   }, [does, key, tab, view, splitRef])
   return (
@@ -771,13 +770,15 @@ export function Home(): React.JSX.Element {
   const navFor = (key: string, tab: string, view: View): Nav => ({
     here: view,
     go: (focus) => {
+      // A link followed in the open note, to another on this page ("How I got here", came-by.tsx): read before the step.
+      const link = byLink()
       const there = focus && otherTab(key, { id: view.id, focus })
       if (there) return goToTab(key, there)
       const scroll = scrolled(key)
       setTrail(key, (trail) => {
         const here = trail.views[trail.at]
         if (here.id !== view.id || (here.focus ?? null) === focus) return trail
-        return push(trail, { id: here.id, focus: focus ?? undefined, folder: here.folder, tab: here.tab }, scroll)
+        return push(trail, { id: here.id, focus: focus ?? undefined, folder: here.folder, tab: here.tab, ...(link && focus ? { link: true as const } : {}) }, scroll)
       }, tab)
     },
     step: (patch) => {
@@ -1758,6 +1759,8 @@ export function Home(): React.JSX.Element {
     return () => (window.removeEventListener('haligtree:pdf-title', read), off())
   }, [view.focus])
   const open = (type: string, id: string, key = frontRef.current, folder?: string): void => {
+    // Reached by a link followed in a note: a step of "How I got here" (came-by.tsx).
+    const link = byLink()
     // Opened from anywhere but its Pinned or Recent row (those mark it after this), its list's row keeps the light.
     openedFrom.current = null
     // Which way it goes is read from the click itself, before any wait.
@@ -1774,7 +1777,7 @@ export function Home(): React.JSX.Element {
       const list = !task || task.status !== 'open' ? null : onToday(task) ? 'today' : task.recurrence ? 'routines' : bucket(task) && !task.deadline ? 'later' : null
       return list ? { id: list, focus: id } : stepOf(type, id)
     }
-    const go = (): void => placed(step(), how, key)
+    const go = (): void => placed(link ? { ...step(), link: true } : step(), how, key)
     // A note's page turns on the click, not once it has loaded (the page then
     // turns no second time), and waits the moment it takes to read its words
     // (lib/early-read.ts), so its page opens on them at once: no wait at all

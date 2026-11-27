@@ -1,4 +1,5 @@
 import { moveToBin, seeTheBin } from './to-bin'
+import { followedLink } from './nav'
 import { openReader } from '@/lib/reader-here'
 import { Images } from 'lucide-react'
 import { blockOf, looseFiles } from './media-files'
@@ -471,8 +472,9 @@ export async function findHeadings(link: string): Promise<string[]> {
  */
 /** `beside`: open it in a pane beside the one named (the pane the click came from), or in a new tab if ⌘-clicked. */
 export const follow = (link: string, open: (type: string, id: string) => void, heading?: string, beside?: { from: string | null }): void => {
-  // Found by a link, for the usage counts.
+  // Found by a link, for the usage counts, and as a step of "How I got here".
   via('link')
+  followedLink()
   const [type, id] = link.includes(':') ? [link.slice(0, link.indexOf(':')), link.slice(link.indexOf(':') + 1)] : ['capture', link]
   // ⌥-clicked: to the side. ⌘-clicked: a new tab, as everywhere. Read now, from the click, before a capture's lookup waits.
   const how = canSplit() ? (beside ? (takeClick() === 'tab' ? 'tab' : 'aside') : takeClick()) : null

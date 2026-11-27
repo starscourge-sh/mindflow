@@ -1,5 +1,6 @@
 import { haligtree, type Item } from './haligtree'
 import { chime } from './sound'
+import { followedLink } from './nav'
 import { toast } from '@/components/haligtree/ui'
 
 /**
@@ -38,6 +39,8 @@ async function onwards(id: string): Promise<{ type: string; id: string; title: s
 
 async function arrive(open: Open, type: string, id: string, title: string, steps: number): Promise<void> {
   chime('page')
+  // A link followed from the random note is a step of "How I got here", as a click on it would be.
+  if (steps) followedLink()
   open(type, id)
   const next = type === 'capture' ? [] : await onwards(id)
   const said = steps ? `Followed a link to “${title}”` : `A random note: “${title}”`

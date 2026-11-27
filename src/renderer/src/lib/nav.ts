@@ -14,7 +14,17 @@ import { inBin, type BinKind } from './to-bin'
  * shrank above it meanwhile (a fold, "Show more", a resize, a list filling late) never moves it.
  */
 export type Scrolled = [path: string, top: number, row?: string, at?: number][]
-export type Step = { id: string; focus?: string; folder?: string; nonce?: number; tab?: string; scroll?: Scrolled }
+/** `link`: reached by following a link in a note ("How I got here" counts only these, came-by.tsx). */
+export type Step = { id: string; focus?: string; folder?: string; nonce?: number; tab?: string; scroll?: Scrolled; link?: true }
+
+/** A link in a note was just followed: the step it makes is a link step. Read once, by the step it makes. */
+let linkAt = 0
+export const followedLink = (): void => void (linkAt = Date.now())
+export const byLink = (): boolean => {
+  const was = Date.now() - linkAt < 2000
+  linkAt = 0
+  return was
+}
 export type Nav = {
   here: Step
   /** Something else opened in this page, or nothing (null): a step. */

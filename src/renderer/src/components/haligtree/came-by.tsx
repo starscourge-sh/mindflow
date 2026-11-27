@@ -10,34 +10,34 @@ import { Tip } from './ui'
 /**
  * "How I got here": the notes you came through to the one open, as a trail above its header, each a step back along
  * it (the pane's own Back, taken several steps at once). Read from the pane's trail (home.tsx): the notes before this
- * one, back to where the walk began (a page such as Home or the Feed, named first). Shown only once you have come
- * through at least one other note, so a note opened from its list has nothing over it.
+ * one, back to the note the walk began on. Shown only on a note reached by following a link, so a note opened from
+ * its list, ⌘K, the sidebar or Home has nothing over it.
  */
-export type CameStep = { at: number; id?: string; page?: string }
-export type Came = { here: string; steps: CameStep[]; to: (at: number) => void; name: (page: string) => string }
+export type CameStep = { at: number; id: string }
+export type Came = { here: string; steps: CameStep[]; to: (at: number) => void }
 export const CameContext = createContext<Came | null>(null)
 
 /** Pages whose focus is a note of the nuggets table: a page, a gem or a question. */
 export const NOTE_PAGES = new Set(['articles', 'nuggets', 'questions', 'folders'])
 const MOST = 4
 
-/** The trail behind step `at`: the notes back to the first page that is not one, newest last, at most five notes. */
-export function cameSteps(views: { id: string; focus?: string }[], at: number): CameStep[] {
+/**
+ * The trail behind step `at`: only links followed count. A walk begins at a note opened any other way (from its list,
+ * ⌘K, the sidebar or Home); each link followed from there is a step. The notes before this one, oldest first, at most
+ * four; a note met again on the way counts once, at its latest visit. A note not reached by a link has no trail.
+ */
+export function cameSteps(views: { id: string; focus?: string; link?: true }[], at: number): CameStep[] {
   const steps: CameStep[] = []
   const here = views[at]
-  if (!here?.focus || !NOTE_PAGES.has(here.id)) return []
+  if (!here?.focus || !here.link || !NOTE_PAGES.has(here.id)) return []
   for (let index = at - 1; index >= 0 && steps.length < MOST; index--) {
     const one = views[index]
-    if (one.focus && NOTE_PAGES.has(one.id)) {
-      // The same note twice in a row (a tab or a fold kept as a step) is one stop.
-      // A note met again further back (a walk that went round) counts once, at its latest visit: the trail is the way here, not every lap.
-      if (one.focus !== here.focus && !steps.some((step) => step.id === one.focus)) steps.unshift({ at: index, id: one.focus })
-      continue
-    }
-    steps.unshift({ at: index, page: one.id })
-    break
+    if (!one.focus || !NOTE_PAGES.has(one.id)) break
+    if (one.focus !== here.focus && !steps.some((step) => step.id === one.focus)) steps.unshift({ at: index, id: one.focus })
+    // The note the walk began on: opened from a list, not by a link.
+    if (!one.link) break
   }
-  return steps.some((one) => one.id) ? steps : []
+  return steps
 }
 
 /** Names last read, so a trail comes back drawn whole; each is read again as the trail is shown (a note renamed since). */
@@ -65,7 +65,7 @@ export function CameBy({ id }: { id: string }): React.JSX.Element | null {
   const came = useContext(CameContext)
   const steps = came && came.here === id ? came.steps : []
   const [, setRead] = useState(0)
-  const ids = steps.flatMap((one) => (one.id ? [one.id] : []))
+  const ids = steps.map((one) => one.id)
   useEffect(() => {
     if (!ids.length) return
     let gone = false
@@ -80,11 +80,11 @@ export function CameBy({ id }: { id: string }): React.JSX.Element | null {
         <span className="flex shrink-0 items-center gap-1 pr-0.5 text-muted-foreground/70"><CornerUpLeft aria-hidden className="size-3.5" /><span>How I got here</span></span>
       </Tip>
       {steps.map((one, index) => (
-        <span key={`${one.at}-${one.id ?? one.page}`} className={`flex items-center gap-1 ${one.page ? 'shrink-0' : 'min-w-[4.5rem] shrink'}`}>
+        <span key={`${one.at}-${one.id}`} className={`flex items-center gap-1 min-w-[4.5rem] shrink`}>
           {index > 0 && <span aria-hidden className="shrink-0 text-muted-foreground/60">›</span>}
           <button type="button" data-came-step={one.at} onClick={() => (chime('page'), came.to(one.at))}
-            className={`min-w-0 cursor-pointer truncate rounded-md px-1 py-0.5 transition-colors hover:bg-accent hover:text-foreground ${one.page ? 'shrink-0' : 'max-w-[14rem]'}`}>
-            {one.page ? came.name(one.page) : named.get(one.id!) ?? '…'}
+            className={`min-w-0 cursor-pointer truncate rounded-md px-1 py-0.5 transition-colors hover:bg-accent hover:text-foreground max-w-[14rem]`}>
+            {named.get(one.id!) ?? '…'}
           </button>
         </span>
       ))}
