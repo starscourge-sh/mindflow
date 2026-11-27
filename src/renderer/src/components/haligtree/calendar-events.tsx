@@ -5,7 +5,7 @@ import { byKeys, spring, still } from '@/lib/motion'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { Ban, Bell, CalendarDays, Check, Layers, ChevronRight, Clock, Copy, CopyPlus, FileText, Folder as FolderIcon, Globe, Hash, Laptop, Link2, MapPin, Plus, Repeat as RepeatIcon, Scissors, Trash2, Users, Video, X } from 'lucide-react'
+import { Ban, Bell, CalendarDays, Check, Layers, ChevronRight, Clock, Copy, CopyPlus, FileText, Folder as FolderIcon, Globe, Hash, Laptop, Link2, MapPin, Mic, Plus, Repeat as RepeatIcon, Scissors, Trash2, Users, Video, X } from 'lucide-react'
 import { FolderIcon as KeptFolderIcon } from './kept-groups'
 import { folders, type Folder } from '@/lib/folders'
 import { Button } from '@/components/ui/button'
@@ -223,6 +223,7 @@ export function DayEvents({ day, onOpen, className = '' }: { day: string; onOpen
               <span className="truncate text-[0.9375rem] text-foreground">{one.title || 'New event'}</span>
               <span className="truncate text-sm text-muted-foreground tabular-nums">{whenShort(one)}{one.place ? ` · ${one.place}` : ''}</span>
             </span>
+            {one.recording && <Button variant="ghost" size="sm" data-event-recording-for={one.key} className="shrink-0 text-(--mf-muted-strong) hover:text-foreground" onClick={() => (chime('open'), onOpen?.('capture', one.recording!.id))}><Mic />Recording</Button>}
             <NoteFor one={one} onOpen={onOpen} />
           </li>
         ))}
@@ -305,6 +306,7 @@ function eventMenu(one: Shown, { open, onOpen, calendars = [] }: { open: () => v
     'separator',
     { label: 'Open', keys: '↵', run: open },
     { label: one.noted ? 'Open its notes' : 'Write a note about it', icon: <FileText />, run: () => void notesFor(one, onOpen) },
+    ...(one.recording ? [{ label: 'Open its recording', icon: <Mic />, run: () => (chime('open'), onOpen?.('capture', one.recording!.id)) }] : []),
     ...(one.video ? [{ label: 'Join the video call', icon: <Video />, run: () => void events.join(one.video!) }] : []),
     ...(calendars.length > 1 ? [{ label: 'Block on calendar', icon: <CalendarDays />, items: calendars.map((cal) => ({ label: cal.name, icon: <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: calendarInk(cal) }} />, trail: cal.id === one.calendarId ? <Check className="ml-auto size-3.5" /> : undefined, run: () => cal.id !== one.calendarId && void changeOne(one, { calendarId: cal.id }, `On ${cal.name} now`) })) }] : []),
     'separator',
@@ -463,6 +465,7 @@ function BlockWords({ one, day, at, length, short }: { one: Shown; day: string; 
       <span className={`flex min-w-0 items-center gap-1 ${short ? '' : 'shrink-0'}`}>
         <span dir="auto" className="truncate font-semibold">{one.title || 'New event'}</span>
         {one.noted > 0 && <Tip label="Has notes"><FileText data-cal-event-noted aria-label="Has notes" className="size-3 shrink-0" /></Tip>}
+        {one.recording && <Tip label="Recorded"><Mic data-cal-event-recorded aria-label="Recorded" className="size-3 shrink-0" /></Tip>}
         {one.repeat && <RepeatIcon role="img" aria-label="Repeats" className="size-3 shrink-0 opacity-80" />}
       </span>
       <span className={`shrink-0 truncate text-meta tabular-nums ${short ? 'hidden @[120px]:inline' : 'hidden @[4rem]:block'}`}>{short ? hm(from) : <><span className={`@[104px]:hidden ${length >= 60 ? 'block leading-tight' : ''}`}>{length >= 60 ? <>{hm(from)} –<br />{hm(to)}</> : hm(from)}</span><span className="hidden @[104px]:inline">{span(from, to)}</span></>}</span>
@@ -508,6 +511,7 @@ export function EventChip({ one, day, onOpen, onNote, month = false, calendars, 
         {time && <span className="shrink-0 tabular-nums">{time}</span>}
         <span dir="auto" className="truncate font-semibold">{one.title || 'New event'}</span>
         {one.noted > 0 && <FileText data-cal-event-noted aria-label="Has notes" className="size-3 shrink-0" />}
+        {one.recording && <Mic data-cal-event-recorded aria-label="Recorded" className="size-3 shrink-0" />}
         {one.allDay && !one.readOnly && ends?.start && end('start')}
         {one.allDay && !one.readOnly && ends?.end && end('end')}
       </button>
@@ -1056,10 +1060,12 @@ export function EventDetail({ eventKey, onKey, onClose, onOpen }: { eventKey: st
             <Button variant="outline" size="sm" data-event-notes-for onClick={() => void notesFor(one, onOpen)}><FileText /> Write a note about it</Button>
             {one.linked.length > 0 && <Button variant="ghost" size="sm" data-event-notes-another onClick={() => void notesFor(one, onOpen, true)}><Plus /> Another note</Button>}
           </div>
-          {one.linked.map((note) => (
-            <button key={note.id} type="button" data-event-linked={note.id} onClick={() => (chime('open'), onOpen?.('capture', note.id))}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-body text-foreground hover:bg-accent">
-              <FileText className="size-4 shrink-0" /><span className="truncate">{note.title}</span>
+          {/* Its notes, then the meeting recorded while it was on: each one tap from its page. */}
+          {[...one.linked.filter((note) => note.id !== one.recording?.id).map((note) => ({ ...note, heard: false })), ...(one.recording ? [{ ...one.recording, heard: true }] : [])].map((note) => (
+            <button key={note.id} type="button" data-event-linked={note.id} {...(note.heard ? { 'data-event-recording': '' } : {})} onClick={() => (chime('open'), onOpen?.('capture', note.id))}
+              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-body text-foreground hover:bg-accent">
+              {note.heard ? <Mic className="size-4 shrink-0" /> : <FileText className="size-4 shrink-0" />}<span className="truncate">{note.title}</span>
+              {note.heard && <span className="shrink-0 text-control text-muted-foreground">Recording</span>}
             </button>
           ))}
         </div>
