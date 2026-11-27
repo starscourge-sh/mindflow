@@ -6,8 +6,8 @@ The owner's call on 27 Nov: finish three things, put everything else on ice.
 
 **Finish (the only open work):**
 - Desk stage two (items 80, 83): Calm / Balanced / Present, recording when a call starts. Branch `worktree-agent-aedfc4bd7df518136` (worktree `.claude/worktrees/agent-aedfc4bd7df518136`). Every probe passed (sticky-drag 22/22, desk-tabs 14/14, desk-pill-glass 19/19, call-starts 8/8, sticky-keys 15/15, card-minus 9/9) except desk-level, now fixed in aad9b455c (arrow keys stepped from the saved setting, not the focused tile). Retest desk-level + settings-walk, then merge.
-- Share spread (item 96): a note shared as an open book. Branch `worktree-agent-a8c8ca76071487846`. Passes gestures 145/145, no-flash 44/44 (the header jump fixed in ui.tsx FitActions), page-edges 38/38. cal-add fails 19 on it: the branch also carries a calendar change (month-plan.tsx runOutside, item 59, which gained no frames) and a cal-add probe change; compare with cal-add on main, and if main does not fail the same, drop those two calendar commits (58a089cd9 and c5cbfee8e) and merge the rest.
-- Missed asks (item 110): branch `missed-asks` (worktree `.claude/worktrees/agent-a36998c29c76dfd0f`). The lit word and the fold-all button were already built; quick capture now closes when you click another app (src/main/index.ts). Probe qa/look-up-and-away.mjs (7/7 for the helper). Test with look-up-and-away, side-folds, box-parity, then merge.
+- DONE 27 Nov (8158056ce), calendar commits left out. Share spread (item 96): a note shared as an open book. Branch `worktree-agent-a8c8ca76071487846`. Passes gestures 145/145, no-flash 44/44 (the header jump fixed in ui.tsx FitActions), page-edges 38/38. cal-add fails 19 on it: the branch also carries a calendar change (month-plan.tsx runOutside, item 59, which gained no frames) and a cal-add probe change; compare with cal-add on main, and if main does not fail the same, drop those two calendar commits (58a089cd9 and c5cbfee8e) and merge the rest.
+- Missed asks (item 110): quick capture's click-away MERGED 27 Nov (4b81f7690, look-up-and-away 7/7). Left: the fold-all button leaves a folder open (qa/side-folds 3 of 9 fail on main), helper a36998c29c76dfd0f fixing. Was branch `missed-asks` (worktree `.claude/worktrees/agent-a36998c29c76dfd0f`). The lit word and the fold-all button were already built; quick capture now closes when you click another app (src/main/index.ts). Probe qa/look-up-and-away.mjs (7/7 for the helper). Test with look-up-and-away, side-folds, box-parity, then merge.
 
 **On ice (do not start until the owner says):**
 - The Map at 10,000 notes (106): branch `map-10k-done` (worktree `.claude/worktrees/agent-ae26bf3c3b2cc06a5`). Opens in 341 ms (was 627), 9 of 11 checks pass; fading in and zooming still one frame in twenty late. Rebased on main its build runs out of memory (4 GB heap, `electron-vite build`), while main builds in 22 s: find what in graph-canvas.tsx / map-layout.worker.ts blows up the bundle before anything else.
@@ -111,7 +111,7 @@ Review and study
 Calendar and Journal (H4 working)
 - 57. Check back opens the day box at once | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
 - 58. gg and G in Calendar and quick capture | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
-- 59. Calendar scrolling, no frame over 16 ms | **working** (scroll helper)
+- 59. Calendar scrolling, no frame over 16 ms | **on ice**: no frame gain from the one change tried (kept on branch a8c8-with-calendar, not merged: cal-add failed 19 with it)
 - 60. Calendar at 560x400, a new event | **done** 27 Nov, merged: N in Month at 560x400 draws the draft on its day
 - 61. Calendars that earn their place: tag picks colour, event shows notes and recording, where time went | **done** 27 Nov, merged: an event shows its recording (mark in the block and chip, on its page, a Journal button); tag colours were already built
 - 62. Journal and task insights about yourself | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
@@ -162,7 +162,7 @@ Look, app-wide
 - 93. One-app pass: one type rule, one card material, one tab switch, one time-chart | **branch** worktree-agent-a011e8bc23808b008, in test
 - 94. Animation audit, then narrow windows at 390, 560, 820 | **done** 27 Nov: three motion faults fixed, Review's year fits at 560 (no cut month names found anywhere at 560); the frames walk of every page still **working** (scroll helper)
 - 95. The painting breathes, a slow drift | **done** before (3a16410b7, 11de54047)
-- 96. Share spread, colours from a picture | **working** (scroll helper)
+- 96. Share spread, colours from a picture | **done** 27 Nov, merged 8158056ce: "Share as picture…" on any note, quote or gem opens a book spread (picture left, words right, colours from the picture); gestures 145/145, no-flash 44/44 (the header no longer jumps 30px as a page opens)
 - 97. Progressive blur at a view's foot | **done** 27 Nov, merged: one soft blur at every pane's foot; nothing rests under it
 - 98. "Another picture" does nothing on a page with its own cover | **done** before (4416d2366, 25 Nov): hidden on a page with its own cover
 - 99. Goals rows as one island like Month's | **done** 27 Nov, merged 6e323009e
@@ -179,7 +179,7 @@ Other
 - 108. Three transcripts: insights, then an artifact | **queued**
 - 109. 20 more public-domain landscapes | **done** 27 Nov, merged: 20 public-domain landscapes added, 57 in all
 - 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **partly**, merged 27 Nov (c390ae60a): empty small windows and binned stickies no longer come back after a crash, a written one does (hard-quit 7/7); one name formula (54 copies), one Esc rule (8 copies). Open, with a helper: the word staying lit, quick capture closing on click-away, the fold-all button
-- 111. Old test checks to update; probes known to fail (one-drag's 10, gestures' 2, no-flash's 1) | **working** (scroll helper)
+- 111. Old test checks to update; probes known to fail (one-drag's 10, gestures' 2, no-flash's 1) | **partly** 27 Nov: gestures passes (145/145) and no-flash open:task passes (44/44); cal-add fails 1-4 on main when its picked day sits below the month view (probe); one-drag would not fail when split
 - 112. Imported notes with broken picture and YouTube links ("Exam Cliff Notes") | **needs your OK** (writes your data)
 
 Waiting on you (not asks): Desmos extras and "Explain this graph"; Shiki for code; delete "Nebulous"; fetch Fandom pictures; tags page revamp's scope.
