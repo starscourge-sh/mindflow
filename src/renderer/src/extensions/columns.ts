@@ -451,23 +451,34 @@ let seamRow: HTMLElement | null = null
 
 export const columnResize = (): Plugin =>
   new Plugin({
+    // The pointer over a gap is watched on the editor's element itself, not through the editor's own event props:
+    // there an earlier plugin's handler (the block grip's, on every move) takes the move first and this one never
+    // heard it, so the arrows never showed. Marked on the row the gap is in, never on the editor's element, whose
+    // classes the editor writes back whenever its look is redrawn.
+    view: (editorView) => {
+      const move = (event: MouseEvent): void => {
+        if (event.buttons) return
+        const row = seamAt(editorView, event)?.row ?? null
+        if (row === seamRow) return
+        quietly(editorView, () => (seamRow?.removeAttribute("data-on-seam"), row?.setAttribute("data-on-seam", "")))
+        seamRow = row
+      }
+      const leave = (): void => {
+        if (seamRow) quietly(editorView, () => seamRow?.removeAttribute("data-on-seam"))
+        seamRow = null
+      }
+      editorView.dom.addEventListener("mousemove", move)
+      editorView.dom.addEventListener("mouseleave", leave)
+      return {
+        destroy: () => {
+          editorView.dom.removeEventListener("mousemove", move)
+          editorView.dom.removeEventListener("mouseleave", leave)
+          leave()
+        },
+      }
+    },
     props: {
       handleDOMEvents: {
-        // Marked on the row the gap is in, never on the editor's own element: the editor writes its own classes
-        // back over that one whenever its look is redrawn (a hover on a block does it), which took the arrows away.
-        mousemove: (view, event) => {
-          if (event.buttons) return false
-          const row = seamAt(view, event)?.row ?? null
-          if (row === seamRow) return false
-          quietly(view, () => (seamRow?.removeAttribute("data-on-seam"), row?.setAttribute("data-on-seam", "")))
-          seamRow = row
-          return false
-        },
-        mouseleave: (view) => {
-          if (seamRow) quietly(view, () => seamRow?.removeAttribute("data-on-seam"))
-          seamRow = null
-          return false
-        },
         mousedown: (view, event) => {
           if (event.button !== 0 || !view.editable) return false
           const seam = seamAt(view, event)
