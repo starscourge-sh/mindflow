@@ -11,7 +11,6 @@ export function openSort(text: string, origin: string | null = null): void {
 }
 
 const SORTED_KEY = 'morning-sort:done'
-const AWAY_KEY = 'morning-sort:away'
 const today = (): string => new Date().toLocaleDateString('en-CA')
 const read = (key: string): string | null => {
   try {
@@ -36,9 +35,7 @@ export function openInboxSort(): void {
 }
 /** Started today: the morning offer is not made again until tomorrow. */
 export const markSorted = (): void => (write(SORTED_KEY, today()), void window.dispatchEvent(new CustomEvent('haligtree:morning-sorted')))
-/** Put away for today with its ×. */
-export const sortAway = (): void => (write(AWAY_KEY, today()), void window.dispatchEvent(new CustomEvent('haligtree:morning-sorted')))
-/** Whether the morning offer is due: on, in the morning (from 4 until noon, main/day-parts.ts), and not started or put away today. */
+/** Whether the morning offer is due: on, in the morning (from 4 until noon, main/day-parts.ts), and not started today. */
 export function sortDue(on: boolean | undefined, now = new Date()): boolean {
-  return on !== false && isMorning(now.getHours()) && read(SORTED_KEY) !== today() && read(AWAY_KEY) !== today()
+  return on !== false && isMorning(now.getHours()) && read(SORTED_KEY) !== today()
 }

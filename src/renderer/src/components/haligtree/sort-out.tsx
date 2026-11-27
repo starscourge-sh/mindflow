@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useReading } from '@/lib/reads-in'
 import { chime } from '@/lib/sound'
-import { useLive, haligtree, type Settings } from '@/lib/haligtree'
+import { haligtree } from '@/lib/haligtree'
 import { useByKeys } from '@/lib/motion'
 import { readingQueue } from '@/lib/reading-queue'
 import { Button } from '@/components/ui/button'
@@ -13,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { AskKey, Island, PANEL_FIELD, POP_ISLANDS, Tip, toast } from './ui'
 import { ChevronDown, Undo2, X } from 'lucide-react'
 import { takeExit, unpromote } from '@/lib/capture-links'
-import { markSorted, openInboxSort, sortAway, sortDue } from '@/lib/sort-out'
+import { markSorted } from '@/lib/sort-out'
 import { realMove } from '@/lib/real-move'
 import { menuOpen } from '@/lib/menu-keys'
 
@@ -408,31 +407,5 @@ function InboxSort({ onClose }: { onClose: () => void }): React.JSX.Element {
         </div>
       </div>
     </div>
-  )
-}
-
-/** On Home in the morning, once: a calm line offering the ten-minute sort, while the Inbox has something in it. */
-export function MorningSortOffer(): React.JSX.Element | null {
-  const settings = useLive(haligtree.settings, null as Settings | null)
-  const waiting = useLive(() => window.api.captures.list().then((all) => all.filter((one) => one.status === 'open' && !one.archivedAt && !one.keptIn).length), null as number | null)
-  useReading(!settings || waiting === null)
-  const [, tick] = useState(0)
-  useEffect(() => {
-    const again = (): void => tick((n) => n + 1)
-    const every = setInterval(again, 60_000)
-    window.addEventListener('haligtree:morning-sorted', again)
-    return () => (clearInterval(every), window.removeEventListener('haligtree:morning-sorted', again))
-  }, [])
-  if (!settings || !waiting || !sortDue(settings.morningSort)) return null
-  return (
-    <section data-morning-sort aria-label="Morning sort" className="flex items-center gap-3 rounded-xl border bg-background px-4 py-3">
-      <p className="min-w-0 flex-1 text-body text-foreground">
-        <strong className="font-semibold">Good morning.</strong> {num(waiting)} {waiting === 1 ? 'capture waits' : 'captures wait'} in your Inbox. Sort them in about ten minutes, then get on with the day.
-      </p>
-      <Button size="sm" onClick={() => openInboxSort()}>Sort this out</Button>
-      <button type="button" aria-label="Not today" onClick={() => (chime('fold'), sortAway())} className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground">
-        <X className="size-3.5" />
-      </button>
-    </section>
   )
 }

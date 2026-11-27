@@ -34,7 +34,7 @@ try {
   await go('home'); await wait(1500)
   const home = (await h.locator('[data-home-inbox-line]').first().innerText().catch(() => '')).trim()
   check('Home never says one total that only grows', !/captures? wait to be sorted/.test(home), home)
-  check('Home counts this week apart', /new this week|older captures? waits?|resting in Older captures/.test(home), home)
+  check('Home counts this week apart', /new this week|older (captures?|notes?) waits?|resting in Older captures/.test(home), home)
   if (/resting in Older captures/.test(home)) {
     await h.locator('[data-home-resting]').click(); await wait(1500)
     const heads = await h.evaluate(() => document.body.innerText.includes('Older captures'))

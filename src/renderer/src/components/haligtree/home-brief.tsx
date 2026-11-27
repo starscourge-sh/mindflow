@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useReading } from '@/lib/reads-in'
+import { openInboxSort, sortDue } from '@/lib/sort-out'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
 import { onToday } from '@/lib/tasks'
@@ -42,7 +43,10 @@ function Sticker({ label, onClick }: { label: string; onClick: () => void }): Re
   )
 }
 
-export function HomeBrief({ onView, inbox }: { onView: (id: string, focus?: string) => void; /** Notes still open in the Inbox. */ inbox: number }): React.JSX.Element {
+export function HomeBrief({ onView, inbox, more }: { onView: (id: string, focus?: string) => void; /** Notes still open in the Inbox. */ inbox: number; /** Quiet lines under the day's one thing: the Inbox, the Feed. */ more?: ReactNode }): React.JSX.Element {
+  const settings = useLive(haligtree.settings, null as Settings | null)
+  // In the morning, sorting the Inbox is the ten-minute sort (sort-out.tsx), as the morning notice offered before it was folded in here.
+  const morning = !!settings && sortDue(settings.morningSort)
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const due = useLive(haligtree.dueCount, null as number | null, [], ['item'])
   // Drawn once what it speaks of is read, so its words never change a moment after they show.
@@ -52,13 +56,15 @@ export function HomeBrief({ onView, inbox }: { onView: (id: string, focus?: stri
   const call: Call = reviews
     ? { title: 'Go through today’s review', text: `${cap(say(reviews))} ${reviews === 1 ? 'card is' : 'cards are'} due. A few minutes now and they stay with you longer.`, go: 'Start the review', run: () => onView('review') }
     : inbox
-      ? { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note is' : 'notes are'} still in the Inbox. Keep, file or let each one go.`, go: 'Open the Inbox', run: () => onView('inbox') }
+      ? morning
+        ? { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note waits' : 'notes wait'} in the Inbox. Sort them in about ten minutes, then get on with the day.`, go: 'Sort them now', run: () => openInboxSort() }
+        : { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note is' : 'notes are'} still in the Inbox. Keep, file or let each one go.`, go: 'Open the Inbox', run: () => onView('inbox') }
       : open.length
         ? { title: 'Get on with today', text: `${cap(say(open.length))} ${open.length === 1 ? 'task is' : 'tasks are'} on Today, ${open[0].title ? `“${open[0].title.slice(0, 60)}” first` : 'in your order'}.`, go: 'Open Today', run: () => onView('today') }
         : { title: 'Write today’s page', text: 'Nothing is waiting on you. A line or two on today is the best way to remember it.', go: 'Open today’s page', run: () => onView('day') }
   // No painting here (the owner, 27 Nov: "remove the home banner"): the day's painting is the Journal's, so Home opens on the day's one thing.
   return (
-    <section data-home-brief aria-label="Today" className="page-column relative w-full px-3 pt-3 pb-10">
+    <section data-home-brief aria-label="Today" className="page-column relative w-full px-3 pt-3 pb-6">
       {/* The day's one thing, with its sticker: the page's one accent. */}
       <div data-brief-call className="relative grid gap-x-8 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex items-start justify-between gap-4 @[44rem]/page:flex-col">
@@ -69,6 +75,7 @@ export function HomeBrief({ onView, inbox }: { onView: (id: string, focus?: stri
           <span className="block text-[0.9375rem] font-semibold text-foreground underline-offset-4 group-hover/call:underline group-hover/call:decoration-foreground/30 group-focus-visible/call:underline">{call.title}</span>
           <span className="mt-1 block text-control leading-relaxed text-pretty text-muted-foreground">{call.text}</span>
         </button>
+        {more && <div data-brief-more className="flex flex-col gap-1.5 border-t border-foreground/[0.06] pt-3 empty:hidden @[44rem]/page:col-start-2">{more}</div>}
       </div>
     </section>
   )

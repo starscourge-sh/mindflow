@@ -250,8 +250,8 @@ const finishFeed = (day: string): void => {
   window.dispatchEvent(new CustomEvent('haligtree:feed-finished'))
 }
 
-/** Home's card for the day's Feed: how many posts, how many from the archives, and Open. Gone once you reach the end. */
-export function TodaysFeedCard({ onView }: { onView: (id: string) => void }): React.JSX.Element | null {
+/** The day's Feed, as one quiet line in Home's "Start here": how many posts, how many from the archives. Gone once you reach the end. */
+export function TodaysFeedLine({ onView }: { onView: (id: string) => void }): React.JSX.Element | null {
   const feed = useLive(readFeed, NO_FEED, [], ['capture', 'item'], 'feed')
   // No card while the Feed is still its goal and a preview; the Feed page says it is ready, not Home.
   const goal = useLive(readGoal, null, [], ['capture', 'item'])
@@ -265,18 +265,10 @@ export function TodaysFeedCard({ onView }: { onView: (id: string) => void }): Re
   if (unloaded(feed) || !real || feed.safe || !feed.posts.length || finished === feed.day) return null
   const archives = feed.posts.filter((post) => post.archive).length
   return (
-    <section data-todays-feed aria-label="Today's feed" className="flex items-center gap-3 rounded-xl border bg-background px-4 py-3">
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-heading font-semibold text-foreground">Today's feed</span>
-        <span data-todays-feed-count className="text-body text-foreground/85">
-          {num(feed.posts.length)} {feed.posts.length === 1 ? 'post' : 'posts'} today{archives ? `, ${num(archives)} from the archives` : ''}
-        </span>
-      </span>
-      <button type="button" data-todays-feed-open onClick={() => (chime('page'), onView('feed'))}
-        className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-control font-medium text-foreground transition-colors hover:bg-foreground/[0.05]">
-        Open <ArrowUpRight className="size-4" />
-      </button>
-    </section>
+    <button type="button" data-todays-feed data-todays-feed-open onClick={() => (chime('page'), onView('feed'))} className="group/line flex w-full cursor-pointer items-baseline gap-2 text-left text-control text-muted-foreground outline-none">
+      <span className="font-medium text-foreground underline-offset-4 group-hover/line:underline group-hover/line:decoration-foreground/30">Today's feed</span>
+      <span data-todays-feed-count>{num(feed.posts.length)} {feed.posts.length === 1 ? 'post' : 'posts'}{archives ? `, ${num(archives)} from the archives` : ''}</span>
+    </button>
   )
 }
 

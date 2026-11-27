@@ -35,8 +35,6 @@ import { byPriority, tickRing, tickSaid } from './task-input'
 import { SectionHead, Tags, Tip, pin, sayNow, useScrollEnds } from './ui'
 import { NowSlot } from './now-slot'
 import { Example } from './example'
-import { Button } from '@/components/ui/button'
-import { Inbox } from 'lucide-react'
 import { exampleIdeas, exampleInbox, exampleQuestions, exampleTasks } from '@/lib/examples'
 import { Signed } from './signature'
 import { hoverNote } from './note-preview'
@@ -53,10 +51,9 @@ import { useOnboarding } from '@/lib/onboarding'
 import { PowersLine } from './powers-view'
 import { WhatsNewCard } from './whats-new'
 import { HomeBrief, MadeFrom } from './home-brief'
-import { TodaysFeedCard } from './feed-view'
+import { TodaysFeedLine } from './feed-view'
 import { CloseDayOffer } from './close-day'
 import { PracticeNow } from './practice-now'
-import { MorningSortOffer } from './sort-out'
 import { WeeklyDigest } from './weekly-digest'
 import { Tilt } from './tilt'
 import { LeavingPicture, useLeaving } from './picture-leaving'
@@ -587,19 +584,15 @@ function InboxLine({ onOpen, onResting }: { onOpen: () => void; onResting: () =>
   const resting = open.filter((one) => !!one.archivedAt && one.folder === OLDER_CAPTURES).length
   const parts = [
     fresh > 0 && <><strong className="font-semibold tabular-nums">{num(fresh)}</strong> new this week</>,
-    older > 0 && <>{fresh > 0 ? <span className="tabular-nums">{num(older)}</span> : <strong className="font-semibold tabular-nums">{num(older)}</strong>} {fresh > 0 ? 'older' : older === 1 ? 'older capture' : 'older captures'} {older === 1 ? 'waits' : 'wait'}</>,
+    older > 0 && <>{fresh > 0 ? <span className="tabular-nums">{num(older)}</span> : <strong className="font-semibold tabular-nums">{num(older)}</strong>} {fresh > 0 ? 'older' : older === 1 ? 'older note' : 'older notes'} {older === 1 ? 'waits' : 'wait'}</>,
     resting > 0 && <><span className="tabular-nums">{num(resting)}</span> resting in <button type="button" data-home-resting className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60" onClick={() => (chime('open'), onResting())}>{OLDER_CAPTURES}</button></>
   ].filter(Boolean)
+  if (unloaded(every) || !parts.length) return <></>
   return (
-    <section data-home-inbox className="flex flex-col gap-2">
-      <Heading title="Inbox" />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p data-home-inbox-line className="text-body text-foreground">
-          {unloaded(every) ? ' ' : parts.length ? parts.map((part, at) => <Fragment key={at}>{at > 0 && ' · '}{part}</Fragment>) : 'Nothing waits to be sorted. What you catch with ⌘. lands here.'}
-        </p>
-        <Button variant="secondary" size="sm" data-open-inbox onClick={() => (chime('open'), onOpen())}><Inbox /> Open the Inbox</Button>
-      </div>
-    </section>
+    <p data-home-inbox className="text-control text-muted-foreground">
+      <button type="button" data-open-inbox onClick={() => (chime('open'), onOpen())} className="cursor-pointer font-medium text-foreground underline-offset-4 outline-none hover:underline hover:decoration-foreground/30 focus-visible:underline">Inbox</button>{' '}
+      <span data-home-inbox-line>{parts.map((part, at) => <Fragment key={at}>{at > 0 && ' · '}{part}</Fragment>)}</span>
+    </p>
   )
 }
 
@@ -1034,7 +1027,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {/* Back after a long absence: the one thing you were last in, one click back. */}
       <WelcomeBack onOpen={onOpen} onView={onView} />
       {/* The morning brief: today's painting, the date and time in its margins, and the day's one thing to do. */}
-      {!empty && <HomeBrief onView={onView} inbox={inboxOpen} />}
+      {!empty && <HomeBrief onView={onView} inbox={inboxOpen} more={<><InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} /><TodaysFeedLine onView={onView} /></>} />}
       {/* Your goals, quiet, above everything else, once asked for: the nearest few or the ones chosen (Settings, “Goals on Home”; a goal's “Show on Home”). */}
       <GoalStrip onOpen={(type, id) => (type === 'view' ? onView(id) : onOpen(type, id))} className="page-column relative w-full px-3 pt-3" />
       {/* Now: the one card that fits the moment on top, the rest behind "2
@@ -1057,23 +1050,16 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       <div data-now={0.5} className="page-column relative w-full px-3 pt-3 empty:hidden"><PracticeNow /></div>
       {/* In the evening, once: the offer to close the day. */}
       <div data-now={1} className="page-column relative w-full px-3 pt-3 empty:hidden"><CloseDayOffer /></div>
-      {/* In the morning, once: the offer to sort the Inbox in about ten minutes. */}
-      <div data-now={1} className="page-column relative w-full px-3 pt-3 empty:hidden"><MorningSortOffer /></div>
       {/* On Sundays: the week in four numbers. */}
       <div data-now={2} className="page-column relative w-full px-3 pt-3 empty:hidden"><WeeklyDigest onView={onView} /></div>
       {/* After an update, once: what is new since you last looked. */}
       <div data-now={4} className="page-column relative w-full px-3 pt-3 empty:hidden"><WhatsNewCard onView={onView} /></div>
-      {/* The day's Feed, until you reach its end. */}
-      <div data-now={4.6} className="page-column relative w-full px-3 pt-3 empty:hidden"><TodaysFeedCard onView={onView} /></div>
       </NowSlot>
       {/* On Home: the time gone, once turned on in Settings, and what waits in the Inbox. */}
       <div data-home-plan className="page-column relative flex w-full flex-col gap-6 px-5 pt-4">
         {/* The first week of a month: last month, card by card, Wrapped's way. */}
         {dayjs().date() <= 7 && <p data-home-your-month className="text-body text-(--mf-muted-strong)"><button type="button" className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60" onClick={() => (chime('slide'), onView('stats', 'yourmonth'))}>Your {dayjs().subtract(1, 'month').format('MMMM')} is ready</button>, card by card.</p>}
         {settings?.homeTimeGone === true && <TimeGone heading={<Heading chip="Time" title="Time gone" />} />}
-        <div className="grid gap-x-8 gap-y-6 @[44rem]/page:grid-cols-[minmax(0,1fr)_auto]">
-          <InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} />
-        </div>
       </div>
       {empty && starting ? null : empty ? (
         // Nothing yet: Home as it will look, with a few made-up shelves, dimmed and out of reach.
