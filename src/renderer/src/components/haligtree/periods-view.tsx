@@ -347,7 +347,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         <div className="list-out mt-8"><DayGrid label="The week's days" days={Array.from({ length: 7 }, (_, at) => addDays(monday, at))} onOpenDay={onDay} /></div>
         {page && (
           <div key={key} className="mt-6">
-            {/* Apple Intelligence's paragraph of the week, kept as its summary only when asked (ai-offers.tsx). */}
+            {/* Hal AI's paragraph of the week, written as the page opens, kept as its summary only when asked (ai-offers.tsx). */}
             <WeekParagraph monday={monday} had={fields.summary ?? ''} onKeep={(text) => saveField(key, 'summary', text)} />
             <Island className="list-out">
               <Field label="Summary" long value={fields.summary ?? ''} placeholder="How did the week go, in a sentence or two?" onSave={(text) => saveField(key, 'summary', text)} />
