@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { DatedThisDay } from './dated-this-day'
 import type { Editor } from '@tiptap/react'
 import type { JSONContent } from '@tiptap/core'
 import { MeetingItems } from './meeting-items'
@@ -281,6 +282,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
         {/* The day's events, each a tap from a note about it (today's are in the brief above). */}
         {day !== today && <DayEvents day={day} onOpen={onOpen} className="mt-8" />}
         {ahead && <DayAhead day={day} tasks={tasks} onOpen={onOpen} menuFor={(task) => (onOpen ? taskMenu(task, { open: () => onOpen('task', task.id), now: taskNow }) : [])} />}
+        {/* Notes dated to this day of the year (main/dated.ts), in any year: what happened on it once. */}
+        <DatedThisDay day={day} onOpen={onOpen} className="mt-6" />
         {/* The day as a time log: everything caught, dealt with, studied, done or dated, each at its time. */}
         {!ahead && !example && <DayLog day={day} given={data} onOpen={onOpen} lengths={lengths} className="mt-6" />}
         {!ahead && <Example on={example} flush className="mt-6" tryIt="write a line about your day above. What you catch, finish and review today gathers underneath on its own.">

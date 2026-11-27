@@ -2,6 +2,8 @@ import { useVim } from '@/lib/vim'
 import { openReader } from '@/lib/reader-here'
 import { CameBy } from './came-by'
 import { RateIt } from './rate-it'
+import { dateIt } from './dated-this-day'
+import { ScrapbookMark, scrapbookLine, useScrapbook } from './scrapbook'
 import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -656,7 +658,11 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const OWN = ['Add to Favorites', 'Remove from Favorites', 'Copy link', 'Version history', 'Read']
   // Opened away from its own list (search, a link, its own window): that list, the main window's, opened on it, which shows its row.
   const show = useShowLine() ?? { label: 'Show in list', run: () => window.api.openInHome(type, String(versions.id), 'show-in-list') }
-  const all = (fits([...(show ? [show, 'separator' as const] : []), ...menu]) as typeof menu).filter((item) => item && (item === 'separator' || !OWN.includes(item.label))) as Exclude<MenuItem | { label: string; items: RowItem[] }, false | null | undefined>[]
+  // "Date it…": when the note is about, a year to a day (dated-this-day.tsx), on every note's menu.
+  const ownTable = versions.table === 'captures' || versions.table === 'nuggets' ? versions.table : undefined
+  const scrapbook = useScrapbook(ownTable, String(versions.id))
+  const dating = ownTable ? [{ label: 'Date it…', hint: 'When it is about: 1831, 1818 to 1831, or a day', run: () => void dateIt(ownTable, String(versions.id)) }, scrapbookLine(ownTable, String(versions.id), scrapbook)] : []
+  const all = (fits([...(show ? [show, 'separator' as const] : []), ...menu, ...dating]) as typeof menu).filter((item) => item && (item === 'separator' || !OWN.includes(item.label))) as Exclude<MenuItem | { label: string; items: RowItem[] }, false | null | undefined>[]
   // The ways to look at this note, together at the top of "…", each saying how it differs from the others.
   const VIEW_SAYS: Record<string, string> = {
     'Writing room': 'The page alone, full screen, to write',
@@ -679,6 +685,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   return (
     <>
     <CameBy id={String(versions.id)} />
+    <ScrapbookMark on={scrapbook} />
     <div data-note-head className={`@container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>
       {reading && <ReadThrough items={[{ type, id: versions.id }]} onClose={() => setReading(false)} />}
       {/* Where it lives first, then the list's stepper: the stepper comes with the list, so nothing beside it ever moves when it does. */}

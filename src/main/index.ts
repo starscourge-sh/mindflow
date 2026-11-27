@@ -115,6 +115,7 @@ import { registerPeople } from './people'
 import { registerSources } from './sources'
 import { registerCite } from './cite'
 import { registerRatings } from './ratings'
+import { registerDated } from './dated-notes'
 import { registerFeed } from './feed'
 import { noteTyped, registerInsights } from './insights'
 import { growFrom } from './grow'
@@ -5840,6 +5841,7 @@ app.whenReady().then(() => {
   registerSources()
   registerCite()
   registerRatings()
+  registerDated()
   registerFeed()
   registerInsights(aiStudyOn)
   registerDefine()

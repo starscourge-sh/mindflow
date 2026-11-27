@@ -342,7 +342,31 @@ setLinkKinds({
   lines: async (link) => linesIn(await bodyOf(link)),
   anchor: (link, index, text) => window.api.haligtree<string | null>('notes:anchor', link, index, text),
   // A few with nothing typed, more once a name is being looked for, after the notes.
-  loose: async (query) => (await looseFiles(query, query.trim() ? 6 : 3)).map((one) => ({ id: `media:${one.src}`, label: one.label, group: 'From Files, in no note yet', icon: one.icon, fileBlock: blockOf(one) }))
+  loose: async (query) => (await looseFiles(query, query.trim() ? 6 : 3)).map((one) => ({ id: `media:${one.src}`, label: one.label, group: 'From Files, in no note yet', icon: one.icon, fileBlock: blockOf(one) })),
+  // `@` and a name no page has, as Capacities makes one: a page of it as a Note, Quote or Term, or as one of your own
+  // kinds, a tag you gave properties (property-strip.tsx), its fields there on the new page.
+  makeRows: async (name) => {
+    const own = Object.keys(await window.api.haligtree<Record<string, unknown[]>>('tags:fields').catch(() => ({}))).sort()
+    const group = 'Make a page of a kind'
+    const kinds = CAPTURE_TYPES.filter((one) => ['note', 'quote', 'word'].includes(one.id))
+    return [
+      ...kinds.map((one) => ({ id: '', label: name, make: true, makeKind: one.id, group, makeSaid: `New ${one.label.toLowerCase()} “${name}”`, icon: <one.icon className="size-4 shrink-0" style={{ color: one.tint }} /> })),
+      ...own.slice(0, 6).map((tag) => ({ id: '', label: name, make: true, makeKind: `#${tag}`, group, makeSaid: `New #${tag} “${name}”`, icon: <Hash className="size-4 shrink-0 text-muted-foreground" /> }))
+    ]
+  },
+  makeOf: async (name, kind) => {
+    const tag = kind.startsWith('#') ? kind.slice(1) : ''
+    const body = { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: name }] }, { type: 'paragraph', content: tag ? [{ type: 'text', text: `#${tag}` }] : [] }] }
+    try {
+      const id = await window.api.captures.create({ kind: tag ? 'note' : kind, title: name, body })
+      chime('pop')
+      toast(`Made ${tag ? `a #${tag} page` : `a ${CAPTURE_TYPES.find((one) => one.id === kind)?.label.toLowerCase() ?? 'note'}`} “${name}”, linked here`, undefined, 'info')
+      return { id, kind: tag ? 'note' : kind }
+    } catch {
+      refuse(`Could not make “${name}”: the book did not take it`)
+      return null
+    }
+  }
 })
 
 /** What a link points at, as stored: a capture's body, or a gem's, an article's or a question's. */

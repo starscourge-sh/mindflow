@@ -52,6 +52,8 @@ export interface NoteSuggestion {
   make?: boolean
   /** The make row's own words ("New project “Garden”"), where it makes something other than a note. */
   makeSaid?: string
+  /** `@` and a name with no page: a page of this kind made now ("quote", or "#book" for a tag that is a kind). */
+  makeKind?: string
   /** Where it sits, faint before its name: "Reading ›" for a project inside Reading (lib/place-rows.tsx). */
   crumb?: string
   /** A file no note uses yet: picking it puts in the block it has, not a link. */
@@ -82,6 +84,10 @@ let linkKinds: {
   anchor?: (id: string, index: number, text: string) => Promise<string | null>
   /** Files added to Media that no note uses yet, as rows of the menu. */
   loose?: (query: string) => Promise<NoteSuggestion[]>
+  /** `@` and a name no page has: a row for each kind a page of it could be made as (makeKind). */
+  makeRows?: (name: string) => Promise<NoteSuggestion[]>
+  /** Make that page now, and say what its link points at. */
+  makeOf?: (name: string, kind: string) => Promise<{ id: string; kind: string } | null>
 } = { kinds: () => ({}) }
 
 export function setLinkKinds(given: typeof linkKinds): void {
@@ -789,6 +795,21 @@ export const NoteLink = Node.create<NoteLinkOptions>({
     }
     const insertLink: SuggestionOptions<NoteSuggestion>["command"] = ({ editor, range, props }) => {
       if (props.fileBlock) return void editor.chain().focus().deleteRange(range).insertContent(props.fileBlock).run()
+      // "New Quote “…”" from `@`: the link goes in at once and the page is made now, of that kind; the link learns it.
+      if (props.makeKind && props.label) {
+        const label = props.label
+        editor.chain().focus().insertContentAt(range, [{ type: "noteLink", attrs: { id: "", label, key: "", heading: "", kind: "", block: "", blockText: "" } }, { type: "text", text: " " }]).run()
+        space(editor)
+        void linkKinds.makeOf?.(label, props.makeKind).then((made) => {
+          if (!made || editor.isDestroyed) return
+          const tr = editor.state.tr
+          editor.state.doc.descendants((one, pos) => {
+            if (one.type.name === "noteLink" && !one.attrs.id && one.attrs.label === label) tr.setNodeMarkup(pos, undefined, { ...one.attrs, id: made.id, kind: made.kind })
+          })
+          if (tr.docChanged) editor.view.dispatch(tr.setMeta("addToHistory", false))
+        })
+        return
+      }
       // A link to nothing yet: pointed at a page by that name if one turns up; none is made until it is opened.
       if (!props.id && props.label && !props.heading && props.blockIndex === undefined) setTimeout(() => void pointOrMake(editor, props.label, findNotes))
       // A long name (a note's whole first line) goes in as its first words, a short label to read on;
@@ -832,7 +853,13 @@ export const NoteLink = Node.create<NoteLinkOptions>({
         decorationClass: "tiptap-slash-token",
         // "@1y", "@6m", "@2w" is a letter to future you (lib/box-tokens.ts), not a link being looked up.
         shouldShow: typedOnly(({ query }) => !/^\d{1,3}[dwmy]$/i.test(query)),
-        items: noteItems,
+        // A name no page has: after what was found, a page of it made as any kind ("New Quote “…”", "New #book “…”").
+        items: async ({ query }) => {
+          const found = await noteItems({ query })
+          const name = query.trim()
+          if (!name || name.includes("#") || !linkKinds.makeRows || found.some((one) => one.label.trim().toLowerCase() === name.toLowerCase())) return found
+          return [...found, ...(await linkKinds.makeRows(name).catch(() => []))]
+        },
         command: insertLink,
         render,
       }),
