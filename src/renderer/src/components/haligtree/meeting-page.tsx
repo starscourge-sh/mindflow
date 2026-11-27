@@ -14,7 +14,7 @@ import { SoundPlayer, clock } from './sound-player'
 import { toast } from './ui'
 import { readTake, type Take } from '@/lib/meeting-take'
 import { aimNow, aimTaken } from '@/lib/meeting'
-import { settledVoices, transcriptLines, voiceName, type ActionItem, type MeetingLine } from '../../../../main/meeting-doc'
+import { sameVoice, settledVoices, transcriptLines, voiceName, type ActionItem, type MeetingLine } from '../../../../main/meeting-doc'
 
 type Found = { dates: Said[]; actions: Said[]; questions: Said[]; names: { name: string; times: number }[] }
 type Said = { text: string; at: number; speaker?: string; date?: string | null }
@@ -213,6 +213,17 @@ export function MeetingView({ node, editor, updateAttributes }: NodeViewProps): 
     toast(as.trim() ? `Every line of ${voiceName(who, before)} is ${as.trim()}'s now` : 'Named again as a speaker', () => updateAttributes({ names: before }))
   }
 
+  // Two voices that are one person: every line of one goes to the other, with Undo.
+  const same = (from: string, into: string): void => {
+    const before = { lines: a.lines, speakers: a.speakers, names: a.names, actions: a.actions, moments: a.moments }
+    const merged = sameVoice({ lines, speakers: a.speakers, names: a.names, actions: a.actions, moments: a.moments }, from, into)
+    updateAttributes(merged)
+    setNaming(null)
+    chime('settled')
+    const moved = lines.filter((one) => one.who === from).length
+    toast(`${voiceName(from, a.names)} and ${voiceName(into, a.names)} are one person now: ${num(moved)} ${moved === 1 ? 'line' : 'lines'} moved`, () => updateAttributes(before))
+  }
+
   const fix = (id: string, words: string): void => {
     setFixing(null)
     const line = lines.find((one) => one.id === id)
@@ -299,7 +310,7 @@ export function MeetingView({ node, editor, updateAttributes }: NodeViewProps): 
             {quietAfter != null && <span data-meeting-quiet> · nothing heard after {clock(quietAfter)}</span>}
           </div>
           {a.stopped && <div data-meeting-stopped className="text-body text-pretty"><b className="font-semibold">This recording stopped early{a.stopped === 'disk' ? ' because the disk was full' : ''}.</b> Everything up to that moment was saved.</div>}
-          {a.quietMic != null && <div data-meeting-quiet-mic className="text-body text-pretty"><b className="font-semibold">Your microphone{a.quietMic ? ` (${a.quietMic})` : ''} heard almost nothing, so your side is missing.</b> Was the call on a headset? Haligtree records the microphone chosen in System Settings, Sound, Input: choose the one the call uses.</div>}
+          {a.quietMic != null && <div data-meeting-quiet-mic className="text-body text-pretty"><b className="font-semibold">Your microphone{a.quietMic ? ` (${a.quietMic})` : ''} heard almost nothing, so your side is missing.</b> Was the call on a headset? Next time, pick the one the call uses under “Microphone” on the meeting card.</div>}
           <div data-meeting-voices className="flex flex-wrap items-center gap-1.5">
             {voices.map((who) => (
               <button key={who} type="button" data-meeting-voice={who} disabled={who === 'you'} onClick={(event) => setNaming({ who, el: event.currentTarget })}
@@ -336,7 +347,8 @@ export function MeetingView({ node, editor, updateAttributes }: NodeViewProps): 
           ))}
         </div>
       </div>
-      {naming && <NameVoice who={naming.who} el={naming.el} was={a.names[naming.who] ?? ''} people={a.people} onName={(as) => name(naming.who, as)} onClose={() => setNaming(null)} />}
+      {naming && <NameVoice who={naming.who} el={naming.el} was={a.names[naming.who] ?? ''} people={a.people} onName={(as) => name(naming.who, as)} onClose={() => setNaming(null)}
+        others={voices.filter((one) => one !== naming.who).map((one) => ({ who: one, name: nameOf(one) }))} onSame={(into) => same(naming.who, into)} />}
     </NodeViewWrapper>
   )
 }
@@ -538,7 +550,9 @@ function Lines({ title, lines, onSeek, nameOf, icon }: { title: string; lines: (
 }
 
 /** "Who is this?": a name typed, or one of the people on the meeting's invitation in one click. */
-function NameVoice({ who, el, was, people, onName, onClose }: { who: string; el: HTMLElement; was: string; people: string[]; onName: (name: string) => void; onClose: () => void }): React.JSX.Element {
+function NameVoice({ who, el, was, people, others, onName, onSame, onClose }: { who: string; el: HTMLElement; was: string; people: string[]
+  /** The other voices in the recording, any of which this one may be. */
+  others: { who: string; name: string }[]; onName: (name: string) => void; onSame: (into: string) => void; onClose: () => void }): React.JSX.Element {
   const [text, setText] = useState(was)
   const anchor = useRef(el)
   anchor.current = el
@@ -557,6 +571,16 @@ function NameVoice({ who, el, was, people, onName, onClose }: { who: string; el:
           </div>
         )}
         <div className="text-meta text-muted-foreground">Every line in this voice takes the name.</div>
+        {/* One person heard as two voices (the Mac's guess at who is who): folded into the other, with Undo. */}
+        {others.length > 0 && (
+          <div data-meeting-same className="mt-1 flex flex-col gap-1.5 border-t pt-2.5">
+            <div className="text-control font-semibold">Same person as</div>
+            <div className="flex flex-wrap gap-1.5">
+              {others.map((one) => <button key={one.who} type="button" data-meeting-same-as={one.who} onClick={() => onSame(one.who)} className={CHIP}><UserRound className="size-3" />{one.name}</button>)}
+            </div>
+            <div className="text-meta text-muted-foreground">Their lines join that voice, and this one goes.</div>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   )

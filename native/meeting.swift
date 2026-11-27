@@ -704,15 +704,57 @@ func inputName() -> String? {
   return name.takeRetainedValue() as String
 }
 
+/** Every microphone this Mac has (Sound settings, Input lists the same): its lasting id, its name, and whether it is the one chosen there. */
+func microphones() -> [[String: Any]] {
+  let chosen = defaultInput()
+  return allDevices().compactMap { device in
+    // One that takes sound in: it has input streams.
+    var streams = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreams, mScope: kAudioDevicePropertyScopeInput, mElement: kAudioObjectPropertyElementMain)
+    var count = UInt32(0)
+    guard AudioObjectGetPropertyDataSize(device, &streams, 0, nil, &count) == noErr, count > 0 else { return nil }
+    guard let uid = stringOf(device, kAudioDevicePropertyDeviceUID), let name = stringOf(device, kAudioObjectPropertyName) else { return nil }
+    return ["uid": uid, "name": name, "chosen": device == chosen]
+  }
+}
+func allDevices() -> [AudioObjectID] {
+  var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+  var size = UInt32(0)
+  guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size) == noErr else { return [] }
+  var devices = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+  guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &devices) == noErr else { return [] }
+  return devices
+}
+func stringOf(_ device: AudioObjectID, _ selector: AudioObjectPropertySelector) -> String? {
+  var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+  var value: Unmanaged<CFString>?
+  var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+  guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr, let value else { return nil }
+  return value.takeRetainedValue() as String
+}
+func defaultInput() -> AudioObjectID {
+  var device = AudioObjectID(0)
+  var size = UInt32(MemoryLayout<AudioObjectID>.size)
+  var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+  _ = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device)
+  return device
+}
+/** The microphone picked on the card, by its lasting id; nil is the one chosen in Sound settings. */
+var micDevice: String? = nil
+func deviceFor(_ uid: String) -> AudioObjectID? { allDevices().first { stringOf($0, kAudioDevicePropertyDeviceUID) == uid } }
+
 func listen(_ track: Track) throws {
   let input = engine.inputNode
+  // The microphone picked on the card, when it is still there; else the Mac's own choice.
+  if let uid = micDevice, var device = deviceFor(uid), let unit = input.audioUnit {
+    AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &device, UInt32(MemoryLayout<AudioObjectID>.size))
+  }
   let format = input.outputFormat(forBus: 0)
   input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in
     if paused || !micOn { return }
     track.take(buffer, at: max(0, now() - Double(buffer.frameLength) / format.sampleRate))
   }
   try engine.start()
-  micName = inputName()
+  micName = micDevice.flatMap { deviceFor($0) }.flatMap { stringOf($0, kAudioObjectPropertyName) } ?? inputName()
 }
 
 func startMicrophone(_ track: Track) throws {
@@ -923,6 +965,10 @@ if args.first == "--ask" {
   say(["status": CGRequestScreenCaptureAccess() ? "granted" : "denied"])
   exit(0)
 }
+if args.first == "--mics" {
+  say(["mics": microphones()])
+  exit(0)
+}
 if args.first == "--apps" {
   // The apps open now with a window or a Dock icon: the ones that make sound. This program itself never.
   Task {
@@ -980,6 +1026,7 @@ let standIn = args.contains("--ai-stand-in")
 let fromAt = args.firstIndex(of: "--from")
 let from: String? = fromAt.flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
 var currentFrom = from
+micDevice = args.firstIndex(of: "--mic-device").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
 guard hold(folder, waiting: false) else { fail("disk", "The meeting could not be kept on this Mac: its folder is in use") }
@@ -1032,7 +1079,7 @@ func begin() {
     } else { fail("too-old", "Recording a meeting needs macOS 13") }
   }
   say(["ready": ["live": live, "locale": locale.identifier, "test": test != nil]])
-  say(["from": ["bundle": (from as Any?) ?? NSNull(), "mic": micOn, "micName": (micName as Any?) ?? NSNull()]])
+  say(["from": ["bundle": (from as Any?) ?? NSNull(), "mic": micOn, "micName": (micName as Any?) ?? NSNull(), "device": (micDevice as Any?) ?? NSNull()]])
   // The level of each side, ten times a second; and once a second, whether the disk still has room to make the files.
   Thread.detachNewThread {
     var tick = 0
@@ -1091,6 +1138,18 @@ Thread.detachNewThread {
     case "mic on", "mic off":
       micOn = line.hasSuffix("on")
       say(["from": ["bundle": (currentFrom as Any?) ?? NSNull(), "mic": micOn]])
+    case let said where said.hasPrefix("device "):
+      // Another microphone picked while it records: listened to from now on, the recording going on.
+      let uid = String(said.dropFirst(7))
+      micDevice = uid == "default" ? nil : uid
+      if test == nil {
+        DispatchQueue.main.sync {
+          engine.inputNode.removeTap(onBus: 0)
+          engine.stop()
+          do { try listen(you) } catch { say(["error": ["code": "microphone", "message": "The microphone stopped being recorded: \(error.localizedDescription)"]]) }
+        }
+      }
+      say(["from": ["bundle": (currentFrom as Any?) ?? NSNull(), "mic": micOn, "micName": (micName as Any?) ?? NSNull(), "device": (micDevice as Any?) ?? NSNull()]])
     case let said where said.hasPrefix("from "):
       let next = String(said.dropFirst(5))
       currentFrom = next == "all" ? nil : next

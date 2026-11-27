@@ -201,3 +201,22 @@ export function settledVoices(meeting: { lines: MeetingLine[]; speakers: string[
     was: count.size
   }
 }
+
+/**
+ * Two voices told apart that are one person ("there was only one person talking in that whole recording", 17 Nov):
+ * every line, item and moment of `from` becomes `into`'s, and `from` is no longer a speaker. A name given to either
+ * stays, `into`'s first. Into "you" too, when the Mac heard your own voice come back through the call.
+ */
+export function sameVoice(meeting: { lines: MeetingLine[]; speakers: string[]; names?: Record<string, string>; actions?: ActionItem[]; moments?: { speaker?: string }[] }, from: string, into: string):
+  { lines: MeetingLine[]; speakers: string[]; names: Record<string, string>; actions: ActionItem[]; moments: { speaker?: string }[] } {
+  const names = { ...(meeting.names ?? {}) }
+  if (!names[into] && names[from] && into !== 'you') names[into] = names[from]
+  delete names[from]
+  return {
+    lines: meeting.lines.map((one) => (one.who === from ? { ...one, who: into } : one)),
+    speakers: meeting.speakers.filter((one) => one !== from),
+    names,
+    actions: (meeting.actions ?? []).map((one) => (one.owner === from ? { ...one, owner: into } : one)),
+    moments: (meeting.moments ?? []).map((one) => (one.speaker === from ? { ...one, speaker: into } : one))
+  }
+}

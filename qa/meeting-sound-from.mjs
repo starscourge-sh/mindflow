@@ -1,7 +1,8 @@
 // Choose what to record: the start card's "Sound from: All of this Mac ▾" lists the apps open now (stand-ins in a
 // test, never the real Mac's), one is chosen and the meeting program records that app's sound (it says so); a browser
 // chosen says every tab in it is heard; "My microphone" off records none of yours; both remembered for next time; and
-// changed while it records, from the live card. The card names no app of its own. Silent: test mode.
+// changed while it records, from the live card. The card names no app of its own. "Microphone" lists the Mac's
+// microphones (stand-ins), one picked is the one the program records, changed while it records too. Silent: test mode.
 //   QA_ARGS=--sandbox QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/meeting-sound-from.mjs
 import { join } from 'node:path'
 import { checks } from './harness.mjs'
@@ -9,6 +10,8 @@ import { recorded } from './meeting-flow.mjs'
 
 const FRAMES = process.env.FRAMES
 const APPS = [{ bundle: 'com.example.call', name: 'Call' }, { bundle: 'com.google.Chrome', name: 'Google Chrome' }, { bundle: 'com.example.music', name: 'Music player' }]
+const MICS = [{ uid: 'BuiltInMicrophoneDevice', name: 'MacBook Pro Microphone', chosen: true }, { uid: 'headset-1', name: 'Headset', chosen: false }]
+process.env.HALIGTREE_QA_MEETING_MICS = JSON.stringify(MICS)
 const { check, done } = checks()
 const { c, card } = await recorded({ apps: APPS })
 const { h, v } = c
@@ -32,6 +35,14 @@ try {
   check('a browser chosen says every tab is heard', browser === 'Every tab in Google Chrome is heard: mute the others.', browser)
   await m.click('[data-meeting-from-button]'); await m.click('[data-meeting-from="com.example.call"]'); await wait(300)
   check('another app chosen, the line about tabs goes', !(await m.$('[data-meeting-browser]')))
+  // Your side from a headset, not the Mac's own microphone: picked from "Microphone".
+  await m.click('[data-meeting-device-button]')
+  await m.waitForSelector('[data-meeting-mic-from] [data-meeting-from="headset-1"]')
+  const mics = await m.evaluate(() => [...document.querySelectorAll('[data-meeting-mic-from] [data-meeting-from]')].map((b) => b.textContent))
+  check('"Microphone" lists the Mac\'s choice, then each microphone', mics.join('|') === 'As in System Settings (MacBook Pro Microphone)|MacBook Pro Microphone|Headset', mics.join('|'))
+  if (FRAMES) await c.both(join(FRAMES, 'mic-list'), m)
+  await m.click('[data-meeting-from="headset-1"]'); await wait(300)
+  check('the start card names the microphone picked', /MicrophoneHeadset/.test(await m.evaluate(() => document.querySelector('[data-meeting-card]').textContent)))
   await m.click('[data-meeting-mic]'); await wait(300)
   check('"My microphone" turned off', await m.evaluate(() => document.querySelector('[data-meeting-mic]').getAttribute('aria-checked') === 'false'))
   if (FRAMES) await c.both(join(FRAMES, 'sound-from-chosen'), m)
@@ -40,9 +51,13 @@ try {
   await wait(800)
   let state = await v('meeting:state')
   check('the meeting program records the app chosen, the microphone off', state.recording?.bundle === 'com.example.call' && state.recording?.mic === false, JSON.stringify(state.recording))
+  check('the meeting program listens to the microphone picked', state.recording?.device === 'headset-1', JSON.stringify(state.recording))
   // Changed while it records, from the live card.
   await m.click('[data-meeting-from-button]'); await m.click('[data-meeting-from="all"]'); await wait(600)
   await m.click('[data-meeting-mic]'); await wait(600)
+  state = await v('meeting:state')
+  await m.click('[data-meeting-device-button]'); await m.click('[data-meeting-from="default"]'); await wait(600)
+  check('back to the Mac\'s own microphone from the live card, at once', (await v('meeting:state')).recording?.device === null, JSON.stringify((await v('meeting:state')).recording))
   state = await v('meeting:state')
   check('changed on the live card: all of this Mac and the microphone, at once', state.recording?.bundle === null && state.recording?.mic === true, JSON.stringify(state.recording))
   if (FRAMES) await c.both(join(FRAMES, 'sound-from-live'), m)

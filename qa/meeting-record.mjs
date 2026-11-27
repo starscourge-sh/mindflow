@@ -183,6 +183,20 @@ try {
   const friday = new Date(made.at ?? Date.now()); while (friday.getDay() !== 5) friday.setDate(friday.getDate() + 1)
   check('and the day said (Friday)', !!task && JSON.stringify(task).includes(friday.toISOString().slice(0, 10)), JSON.stringify(task ?? {}).slice(0, 300))
 
+  // 9b. One person the Mac heard as two voices: "Same person as" folds one into the other; ⌘Z parts them again.
+  const marco = voiceOf('marco')[0]
+  const marcoLines = made.lines.filter((one) => one.who === 'marco').length
+  await h.click(`[data-meeting-line][data-who="${marco}"] [data-speaker]`)
+  await h.waitForSelector(`[data-meeting-naming] [data-meeting-same-as="${thandi}"]`)
+  if (FRAMES) await h.screenshot({ path: join(FRAMES, 'same-person.png') })
+  await h.click(`[data-meeting-naming] [data-meeting-same-as="${thandi}"]`)
+  await wait(500)
+  const merged = await h.evaluate(([from, into]) => ({ left: document.querySelectorAll(`[data-meeting-line][data-who="${from}"]`).length, theirs: document.querySelectorAll(`[data-meeting-line][data-who="${into}"]`).length, chip: !!document.querySelector(`[data-meeting-voice="${from}"]`) }), [marco, thandi])
+  check('"Same person as Thandi": every line of the other voice is Thandi\'s, and that voice is gone', merged.left === 0 && merged.theirs === 3 + marcoLines && !merged.chip, JSON.stringify(merged))
+  await h.keyboard.press('Meta+z')
+  await wait(500)
+  check('⌘Z parts the two voices again', await h.evaluate((from) => document.querySelectorAll(`[data-meeting-line][data-who="${from}"]`).length, marco) === marcoLines)
+
   // 10. The recording deleted, the words kept; Undo brings it back.
   await h.click('[data-meeting-page] [data-meeting-voices]', { button: 'right' })
   await wait(300)
