@@ -3116,8 +3116,8 @@ html[data-look] [data-radix-popper-content-wrapper] {
 }
 
 .mf-look-caption {
-  // The whole caption, up to two lines: it is the picture's own words, not a label to cut.
-  display: -webkit-box;
+  // One line, gliding when longer than the room (marquee.tsx): it never breaks onto a second line.
+  display: block;
   overflow: hidden;
   min-width: 0;
   max-width: min(40rem, 70vw);
@@ -3125,9 +3125,6 @@ html[data-look] [data-radix-popper-content-wrapper] {
   font-size: 0.8125rem;
   line-height: 1.35;
   color: var(--mf-muted-strong);
-  text-wrap: pretty;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 .mf-look-count {

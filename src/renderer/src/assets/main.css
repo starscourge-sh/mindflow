@@ -4717,3 +4717,17 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
 /* One floating thing at a time: a name's card (note-preview.tsx) is up, so no tooltip beside it ("Change who said it"
    stood over Marcus Aurelius's card, 23 Nov). */
 :root:has([data-note-preview]) [data-slot='tooltip-content'] { visibility: hidden; }
+
+/* Marquee (components/haligtree/marquee.tsx): rest, glide to the end, rest, glide back. Its keyframes rest a fixed share
+   of the cycle at each end (2s of it); the travel is linear so the words read at an even pace. */
+.mf-marquee {
+  animation-name: mf-marquee;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  margin-inline: -0.75rem;
+}
+@keyframes mf-marquee {
+  0%, 12% { transform: translateX(0); }
+  50%, 62% { transform: translateX(var(--mf-marquee-x)); }
+  100% { transform: translateX(0); }
+}

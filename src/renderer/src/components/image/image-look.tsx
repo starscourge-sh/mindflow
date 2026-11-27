@@ -1,4 +1,5 @@
 import { markOpened } from '@/lib/media-opened'
+import { Marquee } from '@/components/haligtree/marquee'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { blurFor, lookOf } from "@/lib/pictures"
@@ -764,7 +765,7 @@ export function Viewer({ pictures, start, onClose, awayRef }: {
         transition={{ duration: 0.24, delay: still() ? 0 : 0.14, ease: EASE }}
       >
         <Toolbar variant="floating">
-          {caption && <span className="mf-look-caption">{caption}</span>}
+          {caption && <span className="mf-look-caption"><Marquee>{caption}</Marquee></span>}
           {pictures.length > 1 && (
             <ToolbarGroup>
               <Button data-style="ghost" tooltip="Previous" shortcutKeys="←" aria-label="Previous picture" disabled={at === 0} onClick={() => stepBy(-1)}>

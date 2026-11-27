@@ -1,0 +1,35 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { still } from '@/lib/motion'
+
+/**
+ * One line that never breaks: when its words are wider than the room, they glide slowly to their end, rest, and glide
+ * back, faded at the edge that hides words (the owner, 27 Nov: titles as a marquee, "instead of long text that
+ * sometimes breaks"). A pointer on it holds it still. Reduce motion or Motion off: cut with an ellipsis, whole on hover.
+ */
+export function Marquee({ children, className = '', title }: { children: ReactNode; className?: string; title?: string }): React.JSX.Element {
+  const box = useRef<HTMLSpanElement>(null)
+  const line = useRef<HTMLSpanElement>(null)
+  const [over, setOver] = useState(0)
+  useLayoutEffect(() => {
+    const read = (): void => setOver(Math.max(0, Math.ceil((line.current?.scrollWidth ?? 0) - (box.current?.clientWidth ?? 0))))
+    read()
+    const watch = new ResizeObserver(read)
+    if (box.current) watch.observe(box.current)
+    if (line.current) watch.observe(line.current)
+    return () => watch.disconnect()
+  }, [children])
+  const moves = over > 4 && !still()
+  // About 28px a second each way, with a rest of two seconds at each end, so it reads at an easy pace.
+  const travel = over / 28
+  const cycle = 2 * travel + 4
+  return (
+    <span ref={box} title={title ?? (typeof children === 'string' ? children : undefined)} data-marquee={moves ? 'moves' : over > 4 ? 'cut' : undefined}
+      className={`group/marquee block min-w-0 overflow-hidden whitespace-nowrap ${over > 4 && !moves ? 'text-ellipsis' : ''} ${className}`}
+      style={moves ? { maskImage: 'linear-gradient(90deg, transparent, #000 0.75rem, #000 calc(100% - 0.75rem), transparent)', WebkitMaskImage: 'linear-gradient(90deg, transparent, #000 0.75rem, #000 calc(100% - 0.75rem), transparent)' } : undefined}>
+      <span ref={line} className={`inline-block ${moves ? 'mf-marquee group-hover/marquee:[animation-play-state:paused]' : ''}`}
+        style={moves ? ({ '--mf-marquee-x': `-${over}px`, animationDuration: `${cycle.toFixed(1)}s`, '--mf-marquee-rest': `${((2 / cycle) * 100).toFixed(1)}%`, paddingInline: '0.75rem' } as React.CSSProperties) : undefined}>
+        {children}
+      </span>
+    </span>
+  )
+}

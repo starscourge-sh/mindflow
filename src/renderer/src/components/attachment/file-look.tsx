@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Marquee } from '@/components/haligtree/marquee'
 import { createRoot } from "react-dom/client"
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from "@/components/tiptap-ui-primitive/toolbar"
 import { Button } from "@/components/tiptap-ui-primitive/button"
@@ -106,7 +107,7 @@ function FileLook({ one, from, start, onClose }: { one: Shown; from: DOMRect | n
       </div>
       <div className="mf-look-foot">
         <Toolbar variant="floating">
-          <span className="mf-look-caption" data-file-look-name>{bare(one.name) || kindWord(one)}</span>
+          <span className="mf-look-caption" data-file-look-name><Marquee>{bare(one.name) || kindWord(one)}</Marquee></span>
           <ToolbarSeparator />
           <ToolbarGroup>
             {asWords(one.name) && (

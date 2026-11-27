@@ -1157,12 +1157,15 @@ function SpanBook({ period, seed }: { period: Period; seed: number | undefined }
   const rest = useContext(WrapRest)
   const [arrive, setArrive] = useState<'wait' | 'go'>('wait')
   useEffect(() => {
-    const up = setTimeout(() => setArrive('go'), rest * 1000)
+    // Just as the page settles, not a beat after it: the wait read as the book being stuck.
+    const up = setTimeout(() => setArrive('go'), Math.max(0, rest - 0.35) * 1000)
     return () => clearTimeout(up)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={slot} data-wrap-book={period} data-cloth={CLOTH_OF[period]} className="relative min-h-[8em] w-full flex-1">
-      <div className="absolute top-1/2 left-1/2" style={{ transform: `translate(-50%, -50%) scale(${fit})` }}>
+      {/* Unseen while it waits, lying back (it read as stuck for a second, then swinging in: the owner, 27 Nov); it fades in
+          as it rises, so its coming up is the first thing seen of it. */}
+      <div className="absolute top-1/2 left-1/2 transition-opacity duration-300 ease-out motion-reduce:transition-none" style={{ transform: `translate(-50%, -50%) scale(${fit})`, opacity: arrive === 'go' || still() ? 1 : 0 }}>
         <ReaderCard seed={seed} bare cloth={CLOTH_OF[period]} arrive={arrive} />
       </div>
     </div>

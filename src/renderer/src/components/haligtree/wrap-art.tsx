@@ -180,7 +180,8 @@ function useLiving(settle: number, tick: (t: number, come: number, dt: number) =
   const latest = useRef(tick)
   useEffect(() => void (latest.current = tick))
   useEffect(() => {
-    if (calm) return
+    // Still: drawn once at rest (the water's lines still waved, the rest as drawn).
+    if (calm) return void latest.current(0, 0, 0)
     let t = 0
     let last = -1
     const loop = awakeFrames((now) => {
@@ -395,7 +396,9 @@ function ripple(path: SVGPathElement, t: number, amp: number, seed: number): voi
     drawn.set(path, (line = [Number(m[1]), Number(m[2]), Number(m[3])]))
   }
   const [x, y, long] = line
-  if (amp <= 0.001) return void path.setAttribute('d', `M${x} ${y} h ${long}`)
+  // Still, it is water all the same: a gentle wave drawn in, never a straight rule (the owner, 27 Nov: the lines did
+  // not read as water whenever nothing was moving them, Reduce motion, Motion off, or a still picture of the page).
+  if (amp <= 0.001) (amp = 1.4), (t = 0)
   const steps = Math.max(6, Math.round(long / 1.5))
   const swell = 0.75 + 0.25 * drift(t * 0.2, seed)
   let d = `M${x} ${y.toFixed(2)}`
@@ -414,7 +417,7 @@ function water(s: { water: Water | null }, t: number, come: number, dt: number, 
   const of = (name: string): Stroke[] => (w.strokes[name] ??= strokesOf(n[name]))
   if (come <= 0) {
     for (const name of ['glint', ...WAVES.map((i) => `wave${i}`)]) {
-      for (const one of of(name)) (dash(one, null), (one.path.style.opacity = ''), ripple(one.path, t, 0, 0))
+      for (const one of of(name)) (dash(one, null), (one.path.style.opacity = ''), ripple(one.path, 0, 0, name.length * 7))
       put(n[name], '', 1)
     }
     return
