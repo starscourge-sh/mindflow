@@ -2329,11 +2329,11 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
 
 // The gap between two columns is a handle: the arrows over it, and a quiet line
 // in it while pointed at or dragged.
-.tiptap.ProseMirror.haligtree-editor.mf-on-seam,
+// The row whose gap is pointed at wears `data-on-seam` (extensions/columns.ts); while dragging, the editor wears
+// `mf-resizing`.
+.tiptap.ProseMirror.haligtree-editor .mf-columns-row[data-on-seam],
 .tiptap.ProseMirror.haligtree-editor.mf-resizing,
-// The row itself is what lies under the pointer in the gap, and it wears the text caret of the words: the arrows
-// set on the editor alone never showed there.
-.tiptap.ProseMirror.haligtree-editor:is(.mf-on-seam, .mf-resizing) .mf-columns-row {
+.tiptap.ProseMirror.haligtree-editor.mf-resizing .mf-columns-row {
   cursor: col-resize;
 }
 
@@ -2351,7 +2351,8 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   transition: opacity 120ms var(--mf-ease);
 }
 
-.tiptap.ProseMirror.haligtree-editor:is(.mf-on-seam, .mf-resizing) .mf-columns-row:hover > .mf-column + .mf-column::before {
+.tiptap.ProseMirror.haligtree-editor .mf-columns-row[data-on-seam] > .mf-column + .mf-column::before,
+.tiptap.ProseMirror.haligtree-editor.mf-resizing .mf-columns-row:hover > .mf-column + .mf-column::before {
   opacity: 1;
 }
 

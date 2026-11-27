@@ -446,18 +446,26 @@ function quietly(view: EditorView, change: () => void): void {
  * two, drawn into halves, thirds and quarters as it passes them. Letting go
  * keeps it, in one step ⌘Z takes back.
  */
+/** The row whose gap the pointer is over, marked `data-on-seam`. */
+let seamRow: HTMLElement | null = null
+
 export const columnResize = (): Plugin =>
   new Plugin({
     props: {
       handleDOMEvents: {
+        // Marked on the row the gap is in, never on the editor's own element: the editor writes its own classes
+        // back over that one whenever its look is redrawn (a hover on a block does it), which took the arrows away.
         mousemove: (view, event) => {
           if (event.buttons) return false
-          const seam = seamAt(view, event)
-          quietly(view, () => view.dom.classList.toggle("mf-on-seam", !!seam))
+          const row = seamAt(view, event)?.row ?? null
+          if (row === seamRow) return false
+          quietly(view, () => (seamRow?.removeAttribute("data-on-seam"), row?.setAttribute("data-on-seam", "")))
+          seamRow = row
           return false
         },
         mouseleave: (view) => {
-          quietly(view, () => view.dom.classList.remove("mf-on-seam"))
+          if (seamRow) quietly(view, () => seamRow?.removeAttribute("data-on-seam"))
+          seamRow = null
           return false
         },
         mousedown: (view, event) => {
