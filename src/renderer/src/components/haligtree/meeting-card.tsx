@@ -87,10 +87,12 @@ export function MeetingCard(): React.JSX.Element {
   const waiting = live?.state === 'ready' || live?.state === 'denied'
   const byCall = live?.state === 'ready' && !!live.call
   const recordingNow = live?.state === 'live' || live?.state === 'paused'
+  // A wait with nothing to choose (getting ready, macOS asking, keeping it): a pill with its orb, never a wide empty card.
+  const brief = live?.state === 'starting' || live?.state === 'asking' || live?.state === 'saving'
   useLayoutEffect(() => {
-    const size = tucked ? PILL : waiting ? (byCall ? READY_CALL : READY) : recordingNow && !choosing ? LIVE : CARD
+    const size = tucked || brief ? PILL : waiting ? (byCall ? READY_CALL : READY) : recordingNow && !choosing ? LIVE : CARD
     void call('meeting:size', size.width + ROOM * 2, size.height + ROOM * 2)
-  }, [tucked, waiting, byCall, recordingNow, choosing])
+  }, [tucked, waiting, byCall, recordingNow, choosing, brief])
 
   // In the card's own window: M notes the moment, Space pauses, Esc tucks it away.
   useEffect(() => {
@@ -137,7 +139,7 @@ export function MeetingCard(): React.JSX.Element {
     <div data-clear style={{ padding: ROOM }}>
       <div className="group relative">
       <Grabber label="Move the meeting card" style={MOVES} />
-      <div data-meeting-card={live.state} className={shell} style={waiting ? (byCall ? READY_CALL : READY) : recordingNow && !choosing ? LIVE : CARD}>
+      <div data-meeting-card={live.state} className={cn(shell, brief && 'rounded-full')} style={brief ? PILL : waiting ? (byCall ? READY_CALL : READY) : recordingNow && !choosing ? LIVE : CARD}>
         {choosing === 'sound' ? <SoundFrom live={live} onDone={() => setChoosing(null)} />
           : choosing === 'mic' ? <MicFrom live={live} onDone={() => setChoosing(null)} />
           : recording ? <Recording live={live} level={level} onTuck={() => setTucked(true)} onChoose={setChoosing} />
