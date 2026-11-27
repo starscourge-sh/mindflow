@@ -1284,8 +1284,11 @@ export function WrapOffer(): React.JSX.Element | null {
   const due = !!offer && !blocked
   useEffect(() => {
     if (!due) return void setPlace(null)
+    // Measured until it is placed, then never again: once it shows, its place is fixed until it closes (the notices
+    // stepping aside for it must not move it).
     const started = performance.now()
     let found = false
+    let again = 0
     const look = (): void => {
       if (found || !sizer.current) return
       const frame = frameOf()
@@ -1295,14 +1298,15 @@ export function WrapOffer(): React.JSX.Element | null {
       const band = freeBand(column, sizer.current.offsetHeight, floor)
       if (band === null && performance.now() - started < 1500 && document.querySelector('[data-toast]')) return
       found = true
+      clearInterval(again)
       setPlace({ right: innerWidth - right, bottom: band ?? overNew(column, floor) })
     }
+    again = window.setInterval(look, 250)
     look()
-    const again = setInterval(look, 250)
     return () => clearInterval(again)
   }, [due, offer?.id])
   const body = offer && (
-    <MemoryPostcard at={offer.to} seed={offer.id}
+    <MemoryPostcard at={offer.to} seed={offer.id} floats={false}
       stamp={<span data-wrap-offer-stamp={CLOTH_OF[offer.period]} className="mf-cloth block size-full rounded-[1px]" style={{ '--mf-cloth': clothOf(CLOTH_OF[offer.period]), '--mf-weave': '4px' } as CSSProperties} />}>
       <p className="font-heading text-heading font-semibold text-foreground">Your {offer.name}, wrapped</p>
       <p className="mt-0.5 text-body text-foreground/85">The lines you kept, what you read and the days you wrote, in a few pages.</p>

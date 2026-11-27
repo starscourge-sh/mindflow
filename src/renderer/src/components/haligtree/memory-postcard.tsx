@@ -51,9 +51,8 @@ export function Postmark({ at, className = '', color }: { at: string; className?
  * inside, and top right a stamp (the day's scene, when Scenery has pictures)
  * franked with the postmark. What it says is the hint card's, unchanged.
  */
-export function MemoryPostcard({ at, seed, className = '', hold = true, stamp, children }: { at?: string; seed: string; /** What the stamp shows in place of the day's scene (Wrapped's offer: the cloth its book is bound in). */ stamp?: ReactNode; /** The print's own frame: its colour and shadow, when a place draws it differently. */ className?: string; /** Still while pointed at (off for one only to look at, as in the welcome). */ hold?: boolean; children: ReactNode }): React.JSX.Element {
-  return (
-    <Float hold={hold}>
+export function MemoryPostcard({ at, seed, className = '', hold = true, floats = true, stamp, children }: { at?: string; seed: string; /** Held up off the desk in a slow float; off for a card that is acted on where it lands (Wrapped's offer), which must stand still under the pointer from the first moment. */ floats?: boolean; /** What the stamp shows in place of the day's scene (Wrapped's offer: the cloth its book is bound in). */ stamp?: ReactNode; /** The print's own frame: its colour and shadow, when a place draws it differently. */ className?: string; /** Still while pointed at (off for one only to look at, as in the welcome). */ hold?: boolean; children: ReactNode }): React.JSX.Element {
+  const card = (
     <div className={`rounded-xl bg-(--mf-postcard) p-1.5 shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_10px_28px_-10px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)] ${className}`}>
       {/* The stamp and postmark sit beside the words on a wide card; on a narrow one (quick capture's hint beside the
           box, 320px) they take their own row at the top right and the words run the card's full width under them.
@@ -72,8 +71,8 @@ export function MemoryPostcard({ at, seed, className = '', hold = true, stamp, c
         {children}
       </div>
     </div>
-    </Float>
   )
+  return floats ? <Float hold={hold}>{card}</Float> : card
 }
 
 /**
