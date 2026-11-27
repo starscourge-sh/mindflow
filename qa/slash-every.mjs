@@ -68,7 +68,7 @@ const fresh = async () => {
   await h.keyboard.press('Meta+ArrowDown')
 }
 /** The block the cursor is in, at the note's top level, and every top-level block. */
-const here = () => h.$$eval(EDITOR, (all) => {
+const here = () => h.$$eval(MINE, (all) => {
   const e = all.at(-1).editor
   const $from = e.state.selection.$from
   const top = $from.depth ? $from.node(1) : e.state.selection.node ?? e.state.doc.lastChild

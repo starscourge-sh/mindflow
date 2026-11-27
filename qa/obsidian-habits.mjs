@@ -113,7 +113,7 @@ try {
   await h.keyboard.type('Some ==bright== words ')
   await h.keyboard.type('and %%hidden%% ones ')
   await wait(400)
-  const typed = await h.$$eval(EDITOR, (all) => { const e = all.at(-1).editor; return { json: e.getJSON(), text: all.at(-1).innerText } })
+  const typed = await h.$$eval(MINE, (all) => { const e = all.at(-1).editor; return { json: e.getJSON(), text: all.at(-1).innerText } })
   const tail = typed.json.content.slice(-4)
   console.log('typed tail', JSON.stringify(tail).slice(0, 600))
   check('## then space makes a heading', tail.some((one) => one.type === 'heading' && JSON.stringify(one).includes('Typed heading')))
