@@ -29,14 +29,14 @@ const BURST = Array.from({ length: 28 }, (_, at) => {
 }).join(' ')
 
 /** The sticker: the screen's one accent, tilted a few degrees, straightening as you point at it. */
-function Sticker({ label, onClick }: { label: string; onClick: () => void }): React.JSX.Element {
+export function Sticker({ label, onClick, small = false, ...marks }: { label: string; onClick: () => void; /** A postcard's size, not the morning card's. */ small?: boolean } & Record<`data-${string}`, string | boolean>): React.JSX.Element {
   return (
-    <button type="button" data-brief-go aria-label={label} onClick={onClick}
-      className="group/burst relative grid size-[5.5rem] shrink-0 cursor-pointer place-items-center text-primary-foreground outline-none transition-transform duration-300 ease-(--mf-ease) [transform:rotate(-9deg)] hover:[transform:rotate(-2deg)_scale(1.04)] focus-visible:[transform:rotate(-2deg)_scale(1.04)] active:[transform:rotate(-2deg)_scale(0.97)]">
+    <button type="button" data-brief-go={small ? undefined : ''} {...marks} aria-label={label} onClick={onClick}
+      className={`group/burst relative grid ${small ? 'size-[4.25rem]' : 'size-[5.5rem]'} shrink-0 cursor-pointer place-items-center text-primary-foreground outline-none transition-transform duration-300 ease-(--mf-ease) [transform:rotate(-9deg)] hover:[transform:rotate(-2deg)_scale(1.04)] focus-visible:[transform:rotate(-2deg)_scale(1.04)] active:[transform:rotate(-2deg)_scale(0.97)]`}>
       <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full drop-shadow-[0_6px_14px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)]">
         <polygon points={BURST} className="fill-primary" />
       </svg>
-      <span className="relative text-center text-[1.0625rem] leading-[1.05] italic group-focus-visible/burst:underline" style={{ fontFamily: 'var(--mf-display)' }}>
+      <span className={`relative text-center ${small ? 'text-[0.875rem]' : 'text-[1.0625rem]'} leading-[1.05] italic group-focus-visible/burst:underline`} style={{ fontFamily: 'var(--mf-display)' }}>
         Let’s<br />go →
       </span>
     </button>

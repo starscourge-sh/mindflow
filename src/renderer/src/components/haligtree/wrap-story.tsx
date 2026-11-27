@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { useLayerOpen } from '@/lib/layer-watch'
 import { chime } from '@/lib/sound'
+import { Sticker } from './home-brief'
 import { EASE, still } from '@/lib/motion'
 import { useSurface } from '@/lib/use-alive'
 import { call, useLive, haligtree, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
@@ -1317,7 +1318,8 @@ export function WrapOffer(): React.JSX.Element | null {
       <p className="font-heading text-heading font-semibold text-foreground">Your {offer.name}, wrapped</p>
       <p className="mt-0.5 text-body text-foreground/85">The lines you kept, what you read and the days you wrote, in a few pages.</p>
       <div className="clear-both mt-3 flex flex-wrap items-center gap-2">
-        <Button size="sm" data-wrap-open onClick={() => (setOffer(null), openWrap(offer.id))}>Open</Button>
+        {/* Home's sticker, the one "go" of the moment (the owner, 27 Nov: the sticker's look, found a place in Wrapped). */}
+        <span className="-my-2 -ml-1"><Sticker small label={`Open your ${offer.name}, wrapped`} data-wrap-open onClick={() => (chime('open'), setOffer(null), openWrap(offer.id))} /></span>
         <Button size="sm" variant="ghost" onClick={close}>Not now</Button>
         <Button size="sm" variant="ghost" onClick={never} className="ml-auto px-1.5 text-meta text-muted-foreground">Don&apos;t offer these</Button>
       </div>
