@@ -3668,6 +3668,8 @@ html[data-book-hue] [data-book-tint] {
    Calendar wears the grain without the squares (27 Nov). */
 :root {
   --reader-desk-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .45 0 0 0 -.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* The Calendar's own, a step quieter (the owner, 27 Nov: "dim / add opacity to the grain a bit"). */
+  --cal-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .3 0 0 0 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 :root {
   --frame-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .35 0 0 0 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -3701,8 +3703,8 @@ html[data-book-hue] [data-book-tint] {
 :is(span, div):has(+ [data-cal-allday-lane]),
 [data-month-run] [data-day]:not([data-outside]),
 [data-day-in] {
-  /* Grain only, no squared lines (the owner, 27 Nov: "remove the grids of the grainy background"). */
-  background-image: var(--reader-desk-grain);
+  /* Grain only, no squared lines (the owner, 27 Nov: "remove the grids of the grainy background"), a step quieter. */
+  background-image: var(--cal-grain);
   background-size: 160px;
 }
 /* On that grainy lane every chip wears a faint version of the ring a picked one wears (calendar-view.tsx, RING), so it
