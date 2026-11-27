@@ -928,7 +928,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.scenery} onCheckedChange={(scenery) => set({ scenery })} />
           </Setting>
           <SceneryFolders folders={settings.sceneryFolders} on={settings.scenery} onSave={(sceneryFolders) => set({ sceneryFolders })} />
-          <Setting off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title="Show another" note="A different picture in every place at once." more="Otherwise they stay put: one a day, the same all day." keywords="shuffle next change picture random">
+          <Setting off={!settings.scenery && <Needs what="Scenery" turnOn={() => set({ scenery: true })} />} title="Another picture" note="A different picture in every place at once." more="Otherwise they stay put: one a day, the same all day." keywords="show another shuffle next change picture random">
             <Button variant="outline" size="sm" disabled={!settings.scenery} onClick={() => {
               const was = settings.sceneryShuffle ?? 0
               set({ sceneryShuffle: was + 1 })
@@ -1138,7 +1138,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <HintTuning />
           <Setting title="Captures that come back" note="How many captures you never dealt with are offered to tidy, in a line at the top of the Inbox." more="A few at a time, never the whole pile." keywords="old captures that come back rot cards">
             <SettingSlider min={0} max={6} step={1} rest={2} value={settings.rotCount} onSave={(rotCount) => set({ rotCount })} />
-            <span className={SLIDER_VALUE}><Rolling text={settings.rotCount} /></span>
+            <span className={SLIDER_VALUE}><Rolling text={settings.rotCount ? `${settings.rotCount} at once` : 'None'} /></span>
           </Setting>
           {/* Both come as hints: with hints set to never, they say so and rest. */}
           <Setting off={!settings.hintRate && 'Memories come as hints, and “Hints” is set to never. Move it up to change this.'} title="Memories" note="Some hints are memories, the way Photos brings them back." more="A year ago today, this week in an earlier year, more from one source, each saying which.">
@@ -1394,7 +1394,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
 
         <Group section="Tasks" title="Reminders">
-          <Setting title="At a task's time" note="What happens when a task's time comes." more="“Pull” moves the task to the top of Today. “Quiet” counts it in the menu bar, silently. “Alerts” also sends a notification at its time. A task can choose its own; nothing comes in quiet hours." keywords="when a task's time comes">
+          <Setting title="At a task's time" note={settings.notify === 'pull' ? 'Pull: the task moves to the top of Today when its time comes.' : settings.notify === 'alerts' ? 'Alerts: a notification comes at the task’s time, and the menu bar counts it.' : 'Quiet: the menu bar counts the task at its time, silently.'} more="“Pull” moves the task to the top of Today. “Quiet” counts it in the menu bar, silently. “Alerts” also sends a notification at its time. A task can choose its own; nothing comes in quiet hours." keywords="when a task's time comes">
             <Chips className="shrink-0" options={[{ id: 'pull', label: 'Pull' }, { id: 'quiet', label: 'Quiet' }, { id: 'alerts', label: 'Alerts' }]}
               on={(id) => id === settings.notify} pick={(notify) => set({ notify: notify as Settings['notify'] })} />
           </Setting>
@@ -3064,7 +3064,7 @@ function SavedPagePictures(): React.JSX.Element {
     toast(done.pictures ? `${plural(done.pictures, 'picture')} moved to the Bin, ${mb(done.bytes)} freed. Each page brings its pictures back when read again online` : 'Cleared from the pages. The pictures are still used by your notes, so they stay')
   }
   return (
-    <Setting title="Saved pages’ pictures" note={room?.pictures ? `${plural(room.pictures, 'picture')} kept with ${plural(room.pages, 'saved page')}, ${mb(room.bytes)}.` : 'Pages read in the reader keep their pictures here, to read offline.'}
+    <Setting title="Saved pages’ pictures" note={room?.pictures ? `${plural(room.pictures, 'picture')} kept with ${plural(room.pages, 'saved page')}, ${mb(room.bytes)}.` : `Pages read in the reader keep their pictures here, to read offline.${room ? ' None are kept yet, so there is nothing to clear.' : ''}`}
       more="Cleared, each picture leaves a quiet line in its place, and the page brings its pictures back the next time you read it online. A picture a note also uses stays. The rest go to the Bin, never deleted outright."
       keywords="clear saved pages pictures images reader articles web space disk offline fandom wiki">
       <Button variant="outline" size="sm" disabled={!room?.pictures || clearing} onClick={() => void clear()}>{clearing ? 'Clearing…' : 'Clear'}</Button>
