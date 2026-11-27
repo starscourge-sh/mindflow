@@ -5,6 +5,7 @@ import { firstLine } from './import'
 import { cut } from './clip'
 import { startOf } from './kept-words'
 import { tagLine } from './tags-off-name'
+import { unfinished } from './card-words'
 
 /**
  * How a book's notes are read out of its database: the two SQL functions
@@ -57,6 +58,8 @@ export function bookFunctions(db: DatabaseSync, pictureWords: (src: unknown) => 
   const HEAD = 8192
   // The tags on a note's last line, where a name's tags go (tags-off-name.ts): shown on its row beside the name's.
   db.function('tag_line', (body) => tagLine(typeof body === 'string' ? body : ''))
+  // 1 when a note is an importer's placeholder still to be written (card-words.ts `unfinished`): never resurfaced.
+  db.function('unfinished', (body) => (unfinished(typeof body === 'string' ? body : '') ? 1 : 0))
   const label = (title: unknown, body: unknown, named?: unknown): string => {
     if (named && title) return String(title)
     const raw = String(body ?? '')

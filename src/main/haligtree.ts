@@ -4270,9 +4270,9 @@ export function registerHaligtree(): void {
     const year = dayjs().year()
     const today = dayKey()
     const lastYear = `${year - 1}${today.slice(4)}`
-    // Never a private one, and in quiet hours nothing you have not dealt with.
+    // Never a private one, nor an importer's placeholder still to be written (`unfinished`), and in quiet hours nothing you have not dealt with.
     const from = `select id, id as captureId, kind, ${LABEL} as title, body, captured_at as at, attribution, surfacing_weight as weight from captures
-      where status != 'discarded' and archived_at is null and private = 0 and not exists (select 1 from nuggets where capture_id = captures.id and private = 1) ${held ? "and status != 'open'" : ''} and id not in (select nugget_id from hint_events where shown_at >= ?)`
+      where status != 'discarded' and archived_at is null and private = 0 and not unfinished(body) and not exists (select 1 from nuggets where capture_id = captures.id and private = 1) ${held ? "and status != 'open'" : ''} and id not in (select nugget_id from hint_events where shown_at >= ?)`
     // Weighted by your thumbs: down makes a memory come up less, up more.
     const pick = <T,>(rows: T[]): T | undefined => {
       const weight = (row: T): number => Number((row as { weight?: number }).weight ?? 1)
@@ -4294,7 +4294,7 @@ export function registerHaligtree(): void {
         return row && { ...row, memory: `This week in ${dayjs(row.at).year()}` }
       },
       () => {
-        const source = pick(db.prepare("select attribution from captures where status != 'discarded' and archived_at is null and private = 0 and coalesce(attribution, '') != '' group by attribution having count(*) >= 2").all() as { attribution: string }[])
+        const source = pick(db.prepare("select attribution from captures where status != 'discarded' and archived_at is null and private = 0 and not unfinished(body) and coalesce(attribution, '') != '' group by attribution having count(*) >= 2").all() as { attribution: string }[])
         const rows = source ? (db.prepare(`${from} and attribution = ?`).all(ago(30), source.attribution) as Record<string, string>[]) : []
         const row = pick(rows)
         return row && { ...row, memory: `From ${row.attribution}${rows.length > 1 ? `, one of ${num(rows.length)}` : ''}` }

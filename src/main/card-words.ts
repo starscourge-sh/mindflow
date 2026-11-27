@@ -38,4 +38,13 @@ export const cardWords = (raw: string): string => {
   // whose file did not come with it) says nothing on a card.
   return words.split('\n').filter((line) => line.includes('://') || !FILE_LINE.test(line.trim())).join('\n')
 }
-const FILE_LINE = /^(?:\.{0,2}\/)?(?:[^\n/]*\/)*[^\n/]+\.(?:png|jpe?g|gif|webp|heic|svg|pdf|mp4|mov|webm|m4a|mp3)$/i
+/**
+ * A note an importer left unfinished: it opens on a warning sign and asks to be completed ("⚠️ Full verse not yet
+ * captured, look up Isaiah 60:22 and complete this note."). Work to do, like a #todo, so nothing brings it back
+ * (hints, Feed) until its words are written. Reads words, or a stored body.
+ */
+export const unfinished = (text: string | null | undefined): boolean => {
+  const words = (/^\s*[{"]/.test(text ?? '') ? cardWords(text ?? '') : text ?? '').replace(/^[\s*_>"'“]+/, '')
+  return words.startsWith('⚠') && /not yet captured|complete this note/i.test(words.slice(0, 400))
+}
+const FILE_LINE =/^(?:\.{0,2}\/)?(?:[^\n/]*\/)*[^\n/]+\.(?:png|jpe?g|gif|webp|heic|svg|pdf|mp4|mov|webm|m4a|mp3)$/i

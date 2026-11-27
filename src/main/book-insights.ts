@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { LABEL } from './book-words'
-import { cardWords, plain } from './card-words'
+import { cardWords, plain, unfinished } from './card-words'
 import { noteTags } from './book-tags'
 import { mentionsIn } from './links-in'
 import { LEARN_TAG, OLDER_CAPTURES } from './name'
@@ -108,6 +108,8 @@ export function bookInsights(db: DatabaseSync) {
       if (tags.includes('bit') || tags.includes(LEARN_TAG)) continue
       // Nor work to do (#todo, #bug): a reminder brought back weeks late is noise, not something kept (the user, 22 Nov).
       if (tags.includes('todo') || tags.includes('bug')) continue
+      // Nor an importer's placeholder still to be written ("⚠️ … not yet captured … complete this note"): a to-do too.
+      if (unfinished(text)) continue
       // Nor a to-do list kept as a note: half its words or more in its tasks (a Journal day too).
       if (checklistShare(row.body) >= 0.5) continue
       // Its name as the card shows it, its #tags taken out ("Primavera #renaissance" reads "Primavera").
