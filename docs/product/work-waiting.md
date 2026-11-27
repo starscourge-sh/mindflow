@@ -156,12 +156,12 @@ Other
 - 102. Your own handbook, after the rule clean-up | **queued**
 - 103. Backup: a full iCloud, pictures in backups and exports, proven | **done** 27 Nov, merged: a restored book keeps its pictures (backup-trust 24/24, export-trust 15/15, byte for byte); errors say the real reason
 - 104. The Mac's powers: "Who said it", context on capture | **done** 27 Nov, merged: a quote typed over a web page offers that page's named author ("Use it ⇥"); box-who 13/13. Where you captured from was already kept
-- 105. Meetings: same person, live line highlight, mic switch | **branch** worktree-agent-ae26bf3c3b2cc06a5, in test: "Same person as", a Microphone row and live switch; the live line already lit
+- 105. Meetings: same person, live line highlight, mic switch | **done** 27 Nov, merged (c390ae60a): "Same person as", the microphone picker; Sources person menu "Copy link" and "Move to the Bin"; meeting-record 36/36, meeting-sound-from 15/15, source-person-menu 7/7
 - 106. The Map at 10,000 notes | **working** (Map helper)
 - 107. "What Haligtree can do" feels sluggish | **branch** worktree-agent-a011e8bc23808b008, in test
 - 108. Three transcripts: insights, then an artifact | **queued**
 - 109. 20 more public-domain landscapes | **done** 27 Nov, merged: 20 public-domain landscapes added, 57 in all
-- 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **branch** worktree-agent-ae26bf3c3b2cc06a5, in test: empty small windows and binned stickies no longer come back after a crash; one name formula (54 copies), one Esc rule (8 copies)
+- 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **partly**, merged 27 Nov (c390ae60a): empty small windows and binned stickies no longer come back after a crash, a written one does (hard-quit 7/7); one name formula (54 copies), one Esc rule (8 copies). Open, with a helper: the word staying lit, quick capture closing on click-away, the fold-all button
 - 111. Old test checks to update; probes known to fail (one-drag's 10, gestures' 2, no-flash's 1) | **working** (scroll helper)
 - 112. Imported notes with broken picture and YouTube links ("Exam Cliff Notes") | **needs your OK** (writes your data)
 
