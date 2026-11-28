@@ -55,6 +55,7 @@ import { TodaysFeedLine } from './feed-view'
 import { CloseDayOffer } from './close-day'
 import { PracticeNow } from './practice-now'
 import { WeeklyDigest } from './weekly-digest'
+import { WrapArrival } from './wrap-story'
 import { Tilt } from './tilt'
 import { LeavingPicture, useLeaving } from './picture-leaving'
 import { openItems, useHere } from '@/lib/split'
@@ -1027,6 +1028,8 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {opened && <BookOpened opened={opened} />}
       {/* Back after a long absence: the one thing you were last in, one click back. */}
       <WelcomeBack onOpen={onOpen} onView={onView} />
+      {/* A week, a month or a year just ended, wrapped: first on Home until it is seen (wrap-story.tsx). */}
+      {!empty && <WrapArrival />}
       {/* The morning brief: today's painting, the date and time in its margins, and the day's one thing to do. */}
       {!empty && <HomeBrief onView={onView} inbox={inboxOpen} more={<><InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} /><TodaysFeedLine onView={onView} /></>} />}
       {/* Your goals, quiet, above everything else, once asked for: the nearest few or the ones chosen (Settings, “Goals on Home”; a goal's “Show on Home”). */}

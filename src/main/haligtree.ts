@@ -606,11 +606,10 @@ const DEFAULTS = {
   alwaysBlock: ownData(),
   // On Sundays, Home sums up the week: caught, kept, reviewed, finished.
   weeklyDigest: true,
-  // After a month ends, its wrap is offered once, on the first open after the 1st; `wrapOffered` is the last month offered.
+  // A span's wrap arrives on Home once it ends (the week on Sunday, a month in its first week, a year in January's first
+  // fortnight) until it is seen; `wrapsSeen` holds the ones opened or put aside, newest last ("week:2026-11-23").
   wrapOffer: true,
-  wrapOffered: '' as string,
-  // And after a year ends, the year's, once, on the first open of the new one: the last year offered.
-  wrapOfferedYear: '' as string,
+  wrapsSeen: [] as string[],
   // Arc's Today tabs, for the Inbox: at the start of a day, a capture left
   // untouched this many days moves to Archived on its own (0: never).
   autoArchive: 30 as number,
@@ -2319,9 +2318,15 @@ export function registerHaligtree(): void {
   }
 
   // --- the weekly digest: the seven days to now, caught, kept, reviewed and finished. Nothing leaves the Mac.
-  const digest = (from = ago(7)): { caught: number; kept: number; pages: number; reviewed: number; finished: number; from: string } => {
+  // The week as Wrapped reads it, Monday to now (dates.ts weekStart), so its card and its wrap count the same days.
+  const digest = (from = dayjs().startOf('week').toISOString()): { caught: number; kept: number; pages: number; reviewed: number; finished: number; lifted: { passages: number; notes: number }; from: string } => {
     const n = (sql: string): number => (db.prepare(sql).get(from) as { n: number }).n
+    // Kept in one go, not over the week: ten or more gems lifted out of notes in the same minute (a pass over saved
+    // links, each quoted passage a gem), said once as what it was ("38 passages from 13 saved links", the owner, 29 Nov).
+    const lifted = db.prepare(`select count(*) passages, count(distinct capture_id) notes from nuggets where created_at >= ? and tier in ('nugget', 'article') and archived_at is null and capture_id is not null
+      and substr(created_at, 1, 16) in (select substr(created_at, 1, 16) from nuggets where created_at >= ? and capture_id is not null group by 1 having count(*) >= 10)`).get(from, from) as { passages: number; notes: number }
     return {
+      lifted,
       caught: n('select count(*) n from captures where captured_at >= ? and archived_at is null'),
       kept: n("select count(*) n from nuggets where created_at >= ? and tier in ('nugget', 'article') and archived_at is null"),
       // Of those kept, how many are pages: a week of one page is said as "1 page kept", not "1 kept".
@@ -2423,7 +2428,7 @@ export function registerHaligtree(): void {
   })))
   // The seven days before those, for what changed: the fourteen days to now, less the last seven.
   handle('digest:last', () => {
-    const both = digest(ago(14))
+    const both = digest(dayjs().startOf('week').subtract(1, 'week').toISOString())
     const week = digest()
     return { caught: both.caught - week.caught, kept: both.kept - week.kept, reviewed: both.reviewed - week.reviewed, finished: both.finished - week.finished }
   })
@@ -2439,7 +2444,7 @@ export function registerHaligtree(): void {
     if ((db.prepare("select day from nudges where key = 'weekly-digest'").get() as { day: string } | undefined)?.day === day) return
     db.prepare("insert or replace into nudges (key, day) values ('weekly-digest', ?)").run(day)
     const week = digest()
-    const note = new Notification({ title: `Your week in ${APP_NAME}`, body: `${num(week.caught)} caught, ${num(week.kept)} kept, ${num(week.reviewed)} reviewed, ${num(week.finished)} finished.`, silent: !settings().sounds })
+    const note = new Notification({ title: `Your week in ${APP_NAME}`, body: `${num(week.caught)} caught, ${num(week.kept - week.lifted.passages)} kept, ${num(week.reviewed)} reviewed, ${num(week.finished)} finished.`, silent: !settings().sounds })
     // Clicked, the week's mini wrap: a few cards of what it held.
     note.on('click', () => void ipcMain.emit('home:open', {}, 'wrap', `week:${dayKey(dayjs().startOf('week'))}`))
     note.show()

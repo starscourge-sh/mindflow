@@ -169,7 +169,7 @@ import { glideWay } from '@/lib/motion'
 import { SwipeBack, placesFrom } from '@/components/haligtree/swipe-back'
 import { calendarAside, calendarPalette, revealOnCalendar } from '@/lib/calendar-scope'
 import { dated, dayjs, dayKey, daysFromToday, noon, num, plural } from '../../main/dates'
-import { WrapOffer, WrapSheet, monthToWrap, openWrap, yearToWrap } from '@/components/haligtree/wrap-story'
+import { WrapSheet, monthToWrap, openWrap, useWrapReady, yearToWrap } from '@/components/haligtree/wrap-story'
 import { kMeansLink } from './extensions/link-tidy'
 import { APP_NAME } from '../../main/name'
 import { countUse, takeWay, via, type Via } from '@/lib/usage'
@@ -1180,6 +1180,7 @@ export function Home(): React.JSX.Element {
   // Under 760px wide the sidebar folds down to its icons, each named on hover,
   // so a window tiled into a corner keeps its page.
   const narrow = useNarrow()
+  const wrapReady = useWrapReady()
   const cramped = useCramped()
   // Private titles shown on purpose go back to blurred once the window is put away.
   useEffect(() => {
@@ -2219,7 +2220,6 @@ export function Home(): React.JSX.Element {
       <FocusNote />
       <FocusScenery />
       <WrapSheet />
-      <WrapOffer />
       <AnimatePresence>
       {searching && (
         <Search
@@ -2664,6 +2664,8 @@ export function Home(): React.JSX.Element {
                     shout at once; the one you are on, or reaching for, is in full. */}
                 <span className={`flex shrink-0 transition-opacity duration-80 ${folds ? 'group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100' : ''}`}><PlaceIcon place={section} full={here || litRow(view.id, shown) === section.id} /></span>
                 {!narrow && <Weighted on={here} className="flex-1 text-left">{section.label}</Weighted>}
+                {/* A wrap ready and not yet seen (wrap-story.tsx WrapArrival): Home wears a dot until it is. */}
+                {section.id === 'home' && wrapReady && <Tip label={`${wrapReady.title}, ready on Home`}><span data-side-dot="wrap" className={`size-2 shrink-0 rounded-full bg-primary ${narrow ? 'absolute top-1 right-1' : ''}`} /></Tip>}
                 {!narrow && countsIn && countOf(section.id) ? (
                   // Each count says what it counts, pointed at: the orange one is what is due today.
                   <Tip label={countSaid(section.id, counts[section.id])}>

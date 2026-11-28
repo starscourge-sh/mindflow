@@ -1,9 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { createPortal } from 'react-dom'
-import { useLayerOpen } from '@/lib/layer-watch'
 import { chime } from '@/lib/sound'
-import { Sticker } from './home-brief'
 import { EASE, still } from '@/lib/motion'
 import { CAM, ENTER, MORPH, MOVE } from './welcome-reel'
 import { useSurface } from '@/lib/use-alive'
@@ -23,8 +21,7 @@ import { Orb } from './orb'
 import { WrapMusic } from './wrap-music'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { refuse, sayNow, toast } from './ui'
-import { MemoryPostcard, Postmark } from './memory-postcard'
-import { clothOf } from './book-box'
+import { Postmark } from './memory-postcard'
 import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, timesSaid } from './site-block-field'
 import { dayjs, dayKey, howLong, num, plural } from '../../../../main/dates'
@@ -40,8 +37,8 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
  * page at a time, never a book object: the app is already the book. Every number says what it counts. ← → turn,
  * Esc closes; any page can be copied or saved as a picture. Made from your own notes, on this Mac.
  *
- * It comes to you: once a month ends, the first open after the 1st offers "Your October, wrapped" (WrapOffer), the
- * Sunday digest opens the week's, and Stats opens the year's.
+ * It comes to you: once a week, a month or a year ends, it arrives at the top of Home (WrapArrival) with a dot on the
+ * sidebar's Home, until it is seen; ⌘K, the week's card and Stats open it again.
  */
 
 /**
@@ -1272,123 +1269,132 @@ function JournalDays({ f, wash }: { f: Facts; wash: string }): React.JSX.Element
 }
 
 /**
- * The month's wrap, come to you: on the first open after a month ends, "Your October, wrapped", once. Opened, or put
- * away with Not now; a line turns these offers off (Settings has it too). The very first time Haligtree sees a month go
- * by it only notes it, so a new book is never greeted with a month it was not there for.
+ * The wraps due now, the biggest span first: the year just ended in January's first fortnight, the month just ended in
+ * its first week, and the week on its Sunday (the week runs Monday to Sunday), or the week just ended until Tuesday.
  */
-/** The milestone card's arrival (celebrate.tsx Card): up from 96% at the corner, and away the same way. */
-const OFFER_IN = { duration: 0.22, ease: EASE } as const
+const dueWraps = (now = dayjs()): string[] => [
+  ...(now.month() === 0 && now.date() <= 14 ? [`year:${now.year() - 1}`] : []),
+  ...(now.date() <= 7 ? [`month:${now.subtract(1, 'month').format('YYYY-MM')}`] : []),
+  ...(now.day() === 0 ? [`week:${dayKey(now.startOf('week'))}`] : now.day() <= 2 ? [`week:${dayKey(now.subtract(1, 'week').startOf('week'))}`] : [])
+]
+/** Each span's facts, read once a session: Home and the sidebar's dot ask the same question. */
+const factsFor = new Map<string, Promise<Omit<Facts, 'pictures' | 'thin'>>>()
+const readFacts = (id: string): Promise<Omit<Facts, 'pictures' | 'thin'>> => {
+  if (!factsFor.has(id)) factsFor.set(id, factsOf(spanOf(id)))
+  return factsFor.get(id)!
+}
+type Ready = { id: string; title: string; headline: string; period: Period }
 
 /**
- * A finished span offered once, as a postcard in the window's bottom right corner: the month just ended, on the first
- * open after the 1st, and the year just ended, on the first open of the new one (the year first: it holds December).
- * A week has the Sunday digest. One card at a time, never while a menu or picker is open; its stamp is the cloth the
- * span's book is bound in on Wrapped's last page, so it matches what it opens.
+ * The one thing a span stood out for, as a headline: what there was most of, set against how much each usually is (a
+ * day written weighs more than a thing caught). Gems lifted out of saved links in one go are not a week of keeping
+ * (the digest's `lifted`): left out of the count.
  */
-export function WrapOffer(): React.JSX.Element | null {
+const headlineOf = (f: Omit<Facts, 'pictures' | 'thin'>, week: { kept: number; pages?: number; lifted?: { passages: number } } | null): string => {
+  // A week's kept is the week card's own figure, under it on Home: one number for one thing on one page.
+  const lifted = week?.lifted?.passages ?? 0
+  const pages = week ? (week.pages ?? 0) : f.book.pages
+  const gems = Math.max(0, (week ? week.kept - pages : f.book.kept) - lifted)
+  const kept = gems + pages
+  const from = f.book.sources[0]
+  const hours = Math.round(f.minutes / 60)
+  const keptSaid = pages && gems ? `${plural(gems, 'gem')} and ${plural(pages, 'page')} kept` : pages ? `${plural(pages, 'page')} kept` : `${plural(gems, 'gem')} kept`
+  const picks: [number, string][] = [
+    [kept, `${keptSaid}${from && from.n >= 2 && !lifted && !pages ? `, most from ${quoted(from.title, 40)}` : ''}`],
+    [f.captures * 0.6, `${plural(f.captures, 'thing')} caught`],
+    [f.book.wroteOn.length * 2, `You wrote on ${plural(f.book.wroteOn.length, 'day')}`],
+    [f.reads.finished * 3, `${plural(f.reads.finished, 'article')} read to the end`],
+    [hours * 2, `${plural(hours, 'hour')} of focus`]
+  ]
+  return picks.filter(([n]) => n > 0).sort((a, b) => b[0] - a[0])[0]?.[1] ?? `${plural(f.captures, 'thing')} caught`
+}
+
+/**
+ * The wrap waiting for you, or null: the first due span (dueWraps) not yet seen, with enough in it to tell (enough).
+ * Asked by Home's cover and the sidebar's dot, so both show it, and both let it go the moment it is seen.
+ */
+export function useWrapReady(): Ready | null {
   const settings = useLive(haligtree.settings, null as Settings | null)
-  const [offer, setOffer] = useState<{ id: string; period: Period; name: string; to: string } | null>(null)
-  const month = dayjs().subtract(1, 'month').format('YYYY-MM')
-  const year = String(dayjs().year() - 1)
-  const asked = useRef(false)
+  const [ready, setReady] = useState<Ready | null>(null)
+  const seen = settings?.wrapsSeen ?? []
+  const due = settings && settings.wrapOffer !== false ? dueWraps().filter((id) => !seen.includes(id)) : []
+  const key = due.join(' ')
   useEffect(() => {
-    if (!settings || settings.wrapOffer === false || asked.current) return
-    asked.current = true
-    const seenYear = settings.wrapOfferedYear ?? ''
-    const seenMonth = settings.wrapOffered ?? ''
-    // Offered once, said so at once: a second window or a reload never offers it again. The first time ever, nothing
-    // is offered, only noted. The year's comes in December's place.
-    const yearDue = seenYear < year
-    const monthDue = seenMonth < month
-    if (!yearDue && !monthDue) return
-    void haligtree.setSettings({ wrapOfferedYear: year, wrapOffered: month })
-    const show = (id: string, name: string): void => {
-      const span = spanOf(id)
-      setTimeout(() => (chime('post'), setOffer({ id, period: span.period, name, to: span.to })), 1500)
-    }
-    // Offered only with something to tell (enough): a span of one page is not one.
+    let live = true
     void (async () => {
-      if (yearDue && seenYear && (await worthWrapping(`year:${year}`))) return show(`year:${year}`, year)
-      if (monthDue && seenMonth && (await worthWrapping(`month:${month}`))) show(`month:${month}`, dayjs(`${month}-01`).format('MMMM'))
+      for (const id of due) {
+        const f = await readFacts(id).catch(() => null)
+        if (!f || !enough(f)) continue
+        const week = f.period === 'week' ? await window.api.haligtree<{ kept: number; pages?: number; lifted?: { passages: number } }>('digest:week').catch(() => null) : null
+        if (live) setReady({ id, title: titleOf(f as Facts), headline: headlineOf(f, week), period: f.period })
+        return
+      }
+      if (live) setReady(null)
     })()
-  }, [settings]) // eslint-disable-line react-hooks/exhaustive-deps
-  const close = (): void => (chime('fold'), setOffer(null))
-  const never = (): void => {
-    close()
-    sayNow(haligtree.setSettings({ wrapOffer: false }), 'No more wraps offered. Settings has them, under What comes back to you', () => void haligtree.setSettings({ wrapOffer: true }))
-  }
-  // Never while a menu, picker or dialog is open: it waits for it to close.
-  const blocked = useLayerOpen(!!offer)
+    return () => void (live = false)
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return ready && due.includes(ready.id) ? ready : null
+}
+
+/** A wrap opened or put aside: Home's cover folds to a line and the dot goes, in every window. */
+export const markWrapSeen = async (id: string): Promise<void> => {
+  const seen = (await haligtree.settings()).wrapsSeen ?? []
+  if (!seen.includes(id)) await haligtree.setSettings({ wrapsSeen: [...seen, id].slice(-24) })
+}
+
+/**
+ * A wrap's arrival, at the top of Home: the moment it is ready it is the first thing there, drawn in its own look (its
+ * cream page and grain, the span's book bound in its cloth, the display serif), with the one figure it stood out for
+ * as its headline and the morning card's sticker to open it. Opened or put aside with Not now, it is seen: the cover
+ * goes, the week's card keeps a small line to open it again, and the sidebar's dot on Home goes with it (the owner,
+ * 29 Nov: "when spotify releases a new wrapped you KNOW it, you EXPERIENCE it").
+ */
+export function WrapArrival(): React.JSX.Element | null {
+  const ready = useWrapReady()
+  const settings = useLive(haligtree.settings, null as Settings | null)
+  const ink = PAGES[useSurface()]
   const quick = still() ? 0 : 1
-  // Where it lands, as a macOS notification does: the milestone card's size, in the page's bottom right corner, 16px
-  // inside its frame, in the free band between whatever shows there (a control, a notice, the hint line), never over
-  // one; over the page's words is fine. Measured as it is about to come, then it stays put, and it comes within two
-  // seconds of being due: with no free band, a notice passing is waited out a moment, then it sits just over the page's
-  // New. It lies over notices too, so nothing ever covers its buttons.
-  const sizer = useRef<HTMLDivElement>(null)
-  const [place, setPlace] = useState<{ right: number; bottom: number } | null>(null)
-  const due = !!offer && !blocked
-  useEffect(() => {
-    if (!due) return void setPlace(null)
-    // Measured until it is placed, then never again: once it shows, its place is fixed until it closes (the notices
-    // stepping aside for it must not move it).
-    const started = performance.now()
-    let found = false
-    let again = 0
-    const look = (): void => {
-      if (found || !sizer.current) return
-      const frame = frameOf()
-      const right = frame.right - EDGE
-      const column = { left: right - sizer.current.offsetWidth, right }
-      const floor = innerHeight - frame.bottom + EDGE
-      const band = freeBand(column, sizer.current.offsetHeight, floor)
-      if (band === null && performance.now() - started < 1500 && document.querySelector('[data-toast]')) return
-      found = true
-      clearInterval(again)
-      setPlace({ right: innerWidth - right, bottom: band ?? overNew(column, floor) })
-    }
-    again = window.setInterval(look, 250)
-    look()
-    return () => clearInterval(again)
-  }, [due, offer?.id])
-  const body = offer && (
-    <MemoryPostcard at={offer.to} seed={offer.id} floats={false}
-      stamp={<span data-wrap-offer-stamp={CLOTH_OF[offer.period]} className="mf-cloth block size-full rounded-[1px]" style={{ '--mf-cloth': clothOf(CLOTH_OF[offer.period]), '--mf-weave': '4px' } as CSSProperties} />}>
-      <p className="font-heading text-heading font-semibold text-foreground">Your {offer.name}, wrapped</p>
-      <p className="mt-0.5 text-body text-foreground/85">The lines you kept, what you read and the days you wrote, in a few pages.</p>
-      <div className="clear-both mt-3 flex flex-wrap items-center gap-2">
-        {/* Home's sticker, the one "go" of the moment (the owner, 27 Nov: the sticker's look, found a place in Wrapped). */}
-        <span className="-my-2 -ml-1"><Sticker small label={`Open your ${offer.name}, wrapped`} data-wrap-open onClick={() => (chime('open'), openWrap(offer.id, boxOf(document.querySelector('[data-wrap-offer]'))), setOffer(null))} /></span>
-        <Button size="sm" variant="ghost" onClick={close}>Not now</Button>
-        <Button size="sm" variant="ghost" onClick={never} className="ml-auto px-1.5 text-meta text-muted-foreground">Don&apos;t offer these</Button>
-      </div>
-    </MemoryPostcard>
-  )
-  // While it shows, notices make room for it: their lane ends left of the card (ui.tsx Toaster reads --wrap-offer-room),
-  // so a reminder never lies under or beside it at the same height.
-  const shows = !!(offer && due && place)
-  const room = shows && place ? Math.round(place.right + 288 + 12) : 0
-  useEffect(() => {
-    const root = document.documentElement
-    if (room) root.style.setProperty('--wrap-offer-room', `${room}px`)
-    else root.style.removeProperty('--wrap-offer-room')
-    return () => void root.style.removeProperty('--wrap-offer-room')
-  }, [room])
+  const open = (): void => {
+    if (!ready) return
+    chime('open')
+    openWrap(ready.id, boxOf(document.querySelector(`[data-wrap-arrival="${ready.id}"]`)))
+    void markWrapSeen(ready.id)
+  }
+  const later = (): void => {
+    if (!ready) return
+    chime('fold')
+    const id = ready.id
+    sayNow(markWrapSeen(id), ready.period === 'week' ? 'Kept under the week’s figures, to open when you like' : `Kept in ⌘K, as “${ready.title}”`, () => void haligtree.settings().then((now) => haligtree.setSettings({ wrapsSeen: (now.wrapsSeen ?? []).filter((one) => one !== id) })))
+  }
   return (
-    // Over notices (z-60), so none lies on its buttons; it steps away while a menu or dialog is open (blocked).
-    <div data-wrap-offer-corner className="pointer-events-none fixed z-[61] w-72 max-w-[calc(100vw-2rem)]" style={{ right: place?.right ?? EDGE, bottom: place?.bottom ?? EDGE }}>
-      {/* Its size, read before it comes: the same card, unseen. */}
-      {due && place === null && <div ref={sizer} aria-hidden className="invisible absolute inset-x-0 bottom-0">{body}</div>}
-      <AnimatePresence>
-        {offer && due && place !== null && <motion.aside key={offer.id} data-wrap-offer={offer.id} data-wrap-offer-period={offer.period} aria-label={`Your ${offer.name}, wrapped`}
-          initial={{ opacity: 0, transform: 'scale(0.96)' }} animate={{ opacity: 1, transform: 'scale(1)' }}
-          exit={{ opacity: 0, transform: 'scale(0.96)', transition: { duration: 0.15 * quick, ease: EASE } }}
-          transition={{ ...OFFER_IN, duration: OFFER_IN.duration * quick }} style={{ transformOrigin: 'bottom right' }}
-          className="pointer-events-auto">
-          {body}
-        </motion.aside>}
-      </AnimatePresence>
-    </div>
+    <AnimatePresence initial={false}>
+      {ready && (
+        <motion.section key={ready.id} data-wrap-arrival={ready.id} data-wrap-arrival-period={ready.period} aria-label={ready.title}
+          initial={{ opacity: 0, transform: 'translateY(8px)' }} animate={{ opacity: 1, transform: 'translateY(0px)' }}
+          exit={{ opacity: 0, transform: 'scale(0.98)', transition: { duration: 0.18 * quick, ease: EASE } }}
+          transition={{ duration: 0.4 * quick, ease: ENTER }}
+          className="page-column relative w-full px-3 pt-3">
+          <div className="relative flex min-h-[13.5rem] items-stretch gap-6 overflow-hidden rounded-xl p-6 pr-8"
+            style={{ background: ink.page, color: ink.ink, fontFamily: TYPE.serif, boxShadow: '0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 14%, transparent), 0 14px 36px -14px color-mix(in oklab, var(--mf-shadow-ink) 40%, transparent)', ...vars(ink) }}>
+            <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'calc(var(--wp-grain-opacity) * 0.6)' as unknown as number }} />
+            {/* The span's book, as Wrapped's last page binds it: the week blue, a month red, the year purple. */}
+            <div className="relative flex w-36 shrink-0 @max-[34rem]/page:hidden"><SpanBook period={ready.period} seed={settings?.readerSeed} /></div>
+            <div className="relative flex min-w-0 flex-1 flex-col justify-center">
+              <p className="m-0 text-[0.75rem] font-semibold tracking-[0.12em] uppercase" style={{ fontFamily: TYPE.label, color: 'var(--wp-quiet)' }}>{ready.title}</p>
+              <h2 className="m-0 mt-2 text-[2.5rem] leading-[1.05] font-normal text-balance" style={{ fontFamily: TYPE.display }}>{ready.headline}</h2>
+              <p className="m-0 mt-2 text-[0.95rem]" style={{ color: 'var(--wp-quiet)' }}>The lines you kept, what you read and the days you wrote, in a few pages.</p>
+              <div className="mt-3 flex items-center gap-3">
+                {/* Its own button, in the wrap's red ink: the morning card's sticker stays the day's one "Let's go". */}
+                <button type="button" data-wrap-open onClick={open}
+                  className="h-10 cursor-pointer rounded-full px-5 text-[1rem] font-semibold transition-transform duration-150 ease-(--mf-ease) hover:scale-[1.02] active:scale-[0.97]"
+                  style={{ background: 'var(--wp-red)', color: 'var(--wp-page)', fontFamily: TYPE.label }}>Open it</button>
+                <Button size="sm" variant="ghost" onClick={later} style={{ color: 'var(--wp-quiet)' }}>Not now</Button>
+              </div>
+            </div>
+          </div>
+        </motion.section>
+      )}
+    </AnimatePresence>
   )
 }
 
@@ -1397,50 +1403,10 @@ const boxOf = (one: Element | null): WrapFrom | undefined => {
   const r = one?.getBoundingClientRect()
   return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : undefined
 }
-/** The offer's room from the page frame's edges. */
-const EDGE = 16
-/** What shows at the foot that a corner card keeps clear of: anything to press, a notice, a page's hint line. */
-const IN_THE_WAY = 'button, a[href], [role="button"], input, textarea, select, [contenteditable="true"], [data-toast], [data-hint-line]'
-type Column = { left: number; right: number }
-/** The page's frame: the rightmost pane where the page is split, else the window. */
-const frameOf = (): { right: number; bottom: number } => {
-  const panes = [...document.querySelectorAll<HTMLElement>('[data-pane]')].map((one) => one.getBoundingClientRect()).filter((r) => r.width > 0)
-  if (!panes.length) return { right: innerWidth, bottom: innerHeight }
-  const pane = panes.reduce((a, b) => (b.right > a.right ? b : a))
-  return { right: pane.right, bottom: pane.bottom }
-}
-/** Just over the page's New where it is in the card's column, else on the floor: where a card with no free band sits. */
-function overNew(column: Column, floor: number): number {
-  const tops = [...document.querySelectorAll<HTMLElement>('[data-new-float], [data-new]')]
-    .filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-    .map((one) => one.getBoundingClientRect())
-    .filter((r) => r.width > 0 && r.right > column.left && r.left < column.right && r.top > innerHeight / 2)
-    .map((r) => r.top)
-  return tops.length ? Math.max(floor, innerHeight - Math.min(...tops) + 8) : floor
-}
-/**
- * How high above the window's foot a card `high` tall must sit in `column`, from `floor` up, to lie over nothing that
- * shows there: lifted over each thing in its way, its top at most 70% of the way up the window; null with no such band.
- */
-function freeBand(column: Column, high: number, floor: number): number | null {
-  const boxes = [...document.querySelectorAll<HTMLElement>(IN_THE_WAY)]
-    .filter((one) => !one.closest('[data-wrap-offer-corner]') && one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-    .map((one) => one.getBoundingClientRect())
-    .filter((r) => r.width > 0 && r.height > 0 && r.right > column.left && r.left < column.right && r.bottom > 0 && r.top < innerHeight)
-  let bottom = floor
-  for (let tries = 0; tries < 40; tries++) {
-    if (bottom + high > innerHeight * 0.7) return null
-    const top = innerHeight - bottom - high
-    const inWay = boxes.filter((r) => r.bottom > top - 4 && r.top < innerHeight - bottom + 4)
-    if (!inWay.length) return bottom
-    bottom = innerHeight - Math.min(...inWay.map((r) => r.top)) + 8
-  }
-  return null
-}
 
 /** The Settings row's own words, so they read the same as the offer. */
 export const WRAP_SETTING: { title: string; note: string; more: string } = {
-  title: 'Your month in notes, wrapped',
-  note: `After a month or a year ends, the first time you open ${APP_NAME} it offers it as a few pages, once.`,
+  title: 'Wrapped, on Home',
+  note: 'When a week, a month or a year ends, its wrap arrives at the top of Home, until you open it or put it aside.',
   more: `The lines you kept, copied out with who said them; a thought of yours beside the passage that sparked it; what you read from; an index of your themes and the words you used most; your pictures; the journal’s first and last lines; the days you wrote and the hour ideas came; what went well, focus, and planned against did; then the month in figures. ${num(MOST)} pages at most. Stats opens the year’s the same way. Nothing leaves this Mac.`
 }
