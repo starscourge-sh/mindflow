@@ -702,6 +702,25 @@ export function Home(): React.JSX.Element {
     }
     toFront(key)
   }
+  /**
+   * A tab a link switched to because it was already open there, and the tab it was asked from, with the step the tab
+   * was on: its first Back goes to the tab you came from, not to that tab's own older pages (the owner, 29 Nov: Home's
+   * "Let's go" switched to the Review tab, and Back went to Goals). Kept by "pane:tab"; let go once the tab moves on.
+   */
+  const sentFrom = useRef(new Map<string, { tab: string; at: number }>())
+  const sendTo = (key: string, tab: string): void => {
+    const pane = splitRef.current.panes.find((one) => one.key === key)
+    const there = pane?.tabs.find((one) => one.key === tab)
+    if (pane && there) sentFrom.current.set(`${key}:${tab}`, { tab: pane.active, at: there.trail.at })
+    goToTab(key, tab)
+  }
+  /** The tab Back returns to from the one on show in `key`, where a link sent you there and you have not moved on. */
+  const cameFromTab = (key: string): string | null => {
+    const pane = splitRef.current.panes.find((one) => one.key === key)
+    const from = pane && sentFrom.current.get(`${key}:${pane.active}`)
+    if (!pane || !from) return null
+    return activeTab(pane).trail.at === from.at && pane.tabs.some((one) => one.key === from.tab) ? from.tab : null
+  }
   /** The tab of a pane already on what is asked for, if another than the open one. */
   const otherTab = (key: string, next: View): string | null => {
     const pane = splitRef.current.panes.find((one) => one.key === key)
@@ -722,7 +741,7 @@ export function Home(): React.JSX.Element {
     const next = landing(asked)
     // Already open in another tab of this pane: that tab, never the same thing twice.
     const there = otherTab(key, next)
-    if (there) return goToTab(key, there)
+    if (there) return sendTo(key, there)
     // A pinned tab keeps its page, as Safari's and Arc's do: going somewhere else from it (another section, another
     // note) opens a new tab beside it. Moving within its own page (a day before, a week on) stays in it.
     const pane = splitRef.current.panes.find((one) => one.key === key)
@@ -754,6 +773,11 @@ export function Home(): React.JSX.Element {
   const step = (by: number, key = frontRef.current): void => stepBy(by, key)
   const stepBy = (by: number, key: string): void => {
     via('back')
+    const back = by < 0 && cameFromTab(key)
+    if (back) {
+      sentFrom.current.delete(`${key}:${splitRef.current.panes.find((one) => one.key === key)?.active}`)
+      return goToTab(key, back)
+    }
     // A page returned to: a note on it is exactly where it was left (lib/note-place.ts).
     comingBack(true)
     const scroll = scrolled(key)
@@ -773,7 +797,7 @@ export function Home(): React.JSX.Element {
       // A link followed in the open note, to another on this page ("How I got here", came-by.tsx): read before the step.
       const link = byLink()
       const there = focus && otherTab(key, { id: view.id, focus })
-      if (there) return goToTab(key, there)
+      if (there) return sendTo(key, there)
       const scroll = scrolled(key)
       setTrail(key, (trail) => {
         const here = trail.views[trail.at]
@@ -839,7 +863,7 @@ export function Home(): React.JSX.Element {
     const next = landing(asked)
     if (!always) {
       const there = otherTab(key, next)
-      if (there) return goToTab(key, there)
+      if (there) return sendTo(key, there)
       const pane = splitRef.current.panes.find((one) => one.key === key)
       if (pane && sameOpen(onShow(pane), next)) return toFront(key)
     }
@@ -909,7 +933,7 @@ export function Home(): React.JSX.Element {
     const next = carriedStep(carried)
     if (!next) return void chime('nope')
     const there = otherTab(key, next)
-    if (there) return goToTab(key, there)
+    if (there) return sendTo(key, there)
     if (next.focus) pageTurn(false, next.focus)
     else chime('slide')
     const scroll = scrolled(key)
@@ -2124,7 +2148,8 @@ export function Home(): React.JSX.Element {
     ]
   }
   const tabActions: TabActions = {
-    select: goToTab,
+    // A tab chosen by hand is not where a link sent you: its Back is its own again.
+    select: (key, tab) => (sentFrom.current.delete(`${key}:${tab}`), goToTab(key, tab)),
     close: closeAsked,
     add: (key) => openTab(LANDING, key, true),
     menu: tabMenu,
@@ -2147,7 +2172,7 @@ export function Home(): React.JSX.Element {
     canStep: (key, by) => {
       const pane = split.panes.find((one) => one.key === key)
       const { at, views } = pane ? activeTab(pane).trail : { at: 0, views: [] }
-      return by < 0 ? at > 0 : at < views.length - 1
+      return by < 0 ? at > 0 || !!cameFromTab(key) : at < views.length - 1
     }
   }
 

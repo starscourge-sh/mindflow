@@ -1128,7 +1128,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
             </Row>
           )}
 
-          {back.length > 0 && <Quotes title="Coming back" onAll={() => onView('review')} onReview={() => onView('review')} cards={back} actions={actions} />}
+          {back.length > 0 && <Quotes title="Coming back" onAll={() => onView('review', ':cards')} onReview={() => onView('review', ':today')} cards={back} actions={actions} />}
 
           <SourcesRow onAll={() => onView('sources')} />
 

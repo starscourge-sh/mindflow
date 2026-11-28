@@ -96,7 +96,7 @@ export function GettingStarted({ onOpen, onView }: { onOpen: (type: string, id: 
     if (step.id === 'tour') return void window.dispatchEvent(new CustomEvent('haligtree:tour-stops'))
     // Review asks only about what has a question: with none due yet, the newest
     // idea opens, to be given one.
-    if (await haligtree.dueCount()) return onView('review')
+    if (await haligtree.dueCount()) return onView('review', ':today')
     const idea = (await haligtree.items('nugget')).find((one) => !one.archivedAt)
     if (!idea) return (onView('inbox'), toast('Keep one first: pick one and press P', undefined, 'info'))
     onOpen('nugget', idea.id)

@@ -60,7 +60,7 @@ export function HomeBrief({ onView, inbox, more }: { onView: (id: string, focus?
   const reviews = due ?? 0
   const [away, setAway] = useState(() => { try { return localStorage.getItem(AWAY) === dayKey(new Date()) } catch { return false } })
   const call: Call = reviews
-    ? { title: 'Go through today’s review', text: `${cap(say(reviews))} ${reviews === 1 ? 'card is' : 'cards are'} due. A few minutes now and they stay with you longer.`, go: 'Start the review', run: () => onView('review') }
+    ? { title: 'Go through today’s review', text: `${cap(say(reviews))} ${reviews === 1 ? 'card is' : 'cards are'} due. A few minutes now and they stay with you longer.`, go: 'Start the review', run: () => onView('review', ':today') }
     : inbox
       ? morning
         ? { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note waits' : 'notes wait'} in the Inbox. Sort them in about ten minutes, then get on with the day.`, go: 'Sort them now', run: () => openInboxSort() }

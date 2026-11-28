@@ -98,7 +98,7 @@ function Card({ cover, title, where, onOpen, data, share, grows = true }: { cove
  * a draft waiting in quick capture, and web articles read part way, each one
  * click back to where you were.
  */
-export function useResumeCards(onView: (id: string) => void): React.ReactNode[] {
+export function useResumeCards(onView: (id: string, focus?: string) => void): React.ReactNode[] {
   const sitting = useLive(() => call<Sitting>('review:sitting'), { done: 0, left: 0, last: null } as Sitting, [], ['item'])
   const [draft, setDraft] = useState(draftWords)
   // Quick capture writes its draft in its own window: read again as it changes there.
@@ -114,7 +114,7 @@ export function useResumeCards(onView: (id: string) => void): React.ReactNode[] 
   return [
     sitting.done > 0 && sitting.left > 0 && (
       <Card key="review" data="review" cover={<Cover kind="review" seed="review" picture={deckCover} />} title={`${plural(sitting.left, 'card')} left in Review`}
-        where={`${num(sitting.done)} done ${partOfDay(sitting.last)}`} share={sitting.done / (sitting.done + sitting.left)} onOpen={() => onView('review')} />
+        where={`${num(sitting.done)} done ${partOfDay(sitting.last)}`} share={sitting.done / (sitting.done + sitting.left)} onOpen={() => onView('review', ':today')} />
     ),
     draft && (
       <Card key="draft" data="draft" cover={<Cover kind="draft" seed={`draft-${draft.slice(0, 20)}`} />} title={draft.length > 60 ? `${draft.slice(0, 60).trim()}…` : draft}
