@@ -494,7 +494,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       {notes.length > 1 && <DropdownMenuItem onSelect={makeOne}><ListTodo />Make one task</DropdownMenuItem>}
       <DropdownMenuItem onSelect={() => void archive('captures', notes, !archived).then(() => setChosen([]))}><Archive />{archived ? 'Unarchive' : 'Archive'}</DropdownMenuItem>
       <DropdownMenuItem onSelect={tagEach}><Tag />Add a tag…</DropdownMenuItem>
-      {notes.some((id) => all.find((one) => one.id === id)?.kind === 'link') && <DropdownMenuItem onSelect={() => void highlightsToGems(notes).then(() => setChosen([]))}><Gem />Each highlight a gem</DropdownMenuItem>}
+      <DropdownMenuItem onSelect={() => void highlightsToGems(notes).then(() => setChosen([]))}><Gem />Each quoted passage a gem</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => void enqueue(notes, false)}><ListPlus />Add to the queue</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => void enqueue(notes, true)}><ListStart />Read them next</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => askBook('copy', { refs: notes.map((id) => ({ table: 'captures' as const, id })) })}><Copy />Copy to book…</DropdownMenuItem>

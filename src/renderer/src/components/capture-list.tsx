@@ -104,8 +104,6 @@ export function useCaptures(archived = false): CaptureMeta[] {
  * top, whose name already says it, or one typed here.
  */
 export function whereFrom(source: string, label = ''): string {
-  // Raindrop names its export for the choice made ("highlights_true.html"), which said nothing under every link (28 Nov).
-  if (/^(highlights_(true|false)|raindrop[\w ()-]*)\.html?$/i.test(source)) return 'Raindrop'
   const strip = (name: string): string => name.replace(/\.(md|html?|csv|json|txt)$/i, '').replace(/\s+[0-9a-f]{32}$/i, '')
   // A folder named for the note in it ("S3/S3.md") says nothing new: the one above it does.
   const folders = source.split('/').slice(0, -1).map(strip).filter((name) => name !== label)
@@ -152,14 +150,14 @@ const highlightsIn = (body: unknown): Block[] =>
   ((body && typeof body === 'object' ? (body as Block).content : null) ?? []).filter((one) => one.type === 'blockquote' && one.content?.length)
 
 /**
- * A saved link's highlights (Raindrop's, kept as quotes under its card), each marked a gem: the passage you chose to keep,
- * as the selection bar's "Gem" keeps one (`gemFrom`), with the link as where it came from. The link keeps its card and
- * its highlights, as a note keeps words made a gem. A page highlighted six times was one row showing only its first line
+ * A note's quoted passages (a saved page's highlights, or any lines set as a quote), each marked a gem: the passage you
+ * chose to keep, as the selection bar's "Gem" keeps one (`gemFrom`), with the note as where it came from. The note keeps
+ * its words, as it does when words in it are made a gem. A page highlighted six times was one row showing only its first line
  * (the owner, 28 Nov: "more than one nugget in them", "is it not more like marking something as a gem"). One Undo.
  */
 export async function highlightsToGems(ids: string[]): Promise<void> {
   const links = (await Promise.all(ids.map((id) => window.api.captures.get(id)))).flatMap((one) => (one && highlightsIn(one.body).length ? [one] : []))
-  if (!links.length) return refuse('Nothing changed: none of these has highlights under it')
+  if (!links.length) return refuse('Nothing changed: no quoted passages in it')
   const made: string[] = []
   const lines = (block: Block): string => (block.content ?? []).map((one) => (one.type === 'text' ? (one as Block & { text?: string }).text ?? '' : lines(one))).join(block.type === 'blockquote' ? '\n' : '')
   for (const link of links) {
@@ -169,7 +167,7 @@ export async function highlightsToGems(ids: string[]): Promise<void> {
     }
   }
   chime('promote')
-  toast(`${num(made.length)} ${made.length === 1 ? 'highlight' : 'highlights'} kept as gems, each linked to its page`, () => void Promise.all(made.map((id) => window.api.haligtree('lifted:undo', 'nugget', id))).then(() => chime('undo')))
+  toast(`${num(made.length)} ${made.length === 1 ? 'passage' : 'passages'} kept as gems, each linked to where it came from`, () => void Promise.all(made.map((id) => window.api.haligtree('lifted:undo', 'nugget', id))).then(() => chime('undo')))
 }
 
 /**
@@ -271,7 +269,7 @@ export const captureMenu = (capture: CaptureMeta, onPick?: (id: string) => void)
             // A goal, with a day or none (Someday, for the life list): named from the capture's words, opened on Goals.
             { label: 'Make it a goal…', hint: 'With a day, or Someday with none', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
             ...by('clue').map((one) => ({ ...one, hint: 'Filed under a question you already have' })),
-            capture.kind === 'link' && { label: 'Each highlight a gem', hint: 'Linked back to this page', run: () => void highlightsToGems([capture.id]) },
+            capture.kind !== 'word' && { label: 'Each quoted passage a gem', hint: 'Linked back to where it came from', run: () => void highlightsToGems([capture.id]) },
             'separator' as const,
             { label: 'Change kind…', run: () => void changeKind('captures', capture.id, capture.kind) }
           ] }
@@ -330,7 +328,7 @@ export const captureEntry = (capture: CaptureMeta, onPick?: (id: string) => void
     // A dimmed one says why: which exit it took. One hidden until a day, or back from it today, says so.
     // A Word still waiting for its meaning says so on its meaning's own line (`head`), never twice.
     sub: [capture.snoozedUntil && capture.status !== 'discarded' && (capture.snoozedUntil > dayKey() ? `Hidden until ${whenInLine(capture.snoozedUntil)}` : capture.snoozedUntil === dayKey() && backSaid(capture)),
-      capture.status !== 'open' && statusSaid(capture.status, capture.keptIn), capture.attribution, capture.kind === 'word' && capture.medium, whereFrom(capture.source, capture.label)].filter(Boolean).join(' · ') || undefined,
+      capture.status !== 'open' && statusSaid(capture.status, capture.keptIn), capture.attribution, capture.kind === 'word' && capture.medium, capture.kind === 'link' && capture.medium ? capture.medium : whereFrom(capture.source, capture.label)].filter(Boolean).join(' · ') || undefined,
     marks: (
       <>
         {capture.pinnedAt && (
