@@ -2403,13 +2403,11 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
     padding: 0;
   }
 
-  // Named (code-block-node-view.ts): the header row above the code holds its file's name, the room gliding open.
+  // The header row above the code, always kept: the file's name sits at its left and the language and copy at its
+  // right, so hovering shows them in their own room and never over the code's first line ("File name" lay on top of
+  // "[ Spark ]", the controls over its end, 28 Nov). Nothing moves on hover; only they fade in.
   pre {
-    transition: padding-top 160ms var(--mf-ease);
-  }
-
-  &[data-named] pre {
-    padding-top: 2.75rem;
+    padding-top: 3.25rem;
   }
 
   // Numbered: the numbers in their own column at the code's left, a clear gap before the code.

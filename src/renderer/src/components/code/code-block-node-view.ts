@@ -72,7 +72,8 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
   gutter.setAttribute("aria-hidden", "true")
   const code = document.createElement("code")
   code.setAttribute("data-node-view-content", "")
-  code.style.whiteSpace = "pre-wrap"
+  // Lines kept whole, as the block's rule says (haligtree-editor.scss): wrapped, a text diagram's columns fell apart (28 Nov).
+  code.style.whiteSpace = "pre"
   const contentDOM = document.createElement("div")
   contentDOM.setAttribute("data-node-view-content-react", "")
   contentDOM.style.whiteSpace = "inherit"
@@ -106,7 +107,7 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
   const showName = (): void => {
     const named = fileName()
     wrapper.toggleAttribute("data-named", !!named || naming)
-    nameButton.textContent = named || "File name"
+    nameButton.textContent = named || "Name it"
     nameButton.toggleAttribute("data-empty", !named)
     nameButton.setAttribute("aria-label", named ? `File name: ${named}. Click to rename` : "Name this file")
   }
