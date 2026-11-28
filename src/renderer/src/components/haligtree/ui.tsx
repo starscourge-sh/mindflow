@@ -121,6 +121,8 @@ const UNDO_HUSH = 900
 const LIST_WIDTH = 'list-width'
 /** The narrowest a list beside an open page is: the drag's own floor, whatever width was kept or the page leaves it. */
 const LIST_LEAST = 280
+/** The most it takes: the open page is what you came for, so it always keeps the larger side (the owner, 28 Nov, twice: "why does the list get so wide?"; at 60% a list once dragged wide left the note the smaller part). */
+const LIST_MOST = 0.3
 function useListWidth(): [string, React.JSX.Element] {
   const [width, setWidth] = useState<number>(() => {
     try {
@@ -155,7 +157,7 @@ function useListWidth(): [string, React.JSX.Element] {
         while (page && !page.getBoundingClientRect().width) page = page.parentElement
         if (!section || !page) return
         const left = section.getBoundingClientRect().left
-        const most = page.getBoundingClientRect().width * 0.6
+        const most = page.getBoundingClientRect().width * LIST_MOST
         // The usual width is a detent: drawn in from a few pixels either side, with a tick on arriving.
         const tick = slotTicker()
         tick.start(Math.round(section.getBoundingClientRect().width) === 400 ? 'home' : null)
@@ -411,7 +413,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], actions, se
     className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling text={count} /> {count === 1 ? unit[0] : unit[1]}</span> : null
   return provide(
     <section data-chrome={aside || undefined} data-apart={apart ? 'list' : undefined} className={cn('relative flex min-w-0 flex-1 flex-col', aside && 'hidden flex-none @[56rem]/page:flex')}
-      style={{ ...(aside ? { width: listWidth, maxWidth: '60%', minWidth: Math.max(LIST_LEAST, leadNeed ? leadNeed + 48 : 0) } : {}), ...style }}>
+      style={{ ...(aside ? { width: listWidth, maxWidth: `${LIST_MOST * 100}%`, minWidth: Math.max(LIST_LEAST, leadNeed ? leadNeed + 48 : 0) } : {}), ...style }}>
       {aside && grip}
       {/* The window's toolbar already names the section, so this line only
           carries what it shows (lead), the count and the actions, and goes when it has none. */}
