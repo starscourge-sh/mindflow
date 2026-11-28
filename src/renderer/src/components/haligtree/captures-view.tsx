@@ -700,13 +700,13 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           // What to see: tasks, notes, quotes… (several at once), and for tasks, to do or done.
           <div data-everything-filter className="list-words flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2.5 pb-2">
             {/* The kinds on their own line (wrapping when they must), which tasks show on the Task chip itself: nothing cut in half. */}
-            <div className="w-full empty:hidden">{chips}</div>
+            <div className="list-out w-full empty:hidden">{chips}</div>
             {/* Under them, what it does to the captures among them, as a box to tick: never one more kind. */}
             {madeAny && !(kinds.length === 1 && kinds[0] === 'task') && <MadeChip on={showMade} hidden={madeHidden} onChange={(on) => (setMadeShown(on), setChosen([]))} />}
             <SnoozedChip />
           </div>
         ) : (
-          <div data-kind-chips className="list-words pt-4 pb-2 empty:hidden">{said}{title === 'Inbox' && kept.length > 0 ? cloneElement(chips ?? <span />, { extra: <GraphChip on={graphOn} onChange={setGraphed} /> }) : chips}</div>
+          <div data-kind-chips className="list-words pt-4 pb-2 empty:hidden">{said}{/* The chips are boxes (a border each): on the box edge with the islands under them; the words above on the ink edge. */}<div className="list-out empty:hidden">{title === 'Inbox' && kept.length > 0 ? cloneElement(chips ?? <span />, { extra: <GraphChip on={graphOn} onChange={setGraphed} /> }) : chips}</div></div>
         )}
         {/* Everything waits for its tasks and for which captures became them: drawn before, the made ones show, then hide, and the box above pops in. */}
         {everything && (unloaded(tasks) || !sources.ready) ? null : graphed ? (

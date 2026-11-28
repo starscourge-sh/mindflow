@@ -923,14 +923,14 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           {folder && (
             <Tip label="Back out of the folder  ⌘[">
             <button type="button" data-folder-back="" onClick={() => (chime('tuck'), setInGroup(null))}
-              className="mb-2 flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+              className="list-out mb-2 flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
               <ArrowLeft className="size-3.5" />
               <GroupIcon icon={folder.icon} color={folder.color} className="size-3.5" />
               <span className="font-medium text-foreground">{folder.name}</span>
             </button>
             </Tip>
           )}
-          {chips}
+          <div className="list-out empty:hidden">{chips}</div>
         </div>
         {/* A folded group shows as its heading even when nothing loose is left, so the list is not empty then.
             Until your groups are read too, nothing: the notes alone would flash as a plain list first. */}

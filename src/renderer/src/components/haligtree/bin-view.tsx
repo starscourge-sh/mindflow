@@ -235,7 +235,7 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
             <Button size="sm" variant="ghost" onClick={() => (chime('off'), setAsking(null))}>{single ? 'Keep it' : 'Keep them'}</Button>
           </div>
         )}
-        <div data-kind-chips className="list-words mb-3 empty:hidden"><FilterChips view={live} onChange={setView} facets={facets} wrap /></div>
+        <div data-kind-chips className="list-edge mb-3 empty:hidden"><FilterChips view={live} onChange={setView} facets={facets} wrap /></div>
         {shown.length ? (
           <div className="list-edge"><Rows list={shown} cursor={cursor} chosen={chosen} looked={looked ? keyOf(looked) : null} onLook={look} asking={many ? null : asking?.[0] ?? null} onClick={click} onAsk={ask} onKeep={() => (chime('off'), setAsking(null))}
             onRestore={restore} onForget={(one) => forget([keyOf(one)])}
