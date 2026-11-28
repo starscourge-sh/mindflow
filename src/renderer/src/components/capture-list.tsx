@@ -152,24 +152,24 @@ const highlightsIn = (body: unknown): Block[] =>
   ((body && typeof body === 'object' ? (body as Block).content : null) ?? []).filter((one) => one.type === 'blockquote' && one.content?.length)
 
 /**
- * A saved link's highlights (Raindrop's, kept as quotes under its card), each made a quote of its own: in the Inbox,
- * linked back to the link it came from (`origin`), the link left with its card. A page highlighted six times was one
- * row showing only its first line (the owner, 28 Nov: "more than one nugget in them"). One Undo puts them back.
+ * A saved link's highlights (Raindrop's, kept as quotes under its card), each marked a gem: the passage you chose to keep,
+ * as the selection bar's "Gem" keeps one (`gemFrom`), with the link as where it came from. The link keeps its card and
+ * its highlights, as a note keeps words made a gem. A page highlighted six times was one row showing only its first line
+ * (the owner, 28 Nov: "more than one nugget in them", "is it not more like marking something as a gem"). One Undo.
  */
-export async function highlightsToQuotes(ids: string[]): Promise<void> {
+export async function highlightsToGems(ids: string[]): Promise<void> {
   const links = (await Promise.all(ids.map((id) => window.api.captures.get(id)))).flatMap((one) => (one && highlightsIn(one.body).length ? [one] : []))
   if (!links.length) return refuse('Nothing changed: none of these has highlights under it')
   const made: string[] = []
+  const lines = (block: Block): string => (block.content ?? []).map((one) => (one.type === 'text' ? (one as Block & { text?: string }).text ?? '' : lines(one))).join(block.type === 'blockquote' ? '\n' : '')
   for (const link of links) {
-    const doc = link.body as Block
-    for (const quote of highlightsIn(doc)) made.push(await window.api.captures.create({ kind: 'quote', body: { type: 'doc', content: quote.content }, origin: link.id, medium: link.medium || undefined }))
-    await window.api.captures.save(link.id, { body: { ...doc, content: doc.content!.filter((one) => one.type !== 'blockquote') } })
+    for (const quote of highlightsIn(link.body)) {
+      const text = lines(quote).trim()
+      if (text) made.push(await haligtree.gemFrom(text, { captureId: link.id, medium: link.medium, passage: text, kind: 'quote' }))
+    }
   }
   chime('promote')
-  toast(`${num(made.length)} ${made.length === 1 ? 'highlight' : 'highlights'} kept as quotes, each linked to its page`, () => void Promise.all([
-    ...made.map((id) => window.api.captures.save(id, { status: 'discarded', bin: true })),
-    ...links.map((link) => window.api.captures.save(link.id, { body: link.body }))
-  ]).then(() => chime('undo')))
+  toast(`${num(made.length)} ${made.length === 1 ? 'highlight' : 'highlights'} kept as gems, each linked to its page`, () => void Promise.all(made.map((id) => window.api.haligtree('lifted:undo', 'nugget', id))).then(() => chime('undo')))
 }
 
 /**
@@ -271,7 +271,7 @@ export const captureMenu = (capture: CaptureMeta, onPick?: (id: string) => void)
             // A goal, with a day or none (Someday, for the life list): named from the capture's words, opened on Goals.
             { label: 'Make it a goal…', hint: 'With a day, or Someday with none', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
             ...by('clue').map((one) => ({ ...one, hint: 'Filed under a question you already have' })),
-            capture.kind === 'link' && { label: 'Each highlight a quote', hint: 'Linked back to this page', run: () => void highlightsToQuotes([capture.id]) },
+            capture.kind === 'link' && { label: 'Each highlight a gem', hint: 'Linked back to this page', run: () => void highlightsToGems([capture.id]) },
             'separator' as const,
             { label: 'Change kind…', run: () => void changeKind('captures', capture.id, capture.kind) }
           ] }

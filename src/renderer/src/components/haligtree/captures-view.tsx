@@ -23,7 +23,7 @@ import { openSource, voiceOf } from '@/lib/sources'
 import { Proofread } from './proofread'
 import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
-import { CaptureList, fieldOf, captureEntry, highlightsToQuotes, captureMenu, captureWays, inInboxWindow, selectionWays, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
+import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, selectionWays, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
 import { tagTint } from './tag-icon'
 import { AGES, COLUMNS_OR_LIST, Display, columnsOrList, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { useIslands, useShowOpen, type IslandState } from './islands'
@@ -95,7 +95,7 @@ import { keepTitle, useHere, usePane } from '@/lib/split'
 import { ShowAgain, TaskDetail, completeTask, useTaskNow } from './tasks-view'
 import { useTaskTime } from './task-time'
 import { MadeChip, MadeCue, SnoozedChip, TASK_KIND, TaskStateMenu, becameSaid, doneTasks, emptyFor, fromSaid, showsTask, taskEntry, taskGroups, taskRow, useMadeShown, useSources, useTaskState, type Row } from './everything'
-import { ArchiveRestore, CloudSun, Download, Eye, EyeOff, FileText, Tag as Hash, Laptop, Link, Orbit, Bookmark as Pin, Timer, Trash2, X } from '@/components/ui/icons'
+import { ArchiveRestore, CloudSun, Gem, Download, Eye, EyeOff, FileText, Tag as Hash, Laptop, Link, Orbit, Bookmark as Pin, Timer, Trash2, X } from '@/components/ui/icons'
 import { menuOpen } from '@/lib/menu-keys'
 
 type Capture = NonNullable<Awaited<ReturnType<typeof window.api.captures.get>>>
@@ -494,7 +494,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       {notes.length > 1 && <DropdownMenuItem onSelect={makeOne}><ListTodo />Make one task</DropdownMenuItem>}
       <DropdownMenuItem onSelect={() => void archive('captures', notes, !archived).then(() => setChosen([]))}><Archive />{archived ? 'Unarchive' : 'Archive'}</DropdownMenuItem>
       <DropdownMenuItem onSelect={tagEach}><Tag />Add a tag…</DropdownMenuItem>
-      {notes.some((id) => all.find((one) => one.id === id)?.kind === 'link') && <DropdownMenuItem onSelect={() => void highlightsToQuotes(notes).then(() => setChosen([]))}><Quote />Each highlight a quote</DropdownMenuItem>}
+      {notes.some((id) => all.find((one) => one.id === id)?.kind === 'link') && <DropdownMenuItem onSelect={() => void highlightsToGems(notes).then(() => setChosen([]))}><Gem />Each highlight a gem</DropdownMenuItem>}
       <DropdownMenuItem onSelect={() => void enqueue(notes, false)}><ListPlus />Add to the queue</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => void enqueue(notes, true)}><ListStart />Read them next</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => askBook('copy', { refs: notes.map((id) => ({ table: 'captures' as const, id })) })}><Copy />Copy to book…</DropdownMenuItem>
