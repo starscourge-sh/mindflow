@@ -15,6 +15,8 @@ The owner's call on 27 Nov: finish three things, put everything else on ice.
 - The look-pass branch (`worktree-agent-a011e8bc23808b008`, items 91, 92, 93, 101, 107) with the "Jun" label fix on top (`a8c8-stats-jun`): 3 of its 4 failing probes fixed there, context-menu still stops on a tag token (same on main).
 - Everything else below not marked done.
 
+**First when work resumes (owner hit it three times on 28 Nov while tidying):** item 195, the note you are working on leaves the list beside it (with 178 and 197, one fix: what is in a list is read when you arrive, not after every edit). "why do list items keep disappearing while i am cleaning/processing the text fixing things etc" (shot 19.19.49: 28 → 23 → 19 → 15 older captures as each was edited).
+
 **Accepted as is:** long notes (42): the shelf's longest real note opens in 168 ms; the owner: "this is acceptable".
 
 # The one list (rebuilt 26 Nov 2026, 23:55)
