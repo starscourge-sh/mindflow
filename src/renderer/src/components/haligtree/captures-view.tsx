@@ -23,7 +23,7 @@ import { openSource, voiceOf } from '@/lib/sources'
 import { Proofread } from './proofread'
 import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
-import { CaptureList, fieldOf, captureEntry, captureMenu, captureWays, inInboxWindow, selectionWays, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
+import { CaptureList, fieldOf, captureEntry, highlightsToQuotes, captureMenu, captureWays, inInboxWindow, selectionWays, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
 import { tagTint } from './tag-icon'
 import { AGES, COLUMNS_OR_LIST, Display, columnsOrList, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { useIslands, useShowOpen, type IslandState } from './islands'
@@ -156,14 +156,21 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // ones wait behind one line at the list's end, which lists them alone.
   const days = useInboxDays()
   const windowed = inboxPage && !everything && days > 0
-  const older = windowed ? all.filter((one) => keep(one) && !inInboxWindow(one, days)) : []
+  // A note seen among the older ones stays there while you are in them: tidying one (an edit, a link taken) made it
+  // recent, and it left the list you were working through, mid-work (the owner, 28 Nov: 28 → 15 older as each was fixed).
+  // Read again when you leave them; resolving or moving one still takes it out (`keep`).
   // Going through the older ones is a step of its own (Back and Forward, the mouse's side buttons), kept as the step's
   // tab. Sent to one (a link, a tag's page, ⌘K, Pinned), the list it is in is the one shown, older or newer, so its row
   // is there beside it. Away from the panes (no steps to keep it in), the page's own.
   const [olderAsked, setOlderAsked] = useState(false)
+  const held = useRef(new Set<string>())
+  if (nav ? nav.here.tab !== OLDER : !olderAsked) held.current.clear()
+  const isOlder = (one: CaptureMeta): boolean => !inInboxWindow(one, days) || held.current.has(one.id)
+  const older = windowed ? all.filter((one) => keep(one) && isOlder(one)) : []
   const focusOlder = !!focus && older.some((one) => one.id === focus)
   const olderShown = older.length > 0 && (nav ? nav.here.tab === OLDER || (focusOlder && nav.here.tab !== RECENT) : olderAsked)
-  const inView = (one: CaptureMeta): boolean => !windowed || inInboxWindow(one, days) !== olderShown
+  if (olderShown) for (const one of older) held.current.add(one.id)
+  const inView = (one: CaptureMeta): boolean => !windowed || isOlder(one) === olderShown
   // Pressed at the list's end, the older ones are read from their start: the line saying what they are, at the top.
   // Only when pressed: a tab or a step shown again on them keeps the place it was left at (panes.tsx).
   const turned = useRef(false)
@@ -487,6 +494,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       {notes.length > 1 && <DropdownMenuItem onSelect={makeOne}><ListTodo />Make one task</DropdownMenuItem>}
       <DropdownMenuItem onSelect={() => void archive('captures', notes, !archived).then(() => setChosen([]))}><Archive />{archived ? 'Unarchive' : 'Archive'}</DropdownMenuItem>
       <DropdownMenuItem onSelect={tagEach}><Tag />Add a tag…</DropdownMenuItem>
+      {notes.some((id) => all.find((one) => one.id === id)?.kind === 'link') && <DropdownMenuItem onSelect={() => void highlightsToQuotes(notes).then(() => setChosen([]))}><Quote />Each highlight a quote</DropdownMenuItem>}
       <DropdownMenuItem onSelect={() => void enqueue(notes, false)}><ListPlus />Add to the queue</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => void enqueue(notes, true)}><ListStart />Read them next</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => askBook('copy', { refs: notes.map((id) => ({ table: 'captures' as const, id })) })}><Copy />Copy to book…</DropdownMenuItem>

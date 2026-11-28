@@ -10,7 +10,7 @@ import { CAPTURE_TYPES } from './capture-kinds/capture-kind-picker'
 import { EXITS, exit, exitMany, statusSaid, toWriting } from '@/lib/capture-links'
 import { splitTags, together, unread, haligtree, whenLetGo } from '@/lib/haligtree'
 import { backSaid, makeTask, snoozeItems } from '@/lib/tasks'
-import { Tip, ask, pin, toast, quietly } from './haligtree/ui'
+import { Tip, ask, pin, refuse, toast, quietly } from './haligtree/ui'
 import { copy, copyLinkItem, type RowItem } from './haligtree/row-menu'
 import { stickOnDesktop } from './haligtree/sticky-note'
 import { NoteList, type Entry } from './haligtree/note-list'
@@ -104,6 +104,8 @@ export function useCaptures(archived = false): CaptureMeta[] {
  * top, whose name already says it, or one typed here.
  */
 export function whereFrom(source: string, label = ''): string {
+  // Raindrop names its export for the choice made ("highlights_true.html"), which said nothing under every link (28 Nov).
+  if (/^(highlights_(true|false)|raindrop[\w ()-]*)\.html?$/i.test(source)) return 'Raindrop'
   const strip = (name: string): string => name.replace(/\.(md|html?|csv|json|txt)$/i, '').replace(/\s+[0-9a-f]{32}$/i, '')
   // A folder named for the note in it ("S3/S3.md") says nothing new: the one above it does.
   const folders = source.split('/').slice(0, -1).map(strip).filter((name) => name !== label)
@@ -143,6 +145,31 @@ export async function tagCaptures(ids: string[]): Promise<void> {
     ])
   })).then(() => chime('undo'))
   void (ids.length === 1 ? quietly : (undo: () => void) => toast(`Tagged ${num(ids.length)} with #${tag}`, undo))(() => void putBack())
+}
+
+type Block = { type: string; content?: Block[] }
+const highlightsIn = (body: unknown): Block[] =>
+  ((body && typeof body === 'object' ? (body as Block).content : null) ?? []).filter((one) => one.type === 'blockquote' && one.content?.length)
+
+/**
+ * A saved link's highlights (Raindrop's, kept as quotes under its card), each made a quote of its own: in the Inbox,
+ * linked back to the link it came from (`origin`), the link left with its card. A page highlighted six times was one
+ * row showing only its first line (the owner, 28 Nov: "more than one nugget in them"). One Undo puts them back.
+ */
+export async function highlightsToQuotes(ids: string[]): Promise<void> {
+  const links = (await Promise.all(ids.map((id) => window.api.captures.get(id)))).flatMap((one) => (one && highlightsIn(one.body).length ? [one] : []))
+  if (!links.length) return refuse('Nothing changed: none of these has highlights under it')
+  const made: string[] = []
+  for (const link of links) {
+    const doc = link.body as Block
+    for (const quote of highlightsIn(doc)) made.push(await window.api.captures.create({ kind: 'quote', body: { type: 'doc', content: quote.content }, origin: link.id, medium: link.medium || undefined }))
+    await window.api.captures.save(link.id, { body: { ...doc, content: doc.content!.filter((one) => one.type !== 'blockquote') } })
+  }
+  chime('promote')
+  toast(`${num(made.length)} ${made.length === 1 ? 'highlight' : 'highlights'} kept as quotes, each linked to its page`, () => void Promise.all([
+    ...made.map((id) => window.api.captures.save(id, { status: 'discarded', bin: true })),
+    ...links.map((link) => window.api.captures.save(link.id, { body: link.body }))
+  ]).then(() => chime('undo')))
 }
 
 /**
@@ -244,6 +271,7 @@ export const captureMenu = (capture: CaptureMeta, onPick?: (id: string) => void)
             // A goal, with a day or none (Someday, for the life list): named from the capture's words, opened on Goals.
             { label: 'Make it a goal…', hint: 'With a day, or Someday with none', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
             ...by('clue').map((one) => ({ ...one, hint: 'Filed under a question you already have' })),
+            capture.kind === 'link' && { label: 'Each highlight a quote', hint: 'Linked back to this page', run: () => void highlightsToQuotes([capture.id]) },
             'separator' as const,
             { label: 'Change kind…', run: () => void changeKind('captures', capture.id, capture.kind) }
           ] }
