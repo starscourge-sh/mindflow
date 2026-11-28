@@ -22,7 +22,8 @@
   font-weight: 500;
   color: var(--tt-tooltip-text);
   box-shadow: var(--tt-shadow-elevated-md);
-  text-align: center;
+  // Set left, as the app's own tips and macOS help tags are: a second line centred under the first read as a poster (28 Nov).
+  text-align: left;
 
   kbd {
     display: inline-block;
