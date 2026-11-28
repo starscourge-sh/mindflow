@@ -981,7 +981,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <FoldSample on={settings.foldHeadings !== false} />
             <Switch checked={settings.foldHeadings !== false} onCheckedChange={(foldHeadings) => set({ foldHeadings })} />
           </Setting>
-          <Setting title="Line numbers" note="Each line of a note numbered in its left margin, as Obsidian does: a paragraph is one however it wraps." more="A list counts each item, a column layout counts once. “Relative” comes with them." keywords="line numbers gutter margin obsidian count paragraphs relative">
+          <Setting title="Line numbers" note="Each line of a note numbered in its left margin: a paragraph is one however it wraps." more="A list counts each item, a column layout counts once. “Relative” comes with them." keywords="line numbers gutter margin obsidian count paragraphs relative">
             <LineNumbersSample on={settings.lineNumbers !== false} relative={settings.relativeLineNumbers ?? vim} />
             <Switch checked={settings.lineNumbers !== false} onCheckedChange={(lineNumbers) => set({ lineNumbers })} />
           </Setting>
