@@ -150,14 +150,13 @@ type Zone = { key: string; side: Side; at: number; left: number; top: number; wi
 /**
  * Dia's two places: a tall card a little in from each side, centred top to
  * bottom, the same size on both sides and there whole from the start, never
- * a thin strip that grows. Beside a list's own drag, only as wide as the room
- * either side of its column allows, so it never covers what it could drop in.
+ * a thin strip that grows, beside a list's drag too.
  */
 const zonesIn = (area: DOMRect, gaps: number[], column?: DOMRect, edge = false): Zone[] => {
   const full = Math.max(180, Math.min(320, area.width * 0.24))
-  // Brought up only at the page's edge (a task row): a strip there, never over the list or the task open beside it.
-  // One look for every drag, Home's: a full floating place at each side, not a narrow strip.
-  const width = edge ? full : column ? Math.max(NARROW, Math.min(full, column.left - area.left - INSET - OUTSIDE - 8, area.right - column.right - INSET - OUTSIDE - 8)) : full
+  // One look for every drag, Home's: a full floating place at each side, never a strip squeezed into the room beside a
+  // list (the owner, 29 Nov, a narrow "Open on the left" beside a folder's list and an open note).
+  const width = full
   const height = Math.max(220, Math.min(640, area.height * 0.72))
   const top = area.top + (area.height - height) / 2
   // A place on each divider too, a pane's edge in the middle of the page, for what is not a list's own drag.
