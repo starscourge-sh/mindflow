@@ -1539,6 +1539,18 @@ function Surface({
               parseHTML: (element) => element.getAttribute("data-align"),
               renderHTML: ({ align }) => (align ? { "data-align": align } : {}),
             },
+            // Its painted copy (lib/painted.ts), kept beside the original once made, and whether it is the one shown.
+            // The original stays in `src`, so turning it off, exporting or saving a copy always has the real picture.
+            painted: {
+              default: null,
+              parseHTML: (element) => element.getAttribute("data-painted"),
+              renderHTML: ({ painted }) => (painted ? { "data-painted": painted } : {}),
+            },
+            paintedOn: {
+              default: false,
+              parseHTML: (element) => element.hasAttribute("data-painted-on"),
+              renderHTML: ({ paintedOn }) => (paintedOn ? { "data-painted-on": "" } : {}),
+            },
           }
         },
         // A <figcaption> with a picture beside it is that picture's caption
@@ -1559,8 +1571,9 @@ function Surface({
           img.loading = at < 3000 ? "eager" : "lazy"
           img.decoding = "async"
           // One found gone before is its small box from the first frame, never first the size its file once had.
-          if (node.attrs.src && heldMissing(img, String(node.attrs.src))) return { dom: img, update: (next) => next.sameMarkup(node) }
-          if (node.attrs.src) img.setAttribute("src", node.attrs.src)
+          const shown = node.attrs.paintedOn && node.attrs.painted ? String(node.attrs.painted) : node.attrs.src
+          if (shown && heldMissing(img, String(shown))) return { dom: img, update: (next) => next.sameMarkup(node) }
+          if (shown) img.setAttribute("src", shown)
           holdPlace(img, at < 1200)
           return { dom: img, update: (next) => next.sameMarkup(node) }
         },

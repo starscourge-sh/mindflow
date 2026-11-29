@@ -1,7 +1,8 @@
 import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus"
 import { NodeSelection } from "@tiptap/pm/state"
 import { EditorContext, useEditorState, type Editor } from "@tiptap/react"
-import { AlignCenter, AlignLeft, AlignRight, Captions } from "lucide-react"
+import { useState } from "react"
+import { AlignCenter, AlignLeft, AlignRight, Brush, Captions } from "lucide-react"
 import { AliveIcon } from "@/components/ui/alive-icon"
 import TrashIcon from "@/components/ui/trash-icon"
 import { crumpleAway } from "@/lib/fly-home"
@@ -13,6 +14,7 @@ import { startCaption } from "@/extensions/caption"
 import { host } from "@/lib/host"
 import MagnifierIcon from "@/components/ui/magnifier-icon"
 import { lookAtSelected } from "@/components/image/image-look"
+import { paintPicture } from "@/lib/painted"
 
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from "@/components/tiptap-ui-primitive/toolbar"
 import { Button } from "@/components/tiptap-ui-primitive/button"
@@ -61,6 +63,8 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       caption: Boolean(instance?.getAttributes("image").caption),
       src: String(instance?.getAttributes("image").src ?? ""),
       alt: String(instance?.getAttributes("image").alt ?? ""),
+      painted: String(instance?.getAttributes("image").painted ?? ""),
+      paintedOn: Boolean(instance?.getAttributes("image").paintedOn),
       // Read with the rest, so a change in Settings shows the next time a picture is picked.
       pictureSize: document.documentElement.dataset.pictureSize ?? "full",
       // Held shorter than its width by the height a note shows at once (a tall screenshot): then it is not at the width
@@ -79,6 +83,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
     }),
   })
 
+  const [painting, setPainting] = useState(false)
   if (!editor || !attrs) return null
 
   const set = (next: Record<string, string>): boolean =>
@@ -166,6 +171,19 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
                 <AliveIcon icon={DownloadIcon} size={16} className="tiptap-button-icon" />
               </Button>
             )}
+            {/* Painted: the picture as an old oil painting, made once and kept as a copy; the original is never changed. */}
+            {attrs.src.startsWith("haligtree://assets/") && host().saveImage && (
+              <Button
+                data-style="ghost"
+                tooltip={painting ? "Painting…" : attrs.paintedOn ? "Show the original" : "Painted"}
+                aria-label="Painted"
+                data-active-state={attrs.paintedOn ? "on" : "off"}
+                disabled={painting}
+                onClick={() => void paintedSwitch(editor, attrs, setPainting)}
+              >
+                <Brush className="tiptap-button-icon" />
+              </Button>
+            )}
             <Button data-style="ghost" tooltip="Look" shortcutKeys="Space" aria-label="Look" onClick={() => lookAtSelected(editor)}>
               <AliveIcon icon={MagnifierIcon} size={16} className="tiptap-button-icon" />
             </Button>
@@ -223,4 +241,39 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       </EditorContext.Provider>
     </BubbleMenu>
   )
+}
+
+/**
+ * Turns the picked picture's painted look on or off. The first time, it paints the picture and stores the copy beside
+ * the original (the note's cover, a gem's picture and Home's card all show the copy while it is on); after that it
+ * only switches which of the two shows.
+ */
+async function paintedSwitch(editor: Editor, attrs: { src: string; painted: string; paintedOn: boolean }, busy: (on: boolean) => void): Promise<void> {
+  const at = editor.state.selection.from
+  const turn = (next: Record<string, unknown>): void => {
+    editor.chain().focus().setNodeSelection(at).updateAttributes("image", next).run()
+  }
+  if (attrs.paintedOn || attrs.painted) {
+    turn({ paintedOn: !attrs.paintedOn })
+    chime(attrs.paintedOn ? "off" : "on")
+    return
+  }
+  busy(true)
+  try {
+    // Read as bytes, not through an <img>: a picture from another address would leave the canvas unreadable.
+    const picture = await createImageBitmap(await (await fetch(attrs.src)).blob())
+    const copy = await paintPicture(picture)
+    picture.close()
+    const src = await host().saveImage?.("image/webp", new Uint8Array(await copy.arrayBuffer()))
+    if (!src) throw new Error("The painted copy could not be stored")
+    // Only onto the same picture: it may have been moved or removed while it was being painted.
+    if (editor.isDestroyed || editor.state.doc.nodeAt(at)?.attrs.src !== attrs.src) return
+    turn({ painted: src, paintedOn: true })
+    chime("reveal")
+  } catch (error) {
+    console.error("The picture could not be painted", error)
+    toast(`Could not paint the picture: ${error instanceof Error ? error.message : String(error)}`, undefined, "error")
+  } finally {
+    busy(false)
+  }
 }
