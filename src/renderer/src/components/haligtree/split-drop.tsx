@@ -549,8 +549,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         liftUp(down.source.node)
         setCarry({ from: tabbed.key, width: lift!.width, gap: null })
       }
-      // Up only at an edge, only that edge's place: the other side's would sit over the list for nothing.
-      if (down.source.edgeOnly) shown = shown.filter((zone) => zone.side === (px < box.left + box.width / 2 ? 'left' : 'right'))
+      // Both sides, as Home shows them, whichever edge brought them up (the owner, 29 Nov: "is there a reason only one opens now?").
       document.documentElement.dataset.splitDrag = ''
       // The places float over the page, as Home has them, never squeezing it (the owner, 29 Nov: "why are the panes
       // taking space and squeezing everything when they should have been floating?"): nothing steps back for them.
@@ -605,7 +604,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const out = !down.source.edgeOnly && (px < down.column.left - OUTSIDE || px > down.column.right + OUTSIDE)
         const edge = elsewhere || atEdge || out
         // Back in over its column, away from the edge: they go, and the list's drag carries on.
-        const back = !elsewhere && !out && (inList || onPlace || !box || (px > box.left + INSET + NARROW && px < box.right - INSET - NARROW) || px < box.left || px > box.right)
+        // Over a card that is up, it stays up: the full card reaches further in than the edge's band, and pointing at its
+        // inner half put both away.
+        const overCard = active && shown.some((zone) => px >= zone.reach.left && px <= zone.reach.right && event.clientY >= zone.top && event.clientY <= zone.top + zone.height)
+        const back = !elsewhere && !out && !overCard && (inList || onPlace || !box || (!nearEdge && px > box.left && px < box.right) || px < box.left || px > box.right)
         if (active && back) return hide()
         if (!active && !edge) return
       }
