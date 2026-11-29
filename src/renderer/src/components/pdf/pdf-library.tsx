@@ -236,7 +236,8 @@ function Inspector({ one, onOpen }: { one: Book; onOpen: () => void }): React.JS
       <div className="book-panel-head">
         <BookHead cover={cover} title={titleOf(one)} author={one.author} pages={one.pages} bytes={one.bytes} />
         <button type="button" className="pdf-inspector-open" onClick={onOpen}>
-          {one.page && one.page > 1 ? `Continue at p. ${labelFor(one.src, one.page)}` : "Start reading"}
+          {/* The page a press opens it at: its ribbon when one is laid, else where you left off (open, above). */}
+          {(one.ribbon ?? one.page ?? 1) > 1 ? `Continue at p. ${labelFor(one.src, (one.ribbon ?? one.page)!)}` : "Start reading"}
         </button>
         {one.pages ? <PageBar src={one.src} name={one.name} pages={one.pages} page={one.page} cited={cited} marks={marks} /> : null}
       </div>
@@ -290,11 +291,12 @@ const COVER_SHAPE = 0.72
 /**
  * The books part way through as a row of covers flowing through glass (Flex
  * Carousel), each with its title and "p. 134 of 336"; a click opens the book
- * at that page. Covers are drawn only as they near the view.
+ * at that page: its ribbon when one is laid, else where you left off, the one number both say (the owner, 29 Nov:
+ * "the preview advertises a page that when i click is not the one that is opened"). Covers are drawn only as they near the view.
  */
 export function ReadingRow({ going }: { going: Book[] }): React.JSX.Element {
   const items = useMemo(
-    () => going.map((one) => ({ id: one.src, pdf: { src: one.src, name: one.name }, src: () => pdfCover(one.src, one.name).then((cover) => cover && coverOnPaper(cover.image)), title: titleOf(one), note: `${pageAndCount(one.src, one.page!, one.pages!)}${one.finishBy ? `\nDone by ${new Date(`${one.finishBy}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}`, aspect: COVER_SHAPE })),
+    () => going.map((one) => ({ id: one.src, pdf: { src: one.src, name: one.name }, src: () => pdfCover(one.src, one.name).then((cover) => cover && coverOnPaper(cover.image)), title: titleOf(one), note: `${pageAndCount(one.src, (one.ribbon ?? one.page)!, one.pages!)}${one.finishBy ? `\nDone by ${new Date(`${one.finishBy}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}`, aspect: COVER_SHAPE })),
     [going]
   )
   return (

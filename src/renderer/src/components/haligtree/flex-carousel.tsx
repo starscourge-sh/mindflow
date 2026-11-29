@@ -920,7 +920,10 @@ export default function FlexCarousel({
         const dy = y - pointer.startY
         const slop = pointer.touch ? 10 : 5
         if (!pointer.dragging) {
-          if (pointer.touch && Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx)) {
+          // Moved up or down more than across: not a press on a picture but a carry (split-drop.tsx lifts a book out to open
+          // it to a side), or a scroll on touch. It is let go here, so its release never opens the picture (the owner,
+          // 29 Nov: a book dragged and set back down on its own place still opened).
+          if (Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx)) {
             pointer.down = false
             return
           }
