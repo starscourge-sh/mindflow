@@ -1,5 +1,5 @@
 import type { Node as PMNode } from '@tiptap/pm/model'
-import type { LocalLinter } from 'harper.js'
+import type { WorkerLinter } from 'harper.js'
 import { plural, num } from '../../../main/dates'
 
 /**
@@ -8,14 +8,16 @@ import { plural, num } from '../../../main/dates'
  * it is asked for and never at startup. Nothing leaves the computer.
  * Marking as you write leaves spelling to the spellchecker the editor already has; Proofread counts it.
  */
-let linter: Promise<LocalLinter> | null = null
+let linter: Promise<WorkerLinter> | null = null
 /** How long the first load took, for the probes. */
 let loadedIn: number | null = null
-export function grammar(): Promise<LocalLinter> {
+export function grammar(): Promise<WorkerLinter> {
   return (linter ??= (async () => {
     const start = performance.now()
-    const [{ LocalLinter }, { slimBinary }] = await Promise.all([import('harper.js'), import('harper.js/slimBinary')])
-    const one = new LocalLinter({ binary: slimBinary })
+    // In a worker of its own, never on the window's thread: a long note's check held the whole window still for
+    // seconds (freeze-main-window-2026-11-29T13-33-10, inside Harper's sentence chunker).
+    const [{ WorkerLinter }, { slimBinary }] = await Promise.all([import('harper.js'), import('harper.js/slimBinary')])
+    const one = new WorkerLinter({ binary: slimBinary })
     await one.setup()
     loadedIn = Math.round(performance.now() - start)
     ;(window as { qaGrammarLoad?: number }).qaGrammarLoad = loadedIn
