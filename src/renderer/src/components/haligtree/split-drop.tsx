@@ -64,8 +64,6 @@ const EDGE = 48
 const NARROW = 104
 /** How far a place sits in from the page's side. */
 const INSET = 24
-/** What a strip at an edge takes from the page beside it: the strip and its inset, and a little air. */
-const ROOM = 136
 /** How far past a list's column, to either side, a list's own drag goes before the places come up. */
 const OUTSIDE = 24
 /** How far the pointer moves before anything is carried. */
@@ -158,7 +156,8 @@ type Zone = { key: string; side: Side; at: number; left: number; top: number; wi
 const zonesIn = (area: DOMRect, gaps: number[], column?: DOMRect, edge = false): Zone[] => {
   const full = Math.max(180, Math.min(320, area.width * 0.24))
   // Brought up only at the page's edge (a task row): a strip there, never over the list or the task open beside it.
-  const width = edge ? NARROW : column ? Math.max(NARROW, Math.min(full, column.left - area.left - INSET - OUTSIDE - 8, area.right - column.right - INSET - OUTSIDE - 8)) : full
+  // One look for every drag, Home's: a full floating place at each side, not a narrow strip.
+  const width = edge ? full : column ? Math.max(NARROW, Math.min(full, column.left - area.left - INSET - OUTSIDE - 8, area.right - column.right - INSET - OUTSIDE - 8)) : full
   const height = Math.max(220, Math.min(640, area.height * 0.72))
   const top = area.top + (area.height - height) / 2
   // A place on each divider too, a pane's edge in the middle of the page, for what is not a list's own drag.
@@ -554,18 +553,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Up only at an edge, only that edge's place: the other side's would sit over the list for nothing.
       if (down.source.edgeOnly) shown = shown.filter((zone) => zone.side === (px < box.left + box.width / 2 ? 'left' : 'right'))
       document.documentElement.dataset.splitDrag = ''
-      // Narrow strips at the edge: the pages step back from a side where a strip would lie over a place to drop, by a
-      // scale (main.css), so the strip sits beside what is there. A scale, not narrower pages: their layout holds still
-      // (a narrower page laid itself out again, and the Calendar's header jumped between two shapes).
-      // From the top: scaled about its middle the window's top row (every pane's tabs) dropped about 34 px under a carried row.
-      const drops = [...document.querySelectorAll('[data-pane] :is([data-row][data-id], [data-quadrant])')].map((one) => one.getBoundingClientRect())
-      const crowded = (zone: Zone): boolean => !!down?.source.edgeOnly || drops.some((one) => one.width && one.left < zone.left + zone.width && one.right > zone.left)
-      const room = shown.every((zone) => zone.width <= NARROW) ? shown.filter(crowded).map((zone) => zone.side) : []
-      if (room.length) {
-        document.documentElement.style.setProperty('--mf-split-room', String(Math.max(0.5, (box.width - ROOM * room.length) / box.width)))
-        document.documentElement.style.setProperty('--mf-split-from', room.length > 1 ? 'center top' : room[0] === 'left' ? 'right top' : 'left top')
-        document.documentElement.dataset.splitRoom = room.join(' ')
-      }
+      // The places float over the page, as Home has them, never squeezing it (the owner, 29 Nov: "why are the panes
+      // taking space and squeezing everything when they should have been floating?"): nothing steps back for them.
       // Pinned's "Drop here to pin" comes up only for what it takes (home.tsx).
       if (down.source.carried.open && !down.source.carried.open.startsWith('task:')) document.documentElement.dataset.splitPin = ''
       document.getSelection()?.removeAllRanges()

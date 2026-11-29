@@ -4005,13 +4005,7 @@ html[data-pill-open] #root { position: fixed; top: var(--pill-top, 0px); height:
 /* The welcome's easter egg (welcome.tsx, useNameEgg): the word "Haligtree" lit gold for a moment as it is said. */
 ::highlight(mf-name-said) { background-color: color-mix(in oklab, #fabd2f 45%, transparent); color: inherit; }
 
-/* "Open on the left / right" as narrow strips at the page's edge (split-drop.tsx): the pages step back from that side
-   by a scale, so the strip sits beside what is there, never over it. A scale and not padding: the pages keep their
-   width, so nothing in them lays itself out again during a drag.
-   The side it steps back from stays set after the drag, so the page eases back from the same side. */
-[data-split-area] { transition: transform 220ms var(--mf-ease); transform-origin: var(--mf-split-from, center top); }
-:root[data-split-room] [data-split-area] { transform: scale(var(--mf-split-room, 1)); }
-@media (prefers-reduced-motion: reduce) { [data-split-area] { transition: none; } }
+/* "Open on the left / right" float over the page (split-drop.tsx); the page never steps back for them. */
 
 /* "Tag look: Dot" (Settings, Appearance): every #tag chip, in a list, a note's
    Properties, a note's words and quick capture, drawn as an outline in the
