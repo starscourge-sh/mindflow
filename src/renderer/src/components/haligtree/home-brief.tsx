@@ -90,7 +90,8 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
       {/* While a digest has the card, nothing here hides it: it stays until it is opened, so neither offer is made. */}
       <MenuUnless off={!!digest} items={() => [{ label: 'Hide until tomorrow', run: hideToday }, { label: 'Don’t show “Start here”', hint: 'Turn it on again in Settings', run: never }]}>
       <div data-brief-call className="group/card relative grid gap-x-8 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div className="flex items-start justify-between gap-4 @[44rem]/page:flex-col">
+        {/* Narrow (a split), the sticker sits top right: kept clear of the × that shows there on pointing (the owner, 29 Nov). */}
+        <div className="flex items-start justify-between gap-4 pr-9 @[44rem]/page:flex-col @[44rem]/page:pr-0">
           <SectionHead title="Start here" />
           {digest
             ? <span data-brief-ticket className="@[44rem]/page:mt-1">{digest.ticket}</span>
