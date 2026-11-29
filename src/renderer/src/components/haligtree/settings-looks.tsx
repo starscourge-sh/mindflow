@@ -5,7 +5,7 @@ import ExternalLinkIcon from '@/components/ui/external-link-icon'
 import { Button } from '@/components/ui/button'
 import { chime } from '@/lib/sound'
 import { useLive, haligtree, type Scene, type Settings } from '@/lib/haligtree'
-import { DRAWINGS, GRADIENTS, GrainFill, type Cover } from './grain'
+import { DRAWINGS, GRADIENTS, GrainFill, PAINTED, type Cover } from './grain'
 import { Decoded, Rolling, Tip, refuse, stopJob, toast } from './ui'
 import { ReadsIn } from '@/lib/reads-in'
 import { StopButton } from './orb'
@@ -47,13 +47,13 @@ function Samples({ covers, empty }: { covers: Cover[]; empty?: string }): React.
 }
 
 /**
- * Covers, as a choice you can see: “Paper drawings” and “Gradients”, each
+ * Covers, as a choice you can see: “Painted”, “Paper drawings” and “Gradients”, each
  * shown as four cards wearing what it gives. Both are bundled, so either
  * works at once; under Gradients, a folder of your own is an optional extra
  * that takes the bundled gradients' place.
  */
 export function CoverChoice({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }): React.JSX.Element {
-  const style = settings.coverStyle === 'gradients' ? 'gradients' : 'paper'
+  const style = settings.coverStyle === 'gradients' ? 'gradients' : settings.coverStyle === 'paper' ? 'paper' : 'painted'
   const folder = settings.coversFolder || ''
   const own = useLive(() => (folder ? haligtree.scenery([folder], 'covers') : Promise.resolve(null)), null as Awaited<ReturnType<typeof haligtree.scenery>> | null, [folder])
   const mine = (own?.scenes ?? []).filter((one) => one.small).map((one) => ({ ...one, url: one.small! }))
@@ -61,12 +61,13 @@ export function CoverChoice({ settings, set }: { settings: Settings; set: (patch
   const hover = useFluidHover(box, { items: ':scope > button', axis: 'x' })
   const chosen = useChosen(box, ':scope > button[aria-pressed="true"]', style)
   const options = [
+    { id: 'painted', label: 'Painted', line: 'Old oil landscapes, each torn along one side.', covers: PAINTED },
     { id: 'paper', label: 'Paper drawings', line: 'Old pen and pencil sketches, faded to sit on the page.', covers: DRAWINGS },
     { id: 'gradients', label: 'Gradients', line: folder ? `Soft gradients from ${folder.split('/').pop()}.` : 'Soft grainy colour, tinted to each note.', covers: mine.length ? mine : GRADIENTS }
   ] as const
   return (
     <div className="mt-3 flex flex-col gap-2">
-      <div ref={box} {...hover.handlers} data-hover-quiet data-cover-choice className="relative isolate grid grid-cols-1 gap-2 @[40rem]/page:grid-cols-2">
+      <div ref={box} {...hover.handlers} data-hover-quiet data-cover-choice className="relative isolate grid grid-cols-1 gap-2 @[40rem]/page:grid-cols-3">
         <Highlight chosen={chosen} travel={spring.moderate} className="rounded-lg bg-accent" />
         <Highlight light={hover.light} className="rounded-lg bg-accent/50" />
         {options.map((option) => (
@@ -75,7 +76,7 @@ export function CoverChoice({ settings, set }: { settings: Settings; set: (patch
             className={`flex flex-col gap-2 rounded-lg border p-2.5 text-left transition-colors duration-80 ${style === option.id ? 'border-foreground/25' : 'border-transparent'}`}>
             <Samples covers={[...option.covers]} />
             <span className="flex flex-col">
-              <span className={`text-control font-medium ${style === option.id ? 'text-foreground' : 'text-(--mf-muted-strong)'}`}>{option.label}{option.id === 'paper' && <span className="ml-1.5 font-normal text-muted-foreground">(the usual)</span>}</span>
+              <span className={`text-control font-medium ${style === option.id ? 'text-foreground' : 'text-(--mf-muted-strong)'}`}>{option.label}{option.id === 'painted' && <span className="ml-1.5 font-normal text-muted-foreground">(the usual)</span>}</span>
               <span className="text-meta text-muted-foreground">{option.line}</span>
             </span>
           </button>

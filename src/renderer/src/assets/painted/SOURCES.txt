@@ -1,0 +1,8 @@
+Painted covers: the covers a note with no picture of its own wears when
+Settings > Appearance > Covers is Painted (components/haligtree/grain.tsx).
+
+Each is one of the public-domain paintings in ../scenery (same file name), sized
+to 640 pixels wide and run once through lib/painted.ts (strokes, raised paint,
+canvas, age cracks, lost flakes; no tear, which each tile cuts for itself). Made
+by drawing them in a headless browser; to remake one, paint the scenery file of
+the same name at 640 wide and save it as WebP at quality 0.8.

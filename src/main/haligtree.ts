@@ -488,9 +488,9 @@ const DEFAULTS = {
   // picture of its own (a tag, a text-only note), each thing always the same
   // one. Empty is none: the plain colour tiles.
   coversFolder: devFolder('Documents/img/gradients'),
-  // A note's own cover: one of the paper drawings bundled with the app, or
-  // 'gradients': the bundled gradients, or the Covers folder's when one is set.
-  coverStyle: 'paper' as 'paper' | 'gradients',
+  // A note's own cover: one of the painted landscapes bundled with the app (each tile torn along a side), 'paper': the
+  // paper drawings, or 'gradients': the bundled gradients, or the Covers folder's when one is set.
+  coverStyle: 'painted' as 'painted' | 'paper' | 'gradients',
   // A deck's face in Review: plain, in the theme's one tone, its due count large; on, a Coolshapes cover drawn from its name.
   deckShapes: false,
   // Review's finish: satin metal, or paper (the card stock of "Add many at once") on every deck, panel and card.

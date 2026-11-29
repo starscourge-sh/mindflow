@@ -19,7 +19,7 @@ import { SceneBlur } from './scene-blur'
  */
 
 /** A cover, whether it is one of the bundled paper drawings, and whether that drawing is a busy one. */
-export type Cover = Scene & { paper?: boolean; busy?: boolean }
+export type Cover = Scene & { paper?: boolean; busy?: boolean; /** A painted one (assets/painted): its tile is torn along one side. */ torn?: boolean }
 
 /**
  * The drawings that are busy or dark (battles, crowds, a sheet of studies):
@@ -49,6 +49,49 @@ export const GRADIENTS: Cover[] = Object.entries(import.meta.glob('../../assets/
     return { id: `gradient:${name}`, url, small: url, mood: 'day', width: 0, height: 0, pixel: false, color, light }
   })
 
+/**
+ * The painted covers (assets/painted): public-domain landscapes from Scenery, painted once by lib/painted.ts as old
+ * oils, each tile torn along one side (tornEdge). The owner, 29 Nov: "painted with the torn edge".
+ */
+export const PAINTED: Cover[] = Object.entries(import.meta.glob('../../assets/painted/*.webp', { eager: true, import: 'default' }) as Record<string, string>)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([path, url]) => ({ id: `painted:${path.split('/').pop()}`, url, small: url, mood: 'day', width: 0, height: 0, pixel: false, color: '#5e5848', light: 0.42, torn: true }))
+
+type Side = 'top' | 'right' | 'bottom' | 'left'
+/** A torn line along a strip 300 long and 14 deep, as a mask: paint on the side facing into the tile, jagged at two sizes. */
+const tornStrip = (side: Side): string => {
+  const long = 300, deep = 14, upright = side === 'left' || side === 'right'
+  // Paint lies past the line, away from the tile's own edge: below it on a tile torn at the top, above it at the bottom.
+  const edge = side === 'top' || side === 'left' ? deep : 0
+  let seed = 7
+  const rand = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  let wander = 7
+  const line: string[] = []
+  for (let at = 0; at <= long; at += 2.5) {
+    wander = Math.max(2, Math.min(12, wander + (rand() - 0.5) * 2.2))
+    const y = (wander + (rand() - 0.5) * 3).toFixed(1)
+    line.push(upright ? `${y},${at}` : `${at},${y}`)
+  }
+  const shape = upright ? `M${edge},0 L${line.join(' L')} L${edge},${long} Z` : `M0,${edge} L${line.join(' L')} L${long},${edge} Z`
+  const [w, h] = upright ? [deep, long] : [long, deep]
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><path d="${shape}"/></svg>`)}")`
+}
+const STRIPS = { top: tornStrip('top'), right: tornStrip('right'), bottom: tornStrip('bottom'), left: tornStrip('left') }
+/**
+ * The mask that tears a painted tile along one side, picked from the cover so each painting tears its own way, the
+ * strip slid along by it too so no two tiles' jags line up. Cut per tile, so it fits a square, a tall card or a wide
+ * one alike (a tear baked into the picture was lost to the crop).
+ */
+const tornEdge = (cover: Cover): CSSProperties => {
+  const n = hash(cover.id)
+  const side = (['bottom', 'top', 'right', 'left'] as const)[n % 4]
+  const slide = `${(n >> 3) % 300}px`
+  const upright = side === 'left' || side === 'right'
+  const rest = { top: 'left bottom / 100% calc(100% - 13px)', bottom: 'left top / 100% calc(100% - 13px)', left: 'right top / calc(100% - 13px) 100%', right: 'left top / calc(100% - 13px) 100%' }[side]
+  const mask = `${STRIPS[side]} ${upright ? `${side} ${slide}` : `${slide} ${side}`} / ${upright ? '14px 300px repeat-y' : '300px 14px repeat-x'}, linear-gradient(#000 0 0) ${rest} no-repeat`
+  return { mask, WebkitMask: mask }
+}
+
 /** The ink words and icons are drawn in on a paper cover. */
 export const PAPER_INK = '#2a2219'
 /** An icon's colour on paper: the kind's colour, deepened to ink. */
@@ -59,7 +102,7 @@ export const onPaper = (tint?: string): CSSProperties => ({ color: inkOf(tint), 
 let covers: Scene[] = []
 /** Whether the Covers folder has been looked at once: until then, none is not known to be none. */
 let coversRead = false
-let style: 'paper' | 'gradients' = 'paper'
+let style: 'paper' | 'gradients' | 'painted' = 'painted'
 const told = new Set<() => void>()
 let started = false
 
@@ -71,11 +114,11 @@ function start(): void {
     const settings = await haligtree.settings()
     const folder = settings.coversFolder || ''
     const was = style
-    style = settings.coverStyle === 'gradients' ? 'gradients' : 'paper'
+    style = settings.coverStyle === 'gradients' ? 'gradients' : settings.coverStyle === 'paper' ? 'paper' : 'painted'
     if (style !== was) told.forEach((tell) => tell())
     // The drawings decoded now, ahead of any list's first draw (22 of them, held by lib/decoded.ts): decoded only as
     // each row first drew, they came in after the rows on a busy machine.
-    if (style === 'paper') for (const one of DRAWINGS) void warm(one.url)
+    if (style !== 'gradients') for (const one of style === 'paper' ? DRAWINGS : PAINTED) void warm(one.url)
     // Asked even with no folder, so the main process stops copying a cleared one.
     const found = (await haligtree.scenery(folder ? [folder] : [], 'covers')).scenes.filter((one) => one.small)
     // In name order, so the same thing keeps the same cover from one start to the next.
@@ -157,10 +200,10 @@ export function spreadPick(set: string, seed: string, count: number): number {
  */
 export function useNoteCover(seed: string | null | undefined): Cover | null {
   const folder = useSyncExternalStore(subscribe, () => covers)
-  const paper = useSyncExternalStore(subscribe, () => style === 'paper')
+  const chosen = useSyncExternalStore(subscribe, () => style)
   if (!seed) return null
-  const set = paper ? DRAWINGS : folder.length ? folder : GRADIENTS
-  return set.length ? set[spreadPick(paper ? 'paper' : folder.length ? 'folder' : 'gradients', seed, set.length)] : null
+  const set = chosen === 'painted' ? PAINTED : chosen === 'paper' ? DRAWINGS : folder.length ? folder : GRADIENTS
+  return set.length ? set[spreadPick(chosen === 'gradients' && folder.length ? 'folder' : chosen, seed, set.length)] : null
 }
 
 /** Film grain over any size, drawn once by the browser: the pictures' own grain is lost in a small copy. */
@@ -188,7 +231,7 @@ export function GrainFill({ cover, tint, large = false, shade = 'foot', classNam
   useDecoded(cover.paper ? null : large ? cover.url : cover.small)
   if (cover.paper) return <PaperFill cover={cover} tint={tint} shade={shade} className={className} style={style} />
   return (
-    <span aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} style={{ background: cover.color, ...style }}>
+    <span aria-hidden data-torn-cover={cover.torn ? '' : undefined} className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} style={{ background: cover.color, ...(cover.torn ? tornEdge(cover) : {}), ...style }}>
       {/* A hero's cover holds the picture's own colours until it is drawn; a list's small tiles keep their plain colour. */}
       {large && cover.blur && <SceneBlur blur={cover.blur} />}
       <img key={tries} src={large ? cover.url : cover.small} alt="" decoding="async" draggable={false} className="absolute inset-0 size-full object-cover"
@@ -197,7 +240,8 @@ export function GrainFill({ cover, tint, large = false, shade = 'foot', classNam
         <>
           {/* Soft light keeps the picture's glow; a touch of plain colour says whose it is. */}
           <span className="absolute inset-0 mix-blend-soft-light" style={{ background: tint }} />
-          <span className="absolute inset-0 mix-blend-color opacity-45" style={{ background: tint }} />
+          {/* A painting keeps its own colours: only the soft light says whose it is. */}
+          {!cover.torn && <span className="absolute inset-0 mix-blend-color opacity-45" style={{ background: tint }} />}
         </>
       )}
       <span className="absolute inset-0 opacity-[0.22] mix-blend-overlay" style={{ backgroundImage: NOISE, backgroundSize: '160px' }} />
