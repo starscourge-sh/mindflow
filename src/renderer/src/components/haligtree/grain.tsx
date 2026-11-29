@@ -59,18 +59,31 @@ export const PAINTED: Cover[] = Object.entries(import.meta.glob('../../assets/pa
 
 type Side = 'top' | 'right' | 'bottom' | 'left'
 /**
- * One side's tear as a mask: a jagged line along a strip 300 long, the paint running from it across the whole tile (100
+ * One side's tear as a mask: a jagged line along a strip 600 long, the paint running from it across the whole tile (100
  * units, stretched to the tile), so the four sides' masks, kept only where all four have paint, tear the tile all round.
  * Its depth is a share of the tile: a fine tear on a small row picture, a deep one on a card.
  */
 const tornSide = (side: Side, seed: number): string => {
-  const long = 300, far = 100, upright = side === 'left' || side === 'right'
+  const long = 600, far = 100, upright = side === 'left' || side === 'right'
   const rand = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  // Torn stretches (long) and cut ones (short) taking turns along the side, easing into each other, so the tile is
+  // torn all round but never evenly: the strip starts and ends on a cut stretch, so it repeats without a seam.
+  const runs: [number, number][] = []
+  for (let at = 0, torn = false; at < long; torn = !torn) {
+    const run = torn ? 140 + rand() * 160 : 30 + rand() * 50
+    runs.push([at, torn ? 1 : 0]); at += Math.min(run, long - at)
+  }
+  const ease = (at: number): number => {
+    let level = 0
+    for (const [from, on] of runs) if (on) level = Math.max(level, Math.min(1, (at - from) / 18, (runEnd(from) - at) / 18))
+    return Math.max(0, level)
+  }
+  const runEnd = (from: number): number => runs.find(([at]) => at > from)?.[0] ?? long
   let wander = 3.5
   const line: number[][] = []
   for (let at = 0; at <= long; at += 2.5) {
     wander = Math.max(1, Math.min(6, wander + (rand() - 0.5) * 1.1))
-    line.push([at, wander + (rand() - 0.5) * 1.5])
+    line.push([at, (wander + (rand() - 0.5) * 1.5) * ease(at)])
   }
   // Measured in from the tile's own edge: at the bottom and right the strip is turned round so its paint faces in.
   const flip = side === 'bottom' || side === 'right'
@@ -83,20 +96,18 @@ const tornSide = (side: Side, seed: number): string => {
 const SIDES: Side[] = ['top', 'right', 'bottom', 'left']
 const TEARS = Object.fromEntries(SIDES.map((side, n) => [side, tornSide(side, 7 + n * 101)])) as Record<Side, string>
 /**
- * The mask that tears a painted tile mostly all round: three sides torn, each its own jagged line slid along by the
- * cover so no two tiles' jags line up, and one left straight, as a page pulled from a bound book keeps its cut edge
- * (the owner, 29 Nov: torn on one side "just is not looking authentic", "mostly all round but not entirely"). Which
- * side stays straight is the cover's own. Cut per tile, so it fits a square, a tall card or a wide one alike.
+ * The mask that tears a painted tile right round, in turns: long torn stretches with short cut ones between, each
+ * side its own, slid along by the cover so no two tiles match (the owner, 29 Nov: "alternating right round with tears
+ * taking longer stretches"; one torn side, then three, did not look real). Cut per tile, so it fits a square, a tall card or a wide one alike.
  */
 const tornEdge = (cover: Cover): CSSProperties => {
   const n = hash(cover.id)
   const layer = (side: Side, i: number): string => {
-    const slide = `${((n >> (i * 4)) * 37) % 300}px`
+    const slide = `${((n >> (i * 4)) * 37) % 600}px`
     const upright = side === 'left' || side === 'right'
-    return `${TEARS[side]} ${upright ? `${side} ${slide}` : `${slide} ${side}`} / ${upright ? '100% 300px repeat-y' : '300px 100% repeat-x'}`
+    return `${TEARS[side]} ${upright ? `${side} ${slide}` : `${slide} ${side}`} / ${upright ? '100% 600px repeat-y' : '600px 100% repeat-x'}`
   }
-  const straight = SIDES[n % 4]
-  const mask = SIDES.map((side, i) => (side === straight ? null : layer(side, i))).filter(Boolean).join(', ')
+  const mask = SIDES.map(layer).join(', ')
   return { mask, WebkitMask: mask, maskComposite: 'intersect', WebkitMaskComposite: 'source-in' }
 }
 
