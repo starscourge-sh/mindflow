@@ -345,7 +345,7 @@ const DEFAULTS = {
   // Glance tabs on the one line (Write, Notes, Today): on to start whenever “One line to start” is on.
   boxGlance: true,
   // The Dock's icon: the leaves in bronze or gold.
-  appIcon: 'bronze' as 'bronze' | 'gold' | 'tree',
+  appIcon: 'bronze' as 'bronze' | 'gold',
   // A single word's meaning, faint under it in quick capture, from the Mac's
   // own Dictionary: whenever the box holds one word, only once Word is picked,
   // or never. On to start: it is local and instant, takes no room, and is
@@ -965,7 +965,7 @@ export const celebrationPrefs = (): { on: boolean; folder: string; picks: Picks;
 export const motionOn = (): boolean => settings().motion
 /** The app's small sounds, and the welcome's music, are on. */
 export const soundsOn = (): boolean => settings().sounds !== false
-export const appIcon = (): 'bronze' | 'gold' | 'tree' => settings().appIcon
+export const appIcon = (): 'bronze' | 'gold' => settings().appIcon
 export const blurOn = (): boolean => settings().blur !== false
 /** Whether the box puts itself away when it loses the focus. */
 export const boxAutoHide = (): boolean => settings().boxAutoHide !== false
@@ -1010,7 +1010,7 @@ function settings(): Settings {
   // ownPicks: only what was chosen in Settings, without the developer's own files,
   // for the sandbox to carry (it is someone else's book, not the developer's).
   const chosen = rows.find((row) => row.key === 'celebrationPicks')
-  all.appIcon = all.appIcon === 'gold' || all.appIcon === 'tree' ? all.appIcon : 'bronze'
+  all.appIcon = all.appIcon === 'gold' ? 'gold' : 'bronze'
   const devOnly = ownData() ? DEV_KEYS.filter((key) => !rows.some((row) => row.key === key)) : []
   return { ...all, celebrationPicks: withDevPicks(asLists(all.celebrationPicks)), ownPicks: asLists(chosen ? read(chosen.value) : {}), devOnly }
 }

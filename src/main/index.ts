@@ -52,7 +52,6 @@ import icon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/tray.png?asset'
 import iconBronze from '../../resources/icon-bronze.png?asset'
 import iconGold from '../../resources/icon-gold.png?asset'
-import iconTree from '../../resources/icon-tree.png?asset'
 import { registerUsage, type Via } from './usage'
 import { resolveWaiting, resolveWithin } from './renames'
 import { importApkg, HOLD_OVER, type ApkgAsk, type ApkgChoice } from './anki-apkg'
@@ -484,7 +483,7 @@ let iconReady = false
 const dockIcons = new Map<string, Electron.NativeImage>()
 function wearIcon(): void {
   if (!iconReady || !app.dock) return
-  const path = { gold: iconGold, tree: iconTree, bronze: iconBronze }[appIcon()]
+  const path = appIcon() === 'gold' ? iconGold : iconBronze
   if (!dockIcons.has(path)) dockIcons.set(path, nativeImage.createFromPath(path).resize({ width: 256, quality: 'best' }))
   app.dock.setIcon(dockIcons.get(path)!)
 }
