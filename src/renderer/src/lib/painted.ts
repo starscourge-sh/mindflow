@@ -191,10 +191,10 @@ void main(){
     // The paper under the paint tears too, not so deep, its fibres fraying its edge: a pale strip of it shows between
     // the paint and the page, as a real tear bares the paper beneath (the owner, 29 Nov).
     float fibre = ((n(vec2(Y * .45, float(i) * 3.1)) - .5) * 5. + (h(vec2(Y * 1.7, float(i) + 11.)) - .5) * 2.5) * run;
-    float ep = dist[i] / k - run * edge * 100. * tearLook.x * short_ * .35 + tear * .35 + fibre;
+    float ep = dist[i] / k - run * edge * 100. * tearLook.x * short_ * .65 + tear * .65 + fibre * .6;
     paper *= clamp(ep * k + .5, 0., 1.);
     lift = max(lift, ep < 0. ? .14 * exp(ep / 3.) : 0.); }
-  vec3 bare = vec3(.95, .92, .86) * (.9 + .1 * fbm(P * .25 / k));
+  vec3 bare = vec3(.88, .84, .76) * (.9 + .1 * fbm(P * .25 / k));
   // Past the tear there is nothing: the page the picture sits on shows through, with only the torn layer's faint
   // shadow falling on it. Lost flakes keep the canvas, as a real flake bares the canvas, never a hole. (Premultiplied.)
   float under = max(paper - on, 0.);

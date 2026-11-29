@@ -85,7 +85,7 @@ const tornSide = (side: Side, seed: number, deep = 1, lip = false): string => {
     wander = Math.max(0.6, Math.min(3.5, wander + (rand() - 0.5) * 0.8))
     const d = (wander + (rand() - 0.5) * 1) * ease(at) * deep
     // The paper's own torn edge, under the paint: the same line, not so deep, with its fibres fraying it finely.
-    line.push([at, lip ? d * 0.4 + Math.abs(Math.sin(at * 12.9898 + seed) * 43758.5453 % 1) * 0.9 * ease(at) * deep : d])
+    line.push([at, lip ? d * 0.68 + Math.abs(Math.sin(at * 12.9898 + seed) * 43758.5453 % 1) * 0.5 * ease(at) * deep : d])
   }
   // Measured in from the tile's own edge: at the bottom and right the strip is turned round so its paint faces in.
   const flip = side === 'bottom' || side === 'right'
@@ -264,7 +264,7 @@ export function GrainFill({ cover, tint, large = false, shade = 'foot', classNam
   if (torn) return (
     // A hairline shadow round the paper, so its pale edge still reads on a light page.
     <span aria-hidden data-torn-cover="" className={`pointer-events-none absolute inset-0 [filter:drop-shadow(0_0.5px_0.75px_rgb(0_0_0/0.28))] ${className}`}>
-      <span className="absolute inset-0" style={{ background: 'color-mix(in oklab, #f1e9d8 92%, var(--foreground) 8%)', ...tornEdge(cover, deep, true) }}>
+      <span className="absolute inset-0" style={{ background: 'color-mix(in oklab, #e9dfca 85%, var(--foreground) 15%)', ...tornEdge(cover, deep, true) }}>
         <GrainFillNow cover={cover} tint={tint} large={large} shade={shade} style={{ ...tornEdge(cover, deep), ...style }} />
       </span>
     </span>
