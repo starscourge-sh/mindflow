@@ -61,6 +61,8 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 
 ## Decided recently (keep to these)
 
+- **UI references (owner, 29 Nov):** every UI build, the digest first and all later UI, starts from `~/Documents/haligtree/Studio/ui references/`, the owner's own board: look through it whole, name in the plan which references the work follows, and show the result beside them. "This is a must and how we maintain the right ideas and goals from a UI perspective."
+
 - The recap of a week, month or year is called Wrapped (a rename to "digest" was tried and undone, 29 Nov).
 - Something new never sits beside the old thing that says the same: it replaces it and takes over what only the old one did (the week card into the week's wrap, 29 Nov).
 - Islands are every popover's look: a small heading over each group of rows, the rows in a rounded island (the list's Sort/View popover is the model).
