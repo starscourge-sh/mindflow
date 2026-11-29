@@ -8,6 +8,7 @@ import { HabitList } from './habits'
 import { WRAP_SETTING, openWrap } from './wrap-story'
 import iconBronze from '@/assets/app-icon/bronze.png'
 import iconGold from '@/assets/app-icon/gold.png'
+import iconTree from '@/assets/app-icon/tree.png'
 import { WorkdaySample } from './week-fit'
 import { lengthSaid } from '../../../../main/day-load'
 import { createContext, useContext, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -738,11 +739,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Style" note="How things are drawn in any theme: shape, lines, shadows and type." more="“Soft” is rounded and lifted on soft shadows. “Brutal” is square, outlined in the theme's ink, and stands on hard shadows. “Paper” is square, ruled with fine lines, with no shadows and serif headings." keywords="style brutal soft paper neobrutalism editorial grid serif square corners outline hard shadow">
             <StylePicker className="-mr-1" />
           </Setting>
-          <Setting title="App icon" note={`The icon ${APP_NAME} shows in the Dock.`} more="“Leaves” and “Gold leaves” are a gathering of leaves, as a commonplace book gathers the best lines." keywords="app icon dock logo mark gold leaves">
+          <Setting title="App icon" note={`The icon ${APP_NAME} shows in the Dock.`} more="“Leaves” and “Gold leaves” are a gathering of leaves, as a commonplace book gathers the best lines; “Tree” is the haligtree itself, in worn gold leaf." keywords="app icon dock logo mark gold leaves tree">
             <div ref={iconRow} {...iconHover.handlers} role="radiogroup" aria-label="App icon" className="relative isolate -mr-1 flex gap-2">
               <Highlight chosen={iconChosen} travel={spring.moderate} className="rounded-lg bg-accent" />
               <Highlight light={iconHover.light} className="rounded-lg" />
-              {([['bronze', 'Leaves', iconBronze], ['gold', 'Gold leaves', iconGold]] as const).map(([id, label, src]) => {
+              {([['bronze', 'Leaves', iconBronze], ['gold', 'Gold leaves', iconGold], ['tree', 'Tree', iconTree]] as const).map(([id, label, src]) => {
                 const on = (settings.appIcon ?? 'bronze') === id
                 return (
                   <button key={id} type="button" role="radio" aria-checked={on} aria-label={label} onClick={() => set({ appIcon: id })}
