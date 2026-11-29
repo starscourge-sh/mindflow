@@ -338,6 +338,8 @@ const stepOf = (type: string, id: string): View =>
   : type === 'view' ? { id } : type === 'pdf' || type === 'web' ? { id: type, focus: id } : type === 'day' ? { id: 'day', focus: id } : type === 'event' ? { id: 'calendar', focus: `event:${id}` } : { id: type === 'capture' ? 'all' : type === 'task' ? 'upcoming' : `${type}s`, focus: id }
 /** Pages that show one day, week, month or year: with no focus, or a focus in the present one, they are on now. */
 const DATED = ['day', 'weekpage', 'monthpage', 'yearpage']
+/** Sections whose focus is a place inside them, not another thing: asked at another place, their open tab moves there. */
+const PLACES_IN = ['review', 'stats', 'settings', 'feed', 'calendar']
 const atNow = (view: View): boolean => {
   const at = view.focus
   if (!DATED.includes(view.id) || !at) return true
@@ -708,24 +710,38 @@ export function Home(): React.JSX.Element {
    * "Let's go" switched to the Review tab, and Back went to Goals). Kept by "pane:tab"; let go once the tab moves on.
    */
   const sentFrom = useRef(new Map<string, { tab: string; at: number }>())
-  const sendTo = (key: string, tab: string): void => {
+  /** And the way back undone: Back from a tab you were sent to, then Forward, goes to it again, as a browser's does. */
+  const wentBack = useRef(new Map<string, { tab: string; at: number }>())
+  /** Switched to `tab`, already open in this pane, remembering where from; moved on to `next` there if it is elsewhere in its section. */
+  const sendTo = (key: string, tab: string, next?: View): void => {
     const pane = splitRef.current.panes.find((one) => one.key === key)
     const there = pane?.tabs.find((one) => one.key === tab)
-    if (pane && there) sentFrom.current.set(`${key}:${tab}`, { tab: pane.active, at: there.trail.at })
+    const moves = !!(next && there && !sameOpen(tabStep(there), next))
+    if (pane && there) sentFrom.current.set(`${key}:${tab}`, { tab: pane.active, at: there.trail.at + (moves ? 1 : 0) })
+    if (moves) setTrail(key, (trail) => push(trail, next!, []), tab)
     goToTab(key, tab)
   }
-  /** The tab Back returns to from the one on show in `key`, where a link sent you there and you have not moved on. */
-  const cameFromTab = (key: string): string | null => {
+  /** The tab a remembered step leads to from the one on show in `key`, while you have not moved on there. */
+  const jumpOf = (key: string, kept: Map<string, { tab: string; at: number }>): string | null => {
     const pane = splitRef.current.panes.find((one) => one.key === key)
-    const from = pane && sentFrom.current.get(`${key}:${pane.active}`)
+    const from = pane && kept.get(`${key}:${pane.active}`)
     if (!pane || !from) return null
     return activeTab(pane).trail.at === from.at && pane.tabs.some((one) => one.key === from.tab) ? from.tab : null
   }
-  /** The tab of a pane already on what is asked for, if another than the open one. */
+  /** The tab Back returns to from the one on show in `key`, where a link sent you there and you have not moved on. */
+  const cameFromTab = (key: string): string | null => jumpOf(key, sentFrom.current)
+  /**
+   * The tab of a pane already on what is asked for, if another than the open one. A section opened at one of its own
+   * places (Review's cards, a Settings part) takes the tab already on that section, wherever in it: two tabs both
+   * called Review was the owner's "Let's go" with Review open on Decks (29 Nov).
+   */
   const otherTab = (key: string, next: View): string | null => {
     const pane = splitRef.current.panes.find((one) => one.key === key)
     if (!pane || sameOpen(onShow(pane), next)) return null
-    return pane.tabs.find((one) => one.key !== pane.active && sameOpen(tabStep(one), next))?.key ?? null
+    const others = pane.tabs.filter((one) => one.key !== pane.active)
+    const exact = others.find((one) => sameOpen(tabStep(one), next))?.key
+    if (exact || !next.focus || !PLACES_IN.includes(next.id) || onShow(pane).id === next.id) return exact ?? null
+    return others.find((one) => tabStep(one).id === next.id)?.key ?? null
   }
   /** A new step after the one you are on, which keeps its scroll; what was ahead is let go. */
   const push = (trail: Trail, next: View, scroll: Scrolled): Trail => ({
@@ -741,7 +757,7 @@ export function Home(): React.JSX.Element {
     const next = landing(asked)
     // Already open in another tab of this pane: that tab, never the same thing twice.
     const there = otherTab(key, next)
-    if (there) return sendTo(key, there)
+    if (there) return sendTo(key, there, next)
     // A pinned tab keeps its page, as Safari's and Arc's do: going somewhere else from it (another section, another
     // note) opens a new tab beside it. Moving within its own page (a day before, a week on) stays in it.
     const pane = splitRef.current.panes.find((one) => one.key === key)
@@ -773,10 +789,14 @@ export function Home(): React.JSX.Element {
   const step = (by: number, key = frontRef.current): void => stepBy(by, key)
   const stepBy = (by: number, key: string): void => {
     via('back')
-    const back = by < 0 && cameFromTab(key)
-    if (back) {
-      sentFrom.current.delete(`${key}:${splitRef.current.panes.find((one) => one.key === key)?.active}`)
-      return goToTab(key, back)
+    // Back from a tab a link sent you to returns to where you were, and Forward from there goes to it again.
+    const pane = splitRef.current.panes.find((one) => one.key === key)
+    const jump = pane && (by < 0 ? cameFromTab(key) : jumpOf(key, wentBack.current))
+    if (pane && jump) {
+      const into = pane.tabs.find((one) => one.key === jump)!
+      ;(by < 0 ? sentFrom : wentBack).current.delete(`${key}:${pane.active}`)
+      ;(by < 0 ? wentBack : sentFrom).current.set(`${key}:${jump}`, { tab: pane.active, at: into.trail.at })
+      return goToTab(key, jump)
     }
     // A page returned to: a note on it is exactly where it was left (lib/note-place.ts).
     comingBack(true)
@@ -797,7 +817,7 @@ export function Home(): React.JSX.Element {
       // A link followed in the open note, to another on this page ("How I got here", came-by.tsx): read before the step.
       const link = byLink()
       const there = focus && otherTab(key, { id: view.id, focus })
-      if (there) return sendTo(key, there)
+      if (there) return sendTo(key, there, { id: view.id, focus })
       const scroll = scrolled(key)
       setTrail(key, (trail) => {
         const here = trail.views[trail.at]
@@ -863,7 +883,7 @@ export function Home(): React.JSX.Element {
     const next = landing(asked)
     if (!always) {
       const there = otherTab(key, next)
-      if (there) return sendTo(key, there)
+      if (there) return sendTo(key, there, next)
       const pane = splitRef.current.panes.find((one) => one.key === key)
       if (pane && sameOpen(onShow(pane), next)) return toFront(key)
     }
@@ -933,7 +953,7 @@ export function Home(): React.JSX.Element {
     const next = carriedStep(carried)
     if (!next) return void chime('nope')
     const there = otherTab(key, next)
-    if (there) return sendTo(key, there)
+    if (there) return sendTo(key, there, next)
     if (next.focus) pageTurn(false, next.focus)
     else chime('slide')
     const scroll = scrolled(key)
@@ -2150,7 +2170,7 @@ export function Home(): React.JSX.Element {
   }
   const tabActions: TabActions = {
     // A tab chosen by hand is not where a link sent you: its Back is its own again.
-    select: (key, tab) => (sentFrom.current.delete(`${key}:${tab}`), goToTab(key, tab)),
+    select: (key, tab) => (sentFrom.current.delete(`${key}:${tab}`), wentBack.current.delete(`${key}:${tab}`), goToTab(key, tab)),
     close: closeAsked,
     add: (key) => openTab(LANDING, key, true),
     menu: tabMenu,
@@ -2173,7 +2193,7 @@ export function Home(): React.JSX.Element {
     canStep: (key, by) => {
       const pane = split.panes.find((one) => one.key === key)
       const { at, views } = pane ? activeTab(pane).trail : { at: 0, views: [] }
-      return by < 0 ? at > 0 || !!cameFromTab(key) : at < views.length - 1
+      return by < 0 ? at > 0 || !!cameFromTab(key) : at < views.length - 1 || !!jumpOf(key, wentBack.current)
     }
   }
 

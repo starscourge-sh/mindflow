@@ -7,6 +7,7 @@ import { FLOAT } from '@/lib/float'
 import { chime } from '@/lib/sound'
 import { UNATTRIBUTED } from '@/lib/sources'
 import { APP_NAME } from '../../../main/name'
+import { pictureName } from './picture-name'
 import { linesIn } from '../../../main/blocks'
 
 /**
@@ -438,7 +439,7 @@ function CardSheet({ quote, onClose }: { quote: CardQuote; onClose: () => void }
     return () => window.removeEventListener('keydown', keys, true)
   }, [onClose])
   const named = quote.title?.trim() || (quote.who && quote.who !== UNATTRIBUTED ? quote.who : quote.words)
-  const name = `${named.replace(/[/\\:\0\n]/g, ' ').trim().slice(0, 50)} ${size === 'spread' ? 'spread' : 'card'}.png`
+  const name = pictureName(named.slice(0, 50), size === 'spread' ? 'Spread' : 'Card')
   const ready = !!art || size !== 'spread'
   const copy = async (): Promise<void> => {
     if (!canvas.current || !ready) return

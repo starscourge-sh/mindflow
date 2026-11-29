@@ -12,10 +12,12 @@ import { useReading } from '@/lib/reads-in'
 import { useFitText } from '@/lib/fit-text'
 import { chime } from '@/lib/sound'
 import { still } from '@/lib/motion'
-import { dayMonth } from '../../../../main/dates'
+import { dayMonth, dayjs } from '../../../../main/dates'
 import { Tip, refuse, toast } from './ui'
 import { useTilt } from './tilt'
 import { SHARP, drawOffscreen } from '@/lib/offscreen-picture'
+import { pictureName } from '@/lib/picture-name'
+import { APP_NAME } from '../../../../main/name'
 import { BookBox, clothOf, inked, labelOf, type BookSize } from './book-box'
 
 /**
@@ -175,7 +177,7 @@ async function shareCard(book: HTMLElement | null, save: boolean, name: string, 
   try {
     const png = await pictureOf(book)
     if (save) {
-      if (await window.api.savePicture(`${name.replace(/[/\\:\0]/g, ' ').trim().slice(0, 60) || 'Reader'} reader card.png`, png)) (chime('shutter'), toast('Saved as a picture'))
+      if (await window.api.savePicture(pictureName(`${APP_NAME} reader card`, name.slice(0, 60), dayjs().format('D MMM YYYY')), png)) (chime('shutter'), toast('Saved as a picture'))
       return
     }
     if (!(await window.api.copyPicture(png))) return refuse('Could not put the picture on the clipboard', 'error')

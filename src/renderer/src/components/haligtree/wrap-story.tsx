@@ -28,6 +28,7 @@ import { dayjs, dayKey, howLong, justEnded, num, plural, wrapNow } from '../../.
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 import { pictureOfElement } from '@/lib/offscreen-picture'
+import { pictureName } from '@/lib/picture-name'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -449,7 +450,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     const png = await pictureOfElement(card.current, '[data-wrap-controls]').catch(() => null)
     setKeeping(false)
     if (!png) return refuse('Could not make the picture', 'error')
-    const name = `${titleOf(facts)}, ${LABEL[kind].toLowerCase()}.png`
+    const name = pictureName(`${APP_NAME} Wrapped`, spanSaid(facts), LABEL[kind])
     if (save) return void ((await window.api.savePicture(name, png)) && (chime('saved'), toast('Saved as a picture')))
     if (!(await window.api.copyPicture(png))) return refuse('Could not put the picture on the clipboard', 'error')
     chime('copy')
@@ -590,6 +591,12 @@ const WASH_OF: Record<Kind, string> = {
 const vars = (ink: PageInk): CSSProperties => ({ '--wp-page': ink.page, '--wp-ink': ink.ink, '--wp-quiet': ink.quiet, '--wp-rule': ink.rule, '--wp-red': ink.red, '--wp-blend': ink.blend, '--wp-grain': ink.grain, '--wp-grain-blend': ink.grainBlend, '--wp-grain-opacity': ink.grainOpacity } as CSSProperties)
 
 /** "Your November, wrapped", "Your 2026, wrapped", "Your week, wrapped". */
+/** The span as a file name says it: "23 to 29 Nov 2026", "30 Nov to 6 Dec 2026", "November 2026", "2026". */
+const spanSaid = (f: Facts): string => {
+  if (f.period !== 'week') return f.period === 'month' ? dayjs(f.from).format('MMMM YYYY') : f.name
+  const [a, b] = [dayjs(f.from), dayjs(f.to)]
+  return `${a.format(a.year() !== b.year() ? 'D MMM YYYY' : a.month() !== b.month() ? 'D MMM' : 'D')} to ${b.format('D MMM YYYY')}`
+}
 const titleOf = (f: Facts): string => (f.period === 'week' ? 'Your week, wrapped' : `Your ${f.name}, wrapped`)
 
 /** The title page's line against the span before, as the plain statement the model may say again. */

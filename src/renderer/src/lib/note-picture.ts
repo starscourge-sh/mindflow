@@ -1,8 +1,9 @@
-import { num } from '../../../main/dates'
+import { dayjs, num } from '../../../main/dates'
 import type { Editor } from '@tiptap/core'
 import { step } from './sound'
 import { refuse, toast } from '@/components/haligtree/ui'
 import { drawOffscreen, inItsPlace } from './offscreen-picture'
+import { pictureName } from './picture-name'
 
 /**
  * A note, or a few of its blocks, drawn as a picture: for a code block, a
@@ -127,7 +128,7 @@ export async function sharePicture(page: HTMLElement | null, blocks: HTMLElement
   try {
     const png = await drawBlocks(page, picked)
     if (save) {
-      if (await window.api.savePicture(`${name.replace(/[/\\:\0]/g, ' ').trim().slice(0, 80) || 'Note'}.png`, png)) (step(2), toast('Saved as a picture'))
+      if (await window.api.savePicture(pictureName(name.slice(0, 80) || 'Note', dayjs().format('D MMM YYYY')), png)) (step(2), toast('Saved as a picture'))
       return
     }
     if (!(await window.api.copyPicture(png))) return refuse('Could not put the picture on the clipboard', 'error')
