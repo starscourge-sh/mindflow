@@ -160,7 +160,8 @@ const zonesIn = (area: DOMRect, gaps: number[], column?: DOMRect, edge = false):
   const height = Math.max(220, Math.min(640, area.height * 0.72))
   const top = area.top + (area.height - height) / 2
   // A place on each divider too, a pane's edge in the middle of the page, for what is not a list's own drag.
-  const middle = Math.min(width, ...[area.left, ...gaps, area.right].slice(1).map((x, at) => (x - [area.left, ...gaps][at]) * 0.34))
+  // The same size as the sides': three places, one card (the owner, 29 Nov: "why are they uneven?").
+  const middle = width
   return [
     { key: 'left', side: 'left', at: 0, left: area.left + INSET, top, width, height, reach: { left: area.left - 40, right: area.left + INSET + width, top: area.top, bottom: area.bottom } },
     ...(column || edge ? [] : gaps.map((x, at): Zone => ({ key: `gap${at}`, side: 'between', at: at + 1, left: x - middle / 2, top, width: middle, height, reach: { left: x - middle / 2, right: x + middle / 2, top: area.top, bottom: area.bottom } }))),
