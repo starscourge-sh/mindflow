@@ -58,38 +58,46 @@ export const PAINTED: Cover[] = Object.entries(import.meta.glob('../../assets/pa
   .map(([path, url]) => ({ id: `painted:${path.split('/').pop()}`, url, small: url, mood: 'day', width: 0, height: 0, pixel: false, color: '#5e5848', light: 0.42, torn: true }))
 
 type Side = 'top' | 'right' | 'bottom' | 'left'
-/** A torn line along a strip 300 long and 14 deep, as a mask: paint on the side facing into the tile, jagged at two sizes. */
-const tornStrip = (side: Side): string => {
-  const long = 300, deep = 14, upright = side === 'left' || side === 'right'
-  // Paint lies past the line, away from the tile's own edge: below it on a tile torn at the top, above it at the bottom.
-  const edge = side === 'top' || side === 'left' ? deep : 0
-  let seed = 7
-  const rand = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-  let wander = 7
-  const line: string[] = []
-  for (let at = 0; at <= long; at += 2.5) {
-    wander = Math.max(2, Math.min(12, wander + (rand() - 0.5) * 2.2))
-    const y = (wander + (rand() - 0.5) * 3).toFixed(1)
-    line.push(upright ? `${y},${at}` : `${at},${y}`)
-  }
-  const shape = upright ? `M${edge},0 L${line.join(' L')} L${edge},${long} Z` : `M0,${edge} L${line.join(' L')} L${long},${edge} Z`
-  const [w, h] = upright ? [deep, long] : [long, deep]
-  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><path d="${shape}"/></svg>`)}")`
-}
-const STRIPS = { top: tornStrip('top'), right: tornStrip('right'), bottom: tornStrip('bottom'), left: tornStrip('left') }
 /**
- * The mask that tears a painted tile along one side, picked from the cover so each painting tears its own way, the
- * strip slid along by it too so no two tiles' jags line up. Cut per tile, so it fits a square, a tall card or a wide
- * one alike (a tear baked into the picture was lost to the crop).
+ * One side's tear as a mask: a jagged line along a strip 300 long, the paint running from it across the whole tile (100
+ * units, stretched to the tile), so the four sides' masks, kept only where all four have paint, tear the tile all round.
+ * Its depth is a share of the tile: a fine tear on a small row picture, a deep one on a card.
+ */
+const tornSide = (side: Side, seed: number): string => {
+  const long = 300, far = 100, upright = side === 'left' || side === 'right'
+  const rand = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  let wander = 3.5
+  const line: number[][] = []
+  for (let at = 0; at <= long; at += 2.5) {
+    wander = Math.max(1, Math.min(6, wander + (rand() - 0.5) * 1.1))
+    line.push([at, wander + (rand() - 0.5) * 1.5])
+  }
+  // Measured in from the tile's own edge: at the bottom and right the strip is turned round so its paint faces in.
+  const flip = side === 'bottom' || side === 'right'
+  const pts = line.map(([at, d]) => (upright ? [flip ? far - d : d, at] : [at, flip ? far - d : d]))
+  const end = flip ? 0 : far
+  const shape = `M${upright ? `${end},0` : `0,${end}`} L${pts.map(([x, y]) => `${x},${y.toFixed(1)}`).join(' L')} L${upright ? `${end},${long}` : `${long},${end}`} Z`
+  const [w, h] = upright ? [far, long] : [long, far]
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${shape}"/></svg>`)}")`
+}
+const SIDES: Side[] = ['top', 'right', 'bottom', 'left']
+const TEARS = Object.fromEntries(SIDES.map((side, n) => [side, tornSide(side, 7 + n * 101)])) as Record<Side, string>
+/**
+ * The mask that tears a painted tile mostly all round: three sides torn, each its own jagged line slid along by the
+ * cover so no two tiles' jags line up, and one left straight, as a page pulled from a bound book keeps its cut edge
+ * (the owner, 29 Nov: torn on one side "just is not looking authentic", "mostly all round but not entirely"). Which
+ * side stays straight is the cover's own. Cut per tile, so it fits a square, a tall card or a wide one alike.
  */
 const tornEdge = (cover: Cover): CSSProperties => {
   const n = hash(cover.id)
-  const side = (['bottom', 'top', 'right', 'left'] as const)[n % 4]
-  const slide = `${(n >> 3) % 300}px`
-  const upright = side === 'left' || side === 'right'
-  const rest = { top: 'left bottom / 100% calc(100% - 13px)', bottom: 'left top / 100% calc(100% - 13px)', left: 'right top / calc(100% - 13px) 100%', right: 'left top / calc(100% - 13px) 100%' }[side]
-  const mask = `${STRIPS[side]} ${upright ? `${side} ${slide}` : `${slide} ${side}`} / ${upright ? '14px 300px repeat-y' : '300px 14px repeat-x'}, linear-gradient(#000 0 0) ${rest} no-repeat`
-  return { mask, WebkitMask: mask }
+  const layer = (side: Side, i: number): string => {
+    const slide = `${((n >> (i * 4)) * 37) % 300}px`
+    const upright = side === 'left' || side === 'right'
+    return `${TEARS[side]} ${upright ? `${side} ${slide}` : `${slide} ${side}`} / ${upright ? '100% 300px repeat-y' : '300px 100% repeat-x'}`
+  }
+  const straight = SIDES[n % 4]
+  const mask = SIDES.map((side, i) => (side === straight ? null : layer(side, i))).filter(Boolean).join(', ')
+  return { mask, WebkitMask: mask, maskComposite: 'intersect', WebkitMaskComposite: 'source-in' }
 }
 
 /** The ink words and icons are drawn in on a paper cover. */
