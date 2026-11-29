@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { folders, type Folder } from '@/lib/folders'
-import { ArchiveRestore, FileText, HelpCircle, ListChecks, StickyNote, Trash2, X } from 'lucide-react'
+import { ArchiveRestore, ChevronsDownUp, ChevronsUpDown, FileText, HelpCircle, ListChecks, StickyNote, Trash2, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { call, haligtree, splitTags, unloaded, useLive } from '@/lib/haligtree'
 import { archived, bringBack, type ArchiveFolder, type ArchiveList, type Item, type Thing } from '@/lib/archive'
@@ -91,24 +91,30 @@ const asFolder = (group: Group): Folder => ({
   pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, edited: null, cover: null
 } as unknown as Folder)
 
+/** Every folder's key, nested ones too. */
+const allKeys = (groups: Group[]): string[] => groups.flatMap((group) => [group.key, ...allKeys(group.subs)])
+
 export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: string) => void; /** The thing open beside the list (the step's focus, as Writing keeps it). */ focus?: string }): React.JSX.Element {
   const list = useLive(archived, { folders: [], things: [] } as ArchiveList)
   const [typed, setTyped] = useState('')
   const words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const groups = useMemo(() => groupsOf(list, words), [list, typed]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [folded, setFolded] = useState<string[]>([])
+  // Every folder starts shut, and you open the ones you want (the owner, 29 Nov: "everything must start collapsed"). While
+  // finding, every folder with a match is open, or the match would be hidden.
+  const [unfolded, setUnfolded] = useState<string[]>([])
+  const isFolded = (key: string): boolean => !words.length && !unfolded.includes(key)
   // Every row on show in the order drawn, folders too: what the keys step through and a ⇧-click runs over.
   const order = useMemo(() => {
     const out: string[] = []
     const walk = (group: Group): void => {
       if (group.kind !== 'loose') out.push(group.key)
-      if (folded.includes(group.key)) return
+      if (isFolded(group.key)) return
       group.subs.forEach(walk)
       for (const one of group.things) out.push(thingKey(one))
     }
     groups.forEach(walk)
     return out
-  }, [groups, folded])
+  }, [groups, unfolded, typed]) // eslint-disable-line react-hooks/exhaustive-deps
   const titles = useMemo(() => {
     const out = new Map<string, string>()
     const walk = (group: Group): void => (out.set(group.key, group.name), group.subs.forEach(walk), group.things.forEach((one) => out.set(thingKey(one), one.title)))
@@ -126,16 +132,22 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   const [openId, setOpenId] = useState<string | null>(focus ?? null)
   const opened = openId ? byId.get(openId) : undefined
   const show = (id: string): void => void (id !== openId && (chime('open'), setOpenId(id)))
-  useOpened(openId ?? undefined, focus, (id) => setOpenId(id), () => setOpenId(null), { shown: things, kind: opened?.table === 'captures' ? 'capture' : 'item' })
-  // Brought back (here, or by "Unarchive" on its page), it is no longer in Archive: the pane goes with it.
-  if (openId && !unloaded(list) && !byId.has(openId)) setOpenId(null)
+  const hush = useOpened(openId ?? undefined, focus, (id) => setOpenId(id), () => setOpenId(null), { shown: things, kind: opened?.table === 'captures' ? 'capture' : 'item' })
+  // Brought back (here, or by "Unarchive" on its page), it is no longer in Archive: the pane goes with it, quietly. As a
+  // step of its own it wiped Forward, and the first Back after it landed on the same list (the owner, 29 Nov: "backs and
+  // forwards dont make sense").
+  if (openId && !unloaded(list) && !byId.has(openId)) (hush(), setOpenId(null))
 
   const groupOf = (key: string, list: Group[] = groups): Group | undefined => { for (const one of list) { const hit = one.key === key ? one : groupOf(key, one.subs); if (hit) return hit } return undefined }
   const toggle = (key: string): void => {
-    const open = !folded.includes(key)
+    const open = !isFolded(key)
     chime(open ? 'fold' : 'slide')
-    setFolded(open ? [...folded, key] : folded.filter((one) => one !== key))
+    setUnfolded(open ? unfolded.filter((one) => one !== key) : [...unfolded, key])
   }
+  // Every folder at once, shut if any is open: the button by the count, or ⌥ on any fold, as in the sidebar.
+  const holders = allKeys(groups).filter((key) => { const group = groupOf(key); return !!group && group.things.length + group.subs.length > 0 })
+  const anyOpen = holders.some((key) => !isFolded(key))
+  const foldAll = (): void => (chime(anyOpen ? 'fold' : 'slide'), setUnfolded(anyOpen ? [] : holders))
   // ↵ or a press: a thing opens beside the list, a folder folds open or shut (it has no page of its own here).
   const openRow = (key: string): void => {
     if (key.startsWith('t:')) return show(key.slice(key.indexOf(':', 2) + 1))
@@ -266,7 +278,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   // its name, and under it the quiet line of what it holds here; its fold's chevron in the margin at the top, with its
   // "…" inside another. What it holds hangs under it on the tree's lines, a long folder drawn only near the screen.
   const groupBlock = (group: Group, depth: number): React.JSX.Element => {
-    const open = !folded.includes(group.key)
+    const open = !isFolded(group.key)
     const index = order.indexOf(group.key)
     const holds = group.things.length + group.subs.length > 0
     const own: MenuItem[] = [
@@ -285,7 +297,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
           <FolderRow page inner={depth > 0} folder={asFolder(group)} all={[]} here={false} n={group.count || null} naming={false} open={open && holds}
             onNamed={() => undefined} onRename={() => undefined} onAdd={() => undefined}
             // The row's own press already sounds ("page"): the fold it opens or shuts says nothing more.
-            onOpen={() => (setCursor(index), holds && setFolded(open ? [...folded, group.key] : folded.filter((one) => one !== group.key)))} onFold={holds ? () => toggle(group.key) : undefined}
+            onOpen={() => (setCursor(index), holds && setUnfolded(open ? unfolded.filter((one) => one !== group.key) : [...unfolded, group.key]))} onFold={holds ? (event?: { altKey?: boolean }) => (event?.altKey ? foldAll() : toggle(group.key)) : undefined}
             picked={chosen.includes(group.key)} onPick={group.kind === 'loose' ? undefined : (event) => (setCursor(index), picking.click(event, group.key))}
             kind={{ set: () => Promise.resolve(), menu: () => menuFor(group.key, own), held, add: null, tile,
               marks: { 'data-folder-open': group.key, 'data-archive-group': group.kind, 'data-name': group.name } }} />
@@ -335,6 +347,10 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
             <FoldItem icon={X} label="Clear the selection" keys="Esc" onSelect={clear} />
           </MenuRows>
         </span>
+      ) : holders.length > 0 && !words.length ? (
+        <Tip label={anyOpen ? 'Fold every folder  ⌥-click a fold' : 'Open every folder  ⌥-click a fold'}>
+          <Button variant="ghost" size="sm" className="cursor-pointer" data-archive-fold-all={anyOpen ? 'fold' : 'open'} onClick={foldAll}>{anyOpen ? <ChevronsDownUp className="size-3.5" /> : <ChevronsUpDown className="size-3.5" />}{anyOpen ? 'Fold all' : 'Open all'}</Button>
+        </Tip>
       ) : null}>
       <div data-archive className="w-full pt-8 pb-16">
         {unloaded(list) || empty ? null : !groups.length ? (
