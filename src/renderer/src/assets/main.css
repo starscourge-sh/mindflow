@@ -3530,19 +3530,8 @@ html[data-book-hue] [data-book-tint] {
   opacity: 0.5;
 }
 
-/* A row's lead with no picture, on a dark page: a quiet square in the page's
-   own muted colour, its kind's icon in muted ink, rather than the light paper
-   drawing, which down a list read as a column of bright tiles. */
-:root:not([data-light]) [data-lead-paper] {
-  background: var(--muted);
-}
-:root:not([data-light]) [data-lead-paper] > [data-paper-cover] {
-  display: none;
-}
-:root:not([data-light]) [data-lead-paper] svg {
-  color: var(--muted-foreground) !important;
-  filter: none !important;
-}
+/* A row's lead with no picture keeps its paper drawing on a dark page too, as Home's "What you opened lately" draws
+   it: the quiet grey square that once stood in for it read as dimmed, a note greyed out (the owner, 29 Nov). */
 
 /* A box held short (280 tall, a screen with no room below it): the hint at its
    foot steps aside, so the writing keeps its lines; it comes back once the box has room. */
@@ -4778,3 +4767,48 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
 .note-pane .tiptap.ProseMirror.haligtree-editor:has(> :nth-child(4 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))):not(:has(> :nth-child(5 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false'])))) { --mf-short-by: 2; }
 .note-pane .tiptap.ProseMirror.haligtree-editor:has(> :nth-child(5 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))):not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false'])))) { --mf-short-by: 1; }
 .note-pane .tiptap.ProseMirror.haligtree-editor:not(:has(> :nth-child(2 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false'])))) { --mf-short-by: 5; }
+
+/* A digest's stamp, waiting (wrap-stamp.tsx): a band of light crosses it every few seconds, so a stamp left on Home
+   still says something is here. Transform only; none under Reduce motion. */
+.mf-stamp-glint > span {
+  position: absolute;
+  inset: -20% auto -20% -60%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.38), transparent);
+  transform: translateX(0) skewX(-12deg);
+  animation: mf-stamp-glint 5.5s var(--mf-ease) 1.2s infinite;
+  mix-blend-mode: soft-light;
+}
+@keyframes mf-stamp-glint {
+  0% { transform: translateX(0) skewX(-12deg); }
+  28%, 100% { transform: translateX(420%) skewX(-12deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-stamp-glint { display: none; }
+}
+/* The sidebar's dot on Home while a digest waits: a soft ring goes out from it, every two seconds. */
+[data-side-dot="wrap"]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: inherit;
+  animation: mf-dot-ring 2.2s var(--mf-ease) infinite;
+}
+@keyframes mf-dot-ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  70%, 100% { transform: scale(2.8); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-side-dot="wrap"]::after { animation: none; }
+}
+
+/* A digest's ticket (wrap-stamp.tsx WrapTicket) floats: a few pixels up and down over its shadow, slowly. */
+.mf-ticket-float { animation: mf-ticket-float 4.8s ease-in-out infinite; }
+@keyframes mf-ticket-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-ticket-float { animation: none; }
+}

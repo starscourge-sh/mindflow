@@ -191,12 +191,12 @@ export const WORDS: Word[] = [
   },
   {
     id: 'wrapped',
-    forms: ['Wrapped'],
-    line: 'Your month or your year, told back to you in a few pages',
-    origin: 'After Spotify Wrapped',
-    here: '**Your month or year, told back to you in a few pages.** It covers what you caught, kept and finished.',
-    try: 'Ask ⌘K for your month, wrapped, or your year.',
-    history: 'Since 2016 Spotify has sent its listeners a Wrapped each December: their year, told back as a few bright pages. The name stuck to the idea.',
+    forms: ['Digest', 'Digests'],
+    line: 'Your week, month or year, told back to you in a few pages',
+    origin: 'Latin digesta, things set in order',
+    here: '**Your week, month or year, told back to you in a few pages.** It arrives on Home as the span comes to its end, and covers what you caught, kept and finished.',
+    try: 'Ask ⌘K for your month’s digest, or your year’s.',
+    history: 'The Digesta was the Roman emperor Justinian’s great sorting of the law in 533: centuries of judgements, cut down and set in order. Ever since, a digest has meant much, made short and arranged to be read.',
     see: ['season', 'review', 'kept']
   },
   {

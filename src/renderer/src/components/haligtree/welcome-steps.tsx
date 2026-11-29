@@ -24,7 +24,7 @@ const TILES: { id: string; name: string; line: string; ms: number }[] = [
   { id: 'feed', name: 'The Feed', line: 'Kept lines and gems come back as posts, until you are caught up.', ms: 5600 },
   { id: 'review', name: 'Review', line: 'A gem asks its question as you start to forget it.', ms: 4600 },
   { id: 'lookitup', name: '⌘K', line: 'Find a note, a quote, or look the words up.', ms: 5300 },
-  { id: 'wrapped', name: 'Wrapped', line: 'Your month in the book, played back like a scrapbook.', ms: 4900 },
+  { id: 'wrapped', name: 'Digest', line: 'Your month in the book, played back like a scrapbook.', ms: 4900 },
   { id: 'taskwords', name: 'Dated plans', line: 'When you need it: words become a task, day and time read from them.', ms: 6600 }
 ]
 

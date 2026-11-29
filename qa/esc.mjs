@@ -112,7 +112,7 @@ try {
   await run('Questions: one open', async () => { await go('questions'); await row(0); await blur() }, { presses: 2 })
   await run('Goals: one open', async () => { await go('goals'); await row(0); await blur() }, { presses: 2 })
   // Tasks' row is the sidebar's one task list (70f7229cb, 8 Nov: "Today" became "Tasks", Today a tab of it), and the week is
-  // Upcoming's (home.tsx: week opens upcoming), its tasks rows as Today's; the month's wrap is "Your month in notes, wrapped".
+  // Upcoming's (home.tsx: week opens upcoming), its tasks rows as Today's; the month's digest is "Your month’s digest".
   // A task open beside its list is put away by Esc in the list (041e386e3), so there Escape closes it, the page kept.
   await run('Today: a task open', async () => { await side('Tasks'); await nth('[class*="@container/page"] button[data-row]', 0); await blur() }, { presses: 2, loose: true, check: async () => (await state()).open === "-" })
   await run('Week: a task open', async () => { await go('week'); await nth('[class*="@container/page"] button[data-row]', 0); await blur() }, { presses: 2, loose: true, check: async () => (await state()).open === "-" })
@@ -132,15 +132,15 @@ try {
     { open: () => press('Meta+k'), before: () => is(() => !!document.querySelector('[role="dialog"]')), check: () => is(() => !document.querySelector('[role="dialog"]')) })
   await run('?: Escape closes the shortcut sheet', async () => { await side('Inbox'); await blur() },
     { open: () => press('Shift+Slash'), before: () => is(() => !!document.querySelector('[role="dialog"][aria-label="Keyboard shortcuts"]')), check: () => is(() => !document.querySelector('[role="dialog"][aria-label="Keyboard shortcuts"]')) })
-  await run('Your month in notes, wrapped: Escape closes it', async () => { await go('stats'); await blur() }, {
-    open: async () => { await press('Meta+k'); await h.keyboard.type('month in notes, wrapped', { delay: 40 }); await wait(900); await h.keyboard.press('Enter'); await wait(1500) },
-    // The month's wrap is the story of cards now (wrap-story.tsx), "September, wrapped".
+  await run('Your month’s digest: Escape closes it', async () => { await go('stats'); await blur() }, {
+    open: async () => { await press('Meta+k'); await h.keyboard.type("month's digest", { delay: 40 }); await wait(900); await h.keyboard.press('Enter'); await wait(1500) },
+    // The month's digest is the story of cards (wrap-story.tsx), "Your November digest".
     before: () => is(() => !!document.querySelector('[role="dialog"][data-wrap-story]')), check: () => is(() => !document.querySelector('[role="dialog"][data-wrap-story]'))
   })
-  // Opened from ⌘K it shows Stats' "Your year" tab under it (home.tsx: stats, focus year), so the tab is not the one before.
-  await run('Your year, wrapped: Escape closes it', async () => { await go('stats'); await blur() }, { loose: true,
-    open: async () => { await press('Meta+k'); await h.keyboard.type('year, wrapped', { delay: 40 }); await wait(900); await h.keyboard.press('Enter'); await wait(1500) },
-    before: () => is(() => !!document.querySelector('[aria-label="Recap"]')), check: () => is(() => !document.querySelector('[aria-label="Recap"]'))
+  // The year's digest is the same story of cards, "Your 2026 digest" (it was once Stats' "Recap", whose label is gone).
+  await run('Your year’s digest: Escape closes it', async () => { await go('stats'); await blur() }, { loose: true,
+    open: async () => { await press('Meta+k'); await h.keyboard.type("year's digest", { delay: 40 }); await wait(900); await h.keyboard.press('Enter'); await wait(1500) },
+    before: () => is(() => !!document.querySelector('[role="dialog"][data-wrap-story]')), check: () => is(() => !document.querySelector('[role="dialog"][data-wrap-story]'))
   })
 
   // --- The box: Escape puts the window away, and never goes back to the note ----------------

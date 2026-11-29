@@ -1,6 +1,6 @@
-// An everyday user finds Wrapped's handwriting hard to read. They open Settings › Appearance, find "Handwriting" with
+// An everyday user finds their digest's handwriting hard to read. They open Settings › Appearance, find "Handwriting" with
 // the type settings, see each hand write "Lines worth keeping" in its own tile, and click Kalam. Then they open their
-// month in ⌘K and turn to the page of lines they kept: every line is written in Kalam (its computed font-family
+// month's digest in ⌘K and turn to the page of lines they kept: every line is written in Kalam (its computed font-family
 // starts with Kalam), not La Belle Aurore. Reopened after a reload, the hand is still Kalam.
 //   qa/run-one.sh out-x hand-font [QA_SHOTS=/some/folder]
 import { mkdirSync } from 'node:fs'
@@ -36,10 +36,10 @@ try {
   check('clicking Kalam chooses it at once', (await row.locator('[data-choice="kalam"]').getAttribute('aria-checked')) === 'true' && (await h.evaluate(() => document.documentElement.dataset.hand)) === 'kalam')
   await shot('02-kalam-picked')
 
-  // Wrapped, found in ⌘K, turned to its page of lines.
+  // The month's digest, found in ⌘K (“Your month’s digest”), turned to its page of lines.
   const lines = async () => {
     await h.keyboard.press('Meta+k'); await wait(500)
-    await h.keyboard.type('Your month in notes', { delay: 15 }); await wait(600)
+    await h.keyboard.type("Your month's digest", { delay: 15 }); await wait(600)
     await h.keyboard.press('Enter')
     await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 }); await wait(900)
     for (let i = 0; i < 20 && (await h.locator('[data-wrap-story]').getAttribute('data-wrap-card')) !== 'lines'; i++) {
@@ -52,7 +52,7 @@ try {
     return said
   }
   const first = await lines()
-  check('Wrapped has a page of kept lines', first.length > 0, JSON.stringify(first))
+  check('the month\'s digest has a page of kept lines', first.length > 0, JSON.stringify(first))
   check('…every line written in Kalam', first.length > 0 && first.every((one) => /^"?Kalam/.test(one.font)), JSON.stringify(first.map((one) => one.font)))
 
   // Reloaded, the window wears Kalam from the start.

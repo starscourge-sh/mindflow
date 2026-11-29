@@ -1,4 +1,4 @@
-// Wrapped, a first-timer's journey with the mouse: someone finds "Your month in notes, wrapped" in ⌘K, gets the title
+// The month's digest, a first-timer's journey with the mouse: someone finds "Your month’s digest" in ⌘K, gets the title
 // page, clicks the wrong things first (the greyed ‹, then the dim round the page, which closes it), opens it again,
 // clicks on the page itself (which does nothing: pages turn only by ‹ › and the keys), turns every page with ›, goes
 // back once with ‹, and closes with Esc.
@@ -51,7 +51,7 @@ const showing = () => h.evaluate(() => {
 const open = async () => {
   await h.keyboard.press('Meta+k')
   await wait(500)
-  await h.keyboard.type('Your month in notes', { delay: 15 })
+  await h.keyboard.type("Your month's digest", { delay: 15 })
   await wait(600)
   await h.keyboard.press('Enter')
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
@@ -59,7 +59,7 @@ const open = async () => {
 }
 
 try {
-  const month = await h.evaluate(() => { const d = new Date(); if (d.getDate() < 7) d.setMonth(d.getMonth() - 1); return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, name: d.toLocaleString('en', { month: 'long' }) } })
+  const month = await h.evaluate(() => { const d = new Date(); if (d.getDate() <= 7) d.setMonth(d.getMonth() - 1); return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, name: d.toLocaleString('en', { month: 'long' }) } })
   const [y, m] = month.key.split('-').map(Number)
   const from = new Date(y, m - 1, 1).toISOString()
   const recap = await v('recap', 'month', from)

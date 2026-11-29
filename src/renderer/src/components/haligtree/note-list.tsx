@@ -238,7 +238,7 @@ export function Lead({
   const coming = picture === null
   return (
     <span
-      // A paper cover is a light drawing: on a dark page a column of them read as bright squares, so there it is a quiet square instead (main.css, data-lead-paper).
+      // A paper cover: marked so a set-aside row (main.css [data-set-aside]) can dim it with the rest of its marks.
       data-lead-paper={!picture && grain?.paper ? '' : undefined}
       data-row-mark=""
       data-picture-coming={coming ? '' : undefined}
@@ -257,9 +257,10 @@ export function Lead({
         />
       ) : grain ? (
         <>
-          {/* On paper, a wash so the small icon stands clear of the drawing's lines. */}
-          <GrainFill cover={grain} tint={entry.tint} shade={grain.paper ? 'all' : 'none'} />
-          <entry.icon className={`relative size-4 ${grain.paper ? '' : 'text-white/80'}`} style={grain.paper ? onPaper(entry.tint) : undefined} />
+          {/* The drawing at its own strength, as every other tile of it draws it: no wash over it, which read as the
+              note greyed out (the owner, 29 Nov). The icon stands clear of its lines by a soft halo of the paper. */}
+          <GrainFill cover={grain} tint={entry.tint} shade="none" />
+          <entry.icon className={`relative size-4 ${grain.paper ? '[filter:drop-shadow(0_0_2px_rgb(240_233_219))_drop-shadow(0_0_1px_rgb(240_233_219))]' : 'text-white/80'}`} style={grain.paper ? onPaper(entry.tint) : undefined} />
         </>
       ) : (
         <entry.icon className="size-4" style={{ color: entry.tint }} />

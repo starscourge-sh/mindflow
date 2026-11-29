@@ -5,9 +5,10 @@
 // with a block picked, ⌘K is about it ("move this to Friday 3pm", "+1h",
 // "make it 45 minutes", "duplicate to next week", "delete"), each undone; a
 // block with a length and focus says "planned 2h · did 3h", the header
-// totals the week and Close the week lists the gaps; the month's wrap is
-// offered once after the 1st and opens the story; the Sunday digest's week
-// opens its own.
+// totals the week and Close the week lists the gaps; last month's digest
+// opens as a story of 5 to 12 cards and Esc closes it; the week's digest
+// opens on its own week, with Reduce motion too. (Its arrival on Home is
+// wrap-book.mjs's, on a Sunday of its own.)
 //
 //   npx electron-vite build --outDir out-calcmd
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-calcmd/main/index.js HALIGTREE_QA_AWAY=1 SHOTS=dir node qa/cal-commands.mjs
@@ -206,24 +207,14 @@ try {
   await go('weekpage'); await h.waitForTimeout(1200)
   check('the week\'s page has it too', (await h.locator('[data-planned-vs-did]').innerText().catch(() => '')).includes('calcmd block'))
 
-  // --- 5. The month's wrap, offered once
-  check('a new book is not offered a wrap', await h.locator('[data-wrap-offer]').count() === 0)
+  // --- 5. Last month's digest, as a story
   const last = new Date(); last.setDate(1); last.setMonth(last.getMonth() - 1)
-  const before2 = new Date(last); before2.setMonth(before2.getMonth() - 1)
-  check('the first open only noted the month', (await v('settings')).wrapOffered === `${last.getFullYear()}-${pad(last.getMonth() + 1)}`, (await v('settings')).wrapOffered)
-  await v('settings:set', { wrapOffered: `${before2.getFullYear()}-${pad(before2.getMonth() + 1)}` })
-  await h.reload()
-  // Offered a moment after the page is up, once last month's wrap has been read: waited for, up to 15 seconds on a busy Mac.
-  await h.locator('[data-wrap-offer]').waitFor({ timeout: 15000 }).catch(() => {})
-  const offer = await h.locator('[data-wrap-offer]').innerText().catch(() => '')
-  check('after the 1st, the month\'s wrap is offered', offer.includes(`Your ${MONTHS[last.getMonth()]}, wrapped`), offer.replace(/\n/g, ' | '))
-  await shot('wrap-offer')
-  await h.locator('[data-wrap-open]').click()
-  // Wrapped's pages, counted from its foot ("1 / 8") once the title page is up.
+  await send('wrap', `month:${last.getFullYear()}-${pad(last.getMonth() + 1)}`)
+  // The digest's pages, counted from its foot ("1 / 8") once the title page is up.
   await h.waitForSelector('[data-wrap-story][data-wrap-card="intro"]', { timeout: 15000 }).catch(() => {})
   await h.waitForTimeout(900)
   const cards = Number(((await h.locator('[data-wrap-count]').textContent().catch(() => '')) ?? '').split('/')[1]?.trim() || 0)
-  check('Open shows the story, 5 to 12 cards', await h.locator('[data-wrap-story]').count() === 1 && cards >= 5 && cards <= 12, String(cards))
+  check('it opens as a story, 5 to 12 cards', await h.locator('[data-wrap-story]').count() === 1 && cards >= 5 && cards <= 12, String(cards))
   for (let i = 0; i < cards; i++) {
     await h.waitForTimeout(2600)
     await shot(`wrap-month-${i + 1}-${await h.locator('[data-wrap-card]').getAttribute('data-wrap-card')}`)
@@ -231,15 +222,13 @@ try {
   }
   await h.keyboard.press('Escape'); await h.waitForTimeout(600)
   check('Esc closes it', await h.locator('[data-wrap-story]').count() === 0)
-  await h.reload(); await h.waitForTimeout(4500)
-  check('it is offered only once', await h.locator('[data-wrap-offer]').count() === 0)
 
-  // --- 6. The Sunday digest's week
+  // --- 6. The week's digest
   const monday = new Date(); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
   await send('wrap', `week:${key(monday)}`)
   await h.waitForSelector('[data-wrap-story]:not([data-wrap-card="loading"])', { timeout: 15000 }).catch(() => {})
   await h.waitForTimeout(600)
-  check('the digest\'s click opens the week\'s wrap', (await h.locator('[data-wrap-story]').getAttribute('data-wrap-story').catch(() => '')) === `week:${key(monday)}` && (await h.locator('[data-wrap-story]').getAttribute('aria-label').catch(() => '')) === 'Your week, wrapped')
+  check('the week\'s digest opens on this week, titled “Your week’s digest”', (await h.locator('[data-wrap-story]').getAttribute('data-wrap-story').catch(() => '')) === `week:${key(monday)}` && (await h.locator('[data-wrap-story]').getAttribute('aria-label').catch(() => '')) === 'Your week’s digest')
   await shot('wrap-week-intro')
   await h.keyboard.press('ArrowRight'); await h.waitForTimeout(2600)
   await shot('wrap-week-2')

@@ -101,8 +101,10 @@ function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Car
   // Tasks are the exception: their list has no drag of its own for several, so the picked ones travel here, by the one
   // in hand, onto a project under Tasks (all of them move: the drop reads the picked rows).
   if (document.querySelectorAll('[data-row][data-picked]').length > 1 && !listed.closest('[data-task-row]')) return null
-  const sorts = !!listed.closest('[data-sortable-id]')
-  return { node: listed, carried: { row: { pane, id: listed.dataset.id! }, title: titleOf(listed), kind: listed.dataset.dragKind }, column: true, edgeOnly: !sorts || !!listed.closest('[data-split-edge]') }
+  // Every list row waits for the page's very edge, a row in your own order too: brought up as it left its column,
+  // the page stepped back for the strips while the row was carried to a folder beside the list, and the folder moved
+  // from under the pointer (the owner, 29 Nov).
+  return { node: listed, carried: { row: { pane, id: listed.dataset.id! }, title: titleOf(listed), kind: listed.dataset.dragKind }, column: true, edgeOnly: true }
 }
 
 /**

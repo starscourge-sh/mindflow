@@ -1,7 +1,7 @@
 // A first-timer's first Sunday: a brand-new book with one page in Writing ("Untitled") and nothing else (the user, 22 Nov).
-// Home's "Your week" says it in one line ("1 page kept this week."), no row of zeros and no "Your week, wrapped";
-// opening the week's Wrapped anyway from ⌘K gives one honest card ("Not much to wrap yet this week", the page by
-// name) with nothing to share; Writing shows the page loose at its top level with "New folder" in its head, never "nothing".
+// Home has no week's digest at its top and no dot on Home in the sidebar (a week of one page has nothing to tell);
+// opening the week's digest anyway from ⌘K ("Your week’s digest") gives one honest card ("Not much to wrap yet this
+// week", the page by name) with nothing to share; Writing shows the page loose at its top level with "New folder" in its head, never "nothing".
 // Frames of each, light and dark, go to QA_SHOTS.
 // It always runs on a brand-new book of its own: a folder it makes beside QA_DATA (inside the same .noindex folder),
 // never the book QA_DATA holds, and without --sandbox, then deletes it. Given a seeded copy, the first run read two
@@ -18,7 +18,7 @@ process.env.QA_DATA = fresh
 const shots = process.env.QA_SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
 const { check, done } = checks()
-// A Sunday afternoon, so the week card is on Home whatever day the probe runs.
+// A Sunday afternoon, the day a week's digest would arrive on Home, whatever day the probe runs.
 const c = await sandbox({ width: 1180, height: 800, seeded: false, at: CALM_HOUR, weekday: 0 })
 const { h, v } = c
 const wait = (ms) => h.waitForTimeout(ms)
@@ -35,7 +35,7 @@ const shot = async (name) => {
 }
 try {
   await v('onboarding:set', { welcomed: new Date().toISOString(), newsSeen: true, welcoming: false, pageHints: false })
-  await v('settings:set', { sounds: false, hintRate: 0, rotCount: 0, quietStart: '00:00', quietEnd: '00:00', weeklyDigest: true })
+  await v('settings:set', { sounds: false, hintRate: 0, rotCount: 0, quietStart: '00:00', quietEnd: '00:00', wrapOffer: true, wrapsSeen: [] })
   // One page made in Writing, as "New page" makes it, left untitled.
   await v('article:new')
   // What the book holds now, said in every check below: a new book is one page and nothing else.
@@ -58,44 +58,31 @@ try {
     await shot(`review-first-${width}`)
     check(`Review before a first card, ${width} wide: each way's example sits inside its card, and no empty year`, r.first && r.out.length === 3 && r.out.every((n) => n === 0) && !r.year, JSON.stringify(r))
   }
-  await h.evaluate(() => localStorage.removeItem('weekly-digest:away'))
   await c.go('home')
-  // The card is on Home once its week is read (at most 10 s). Home's "Now" shows one card at a time (now-slot.tsx): if
-  // another card of the moment is first, the week card waits behind "N more for today", and a person opens that to see it.
-  const card = h.locator('[data-weekly-digest]')
-  await card.waitFor({ state: 'attached', timeout: 10000 }).catch(() => {})
-  const firstNow = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-now-slot] [data-now]')].find((el) => el.childElementCount && !el.hasAttribute('data-now-later')); return one ? `${one.dataset.now}: ${(one.textContent ?? '').slice(0, 60)}` : 'none' })
-  const behind = (await card.count()) === 1 && !(await card.isVisible())
-  if (behind) { await h.locator('[data-now-more]').click(); await card.waitFor({ timeout: 3000 }).catch(() => {}) }
-  const now = `Now shows first: ${firstNow}${behind ? '; the week card was behind "more for today", opened' : ''}`
-
-  // 1. Home's week card: the one figure as a sentence, no zeros, no Wrapped offered.
-  const seen = (await card.count()) ? await card.innerText() : ''
-  const where = `${seen ? `card: "${seen.replace(/\s+/g, ' ')}"` : `no week card; Home: "${(await h.evaluate(() => document.querySelector('.\\@container\\/page')?.textContent ?? '')).slice(0, 300)}"`} (${counts}; ${now})`
-  console.log(now)
-  check('Home shows the week card on a Sunday', (await card.count()) === 1 && (await card.isVisible()), where)
-  check('…saying the week in one line: "1 page kept this week."', /1 page kept this week\./.test(seen), where)
-  check('…with no row of figures and no 0 anywhere', (await card.locator('[data-digest]').count()) === 0 && !/\b0\b/.test(seen), seen.replace(/\s+/g, ' '))
-  check('…and no "Your week, wrapped" for a week with nothing to tell', (await card.locator('[data-digest-wrap]').count()) === 0, counts)
+  // 1. Home on that Sunday: no digest at its top and no dot on Home, waited for as long as one takes to come (10 s).
+  await h.locator('[data-wrap-ticket]').waitFor({ timeout: 10000 }).catch(() => {})
+  const cover = (await h.locator('[data-wrap-ticket]').count()) ? (await h.locator('[data-wrap-ticket]').innerText()).replace(/\s+/g, ' ') : ''
+  check('Home shows no digest for a week of one page, and no dot on Home', !cover && (await h.locator('[data-side-dot="wrap"]').count()) === 0, cover ? `cover: "${cover}" (${counts})` : counts)
   await shot('home-week')
 
   // 2. Opened anyway, from ⌘K: one honest card, the page named, nothing to share.
   // As a person does: ⌘K, the words, and ↵ once the row is the first one shown (waited for, at most 10 s).
   await h.keyboard.press('Meta+k')
   await h.locator('[cmdk-input], [role="dialog"] input').first().waitFor({ timeout: 10000 }).catch(() => {})
-  await h.keyboard.type('Your week, wrapped', { delay: 15 })
+  await h.keyboard.type("Your week's digest", { delay: 15 })
   let first = ''
-  for (let i = 0; i < 50 && !/Your week, wrapped/.test(first); i++) { await wait(200); first = (await h.locator('[data-search-at]').first().innerText().catch(() => '')).trim() }
-  check('⌘K lists "Your week, wrapped" first for its name, even in a week with nothing to tell', /Your week, wrapped/.test(first), `first row: "${first.replace(/\s+/g, ' ')}"`)
+  for (let i = 0; i < 50 && !/Your week’s digest/.test(first); i++) { await wait(200); first = (await h.locator('[data-search-at]').first().innerText().catch(() => '')).trim() }
+  check('⌘K lists "Your week’s digest" first for its name, even in a week with nothing to tell', /Your week’s digest/.test(first), `first row: "${first.replace(/\s+/g, ' ')}"`)
   await h.keyboard.press('Enter')
   const opened = await h.waitForSelector('[data-wrap-card]:not([data-wrap-card="loading"])', { timeout: 20000 }).then(() => true, () => false)
-  check('↵ opens the week\'s Wrapped', opened, `first row was "${first.replace(/\s+/g, ' ')}"; story: ${await h.locator('[data-wrap-story]').count()}, card: ${await h.locator('[data-wrap-card]').getAttribute('data-wrap-card').catch(() => 'none')}`)
-  if (!opened) throw new Error('the week\'s Wrapped did not open from ⌘K')
+  check('↵ opens the week\'s digest', opened, `first row was "${first.replace(/\s+/g, ' ')}"; story: ${await h.locator('[data-wrap-story]').count()}, card: ${await h.locator('[data-wrap-card]').getAttribute('data-wrap-card').catch(() => 'none')}`)
+  if (!opened) throw new Error('the week\'s digest did not open from ⌘K')
   await wait(1500)
   const kind = await h.getAttribute('[data-wrap-card]', 'data-wrap-card')
   const said = (await h.locator('[data-wrap-card]').innerText()).replace(/\s+/g, ' ')
-  check('the week\'s Wrapped is one card, "Not much to wrap yet this week"', kind === 'quiet' && /Not much to wrap yet this week/.test(said), `${kind}: ${said} (${counts})`)
-  check('…naming what there is: 1 page kept, "Untitled"', /1 page kept: .Untitled./.test(said), said)
+  check('the week\'s digest is one card, "Not much to wrap yet this week"', kind === 'quiet' && /Not much to wrap yet this week/.test(said), `${kind}: ${said} (${counts})`)
+  // The quiet page says what there is as it counts pages elsewhere in Wrapped ("Pages begun"), since b6b3a6293.
+  check('…naming what there is: "1 page begun"', /\b1 page begun\b/.test(said), said)
   check('…no "None yet", no 0 as a hero, no empty cover', !/None yet|\b0 minutes\b/.test(said) && (await h.locator('[data-wrap-report], [data-wrap-cover]').count()) === 0, said)
   check('…nothing offered to share', (await h.locator('[data-wrap-copy], [data-wrap-save]').count()) === 0)
   check('…and no bars for cards to turn through', (await h.locator('[data-wrap-story] button[aria-label^="Card "]').count()) === 0)

@@ -1705,7 +1705,8 @@ const DigestDemo: Demo = ({ live }) => {
   const at = useSteps([600, 2800], live, 1)
   return (
     <div className="w-full max-w-[17rem] rounded-xl border bg-background p-3">
-      <div className="mb-2 flex items-baseline gap-2"><span className="font-heading text-control font-semibold text-foreground">Your week</span><span className="text-meta text-muted-foreground">Sunday</span></div>
+      {/* As the week's wrap arrives on Home on Sunday: its label, then the week's figures (wrap-story.tsx WrapArrival). */}
+      <p className="mb-2 text-[0.65rem] font-semibold tracking-[0.12em] text-muted-foreground uppercase">Your week’s digest</p>
       <div className="grid grid-cols-4 gap-2">
         {WEEK.map((part) => (
           <p key={part.label} className="flex flex-col">

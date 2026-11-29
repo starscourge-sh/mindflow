@@ -11,7 +11,6 @@ import { useShelf, type Hue } from '@/lib/books'
 import { pulpFor, type Voice, type WrapPage } from '../../../../main/wrap-lines'
 import type { WrapBook } from '../../../../main/wrap-book'
 import { taskName } from '@/lib/tasks'
-import { Button } from '@/components/ui/button'
 import markLeaves from '@/assets/mark-gold-leaves.png'
 import { usePicturesFrom } from './recap-view'
 import { DateStamp, DropCap, Drawing, Gull, Hand, Roll, WrapRest, type DrawingKind } from './wrap-art'
@@ -20,15 +19,18 @@ import { ReaderCard } from './reader-card'
 import { Orb } from './orb'
 import { WrapMusic } from './wrap-music'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
-import { refuse, sayNow, toast } from './ui'
+import { refuse, Tip, toast } from './ui'
+import { X } from 'lucide-react'
 import { Postmark } from './memory-postcard'
 import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, timesSaid } from './site-block-field'
-import { dayjs, dayKey, howLong, justEnded, num, plural, wrapNow } from '../../../../main/dates'
+import { dayjs, dayKey, howLong, num, plural } from '../../../../main/dates'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
+import { useCornerDock } from '@/lib/layer-watch'
+import { WrapStamp, WrapTicket } from './wrap-stamp'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -116,7 +118,7 @@ const ROLE = {
 /** "month:2026-10", "week:2026-10-12" or "year:2026"; `from`, the box it was asked from (the postcard), to grow out of. */
 export const openWrap = (id: string, from?: WrapFrom): void => void window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: from ? { id, from } : id }))
 /** ⌘K's rows for each span, by name: Not now on Home's cover says which one opens it again. */
-export const WRAP_ROW = { week: 'Your week, wrapped', month: 'Your month in notes, wrapped', year: 'Your year, wrapped' } as const
+export const WRAP_ROW = { week: 'Your week’s digest', month: 'Your month’s digest', year: 'Your year’s digest' } as const
 
 type Period = 'week' | 'month' | 'year'
 type Span = { period: Period; from: string; to: string }
@@ -216,21 +218,28 @@ const nameIn = (src: string): string => src.replace(/^[a-z]+:\/\/assets\//, '').
 /**
  * Your pictures fit to show: photos and art, never a screenshot of a page of figures (it can be private, and it is no
  * picture of the month). Taken only once the Mac has read it for words and found almost none, and Vision does not call
- * it a page or a screen. One at a time, the span's order, until four are found or twelve were asked.
+ * it a page or a screen. Read four at a time, not one after another (each reading takes the Mac a moment; one by one
+ * held the digest on "Gathering your pages…" for many seconds every time it opened, the owner, 29 Nov), up to twelve,
+ * until four fit; the answer is kept for the session.
  */
-async function picturesOf(pictures: Picture[]): Promise<Picture[]> {
-  const sight = await call<{ labels: Record<string, string[]> }>('pictures:sight').catch(() => ({ labels: {} as Record<string, string[]> }))
-  const labels = new Map(Object.entries(sight.labels).map(([src, said]) => [nameIn(src), said.map((one) => one.toLowerCase())]))
-  const found: Picture[] = []
-  let asked = 0
-  for (const one of pictures) {
-    if (!one.stored || one.type === 'gem' || found.length >= 4 || asked >= 12) continue
-    if ((labels.get(nameIn(one.stored)) ?? []).some((label) => WORDY.has(label))) continue
-    asked++
-    const words = await window.api.imageText(one.stored).catch(() => null)
-    if (words === null || words.split(/\s+/).filter((word) => /\p{L}|\d/u.test(word)).length > 6) continue
-    found.push(one)
-  }
+const picturesFor = new Map<string, Promise<Picture[]>>()
+function picturesOf(pictures: Picture[]): Promise<Picture[]> {
+  const key = pictures.map((one) => one.stored ?? '').join('|')
+  if (picturesFor.has(key)) return picturesFor.get(key)!
+  const found = (async () => {
+    const sight = await call<{ labels: Record<string, string[]> }>('pictures:sight').catch(() => ({ labels: {} as Record<string, string[]> }))
+    const labels = new Map(Object.entries(sight.labels).map(([src, said]) => [nameIn(src), said.map((one) => one.toLowerCase())]))
+    const asked = pictures.filter((one) => one.stored && one.type !== 'gem' && !(labels.get(nameIn(one.stored)) ?? []).some((label) => WORDY.has(label))).slice(0, 12)
+    // Four at a time (each reading is a program of its own on the Mac), stopping once four fit.
+    const found: Picture[] = []
+    for (let at = 0; at < asked.length && found.length < 4; at += 4) {
+      const some = asked.slice(at, at + 4)
+      const read = await Promise.all(some.map((one) => window.api.imageText(one.stored!).catch(() => null)))
+      found.push(...some.filter((_, n) => read[n] !== null && read[n]!.split(/\s+/).filter((word) => /\p{L}|\d/u.test(word)).length <= 6))
+    }
+    return found.slice(0, 4)
+  })()
+  picturesFor.set(key, found)
   return found
 }
 
@@ -287,6 +296,8 @@ export function WrapSheet(): React.JSX.Element | null {
       const detail = (event as CustomEvent<string | Ask>).detail
       const one = typeof detail === 'string' ? { id: detail } : detail
       chime('slide')
+      // A digest out now, opened by any way in (Home's cover, the corner, ⌘K, the Sunday notification), is seen.
+      if (dueWraps().includes(one.id)) void markWrapSeen(one.id)
       setAsk({ ...one, n: ++n })
     }
     window.addEventListener('haligtree:wrap', listen)
@@ -298,6 +309,7 @@ export function WrapSheet(): React.JSX.Element | null {
 function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Facts>; /** Where it was asked for: the postcard's box. */ origin?: WrapFrom; onClose: () => void }): React.JSX.Element {
   const span = spanOf(id)
   const [read, setRead] = useState<Omit<Facts, 'pictures' | 'thin'> | null>(null)
+  // Read fresh each time it opens: what was kept since Home read its hero is in it.
   useEffect(() => void factsOf(span).then(setRead), [id]) // eslint-disable-line react-hooks/exhaustive-deps
   const all = usePicturesFrom(dayjs(span.from).startOf('day').toISOString(), dayjs(span.to).endOf('day').toISOString())
   const [pictures, setPictures] = useState<Picture[] | null>(null)
@@ -450,7 +462,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     const png = await pictureOfElement(card.current, '[data-wrap-controls]').catch(() => null)
     setKeeping(false)
     if (!png) return refuse('Could not make the picture', 'error')
-    const name = pictureName(`${APP_NAME} Wrapped`, spanSaid(facts), LABEL[kind])
+    const name = pictureName(`${APP_NAME} Digest`, spanSaid(facts), LABEL[kind])
     if (save) return void ((await window.api.savePicture(name, png)) && (chime('saved'), toast('Saved as a picture')))
     if (!(await window.api.copyPicture(png))) return refuse('Could not put the picture on the clipboard', 'error')
     chime('copy')
@@ -476,7 +488,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         out, and a blur inside a fading parent sees nothing and shows the window sharp until the fade ends. */}
     <motion.div aria-hidden data-wrap-frost className="mf-frost pointer-events-none fixed inset-0 z-[49]" style={{ '--mf-frost-fill': '0%', backdropFilter: 'blur(1.5px) saturate(1.1)', WebkitBackdropFilter: 'blur(1.5px) saturate(1.1)' } as CSSProperties}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: OPEN.room, ease: ENTER }} />
-    <div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Wrapped'} data-wrap-story={id} data-wrap-card={rise ? (kind ?? 'loading') : 'loading'} data-wrap-at={at} data-wrap-stage={stage}
+    <div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Digest'} data-wrap-story={id} data-wrap-card={rise ? (kind ?? 'loading') : 'loading'} data-wrap-at={at} data-wrap-stage={stage}
       className="fixed inset-0 z-50 cursor-pointer overflow-hidden [-webkit-app-region:no-drag]"
       // Closed by a click that began and ended on the dim, never by a drag let go over it.
       onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && close()}>
@@ -597,7 +609,7 @@ const spanSaid = (f: Facts): string => {
   const [a, b] = [dayjs(f.from), dayjs(f.to)]
   return `${a.format(a.year() !== b.year() ? 'D MMM YYYY' : a.month() !== b.month() ? 'D MMM' : 'D')} to ${b.format('D MMM YYYY')}`
 }
-const titleOf = (f: Facts): string => (f.period === 'week' ? 'Your week, wrapped' : `Your ${f.name}, wrapped`)
+const titleOf = (f: Facts): string => (f.period === 'week' ? 'Your week’s digest' : `Your ${f.name} digest`)
 
 /** The title page's line against the span before, as the plain statement the model may say again. */
 const opening = (f: Facts): WrapPage | null => {
@@ -766,7 +778,7 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
   const head = kind === 'intro' ? '' : f.period === 'week' ? `Week of ${dayjs(f.from).format('D MMMM')}` : f.period === 'year' ? f.name : dayjs(f.from).format('MMMM YYYY')
   // The postmark's day: the span's last, or today while it still runs.
   const date = dayKey() < f.to ? dayKey() : f.to
-  const tab = kind === 'intro' ? 'Wrapped' : TAB[kind]
+  const tab = kind === 'intro' ? 'Digest' : TAB[kind]
   const sheet = (props: Omit<SheetProps, 'head' | 'date' | 'tab'>): React.JSX.Element => <Sheet head={head} date={date} tab={tab} {...props} />
   switch (kind) {
     case 'quiet': {
@@ -799,7 +811,7 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
         ratio: '1.1fr 1fr',
         thump: accent,
         a: <>
-          <Label>{bookName}, wrapped</Label>
+          <Label>{bookName}, a digest</Label>
           <div className="mt-[0.5em]">
             <h1 className="m-0 text-balance" style={ROLE.hero}>{big}</h1>
             <p className="m-0 mt-[0.5em]" style={{ ...ROLE.lead, color: 'var(--wp-quiet)' }}>{small}</p>
@@ -1274,18 +1286,35 @@ function JournalDays({ f, wash }: { f: Facts; wash: string }): React.JSX.Element
 }
 
 /**
- * The wraps due now, the biggest span first: each one just ended (dates.ts justEnded), and the week on its own Sunday
- * too (the week runs Monday to Sunday). The same ids ⌘K opens (wrapNow), so Not now's "in ⌘K" is true.
+ * The wraps out now, the biggest span first, in the windows the owner set (29 Nov, after Spotify's: out before the
+ * span is over): a week all its Sunday, a month its last two days, the year from 20 December. Out of its window a
+ * digest is ⌘K's alone (wrapNow).
  */
-const dueWraps = (now = dayjs()): string[] =>
-  (['year', 'month', 'week'] as const).filter((one) => justEnded(one, now) || (one === 'week' && now.day() === 0)).map((one) => wrapNow(one, now))
-/** Each span's facts, read once a session: Home and the sidebar's dot ask the same question. */
+const dueWraps = (now = dayjs()): string[] => [
+  ...(now.month() === 11 && now.date() >= 20 ? [`year:${now.year()}`] : []),
+  ...(now.date() >= now.daysInMonth() - 1 ? [`month:${now.format('YYYY-MM')}`] : []),
+  ...(now.day() === 0 ? [`week:${dayKey(now.startOf('week'))}`] : [])
+]
+/** Each span's facts, read once a session: Home, the corner and the sidebar's dot ask the same question. */
 const factsFor = new Map<string, Promise<Omit<Facts, 'pictures' | 'thin'>>>()
 const readFacts = (id: string): Promise<Omit<Facts, 'pictures' | 'thin'>> => {
   if (!factsFor.has(id)) factsFor.set(id, factsOf(spanOf(id)))
   return factsFor.get(id)!
 }
-type Ready = { id: string; title: string; headline: string; period: Period }
+type Ready = { id: string; title: string; headline: string; period: Period; /** Opened: it is one of what you opened lately until its window closes. */ seen: boolean }
+/** Digests whose stamp was sent off the sidebar's corner with its ×, on this Mac: Home still has it. */
+const AWAY = 'wraps-away'
+const awayNow = (): string[] => { try { return JSON.parse(localStorage.getItem(AWAY) ?? '[]') as string[] } catch { return [] } }
+const setAway = (ids: string[]): void => (localStorage.setItem(AWAY, JSON.stringify(ids.slice(-24))), void window.dispatchEvent(new Event('haligtree:wraps-away')))
+const useAway = (): string[] => {
+  const [away, set] = useState(awayNow)
+  useEffect(() => {
+    const again = (): void => set(awayNow())
+    window.addEventListener('haligtree:wraps-away', again)
+    return () => window.removeEventListener('haligtree:wraps-away', again)
+  }, [])
+  return away
+}
 
 /**
  * The one thing a span stood out for, as a headline: what there was most of, set against how much each usually is (a
@@ -1311,94 +1340,155 @@ const headlineOf = (f: Omit<Facts, 'pictures' | 'thin'>, week: { kept: number; p
   return picks.filter(([n]) => n > 0).sort((a, b) => b[0] - a[0])[0]?.[1] ?? `${plural(f.captures, 'thing')} caught`
 }
 
-/**
- * The wrap waiting for you, or null: the first due span (dueWraps) not yet seen, with enough in it to tell (enough).
- * Asked by Home's cover and the sidebar's dot, so both show it, and both let it go the moment it is seen.
- */
-export function useWrapReady(): Ready | null {
-  const settings = useLive(haligtree.settings, null as Settings | null)
-  const [ready, setReady] = useState<Ready | null>(null)
-  const seen = settings?.wrapsSeen ?? []
-  const due = settings && settings.wrapOffer !== false ? dueWraps().filter((id) => !seen.includes(id)) : []
+/** What is out, read once a session for each set of spans: Home's cover, the corner, the dot and the tiles share it. */
+const toldFor = new Map<string, Promise<Ready[]>>()
+/** And what came of it, kept as it arrives: Home drawn again (Back, a tab) has its cover in its first frame, never pushed down after its scroll is put back. */
+const toldNow = new Map<string, Ready[]>()
+let lastWrapSettings: { on: boolean; seen: string[] } | null = null
+const tellOut = (due: string[]): Promise<Ready[]> => {
   const key = due.join(' ')
+  if (!toldFor.has(key)) toldFor.set(key, (async () => {
+    const told: Ready[] = []
+    for (const id of due) {
+      const f = await readFacts(id).catch(() => null)
+      if (!f || !enough(f)) continue
+      const week = f.period === 'week' ? await window.api.haligtree<{ kept: number; pages?: number; lifted?: { passages: number } }>('digest:week', id.slice(5)).catch(() => null) : null
+      told.push({ id, title: titleOf(f as Facts), headline: headlineOf(f, week), period: f.period, seen: false })
+    }
+    toldNow.set(key, told)
+    return told
+  })())
+  return toldFor.get(key)!
+}
+/**
+ * Every digest out now (dueWraps) with enough in it to tell (enough), the biggest span first, each saying whether it
+ * was opened. Two can be out at once: on a month's last Sunday, the month's and the week's.
+ */
+export function useWrapsOut(): Ready[] {
+  const settings = useLive(haligtree.settings, null as Settings | null)
+  // Before settings have come back (a Home drawn again), the last ones read: never a frame without the cover, nor one with an opened digest's.
+  if (settings) lastWrapSettings = { on: settings.wrapOffer !== false, seen: settings.wrapsSeen ?? [] }
+  const seen = lastWrapSettings?.seen ?? []
+  const due = lastWrapSettings?.on ? dueWraps() : []
+  const [out, setOut] = useState<Ready[]>(() => toldNow.get(due.join(' ')) ?? [])
   useEffect(() => {
     let live = true
-    void (async () => {
-      for (const id of due) {
-        const f = await readFacts(id).catch(() => null)
-        if (!f || !enough(f)) continue
-        // That week's own figures, Monday to Sunday: on a Monday the week just ended, not the one begun.
-        const week = f.period === 'week' ? await window.api.haligtree<{ kept: number; pages?: number; lifted?: { passages: number } }>('digest:week', id.slice(5)).catch(() => null) : null
-        if (live) setReady({ id, title: titleOf(f as Facts), headline: headlineOf(f, week), period: f.period })
-        return
-      }
-      if (live) setReady(null)
-    })()
+    void tellOut(due).then((told) => live && setOut(told))
     return () => void (live = false)
-  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
-  return ready && due.includes(ready.id) ? ready : null
+  }, [due.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
+  return out.filter((one) => due.includes(one.id)).map((one) => ({ ...one, seen: seen.includes(one.id) }))
+}
+/** The digest waiting to be opened, or null: Home's cover, the sidebar's corner and its dot on Home. */
+export function useWrapReady(): Ready | null {
+  return useWrapsOut().find((one) => !one.seen) ?? null
 }
 
-/** A wrap opened or put aside: Home's cover folds to a line and the dot goes, in every window. */
+/** A digest opened: its cover, its corner stamp and the dot go, in every window, and it joins what you opened lately. */
 export const markWrapSeen = async (id: string): Promise<void> => {
   const seen = (await haligtree.settings()).wrapsSeen ?? []
   if (!seen.includes(id)) await haligtree.setSettings({ wrapsSeen: [...seen, id].slice(-24) })
 }
+const openReady = (ready: Ready, from: Element | null): void => (chime('open'), openWrap(ready.id, boxOf(from)))
+
+/** The span as a sentence opens: "Monday 23 to Sunday 29 November", "November", "2026". */
+const spanWords = (id: string): string => {
+  const span = spanOf(id)
+  if (span.period === 'year') return String(dayjs(span.from).year())
+  if (span.period === 'month') return dayjs(span.from).format('MMMM')
+  return `Monday ${dayjs(span.from).format('D')} to Sunday ${dayjs(span.to).format('D MMMM')}`
+}
+/** What "Start here" shows while a digest is out (home-brief.tsx): the digest is the day's one thing. */
+export type DigestCall = { id: string; ticket: ReactNode; title: string; text: ReactNode; run: () => void }
+/**
+ * A digest out and not yet opened takes "Start here"'s place for the day, its ticket where the sticker sits, so Home
+ * has one hero, not a banner over a banner (the owner, 29 Nov: "we may have too many banners on home"). The day's own
+ * thing drops to one line under it. Opened, it moves into what you opened lately (WrapTiles).
+ */
+export function useDigestCall(): DigestCall | null {
+  const ready = useWrapReady()
+  if (!ready) return null
+  const from = (): Element | null => document.querySelector(`[data-wrap-ticket="${ready.id}"]`)
+  return {
+    id: ready.id,
+    ticket: (
+      <button type="button" aria-label={`Open ${ready.title}`} data-wrap-open onClick={() => openReady(ready, from())} className="block cursor-pointer outline-none transition-transform duration-200 ease-(--mf-ease) focus-visible:scale-[1.04]">
+        <WrapTicket id={ready.id} title={ready.title} figure={ready.headline} width={264} />
+      </button>
+    ),
+    title: `${ready.title} is out`,
+    // One line: what is in it. Its figure is the ticket's; the rest of the week's figures are inside it and on the
+    // week's page (the owner, 29 Nov: "look at the information being said here": "31 caught" three times over).
+    text: `${spanWords(ready.id)}: the lines you kept, what you read and the days you wrote, in a few pages.`,
+    run: () => openReady(ready, from())
+  }
+}
 
 /**
- * A wrap's arrival, at the top of Home: the moment it is ready it is the first thing there, drawn in its own look (its
- * cream page and grain, the span's book bound in its cloth, the display serif), with the one figure it stood out for
- * as its headline and the morning card's sticker to open it. Opened or put aside with Not now, it is seen: the cover
- * goes, the week's card keeps a small line to open it again, and the sidebar's dot on Home goes with it (the owner,
- * 29 Nov: "when spotify releases a new wrapped you KNOW it, you EXPERIENCE it").
+ * The same digest landing in the sidebar's corner, where achievements land (layer-watch.ts useCornerDock), as the
+ * ticket itself: no card round it, the whole thing is the object, floating over its shadow (the owner, 29 Nov). It
+ * drops in a moment after the window opens, with the post's sound. Only off Home (`hidden` while Home is on show,
+ * where it is the hero); its × sends it off the corner, and Home keeps it until it is opened.
  */
-export function WrapArrival(): React.JSX.Element | null {
+export function WrapCorner({ hidden = false }: { hidden?: boolean }): React.JSX.Element | null {
   const ready = useWrapReady()
-  const settings = useLive(haligtree.settings, null as Settings | null)
-  const ink = PAGES[useSurface()]
+  const away = useAway()
+  const dock = useCornerDock()
   const quick = still() ? 0 : 1
-  const open = (): void => {
-    if (!ready) return
-    chime('open')
-    openWrap(ready.id, boxOf(document.querySelector(`[data-wrap-arrival="${ready.id}"]`)))
-    void markWrapSeen(ready.id)
-  }
-  const later = (): void => {
-    if (!ready) return
-    chime('fold')
-    const id = ready.id
-    sayNow(markWrapSeen(id), `Open it again from ⌘K: “${WRAP_ROW[ready.period]}”`, () => void haligtree.settings().then((now) => haligtree.setSettings({ wrapsSeen: (now.wrapsSeen ?? []).filter((one) => one !== id) })))
-  }
-  return (
+  // A moment after the window opens, never with the first frame: it arrives, it is not simply there.
+  const [landed, setLanded] = useState(false)
+  useEffect(() => {
+    if (!ready || landed || hidden) return
+    const at = window.setTimeout(() => (setLanded(true), chime('post')), 1400 * quick)
+    return () => clearTimeout(at)
+  }, [ready?.id, hidden]) // eslint-disable-line react-hooks/exhaustive-deps
+  const shows = !!ready && !away.includes(ready.id) && landed && !hidden
+  // It drops in once, the first time it arrives; coming back as you leave Home it simply fades up where it was.
+  const dropped = useRef<string | null>(null)
+  const first = !!ready && dropped.current !== ready.id
+  useEffect(() => void (shows && ready && (dropped.current = ready.id)), [shows, ready?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!dock) return null
+  // Its own width, not the dock's: read while the dock is still empty, that was nought and the ticket drew nothing.
+  const width = 212
+  // The room it takes opens and closes with it, so the sidebar above glides instead of jumping; the margin starts at
+  // minus the dock's own top line and padding (9px), so the dock grows from nothing too.
+  const room = { duration: 0.32 * quick, ease: EASE }
+  return createPortal(
     <AnimatePresence initial={false}>
-      {ready && (
-        <motion.section key={ready.id} data-wrap-arrival={ready.id} data-wrap-arrival-period={ready.period} aria-label={ready.title}
-          initial={{ opacity: 0, transform: 'translateY(8px)' }} animate={{ opacity: 1, transform: 'translateY(0px)' }}
-          exit={{ opacity: 0, transform: 'scale(0.98)', transition: { duration: 0.18 * quick, ease: EASE } }}
-          transition={{ duration: 0.4 * quick, ease: ENTER }}
-          className="page-column relative w-full px-3 pt-3">
-          <div className="relative flex min-h-[13.5rem] items-stretch gap-6 overflow-hidden rounded-xl p-6 pr-8"
-            style={{ background: ink.page, color: ink.ink, fontFamily: TYPE.serif, boxShadow: '0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 14%, transparent), 0 14px 36px -14px color-mix(in oklab, var(--mf-shadow-ink) 40%, transparent)', ...vars(ink) }}>
-            <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'calc(var(--wp-grain-opacity) * 0.6)' as unknown as number }} />
-            {/* The span's book, as Wrapped's last page binds it: the week blue, a month red, the year purple. */}
-            <div className="relative flex w-36 shrink-0 @max-[34rem]/page:hidden"><SpanBook period={ready.period} seed={settings?.readerSeed} /></div>
-            <div className="relative flex min-w-0 flex-1 flex-col justify-center">
-              <p className="m-0 text-[0.75rem] font-semibold tracking-[0.12em] uppercase" style={{ fontFamily: TYPE.label, color: 'var(--wp-quiet)' }}>{ready.title}</p>
-              <h2 className="m-0 mt-2 text-[2.5rem] leading-[1.05] font-normal text-balance" style={{ fontFamily: TYPE.display }}>{ready.headline}</h2>
-              <p className="m-0 mt-2 text-[0.95rem]" style={{ color: 'var(--wp-quiet)' }}>The lines you kept, what you read and the days you wrote, in a few pages.</p>
-              <div className="mt-3 flex items-center gap-3">
-                {/* Its own button, in the wrap's red ink: the morning card's sticker stays the day's one "Let's go". */}
-                <button type="button" data-wrap-open onClick={open}
-                  className="h-10 cursor-pointer rounded-full px-5 text-[1rem] font-semibold transition-transform duration-150 ease-(--mf-ease) hover:scale-[1.02] active:scale-[0.97]"
-                  style={{ background: 'var(--wp-red)', color: 'var(--wp-page)', fontFamily: TYPE.label }}>Open it</button>
-                <Button size="sm" variant="ghost" onClick={later} style={{ color: 'var(--wp-quiet)' }}>Not now</Button>
-              </div>
-            </div>
-          </div>
-        </motion.section>
+      {shows && (
+        <motion.div key={ready.id} className="overflow-visible"
+          initial={{ height: 0, marginTop: -9, opacity: 0 }} animate={{ height: 'auto', marginTop: 4, opacity: 1, transition: { ...room, opacity: { duration: 0.18 * quick } } }}
+          exit={{ height: 0, marginTop: -9, opacity: 0, transition: { ...room, opacity: { duration: 0.14 * quick } } }}>
+        <motion.div data-wrap-corner={ready.id} className="group/corner relative mx-auto mb-3"
+          style={{ width }}
+          initial={quick ? (first ? { y: 44, rotate: -7, scale: 0.94 } : { y: 6, scale: 0.98 }) : false} animate={{ y: 0, rotate: 0, scale: 1 }}
+          exit={{ y: 8, scale: 0.97, transition: { duration: 0.2 * quick, ease: EASE } }}
+          transition={first ? { type: 'spring', stiffness: 220, damping: 24, delay: 0.08 * quick } : { duration: 0.26 * quick, ease: EASE }}>
+          <button type="button" aria-label={`Open ${ready.title}`} onClick={(event) => openReady(ready, event.currentTarget)} className="block cursor-pointer outline-none transition-transform duration-200 ease-(--mf-ease) focus-visible:scale-[1.04]">
+            <WrapTicket id={ready.id} title={ready.title} figure={ready.headline} width={width} />
+          </button>
+          <Tip label="Off this corner; Home keeps it">
+            <button type="button" aria-label="Not now" data-wrap-away onClick={() => (chime('fold'), setAway([...awayNow(), ready.id]))}
+              className="absolute -top-2 -right-2 grid size-6 cursor-pointer place-items-center rounded-full border bg-popover text-muted-foreground opacity-0 shadow-sm transition-[opacity,color] group-hover/corner:opacity-100 hover:text-foreground focus-visible:opacity-100">
+              <X aria-hidden className="size-3" />
+            </button>
+          </Tip>
+        </motion.div>
+        </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    dock
   )
+}
+
+/** The opened digests among what you opened lately, drawn as their tiles are (home-view.tsx Tile), until their window closes. */
+export function WrapTiles(): React.JSX.Element {
+  return <>{useWrapsOut().filter((one) => one.seen).map((ready) => (
+    <button key={ready.id} type="button" data-nav data-wrap-tile={ready.id} onClick={(event) => openReady(ready, event.currentTarget)}
+      className="flex h-12 w-full min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-md bg-foreground/[0.05] pr-10 pl-[calc(var(--list-ink)-var(--list-edge))] text-left outline-none transition-colors duration-150 hover:bg-foreground/[0.09] focus-visible:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:ring-ring/50">
+      <span className="relative grid size-8 shrink-0 place-items-center"><WrapStamp id={ready.id} title={ready.title} figure={ready.headline} width={26} live={false} /></span>
+      <span className="line-clamp-2 min-w-0 flex-1 text-control leading-tight font-medium text-foreground">{ready.title}</span>
+    </button>
+  ))}</>
 }
 
 /** An element's box in the window, for openWrap to grow out of. */
@@ -1409,7 +1499,7 @@ const boxOf = (one: Element | null): WrapFrom | undefined => {
 
 /** The Settings row's own words, so they read the same as the offer. */
 export const WRAP_SETTING: { title: string; note: string; more: string } = {
-  title: 'Wrapped, on Home',
-  note: 'When a week, a month or a year ends, its wrap arrives at the top of Home, until you open it or put it aside.',
-  more: `The lines you kept, copied out with who said them; a thought of yours beside the passage that sparked it; what you read from; an index of your themes and the words you used most; your pictures; the journal’s first and last lines; the days you wrote and the hour ideas came; what went well, focus, and planned against did; then the month in figures. ${num(MOST)} pages at most. Stats opens the year’s the same way. Nothing leaves this Mac.`
+  title: 'Your digest, on Home',
+  note: 'A week’s digest arrives on Home on its Sunday, a month’s on its last two days, the year’s from 20 December, and stays until you open it. A week’s carries its figures.',
+  more: `The lines you kept, copied out with who said them; a thought of yours beside the passage that sparked it; what you read from; an index of your themes and the words you used most; your pictures; the journal’s first and last lines; the days you wrote and the hour ideas came; what went well, focus, and planned against did; then the month in figures. ${num(MOST)} pages at most. Stats opens the year’s the same way. On Sunday evenings a Mac notification says the week’s figures, never in quiet hours. Nothing leaves this Mac.`
 }

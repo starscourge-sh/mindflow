@@ -7,7 +7,6 @@ import { GettingStarted } from './getting-started'
 import { PowersLine } from './powers-view'
 import { WhatsNewCard } from './whats-new'
 import { CloseDayOffer } from './close-day'
-import { WeeklyDigest } from './weekly-digest'
 
 /**
  * What Home held that still matters, at the foot of today's page, under the
@@ -29,7 +28,6 @@ export function DayMoments({ onOpen, onView }: { onOpen?: (type: string, id: str
         <div className="pt-4 empty:hidden"><GettingStarted onOpen={open} onView={view} /></div>
         <div data-now={6} className="pt-3 empty:hidden"><PowersLine onView={view} /></div>
         <div data-now={1} className="pt-3 empty:hidden"><CloseDayOffer /></div>
-        <div data-now={2} className="pt-3 empty:hidden"><WeeklyDigest onView={view} /></div>
         <div data-now={4} className="pt-3 empty:hidden"><WhatsNewCard onView={view} /></div>
       </NowSlot>
       {settings?.homeTimeGone === true && <div className="mt-6"><TimeGone heading={<h2 className="text-body font-semibold">Time gone</h2>} /></div>}

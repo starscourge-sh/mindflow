@@ -914,7 +914,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Heading font" note="A font of its own for headings and page titles." more="Fraunces over the Mac's font to start, the way Dia pairs a characterful serif with plain text; Instrument Serif is nearest Dia's own, or the same as the text. With the “Brutal” style, titles and note headings are in Archivo Black instead and with “Paper”, in Fraunces." below={<Sample />} keywords={`headings titles pairing ${NOTE_FONTS.map((font) => font.label).join(' ')}`}>
             <FontPicker value={settings.headingFont} setting="headingFont" same="Same as text" />
           </Setting>
-          <Setting title="Handwriting" note="The pen's hand your saved lines are written in." more="In Wrapped and under a note's thoughts. A quote's signature keeps its own hand." keywords="handwriting hand pen script cursive wrapped lines thoughts caveat dancing kalam patrick nanum belle aurore"
+          <Setting title="Handwriting" note="The pen's hand your saved lines are written in." more="In your digests and under a note's thoughts. A quote's signature keeps its own hand." keywords="handwriting hand pen script cursive wrapped lines thoughts caveat dancing kalam patrick nanum belle aurore"
             below={<Choices label="Handwriting" min="8rem" options={handChoices()} on={(id) => id === (settings.handFont ?? 'caveat')} pick={(handFont) => set({ handFont: handFont as Settings['handFont'] })} />} />
           <Setting title="Notes only" note="The font above is only for your writing; the app's own words stay in Fraunces.">
             <Switch checked={!!settings.fontNotesOnly} onCheckedChange={(fontNotesOnly) => set({ fontNotesOnly })} />
@@ -1216,11 +1216,8 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Your notes in Spotlight" note="⌘Space finds your notes by their words, and opens them here." more={`Kept on this Mac, in Spotlight's own index. Private and #bit notes are never in it; turned off, every note is taken out. Once ${APP_NAME} is in your Applications folder.`} keywords="spotlight search command space mac find system index" data-mac-needs="every">
             <Switch checked={settings.spotlight !== false} onCheckedChange={(spotlight) => set({ spotlight })} />
           </Setting>
-          <Setting title="Weekly digest" note="On Sundays, Home sums up your week." more="What you caught, kept, reviewed and finished, with the week's page a click away. From 6 in the evening a Mac notification says it too, never in quiet hours; nothing leaves this Mac." keywords="weekly digest sunday summary week review caught kept reviewed finished">
-            <Switch checked={settings.weeklyDigest !== false} onCheckedChange={(weeklyDigest) => set({ weeklyDigest })} />
-          </Setting>
           {/* Seen as it is, from here: last month's cards a click away. */}
-          <Setting title={WRAP_SETTING.title} note={WRAP_SETTING.note} more={WRAP_SETTING.more} keywords="wrapped month recap story spotify review cards end of month offer"
+          <Setting title={WRAP_SETTING.title} note={WRAP_SETTING.note} more={WRAP_SETTING.more} keywords="wrapped weekly digest sunday summary caught kept reviewed finished month year recap story spotify review cards end of month offer"
             below={<Button size="sm" variant="ghost" className="h-7 px-2 text-control" onClick={() => openWrap(wrapNow('month'))}>Show it now</Button>}>
             <Switch checked={settings.wrapOffer !== false} onCheckedChange={(wrapOffer) => set({ wrapOffer })} />
           </Setting>

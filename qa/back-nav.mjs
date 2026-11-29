@@ -172,22 +172,22 @@ try {
   await run('Year: a month opened', async () => { await go('yearpage') }, () => click('[class*="@container/page"] button[aria-current="date"]'))
 
   await run("Today's page: a row of the day's brief", async () => { await go('day') }, () => click('[class*="@container/page"] li button[class*="group/row"]'))
-  // ⌘K's "Your month in notes, wrapped" is a story over the page, not a step: Esc puts it away and the page is as it was.
+  // ⌘K's "Your month’s digest" is a story over the page, not a step: Esc puts it away and the page is as it was.
   {
     await side('Inbox'); await row(0)
     const was = await state()
     // The action's own row clicked once it is listed: since ⌘K offers Wikipedia under your results (a70c4e941) it is
     // not always the first row, so Enter could take another.
-    await keys('Meta+k'); await h.keyboard.type('month, wrapped', { delay: 40 })
-    await h.waitForFunction(() => [...document.querySelectorAll('[role="dialog"][aria-label="Search"] [data-action-label]')].some((one) => /month in notes, wrapped/i.test(one.textContent ?? '')), null, { timeout: 8000 })
-    await h.evaluate(() => [...document.querySelectorAll('[role="dialog"][aria-label="Search"] [data-action-label]')].find((one) => /month in notes, wrapped/i.test(one.textContent ?? '')).closest('button').click()); await wait(1500)
+    await keys('Meta+k'); await h.keyboard.type("month's digest", { delay: 40 })
+    await h.waitForFunction(() => [...document.querySelectorAll('[role="dialog"][aria-label="Search"] [data-action-label]')].some((one) => /month’s digest/i.test(one.textContent ?? '')), null, { timeout: 8000 })
+    await h.evaluate(() => [...document.querySelectorAll('[role="dialog"][aria-label="Search"] [data-action-label]')].find((one) => /month’s digest/i.test(one.textContent ?? '')).closest('button').click()); await wait(1500)
     const story = await h.evaluate(() => !!document.querySelector('[data-wrap-story]'))
     await h.keyboard.press('Escape'); await wait()
     const gone = await h.evaluate(() => !document.querySelector('[data-wrap-story]'))
     const now = await state()
     const ok = story && gone && same(was, now)
-    results.push({ name: '⌘K: your month, wrapped', ok })
-    console.log(`${ok ? 'PASS' : 'FAIL'}  ⌘K: your month, wrapped, over the page; Esc puts it away and the page is as it was  (story ${story}, gone ${gone})\n      before   ${show(was)}\n      after    ${show(now)}`)
+    results.push({ name: '⌘K: your month’s digest', ok })
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ⌘K: your month’s digest, over the page; Esc puts it away and the page is as it was  (story ${story}, gone ${gone})\n      before   ${show(was)}\n      after    ${show(now)}`)
   }
 
   // --- Tags ------------------------------------------------------------------------------------

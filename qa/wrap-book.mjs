@@ -1,8 +1,13 @@
-// Wrapped's book and its room, an everyday person's journey at the start of a month: the app offers last month's wrap
-// as a postcard in the window's bottom right corner (the stamp the month's red cloth), they press “Open”, the window
-// behind is frosted (still Haligtree, soft), the month is lit by Grainient on every page, and the last page shows their
-// book from Settings bound in the month's cloth. They close it, open the week's and the year's (each its own cloth and
-// its own background), and open the month again: the same cloth and the same background as the first time.
+// The digest's book and its room, an everyday person's journey on a Sunday evening (the clock set to the coming Sunday
+// at 21:00, so it runs the same any day): the week's digest is out. It is Home's one hero, Start here's card with its
+// ticket, the week's figures, the day's own thing one line under it; Home in the sidebar has a dot. Off Home its
+// ticket lands in the sidebar's corner, whose × sends it off the corner only. “The week's page” goes to the Week; the
+// ticket opens the week's digest, and after, even after a reload, it is first among what you opened lately: no
+// ticket, no dot. The evening offer says “Close the week”.
+// Then last month's digest: the window behind is frosted (still Haligtree, soft), the month is lit by Grainient on
+// every page, and the last page shows their book from Settings bound in the month's cloth. They close it, open the
+// week's and the year's (each its own cloth and its own background), and open the month again: the same cloth and the
+// same background as the first time.
 //   qa/run-one.sh out-x wrap-book [QA_SHOTS=/some/folder]
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,7 +17,7 @@ import { checks } from './harness.mjs'
 const SHOTS = process.env.QA_SHOTS ?? ''
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 const { check, done } = checks()
-const c = await sandbox({ width: 1280, height: 800, at: '21:00' })
+const c = await sandbox({ width: 1280, height: 800, at: '21:00', weekday: 0 })
 const { h, v } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const shot = async (name) => SHOTS && h.screenshot({ path: join(SHOTS, `book-${name}.png`) })
@@ -60,45 +65,81 @@ try {
     const last = new Date(d.getFullYear(), d.getMonth() - 1, 1)
     const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7))
     const key = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`
-    return { month: key(last), week: `${key(monday)}-${String(monday.getDate()).padStart(2, '0')}`, year: String(d.getFullYear()), lastYear: String(d.getFullYear() - 1) }
+    return { month: key(last), thisMonth: key(d), week: `${key(monday)}-${String(monday.getDate()).padStart(2, '0')}`, year: String(d.getFullYear()), lastYear: String(d.getFullYear() - 1) }
   })
 
-  // A new month: last month not yet offered, the year already. The postcard comes in at the bottom right.
-  await v('settings:set', { wrapOffer: true, wrapOffered: '2000-01', wrapOfferedYear: span.lastYear })
+  // Sunday: only the week left to arrive. This month's (its last two days) or the year's (from 20 December) would come
+  // first, so they are marked seen; the week's is not. Its corner stamp starts on the corner.
+  await h.evaluate(() => localStorage.removeItem('wraps-away'))
+  await v('settings:set', { wrapOffer: true, wrapsSeen: [`month:${span.thisMonth}`, `year:${span.year}`] })
+  await c.go('home')
   await h.reload()
-  const offered = await h.waitForSelector('[data-wrap-offer]', { timeout: 12000 }).then(() => true, () => false)
-  if (!offered) {
-    // Only offered with enough to tell: the failure says whether last month was too thin to offer.
-    await h.evaluate((one) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: one })), `month:${span.month}`)
-    await h.waitForSelector('[data-wrap-page-card]:not([data-wrap-page-card="loading"])', { timeout: 15000 }).catch(() => {})
-    const thin = (await h.locator('[data-wrap-card="quiet"]').count()) > 0
-    check(`last month (${span.month}) is offered as a postcard`, false, thin ? 'no card came: last month is too thin to wrap in this sandbox' : 'no card came, though last month has pages')
-    await closeIt()
+  // The week's digest is Home's one hero: Start here's card, its ticket where the sticker sits.
+  const brief = h.locator('[data-home-brief]')
+  const ticket = brief.locator(`[data-wrap-ticket="week:${span.week}"]`)
+  const came = await ticket.waitFor({ timeout: 15000 }).then(() => true, () => false)
+  if (!came) {
+    // Only arrives with enough to tell: the failure says whether this week was too thin in this sandbox.
+    const week = await v('digest:week', span.week).catch(() => null)
+    check(`the week's digest (week:${span.week}) is Home's hero`, false, `no ticket came; the week holds ${JSON.stringify(week)}; tickets there: ${await h.locator('[data-wrap-ticket]').evaluateAll((all) => all.map((one) => one.getAttribute('data-wrap-ticket')).join() || 'none')}`)
   } else {
-    await wait(600)
-    await shot('01-offer')
-    const card = await h.evaluate(() => {
-      const one = document.querySelector('[data-wrap-offer]')
-      const r = one.getBoundingClientRect()
-      // Every control that shows (not see-through, not hidden) under the card.
-      const hit = [...document.querySelectorAll('button, a[href], [role="button"], input, textarea, select, [data-toast], [data-hint-line]')]
-        .filter((b) => !one.contains(b) && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-        .filter((b) => { const q = b.getBoundingClientRect(); return q.width && q.height && q.right > r.left && q.left < r.right && q.bottom > r.top && q.top < r.bottom })
-        .map((b) => (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 20))
+    await wait(800)
+    await shot('01-arrival')
+    const hero = await h.evaluate(() => {
+      const one = document.querySelector('[data-home-brief]')
       // Anything lying on its own buttons: the topmost thing at each button's middle is not the button.
-      const buried = [...one.querySelectorAll('button')].filter((b) => { const q = b.getBoundingClientRect(); const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return !top || !b.contains(top) }).map((b) => b.textContent.trim())
-      // Inside the page's frame (the rightmost pane), 12px or more from its right and bottom edges.
-      const pane = [...document.querySelectorAll('[data-pane]')].map((p) => p.getBoundingClientRect()).filter((p) => p.width).reduce((a, b) => (!a || b.right > a.right ? b : a), null) ?? { right: innerWidth, bottom: innerHeight }
-      return { buried, inFrame: r.right <= pane.right - 12 && r.bottom <= pane.bottom - 12, wide: Math.round(r.width), id: one.getAttribute('data-wrap-offer'), right: innerWidth - r.right, bottom: innerHeight - r.bottom, left: r.left, docked: !!one.closest('[data-corner-dock]'), postcard: !!one.querySelector('[data-postcard]'), stamp: one.querySelector('[data-wrap-offer-stamp]')?.getAttribute('data-wrap-offer-stamp') ?? '', covers: hit, cards: document.querySelectorAll('[data-wrap-offer]').length }
+      const buried = [...one.querySelectorAll('button')].filter((b) => { const q = b.getBoundingClientRect(); const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return !top || !b.contains(top) }).map((b) => b.textContent.trim().slice(0, 30))
+      return {
+        buried, tickets: document.querySelectorAll('[data-wrap-ticket]').length, sticker: !!one.querySelector('[data-sticker], .mf-sticker'),
+        title: [...one.querySelectorAll('button')].map((b) => b.textContent.trim()).find((t) => /digest is out/.test(t)) ?? null,
+        also: one.querySelector('[data-brief-also]')?.textContent ?? null,
+        figures: !!one.querySelector('[data-week-figures]'), zeros: [...one.querySelectorAll('[data-digest]')].filter((n) => /^0\b/.test(n.textContent.trim())).length,
+        weekPage: !!one.querySelector('[data-digest-week]'), banners: document.querySelectorAll('[data-wrap-arrival]').length
+      }
     })
-    check(`the offer is last month's (${span.month}), one card only`, card.id === `month:${span.month}` && card.cards === 1, JSON.stringify(card))
-    check('it covers no control or notice that shows, and nothing lies on its own buttons', !card.covers.length && !card.buried.length, JSON.stringify(card))
-    check('it sits at the right inside the page frame, 12px or more from its edges, the milestone card\'s size (under 400px), never the sidebar', !card.docked && card.inFrame && card.wide < 400 && card.left > 640, JSON.stringify(card))
-    check('it is a postcard, its stamp the month\'s red cloth', card.postcard && card.stamp === 'red', JSON.stringify(card))
-    await h.locator('[data-wrap-open]').click()
-    await h.waitForSelector(`[data-wrap-story="month:${span.month}"]`, { timeout: 15000 }).then(() => check('“Open” opens that month\'s Wrapped', true), () => check('“Open” opens that month\'s Wrapped', false, 'no story'))
+    check('the week\'s digest is Home\'s one hero: its ticket in Start here, "Your week’s digest is out", no second banner', hero.tickets === 1 && hero.title === 'Your week’s digest is out' && !hero.banners, JSON.stringify(hero))
+    check('…one line under its title, its figure on the ticket alone (never said three times)', !hero.figures && !hero.weekPage, JSON.stringify(hero))
+    check('…the day\'s own thing still there, one line under it ("Also today")', !!hero.also, JSON.stringify(hero))
+    check('…and nothing lies on its buttons', !hero.buried.length, JSON.stringify(hero.buried))
+    check('Home in the sidebar has a dot while it waits', (await h.locator('[data-side-dot="wrap"]').count()) === 1)
+    check('on Home, the corner keeps quiet: Home has it', !(await h.locator('[data-wrap-corner]').count()))
+
+    // Off Home: the same ticket lands in the sidebar's corner, where achievements land; its × sends it off the corner
+    // only, and Home keeps its hero.
+    await c.go('inbox')
+    const corner = h.locator(`[data-wrap-corner="week:${span.week}"]`)
+    const landed = await corner.waitFor({ timeout: 8000 }).then(() => true, () => false)
+    check('off Home, its ticket lands in the sidebar\'s corner', landed && (await corner.locator('[data-wrap-ticket]').count()) === 1)
+    await corner.hover().catch(() => {})
+    await corner.locator('[data-wrap-away]').click()
+    await wait(900)
+    await c.go('home')
+    await ticket.waitFor({ timeout: 8000 }).catch(() => {})
+    check('the corner\'s × sends it off the corner only: Home\'s hero and the dot stay', !(await corner.count()) && (await ticket.count()) === 1 && (await h.locator('[data-side-dot="wrap"]').count()) === 1)
+
+    // Away and back: the hero still waits on Home (only opening it puts it away).
+    await c.go('weekpage'); await wait(1200)
+    await c.go('home')
+    await ticket.waitFor({ timeout: 8000 }).catch(() => {})
+    check('back on Home the hero still waits (only opening it puts it away)', (await ticket.count()) === 1)
+
+    // On a Sunday evening the evening offer carries the week's closing, the week card's old button.
+    const evening = await h.locator('[data-close-day-offer]').first().textContent().catch(() => '')
+    check('the evening offer says it is Sunday evening, with “Close the week”', /Sunday evening/.test(evening) && (await h.locator('[data-close-day-offer] button', { hasText: 'Close the week' }).count()) >= 1, evening.replace(/\s+/g, ' '))
+
+    // The ticket opens the week's digest; closed, after a reload too, Start here is the day's own again and the digest
+    // is first among what you opened lately.
+    await ticket.click()
+    await h.waitForSelector(`[data-wrap-story="week:${span.week}"]`, { timeout: 15000 }).then(() => check('the ticket opens that week\'s digest', true), () => check('the ticket opens that week\'s digest', false, 'no story'))
     await wait(1200)
-    check('the offer is gone once opened', !(await h.locator('[data-wrap-offer]').count()))
+    await closeIt()
+    await h.reload()
+    await h.waitForSelector('[data-home-brief]', { timeout: 15000 }).catch(() => {})
+    await wait(3000)
+    const tile = h.locator(`[data-wrap-tile="week:${span.week}"]`)
+    check('once opened: no ticket on Home or in the corner, no dot, and after a reload it is among what you opened lately', !(await h.locator('[data-wrap-ticket], [data-wrap-corner]').count()) && !(await h.locator('[data-side-dot="wrap"]').count()) && (await tile.count()) === 1)
+    await tile.click()
+    await h.waitForSelector(`[data-wrap-story="week:${span.week}"]`, { timeout: 15000 }).then(() => check('its tile opens it again', true), () => check('its tile opens it again', false, 'no story'))
     await closeIt()
   }
 
@@ -154,7 +195,7 @@ try {
     }
     return { filter: getComputedStyle(one).backdropFilter, off: one.hasAttribute('data-frost-off'), inside, under: Number(getComputedStyle(one).zIndex) < Number(getComputedStyle(document.querySelector('[data-wrap-story]')).zIndex) }
   })
-  check('the window behind Wrapped is blurred, from a layer under the dialog that nothing round it fades', !!frost && /blur\(/.test(frost.filter) && !frost.off && !frost.inside && frost.under, JSON.stringify(frost))
+  check('the window behind the digest is blurred, from a layer under the dialog that nothing round it fades', !!frost && /blur\(/.test(frost.filter) && !frost.off && !frost.inside && frost.under, JSON.stringify(frost))
   await shot('02-month-title')
 
   // The month: Grainient on every page, the book in red cloth on the last.

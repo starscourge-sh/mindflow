@@ -504,7 +504,7 @@ if (PARTS.includes('modes')) {
     ['Close the day', async () => command('Close the day')],
     ['Close the week', async () => command('Close the week')],
     ['Review session', async () => { await c.go('review', ':today'); return !!(await settle()) }],
-    ['Wrapped', async () => { await h.evaluate((id) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: id })), `month:${month}`); await wait(1500); return true }],
+    ['A digest', async () => { await h.evaluate((id) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: id })), `month:${month}`); await wait(1500); return true }],
     ["What's new", async () => command("What's new")],
     ['Start focus (its lengths)', async () => { await c.send('search', 'focus'); await wait(700); return h.evaluate(() => !!document.querySelector('[cmdk-dialog], [role=dialog]')) }]
   ]

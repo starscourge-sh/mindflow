@@ -1,5 +1,5 @@
-// Wrapped, a power user's journey on keys, then the pages under the worst a span can hold. Three parts (each one queue turn):
-//   QA_PART=keys (the default): ⌘K "Your year, wrapped" opens the year on its title page; ← there does nothing; → turns
+// The digest, a power user's journey on keys, then the pages under the worst a span can hold. Three parts (each one queue turn):
+//   QA_PART=keys (the default): ⌘K "Your year’s digest" opens the year on its title page; ← there does nothing; → turns
 //     the page as ‹ › do, animated (the new page slides in over the one leaving), the counter moving at once; → pressed
 //     fast through every page never waits and never stacks more than the two pages of one turn; End to the figures, Home back to the title; Esc closes. Then the month, light and
 //     dark, at 1440, 900 and the smallest window (560): every page with words; at 1440 and 900 none past the page or
@@ -24,7 +24,8 @@ const c = await sandbox({ width: 1440, height: 900 })
 const { h } = c
 const SIZES = [['1440', 1440, 900], ['900', 900, 640], ['small', 560, 400]]
 const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n.toLocaleString('en')} times`)
-const ids = await h.evaluate(() => { const d = new Date(); const m = new Date(d); if (d.getDate() < 7) m.setMonth(m.getMonth() - 1); return { month: `month:${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`, year: `year:${d.getFullYear()}` } })
+// The spans ⌘K opens today, as dates.ts wrapNow says: the month before until the 7th, the year before until 14 January.
+const ids = await h.evaluate(() => { const d = new Date(); const m = new Date(d); if (d.getDate() <= 7) m.setMonth(m.getMonth() - 1); return { month: `month:${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`, year: `year:${d.getFullYear() - (d.getMonth() === 0 && d.getDate() <= 14 ? 1 : 0)}` } })
 const open = async (id, worst) => {
   await h.evaluate(([id, worst]) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: worst ? { id, worst } : id })), [id, worst])
   await h.waitForSelector('[data-wrap-page-card]:not([data-wrap-page-card="loading"])', { timeout: 15000 })
@@ -84,12 +85,12 @@ try {
     // ⌘K, as a power user reaches anything.
     await h.keyboard.press('Meta+k')
     await wait(500)
-    await h.keyboard.type('Your year, wrapped', { delay: 10 })
+    await h.keyboard.type("Your year's digest", { delay: 10 })
     await wait(600)
     await h.keyboard.press('Enter')
     await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
     await wait(700)
-    check('⌘K "Your year, wrapped" opens the year on its title page', (await h.locator('[data-wrap-story]').getAttribute('data-wrap-story')) === ids.year)
+    check('⌘K "Your year’s digest" opens the year on its title page', (await h.locator('[data-wrap-story]').getAttribute('data-wrap-story')) === ids.year)
     await h.keyboard.press('ArrowLeft')
     check('← on the title page does nothing', (await state())?.at === 0)
     // One → at rest: the turn plays (the new page moving in, the old still leaving a moment after), the counter at once.

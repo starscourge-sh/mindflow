@@ -1,5 +1,6 @@
+import type { DigestCall } from './wrap-story'
 import { useState, type ReactNode } from 'react'
-import { RowMenu } from './row-menu'
+import { RowMenu, type RowItem } from './row-menu'
 import { SectionHead, Tip, toast } from './ui'
 import { X } from 'lucide-react'
 import { useReading } from '@/lib/reads-in'
@@ -48,7 +49,7 @@ export function Sticker({ label, onClick, small = false, ...marks }: { label: st
   )
 }
 
-export function HomeBrief({ onView, inbox, more }: { onView: (id: string, focus?: string) => void; /** Notes still open in the Inbox. */ inbox: number; /** Quiet lines under the day's one thing: the Inbox, the Feed. */ more?: ReactNode }): React.JSX.Element {
+export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string, focus?: string) => void; /** Notes still open in the Inbox. */ inbox: number; /** Quiet lines under the day's one thing: the Inbox, the Feed. */ more?: ReactNode; /** A digest out and not yet opened: the day's one thing while it is (wrap-story.tsx useDigestCall). */ digest?: DigestCall | null }): React.JSX.Element {
   const settings = useLive(haligtree.settings, null as Settings | null)
   // In the morning, sorting the Inbox is the ten-minute sort (sort-out.tsx), as the morning notice offered before it was folded in here.
   const morning = !!settings && sortDue(settings.morningSort)
@@ -69,7 +70,8 @@ export function HomeBrief({ onView, inbox, more }: { onView: (id: string, focus?
         ? { title: 'Get on with today', text: `${cap(say(open.length))} ${open.length === 1 ? 'task is' : 'tasks are'} on Today, ${open[0].title ? `“${open[0].title.slice(0, 60)}” first` : 'in your order'}.`, go: 'Open Today', run: () => onView('today') }
         : { title: 'Write today’s page', text: 'Nothing is waiting on you. A line or two on today is the best way to remember it.', go: 'Open today’s page', run: () => onView('day') }
   // Hidden for today with its ×, or for good from its menu or Settings (the owner, 27 Nov: "what if a person wants to remove + maybe option for never show again").
-  if (away || settings?.homeStartHere === false) return <></>
+  // A digest out shows even where Start here was put away: it is advertised on Home until it is opened.
+  if (!digest && (away || settings?.homeStartHere === false)) return <></>
   const hideToday = (): void => {
     chime('fold')
     try { localStorage.setItem(AWAY, dayKey(new Date())) } catch { /* shown again, then */ }
@@ -85,23 +87,42 @@ export function HomeBrief({ onView, inbox, more }: { onView: (id: string, focus?
   return (
     <section data-home-brief aria-label="Today" className="page-column relative w-full px-3 pt-3 pb-6">
       {/* The day's one thing, with its sticker: the page's one accent. */}
-      <RowMenu items={() => [{ label: 'Hide until tomorrow', run: hideToday }, { label: 'Don’t show “Start here”', hint: 'Turn it on again in Settings', run: never }]}>
+      {/* While a digest has the card, nothing here hides it: it stays until it is opened, so neither offer is made. */}
+      <MenuUnless off={!!digest} items={() => [{ label: 'Hide until tomorrow', run: hideToday }, { label: 'Don’t show “Start here”', hint: 'Turn it on again in Settings', run: never }]}>
       <div data-brief-call className="group/card relative grid gap-x-8 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex items-start justify-between gap-4 @[44rem]/page:flex-col">
           <SectionHead title="Start here" />
-          <span className="@[44rem]/page:-mb-9 @[44rem]/page:-ml-2"><Sticker label={call.go} onClick={() => (chime('open'), call.run())} /></span>
+          {digest
+            ? <span data-brief-ticket className="@[44rem]/page:mt-1">{digest.ticket}</span>
+            : <span className="@[44rem]/page:-mb-9 @[44rem]/page:-ml-2"><Sticker label={call.go} onClick={() => (chime('open'), call.run())} /></span>}
         </div>
-        <button type="button" onClick={() => (chime('open'), call.run())} className="group/call min-w-0 cursor-pointer self-start text-left outline-none @[44rem]/page:mt-[1.875rem]">
-          <span className="block text-[0.9375rem] font-semibold text-foreground underline-offset-4 group-hover/call:underline group-hover/call:decoration-foreground/30 group-focus-visible/call:underline">{call.title}</span>
-          <span className="mt-1 block text-control leading-relaxed text-pretty text-muted-foreground">{call.text}</span>
-        </button>
-        <Tip label="Hide until tomorrow"><button type="button" data-brief-away aria-label="Hide until tomorrow" onClick={hideToday} className="absolute top-3 right-3 grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/card:opacity-100 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100"><X className="size-3.5" /></button></Tip>
-        {more && <div data-brief-more className="flex flex-col gap-1.5 border-t border-foreground/[0.06] pt-3 empty:hidden @[44rem]/page:col-start-2">{more}</div>}
+        {digest ? (
+          <div className="min-w-0 self-start @[44rem]/page:mt-[1.875rem]">
+            <button type="button" onClick={digest.run} className="block cursor-pointer text-left text-[0.9375rem] font-semibold text-foreground underline-offset-4 outline-none hover:underline hover:decoration-foreground/30 focus-visible:underline">{digest.title}</button>
+            <div className="mt-1 text-control leading-relaxed text-pretty text-muted-foreground">{digest.text}</div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => (chime('open'), call.run())} className="group/call min-w-0 cursor-pointer self-start text-left outline-none @[44rem]/page:mt-[1.875rem]">
+            <span className="block text-[0.9375rem] font-semibold text-foreground underline-offset-4 group-hover/call:underline group-hover/call:decoration-foreground/30 group-focus-visible/call:underline">{call.title}</span>
+            <span className="mt-1 block text-control leading-relaxed text-pretty text-muted-foreground">{call.text}</span>
+          </button>
+        )}
+        {!digest && <Tip label="Hide until tomorrow"><button type="button" data-brief-away aria-label="Hide until tomorrow" onClick={hideToday} className="absolute top-3 right-3 grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/card:opacity-100 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100"><X className="size-3.5" /></button></Tip>}
+        {(more || digest) && (
+          <div data-brief-more className="flex flex-col gap-1.5 border-t border-foreground/[0.06] pt-3 empty:hidden @[44rem]/page:col-start-2">
+            {/* The day's own thing, while the digest has the card: one line, still one click. */}
+            {digest && <p className="text-control text-(--mf-muted-strong)"><span className="font-semibold text-foreground">Also today</span> <button type="button" data-brief-also onClick={() => (chime('open'), call.run())} className="cursor-pointer underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">{call.title}</button></p>}
+            {more}
+          </div>
+        )}
       </div>
-      </RowMenu>
+      </MenuUnless>
     </section>
   )
 }
+
+/** A row menu, or just what it holds when there is nothing to offer. */
+const MenuUnless = ({ off, items, children }: { off: boolean; items: () => RowItem[]; children: React.ReactElement }): React.JSX.Element => (off ? children : <RowMenu items={items}>{children}</RowMenu>)
 
 /** Home's last line: what the page was made from, counted, as a brief signs off. */
 export function MadeFrom({ things }: { things: number }): React.JSX.Element | null {

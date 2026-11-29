@@ -156,7 +156,8 @@ try {
     const start = performance.now()
     const look = () => {
       const welcome = document.querySelector('.mf-welcome')
-      const home = document.querySelector('[data-home-plan]')
+      // Home, by the line every new book's Home shows: its plan block is empty after a month's first week (no "your month" line).
+      const home = document.querySelector('[data-book-opened]')
       const side = document.querySelector('aside[data-chrome]')
       const inbox = document.querySelector('[data-tour="inbox"]')?.getBoundingClientRect()
       window.qaFrames.push({
@@ -201,8 +202,9 @@ try {
   check('then Home, with the welcome gone', (await h.locator('.mf-welcome').count()) === 0 && (await h.locator('[data-home-plan]').count()) > 0)
   const line = await h.evaluate(() => document.querySelector('[data-book-opened]')?.textContent ?? '')
   check('Home says when the book was opened', /Your book, opened/.test(line), line)
-  // A new book's week has nothing in it: no card of four zeros, even on a Sunday.
-  check('no empty week card on a new book', (await h.locator('[data-weekly-digest]').count()) === 0)
+  // A new book's week, month and year have nothing in them: no empty digest at the top of Home and no dot on Home in
+  // the sidebar, whatever day it is (a Sunday or a month's first week included).
+  check('no empty digest on a new book, and no dot on Home', (await h.locator('[data-wrap-ticket]').count()) === 0 && (await h.locator('[data-side-dot="wrap"]').count()) === 0)
   await shot('20-home')
   check('no page errors', errors.length === 0, errors.join(' | '))
 } finally {

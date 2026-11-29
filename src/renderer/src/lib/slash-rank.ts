@@ -19,7 +19,9 @@ export interface Findable {
   keywords?: string[]
 }
 
-const words = (text: string): string[] => text.toLowerCase().split(/\s+/).filter(Boolean)
+/** Lower case, and a curly apostrophe the same as the straight one a person types: `year's` finds Your year’s digest. */
+const plain = (text: string): string => text.toLowerCase().replace(/[’‘]/g, "'")
+const words = (text: string): string[] => plain(text).split(/\s+/).filter(Boolean)
 /** A text's words, and the parts of a joined one: To-do is found by `to-do` and by `do`. */
 const parts = (text: string): string[] => words(text).flatMap((word) => [word, ...word.split('-').filter(Boolean)])
 
@@ -42,10 +44,10 @@ const nearWords = (typed: string[], text: string): boolean => {
  * it does not. Only the starts of words count, so `hr` is not found in "Three".
  */
 export function rank(item: Findable, query: string): number | null {
-  const term = query.trim().toLowerCase().replace(/\s+/g, ' ')
+  const term = plain(query.trim()).replace(/\s+/g, ' ')
   if (!term) return 0
   const typed = words(term)
-  const title = item.title.toLowerCase()
+  const title = plain(item.title)
   if (title === term) return 0
   // A name that starts with what was typed, the more of it typed the better: `tab` is Table before Table of contents.
   if (title.startsWith(term)) return 1 + (1 - term.length / title.length) / 2
@@ -53,7 +55,7 @@ export function rank(item: Findable, query: string): number | null {
   // A keyword typed whole, after the names: `hr` is the divider, and `note` is "Link to a note" before Callout.
   if (item.keywords?.some((word) => word === term)) return 3
   if (item.keywords?.some((word) => startsWords(typed, word))) return 4
-  if (item.hint && (item.hint.toLowerCase().startsWith(term) || startsWords(typed, item.hint))) return 5
+  if (item.hint && (plain(item.hint).startsWith(term) || startsWords(typed, item.hint))) return 5
   if (startsWords(typed, item.group)) return 6
   // A slip of the keys still finds it, after everything spelt right.
   if ([item.title, ...(item.keywords ?? [])].some((text) => nearWords(typed, text))) return 7
@@ -76,6 +78,6 @@ export function findItems<T extends Findable>(items: T[], query: string): T[] {
  */
 export function forgives(query: string, text: string): boolean {
   const typed = words(query)
-  const own = text.toLowerCase()
+  const own = plain(text)
   return typed.every((word) => own.includes(word)) || nearWords(typed, text)
 }

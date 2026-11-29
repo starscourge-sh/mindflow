@@ -451,18 +451,22 @@ try {
     await v('settings:set', { macCalendar: false })
   }
 
-  // --- digest: on Sundays, Home sums up the week
+  // --- digest: when a week ends (its Sunday until Tuesday), its digest arrives at the top of Home with the week's figures
   {
     const week = await v('digest:week')
     check('digest', 'the week counted: caught, kept, reviewed, finished', ['caught', 'kept', 'reviewed', 'finished'].every((key) => typeof week[key] === 'number'), JSON.stringify(week))
-    await h.evaluate(() => localStorage.removeItem('weekly-digest:away'))
+    // Only the week left to arrive: a month's (its last two days) or the year's (from 20 December) would come first, so
+    // they are marked seen, whatever today is. Nothing of the week's is.
+    const d = new Date()
+    const month = (x) => `month:${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`
+    await v('settings:set', { wrapOffer: true, wrapsSeen: [month(new Date(d.getFullYear(), d.getMonth() - 1, 1)), month(d), `year:${d.getFullYear() - 1}`, `year:${d.getFullYear()}`] })
     await c.go('home')
-    await wait(1200)
-    const sunday = new Date().getDay() === 0
-    const shown = (await h.locator('[data-weekly-digest]').count()) === 1
-    check('digest', sunday ? 'today is a Sunday: Home shows it' : 'not a Sunday: Home does not show it', sunday ? shown : !shown, '', !sunday)
+    await h.locator('[data-home-brief] [data-wrap-ticket]').waitFor({ timeout: 10000 }).catch(() => {})
+    const due = d.getDay() === 0
+    const shown = (await h.locator('[data-home-brief] [data-wrap-ticket^="week:"]').count()) === 1
+    check('digest', due ? 'today is Sunday: Home shows the week\'s digest as its hero' : 'today is Monday to Saturday: no week\'s digest on Home', due ? shown : !shown, '', !due)
     await settingsSection('What comes back to you')
-    check('digest', 'Settings can turn it off', (await settingRow('Weekly digest').count()) === 1)
+    check('digest', 'Settings can turn it off', (await settingRow('Your digest, on Home').count()) === 1)
   }
 
   // --- book: #book gives status, stars and a takeaway
@@ -480,16 +484,16 @@ try {
     check('book', 'and its stars are kept', Number((await v('notes:fields', 'captures', one.id)).rating) === 4)
   }
 
-  // --- wrapped: ⌘K, Your month in notes, wrapped
+  // --- wrapped: ⌘K, Your month’s digest
   {
     await c.go('home')
-    await command('Your month in notes, wrapped')
+    await command('Your month’s digest')
     await wait(2500)
     // The card says a book you page through: one card, a page at a time, › turning to the next.
     const story = h.locator('[data-wrap-story]')
     const count = async () => (await h.locator('[data-wrap-count]').getAttribute('aria-label').catch(() => null)) ?? ''
     const first = await count()
-    check('wrapped', '⌘K opens Your month in notes, wrapped, as a book of pages', (await story.count()) === 1 && /page 1 of \d+/.test(first), first)
+    check('wrapped', '⌘K opens Your month’s digest, as a book of pages', (await story.count()) === 1 && /page 1 of \d+/.test(first), first)
     await h.locator('[aria-label="Next page"]').click()
     await wait(900)
     const second = await count()

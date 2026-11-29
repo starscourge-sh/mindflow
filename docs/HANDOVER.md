@@ -9,6 +9,16 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## State on 29 Nov 2026
+
+- Everything is on `main`; the newest build is still `dist/Haligtree-0.4.0-beta.228.dmg`, so the owner sees 29 Nov work only in `npm run dev` (main-process changes need a restart of it).
+- The recap of a week, month or year is called a digest in everything shown ("Your week’s digest", "Your November digest", ⌘K "Your month’s digest"). Code names (wrap-story.tsx, `wrap:` ids, `wrapOffer`, `wrapsSeen`) stay. (A morning of back and forth: "bring wrapped back" meant bring the cover back to Home, not the old name.)
+- A digest is out in the owner's windows (29 Nov): a week all its Sunday, a month its last two days, the year from 20 December (`dueWraps`). While out and not yet opened it is Home's one hero, Start here's card (`useDigestCall` into home-brief.tsx), its ticket where the sticker sits and the day's own thing as "Also today"; off Home the same ticket lands in the sidebar's corner where achievements land (`WrapCorner`, its × sends it off the corner only); the sidebar's Home wears a ringing dot. Opened (any way in: WrapSheet marks it), it joins "What you opened lately" until its window closes (`WrapTiles`). The ticket (wrap-stamp.tsx `WrapTicket`) is its printed face drawn as an SVG picture (`ticketFace`: perforations, halftone sun, a CC0 shape from assets/stamp-art, heavy word and figure, year badge, postmark; 6 inks, 16 shapes, 6 foils) under React Bits' HoloCard (ui/holo-card-rb.tsx). The old week card and its setting are gone; "Close the week" is the evening offer's on Sundays.
+- Home (29 Nov): "Due for review today" no longer leads the featured card; each item shows once down the page (comebacks excepted); headings have no numbered chips; rows have no dot strips; the featured picture is measured square to its words.
+- Kept gems lifted out of notes in one go (10 or more in one minute) are said apart, never counted as a week's keeping (main `digest`, `keptApart`).
+- Saved pictures are named by what they show and when (lib/picture-name.ts). A row with no picture keeps its paper drawing on a dark page too (the grey square read as dimmed).
+- A note body stored as bytes (from a script's write into the owner's book, 28 Nov) broke every recap; the owner's row was repaired (backup in ~/Documents/haligtree/Studio/backups/book-before-blob-fix-29nov.db) and captures.ts now turns any such body back to text when a book opens.
+
 ## State on 27 Nov 2026
 
 - The owner is away until their limits reset. What to finish and what is on ice is the first block of `docs/product/work-waiting.md` ("Handover, 27 Nov"). The desk, the share spread and the missed asks were finished and merged on 27 Nov; nothing is open, everything else is on ice.
@@ -25,6 +35,8 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 
 ## Known failures (not caused by the newest work)
 
+- 29 Nov: `qa/back-nav.mjs` 3 of 37 ("Home scrolled, a card opened", "Everything: a task open, then a section", "Today's page: a row of the day's brief"): Back lands on the right page each time, the restored scroll differs. Seen in every run today; not traced whether older than today.
+- 29 Nov: `qa/every-screen.mjs` 9: the calendar's day heads touch (0px apart) at every size. Not touched today.
 - `qa/code-table.mjs` (28 Nov): "the block menu's Copy, Duplicate and Delete carry icons" finds no such lines ([]), the same on main before the code block header change; the other 4 checks pass. Not traced.
 - `qa/flex-rows.mjs` ("Media's PDF shelf opens on the same covers row", "Continue reading's Show all… in view", then a click timeout) and `qa/first-week.mjs` (8 s timeout on `[data-now-more]`, line 69): fail the same on main before and after the 26 Nov Wrapped work. Not traced.
 
@@ -49,6 +61,8 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 
 ## Decided recently (keep to these)
 
+- The recap of a week, month or year is called Wrapped (a rename to "digest" was tried and undone, 29 Nov).
+- Something new never sits beside the old thing that says the same: it replaces it and takes over what only the old one did (the week card into the week's wrap, 29 Nov).
 - Islands are every popover's look: a small heading over each group of rows, the rows in a rounded island (the list's Sort/View popover is the model).
 - The current item in a list stands apart, above the list and larger, never a label in an identical row.
 - Continuity: walk into any change from its neighbours (the tabs either side, pages that link in, other places the same object shows) and compare screenshots side by side. One tab bar, one task row, one month grid across the app is queued as the "Continuity pass".

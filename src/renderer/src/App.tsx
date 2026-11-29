@@ -2521,8 +2521,8 @@ export default function App(): React.JSX.Element {
             { label: 'Settings', hint: 'Look, sounds, keys, backups and your book', keys: '⌘,', run: () => window.api.openInHome('view', 'settings') },
             // The recap opens in the main window, over Stats.
             // The month's story, as Home's ⌘K has it: the month before until the 7th.
-            { label: 'Your month in notes, wrapped', hint: 'The lines you kept, what you read from, your themes, the days you wrote and the journal, a page at a time', run: () => window.api.openInHome('wrap', wrapNow('month')) },
-            { label: 'Your year, wrapped', hint: 'Your year in notes, a page at a time', run: () => window.api.openInHome('wrap', wrapNow('year')) }
+            { label: 'Your month’s digest', hint: 'The lines you kept, what you read from, your themes, the days you wrote and the journal, a page at a time', run: () => window.api.openInHome('wrap', wrapNow('month')) },
+            { label: 'Your year’s digest', hint: 'Your year in notes, a page at a time', run: () => window.api.openInHome('wrap', wrapNow('year')) }
           ]}
           onClose={() => {
             setSearching(false)

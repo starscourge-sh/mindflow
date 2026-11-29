@@ -262,8 +262,8 @@ export const POWERS: Power[] = [
   // Days and seasons
   { id: 'pages', group: 'Days and seasons', name: 'A page for every day, week and month', tryIt: 'Switch between “Day”, “Week”, “Month” and “Year” at the top of the Journal.', line: 'Write on today’s page in the Journal, then step back to the week, the month and the year.', keys: ['G P'],
     show: { view: 'day', at: '[aria-label="Week"]', text: 'Switch between “Day”, “Week”, “Month” and “Year” here.' } },
-  { id: 'wrapped', group: 'Days and seasons', name: 'Your month, wrapped', tryIt: 'Press ⌘K and choose “Your month in notes, wrapped”.', line: 'Your week, month or year made into a book you page through: the lines you kept, what you read, your days.', keys: ['⌘K'],
-    show: { view: 'stats', text: 'Press ⌘K and choose “Your month in notes, wrapped”, or “Your year, wrapped”.' } },
+  { id: 'wrapped', group: 'Days and seasons', name: 'Your month’s digest', tryIt: 'Press ⌘K and choose “Your month’s digest”.', line: 'Your week, month or year made into a book you page through: the lines you kept, what you read, your days.', keys: ['⌘K'],
+    show: { view: 'stats', text: 'Press ⌘K and choose “Your month’s digest”, or “Your year’s digest”.' } },
   { id: 'calendar', group: 'Days and seasons', name: 'The month at a glance', line: 'Each day on the Month page shows whether it has a page, your reviews, its marked days and the cards to come.', keys: ['G M'],
     show: { view: 'monthpage', at: '[data-month-legend]', text: 'What each mark means. Click a day to open it.' } },
   { id: 'milestones', group: 'Days and seasons', name: 'Mark a day', tryIt: 'Right-click any day on the year, month or week, or type !milestone Exam on 3 Dec in quick capture.', line: 'Give a day a purpose, like Exam or Mum’s birthday, and count down to it from the Journal and the menu bar.',
@@ -276,8 +276,8 @@ export const POWERS: Power[] = [
     show: { view: 'settings', settings: 'What comes back to you', find: 'calendar', at: '[data-setting]', text: 'Turn it on; macOS asks once.' } },
   { id: 'sun', group: 'Days and seasons', name: 'Evening at sunset', needs: 'every', tryIt: 'In Settings, turn on “Evening at sunset”.', line: 'Close the day and the scenery’s light follow the sun where you are, from your time zone, never your location.',
     show: { view: 'settings', settings: 'What comes back to you', find: 'Evening at sunset', at: '[data-setting]', text: 'Turn it on, and pick a city if the time zone’s is far from you.' } },
-  { id: 'digest', group: 'Days and seasons', name: 'A weekly digest', line: 'On Sundays, Home sums up your week: what you caught, kept, reviewed and finished.',
-    show: { view: 'settings', settings: 'What comes back to you', find: 'Weekly digest', at: '[data-setting]', text: 'On by default; turn it off here.' } },
+  { id: 'digest', group: 'Days and seasons', name: 'A weekly digest', line: 'On Sundays, your week’s digest arrives on Home: what you caught, kept, reviewed and finished, and a few pages on the week.',
+    show: { view: 'settings', settings: 'What comes back to you', find: 'Your digest, on Home', at: '[data-setting]', text: 'On by default; turn it off here.' } },
 
   // Windows and your Mac
   { id: 'stickies', group: 'Windows and your Mac', name: 'Sticky notes on your desktop', line: 'Put a note or today’s tasks on your desktop like paper, and ⌃⌥⌘N hides or shows them all.', keys: ['⌃⌥⌘N'],

@@ -450,6 +450,9 @@ export function registerCaptures(): void {
       // Already there.
     }
   }
+  // A note's words written in as bytes rather than text (a script's write, 28 Nov) read back as bytes, and every page
+  // that reads them (Wrapped's recap) failed on them: kept as the text they are.
+  db.exec("update captures set body = cast(body as text) where typeof(body) = 'blob'")
 
   // A copy on every start, and a check each hour so a window left open for
   // days still gets one a day.

@@ -1,5 +1,5 @@
-// Wrapped at rest, as an everyday reader leaves it open on a page and looks: the little gull on the foot's line keeps
-// flying (its wings' turn changes over two seconds of rest), and a page's drawing goes on living once drawn (a layer of
+// The month's digest at rest (“Your month’s digest” in ⌘K), as an everyday reader leaves it open on a page and
+// looks: the little gull on the foot's line keeps flying (its wings' turn changes over two seconds of rest), and a page's drawing goes on living once drawn (a layer of
 // it moves). The same reader with the Mac's Reduce motion on opens it again: after the entrance nothing moves at all,
 // the gull and every drawing hold, and no leaf drifts. Under test the music is never made: no audio context, no nodes
 // (window.haligtreeWrapMusic), whatever the speaker in the foot says.
@@ -18,7 +18,7 @@ const wait = (ms) => h.waitForTimeout(ms)
 const open = async () => {
   await h.keyboard.press('Meta+k')
   await wait(500)
-  await h.keyboard.type('Your month in notes', { delay: 15 })
+  await h.keyboard.type("Your month's digest", { delay: 15 })
   await wait(600)
   await h.keyboard.press('Enter')
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })

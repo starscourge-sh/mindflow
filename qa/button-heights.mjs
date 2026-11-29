@@ -1,8 +1,8 @@
 // Every Button variant paints the same height at each size: default, ghost
 // (in its hover fill), secondary and outline, read from the pixels, not the box.
 // Also drawn the way they were before (the fill clipped to the padding box), to
-// show the 2px a filled button lost. Then the monthly wrap offer's row: its
-// three controls one height.
+// show the 2px a filled button lost. (The monthly wrap offer's row of three is
+// gone with the offer: Home's digest cover has its own large "Open it" on purpose.)
 //
 //   npx electron-vite build --outDir out-x
 //   QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/button-heights.mjs
@@ -48,7 +48,7 @@ const painted = async (h, locator) => {
 }
 
 const c = await sandbox({ width: 1200, height: 800 })
-const { h, v, look, close } = c
+const { h, look, close } = c
 try {
   for (const theme of ['paper', 'dark']) {
     await look(theme)
@@ -76,26 +76,6 @@ try {
     console.log(`[${theme}] painted heights (px):`)
     console.table(table)
   }
-
-  // The wrap offer: a month that has not been offered yet, two months back.
-  await look('dark')
-  const back = new Date(); back.setDate(1); back.setMonth(back.getMonth() - 2)
-  await v('settings:set', { wrapOffered: `${back.getFullYear()}-${String(back.getMonth() + 1).padStart(2, '0')}`, wrapOffer: true })
-  await h.reload(); await h.waitForTimeout(1500)
-  await h.locator('[data-wrap-offer]').waitFor({ timeout: 15000 }).catch(() => {})
-  const row = h.locator('[data-wrap-offer] > div').last()
-  const controls = row.locator('button')
-  const n = await controls.count()
-  check('the wrap offer shows with its row of three', n === 3, String(n))
-  // "Not now" in its hover fill, as in the user's picture.
-  await controls.nth(1).hover(); await h.waitForTimeout(300)
-  const boxes = []
-  for (let i = 0; i < n; i++) boxes.push({ text: await controls.nth(i).innerText(), box: (await controls.nth(i).boundingBox()).height, paint: i < 2 ? await painted(h, controls.nth(i)) : null })
-  check('its three controls are one height', new Set(boxes.map((b) => b.box)).size === 1, JSON.stringify(boxes))
-  check('Open and Not now paint one height', boxes[0]?.paint === boxes[1]?.paint, JSON.stringify(boxes))
-  const words = await h.locator('[data-wrap-offer] p').nth(1).innerText().catch(() => '')
-  check('the offer reads as a sentence', /where your focus went, and what you planned against what you did/.test(words), words)
-  await h.locator('[data-wrap-offer]').screenshot({ path: `${process.env.QA_SHOTS ?? tmpdir()}/wrap-offer-dark.png` })
 } catch (e) {
   check('ran without an error', false, e.message)
 } finally {

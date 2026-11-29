@@ -37,7 +37,7 @@ try {
   }
   await walk(first)
   if (shots) { await h.keyboard.press('Home'); await c.both(`${shots}/cmdk-new-capture`) }
-  for (const words of ['new', 'turn', 'show', 'go to', 'import', 'close', 'theme', 'stick', 'study', 'open', 'hide', 'wrapped', 'fold', 'make']) {
+  for (const words of ['new', 'turn', 'show', 'go to', 'import', 'close', 'theme', 'stick', 'study', 'open', 'hide', 'digest', 'fold', 'make']) {
     await h.locator('[role=dialog][aria-label=Search] input').first().fill(''); await h.keyboard.type(words, { delay: 15 }); await wait(700)
     const rows = await h.evaluate(() => document.querySelectorAll('[data-action-label]').length)
     await walk(rows)

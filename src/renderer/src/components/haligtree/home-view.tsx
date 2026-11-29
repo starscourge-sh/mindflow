@@ -54,8 +54,7 @@ import { HomeBrief, MadeFrom } from './home-brief'
 import { TodaysFeedLine } from './feed-view'
 import { CloseDayOffer } from './close-day'
 import { PracticeNow } from './practice-now'
-import { WeeklyDigest } from './weekly-digest'
-import { WrapArrival } from './wrap-story'
+import { WrapTiles, useDigestCall, useWrapsOut } from './wrap-story'
 import { Tilt } from './tilt'
 import { LeavingPicture, useLeaving } from './picture-leaving'
 import { openItems, useHere } from '@/lib/split'
@@ -89,19 +88,6 @@ type HomeData = {
 }
 const NONE: HomeData = { opened: [], edited: [], due: [], unseen: [], questions: [], tags: [], week: [], memory: null, article: null, returning: [] }
 const home = (): Promise<HomeData> => window.api.haligtree<HomeData>('home')
-/**
- * Home's lead card, rested once it has led three days without being opened: kept as the days each led on (this window
- * only). Studied, it leaves the due list; rested, the next due card leads, or the rest of Home.
- */
-const LED = 'home-led'
-const ledDays = (): Record<string, string[]> => { try { return JSON.parse(localStorage.getItem(LED) ?? '{}') } catch { return {} } }
-const ledTooLong = (id: string): boolean => (ledDays()[id] ?? []).length >= 3
-const noteLed = (id: string): void => {
-  const all = ledDays()
-  const days = all[id] ?? []
-  if (days.includes(dayKey())) return
-  try { localStorage.setItem(LED, JSON.stringify(Object.fromEntries([...Object.entries(all), [id, [...days, dayKey()].slice(-7)]].slice(-50)))) } catch { /* This window only. */ }
-}
 
 const CHIPS = [
   { id: 'all', label: 'All', keep: () => true },
@@ -344,29 +330,21 @@ function RowCard({ card, list, at, actions }: { card: Card; list: Card[]; at: nu
   )
 }
 
-/** A part's heading: the one section head (ui.tsx SectionHead), its chip numbered down the page, Show all at its end. */
-function Heading({ title, chip, onAll, extra, plain = false }: { title: ReactNode; /** The small letterspaced word over it. */ chip?: string; onAll?: () => void; extra?: ReactNode; /** On a page whose parts are headed in the text face (the Week's page), its heading as theirs. */ plain?: boolean }): React.JSX.Element {
+/** A part's heading: the one section head (ui.tsx SectionHead), Show all at its end. No numbered chip over it: eight of them down Home said nothing the titles do not (the owner, 29 Nov). */
+function Heading({ title, onAll, extra, plain = false }: { title: ReactNode; /** The small letterspaced word over it. */ chip?: string; onAll?: () => void; extra?: ReactNode; /** On a page whose parts are headed in the text face (the Week's page), its heading as theirs. */ plain?: boolean }): React.JSX.Element {
   if (plain) return <div data-section-head className="flex min-w-0 items-baseline gap-3"><h2 className="ml-0.5 min-w-0 flex-1 text-body font-semibold text-foreground">{title}</h2>{extra}</div>
-  return <SectionHead chip={chip} title={title} onAll={onAll} extra={extra} />
+  return <SectionHead title={title} onAll={onAll} extra={extra} />
 }
 
 /** A row that scrolls sideways, with › and ‹ on hover and its edges faded where there is more. */
 function Row({ title, chip, lead, onAll, menu, plain = false, children }: { title: ReactNode; /** Headed as the page around it heads its parts (Heading `plain`). */ plain?: boolean; /** The small letterspaced word over the title. */ chip?: string; /** Held still at the left while the cards slide beside it, under its own heading. */ lead?: { over: string; title: ReactNode; node: ReactNode }; onAll?: () => void; /** The row's own choices, last in the group on the right. */ menu?: MenuItem[]; children: ReactNode }): React.JSX.Element {
   const scroller = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ left: false, right: false })
-  // Where the row is, for the dot track under it: what share is in view, and from where.
-  const [span, setSpan] = useState({ from: 0, to: 1 })
-  // As the row slides, each dot it lights is a bead of sound; never more than one a frame.
-  const lastLit = useRef(-1)
   const measure = (): void => {
     const box = scroller.current
     // Out of the layout (Home on its way out as another page shows): nothing slid, so no bead.
     if (!box || !box.clientWidth) return
-    const lit = Math.round((box.scrollLeft / Math.max(1, box.scrollWidth - box.clientWidth)) * 15)
-    if (lastLit.current >= 0 && lit !== lastLit.current) chime('bead')
-    lastLit.current = lit
     setEdges({ left: box.scrollLeft > 2, right: box.scrollLeft + box.clientWidth < box.scrollWidth - 2 })
-    setSpan({ from: box.scrollLeft / box.scrollWidth, to: (box.scrollLeft + box.clientWidth) / box.scrollWidth })
   }
   useLayoutEffect(() => {
     measure()
@@ -420,36 +398,7 @@ function Row({ title, chip, lead, onAll, menu, plain = false, children }: { titl
       </div>
       </div>
       </div>
-      {(edges.left || edges.right) && <DotTrack from={span.from} to={span.to} onPick={(at) => {
-        const box = scroller.current
-        if (!box) return
-        chime('riffle')
-        box.scrollTo({ left: at * box.scrollWidth - box.clientWidth / 2, behavior: glideWay() })
-      }} />}
     </section>
-  )
-}
-
-/**
- * Home's own way of saying where a row is, found nowhere else in the app: a
- * line of dots like the focus timer's dot-matrix figures, the ones in view
- * lit and the rest faint. A dot is also a place: click one to go there.
- */
-function DotTrack({ from, to, onPick }: { from: number; to: number; onPick: (at: number) => void }): React.JSX.Element {
-  const DOTS = 16
-  return (
-    <div aria-hidden className="flex justify-center gap-[3px] pt-1.5">
-      {Array.from({ length: DOTS }, (_, n) => {
-        const at = (n + 0.5) / DOTS
-        const lit = at >= from && at <= to
-        return (
-          <button key={n} type="button" tabIndex={-1} onClick={() => onPick(at)}
-            className="group/dot flex size-3 items-center justify-center">
-            <span className={`size-[3px] rounded-full transition-[background-color,scale] duration-200 motion-safe:group-hover/dot:scale-150 ${lit ? 'bg-foreground/70' : 'bg-foreground/15 group-hover/dot:bg-foreground/40'}`} />
-          </button>
-        )
-      })}
-    </div>
   )
 }
 
@@ -521,28 +470,42 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
   const backdrop = real ? src : grain?.small
   // Its picture deleted or changed, the old one fades out over its square's new cover.
   const [leaving, left] = useLeaving(real ? src : undefined, card.id, picture)
+  // The square as tall as the words beside it, measured: a row's height is not known while its widths are worked
+  // out, so no style alone can square a picture to it. Changes of a pixel or less are let be, so it settles.
+  const words = useRef<HTMLDivElement>(null)
+  const [side, setSide] = useState(112)
+  useLayoutEffect(() => {
+    const box = words.current
+    if (!box) return
+    const watch = new ResizeObserver(() => setSide((now) => { const tall = Math.max(80, Math.round(box.getBoundingClientRect().height)); return Math.abs(tall - now) > 1 ? tall : now }))
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [])
   return (
     <RowMenu items={() => menuFor(card, actions, [card], 0)}>
       <div data-home-feature className="relative list-edge overflow-hidden rounded-xl" data-private={card.private ? '' : undefined}>
         <div aria-hidden className="absolute inset-0" style={{ background: `color-mix(in oklab, ${tint} 12%, var(--background))` }} />
         {picture && <img aria-hidden src={backdrop} alt="" className="absolute inset-0 size-full scale-125 object-cover opacity-40 blur-2xl saturate-150" />}
         <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-background/70 via-background/45 to-background/10" />
+        {/* The picture as tall as the words beside it: the label's top and the Open row's foot on its edges (the owner, 29 Nov). */}
         <div className="relative flex items-center gap-4 p-4 @[44rem]/page:gap-5 @[44rem]/page:p-5">
           {picture && (
-            <Tilt className="shrink-0 rounded-lg">
+            <Tilt className="rounded-lg">
             <button type="button" tabIndex={-1} data-picked={actions.picked?.(card) || undefined} data-drag-open={`${card.type}:${card.id}`} onClick={(event) => actions.open(card, event)} aria-label={`Open ${nameOf(card)}`}
-              className="relative aspect-square w-20 shrink-0 overflow-hidden rounded-lg shadow-[0_10px_30px_-10px_color-mix(in_oklab,var(--mf-shadow-ink)_50%,transparent)] transition-transform duration-200 ease-(--mf-ease) motion-safe:hover:scale-[1.02] active:scale-[0.98] @[44rem]/page:w-28">
+              style={{ width: side, height: side }}
+              className="relative block overflow-hidden rounded-lg shadow-[0_10px_30px_-10px_color-mix(in_oklab,var(--mf-shadow-ink)_50%,transparent)] transition-transform duration-200 ease-(--mf-ease) motion-safe:hover:scale-[1.02] active:scale-[0.98]">
               {real ? <Picture src={src!} onBroken={() => setBroken(true)} /> : grain && (
                 <span className="relative flex size-full items-center justify-center">
-                  <GrainFill cover={grain} tint={tint} shade={grain.paper ? 'all' : 'none'} />
-                  <KindIcon card={card} paper={grain.paper} className="relative size-7 text-white/75 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)] @[44rem]/page:size-9" />
+                  {/* The drawing at its own strength, never washed pale (the owner, 29 Nov); the icon clear of it by a halo. */}
+                  <GrainFill cover={grain} tint={tint} shade="none" />
+                  <KindIcon card={card} paper={grain.paper} className={`relative size-7 @[44rem]/page:size-9 ${grain.paper ? '[filter:drop-shadow(0_0_3px_rgb(240_233_219))_drop-shadow(0_0_1px_rgb(240_233_219))]' : 'text-white/75 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]'}`} />
                 </span>
               )}
               <LeavingPicture src={leaving} onDone={left} />
             </button>
             </Tilt>
           )}
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div ref={words} className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="text-xs font-medium text-(--mf-muted-strong)">{line}</span>
             <h2 className="private-text line-clamp-2 font-heading text-[1.25rem] leading-[1.15] font-semibold tracking-[-0.02em] text-balance text-foreground @[44rem]/page:text-[1.5rem]">{nameOf(card)}</h2>
             {!real && wordsOf(card.excerpt) && <p className="private-text line-clamp-2 max-w-[60ch] text-control text-muted-foreground">{wordsOf(card.excerpt)}</p>}
@@ -921,13 +884,10 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   const feature = [
     letter && { card: { type: 'capture', id: letter.id, title: letter.label, kind: letter.kind, private: letter.private, at: letter.capturedAt, excerpt: '' } as Card, line: backSaid(letter) },
     data.memory && { card: data.memory, line: data.memory.memory },
-    // The first due card not left unopened at the top three days already: the same one led for weeks (the user, 22 Nov).
-    ((due) => due && { card: due, line: 'Due for review today' })(data.due.find((card) => !ledTooLong(card.id))),
+    // Not a due card: those are Coming back's, once on the page (the owner, 29 Nov: the same cards in three places).
     data.article && { card: data.article, line: 'Your newest page' }
   ].find((one) => one && keep(one.card.type)) || null
 
-  const ledId = feature?.line === 'Due for review today' ? feature.card.id : null
-  useEffect(() => void (ledId && noteLed(ledId)), [ledId])
   const dated = (card: Card): Card => ({ ...card, sub: card.sub ?? whenInLine(card.at) })
   const only = (cards: Card[]): Card[] => cards.filter((card) => keep(card.type) && !binned.has(card.id) && card.id !== feature?.card.id)
   // Not what the tiles already show: further back in what you had open or changed.
@@ -937,12 +897,18 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   const returned = data.returning.map((one): Card => ({ ...one, type: one.type as Kind, excerpt: '', sub: backLine(one), foot: <KindBack one={one} onOpen={(type, id) => onOpen(type, id)} /> }))
   // A note back from hiding today leads too, saying so: a letter to future you says when you wrote it.
   const cameBack = captures.filter((one) => one.snoozedUntil === dayKey() && one.status !== 'discarded').map((one): Card => ({ type: 'capture', id: one.id, title: one.label, kind: one.kind, private: one.private, at: one.capturedAt, sub: backSaid(one) }))
-  const back = only([...returned, ...cameBack, ...data.due.map((card) => ({ ...card, sub: 'Due for review' })), ...data.unseen.map((card) => ({ ...card, sub: 'Not seen in a while' }))]).slice(0, Math.max(6, returned.length))
+  // Each thing once on the page, in the order the page shows them: a section leaves out what one above it shows
+  // ("Heliocentrism" was in What you opened lately and Old captures to tidy, the owner, 29 Nov).
+  const onPage = new Set([...tiles.slice(0, 8), ...jump].map((card) => card.id))
+  const once = (cards: Card[]): Card[] => cards.filter((card) => !onPage.has(card.id) && (onPage.add(card.id), true))
+  // What comes back today with a question or a day of its own always shows here, where it asks, even if a tile above
+  // shows it too; the rest only once on the page.
+  const back = only([...returned, ...cameBack, ...once([...data.due.map((card) => ({ ...card, sub: 'Due for review' })), ...data.unseen.map((card) => ({ ...card, sub: 'Not seen in a while' }))])]).slice(0, Math.max(6, returned.length))
   const questions = only(data.questions).slice(0, chip === 'questions' ? 12 : 4)
-  const tidy = only(rot)
-  const again = only(clusters)
-  const tagRows = data.tags.map((one) => ({ ...one, cards: only(one.cards.map(dated)) })).filter((one) => one.cards.length)
-  const week = only(data.week.map(dated))
+  const tidy = once(only(rot))
+  const again = once(only(clusters))
+  const tagRows = data.tags.map((one) => ({ ...one, cards: once(only(one.cards.map(dated))) })).filter((one) => one.cards.length)
+  const week = once(only(data.week.map(dated)))
   const [wide, setWide] = useState(true)
   // Every card on show, once each, for ⇧-click, x and ⌘A to pick from; a capture's status says whether it can still become a task.
   const statusOf = new Map(captures.map((one) => [one.id, one.status]))
@@ -1008,7 +974,11 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
     watch.observe(box)
     return () => watch.disconnect()
   }, [])
-  const shownTiles = tiles.slice(0, wide ? 8 : 4)
+  // A digest opened while it is out takes the first tile's place, one fewer of the rest; under All only.
+  const wrapsOut = useWrapsOut()
+  const digest = useDigestCall()
+  const wrapOpened = chip === 'all' ? wrapsOut.filter((one) => one.seen).length : 0
+  const shownTiles = tiles.slice(0, (wide ? 8 : 4) - wrapOpened)
   const inboxOpen = captures.filter((one) => one.status === 'open' && !one.archivedAt).length
   // Everything Home read to lay itself out: what is on show, your open tasks and the Inbox, each once.
   const madeFrom = new Set([...onShow.map((one) => one.id), ...tasks.filter((task) => task.status === 'open').map((task) => task.id), ...captures.filter((one) => one.status === 'open' && !one.archivedAt).map((one) => one.id)]).size
@@ -1028,10 +998,9 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {opened && <BookOpened opened={opened} />}
       {/* Back after a long absence: the one thing you were last in, one click back. */}
       <WelcomeBack onOpen={onOpen} onView={onView} />
-      {/* A week, a month or a year just ended, wrapped: first on Home until it is seen (wrap-story.tsx). */}
-      {!empty && <WrapArrival />}
       {/* The morning brief: today's painting, the date and time in its margins, and the day's one thing to do. */}
-      {!empty && <HomeBrief onView={onView} inbox={inboxOpen} more={<><InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} /><TodaysFeedLine onView={onView} /></>} />}
+      {/* A digest out takes Start here's card for the day (wrap-story.tsx useDigestCall). */}
+      {!empty && <HomeBrief onView={onView} inbox={inboxOpen} digest={digest} more={<><InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} /><TodaysFeedLine onView={onView} /></>} />}
       {/* Your goals, quiet, above everything else, once asked for: the nearest few or the ones chosen (Settings, “Goals on Home”; a goal's “Show on Home”). */}
       <GoalStrip onOpen={(type, id) => (type === 'view' ? onView(id) : onOpen(type, id))} className="page-column relative w-full px-3 pt-3" />
       {/* Now: the one card that fits the moment on top, the rest behind "2
@@ -1054,8 +1023,6 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       <div data-now={0.5} className="page-column relative w-full px-3 pt-3 empty:hidden"><PracticeNow /></div>
       {/* In the evening, once: the offer to close the day. */}
       <div data-now={1} className="page-column relative w-full px-3 pt-3 empty:hidden"><CloseDayOffer /></div>
-      {/* On Sundays: the week in four numbers. */}
-      <div data-now={2} className="page-column relative w-full px-3 pt-3 empty:hidden"><WeeklyDigest onView={onView} /></div>
       {/* After an update, once: what is new since you last looked. */}
       <div data-now={4} className="page-column relative w-full px-3 pt-3 empty:hidden"><WhatsNewCard onView={onView} /></div>
       </NowSlot>
@@ -1093,9 +1060,11 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           <div className="flex flex-col gap-4 empty:hidden">
             {/* What the tiles are, said once: a newcomer should not have to guess. Under the
                 chips, so a chip with no tiles never moves the chips under the pointer. */}
-            {shownTiles.length > 0 && <div className="px-5"><Heading chip="Lately" title={pins.length ? 'Favorites, and what you opened lately' : 'What you opened lately'} /></div>}
-            {shownTiles.length > 0 && (
+            {(shownTiles.length > 0 || wrapOpened > 0) && <div className="px-5"><Heading chip="Lately" title={pins.length ? 'Favorites, and what you opened lately' : 'What you opened lately'} /></div>}
+            {(shownTiles.length > 0 || wrapOpened > 0) && (
               <div className="list-edge grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
+                {/* A digest opened in its window is one of these until the window closes (wrap-story.tsx WrapTiles). */}
+                {wrapOpened > 0 && <WrapTiles />}
                 {shownTiles.map((card) => <Tile key={card.id} card={card} pinned={pinned.has(card.id)} actions={actions} onHover={(look) => startTransition(() => setHover(look))} />)}
               </div>
             )}

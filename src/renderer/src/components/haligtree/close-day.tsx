@@ -14,7 +14,7 @@ import { frogOn } from '@/lib/day-plan'
 import { Button } from '@/components/ui/button'
 import { Kbd, Tags, listEnd, toast } from './ui'
 import { shiftTo } from './tasks-view'
-import { CloseWeekSheet } from './close-week'
+import { CloseWeekSheet, openCloseWeek, weekDue } from './close-week'
 import { DayLog } from './day-log'
 import { dayjs, dayKey, num, startOfDay, plural } from '../../../../main/dates'
 import { TomorrowLines, TomorrowWhy, dayAfter, nightOf, readNight, takeBack, useNight } from './tomorrow-lines'
@@ -71,9 +71,13 @@ export function CloseDayOffer(): React.JSX.Element | null {
     const every = setInterval(() => tick((n) => n + 1), 60_000)
     const again = (): void => tick((n) => n + 1)
     window.addEventListener('haligtree:day-closed', again)
-    return () => (clearInterval(every), window.removeEventListener('haligtree:day-closed', again))
+    window.addEventListener('haligtree:week-closed', again)
+    return () => (clearInterval(every), window.removeEventListener('haligtree:day-closed', again), window.removeEventListener('haligtree:week-closed', again))
   }, [])
-  if (!offerDue(settings)) return null
+  // Sunday evening, the week's ending too: one offer for both, never a second card.
+  const day = offerDue(settings)
+  const week = !!settings && weekDue(eveningAt(settings)) && read(AWAY_KEY) !== dayKey()
+  if (!day && !week) return null
   const away = (): void => {
     chime('fold')
     write(AWAY_KEY, dayKey())
@@ -82,9 +86,12 @@ export function CloseDayOffer(): React.JSX.Element | null {
   return (
     <section data-close-day-offer aria-label="Close the day" className="flex items-center gap-3 rounded-xl border bg-background px-4 py-3">
       <p className="min-w-0 flex-1 text-body text-muted-foreground">
-        <strong className="font-semibold text-foreground">It is evening.</strong> Close the day: see what got done, decide where the rest goes and pick the first thing for tomorrow.
+        {week
+          ? <><strong className="font-semibold text-foreground">It is Sunday evening.</strong> Close the week: what went well, what moves on, and the one thing for next week.</>
+          : <><strong className="font-semibold text-foreground">It is evening.</strong> Close the day: see what got done, decide where the rest goes and pick the first thing for tomorrow.</>}
       </p>
-      <Button size="sm" onClick={() => openCloseDay()}>Close the day</Button>
+      {day && <Button size="sm" variant={week ? 'ghost' : 'default'} onClick={() => openCloseDay()}>Close the day</Button>}
+      {week && <Button size="sm" onClick={openCloseWeek}>Close the week</Button>}
       <button type="button" aria-label="Not today" onClick={away} className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground">
         <X className="size-3.5" />
       </button>

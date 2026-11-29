@@ -604,8 +604,6 @@ const DEFAULTS = {
   // YouTube, X and LinkedIn blocked in every session whatever the list says
   // (site-hosts.ts, ALWAYS_BLOCKED). Off to start, on in the developer's own book.
   alwaysBlock: ownData(),
-  // On Sundays, Home sums up the week: caught, kept, reviewed, finished.
-  weeklyDigest: true,
   // A span's wrap arrives on Home once it ends (the week on Sunday, a month in its first week, a year in January's first
   // fortnight) until it is seen; `wrapsSeen` holds the ones opened or put aside, newest last ("week:2026-11-23").
   wrapOffer: true,
@@ -2435,14 +2433,12 @@ export function registerHaligtree(): void {
     db.prepare('delete from put_away where at = ?').run(String(at))
     return back
   })))
-  // The week before, for what changed: counted as the week is, its one-off lift said apart too.
-  handle('digest:last', () => weekOf(dayKey(dayjs().startOf('week').subtract(1, 'week'))))
   // The same four for today alone, since midnight: Close the day's look back.
   handle('digest:day', () => digest(dayjs().startOf('day').toISOString()))
   // Sunday from six in the evening: the week, said once in a notification, unless quiet or off.
   setInterval(() => {
     const at = new Date()
-    if (at.getDay() !== 0 || at.getHours() < 18 || settings().weeklyDigest === false || !Notification.isSupported()) return
+    if (at.getDay() !== 0 || at.getHours() < 18 || settings().wrapOffer === false || !Notification.isSupported()) return
     const { blackout, held } = gate()
     if (blackout || held) return
     const day = dayKey()
