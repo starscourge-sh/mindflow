@@ -63,7 +63,6 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       caption: Boolean(instance?.getAttributes("image").caption),
       src: String(instance?.getAttributes("image").src ?? ""),
       alt: String(instance?.getAttributes("image").alt ?? ""),
-      painted: String(instance?.getAttributes("image").painted ?? ""),
       paintedOn: Boolean(instance?.getAttributes("image").paintedOn),
       // Read with the rest, so a change in Settings shows the next time a picture is picked.
       pictureSize: document.documentElement.dataset.pictureSize ?? "full",
@@ -244,18 +243,18 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
 }
 
 /**
- * Turns the picked picture's painted look on or off. The first time, it paints the picture and stores the copy beside
- * the original (the note's cover, a gem's picture and Home's card all show the copy while it is on); after that it
- * only switches which of the two shows.
+ * Turns the picked picture's painted look on or off. On, it paints the picture and stores the copy beside the original
+ * (the note's cover, a gem's picture and Home's card all show the copy while it is on). Painted afresh each time, so a
+ * picture painted before the look changed gets the new one; the same picture paints the same, so its copy is stored once.
  */
-async function paintedSwitch(editor: Editor, attrs: { src: string; painted: string; paintedOn: boolean }, busy: (on: boolean) => void): Promise<void> {
+async function paintedSwitch(editor: Editor, attrs: { src: string; paintedOn: boolean }, busy: (on: boolean) => void): Promise<void> {
   const at = editor.state.selection.from
   const turn = (next: Record<string, unknown>): void => {
     editor.chain().focus().setNodeSelection(at).updateAttributes("image", next).run()
   }
-  if (attrs.paintedOn || attrs.painted) {
-    turn({ paintedOn: !attrs.paintedOn })
-    chime(attrs.paintedOn ? "off" : "on")
+  if (attrs.paintedOn) {
+    turn({ paintedOn: false })
+    chime("off")
     return
   }
   busy(true)

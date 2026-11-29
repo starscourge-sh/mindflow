@@ -185,8 +185,9 @@ void main(){
     float e = d + tear;
     on *= clamp(e * k + .5, 0., 1.) * step(1. - smoothstep(0., 16., e), s.r * 1.15);
     lift = max(lift, e < 0. ? .14 * exp(e / 3.) : 0.); }
-  painted = mix(ground * (1. - lift), painted, on);
-  o = vec4(painted, 1.);
+  // Past the tear there is nothing: the page the picture sits on shows through, with only the torn layer's faint
+  // shadow falling on it. Lost flakes keep the canvas, as a real flake bares the canvas, never a hole. (Premultiplied.)
+  o = vec4(painted * on, on + (1. - on) * lift * 2.);
 }`
 
 
