@@ -273,6 +273,9 @@ export function PdfPeek(): React.JSX.Element | null {
     // card: its left edge is the link's own page (or the cover), its right the last.
     const along = (event: PointerEvent): void => {
       track(event)
+      // Carried, a book is not paged through: a cover dragged to the side turned its pages under the pointer all the way
+      // (the owner, 29 Nov: "pdf has the nice seek on hover, i don't want this to activate when dragging").
+      if (event.buttons || document.documentElement.hasAttribute("data-split-drag") || document.documentElement.hasAttribute("data-dragging")) return away()
       const turning = scrubbing.current
       if (turning) {
         if (!on.current?.contains(event.target as Node)) return

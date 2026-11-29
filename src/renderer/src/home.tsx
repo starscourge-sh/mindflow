@@ -668,7 +668,9 @@ export function Home(): React.JSX.Element {
   // Projects nested too deep, moved up a level once a book (main/projects.ts `liftDeepProjects`): said once, here.
   useEffect(() => void projects.lifted().then((n) => n > 0 && toast(`${n === 1 ? '1 project' : `${n} projects`} moved up a level: a sub-project can't hold its own`)), [])
   // Said before anything in the panes listens for keys, so the right one answers.
-  useLayoutEffect(() => setPanes(front.key, split.panes.length), [front.key, split.panes.length])
+  // Said while drawing, not after: a page in a pane just made reads it as it is first drawn (a PDF opened as a split
+  // starts with its rail shut, pdf-reader.tsx), and the panes' layout effect came only after it had chosen.
+  setPanes(front.key, split.panes.length)
   // Which note each pane has open, so a list can mark its row L, M or R.
   useLayoutEffect(() => setPaneNotes(split.panes.map((one) => {
     const there = onShow(one)

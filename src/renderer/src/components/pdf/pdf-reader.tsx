@@ -408,8 +408,11 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
   useEffect(() => {
     if (doc) void pdfAuthor(doc).then(setAuthor)
   }, [doc])
-  // The left rail, on the tab you last left it on for every PDF; shut as you left it only in a split or a small window.
+  // The left rail, on the tab you last left it on for every PDF. In a split it always starts shut, whatever was left: half
+  // a window is the pages' (the owner, 29 Nov: "when pdf is opened as a split, side bars should start off as closed").
+  // Opened by hand there, it stays as you set it.
   const [rail, setRail] = useState<RailTab | null>(() => {
+    if (isSplit()) return null
     const kept = localStorage.getItem("pdf-rail") ?? ""
     return ["pages", "outline"].includes(kept) ? (kept as RailTab) : roomy() ? "pages" : null
   })
