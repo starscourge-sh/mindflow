@@ -281,7 +281,7 @@ const triedNaming = (id: string): void => {
   try { localStorage.setItem(AUTO_TRIED, JSON.stringify([...autoTried].slice(-2000))) } catch { /* kept for this run only */ }
 }
 
-export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, only , ask = 'open', onAsk, inFolder, lead: givenLead, said }: {
+export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, only , ask = 'open', onAsk, inFolder, lead: givenLead, said, under }: {
   tier: 'nugget' | 'article'
   /** A folder of Folders: this same list, its rows, groups, keys and the note beside it, holding only what the folder
    *  keeps (folder-view.tsx). A folder's page is Writing's (or Gems', or Questions') list, never a list of its own. */
@@ -290,6 +290,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   lead?: React.ReactNode
   /** Over the list: a folder's fact line and the folders inside it. */
   said?: React.ReactNode
+  /** Under the filter, over the list: a folder's own folders (folder-view.tsx). */
+  under?: React.ReactNode
   focus?: string
   /** The folder opened from the sidebar: the list narrowed to what it holds, a chip back out through `onFolder`. */
   folder?: string
@@ -932,6 +934,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           )}
           <div className="list-out empty:hidden">{chips}</div>
         </div>
+        {under}
         {/* A folded group shows as its heading even when nothing loose is left, so the list is not empty then.
             Until your groups are read too, nothing: the notes alone would flash as a plain list first. */}
         {unloaded(noteGroups) || !listShown ? null : folderEmpty && !query.trim() ? (

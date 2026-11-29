@@ -53,7 +53,7 @@ import { Button } from '@/components/ui/button'
 import { Orb } from './orb'
 import { LINGER } from './getting-started'
 import { tryCelebration } from './celebrate'
-import { drawingFor } from './grain'
+import { drawingFor, GrainFill, PAINTED } from './grain'
 import { PageContents } from './page-contents'
 import { SectionSearch, SectionTabs } from './section-tabs'
 import { ReaderCard, ShelfCover, sinceSaid, type Facts } from './reader-card'
@@ -825,6 +825,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.thumbnails !== false} onCheckedChange={(thumbnails) => set({ thumbnails })} />
           </Setting>
           <Setting title="Covers" note="What a note with no picture of its own wears on its card and row." more="Each is tinted to the note's colour." keywords="covers cover drawings paper sketch gradients tiles thumbnails grid cards placeholder folder grain" below={<CoverChoice settings={settings} set={set} />} />
+          <Setting title="Torn edges" note="Every cover's tile torn round its edge, as if pulled from an old book." more="For whichever covers you choose. Off, the tiles are square." keywords="torn tear edges ragged covers tiles paper rough cut">
+            <span data-torn-sample className="relative size-10 overflow-hidden rounded-[3px]"><GrainFill cover={PAINTED[3]} shade="none" /></span>
+            <Switch aria-label="Torn edges" checked={settings.coverTorn !== false} onCheckedChange={(coverTorn) => set({ coverTorn })} />
+          </Setting>
           <Setting title="Shapes on decks" note="In Review, each deck wears a coloured shape drawn from its name." more="Off, every deck is a plain box in your theme's tone, its due count large." keywords="decks deck covers shapes coolshapes stacks review cards colour plain">
             <span data-deck-shapes-sample className="flex items-center gap-1.5"><DeckFace name="Biology" due={12} fresh={30} shapes={settings.deckShapes === true} small /></span>
             <Switch aria-label="Shapes on decks" checked={settings.deckShapes === true} onCheckedChange={(deckShapes) => set({ deckShapes })} />

@@ -761,7 +761,7 @@ export function BlockMenu({
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="tiptap-block-menu tiptap-block-menu-sub">
               <div className="tiptap-block-menu-list mf-more">
-              {([["auto", "Let it choose", "Its calmest side"], ["top", "Top"], ["right", "Right"], ["bottom", "Bottom"], ["left", "Left"], ["none", "No tear"]] as [Tear, string, string?][]).map(([tear, label, hint]) => (
+              {([["auto", "Right round", "In turns"], ["top", "Top"], ["right", "Right"], ["bottom", "Bottom"], ["left", "Left"], ["none", "No tear"]] as [Tear, string, string?][]).map(([tear, label, hint]) => (
                 <DropdownMenuItem asChild key={tear}>
                   <button type="button" data-tear={tear} role="menuitemradio" aria-checked={(thing.attrs.tear ?? "auto") === tear}
                     onClick={() => { const pos = resolve()?.pos; if (pos != null) void paintAt(editor, pos, tear) }}>

@@ -61,7 +61,7 @@ export function CoverChoice({ settings, set }: { settings: Settings; set: (patch
   const hover = useFluidHover(box, { items: ':scope > button', axis: 'x' })
   const chosen = useChosen(box, ':scope > button[aria-pressed="true"]', style)
   const options = [
-    { id: 'painted', label: 'Painted', line: 'Old oil landscapes, each torn along one side.', covers: PAINTED },
+    { id: 'painted', label: 'Painted', line: 'Old oil landscapes, painted as oils.', covers: PAINTED },
     { id: 'paper', label: 'Paper drawings', line: 'Old pen and pencil sketches, faded to sit on the page.', covers: DRAWINGS },
     { id: 'gradients', label: 'Gradients', line: folder ? `Soft gradients from ${folder.split('/').pop()}.` : 'Soft grainy colour, tinted to each note.', covers: mine.length ? mine : GRADIENTS }
   ] as const

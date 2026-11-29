@@ -491,6 +491,8 @@ const DEFAULTS = {
   // A note's own cover: one of the painted landscapes bundled with the app (each tile torn along a side), 'paper': the
   // paper drawings, or 'gradients': the bundled gradients, or the Covers folder's when one is set.
   coverStyle: 'painted' as 'painted' | 'paper' | 'gradients',
+  // Every cover's tile torn round its edge, in turns, whichever covers are chosen; off, square tiles.
+  coverTorn: true,
   // A deck's face in Review: plain, in the theme's one tone, its due count large; on, a Coolshapes cover drawn from its name.
   deckShapes: false,
   // Review's finish: satin metal, or paper (the card stock of "Add many at once") on every deck, panel and card.

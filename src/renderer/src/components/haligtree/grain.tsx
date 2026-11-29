@@ -19,7 +19,7 @@ import { SceneBlur } from './scene-blur'
  */
 
 /** A cover, whether it is one of the bundled paper drawings, and whether that drawing is a busy one. */
-export type Cover = Scene & { paper?: boolean; busy?: boolean; /** A painted one (assets/painted): its tile is torn along one side. */ torn?: boolean }
+export type Cover = Scene & { paper?: boolean; busy?: boolean }
 
 /**
  * The drawings that are busy or dark (battles, crowds, a sheet of studies):
@@ -55,7 +55,7 @@ export const GRADIENTS: Cover[] = Object.entries(import.meta.glob('../../assets/
  */
 export const PAINTED: Cover[] = Object.entries(import.meta.glob('../../assets/painted/*.webp', { eager: true, import: 'default' }) as Record<string, string>)
   .sort(([a], [b]) => a.localeCompare(b))
-  .map(([path, url]) => ({ id: `painted:${path.split('/').pop()}`, url, small: url, mood: 'day', width: 0, height: 0, pixel: false, color: '#5e5848', light: 0.42, torn: true }))
+  .map(([path, url]) => ({ id: `painted:${path.split('/').pop()}`, url, small: url, mood: 'day', width: 0, height: 0, pixel: false, color: '#5e5848', light: 0.42 }))
 
 type Side = 'top' | 'right' | 'bottom' | 'left'
 /**
@@ -79,11 +79,11 @@ const tornSide = (side: Side, seed: number): string => {
     return Math.max(0, level)
   }
   const runEnd = (from: number): number => runs.find(([at]) => at > from)?.[0] ?? long
-  let wander = 3.5
+  let wander = 2
   const line: number[][] = []
   for (let at = 0; at <= long; at += 2.5) {
-    wander = Math.max(1, Math.min(6, wander + (rand() - 0.5) * 1.1))
-    line.push([at, (wander + (rand() - 0.5) * 1.5) * ease(at)])
+    wander = Math.max(0.6, Math.min(3.5, wander + (rand() - 0.5) * 0.8))
+    line.push([at, (wander + (rand() - 0.5) * 1) * ease(at)])
   }
   // Measured in from the tile's own edge: at the bottom and right the strip is turned round so its paint faces in.
   const flip = side === 'bottom' || side === 'right'
@@ -122,6 +122,8 @@ let covers: Scene[] = []
 /** Whether the Covers folder has been looked at once: until then, none is not known to be none. */
 let coversRead = false
 let style: 'paper' | 'gradients' | 'painted' = 'painted'
+/** Settings › Appearance › “Torn edges”: every cover's tile torn round its edge, whichever covers are chosen. */
+let tornOn = true
 const told = new Set<() => void>()
 let started = false
 
@@ -134,7 +136,9 @@ function start(): void {
     const folder = settings.coversFolder || ''
     const was = style
     style = settings.coverStyle === 'gradients' ? 'gradients' : settings.coverStyle === 'paper' ? 'paper' : 'painted'
-    if (style !== was) told.forEach((tell) => tell())
+    const wasTorn = tornOn
+    tornOn = settings.coverTorn !== false
+    if (style !== was || tornOn !== wasTorn) told.forEach((tell) => tell())
     // The drawings decoded now, ahead of any list's first draw (22 of them, held by lib/decoded.ts): decoded only as
     // each row first drew, they came in after the rows on a busy machine.
     if (style !== 'gradients') for (const one of style === 'paper' ? DRAWINGS : PAINTED) void warm(one.url)
@@ -246,11 +250,13 @@ export function GrainFill({ cover, tint, large = false, shade = 'foot', classNam
 }): React.JSX.Element {
   // A copy that failed to load is tried again a little later, a few times: it may be being made again.
   const [tries, setTries] = useState(0)
+  const torn = useSyncExternalStore(subscribe, () => tornOn)
+  style = torn ? { ...tornEdge(cover), ...style } : style
   // Decoded and held before it is drawn (its page waits for it, 150 ms at most): whole in its box's first frame.
   useDecoded(cover.paper ? null : large ? cover.url : cover.small)
   if (cover.paper) return <PaperFill cover={cover} tint={tint} shade={shade} className={className} style={style} />
   return (
-    <span aria-hidden data-torn-cover={cover.torn ? '' : undefined} className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} style={{ background: cover.color, ...(cover.torn ? tornEdge(cover) : {}), ...style }}>
+    <span aria-hidden data-torn-cover={torn ? '' : undefined} className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} style={{ background: cover.color, ...style }}>
       {/* A hero's cover holds the picture's own colours until it is drawn; a list's small tiles keep their plain colour. */}
       {large && cover.blur && <SceneBlur blur={cover.blur} />}
       <img key={tries} src={large ? cover.url : cover.small} alt="" decoding="async" draggable={false} className="absolute inset-0 size-full object-cover"
@@ -260,7 +266,7 @@ export function GrainFill({ cover, tint, large = false, shade = 'foot', classNam
           {/* Soft light keeps the picture's glow; a touch of plain colour says whose it is. */}
           <span className="absolute inset-0 mix-blend-soft-light" style={{ background: tint }} />
           {/* A painting keeps its own colours: only the soft light says whose it is. */}
-          {!cover.torn && <span className="absolute inset-0 mix-blend-color opacity-45" style={{ background: tint }} />}
+          {!cover.id.startsWith('painted:') && <span className="absolute inset-0 mix-blend-color opacity-45" style={{ background: tint }} />}
         </>
       )}
       <span className="absolute inset-0 opacity-[0.22] mix-blend-overlay" style={{ backgroundImage: NOISE, backgroundSize: '160px' }} />
@@ -291,7 +297,7 @@ function PaperFill({ cover, tint, shade, className, style }: {
   // frame; one later than that comes in over the paper's own tone, never fading up.
   useDecoded(cover.url)
   return (
-    <span aria-hidden data-paper-cover className={`mf-paper-cover pointer-events-none absolute inset-0 overflow-hidden ${className}`} style={{ background: cover.color, ...style }}>
+    <span aria-hidden data-paper-cover data-torn-cover={style?.mask ? '' : undefined} className={`mf-paper-cover pointer-events-none absolute inset-0 overflow-hidden ${className}`} style={{ background: cover.color, ...style }}>
       {/* A busy or dark drawing is faded further toward the paper, so it sits as quietly as the rest. */}
       <img src={cover.url} alt="" decoding="async" draggable={false} className={`absolute inset-0 size-full scale-[1.12] object-cover ${cover.busy ? 'opacity-55 [filter:saturate(0.4)_contrast(0.7)_brightness(1.18)]' : 'opacity-90 [filter:saturate(0.6)_contrast(0.9)_brightness(1.04)]'}`} />
       {tint && <span className="absolute inset-0 mix-blend-multiply" style={{ background: `color-mix(in oklab, ${tint} 16%, white)` }} />}

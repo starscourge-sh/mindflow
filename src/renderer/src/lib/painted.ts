@@ -116,7 +116,7 @@ precision highp float; precision highp int; in vec2 uv; uniform sampler2D paint;
 uniform float thick; uniform float dry; uniform float edge; uniform float cracks; uniform float loss; uniform uint seed;
 // This picture's own character: which sides tear (right, left, top, bottom), the tear's depth, roughness and jag size,
 // the cracks' size and direction, where paint is lost, and the light's angle.
-uniform vec4 sides; uniform vec3 tearLook; uniform vec2 crackLook; uniform vec2 lossAt; uniform float lightTurn; out vec4 o;
+uniform vec4 sides; uniform float rounds; uniform vec3 tearLook; uniform vec2 crackLook; uniform vec2 lossAt; uniform float lightTurn; out vec4 o;
 ${HASH}
 float lumOf(vec3 c){ return dot(c, vec3(.299,.587,.114)); }
 float K(){ return size.x / 1400.; }
@@ -180,11 +180,14 @@ void main(){
   vec4 along = vec4(P.y, P.y + 3000., P.x + 6000., P.x + 9000.);
   for (int i = 0; i < 4; i++){ if (sides[i] < .5) continue;
     // Measured against the shorter side, so a wide, short picture is not half eaten by its tear.
-    float Y = along[i] / k, d = dist[i] / k - edge * 150. * tearLook.x * short_;
-    float tear = ((fbm(vec2(Y * .006, 1.7)) - .5) * 110. + ((fbm(vec2(Y * .035, 3.1)) - .5) * 38.
+    // Right round (rounds): torn in long stretches with short clean ones between, side by side taking turns, as an
+    // old print pulled from a book tears (the owner, 29 Nov); one side picked by hand tears all along.
+    float Y = along[i] / k, run = rounds > .5 ? smoothstep(.36, .5, fbm(vec2(Y * .004, float(i) * 5.3 + 2.))) : 1.;
+    float d = dist[i] / k - run * edge * 100. * tearLook.x * short_;
+    float tear = run * ((fbm(vec2(Y * .006, 1.7)) - .5) * 70. + ((fbm(vec2(Y * .035, 3.1)) - .5) * 30.
                + (fbm(vec2(Y * .16 / tearLook.z, 5.3)) - .5) * 12. + (h(vec2(Y * .6, 7.)) - .5) * 3.) * tearLook.y) * tearLook.z * short_;
     float e = d + tear;
-    on *= clamp(e * k + .5, 0., 1.) * step(1. - smoothstep(0., 16., e), s.r * 1.15);
+    on *= clamp(e * k + .5, 0., 1.) * step(1. - smoothstep(0., 16., e), s.r * 1.15 + (1. - run) * 2.);
     lift = max(lift, e < 0. ? .14 * exp(e / 3.) : 0.); }
   // Past the tear there is nothing: the page the picture sits on shows through, with only the torn layer's faint
   // shadow falling on it. Lost flakes keep the canvas, as a real flake bares the canvas, never a hole. (Premultiplied.)
@@ -193,7 +196,7 @@ void main(){
 
 
 type Uniform = number | number[]
-type Character = { seed: number, sides: number[], tearLook: number[], crackLook: number[], lossAt: number[], lightTurn: number }
+type Character = { seed: number, sides: number[], rounds: number, tearLook: number[], crackLook: number[], lossAt: number[], lightTurn: number }
 
 // A picture's own character, read from its pixels. The tear goes on the calmest side (sky, wall, background),
 // never where the subject meets the border.
@@ -220,10 +223,12 @@ function character(src: CanvasImageSource, w0: number, h0: number, tear: Tear): 
   const order = [0, 1, 2, 3].sort((a, b) => how[a] * (.6 + .8 * rand()) - how[b] * (.6 + .8 * rand()))
   const sides = [0, 0, 0, 0]; sides[order[0]] = 1
   if (rand() < .35 && how[order[1]] < how[order[0]] * 1.6 + 2) sides[order[1]] = 1
-  if (tear !== 'auto') sides.fill(0), tear !== 'none' && (sides[SIDES.indexOf(tear)] = 1)
+  // Let it choose: torn right round, in turns. A side picked by hand: that side alone; No tear: none.
+  if (tear === 'auto') sides.fill(1)
+  else sides.fill(0), tear !== 'none' && (sides[SIDES.indexOf(tear)] = 1)
   const corner = [rand() < .5 ? .08 : .92, rand() < .5 ? .08 : .92], spot = [rand(), rand()], mid = rand() < .3
   return {
-    seed: seed % 1000003, sides,
+    seed: seed % 1000003, sides, rounds: tear === 'auto' ? 1 : 0,
     tearLook: [.6 + .9 * rand(), .6 + .8 * rand(), .7 + .7 * rand()],   // depth, roughness, jag size
     crackLook: [.75 + .6 * rand(), rand() * Math.PI],                  // cell size, direction
     lossAt: mid ? spot : corner, lightTurn: (rand() - .5) * .7,
@@ -291,7 +296,7 @@ export async function paintPicture(src: ImageBitmap | HTMLImageElement, tear: Te
     pass(prog.kuw, color, { img, tensor: edges }, { px, radius: LOOK.radius })
     pass(prog.streaks, streaks, { flow }, { size, radius: LOOK.radius, seed: look.seed })
     pass(prog.surface, null, { paint: color, streaks }, { px, size, thick: LOOK.thick, dry: LOOK.dry, edge: LOOK.edge, cracks: LOOK.cracks, loss: LOOK.loss,
-      seed: look.seed, sides: look.sides, tearLook: look.tearLook, crackLook: look.crackLook, lossAt: look.lossAt, lightTurn: look.lightTurn })
+      seed: look.seed, sides: look.sides, rounds: look.rounds, tearLook: look.tearLook, crackLook: look.crackLook, lossAt: look.lossAt, lightTurn: look.lightTurn })
     return await new Promise<Blob>((done, fail) => canvas.toBlob((b) => b ? done(b) : fail(new Error('The painted picture could not be saved')), 'image/webp', .9))
   } finally {
     gl.getExtension('WEBGL_lose_context')?.loseContext()   // give the graphics memory back at once

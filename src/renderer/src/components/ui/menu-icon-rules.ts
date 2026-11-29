@@ -21,7 +21,7 @@ import { Cabinet } from '@/components/ui/icons'
 const RULES: [RegExp, LucideIcon][] = [
   [/^painted$/i, Brush],
   [/^where it tears$/i, Scissors],
-  [/^let it choose$/i, WandSparkles],
+  [/^right round$/i, WandSparkles],
   [/^no tear$/i, CircleOff],
   [/^tear top$/i, ArrowUpToLine],
   [/^tear bottom$/i, ArrowDownToLine],

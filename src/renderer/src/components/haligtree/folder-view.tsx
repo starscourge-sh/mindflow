@@ -120,7 +120,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
       path.length < 6 && { label: 'New folder', run: () => newFolderHere(top ? null : id) }
     ]
   }
-  const said = (
+  const head = (
     <div data-folder-head="" className="group/head @container/head">
       {/* Over its name, its cover, as a Notion page's. */}
       {folder?.cover && <FolderFront key={`${folder.id}:cover`} folder={folder} part="cover" />}
@@ -188,21 +188,22 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
           )) : <p className="px-3 py-2 text-body text-muted-foreground">Nothing on {coming.calendars.length === 1 ? 'it' : 'them'} in the next four weeks.</p>}
         </Island>
       )}
-      {/* The folders here, as the first rows of its list: the sidebar tree's own rows, at the list's size. Recent is
-          every page and gem by date, so no folders over it. */}
-      {/* 16px under the path: in and out, nothing moves. Only with folders in it: an empty wrapper's margin pushed a
-          folder of pages alone 16px lower. */}
-      {/* Always there (a folder made here is named in its row, FolderRows), its height gliding as folders come and go. */}
-      {on !== 'recent' && (
-        <Grows className="-mx-7 px-7" inner={inside.length ? 'pt-4' : undefined}><FolderRows parent={top ? null : id} onPlace={(one) => onPlace(one)} onOpenItem={onOpen} listOf={id} lit={note} /></Grows>
-      )}
     </div>
+  )
+  // The folders here, as the first rows of its list: the sidebar tree's own rows, at the list's size. Recent is every
+  // page and gem by date, so no folders over it. Apart from the head, so a list's filter (Gems' Note, Quote, Term) sits
+  // between the two, over the folders, never tucked under them (the owner, 29 Nov: "weird place to put the filter").
+  // 16px under the path: in and out, nothing moves. Always there (a folder made here is named in its row, FolderRows),
+  // its height gliding as folders come and go.
+  const rows = on !== 'recent' && (
+    <Grows className="-mx-7 px-7" inner={inside.length ? 'pt-4' : undefined}><FolderRows parent={top ? null : id} onPlace={(one) => onPlace(one)} onOpenItem={onOpen} listOf={id} lit={note} /></Grows>
   )
   const box = { id, name, folders: inside.length }
   // Keyed by folder and kind: each its own list, its cursor and its open note, as switching Writing to Gems is.
+  const said = <>{head}{rows}</>
   if (on === 'recent') return <RecentList key="recent" lead={kinds} said={said} onOpen={onOpen} />
   if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={(one) => ofCaptures[one.id] === id && one.status !== 'discarded'} focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} />
-  return <ItemsView key={`${id}:${on}`} tier={on === 'gems' ? 'nugget' : 'article'} only={on === 'questions' ? 'questions' : undefined} inFolder={box} focus={note} lead={kinds} said={said} onOpen={onOpen}
+  return <ItemsView key={`${id}:${on}`} tier={on === 'gems' ? 'nugget' : 'article'} only={on === 'questions' ? 'questions' : undefined} inFolder={box} focus={note} lead={kinds} said={head} under={rows} onOpen={onOpen}
     folder={top && on === 'pages' ? group : undefined} onFolder={top && on === 'pages' ? onGroup : undefined} />
 }
 
