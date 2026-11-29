@@ -49,7 +49,7 @@ type Offer =
   | { kind: 'people'; list: Person[] }
   | ({ kind: 'character' } & Cast)
   | { kind: 'characters'; list: Cast[] }
-  | { kind: 'name'; name: string; /** A note whose title is too long: the short name for it, its whole title kept as its first line. */ shorter?: { id: string; meaning: string } }
+  | { kind: 'name'; name: string; /** A note whose title is too long: the short name for it, its whole title kept as its first line. `first`: a gem, named by its first line. */ shorter?: { id: string; meaning: string; first: boolean } }
   | ({ kind: 'tag' } & Fit)
   | { kind: 'deck'; tag: string; language: string }
   | { kind: 'tags'; list: Fit[] }
@@ -283,7 +283,7 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       const long = item?.title?.trim() ?? ''
       if (canName.current && titled && long.length > 60 && !gone.has(`${own}|name`)) {
         named.current ??= await nameFor(`${long}\n${text}`)
-        if (named.current && named.current.length < long.length && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current, shorter: { id, meaning: long } })
+        if (named.current && named.current.length < long.length && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current, shorter: { id, meaning: long, first: (item?.tier ?? 'nugget') === 'nugget' } })
       }
       if (canName.current && !titled && unnamed(editor) && !gone.has(`${own}|name`)) {
         named.current ??= await nameFor(text)
@@ -445,9 +445,18 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
     rest = 'Written on this Mac by Hal AI, from its words.'
     if (offer.shorter) {
       lead = `A shorter name: ${quoted(offer.name, 80)}?`
-      rest = 'Written on this Mac by Hal AI. The whole title stays, as the first line.'
+      rest = offer.shorter.first ? 'Written on this Mac by Hal AI. The whole line stays, under it.' : 'Written on this Mac by Hal AI. The whole title stays, as the first line.'
     }
     actions = [{ label: 'Use this name', data: 'name', run: () => {
+      // A gem is named by its first line (items-view.tsx saves its title from it): the name goes in as a new first line,
+      // the old one kept whole under it, and ⌘Z takes it out again. Saving the title beside it and writing the old line in
+      // first lost the name at once: the first line saved as the title again, cut short, a copy more each press (29 Nov).
+      if (offer.shorter?.first) {
+        editor.chain().focus().insertContentAt(0, { type: 'paragraph', content: [{ type: 'text', text: offer.name }] }).run()
+        chime('noted')
+        toast(`Named ${quoted(offer.name, 80)}`, () => editor.commands.undo())
+        return done()
+      }
       if (offer.shorter) {
         const { id: gem, meaning } = offer.shorter
         const was = meaning
