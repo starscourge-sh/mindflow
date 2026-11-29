@@ -13,6 +13,10 @@ import { PlannedVsDid } from './planned-did'
 import { dated, dayjs, dayKey, num } from '../../../../main/dates'
 import { PlaybookLink, SeasonPart } from './season'
 
+export type Week = { caught: number; kept: number; reviewed: number; finished: number; /** Of those kept, the pages. */ pages?: number; /** Of those kept, the ones lifted out of notes in one go (main's digest): said apart. */ lifted?: { passages: number; notes: number } }
+/** What was lifted in one go is not a week of keeping: out of "kept", in Close the week, on the week card and in the week before. */
+export const keptApart = <T extends Week>(week: T | null): T | null => (week?.lifted?.passages ? { ...week, kept: week.kept - week.lifted.passages } : week)
+
 /**
  * Closing the week, Close the day's Sunday-evening sibling, in three short
  * parts: what went well (the week's numbers, and a line kept as the week's
@@ -60,7 +64,6 @@ const CHOICES: { id: Choice; label: string; key: string }[] = [
   { id: 'someday', label: 'Someday', key: 'S' },
   { id: 'bin', label: 'To the Bin', key: 'B' }
 ]
-type Week = { caught: number; kept: number; reviewed: number; finished: number }
 
 function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   // Opened by a key it is simply there, read once: a click inside never plays the entrance after.
@@ -68,7 +71,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   const monday = mondayNow()
   const nextMonday = dayKey(dayjs(monday).add(7, 'day'))
   const tasks = useLive(haligtree.tasks, [] as Task[])
-  const week = useLive(() => window.api.haligtree<Week>('digest:week'), null as Week | null)
+  const week = keptApart(useLive(() => window.api.haligtree<Week>('digest:week'), null as Week | null))
   const page = useLive(() => haligtree.period(`week:${monday}`), null as PeriodPage | null, [monday])
   const ahead = useLive(() => haligtree.period(`week:${nextMonday}`), null as PeriodPage | null, [nextMonday])
   // What last week's review meant this week to be: said first, to close the week against.

@@ -5,7 +5,7 @@ import { SunSetting } from './sun-setting'
 import { eveningAt } from '@/lib/sun'
 import { SidePeek } from './page-peeks'
 import { HabitList } from './habits'
-import { WRAP_SETTING, monthToWrap, openWrap } from './wrap-story'
+import { WRAP_SETTING, openWrap } from './wrap-story'
 import iconBronze from '@/assets/app-icon/bronze.png'
 import iconGold from '@/assets/app-icon/gold.png'
 import { WorkdaySample } from './week-fit'
@@ -71,7 +71,7 @@ import { stepTap } from '@/lib/haptics'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import DownloadIcon from '@/components/ui/download-icon'
 import UploadIcon from '@/components/ui/upload-icon'
-import { ago, dayjs, num, weekdayName, plural } from '../../../../main/dates'
+import { ago, dayjs, num, weekdayName, plural, wrapNow } from '../../../../main/dates'
 import { TomorrowPreview } from './tomorrow-lines'
 import { BOX_TABS, SECTIONS as PLACES, ShowList, shownPages, startPageOf } from './places'
 import { SpellLanguages } from './spell-languages'
@@ -1221,7 +1221,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           {/* Seen as it is, from here: last month's cards a click away. */}
           <Setting title={WRAP_SETTING.title} note={WRAP_SETTING.note} more={WRAP_SETTING.more} keywords="wrapped month recap story spotify review cards end of month offer"
-            below={<Button size="sm" variant="ghost" className="h-7 px-2 text-control" onClick={() => openWrap(monthToWrap())}>Show it now</Button>}>
+            below={<Button size="sm" variant="ghost" className="h-7 px-2 text-control" onClick={() => openWrap(wrapNow('month'))}>Show it now</Button>}>
             <Switch checked={settings.wrapOffer !== false} onCheckedChange={(wrapOffer) => set({ wrapOffer })} />
           </Setting>
           <Setting title="Morning sort" note="Each morning, Home offers about ten minutes sorting your Inbox." more="“Sort this out” over the Inbox, a line a capture, with a gentle ten-minute timer. Stop any time: what is left waits. ⌘K has it any time." keywords="morning sort inbox ten minutes triage process daily timer">

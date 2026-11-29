@@ -2322,7 +2322,7 @@ export function registerHaligtree(): void {
   const digest = (from = dayjs().startOf('week').toISOString()): { caught: number; kept: number; pages: number; reviewed: number; finished: number; lifted: { passages: number; notes: number }; from: string } => {
     const n = (sql: string): number => (db.prepare(sql).get(from) as { n: number }).n
     // Kept in one go, not over the week: ten or more gems lifted out of notes in the same minute (a pass over saved
-    // links, each quoted passage a gem), said once as what it was ("38 passages from 13 saved links", the owner, 29 Nov).
+    // links, each quoted passage a gem), said apart as what it was, never as a week of keeping (the owner, 29 Nov).
     const lifted = db.prepare(`select count(*) passages, count(distinct capture_id) notes from nuggets where created_at >= ? and tier in ('nugget', 'article') and archived_at is null and capture_id is not null
       and substr(created_at, 1, 16) in (select substr(created_at, 1, 16) from nuggets where created_at >= ? and capture_id is not null group by 1 having count(*) >= 10)`).get(from, from) as { passages: number; notes: number }
     return {
@@ -2336,7 +2336,16 @@ export function registerHaligtree(): void {
       from
     }
   }
-  handle('digest:week', () => digest())
+  // A week's figures, Monday to Sunday: this week's to now, or a past one's, from its Monday less what came after it.
+  const weekOf = (monday = dayKey(dayjs().startOf('week'))): ReturnType<typeof digest> => {
+    const since = digest(dayjs(monday).toISOString())
+    if (!dayjs(monday).add(1, 'week').isBefore(dayjs())) return since
+    const after = digest(dayjs(monday).add(1, 'week').toISOString())
+    const less = (key: 'caught' | 'kept' | 'pages' | 'reviewed' | 'finished'): number => since[key] - after[key]
+    return { ...since, caught: less('caught'), kept: less('kept'), pages: less('pages'), reviewed: less('reviewed'), finished: less('finished'),
+      lifted: { passages: since.lifted.passages - after.lifted.passages, notes: since.lifted.notes - after.lifted.notes } }
+  }
+  handle('digest:week', (monday?: string) => weekOf(monday))
 
   // --- back after a long time away: when Haligtree was last opened before this
   // start, read once, so the quiet first session lasts until the next start.
@@ -2426,12 +2435,8 @@ export function registerHaligtree(): void {
     db.prepare('delete from put_away where at = ?').run(String(at))
     return back
   })))
-  // The seven days before those, for what changed: the fourteen days to now, less the last seven.
-  handle('digest:last', () => {
-    const both = digest(dayjs().startOf('week').subtract(1, 'week').toISOString())
-    const week = digest()
-    return { caught: both.caught - week.caught, kept: both.kept - week.kept, reviewed: both.reviewed - week.reviewed, finished: both.finished - week.finished }
-  })
+  // The week before, for what changed: counted as the week is, its one-off lift said apart too.
+  handle('digest:last', () => weekOf(dayKey(dayjs().startOf('week').subtract(1, 'week'))))
   // The same four for today alone, since midnight: Close the day's look back.
   handle('digest:day', () => digest(dayjs().startOf('day').toISOString()))
   // Sunday from six in the evening: the week, said once in a notification, unless quiet or off.

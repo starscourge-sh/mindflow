@@ -16,7 +16,7 @@ import { useFold } from './islands'
 import { Activity, BookCheck, BookOpen, Brain, CalendarCheck, CalendarDays, CalendarRange, ChevronRight, Clock, FileText, Flag, Hash, Hourglass, LayoutGrid, ListChecks, MessageSquareText, PenLine, Repeat, Search, Shapes, ShieldBan, Split, Sprout, Sun, Target, Timer, type LucideIcon } from 'lucide-react'
 import { Tip } from '@/components/haligtree/ui'
 import { chime } from '@/lib/sound'
-import { openWrap, yearToWrap } from './wrap-story'
+import { openWrap } from './wrap-story'
 import { FocusSections, GoalSection, HabitSections, TagSection, timeSaid } from './focus-stats'
 import { MonthReflect } from './reflect-view'
 import { YourMonth } from './your-month'
@@ -26,7 +26,7 @@ import { TabChips } from './tab-chips'
 import { ReadsIn } from '@/lib/reads-in'
 import { useStepped } from '@/lib/nav'
 import { UsageSections } from './usage-stats'
-import { dayjs, monthName, num, plural } from '../../../../main/dates'
+import { dayjs, monthName, num, plural, wrapNow } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 
 const percent = (part: number, whole: number): string => (whole ? `${Math.round((part / whole) * 100)}%` : 'none')
@@ -134,13 +134,13 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
   const [column, setColumn] = useState<HTMLDivElement | null>(null)
   const [recap, setRecap] = useState<'month' | 'year' | 'cards' | null>(asked === 'month' ? asked : asked === 'yourmonth' ? 'cards' : null)
   // Asked for the year (⌘K, the menu): its pages open over the window, once.
-  useEffect(() => void (asked === 'year' && openWrap(yearToWrap())), [asked])
+  useEffect(() => void (asked === 'year' && openWrap(wrapNow('year'))), [asked])
   // Which page of Stats: the few parts that matter most, or the rest by the month or the year. Asked for a recap, its page.
   const [part, setPart] = useState<Part>(asked === 'month' || asked === 'year' ? asked : asked === 'yourmonth' ? 'month' : 'now')
   useStepped(part, setPart)
   const wrap = (period: 'month' | 'year' | 'cards'): void => {
     // The year's pages (wrap-story.tsx), over the whole window; its own sound.
-    if (period === 'year') return openWrap(yearToWrap())
+    if (period === 'year') return openWrap(wrapNow('year'))
     chime('slide')
     setRecap(period)
   }

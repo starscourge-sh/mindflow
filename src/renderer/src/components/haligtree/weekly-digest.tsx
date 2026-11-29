@@ -6,7 +6,7 @@ import { chime } from '@/lib/sound'
 import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { dayjs, dayKey, num, plural } from '../../../../main/dates'
-import { openCloseWeek, weekDue } from './close-week'
+import { keptApart, openCloseWeek, weekDue, type Week } from './close-week'
 import { Rolling, Tip } from './ui'
 import { openWrap, useWrapReady, worthWrapping } from './wrap-story'
 
@@ -15,7 +15,6 @@ import { openWrap, useWrapReady, worthWrapping } from './wrap-story'
  * numbers (caught, kept, reviewed, finished) and the week's page a click
  * away. Put away until next Sunday with its ×. Nothing is sent anywhere.
  */
-type Week = { caught: number; kept: number; reviewed: number; finished: number; /** Of those kept, the pages. */ pages?: number; /** Of those kept, the ones lifted out of notes in one go (main's digest): said apart. */ lifted?: { passages: number; notes: number } }
 type Label = 'caught' | 'kept' | 'reviewed' | 'finished'
 const AWAY ='weekly-digest:away'
 
@@ -36,12 +35,12 @@ function weekChange(week: Week, last: Week | null): string | null {
 export function WeeklyDigest({ onView, force = false }: { onView: (id: string) => void; force?: boolean }): React.JSX.Element | null {
   const settings = useLive(haligtree.settings, null as Settings | null)
   const read = useLive(() => window.api.haligtree<Week>('digest:week'), null as Week | null)
-  // What was lifted in one go is not a week of keeping: out of "kept", said on its own line.
+  // Said on its own line instead.
   const lifted = read?.lifted?.passages ? read.lifted : null
-  const week = read && lifted ? { ...read, kept: read.kept - lifted.passages } : read
+  const week = keptApart(read)
   // Its wrap on Home's cover until seen (wrap-story.tsx WrapArrival); seen, a line here opens it again.
   const ready = useWrapReady()
-  const last = useLive(() => window.api.haligtree<Week>('digest:last'), null as Week | null)
+  const last = keptApart(useLive(() => window.api.haligtree<Week>('digest:last'), null as Week | null))
   useReading(!settings || !week || !last)
   const wrapId = `week:${dayKey(dayjs().startOf('week'))}`
   // Asked once for this week's figures, never on every save: it reads what the whole story reads.
@@ -89,7 +88,7 @@ export function WeeklyDigest({ onView, force = false }: { onView: (id: string) =
     caught: () => `${plural(week.caught, 'thing')} caught`, kept: keptSaid,
     reviewed: () => `${plural(week.reviewed, 'card')} reviewed`, finished: () => `${plural(week.finished, 'task')} finished`
   }
-  const one = parts.length === 1 ? `${said[parts[0][0]]()} this week.` : parts.length === 0 && lifted ? `${plural(lifted.passages, 'passage')} kept from ${plural(lifted.notes, 'saved link')}, in one go.` : null
+  const one = parts.length === 1 ? `${said[parts[0][0]]()} this week.` : parts.length === 0 && lifted ? `${plural(lifted.passages, 'passage')} kept from ${plural(lifted.notes, 'note')}, in one go.` : null
   const change = !one ? weekChange(week, last) : null
   return (
     <section data-weekly-digest aria-label="Your week" className="rounded-xl border bg-background p-4">
@@ -118,7 +117,7 @@ export function WeeklyDigest({ onView, force = false }: { onView: (id: string) =
       )}
       {/* The change against last week, unless the one line already says the week's only figure. */}
       {change && <p data-digest-change className="mt-3 text-body font-medium text-foreground">{change}</p>}
-      {lifted && parts.length > 0 && <p data-digest-lifted className="mt-2 text-body text-foreground/85">And {plural(lifted.passages, 'passage')} kept from {plural(lifted.notes, 'saved link')}, in one go.</p>}
+      {lifted && parts.length > 0 && <p data-digest-lifted className="mt-2 text-body text-foreground/85">And {plural(lifted.passages, 'passage')} kept from {plural(lifted.notes, 'note')}, in one go.</p>}
       {/* Seen (or put aside) on Home's cover: one small line to open it again. Offered only when the week has a story (wrap-story.tsx `enough`). */}
       {worth && ready?.id !== wrapId && (
         <button type="button" data-digest-wrap onClick={() => (chime('open'), openWrap(wrapId))}

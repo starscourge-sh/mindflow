@@ -180,3 +180,15 @@ export function howLong(minutes: number): string {
   if (h >= 24) return `${num(Math.round(m / 60))} h`
   return rest ? `${h} h ${rest} min` : `${h} h`
 }
+
+/**
+ * The wrap that is now's, one rule for Home's arrival, ⌘K in both windows and the Sunday notice: the span just ended
+ * while it is fresh (the week until Tuesday, the month until the 7th, the year until 14 January), else the one under
+ * way. "week:2026-11-23", "month:2026-10", "year:2026".
+ */
+export const justEnded = (period: 'week' | 'month' | 'year', now = dayjs()): boolean =>
+  period === 'week' ? now.day() === 1 || now.day() === 2 : period === 'month' ? now.date() <= 7 : now.month() === 0 && now.date() <= 14
+export const wrapNow = (period: 'week' | 'month' | 'year', now = dayjs()): string => {
+  const at = justEnded(period, now) ? now.subtract(1, period) : now
+  return period === 'week' ? `week:${dayKey(at.startOf('week'))}` : period === 'month' ? `month:${at.format('YYYY-MM')}` : `year:${at.year()}`
+}

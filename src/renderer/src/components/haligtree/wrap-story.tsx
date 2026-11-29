@@ -24,7 +24,7 @@ import { refuse, sayNow, toast } from './ui'
 import { Postmark } from './memory-postcard'
 import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, timesSaid } from './site-block-field'
-import { dayjs, dayKey, howLong, num, plural } from '../../../../main/dates'
+import { dayjs, dayKey, howLong, justEnded, num, plural, wrapNow } from '../../../../main/dates'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 import { pictureOfElement } from '@/lib/offscreen-picture'
@@ -114,10 +114,8 @@ const ROLE = {
 
 /** "month:2026-10", "week:2026-10-12" or "year:2026"; `from`, the box it was asked from (the postcard), to grow out of. */
 export const openWrap = (id: string, from?: WrapFrom): void => void window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: from ? { id, from } : id }))
-/** The month to wrap now: the one before until the 7th, as the recap reads it. */
-export const monthToWrap = (): string => `month:${(dayjs().date() < 7 ? dayjs().subtract(1, 'month') : dayjs()).format('YYYY-MM')}`
-/** The year to wrap now: the one before until 7 January. */
-export const yearToWrap = (): string => `year:${(dayjs().month() === 0 && dayjs().date() < 7 ? dayjs().subtract(1, 'year') : dayjs()).format('YYYY')}`
+/** ⌘K's rows for each span, by name: Not now on Home's cover says which one opens it again. */
+export const WRAP_ROW = { week: 'Your week, wrapped', month: 'Your month in notes, wrapped', year: 'Your year, wrapped' } as const
 
 type Period = 'week' | 'month' | 'year'
 type Span = { period: Period; from: string; to: string }
@@ -1269,14 +1267,11 @@ function JournalDays({ f, wash }: { f: Facts; wash: string }): React.JSX.Element
 }
 
 /**
- * The wraps due now, the biggest span first: the year just ended in January's first fortnight, the month just ended in
- * its first week, and the week on its Sunday (the week runs Monday to Sunday), or the week just ended until Tuesday.
+ * The wraps due now, the biggest span first: each one just ended (dates.ts justEnded), and the week on its own Sunday
+ * too (the week runs Monday to Sunday). The same ids ⌘K opens (wrapNow), so Not now's "in ⌘K" is true.
  */
-const dueWraps = (now = dayjs()): string[] => [
-  ...(now.month() === 0 && now.date() <= 14 ? [`year:${now.year() - 1}`] : []),
-  ...(now.date() <= 7 ? [`month:${now.subtract(1, 'month').format('YYYY-MM')}`] : []),
-  ...(now.day() === 0 ? [`week:${dayKey(now.startOf('week'))}`] : now.day() <= 2 ? [`week:${dayKey(now.subtract(1, 'week').startOf('week'))}`] : [])
-]
+const dueWraps = (now = dayjs()): string[] =>
+  (['year', 'month', 'week'] as const).filter((one) => justEnded(one, now) || (one === 'week' && now.day() === 0)).map((one) => wrapNow(one, now))
 /** Each span's facts, read once a session: Home and the sidebar's dot ask the same question. */
 const factsFor = new Map<string, Promise<Omit<Facts, 'pictures' | 'thin'>>>()
 const readFacts = (id: string): Promise<Omit<Facts, 'pictures' | 'thin'>> => {
@@ -1325,7 +1320,8 @@ export function useWrapReady(): Ready | null {
       for (const id of due) {
         const f = await readFacts(id).catch(() => null)
         if (!f || !enough(f)) continue
-        const week = f.period === 'week' ? await window.api.haligtree<{ kept: number; pages?: number; lifted?: { passages: number } }>('digest:week').catch(() => null) : null
+        // That week's own figures, Monday to Sunday: on a Monday the week just ended, not the one begun.
+        const week = f.period === 'week' ? await window.api.haligtree<{ kept: number; pages?: number; lifted?: { passages: number } }>('digest:week', id.slice(5)).catch(() => null) : null
         if (live) setReady({ id, title: titleOf(f as Facts), headline: headlineOf(f, week), period: f.period })
         return
       }
@@ -1364,7 +1360,7 @@ export function WrapArrival(): React.JSX.Element | null {
     if (!ready) return
     chime('fold')
     const id = ready.id
-    sayNow(markWrapSeen(id), ready.period === 'week' ? 'Kept under the week’s figures, to open when you like' : `Kept in ⌘K, as “${ready.title}”`, () => void haligtree.settings().then((now) => haligtree.setSettings({ wrapsSeen: (now.wrapsSeen ?? []).filter((one) => one !== id) })))
+    sayNow(markWrapSeen(id), `Open it again from ⌘K: “${WRAP_ROW[ready.period]}”`, () => void haligtree.settings().then((now) => haligtree.setSettings({ wrapsSeen: (now.wrapsSeen ?? []).filter((one) => one !== id) })))
   }
   return (
     <AnimatePresence initial={false}>
