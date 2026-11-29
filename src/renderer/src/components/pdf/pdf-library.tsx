@@ -306,7 +306,10 @@ export function ReadingRow({ going }: { going: Book[] }): React.JSX.Element {
           const one = going[at]
           if (!one) return
           chime("open")
-          heroOpen(from, () => openPdf(one.src, one.name, one.ribbon ?? one.page ?? undefined))
+          // At the page the cover shows under the pointer (it leafs through as you hover, pdf-peek.tsx), as the library's
+          // card opens: clicked while showing p. 301, it opened at the ribbon's p. 29 (the owner, 29 Nov).
+          const page = scrubbedPage(one.src) ?? one.ribbon ?? one.page ?? undefined
+          heroOpen(from, () => openPdf(one.src, one.name, page))
         }}
       />
     </div>
