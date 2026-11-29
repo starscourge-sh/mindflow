@@ -725,6 +725,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Dark frame" note="The strip round the sidebar and the page goes dark, in your theme’s own colour, so the page stands out." keywords="frame backdrop border window dark edge">
             <Switch aria-label="Dark frame" checked={settings.darkFrame !== false} onCheckedChange={(darkFrame) => set({ darkFrame })} />
           </Setting>
+          <Setting title="Sidebar on the window" note="The sidebar sits straight on the window, and the page is the one sheet raised on it." more="Off, the sidebar is a card of its own beside the page." keywords="sidebar card inset flat window background frame panel" below={<SideOnSample on={settings.sidebarOnWindow !== false} />}>
+            <Switch aria-label="Sidebar on the window" checked={settings.sidebarOnWindow !== false} onCheckedChange={(sidebarOnWindow) => set({ sidebarOnWindow })} />
+          </Setting>
           <Setting under off={settings.darkFrame === false && <Needs what="Dark frame" turnOn={() => set({ darkFrame: true })} />} title="How dark" note="From a deep shade of your theme to all but black." keywords="frame backdrop dark darkness depth black">
             <SettingSlider min={0} max={100} step={5} rest={75} value={settings.frameDepth ?? 75} onSave={(frameDepth) => set({ frameDepth })}
               onLive={(depth) => document.querySelector<HTMLElement>('[data-frame]')?.style.setProperty('--mf-frame-depth', String(depth))} />
@@ -3059,5 +3062,23 @@ function SavedPagePictures(): React.JSX.Element {
       keywords="clear saved pages pictures images reader articles web space disk offline fandom wiki">
       <Button variant="outline" size="sm" disabled={!room?.pictures || clearing} onClick={() => void clear()}>{clearing ? 'Clearing…' : 'Clear'}</Button>
     </Setting>
+  )
+}
+
+/** “Sidebar on the window”, shown: a small window, its sidebar either rows on the ground or a card of its own, the page a raised sheet. */
+function SideOnSample({ on }: { on: boolean }): React.JSX.Element {
+  const rows = [0, 1, 2, 3].map((n) => <span key={n} className={`block h-1.5 rounded-full ${n === 1 ? 'w-10' : 'w-8'} ${on ? 'bg-white/45' : 'bg-foreground/25'}`} />)
+  return (
+    <span data-side-on-sample={on ? 'window' : 'card'} aria-hidden className="mt-2 flex h-20 w-56 gap-1.5 rounded-lg p-1.5" style={{ background: 'oklch(from color-mix(in oklab, var(--primary) 35%, var(--background)) 0.25 calc(c * 0.8) h)' }}>
+      <span className={`flex w-16 flex-col gap-1.5 rounded-md px-1.5 py-2 transition-colors duration-200 ${on ? '' : 'bg-background/90'}`}>
+        {on && <span className="-mx-1 block rounded-sm bg-white/12 px-1 py-0.5"><span className="block h-1.5 w-9 rounded-full bg-white/70" /></span>}
+        {rows}
+      </span>
+      <span className="flex flex-1 flex-col gap-1.5 rounded-md bg-background p-2 shadow-sm">
+        <span className="block h-2 w-16 rounded-full bg-foreground/50" />
+        <span className="block h-1.5 w-full rounded-full bg-foreground/15" />
+        <span className="block h-1.5 w-4/5 rounded-full bg-foreground/15" />
+      </span>
+    </span>
   )
 }

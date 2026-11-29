@@ -947,6 +947,9 @@ body {
 :root[data-light] [data-frame='dark'] :is([data-on-frame], [data-tabs]) {
   --foreground: color-mix(in oklab, var(--background) 94%, transparent);
   --muted-foreground: color-mix(in oklab, var(--background) 66%, transparent);
+  /* The sidebar's resting rows (on the window) and the strip's quieter words: set here too, or they kept the page's dark. */
+  --mf-muted-strong: color-mix(in oklab, var(--background) 80%, transparent);
+  --mf-muted: color-mix(in oklab, var(--background) 62%, transparent);
   --accent: color-mix(in oklab, var(--background) 14%, transparent);
   --muted: color-mix(in oklab, var(--background) 12%, transparent);
   --border: color-mix(in oklab, var(--background) 16%, transparent);
@@ -4823,4 +4826,17 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
 }
 @media (prefers-reduced-motion: reduce) {
   .mf-ticket-float { animation: none; }
+}
+
+/* The sidebar on the window (Settings › Appearance › “Sidebar on the window”, the usual since 29 Nov): docked, it has no
+   card of its own; its rows sit straight on the window's ground (the dark frame, Scenery, the paper) and the page is
+   the one raised sheet, desk and paper (the owner, 29 Nov). On the dark frame it takes the frame's light ink
+   ([data-on-frame], as the tab strip does); the row you are on keeps its soft rounded fill. Peeking over the page it is
+   a card again, as anything floating over the page must be. */
+aside[data-side-on='window'][data-book-tint] {
+  color: var(--foreground);
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
