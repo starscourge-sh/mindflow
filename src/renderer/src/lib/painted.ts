@@ -175,7 +175,7 @@ void main(){
   painted = mix(painted, ground * mix(1., diffuse, .6), a.z);
   // Torn edges on this picture's chosen sides: each a hard line jagged at every scale, the paint breaking up in its
   // own streaks just before it, and the faint shadow a torn layer casts on the ground beside it.
-  float on = 1., lift = 0., short_ = clamp(min(size.x, size.y) / size.x * 1.25, .3, 1.);
+  float on = 1., paper = 1., lift = 0., short_ = clamp(min(size.x, size.y) / size.x * 1.25, .3, 1.);
   vec4 dist = vec4((1. - uv.x) * size.x, uv.x * size.x, (1. - uv.y) * size.y, uv.y * size.y);
   vec4 along = vec4(P.y, P.y + 3000., P.x + 6000., P.x + 9000.);
   for (int i = 0; i < 4; i++){ if (sides[i] < .5) continue;
@@ -188,10 +188,17 @@ void main(){
                + (fbm(vec2(Y * .16 / tearLook.z, 5.3)) - .5) * 12. + (h(vec2(Y * .6, 7.)) - .5) * 3.) * tearLook.y) * tearLook.z * short_;
     float e = d + tear;
     on *= clamp(e * k + .5, 0., 1.) * step(1. - smoothstep(0., 16., e), s.r * 1.15 + (1. - run) * 2.);
-    lift = max(lift, e < 0. ? .14 * exp(e / 3.) : 0.); }
+    // The paper under the paint tears too, not so deep, its fibres fraying its edge: a pale strip of it shows between
+    // the paint and the page, as a real tear bares the paper beneath (the owner, 29 Nov).
+    float fibre = ((n(vec2(Y * .45, float(i) * 3.1)) - .5) * 5. + (h(vec2(Y * 1.7, float(i) + 11.)) - .5) * 2.5) * run;
+    float ep = dist[i] / k - run * edge * 100. * tearLook.x * short_ * .35 + tear * .35 + fibre;
+    paper *= clamp(ep * k + .5, 0., 1.);
+    lift = max(lift, ep < 0. ? .14 * exp(ep / 3.) : 0.); }
+  vec3 bare = vec3(.95, .92, .86) * (.9 + .1 * fbm(P * .25 / k));
   // Past the tear there is nothing: the page the picture sits on shows through, with only the torn layer's faint
   // shadow falling on it. Lost flakes keep the canvas, as a real flake bares the canvas, never a hole. (Premultiplied.)
-  o = vec4(painted * on, on + (1. - on) * lift * 2.);
+  float under = max(paper - on, 0.);
+  o = vec4(painted * on + bare * under, max(on, paper) + (1. - max(on, paper)) * lift * 2.);
 }`
 
 

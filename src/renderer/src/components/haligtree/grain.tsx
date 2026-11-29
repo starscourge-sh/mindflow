@@ -63,7 +63,7 @@ type Side = 'top' | 'right' | 'bottom' | 'left'
  * units, stretched to the tile), so the four sides' masks, kept only where all four have paint, tear the tile all round.
  * Its depth is a share of the tile: a fine tear on a small row picture, a deep one on a card.
  */
-const tornSide = (side: Side, seed: number): string => {
+const tornSide = (side: Side, seed: number, deep = 1, lip = false): string => {
   const long = 600, far = 100, upright = side === 'left' || side === 'right'
   const rand = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   // Torn stretches (long) and cut ones (short) taking turns along the side, easing into each other, so the tile is
@@ -83,7 +83,9 @@ const tornSide = (side: Side, seed: number): string => {
   const line: number[][] = []
   for (let at = 0; at <= long; at += 2.5) {
     wander = Math.max(0.6, Math.min(3.5, wander + (rand() - 0.5) * 0.8))
-    line.push([at, (wander + (rand() - 0.5) * 1) * ease(at)])
+    const d = (wander + (rand() - 0.5) * 1) * ease(at) * deep
+    // The paper's own torn edge, under the paint: the same line, not so deep, with its fibres fraying it finely.
+    line.push([at, lip ? d * 0.4 + Math.abs(Math.sin(at * 12.9898 + seed) * 43758.5453 % 1) * 0.9 * ease(at) * deep : d])
   }
   // Measured in from the tile's own edge: at the bottom and right the strip is turned round so its paint faces in.
   const flip = side === 'bottom' || side === 'right'
@@ -94,14 +96,20 @@ const tornSide = (side: Side, seed: number): string => {
   return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${shape}"/></svg>`)}")`
 }
 const SIDES: Side[] = ['top', 'right', 'bottom', 'left']
-const TEARS = Object.fromEntries(SIDES.map((side, n) => [side, tornSide(side, 7 + n * 101)])) as Record<Side, string>
+const tears = new Map<string, Record<Side, string>>()
+/** The four sides' strips at a depth (1, or deeper for a sample that has to show the idea), the paint's or the paper's. */
+const tearsAt = (deep: number, lip: boolean): Record<Side, string> => {
+  const key = `${deep}:${lip}`
+  if (!tears.has(key)) tears.set(key, Object.fromEntries(SIDES.map((side, n) => [side, tornSide(side, 7 + n * 101, deep, lip)])) as Record<Side, string>)
+  return tears.get(key)!
+}
 /**
  * The mask that tears a painted tile right round, in turns: long torn stretches with short cut ones between, each
  * side its own, slid along by the cover so no two tiles match (the owner, 29 Nov: "alternating right round with tears
  * taking longer stretches"; one torn side, then three, did not look real). Cut per tile, so it fits a square, a tall card or a wide one alike.
  */
-const tornEdge = (cover: Cover): CSSProperties => {
-  const n = hash(cover.id)
+const tornEdge = (cover: Cover, deep = 1, lip = false): CSSProperties => {
+  const n = hash(cover.id), TEARS = tearsAt(deep, lip)
   const layer = (side: Side, i: number): string => {
     const slide = `${((n >> (i * 4)) * 37) % 600}px`
     const upright = side === 'left' || side === 'right'
@@ -238,7 +246,9 @@ export const NOISE = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="
  * the foot so white words on it read. `large` takes the bigger copy, for a
  * hero; anything in a list stays on the small one.
  */
-export function GrainFill({ cover, tint, large = false, shade = 'foot', className = '', style }: {
+export function GrainFill({ cover, tint, large = false, shade = 'foot', className = '', style, deep = 1 }: {
+  /** How deep its tear, against the usual (Settings' sample tears deeper, so the idea shows at its small size). */
+  deep?: number
   cover: Cover
   /** Its kind's or tag's colour, any CSS colour. */
   tint?: string
@@ -248,15 +258,35 @@ export function GrainFill({ cover, tint, large = false, shade = 'foot', classNam
   className?: string
   style?: CSSProperties
 }): React.JSX.Element {
+  const torn = useSyncExternalStore(subscribe, () => tornOn)
+  // Torn: the paint cut along its line, over the paper it was laid on, which tears less deep and shows as a pale,
+  // frayed strip between the paint and the page, as a real tear bares the paper under the picture (the owner, 29 Nov).
+  if (torn) return (
+    // A hairline shadow round the paper, so its pale edge still reads on a light page.
+    <span aria-hidden data-torn-cover="" className={`pointer-events-none absolute inset-0 [filter:drop-shadow(0_0.5px_0.75px_rgb(0_0_0/0.28))] ${className}`}>
+      <span className="absolute inset-0" style={{ background: 'color-mix(in oklab, #f1e9d8 92%, var(--foreground) 8%)', ...tornEdge(cover, deep, true) }}>
+        <GrainFillNow cover={cover} tint={tint} large={large} shade={shade} style={{ ...tornEdge(cover, deep), ...style }} />
+      </span>
+    </span>
+  )
+  return <GrainFillNow cover={cover} tint={tint} large={large} shade={shade} className={className} style={style} />
+}
+
+function GrainFillNow({ cover, tint, large = false, shade = 'foot', className = '', style }: {
+  cover: Cover
+  tint?: string
+  large?: boolean
+  shade?: 'foot' | 'all' | 'none'
+  className?: string
+  style?: CSSProperties
+}): React.JSX.Element {
   // A copy that failed to load is tried again a little later, a few times: it may be being made again.
   const [tries, setTries] = useState(0)
-  const torn = useSyncExternalStore(subscribe, () => tornOn)
-  style = torn ? { ...tornEdge(cover), ...style } : style
   // Decoded and held before it is drawn (its page waits for it, 150 ms at most): whole in its box's first frame.
   useDecoded(cover.paper ? null : large ? cover.url : cover.small)
   if (cover.paper) return <PaperFill cover={cover} tint={tint} shade={shade} className={className} style={style} />
   return (
-    <span aria-hidden data-torn-cover={torn ? '' : undefined} className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} style={{ background: cover.color, ...style }}>
+    <span aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} style={{ background: cover.color, ...style }}>
       {/* A hero's cover holds the picture's own colours until it is drawn; a list's small tiles keep their plain colour. */}
       {large && cover.blur && <SceneBlur blur={cover.blur} />}
       <img key={tries} src={large ? cover.url : cover.small} alt="" decoding="async" draggable={false} className="absolute inset-0 size-full object-cover"
@@ -297,7 +327,7 @@ function PaperFill({ cover, tint, shade, className, style }: {
   // frame; one later than that comes in over the paper's own tone, never fading up.
   useDecoded(cover.url)
   return (
-    <span aria-hidden data-paper-cover data-torn-cover={style?.mask ? '' : undefined} className={`mf-paper-cover pointer-events-none absolute inset-0 overflow-hidden ${className}`} style={{ background: cover.color, ...style }}>
+    <span aria-hidden data-paper-cover className={`mf-paper-cover pointer-events-none absolute inset-0 overflow-hidden ${className}`} style={{ background: cover.color, ...style }}>
       {/* A busy or dark drawing is faded further toward the paper, so it sits as quietly as the rest. */}
       <img src={cover.url} alt="" decoding="async" draggable={false} className={`absolute inset-0 size-full scale-[1.12] object-cover ${cover.busy ? 'opacity-55 [filter:saturate(0.4)_contrast(0.7)_brightness(1.18)]' : 'opacity-90 [filter:saturate(0.6)_contrast(0.9)_brightness(1.04)]'}`} />
       {tint && <span className="absolute inset-0 mix-blend-multiply" style={{ background: `color-mix(in oklab, ${tint} 16%, white)` }} />}
