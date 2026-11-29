@@ -212,7 +212,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
 
   useEffect(() => {
     if (!canSplit()) return
-    let down: { x: number; y: number; source: NonNullable<ReturnType<typeof sourceOf>>; column: DOMRect } | null = null
+    let down: { x: number; y: number; source: NonNullable<ReturnType<typeof sourceOf>>; column: DOMRect; /** Its own place as the press began, before the drag lifts it. */ home: DOMRect | null; /** Carried at least START at some point, even if brought back to where it began. */ travelled?: boolean } | null = null
     let active = false
     let shown: Zone[] = []
     let over: Zone | null = null
@@ -590,12 +590,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (home) reset()
       if (event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
       const source = sourceOf(event.target)
-      down = source && { x: event.clientX, y: event.clientY, source, column: columnOf(source) }
+      down = source && { x: event.clientX, y: event.clientY, source, column: columnOf(source), home: source.node?.getBoundingClientRect() ?? null }
     }
     const onMove = (event: PointerEvent): void => {
       if (!down || home) return
       if (!(event.buttons & 1)) return reset()
       if (Math.hypot(event.clientX - down.x, event.clientY - down.y) < START) return
+      down.travelled = true
       if (down.source.column) {
         // A list's own drag first: the places only while the pointer is at the page's edge.
         const box = area()
@@ -624,13 +625,26 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       begin(event.clientX, event.clientY)
     }
     const onUp = (event: PointerEvent): void => {
-      // A task row carried and let go short of the edge was a drag, not a click: it does not open.
-      if (!active && down?.source.edgeOnly && Math.hypot(event.clientX - down.x, event.clientY - down.y) >= START) swallowClick()
+      // Anything carried and let go before the places came up (a row short of the edge, a Home card put back where it was)
+      // was a drag, not a click: it does not open (the owner, 29 Nov: "why does changing my mind and placing it back down
+      // open it?").
+      if (!active && down?.travelled) swallowClick()
       if (!active || !down) return void (down = null)
-      const side = over as Zone | null
+      // Let go over its own place: put back, whatever place lies there too (a side's strip reaches over the cards by the
+      // page's edge, so a card set back where it was opened on the left, the owner, 29 Nov).
+      // Read from where the press began, not the card's box, which the drag has lifted and moved by now.
+      const own = down.home
+      const back = !!own && event.clientX >= own.left && event.clientX <= own.right && event.clientY >= own.top && event.clientY <= own.bottom
+      const side = back ? null : (over as Zone | null)
       const what = down.source.carried
       const id = what.open ? what.open.slice(what.open.indexOf(':') + 1) : what.row?.id
-      if (!side && gapped) {
+      if (back) {
+        dropListDrag()
+        event.preventDefault()
+        swallowClick()
+        chime('stay')
+        if (what.tab) return glideHome()
+      } else if (!side && gapped) {
         dropListDrag()
         event.preventDefault()
         swallowClick()
@@ -706,6 +720,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         swallowClick()
         chime('stay')
         return glideHome()
+      } else {
+        // Anything else carried and let go where nothing takes it (back in its own place, a mind changed): put back as
+        // it was, never opened by the click the let-go makes (the owner, 29 Nov: "why does changing my mind and placing
+        // it back down open it?").
+        event.preventDefault()
+        swallowClick()
+        chime('stay')
       }
       reset()
     }

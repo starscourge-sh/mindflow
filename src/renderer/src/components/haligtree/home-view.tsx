@@ -899,7 +899,11 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   const cameBack = captures.filter((one) => one.snoozedUntil === dayKey() && one.status !== 'discarded').map((one): Card => ({ type: 'capture', id: one.id, title: one.label, kind: one.kind, private: one.private, at: one.capturedAt, sub: backSaid(one) }))
   // Each thing once on the page, in the order the page shows them: a section leaves out what one above it shows
   // ("Heliocentrism" was in What you opened lately and Old captures to tidy, the owner, 29 Nov).
-  const onPage = new Set([...tiles.slice(0, 8), ...jump].map((card) => card.id))
+  // Read from what the page showed when it first drew, never again: a card opened from a section joins the tiles at
+  // once, and leaving it out of its section then made it vanish from under the pointer (the owner, 29 Nov).
+  const firstShown = useRef<Set<string> | null>(null)
+  if (!firstShown.current && tiles.length) firstShown.current = new Set([...tiles.slice(0, 8), ...jump].map((card) => card.id))
+  const onPage = new Set(firstShown.current ?? [])
   const once = (cards: Card[]): Card[] => cards.filter((card) => !onPage.has(card.id) && (onPage.add(card.id), true))
   // What comes back today with a question or a day of its own always shows here, where it asks, even if a tile above
   // shows it too; the rest only once on the page.
