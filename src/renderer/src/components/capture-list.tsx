@@ -344,8 +344,10 @@ export const captureEntry = (capture: CaptureMeta, onPick?: (id: string) => void
       </>
     ),
     // No V-number on the row: it means nothing to a reader; Details keeps it for merging.
-    // One that has taken an exit is dimmed, the way Linear dims what is read.
-    dim: capture.status !== 'open',
+    // Only what is in the Bin is set aside. A note filed in a folder, kept or resolved is still yours and drawn at full
+    // strength: dimming every row that was not open greyed out every note in every folder (the owner, 29 Nov: "WHY are
+    // you graying out the thumbnails"). Its line still says where it went.
+    dim: capture.status === 'discarded',
     // A word's voice is the same on every Lookup: a dot that tells nothing, left off.
     voice: capture.kind === 'task' || capture.kind === 'todo' || capture.kind === 'word' ? undefined : voiceOf({ type: 'capture', kind: capture.kind, attribution: capture.attribution, medium: capture.medium, label: capture.label, location: fieldOf(capture.fields, 'location') }),
     private: !!capture.private,
