@@ -14,7 +14,7 @@ import { startCaption } from "@/extensions/caption"
 import { host } from "@/lib/host"
 import MagnifierIcon from "@/components/ui/magnifier-icon"
 import { lookAtSelected } from "@/components/image/image-look"
-import { paintPicture } from "@/lib/painted"
+import { paintPicture, type Tear } from "@/lib/painted"
 
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from "@/components/tiptap-ui-primitive/toolbar"
 import { Button } from "@/components/tiptap-ui-primitive/button"
@@ -64,6 +64,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       src: String(instance?.getAttributes("image").src ?? ""),
       alt: String(instance?.getAttributes("image").alt ?? ""),
       paintedOn: Boolean(instance?.getAttributes("image").paintedOn),
+      tear: (instance?.getAttributes("image").tear ?? "auto") as Tear,
       // Read with the rest, so a change in Settings shows the next time a picture is picked.
       pictureSize: document.documentElement.dataset.pictureSize ?? "full",
       // Held shorter than its width by the height a note shows at once (a tall screenshot): then it is not at the width
@@ -178,7 +179,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
                 aria-label="Painted"
                 data-active-state={attrs.paintedOn ? "on" : "off"}
                 disabled={painting}
-                onClick={() => void paintedSwitch(editor, attrs, setPainting)}
+                onClick={() => (setPainting(true), void paintAt(editor, editor.state.selection.from, attrs.paintedOn ? null : attrs.tear).finally(() => setPainting(false)))}
               >
                 <Brush className="tiptap-button-icon" />
               </Button>
@@ -243,36 +244,32 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
 }
 
 /**
- * Turns the picked picture's painted look on or off. On, it paints the picture and stores the copy beside the original
- * (the note's cover, a gem's picture and Home's card all show the copy while it is on). Painted afresh each time, so a
- * picture painted before the look changed gets the new one; the same picture paints the same, so its copy is stored once.
+ * The picture at `at` painted, tearing as `tear` says, or back to its original (null). Painted afresh each time, so a
+ * picture painted before the look changed gets the new one; the same picture and tear paint the same, so the copy is
+ * stored once. The note's cover, a gem's picture and Home's card all show the copy while it is on. The picture
+ * toolbar's brush and the picture's right-click menu ("Painted", "Where it tears") both come here.
  */
-async function paintedSwitch(editor: Editor, attrs: { src: string; paintedOn: boolean }, busy: (on: boolean) => void): Promise<void> {
-  const at = editor.state.selection.from
-  const turn = (next: Record<string, unknown>): void => {
+export async function paintAt(editor: Editor, at: number, tear: Tear | null): Promise<void> {
+  const node = editor.state.doc.nodeAt(at)
+  if (node?.type.name !== "image") return
+  const set = (next: Record<string, unknown>): void => {
     editor.chain().focus().setNodeSelection(at).updateAttributes("image", next).run()
   }
-  if (attrs.paintedOn) {
-    turn({ paintedOn: false })
-    chime("off")
-    return
-  }
-  busy(true)
+  if (tear === null) return void (set({ paintedOn: false }), chime("off"))
+  const src = String(node.attrs.src ?? "")
   try {
     // Read as bytes, not through an <img>: a picture from another address would leave the canvas unreadable.
-    const picture = await createImageBitmap(await (await fetch(attrs.src)).blob())
-    const copy = await paintPicture(picture)
+    const picture = await createImageBitmap(await (await fetch(src)).blob())
+    const copy = await paintPicture(picture, tear)
     picture.close()
-    const src = await host().saveImage?.("image/webp", new Uint8Array(await copy.arrayBuffer()))
-    if (!src) throw new Error("The painted copy could not be stored")
+    const painted = await host().saveImage?.("image/webp", new Uint8Array(await copy.arrayBuffer()))
+    if (!painted) throw new Error("The painted copy could not be stored")
     // Only onto the same picture: it may have been moved or removed while it was being painted.
-    if (editor.isDestroyed || editor.state.doc.nodeAt(at)?.attrs.src !== attrs.src) return
-    turn({ painted: src, paintedOn: true })
+    if (editor.isDestroyed || editor.state.doc.nodeAt(at)?.attrs.src !== src) return
+    set({ painted, paintedOn: true, tear: tear === "auto" ? null : tear })
     chime("reveal")
   } catch (error) {
     console.error("The picture could not be painted", error)
     toast(`Could not paint the picture: ${error instanceof Error ? error.message : String(error)}`, undefined, "error")
-  } finally {
-    busy(false)
   }
 }

@@ -2363,6 +2363,11 @@ input[type='number']::-webkit-outer-spin-button {
   box-shadow: none;
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.16)) drop-shadow(0 8px 12px rgb(0 0 0 / 0.22));
 }
+/* Picked, it shows on the torn shape itself, a glow of the brand colour that follows the tear, never the box's ring. */
+:root:root .tiptap.ProseMirror img[data-painted-on][data-painted-on].ProseMirror-selectednode {
+  outline: none;
+  filter: drop-shadow(0 0 1px var(--tt-brand-color-500)) drop-shadow(0 0 6px color-mix(in oklab, var(--tt-brand-color-500) 55%, transparent)) drop-shadow(0 8px 12px rgb(0 0 0 / 0.22));
+}
 
 /* The scrapbook look, one note at a time (scrapbook.tsx): its pictures stuck on as prints, a white edge, a soft
    shadow, each a degree or so askew (every other one the other way), a strip of tape over its top edge; the page a

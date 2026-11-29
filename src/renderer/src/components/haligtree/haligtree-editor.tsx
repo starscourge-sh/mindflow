@@ -1546,6 +1546,12 @@ function Surface({
               parseHTML: (element) => element.getAttribute("data-painted"),
               renderHTML: ({ painted }) => (painted ? { "data-painted": painted } : {}),
             },
+            // Where it tears, picked from its right-click menu; none said is its calmest side.
+            tear: {
+              default: null,
+              parseHTML: (element) => element.getAttribute("data-tear"),
+              renderHTML: ({ tear }) => (tear ? { "data-tear": tear } : {}),
+            },
             paintedOn: {
               default: false,
               parseHTML: (element) => element.hasAttribute("data-painted-on"),

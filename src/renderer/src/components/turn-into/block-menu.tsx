@@ -20,6 +20,8 @@ import {
 import { slashItems } from "@/components/slash/slash-items"
 import { dockRoom } from "@/lib/dock-room"
 import { lookAtSelected } from "@/components/image/image-look"
+import { paintAt } from "@/components/image/image-menu"
+import type { Tear } from "@/lib/painted"
 import { startCaption } from "@/extensions/caption"
 import { isAudio, transcribe } from "@/lib/transcribe"
 import { BLOCK_COLORS, COLORABLE } from "@/extensions/block-color"
@@ -738,6 +740,41 @@ export function BlockMenu({
               <span className="tiptap-slash-menu-title">Copy image</span>
             </button>
           </DropdownMenuItem>
+        ) : null}
+        {/* Painted, as the picture's brush has it: on or off, and while on, which side it tears (lib/painted.ts). */}
+        {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && matches("Painted") ? (
+          <DropdownMenuItem asChild>
+            <button type="button" data-painted-line aria-checked={!!thing?.attrs.paintedOn} role="menuitemcheckbox"
+              onClick={() => { const pos = resolve()?.pos; if (pos != null) void paintAt(editor, pos, thing?.attrs.paintedOn ? null : ((thing?.attrs.tear ?? "auto") as Tear)) }}>
+              <MenuGlyph label="Painted" />
+              <span className="tiptap-slash-menu-title">Painted</span>
+              <span className="tiptap-slash-menu-hint">{thing?.attrs.paintedOn ? "On" : "Off"}</span>
+            </button>
+          </DropdownMenuItem>
+        ) : null}
+        {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && thing?.attrs.paintedOn && matches("Where it tears") ? (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger data-tear-sub>
+              <MenuGlyph label="Where it tears" />
+              <span className="tiptap-slash-menu-title">Where it tears</span>
+              <span className="tiptap-slash-menu-hint">&rsaquo;</span>
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="tiptap-block-menu tiptap-block-menu-sub">
+              <div className="tiptap-block-menu-list mf-more">
+              {([["auto", "Let it choose", "Its calmest side"], ["top", "Top"], ["right", "Right"], ["bottom", "Bottom"], ["left", "Left"], ["none", "No tear"]] as [Tear, string, string?][]).map(([tear, label, hint]) => (
+                <DropdownMenuItem asChild key={tear}>
+                  <button type="button" data-tear={tear} role="menuitemradio" aria-checked={(thing.attrs.tear ?? "auto") === tear}
+                    onClick={() => { const pos = resolve()?.pos; if (pos != null) void paintAt(editor, pos, tear) }}>
+                    <MenuGlyph label={tear === "auto" || tear === "none" ? label : `Tear ${tear}`} />
+                    <span className="tiptap-slash-menu-title">{label}</span>
+                    {hint ? <span className="tiptap-slash-menu-hint">{hint}</span> : null}
+                    <Check aria-hidden className={`ml-auto size-3.5 shrink-0 text-muted-foreground ${(thing.attrs.tear ?? "auto") === tear ? "" : "invisible"}`} />
+                  </button>
+                </DropdownMenuItem>
+              ))}
+              </div>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
         ) : null}
         {/* Open in the default app (a copy), among the picture's own lines. */}
         {/* Opened from the grip, the same lines as from a right-click on the picture. */}

@@ -175,13 +175,14 @@ void main(){
   painted = mix(painted, ground * mix(1., diffuse, .6), a.z);
   // Torn edges on this picture's chosen sides: each a hard line jagged at every scale, the paint breaking up in its
   // own streaks just before it, and the faint shadow a torn layer casts on the ground beside it.
-  float on = 1., lift = 0.;
+  float on = 1., lift = 0., short_ = clamp(min(size.x, size.y) / size.x * 1.25, .3, 1.);
   vec4 dist = vec4((1. - uv.x) * size.x, uv.x * size.x, (1. - uv.y) * size.y, uv.y * size.y);
   vec4 along = vec4(P.y, P.y + 3000., P.x + 6000., P.x + 9000.);
   for (int i = 0; i < 4; i++){ if (sides[i] < .5) continue;
-    float Y = along[i] / k, d = dist[i] / k - edge * 150. * tearLook.x;
+    // Measured against the shorter side, so a wide, short picture is not half eaten by its tear.
+    float Y = along[i] / k, d = dist[i] / k - edge * 150. * tearLook.x * short_;
     float tear = ((fbm(vec2(Y * .006, 1.7)) - .5) * 110. + ((fbm(vec2(Y * .035, 3.1)) - .5) * 38.
-               + (fbm(vec2(Y * .16 / tearLook.z, 5.3)) - .5) * 12. + (h(vec2(Y * .6, 7.)) - .5) * 3.) * tearLook.y) * tearLook.z;
+               + (fbm(vec2(Y * .16 / tearLook.z, 5.3)) - .5) * 12. + (h(vec2(Y * .6, 7.)) - .5) * 3.) * tearLook.y) * tearLook.z * short_;
     float e = d + tear;
     on *= clamp(e * k + .5, 0., 1.) * step(1. - smoothstep(0., 16., e), s.r * 1.15);
     lift = max(lift, e < 0. ? .14 * exp(e / 3.) : 0.); }
@@ -196,7 +197,11 @@ type Character = { seed: number, sides: number[], tearLook: number[], crackLook:
 
 // A picture's own character, read from its pixels. The tear goes on the calmest side (sky, wall, background),
 // never where the subject meets the border.
-function character(src: CanvasImageSource, w0: number, h0: number): Character {
+/** Where a picture tears: on its calmest side (`auto`), on one side picked from the picture's right-click menu, or not at all. */
+export type Tear = 'auto' | 'top' | 'right' | 'bottom' | 'left' | 'none'
+const SIDES: Tear[] = ['right', 'left', 'top', 'bottom']   // the shader's order
+
+function character(src: CanvasImageSource, w0: number, h0: number, tear: Tear): Character {
   const w = 96, hh = Math.max(4, Math.round(h0 * w / w0))
   const c = document.createElement('canvas'); c.width = w; c.height = hh
   const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(src, 0, 0, w, hh)
@@ -211,9 +216,11 @@ function character(src: CanvasImageSource, w0: number, h0: number): Character {
     return s / Math.max(1, n) }
   const bw = Math.max(3, Math.round(w * .12)), bh = Math.max(3, Math.round(hh * .12))
   const how = [busy(w - bw, w, 0, hh), busy(0, bw, 0, hh), busy(0, w, 0, bh), busy(0, w, hh - bh, hh)]   // right, left, top, bottom
-  const order = [0, 1, 2, 3].sort((a, b) => how[a] * (.85 + .3 * rand()) - how[b] * (.85 + .3 * rand()))
+  // Calm sides win, loosely: a painting's top is so often sky that a strict pick tore nearly every one there.
+  const order = [0, 1, 2, 3].sort((a, b) => how[a] * (.6 + .8 * rand()) - how[b] * (.6 + .8 * rand()))
   const sides = [0, 0, 0, 0]; sides[order[0]] = 1
   if (rand() < .35 && how[order[1]] < how[order[0]] * 1.6 + 2) sides[order[1]] = 1
+  if (tear !== 'auto') sides.fill(0), tear !== 'none' && (sides[SIDES.indexOf(tear)] = 1)
   const corner = [rand() < .5 ? .08 : .92, rand() < .5 ? .08 : .92], spot = [rand(), rand()], mid = rand() < .3
   return {
     seed: seed % 1000003, sides,
@@ -236,7 +243,7 @@ function program(gl: WebGL2RenderingContext, frag: string) {
 }
 
 /** Paints `src` and returns it as a WebP blob, at most 1600 pixels wide. */
-export async function paintPicture(src: ImageBitmap | HTMLImageElement): Promise<Blob> {
+export async function paintPicture(src: ImageBitmap | HTMLImageElement, tear: Tear = 'auto'): Promise<Blob> {
   const w0 = 'naturalWidth' in src ? src.naturalWidth : src.width, h0 = 'naturalHeight' in src ? src.naturalHeight : src.height
   const W = Math.min(MAX, w0), H = Math.round(h0 * W / w0)
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H
@@ -271,7 +278,7 @@ export async function paintPicture(src: ImageBitmap | HTMLImageElement): Promise
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
     const flat = document.createElement('canvas'); flat.width = W; flat.height = H; flat.getContext('2d')!.drawImage(src, 0, 0, W, H)
-    const look = character(flat, W, H)
+    const look = character(flat, W, H, tear)
     const img = tex(flat), [raw, tmp, edges, flow, color, streaks] = Array.from({ length: 6 }, () => tex())
     const px = [1 / W, 1 / H], size = [W, H]
     const blur = (from: WebGLTexture, to: WebGLTexture, sigma: number) => {
