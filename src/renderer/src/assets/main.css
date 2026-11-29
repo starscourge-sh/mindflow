@@ -1691,9 +1691,13 @@ button:not(:disabled):not(.tiptap-drag-handle *) {
 button:not(:disabled):not(.tiptap-drag-handle *):active {
   transform: scale(0.97);
 }
-/* A list's row takes its pressed highlight in the next frame, not over 120ms: the fade made a press read as late. */
+/* A list's row takes its pressed highlight in the next frame, not over 120ms: the fade made a press read as late.
+   And it gives only a hair: a whole-width row at the buttons' 0.97 drew in by about 16px a side, and held through a
+   carry it sat inside its own place with a gap all round (the owner, 29 Nov: "this looks tacky ... lets try it with a
+   very minimal shrink"). */
 button[data-row]:not(:disabled):active {
   transition-property: transform;
+  transform: scale(0.995);
 }
 /* A press that belongs to a control inside the row (a goal's days dragged sideways, any field) is that control's, not
    the row's: the row neither gives nor fills, or it reads as lifted out of its list (the owner, 27 Nov: "this look
