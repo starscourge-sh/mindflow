@@ -74,7 +74,8 @@ function CommandEmpty(
   return (
     <CommandPrimitive.Empty
       data-slot="command-empty"
-      className="py-6 text-center text-sm text-muted-foreground"
+      // On the rows' own left edge, never centred: a centred line in a list of left-set rows reads as a stray (the owner).
+      className="px-3 py-3 text-left text-sm text-muted-foreground"
       {...props}
     />
   )
