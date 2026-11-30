@@ -566,6 +566,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (queue && !row && rest !== null) toY = rest
       // Over a row of tabs, the card rides just under it, so the room opening there is never under the card.
       if (row) toY = row.getBoundingClientRect().bottom + 6 + (document.querySelector<HTMLElement>('[data-split-card]')?.offsetHeight ?? 32) * 0.43
+      // The Bin draws the card in as the hand nears: up to a third of the way toward it, and smaller, as if pulled.
+      const t = binT.get()
+      const binBox = t > 0 && !queue?.dataset.binDrop ? document.querySelector<HTMLElement>('[data-bin-drop]')?.getBoundingClientRect() : null
+      if (binBox) (toX += (binBox.left + binBox.width / 2 - toX) * t * 0.33), (toY += (binBox.top + binBox.height / 2 - toY) * t * 0.33)
       if (quiet) {
         card.x.jump(toX)
         card.y.jump(toY)
@@ -584,7 +588,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const box = take.getBoundingClientRect()
         setTakeBox((was) => (was && Math.abs(was.left - box.left) < 1 && Math.abs(was.width - box.width) < 1 && Math.abs(was.top - box.top) < 1 ? was : box))
       }
-      shrink.set(target || queue || take ? 0.86 : 1)
+      shrink.set(target || queue || take ? 0.86 : 1 - binT.get() * 0.14)
       // Read by key: a tab's half is worked out afresh on each move.
       const was = (over as Zone | null)?.key ?? null
       over = target
@@ -606,7 +610,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const mid = box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null
       // Over one of the split's cards the card is what is meant: no pull toward the Bin there (a beam ran from the card
       // all the way to the Bin, the owner, 30 Nov: "wtf").
-      const onCard = shown.some((zone) => distance(zone, px, py) === 0)
+      // On or right round a card (its own box and a margin, not its tall reach, which runs down past the Bin's level).
+      const onCard = shown.some((zone) => px >= zone.left - 40 && px <= zone.left + zone.width + 40 && py >= zone.top - 24 && py <= zone.top + zone.height + 24)
       const t = mid && !onCard ? Math.max(0, Math.min(1, 1 - (Math.hypot(px - mid.x, py - mid.y) - 14) / NEAR)) : 0
       binT.set(t)
       if (bin) (t > 0 ? (bin.style.setProperty('--bin-t', t.toFixed(3)), (bin.dataset.binNear = '')) : (bin.style.removeProperty('--bin-t'), delete bin.dataset.binNear))
@@ -671,7 +676,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const px = event.clientX
         // Over the sidebar's Queue or Pinned (not the one it came from): it can go there too.
         const side = queueAt(px, event.clientY)
-        const elsewhere = !!side && !side.contains(down.source.node)
+        // Near the Bin (its pull's reach) the carry stays the split's: over the sidebar on the way there it was handed back
+        // to the list, and the Bin's tension never built until the hand was on it (the owner, 30 Nov).
+        const bin = document.querySelector<HTMLElement>('[data-bin-drop]')?.getBoundingClientRect()
+        const nearBin = !!bin && !!binRefOf(down.source.carried, down.source.node) && Math.hypot(px - (bin.left + bin.width / 2), event.clientY - (bin.top + bin.height / 2)) < 220
+        const elsewhere = (!!side && !side.contains(down.source.node)) || nearBin
         // Into another pane: the list it came from has nothing there, so the carry is the split's from the moment it
         // crosses, the cards up and a project, folder or tab there taking it. Before, only a project row there brought
         // them up, and let go anywhere else in that pane the row was reordered in its own list at that height (the owner,
@@ -951,7 +960,7 @@ function ZoneBox({ zone, hot, lean, grow }: { zone: Zone; hot: boolean; lean?: M
     >
       <span aria-hidden className={`pointer-events-none absolute inset-2 rounded-[15px] border-2 border-dashed transition-colors duration-150 ${hot ? 'border-[var(--tt-brand-color-400)]' : 'border-foreground/20'}`} />
       <span className={`relative flex items-center justify-center transition-colors duration-150 [&_svg]:size-5 ${hot ? 'text-[var(--tt-brand-color-400)]' : 'text-muted-foreground'}`}><SplitMark side={zone.side} /></span>
-      <span className={`relative text-center font-medium text-control transition-colors duration-150 ${narrow ? 'max-w-16 leading-tight text-balance' : 'px-2'} ${hot ? 'text-foreground' : 'text-muted-foreground'}`}>{hot ? label : <span className="mf-shimmer" data-text={label}>{label}</span>}</span>
+      <span className={`relative text-center font-medium text-control transition-colors duration-150 ${narrow ? 'max-w-16 leading-tight text-balance' : 'px-2'} ${hot ? 'text-foreground' : 'text-muted-foreground'}`}>{hot ? label : <span className="mf-shimmer mf-shimmer-strong" data-text={label}>{label}</span>}</span>
     </motion.div>
   )
 }
