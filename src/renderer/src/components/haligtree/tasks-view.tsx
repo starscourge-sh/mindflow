@@ -49,7 +49,7 @@ import { DatePicker } from './date-picker'
 import { Lineage } from './lineage'
 import { TaskRemindBefore } from './calendar-events'
 import { TomorrowBox } from './tomorrow-lines'
-import { RowMenu, copy, copyLinkItem, type RowItem } from './row-menu'
+import { RowMenu, copy, copyLinkItem, openFromGrip, type RowItem } from './row-menu'
 import { Input } from '@/components/ui/input'
 import { Command, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -638,8 +638,11 @@ export const giveLength = (task: Task, minutes: number | null): void => {
   })
 }
 
-export function taskMenu(task: Task, { open, complete = () => void completeTask(task), move = moveTo, frog, now, thought }: {
-  open: () => void
+export function taskMenu(task: Task, { open, complete = () => void completeTask(task), move = moveTo, frog, now, thought, closed }: {
+  /** On the task's own page: put away as it goes to the Bin, as the page's own “Move to the Bin” does. */
+  closed?: () => void
+  /** Left out on the task's own page, which is it open already: no "Open" line. */
+  open?: () => void
   /** Opens the list's own line for a thought on it, where the list has one (the button that shows on pointing, or ;). */
   thought?: () => void
   complete?: () => void
@@ -650,6 +653,8 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
   now?: TaskNow
 }): RowItem[] {
   const first = frog !== undefined ? frog : now?.frog
+  // On its own page it is open already: a date picked there opens its calendar in place.
+  const opened = open ?? ((): void => undefined)
   const running = now?.focus && now.focus.taskId === task.id ? now.focus : null
   const open_ = task.status === 'open'
   const paused = !!running?.pausedAt
@@ -678,12 +683,12 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
     { label: 'Do it today', keys: 'T', run: () => move(task, 0) },
     { label: 'Do it tomorrow', keys: 'M', run: () => move(task, 1) },
     { label: 'Do it next week', keys: 'W', run: () => move(task, 7) },
-    { label: 'Pick a date…', run: () => pickDate(task.id, open) },
+    { label: 'Pick a date…', run: () => pickDate(task.id, opened) },
     'separator' as const,
     { heading: 'No day yet, for' },
     ...(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => ({ label: BUCKETS[which], run: () => planFor(task, which) })),
     'separator' as const,
-    snoozeItems('task', task, open)
+    snoozeItems('task', task, opened)
   ] }]
   // A day and a priority in one press, at the top, as Todoist's task menu has them (the user, 25 Nov): each its mark,
   // named on pointing; the full Date and Priority lines below keep everything else.
@@ -694,7 +699,7 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
       { label: 'Tomorrow  M', word: 'Tomorrow', color: '', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: day !== null && day >= startOfDay(1) && day < startOfDay(2), closes: true, run: () => void move(task, 1) },
       { label: 'Next week  W', word: 'Next week', color: '', icon: <CalendarArrowUp className="size-4" style={{ color: 'var(--tt-color-text-purple)' }} />, on: false, closes: true, run: () => void move(task, 7) },
       { label: 'Maybe', word: 'Maybe', color: '', icon: <SomedayMark className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: !!task.heldAt, closes: true, run: () => planFor(task, 'someday') },
-      { label: 'Pick a date…', word: 'More…', color: '', icon: <Ellipsis className="size-4 text-muted-foreground" />, on: false, closes: true, run: () => pickDate(task.id, open) }
+      { label: 'Pick a date…', word: 'More…', color: '', icon: <Ellipsis className="size-4 text-muted-foreground" />, on: false, closes: true, run: () => pickDate(task.id, opened) }
     ] },
   ] : []
   const priority: RowItem[] = open_ ? [{ name: 'Its priority', swatches: [1, 2, 3, 4, 0].map((level) => ({ label: `${PRIORITY_NAMES[level]}  ${level}`, word: level ? PRIORITY_NAMES[level] : 'None', color: '', icon: <PriorityRing level={level} className="size-4" />, on: (task.priority || 0) === level, closes: true, run: () => setPriority(task, level) })) }] : []
@@ -705,7 +710,7 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
     open_ && { label: task.estimate ? `How long it takes: ~${hoursSaid(task.estimate)}` : 'How long it takes', items: [...MENU_LENGTHS.map((minutes) => ({ label: hoursSaid(minutes), run: () => giveLength(task, minutes) })), ...(task.estimate ? ['separator' as const, { label: 'No length', run: () => giveLength(task, null) }] : [])] }
   ]
   const opening: RowItem[] = [
-    { label: 'Open', keys: '↵', run: open },
+    !!open && { label: 'Open', keys: '↵', run: open },
     open_ && !!task.heldAt && { label: 'Bring it back', hint: 'Out of “Maybe”, counted in your list again', run: () => bringBack(task) },
     ...openItems('task', task.id),
     // The note under its name, to read or change (the tracker: "so how do i edit that attached file here?").
@@ -725,7 +730,7 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
   ]
   const leaving: RowItem[] = [
     // Said as every list says it, so a task picked with ⌘A reads the same as a note: ⌫ does it.
-    open_ && { label: 'Move to the Bin', hint: 'Closed without doing; it can come back', keys: '⌫', danger: true, run: () => closeTask(task.id) },
+    open_ && { label: 'Move to the Bin', hint: 'Closed without doing; it can come back', keys: '⌫', danger: true, run: () => closeTask(task.id, closed) },
     // A done one too: off the list and out of what counts as done, coming back done at its own time with Undo.
     task.status === 'done' && { label: 'Move to the Bin', hint: 'No longer counted as done; it can come back', keys: '⌫', danger: true, run: () => void moveToBin([{ type: 'task', id: task.id, status: 'done' }]) }
   ]
@@ -2516,6 +2521,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
   const [dating, setDating] = useState(() => (dateWanted(first.id) ? 1 : 0))
   const settings = useLive(haligtree.settings, null as Settings | null)
   const focusTools = settings?.focusTools === true
+  const now = useTaskNow()
   const show = useShowLine()
   useEffect(() => {
     const ask = (event: Event): void => void ((event as CustomEvent<string>).detail === first.id && setDating((n) => n + 1))
@@ -2527,7 +2533,19 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
       {/* Its own words, cards and subtasks scroll as one beside the details, never a short box of notes. */}
       <div data-grow className="flex min-h-0 min-w-0 flex-1 flex-col pt-6 @[40rem]/page:overflow-y-auto">
         {/* Where it sits in the list, and on the right the ✕ that puts it away, as a split pane has. */}
-        <div className="-mt-3 mb-1 flex items-center px-3 @[40rem]/page:px-[4.25rem]">{top}<CloseBeside className="ml-auto" onClose={onClose} /></div>
+        {/* Its “…”: the very menu its row's right-click opens (taskMenu, in islands), beside the ✕ as a project's head has it. */}
+        <div className="-mt-3 mb-1 flex items-center px-3 @[40rem]/page:px-[4.25rem]">{top}
+          <RowMenu items={() => taskMenu(task, { now, closed: onClose })}>
+            <span className="ml-auto flex">
+              <Tip label="More">
+                <button type="button" data-task-page-more="" aria-label={`${splitTags(task.title).text || 'Task'} menu`} onClick={openFromGrip} className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+                  <Ellipsis className="size-4" />
+                </button>
+              </Tip>
+            </span>
+          </RowMenu>
+          <CloseBeside onClose={onClose} />
+        </div>
         {/* Where you said you would pick up, as the last session ended: on its own line, plain to see. */}
         {task.pickup && task.status === 'open' && (
           <div data-pickup-note className="page-narrow mx-auto mb-3 flex w-full items-start gap-3 px-12">
