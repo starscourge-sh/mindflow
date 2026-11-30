@@ -9,6 +9,15 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## State on 30 Nov 2026
+
+- Newest build `dist/Haligtree-0.4.0-beta.229.dmg` (29 Nov night); 30 Nov work is in `npm run dev` only.
+- Painted (29 Nov): lib/painted.ts paints a picture as an old oil (WebGL, about 1 s on this Mac's test build); a picture's toolbar brush and right-click menu (“Painted”, “Where it tears”) keep the copy in the image's `painted`/`paintedOn`/`tear`, the original in `src`; covers follow the copy (main/first-pictures.ts). Covers gain “Painted” (24 landscapes in assets/painted), and “Torn edges” (on) tears every thumbnail tile in turns with bared paper (grain.tsx `tornEdge`); a hero cover is never torn.
+- The sidebar sits on the window by default (“Sidebar on the window”); the frame's light ink now covers `--mf-muted-strong`.
+- Carrying (30 Nov): a row carried into the pane beside is the split's at once (split-drop.tsx `otherPane`); while the split has a carry, `offWindow()` is true, so the list it left aims at nothing and no list scrolls (sortable.tsx `OWN_SCROLL`); a task is known as one from the press (`carried.kind`). A list with nothing to move is the same tree as one that moves (⌘-click no longer throws its scroll).
+- The owner's two gems damaged by “Use this name” were repaired in their book (backup in the session's scratchpad, dbcopy/backup-before-gem-fix.db); the cause is fixed (note-offers.tsx: a gem's name goes in as its first line).
+- References: `~/Documents/haligtree/Studio/ui references/` is the rule for all UI (see Decided recently); digest (item 244) and commonplace-book (items 245 to 261) references are in Studio/research.
+
 ## State on 29 Nov 2026
 
 - Everything is on `main`; the newest build is still `dist/Haligtree-0.4.0-beta.228.dmg`, so the owner sees 29 Nov work only in `npm run dev` (main-process changes need a restart of it).

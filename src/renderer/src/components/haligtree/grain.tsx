@@ -261,7 +261,9 @@ export function GrainFill({ cover, tint, large = false, shade = 'foot', classNam
   const torn = useSyncExternalStore(subscribe, () => tornOn)
   // Torn: the paint cut along its line, over the paper it was laid on, which tears less deep and shows as a pale,
   // frayed strip between the paint and the page, as a real tear bares the paper under the picture (the owner, 29 Nov).
-  if (torn) return (
+  // Thumbnails only (the owner: "tears all round for thumbnails"): a hero's cover (`large`, the day's brief) is a page's
+  // own ground, never a torn scrap.
+  if (torn && !large) return (
     // A hairline shadow round the paper, so its pale edge still reads on a light page.
     <span aria-hidden data-torn-cover="" className={`pointer-events-none absolute inset-0 [filter:drop-shadow(0_0.5px_0.75px_rgb(0_0_0/0.28))] ${className}`}>
       <span className="absolute inset-0" style={{ background: 'color-mix(in oklab, #e9dfca 85%, var(--foreground) 15%)', ...tornEdge(cover, deep, true) }}>
