@@ -344,7 +344,7 @@ export function FitActions({ children, menu, keep, room }: { children: ReactNode
 }
 
 /** A view's frame: title, a muted count, actions on the right, then the body. */
-export function Page({ title, lead, count, unit = ['item', 'items'], actions, search, children, aside = false, wide = false, fit = false, beside, waiting = false, apart = false, dock = false }: {
+export function Page({ title, lead, count, unit = ['item', 'items'], more, actions, search, children, aside = false, wide = false, fit = false, beside, waiting = false, apart = false, dock = false }: {
   title: ReactNode
   /** The body takes the whole width and height under the line, for a panel docked at the page's right edge (Media's PDFs): the line keeps its column, and the body's parts scroll inside themselves. */
   dock?: boolean
@@ -370,6 +370,8 @@ export function Page({ title, lead, count, unit = ['item', 'items'], actions, se
   wide?: boolean
   /** What the count counts, one and many. */
   unit?: [string, string]
+  /** Said after the count where there is room ("· 1 done today"); gone on a narrow page, never cutting the count short. */
+  more?: string
   /** A list beside an open item: in focus it goes, and the item has the window. */
   aside?: boolean
   count?: number
@@ -410,7 +412,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], actions, se
   }, [aside, !!lead, count]) // eslint-disable-line react-hooks/exhaustive-deps
   const countSaid = count ? <span data-list-count={count} data-count-apart={lead ? '' : undefined}
     // Beside tabs, set apart by a hairline and a smaller size, so it never reads as one more tab.
-    className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling text={count} /> {count === 1 ? unit[0] : unit[1]}</span> : null
+    className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
   return provide(
     <section data-chrome={aside || undefined} data-apart={apart ? 'list' : undefined} className={cn('relative flex min-w-0 flex-1 flex-col', aside && 'hidden flex-none @[56rem]/page:flex')}
       style={{ ...(aside ? { width: listWidth, maxWidth: `${LIST_MOST * 100}%`, minWidth: Math.max(LIST_LEAST, leadNeed ? leadNeed + 48 : 0) } : {}), ...style }}>
