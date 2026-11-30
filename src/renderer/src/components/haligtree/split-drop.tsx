@@ -159,7 +159,9 @@ const zonesIn = (area: DOMRect, gaps: number[], column?: DOMRect, edge = false):
   // One look for every drag, Home's: a full floating place at each side, never a strip squeezed into the room beside a
   // list (the owner, 29 Nov, a narrow "Open on the left" beside a folder's list and an open note).
   const width = full
-  const height = Math.max(220, Math.min(640, area.height * 0.72))
+  // Nearer square than tall (the owner, 30 Nov: "more square less tall"): a tall card covered the rows beside it, a
+  // project to drop on among them.
+  const height = Math.round(Math.max(200, Math.min(area.height * 0.6, width * 1.15)))
   const top = area.top + (area.height - height) / 2
   // A place on each divider too, a pane's edge in the middle of the page, for what is not a list's own drag.
   // The same size as the sides': three places, one card (the owner, 29 Nov: "why are they uneven?").
@@ -468,6 +470,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // In the place: the card rests just under its words, never over them.
         if (far === 0 || within) (toX = zone.left + zone.width / 2 + leant), (toY = zone.top + zone.height / 2 + 64)
         else if (pull > 0 && !quiet) (toX = px - grab.x + (middle.x - px) * 0.32 * pull), (toY = py - grab.y + (middle.y - py) * 0.32 * pull)
+      }
+      // A place right under the pointer (a project, a folder, a tab row) wins over a card's reach, which runs well past the
+      // card itself: a project row at the pane's edge sat inside it, and letting go there opened a split instead, so a
+      // drop into a project worked or not by a few pixels (the owner, 30 Nov: "why is dragging into a project hit or miss").
+      // Only inside a card's own box does the card win.
+      if (target && !tab && distance(target, px, py) > 0) {
+        const under = queueAt(px, py)
+        if (under && !under.dataset.tabRow && down && takes(under, down.source.carried, down.source.node)) (target = null), (toX = px - grab.x), (toY = py - grab.y)
       }
       const found = target ? null : queueAt(px, py)
       // A place that would not take it stays unlit: lit, it promises what letting go there would not do.
