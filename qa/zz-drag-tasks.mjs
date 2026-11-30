@@ -12,7 +12,7 @@ process.env.QA_ARGS ??= '--sandbox'
 const FILM = process.env.FILM ?? ''
 if (FILM) mkdirSync(FILM, { recursive: true })
 const { check, done } = checks()
-const c = await sandbox({ width: 1200, height: 900, at: CALM_HOUR })
+const c = await sandbox({ width: 1600, height: 900, at: CALM_HOUR })
 const { h, v } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const tasks = () => v('tasks')
@@ -72,9 +72,9 @@ const fresh = async () => {
   check('2: right of the tree line, the card says whose subtask', /Make it a subtask of/.test(inWords), inWords)
   check('2: let go there, it is the last subtask', kids.at(-1) === t.d, JSON.stringify(kids))
   const t2 = await fresh()
-  await carry(t2.d, t2.b, { at: 0.12, dx: 4, name: 'last-out' })
+  await carry(t2.d, t2.b, { at: 0.12, dx: 12, name: 'last-out' })
   const outWords = await said()
-  console.log('2 left of the line, card:', outWords)
+  console.log('2 left of the line, card:', outWords, JSON.stringify(await h.evaluate(() => ({ split: !!document.querySelector('[data-split-zone]'), cards: [...document.querySelectorAll('[data-carried-card], [data-split-card]')].map((c) => c.textContent.slice(0, 60)), line: !!document.querySelector('[data-drop-line]'), dragging: document.documentElement.dataset.dragging ?? null }))), JSON.stringify(await box(t2.b)))
   await letGo()
   check('2: left of the tree line, "Move here" and a task of its own', outWords.startsWith('Move here') && !(await parentOf())[t2.d], outWords)
 }
