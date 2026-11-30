@@ -306,8 +306,25 @@ function TreeIcon({ folder, project, empty }: { folder: { icon: string | null; c
 /** A project's own mark, wherever it shows (the sidebar, the Projects tab, its page's head, its sub-project rows): the
  * icon you gave it, else a cabinet of two drawers in its colour (the owner's example, 26 Nov); never a folder's drawing. */
 export function ProjectMark({ project, className = 'size-3.5' }: { project: { icon: string | null; color: string | null }; className?: string }): React.JSX.Element {
-  if (project.icon) return <GroupIcon icon={project.icon} color={project.color} className={className} />
+  if (project.icon) return <span data-project-own="" className="contents"><GroupIcon icon={project.icon} color={project.color} className={className} /></span>
   return <Cabinet aria-hidden className={cn(className, 'shrink-0', !tintOf(project.color) && 'text-muted-foreground')} style={{ color: tintOf(project.color) }} />
+}
+
+/**
+ * A project's mark as an icon component, for the places that take one (a tab, its menu of tabs): the same drawing as
+ * `ProjectMark`, one component per look so a tab's icon never remounts on a redraw (work list 279: a project's tab wore
+ * Tasks' green tick).
+ */
+const marks = new Map<string, React.ComponentType<{ className?: string; style?: React.CSSProperties }>>()
+export function projectIcon(project: { icon: string | null; color: string | null }): React.ComponentType<{ className?: string; style?: React.CSSProperties }> {
+  const key = `${project.icon ?? ''}|${project.color ?? ''}`
+  let mark = marks.get(key)
+  if (!mark) {
+    const look = { icon: project.icon, color: project.color }
+    mark = ({ className }) => <ProjectMark project={look} className={className} />
+    marks.set(key, mark)
+  }
+  return mark
 }
 
 export type TreeKind = {

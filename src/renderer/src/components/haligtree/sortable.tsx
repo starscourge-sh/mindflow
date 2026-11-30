@@ -116,7 +116,9 @@ const carriedOf = (id: string, event: Event): Lift | null => {
   // row's own placing: never its fold's chevron, nor a black square from a drawing whose colours lived on the row.
   const mark = node.querySelector<SVGSVGElement>('svg[data-folder-mark]')?.cloneNode(true) as SVGSVGElement | undefined
   mark?.removeAttribute('class')
-  const icon = node.querySelector('[data-task-row], [data-subtask-row]') ? undefined : mark ?? [...node.querySelectorAll('svg')].find((one) => !one.closest('[data-grip], [data-folder-fold]'))
+  // A project's own icon (an emoji or a picture, not a drawing) is its card's mark too (side-folder-section.tsx `ProjectMark`).
+  const own = node.querySelector<HTMLElement>('[data-project-own]')?.firstElementChild ?? undefined
+  const icon = node.querySelector('[data-task-row], [data-subtask-row]') ? undefined : mark ?? own ?? [...node.querySelectorAll('svg')].find((one) => !one.closest('[data-grip], [data-folder-fold]'))
   // Its list's own part of the page: the nearest thing round it that holds another row. Rows of a list inside this row
   // (a task's own steps, sortable on their own) are not others: counted, a task with its steps open took its own box
   // for its list, found no row to land beside, and said nothing (26 Nov).
