@@ -29,7 +29,11 @@ export const projects = {
   make: (name: string, parent: string | null = null) => call<string>('projects:make', name, parent),
   file: (ids: string[], project: string | null) => call<Was[]>('projects:file', ids, project),
   unfile: (was: Was[]) => call<void>('projects:unfile', was),
-  set: (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; folded?: boolean; folder?: string | null }) => call<boolean>('projects:set', id, patch),
+  set: (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; folded?: boolean; folder?: string | null; gathers?: string | null }) => call<boolean>('projects:set', id, patch),
+  /** Open tasks carrying the tag outside the project; all of them moved in; gathering begun (the loose ones filed at once). */
+  tagged: (id: string, tag: string) => call<number>('projects:tagged', id, tag),
+  gather: (id: string, tag: string) => call<Was[]>('projects:gather', id, tag),
+  gatherOn: (id: string, tag: string) => call<Was[]>('projects:gather-on', id, tag),
   nest: (id: string, parent: string | null) => call<true | string>('projects:nest', id, parent),
   place: (id: string, target: string, after: boolean) => call<{ ids: string[]; parent: string | null } | string | null>('projects:place', id, target, after),
   arrange: (id: string, was: { ids: string[]; parent: string | null }) => call<boolean>('projects:arrange', id, was),
@@ -226,3 +230,31 @@ export const folderProjectItem = (folder: { id: string; name: string }, all: Pro
   all.some((one) => one.folder === folder.id)
     ? { label: 'Open its project', run: () => void projectForFolder(folder, open) }
     : { label: 'Make a project for this folder', hint: 'Its tasks, beside these notes', run: () => void projectForFolder(folder, open) }
+
+/**
+ * A project gathers a tag (work list 278): every open task in no project that carries it files itself there, now and
+ * whenever one is tagged later (src/main/projects.ts `gatherTagged`), its tag kept. Begun from the project's "…" menu,
+ * said with one Undo for the setting and the tasks it took in; tasks with the tag already in other projects are
+ * offered, never taken unasked: "4 tasks with #health are in other projects · Gather them".
+ */
+export async function gatherTag(project: Project, tag: string): Promise<void> {
+  const bare = tag.trim().replace(/^#+/, '').toLowerCase()
+  if (!bare) return
+  const was = await projects.gatherOn(project.id, bare)
+  const away = await projects.tagged(project.id, bare)
+  const back = (): void => void projects.set(project.id, { gathers: project.gathers }).then(() => projects.unfile(was)).then(() => chime('separate'))
+  chime('gather')
+  const took = was.length ? `; took in ${said(was.length)}` : ''
+  if (!away) return toast(`${project.name} gathers #${bare}${took}`, back)
+  toast(`${project.name} gathers #${bare}${took}. ${away === 1 ? '1 task with it is' : `${num(away)} tasks with it are`} in other projects`, back, 'success', {
+    label: 'Gather them', key: 'G',
+    run: () => void projects.gather(project.id, bare).then((moved) => (chime('gather'), toast(`Moved ${said(moved.length)} with #${bare} to ${project.name}`, () => void projects.unfile(moved).then(() => chime('separate')))))
+  })
+}
+
+/** Gathering stopped: the tasks it took in stay; Undo starts it again. */
+export function stopGathering(project: Project): void {
+  if (!project.gathers) return
+  chime('off')
+  sayNow(projects.set(project.id, { gathers: null }), `${project.name} no longer gathers #${project.gathers}; its tasks stay`, () => void projects.set(project.id, { gathers: project.gathers }))
+}

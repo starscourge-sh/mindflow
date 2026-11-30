@@ -4,13 +4,13 @@ import { FolderRow, useFolderMoves, type TreeKind } from './side-folder-section'
 import type { Places } from './carry'
 import { num } from '../../../../main/dates'
 import { copyLinkItem, type RowItem } from './row-menu'
-import { refuse, sayNow, toast, typing } from './ui'
+import { ask, refuse, sayNow, toast, typing } from './ui'
 import { SortableList, SortableRow } from './sortable'
 import { cn } from '@/lib/cn'
 import { chime } from '@/lib/sound'
 import { openItems } from '@/lib/split'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
-import { PROJECT_DEPTH, TOO_DEEP, asFolders, askMergeFor, askProjectFor, newProjectHere, openIn, projectPath, projects, useProjects, type Project } from '@/lib/projects'
+import { PROJECT_DEPTH, TOO_DEEP, asFolders, askMergeFor, askProjectFor, gatherTag, newProjectHere, stopGathering, openIn, projectPath, projects, useProjects, type Project } from '@/lib/projects'
 
 /**
  * Projects, where tasks live, as a tree: under Tasks in the sidebar (the starred ones, and the way down to the one you
@@ -236,6 +236,10 @@ export function projectMenu(project: Project, all: Project[], { onOpen, onRename
     { label: 'Rename…', keys: 'F2', run: onRename },
     { label: 'Change icon…', run: onIcon },
     'separator',
+    // A tag it gathers (work list 278): every open task in no project carrying it files itself here, now and later.
+    project.gathers
+      ? { label: `Stop gathering #${project.gathers}`, hint: 'Its tasks stay', run: () => stopGathering(project) }
+      : { label: 'Gathers a tag…', hint: 'Tasks with it file themselves here', run: () => void ask(`Tasks with this tag file themselves in ${project.name}. Which tag?`, 'health', { field: 'tag', action: 'Gather' }).then((tag) => void (tag && gatherTag(project, tag))) },
     level < PROJECT_DEPTH && { label: 'New sub-project', run: () => void newProjectHere(project.id) },
     { label: 'Move to…', run: () => askProjectFor(project) },
     // Two projects that are one: its tasks, groups, sections and sub-projects into the one picked, with Undo.

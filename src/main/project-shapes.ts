@@ -21,6 +21,8 @@ export type Project = {
   open: number
   /** Its working folder (a Writing folder), whose notes its page shows; null for none. */
   folder: string | null
+  /** The tag it gathers, bare ("health"): every open task in no project carrying it files itself here. Null: none. */
+  gathers: string | null
 }
 export type TaskGroup = { id: string; name: string; project: string | null; folded: number }
 export type TaskSection = { id: string; name: string; project: string }

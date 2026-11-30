@@ -31,10 +31,14 @@ export function projectColumns(): void {
   db.exec('create index if not exists tasks_by_project on tasks(project_id)')
   // A project's working folder (a Writing folder whose notes its page shows), and the notes of it put on its board, each
   // in a column (a section; null: "No section"). The note itself is never changed: it stays in its folder.
-  try {
-    db.exec('alter table note_groups add column linked_folder text')
-  } catch {
-    // Already there.
+  // A project that gathers a tag (work list 278): the tag, bare ("health"), and when it began, so of two projects
+  // gathering tags one task has, the first to claim it wins.
+  for (const definition of ['linked_folder text', 'gathers text', 'gathers_at text']) {
+    try {
+      db.exec(`alter table note_groups add column ${definition}`)
+    } catch {
+      // Already there.
+    }
   }
   db.exec('create table if not exists project_board_notes (project text not null, item text not null, type text not null, section text, position real not null default 0, primary key (project, item))')
   // Each task the one-time move took out of a folder: where it was, and the project it went to (made: 1 when the move made it).
@@ -74,11 +78,42 @@ function liftDeepProjects(): number {
 
 export function listProjects(): Project[] {
   const db = database()
-  const rows = db.prepare(`select g.id, g.name, g.icon, g.color, g.parent_id as parent, g.starred, g.archived_at is not null as archived, g.folded, g.linked_folder as folder,
+  const rows = db.prepare(`select g.id, g.name, g.icon, g.color, g.parent_id as parent, g.starred, g.archived_at is not null as archived, g.folded, g.linked_folder as folder, g.gathers,
       coalesce(o.position, 1e12) as at, g.created_at as made from note_groups g left join note_order o on o.list = '${LIST}' and o.id = 'g:' || g.id
       where g.list = '${LIST}' order by at, made`).all() as (Omit<Project, 'open'> & { at: number; made: string })[]
   const open = new Map((db.prepare("select project_id as id, count(*) as n from tasks where project_id is not null and status = 'open' and held_at is null group by 1").all() as { id: string; n: number }[]).map((one) => [one.id, one.n]))
   return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, open: open.get(row.id) ?? 0 }))
+}
+
+/** A tag as the gathering keeps it: bare, lower case, no "#". */
+export const bareTag = (tag: string): string => tag.trim().replace(/^#+/, '').toLowerCase()
+
+/** The SQL that finds a task's title carrying #tag (or a tag under it, #tag/sleep), the tag a word of its own. */
+const TAGGED = "(lower(' ' || title || ' ') like '% #' || ? || ' %' or lower(' ' || title || ' ') like '% #' || ? || '/%')"
+
+/** Open tasks that carry `tag`, outside `project`: what "Gather them" would move. */
+export function taggedOutside(project: string, tag: string): string[] {
+  const bare = bareTag(tag)
+  if (!bare) return []
+  return (database().prepare(`select id from tasks where status = 'open' and held_at is null and coalesce(project_id, '') != ? and ${TAGGED}`).all(project, bare, bare) as { id: string }[]).map((one) => one.id)
+}
+
+/**
+ * Every open task in no project that carries a tag some project gathers, filed into that project (the tag kept). Run
+ * after every write that can make or tag a task (haligtree.ts `handle`), so each way in is covered: typed, pasted, quick
+ * capture, made from a note, a tag renamed. A task in a project already stays where you put it. Of two gathering
+ * projects, the one that began gathering first claims it. Says so to the windows only when something moved.
+ */
+export function gatherTagged(): number {
+  const db = database()
+  const gathering = db.prepare(`select id, gathers from note_groups where list = '${LIST}' and gathers is not null and archived_at is null order by gathers_at, created_at`).all() as { id: string; gathers: string }[]
+  if (!gathering.length) return 0
+  let moved = 0
+  atomically(() => {
+    for (const one of gathering) moved += Number(db.prepare(`update tasks set project_id = ?, task_group = null, task_section = null where project_id is null and status = 'open' and ${TAGGED}`).run(one.id, one.gathers, one.gathers).changes)
+  })
+  if (moved) changed()
+  return moved
 }
 
 /** A new project, in `parent` or at the top, at the end of what holds it; starred, so the sidebar shows it. */
@@ -231,19 +266,39 @@ export function registerProjects(): void {
   handle('projects:make', (name: string, parent: string | null = null) => makeProject(name, parent))
   handle('projects:file', (ids: string[], project: string | null) => fileTasks(ids, project))
   handle('projects:unfile', (was: Was[]) => unfileTasks(was))
-  handle('projects:set', (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; folded?: boolean; folder?: string | null }) => {
+  handle('projects:set', (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; folded?: boolean; folder?: string | null; gathers?: string | null }) => {
     const fields = Object.entries({
       name: patch.name?.trim() || undefined, icon: patch.icon, color: patch.color,
       starred: patch.starred === undefined ? undefined : patch.starred ? 1 : 0,
       folded: patch.folded === undefined ? undefined : patch.folded ? 1 : 0,
       archived_at: patch.archived === undefined ? undefined : patch.archived ? now() : null,
       // Its working folder: only ever linked, never moved; archiving the project leaves the folder and its notes as they are.
-      linked_folder: patch.folder
+      linked_folder: patch.folder,
+      gathers: patch.gathers === undefined ? undefined : patch.gathers && bareTag(patch.gathers) || null,
+      gathers_at: patch.gathers === undefined ? undefined : patch.gathers ? now() : null
     }).filter(([, value]) => value !== undefined)
     if (!fields.length) return false
     db.prepare(`update note_groups set ${fields.map(([key]) => `${key} = ?`).join(', ')} where id = ? and list in ('${LIST}', '${GROUPS}', '${SECTIONS}')`).run(...fields.map(([, value]) => value as string | number | null), id)
     changed()
+    // Brought back from the archive: what was tagged while it slept comes in now.
+    if (patch.archived === false) gatherTagged()
     return true
+  })
+  // Gathering a tag: what "Gather them" would move, and the move itself (its Undo is `projects:unfile`).
+  handle('projects:tagged', (id: string, tag: string) => taggedOutside(id, tag).length)
+  handle('projects:gather', (id: string, tag: string) => fileTasks(taggedOutside(id, tag), id))
+  // Gathering begun: the tag kept on the project, and the open tasks in no project that carry it filed here at once.
+  // Gives back where each was, so one Undo takes both back.
+  handle('projects:gather-on', (id: string, tag: string) => {
+    const bare = bareTag(tag)
+    if (!bare) return []
+    const was = atomically(() => {
+      db.prepare(`update note_groups set gathers = ?, gathers_at = ? where id = ? and list = '${LIST}'`).run(bare, now(), id)
+      const loose = (db.prepare(`select id from tasks where status = 'open' and held_at is null and project_id is null and ${TAGGED}`).all(bare, bare) as { id: string }[]).map((one) => one.id)
+      return putTasks(loose, id)
+    })
+    changed()
+    return was
   })
   const writeOrder = (ids: string[]): void => {
     db.prepare(`delete from note_order where list = '${LIST}'`).run()

@@ -70,6 +70,7 @@ import { linkOf, resolveWaiting, watchName } from './renames'
 import { APP_NAME, NOTE_KEY, OLDER_CAPTURES } from './name'
 import { cleanTitle } from './clean-title'
 import { broughtBack } from './start-fresh'
+import { gatherTagged } from './projects'
 
 // A note as words lives in card-words.ts (the reading thread reads it too); named here for the files that always found it here.
 export { cardWords, plain }
@@ -1593,9 +1594,14 @@ export function registerHaligtree(): void {
 
   // A write that may reach a milestone is looked at once it is done, and the
   // window it came from is the one that celebrates.
+  /** The channels whose writes can make a task or tag one: a task's own, a note's (tasks made from its lines), tags', imports'. */
+  const GATHERS_AFTER = /^(task|tasks|capture|captures|tag|tags|import|quick)[:-]/
   const handle = (channel: string, run: (...args: never[]) => unknown): void =>
     void ipcMain.handle(`haligtree:${channel}`, (event, ...args) => {
       const result = run(...(args as never[]))
+      // A write that can make a task or give one a tag: a project gathering that tag takes it in (projects.ts
+      // `gatherTagged`), whichever way it came, once the write is done.
+      if (GATHERS_AFTER.test(channel)) void Promise.resolve(result).then(() => gatherTagged(), () => undefined)
       if (watches(channel)) void Promise.resolve(result).then((done) => celebrateAfter(channel, event.sender, args, done), () => undefined)
       return result
     })
