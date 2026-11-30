@@ -1516,19 +1516,55 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       toast(`Moved to ${target === 'Tomorrow' ? 'tomorrow' : 'today'}`, () => void haligtree.saveTask(id, was))
     }) }).catch(() => undefined)
   }
-  /** A row dropped among the rows: your own order from now on, with ⌘Z. */
-  const moveRow = (id: string, target: string, after: boolean): void => {
+  /** A task's subtasks drawn under it here: carried with it, as one. */
+  const kidsOf = (id: string): string[] => shown.filter((one) => one.stepOf === id && nested.has(one.id)).map((one) => one.id)
+  /**
+   * Where a row let go beside `target` goes in the tree, read off the line and the pointer: between a task and its
+   * subtasks, or between two of them, it is one of them; just after a task's last subtask it is one of them while the
+   * pointer stays right of their tree line, and a task of its own left of it (as the sidebar's trees read an outdent).
+   * The same spot used to be two ("after the last subtask" from above, "before the next task" from below), so the last
+   * place among a task's subtasks could not be reached from below (the owner, 30 Nov, item 287).
+   */
+  const SUBTASK_IN = 28
+  const treeOf = (id: string, target: string, after: boolean, x: number): { parent: string | null } | { refused: string } => {
+    const block = new Set([id, ...kidsOf(id)])
+    const rest = shown.filter((one) => !block.has(one.id))
+    const at = rest.findIndex((one) => one.id === target) + (after ? 1 : 0)
+    const [before, next] = [rest[at - 1], rest[at]]
+    const kidOf = (one?: Task): string | null => (one && nested.has(one.id) ? one.stepOf ?? null : null)
+    // Its line can only be at a task's subtasks' level: before one of them, it is one.
+    const forced = kidOf(next)
+    const near = forced ?? kidOf(before) ?? (before && parents.has(before.id) ? before.id : null)
+    const parent = forced ?? (near && x > SUBTASK_IN - 8 ? near : null)
+    if (!parent || parent === id) return { parent: null }
+    const may = nests(id, parent)
+    if (may === true) return { parent }
+    // Between subtasks nothing but a subtask can go: refused there, nothing opens; past the last one it is a task of its own.
+    return forced ? { refused: may ? may.refused : 'Only a subtask goes here' } : { parent: null }
+  }
+  const moveSays = (id: string, target: string, after: boolean, x: number): { says: string; indent?: number; into?: string | null } | { refused: string } => {
+    const tree = treeOf(id, target, after, x)
+    if ('refused' in tree) return tree
+    const task = shown.find((one) => one.id === id)
+    const parent = tree.parent ? shown.find((one) => one.id === tree.parent) : undefined
+    if (parent) return { says: task?.stepOf === parent.id ? 'Move here' : `Make it a subtask of ${quoted(taskName(parent.title).text, 32)}`, indent: SUBTASK_IN, into: parent.id }
+    return { says: task?.stepOf && nested.has(id) ? 'Make it a task of its own' : 'Move here', indent: 0, into: null }
+  }
+  /** A row dropped among the rows: your own order from now on, with ⌘Z. Only the carried task's own parent changes: `into`, as its line showed. */
+  const moveRow = (id: string, target: string, after: boolean, into?: string | null): void => {
     const task = shown.find((one) => one.id === id)
     const was = shown.map((one) => ({ id: one.id, patch: { sortOrder: one.sortOrder, ...(one.id === id ? { stepOf: one.stepOf ?? null } : {}) } }))
-    const order = shown.map((one) => one.id).filter((one) => one !== id)
-    order.splice(order.indexOf(target) + (after ? 1 : 0), 0, id)
+    // Its subtasks go with it, right under it.
+    const block = [id, ...kidsOf(id)]
+    const order = shown.map((one) => one.id).filter((one) => !block.includes(one))
+    order.splice(order.indexOf(target) + (after ? 1 : 0), 0, ...block)
     if (view.sort !== 'manual') setView({ ...view, sort: 'manual' })
     // Within today's three: their own order, kept for the day.
     const wasThree = threeIds
     if (partOf.get(id) === THREE) setThree(order.filter((one) => threeIds.includes(one)))
     // Let go among a task's subtasks it is one of them; among top rows, a task of its own again (as Todoist reads a drop).
     const beside = shown.find((one) => one.id === target)
-    const next = after && beside && parents.has(beside.id) ? beside.id : nested.has(target) ? beside?.stepOf ?? null : null
+    const next = into !== undefined ? into : after && beside && parents.has(beside.id) ? beside.id : nested.has(target) ? beside?.stepOf ?? null : null
     const stepOf = next === id ? null : next
     const also = task && (task.stepOf ?? null) !== stepOf && !shown.some((one) => one.stepOf === id) ? { id, patch: { stepOf }, save: haligtree.saveTask(id, { stepOf }) } : undefined
     chime('shift')
@@ -1999,7 +2035,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {/* On every list, a row rested on another's middle becomes its step. */}
           {/* A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches). */}
           <Branches kids>
-          <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} onNest={example || several.chosen.length ? undefined : nestRow} nests={nests} nestSays={(title) => `Make it a subtask of “${title}”`}
+          <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} moveSays={sortable ? moveSays : undefined} along={kidsOf} onNest={example || several.chosen.length ? undefined : nestRow} nests={nests} nestSays={(title) => `Make it a subtask of “${title}”`}
             places={sortable ? { drop: (id, place) => (place.startsWith('three:') ? dropOnSlot(id, Number(place.slice(6))) : dropOnTab(id, place)), stands: (place, id) => (place.startsWith('three:') ? slotGives(id, Number(place.slice(6))) : null), aimed: (place, id) => setGhost(place?.startsWith('three:') && id ? { n: Number(place.slice(6)), id } : null), said: (place, id) => (place.startsWith('three:') ? slotSays(id, Number(place.slice(6))) : place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Maybe') } : undefined}
             anchored={threeOn ? threeIds : undefined}
             parts={sortable ? { of: (id) => partOf.get(id), take: takenBy, drop: dropInPart } : undefined}>
