@@ -4841,16 +4841,22 @@ aside[data-side-on='window'][data-book-tint] {
   box-shadow: none !important;
 }
 
-/* The Bin at the sidebar's foot, something carried over it (split-drop.tsx): it opens up red and grows, its lid shaking. */
-[data-bin-drop][data-queue-hot] {
-  background-color: color-mix(in oklab, var(--tt-color-text-red) 22%, transparent) !important;
-  color: var(--tt-color-text-red) !important;
-  scale: 1.3;
-  transition: scale 160ms var(--mf-ease), background-color 120ms;
+/* The Bin at the sidebar's foot, something carried toward it (split-drop.tsx `pullToBin`): the nearer the hand, the more it
+   swells and reddens and the harder its lid shakes (--bin-t, 0 far to 1 on it); on it, open red. */
+[data-bin-drop][data-bin-near] {
+  scale: calc(1 + var(--bin-t, 0) * 0.32);
+  color: color-mix(in oklab, var(--tt-color-text-red) calc(var(--bin-t, 0) * 100%), var(--muted-foreground));
+  background-color: color-mix(in oklab, var(--tt-color-text-red) calc(var(--bin-t, 0) * 22%), transparent);
+  box-shadow: 0 0 calc(var(--bin-t, 0) * 18px) color-mix(in oklab, var(--tt-color-text-red) calc(var(--bin-t, 0) * 60%), transparent);
 }
-[data-bin-drop][data-queue-hot] svg { animation: mf-bin-shake 420ms ease-in-out infinite; }
-@keyframes mf-bin-shake { 0%, 100% { rotate: 0deg; } 25% { rotate: -9deg; } 75% { rotate: 9deg; } }
+[data-bin-drop][data-bin-near] svg { animation: mf-bin-shake calc(0.9s - var(--bin-t, 0) * 0.55s) ease-in-out infinite; }
+[data-bin-drop][data-queue-hot] {
+  background-color: color-mix(in oklab, var(--tt-color-text-red) 24%, transparent) !important;
+  color: var(--tt-color-text-red) !important;
+  scale: 1.34;
+}
+@keyframes mf-bin-shake { 0%, 100% { rotate: 0deg; } 25% { rotate: calc(var(--bin-t, 1) * -10deg); } 75% { rotate: calc(var(--bin-t, 1) * 10deg); } }
 /* The card over the Bin: a red glow round it, the card itself, never a box drawn round it. */
 [data-split-card][data-bin-aim] { box-shadow: 0 0 0 1px color-mix(in oklab, var(--tt-color-text-red) 55%, transparent), 0 8px 28px -6px color-mix(in oklab, var(--tt-color-text-red) 55%, transparent); }
-@media (prefers-reduced-motion: reduce) { [data-bin-drop][data-queue-hot] svg { animation: none; } }
-:root[data-motion='off'] [data-bin-drop][data-queue-hot] svg { animation: none; }
+@media (prefers-reduced-motion: reduce) { [data-bin-drop] svg { animation: none !important; } }
+:root[data-motion='off'] [data-bin-drop] svg { animation: none !important; }

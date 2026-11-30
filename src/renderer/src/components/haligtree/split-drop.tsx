@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type 
 import { AppWindow, Columns2 } from 'lucide-react'
 
 import { chime, click } from '@/lib/sound'
-import { detent } from '@/lib/haptics'
+import { detent, edge as edgeTap } from '@/lib/haptics'
 import { canSplit } from '@/lib/split'
 import { enqueue } from '@/lib/reading-queue'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
@@ -210,6 +210,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const [hot, setHot] = useState<string | null>(null)
   // The Bin's middle while the carry is over it: the red beam's far end.
   const [binAt, setBinAt] = useState<{ x: number; y: number } | null>(null)
+  // How near the Bin the hand is, 0 far off to 1 on it, and where its middle is once the hand is near: the pull builds
+  // as it comes (the owner, 30 Nov: "make it feel like tension growing the closer you get to it").
+  const binT = useMotionValue(0)
+  const [binNear, setBinNear] = useState<{ x: number; y: number } | null>(null)
   // The other pane's page it would open in, drawn as a place like the edges'.
   const [takeBox, setTakeBox] = useState<DOMRect | null>(null)
   // A tab carried: over a row of tabs the tab itself is in the hand and the card is put away; over a page, the half of
@@ -423,6 +427,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       setHot(null)
       setBinAt(null)
       delete document.documentElement.dataset.binHot
+      binT.set(0)
+      binStep = 0
+      nearShown = false
+      setBinNear(null)
+      const binEl = document.querySelector<HTMLElement>('[data-bin-drop]')
+      if (binEl) (binEl.style.removeProperty('--bin-t'), delete binEl.dataset.binNear)
     }
     const reset = (): void => {
       letTake()
@@ -444,10 +454,17 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       setHot(null)
       setBinAt(null)
       delete document.documentElement.dataset.binHot
+      binT.set(0)
+      binStep = 0
+      nearShown = false
+      setBinNear(null)
+      const binEl = document.querySelector<HTMLElement>('[data-bin-drop]')
+      if (binEl) (binEl.style.removeProperty('--bin-t'), delete binEl.dataset.binNear)
     }
     const follow = (px: number, py: number): void => {
       x.set(px)
       y.set(py)
+      pullToBin(px, py)
       const tab = down?.source.carried.tab
       const tabRow = tab && lift ? rowAt(px, py) : null
       if (tab && lift && tabRow) {
@@ -576,6 +593,25 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         if (tab) setHalf(target)
         else if (target) click('tick')
       }
+    }
+    // The Bin's pull as the hand comes near it (within NEAR px): it swells and reddens, a faint beam reaches out and
+    // firms up, and the trackpad taps at each third of the way, the last one firm.
+    let binStep = 0
+    let nearShown = false
+    const NEAR = 300
+    const pullToBin = (px: number, py: number): void => {
+      const bin = document.querySelector<HTMLElement>('[data-bin-drop]')
+      const takesIt = !!bin && !!down && !down.source.carried.tab && !!binRefOf(down.source.carried, down.source.node)
+      const box = takesIt ? bin!.getBoundingClientRect() : null
+      const mid = box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null
+      const t = mid ? Math.max(0, Math.min(1, 1 - (Math.hypot(px - mid.x, py - mid.y) - 14) / NEAR)) : 0
+      binT.set(t)
+      if (bin) (t > 0 ? (bin.style.setProperty('--bin-t', t.toFixed(3)), (bin.dataset.binNear = '')) : (bin.style.removeProperty('--bin-t'), delete bin.dataset.binNear))
+      const step = t >= 0.9 ? 3 : t >= 0.6 ? 2 : t >= 0.3 ? 1 : 0
+      if (step > binStep && !still()) (step === 3 ? edgeTap() : detent())
+      binStep = step
+      if (t > 0 && !nearShown && mid) (nearShown = true), setBinNear(mid)
+      else if (t === 0 && nearShown) (nearShown = false), setBinNear(null)
     }
     const begin = (px: number, py: number): void => {
       const box = area()
@@ -827,6 +863,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const OFF = { x: 170, y: -90 }
   const beamX = useTransform(card.x, (v) => v + OFF.x - 60)
   const beamY = useTransform(card.y, (v) => v + OFF.y + 14)
+  // The beam firms up as the hand nears: from a faint hair to a glowing line, all the way on the Bin.
+  const beamOpacity = useTransform(binT, (t) => 0.12 + t * t * 0.88)
+  const beamWidth = useTransform(binT, (t) => 0.75 + t * 2.25)
+  const beamGlow = useTransform(binT, (t) => `drop-shadow(0 0 ${(2 + t * 8).toFixed(1)}px var(--tt-color-text-red))`)
   const kind = carried?.kind ? CAPTURE_TYPES.find((one) => one.id === carried.kind) : undefined
   return createPortal(
     <AnimatePresence>
@@ -849,12 +889,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
             <ZoneBox key={zone.key} zone={zone} hot={hot === zone.key} lean={zone.side === 'between' ? undefined : leanS[zone.side]} grow={zone.side === 'between' ? undefined : growS[zone.side]} />
           ))}
           {/* Over the Bin, a red beam from the card to it, drawn as the hand moves. */}
-          {binAt && (
+          {binNear && (
             <svg aria-hidden className="absolute inset-0 size-full overflow-visible">
-              <motion.line x1={beamX} y1={beamY} x2={binAt.x} y2={binAt.y} stroke="var(--tt-color-text-red)" strokeWidth={2.5} strokeLinecap="round"
-                className="[filter:drop-shadow(0_0_6px_var(--tt-color-text-red))]" initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ duration: 0.18 }} />
-              <motion.circle cx={binAt.x} cy={binAt.y} r={18} fill="none" stroke="var(--tt-color-text-red)" strokeWidth={2}
-                initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: [1, 1.35, 1], opacity: [0.9, 0.3, 0.9] }} transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }} style={{ transformOrigin: `${binAt.x}px ${binAt.y}px` }} />
+              <motion.line x1={binAt ? beamX : card.x} y1={binAt ? beamY : card.y} x2={binNear.x} y2={binNear.y} stroke="var(--tt-color-text-red)" strokeLinecap="round"
+                style={{ opacity: beamOpacity, strokeWidth: beamWidth, filter: beamGlow }} />
+              {binAt && (
+                <motion.circle cx={binNear.x} cy={binNear.y} r={18} fill="none" stroke="var(--tt-color-text-red)" strokeWidth={2}
+                  initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: [1, 1.35, 1], opacity: [0.9, 0.3, 0.9] }} transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }} style={{ transformOrigin: `${binNear.x}px ${binNear.y}px` }} />
+              )}
             </svg>
           )}
           {/* Put away while the tab itself is in the hand, over its row (liftUp). */}
