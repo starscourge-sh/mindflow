@@ -1,7 +1,7 @@
 import { Fragment, createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { dragWords } from '@/lib/drag-words'
 import { createPortal, flushSync } from 'react-dom'
-import { DndContext, DragOverlay, useDndMonitor, closestCenter, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent, type DropAnimation, type Modifier } from '@dnd-kit/core'
+import { DndContext, DragOverlay, type AutoScrollOptions, useDndMonitor, closestCenter, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent, type DropAnimation, type Modifier } from '@dnd-kit/core'
 import { RowSensor } from '@/lib/own-press'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, type SortingStrategy } from '@dnd-kit/sortable'
 import { cubicBezier, motion } from 'motion/react'
@@ -38,6 +38,19 @@ const putBack = (event: KeyboardEvent): void => {
   event.stopPropagation()
   swallowRelease()
   window.dispatchEvent(new Event('resize'))
+}
+
+/**
+ * A list scrolls on its own only while the pointer is over it, side to side as well as up and down: carried into the
+ * pane beside it, near the top, the list it came from scrolled up under nothing (the owner, 30 Nov: "ive moved to the
+ * right side, why is the left scrolling up?"). The drag library checks only how near the top or bottom it is.
+ */
+export const OWN_SCROLL: AutoScrollOptions = {
+  canScroll: (element) => {
+    const { x } = pointerAt()
+    const box = element.getBoundingClientRect()
+    return x >= box.left && x <= box.right
+  },
 }
 
 export function Overlay(props: ComponentProps<typeof DragOverlay>): React.JSX.Element {
@@ -468,7 +481,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, plac
   return (
     // Its screen-reader lines go to the page's foot, never among the rows (a tree of rows counts its children).
     // Where each row slides is worked out once, for them all (Shaped): dnd-kit moves none itself, and reads no row as under the card.
-    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={nothing} modifiers={[upDown]} onDragStart={onDragStart} onDragMove={() => read.current()} onDragEnd={(event) => flushSync(() => onDragEnd(event))} onDragCancel={() => (end(), chime('stay'))}>
+    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={nothing} modifiers={[upDown]} autoScroll={OWN_SCROLL} onDragStart={onDragStart} onDragMove={() => read.current()} onDragEnd={(event) => flushSync(() => onDragEnd(event))} onDragCancel={() => (end(), chime('stay'))}>
       <SortableContext items={keys} strategy={stayPut}>
         <Axis.Provider value="y"><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={keys.join('\n')}>
           <Shaped aim={aim} keys={keys} hand={shot?.id ?? null} stays={!!shot && !!anchored?.includes(shot.id)} many={shot ? [shot.id] : []} span={span} inset={0} row={span} snap={snap} blocks={[]} footRoom={false} within={shot?.within} grab={grab}>
@@ -728,7 +741,7 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, row, around }: {
   // Round its own place nothing would change: the card says nothing, as a list's does.
   const moves = !!slot && !!shot && !stays(shot.id, slot)
   return (
-    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={closestCenter} modifiers={[upDown]} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => (mark(null, false), clearWay(false), setShot(null), done())}>
+    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={closestCenter} modifiers={[upDown]} autoScroll={OWN_SCROLL} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => (mark(null, false), clearWay(false), setShot(null), done())}>
       <SortableContext items={shown.flatMap((one) => one.items.map(keyOf))} strategy={stayPut}>
         <Axis.Provider value="y"><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={shown.map((one) => one.key + ':' + one.items.map(keyOf).join(',')).join('\n')}>{shown.map(draw)}</Order.Provider></On.Provider></Sorting.Provider></Axis.Provider>
       </SortableContext>

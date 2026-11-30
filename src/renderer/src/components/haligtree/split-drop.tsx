@@ -102,7 +102,9 @@ function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Car
   // Every list row waits for the page's very edge, a row in your own order too: brought up as it left its column,
   // the page stepped back for the strips while the row was carried to a folder beside the list, and the folder moved
   // from under the pointer (the owner, 29 Nov).
-  return { node: listed, carried: { row: { pane, id: listed.dataset.id! }, title: titleOf(listed), kind: listed.dataset.dragKind }, column: true, edgeOnly: true }
+  // Whether it is a task, read now: the list's own drag draws the row afresh while it is carried, and the element held
+  // here is then out of the page, with no task row round it to ask (a task let go on a project read "Projects hold tasks").
+  return { node: listed, carried: { row: { pane, id: listed.dataset.id! }, title: titleOf(listed), kind: listed.dataset.dragKind ?? (listed.closest('[data-task-row]') ? 'task' : undefined) }, column: true, edgeOnly: true }
 }
 
 /**
@@ -178,7 +180,8 @@ const distance = (zone: Zone, x: number, y: number): number => {
 /** Cancel a list's own drag (dnd-kit), as leaving the window would. */
 const dropListDrag = (): void => void window.dispatchEvent(new Event('visibilitychange'))
 /** A task's row is what is carried: it goes into projects, never folders. */
-const carriesTask = (node: HTMLElement | undefined): boolean => !!node?.closest('[data-task-row]') || node?.dataset.type === 'task' || node?.dataset.dragKind === 'task'
+const carriesTask = (source: { node: HTMLElement; carried: Carried } | null | undefined): boolean =>
+  source?.carried.kind === 'task' || !!source?.node.closest('[data-task-row]') || source?.node.dataset.type === 'task' || source?.node.dataset.dragKind === 'task'
 
 export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: number) => void; onRow: (carried: Carried, pane: string, at: number) => void }): React.JSX.Element | null {
   const [carried, setCarried] = useState<Carried | null>(null)
@@ -492,9 +495,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         queued = queue
         // "Not in a folder" (and the Folders heading) take it out of the one it is in.
         // A capture over Writing's row becomes a page there (said first: the row also takes things out of their folders).
-        if (queue?.dataset.projectDrop) setSaid(carriesTask(down?.source.node) ? `Move to “${queue.dataset.folderName ?? 'this project'}”` : 'Projects hold tasks')
+        if (queue?.dataset.projectDrop) setSaid(carriesTask(down?.source) ? `Move to “${queue.dataset.folderName ?? 'this project'}”` : 'Projects hold tasks')
         else if (down?.source.node.dataset.type === 'capture' && queue?.dataset.writingDrop !== undefined) setSaid(toWritingSaid(queue, down.source.node))
-        else if (queue?.dataset.keepDrop) setSaid(carriesTask(down?.source.node) ? 'Folders keep notes: tasks go in projects' : queue.dataset.keepDrop === 'none' ? (down?.source.node.dataset.type === 'capture' || down?.source.carried.open?.startsWith('capture:') ? 'Take out of its folder' : 'Move to the top of Writing') : `Move into “${queue.dataset.folderName ?? 'this folder'}”`)
+        else if (queue?.dataset.keepDrop) setSaid(carriesTask(down?.source) ? 'Folders keep notes: tasks go in projects' : queue.dataset.keepDrop === 'none' ? (down?.source.node.dataset.type === 'capture' || down?.source.carried.open?.startsWith('capture:') ? 'Take out of its folder' : 'Move to the top of Writing') : `Move into “${queue.dataset.folderName ?? 'this folder'}”`)
         else if (down?.source.node.dataset.type === 'capture') setSaid(toWritingSaid(queue, down.source.node))
         else setSaid(undefined)
         // Where the card rests while it is over this place, read once as it comes over it.
@@ -592,6 +595,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // Over the sidebar's Queue or Pinned (not the one it came from): it can go there too.
         const side = queueAt(px, event.clientY)
         const elsewhere = !!side && !side.contains(down.source.node)
+        // Into another pane: the list it came from has nothing there, so the carry is the split's from the moment it
+        // crosses, the cards up and a project, folder or tab there taking it. Before, only a project row there brought
+        // them up, and let go anywhere else in that pane the row was reordered in its own list at that height (the owner,
+        // 30 Nov: "the panes only open as i hover on a project", "all it did was move up after i dropped it").
+        const home = down.source.node?.closest('[data-pane]')
+        const there = document.elementsFromPoint(px, event.clientY).map((one) => one.closest('[data-pane]')).find(Boolean)
+        const otherPane = !!home && !!there && there !== home
         const nearEdge = !!box && ((px >= box.left && px < box.left + EDGE) || (px <= box.right && px > box.right - EDGE))
         // Over a place on the page that takes rows (a page's tab): the list's own drag has it there, even at the page's
         // edge. The first tab of a page stands in that edge, and carried onto it a row was offered a split, never the tab.
@@ -603,12 +613,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const atEdge = nearEdge && !onPlace && !inList
         // Out past the list's own column to either side (Pages' rows sit in a narrow column): the list is left, the places come up.
         const out = !down.source.edgeOnly && (px < down.column.left - OUTSIDE || px > down.column.right + OUTSIDE)
-        const edge = elsewhere || atEdge || out
+        const edge = elsewhere || atEdge || out || otherPane
         // Back in over its column, away from the edge: they go, and the list's drag carries on.
         // Over a card that is up, it stays up: the full card reaches further in than the edge's band, and pointing at its
         // inner half put both away.
         const overCard = active && shown.some((zone) => px >= zone.reach.left && px <= zone.reach.right && event.clientY >= zone.top && event.clientY <= zone.top + zone.height)
-        const back = !elsewhere && !out && !overCard && (inList || onPlace || !box || (!nearEdge && px > box.left && px < box.right) || px < box.left || px > box.right)
+        const back = !elsewhere && !out && !otherPane && !overCard && (inList || onPlace || !box || (!nearEdge && px > box.left && px < box.right) || px < box.left || px > box.right)
         if (active && back) return hide()
         if (!active && !edge) return
       }
@@ -660,10 +670,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // Onto a project under Tasks: a task moves into it, with every picked task if it is one (tasks-view.tsx).
         dropListDrag()
         event.preventDefault()
-        if (!carriesTask(down.source.node)) return refuse('Projects hold tasks: make it a task first')
+        if (!carriesTask(down.source)) return refuse('Projects hold tasks: make it a task first')
         const picked = [...document.querySelectorAll<HTMLElement>('[data-task-row] [data-row][data-picked]')].map((row) => row.dataset.id!).filter(Boolean)
         void moveToProject(picked.includes(what.row.id) ? picked : [what.row.id], { id: queued.dataset.projectDrop, name: queued.dataset.folderName ?? 'the project' })
-      } else if (!side && queued?.dataset.keepDrop && (what.row || what.open) && carriesTask(down.source.node)) {
+      } else if (!side && queued?.dataset.keepDrop && (what.row || what.open) && carriesTask(down.source)) {
         // Tasks live in projects, never in folders.
         dropListDrag()
         event.preventDefault()
