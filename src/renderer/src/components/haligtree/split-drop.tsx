@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { keepIn, type FolderKind } from '@/lib/folders'
 import { moveToProject } from '@/lib/projects'
 import { createPortal } from 'react-dom'
-import { AnimatePresence, motion, useMotionValue, useSpring, type MotionValue } from 'motion/react'
+import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type MotionValue } from 'motion/react'
 import { AppWindow, Columns2 } from 'lucide-react'
 
 import { chime, click } from '@/lib/sound'
@@ -12,6 +12,7 @@ import { enqueue } from '@/lib/reading-queue'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { still } from '@/lib/motion'
 import { refuse } from './ui'
+import { moveToBin } from '@/lib/to-bin'
 import { CarriedCard, swallowClick, swallowRelease, titleOf } from './carry'
 import { TAB_AIR, gapIn, setCarry } from './tab-row'
 import '@/lib/carry-cursor'
@@ -126,7 +127,22 @@ const columnOf = (source: NonNullable<ReturnType<typeof sourceOf>>): DOMRect => 
 const SPRING_MS = 700
 
 /** Whether a sidebar place takes what is carried: Pinned takes a note (never a task or a list's row), the Queue anything but a task. */
+/** What carried things can go to the Bin, as the Bin's one way takes them (lib/to-bin.ts): a row of any list, or a note,
+ * gem, page or task carried by what it opens; never a tab, a book or a place. */
+const BINNABLE = ['task', 'capture', 'nugget', 'article', 'question', 'goal', 'deck', 'card']
+const binRefOf = (carried: Carried, node: HTMLElement | undefined): { type: string; id: string } | null => {
+  if (carried.tab) return null
+  if (carried.row) {
+    const type = carried.kind === 'task' || node?.closest('[data-task-row]') ? 'task' : node?.dataset.type
+    return type && BINNABLE.includes(type) ? { type, id: carried.row.id } : null
+  }
+  const at = carried.open?.indexOf(':') ?? -1
+  const type = at > 0 ? carried.open!.slice(0, at) : ''
+  return BINNABLE.includes(type) ? { type, id: carried.open!.slice(at + 1) } : null
+}
+
 const takes = (place: HTMLElement, carried: Carried, node: HTMLElement | undefined): boolean => {
+  if (place.dataset.binDrop !== undefined) return !!binRefOf(carried, node)
   const task = carried.open?.startsWith('task:') || !!node?.closest('[data-task-row]')
   if (place.dataset.sideDrop) return !!carried.open && !task
   if (place.dataset.queueDrop !== undefined) return !task
@@ -192,6 +208,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   // Carried by a list's own drag, which draws its own lifted picture: no second one here.
   const [zones, setZones] = useState<Zone[]>([])
   const [hot, setHot] = useState<string | null>(null)
+  // The Bin's middle while the carry is over it: the red beam's far end.
+  const [binAt, setBinAt] = useState<{ x: number; y: number } | null>(null)
   // The other pane's page it would open in, drawn as a place like the edges'.
   const [takeBox, setTakeBox] = useState<DOMRect | null>(null)
   // A tab carried: over a row of tabs the tab itself is in the hand and the card is put away; over a page, the half of
@@ -254,7 +272,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // the middle of a row of tabs opened nothing there in the 20 Nov run (qa/split-tabs.mjs).
     const queueAt = (px: number, py: number): HTMLElement | null => {
       for (const one of document.elementsFromPoint(px, py)) {
-        const place = one.closest<HTMLElement>('[data-queue-drop], [data-side-drop], [data-folder-drop], [data-keep-drop], [data-project-drop], [data-writing-drop], [data-tab-row]')
+        const place = one.closest<HTMLElement>('[data-bin-drop], [data-queue-drop], [data-side-drop], [data-folder-drop], [data-keep-drop], [data-project-drop], [data-writing-drop], [data-tab-row]')
         if (place) return place
       }
       return rowAt(px, py)
@@ -403,6 +421,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       setCarried(null)
       setSaid(undefined)
       setHot(null)
+      setBinAt(null)
+      delete document.documentElement.dataset.binHot
     }
     const reset = (): void => {
       letTake()
@@ -422,6 +442,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       setCarried(null)
       setSaid(undefined)
       setHot(null)
+      setBinAt(null)
+      delete document.documentElement.dataset.binHot
     }
     const follow = (px: number, py: number): void => {
       x.set(px)
@@ -503,9 +525,15 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // A light tap on the trackpad too, as a row coming over a new place in a list gives (lib/haptics.ts).
         else if (queue) (queue.dataset.queueHot = ''), down?.source.carried.tab || (click('tick'), detent())
         queued = queue
+        // Over the Bin: the card turns red and a red beam runs from it to the Bin, following the hand.
+        const bin = queue?.dataset.binDrop !== undefined ? queue.getBoundingClientRect() : null
+        setBinAt(bin ? { x: bin.left + bin.width / 2, y: bin.top + bin.height / 2 } : null)
+        if (bin) document.documentElement.dataset.binHot = ''
+        else delete document.documentElement.dataset.binHot
         // "Not in a folder" (and the Folders heading) take it out of the one it is in.
         // A capture over Writing's row becomes a page there (said first: the row also takes things out of their folders).
-        if (queue?.dataset.projectDrop) setSaid(carriesTask(down?.source) ? `Move to “${queue.dataset.folderName ?? 'this project'}”` : 'Projects hold tasks')
+        if (queue?.dataset.binDrop !== undefined) setSaid('Move to the Bin')
+        else if (queue?.dataset.projectDrop) setSaid(carriesTask(down?.source) ? `Move to “${queue.dataset.folderName ?? 'this project'}”` : 'Projects hold tasks')
         else if (down?.source.node.dataset.type === 'capture' && queue?.dataset.writingDrop !== undefined) setSaid(toWritingSaid(queue, down.source.node))
         else if (queue?.dataset.keepDrop) setSaid(carriesTask(down?.source) ? 'Folders keep notes: tasks go in projects' : queue.dataset.keepDrop === 'none' ? (down?.source.node.dataset.type === 'capture' || down?.source.carried.open?.startsWith('capture:') ? 'Take out of its folder' : 'Move to the top of Writing') : `Move into “${queue.dataset.folderName ?? 'this folder'}”`)
         else if (down?.source.node.dataset.type === 'capture') setSaid(toWritingSaid(queue, down.source.node))
@@ -676,6 +704,18 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         dropListDrag()
         event.preventDefault()
         window.dispatchEvent(new CustomEvent('haligtree:to-writing', { detail: { ids: [what.row.id], folder: queued?.dataset.folderDrop ?? null } }))
+      } else if (!side && queued?.dataset.binDrop !== undefined) {
+        // Into the Bin: the row crumples and flies there, with the Bin's own sound and a notice with Undo (lib/to-bin.ts);
+        // a picked task carried takes the others picked with it, as onto a project.
+        const ref = binRefOf(what, down.source.node)
+        dropListDrag()
+        event.preventDefault()
+        swallowClick()
+        if (ref) {
+          const picked = ref.type === 'task' ? [...document.querySelectorAll<HTMLElement>('[data-task-row] [data-row][data-picked]')].map((row) => row.dataset.id!).filter(Boolean) : []
+          const refs = picked.includes(ref.id) ? picked.map((id) => ({ type: 'task', id })) : [ref]
+          requestAnimationFrame(() => void moveToBin(refs))
+        }
       } else if (!side && queued?.dataset.projectDrop && what.row) {
         // Onto a project under Tasks: a task moves into it, with every picked task if it is one (tasks-view.tsx).
         dropListDrag()
@@ -782,6 +822,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
 
   // Resting in a strip, the card stays inside it.
   const strip = zones.find((zone) => zone.key === hot && zone.width <= NARROW)
+  // Over the Bin the card stands off above and beside it, so the Bin stays in sight under the hand and the red beam runs
+  // between them.
+  const OFF = { x: 170, y: -90 }
+  const beamX = useTransform(card.x, (v) => v + OFF.x - 60)
+  const beamY = useTransform(card.y, (v) => v + OFF.y + 14)
   const kind = carried?.kind ? CAPTURE_TYPES.find((one) => one.id === carried.kind) : undefined
   return createPortal(
     <AnimatePresence>
@@ -803,9 +848,18 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
           {zones.map((zone) => (
             <ZoneBox key={zone.key} zone={zone} hot={hot === zone.key} lean={zone.side === 'between' ? undefined : leanS[zone.side]} grow={zone.side === 'between' ? undefined : growS[zone.side]} />
           ))}
+          {/* Over the Bin, a red beam from the card to it, drawn as the hand moves. */}
+          {binAt && (
+            <svg aria-hidden className="absolute inset-0 size-full overflow-visible">
+              <motion.line x1={beamX} y1={beamY} x2={binAt.x} y2={binAt.y} stroke="var(--tt-color-text-red)" strokeWidth={2.5} strokeLinecap="round"
+                className="[filter:drop-shadow(0_0_6px_var(--tt-color-text-red))]" initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ duration: 0.18 }} />
+              <motion.circle cx={binAt.x} cy={binAt.y} r={18} fill="none" stroke="var(--tt-color-text-red)" strokeWidth={2}
+                initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: [1, 1.35, 1], opacity: [0.9, 0.3, 0.9] }} transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }} style={{ transformOrigin: `${binAt.x}px ${binAt.y}px` }} />
+            </svg>
+          )}
           {/* Put away while the tab itself is in the hand, over its row (liftUp). */}
-          <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, translateX: '-50%', translateY: '-50%', maxWidth: strip ? strip.width - 16 : '14rem', opacity: inRow ? 0 : 1 }}>
-            <CarriedCard attrs={{ 'data-split-card': '' }} words={said} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
+          <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, translateX: '-50%', translateY: '-50%', maxWidth: strip ? strip.width - 16 : '14rem', opacity: inRow ? 0 : 1, marginLeft: binAt ? OFF.x : 0, marginTop: binAt ? OFF.y : 0, transition: 'margin 160ms cubic-bezier(0.2, 0, 0, 1)' }}>
+            <CarriedCard attrs={{ 'data-split-card': '', ...(binAt ? { 'data-bin-aim': '' } : {}) }} words={said} tint={binAt ? 'var(--tt-color-text-red)' : 'var(--tt-color-text-brown)'} className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
           </motion.div>
         </motion.div>
       )}

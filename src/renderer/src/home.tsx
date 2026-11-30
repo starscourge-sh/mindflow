@@ -3208,7 +3208,7 @@ export function Home(): React.JSX.Element {
             const on = light === `place:${id}`
             return (
               <Tip key={id} label={place.key ? `${place.label}  G ${place.key.toUpperCase()}` : place.label}>
-                <button type="button" data-side-foot={id} data-home={id === 'discarded' ? 'bin' : undefined} aria-label={place.label} aria-current={on ? 'page' : undefined} onClick={() => (chime('page'), setView({ id }))}
+                <button type="button" data-side-foot={id} data-home={id === 'discarded' ? 'bin' : undefined} data-bin-drop={id === 'discarded' ? '' : undefined} aria-label={place.label} aria-current={on ? 'page' : undefined} onClick={() => (chime('page'), setView({ id }))}
                   className={`flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md transition-[color,background-color,scale] duration-100 hover:bg-accent/60 hover:text-foreground active:scale-[0.94] ${on ? 'bg-accent text-foreground' : 'text-muted-foreground'}`}>
                   <PlaceIcon place={place} />
                 </button>

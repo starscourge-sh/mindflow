@@ -4840,3 +4840,17 @@ aside[data-side-on='window'][data-book-tint] {
   border-color: transparent !important;
   box-shadow: none !important;
 }
+
+/* The Bin at the sidebar's foot, something carried over it (split-drop.tsx): it opens up red and grows, its lid shaking. */
+[data-bin-drop][data-queue-hot] {
+  background-color: color-mix(in oklab, var(--tt-color-text-red) 22%, transparent) !important;
+  color: var(--tt-color-text-red) !important;
+  scale: 1.3;
+  transition: scale 160ms var(--mf-ease), background-color 120ms;
+}
+[data-bin-drop][data-queue-hot] svg { animation: mf-bin-shake 420ms ease-in-out infinite; }
+@keyframes mf-bin-shake { 0%, 100% { rotate: 0deg; } 25% { rotate: -9deg; } 75% { rotate: 9deg; } }
+/* The card over the Bin: a red glow round it, the card itself, never a box drawn round it. */
+[data-split-card][data-bin-aim] { box-shadow: 0 0 0 1px color-mix(in oklab, var(--tt-color-text-red) 55%, transparent), 0 8px 28px -6px color-mix(in oklab, var(--tt-color-text-red) 55%, transparent); }
+@media (prefers-reduced-motion: reduce) { [data-bin-drop][data-queue-hot] svg { animation: none; } }
+:root[data-motion='off'] [data-bin-drop][data-queue-hot] svg { animation: none; }
