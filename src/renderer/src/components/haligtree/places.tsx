@@ -445,7 +445,7 @@ export function ShowList({ places: every, setting, counts, islands = false }: {
           </label>
         </RowMenu>
     )
-    return fixed ? <div key={place.id}>{line}</div> : <SortableRow key={place.id} id={place.id} glide={`show-${setting}-${place.id}`}>{line}</SortableRow>
+    return fixed ? <div key={place.id}>{line}</div> : <SortableRow key={place.id} id={place.id} grip={false} glide={`show-${setting}-${place.id}`}>{line}</SortableRow>
   }
   const counting = setting === 'sidebarShown' && (
     <label data-show-counts className={`flex cursor-pointer items-center gap-2.5 px-2 py-1.5 text-control font-medium text-foreground hover:bg-accent/60 ${islands ? '' : 'mb-1.5 rounded-md'}`}>

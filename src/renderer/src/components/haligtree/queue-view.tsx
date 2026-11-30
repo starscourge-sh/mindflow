@@ -307,7 +307,7 @@ export function QueueView(): React.JSX.Element {
                 <div ref={nextBox}>
                 <SortableList items={nextShown} keyOf={(row) => row.id} onMove={(id, target, after) => moveSaid(nextShown.map((row) => row.id), id, target, after)}>
                   {(rows) => rows.map((row, at) => (
-                    <SortableRow key={row.id} id={row.id}><QueueLine row={row} at={at} rows={rows} pick={pickOf(row, at)} /></SortableRow>
+                    <SortableRow key={row.id} id={row.id} grip={false}><QueueLine row={row} at={at} rows={rows} pick={pickOf(row, at)} /></SortableRow>
                   ))}
                 </SortableList>
                 </div>

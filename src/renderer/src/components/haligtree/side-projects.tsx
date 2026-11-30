@@ -190,7 +190,7 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
           open={open} onFold={kids.length ? (event) => (event?.altKey ? foldAll(one) : fold(one)) : undefined} kind={kindOf(one, shown, n, { onOpen: () => onOpen(one.id), onRename: () => setNaming(one.id) })} />
       )
       return (
-        <SortableRow key={one.id} id={one.id} glide={`${page ? 'page' : under ? 'sub' : 'side'}-project-${one.id}`} className={depth ? 'mf-sub-row' : undefined}>
+        <SortableRow key={one.id} id={one.id} grip={!!page} glide={`${page ? 'page' : under ? 'sub' : 'side'}-project-${one.id}`} className={depth ? 'mf-sub-row' : undefined}>
           {/* A row one level in hangs off its project's own trunk, drawn with the rest of the tree's lines (Branches). */}
           <div data-twig-id={one.id} data-twig-of={depth ? one.parent ?? undefined : undefined} data-project-twig={depth ? '' : undefined} style={depth ? { marginLeft: depth * (page ? 24 : 20) } : undefined}>{row}</div>
         </SortableRow>

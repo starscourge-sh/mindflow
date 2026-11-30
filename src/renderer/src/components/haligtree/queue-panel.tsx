@@ -71,7 +71,7 @@ export function QueuePanel({ queue, at, read, onJump, onMove, onRemove, onClose,
           <div data-queue-next="">
             <SortableList items={next} keyOf={(row) => row.id} onMove={onMove}>
               {(rows) => rows.map((row) => (
-                <SortableRow key={row.id} id={row.id}>
+                <SortableRow key={row.id} id={row.id} grip={false}>
                   <RowMenu items={() => menuOf(row, { label: 'Read it now', keys: '↵', run: () => onJump(queue.indexOf(row)) })}>
                     <Line row={row} read={read.has(row.id)} grab onClick={() => onJump(queue.indexOf(row))} />
                   </RowMenu>

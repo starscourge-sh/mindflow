@@ -187,7 +187,7 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
   // One level of folders, carried by the app's one drag: beside each other, into each other, or out onto Writing.
   const level = (rows: Folder[], depth: number): React.JSX.Element => (
     <SortableList key={moves.epoch} items={rows} keyOf={(one) => one.id} onMove={moves.place} onNest={(id, target) => moves.nest(id, target)} nests={moves.nests} nestSays={moves.nestSays} places={moves.places}>{(items) => items.map((one) => (
-      <SortableRow key={one.id} id={one.id} glide={`side-folder-${one.id}`}><div className="flex flex-col gap-px">{row(one, depth)}</div></SortableRow>
+      <SortableRow key={one.id} id={one.id} grip={false} glide={`side-folder-${one.id}`}><div className="flex flex-col gap-px">{row(one, depth)}</div></SortableRow>
     ))}</SortableList>
   )
   const row = (one: Folder, depth: number): React.JSX.Element[] => {

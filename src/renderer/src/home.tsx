@@ -2661,7 +2661,7 @@ export function Home(): React.JSX.Element {
               // Writing folded with the note in front kept in one of its folders: its row holds the light, so there is always one.
               const here = light === `place:${section.id}` || (list === 'article' && !unfolded && light.startsWith('kept:'))
               return (
-              <SortableRow key={section.id} id={section.id} glide={still ? undefined : `side-${section.id}`}>
+              <SortableRow key={section.id} id={section.id} grip={false} glide={still ? undefined : `side-${section.id}`}>
               {/* Its menu is made as it opens (RowMenu): made with the row, sixteen menus were built each time the window drew. */}
               <RowMenu items={() => placeMenu(section, among)}>
               {/* A row that has just joined the sidebar rises in, once. */}
@@ -2832,7 +2832,7 @@ export function Home(): React.JSX.Element {
           <Branches className={`flex flex-col ${narrow ? '' : 'ml-5'}`}>
           {/* Dragged into your own order, as the pages and pins above are; saved. */}
           <SortableList items={sideTags} keyOf={(one) => one.tag} onMove={narrow ? undefined : dropOrder('tagOrder', tags.map((one) => one.tag), (id) => `#${id}`)}>{(items) => items.map(({ tag, count, color }) => (
-            <SortableRow key={tag} id={tag} glide={`side-tag-${tag}`}>
+            <SortableRow key={tag} id={tag} grip={false} glide={`side-tag-${tag}`}>
             <RowMenu items={() => [
               { label: 'Open', run: () => setView({ id: 'tags', focus: tag }) },
               { label: 'Rename or merge…', run: () => void renameTag(tag, (now) => view.id === 'tags' && view.focus === tag && setView({ id: 'tags', focus: now })) },
@@ -2957,7 +2957,7 @@ export function Home(): React.JSX.Element {
                     return lines
                   }
                   return (
-                    <SortableRow key={pin.id} id={`${pin.type}:${pin.id}`} glide={`pin-${pin.id}`}>
+                    <SortableRow key={pin.id} id={`${pin.type}:${pin.id}`} grip={false} glide={`pin-${pin.id}`}>
                     <RowMenu items={menu}>
                       <span className="flex min-w-0">
                       <Tip label={narrow ? pin.title || 'New note' : ''}>
