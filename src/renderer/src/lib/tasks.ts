@@ -376,7 +376,7 @@ export const snoozeItems = (kind: 'task' | 'capture', one: { id: string; snoozed
 export const bucket = (task: Pick<Task, 'planFor' | 'dueAt'>): ReturnType<typeof bucketOf> => (task.dueAt ? null : bucketOf(task.planFor))
 
 /** The later lists, by what each is called. */
-export const BUCKETS = { month: 'This month', year: 'This year', next: 'Next year', someday: 'Someday' } as const
+export const BUCKETS = { month: 'This month', year: 'This year', next: 'Next year', someday: 'Maybe' } as const
 
 /** A month or a year key for now, for putting a task in a later list. */
 export function planKey(which: keyof typeof BUCKETS): string {

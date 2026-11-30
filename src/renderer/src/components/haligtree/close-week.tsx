@@ -61,7 +61,7 @@ export function CloseWeekSheet(): React.JSX.Element | null {
 type Choice = 'next' | 'someday' | 'bin'
 const CHOICES: { id: Choice; label: string; key: string }[] = [
   { id: 'next', label: 'Next week', key: 'N' },
-  { id: 'someday', label: 'Someday', key: 'S' },
+  { id: 'someday', label: 'Maybe', key: 'S' },
   { id: 'bin', label: 'To the Bin', key: 'B' }
 ]
 

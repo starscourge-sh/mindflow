@@ -1354,6 +1354,14 @@ export function registerHaligtree(): void {
   }
   // A when with no day: "someday", a month ("2026-10") or a year ("2026").
   column('tasks', 'plan_for text')
+  // Someday is Maybe (the owner, 30 Nov: one word and one place for "not committed"): a task planned for someday, however
+  // it got there (the box's words, a menu, an import), goes into its tab's Maybe at the foot, held as a fresh start holds,
+  // and counted nowhere; the ones already planned so are moved there once.
+  db.exec(`update tasks set held_at = coalesce(held_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), plan_for = null where plan_for = 'someday' and status = 'open'`)
+  for (const when of ['insert', 'update of plan_for']) db.exec(`create trigger if not exists someday_is_maybe_${when.startsWith('insert') ? 'add' : 'set'} after ${when} on tasks
+    when new.plan_for = 'someday' begin
+      update tasks set held_at = coalesce(held_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), plan_for = null where id = new.id;
+    end`)
   // Hidden until a day ("2026-11-03"), and how many days before its due-by date it comes up to get ready for.
   column('tasks', 'snoozed_until text')
   // Its project and the group inside it (projects.ts): here too, so every read of a task finds them from the first.
@@ -4665,7 +4673,7 @@ export function registerHaligtree(): void {
     // A day and a vaguer when do not sit together: the newer one wins.
     if (patch.plan) db.prepare('update tasks set due_at = null where id = ?').run(id)
     // Given a day or a list while a fresh start holds it: you chose it again, so it is back.
-    if (patch.due || patch.plan) db.prepare('update tasks set held_at = null where id = ?').run(id)
+    if (patch.due || (patch.plan && patch.plan !== 'someday')) db.prepare('update tasks set held_at = null where id = ?').run(id)
     if (patch.due) db.prepare('update tasks set plan_for = null where id = ?').run(id)
     // Back from hiding and then given a day or a list: the day it came back is done with.
     if ((patch.due || patch.plan) && patch.snoozedUntil === undefined) db.prepare("update tasks set snoozed_until = null where id = ? and snoozed_until <= date('now', 'localtime')").run(id)

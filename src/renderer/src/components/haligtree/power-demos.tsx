@@ -839,7 +839,7 @@ const FocusDemo: Demo = ({ live }) => {
   )
 }
 
-const SHELVES = ['This month', 'This year', 'Someday']
+const SHELVES = ['This month', 'This year', 'Maybe']
 const LaterDemo: Demo = ({ live }) => {
   const at = useSteps([1200, 1200, 1800], live, 2)
   return (

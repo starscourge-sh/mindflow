@@ -495,12 +495,12 @@ async function turnIntoGoal(task: Task): Promise<void> {
   toast('Now a goal: the task left Tasks', () => void Promise.all([haligtree.dropGoal(id), haligtree.saveTask(task.id, { status: 'open' })]))
 }
 
-/** The way into Someday, with no count left over to ask again; Undo puts the day and the counts back. */
+/** The way into Maybe (a task planned for someday goes there, main's someday_is_maybe), with no count left over to ask again; Undo puts the day and the counts back. */
 const toSomeday = (task: Task): void => {
   const was = { due: task.dueAt, plan: task.planFor, rollovers: task.rollovers ?? 0, reschedules: task.reschedules }
   void haligtree.saveTask(task.id, { plan: 'someday', rollovers: 0, reschedules: 0 }).then(() => {
     chime('later')
-    toast('Moved to Someday', () => void haligtree.saveTask(task.id, { due: was.due, plan: was.plan, rollovers: was.rollovers, reschedules: was.reschedules }))
+    toast('Moved to Maybe', () => void call('task:back', task.id).then(() => haligtree.saveTask(task.id, { due: was.due, plan: was.plan, rollovers: was.rollovers, reschedules: was.reschedules })))
   })
 }
 
@@ -551,7 +551,7 @@ function TaskAsk({ task, ask, onPick, onClose, className = '' }: { task: Task; a
             const was = { due: task.dueAt ?? null, plan: task.planFor ?? null }
             void freshCount(task).then(() => haligtree.saveTask(task.id, { due })).then(() => (chime('tap'), toast(due ? `Moved to ${whenInLine(due, !!task.allDay)}` : 'No date', () => void haligtree.saveTask(task.id, was))))
           }}>Another day…</DatePicker>
-        <Button variant="ghost" size="sm" onClick={() => toSomeday(task)}>Someday</Button>
+        <Button variant="ghost" size="sm" onClick={() => toSomeday(task)}>Maybe</Button>
         {/* The older answer, kept: smaller, by a new name. The name is selected to write over, wherever the task is open. */}
         <Button variant="ghost" size="sm" onClick={() => void freshCount(task).then(() => {
           onPick()
@@ -581,16 +581,16 @@ export function bringBack(task: Pick<Task, 'id' | 'title'>): void {
   void call<string | null>('task:back', task.id).then((at) => {
     if (!at) return
     chime('unshelve')
-    toast(`Brought back from on hold: ${quoted(splitTags(task.title).text, 48)}`, () => void call('task:hold', task.id, at).then(() => chime('away')))
+    toast(`Out of Maybe: ${quoted(splitTags(task.title).text, 48)}`, () => void call('task:hold', task.id, at).then(() => chime('away')))
   })
 }
 
 /** A fresh start: every open task on hold in one move, nothing deleted. Each comes back on its day, or when you bring it back. */
 function freshStart(): void {
   void call<{ at: string; held: number }>('tasks:fresh-start').then(({ at, held }) => {
-    if (!held) return void (chime('nope'), toast('Nothing open to put on hold'))
+    if (!held) return void (chime('nope'), toast('Nothing open to move to Maybe'))
     chime('away')
-    toast(held === 1 ? 'A fresh start: 1 task on hold, folded in its tab' : `A fresh start: ${num(held)} tasks on hold, folded in their tabs`, () => void call('tasks:fresh-undo', at).then(() => chime('unshelve')))
+    toast(held === 1 ? 'A fresh start: 1 task in Maybe, folded in its tab' : `A fresh start: ${num(held)} tasks in Maybe, folded in their tabs`, () => void call('tasks:fresh-undo', at).then(() => chime('unshelve')))
   })
 }
 
@@ -674,7 +674,7 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
       { label: 'Today  T', word: 'Today', color: '', icon: <Sun className="size-4" style={{ color: 'var(--tt-color-text-green)' }} />, on: day !== null && day >= startOfDay() && day < startOfDay(1), closes: true, run: () => void move(task, 0) },
       { label: 'Tomorrow  M', word: 'Tomorrow', color: '', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: day !== null && day >= startOfDay(1) && day < startOfDay(2), closes: true, run: () => void move(task, 1) },
       { label: 'Next week  W', word: 'Next week', color: '', icon: <CalendarArrowUp className="size-4" style={{ color: 'var(--tt-color-text-purple)' }} />, on: false, closes: true, run: () => void move(task, 7) },
-      { label: 'Someday', word: 'Someday', color: '', icon: <SomedayMark className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: bucket(task) === 'someday', closes: true, run: () => planFor(task, 'someday') },
+      { label: 'Maybe', word: 'Maybe', color: '', icon: <SomedayMark className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: !!task.heldAt, closes: true, run: () => planFor(task, 'someday') },
       { label: 'Pick a date…', word: 'More…', color: '', icon: <Ellipsis className="size-4 text-muted-foreground" />, on: false, closes: true, run: () => pickDate(task.id, open) }
     ] },
     { heading: 'Priority' },
@@ -689,7 +689,7 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
   ]
   const opening: RowItem[] = [
     { label: 'Open', keys: '↵', run: open },
-    open_ && !!task.heldAt && { label: 'Bring it back', hint: 'Out of “On hold”, to its own place in the list', run: () => bringBack(task) },
+    open_ && !!task.heldAt && { label: 'Bring it back', hint: 'Out of “Maybe”, counted in your list again', run: () => bringBack(task) },
     ...openItems('task', task.id),
     // The note under its name, to read or change (the tracker: "so how do i edit that attached file here?").
     !!task.fromId && { label: `Open ${quoted(splitTags(task.fromTitle ?? '').text || 'New note', 80)}`, hint: task.fromType === 'task' ? 'The task it was a subtask of' : 'The note it came from', run: () => (chime('open'), window.dispatchEvent(new CustomEvent('haligtree:open', { detail: { type: task.fromType ?? 'capture', id: task.fromId } }))) },
@@ -786,7 +786,8 @@ export const homeOf = (task: Task): 'today' | 'upcoming' | 'later' | 'routines' 
   task.recurrence ? 'routines' : dayOf(task) < startOfDay(1) ? 'today' : dayOf(task) < Infinity ? 'upcoming' : 'later'
 
 /** The fold a fresh start's tasks wait in, at the foot of the tab each belongs to. */
-const ON_HOLD = 'On hold'
+// Maybe: what you have not committed to (once "On hold", and Someday too), at the foot of its tab, counted nowhere (the owner, 30 Nov).
+const ON_HOLD = 'Maybe'
 /** Today's three, a part of Today of their own. */
 const THREE = "Today's three"
 const DONE = 'Done'
@@ -1027,6 +1028,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const heldGroup: [string, Task[], string?][] = !example && held.length ? [[ON_HOLD, heldShown ? held : [], 'held']] : []
   const doneList = !example && (mode === 'alltasks' || project) ? tasks.filter((task) => task.status === 'done' && !!task.completedAt && found(task)).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)).slice(0, 300) : []
   const doneGroup: [string, Task[], string?][] = doneList.length ? [[DONE, doneOpen ? doneList : [], 'done']] : []
+  // The list shrinking, seen: what was done today beside what is still to go (the owner, 30 Nov: "I'm losing the
+  // satisfaction of seeing the list of tasks shorten"). Maybe is counted in neither.
+  const doneToday = example ? 0 : tasks.filter((task) => task.status === 'done' && !!task.completedAt && dayKey(task.completedAt) === dayKey() && (mode === 'alltasks' || project ? found(task) : homeOf(task) === home)).length
   // The All tab's own three, under its "Today" (and "Overdue"), kept for the day as Today's are.
   const allThree = mode === 'alltasks' && view.group === 'when' && !example ? keptThree(live.filter((task) => task.status === 'open' && dayOf(task) < startOfDay(1) && !task.waitingOn && !task.heldAt).map((task) => task.id), tasks) : []
   const groups: [string, Task[], string?][] = [...(
@@ -1452,7 +1456,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       const at = new Date().toISOString()
       return void call('task:hold', id, at).then(() => {
         chime('away')
-        toast(`On hold: ${quoted(splitTags(task.title).text, 48)}`, () => void call('task:back', id).then(() => chime('unshelve')))
+        toast(`Maybe: ${quoted(splitTags(task.title).text, 48)}`, () => void call('task:back', id).then(() => chime('unshelve')))
       })
     }
     // Into "Today" or "Tomorrow": on that day, and a deadline already past moves with it, so it is not still "Overdue".
@@ -1509,7 +1513,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     : part === THREE ? { words: 'Make it one of today’s three' }
     : partOf.get(id) === THREE ? (part === 'Today' || (part === 'Overdue' && dayOf(tasks.find((one) => one.id === id) ?? ({} as Task)) < startOfDay()) ? { words: 'Take it out of today’s three' } : { refused: part === 'Overdue' ? 'Its date puts a task in “Overdue”: change the date to move it' : `What a task is puts it in “${part}”, not where it is dropped` })
     : partOf.get(id) === ON_HOLD ? { words: 'Bring it back' }
-    : part === ON_HOLD ? { words: 'Put on hold' }
+    : part === ON_HOLD ? { words: 'Move to Maybe' }
     // Into "Today" from any part (Overdue, a later day, No date on All): moved to today, where it was let go.
     : part === 'Today' ? { words: 'Move to Today' }
     : part === 'Tomorrow' ? { words: 'Move to Tomorrow' }
@@ -1586,7 +1590,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     if (place === 'upcoming' || place === 'tomorrow') return void moveTo(task, 1)
     const was = { due: task.dueAt ?? null, plan: task.planFor ?? null }
     chime('later')
-    sayNow(haligtree.saveTask(id, { due: null, plan: 'someday' }), 'Moved to Later, someday', () => void haligtree.saveTask(id, was))
+    sayNow(haligtree.saveTask(id, { due: null, plan: 'someday' }), 'Moved to Maybe', () => void call('task:back', id).then(() => haligtree.saveTask(id, was)))
   }
 
   // --- writing in Today's list ---------------------------------------------
@@ -1733,7 +1737,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               ...(mode === 'today' ? [{ label: 'Write out my day', hint: 'A new line at the end of the list, to write a task a line', typing: true, run: () => (matrixed && setView({ ...view, group: 'when' }), startWriting(null)) }] : []),
               ...(focusTools ? [{ label: 'I have 15 min', hint: 'What fits in the time you have, to start one', run: () => openFits() }] : []),
               { label: 'Stick Today on the desktop', run: () => stickOnDesktop('today', 'today') },
-              { label: 'Fresh start: put every open task on hold', run: freshStart }
+              { label: 'Fresh start: every open task into Maybe', run: freshStart }
             ] }
           ]} />
         </span>
@@ -1749,7 +1753,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       {/* Sent here for one task: the page waits for it too, so it opens on the task beside the list, not on the list alone first;
           the task never waits for the list, which comes in whole beside it once drawn. */}
       <Page aside={!!open || !!coming} waiting={(reading && !example) || (!!focus && !matrixed && (coming ?? open?.id) !== focus) || !listShown} apart={sent}
- title={mode} lead={several.bar ? undefined : givenLead ?? lead} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-40" fold />}</>} count={example ? undefined : several.chosen.length || shown.filter((task) => !task.heldAt).length + foldedCount} unit={several.chosen.length ? ['selected', 'selected'] : ['open', 'open']} actions={several.bar ?? actions}>
+ title={mode} lead={several.bar ? undefined : givenLead ?? lead} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-40" fold />}</>} count={example ? undefined : several.chosen.length || shown.filter((task) => !task.heldAt).length + foldedCount} unit={several.chosen.length ? ['selected', 'selected'] : doneToday ? [`to go · ${num(doneToday)} done today`, `to go · ${num(doneToday)} done today`] : ['to go', 'to go']} actions={several.bar ?? actions}>
         {/* A folder's head, where it sits on its Pages and Notes (list-words, 16px down), so switching tabs moves nothing. */}
         {said && <div data-kind-chips="" className="list-words pt-4 pb-2">{said}</div>}
 
@@ -1985,7 +1989,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                     <button type="button" data-on-hold aria-expanded={heldShown} onClick={() => (chime(heldShown ? 'off' : 'tap'), heldShown || unfold(held), setHeldOpen(!heldShown))} className="flex w-full cursor-pointer items-center gap-1 text-left">
                       {row.heading} <span className="font-normal"><Rolling text={row.count} /></span>
                       <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${heldShown ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
-                      <span className="ml-auto font-normal text-(--mf-muted-strong)">{onlyHeld ? 'Nothing else on this tab · drag or right-click one to bring it back' : 'From a fresh start · drag or right-click one to bring it back'}</span>
+                      <span className="ml-auto font-normal text-(--mf-muted-strong)">{onlyHeld ? 'Nothing else on this tab · drag one up when you mean to do it' : 'Not counted · drag one up when you mean to do it'}</span>
                     </button>
                   </h2>
                 ) : row.key.startsWith('tgroup:') ? (
@@ -2439,7 +2443,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
         {/* Held by a fresh start: opening it leaves it there, and this says so, with the one press that brings it back. */}
         {task.heldAt && task.status === 'open' && (
           <p data-task-held className="page-narrow mx-auto mt-1 flex w-full items-center gap-2 px-12 text-body text-foreground">
-            <span><strong className="font-semibold">On hold</strong> since a fresh start.</span>
+            <span><strong className="font-semibold">In Maybe:</strong> not counted in your list.</span>
             <Button size="sm" variant="outline" data-bring-back className="h-7 cursor-pointer px-2.5" onClick={() => bringBack(task)}>Bring it back</Button>
           </p>
         )}
