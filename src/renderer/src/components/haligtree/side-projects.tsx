@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn'
 import { chime } from '@/lib/sound'
 import { openItems } from '@/lib/split'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
-import { PROJECT_DEPTH, TOO_DEEP, asFolders, askMergeFor, askProjectFor, gatherTag, newProjectHere, stopGathering, openIn, projectPath, projects, useProjects, type Project } from '@/lib/projects'
+import { projectSaid, PROJECT_DEPTH, TOO_DEEP, asFolders, askMergeFor, askProjectFor, gatherTag, newProjectHere, stopGathering, openIn, projectPath, projects, useProjects, type Project } from '@/lib/projects'
 
 /**
  * Projects, where tasks live, as a tree: under Tasks in the sidebar (the starred ones, and the way down to the one you
@@ -208,7 +208,7 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
 const kindOf = (project: Project, all: Project[], n: number, { onOpen, onRename }: { onOpen: () => void; onRename: () => void }): TreeKind => ({
   set: projects.set,
   menu: (onIcon) => projectMenu(project, all, { onOpen, onRename, onIcon }),
-  held: n ? `${num(n)} open` : 'No open tasks',
+  held: projectSaid({ ...project, open: n }),
   marks: { 'data-project-row': project.id, 'data-project-drop': project.id },
   add: projectPath(all, project.id).length < PROJECT_DEPTH ? { label: 'New sub-project', run: () => void newProjectHere(project.id) } : null,
   spring: project.folded ? () => void projects.set(project.id, { folded: false }) : undefined

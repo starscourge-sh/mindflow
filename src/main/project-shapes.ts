@@ -19,6 +19,10 @@ export type Project = {
   id: string; name: string; icon: string | null; color: string | null; parent: string | null; starred: number; archived: number; folded: number
   /** Its own open tasks (not its projects'), out of the Bin. */
   open: number
+  /** Its own tasks in Maybe (not counted as open). */
+  maybe: number
+  /** Its own tasks done. */
+  done: number
   /** Its working folder (a Writing folder), whose notes its page shows; null for none. */
   folder: string | null
   /** The tag it gathers, bare ("health"): every open task in no project carrying it files itself here. Null: none. */

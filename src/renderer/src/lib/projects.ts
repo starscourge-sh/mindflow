@@ -261,3 +261,11 @@ export function stopGathering(project: Project): void {
   chime('off')
   sayNow(projects.set(project.id, { gathers: null }), `${project.name} no longer gathers #${project.gathers}; its tasks stay`, () => void projects.set(project.id, { gathers: project.gathers }))
 }
+
+/**
+ * What a project holds, said so it never feels wrong: "12 open · 3 maybe", "3 in Maybe" (nothing to do yet, but not
+ * empty), "All done" (finished, not empty), or "Nothing yet" (the owner, 30 Nov: "'no open tasks' even though it has
+ * items is right but FEELS wrong").
+ */
+export const projectSaid = (one: { open: number; maybe?: number; done?: number }): string =>
+  one.open ? `${num(one.open)} open${one.maybe ? ` · ${num(one.maybe)} maybe` : ''}` : one.maybe ? `${num(one.maybe)} in Maybe` : one.done ? 'All done' : 'Nothing yet'

@@ -81,8 +81,10 @@ export function listProjects(): Project[] {
   const rows = db.prepare(`select g.id, g.name, g.icon, g.color, g.parent_id as parent, g.starred, g.archived_at is not null as archived, g.folded, g.linked_folder as folder, g.gathers,
       coalesce(o.position, 1e12) as at, g.created_at as made from note_groups g left join note_order o on o.list = '${LIST}' and o.id = 'g:' || g.id
       where g.list = '${LIST}' order by at, made`).all() as (Omit<Project, 'open'> & { at: number; made: string })[]
-  const open = new Map((db.prepare("select project_id as id, count(*) as n from tasks where project_id is not null and status = 'open' and held_at is null group by 1").all() as { id: string; n: number }[]).map((one) => [one.id, one.n]))
-  return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, open: open.get(row.id) ?? 0 }))
+  // Open, in Maybe and done, so a project with nothing to do says which it is: all done, only maybes, or nothing yet.
+  const counts = new Map((db.prepare(`select project_id as id, sum(status = 'open' and held_at is null) as open, sum(status = 'open' and held_at is not null) as maybe,
+      sum(status = 'done') as done from tasks where project_id is not null group by 1`).all() as { id: string; open: number; maybe: number; done: number }[]).map((one) => [one.id, one]))
+  return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, open: counts.get(row.id)?.open ?? 0, maybe: counts.get(row.id)?.maybe ?? 0, done: counts.get(row.id)?.done ?? 0 }))
 }
 
 /** A tag as the gathering keeps it: bare, lower case, no "#". */
