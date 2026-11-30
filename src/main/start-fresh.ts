@@ -101,7 +101,7 @@ export function freshPlan(): Plan {
     line('gems', count(db, `select count(*) as n from nuggets where ${live} and tier in ('nugget', 'question')`), 'gem', 'gems', 'archived'),
     line('cards', count(db, `select count(*) as n from nuggets where ${live} and tier in ('card', 'deck')`), 'card', 'cards', 'archived, decks with them'),
     line('notes', count(db, "select count(*) as n from captures where status != 'discarded' and archived_at is null and folder_id is not null"), 'note filed in a folder', 'notes filed in folders', 'archived'),
-    line('tasks', count(db, "select count(*) as n from tasks where status = 'open'"), 'open task', 'open tasks', 'moved into “From before”, on hold')
+    line('tasks', count(db, "select count(*) as n from tasks where status = 'open'"), 'open task', 'open tasks', 'moved into “From before”, in Maybe')
   ].filter((one) => one.n > 0)
   const gone = [
     line('highlights', has(db, 'pdf_highlights') ? count(db, 'select count(*) as n from pdf_highlights') : 0, 'highlight', 'highlights', 'deleted'),

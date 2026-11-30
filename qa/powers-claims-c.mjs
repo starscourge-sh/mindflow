@@ -360,10 +360,10 @@ try {
     await h.keyboard.press('Escape')
     await wait(400)
     const heads = await text('h2, h3')
-    check('later', 'G Z: This month, This year and Someday', ['This month', 'This year', 'Someday'].every((one) => heads.some((head) => head.startsWith(one))), heads.join(' | '))
+    check('later', 'G Z: This month and This year', ['This month', 'This year'].every((one) => heads.some((head) => head.startsWith(one))), heads.join(' | '))
     const rows = await h.$$eval('[data-row][data-id], h2, h3', (all) => all.map((one) => /^H[23]$/.test(one.tagName) ? `#${one.textContent}` : one.getAttribute('data-id')))
     const under = rows.slice(0, rows.indexOf(task.id)).reverse().find((one) => one?.startsWith('#'))
-    check('later', 'a task ending with someday waits under Someday', under?.startsWith('#Someday'), `${task?.title} under ${under}`)
+    check('later', 'a task ending with someday waits in Maybe, uncounted', !!task?.heldAt, `${task?.title} under ${under}`)
   }
 
   // --- pages: Day, Week, Month and Year at the top of a page

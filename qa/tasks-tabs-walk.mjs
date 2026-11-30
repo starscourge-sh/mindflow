@@ -16,7 +16,7 @@ try {
   for (const one of open.filter((t) => !t.dueAt).concat(open.filter((t) => t.recurrence)).slice(0, 6)) await s.v('task:hold', one.id, at)
   const bar = () => h.evaluate(() => {
     const box = (sel) => { const r = document.querySelector(`[data-page] header ${sel}`)?.getBoundingClientRect(); return r && r.width ? Math.round(r.left) : null }
-    const said = document.querySelector('[data-page] header')?.textContent?.match(/(\d+) open/)?.[1]
+    const said = document.querySelector('[data-page] header')?.textContent?.match(/(\d+) to go/)?.[1]
     const rows = [...document.querySelectorAll('[data-task-row]')].filter((r) => !r.hasAttribute('data-set-aside')).length
     const held = document.querySelector('[data-on-hold]')
     const last = [...document.querySelectorAll('[data-task-row], [data-on-hold]')].at(-1)
@@ -33,8 +33,8 @@ try {
   // task that is not on hold (tasks IPC drops held ones). Smaller tabs keep the drawn-row check.
   const openFree = (await s.v('tasks')).filter((t) => t.status === 'open').length
   const held = (await s.v('tasks:held')).length
-  check('"N open" counts the tasks shown, never those folded on hold', held > 0 && seen.All?.said === openFree && Object.entries(seen).every(([tab, one]) => tab === 'All' || one.said === null || one.said === one.rows), JSON.stringify({ seen, openFree, held }))
-  check('"On hold" is folded and last on every tab that has it', Object.values(seen).filter((one) => one.heldOpen).every((one) => one.heldOpen === 'false' && one.heldLast), JSON.stringify(seen))
+  check("\"N to go\" counts the tasks shown, never those folded in Maybe", held > 0 && seen.All?.said === openFree && Object.entries(seen).every(([tab, one]) => tab === 'All' || one.said === null || one.said === one.rows), JSON.stringify({ seen, openFree, held }))
+  check('"Maybe" is folded and last on every tab that has it', Object.values(seen).filter((one) => one.heldOpen).every((one) => one.heldOpen === 'false' && one.heldLast), JSON.stringify(seen))
   // Its tasks, opened: dates in quiet ink, never a red "Late". At the foot of the list, scrolled to.
   await h.mouse.move(700, 500); for (let n = 0; n < 12; n++) await h.mouse.wheel(0, 800); await h.waitForTimeout(600)
   await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(600)

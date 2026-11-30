@@ -42,7 +42,7 @@ try {
   const was = await count()
   await bring.click(); await wait(900)
   check('"Bring it back" brings it back', !(await held()).includes(id))
-  const toast = h.locator('[role="status"]', { hasText: 'Brought back from on hold' })
+  const toast = h.locator('[role="status"]', { hasText: 'Out of Maybe' })
   check('a notice says so', (await toast.count()) >= 1)
   check('the On hold count goes down by one', (await count()) !== was, `${was} then ${await count()}`)
   await toast.first().locator('button', { hasText: 'Undo' }).click(); await wait(900)

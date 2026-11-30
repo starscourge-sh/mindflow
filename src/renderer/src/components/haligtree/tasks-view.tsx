@@ -1441,7 +1441,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // Out of "On hold": brought back. Let go in "Today", it is today's too, so it stays where it was dropped: brought
     // back with its old date alone, it fell into "Overdue" (the user, 23 Nov). One notice, one Undo for both.
     if (partOf.get(id) === ON_HOLD) {
-      const days = DAY_PARTS[target]
+      // Let go among today's three (All's own three stand under its "Today") or by the late ones it is today's: brought
+      // back into "Overdue" with no day, it had none and stood there by its old deadline alone.
+      const days = DAY_PARTS[target] ?? (target === THREE || target === 'Overdue' ? 0 : undefined)
       if (days === undefined) return void (bringBack(task), head.length && void place(head).catch(() => undefined))
       const { was, patch, save } = onDay(task, days)
       return void call<string | null>('task:back', id).then((at) => {
@@ -1952,7 +1954,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {/* A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches). */}
           <Branches kids>
           <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} onNest={example || several.chosen.length ? undefined : nestRow} nests={nests} nestSays={(title) => `Make it a subtask of “${title}”`}
-            places={sortable ? { drop: (id, place) => (place.startsWith('three:') ? dropOnSlot(id, Number(place.slice(6))) : dropOnTab(id, place)), stands: (place, id) => (place.startsWith('three:') ? slotGives(id, Number(place.slice(6))) : null), aimed: (place, id) => setGhost(place?.startsWith('three:') && id ? { n: Number(place.slice(6)), id } : null), said: (place, id) => (place.startsWith('three:') ? slotSays(id, Number(place.slice(6))) : place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Later, someday') } : undefined}
+            places={sortable ? { drop: (id, place) => (place.startsWith('three:') ? dropOnSlot(id, Number(place.slice(6))) : dropOnTab(id, place)), stands: (place, id) => (place.startsWith('three:') ? slotGives(id, Number(place.slice(6))) : null), aimed: (place, id) => setGhost(place?.startsWith('three:') && id ? { n: Number(place.slice(6)), id } : null), said: (place, id) => (place.startsWith('three:') ? slotSays(id, Number(place.slice(6))) : place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Maybe') } : undefined}
             anchored={threeOn ? threeIds : undefined}
             parts={sortable ? { of: (id) => partOf.get(id), take: takenBy, drop: dropInPart } : undefined}>
           {(order) => (

@@ -69,7 +69,7 @@ try {
   const title = h.locator('[data-task-row] [data-title]').first()
   await title.click({ button: 'right' }); await wait(500)
   const words = await h.evaluate(() => [...document.querySelectorAll('[role="group"] [role="menuitemradio"]')].map((one) => one.innerText.trim()))
-  check('the menu names every quick date and priority', ['Today', 'Tomorrow', 'Next week', 'Someday', 'More…', 'Urgent', 'High', 'Medium', 'Low', 'None'].every((one) => words.includes(one)), JSON.stringify(words))
+  check('the menu names every quick date and priority', ['Today', 'Tomorrow', 'Next week', 'Maybe', 'More…', 'Urgent', 'High', 'Medium', 'Low', 'None'].every((one) => words.includes(one)), JSON.stringify(words))
   check('its priorities are the tick\'s rings, not bars', await h.evaluate(() => document.querySelectorAll('[role="menuitemradio"] [data-priority-ring]').length === 5))
   if (shots) await c.both(`${shots}/menu`)
   await h.keyboard.press('Escape'); await wait(300)

@@ -467,7 +467,7 @@ await part("Today's list", async () => {
   const tab = async (label) => { const r = await h.locator(`[data-page] header button[aria-label="${label}"]`).first().boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }
   await carry(lineIds.read, await tab('Later'))
   const read = await task(lineIds.read)
-  check('dropped on the Later tab: off Today, in Later, someday', !(await order()).includes(lineIds.read) && read?.planFor === 'someday', JSON.stringify({ plan: read?.planFor, due: read?.dueAt }))
+  check('dropped on the Later tab: off Today, into Maybe', !(await order()).includes(lineIds.read) && !!read?.heldAt, JSON.stringify({ plan: read?.planFor, due: read?.dueAt }))
   await carry(lineIds.post, await tab('Upcoming'))
   const post = await task(lineIds.post)
   const tomorrow = new Date(c.now()); tomorrow.setDate(tomorrow.getDate() + 1)
@@ -865,7 +865,7 @@ await part('One look: Tasks', async () => {
   at = await hold(await grip(t.mend), { x: tab.x + tab.width / 2, y: tab.y + tab.height / 2 })
   await h.mouse.move(at.x + 1, at.y); await wait(350)
   const onTab = await drawn()
-  check('Tasks, carried onto the “Later” tab: one card that says where it goes, the tab lit, no line', onTab.cards === 1 && onTab.words === 'Move to Later, someday' && onTab.lit === 1 && !onTab.lines && !onTab.rooms, JSON.stringify(onTab))
+  check('Tasks, carried onto the “Later” tab: one card that says where it goes, the tab lit, no line', onTab.cards === 1 && onTab.words === 'Move to Maybe' && onTab.lit === 1 && !onTab.lines && !onTab.rooms, JSON.stringify(onTab))
   await shot('look-tasks-onto-a-tab')
   await putBack('Tasks, onto a tab', was)
   // The Paper and Brutal styles: the same room, line and card.

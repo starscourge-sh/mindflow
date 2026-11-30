@@ -66,6 +66,7 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 
 - 26 Nov: `qa/wrap-book.mjs` "covers no control or notice": at 21:00 on the Journal the month's offer postcard lands over the practice reminder notice when both are up at once (the room between "Versions" and the notice is too short for it). Rare (the offer comes once a month); fix would move notices left of the card while it shows (`--toast-right`).
 - 27 Nov: `qa/side-folds.mjs` on the sandbox (not `+book`): 1 of 5 section drags never starts ("pinned over tags: line none, dragging false"); passes 9/9 on `+book`. `qa/cal-add.mjs`: 1 to 4 fail when the day it picks sits below the month view (probe; a fix that scrolls is on branch a8c8-with-calendar with a calendar change that broke 15 more checks).
+- 30 Nov: `qa/powers-claims-c.mjs` stops at its checkback part (Home's “Your answer” field for “Did I sleep better?” never becomes clickable: locator.click timeout); not traced, and not touched by the Maybe change (its later part was updated for Maybe and does not run). `qa/one-drag.mjs` was updated for Maybe but not run this round (it is long).
 - 26 Nov baselines on main: `qa/one-drag.mjs` 10 fail from the Matrix part on (one state left in the window; not traced); `qa/gestures.mjs` 2 Today-page checks; `qa/no-flash.mjs` "open:task" (the Today bar's find field drawn then gone); `qa/tasks-new-top.mjs` "out: … no row of the three lies on it" counts the carried row itself (probe at fault).
 
 ## Decided recently (keep to these)

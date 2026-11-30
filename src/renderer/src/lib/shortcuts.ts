@@ -74,7 +74,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Getting around', keys: 'G T', does: 'Go to Tasks: today\'s first', where: 'Main window' },
   { group: 'Getting around', keys: 'G C', does: 'Go to Calendar: your tasks on a month of days', where: 'Main window' },
   { group: 'Getting around', keys: 'G U', does: 'Go to Tasks, Upcoming: tomorrow and this week first', where: 'Main window' },
-  { group: 'Getting around', keys: 'G Z', does: 'Go to Tasks, Later: this month, this year, someday', where: 'Main window' },
+  { group: 'Getting around', keys: 'G Z', does: 'Go to Tasks, Later: this month, this year', where: 'Main window' },
   { group: 'Getting around', keys: 'G O', does: 'Go to Tasks, Routines', where: 'Main window' },
   { group: 'Getting around', keys: 'G Q', does: 'Go to Urgent and important: every task in four boxes', where: 'Main window' },
   { group: 'Getting around', keys: 'G W', does: 'Go to Feed: the day\'s own things, a short list that ends', where: 'Main window' },
@@ -356,7 +356,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: READS, keys: 'tomorrow\u00a05pm', does: 'In a task: the day and time it is for', where: READS },
   { group: READS, keys: 'by\u00a0friday', does: 'In a task: the day it must be done by', where: READS },
   { group: READS, keys: 'every\u00a0mon', does: 'In a task: it repeats (“every! 3 days”, with the “!”, counts from when you last did it; “until June” ends it)', where: READS },
-  { group: READS, keys: 'someday', does: 'In a task: planned with no day (“this month” and “next year” too)', where: READS },
+  { group: READS, keys: 'someday', does: 'In a task: into Maybe, not counted (“this month” and “next year” plan it)', where: READS },
   { group: READS, keys: '!!', does: 'In a task: its priority, ! to !!! or p1 to p4', where: READS },
   { group: READS, keys: '~30m', does: 'In a task: how long it should take', where: READS }
 ]
