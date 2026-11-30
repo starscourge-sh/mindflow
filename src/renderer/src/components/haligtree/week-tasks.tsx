@@ -42,7 +42,7 @@ export function WeekTasks({ monday, onOpen }: { monday: string; onOpen?: (type: 
           <p className="text-meta font-medium text-muted-foreground">{dayjs(day).format('dddd D MMMM')}</p>
           <ul className="divide-y divide-border/50">
             {list.map((task) => (
-              <li key={task.id} data-week-task={task.id} className="relative flex items-start gap-3 py-2">
+              <li key={task.id} data-week-task={task.id} className={`relative flex items-start gap-3 py-2 ${ticking(task.id) ? 'mf-tick-leave' : ''}`}>
                 <SessionDot id={task.id} time={time} className={`${DOT_IN_MARGIN} top-2 h-[1.375rem]`} />
                 <button type="button" data-task-tick data-priority={task.priority || undefined} aria-label={tickSaid(`Done: ${taskName(task.title).text}`, task.priority)} onClick={() => tickOff(task)}
                   className="group/tick mt-0.5 flex size-[1.125rem] shrink-0 items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:border-foreground hover:bg-foreground/10"

@@ -373,6 +373,8 @@ export const moveTo = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, 
  * moment the save came back, the row stood unstruck for the read's length
  * (struck, unstruck, gone: 13 Nov). `tasks` is the list the rows are drawn from.
  */
+/** How long a ticked row takes to leave: held ticked, then faded as its room closes (main.css .mf-tick-leave). */
+export const TICK_LEAVE_MS = 640
 export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status' | 'dueAt'>[]): { ticking: (id: string) => boolean; tickOff: (task: Task) => void } {
   const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set())
   // Saved as done, waiting for the list to say so: each with the day it had when ticked.
@@ -396,8 +398,10 @@ export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status
     if (ids.has(task.id)) return
     chime('done')
     setIds((now) => new Set(now).add(task.id))
+    // Saved once the row's leaving motion (main.css .mf-tick-leave) has played out: read back sooner, the row was cut
+    // off mid-motion, still ticked, then gone (the owner, 30 Nov). With Motion off it goes at once.
     // The read may have come back before the save's answer: settled at once then.
-    setTimeout(() => void completeTask(task, true).then(() => (saved.current.set(task.id, task.dueAt), settle()), () => drop(task.id)), ms)
+    setTimeout(() => void completeTask(task, true).then(() => (saved.current.set(task.id, task.dueAt), settle()), () => drop(task.id)), still() ? 0 : Math.max(ms, TICK_LEAVE_MS))
   }
   return { ticking: (id) => ids.has(id), tickOff }
 }
@@ -2078,7 +2082,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-subtask-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
                         data-twig-id={parents.has(task.id) ? task.id : undefined}
                         data-twig-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
-                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''}`}
+                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(task.id) && task.status === 'open' ? 'mf-tick-leave' : ''}`}
                         style={fresh(task.id) > 0 ? { animationDelay: `${Math.min(fresh(task.id), 8) * 30}ms` } : undefined}
                       >
                         {/* Rested on as a drop's target: where the task will land, one step in, under it, drawn as every drop's

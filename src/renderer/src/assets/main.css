@@ -2214,6 +2214,26 @@ html[data-card-focus] [data-cursor] {
 }
 :root[data-motion='off'] .mf-strike::after { animation: none; }
 
+/* A task ticked off leaves in one motion (the owner, 30 Nov: "all states are visible to the user and are confusing"):
+   the circle fills and the line draws (above), it holds a moment ticked, then fades as its room closes up, so the
+   list under it eases up. It stays shut until the list is read back without it, so no in-between state ever shows.
+   With motion reduced it only fades; with Motion off it simply goes. */
+.mf-tick-leave {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  pointer-events: none;
+  animation: mf-tick-leave 640ms var(--mf-ease) both;
+}
+@keyframes mf-tick-leave {
+  0%, 55% { opacity: 1; }
+  100% { opacity: 0; height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; border-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-tick-leave { animation-name: mf-tick-fade; }
+  @keyframes mf-tick-fade { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+}
+:root[data-motion='off'] .mf-tick-leave { animation: none; display: none; }
+
 /* Rolling text (Rolling in ui.tsx). Digits all one width, so a count never
    changes width as it turns. A changed character sits in a cell clipped top
    and bottom (clip-path keeps the text's baseline, overflow would not); its
