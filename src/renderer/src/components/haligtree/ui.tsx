@@ -2333,7 +2333,10 @@ const smooth = new WeakMap<HTMLElement, Lenis>()
 /** Straight to a place, no glide: through the box's smooth scrolling when it has one, which otherwise takes a plain scrollTop back to where it was heading. */
 export function jumpTo(box: HTMLElement, top: number): void {
   const lenis = smooth.get(box)
-  if (lenis) lenis.scrollTo(top, { immediate: true, force: true })
+  // Measured afresh first: a list just drawn (Back onto a page whose list was swapped out) is taller than the smooth
+  // scroller last measured, which held the jump to its old, shorter end, so Back showed the list's top for a third of a
+  // second and then jumped to the place (the owner, 30 Nov: "the page glitches when trying to show you where you were").
+  if (lenis) (lenis.resize(), lenis.scrollTo(top, { immediate: true, force: true }))
   else box.scrollTop = top
 }
 /** The glide each box is making, stopped by the next one asked of it or by the person taking the scroll. */
