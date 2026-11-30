@@ -887,6 +887,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // day's done ones: the green tick, the words struck, when it was done (the user, 25 Nov: "why isnt there a way to view
   // ticked/completed tasks").
   const [doneOpen, setDoneOpen] = useState(false)
+  // Done's parts opened or folded by hand, and whether the months before the last two weeks are shown.
+  const [doneFolds, setDoneFolds] = useState<Record<string, boolean>>({})
+  const [doneEarlier, setDoneEarlier] = useState(false)
   // Grouped by tag, each tag folds on its own, kept per tab: a long Later reads as a few interests, not one pile.
   const [folds, setFoldsRaw] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(`tasks.folds.${mode}`) ?? '[]') } catch { return [] } })
   const setFolds = (next: string[]): void => (setFoldsRaw(next), void (() => { try { localStorage.setItem(`tasks.folds.${mode}`, JSON.stringify(next)) } catch { /* Not kept: fine. */ } })())
@@ -1046,8 +1049,22 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const heldShown = heldOpen
   const onlyHeld = !open_.some((task) => !task.heldAt && (mode === 'alltasks' || homeOf(task) === home))
   const heldGroup: [string, Task[], string?][] = !example && held.length ? [[ON_HOLD, heldShown ? held : [], 'held']] : []
-  const doneList = !example && (mode === 'alltasks' || project) ? tasks.filter((task) => task.status === 'done' && !!task.completedAt && found(task)).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)).slice(0, 300) : []
-  const doneGroup: [string, Task[], string?][] = doneList.length ? [[DONE, doneOpen ? doneList : [], 'done']] : []
+  const doneList = !example && (mode === 'alltasks' || project) ? tasks.filter((task) => task.status === 'done' && !!task.completedAt && found(task)).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)) : []
+  // Done, by when (the owner, 30 Nov: "so where does this end? ... what is the time window too?"): This week, Last
+  // week, then each month, every one folded with its count and only the latest open. The last two weeks show at
+  // first; the rest is one press away ("Earlier · 41"), never cut off unsaid.
+  const doneParts = doneOpen ? donePartsOf(doneList) : []
+  const recent = doneParts.filter((part) => part.week)
+  const earlierCount = doneParts.filter((part) => !part.week).reduce((sum, part) => sum + part.tasks.length, 0)
+  const partsShown = doneEarlier || !recent.length ? doneParts : recent
+  const partOpen = (key: string): boolean => doneFolds[key] ?? key === partsShown[0]?.key
+  const doneGroup: [string, Task[], string?][] = doneList.length
+    ? [
+        [DONE, [], 'done'],
+        ...partsShown.map((part): [string, Task[], string] => [part.label, partOpen(part.key) ? part.tasks : [], `donepart:${part.key}`]),
+        ...(doneOpen && !doneEarlier && recent.length && earlierCount ? [['Earlier', [], 'done-earlier'] as [string, Task[], string]] : [])
+      ]
+    : []
   // The list shrinking, seen: what was done today beside what is still to go (the owner, 30 Nov: "I'm losing the
   // satisfaction of seeing the list of tasks shorten"). Maybe is counted in neither.
   const doneToday = example ? 0 : tasks.filter((task) => task.status === 'done' && !!task.completedAt && dayKey(task.completedAt) === dayKey() && (mode === 'alltasks' || project ? found(task) : homeOf(task) === home)).length
@@ -1181,7 +1198,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     let at = 0
     return rows.map((row) => ('id' in row ? order[at++] ?? row : row))
   }
-  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...[0, 1, 2].slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.length, key: key ?? heading }, ...list] : []))
+  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...[0, 1, 2].slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.length, key: key ?? heading }, ...list] : []))
   // The line being written, right under the task it follows (a step is written inside its task's row), or at the end of the day's own tasks.
   if (writing && !writing.step && !example) {
     const above = writing.before ? rows.findIndex((row) => 'id' in row && row.id === writing.before) : -1
@@ -2004,6 +2021,15 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                       <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${doneOpen ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
                     </button>
                   </h2>
+                ) : row.key.startsWith('donepart:') ? (
+                  // A week or a month of Done: folded with its count, the latest open; a week says what it came to.
+                  <DonePartHeading part={doneParts.find((part) => `donepart:${part.key}` === row.key)} open={partOpen(row.key.slice(9))} time={time}
+                    onFold={(open) => (chime(open ? 'tap' : 'off'), setDoneFolds({ ...doneFolds, [row.key.slice(9)]: open }))} />
+                ) : row.key === 'done-earlier' ? (
+                  <button type="button" data-done-earlier onClick={() => (chime('tap'), setDoneEarlier(true))}
+                    className="list-ink mt-3 mb-1 flex cursor-pointer items-center gap-1 text-meta font-medium text-muted-foreground hover:text-foreground">
+                    Earlier · <Rolling text={num(row.count)} /><ChevronRight className="size-3.5" />
+                  </button>
                 ) : row.key === 'held' ? (
                   // A fresh start's tasks, folded and quiet at the foot of their own tab: one click (or opening one) brings them out.
                   // Its own menu brings every one of them back at once (the owner, 30 Nov).
@@ -3294,6 +3320,39 @@ export function taskFacets(tasks: Task[]): Facet<Task>[] {
 
 /** A task's project on its page: its icon and name, or none; a press moves it with the one picker (⇧⌘M). */
 /** A row's project, quiet at the line's right end: its name and mark, the whole path in its tip. Nothing for none. */
+/** Done cut by when it was done: This week, Last week, then each month, newest first. */
+type DonePart = { key: string; label: string; tasks: Task[]; week: boolean }
+function donePartsOf(list: Task[]): DonePart[] {
+  const thisWeek = dayjs().startOf('week')
+  const lastWeek = thisWeek.subtract(1, 'week')
+  const parts = new Map<string, DonePart>()
+  for (const task of list) {
+    const at = dayjs(task.completedAt!)
+    const [key, label, week] = !at.isBefore(thisWeek) ? ['week0', 'This week', true] : !at.isBefore(lastWeek) ? ['week1', 'Last week', true] : [at.format('YYYY-MM'), at.format(at.year() === dayjs().year() ? 'MMMM' : 'MMMM YYYY'), false]
+    const part = parts.get(key) ?? { key, label, tasks: [], week }
+    part.tasks.push(task)
+    parts.set(key, part)
+  }
+  return [...parts.values()]
+}
+
+/** A part of Done's heading: its name, its count and its fold; under a week, the facts of it ("12 done · 3 carried more than twice · 2 h of focus"). */
+function DonePartHeading({ part, open, time, onFold }: { part?: DonePart; open: boolean; time: TaskTime; onFold: (open: boolean) => void }): React.JSX.Element | null {
+  if (!part) return null
+  const carried = part.tasks.filter((task) => (task.rollovers ?? 0) > 2).length
+  const minutes = part.tasks.reduce((sum, task) => sum + (time.of(task.id)?.minutes ?? 0), 0)
+  const facts = [`${num(part.tasks.length)} done`, carried > 0 && `${num(carried)} carried more than twice`, minutes > 0 && `${hoursSaid(minutes)} of focus`].filter(Boolean).join(' · ')
+  return (
+    <div data-done-part={part.key} className="list-ink mt-3 mb-1">
+      <button type="button" aria-expanded={open} onClick={() => onFold(!open)} className="flex w-full cursor-pointer items-center gap-1 text-left text-meta font-medium text-muted-foreground hover:text-foreground">
+        {part.label} <span className="font-normal"><Rolling text={num(part.tasks.length)} /></span>
+        <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
+      </button>
+      {part.week && <p data-done-facts className="mt-0.5 text-control text-foreground">{facts}</p>}
+    </div>
+  )
+}
+
 function RowProject({ id }: { id: string | null | undefined }): React.JSX.Element | null {
   const all = useProjects()
   const project = id ? all.find((one) => one.id === id) : undefined
