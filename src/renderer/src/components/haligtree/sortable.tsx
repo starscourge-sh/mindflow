@@ -300,6 +300,11 @@ function useHeld<T>(items: T[], keyOf: (item: T) => string): { shown: T[]; keys:
 
 function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, places, parts, anchored, children }: ListProps<T>): React.JSX.Element {
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
+  // Nothing to move or nest (several picked, a sort of its own): the same list, with no hand to lift a row. Drawn bare
+  // instead, the list was a different tree and was made again from nothing, and its scroll went with it: a ⌘-click that
+  // picked one task threw the page to its top or foot (the owner, 30 Nov: "why does cmd+click select the item BUT then
+  // scroll me to the very bottom?").
+  const none = useSensors()
   const { shown, keys, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
   const [shot, setShot] = useState<Lift | null>(null)
   const carrying = useRef<Lift | null>(null)
@@ -353,7 +358,6 @@ function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, plac
     for (const one of heads.current) { const el = headEl(one.name); if (el) (el.style.transform = '', el.style.transition = '') }
     heads.current = []
   }
-  if (!onMove && !onNest) return <>{drawn}</>
   read.current = (): void => {
     const lift = carrying.current
     if (!lift) return
@@ -481,7 +485,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, onNest, nests, nestSays, plac
   return (
     // Its screen-reader lines go to the page's foot, never among the rows (a tree of rows counts its children).
     // Where each row slides is worked out once, for them all (Shaped): dnd-kit moves none itself, and reads no row as under the card.
-    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={nothing} modifiers={[upDown]} autoScroll={OWN_SCROLL} onDragStart={onDragStart} onDragMove={() => read.current()} onDragEnd={(event) => flushSync(() => onDragEnd(event))} onDragCancel={() => (end(), chime('stay'))}>
+    <DndContext accessibility={dragWords} sensors={onMove || onNest ? sensors : none} collisionDetection={nothing} modifiers={[upDown]} autoScroll={OWN_SCROLL} onDragStart={onDragStart} onDragMove={() => read.current()} onDragEnd={(event) => flushSync(() => onDragEnd(event))} onDragCancel={() => (end(), chime('stay'))}>
       <SortableContext items={keys} strategy={stayPut}>
         <Axis.Provider value="y"><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={keys.join('\n')}>
           <Shaped aim={aim} keys={keys} hand={shot?.id ?? null} stays={!!shot && !!anchored?.includes(shot.id)} many={shot ? [shot.id] : []} span={span} inset={0} row={span} snap={snap} blocks={[]} footRoom={false} within={shot?.within} grab={grab}>
