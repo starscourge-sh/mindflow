@@ -121,7 +121,7 @@ function ProjectPath({ trail, onOpen }: { trail: Project[]; onOpen: (type: strin
           <ChevronRight className="size-3 shrink-0" />
           <Tip label={one === up ? <>Up to {one.name} <Kbd>⌘↑</Kbd></> : `Up to ${one.name}`}>
             <button type="button" data-project-parent={one.id} onClick={() => (chime('page'), onOpen('project', one.id))} className={`${step} flex items-center gap-1`}>
-              <ProjectMark project={one} className="size-3" />{one.name}
+              <ProjectMark project={one} className="size-3" /><span className="min-w-0 truncate">{one.name}</span>
             </button>
           </Tip>
         </span>

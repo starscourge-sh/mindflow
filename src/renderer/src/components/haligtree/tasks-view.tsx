@@ -2246,6 +2246,12 @@ const notesOf = (extra: Extra): unknown => {
  * numbered under it, the title right after it, then the small line (its date chip, deadline, repeat, link, time spent, tags, project). The
  * page around it keeps its own row box, menu and keys; `children` go under the title (Tasks' steps).
  */
+/**
+ * A board card's small line (work list 274): whole chips go to the next line, never broken inside one; each is never
+ * wider than the card, a long one cut with "…" inside it (a link's name); icons keep their size.
+ */
+const CARD_META = '[&>*]:max-w-full [&>*]:min-w-0 [&>*]:whitespace-nowrap [&_svg]:shrink-0 [&_[data-task-link-wrap]]:max-w-full [&_[data-task-link]]:max-w-full! [&_[data-task-link]]:shrink!'
+
 export function TaskLine({ task, rank = 0, going = false, frog = false, time, project = false, more = false, extra, onTick, onRow, picked, compact = false, children }: {
   task: Task
   /** Its number among today's three, 0 for none. */
@@ -2290,15 +2296,17 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <button type="button" data-row data-id={task.id} data-picked={picked || undefined} onClick={onRow} className="-my-2 flex w-full min-w-0 cursor-pointer flex-col items-start gap-1 py-2 text-left">
-          <span data-task-title className="flex max-w-full items-center gap-2">
+          {/* On a board's card (compact) the name wraps, up to three lines, and its length chip goes under it before it
+              cuts the name short (work list 274). */}
+          <span data-task-title className={`flex max-w-full items-center gap-2 ${compact ? 'flex-wrap gap-y-1' : ''}`}>
             {frog && <FrogChip />}
-            <span dir="auto" data-title className={`truncate ${going ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><AppNamed id={task.id} text={name.text} /></span>
+            <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'truncate'} ${going ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><AppNamed id={task.id} text={name.text} /></span>
             <TaskLength task={task} />
           </span>
           {/* Its small line folds open and shut (a link or a day taken off), never vanishing at once under the pointer. */}
           <AnimatePresence initial={false}>
             {said && (
-              <motion.span key="meta" data-task-meta className={`flex w-full items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground ${compact ? 'flex-nowrap overflow-hidden' : 'flex-wrap'}`}
+              <motion.span key="meta" data-task-meta className={`flex w-full items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground flex-wrap ${compact ? CARD_META : ''}`}
                 // The column's 4px gap goes with it (marginTop), so its last frame is not a step.
                 initial={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} animate={{ height: 'auto', opacity: 1, marginTop: 0, transitionEnd: { overflow: compact ? 'hidden' : 'visible' } }}
                 exit={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} transition={{ duration: 0.18, ease: EASE }}>
