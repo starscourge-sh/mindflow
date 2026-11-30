@@ -297,6 +297,16 @@ export const quietFor = (ms: number): void => void (hushedUntil = performance.no
 /** Every cue asked for, played or not (silent tests, Sounds off), newest last: what a probe reads to know none was. */
 const askedCues: string[] = []
 ;(window as unknown as { haligtreeCued?: string[] }).haligtreeCued = askedCues
+/**
+ * A soft note that climbs a step at a time as something carried nears a place that will take it (the Bin, split-drop.tsx):
+ * step 1 to 3, a third apart, held by the same rules as any frequent cue (Sounds off, silent tests, a burst).
+ */
+export function nearing(step: number): void {
+  if (askedCues.push(`nearing:${step}`) > 50) askedCues.shift()
+  if (held() || performance.now() < hushedUntil || !often()) return
+  play([[330 * Math.pow(2, (step * 4) / 12), 0, 0.09, 0.018]] as Note[])
+}
+
 export function chime(cue: Cue): void {
   if (askedCues.push(cue) > 50) askedCues.shift()
   if (held()) return

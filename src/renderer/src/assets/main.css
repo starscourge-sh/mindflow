@@ -4842,24 +4842,32 @@ aside[data-side-on='window'][data-book-tint] {
 }
 
 /* The Bin at the sidebar's foot, something carried toward it (split-drop.tsx `pullToBin`): the nearer the hand, the more it
-   swells and reddens and the harder its lid shakes (--bin-t, 0 far to 1 on it); on it, open red. */
+   swells and warms toward red and the wider its lid lifts (--bin-t, 0 far to 1 on it); on it, open and red. */
 [data-bin-drop][data-bin-near] {
-  scale: calc(1 + var(--bin-t, 0) * 0.32);
+  scale: calc(1 + var(--bin-t, 0) * 0.4);
   color: color-mix(in oklab, var(--tt-color-text-red) calc(var(--bin-t, 0) * 100%), var(--muted-foreground));
-  background-color: color-mix(in oklab, var(--tt-color-text-red) calc(var(--bin-t, 0) * 22%), transparent);
-  box-shadow: 0 0 calc(var(--bin-t, 0) * 18px) color-mix(in oklab, var(--tt-color-text-red) calc(var(--bin-t, 0) * 60%), transparent);
+  background-color: color-mix(in oklab, var(--tt-color-text-red) calc(var(--bin-t, 0) * 16%), transparent);
 }
-[data-bin-drop][data-bin-near] svg { animation: mf-bin-shake calc(0.9s - var(--bin-t, 0) * 0.55s) ease-in-out infinite; }
+[data-bin-drop][data-bin-near] :is(.trash-lid-upper, .trash-lid-lower) {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  transform: translateY(calc(var(--bin-t, 0) * -2.5px)) rotate(calc(var(--bin-t, 0) * -32deg)) !important;
+}
 [data-bin-drop][data-queue-hot] {
-  background-color: color-mix(in oklab, var(--tt-color-text-red) 24%, transparent) !important;
+  background-color: color-mix(in oklab, var(--tt-color-text-red) 20%, transparent) !important;
   color: var(--tt-color-text-red) !important;
-  scale: 1.34;
+  scale: 1.6;
 }
-@keyframes mf-bin-shake { 0%, 100% { rotate: 0deg; } 25% { rotate: calc(var(--bin-t, 1) * -10deg); } 75% { rotate: calc(var(--bin-t, 1) * 10deg); } }
+[data-bin-drop] { transition: scale 140ms var(--mf-ease), background-color 140ms, color 140ms; }
+/* While something is carried, no tooltip shows (the Bin's "Bin  G D" sat over the place it was carried to); and while the
+   Bin has the hand, the split's cards step back. */
+:root[data-split-drag] [data-slot='tooltip-content'] { display: none; }
+:root[data-bin-owns] [data-split-zone] { opacity: 0.25 !important; scale: 0.97; transition: opacity 160ms, scale 160ms; }
+/* Its drawing takes the Bin's warming colour (the place's icon sets a colour of its own). */
+[data-bin-drop]:is([data-bin-near], [data-queue-hot]) * { color: inherit !important; }
 /* The card over the Bin: a red glow round it, the card itself, never a box drawn round it. */
 [data-split-card][data-bin-aim] { box-shadow: 0 0 0 1px color-mix(in oklab, var(--tt-color-text-red) 55%, transparent), 0 8px 28px -6px color-mix(in oklab, var(--tt-color-text-red) 55%, transparent); }
-@media (prefers-reduced-motion: reduce) { [data-bin-drop] svg { animation: none !important; } }
-:root[data-motion='off'] [data-bin-drop] svg { animation: none !important; }
+
 
 /* The split's places while something is carried (split-drop.tsx ZoneBox): frosted glass over the page, the theme's own
    card colour thinned, the rows blurred under it. With Reduce transparency, the solid card. */

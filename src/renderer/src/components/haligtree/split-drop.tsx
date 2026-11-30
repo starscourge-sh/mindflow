@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { keepIn, type FolderKind } from '@/lib/folders'
 import { moveToProject } from '@/lib/projects'
 import { createPortal } from 'react-dom'
-import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type MotionValue } from 'motion/react'
+import { AnimatePresence, motion, useMotionValue, useSpring, type MotionValue } from 'motion/react'
 import { AppWindow, Columns2 } from 'lucide-react'
 
-import { chime, click } from '@/lib/sound'
+import { chime, click, nearing } from '@/lib/sound'
 import { detent, edge as edgeTap } from '@/lib/haptics'
 import { canSplit } from '@/lib/split'
 import { enqueue } from '@/lib/reading-queue'
@@ -210,10 +210,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const [hot, setHot] = useState<string | null>(null)
   // The Bin's middle while the carry is over it: the red beam's far end.
   const [binAt, setBinAt] = useState<{ x: number; y: number } | null>(null)
-  // How near the Bin the hand is, 0 far off to 1 on it, and where its middle is once the hand is near: the pull builds
-  // as it comes (the owner, 30 Nov: "make it feel like tension growing the closer you get to it").
+  // How near the Bin the hand is, 0 far off to 1 on it: the pull builds as it comes (the owner, 30 Nov: "make it feel
+  // like tension growing the closer you get to it").
   const binT = useMotionValue(0)
-  const [binNear, setBinNear] = useState<{ x: number; y: number } | null>(null)
   // The other pane's page it would open in, drawn as a place like the edges'.
   const [takeBox, setTakeBox] = useState<DOMRect | null>(null)
   // A tab carried: over a row of tabs the tab itself is in the hand and the card is put away; over a page, the half of
@@ -430,8 +429,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       binT.set(0)
       binStep = 0
       binWins = false
-      nearShown = false
-      setBinNear(null)
+      delete document.documentElement.dataset.binOwns
       const binEl = document.querySelector<HTMLElement>('[data-bin-drop]')
       if (binEl) (binEl.style.removeProperty('--bin-t'), delete binEl.dataset.binNear)
     }
@@ -458,8 +456,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       binT.set(0)
       binStep = 0
       binWins = false
-      nearShown = false
-      setBinNear(null)
+      delete document.documentElement.dataset.binOwns
       const binEl = document.querySelector<HTMLElement>('[data-bin-drop]')
       if (binEl) (binEl.style.removeProperty('--bin-t'), delete binEl.dataset.binNear)
     }
@@ -570,9 +567,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Over a row of tabs, the card rides just under it, so the room opening there is never under the card.
       if (row) toY = row.getBoundingClientRect().bottom + 6 + (document.querySelector<HTMLElement>('[data-split-card]')?.offsetHeight ?? 32) * 0.43
       // The Bin draws the card in as the hand nears: up to a third of the way toward it, and smaller, as if pulled.
+      // The Bin draws the card in as the hand nears, harder the closer (t²), and on it takes it in whole: the card shrinks
+      // into the Bin as a window goes into the Dock.
       const t = binT.get()
-      const binBox = t > 0 && !queue?.dataset.binDrop ? document.querySelector<HTMLElement>('[data-bin-drop]')?.getBoundingClientRect() : null
-      if (binBox) (toX += (binBox.left + binBox.width / 2 - toX) * t * 0.33), (toY += (binBox.top + binBox.height / 2 - toY) * t * 0.33)
+      const binBox = t > 0 ? document.querySelector<HTMLElement>('[data-bin-drop]')?.getBoundingClientRect() : null
+      const into = queue?.dataset.binDrop !== undefined ? 0.92 : t * t * 0.6
+      // Taken in, it goes into the open lid, just over the Bin, small: the Bin itself stays in sight under it.
+      const mouth = binBox ? binBox.top + binBox.height / 2 - (queue?.dataset.binDrop !== undefined ? binBox.height * 0.9 : 0) : 0
+      if (binBox) (toX += (binBox.left + binBox.width / 2 - toX) * into), (toY += (mouth - toY) * into)
       if (quiet) {
         card.x.jump(toX)
         card.y.jump(toY)
@@ -591,7 +593,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const box = take.getBoundingClientRect()
         setTakeBox((was) => (was && Math.abs(was.left - box.left) < 1 && Math.abs(was.width - box.width) < 1 && Math.abs(was.top - box.top) < 1 ? was : box))
       }
-      shrink.set(target || queue || take ? 0.86 : 1 - binT.get() * 0.14)
+      shrink.set(queue?.dataset.binDrop !== undefined ? 0.16 : target || queue || take ? 0.86 : 1 - binT.get() * 0.45)
       // Read by key: a tab's half is worked out afresh on each move.
       const was = (over as Zone | null)?.key ?? null
       over = target
@@ -605,7 +607,6 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // The Bin's pull as the hand comes near it (within NEAR px): it swells and reddens, a faint beam reaches out and
     // firms up, and the trackpad taps at each third of the way, the last one firm.
     let binStep = 0
-    let nearShown = false
     const NEAR = 200
     const BIN_WINS = 150
     let binWins = false
@@ -621,15 +622,16 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Close in (BIN_WINS), the Bin has it whatever lies round it; further out a card has it. One owner at a time, so the
       // two never take turns lighting as the hand crosses from a card to the Bin (the owner, 30 Nov: "the two are fighting").
       binWins = !!mid && Math.hypot(px - mid.x, py - mid.y) < BIN_WINS
+      // While the Bin has the hand, the split's cards step back out of the way: one place on offer at a time.
+      if (binWins) document.documentElement.dataset.binOwns = ''
+      else delete document.documentElement.dataset.binOwns
       const inReach = shown.some((zone) => px >= zone.reach.left && px <= zone.reach.right && py >= zone.reach.top && py <= zone.reach.bottom)
       const t = mid && (binWins || (!onCard && !inReach)) ? Math.max(0, Math.min(1, 1 - (Math.hypot(px - mid.x, py - mid.y) - 14) / NEAR)) : 0
       binT.set(t)
       if (bin) (t > 0 ? (bin.style.setProperty('--bin-t', t.toFixed(3)), (bin.dataset.binNear = '')) : (bin.style.removeProperty('--bin-t'), delete bin.dataset.binNear))
       const step = t >= 0.9 ? 3 : t >= 0.6 ? 2 : t >= 0.3 ? 1 : 0
-      if (step > binStep && !still()) (step === 3 ? edgeTap() : detent())
+      if (step > binStep) (nearing(step), still() || (step === 3 ? edgeTap() : detent()))
       binStep = step
-      if (t > 0 && !nearShown && mid) (nearShown = true), setBinNear(mid)
-      else if (t === 0 && nearShown) (nearShown = false), setBinNear(null)
     }
     const begin = (px: number, py: number): void => {
       const box = area()
@@ -881,15 +883,6 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
 
   // Resting in a strip, the card stays inside it.
   const strip = zones.find((zone) => zone.key === hot && zone.width <= NARROW)
-  // Over the Bin the card stands off above and beside it, so the Bin stays in sight under the hand and the red beam runs
-  // between them.
-  const OFF = { x: 170, y: -90 }
-  const beamX = useTransform(card.x, (v) => v + OFF.x - 60)
-  const beamY = useTransform(card.y, (v) => v + OFF.y + 14)
-  // The beam firms up as the hand nears: from a faint hair to a glowing line, all the way on the Bin.
-  const beamOpacity = useTransform(binT, (t) => 0.12 + t * t * 0.88)
-  const beamWidth = useTransform(binT, (t) => 0.75 + t * 2.25)
-  const beamGlow = useTransform(binT, (t) => `drop-shadow(0 0 ${(2 + t * 8).toFixed(1)}px var(--tt-color-text-red))`)
   const kind = carried?.kind ? CAPTURE_TYPES.find((one) => one.id === carried.kind) : undefined
   return createPortal(
     <AnimatePresence>
@@ -911,19 +904,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
           {zones.map((zone) => (
             <ZoneBox key={zone.key} zone={zone} hot={hot === zone.key} lean={zone.side === 'between' ? undefined : leanS[zone.side]} grow={zone.side === 'between' ? undefined : growS[zone.side]} />
           ))}
-          {/* Over the Bin, a red beam from the card to it, drawn as the hand moves. */}
-          {binNear && (
-            <svg aria-hidden className="absolute inset-0 size-full overflow-visible">
-              <motion.line x1={binAt ? beamX : card.x} y1={binAt ? beamY : card.y} x2={binNear.x} y2={binNear.y} stroke="var(--tt-color-text-red)" strokeLinecap="round"
-                style={{ opacity: beamOpacity, strokeWidth: beamWidth, filter: beamGlow }} />
-              {binAt && (
-                <motion.circle cx={binNear.x} cy={binNear.y} r={18} fill="none" stroke="var(--tt-color-text-red)" strokeWidth={2}
-                  initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: [1, 1.35, 1], opacity: [0.9, 0.3, 0.9] }} transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }} style={{ transformOrigin: `${binNear.x}px ${binNear.y}px` }} />
-              )}
-            </svg>
-          )}
           {/* Put away while the tab itself is in the hand, over its row (liftUp). */}
-          <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, translateX: '-50%', translateY: '-50%', maxWidth: strip ? strip.width - 16 : '14rem', opacity: inRow ? 0 : 1, marginLeft: binAt ? OFF.x : 0, marginTop: binAt ? OFF.y : 0, transition: 'margin 160ms cubic-bezier(0.2, 0, 0, 1)' }}>
+          <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, translateX: '-50%', translateY: '-50%', maxWidth: strip ? strip.width - 16 : '14rem', opacity: inRow ? 0 : 1 }}>
             <CarriedCard attrs={{ 'data-split-card': '', ...(binAt ? { 'data-bin-aim': '' } : {}) }} words={said} tint={binAt ? 'var(--tt-color-text-red)' : 'var(--tt-color-text-brown)'} className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
           </motion.div>
         </motion.div>
