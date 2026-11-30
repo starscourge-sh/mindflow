@@ -90,7 +90,10 @@ export async function moveToProject(ids: string[], project: { id: string; name: 
   const moved = was.filter((one) => one.project !== (project?.id ?? null))
   if (!moved.length) return refuse(project ? `Already in ${project.name}` : 'Already in no project')
   chime(project ? 'gather' : 'separate')
-  const text = project ? `Moved ${said(moved.length)} to ${project.name}` : `Took ${said(moved.length)} out of its project`
+  // Out of a project, the project named: "Taken out of “work”", one notice whichever way it was asked (the owner, 30 Nov).
+  const from = project ? [] : [...new Set(moved.map((one) => one.project))]
+  const fromName = from.length === 1 ? (await projects.list()).find((one) => one.id === from[0])?.name : undefined
+  const text = project ? `Moved ${said(moved.length)} to ${project.name}` : fromName ? `${moved.length === 1 ? 'Taken' : `Took ${num(moved.length)}`} out of “${fromName}”` : `Took ${said(moved.length)} out of ${moved.length === 1 ? 'its project' : 'their projects'}`
   toast(text, () => void projects.unfile(was).then(() => chime(project ? 'separate' : 'gather')))
   if (away) window.api.sayInHome({ text, moved: was, undo: [], open: null })
 }

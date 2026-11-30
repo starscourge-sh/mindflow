@@ -2681,6 +2681,8 @@ export function Home(): React.JSX.Element {
                 // Writing's top: a page, note or gem carried here leaves its folder (split-drop.tsx `keepDrop`), a
                 // folder carried here goes to the top (side-folder-section.tsx `useFolderMoves`).
                 data-keep-drop={section.id === 'articles' ? 'none' : undefined}
+                // Tasks' own row: a task carried here leaves its project and stays in Tasks (split-drop.tsx `projectDrop`).
+                data-project-drop={section.id === 'today' ? 'none' : undefined}
                 data-row-drop={section.id === 'articles' ? TOP_DROP : section.id === 'today' ? PROJECTS_TOP : undefined}
                 aria-label={section.label}
                 aria-current={here ? 'page' : undefined}

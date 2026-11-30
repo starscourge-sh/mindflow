@@ -146,6 +146,8 @@ const takes = (place: HTMLElement, carried: Carried, node: HTMLElement | undefin
   const task = carried.open?.startsWith('task:') || !!node?.closest('[data-task-row]')
   if (place.dataset.sideDrop) return !!carried.open && !task
   if (place.dataset.queueDrop !== undefined) return !task
+  // The sidebar's Tasks row: a task carried onto it leaves its project (home.tsx, `data-project-drop="none"`).
+  if (place.dataset.projectDrop === 'none') return task
   // Writing's own row takes a capture (it becomes a page there, lib/capture-links.tsx `toWriting`), and anything kept in
   // a folder (it leaves it, for Writing's top level).
   if (place.dataset.writingDrop !== undefined) return node?.dataset.type === 'capture' || (place.dataset.keepDrop !== undefined && !carried.tab)
@@ -550,6 +552,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // "Not in a folder" (and the Folders heading) take it out of the one it is in.
         // A capture over Writing's row becomes a page there (said first: the row also takes things out of their folders).
         if (queue?.dataset.binDrop !== undefined) setSaid('Move to the Bin')
+        else if (queue?.dataset.projectDrop === 'none') setSaid(carriesTask(down?.source) ? 'Take out of its project' : null)
         else if (queue?.dataset.projectDrop) setSaid(carriesTask(down?.source) ? `Move to “${queue.dataset.folderName ?? 'this project'}”` : 'Projects hold tasks')
         else if (down?.source.node.dataset.type === 'capture' && queue?.dataset.writingDrop !== undefined) setSaid(toWritingSaid(queue, down.source.node))
         else if (queue?.dataset.keepDrop) setSaid(carriesTask(down?.source) ? 'Folders keep notes: tasks go in projects' : queue.dataset.keepDrop === 'none' ? (down?.source.node.dataset.type === 'capture' || down?.source.carried.open?.startsWith('capture:') ? 'Take out of its folder' : 'Move to the top of Writing') : `Move into “${queue.dataset.folderName ?? 'this folder'}”`)
@@ -783,7 +786,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         event.preventDefault()
         if (!carriesTask(down.source)) return refuse('Projects hold tasks: make it a task first')
         const picked = [...document.querySelectorAll<HTMLElement>('[data-task-row] [data-row][data-picked]')].map((row) => row.dataset.id!).filter(Boolean)
-        void moveToProject(picked.includes(what.row.id) ? picked : [what.row.id], { id: queued.dataset.projectDrop, name: queued.dataset.folderName ?? 'the project' })
+        // Onto Tasks itself ("none"): out of its project, staying in Tasks.
+        void moveToProject(picked.includes(what.row.id) ? picked : [what.row.id], queued.dataset.projectDrop === 'none' ? null : { id: queued.dataset.projectDrop, name: queued.dataset.folderName ?? 'the project' })
       } else if (!side && queued?.dataset.keepDrop && (what.row || what.open) && carriesTask(down.source)) {
         // Tasks live in projects, never in folders.
         dropListDrag()

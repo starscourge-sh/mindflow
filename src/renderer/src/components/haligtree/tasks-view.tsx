@@ -3310,11 +3310,20 @@ function TaskProject({ task }: { task: Task }): React.JSX.Element {
   const project = all.find((one) => one.id === task.projectId)
   return (
     <Island compact title="Project">
-      <span data-task-project={project?.id ?? ''} className="contents">
-        <Prop tip="Move it to a project  ⇧⌘M" onClick={() => askProject([task.id])}>
-          <span className="flex min-w-0 items-center gap-2"><ProjectMark project={project ?? { icon: null, color: null }} className="size-3.5" />{project ? projectPath(all, project.id).map((one) => one.name).join(' › ') : 'No project'}</span>
-        </Prop>
-      </span>
+      {/* The project, and an × that takes the task out of it, as "Blocked by" has one (the owner, 30 Nov). */}
+      <div data-task-project={project?.id ?? ''} className="flex items-center">
+        <div className="min-w-0 flex-1">
+          <Prop tip="Move it to a project  ⇧⌘M" onClick={() => askProject([task.id])}>
+            <span className="flex min-w-0 items-center gap-2"><ProjectMark project={project ?? { icon: null, color: null }} className="size-3.5" />{project ? projectPath(all, project.id).map((one) => one.name).join(' › ') : 'No project'}</span>
+          </Prop>
+        </div>
+        {project && (
+          <Tip label="Take it out of the project">
+            <button type="button" data-task-project-out aria-label="Take it out of the project" onClick={() => void moveToProject([task.id], null)}
+              className="mr-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-accent hover:text-foreground"><X className="size-3.5" /></button>
+          </Tip>
+        )}
+      </div>
     </Island>
   )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FolderPlus } from 'lucide-react'
+import { FolderMinus, FolderPlus } from 'lucide-react'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { FolderIcon } from './kept-groups'
 import { ProjectMark } from './side-folder-section'
@@ -9,7 +9,7 @@ import { chime } from '@/lib/sound'
 import { folders, keepIn, keepInNew, matchFolders, putFoldersBack, useFolders, type Folder, type Thing } from '@/lib/folders'
 import { asFolders, moveToNewProject, moveToProject, projects, sayProjectMove, useProjects, type Project } from '@/lib/projects'
 import { Pressed, news, refuse, toast, typing } from './ui'
-import { useLive } from '@/lib/haligtree'
+import { haligtree, useLive } from '@/lib/haligtree'
 import { num, plural } from '../../../../main/dates'
 
 /**
@@ -27,6 +27,15 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
   const [asked, setAsked] = useState<{ things: Thing[]; at: DOMRect; moving?: Folder; movingProject?: Project; merging?: Project } | null>(null)
   const things = asked?.things ?? null
   const [typed, setTyped] = useState('')
+  // Tasks asked about that sit in a project: "No project" is offered first, to take them out (the owner, 30 Nov).
+  const [inProject, setInProject] = useState(false)
+  useEffect(() => {
+    setInProject(false)
+    const tasks = asked && !asked.moving && !asked.movingProject && !asked.merging && asked.things.length && asked.things.every((one) => one.type === 'task') ? asked.things : []
+    let live = true
+    if (tasks.length) void Promise.all(tasks.map((one) => haligtree.task(one.id))).then((all) => live && setInProject(all.some((task) => !!task?.projectId)))
+    return () => void (live = false)
+  }, [asked])
   const before = useRef<HTMLElement | null>(null)
   const allFolders = useFolders()
   const allProjects = useProjects()
@@ -142,6 +151,13 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
           <CommandList data-note-side data-folder-pick-list="" className="mf-more" style={{ maxHeight: `calc(7 * ${ROW})` }}>
             {!name && !shown.length && <CommandEmpty>No {word}s yet. Type a name to make one.</CommandEmpty>}
             {found.length > 100 && <p className="px-3 py-1.5 text-xs text-muted-foreground">{num(found.length - 100)} more: type more of the name</p>}
+            {/* Out of its project, first, while nothing is typed: a task can be project-less again from the picker too. */}
+            {forProjects && inProject && !name && (
+              <CommandItem data-folder-pick="none" value="no-project" onSelect={() => (close(), void moveToProject(ids, null))}>
+                <FolderMinus className="size-3.5" />
+                <span className="min-w-0 flex-1 truncate">No project</span>
+              </CommandItem>
+            )}
             {found.slice(0, 100).map(({ one, path }) => {
               return (
                 <CommandItem key={one.id} data-folder-pick={one.id} value={one.id} keywords={[one.name, path]} onSelect={() => (close(), void (asked.merging ? mergeInto(one) : moving ? moveInto(one) : forProjects ? moveToProject(ids, one) : keepIn(things, one)))}>
