@@ -130,19 +130,21 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
     </span>
   ) : null
   // Right-clicked among several picked, the menu speaks for all of them.
+  // In the same islands as one task's menu (tasks-view.tsx `taskMenu`): When, Do, Move, then the Bin alone.
   const menu = (task: Task): RowItem[] | null => live.includes(task.id) && live.length > 1 ? [
-    heldCount > 0 && { label: backSaid, hint: 'Out of “Maybe”, counted in your list again', run: bringBack },
-    { label: `Complete ${num(live.length)}`, run: () => void done() },
-    'separator',
     // The day, priority and tags, as one task's menu has them, for all of them.
-    ...manyTaskItems(live, { after: () => setChosen([]) }),
-    'separator',
-    { label: `Move ${num(live.length)} to project…`, keys: '⇧⌘M', run: () => askProject(live) },
-    !!project && { label: `Group ${num(live.length)}`, keys: '⌘G', run: () => void groupTasks(live).then(() => setChosen([])) },
-    !!project && shown.some((one) => live.includes(one.id) && one.taskGroup) && { label: 'Take out of their groups', keys: '⇧⌘G', run: () => void ungroupTasks(live) },
-    'separator',
-    toNoteItem(live, () => setChosen([])),
-    toFolderItem(live, () => setChosen([])),
+    { island: 'When', rows: manyTaskItems(live, { after: () => setChosen([]) }) },
+    { island: 'Do', rows: [
+      heldCount > 0 && { label: backSaid, hint: 'Out of “Maybe”, counted in your list again', run: bringBack },
+      { label: `Complete ${num(live.length)}`, run: () => void done() }
+    ] },
+    { island: 'Move', rows: [
+      { label: `Move ${num(live.length)} to project…`, keys: '⇧⌘M', run: () => askProject(live) },
+      !!project && { label: `Group ${num(live.length)}`, keys: '⌘G', run: () => void groupTasks(live).then(() => setChosen([])) },
+      !!project && shown.some((one) => live.includes(one.id) && one.taskGroup) && { label: 'Take out of their groups', keys: '⇧⌘G', run: () => void ungroupTasks(live) },
+      toNoteItem(live, () => setChosen([])),
+      toFolderItem(live, () => setChosen([]))
+    ] },
     binItem(binRefs(live), () => setChosen([])),
     'separator',
     !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },

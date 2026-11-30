@@ -665,6 +665,9 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
         'separator'
       ]
     : !focusToolsShown() ? [] : [open_ && { label: `Start a focus session${task.estimate ? `, ${hoursSaid(task.estimate)}` : ', 25 min'}`, run: () => startOn(task) }, open_ && { label: `Try it for ${TRY_MINUTES} minutes`, run: () => tryFive(task) }]
+  // The lines in islands by what they are for, as the page's “…” menu and the list's Sort and View menu group theirs
+  // (the owner, 30 Nov: "this is another menu that needs a similar treatment"): When, Do, Open, Move, Share, then the
+  // Bin alone at the foot.
   const finish: RowItem[] = [
     open_ ? { label: 'Mark it done', keys: 'E', run: complete } : task.status === 'done' && !task.recurrence && { label: 'Not done', run: () => notDone(task) },
     open_ && !!task.recurrence && { label: 'Skip this time', hint: 'On to the next date, not counted as done', run: () => skipTask(task) }
@@ -686,7 +689,6 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
   // named on pointing; the full Date and Priority lines below keep everything else.
   const day = placed(task)
   const quick: RowItem[] = open_ ? [
-    { heading: 'Date' },
     { name: 'Its date', swatches: [
       { label: 'Today  T', word: 'Today', color: '', icon: <Sun className="size-4" style={{ color: 'var(--tt-color-text-green)' }} />, on: day !== null && day >= startOfDay() && day < startOfDay(1), closes: true, run: () => void move(task, 0) },
       { label: 'Tomorrow  M', word: 'Tomorrow', color: '', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: day !== null && day >= startOfDay(1) && day < startOfDay(2), closes: true, run: () => void move(task, 1) },
@@ -694,10 +696,8 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
       { label: 'Maybe', word: 'Maybe', color: '', icon: <SomedayMark className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: !!task.heldAt, closes: true, run: () => planFor(task, 'someday') },
       { label: 'Pick a date…', word: 'More…', color: '', icon: <Ellipsis className="size-4 text-muted-foreground" />, on: false, closes: true, run: () => pickDate(task.id, open) }
     ] },
-    { heading: 'Priority' },
-    { name: 'Its priority', swatches: [1, 2, 3, 4, 0].map((level) => ({ label: `${PRIORITY_NAMES[level]}  ${level}`, word: level ? PRIORITY_NAMES[level] : 'None', color: '', icon: <PriorityRing level={level} className="size-4" />, on: (task.priority || 0) === level, closes: true, run: () => setPriority(task, level) })) },
-    'separator'
   ] : []
+  const priority: RowItem[] = open_ ? [{ name: 'Its priority', swatches: [1, 2, 3, 4, 0].map((level) => ({ label: `${PRIORITY_NAMES[level]}  ${level}`, word: level ? PRIORITY_NAMES[level] : 'None', color: '', icon: <PriorityRing level={level} className="size-4" />, on: (task.priority || 0) === level, closes: true, run: () => setPriority(task, level) })) }] : []
   const about: RowItem[] = [
     open_ && !!task.deadline && { label: task.getReady ? `Get ready ${readySaid(task.getReady)}` : 'Get ready…', items: [...READY_LEADS.map((days) => ({ label: readySaid(days), run: () => setReady(task, days) })), ...(task.getReady ? ['separator' as const, { label: 'No get-ready day', run: () => setReady(task, null) }] : [])] },
     open_ && { label: task.recurrence ? `Repeats: ${sayRepeat(task.recurrence).toLowerCase()}` : 'Repeat', items: repeatChoices(task) },
@@ -718,19 +718,29 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
     // (the owner, 24 Nov: "what to do when a task becomes a long term goal or someday").
     open_ && { label: 'Turn into a goal…', hint: 'With a day, or Someday; it leaves Tasks', run: () => void turnIntoGoal(task) }
   ]
-  const leaving: RowItem[] = [
+  const share: RowItem[] = [
     copyLinkItem(`task:${task.id}`, splitTags(task.title).text || task.title),
     { label: 'Copy the task', run: () => copy(splitTags(task.title).text || task.title, 'Task copied') },
-    remindersItem(task),
-    'separator',
+    remindersItem(task)
+  ]
+  const leaving: RowItem[] = [
     // Said as every list says it, so a task picked with ⌘A reads the same as a note: ⌫ does it.
-    open_ && toNoteItem([task.id]),
-    open_ && toFolderItem([task.id]),
     open_ && { label: 'Move to the Bin', hint: 'Closed without doing; it can come back', keys: '⌫', danger: true, run: () => closeTask(task.id) },
     // A done one too: off the list and out of what counts as done, coming back done at its own time with Undo.
     task.status === 'done' && { label: 'Move to the Bin', hint: 'No longer counted as done; it can come back', keys: '⌫', danger: true, run: () => void moveToBin([{ type: 'task', id: task.id, status: 'done' }]) }
   ]
-  return [...quick, ...session, ...finish, 'separator', ...date, ...about, 'separator', ...opening, 'separator', ...leaving]
+  // Moving it elsewhere: a project (or out of one), a goal, a note, a folder.
+  const movesAt = opening.findIndex((item) => !!item && item !== 'separator' && 'label' in item && item.label === 'Move to project…')
+  const moves: RowItem[] = [...opening.slice(movesAt), open_ && toNoteItem([task.id]), open_ && toFolderItem([task.id])]
+  return [
+    { island: 'When', rows: [...quick, ...date, ...about] },
+    { island: 'Priority', rows: priority },
+    { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish] },
+    { island: 'Open', rows: opening.slice(0, movesAt) },
+    { island: 'Move', rows: moves },
+    { island: 'Share', rows: share },
+    ...leaving
+  ]
 }
 
 /** Small counts said in words: "All five done". */

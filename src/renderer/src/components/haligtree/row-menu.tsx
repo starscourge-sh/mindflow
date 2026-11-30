@@ -1,7 +1,8 @@
 import { MENU_HINT, MENU_LINE } from '@/lib/float'
 import { useRef, useState, type ReactElement, type ReactNode } from 'react'
 
-import { refuse, toast, Tip } from './ui'
+import { ISLAND, refuse, toast, Tip } from './ui'
+import { cn } from '@/lib/cn'
 import { chime } from '@/lib/sound'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { keyFor } from '@/lib/keys'
@@ -23,6 +24,8 @@ export const Hinted = ({ label, hint, icon }: { label: string; hint: string; ico
   </>
 )
 export type RowItem = MenuItem | { label: string; items: RowItem[]; icon?: ReactNode } | { heading: string }
+  /** Lines that belong together in a labelled rounded island, as a page's “…” menu and the list's Sort and View menu group theirs (a task's menu: When, Do, Open, Move, Share). */
+  | { island: string; rows: RowItem[] }
   /** A line that opens a small tool beside it (a calendar to pick a card's day): it closes the menu itself once used. */
   | { label: string; panel: ReactNode; icon?: ReactNode }
   /** A row of colour swatches, the one in use ticked (an event's colour). Or a row of quick picks, each its icon
@@ -40,6 +43,10 @@ export type Shown = Exclude<RowItem, false | null | undefined>
 export const fits = (items: RowItem[], list = false): RowItem[] =>
   items.flatMap((item): RowItem[] => {
     if (!item || item === 'separator') return [item]
+    if ('island' in item) {
+      const inner = fits(item.rows, list)
+      return inner.some((one) => one && one !== 'separator') ? [{ ...item, rows: inner }] : []
+    }
     if ('items' in item) {
       const inner = fits(item.items, list)
       return inner.some((one) => one && one !== 'separator') ? [{ ...item, items: inner }] : []
@@ -76,7 +83,8 @@ const NESTS: [string, RegExp][] = [
 ]
 const labelOf = (item: RowItem): string => (item && item !== 'separator' && 'run' in item ? item.label : '')
 export function nest(items: RowItem[]): RowItem[] {
-  let out: RowItem[] = [...items]
+  // An island's lines are folded among themselves: its copies stay in its own island.
+  let out: RowItem[] = items.map((item) => (item && item !== 'separator' && 'island' in item ? { ...item, rows: nest(item.rows) } : item))
   for (const [label, rule] of NESTS) {
     const fits = (item: RowItem): boolean => rule.test(labelOf(item))
     const found = out.filter(fits)
@@ -97,7 +105,7 @@ export function nest(items: RowItem[]): RowItem[] {
 
 /** A menu with its nested lines laid out flat again, for a menu that cannot open one beside it. */
 export const flat = (items: RowItem[]): MenuItem[] =>
-  fits(items).flatMap((item): MenuItem[] => (item && item !== 'separator' && 'items' in item ? flat(item.items) : item && item !== 'separator' && ('heading' in item || 'swatches' in item || 'panel' in item) ? [] : [item as MenuItem]))
+  fits(items).flatMap((item): MenuItem[] => (item && item !== 'separator' && 'island' in item ? flat(item.rows) : item && item !== 'separator' && 'items' in item ? flat(item.items) : item && item !== 'separator' && ('heading' in item || 'swatches' in item || 'panel' in item) ? [] : [item as MenuItem]))
 
 /** One colour to pick, as every row of them draws it (a menu's swatches, a book's nine in Settings): a small round of it, ticked and ringed when it is the one in use (the owner, 27 Nov: round across the app). */
 export const Swatch = ({ color, on }: { color: string; on: boolean }): React.JSX.Element => (
@@ -124,6 +132,12 @@ export const lines =(items: Shown[]): React.ReactNode =>
             </ContextMenuItem>
           </Tip>
         ))}
+      </div>
+    ) : 'island' in item ? (
+      // A labelled island of lines, drawn as the page's “…” menu draws its own (note-extras.tsx `island`).
+      <div key={`island-${item.island}`} role="group" aria-label={item.island} data-menu-group={item.island} className="mt-1.5 first:mt-0">
+        <ContextMenuLabel className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">{item.island}</ContextMenuLabel>
+        <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>{lines(item.rows.filter(Boolean) as Shown[])}</div>
       </div>
     ) : 'heading' in item ? (
       <ContextMenuLabel key={`heading-${item.heading}`}>{item.heading}</ContextMenuLabel>
@@ -191,7 +205,7 @@ const pasteInto = (field: HTMLElement): void =>
  */
 /** Whether any line of a menu would show, stopping at the first that does: what a row needs to know before its menu is built. */
 const anyFits = (items: RowItem[], list: boolean): boolean =>
-  items.some((item) => !!item && item !== 'separator' && ('items' in item ? anyFits(item.items, list) : !('run' in item) || !((item.about === 'list' && !list) || (item.can && !item.can()))))
+  items.some((item) => !!item && item !== 'separator' && ('island' in item ? anyFits(item.rows, list) : 'items' in item ? anyFits(item.items, list) : !('run' in item) || !((item.about === 'list' && !list) || (item.can && !item.can()))))
 
 export function RowMenu({ items, writes, list = false, onOpenChange, children }: { items: RowItem[] | ((field: HTMLElement | null) => RowItem[]); writes?: boolean | HTMLElement; /** The list's own menu (its empty space, its heading): lines about the whole list belong here. */ list?: boolean; /** Told as it opens and shuts (a toast stays up while its menu is open). */ onOpenChange?: (open: boolean) => void; children: ReactElement }): React.JSX.Element {
   const [writing, setWriting] = useState<Writing | null>(null)
