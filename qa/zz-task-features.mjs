@@ -36,13 +36,13 @@ try {
     say('280 picker first row', await h.evaluate(() => document.querySelector('[data-folder-pick-list] [data-folder-pick]')?.textContent))
     await shot('280-picker-no-project')
     await h.locator('[data-folder-pick="none"]').click(); await h.waitForTimeout(600)
-    say('280 notice', await h.evaluate(() => document.querySelector('[data-sonner-toast]')?.textContent))
+    say('280 notice', await h.evaluate(() => document.querySelector('[data-toast]')?.textContent))
     await shot('280-picker-notice')
     // The × on the task page's Project field.
     await h.locator(`[data-task-row][data-id="${b.id}"] [data-row]`).click(); await h.waitForTimeout(700)
     await shot('280-project-field')
     await h.locator('[data-task-project-out]').click(); await h.waitForTimeout(600)
-    say('280 × notice', await h.evaluate(() => document.querySelector('[data-sonner-toast]')?.textContent))
+    say('280 × notice', await h.evaluate(() => document.querySelector('[data-toast]')?.textContent))
     await shot('280-project-x')
     // Carried onto Tasks in the sidebar.
     const row = await h.locator(`[data-task-row][data-id="${d.id}"]`).boundingBox()
@@ -52,7 +52,7 @@ try {
       for (let i = 1; i <= 20; i++) { await h.mouse.move(row.x + 60 + ((side.x + 30 - row.x - 60) * i) / 20, row.y + row.height / 2 + ((side.y + side.height / 2 - row.y - row.height / 2) * i) / 20); await h.waitForTimeout(30) }
       await h.waitForTimeout(300); await shot('280-drop-over-tasks')
       await h.mouse.up(); await h.waitForTimeout(700)
-      say('280 drop notice', await h.evaluate(() => document.querySelector('[data-sonner-toast]')?.textContent))
+      say('280 drop notice', await h.evaluate(() => document.querySelector('[data-toast]')?.textContent))
       say('280 projects after', JSON.stringify((await v('tasks')).filter((one) => [a.id, b.id, d.id].includes(one.id)).map((one) => one.projectId ?? null)))
     }
   }
@@ -75,7 +75,7 @@ try {
   await shot('282-picked-menu')
   await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   await h.locator('[data-bring-back-picked]').click(); await h.waitForTimeout(700)
-  say('282 notice', await h.evaluate(() => document.querySelector('[data-sonner-toast]')?.textContent))
+  say('282 notice', await h.evaluate(() => document.querySelector('[data-toast]')?.textContent))
   await shot('282-brought-back')
 
   // 268: some done this week, last week and months ago; Done opened.
