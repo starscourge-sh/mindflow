@@ -933,8 +933,9 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
             </Tip>
           )}
           <div className="list-out empty:hidden">{chips}</div>
+          {/* A folder's own folders, under its filter, on the list's own edge as they were under its name. */}
+          {under}
         </div>
-        {under}
         {/* A folded group shows as its heading even when nothing loose is left, so the list is not empty then.
             Until your groups are read too, nothing: the notes alone would flash as a plain list first. */}
         {unloaded(noteGroups) || !listShown ? null : folderEmpty && !query.trim() ? (
