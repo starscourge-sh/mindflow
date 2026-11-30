@@ -585,6 +585,19 @@ export function bringBack(task: Pick<Task, 'id' | 'title'>): void {
   })
 }
 
+/**
+ * Several held tasks back at once (picked, or the whole of Maybe from its heading): one sound, one notice and one
+ * Undo for the lot, which puts each back in Maybe with its own day held.
+ */
+export async function bringAllBack(tasks: Pick<Task, 'id' | 'title'>[]): Promise<number> {
+  if (tasks.length === 1) return void bringBack(tasks[0]), 1
+  const back = (await Promise.all(tasks.map((task) => call<string | null>('task:back', task.id).then((at) => [task.id, at] as const)))).filter(([, at]) => !!at)
+  if (!back.length) return 0
+  chime('unshelve')
+  toast(`Out of Maybe: ${num(back.length)} tasks`, () => void Promise.all(back.map(([id, at]) => call('task:hold', id, at))).then(() => chime('away')))
+  return back.length
+}
+
 /** A fresh start: every open task on hold in one move, nothing deleted. Each comes back on its day, or when you bring it back. */
 function freshStart(): void {
   void call<{ at: string; held: number }>('tasks:fresh-start').then(({ at, held }) => {
@@ -1989,6 +2002,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                   </h2>
                 ) : row.key === 'held' ? (
                   // A fresh start's tasks, folded and quiet at the foot of their own tab: one click (or opening one) brings them out.
+                  // Its own menu brings every one of them back at once (the owner, 30 Nov).
+                  <RowMenu list items={[{ label: held.length === 1 ? 'Bring it back' : `Bring all back (${num(held.length)})`, hint: 'Out of “Maybe”, counted in your list again', id: 'bring-all-back', run: () => void bringAllBack(held) }]}>
                   <h2 data-row-part={ON_HOLD} className="list-ink mt-6 mb-1 border-b pb-1.5 text-meta font-medium text-muted-foreground">
                     {/* The words on the same edge as every heading; the fold's chevron after the count. */}
                     <button type="button" data-on-hold aria-expanded={heldShown} onClick={() => (chime(heldShown ? 'off' : 'tap'), heldShown || unfold(held), setHeldOpen(!heldShown))} className="flex w-full cursor-pointer items-center gap-1 text-left">
@@ -1997,6 +2012,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                       <span className="ml-auto font-normal text-(--mf-muted-strong)">{onlyHeld ? 'Nothing else on this tab · drag one up when you mean to do it' : 'Not counted · drag one up when you mean to do it'}</span>
                     </button>
                   </h2>
+                  </RowMenu>
                 ) : row.key.startsWith('tgroup:') ? (
                   // A group in a project: its heading folds it, renames in place (F2, its menu), and lets its tasks go.
                   <GroupHeading id={row.key.slice(7)} name={row.heading} count={row.count} folded={!!taskGroups.find((one) => one.id === row.key.slice(7))?.folded} naming={namingGroup === row.key.slice(7)} fresh={freshGroup === row.key.slice(7)}

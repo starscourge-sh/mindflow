@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, CircleCheck, ListChecks, Trash2, X } from 'lucide-react'
+import { CalendarDays, CircleCheck, ListChecks, Trash2, Undo2, X } from 'lucide-react'
 import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@/components/ui/dropdown-menu'
 import { chime, type Cue } from '@/lib/sound'
 import { haligtree, whenInLine, type Task } from '@/lib/haligtree'
@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import TrashIcon from '@/components/ui/trash-icon'
 import { FoldItem, MenuRows, Tip, toast, typing } from './ui'
 import type { RowItem } from './row-menu'
-import { shiftTo } from './tasks-view'
+import { bringAllBack, shiftTo } from './tasks-view'
 
 /** The tint a picked task row takes: the same as a picked note's. */
 export const PICKED_ROW = 'bg-[color-mix(in_srgb,var(--tt-brand-color-400)_18%,transparent)] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--tt-brand-color-400)_65%,transparent)]'
@@ -91,8 +91,14 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
       'move'
     )
 
+  // Picked tasks waiting in Maybe: back in the list together, one notice and one Undo (the owner, 30 Nov).
+  const held = (): Task[] => picked().filter((task) => !!task.heldAt && task.status === 'open')
+  const heldCount = shown.filter((task) => live.includes(task.id) && !!task.heldAt && task.status === 'open').length
+  const bringBack = (): void => void bringAllBack(held()).then((n) => n && setChosen([]))
+  const backSaid = heldCount === 1 ? 'Bring it back' : `Bring back ${num(heldCount)}`
   const bar = live.length ? (
     <span className="flex items-center gap-1">
+      {heldCount > 0 && <Button variant="secondary" size="sm" data-bring-back-picked onClick={bringBack}>{backSaid}</Button>}
       <Button variant="secondary" size="sm" onClick={() => void done()}>{live.length === 1 ? 'Complete' : `Complete ${num(live.length)}`}</Button>
       <Button variant="ghost" size="sm" onClick={() => void move(0)}>Today</Button>
       <Button variant="ghost" size="sm" onClick={() => void move(1)}>Tomorrow</Button>
@@ -105,6 +111,7 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
       <Tip label="Clear the selection  Esc"><Button variant="ghost" size="icon-sm" aria-label="Clear the selection" onClick={clear}><X className="size-3.5" /></Button></Tip>
       {/* The same, as rows of the line's ⋯ when it folds. */}
       <MenuRows>
+        {heldCount > 0 && <FoldItem icon={Undo2} label={backSaid} onSelect={bringBack} />}
         <FoldItem icon={CircleCheck} label={live.length === 1 ? 'Complete' : `Complete ${num(live.length)}`} onSelect={() => void done()} />
         <DropdownMenuSub>
           <DropdownMenuSubTrigger><CalendarDays />Move to</DropdownMenuSubTrigger>
@@ -124,6 +131,7 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
   ) : null
   // Right-clicked among several picked, the menu speaks for all of them.
   const menu = (task: Task): RowItem[] | null => live.includes(task.id) && live.length > 1 ? [
+    heldCount > 0 && { label: backSaid, hint: 'Out of “Maybe”, counted in your list again', run: bringBack },
     { label: `Complete ${num(live.length)}`, run: () => void done() },
     'separator',
     // The day, priority and tags, as one task's menu has them, for all of them.
