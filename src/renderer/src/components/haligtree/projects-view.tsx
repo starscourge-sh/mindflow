@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { EASING } from '@/lib/motion'
 import { chime } from '@/lib/sound'
-import { addSection, linkFolder, newProjectHere, projects, renameSection, ungroupTasks, useProjects, type Project, type TaskSection } from '@/lib/projects'
+import { addSection, linkFolder, newProjectHere, projectPath, projects, renameSection, ungroupTasks, useProjects, type Project, type TaskSection } from '@/lib/projects'
 import { openNote, sectionMenu, useFolderNotes, useProjectLook, useSectionNaming } from '@/lib/sections'
 import { haligtree, useLive, type Task } from '@/lib/haligtree'
 import { IconChoice } from './kept-groups'
@@ -21,7 +21,7 @@ import { ProjectBoard } from './project-board'
 import { ProjectsTree, projectMenu } from './side-projects'
 import { ProjectMark } from './side-folder-section'
 import { TasksTabs, TasksView } from './tasks-view'
-import { Empty, Island, Page, Rolling, Tip, quietly, sayNow, typing } from './ui'
+import { Empty, Island, Kbd, Page, Rolling, Tip, openTag, quietly, sayNow, typing } from './ui'
 import { num } from '../../../../main/dates'
 
 /**
@@ -83,12 +83,52 @@ export function ProjectView({ id, focus, onOpen }: { id: string; focus?: string;
   const project = all.find((one) => one.id === id)
   const keep = useCallback((task: Task) => task.projectId === id, [id])
   const [look, setLook] = useProjectLook(id)
-  if (!project) return <Page title="project" lead={<TasksTabs mode="projects" onOpen={onOpen} />}><Empty title="This project is gone">It was deleted. Its tasks stayed in Tasks.</Empty></Page>
+  // Gone: the project's own mark, as every other place draws a project (work list 279), never a book.
+  if (!project) return <Page title="project" lead={<TasksTabs mode="projects" again onOpen={onOpen} />}><Empty title="This project is gone" art={<ProjectMark project={{ icon: null, color: null }} className="size-11" />}>It was deleted. Its tasks stayed in Tasks.</Empty></Page>
   // List or Board, as Todoist offers both for every project: small, at the line's right, kept for each project.
   const looks = <TabChips name={`project-look-${id}`} data="project-look" tabs={[{ value: 'list', label: 'List' }, { value: 'board', label: 'Board' }]} value={look} onChange={setLook} />
-  const lead = <TasksTabs mode="projects" onOpen={onOpen} />
+  // "Projects" lit, as the page is one of them; pressed, it goes back to the list of them (the owner, 30 Nov).
+  const lead = <TasksTabs mode="projects" again onOpen={onOpen} />
   if (look === 'board' && !focus) return <ProjectBoard key={id} id={id} name={project.name} folder={project.folder} lead={lead} said={<ProjectHead id={id} board onOpen={onOpen} />} actions={looks} onOpen={onOpen} />
   return <TasksView key={id} mode="alltasks" project={id} keep={keep} focus={focus} onOpen={onOpen} lead={lead} said={<ProjectHead id={id} onOpen={onOpen} />} more={looks} />
+}
+
+/**
+ * A project's way back up, drawn as a folder's (folder-view.tsx `FolderPath`, its classes and its left edge): "Projects ›"
+ * then each project above this one, each a press back to it. ⌘↑ goes up one step, as Finder's does. The project's own
+ * name is the large title under it, so the path ends at the step above.
+ */
+function ProjectPath({ trail, onOpen }: { trail: Project[]; onOpen: (type: string, id: string) => void }): React.JSX.Element {
+  const step = 'min-w-0 truncate cursor-pointer rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground'
+  const up = trail.at(-1)
+  useEffect(() => {
+    const key = (event: KeyboardEvent): void => {
+      if (event.key !== 'ArrowUp' || !event.metaKey || event.shiftKey || event.altKey || event.ctrlKey || typing() || document.querySelector('[data-cursor]')) return
+      event.preventDefault()
+      chime('page')
+      onOpen(up ? 'project' : 'view', up ? up.id : 'projects')
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [up, onOpen])
+  return (
+    <nav aria-label="Where this project is" data-project-path="" className="-ml-1.5 mb-1 flex min-h-7 min-w-0 items-center gap-x-1 text-control text-muted-foreground">
+      <Tip label={up ? 'Back to Projects' : <>Back to Projects <Kbd>⌘↑</Kbd></>}>
+        <button type="button" data-path-top="" onClick={() => (chime('page'), onOpen('view', 'projects'))} className={step}>Projects</button>
+      </Tip>
+      {trail.map((one) => (
+        <span key={one.id} className="flex min-w-0 items-center gap-1">
+          <ChevronRight className="size-3 shrink-0" />
+          <Tip label={one === up ? <>Up to {one.name} <Kbd>⌘↑</Kbd></> : `Up to ${one.name}`}>
+            <button type="button" data-project-parent={one.id} onClick={() => (chime('page'), onOpen('project', one.id))} className={`${step} flex items-center gap-1`}>
+              <ProjectMark project={one} className="size-3" />{one.name}
+            </button>
+          </Tip>
+        </span>
+      ))}
+      <ChevronRight className="size-3 shrink-0" />
+    </nav>
+  )
 }
 
 function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the board, which shows the folder's notes itself, to carry onto its columns. */ board?: boolean; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
@@ -109,7 +149,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
     return () => window.removeEventListener('keydown', key)
   }, [])
   if (!project) return null
-  const parent = all.find((one) => one.id === project.parent)
+  const path = projectPath(all, id).slice(0, -1)
   const name = (words: string | null): void => {
     setNaming(false)
     const next = words?.trim()
@@ -139,6 +179,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
   const counts = [project.open > 0 && `${num(project.open)} open`, done > 0 && `${num(done)} done this week`].filter(Boolean).join(' · ') || 'No tasks yet'
   return (
     <div data-project-head={id} className="@container/head flex flex-col">
+      <ProjectPath trail={path} onOpen={onOpen} />
       {/* The project itself, apart from its list and larger: its mark (a press changes it), its name (a press renames it). */}
       <Popover open={picking} onOpenChange={setPicking}>
         <RowMenu items={menu}>
@@ -184,17 +225,18 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
       </Popover>
       {/* Under its name, on the name's edge: where it sits (a way back up) and what it holds, quieter and smaller. */}
       <p data-project-said="" className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 pl-8 text-meta text-muted-foreground tabular-nums">
-        {parent && (
+        <span data-project-counts="">{counts}</span>
+        {/* Why tasks come here on their own: the tag it gathers (work list 278), a way to that tag's page. */}
+        {project.gathers && (
           <>
-            <span>In</span>
-            <button type="button" data-project-parent={parent.id} onClick={() => (chime('page'), onOpen('project', parent.id))}
-              className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">
-              <ProjectMark project={parent} className="size-3" />{parent.name}
-            </button>
             <span aria-hidden>·</span>
+            <span data-project-gathers={project.gathers} className="flex items-center gap-1">
+              Gathers
+              <button type="button" onClick={() => (chime('page'), openTag(project.gathers!))}
+                className="-mx-1 cursor-pointer rounded px-1 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">#{project.gathers}</button>
+            </span>
           </>
         )}
-        <span data-project-counts="">{counts}</span>
         {/* Its working folder: a way to it, or the one way to link one, on the same quiet line. */}
         <span aria-hidden>·</span>
         {folder ? (

@@ -768,11 +768,13 @@ const TASK_SORTS = [{ id: 'manual', label: 'Your order' }, { id: 'priority', lab
 const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'later', label: 'Later' }, { id: 'routines', label: 'Routines' }, { id: 'alltasks', label: 'All' }, { id: 'projects', label: 'Projects' }] as const
 
 /** Tasks' one row of tabs, the same on every Tasks page, a project's own too (projects-view.tsx). */
-export function TasksTabs({ mode, onOpen, drops }: { mode: string; onOpen?: (type: string, id: string) => void; drops?: Record<string, string> }): React.JSX.Element {
+export function TasksTabs({ mode, onOpen, drops, again = false }: { mode: string; onOpen?: (type: string, id: string) => void; drops?: Record<string, string>
+  /** On a page inside a tab (a project's): its lit tab pressed goes back to that tab's own list. */
+  again?: boolean }): React.JSX.Element {
   return (
     // Their pill on the list's box edge and their words on its ink edge, as every row of tabs (qa/list-edges.mjs).
     <div data-list-tabs className="flex" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
-      <TabChips name="tasks" tabs={TASK_TABS.map((one) => ({ value: one.id as string, label: one.label }))} value={mode} onChange={(id) => onOpen?.('view', id)} drops={drops} />
+      <TabChips name="tasks" tabs={TASK_TABS.map((one) => ({ value: one.id as string, label: one.label }))} value={mode} quiet={again} onChange={(id) => (again && chime('tap'), onOpen?.('view', id))} drops={drops} />
     </div>
   )
 }
