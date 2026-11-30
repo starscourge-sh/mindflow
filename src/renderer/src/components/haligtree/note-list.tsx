@@ -102,6 +102,8 @@ export type Entry = {
   voice?: 'theirs' | 'understood' | 'mine'
   /** A task ticked off: its words struck through, as Recent and Today's list strike them. */
   done?: boolean
+  /** A task just ticked off, on its way out: held ticked, then faded as its room closes (main.css .mf-tick-leave). */
+  leaving?: boolean
   private?: boolean
   /** Its own words rather than a name (a gem): two lines of them in a list, not one; 3 for three (a quote). */
   wrap?: boolean | 3
@@ -596,7 +598,7 @@ export function NoteList({
     // A tick of its own over the icon's room, a sibling of the row so a press on it never opens the row.
     // At the room's start, not its middle: a task among notes starts on the same ink edge as their pictures.
     return entry.lead && !grid ? (
-      <div className="relative">
+      <div className={`relative ${entry.leaving ? 'mf-tick-leave' : ''}`}>
         {menued}
         <span className={`pointer-events-none absolute top-1/2 left-2 flex -translate-y-1/2 items-center justify-start *:pointer-events-auto ${density === 'compact' ? 'size-4' : 'size-9'}`}>{entry.lead}</span>
       </div>

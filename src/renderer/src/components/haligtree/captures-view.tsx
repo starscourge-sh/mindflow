@@ -92,7 +92,7 @@ import { Signed } from './signature'
 import { SessionFooter } from './session-footer'
 import { NoteSize } from '@/components/count/note-size'
 import { keepTitle, useHere, usePane } from '@/lib/split'
-import { ShowAgain, TaskDetail, completeTask, useTaskNow } from './tasks-view'
+import { ShowAgain, TaskDetail, useTaskNow, useTickOff } from './tasks-view'
 import { useTaskTime } from './task-time'
 import { MadeChip, MadeCue, SnoozedChip, TASK_KIND, TaskStateMenu, becameSaid, doneTasks, emptyFor, fromSaid, showsTask, taskEntry, taskGroups, taskRow, useMadeShown, useSources, useTaskState, type Row } from './everything'
 import { ArchiveRestore, CloudSun, Gem, Download, Eye, EyeOff, FileText, Tag as Hash, Laptop, Link, Orbit, Bookmark as Pin, Timer, Trash2, X } from '@/components/ui/icons'
@@ -224,6 +224,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const now = useTaskNow()
   // The time on the tasks among these and the session running on one (task-time.tsx).
   const taskTime = useTaskTime()
+  // Ticked off in Tasks' one motion: filled, held, faded as its room closes, saved after (useTickOff).
+  const tick = useTickOff(280, tasks)
   // The list's width: beside the note, over the whole page, or a rail of pictures.
   const pane = view.pane ?? 'list'
   const [query, setQuery] = useState('')
@@ -444,7 +446,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       if (one && shown[cursor]?.status === 'open' && !shown[cursor].task) return void exit(shown[cursor].id, one.status)
       // E marks the task under the cursor done, as it does in Today.
       const doing = shown[cursor]?.task ?? (cursor < 0 ? taskOf(task?.id) : undefined)
-      if (event.key === 'e' && !event.shiftKey && doing) return void (doing.status === 'open' ? completeTask(doing) : chime('nope'))
+      if (event.key === 'e' && !event.shiftKey && doing) return void (doing.status === 'open' ? tick.tickOff(doing) : chime('nope'))
       if (event.key !== 'x') return
       const capture = shown[cursor]
       if (capture) picking.toggle(capture.id)
@@ -544,7 +546,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const withCue = (cue: React.ReactNode, rest: React.ReactNode): React.ReactNode => <>{cue}{rest ? <> · {rest}</> : null}</>
   const entryOf = everything ? (one: Row): ReturnType<typeof taskEntry> | undefined => {
     if (one.task) {
-      const entry = taskEntry(one.task, { open: () => pick(one.id), now, time: taskTime })
+      const made = taskEntry(one.task, { open: () => pick(one.id), now, time: taskTime, tick })
+      // Showing done ones too, a ticked task stays, struck and filled: it has nowhere to leave to.
+      const entry = taskState === 'all' ? { ...made, leaving: false } : made
       const from = (sources.from.get(one.id) ?? []).filter((id) => all.some((capture) => capture.id === id))
       return from.length ? { ...entry, sub: withCue(<MadeCue way="from" said={fromSaid(from.length)} kin={from.map((id) => ({ id, title: titleOf(id) }))} onOpen={pick} />, entry.sub) } : entry
     }

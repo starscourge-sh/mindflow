@@ -28,7 +28,7 @@ import { binItem } from '@/lib/to-bin'
 import { tagColour } from './tag-read'
 import { Avatar } from './avatar'
 import { openSource, sources, type SourceSummary } from '@/lib/sources'
-import { TaskPriority, TaskWhen, completeTask, taskMenu, useTaskNow } from './tasks-view'
+import { TaskPriority, TaskWhen, taskMenu, useTaskNow, useTickOff } from './tasks-view'
 import { SessionDot, SpentTip, useTaskTime, type TaskTime } from './task-time'
 import { sideMenu, useFullMenu } from './side-menu'
 import { byPriority, tickRing, tickSaid } from './task-input'
@@ -38,7 +38,7 @@ import { Example } from './example'
 import { exampleIdeas, exampleInbox, exampleQuestions, exampleTasks } from '@/lib/examples'
 import { Signed } from './signature'
 import { hoverNote } from './note-preview'
-import { byKeys, glideWay, spring, still, useFirstVisit } from '@/lib/motion'
+import { byKeys, glideWay, spring, useFirstVisit } from '@/lib/motion'
 import { Highlight, useChosen, useFluidHover, Weighted } from './glide'
 import { KindBack, backLine, type Returning } from './kind-back'
 import { GoalStrip } from './goals-view'
@@ -413,10 +413,10 @@ function List({ title, chip, onAll, children }: { title: ReactNode; chip?: strin
 }
 
 /** A list's row: the same height, padding and hover as Inbox's and Today's. */
-function ListRow({ card, actions, lead, children, aside }: { card: Card; actions: Actions; lead: ReactNode; children: ReactNode; aside?: ReactNode }): React.JSX.Element {
+function ListRow({ card, actions, lead, children, aside, className = '' }: { card: Card; actions: Actions; lead: ReactNode; children: ReactNode; aside?: ReactNode; className?: string }): React.JSX.Element {
   return (
     <RowMenu items={() => menuFor(card, actions, [card], 0)}>
-      <div className="group/row relative flex items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent/50 has-[[data-nav]:focus-visible]:bg-accent/50">
+      <div className={`${className} group/row relative flex items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent/50 has-[[data-nav]:focus-visible]:bg-accent/50`}>
         {lead}
         <button type="button" data-nav data-private={card.private ? '' : undefined} data-picked={actions.picked?.(card) || undefined} data-drag-open={`${card.type}:${card.id}`} onClick={(event) => actions.open(card, event)}
           className="-my-2 flex min-w-0 flex-1 flex-col items-start gap-0.5 py-2 text-left outline-none [&>*]:max-w-full">
@@ -430,15 +430,18 @@ function ListRow({ card, actions, lead, children, aside }: { card: Card; actions
 
 /** A task you can tick from here, the same circle as Today's. */
 function TaskRow({ task, actions, time }: { task: Task; actions: Actions; /** The session running now, for its dot (task-time.tsx). */ time?: TaskTime }): React.JSX.Element {
-  const [done, setDone] = useState(false)
+  // Ticked off in Tasks' one motion: filled and struck, held, faded as its room closes, saved after; Motion off, it goes.
+  // Read against this row's own task: Home's list drops it once it is read back done.
+  const { ticking, tickOff } = useTickOff(280, [task])
+  const done = ticking(task.id)
   const at = placed(task)
   const card: Card = { type: 'task', id: task.id, title: task.title, kind: 'todo', private: 0, at: task.createdAt }
   return (
-    <ListRow card={card} actions={actions} lead={<>
+    <ListRow card={card} actions={actions} className={done ? 'mf-tick-leave' : ''} lead={<>
       {/* A focus session running on it: the dot in the margin, as Today's rows have it. */}
       {time && <SessionDot id={task.id} time={time} className="absolute right-full mr-1 flex w-3 items-center justify-end top-2 h-5" />}
       <Tip label={tickSaid('Mark it done', task.priority)}>
-        <button type="button" data-task-tick data-priority={task.priority || undefined} aria-label={tickSaid('Complete', task.priority)} onClick={() => done || (chime('done'), setDone(true), setTimeout(() => void completeTask(task, true), still() ? 0 : 280))}
+        <button type="button" data-task-tick data-priority={task.priority || undefined} aria-label={tickSaid('Complete', task.priority)} onClick={() => tickOff(task)}
           className="group/tick relative mt-0.5 flex size-[18px] shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
           style={done ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : tickRing(task.priority)}>
           <Check className={`size-3 transition-opacity ${done ? 'text-background opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
@@ -450,7 +453,7 @@ function TaskRow({ task, actions, time }: { task: Task; actions: Actions; /** Th
       <span className="flex min-w-0 items-start gap-2">
         {/* The time spent on it: in its name's tip, the row having no small line. */}
         {task.link && <span className="mt-[0.2rem] flex"><TaskSite task={task} /></span>}
-        <SpentTip task={task} time={time}><span data-task-title className={`line-clamp-2 hyphens-auto [overflow-wrap:break-word] transition-colors ${done ? 'text-muted-foreground line-through' : 'text-foreground'}`}>{nameOf(card)}</span></SpentTip>
+        <SpentTip task={task} time={time}><span data-task-title className={`line-clamp-2 hyphens-auto [overflow-wrap:break-word] transition-colors ${done ? 'mf-strike text-muted-foreground' : 'text-foreground'}`}>{nameOf(card)}</span></SpentTip>
         {/* The tags give way before the name does: a tag with no room joins the "+N", which never gives way. */}
         <span className="mt-[0.2rem] flex max-w-[40%] shrink-[4]"><Tags tags={taskName(task.title).tags} alone /></span>
       </span>
