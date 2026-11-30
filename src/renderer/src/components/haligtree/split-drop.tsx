@@ -429,6 +429,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       delete document.documentElement.dataset.binHot
       binT.set(0)
       binStep = 0
+      binWins = false
       nearShown = false
       setBinNear(null)
       const binEl = document.querySelector<HTMLElement>('[data-bin-drop]')
@@ -456,6 +457,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       delete document.documentElement.dataset.binHot
       binT.set(0)
       binStep = 0
+      binWins = false
       nearShown = false
       setBinNear(null)
       const binEl = document.querySelector<HTMLElement>('[data-bin-drop]')
@@ -491,6 +493,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       }
       // A tab over a page: the half of a pane it would open in. Anything else: the places at the page's edges.
       let target: Zone | null = tab ? halfAt(px, py) : null
+      const binHas = binWins
       let toX = px - grab.x
       let toY = py - grab.y
       for (const zone of shown) {
@@ -499,7 +502,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const middle = { x: zone.left + zone.width / 2, y: Math.max(zone.top + 40, Math.min(zone.top + zone.height - 40, py)) }
         let leant = 0
         const within = px >= zone.reach.left && px <= zone.reach.right && py >= zone.reach.top && py <= zone.reach.bottom
-        if (far === 0 || within) target = zone
+        if ((far === 0 || within) && !binHas) target = zone
         // The place leans out toward the pointer and grows a touch; the card is drawn in.
         if (zone.side !== 'between') {
           leant = quiet ? 0 : Math.max(-14, Math.min(14, (px - middle.x) * 0.1 * pull))
@@ -595,7 +598,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if ((target?.key ?? null) !== was) {
         setHot(target?.key ?? null)
         if (tab) setHalf(target)
-        else if (target) click('tick')
+        // A firm tap as the hand comes onto a card, as the Bin's pull ends in one: the place is felt, not only heard.
+        else if (target) (click('tick'), still() || edgeTap())
       }
     }
     // The Bin's pull as the hand comes near it (within NEAR px): it swells and reddens, a faint beam reaches out and
@@ -603,6 +607,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let binStep = 0
     let nearShown = false
     const NEAR = 200
+    const BIN_WINS = 150
+    let binWins = false
     const pullToBin = (px: number, py: number): void => {
       const bin = document.querySelector<HTMLElement>('[data-bin-drop]')
       const takesIt = !!bin && !!down && !down.source.carried.tab && !!binRefOf(down.source.carried, down.source.node)
@@ -612,7 +618,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // all the way to the Bin, the owner, 30 Nov: "wtf").
       // On or right round a card (its own box and a margin, not its tall reach, which runs down past the Bin's level).
       const onCard = shown.some((zone) => px >= zone.left - 40 && px <= zone.left + zone.width + 40 && py >= zone.top - 24 && py <= zone.top + zone.height + 24)
-      const t = mid && !onCard ? Math.max(0, Math.min(1, 1 - (Math.hypot(px - mid.x, py - mid.y) - 14) / NEAR)) : 0
+      // Close in (BIN_WINS), the Bin has it whatever lies round it; further out a card has it. One owner at a time, so the
+      // two never take turns lighting as the hand crosses from a card to the Bin (the owner, 30 Nov: "the two are fighting").
+      binWins = !!mid && Math.hypot(px - mid.x, py - mid.y) < BIN_WINS
+      const inReach = shown.some((zone) => px >= zone.reach.left && px <= zone.reach.right && py >= zone.reach.top && py <= zone.reach.bottom)
+      const t = mid && (binWins || (!onCard && !inReach)) ? Math.max(0, Math.min(1, 1 - (Math.hypot(px - mid.x, py - mid.y) - 14) / NEAR)) : 0
       binT.set(t)
       if (bin) (t > 0 ? (bin.style.setProperty('--bin-t', t.toFixed(3)), (bin.dataset.binNear = '')) : (bin.style.removeProperty('--bin-t'), delete bin.dataset.binNear))
       const step = t >= 0.9 ? 3 : t >= 0.6 ? 2 : t >= 0.3 ? 1 : 0
@@ -762,6 +772,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         if (ref) {
           const picked = ref.type === 'task' ? [...document.querySelectorAll<HTMLElement>('[data-task-row] [data-row][data-picked]')].map((row) => row.dataset.id!).filter(Boolean) : []
           const refs = picked.includes(ref.id) ? picked.map((id) => ({ type: 'task', id })) : [ref]
+          if (!still()) edgeTap()
           requestAnimationFrame(() => void moveToBin(refs))
         }
       } else if (!side && queued?.dataset.projectDrop && what.row) {
