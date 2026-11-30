@@ -1,3 +1,4 @@
+import { askFolder } from './folders'
 import { chime, tear, type Cue } from './sound'
 import { unquoted } from '../../../main/clip'
 import { binned, seeTheBin } from './to-bin'
@@ -472,6 +473,25 @@ export async function taskToNote(ids: string[], then?: () => void): Promise<void
   toast(kept.length === 1 ? 'Back in your Inbox as a note' : `${num(kept.length)} back in your Inbox as notes`, () => void haligtree.unnoteTasks(kept).then(() => window.dispatchEvent(new CustomEvent('haligtree:came-back', { detail: ids }))), 'success',
     { label: 'Open the Inbox', key: 'I', run: () => window.api.openInHome('view', 'inbox') })
 }
+
+/**
+ * A task that was never a to-do (a film to watch, a book to read) into a folder of yours: made a note again, then the
+ * one folder picker asks where (the owner, 30 Nov: a reading list "still needs a separate folder to live in").
+ */
+export async function taskToFolder(ids: string[], then?: () => void): Promise<void> {
+  const kept = (await haligtree.taskToNote(ids)) as { made: string | null; reopened: string[] }[]
+  if (!kept.length) return refuse(ids.length === 1 ? 'That task no longer exists' : 'None of those tasks exists any more')
+  if (binned(ids)) then?.()
+  chime('away')
+  askFolder(kept.flatMap((one) => (one.made ? [one.made] : one.reopened)).map((id) => ({ type: 'capture' as const, id })))
+}
+
+/** Its right-click line, beside “Turn back into a note”. */
+export const toFolderItem = (ids: string[], then?: () => void): { label: string; hint: string; run: () => void } => ({
+  label: ids.length === 1 ? 'Move to a folder…' : `Move ${num(ids.length)} to a folder…`,
+  hint: 'A note in a folder of yours, out of your tasks',
+  run: () => void taskToFolder(ids, then)
+})
 
 /** The right-click line for it, said for one or for several. */
 export const toNoteItem = (ids: string[], then?: () => void): { label: string; hint: string; run: () => void } => ({

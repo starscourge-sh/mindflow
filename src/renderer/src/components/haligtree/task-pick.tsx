@@ -6,7 +6,7 @@ import { haligtree, whenInLine, type Task } from '@/lib/haligtree'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking, type Picking } from '@/lib/pick-range'
 import { binItem, moveToBin } from '@/lib/to-bin'
-import { toNoteItem } from '@/lib/tasks'
+import { toNoteItem, toFolderItem } from '@/lib/tasks'
 import { askProject, groupTasks, ungroupTasks } from '@/lib/projects'
 import { manyTaskItems } from './late-tasks'
 import { num } from '../../../../main/dates'
@@ -134,6 +134,7 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
     !!project && shown.some((one) => live.includes(one.id) && one.taskGroup) && { label: 'Take out of their groups', keys: '⇧⌘G', run: () => void ungroupTasks(live) },
     'separator',
     toNoteItem(live, () => setChosen([])),
+    toFolderItem(live, () => setChosen([])),
     binItem(binRefs(live), () => setChosen([])),
     'separator',
     !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
