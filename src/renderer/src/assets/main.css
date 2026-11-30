@@ -4860,3 +4860,12 @@ aside[data-side-on='window'][data-book-tint] {
 [data-split-card][data-bin-aim] { box-shadow: 0 0 0 1px color-mix(in oklab, var(--tt-color-text-red) 55%, transparent), 0 8px 28px -6px color-mix(in oklab, var(--tt-color-text-red) 55%, transparent); }
 @media (prefers-reduced-motion: reduce) { [data-bin-drop] svg { animation: none !important; } }
 :root[data-motion='off'] [data-bin-drop] svg { animation: none !important; }
+
+/* The split's places while something is carried (split-drop.tsx ZoneBox): frosted glass over the page, the theme's own
+   card colour thinned, the rows blurred under it. With Reduce transparency, the solid card. */
+.mf-zone-glass { background-color: var(--popover); border-color: color-mix(in oklab, var(--foreground) 12%, transparent); }
+/* Written once, unprefixed: the build adds the -webkit- copy; written both ways, it kept only that one, which this
+   Chromium ignores, and the glass was clear. */
+@media (prefers-reduced-transparency: no-preference) {
+  .mf-zone-glass { background-color: color-mix(in oklab, var(--popover) 52%, transparent); backdrop-filter: blur(22px) saturate(1.5); }
+}

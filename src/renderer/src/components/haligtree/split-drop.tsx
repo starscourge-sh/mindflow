@@ -598,13 +598,16 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // firms up, and the trackpad taps at each third of the way, the last one firm.
     let binStep = 0
     let nearShown = false
-    const NEAR = 300
+    const NEAR = 200
     const pullToBin = (px: number, py: number): void => {
       const bin = document.querySelector<HTMLElement>('[data-bin-drop]')
       const takesIt = !!bin && !!down && !down.source.carried.tab && !!binRefOf(down.source.carried, down.source.node)
       const box = takesIt ? bin!.getBoundingClientRect() : null
       const mid = box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null
-      const t = mid ? Math.max(0, Math.min(1, 1 - (Math.hypot(px - mid.x, py - mid.y) - 14) / NEAR)) : 0
+      // Over one of the split's cards the card is what is meant: no pull toward the Bin there (a beam ran from the card
+      // all the way to the Bin, the owner, 30 Nov: "wtf").
+      const onCard = shown.some((zone) => distance(zone, px, py) === 0)
+      const t = mid && !onCard ? Math.max(0, Math.min(1, 1 - (Math.hypot(px - mid.x, py - mid.y) - 14) / NEAR)) : 0
       binT.set(t)
       if (bin) (t > 0 ? (bin.style.setProperty('--bin-t', t.toFixed(3)), (bin.dataset.binNear = '')) : (bin.style.removeProperty('--bin-t'), delete bin.dataset.binNear))
       const step = t >= 0.9 ? 3 : t >= 0.6 ? 2 : t >= 0.3 ? 1 : 0
@@ -938,8 +941,9 @@ function ZoneBox({ zone, hot, lean, grow }: { zone: Zone; hot: boolean; lean?: M
       data-split-zone={zone.side}
       data-hot={hot ? '' : undefined}
       aria-label={label}
-      // Dia's card: dark and solid on the page, a dashed edge just inside it; the edge takes the accent while it is the place.
-      className="absolute flex flex-col items-center justify-center gap-2.5 rounded-[22px] border bg-popover text-foreground shadow-[0_24px_60px_-24px_color-mix(in_oklab,var(--mf-shadow-ink)_50%,transparent)]"
+      // Dia's card: frosted glass over the page, a dashed edge just inside it, its words shimmering as the loader's do until
+      // it is the place (the owner, 30 Nov); the edge takes the accent then and the words stand still.
+      className="mf-zone-glass absolute flex flex-col items-center justify-center gap-2.5 rounded-[22px] border text-foreground shadow-[0_24px_60px_-24px_color-mix(in_oklab,var(--mf-shadow-ink)_50%,transparent)]"
       style={{ left: zone.left, top: zone.top, width: zone.width, height: zone.height, x: lean, scale: grow, transformOrigin: zone.side === 'left' ? 'left center' : zone.side === 'right' ? 'right center' : 'center' }}
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -947,7 +951,7 @@ function ZoneBox({ zone, hot, lean, grow }: { zone: Zone; hot: boolean; lean?: M
     >
       <span aria-hidden className={`pointer-events-none absolute inset-2 rounded-[15px] border-2 border-dashed transition-colors duration-150 ${hot ? 'border-[var(--tt-brand-color-400)]' : 'border-foreground/20'}`} />
       <span className={`relative flex items-center justify-center transition-colors duration-150 [&_svg]:size-5 ${hot ? 'text-[var(--tt-brand-color-400)]' : 'text-muted-foreground'}`}><SplitMark side={zone.side} /></span>
-      <span className={`relative text-center font-medium text-control transition-colors duration-150 ${narrow ? 'max-w-16 leading-tight text-balance' : 'px-2'} ${hot ? 'text-foreground' : 'text-muted-foreground'}`}>{label}</span>
+      <span className={`relative text-center font-medium text-control transition-colors duration-150 ${narrow ? 'max-w-16 leading-tight text-balance' : 'px-2'} ${hot ? 'text-foreground' : 'text-muted-foreground'}`}>{hot ? label : <span className="mf-shimmer" data-text={label}>{label}</span>}</span>
     </motion.div>
   )
 }
