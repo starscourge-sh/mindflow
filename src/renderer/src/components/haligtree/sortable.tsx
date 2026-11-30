@@ -231,6 +231,8 @@ type ListProps<T> = {
   onMove?: (id: string, target: string, after: boolean, /** The row it goes under, where `moveSays` decided one (null: the top level). */ into?: string | null) => void
   /** The rows that go wherever this one goes (a task's subtasks): they wait, faded, in their places while it is carried, and land with it. */
   along?: (id: string) => string[]
+  /** What the card adds for the rows carried along ("with 2 subtasks", "and 3 more"). */
+  alongSays?: (id: string, n: number) => string
   /**
    * What the card says for a move beside a row, where that is more than "Move here" (a tree's row carried to another
    * level: "Move into …", "Move out of …", its line `indent` in at that level), or why it cannot go there, refused
@@ -303,7 +305,7 @@ function useHeld<T>(items: T[], keyOf: (item: T) => string): { shown: T[]; keys:
   }
 }
 
-function Rows<T>({ items, keyOf, onMove, moveSays, along, onNest, nests, nestSays, places, parts, anchored, children }: ListProps<T>): React.JSX.Element {
+function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nests, nestSays, places, parts, anchored, children }: ListProps<T>): React.JSX.Element {
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   // Nothing to move or nest (several picked, a sort of its own): the same list, with no hand to lift a row. Drawn bare
   // instead, the list was a different tree and was made again from nothing, and its scroll went with it: a ⌘-click that
@@ -346,24 +348,32 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, onNest, nests, nestSay
   // Kept by name, each heading found afresh at every slide: a list that draws its rows again while one is carried (Tasks'
   // VirtualList) hands a new heading element, and one slid by a kept element stayed put while the rows slid over it
   // (the user, 26 Nov: Today's third row on the "Today 7" heading).
-  const heads = useRef<{ name: string; top: number }[]>([])
-  const fromTop = useRef(0)
+  // Every heading is found afresh at every slide, and read where it stands at rest (its own slide left out), as the
+  // carried row's own place is: kept from the lift, a heading the list drew later (scrolled into view, a long list's
+  // rows drawn as they come) never moved, and the rows slid over it ("No date 10" under “devise solution …”, 30 Nov);
+  // and places read at the lift were wrong by however far the list had scrolled since.
   const within = useRef<HTMLElement | null>(null)
-  const headEl = (name: string): HTMLElement | null => within.current?.querySelector<HTMLElement>(`[data-row-part="${CSS.escape(name)}"]`) ?? null
+  const slid = useRef(new Set<HTMLElement>())
   const slideHeads = (to: number | null, height: number): void => {
+    const lift = carrying.current
+    const all = within.current ? [...within.current.querySelectorAll<HTMLElement>('[data-row-part]')] : []
+    const me = lift ? within.current?.querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(lift.id)}"]`) : null
+    const from = me ? restBox(me).top : 0
     // Carried out of a fixed place, its place stays: every heading under the room moves down by it, none closes up.
-    const stays = !!carrying.current && !!anchored?.includes(carrying.current.id)
-    for (const one of heads.current) {
-      const el = headEl(one.name)
-      if (!el) continue
-      const between = to !== null && (stays ? one.top > to : to > fromTop.current ? one.top > fromTop.current && one.top < to : one.top > to && one.top < fromTop.current)
+    const stays = !!lift && !!anchored?.includes(lift.id)
+    for (const el of all) {
+      const top = restBox(el).top
+      const between = to !== null && !!me && (stays ? top > to : to > from ? top > from && top < to : top > to && top < from)
+      const shift = between ? `translateY(${stays || to! < from ? height : -height}px)` : ''
+      if (!shift && !slid.current.has(el)) continue
       el.style.transition = 'transform 200ms cubic-bezier(0.2, 0, 0, 1)'
-      el.style.transform = between ? `translateY(${stays || to! < fromTop.current ? height : -height}px)` : ''
+      el.style.transform = shift
+      if (shift) slid.current.add(el)
     }
   }
   const restHeads = (): void => {
-    for (const one of heads.current) { const el = headEl(one.name); if (el) (el.style.transform = '', el.style.transition = '') }
-    heads.current = []
+    for (const el of slid.current) (el.style.transform = '', el.style.transition = '')
+    slid.current.clear()
   }
   read.current = (): void => {
     const lift = carrying.current
@@ -390,7 +400,9 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, onNest, nests, nestSay
     // nothing opening. A rest anywhere on the row used to turn a move into a nest the hand never asked for (the owner,
     // 30 Nov: held over “marinate …” it became "Make it a subtask"). Once going in, it stays going in until the pointer
     // nears the row's very edges, so a hand that drifts a little never flips it back (kept-groups.tsx `sided`'s dead band).
-    const going = aimed.current?.how === 'join' && aimed.current.target === target && at > 0.12 && at < 0.88
+    // Only a nest it may make holds on: a refusal held on too, and near a subtask's edge, where a move among the
+    // subtasks was meant, the card said "A subtask holds no subtasks of its own" and nothing moved (zz-drag-tasks 1).
+    const going = aimed.current?.act === 'step' && aimed.current.target === target && at > 0.12 && at < 0.88
     const may = onNest && (going || (at > 0.3 && at < 0.7)) ? (nests ? nests(id, target) : true) : false
     undwell()
     if (may) {
@@ -425,7 +437,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, onNest, nests, nestSay
     if (says && 'refused' in says) return point({ target, how: 'join', into: null, label: says.refused, gap: null, around: [], refused: true })
     // Last of its part (a heading comes next), the room sits close under the row before it.
     const label = says?.says ?? 'Move here'
-    const more = alongIds.length ? ` with ${alongIds.length === 1 ? '1 subtask' : `${alongIds.length} subtasks`}` : ''
+    const more = alongIds.length ? alongSays?.(id, alongIds.length) ?? '' : ''
     point({ target, how: from < to ? 'after' : 'before', into: says?.into ?? null, label: label + more, indent: says?.indent, gap, around: [], snug: next === undefined || (!!parts && parts.of(next) !== parts.of(id)) })
   }
   const end = (): void => {
@@ -448,8 +460,6 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, onNest, nests, nestSay
     start(String(active.id), null)
     carrying.current = lift
     within.current = lift?.within ?? null
-    heads.current = within.current ? [...within.current.querySelectorAll<HTMLElement>('[data-row-part]')].map((el) => ({ name: el.dataset.rowPart ?? '', top: el.getBoundingClientRect().top })) : []
-    fromTop.current = (within.current?.querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(String(active.id))}"]`) ?? null)?.getBoundingClientRect().top ?? 0
     setShot(lift)
     setAlongIds(lift ? (along?.(lift.id) ?? []).filter((one) => keys.includes(one)) : [])
     setSpan(lift?.folded ?? 0)

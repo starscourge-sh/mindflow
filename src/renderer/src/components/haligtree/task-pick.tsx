@@ -36,6 +36,8 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
   menu: (task: Task) => RowItem[] | null
   /** The end of one task's own menu: Select (or Unselect) and Select all, as every list's row menu ends. */
   rowItems: (id: string) => RowItem[]
+  /** Let go of the picks with no sound: what was done to them makes its own. */
+  forget: () => void
 } {
   const [chosen, setChosen] = useState<string[]>([])
   // Only what is still on show stays picked: a task done elsewhere drops out.
@@ -154,5 +156,5 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
     { label: live.includes(id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => toggle(id) },
     !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll }
   ]
-  return { chosen: live, toggle, click: picking.click, extend: picking.extend, bar, menu, rowItems }
+  return { chosen: live, toggle, click: picking.click, extend: picking.extend, bar, menu, rowItems, forget: () => setChosen([]) }
 }

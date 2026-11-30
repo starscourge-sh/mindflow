@@ -1432,7 +1432,22 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // --- dragging ------------------------------------------------------------------
   // Today's rows, and any tab in your own order: "Sort: Your order" over a list that would not drag read as a promise
   // broken (the user, 23 Nov). A list sorted by date or priority keeps its sort; a row there only becomes a step.
-  const sortable = !example && !several.chosen.length && ((mode === 'today' && view.group === 'when') || view.sort === 'manual')
+  // Several picked, all in "On hold": carried up as one, they come back together (item 282).
+  const heldPicked = several.chosen.length > 1 && several.chosen.every((id) => held.some((one) => one.id === id))
+  const sortable = !example && (!several.chosen.length || heldPicked) && ((mode === 'today' && view.group === 'when') || view.sort === 'manual')
+  /** Several held tasks back at once: on that many days from today where it was let go in a day's part, else as they were. */
+  const bringBackLot = (lot: Task[], days?: number): void => {
+    const moves = lot.map((task) => ({ task, day: days === undefined ? null : onDay(task, days) }))
+    void Promise.all(moves.map(({ task }) => call<string | null>('task:back', task.id))).then((ats) => {
+      const back = moves.map((one, n) => ({ ...one, at: ats[n] })).filter((one) => !!one.at)
+      if (!back.length) return
+      void Promise.all(back.map(({ task, day }) => (day ? haligtree.saveTask(task.id, day.save) : Promise.resolve()))).then(() => {
+        chime('unshelve')
+        several.forget()
+        toast(`Out of Maybe: ${back.length} tasks`, () => void Promise.all(back.map(({ task, day, at }) => (day ? haligtree.saveTask(task.id, day.was) : Promise.resolve()).then(() => call('task:hold', task.id, at)))).then(() => chime('away')))
+      })
+    })
+  }
   /** Your own order saved as these ids stand, drawn so at once (`placing`). */
   const place = (order: string[], also?: { id: string; patch: Partial<Task>; save: Promise<unknown> }): Promise<unknown> => {
     const at = new Map<string, Partial<Task>>(order.map((one, n) => [one, { sortOrder: n }]))
@@ -1487,6 +1502,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // Out of "On hold": brought back. Let go in "Today", it is today's too, so it stays where it was dropped: brought
     // back with its old date alone, it fell into "Overdue" (the user, 23 Nov). One notice, one Undo for both.
     if (partOf.get(id) === ON_HOLD) {
+      // One of several picked in "On hold" carried out of it: the lot come back, one notice, one Undo (item 282).
+      const lot = heldPicked && several.chosen.includes(id) ? shown.filter((one) => several.chosen.includes(one.id)) : []
+      if (lot.length > 1) return void bringBackLot(lot, DAY_PARTS[target] ?? (target === THREE || target === 'Overdue' ? 0 : undefined))
       // Let go among today's three (All's own three stand under its "Today") or by the late ones it is today's: brought
       // back into "Overdue" with no day, it had none and stood there by its old deadline alone.
       const days = DAY_PARTS[target] ?? (target === THREE || target === 'Overdue' ? 0 : undefined)
@@ -1630,8 +1648,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const wasThree = threeIds
     if (threeIds.includes(id)) setThree(threeIds.filter((one) => one !== id))
     // Said at once, so a quick ⌘Z finds it; its Undo waits for the save it takes back.
-    const saved = place(rest.includes(target) ? order : [], { id, patch: { stepOf: target }, save: haligtree.saveTask(id, { stepOf: target }) })
-    toast(`Now a subtask of ${taskName(parent.title).text}`, () => (wasThree.includes(id) && setThree(wasThree), void Promise.all([saved, regroup]).then(([, back]) => Promise.all([haligtree.saveTasks(was), back()]))))
+    // Carried up out of "Maybe" onto a task's middle: brought back and made its subtask in one move, one Undo puts it
+    // back in Maybe (the owner, 30 Nov: "struggling to drag from maybe and make subtask").
+    const heldAt = task.heldAt ? call<string | null>('task:back', id) : Promise.resolve(null)
+    const saved = place(rest.includes(target) ? order : [], { id, patch: { stepOf: target, ...(task.heldAt ? { heldAt: null } : {}) }, save: heldAt.then(() => haligtree.saveTask(id, { stepOf: target })) })
+    toast(`Now a subtask of ${taskName(parent.title).text}`, () => (wasThree.includes(id) && setThree(wasThree), void Promise.all([saved, regroup, heldAt]).then(([, back, at]) => Promise.all([haligtree.saveTasks(was), back(), at ? call('task:hold', id, at) : undefined]))))
   }
   /** A row dropped on the Upcoming tab goes to tomorrow; on Later, to someday. Said, with Undo. */
   /**
@@ -2035,7 +2056,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {/* On every list, a row rested on another's middle becomes its step. */}
           {/* A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches). */}
           <Branches kids>
-          <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} moveSays={sortable ? moveSays : undefined} along={kidsOf} onNest={example || several.chosen.length ? undefined : nestRow} nests={nests} nestSays={(title) => `Make it a subtask of “${title}”`}
+          <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} moveSays={sortable ? moveSays : undefined} along={(id) => (heldPicked && several.chosen.includes(id) ? several.chosen.filter((one) => one !== id) : kidsOf(id))} alongSays={(id, n) => (heldPicked && several.chosen.includes(id) ? ` and ${n} more` : ` with ${n === 1 ? '1 subtask' : `${n} subtasks`}`)} onNest={example || several.chosen.length ? undefined : nestRow} nests={nests} nestSays={(title) => `Make it a subtask of “${title}”`}
             places={sortable ? { drop: (id, place) => (place.startsWith('three:') ? dropOnSlot(id, Number(place.slice(6))) : dropOnTab(id, place)), stands: (place, id) => (place.startsWith('three:') ? slotGives(id, Number(place.slice(6))) : null), aimed: (place, id) => setGhost(place?.startsWith('three:') && id ? { n: Number(place.slice(6)), id } : null), said: (place, id) => (place.startsWith('three:') ? slotSays(id, Number(place.slice(6))) : place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Maybe') } : undefined}
             anchored={threeOn ? threeIds : undefined}
             parts={sortable ? { of: (id) => partOf.get(id), take: takenBy, drop: dropInPart } : undefined}>

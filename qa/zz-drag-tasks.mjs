@@ -40,7 +40,8 @@ const fresh = async () => {
   for (const old of await tasks()) if (old.status === 'open') await v('task:save', old.id, { status: 'dropped' })
   const t = { top: await add('Water the plants'), p: await add('Plan the garden'), k1: await add('Seller-category differentiation'), k2: await add('Add whisper option'), b: await add('Buy soil'), d: await add('Lets design first') }
   for (const k of [t.k1, t.k2]) await v('task:save', k, { stepOf: t.p })
-  await h.evaluate(() => localStorage.setItem('view:task', JSON.stringify({ sort: 'manual', group: 'when', filter: {}, density: 'list' })))
+  // Your own order with no grouping: no today's three (its rows are slots, never a place to land beside) and no parts.
+  await h.evaluate(() => localStorage.setItem('view:tasks:today', JSON.stringify({ sort: 'manual', group: 'none', filter: {}, density: 'list' })))
   await h.reload(); await wait(1500); await c.go('today'); await wait(1200)
   return t
 }
@@ -81,9 +82,10 @@ const fresh = async () => {
 // (4) A task with subtasks carried between another task's subtasks: refused, no room, no line.
 {
   const t = await fresh()
-  await v('task:save', t.top, { stepOf: null })
-  await v('task:save', t.b, { stepOf: t.top }); await wait(800)
-  await carry(t.p, t.k1, { at: 0.9, dx: 80, name: 'refused' })
+  // "Water the plants" takes two subtasks of its own; "Plan the garden" (with its two) is carried between them.
+  await v('task:save', t.b, { stepOf: t.top }); await v('task:save', t.d, { stepOf: t.top }); await wait(1000)
+  console.log('4 order:', (await order()).join(' '))
+  await carry(t.p, t.b, { at: 0.9, dx: 80, name: 'refused' })
   const words = await said()
   const seen = await room()
   console.log('4 card:', words, JSON.stringify(seen))
@@ -106,6 +108,22 @@ const fresh = async () => {
   check('6: let go, it stands after "Buy soil" with both subtasks right under it', at > rows.indexOf(t.b) && rows[at + 1] === t.k1 && rows[at + 2] === t.k2, rows.join(' '))
   const now = await parentOf()
   check('6: its subtasks are still its own', now[t.k1] === t.p && now[t.k2] === t.p, JSON.stringify(now))
+}
+
+// (7) A task in Maybe carried up onto another's middle: brought back and made its subtask in one move.
+{
+  const t = await fresh()
+  await v('task:hold', t.d, new Date().toISOString()); await h.reload(); await wait(1500); await c.go('today'); await wait(1200)
+  if (!(await box(t.d))) console.log('7: the Maybe task is not drawn on Today here; run it on its project page instead')
+  else {
+    await carry(t.d, t.top, { at: 0.5, dx: 200, name: 'maybe-nest' })
+    const words = await said()
+    console.log('7 card:', words)
+    await letGo()
+    const one = (await tasks()).find((x) => x.id === t.d)
+    check('7: the card offers the nest', /Make it a subtask of/.test(words), words)
+    check('7: let go, out of Maybe and a subtask of it', one?.stepOf === t.top && !one?.heldAt, JSON.stringify({ stepOf: one?.stepOf, heldAt: one?.heldAt }))
+  }
 }
 
 await done()
