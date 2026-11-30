@@ -1081,7 +1081,11 @@ export const pointerAt = (): { x: number; y: number } => ({ x: pointerX, y: poin
  * Carried out of the window, the button still down: nothing there is aimed at, and letting go puts it back, as a Mac's
  * lists do. A list read the row level with the pointer however far outside it was, and the row moved there unseen.
  */
-export const offWindow = (): boolean => pointerX < 0 || pointerY < 0 || pointerX >= window.innerWidth || pointerY >= window.innerHeight
+// Out of its list too while the split has the carry (split-drop.tsx sets `data-split-drag` as it takes it: carried into
+// the pane beside, or to a page's edge): the list it came from aims at nothing, opens no room and draws no line, and
+// letting go never reorders it (the owner, 30 Nov: "when i am no longer dragging within parent pane, it should not be
+// reacting or scrolling").
+export const offWindow = (): boolean => pointerX < 0 || pointerY < 0 || pointerX >= window.innerWidth || pointerY >= window.innerHeight || 'splitDrag' in document.documentElement.dataset
 /** Going left alone moves nothing a list's own drag reads, so crossing OUTDENT reads the aim afresh itself. */
 export function useCarriedLeft(from: number | null, on: boolean, again: () => void): void {
   const read = useRef(again)

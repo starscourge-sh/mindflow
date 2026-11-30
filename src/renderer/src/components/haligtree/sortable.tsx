@@ -47,6 +47,7 @@ const putBack = (event: KeyboardEvent): void => {
  */
 export const OWN_SCROLL: AutoScrollOptions = {
   canScroll: (element) => {
+    if (offWindow()) return false
     const { x } = pointerAt()
     const box = element.getBoundingClientRect()
     return x >= box.left && x <= box.right
