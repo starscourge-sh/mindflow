@@ -924,7 +924,10 @@ export function Home(): React.JSX.Element {
     }
     const pane = splitRef.current.panes.find((one) => one.key === carried.row?.pane)
     const there = pane && onShow(pane)
-    return there && holdsNotes(there.id) ? { id: there.id, focus: carried.row!.id, tab: there.tab } : null
+    // The page it was carried from, opened on it, with the place that page is of (a project's page is its project, a
+    // folder's its folder): without it, a task carried from a project's page opened a page of no project, and that drew
+    // Settings (the owner, 30 Nov: "how does it land me on settings?").
+    return there && holdsNotes(there.id) ? { id: there.id, folder: there.folder, focus: carried.row!.id, tab: there.tab } : null
   }
   /** A tab moved, its scroll going with it; a pane left empty closes, said with Undo. */
   const moveCarried = (from: string, tab: string, change: (now: SplitState) => SplitState, sound: Parameters<typeof chime>[0]): void => {
