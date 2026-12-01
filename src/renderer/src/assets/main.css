@@ -4935,3 +4935,7 @@ aside[data-side-on='window'][data-book-tint] {
 [data-motion='off'] [data-tab-shape], [data-motion='off'] [data-tab-ghost] { animation: none; transition: none; }
 @media (prefers-reduced-motion: reduce) { [data-tab-shape] { animation: none; } }
 
+
+/* A page with a floating switch (tab-chips.tsx FloatingSwitch): its list keeps room under the last row for the switch,
+   with or without "New", so nothing ends under it. */
+:root[data-float-room] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: 5.5rem; pointer-events: none; }
