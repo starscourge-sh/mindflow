@@ -751,7 +751,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
             {/* Less of this, as X and Substack hide a post: a quiet × at its top right, held in the line's height. */}
             {post.type !== 'day' && !preview && !onUnlike && (
               <span data-feed-hide aria-pressed={chosen === 'less'} className={cn('-my-1.5 -mr-1.5 ml-auto flex shrink-0 self-center', chosen === 'less' && '[&>button]:text-primary')}>
-                <MenuButton small name="hide" label={note ? 'Less of this, or the Bin' : 'Less of this'} icon={<X className="size-4" />} items={note ? [reaction('less'), binItem] : [reaction('less')]} />
+                <MenuButton small name="hide" label="Show less like this" icon={<X className="size-4" />} items={note ? [reaction('less'), binItem] : [reaction('less')]} />
               </span>
             )}
           </p>
