@@ -745,7 +745,11 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
               { label: 'Clear the selection', keys: 'esc', run: () => (chime('off'), setChosen([])) }
             ] : [...usual, 'separator', { label: chosen.includes(capture.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => picking.toggle(capture.id) }, !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll }]}
-            onMove={(id, target, after) => move(kept.map((one) => one.id), id, target, after)} after={glossAfter} columns={lookups && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'} />
+            // Rows reorder only in your own order, as Pages and Gems do (items-view.tsx): in a list sorted Newest a drag
+            // drew the carried row over its neighbours and the line over the chips above (the owner, 29 Nov, item 223).
+            // In a sort the row is still carried to a folder, the Bin and the split (split-drop.tsx); ⌥↑ and ⌥↓ still
+            // switch to your own order, with Undo.
+            onMove={view.sort === 'manual' ? (id, target, after) => move(kept.map((one) => one.id), id, target, after) : undefined} after={glossAfter} columns={lookups && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'} />
         ) : unloaded(all) ? null : examples.length ? (
           <Example tryIt={archived ? 'right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.' : lookups ? 'press ⌘. and pick Word, or look a word up as you type it. It waits here, asked, until you write what it means.' : `press ⌘. in any app, write a thought, and send it with ⌘↵. It waits here until you come back to it. ${LIFECYCLE}`}>
             <CaptureList groups={[['', examples]]} density={density} cursor={-1} onPick={() => undefined} columns={lookups && density === 'compact'} className="list-edge my-2" />
