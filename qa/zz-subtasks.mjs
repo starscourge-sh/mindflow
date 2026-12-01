@@ -35,7 +35,11 @@ try {
   await h.evaluate((id) => document.querySelector(`[data-task-row][data-id="${id}"]`)?.scrollIntoView({ block: 'center' }), pack.id); await h.waitForTimeout(500)
   await shot('1-today')
   check('the parent\'s count shows "0/3" where the steps\' chip was', (await chip(pack.id)) === '0/3', await chip(pack.id))
-  check('its three subtasks are rows under it on the tree line', (await kidRows(pack.id)) === 3, String(await kidRows(pack.id)))
+  // Light ones stay tucked under the count, as steps did, until it is clicked.
+  const tucked = await kidRows(pack.id)
+  await h.locator(`[data-task-row][data-id="${pack.id}"] [data-kids-fold]`).first().click(); await h.waitForTimeout(600)
+  await shot('1b-unfolded')
+  check('tucked under the count at first; clicked, its three subtasks are rows under it on the tree line', tucked === 0 && (await kidRows(pack.id)) === 3, `${tucked} then ${await kidRows(pack.id)}`)
   const top = await h.evaluate(() => [...document.querySelectorAll('[data-task-row]:not([data-subtask-of])')].map((one) => one.querySelector('[data-title]')?.textContent))
   check('no light subtask stands on its own in Today', !top.some((one) => ['socks', 'charger', 'passport'].includes(one ?? '')), top.join(' / '))
   const tickBox = await h.locator(`[data-task-row][data-subtask-of="${pack.id}"] [data-task-tick]`).first().boundingBox()
@@ -54,7 +58,7 @@ try {
   await h.locator(`[data-task-row][data-id="${pack.id}"] [data-kids-fold]`).first().click(); await h.waitForTimeout(600)
   check('the count folds the subtasks shut and open', shutRows === 0 && (await kidRows(pack.id)) === 3, `${shutRows} then ${await kidRows(pack.id)}`)
 
-  // 5. From the task's page: "Add a subtask" makes a light one, last; back on Today the count is "1/4".
+  // 5. From the task's page (folded open again on coming back: the fold is the list's own, kept while it is open): "Add a subtask" makes a light one, last; back on Today the count is "1/4".
   await c.send('task', pack.id); await h.waitForTimeout(1500)
   await h.locator('[data-subtask-new]').first().click()
   await h.keyboard.type('adapter'); await h.keyboard.press('Enter'); await h.waitForTimeout(800)
@@ -64,6 +68,7 @@ try {
   await h.keyboard.press('Escape'); await c.go('today'); await h.waitForTimeout(1500)
   await h.evaluate((id) => document.querySelector(`[data-task-row][data-id="${id}"]`)?.scrollIntoView({ block: 'center' }), pack.id); await h.waitForTimeout(500)
   check('the list\'s count follows: "1/4"', (await chip(pack.id)) === '1/4', await chip(pack.id))
+  if (!(await kidRows(pack.id))) { await h.locator(`[data-task-row][data-id="${pack.id}"] [data-kids-fold]`).first().click(); await h.waitForTimeout(600) }
 
   // 6. Carried out: the last subtask let go left of the tree line, just above the next top task, is a task of its own.
   const last = four[3]
@@ -73,7 +78,7 @@ try {
     await h.mouse.move(from.x + 10, from.y + from.height / 2); await h.mouse.down()
     await h.mouse.move(from.x + 10, from.y + from.height / 2 + 8, { steps: 3 }); await h.waitForTimeout(150)
     // Left of the subtasks' line (the row's own left edge), at the top of the next top task.
-    await h.mouse.move(next.x + 8, next.y + 4, { steps: 12 }); await h.waitForTimeout(400)
+    await h.mouse.move(next.x + 6, next.y + next.height * 0.2, { steps: 16 }); await h.waitForTimeout(500)
     const card = await h.evaluate(() => document.querySelector('[data-carried-card]')?.textContent ?? '')
     await shot('5-carrying')
     await h.mouse.up(); await h.waitForTimeout(1200)

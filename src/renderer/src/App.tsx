@@ -3455,7 +3455,7 @@ function InboxDisplay({ captures, onOpen }: { captures: CaptureMeta[]; onOpen: (
  */
 const panelReads = {
   due: () => window.api.haligtree<number>('review:counts'),
-  open: () => haligtree.tasks().then((tasks) => tasks.filter((task) => task.status === 'open').length),
+  open: () => haligtree.tasks().then((tasks) => tasks.filter((task) => task.status === 'open' && !task.light).length),
   kept: () => Promise.all([haligtree.items('nugget'), haligtree.items('article'), haligtree.items('question')]).then((all) => all.flat().filter((one) => !one.archivedAt && !one.closedAt).length)
 }
 const warmPanel = (): void => [panelReads.due, panelReads.open, panelReads.kept, haligtree.pins].forEach((read) => warmLive<unknown>(read))

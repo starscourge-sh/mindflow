@@ -72,6 +72,7 @@ import { linkOf, resolveWaiting, watchName } from './renames'
 import { APP_NAME, NOTE_KEY, OLDER_CAPTURES } from './name'
 import { cleanTitle } from './clean-title'
 import { broughtBack } from './start-fresh'
+import { LIGHT } from './light-subtask'
 import { gatherTagged } from './projects'
 
 // A note as words lives in card-words.ts (the reading thread reads it too); named here for the files that always found it here.
@@ -1164,8 +1165,8 @@ function taskOf(text: string, plain: { from: number; to: number }[] = []) {
   // that brings a date or a repeat is meant as a new one.
   // A link is the same task when it is the same link, whatever either is called.
   const twin = task.due || task.recurrence || task.deadline || task.plan || task.snooze ? undefined
-    : href ? (db.prepare("select id, number, title from tasks where status = 'open' and link = ? and (? or lower(trim(title)) = lower(trim(?)))").get(href, wordsLeft(task.title) ? 0 : 1, title) as { id: string; number: number; title: string } | undefined)
-    : (db.prepare("select id, number, title from tasks where status = 'open' and lower(trim(title)) = lower(trim(?))").get(title) as { id: string; number: number; title: string } | undefined)
+    : href ? (db.prepare(`select id, number, title from tasks where status = 'open' and not ${LIGHT} and link = ? and (? or lower(trim(title)) = lower(trim(?)))`).get(href, wordsLeft(task.title) ? 0 : 1, title) as { id: string; number: number; title: string } | undefined)
+    : (db.prepare(`select id, number, title from tasks where status = 'open' and not ${LIGHT} and lower(trim(title)) = lower(trim(?))`).get(title) as { id: string; number: number; title: string } | undefined)
   return { task, fitted, title, twin, href }
 }
 /** Words the box kept as plain text in a capture's name, found where they stand in it now, or wherever they moved to. */
@@ -4591,8 +4592,7 @@ export function registerHaligtree(): void {
     created_at as createdAt, completed_at as completedAt, waiting_on as waitingOn, estimate, sort_order as sortOrder, repeat_until as repeatUntil,
     important, deadline_at as deadline, deadline_timed as deadlineTimed, blocker, reschedules, notify, priority, plan_for as planFor, snoozed_until as snoozedUntil, get_ready as getReady, rollovers, skips, held_at as heldAt,
     link, link_icon as linkIcon, link_title as linkTitle, project_id as projectId, task_group as taskGroup, task_section as taskSection, step_of as stepOf, blocked_by as blockedBy, (select b.title from tasks b where b.id = tasks.blocked_by) as blockedByTitle, (select b.status from tasks b where b.id = tasks.blocked_by) as blockedByStatus,
-    case when step_of is not null and due_at is null and priority = 0 and recurrence is null and deadline_at is null and plan_for is null
-      and (project_id is null or project_id is (select p.project_id from tasks p where p.id = tasks.step_of)) then 1 else 0 end as light`
+    case when ${LIGHT} then 1 else 0 end as light`
   // Light (item 286): a subtask with no day, priority or project of its own. It is listed only under its task; given
   // any of those it is a full one, filed where those put it.
   // Where an open task came from, for grouping by note: the capture it was

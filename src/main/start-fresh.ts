@@ -12,6 +12,7 @@ import { dayKey } from './dates'
 import { assetsDir } from './pictures'
 import { pdfsToFind } from './find-files'
 import { subtree } from './archive'
+import { LIGHT } from './light-subtask'
 
 /**
  * Start fresh (22 Nov 2026): the person's book put away, nothing of theirs deleted, so they bring back only what they
@@ -105,7 +106,7 @@ export function freshPlan(): Plan {
     line('gems', count(db, `select count(*) as n from nuggets where ${live} and tier in ('nugget', 'question')`), 'gem', 'gems', 'archived'),
     line('cards', count(db, `select count(*) as n from nuggets where ${live} and tier in ('card', 'deck')`), 'card', 'cards', 'archived, decks with them'),
     line('notes', count(db, "select count(*) as n from captures where status != 'discarded' and archived_at is null and folder_id is not null"), 'note filed in a folder', 'notes filed in folders', 'archived'),
-    line('tasks', count(db, "select count(*) as n from tasks where status = 'open'"), 'open task', 'open tasks', 'moved into “From before”, in Maybe')
+    line('tasks', count(db, `select count(*) as n from tasks where status = 'open' and not ${LIGHT}`), 'open task', 'open tasks', 'moved into “From before”, in Maybe')
   ].filter((one) => one.n > 0)
   const gone = [
     line('highlights', has(db, 'pdf_highlights') ? count(db, 'select count(*) as n from pdf_highlights') : 0, 'highlight', 'highlights', 'deleted'),
@@ -181,7 +182,7 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
       away++
     }
     // Every open task: on hold, in "From before" (archived), where it was kept for when it comes back.
-    const open = db.prepare("select id, project_id as project, task_group as 'group', held_at as held from tasks where status = 'open'").all() as { id: string; project: string | null; group: string | null; held: string | null }[]
+    const open = db.prepare(`select id, project_id as project, task_group as 'group', held_at as held from tasks where status = 'open' and not ${LIGHT}`).all() as { id: string; project: string | null; group: string | null; held: string | null }[]
     let project = said?.project && db.prepare("select 1 from note_groups where id = ? and list = 'projects'").get(said.project) ? said.project : null
     if (open.length && !project) {
       project = randomUUID()

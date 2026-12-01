@@ -12,7 +12,8 @@ try {
   await h.locator('aside [data-side-row]', { hasText: /^Tasks/ }).first().click(); await h.waitForTimeout(1500)
   // A fresh start's leftovers: some on hold, as on the user's book.
   const at = await h.evaluate(() => new Date().toISOString())
-  const open = (await s.v('tasks')).filter((t) => t.status === 'open')
+  // Light subtasks (item 286) are counted nowhere: steps under a task, never tasks to go.
+  const open = (await s.v('tasks')).filter((t) => t.status === 'open' && !t.light)
   for (const one of open.filter((t) => !t.dueAt).concat(open.filter((t) => t.recurrence)).slice(0, 6)) await s.v('task:hold', one.id, at)
   const bar = () => h.evaluate(() => {
     const box = (sel) => { const r = document.querySelector(`[data-page] header ${sel}`)?.getBoundingClientRect(); return r && r.width ? Math.round(r.left) : null }
@@ -31,7 +32,7 @@ try {
   check('the bar\'s Sort button stands in one place on every tab, Today included', lefts.size === 1 && !lefts.has('null'), JSON.stringify(seen))
   // All's list is long enough that VirtualList leaves some rows unmounted; the header still counts every open
   // task that is not on hold (tasks IPC drops held ones). Smaller tabs keep the drawn-row check.
-  const openFree = (await s.v('tasks')).filter((t) => t.status === 'open').length
+  const openFree = (await s.v('tasks')).filter((t) => t.status === 'open' && !t.light).length
   const held = (await s.v('tasks:held')).length
   check("\"N to go\" counts the tasks shown, never those folded in Maybe", held > 0 && seen.All?.said === openFree && Object.entries(seen).every(([tab, one]) => tab === 'All' || one.said === null || one.said === one.rows), JSON.stringify({ seen, openFree, held }))
   check('"Maybe" is folded and last on every tab that has it', Object.values(seen).filter((one) => one.heldOpen).every((one) => one.heldOpen === 'false' && one.heldLast), JSON.stringify(seen))

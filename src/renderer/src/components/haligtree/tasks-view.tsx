@@ -953,14 +953,15 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const { ticking: leaving, tickOff } = useTickOff(280, real)
   // The row a thought is being written under, without opening the task.
   const [glossing, setGlossing] = useState<string | null>(null)
-  /** Tasks whose subtasks are folded shut under their count (item 286); every other task's hang open on the tree line. */
-  const [shut, setShut] = useState<ReadonlySet<string>>(new Set())
-  const foldKids = (id: string): void => setShut((all) => {
-    const next = new Set(all)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    return next
-  })
+  /**
+   * Tasks whose subtasks were folded open (true) or shut (false) with their count (item 286). Left alone, a task's full
+   * subtasks hang open on the tree line, as before, and its light ones (what steps were) stay tucked under the count,
+   * as steps did, unless grouped by note or getting ready for its due-by day.
+   */
+  const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(new Map())
+  /** The tasks whose subtasks are drawn under them now, read as the list is laid out. */
+  const kidsShown = new Set<string>()
+  const foldKids = (id: string): void => setKidFolds((all) => new Map(all).set(id, !kidsShown.has(id)))
   /** A task's subtasks, light and full, for its count: every one not in the Bin. */
   const kidsCount = (id: string): { done: number; all: number } => {
     const kids = every.filter((one) => one.stepOf === id && one.status !== 'dropped')
@@ -1213,8 +1214,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       for (const group of live)
         group[1] = group[1].filter((task) => !under(task)).flatMap((task) => {
           const mine = [...kids, ...lights].filter((one) => one.stepOf === task.id)
-          if (mine.length) parents.add(task.id)
-          if (shut.has(task.id)) return [task]
+          if (!mine.length) return [task]
+          // Folded shut it is a plain row: a drop after it is no drop among subtasks it is not showing.
+          if (!(kidFolds.get(task.id) ?? (mine.some((one) => !one.light) || view.group === 'note' || gettingReady(task)))) return [task]
+          kidsShown.add(task.id)
+          parents.add(task.id)
           mine.forEach((kid, k) => nested.set(kid.id, k === mine.length - 1 ? 'last' : 'mid'))
           return [task, ...mine]
         })
@@ -1730,7 +1734,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const writeStep = (id: string, text: string): void => {
     if (!tasks.some((task) => task.id === id)) return
     chime('bead')
-    setShut((all) => (all.has(id) ? new Set([...all].filter((one) => one !== id)) : all))
+    setKidFolds((all) => new Map(all).set(id, true))
     void haligtree.lightTask(id, text).then((made) => made && quietly(() => void haligtree.unmakeTask(made, false, [], [])))
   }
   // Out of writing once a press that started on a row ends, with the line as it is then.
@@ -1864,7 +1868,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       {/* Sent here for one task: the page waits for it too, so it opens on the task beside the list, not on the list alone first;
           the task never waits for the list, which comes in whole beside it once drawn. */}
       <Page aside={!!open || !!coming} waiting={(reading && !example) || (!!focus && !matrixed && (coming ?? open?.id) !== focus) || !listShown} apart={sent}
- title={mode} lead={several.bar ? undefined : givenLead ?? lead} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-40" fold />}</>} count={example ? undefined : several.chosen.length || shown.filter((task) => !task.heldAt).length + foldedCount} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
+ title={mode} lead={several.bar ? undefined : givenLead ?? lead} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-40" fold />}</>} count={example ? undefined : several.chosen.length || shown.filter((task) => !task.heldAt && !task.light).length + foldedCount} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
         {/* A folder's head, where it sits on its Pages and Notes (list-words, 16px down), so switching tabs moves nothing. */}
         {said && <div data-kind-chips="" className="list-words pt-4 pb-2">{said}</div>}
 
@@ -2210,11 +2214,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                               {later && mode !== 'later' && <Tip label="No day yet: waiting in a later list"><span className="flex items-center gap-1"><Telescope className="size-3" />{BUCKETS[later]}</span></Tip>}
                               {kids.all > 0 && (
                                 // Its subtasks fold open and shut on the tree line under it: the count is the fold, its chevron turning.
-                                <span role="button" tabIndex={-1} data-kids-fold={task.id} aria-expanded={!shut.has(task.id)} aria-label={shut.has(task.id) ? 'Show its subtasks' : 'Fold its subtasks'}
-                                  onClick={(event) => (event.stopPropagation(), chime(shut.has(task.id) ? 'slide' : 'fold'), foldKids(task.id))}
+                                <span role="button" tabIndex={-1} data-kids-fold={task.id} aria-expanded={kidsShown.has(task.id)} aria-label={kidsShown.has(task.id) ? 'Fold its subtasks' : 'Show its subtasks'}
+                                  onClick={(event) => (event.stopPropagation(), chime(kidsShown.has(task.id) ? 'fold' : 'slide'), foldKids(task.id))}
                                   className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 tabular-nums hover:bg-accent hover:text-foreground">
                                   <ListChecks className="size-3" /><Rolling text={`${num(kids.done)}/${num(kids.all)}`} />
-                                  <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${shut.has(task.id) ? '' : 'rotate-90'}`} style={{ transitionTimingFunction: EASING }} />
+                                  <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${kidsShown.has(task.id) ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
                                 </span>
                               )}
                           </>}>
