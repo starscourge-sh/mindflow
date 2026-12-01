@@ -222,7 +222,13 @@ export function broughtBack(table: 'nuggets' | 'captures' | 'tasks', id: string)
   const row = db.prepare(`select was from ${AWAY} where kind = ? and id = ? and back_at is null`).get(kind, id) as { was: string } | undefined
   if (!row) return
   const was = JSON.parse(row.was) as { project?: string | null; group?: string | null }
-  if (table === 'tasks') db.prepare('update tasks set project_id = ?, task_group = ? where id = ?').run(was.project ?? null, was.group ?? null, id)
+  // Only while it is still where Start fresh put it ("From before", archived): a task the person has since filed in a
+  // project of their own keeps it. Brought back from Maybe, a task filed in "haligtree" a week after Start fresh was put
+  // back in no project and vanished from the page it was carried on (the owner, 30 Nov, task 245).
+  if (table === 'tasks') {
+    db.prepare(`update tasks set project_id = ?, task_group = ? where id = ?
+      and project_id in (select id from note_groups where list = 'projects' and archived_at is not null)`).run(was.project ?? null, was.group ?? null, id)
+  }
   db.prepare(`update ${AWAY} set back_at = ? where kind = ? and id = ?`).run(now(), kind, id)
 }
 
