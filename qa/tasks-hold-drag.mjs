@@ -74,7 +74,7 @@ try {
   const ys = await h.evaluate(([a, b]) => [a, b].map((id) => { const r = document.querySelector(`[data-task-row][data-id="${id}"]`).getBoundingClientRect(); return id === b ? r.top + r.height * 0.2 : r.top + 12 }), [undated.id, inToday.id])
   await drag(ys[0], ys[1])
   const moved = (await s.v('tasks')).find((t) => t.id === undated.id)
-  check('a task with no date dropped on "Today" is moved to today', !!moved?.dueAt && new Date(moved.dueAt).toDateString() === new Date(await h.evaluate(() => Date.now())).toDateString(), JSON.stringify({ due: moved?.dueAt }))
+  check('a task with no date dropped on "Today" is moved to today', !!moved?.dueAt && new Date(moved.dueAt).toDateString() === new Date(await h.evaluate(() => Date.now())).toDateString(), JSON.stringify(lookAt) + JSON.stringify({ due: moved?.dueAt }))
   // 3 into "On hold": put on hold.
   await h.evaluate(() => document.querySelector('[data-on-hold]')?.scrollIntoView({ block: 'center' })); await h.waitForTimeout(500)
   list = await seen()

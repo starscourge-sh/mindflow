@@ -1549,7 +1549,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
    * place among a task's subtasks could not be reached from below (the owner, 30 Nov, item 287).
    */
   const SUBTASK_IN = 28
-  const treeOf = (id: string, target: string, after: boolean, x: number): { parent: string | null } | { refused: string } => {
+  const treeOf = (id: string, target: string, after: boolean, x: number): { parent: string | null } | { refused: string } | { before: string } => {
     const block = new Set([id, ...kidsOf(id)])
     const rest = shown.filter((one) => !block.has(one.id))
     const at = rest.findIndex((one) => one.id === target) + (after ? 1 : 0)
@@ -1557,18 +1557,30 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const kidOf = (one?: Task): string | null => (one && nested.has(one.id) ? one.stepOf ?? null : null)
     // Its line can only be at a task's subtasks' level: before one of them, it is one.
     const forced = kidOf(next)
-    const near = forced ?? kidOf(before) ?? (before && parents.has(before.id) ? before.id : null)
-    const parent = forced ?? (near && x > SUBTASK_IN - 8 ? near : null)
+    // `x`: how far right of where it was picked up, counted from its own level (a subtask starts one indent in). Carried one
+    // indent right of the list's edge, under any task, it is that task's subtask: the line steps in and the card names it,
+    // as an outline indents (the owner, 1 Dec: "why is it basically impossible to create sub task", beside Todoist's).
+    const level = (nested.has(id) ? SUBTASK_IN : 0) + x
+    const indented = level > SUBTASK_IN - 8
+    // Between a task and its first subtask, not indented: no task of its own can stand there, so the line goes above
+    // that task. It opened a room there with "Move here", or refused a plain task with another's reason (1 Dec).
+    if (forced && before?.id === forced && !indented) return { before: forced }
+    const top = (one?: Task): string | null => (one ? kidOf(one) ?? one.id : null)
+    const near = forced ?? kidOf(before) ?? (before && parents.has(before.id) ? before.id : null) ?? top(before)
+    const parent = forced ?? (near && indented ? near : null)
     if (!parent || parent === id) return { parent: null }
     const may = nests(id, parent)
     if (may === true) return { parent }
     // Between subtasks nothing but a subtask can go: refused there, nothing opens; past the last one it is a task of its own.
-    return forced ? { refused: may ? may.refused : 'Only a subtask goes here' } : { parent: null }
+    // Aimed in as a subtask (indented, or between subtasks) and not allowed: said why, nothing opens. Left at the edge it
+    // is simply a task of its own there. Indented, it said "Move here" and made nothing (1 Dec).
+    return forced || indented ? { refused: may ? may.refused : 'Only a subtask goes here' } : { parent: null }
   }
-  const moveSays = (id: string, target: string, after: boolean, x: number): { says: string; indent?: number; into?: string | null } | { refused: string } => {
+  const moveSays = (id: string, target: string, after: boolean, x: number): { says: string; indent?: number; into?: string | null; before?: string } | { refused: string } => {
     const tree = treeOf(id, target, after, x)
     if ('refused' in tree) return tree
     const task = shown.find((one) => one.id === id)
+    if ('before' in tree) return { says: task?.stepOf && nested.has(id) ? 'Make it a task of its own' : 'Move here', before: tree.before }
     const parent = tree.parent ? shown.find((one) => one.id === tree.parent) : undefined
     if (parent) return { says: task?.stepOf === parent.id ? 'Move here' : `Make it a subtask of ${quoted(taskName(parent.title).text, 32)}`, indent: SUBTASK_IN, into: parent.id }
     return { says: task?.stepOf && nested.has(id) ? 'Make it a task of its own' : 'Move here', indent: 0, into: null }
@@ -1593,7 +1605,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     chime('shift')
     const saving = place(order, also)
     // Said, as a drop in Writing is (“Moved”), with its Undo.
-    sayNow(saving, also ? (stepOf ? 'Now a subtask' : 'Now a task of its own') : 'Moved', () => {
+    const under = stepOf ? shown.find((one) => one.id === stepOf) : undefined
+    sayNow(saving, also ? (stepOf ? `Now a subtask of ${under ? taskName(under.title).text : 'its task'}` : 'Now a task of its own') : 'Moved', () => {
       // Today's three keep their own order for the day: Undo puts that back too, or a drop among them stood swapped after it.
       if (partOf.get(id) === THREE) setThree(wasThree)
       void haligtree.saveTasks(was)

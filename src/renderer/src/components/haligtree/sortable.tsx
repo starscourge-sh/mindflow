@@ -19,6 +19,9 @@ import '@/lib/carry-cursor'
  * through its middle, and the list scrolls by itself near its top and bottom.
  */
 
+/** How long the hand rests before the rows make room where it is (the grace while it travels). */
+const REST_MS = 110
+
 /** Up and down only: a list has no sideways. */
 export const upDown: Modifier = ({ transform }) => ({ ...transform, x: 0 })
 /** Side to side only, for a row of tabs. */
@@ -243,7 +246,7 @@ type ListProps<T> = {
    * level: "Move into …", "Move out of …", its line `indent` in at that level), or why it cannot go there, refused
    * before letting go (side-projects.tsx).
    */
-  moveSays?: (id: string, target: string, after: boolean, /** How far right of the row's left edge the pointer is: a tree reads its level by it. */ x: number) => { says: string; indent?: number; into?: string | null } | { refused: string }
+  moveSays?: (id: string, target: string, after: boolean, /** How far right of where it was picked up the pointer is: a tree reads its level by it. */ x: number) => { says: string; indent?: number; into?: string | null; /** The line goes before this row instead (a tree has no place for it here). */ before?: string } | { refused: string }
   /**
    * Places on the page a row can be dropped on, as well as among its rows (a
    * tab, a card): any element marked `data-row-drop` with what it is. Lit
@@ -330,7 +333,17 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
   // Let go with a move: the card gliding into the row's new place.
   const [land, setLand] = useState<Land | null>(null)
   // What letting go would do, with the tick and tap of each new place.
-  const { aim, aimed, start, point } = useAim()
+  const { aim, aimed, start, point: pointNow } = useAim()
+  // A grace while the hand travels: the rows stay still, and room opens only where it slows (still for REST_MS) or is
+  // let go. Opening a room at every row passed shuffled the whole list under a moving hand (the owner, 1 Dec: "everything
+  // starts jumping around ... perhaps we need some kind of grace period ... so that what moves out the way is more
+  // intentional"). An aim with no room (a place, a nest, a refusal, off the list) is shown at once.
+  const calm = useRef(true)
+  const point = (next: Parameters<typeof pointNow>[0], own = false): void => {
+    const was = aimed.current
+    if (!calm.current && next && next.gap !== null && (next.gap !== (was?.gap ?? null) || next.part !== was?.part)) return
+    pointNow(next, own)
+  }
   const read = useRef((): void => undefined)
   const { undwell } = useRest(() => read.current())
   // The rows carried along with the one in hand (a task's subtasks), read at the lift.
@@ -400,6 +413,17 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     // A fixed place's row is dropped on (a place, above), never landed beside: over its own, nothing is aimed at.
     if (over && anchored?.includes(over.id)) return (undwell(), targets.dim(), slideHeads(null, 0), point(null, true))
     // A row carried along with it (a subtask of the task in hand) is no place to land: it goes where the hand goes.
+    // Over its own place: carried right or left there, a tree reads a new level in place (one indent right, a subtask of
+    // the task above; back left, a task of its own), as an outline indents a line where it stands (the owner, 1 Dec,
+    // Todoist beside it). Anything else there is no move.
+    if (over && over.id === id && moveSays && onMove && keys.indexOf(id) > 0) {
+      const above = keys[keys.indexOf(id) - 1]
+      const says = moveSays(id, above, true, pointerAt().x - liftX.current)
+      if (says && !('refused' in says) && !says.before && says.says !== 'Move here') {
+        undwell(), targets.dim(), slideHeads(null, 0)
+        return point({ target: above, how: 'after', into: says.into ?? null, label: says.says, indent: says.indent, gap: keys.indexOf(id) - 1, around: [] })
+      }
+    }
     if (!over || over.id === id || alongIds.includes(over.id)) return (undwell(), targets.dim(), slideHeads(null, 0), point(null, true))
     const target = over.id
     const at = (y - over.top) / over.height
@@ -412,7 +436,11 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     const going = aimed.current?.act === 'step' && aimed.current.target === target && at > 0.12 && at < 0.88
     // In a task list a row's middle passed on the way up or down is no aim: a move went in as a subtask (one-drag, 1 Dec).
     // Carried one indent right, as a tree reads it, it is: the card says so before anything is let go.
-    const right = nestRight === undefined || pointerAt().x - liftX.current >= nestRight
+    // A task list makes a subtask one way, by carrying it one indent right (its line steps in, moveSays): a row's middle
+    // said the same words with a lit box and no line, flipping between the two as the hand moved (1 Dec). Only a row of
+    // another part (a Maybe task onto a task), or of a list that does not reorder, still takes it on its middle.
+    // A list that does not reorder (sorted by date, not your own order) has no line to step in: there the middle still takes it.
+    const right = nestRight === undefined || ((!onMove || (!!parts && parts.of(target) !== parts.of(id))) && pointerAt().x - liftX.current >= nestRight)
     const may = onNest && right && (going || (at > 0.3 && at < 0.7)) ? (nests ? nests(id, target) : true) : false
     undwell()
     if (may) {
@@ -443,8 +471,15 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     slideHeads(null, 0)
     targets.dim()
     // Beside a row of another level of a tree: its words say where it goes, or why it cannot, and then nothing opens.
-    const says = moveSays?.(id, target, from < to, pointerAt().x - over.node.getBoundingClientRect().left)
+    // How far right of where it was picked up the hand has gone (a tree reads its level from it, as an outline does): the
+    // pointer's place on the row was only where the row happened to be grabbed.
+    const says = moveSays?.(id, target, from < to, pointerAt().x - liftX.current)
     if (says && 'refused' in says) return point({ target, how: 'join', into: null, label: says.refused, gap: null, around: [], refused: true })
+    // Its words may move the line to where a tree lets it go (between a task and its first subtask, not indented: before the task).
+    if (says && says.before) {
+      const at = keys.indexOf(says.before)
+      return point({ target: says.before, how: 'before', into: null, label: says.says, indent: 0, gap: at - 1, around: [] })
+    }
     // Last of its part (a heading comes next), the room sits close under the row before it.
     const label = says?.says ?? 'Move here'
     const more = alongIds.length ? alongSays?.(id, alongIds.length) ?? '' : ''
@@ -478,15 +513,35 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
   // A tree reads its level from how far right the pointer is (moveSays' `x`): going sideways alone moves nothing dnd-kit
   // reports (its rows go up and down only), so the aim is read again on every move of the pointer while carrying.
   useEffect(() => {
-    if (!shot || !moveSays) return
-    const look = (): void => read.current()
+    if (!shot) return
+    let at = pointerAt()
+    let timer = 0
+    calm.current = false
+    const look = (): void => {
+      const now = pointerAt()
+      if (Math.hypot(now.x - at.x, now.y - at.y) > 4) {
+        at = now
+        calm.current = false
+        window.clearTimeout(timer)
+        timer = window.setTimeout(() => ((calm.current = true), read.current()), REST_MS)
+      }
+      if (moveSays) read.current()
+    }
+    timer = window.setTimeout(() => ((calm.current = true), read.current()), REST_MS)
     window.addEventListener('pointermove', look)
-    return () => window.removeEventListener('pointermove', look)
+    return () => {
+      window.removeEventListener('pointermove', look)
+      window.clearTimeout(timer)
+      calm.current = true
+    }
   }, [shot, !!moveSays]) // eslint-disable-line react-hooks/exhaustive-deps
   // Drawn in the frame it is let go in (flushSync, at the DndContext): dnd-kit hands the drop over from the pointer's own
   // listener, outside React's events, so React drew it as work spread over frames, and Tasks, slow to draw on a busy
   // Mac, showed the old order for a frame or more after the drop (57 ms at load 12; one-drag part 5 on the stack).
   const onDragEnd = ({ active }: DragEndEvent): void => {
+    // Let go mid-travel: where the hand is now, not where the room last opened.
+    calm.current = true
+    read.current()
     const now = aimed.current
     const id = String(active.id)
     const lift = carrying.current
@@ -503,16 +558,15 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     const done = targets.drop(id, now)
     if (done) return void (done.said !== undefined && refuse(done.said))
     if (now.act === 'step') return (setHeld(keys.filter((one) => one !== id)), onNest?.(id, now.target))
-    const [from, to] = [keys.indexOf(id), keys.indexOf(now.target)]
-    // What goes with it (a task's subtasks) is held landing right under it: held where they were, they stood under
-    // whatever row came next until the save came back.
+    // Which side of its target it lands on is the aim's own (a line moved above a task, or a row indented in its own
+    // place, lands on the side it says, whichever way the hand came). What goes with it (a task's subtasks) is held
+    // landing right under it: held where they were, they stood under whatever row came next until the save came back.
+    const after = now.how === 'after'
     const block = [id, ...(along?.(id) ?? []).filter((one) => keys.includes(one) && one !== id)]
-    if (block.length > 1) {
-      const rest = keys.filter((one) => !block.includes(one))
-      const put = rest.indexOf(now.target) + (to > from ? 1 : 0)
-      setHeld([...rest.slice(0, put), ...block, ...rest.slice(put)])
-    } else setHeld(arrayMove(keys, from, to))
-    onMove?.(id, now.target, to > from, now.into)
+    const rest = keys.filter((one) => !block.includes(one))
+    const put = rest.indexOf(now.target) + (after ? 1 : 0)
+    setHeld([...rest.slice(0, put), ...block, ...rest.slice(put)])
+    onMove?.(id, now.target, after, now.into)
   }
   // A row taller in the list than in the hand (a task with its steps open): the card rides where it was taken.
   const folded = shot ? shot.tall - span : 0

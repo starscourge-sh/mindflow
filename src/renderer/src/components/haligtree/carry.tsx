@@ -756,8 +756,14 @@ export function Shaped({ aim, keys, hand, stays = false, home = null, many, span
     const shift = (key: string): number => (stays ? ((order.get(key) ?? -1) > gap ? h : 0) : slide.other(order.get(key) ?? -1))
     for (const key of keys) if (key !== hand && shift(key)) ys.set(key, shift(key))
     // Its room drawn where it lands; staying, the rows it passes keep their places, so it lands a room lower than if they closed up.
-    if (slide.carried) ys.set(hand!, slide.carried + (stays && gap > from ? span : 0))
-    const roomTop = box(hand!) ? box(hand!)!.top - inset + slide.carried - (aim!.lift ?? 0) : undefined
+    // Out of a fixed place (a slot of today's three, which stays): the room is where the next row stood, every row from
+    // there on moving down by it, whatever heading lies between. Reckoned from the slide, it fell a heading short and the
+    // line was drawn in the three's empty slot while the room opened under "Today" (the owner, 1 Dec).
+    const rest = (key: string | undefined): number | undefined => (key === undefined || !box(key) ? undefined : box(key)!.top)
+    const landsAt = stays ? rest(keys[gap + 1]) ?? (box(keys[gap]) ? box(keys[gap])!.top + box(keys[gap])!.height : undefined) : undefined
+    if (stays && landsAt !== undefined && box(hand!)) ys.set(hand!, landsAt - box(hand!)!.top + inset)
+    else if (slide.carried) ys.set(hand!, slide.carried + (stays && gap > from ? span : 0))
+    const roomTop = box(hand!) ? box(hand!)!.top - inset + (ys.get(hand!) ?? slide.carried) - (aim!.lift ?? 0) : undefined
     panels(shift, roomTop === undefined ? undefined : { id: (id) => aim!.around.includes(id), bottom: roomTop + h })
   }
   // A new group forming on a row: the panel around it holds the carried row's place under it, so every row after it
