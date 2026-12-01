@@ -725,6 +725,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Dark frame" note="The strip round the sidebar and the page goes dark, in your theme’s own colour, so the page stands out." keywords="frame backdrop border window dark edge">
             <Switch aria-label="Dark frame" checked={settings.darkFrame !== false} onCheckedChange={(darkFrame) => set({ darkFrame })} />
           </Setting>
+          <Setting title="Tabs fade into the bar" note="Tabs not on show take the open tab's shape, their colour fading down into the bar." more="Off, each is a pill on the bar's middle line." keywords="tabs tab pill fade shape bar chrome">
+            <Switch aria-label="Tabs fade into the bar" checked={settings.tabsFade !== false} onCheckedChange={(tabsFade) => set({ tabsFade })} />
+          </Setting>
           <Setting title="Sidebar on the window" note="The sidebar sits straight on the window, and the page is the one sheet raised on it." more="Off, the sidebar is a card of its own beside the page." keywords="sidebar card inset flat window background frame panel" below={<SideOnSample on={settings.sidebarOnWindow !== false} />}>
             <Switch aria-label="Sidebar on the window" checked={settings.sidebarOnWindow !== false} onCheckedChange={(sidebarOnWindow) => set({ sidebarOnWindow })} />
           </Setting>

@@ -131,6 +131,8 @@ function OneTab({ tab, group, actions, lifted, shift }: { tab: TabShown; group: 
           // Carrying: no hover lights, and the row makes way together (Chrome's and Safari's tabs).
           shift === undefined ? '' : 'pointer-events-none transition-transform duration-[160ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none'}`}>
         {on && <TabShape />}
+        {/* The others, where tabs fade (Settings › Look): the same shape, its fill fading down into the bar (main.css). */}
+        {!on && <span aria-hidden data-tab-ghost className="pointer-events-none absolute inset-0 hidden rounded-t-[9px]" />}
         <Tip label={pinned ? tab.label : cut ? tab.label : ''}>
           <button type="button" role="tab" aria-selected={on} aria-label={pinned ? `${tab.label}, pinned` : undefined} onClick={() => actions.select(group.pane, tab.key)}
             onPointerEnter={(event) => { const name = event.currentTarget.querySelector('span'); setCut(!!name && name.scrollWidth > name.clientWidth) }}
