@@ -1,4 +1,4 @@
-import { labelFor } from "./pdf-labels"
+import { labelFor, pageParts } from "./pdf-labels"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { stepTap } from "@/lib/haptics"
@@ -351,7 +351,7 @@ export function PdfPeek(): React.JSX.Element | null {
           <span data-pdf-scrub-page className="pdf-scrub-page">
             {/* Named as the reader names it: the book's own number first, then its place in the file ("203 · 227 / 535").
                 The file's place alone said 227 and the reader opened on "203", the same page (the owner, 1 Dec). */}
-            {labelFor(scrub.src, scrub.page) === String(scrub.page) ? `${scrub.page} / ${scrub.count}` : `${labelFor(scrub.src, scrub.page)} · ${scrub.page} / ${scrub.count}`}
+            {((p) => <><strong className="pdf-scrub-lead">{p.lead.replace(/^p\. /, '')}</strong> <span className="pdf-scrub-rest">{p.rest.replace(' of ', ' / ')}</span></>)(pageParts(scrub.src, scrub.page, scrub.count))}
           </span>
         </span>,
         scrub.box,

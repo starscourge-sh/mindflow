@@ -2719,7 +2719,12 @@ html[data-motion="off"] :is(.pdf-zoom-chip, .pdf-reader-body > .pdf-rail) {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  /* One line, never broken at a space ("124 · 144 / / 423" wrapped, 1 Dec). */
+  white-space: nowrap;
 }
+/* The page as the book prints it, the one you read by; its place in the file quieter beside it. */
+.pdf-scrub-lead { font-size: 0.875rem; font-weight: 650; }
+.pdf-scrub-rest { color: var(--muted-foreground); font-weight: 500; }
 
 /* Five cards from a chapter (chapter-cards.tsx): a book panel, docked where Details opens. */
 .chapter-cards { width: 20rem; }

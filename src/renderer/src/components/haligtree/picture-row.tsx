@@ -124,7 +124,7 @@ function StillRow({ items, onOpen, menuFor, counter, label, height, whole = fals
               <StillPicture src={item.src} height={picH} pdf={item.pdf} />
               <span className="truncate text-control font-medium text-foreground">{item.title || 'New note'}</span>
               {/* A note of two lines (a book's page, then the day you finish it) keeps both, each whole. */}
-              <span className={`-mt-1 text-meta text-muted-foreground tabular-nums group-hover:text-foreground ${item.note?.includes('\n') ? 'line-clamp-2 whitespace-pre-line' : 'truncate'}`}>{item.note ?? place}</span>
+              <span className={`-mt-1 text-meta text-muted-foreground tabular-nums group-hover:text-foreground ${item.note?.includes('\n') ? 'line-clamp-2 whitespace-pre-line' : 'truncate'}`}>{item.noteLead && item.note?.startsWith(item.noteLead) ? <><span className="font-medium text-foreground">{item.noteLead}</span>{item.note.slice(item.noteLead.length)}</> : item.note ?? place}</span>
             </button>
           )
           return menuFor ? <RowMenu key={at} items={menuFor(at)}>{card}</RowMenu> : card

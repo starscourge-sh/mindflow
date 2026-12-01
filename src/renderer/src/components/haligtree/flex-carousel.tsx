@@ -29,6 +29,8 @@ export interface FlexCarouselItem {
   title?: string
   /** A line under the title in place of the count ("p. 134 of 336"). */
   note?: string
+  /** The part of the note's first line that matters most ("p. 227"), drawn stronger than the rest of it. */
+  noteLead?: string
   /** Its shape (width over height) before it loads, so the row does not shift as it does. */
   aspect?: number
   /** Which picture this is, so a new list keeps the ones already drawn. Left out: its title. */

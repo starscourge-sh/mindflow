@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { labelFor, pageAndCount } from "./pdf-labels"
+import { labelFor, pageAndCount, pageParts } from "./pdf-labels"
 import { ChevronRight } from "lucide-react"
 import { chime } from "@/lib/sound"
 import { openApart, openSmall, smallHolds } from "@/lib/apart"
@@ -283,7 +283,7 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
       <p className="book-bar-you">
         {/* One count everywhere, the reader's bar's: the file's pages ("1 of 535"), the printed page named before it when
             the book numbers its own ("p. i, 1 of 535"). The last page's printed number ("511") read as a second total. */}
-        {page ? `You are on ${pageAndCount(src, page, pages)}` : "Not started"}
+        {page ? ((p) => <>You are on {p.lead}<span className="font-normal text-muted-foreground">{p.rest.startsWith("of") ? " " : ", "}{p.rest}</span></>)(pageParts(src, page, pages)) : "Not started"}
       </p>
       {/* Where the ribbon lies, in its colour, and a way back to it (⇧⌘D). */}
       {ribbon && (

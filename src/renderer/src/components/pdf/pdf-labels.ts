@@ -43,6 +43,16 @@ export const labelFor = (src: string, n: number): string => printed(labelsOf(src
  * first when the book numbers its own ("p. xii, 12 of 535"). The last page's printed number ("of 511") read as a
  * second total beside the bar's 535.
  */
+/**
+ * The page in two parts, for a place that sets the one that matters apart: where you are as the book prints it ("p. 227"),
+ * then its place in the file, quieter ("247 of 423"); one part alone when the book prints no numbers of its own. Four
+ * numbers at one weight read as digits (the owner, 1 Dec: "maybe emphasise the important one").
+ */
+export const pageParts = (src: string, n: number, pages: number): { lead: string; rest: string } => {
+  const printedAs = labelFor(src, n)
+  return printedAs === String(n) ? { lead: `p. ${num(n)}`, rest: `of ${num(pages)}` } : { lead: `p. ${printedAs}`, rest: `${num(n)} of ${num(pages)}` }
+}
+
 export const pageAndCount = (src: string, n: number, pages: number): string => {
   const printedAs = labelFor(src, n)
   const of = `${num(n)} of ${num(pages)}`
