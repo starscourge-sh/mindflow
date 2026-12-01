@@ -42,7 +42,7 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
           <button type="button" role="tab" data-chip={one.value} {...(data ? { [`data-${data}`]: one.value } : {})} aria-selected={value === one.value}
             aria-label={one.count === undefined ? one.label : `${one.label} ${num(one.count)}`} data-row-drop={drops?.[one.value]}
             onClick={() => void (quiet ? onChange(one.value) : value !== one.value && (chime('tap'), onChange(one.value)))}
-            className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', !float && boxed ? 'rounded-md' : 'rounded-full', ' transition-[color,transform] duration-[120ms] ease-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+            className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', !float && boxed ? 'rounded-md' : 'rounded-full', ' transition-[color,transform] duration-[120ms] ease-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? 'text-foreground' : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
             {value === one.value && <motion.span layoutId={`${name}-tab`} className={cn('absolute inset-0 -z-10', float ? 'rounded-full border border-foreground/15 bg-background shadow-sm' : boxed ? 'rounded-md border border-foreground/15 bg-background shadow-sm' : 'rounded-full bg-accent')} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
             {one.label}
             {one.count !== undefined && <span data-chip-count className="ml-1.5 text-muted-foreground tabular-nums"><Rolling text={num(one.count)} /></span>}
@@ -62,12 +62,31 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   const [at, setAt] = useState<{ left: number; bottom: number } | null>(null)
   useLayoutEffect(() => {
     const pane = mark.current?.closest<HTMLElement>('[data-pane]') ?? document.body
-    const place = (): void => { const r = pane.getBoundingClientRect(); setAt({ left: r.left + r.width / 2, bottom: window.innerHeight - r.bottom + 20 }) }
+    // Centred on its pane.
+    const place = (): void => {
+      const r = pane.getBoundingClientRect()
+      const wide = document.querySelector<HTMLElement>('[data-float-switch]')?.offsetWidth ?? 0
+      const fresh = document.querySelector('[data-new]')?.getBoundingClientRect()
+      const left = r.left + r.width / 2
+      let bottom = window.innerHeight - r.bottom + 20
+      // Where it would run into "New" (a narrow pane, a long switch like Goals'), it stands just above New instead.
+      if (fresh && fresh.width && fresh.left < r.right && left + wide / 2 > fresh.left - 12) bottom = window.innerHeight - fresh.top + 10
+      setAt({ left, bottom })
+      // Its width is known only once it is drawn: placed again then, so a long switch is measured, not taken as nothing.
+      if (!wide) requestAnimationFrame(place)
+    }
+    requestAnimationFrame(place)
     place()
+    // The lists under it keep room for it at their foot, as they do for "New" (main.css), so the last row scrolls clear.
+    document.documentElement.setAttribute('data-float-room', '')
     const seen = new ResizeObserver(place)
     seen.observe(pane)
     window.addEventListener('resize', place)
-    return () => (seen.disconnect(), window.removeEventListener('resize', place))
+    return () => {
+      seen.disconnect()
+      window.removeEventListener('resize', place)
+      if (!document.querySelector('[data-float-switch]')) document.documentElement.removeAttribute('data-float-room')
+    }
   }, [])
   return (
     <span ref={mark} className="contents">

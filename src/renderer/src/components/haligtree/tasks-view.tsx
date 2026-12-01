@@ -805,7 +805,7 @@ const byNote = (list: Task[]): [string, Task[], string][] =>
 const TASK_SORTS = [{ id: 'manual', label: 'Your order' }, { id: 'priority', label: 'Priority' }, { id: 'name', label: 'Name' }, { id: 'due', label: 'Scheduled' }, { id: 'deadline', label: 'Due by' }, { id: 'added', label: 'Date added' }]
 const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'later', label: 'Later' }, { id: 'routines', label: 'Routines' }, { id: 'alltasks', label: 'All' }, { id: 'projects', label: 'Projects' }] as const
 
-const WHEN_TABS: string[] = ['today', 'upcoming', 'later']
+const WHEN_TABS: string[] = ['today', 'upcoming', 'later', 'routines', 'alltasks']
 
 /** Tasks' one row of tabs, the same on every Tasks page, a project's own too (projects-view.tsx). */
 export function TasksTabs({ mode, onOpen, drops, again = false }: { mode: string; onOpen?: (type: string, id: string) => void; drops?: Record<string, string>
