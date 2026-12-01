@@ -60,7 +60,11 @@ const STATS: { table: string; what: [string, string]; where?: string }[] = [
   { table: 'media_opened', what: ['file opened, as counted', 'files opened, as counted'] },
   { table: 'media_place', what: ['place kept in a video', 'places kept in videos'] },
   { table: 'picture_looks', what: ['picture looked at, as counted', 'pictures looked at, as counted'] },
-  { table: 'recall_scores', what: ['recall score', 'recall scores'] }
+  { table: 'recall_scores', what: ['recall score', 'recall scores'] },
+  // Each time the app was opened, and each day a book was read: Stats counted them from the book's first day, so a
+  // fresh start still said "opened 40+ times" (the owner, 1 Dec). Where you are in a book (pdf_reading) is kept.
+  { table: 'app_opens', what: ['time the app was opened', 'times the app was opened'] },
+  { table: 'pdf_days', what: ['day of reading, as counted', 'days of reading, as counted'] }
 ]
 
 const has = (db: DatabaseSync, table: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(table)
@@ -298,6 +302,15 @@ export function registerStartFresh(): void {
     void ipcMain.handle(`haligtree:${channel}`, (_event, ...args) => run(...(args as never[])))
   handle('fresh:plan', () => freshPlan())
   handle('fresh:run', () => startFresh())
+  // A book that ran Start fresh before every count was on its list: what it would have cleared, from before that day, goes now.
+  try {
+    const db = database()
+    const at = (db.prepare(`select max(at) at from ${AWAY}`).get() as { at: string | null } | undefined)?.at
+    if (at) {
+      if (has(db, 'app_opens')) db.prepare('delete from app_opens where opened_at < ?').run(at)
+      if (has(db, 'pdf_days')) db.prepare('delete from pdf_days where day < ?').run(at.slice(0, 10))
+    }
+  } catch (error) { console.error('[haligtree] Start fresh counts:', error) }
   // A book that ran Start fresh before it archived in place: its "From Obsidian" undone, once, a copy made first.
   void repairFresh().catch((error) => console.error('[haligtree] Start fresh repair:', error))
 }
