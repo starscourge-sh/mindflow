@@ -809,15 +809,15 @@ const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Up
 const WHEN_TABS: string[] = ['today', 'upcoming', 'later']
 
 /**
- * A switch floating at the foot of the pane it is in, centred on it: placed from the pane's own box (so a split's pane
- * gets its own), kept there as the window or the split resizes.
+ * A switch floating at the foot of the pane it is in, centred on it, apart from "New" (one floating thing, one job: the
+ * owner, 1 Dec, "keep separate and centered"). Placed from the pane's own box, so a split's pane gets its own.
  */
 function FloatingSwitch({ children }: { children: React.ReactNode }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
   const [at, setAt] = useState<{ left: number; bottom: number } | null>(null)
   useLayoutEffect(() => {
     const pane = mark.current?.closest<HTMLElement>('[data-pane]') ?? document.body
-    const place = (): void => { const r = pane.getBoundingClientRect(); setAt({ left: r.left + r.width / 2, bottom: window.innerHeight - r.bottom + 28 }) }
+    const place = (): void => { const r = pane.getBoundingClientRect(); setAt({ left: r.left + r.width / 2, bottom: window.innerHeight - r.bottom + 20 }) }
     place()
     const seen = new ResizeObserver(place)
     seen.observe(pane)
@@ -826,7 +826,7 @@ function FloatingSwitch({ children }: { children: React.ReactNode }): React.JSX.
   }, [])
   return (
     <span ref={mark} className="contents">
-      {at && createPortal(<div data-float-switch className="mf-float-switch fixed z-[40] -translate-x-1/2" style={{ left: at.left, bottom: at.bottom }}>{children}</div>, document.body)}
+      {at && createPortal(<div data-float-switch className="fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow)" style={{ left: at.left, bottom: at.bottom }}>{children}</div>, document.body)}
     </span>
   )
 }
