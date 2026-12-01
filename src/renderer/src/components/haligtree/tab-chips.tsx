@@ -15,7 +15,9 @@ export type TabChip<T extends string> = { value: T; label: string; count?: numbe
  * chosen one a raised pill of the page's colour that slides under its word.
  * Fixed at the left of the page's line, where they stay put (DESIGN.md, Chip tabs).
  */
-export function TabChips<T extends string>({ name, tabs, value, onChange, className, drops, data, quiet = false }: {
+export function TabChips<T extends string>({ name, tabs, value, onChange, className, drops, data, quiet = false, float = false }: {
+  /** Floating over the page (Tasks' when-switch): a raised pill, the chosen tab filled solid in ink. */
+  float?: boolean
   name: string
   tabs: readonly TabChip<T>[]
   value: T | null
@@ -32,14 +34,14 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
   // boxed bar with a raised pill.
   const boxed = useLive(haligtree.settings, null as Settings | null)?.tabLook === 'boxed'
   return (
-    <span role="tablist" data-chips={name} data-tab-look={boxed ? 'boxed' : 'plain'} className={cn('flex h-8 w-fit shrink-0 items-center text-control', boxed ? 'rounded-lg border border-foreground/10 bg-accent/40 p-0.5' : 'gap-0.5', className)}>
+    <span role="tablist" data-chips={name} data-tab-look={float ? 'float' : boxed ? 'boxed' : 'plain'} className={cn('flex w-fit shrink-0 items-center text-control', float ? 'isolate h-11 gap-1 rounded-full border border-foreground/10 bg-popover p-1 text-body shadow-[0_8px_30px_-8px_rgb(0_0_0/0.45)]' : boxed ? 'h-8 rounded-lg border border-foreground/10 bg-accent/40 p-0.5' : 'h-8 gap-0.5', className)}>
       {tabs.map((one) => (
         <Tip key={one.value} label={one.tip ?? ''}>
           <button type="button" role="tab" data-chip={one.value} {...(data ? { [`data-${data}`]: one.value } : {})} aria-selected={value === one.value}
             aria-label={one.count === undefined ? one.label : `${one.label} ${num(one.count)}`} data-row-drop={drops?.[one.value]}
             onClick={() => void (quiet ? onChange(one.value) : value !== one.value && (chime('tap'), onChange(one.value)))}
-            className={cn('relative h-7 cursor-pointer px-3 whitespace-nowrap', boxed ? 'rounded-md' : 'rounded-full', ' transition-[color,transform] duration-[120ms] ease-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
-            {value === one.value && <motion.span layoutId={`${name}-tab`} className={cn('absolute inset-0 -z-10', boxed ? 'rounded-md border border-foreground/15 bg-background shadow-sm' : 'rounded-full bg-accent')} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+            className={cn('relative cursor-pointer whitespace-nowrap', float ? 'h-9 rounded-full px-5' : 'h-7 px-3', !float && boxed ? 'rounded-md' : 'rounded-full', ' transition-[color,transform] duration-[120ms] ease-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? (float ? 'text-background' : 'text-foreground') : 'text-muted-foreground hover:text-foreground')}>
+            {value === one.value && <motion.span layoutId={`${name}-tab`} className={cn('absolute inset-0 -z-10', float ? 'rounded-full bg-foreground' : boxed ? 'rounded-md border border-foreground/15 bg-background shadow-sm' : 'rounded-full bg-accent')} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
             {one.label}
             {one.count !== undefined && <span data-chip-count className="ml-1.5 text-muted-foreground tabular-nums"><Rolling text={num(one.count)} /></span>}
           </button>
