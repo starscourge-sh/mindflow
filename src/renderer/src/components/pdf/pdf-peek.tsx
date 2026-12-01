@@ -1,3 +1,4 @@
+import { labelFor } from "./pdf-labels"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { stepTap } from "@/lib/haptics"
@@ -348,7 +349,9 @@ export function PdfPeek(): React.JSX.Element | null {
         <span data-pdf-scrub className={cn("pdf-scrub", paper && "is-paper")} aria-hidden>
           <img src={scrub.image} alt="" draggable={false} />
           <span data-pdf-scrub-page className="pdf-scrub-page">
-            {scrub.page} / {scrub.count}
+            {/* Named as the reader names it: the book's own number first, then its place in the file ("203 · 227 / 535").
+                The file's place alone said 227 and the reader opened on "203", the same page (the owner, 1 Dec). */}
+            {labelFor(scrub.src, scrub.page) === String(scrub.page) ? `${scrub.page} / ${scrub.count}` : `${labelFor(scrub.src, scrub.page)} · ${scrub.page} / ${scrub.count}`}
           </span>
         </span>,
         scrub.box,
@@ -371,7 +374,7 @@ export function PdfPeek(): React.JSX.Element | null {
     >
       <div
         role="button"
-        aria-label={`Open ${peek.name || "the PDF"} at page ${peek.page}`}
+        aria-label={`Open ${peek.name || "the PDF"} at page ${labelFor(peek.src, peek.page)}`}
         // In by `mf-pop` (main.css), as a popover is: grown out of the link's side by a short fade and grow.
         data-state="open" data-side={above ? "top" : "bottom"}
         className={cn(FLOAT, "pdf-peek-face", paper && "is-paper !bg-[#f4ecdb]", "mf-pop relative size-full cursor-pointer overflow-hidden rounded-float")}
