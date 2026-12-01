@@ -466,8 +466,9 @@ await part("Today's list", async () => {
   // Onto the Later tab: someday; onto the Upcoming tab: tomorrow.
   const tab = async (label) => { const r = await h.locator(`[data-page] header button[aria-label="${label}"]`).first().boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }
   await carry(lineIds.read, await tab('Later'))
-  const read = await task(lineIds.read)
-  check('dropped on the Later tab: off Today, into Maybe', !(await order()).includes(lineIds.read) && !!read?.heldAt, JSON.stringify({ plan: read?.planFor, due: read?.dueAt }))
+  // Someday is Maybe (main: a task planned for someday is held), so it leaves the open tasks and is read from the held.
+  const read = (await v('tasks:held')).find((one) => one.id === lineIds.read)
+  check('dropped on the Later tab: off Today, into Maybe', !(await order()).includes(lineIds.read) && !!read?.heldAt && !read?.dueAt, JSON.stringify({ held: read?.heldAt, due: read?.dueAt }))
   await carry(lineIds.post, await tab('Upcoming'))
   const post = await task(lineIds.post)
   const tomorrow = new Date(c.now()); tomorrow.setDate(tomorrow.getDate() + 1)
@@ -477,15 +478,20 @@ await part("Today's list", async () => {
 // reorder, Esc cancels, the notice and ⌘Z undo it. The subtask stays a whole task (its day, priority, tags kept), drawn
 // as a full row indented under its task (25 Nov, "very unlike todoist": it used to become a bare checkbox). Filmed every 50ms.
 const sortBox = (id) => h.evaluate((one) => { const r = document.querySelector(`[data-sortable-id="${one}"]`)?.getBoundingClientRect(); return r && { x: r.x, y: r.y, h: r.height } }, id)
-/** Carried from one row until the pointer sits on another's middle (or `at` of its height), as Writing reads a row rested on, filmed. */
-const onto = async (id, target, { name, at = 0.5, rest = 900 } = {}) => {
+/**
+ * Carried from one row until the pointer sits on another's middle (or `at` of its height), filmed. `right`: how far right
+ * of where it was picked up it ends (a task is taken in as a subtask only once carried one indent, 28px, right: 1 Dec);
+ * straight down or up, it is a move.
+ */
+const INDENT_RIGHT = 40
+const onto = async (id, target, { name, at = 0.5, rest = 900, right = 0 } = {}) => {
   const [a, b] = [await sortBox(id), await sortBox(target)]
   const from = { x: a.x + 220, y: a.y + 14 }
-  const to = { x: from.x, y: b.y + b.h * at }
+  const to = { x: from.x + right, y: b.y + b.h * at }
   await h.mouse.move(from.x, from.y); await h.mouse.down()
   let n = 0
   const frame = async () => { if (FILM && name) await h.screenshot({ path: `${FILM}/${name}-${String(n++).padStart(2, '0')}.png` }) }
-  for (let i = 1; i <= 12; i++) { await h.mouse.move(from.x, from.y + ((to.y - from.y) * i) / 12); await wait(50); await frame() }
+  for (let i = 1; i <= 12; i++) { await h.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12); await wait(50); await frame() }
   for (let t = 0; t < rest; t += 50) { await h.mouse.move(to.x + (t % 100 ? 1 : 0), to.y); await wait(50); await frame() }
 }
 const lit = () => h.evaluate(() => document.querySelector('[data-nest-hot]')?.getAttribute('data-sortable-id') ?? null)
@@ -498,13 +504,13 @@ await part('A task onto a task makes a subtask', async () => {
     const ids = { water: await addLine('Water the plants'), pots: await addLine('Buy pots'), soil: await addLine('Get soil'), seeds: await addLine('Sow seeds', ['Pick a tray']) }
     await h.reload(); await wait(1500); await c.go('today'); await wait(1200)
     // Esc while lit: nothing changes.
-    await onto(ids.pots, ids.water, { name: `nest-esc-${look}` })
+    await onto(ids.pots, ids.water, { name: `nest-esc-${look}`, right: INDENT_RIGHT })
     check(`${look}: rested on a task's middle, that task is lit`, (await lit()) === ids.water, String(await lit()))
     check(`${look}: the card says whose subtask it would be`, (await said()) === 'Make it a subtask of “Water the plants”', await said())
     await h.keyboard.press('Escape'); await wait(300); await h.mouse.up(); await wait(900)
     check(`${look}: Esc puts it back: still a task, no subtask, nothing lit`, (await task(ids.pots))?.status === 'open' && !(await stepsOf(ids.water)).length && !(await lit()), JSON.stringify(await stepsOf(ids.water)))
     // Let go while lit: a step.
-    await onto(ids.pots, ids.water, { name: `nest-drop-${look}` })
+    await onto(ids.pots, ids.water, { name: `nest-drop-${look}`, right: INDENT_RIGHT })
     await wait(100); await h.mouse.up(); await wait(1200)
     if (FILM) for (let i = 0; i < 8; i++) { await h.screenshot({ path: `${FILM}/nest-after-${look}-${i}.png` }); await wait(50) }
     const pots = await task(ids.pots)
@@ -530,7 +536,7 @@ await part('A task onto a task makes a subtask', async () => {
     check(`${look}: let go on the edge, it is moved, not a subtask`, after.indexOf(ids.soil) < after.indexOf(ids.water) && !(await stepsOf(ids.water)).length, `${before.join(',')} -> ${after.join(',')}`)
     // A task with subtasks of its own stays at the top, said in words (one level, as Todoist's lists read).
     await v('task:save', ids.soil, { stepOf: ids.seeds }); await wait(600)
-    await onto(ids.seeds, ids.water, { name: `nest-refused-${look}` })
+    await onto(ids.seeds, ids.water, { name: `nest-refused-${look}`, right: INDENT_RIGHT })
     check(`${look}: a task with subtasks of its own is refused, in words`, (await said()).includes('subtasks of its own') && !(await lit()), await said())
     await h.mouse.up(); await wait(1000)
     check(`${look}: refused, nothing changed`, (await task(ids.seeds))?.status === 'open' && !(await stepsOf(ids.water)).length, '')
@@ -538,9 +544,10 @@ await part('A task onto a task makes a subtask', async () => {
   await c.look('light'); await wait(150)
   // On Later as well (a list not in your own order: rows never slide, a middle still takes a step).
   const later = { box: (await v('task:add', 'Fix the shed')).id, nails: (await v('task:add', 'Buy nails')).id }
-  for (const id of Object.values(later)) await v('task:save', id, { due: null, plan: 'someday' })
+  // Next year, not someday: someday is Maybe now (held, off Later's list), and the rows were not there to carry.
+  for (const id of Object.values(later)) await v('task:save', id, { due: null, plan: String(c.now().getFullYear() + 1) })
   await h.reload(); await wait(1500); await c.go('later'); await wait(1200)
-  await onto(later.nails, later.box, { name: 'nest-later' })
+  await onto(later.nails, later.box, { name: 'nest-later', right: INDENT_RIGHT })
   check('Later: rested on a task\'s middle, it is lit', (await lit()) === later.box, String(await lit()))
   await h.mouse.up(); await wait(1200)
   check('Later: let go, a subtask of it, still open', (await stepsOf(later.box)).join() === 'Buy nails' && (await task(later.nails))?.status === 'open', JSON.stringify(await stepsOf(later.box)))
@@ -856,7 +863,8 @@ await part('One look: Tasks', async () => {
   check('Tasks: refused, let go: nothing moved', JSON.stringify(await boxes()) === JSON.stringify(was) && new Date((await task(t.wash)).dueAt).toDateString() === c.now().toDateString(), '')
   // Rested on a task's middle: that task lights and the card names it.
   const mid = await sortRow(t.wash)
-  at = await hold(await grip(t.weed), { x: mid.x + 220, y: mid.y + mid.h / 2 }); await wait(750)
+  // Carried one indent right as it comes onto the middle: the 1 Dec rule (straight up or down, a middle is passed by).
+  at = await hold(await grip(t.weed), { x: mid.x + 220 + INDENT_RIGHT, y: mid.y + mid.h / 2 }); await wait(750)
   await h.mouse.move(at.x + 1, at.y); await wait(100)
   await oneLook('Tasks, a task rested on a task', at, { words: 'Make it a subtask of “Wash the car”', lit: true })
   await putBack('Tasks, rested on a task', was)
