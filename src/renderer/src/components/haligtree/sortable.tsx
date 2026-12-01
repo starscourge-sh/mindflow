@@ -224,6 +224,11 @@ type ListProps<T> = {
   nests?: NestCheck
   /** What the card says over a row it would go inside, given that row's name: a step (the usual), or a folder's "Move into". */
   nestSays?: (title: string) => string
+  /**
+   * How far right of where it was picked up the pointer must go for a row's middle to take it in (a task list: one
+   * indent, as a tree is indented). Unset: a row's middle takes it in wherever the pointer is (a folder takes a note).
+   */
+  nestRight?: number
   /** Down a list (the usual), or along a row (tabs). */
   axis?: 'y' | 'x'
   keyOf: (item: T) => string
@@ -305,7 +310,7 @@ function useHeld<T>(items: T[], keyOf: (item: T) => string): { shown: T[]; keys:
   }
 }
 
-function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nests, nestSays, places, parts, anchored, children }: ListProps<T>): React.JSX.Element {
+function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nests, nestSays, nestRight, places, parts, anchored, children }: ListProps<T>): React.JSX.Element {
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   // Nothing to move or nest (several picked, a sort of its own): the same list, with no hand to lift a row. Drawn bare
   // instead, the list was a different tree and was made again from nothing, and its scroll went with it: a ⌘-click that
@@ -315,6 +320,8 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
   const { shown, keys, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
   const [shot, setShot] = useState<Lift | null>(null)
   const carrying = useRef<Lift | null>(null)
+  // Where the pointer stood when the row was picked up, across: a task is taken in by another only once carried right.
+  const liftX = useRef(0)
   // The room the carried row takes: its own height, folded to its one line.
   const [span, setSpan] = useState(0)
   // Let go with a drop: until the next lift, rows go straight to their places. `quiet`: the card has nowhere to fly back to.
@@ -403,7 +410,10 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     // Only a nest it may make holds on: a refusal held on too, and near a subtask's edge, where a move among the
     // subtasks was meant, the card said "A subtask holds no subtasks of its own" and nothing moved (zz-drag-tasks 1).
     const going = aimed.current?.act === 'step' && aimed.current.target === target && at > 0.12 && at < 0.88
-    const may = onNest && (going || (at > 0.3 && at < 0.7)) ? (nests ? nests(id, target) : true) : false
+    // In a task list a row's middle passed on the way up or down is no aim: a move went in as a subtask (one-drag, 1 Dec).
+    // Carried one indent right, as a tree reads it, it is: the card says so before anything is let go.
+    const right = nestRight === undefined || pointerAt().x - liftX.current >= nestRight
+    const may = onNest && right && (going || (at > 0.3 && at < 0.7)) ? (nests ? nests(id, target) : true) : false
     undwell()
     if (may) {
       targets.dim()
@@ -459,6 +469,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     setLand(null)
     start(String(active.id), null)
     carrying.current = lift
+    liftX.current = pointerAt().x
     within.current = lift?.within ?? null
     setShot(lift)
     setAlongIds(lift ? (along?.(lift.id) ?? []).filter((one) => keys.includes(one)) : [])
