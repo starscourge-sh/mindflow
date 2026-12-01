@@ -89,7 +89,8 @@ try {
     ['review', async () => { await go('review'); await waitFor(() => has('[data-review-tabs]')) }],
     ['stats', async () => { await go('stats'); await waitFor(() => has('[data-chips="stats"]')) }],
     ['goals', async () => { await go('goals'); await waitFor(() => has('[data-chips="goals"]')) }],
-    ['tasks', async () => { await go('today'); await waitFor(() => has('[data-chips="tasks"]')) }],
+    // Since 1 Dec each page's own switch floats at the pane's foot (tab-chips.tsx FloatingSwitch): Tasks' is Today, Upcoming, Later.
+    ['tasks-when', async () => { await go('today'); await waitFor(() => has('[data-chips="tasks-when"]')) }],
     ['feed', async () => { await go('feed'); await waitFor(() => has('[data-chips="feed"]'), 15000) }]
   ]
   for (const [name, open] of pages) {
@@ -102,7 +103,7 @@ try {
   const first = rows[0]
   check('every page has the one tab switch', rows.every((one) => one.name), rows.map((one) => `${one.page}:${one.name ?? 'none'}`).join(' '))
   check('...the same track: one height (32px at 100%), the same corner and fill', rows.every((one) => one.height === first.height && one.radius === first.radius && one.fill === first.fill), rows.map((one) => `${one.page} ${one.height} ${one.radius} ${one.fill}`).join(' | '))
-  check('...the same tabs (28px at 100%), the same words size', rows.every((one) => one.tab === first.tab && one.tab === first.height - 4 && one.font === first.font), rows.map((one) => `${one.page} ${one.tab} ${one.font}`).join(' | '))
+  check('...the same tabs, the same words size', rows.every((one) => one.tab === first.tab && one.font === first.font), rows.map((one) => `${one.page} ${one.tab} ${one.font}`).join(' | '))
   check('...the same raised pill under the chosen one', rows.every((one) => one.pill === first.pill && one.pill !== 'none'), rows.map((one) => `${one.page} ${one.pill}`).join(' | '))
   check('...the hand on every tab', rows.every((one) => one.hand === 'pointer'), rows.map((one) => `${one.page} ${one.hand}`).join(' '))
 

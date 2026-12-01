@@ -1,3 +1,4 @@
+import { FloatingSwitch } from './tab-chips'
 import { YearOfAnswers } from './journal'
 import { HabitGrid } from './habits'
 import { Children, useEffect, useState, type ReactNode } from 'react'
@@ -188,7 +189,7 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
     )} lead={
       // Four or five parts at a glance; the rest a chip away, by the month and by the year. On the
       // bar's left, where every page keeps its tabs, in one place whichever is picked.
-      <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}><TabChips name="stats" tabs={[{ value: 'now', label: 'At a glance' }, { value: 'month', label: 'Your month' }, { value: 'year', label: 'Your year' }] as { value: Part; label: string }[]} value={part} onChange={setPart} /></div>
+      <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}><FloatingSwitch><TabChips name="stats" float tabs={[{ value: 'now', label: 'At a glance' }, { value: 'month', label: 'Your month' }, { value: 'year', label: 'Your year' }] as { value: Part; label: string }[]} value={part} onChange={setPart} /></FloatingSwitch></div>
     }>
       <div ref={setColumn} className="list-edge max-w-[62ch] pb-20">
         {/* Each page of Stats drawn whole once its parts are read, never a part popping in after the rest. */}

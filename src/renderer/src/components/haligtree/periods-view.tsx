@@ -1,4 +1,4 @@
-import { TabChips } from './tab-chips'
+import { FloatingSwitch, TabChips } from './tab-chips'
 import { useEffect, useState } from 'react'
 import { WeekParagraph } from './ai-offers'
 import type { JSONContent } from '@tiptap/core'
@@ -55,9 +55,12 @@ function ScaleSwitch({ scale, onScale, scales, short, name, keyed }: { scale: Sc
     // The app's one bar of page tabs (tab-chips.tsx), as Tasks', Questions' and Review's are: the loose chips read as a
     // second design of the same thing beside them (the user, 23 Nov). The Calendar's Day, Week and Month are this same
     // switch (calendar-view.tsx), each with its key in the tip; a narrow bar says each by its key's letter.
-    <TabChips<Scale> name={name} data={keyed ? 'cal-view' : undefined} quiet={keyed}
-      tabs={SCALES.filter((one) => scales.includes(one.value)).map((one) => ({ value: one.value, label: short ? one.key : one.label, tip: keyed ? `${one.label}  ${one.key}` : undefined }))}
+    // The Journal's floats at the pane's foot, as Tasks' Today, Upcoming and Later do (the owner, 1 Dec); the Calendar's
+    // stays in its bar, beside the controls that go with it.
+    keyed ? <TabChips<Scale> name={name} data="cal-view" quiet
+      tabs={SCALES.filter((one) => scales.includes(one.value)).map((one) => ({ value: one.value, label: short ? one.key : one.label, tip: `${one.label}  ${one.key}` }))}
       value={scale} onChange={onScale} />
+    : <FloatingSwitch><TabChips<Scale> name={name} float tabs={SCALES.filter((one) => scales.includes(one.value)).map((one) => ({ value: one.value, label: one.label }))} value={scale} onChange={onScale} /></FloatingSwitch>
   )
 }
 

@@ -1,3 +1,4 @@
+import { FloatingSwitch } from './tab-chips'
 import { PlainField } from './presets'
 import { TabChips } from './tab-chips'
 import { notePowers } from './note-powers'
@@ -94,7 +95,7 @@ export function QuestionsSaid({ on }: { on: Asked }): React.JSX.Element | null {
 
 /** The filters of Questions, at the line's left, in the same place on each. */
 export function QuestionTabs({ on, pick }: { on: Asked; pick: (one: Asked) => void }): React.JSX.Element {
-  return <div data-question-filter={on} className="flex shrink-0"><TabChips name="questions" tabs={ASKED.map((one) => ({ value: one.id, label: one.label }))} value={on} onChange={pick} /></div>
+  return <div data-question-filter={on} className="flex shrink-0"><FloatingSwitch><TabChips name="questions" float tabs={ASKED.map((one) => ({ value: one.id, label: one.label }))} value={on} onChange={pick} /></FloatingSwitch></div>
 }
 
 /**

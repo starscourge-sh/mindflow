@@ -1,6 +1,5 @@
-import { createPortal } from 'react-dom'
 import { PlainField, type PlainHandle } from './presets'
-import { TabChips } from './tab-chips'
+import { FloatingSwitch, TabChips } from './tab-chips'
 import { askProject, groupTasks, moveToProject, projectPath, projects, ungroupTasks, useProjects, useTaskGroups, useTaskSections } from '@/lib/projects'
 import { ProjectMark } from './side-folder-section'
 import { GroupHeading, SectionHeading } from './projects-view'
@@ -807,29 +806,6 @@ const TASK_SORTS = [{ id: 'manual', label: 'Your order' }, { id: 'priority', lab
 const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'later', label: 'Later' }, { id: 'routines', label: 'Routines' }, { id: 'alltasks', label: 'All' }, { id: 'projects', label: 'Projects' }] as const
 
 const WHEN_TABS: string[] = ['today', 'upcoming', 'later']
-
-/**
- * A switch floating at the foot of the pane it is in, centred on it, apart from "New" (one floating thing, one job: the
- * owner, 1 Dec, "keep separate and centered"). Placed from the pane's own box, so a split's pane gets its own.
- */
-function FloatingSwitch({ children }: { children: React.ReactNode }): React.JSX.Element {
-  const mark = useRef<HTMLSpanElement>(null)
-  const [at, setAt] = useState<{ left: number; bottom: number } | null>(null)
-  useLayoutEffect(() => {
-    const pane = mark.current?.closest<HTMLElement>('[data-pane]') ?? document.body
-    const place = (): void => { const r = pane.getBoundingClientRect(); setAt({ left: r.left + r.width / 2, bottom: window.innerHeight - r.bottom + 20 }) }
-    place()
-    const seen = new ResizeObserver(place)
-    seen.observe(pane)
-    window.addEventListener('resize', place)
-    return () => (seen.disconnect(), window.removeEventListener('resize', place))
-  }, [])
-  return (
-    <span ref={mark} className="contents">
-      {at && createPortal(<div data-float-switch className="fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow)" style={{ left: at.left, bottom: at.bottom }}>{children}</div>, document.body)}
-    </span>
-  )
-}
 
 /** Tasks' one row of tabs, the same on every Tasks page, a project's own too (projects-view.tsx). */
 export function TasksTabs({ mode, onOpen, drops, again = false }: { mode: string; onOpen?: (type: string, id: string) => void; drops?: Record<string, string>

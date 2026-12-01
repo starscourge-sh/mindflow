@@ -1,3 +1,4 @@
+import { FloatingSwitch } from './tab-chips'
 import { ReviewToolbar, ToolbarCompact, ToolbarSlot } from './review-toolbar'
 import { useEffect, useRef, useState } from 'react'
 import { TabChips } from './tab-chips'
@@ -115,7 +116,7 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
     // The one tab switch (tab-chips.tsx); go() hears every press, so a tab pressed again still shuts a form open over it.
     // Pill on the list's box edge and words on its ink edge, as Writing and Tasks (qa/list-edges.mjs; 24 Nov walk).
     <span data-review-tabs data-list-tabs className="flex" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
-      <TabChips name="review" data="review-tab" quiet tabs={TABS.map((one) => ({ value: one.id, label: one.label }))} value={tab} onChange={go} />
+      <FloatingSwitch><TabChips name="review" float data="review-tab" quiet tabs={TABS.map((one) => ({ value: one.id, label: one.label }))} value={tab} onChange={go} /></FloatingSwitch>
     </span>
   )
   // Today's cards, in place of the old Today tab: pressed while you study.
