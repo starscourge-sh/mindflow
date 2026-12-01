@@ -207,7 +207,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const lookups = lookupsPage
   const examples = unloaded(all) || kept.length || (all.length && !archived && !lookups) || (everything && (unloaded(tasks) || tasks.length)) ? [] : archived ? exampleArchived() : lookups ? exampleLookups() : [...exampleInbox(), ...exampleDiscarded()].filter(keep)
   // Its own Display is kept under the name it had as All captures, so how you set it stays.
-  const { groups: every, display, chips, density, view, setView, move, moveBy, island, ownUnread } = useCaptureDisplay(everything ? 'captures:All captures' : lookups ? LOOKED_UP : `captures:${title}`, kept, undefined, archived,
+  const { groups: every, display, chips, density, view, setView, move, moveBy, island, ownUnread, reorders } = useCaptureDisplay(everything ? 'captures:All captures' : lookups ? LOOKED_UP : `captures:${title}`, kept, undefined, archived,
     // Open, Done or Both, on the Task chip itself: a choice about tasks, worn by them.
     everything ? <TaskStateMenu state={taskState} onState={(next) => (setTaskState(next), setChosen([]))} /> : undefined, nested)
   // A note made into a task lives on as the task: hidden for it, unless asked
@@ -745,11 +745,11 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
               { label: 'Clear the selection', keys: 'esc', run: () => (chime('off'), setChosen([])) }
             ] : [...usual, 'separator', { label: chosen.includes(capture.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => picking.toggle(capture.id) }, !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll }]}
-            // Rows reorder only in your own order, as Pages and Gems do (items-view.tsx): in a list sorted Newest a drag
-            // drew the carried row over its neighbours and the line over the chips above (the owner, 29 Nov, item 223).
-            // In a sort the row is still carried to a folder, the Bin and the split (split-drop.tsx); ⌥↑ and ⌥↓ still
-            // switch to your own order, with Undo.
-            onMove={view.sort === 'manual' ? (id, target, after) => move(kept.map((one) => one.id), id, target, after) : undefined} after={glossAfter} columns={lookups && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'} />
+            // A drag reorders in your own order, and in the list's own first sort (the Inbox's Newest), where it switches to
+            // your own order with Undo, as ⌥↑ does. In a sort you chose (Name, Untouched) it refuses: a drag in a folder
+            // sorted that way drew the carried row over its neighbours and the line over the chips (the owner, 29 Nov,
+            // item 223). Refused, the row is still carried to a folder, the Bin and the split (split-drop.tsx).
+            onMove={reorders ? (id, target, after) => move(kept.map((one) => one.id), id, target, after) : undefined} after={glossAfter} columns={lookups && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'} />
         ) : unloaded(all) ? null : examples.length ? (
           <Example tryIt={archived ? 'right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.' : lookups ? 'press ⌘. and pick Word, or look a word up as you type it. It waits here, asked, until you write what it means.' : `press ⌘. in any app, write a thought, and send it with ⌘↵. It waits here until you come back to it. ${LIFECYCLE}`}>
             <CaptureList groups={[['', examples]]} density={density} cursor={-1} onPick={() => undefined} columns={lookups && density === 'compact'} className="list-edge my-2" />
@@ -1238,6 +1238,8 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   move: (ids: string[], id: string, target: string, after: boolean) => void
   /** One step up or down in your own order, from the keyboard; false at an end. */
   moveBy: (shown: string[], id: string, by: number) => boolean
+  /** Whether a drag reorders: in your own order, or in the list's own first sort (from which it switches to yours). */
+  reorders: boolean
   /** The groups as the list draws them: as islands, only the rows that show (islands.tsx). Applied last, after any other narrowing. */
   island: <T>(groups: [string, T[]][]) => { groups: [string, T[]][]; islands?: Record<string, IslandState> }
   /** Your own order not read yet: the list waits for it. */
@@ -1248,7 +1250,8 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   // Looked up is a word list: A to Z under their letters, as a dictionary is, so 159 of them can be scanned by eye.
   // Inside a folder, no date headings: a folder's notes read the same opened as unfolded under it (the owner, 26 Nov:
   // the same folder's pages under "Previous 7 days" in one place and bare in another broke continuity).
-  const [view, setView] = useView(name, name === LOOKED_UP ? { sort: 'name', group: 'letter', filter } : { sort: 'newest', group: archived ? 'folder' : nested ? 'none' : 'date', filter })
+  const first = name === LOOKED_UP ? 'name' : 'newest'
+  const [view, setView] = useView(name, name === LOOKED_UP ? { sort: first, group: 'letter', filter } : { sort: first, group: archived ? 'folder' : nested ? 'none' : 'date', filter })
   // Archived ones only on the Archive page, never in a list, whatever Display says.
   const showArchived = archived
   const kept = all.filter((one) => !!one.archivedAt === showArchived)
@@ -1363,7 +1366,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   const chips = <FilterChips view={view} onChange={setView} facets={facets} defaults={filter ?? {}} addons={addons} wrap />
   // Rows only: tiles keep their plain headings.
   const island = useIslands(name, islandsOn(view) && (density === 'list' || density === 'compact'))
-  return { groups, display, chips, density, view, setView, move, moveBy, island, ownUnread: unloaded(own.order) }
+  return { groups, display, chips, density, view, setView, move, moveBy, island, ownUnread: unloaded(own.order), reorders: view.sort === 'manual' || view.sort === first }
 }
 
 /** Questions › Looked up's Display, kept apart from the other lists'. */
