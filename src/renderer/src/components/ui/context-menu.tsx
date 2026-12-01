@@ -138,7 +138,12 @@ export function MenuScroll({ children }: { children: React.ReactNode }): React.J
     // Parts of a menu that are neither a row nor the gap between rows (the book menu's shelf and the name under it): the
     // pointer over them lights no row, and a click on them chooses none (the user, 22 Nov: a click on the book's name
     // under the shelf started "New book…", the nearest row).
-    const ownPart = (node: EventTarget | null): boolean => node instanceof Element && !!node.closest('[data-book-shelf], [data-book-caption], [data-not-a-row]')
+    // The gap between rows is only that: the menu's own padding, a divider, or an island's own edge. Anything else that
+    // is not a row (an island's label "Open", a shelf, a caption) is a part of its own, never a way to the nearest row:
+    // listed one by one, every new part chose a row it lay near (22 Nov, a book's name started "New book…"; 1 Dec, the
+    // "Open" label over "Mark it done" ticked the task off).
+    const gap = (node: EventTarget | null): boolean => node === el || (node instanceof Element && node.matches('[role="separator"], [data-slot$="separator"], .mf-island, [data-menu-gap]'))
+    const ownPart = (node: EventTarget | null): boolean => node instanceof Element && !rowOf(node) && !gap(node)
     const moved = (event: PointerEvent): void => {
       if (ownPart(event.target)) return left()
       if (rowOf(event.target) || held() || !el.contains(event.target as Node)) return

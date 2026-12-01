@@ -58,7 +58,7 @@ try {
   // One with a deadline gone by: dropped on "Today" that deadline moves too, so it is not still "Overdue".
   const late = new Set((await s.v('tasks:held')).filter((t) => t.deadline).map((t) => t.id))
   const keep = (await seen()).find((r) => r.held && late.has(r.id)) ?? (await seen()).find((r) => r.held)
-  if (!keep || !todayRow) throw new Error(JSON.stringify({ keep, todayRow }))
+  if (!keep || !todayRow) throw new Error(JSON.stringify({ keep, todayRow, parts: await h.evaluate(() => [...document.querySelectorAll("[data-row-part]")].map((one) => `${one.dataset.rowPart}@${Math.round(one.getBoundingClientRect().top)}`)) }))
   await drag(keep.y, todayRow.y)
   const back = (await s.v('tasks')).find((t) => t.id === keep.id)
   const under = await h.evaluate((id) => { const row = document.querySelector(`[data-task-row][data-id="${id}"]`); const heads = [...document.querySelectorAll('[data-row-part]')].filter((one) => row && one.getBoundingClientRect().top < row.getBoundingClientRect().top); return heads.at(-1)?.dataset.rowPart ?? null }, keep.id)

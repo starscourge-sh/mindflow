@@ -1553,7 +1553,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const block = new Set([id, ...kidsOf(id)])
     const rest = shown.filter((one) => !block.has(one.id))
     const at = rest.findIndex((one) => one.id === target) + (after ? 1 : 0)
-    const [before, next] = [rest[at - 1], rest[at]]
+    // Only a row of the same part can take it in: at the head of "Today", the last of today's three is above the line,
+    // and it was offered as the parent ("Make it a subtask of “send riaan …”" under the "Today" heading, 1 Dec).
+    const part = partOf.get(target)
+    const [before, next] = [rest[at - 1], rest[at]].map((one) => (one && partOf.get(one.id) === part ? one : undefined))
     const kidOf = (one?: Task): string | null => (one && nested.has(one.id) ? one.stepOf ?? null : null)
     // Its line can only be at a task's subtasks' level: before one of them, it is one.
     const forced = kidOf(next)
@@ -1561,7 +1564,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // indent right of the list's edge, under any task, it is that task's subtask: the line steps in and the card names it,
     // as an outline indents (the owner, 1 Dec: "why is it basically impossible to create sub task", beside Todoist's).
     const level = (nested.has(id) ? SUBTASK_IN : 0) + x
-    const indented = level > SUBTASK_IN - 8
+    // Half an indent right is enough, as an outline's tab reads it: needing most of one felt like "pretty far right" (1 Dec).
+    const indented = level > SUBTASK_IN / 2
     // Between a task and its first subtask, not indented: no task of its own can stand there, so the line goes above
     // that task. It opened a room there with "Move here", or refused a plain task with another's reason (1 Dec).
     if (forced && before?.id === forced && !indented) return { before: forced }

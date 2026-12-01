@@ -629,9 +629,10 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, grip = 
       {room && (
         // One hint per drop: a soft band the size of the room, the line through its middle. Drawn anew at each new place.
         // It waits for the rows to make way, so it never shows over one sliding past.
-        // Carried as itself, the rows that part are the room: the line alone marks it, no band.
+        // Carried as itself, the rows that part are the room: the line alone marks it, no band. Stepped in a level (a
+        // subtask), the band steps in with the line, so the room is plainly a child's place (1 Dec: "go pretty far right").
         <Fragment key={place}>
-          {!itself && <span aria-hidden data-drop-room={(carry?.along.size ?? 0) + 1} className={ROOM} style={{ top: -inset, height: span - 2, animation: wait }} />}
+          {!itself && <span aria-hidden data-drop-room={(carry?.along.size ?? 0) + 1} className={ROOM} style={{ top: -inset, height: span - 2, animation: wait, ...(aim.indent ? { left: aim.indent + 4 } : {}) }} />}
           {!aim.make && <DropLine how={aim.how} style={{ left: (aim.indent ?? (aim.into ? INDENT : 0)) + 12, top: span / 2 - inset, animation: wait }} />}
         </Fragment>
       )}
