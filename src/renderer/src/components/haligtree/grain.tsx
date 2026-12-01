@@ -295,10 +295,10 @@ function GrainFillNow({ cover, tint, large = false, shade = 'foot', className = 
         onError={() => tries < 4 && setTimeout(() => setTries(tries + 1), 3000 * (tries + 1))} />
       {tint && (
         <>
-          {/* Soft light keeps the picture's glow; a touch of plain colour says whose it is. */}
+          {/* Soft light alone says whose it is and keeps the picture's own colours. A layer in "color" blend took the
+              tint's hue and saturation for every cover, so a Page's brown or a Question's gray drained small tiles to
+              mud beside the full-colour hero (the owner, 1 Dec: "why are the bottom elements lacking saturation"). */}
           <span className="absolute inset-0 mix-blend-soft-light" style={{ background: tint }} />
-          {/* A painting keeps its own colours: only the soft light says whose it is. */}
-          {!cover.id.startsWith('painted:') && <span className="absolute inset-0 mix-blend-color opacity-45" style={{ background: tint }} />}
         </>
       )}
       <span className="absolute inset-0 opacity-[0.22] mix-blend-overlay" style={{ backgroundImage: NOISE, backgroundSize: '160px' }} />
