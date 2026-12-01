@@ -69,9 +69,9 @@ try {
   const parts = await partsNow()
   const undated = parts.find((r) => r.part === 'No date')
   const inToday = parts.find((r) => r.part === 'Today')
-  // Let go on the top fifth of a "Today" row: a move into Today. Its middle (0.3 to 0.7 of its height, sortable.tsx) makes a
+  // Let go on a "Today" row, clear of the heading above it: a move into Today. Since 1 Dec a row's middle makes no subtask in an ordered list (one indent right does). Before, its middle (0.3 to 0.7 of its height, sortable.tsx) made a
   // subtask since 30 Nov, and 12px down a row under 40px tall was already in that middle, so the task nested and kept no day.
-  const ys = await h.evaluate(([a, b]) => [a, b].map((id) => { const r = document.querySelector(`[data-task-row][data-id="${id}"]`).getBoundingClientRect(); return id === b ? r.top + r.height * 0.2 : r.top + 12 }), [undated.id, inToday.id])
+  const ys = await h.evaluate(([a, b]) => [a, b].map((id) => { const r = document.querySelector(`[data-task-row][data-id="${id}"]`).getBoundingClientRect(); return id === b ? r.top + r.height * 0.4 : r.top + 12 }), [undated.id, inToday.id])
   await drag(ys[0], ys[1])
   const moved = (await s.v('tasks')).find((t) => t.id === undated.id)
   check('a task with no date dropped on "Today" is moved to today', !!moved?.dueAt && new Date(moved.dueAt).toDateString() === new Date(await h.evaluate(() => Date.now())).toDateString(), JSON.stringify(lookAt) + JSON.stringify({ due: moved?.dueAt }))
