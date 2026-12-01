@@ -61,7 +61,7 @@ export function PracticeNow(): React.JSX.Element | null {
       </p>
       <span className="flex shrink-0 items-center gap-1">
         <Button size="sm" data-practice-start onClick={() => void startPractice(offer.id).catch(refused)}>Start</Button>
-        <button type="button" data-practice-skip onClick={() => answer('skip')} className={WORD}>Not tonight</button>
+        <button type="button" data-practice-skip onClick={() => answer('skip')} className={WORD}>Not today</button>
         <button type="button" data-practice-later onClick={() => answer('later')} className={WORD}>In 30 min</button>
       </span>
     </section>
@@ -72,7 +72,7 @@ export function PracticeNow(): React.JSX.Element | null {
  * An offer made to this window (main says so: it is in front, or it is the sandbox's). With Home open in any pane
  * (`onHome`, from the window's own record of its pages, so it is right while Home is still loading) its “Now” card
  * asks. From any other page the window's own notice asks, with “Start” on it; its words open Home, where
- * “Not tonight” and “In 30 min” wait with it. One surface, never both.
+ * “Not today” and “In 30 min” wait with it. One surface, never both.
  */
 export function PracticeAsked({ onHome }: { onHome: boolean }): null {
   const home = useRef(onHome)

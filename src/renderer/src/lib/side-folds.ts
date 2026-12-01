@@ -13,11 +13,19 @@ const FOLDS = {
   'sidebar:tags': false,
   'sidebar:folders:article': true,
   'sidebar:folders:nugget': true,
-  'sidebar:journal': true
+  'sidebar:journal': true,
+  // Tasks' projects, under its row, folded with its chevron as Writing's folders are (the owner, 1 Dec).
+  'sidebar:tasks': true
 } as const
 export type FoldKey = keyof typeof FOLDS
 /** The folders unfolded in Folders' tree, by id. */
 const TREE = 'sidebar:folders-open'
+/**
+ * The projects folded shut in the sidebar's tree, by id: the sidebar's own, never a project's own "folded" (which the
+ * Projects page keeps). Folding one in the sidebar used to fold it on the page too (the owner, 1 Dec: "they should be
+ * separate in general").
+ */
+const SHUT_PROJECTS = 'sidebar:projects-shut'
 
 const kept = new Map<string, string>()
 const heard = new Set<() => void>()
@@ -51,6 +59,12 @@ export function useFold(key: FoldKey): [boolean, (open: boolean) => void] {
 export function useTreeFolds(): [Set<string>, (next: Set<string>) => void] {
   const value = useSyncExternalStore(listen, () => read(TREE))
   return [useMemo(() => treeOf(value), [value]), (next) => write([[TREE, JSON.stringify([...next])]])]
+}
+
+/** The projects folded shut in the sidebar, and the way to set them. */
+export function useSideProjectFolds(): [Set<string>, (next: Set<string>) => void] {
+  const value = useSyncExternalStore(listen, () => read(SHUT_PROJECTS))
+  return [useMemo(() => treeOf(value), [value]), (next) => write([[SHUT_PROJECTS, JSON.stringify([...next])]])]
 }
 
 /**

@@ -1,3 +1,4 @@
+import { useSideProjectFolds } from '@/lib/side-folds'
 import { useEffect, useRef, useState } from 'react'
 import { Branches } from './branches'
 import { FolderRow, useFolderMoves, type TreeKind } from './side-folder-section'
@@ -77,12 +78,23 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   // One level only (PROJECT_DEPTH): refused while carried, before it is let go, as main refuses it too.
   const tooDeep = (carried: string, target: string | null): boolean => !!target && projectPath(shown, target).length + (holdsProjects(carried) ? 2 : 1) > PROJECT_DEPTH
   const refusedIn = (carried: string): string => (holdsProjects(carried) ? `${byId.get(carried)?.name ?? 'It'} holds projects of its own, so it can’t go inside another` : TOO_DEEP)
-  const fold = (one: Project): void => (chime(one.folded ? 'slide' : 'fold'), void projects.set(one.id, { folded: !one.folded }))
+  // Folded where it is drawn: the sidebar keeps its own folds (lib/side-folds.ts), the Projects page the project's own.
+  // One fold used to be both, so folding a project in the sidebar folded it on the page (the owner, 1 Dec).
+  const [sideShut, setSideShut] = useSideProjectFolds()
+  const own = page || !!under
+  const isShut = (one: Project): boolean => (own ? !!one.folded : sideShut.has(one.id))
+  const setShut = (ids: string[], shut: boolean): void => {
+    if (own) return void Promise.all(ids.map((id) => projects.set(id, { folded: shut })))
+    const next = new Set(sideShut)
+    for (const id of ids) (shut ? next.add(id) : next.delete(id))
+    setSideShut(next)
+  }
+  const fold = (one: Project): void => (chime(isShut(one) ? 'slide' : 'fold'), setShut([one.id], !isShut(one)))
   // ⌥ on a fold, as Finder's: every project folds or opens with it.
   const foldAll = (one: Project): void => {
-    const opening = !!one.folded
+    const opening = isShut(one)
     chime(opening ? 'slide' : 'fold')
-    void Promise.all(shown.filter((p) => holdsProjects(p.id) && !!p.folded === opening).map((p) => projects.set(p.id, { folded: !opening })))
+    setShut(shown.filter((p) => holdsProjects(p.id) && isShut(p) === opening).map((p) => p.id), !opening)
   }
   // The whole tree as one list, every level in it (each project, then what it holds while open, or the way down to the
   // one you are in), carried by the app's one drag: a project goes beside any row of any level, or inside one.
@@ -90,7 +102,7 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   const walk = (list: Project[], depth: number): void => list.forEach((one) => {
     lines.push({ one, depth })
     const kids = inside(one.id)
-    walk(kids.length && !one.folded ? kids : kids.filter((kid) => path.includes(kid.id)), depth + 1)
+    walk(kids.length && !isShut(one) ? kids : kids.filter((kid) => path.includes(kid.id)), depth + 1)
   })
   walk(tops, 0)
   const keys = lines.map((line) => line.one.id)
@@ -178,16 +190,16 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   const asRows = asFolders(shown)
   const rows = (
     <SortableList key={moves.epoch} items={lines} keyOf={(line) => line.one.id} onMove={place} moveSays={moveSays} places={page ? undefined : places}
-      onNest={(id, target) => (moves.nest(id, target), void projects.set(target, { folded: false }))}
+      onNest={(id, target) => (moves.nest(id, target), setShut([target], false))}
       nests={(carried, target) => (tooDeep(carried, target) ? { refused: byId.get(target)?.parent ? TOO_DEEP : refusedIn(carried) } : moves.nests(carried, target))} nestSays={moves.nestSays}>{(items) => items.map(({ one, depth }) => {
       const kids = inside(one.id)
-      const open = kids.length > 0 && !one.folded
+      const open = kids.length > 0 && !isShut(one)
       const n = openIn(shown, one.id)
       const row = (
         <FolderRow folder={asRows.find((row) => row.id === one.id)!} all={asRows} page={page} here={here === one.id} n={n || null} naming={naming === one.id}
           onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)} onOpen={() => (setPicked([]), onOpen(one.id))} onAdd={() => undefined}
           picked={picked.includes(one.id)} onPick={(event) => pick(one.id, event)} many={many(one.id)}
-          open={open} onFold={kids.length ? (event) => (event?.altKey ? foldAll(one) : fold(one)) : undefined} kind={kindOf(one, shown, n, { onOpen: () => onOpen(one.id), onRename: () => setNaming(one.id) })} />
+          open={open} onFold={kids.length ? (event) => (event?.altKey ? foldAll(one) : fold(one)) : undefined} kind={kindOf(one, shown, n, { onOpen: () => onOpen(one.id), onRename: () => setNaming(one.id), spring: isShut(one) ? () => setShut([one.id], false) : undefined })} />
       )
       return (
         <SortableRow key={one.id} id={one.id} grip={!!page} glide={`${page ? 'page' : under ? 'sub' : 'side'}-project-${one.id}`} className={depth ? 'mf-sub-row' : undefined}>
@@ -205,13 +217,13 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
 }
 
 /** What makes the shared tree row (side-folder-section.tsx `FolderRow`) a project's. */
-const kindOf = (project: Project, all: Project[], n: number, { onOpen, onRename }: { onOpen: () => void; onRename: () => void }): TreeKind => ({
+const kindOf = (project: Project, all: Project[], n: number, { onOpen, onRename, spring }: { onOpen: () => void; onRename: () => void; spring?: () => void }): TreeKind => ({
   set: projects.set,
   menu: (onIcon) => projectMenu(project, all, { onOpen, onRename, onIcon }),
   held: projectSaid({ ...project, open: n }),
   marks: { 'data-project-row': project.id, 'data-project-drop': project.id },
   add: projectPath(all, project.id).length < PROJECT_DEPTH ? { label: 'New sub-project', run: () => void newProjectHere(project.id) } : null,
-  spring: project.folded ? () => void projects.set(project.id, { folded: false }) : undefined
+  spring
 })
 
 /** One project's lines in a menu: the same in the sidebar, on the Projects tab and on its own page. */

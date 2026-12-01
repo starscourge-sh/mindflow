@@ -1296,6 +1296,7 @@ export function Home(): React.JSX.Element {
   const [gemKept, keepGem] = useFold('sidebar:folders:nugget')
   // Journal's Week, Month and Year fold as Writing's folders do, open to start.
   const [journalOpen, setJournalOpen] = useFold('sidebar:journal')
+  const [tasksOpen, setTasksOpen] = useFold('sidebar:tasks')
   const [customizing, setCustomizing] = useState(false)
   // Your books, for the menu under the book's name and for ⌘K, kept current as one is made, renamed, coloured or
   // deleted in any window: the open one first, then the others by when each was last opened (main keeps that order).
@@ -2653,7 +2654,7 @@ export function Home(): React.JSX.Element {
               // a scale with a row of its own in the sidebar is not listed twice.
               const scales = section.id === 'day' && !narrow ? JOURNAL_SCALES.filter((one) => !shown.includes(one.id)) : []
               const folders = list && !narrow && settings?.sidebarFolders?.[list] !== false ? (list === 'article' ? articles : nuggets) : null
-              const [unfolded, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [nuggetFolders, setGemFolders] : [journalOpen, setJournalOpen]
+              const [unfolded, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [nuggetFolders, setGemFolders] : section.id === 'today' ? [tasksOpen, setTasksOpen] : [journalOpen, setJournalOpen]
               // Writing's pages, under its row as a folder's are under it (side-writing.tsx), archived ones aside.
               // Only the loose ones: a page in a folder shows under its folder (folders isolate).
               const pages = list === 'article' && folders ? folders.filter((one) => !one.archivedAt && !keptGems[one.id]) : []
@@ -2662,7 +2663,9 @@ export function Home(): React.JSX.Element {
               // What the chevron over the icon folds: Writing's folders, groups and loose pages, Gems' folders, or Journal's
               // scales; only with something to fold (a Writing with no pages and no folders has none, nor Gems with no
               // folders: its chevron once folded nothing, the user 25 Nov).
-              const folds = (!!(folders && list) && (list === 'nugget' ? gemFolders.some(isFolder) : pages.length > 0 || writingFolders.some(isFolder))) || writingTops > 0 || scales.length > 0
+              // Tasks folds its projects as Writing folds its folders (the owner, 1 Dec: "why the heck can i not collapse the task tab like all other tabs").
+              const projectsUnder = section.id === 'today' && !narrow && !quiet && everyProject.some((one) => !one.archived)
+              const folds = (!!(folders && list) && (list === 'nugget' ? gemFolders.some(isFolder) : pages.length > 0 || writingFolders.some(isFolder))) || writingTops > 0 || scales.length > 0 || projectsUnder
               // The folder to light the way down to: where the open note lives, or the one on show.
               const inFolder = list === 'article' && view.id === 'folders' ? view.folder : list && noteList === list ? homeFolder ?? undefined : view.id === section.id && !noteNow ? view.folder : undefined
               const inScale = light === `scale:${view.id}` && scales.some((one) => one.id === view.id)
@@ -2738,7 +2741,7 @@ export function Home(): React.JSX.Element {
               )}
               {/* Writing's and Gems' fold: quiet, over the icon, until pointed at (Notion's way). */}
               {folds && (
-                <button type="button" data-folders-fold={list ?? 'journal'} aria-label={list ? (unfolded ? `Fold ${section.label}'s ${list === 'article' ? 'pages' : 'folders'} away` : `Show ${section.label}'s ${list === 'article' ? 'pages' : 'folders'}`) : unfolded ? `Fold ${section.label}'s pages away` : `Show ${section.label}'s pages`} aria-expanded={unfolded}
+                <button type="button" data-folders-fold={list ?? (section.id === 'today' ? 'tasks' : 'journal')} aria-label={list ? (unfolded ? `Fold ${section.label}'s ${list === 'article' ? 'pages' : 'folders'} away` : `Show ${section.label}'s ${list === 'article' ? 'pages' : 'folders'}`) : section.id === 'today' ? (unfolded ? 'Fold your projects away' : 'Show your projects') : unfolded ? `Fold ${section.label}'s pages away` : `Show ${section.label}'s pages`} aria-expanded={unfolded}
                   onClick={() => (chime(unfolded ? 'fold' : 'slide'), setUnfolded(!unfolded))}
                   className="absolute top-1/2 left-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,background-color] duration-80 group-hover/fold:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 [:root[data-dragging]_&]:!opacity-0">
                   <ChevronRight className={`size-3.5 transition-transform duration-80 ${unfolded ? 'rotate-90' : ''}`} />
@@ -2796,9 +2799,12 @@ export function Home(): React.JSX.Element {
               </Branches>
               {/* Tasks' projects hang under it, a tree as Folders' is (side-projects.tsx); a carried task drops into one. */}
               {section.id === 'today' && !narrow && !quiet && (
-                <div data-own-press="">
-                  <ProjectsTree here={view.id === 'project' ? view.folder : undefined} onOpen={(id) => setView({ id: 'project', folder: id })} />
-                </div>
+                // Folded with Tasks' chevron; the project you are in stays in sight, as the folder you are in does.
+                <Unfold open={tasksOpen || view.id === 'project'}>
+                  <div data-own-press="">
+                    <ProjectsTree here={view.id === 'project' ? view.folder : undefined} onOpen={(id) => setView({ id: 'project', folder: id })} />
+                  </div>
+                </Unfold>
               )}
               </SortableRow>
             )}

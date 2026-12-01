@@ -129,7 +129,7 @@ function Card({ nudge, onDone }: { nudge: Nudge; onDone: () => void }): React.JS
   const wait = usePatience(nudge.kind === 'away' ? LINGER_AWAY : nudge.kind === 'sticky' ? LINGER_STICKY : nudge.kind === 'blocked' ? LINGER_BLOCKED : nudge.kind === 'failed' ? LINGER_FAILED : LINGER, onDone, true, nudge)
   // What went wrong, said on the card: another session running, or a save that failed.
   const [failed, setFailed] = useState<string | null>(null)
-  // Answered with something that can be taken back (Done, Not tonight, In 30 min): the card says so, with Undo, then goes.
+  // Answered with something that can be taken back (Done, Not today, In 30 min): the card says so, with Undo, then goes.
   const [said, setSaid] = useState<{ words: string; undo: () => Promise<unknown> } | null>(null)
   // Asked again (an Undo brings an offer back): the card asks, rather than still saying the answer.
   useEffect(() => setSaid(null), [nudge])
@@ -363,7 +363,7 @@ function Head({ icon, lead, words, mark, children }: { icon: Parameters<typeof A
 
 /**
  * A practice offered at its time: the one place it is asked, here with the
- * other asks. Start opens the bubble and what it loads; Not tonight and In 30
+ * other asks. Start opens the bubble and what it loads; Not today and In 30
  * min say so with Undo. The card never takes the keys (this window never
  * takes them from what you are typing in), so it shows no keys to press.
  */
@@ -384,7 +384,7 @@ function PracticeOffer({ nudge, wait, onDone, onSaid }: { nudge: Extract<Nudge, 
       <Head icon={ClockIcon} lead={offerLead(offer, now)} mark={OFFER_LENGTH} words={offer.name} />
       <div className="mt-2.5 flex flex-wrap items-center gap-1 pl-[26px]">
         <button type="button" data-practice-start onClick={() => void startPractice(offer.id).then(onDone, refused)} className={PRIMARY}>Start</button>
-        <button type="button" data-practice-skip onClick={() => answer('skip')} className={WORD}>Not tonight</button>
+        <button type="button" data-practice-skip onClick={() => answer('skip')} className={WORD}>Not today</button>
         <button type="button" data-practice-later onClick={() => answer('later')} className={WORD}>In 30 min</button>
       </div>
       {failed && <p role="status" data-nudge-failed className="mt-2 pl-[26px] text-[13px] leading-snug text-foreground">{failed}</p>}

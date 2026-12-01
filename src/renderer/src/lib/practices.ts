@@ -102,7 +102,7 @@ export async function answerOffer(offer: Offer, answer: 'skip' | 'later'): Promi
   await practices.answer(offer.id, answer)
   chime(answer === 'skip' ? 'fold' : 'later')
   return {
-    words: answer === 'later' ? `${offer.name} again in 30 minutes` : `Not tonight. ${offer.name} is back next time`,
+    words: answer === 'later' ? `${offer.name} again in 30 minutes` : `Not today. ${offer.name} is back next time`,
     undo: () => practices.unanswer(offer.id)
   }
 }

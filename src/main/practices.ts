@@ -234,7 +234,7 @@ export function registerPractices(): void {
     return null
   }
   handle('practices:offer', () => offerNow())
-  // "Not tonight": gone until its next day, nothing owed. "In 30 min": asked once more then.
+  // "Not today": gone until its next day, nothing owed. "In 30 min": asked once more then.
   handle('practices:answer', (id: string, answer: 'skip' | 'later') => {
     const row = one(id)
     if (!row) return write(false)

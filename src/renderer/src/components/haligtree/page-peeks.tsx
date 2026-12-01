@@ -46,7 +46,8 @@ const PEEKS: Record<string, PagePeek> = {
   home: {
     text: "**Home: what's coming back to you today.** Under it, shelves of what you kept.",
     art: () => (<>
-      <MTitle>Good morning</MTitle>
+      {/* Said for the hour it is: "Good morning" stood there at night (the owner, 1 Dec). */}
+      <MTitle>{dayjs().hour() < 12 ? 'Good morning' : dayjs().hour() < 18 ? 'Good afternoon' : 'Good evening'}</MTitle>
       <MCard className="mb-2"><div className="mb-0.5 text-[9px] text-muted-foreground">Coming back today</div><div className="truncate font-medium">{ideas()[2].title}</div></MCard>
       <div className="grid grid-cols-3 gap-1.5">
         {[['Gems', 'pink', '18'], ['Questions', 'gray', '4'], ['Writing', 'brown', '3']].map(([name, tint, count]) => (
