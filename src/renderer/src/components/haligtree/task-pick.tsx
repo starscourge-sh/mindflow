@@ -132,7 +132,7 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
     </span>
   ) : null
   // Right-clicked among several picked, the menu speaks for all of them.
-  // In the same islands as one task's menu (tasks-view.tsx `taskMenu`): When, Do, Move, then the Bin alone.
+  // In the same islands as one task's menu (tasks-view.tsx `taskMenu`): When, Do, Elsewhere, then the Bin alone.
   const menu = (task: Task): RowItem[] | null => live.includes(task.id) && live.length > 1 ? [
     // The day, priority and tags, as one task's menu has them, for all of them.
     { island: 'When', rows: manyTaskItems(live, { after: () => setChosen([]) }) },
@@ -140,12 +140,15 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
       heldCount > 0 && { label: backSaid, hint: 'Out of “Maybe”, counted in your list again', run: bringBack },
       { label: `Complete ${num(live.length)}`, run: () => void done() }
     ] },
-    { island: 'Move', rows: [
-      { label: `Move ${num(live.length)} to project…`, keys: '⇧⌘M', run: () => askProject(live) },
+    // Where they go is one choice behind one line, as one task's menu has it; grouping them in this project stays in reach.
+    { island: 'Elsewhere', rows: [
+      { label: `Move ${num(live.length)} to…`, items: [
+        { label: 'A project…', keys: '⇧⌘M', run: () => askProject(live) },
+        toNoteItem(live, () => setChosen([])),
+        toFolderItem(live, () => setChosen([]))
+      ] },
       !!project && { label: `Group ${num(live.length)}`, keys: '⌘G', run: () => void groupTasks(live).then(() => setChosen([])) },
-      !!project && shown.some((one) => live.includes(one.id) && one.taskGroup) && { label: 'Take out of their groups', keys: '⇧⌘G', run: () => void ungroupTasks(live) },
-      toNoteItem(live, () => setChosen([])),
-      toFolderItem(live, () => setChosen([]))
+      !!project && shown.some((one) => live.includes(one.id) && one.taskGroup) && { label: 'Take out of their groups', keys: '⇧⌘G', run: () => void ungroupTasks(live) }
     ] },
     binItem(binRefs(live), () => setChosen([])),
     'separator',

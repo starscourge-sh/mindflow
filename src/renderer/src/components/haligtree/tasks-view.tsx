@@ -15,7 +15,7 @@ import { PractiseIt } from './practise-it'
 import { ReadsIn, useReading } from '@/lib/reads-in'
 import { Highlight, useFluidHover } from './glide'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { AlignLeft, CalendarArrowUp, CalendarDays, Info, ChevronRight, CircleX, Ellipsis, Inbox as InboxIcon, ListTree, Plus, RotateCw, Square, Ban, Sun, Sunrise, Tag, Telescope as SomedayMark } from 'lucide-react'
+import { AlignLeft, CalendarArrowUp, CalendarDays, Info, ChevronRight, CircleX, Ellipsis, Inbox as InboxIcon, ListTree, Plus, RotateCw, Square, Ban, Sun, Sunrise, Tag, Cloud as SomedayMark } from 'lucide-react'
 import { saveImage } from '@/extensions/image-drop'
 import { hrefFor, looksLikeAddress } from '@/extensions/link-tidy'
 import { tagTint } from './tag-icon'
@@ -374,6 +374,8 @@ export const moveTo = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, 
  * (struck, unstruck, gone: 13 Nov). `tasks` is the list the rows are drawn from.
  */
 /** How long a ticked row takes to leave: held ticked, then faded as its room closes (main.css .mf-tick-leave). */
+// Only a row that will be gone once done leaves: today's three keep a done task in its slot, ticked, so a row there that
+// faded out came back a moment later as if it were brought back (the owner, 1 Dec). It fills and strikes, and stays.
 export const TICK_LEAVE_MS = 640
 export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status' | 'dueAt'>[]): { ticking: (id: string) => boolean; tickOff: (task: Task) => void } {
   const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set())
@@ -638,7 +640,11 @@ export const giveLength = (task: Task, minutes: number | null): void => {
   })
 }
 
-export function taskMenu(task: Task, { open, complete = () => void completeTask(task), move = moveTo, frog, now, thought, closed }: {
+export function taskMenu(task: Task, { open, complete = () => void completeTask(task), move = moveTo, frog, now, thought, closed, step, moreMoves = [] }: {
+  /** Where the list writes a step in place under it: in "Do", never a loose line after the islands. */
+  step?: () => void
+  /** The list's own places to move it (a project's sections): inside "Move to…" with the rest. */
+  moreMoves?: RowItem[]
   /** On the task's own page: put away as it goes to the Bin, as the page's own “Move to the Bin” does. */
   closed?: () => void
   /** Left out on the task's own page, which is it open already: no "Open" line. */
@@ -710,7 +716,7 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
     open_ && { label: task.estimate ? `How long it takes: ~${hoursSaid(task.estimate)}` : 'How long it takes', items: [...MENU_LENGTHS.map((minutes) => ({ label: hoursSaid(minutes), run: () => giveLength(task, minutes) })), ...(task.estimate ? ['separator' as const, { label: 'No length', run: () => giveLength(task, null) }] : [])] }
   ]
   const opening: RowItem[] = [
-    !!open && { label: 'Open', keys: '↵', run: open },
+    // No "Open": a click (or ↵) opens it, as every row does (the owner, 1 Dec: "do we really need an 'open'").
     open_ && !!task.heldAt && { label: 'Bring it back', hint: 'Out of “Maybe”, counted in your list again', run: () => bringBack(task) },
     ...openItems('task', task.id),
     // The note under its name, to read or change (the tracker: "so how do i edit that attached file here?").
@@ -734,16 +740,16 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
     // A done one too: off the list and out of what counts as done, coming back done at its own time with Undo.
     task.status === 'done' && { label: 'Move to the Bin', hint: 'No longer counted as done; it can come back', keys: '⌫', danger: true, run: () => void moveToBin([{ type: 'task', id: task.id, status: 'done' }]) }
   ]
-  // Moving it elsewhere: a project (or out of one), a goal, a note, a folder.
+  // Moving it elsewhere (a project or out of one, a goal, a note, a folder) is one choice, so one line that opens them,
+  // and sharing another: islands group, and what is one decision folds behind one line, so the menu stays short (the
+  // owner, 1 Dec: "not just grouping but encapsulating similar things together so the main list does not grow too long").
   const movesAt = opening.findIndex((item) => !!item && item !== 'separator' && 'label' in item && item.label === 'Move to project…')
   const moves: RowItem[] = [...opening.slice(movesAt), open_ && toNoteItem([task.id]), open_ && toFolderItem([task.id])]
   return [
     { island: 'When', rows: [...quick, ...date, ...about] },
     { island: 'Priority', rows: priority },
-    { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish] },
-    { island: 'Open', rows: opening.slice(0, movesAt) },
-    { island: 'Move', rows: moves },
-    { island: 'Share', rows: share },
+    { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish, open_ && !!step && { label: 'Add a step', hint: 'Something to do as part of it', run: step }] },
+    { island: 'Elsewhere', rows: [...opening.slice(0, movesAt), { label: 'Move to…', items: [...moves, ...moreMoves] }, { label: 'Share', items: share }] },
     ...leaving
   ]
 }
@@ -2175,11 +2181,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               return (
                       <SortableRow key={task.id} id={task.id}>
                       <RowMenu items={() => several.menu(task) ?? [
-                        ...taskMenu(task, { open: () => pick(task.id), complete: () => complete(task), frog: frogOn(settings), now, thought: () => setGlossing(task.id) }),
-                        // On Today, a step written in place under it, as a line is.
-                        ...(mode === 'today' && task.status === 'open' ? ['separator' as const, { label: 'Add a step', hint: 'Something to do as part of it', run: () => (chime('tuck'), setWriting({ after: task.id, step: task.id, text: '' })) }] : []),
-                        // In a project with sections: into another, as a drag between them does.
-                        ...(sectionsHere.length && task.status === 'open' ? ['separator' as const, { label: 'Move to section', items: [{ id: '', name: 'No section' }, ...sectionsHere].filter((one) => one.id !== (task.taskSection ?? '')).map((one) => ({ label: one.name, run: () => dropInPart(task.id, `tsection:${one.id}`) })) }] : []),
+                        // On Today, a step written in place under it; in a project with sections, into another: each in its island.
+                        ...taskMenu(task, { open: () => pick(task.id), complete: () => complete(task), frog: frogOn(settings), now, thought: () => setGlossing(task.id),
+                          step: mode === 'today' ? () => (chime('tuck'), setWriting({ after: task.id, step: task.id, text: '' })) : undefined,
+                          moreMoves: sectionsHere.length && task.status === 'open' ? [{ label: 'A section', items: [{ id: '', name: 'No section' }, ...sectionsHere].filter((one) => one.id !== (task.taskSection ?? '')).map((one) => ({ label: one.name, run: () => dropInPart(task.id, `tsection:${one.id}`) })) }] : [] }),
                         ...several.rowItems(task.id)
                       ]}>
                       <div
@@ -2198,7 +2203,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-subtask-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
                         data-twig-id={parents.has(task.id) ? task.id : undefined}
                         data-twig-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
-                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(task.id) && task.status === 'open' ? 'mf-tick-leave' : ''}`}
+                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(task.id) && task.status === 'open' && !three.includes(task.id) ? 'mf-tick-leave' : ''}`}
                         style={fresh(task.id) > 0 ? { animationDelay: `${Math.min(fresh(task.id), 8) * 30}ms` } : undefined}
                       >
                         {/* Rested on as a drop's target: where the task will land, one step in, under it, drawn as every drop's

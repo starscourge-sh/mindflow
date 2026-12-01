@@ -186,6 +186,7 @@ try {
   await c.go('alltasks')
   await h.locator('[data-task-row]').first().click({ button: 'right' })
   await wait(250)
+  await h.getByRole('menuitem', { name: 'Move to…' }).hover(); await wait(400)
   check('a task offers "Move to project…" and not "Keep in folder…"', (await h.getByRole('menuitem', { name: 'Move to project…' }).count()) === 1 && (await h.getByRole('menuitem', { name: 'Keep in folder…' }).count()) === 0)
   await h.keyboard.press('Escape')
 
