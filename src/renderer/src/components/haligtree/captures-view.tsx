@@ -201,7 +201,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const binnedWith = (one: CaptureMeta): boolean => everything && one.status === 'resolved' && sources.binned.has(one.id)
   // Asked for by the chip, a note made into a live task shows whatever the task's state.
   const [madeShown, setMadeShown] = useMadeShown()
-  const kept: Row[] = [...all.filter(keep).filter(inView).filter((one) => (todoShows(one) || (madeShown && sources.became.has(one.id))) && !binnedWith(one)), ...(everything ? tasks.filter(showsTask(taskState)).map(taskRow) : [])]
+  const kept: Row[] = [...all.filter(keep).filter(inView).filter((one) => (todoShows(one) || (madeShown && sources.became.has(one.id))) && !binnedWith(one)), ...(everything ? tasks.filter((one) => !one.light).filter(showsTask(taskState)).map(taskRow) : [])]
   // Nothing of yours here yet: the page as it will look, with a few made-up notes.
   // Lookups and Archived: whenever the list is empty, whatever has been asked or archived before (words in the Bin say nothing here).
   const lookups = lookupsPage
@@ -547,7 +547,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const withCue = (cue: React.ReactNode, rest: React.ReactNode): React.ReactNode => <>{cue}{rest ? <> · {rest}</> : null}</>
   const entryOf = everything ? (one: Row): ReturnType<typeof taskEntry> | undefined => {
     if (one.task) {
-      const made = taskEntry(one.task, { open: () => pick(one.id), now, time: taskTime, tick })
+      const made = taskEntry(one.task, { open: () => pick(one.id), now, time: taskTime, tick, kids: tasks.filter((kid) => kid.stepOf === one.task?.id && kid.status !== 'dropped') })
       // Showing done ones too, a ticked task stays, struck and filled: it has nowhere to leave to.
       const entry = taskState === 'all' ? { ...made, leaving: false } : made
       const from = (sources.from.get(one.id) ?? []).filter((id) => all.some((capture) => capture.id === id))

@@ -1214,6 +1214,31 @@ function addTask(text: string, origin: string | null = null, today = false, plai
   return { id, number, existed: false }
 }
 
+/**
+ * Steps put under a task as light subtasks (item 286: one kind of subtask): a task row each, under it (step_of), its
+ * words the name, its tick kept, in the task's project, with no day of its own, after the subtasks it has already.
+ * What every "steps" way in makes now: pasted "- [ ]" lines, the box's words, a sorted-out list, the one-time move.
+ */
+function lightKids(parent: string, steps: unknown): string[] {
+  const db = database()
+  const list = (Array.isArray(steps) ? steps : []).flatMap((one) => {
+    const text = typeof one?.text === 'string' ? one.text.trim() : ''
+    return text ? [{ text, done: !!one.done }] : []
+  })
+  const owner = db.prepare('select project_id as project, created_at as at from tasks where id = ?').get(parent) as { project: string | null; at: string } | undefined
+  if (!list.length || !owner) return []
+  // In the steps' order, after any subtasks already there: their order is their sort order.
+  const last = (db.prepare('select max(sort_order) as n from tasks where step_of = ?').get(parent) as { n: number | null }).n ?? 0
+  const add = db.prepare(`insert into tasks (id, number, title, status, completed_at, created_at, project_id, step_of, sort_order, all_day)
+    values (?, (select coalesce(max(number), 0) + 1 from tasks), ?, ?, ?, ?, ?, ?, ?, 0)`)
+  const at = now()
+  return list.map((one, n) => {
+    const id = randomUUID()
+    add.run(id, fittedTitle(one.text) ?? one.text, one.done ? 'done' : 'open', one.done ? at : null, at, owner.project, parent, last + n + 1)
+    return id
+  })
+}
+
 // --- the registration -----------------------------------------------------
 
 export function registerHaligtree(): void {
@@ -1377,6 +1402,26 @@ export function registerHaligtree(): void {
   column('tasks', 'task_group text')
   column('tasks', 'task_section text')
   column('tasks', 'get_ready integer')
+  // One kind of subtask (item 286): every task's steps become light subtasks under it, words, ticks and order kept, and
+  // its steps are cleared, in one write. Safe every start: a task whose steps are gone is never read again.
+  {
+    const stepped = db.prepare("select id, subtasks from tasks where subtasks is not null and subtasks not in ('', '[]')").all() as { id: string; subtasks: string }[]
+    if (stepped.length) {
+      db.exec('begin')
+      try {
+        for (const task of stepped) {
+          let steps: unknown = []
+          try { steps = JSON.parse(task.subtasks) } catch { /* Unreadable: nothing to carry over. */ }
+          lightKids(task.id, steps)
+          db.prepare('update tasks set subtasks = null where id = ?').run(task.id)
+        }
+        db.exec('commit')
+      } catch (error) {
+        db.exec('rollback')
+        throw error
+      }
+    }
+  }
   column('task_done', 'session_id text')
   column('nuggets', 'superseded_by text')
   column('nuggets', 'revisions integer not null default 0')
@@ -2174,7 +2219,7 @@ export function registerHaligtree(): void {
     if (shaped) {
       const made = shaped.list.map((line) => {
         const task = addTask(line.text, id)
-        if (!task.existed && line.steps.length) db.prepare('update tasks set subtasks = ? where id = ?').run(JSON.stringify(line.steps), task.id)
+        if (!task.existed && line.steps.length) lightKids(task.id, line.steps)
         if (!task.existed && line.done) db.prepare("update tasks set status = 'done', completed_at = ? where id = ?").run(now(), task.id)
         land(task, line.text, tail)
         return task
@@ -4545,7 +4590,11 @@ export function registerHaligtree(): void {
   const TASK = `id, number, title, status, due_at as dueAt, all_day as allDay, recurrence, origin_capture_id as captureId,
     created_at as createdAt, completed_at as completedAt, waiting_on as waitingOn, estimate, sort_order as sortOrder, repeat_until as repeatUntil,
     important, deadline_at as deadline, deadline_timed as deadlineTimed, blocker, reschedules, notify, priority, plan_for as planFor, snoozed_until as snoozedUntil, get_ready as getReady, rollovers, skips, held_at as heldAt,
-    link, link_icon as linkIcon, link_title as linkTitle, project_id as projectId, task_group as taskGroup, task_section as taskSection, step_of as stepOf, blocked_by as blockedBy, (select b.title from tasks b where b.id = tasks.blocked_by) as blockedByTitle, (select b.status from tasks b where b.id = tasks.blocked_by) as blockedByStatus`
+    link, link_icon as linkIcon, link_title as linkTitle, project_id as projectId, task_group as taskGroup, task_section as taskSection, step_of as stepOf, blocked_by as blockedBy, (select b.title from tasks b where b.id = tasks.blocked_by) as blockedByTitle, (select b.status from tasks b where b.id = tasks.blocked_by) as blockedByStatus,
+    case when step_of is not null and due_at is null and priority = 0 and recurrence is null and deadline_at is null and plan_for is null
+      and (project_id is null or project_id is (select p.project_id from tasks p where p.id = tasks.step_of)) then 1 else 0 end as light`
+  // Light (item 286): a subtask with no day, priority or project of its own. It is listed only under its task; given
+  // any of those it is a full one, filed where those put it.
   // Where an open task came from, for grouping by note: the capture it was
   // made from, or else the first thing linked to it.
   // Named in full: read inside a lookup of another task (`tasks f`), a bare column was that task's own.
@@ -4553,12 +4602,11 @@ export function registerHaligtree(): void {
   // Each day a task is left undone past its day is one carry over, counted once a day;
   // and one held by a fresh start comes back by itself when a day after the fresh
   // start comes that it is for, or must be ready by. Late ones wait until opened.
-  handle('tasks', () => (rollOver(db, dayKey()), db.prepare(`select ${TASK}, subtasks, ${FROM} as fromId,
+  handle('tasks', () => (rollOver(db, dayKey()), db.prepare(`select ${TASK}, ${FROM} as fromId,
     coalesce((select case when private then 'Private note' else ${LABEL} end from captures where id = ${FROM}), (select title from nuggets where id = ${FROM}), (select f.title from tasks f where f.id = ${FROM})) as fromTitle,
     case when exists (select 1 from tasks f where f.id = ${FROM}) then 'task' end as fromType
     from tasks where held_at is null and (? or snoozed_until is null or snoozed_until <= date('now', 'localtime') or status = 'dropped')
-    order by status, case priority when 0 then 5 else priority end, coalesce(sort_order, 1e12), due_at is null, due_at, created_at`).all(settings().showSnoozed ? 1 : 0)
-    .map((row) => ({ ...(row as object), subtasks: JSON.parse(((row as { subtasks: string | null }).subtasks) ?? '[]') }))))
+    order by status, case priority when 0 then 5 else priority end, coalesce(sort_order, 1e12), due_at is null, due_at, created_at`).all(settings().showSnoozed ? 1 : 0)))
   // A fresh start: every open task on hold at once, nothing deleted; Undo takes back exactly that run.
   handle('tasks:fresh-start', () => {
     const at = now()
@@ -4566,8 +4614,7 @@ export function registerHaligtree(): void {
   })
   handle('tasks:fresh-undo', (at: string) => write(db.prepare('update tasks set held_at = null where held_at = ?').run(String(at)).changes))
   // What a fresh start holds, for its own list in Later.
-  handle('tasks:held', () => db.prepare(`select ${TASK}, subtasks from tasks where held_at is not null and status = 'open' order by held_at desc, created_at`).all()
-    .map((row) => ({ ...(row as object), subtasks: JSON.parse(((row as { subtasks: string | null }).subtasks) ?? '[]') })))
+  handle('tasks:held', () => db.prepare(`select ${TASK} from tasks where held_at is not null and status = 'open' order by held_at desc, created_at`).all())
   // Which capture each task was made from, for a whole list in one read: one
   // task from one capture, one from several, or several from one. A capture in
   // the Bin has no family to show; a task there is said to be, so the notes it
@@ -4588,7 +4635,7 @@ export function registerHaligtree(): void {
   })
   handle('task:hold', (id: string, at: string) => write(db.prepare("update tasks set held_at = ? where id = ? and status = 'open'").run(String(at), String(id)).changes))
   handle('task', (id: string) => {
-    const row = db.prepare(`select ${TASK}, notes, subtasks, pickup from tasks where id = ?`).get(id) as Record<string, unknown> | undefined
+    const row = db.prepare(`select ${TASK}, notes, pickup from tasks where id = ?`).get(id) as Record<string, unknown> | undefined
     if (!row) return null
     // Made from a capture before tasks carried what it held: given it now, once, so its pictures and words are here.
     if (row.notes == null && typeof row.captureId === 'string') {
@@ -4601,7 +4648,7 @@ export function registerHaligtree(): void {
     const linked = db.prepare(`select n.id, n.tier, n.kind, n.title from task_links l join nuggets n on n.id = l.item_id where l.task_id = ?
       union all select c.id, 'capture', c.kind, label(c.title, c.body) from task_links l join captures c on c.id = l.item_id where l.task_id = ?
       union all select t.id, 'task', 'task', t.title from tasks t where t.origin_capture_id = ? and t.status != 'dropped'`).all(id, id, id)
-    return { ...row, notes: JSON.parse((row.notes as string) ?? 'null'), subtasks: JSON.parse((row.subtasks as string) ?? '[]'), done, linked }
+    return { ...row, notes: JSON.parse((row.notes as string) ?? 'null'), done, linked }
   })
   // A note hidden until a day, or back in sight (null).
   handle('capture:snooze', (id: string, day: string | null) => write(db.prepare('update captures set snoozed_until = ? where id = ?').run(day, id).changes > 0))
@@ -4686,7 +4733,8 @@ export function registerHaligtree(): void {
     // Waiting on someone needs a day to chase them, or it becomes a second
     // rot pool: three days out, if it has no date of its own.
     if (patch.waitingOn) db.prepare('update tasks set due_at = ?, all_day = 1 where id = ? and due_at is null').run(dayjs().add(3, 'day').hour(9).startOf('hour').toISOString(), id)
-    if (patch.subtasks !== undefined) db.prepare('update tasks set subtasks = ? where id = ?').run(JSON.stringify(patch.subtasks), id)
+    // Steps given (a pasted list's indented lines, a sorted-out list): added under it as light subtasks.
+    if (patch.subtasks !== undefined) lightKids(id, patch.subtasks)
     if (patch.notes !== undefined) db.prepare('update tasks set notes = ? where id = ?').run(JSON.stringify(patch.notes), id)
     if (patch.due !== undefined) {
       // Pushed later is a reschedule, counted: after three the task asks to be
@@ -4707,6 +4755,8 @@ export function registerHaligtree(): void {
     return write(before ?? true)
   }
   handle('task:save', saveTaskOne)
+  // One light subtask written under a task (its page's Subtasks, Today's "Add a step"): its id, for the Undo.
+  handle('task:light', (parent: string, text: string) => write(lightKids(String(parent), [{ text: String(text), done: false }])[0] ?? null))
   // Tasks named by a link whose page has not been asked yet (lib/task-links.ts asks, with the app's link preview).
   handle('task:links:waiting', () => db.prepare("select id, link as href from tasks where link is not null and link_asked = 0 and status != 'dropped'").all())
   // A link's page answered: its icon kept, and its title the task's name while the name is still the site and path, never over your own words.

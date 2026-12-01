@@ -14,7 +14,10 @@ const { check, done } = checks()
 const c = await sandbox({ width: 1300, height: 860 })
 const { h, v } = c
 const shots = process.env.QA_SHOTS
-const steps = async (id) => ((await v('tasks')).find((one) => one.id === id)?.subtasks ?? []).map((one) => one.text)
+// A task's subtasks (item 286: tasks under it, light or full), in their order.
+const steps = async (id) => (await v('tasks')).filter((one) => one.stepOf === id && one.status !== 'dropped')
+  .sort((a, b) => (a.sortOrder ?? 1e12) - (b.sortOrder ?? 1e12) || a.createdAt.localeCompare(b.createdAt)).map((one) => one.title)
+const top = async (title) => (await v('tasks')).find((one) => one.title === title && one.status === 'open' && !one.stepOf)
 const focused = () => h.evaluate(() => { const one = document.activeElement; return one?.hasAttribute('data-subtask-new') ? 'new' : one?.getAttribute('data-subtask') ?? one?.tagName })
 try {
   await v('settings:set', { sounds: false, hintRate: 0, motion: false })
@@ -67,17 +70,16 @@ try {
   })
   check('a date typed in a subtask lights, and "Make it a task, due …" is offered beside it', lit.marks.some((one) => /3/.test(one ?? '')) && /^Make it a task, due /.test(lit.offer), JSON.stringify(lit))
   await h.keyboard.press('Enter'); await h.waitForTimeout(500)
-  check('the offer never converts by itself: ↵ keeps both as subtasks', (await steps(trip.id)).join('|') === 'test 1|test 2 @ 3' && !(await v('tasks')).some((one) => one.title === 'test 1'), (await steps(trip.id)).join('|'))
+  check('the offer never converts by itself: ↵ keeps both as subtasks', (await steps(trip.id)).join('|') === 'test 1|test 2 @ 3' && !(await top('test 1')), (await steps(trip.id)).join('|'))
   await h.locator('[data-subtask="0"]').click({ button: 'right' }); await h.waitForTimeout(300)
   const lines = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent?.trim()))
   await h.getByRole('menuitem', { name: /^Make it a task/ }).click(); await h.waitForTimeout(900)
-  const graduated = (await v('tasks')).find((one) => one.title === 'test 1' && one.status === 'open')
-  const listed = graduated ? await h.locator(`[data-for-this="${graduated.id}"]`).count() : 0
-  check('right-click "Make it a task": a task "test 1" made from the parent, one subtask left, listed under “For this”',
-    !!graduated && graduated.fromId === trip.id && graduated.fromType === 'task' && (await steps(trip.id)).join('|') === 'test 2 @ 3' && listed === 1 && lines.some((one) => /^Move down/.test(one ?? '')) && lines.some((one) => /^Delete/.test(one ?? '')),
-    `${JSON.stringify(graduated && { fromId: graduated.fromId, fromType: graduated.fromType })}, ${(await steps(trip.id)).join('|')}, listed ${listed}, menu ${lines.join(' / ')}`)
+  const graduated = await top('test 1')
+  check('right-click "Make it a task": "test 1" out from under it, a task of its own, one subtask left',
+    !!graduated && (await steps(trip.id)).join('|') === 'test 2 @ 3' && lines.some((one) => /^Move down/.test(one ?? '')) && lines.some((one) => /^Delete/.test(one ?? '')),
+    `${!!graduated}, ${(await steps(trip.id)).join('|')}, menu ${lines.join(' / ')}`)
   await h.getByRole('button', { name: /^Undo/ }).first().click(); await h.waitForTimeout(900)
-  check('Undo takes the task back and puts "test 1" back where it was', !(await v('tasks')).some((one) => one.title === 'test 1' && one.status === 'open') && (await steps(trip.id)).join('|') === 'test 1|test 2 @ 3', (await steps(trip.id)).join('|'))
+  check('Undo takes the task back and puts "test 1" back where it was', !(await top('test 1')) && (await steps(trip.id)).join('|') === 'test 1|test 2 @ 3', (await steps(trip.id)).join('|'))
   // Dragged by its grip, the shared carry: one drop line while carried, the new order kept on letting go.
   const rowsAt = await h.evaluate(() => [...document.querySelectorAll('[data-subtasks] [data-sortable-id]')].map((one) => { const box = one.getBoundingClientRect(); return { x: box.left, y: box.top + box.height / 2, h: box.height } }))
   await h.mouse.move(rowsAt[1].x + 40, rowsAt[1].y); await h.waitForTimeout(150)
@@ -119,27 +121,7 @@ try {
   const gripOnWords = await gripShown()
   check('an empty description shows no block grip and opens no block menu; once written in, the grip is back', !gripOnBare && !blockMenu && gripOnWords, `grip on the empty line ${gripOnBare}, block menu ${blockMenu}, grip once written ${gripOnWords}`)
 
-  // On Today's list, a task's steps unfolded under it: one step pressed and carried is lifted alone, never its whole
-  // line (6 Nov, shots 20:32 and 20:33), and let go above the first it is the first; the task stays where it was.
-  const day = await v('task:add', 'Pack for the trip today')
-  await v('task:save', day.id, { subtasks: [{ text: 'socks', done: false }, { text: 'charger', done: false }, { text: 'passport', done: false }] })
-  await c.go('today'); await h.waitForTimeout(1200)
-  const taskRow = `[data-task-row][data-id="${day.id}"]`
-  await h.locator(`${taskRow} [data-steps-fold]`).first().click(); await h.waitForTimeout(500)
-  // Made last, it stands at the list's foot, below the window: brought up to the middle first, as a person scrolls to it.
-  await h.evaluate((sel) => document.querySelector(sel)?.scrollIntoView({ block: 'center' }), taskRow); await h.waitForTimeout(400)
-  const stepAt = (n) => h.evaluate(([sel, i]) => { const r = document.querySelector(`${sel} [data-steps-of] [data-step-row="${i}"] span.truncate`)?.getBoundingClientRect(); return r && { x: r.left + 10, y: r.top + r.height / 2, h: r.height } }, [taskRow, n])
-  const [first, third] = [await stepAt(0), await stepAt(2)]
-  const rowTop = async () => (await h.locator(taskRow).first().boundingBox())?.y
-  const topBefore = await rowTop()
-  await h.mouse.move(third.x, third.y); await h.mouse.down()
-  await h.mouse.move(third.x, third.y - 8, { steps: 3 }); await h.waitForTimeout(120)
-  await h.mouse.move(first.x, first.y - first.h / 3, { steps: 10 }); await h.waitForTimeout(250)
-  const held = await h.evaluate((sel) => ({ step: !!document.querySelector(`${sel} [data-steps-of] [data-held]`), line: document.querySelector(sel)?.closest('[data-sortable-id]')?.hasAttribute('data-held') ?? false }), taskRow)
-  if (shots) await c.both(`${shots}/step-alone`)
-  await h.mouse.up(); await h.waitForTimeout(700)
-  check('a step on Today\'s list is carried alone, its task\'s line left where it is, and lands first', held.step && !held.line && (await steps(day.id)).join('|') === 'passport|socks|charger' && Math.abs((await rowTop()) - topBefore) <= 2,
-    `${JSON.stringify(held)}, ${(await steps(day.id)).join('|')}, row moved ${(await rowTop()) - topBefore}px`)
+  // (Today's steps carried alone, 6 Nov: steps are subtask rows now, carried as rows; qa/zz-subtasks.mjs walks them.)
 
   // On a project's page, as on Today: a task held on another's middle becomes its subtask (the owner, 24 Nov: "im failing
   // to drag onto and make as subtask"; it made a group there). The row lights as the parent and the card says so.

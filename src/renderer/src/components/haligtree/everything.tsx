@@ -271,10 +271,9 @@ function TaskTick({ task, tick }: { task: Task; tick: Tick }): React.JSX.Element
 /** The list's one ticking-off (useTickOff in tasks-view.tsx), shared by its task rows and its E key. */
 export type Tick = { ticking: (id: string) => boolean; tickOff: (task: Task) => void }
 
-/** A task as the list draws it: its tick, its words and tags, when, its priority and its steps, and its usual menu. */
-export function taskEntry(task: Task, { open, now, done, time, tick }: { open: () => void; now: TaskNow; done?: () => void; tick: Tick; /** The time on the list's tasks and the session running on one (task-time.tsx). */ time?: TaskTime }): Entry {
+/** A task as the list draws it: its tick, its words and tags, when, its priority and its subtasks counted, and its usual menu. */
+export function taskEntry(task: Task, { open, now, done, time, tick, kids = [] }: { open: () => void; now: TaskNow; done?: () => void; tick: Tick; /** Its subtasks, light and full (item 286), for its count. */ kids?: Task[]; /** The time on the list's tasks and the session running on one (task-time.tsx). */ time?: TaskTime }): Entry {
   const { text, tags } = taskName(task.title)
-  const steps = task.subtasks ?? []
   const later = bucket(task)
   const finished = task.status === 'done'
   return {
@@ -301,7 +300,7 @@ export function taskEntry(task: Task, { open, now, done, time, tick }: { open: (
         !task.dueAt && !task.deadline && !later && 'No date',
         task.recurrence && `Repeats ${task.recurrence}`,
         task.waitingOn && `Waiting on ${task.waitingOn}`,
-        steps.length > 0 && `${steps.filter((one) => one.done).length}/${num(steps.length)} steps`
+        kids.length > 0 && `${num(kids.filter((one) => one.status === 'done').length)}/${num(kids.length)} subtasks`
       ].filter(Boolean).join(' · ')
       // The time spent on it, last in its small line; a done one says its final time.
       const spent = time?.of(task.id) ? <TaskSpentWords task={task} time={time} lead={said ? ' · ' : ''} /> : null

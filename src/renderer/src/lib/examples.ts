@@ -86,14 +86,14 @@ const task = (n: number, part: Partial<Task> & { title: string }): Task => ({
   id: `${EXAMPLE}task-${n}`, number: n, status: 'open', dueAt: null, allDay: 0, recurrence: null, captureId: null,
   createdAt: minutesAgo(n * 90), completedAt: null, waitingOn: null, estimate: null, sortOrder: null, repeatUntil: null,
   important: 0, deadline: null, deadlineTimed: 0, blocker: null, reschedules: 0, notify: null, priority: 0, planFor: null,
-  subtasks: [], ...part
+  ...part
 })
 
 /** Enough tasks for every task page to show what it does: each page picks its own out of them. */
 export const exampleTasks = (): Task[] => [
   task(1, { title: 'Return Frankenstein to the library', dueAt: at(-1), allDay: 1, priority: 2, important: 1 }),
   task(2, { title: 'Call Mum about Sunday lunch', dueAt: at(0, '18:00'), priority: 3 }),
-  task(3, { title: 'Finish chapter 4 of Pride and Prejudice #book', dueAt: at(0), allDay: 1, subtasks: [{ text: 'The ball at Netherfield', done: true }, { text: 'Mr Collins proposes', done: false }, { text: 'Notes', done: false }] }),
+  task(3, { title: 'Finish chapter 4 of Pride and Prejudice #book', dueAt: at(0), allDay: 1 }),
   task(4, { title: 'Book seats for Hamlet at the Globe', dueAt: at(2, '12:00'), deadline: at(5), priority: 1, important: 1 }),
   task(5, { title: 'Send film club the list: Goodfellas, then Django Unchained', dueAt: at(3), allDay: 1, estimate: 15 }),
   task(6, { title: 'Learn the Litany Against Fear by heart', priority: 4 }),
@@ -105,7 +105,10 @@ export const exampleTasks = (): Task[] => [
   task(12, { title: 'Visit Bath, where Austen lived', planFor: String(new Date().getFullYear()) }),
   task(13, { title: 'Learn enough German to read Goethe', planFor: 'someday' }),
   task(14, { title: 'Write to the publisher about the essay', deadline: at(6), priority: 2, important: 1 }),
-  task(15, { title: 'Reread War and Peace, slowly', planFor: String(new Date().getFullYear() + 1) })
+  task(15, { title: 'Reread War and Peace, slowly', planFor: String(new Date().getFullYear() + 1) }),
+  // Chapter 4's light subtasks: words and a tick, under it only.
+  ...['The ball at Netherfield', 'Mr Collins proposes', 'Notes'].map((title, n) =>
+    task(16 + n, { title, stepOf: `${EXAMPLE}task-3`, light: 1, sortOrder: n + 1, ...(n === 0 ? { status: 'done', completedAt: minutesAgo(30) } : {}) }))
 ]
 
 // --- ideas, writing, questions, goals

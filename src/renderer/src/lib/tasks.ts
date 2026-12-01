@@ -220,7 +220,7 @@ export async function makeTasks(notes: TaskNote[]): Promise<number> {
   const steps = made.reduce((sum, { made }) => sum + (made.steps ?? 0), 0)
   const lead = made.length === 1 && made[0].made.said ? `Made ${made[0].made.said}${joinedSaid(joined)}`
     : all.length === 1 ? taskSaid(made[0].made, 'Now a task')
-    : `${num(all.length)} tasks made${steps ? `, ${plural(steps, 'step')}` : ''}${joined ? ` (${num(joined)} joined ${joined === 1 ? 'one' : 'ones'} with the same name)` : ''}`
+    : `${num(all.length)} tasks made${steps ? `, ${plural(steps, 'subtask')}` : ''}${joined ? ` (${num(joined)} joined ${joined === 1 ? 'one' : 'ones'} with the same name)` : ''}`
   chime(madeCue(all.map(({ one }) => one)))
   const tail = [skipped, unsorted && unsorted[0].toUpperCase() + unsorted.slice(1)].filter(Boolean).join('. ')
   toast(tail ? `${lead}. ${tail}` : lead,

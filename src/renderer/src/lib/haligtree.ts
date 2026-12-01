@@ -196,7 +196,11 @@ export type Task = {
   fromTitle?: string | null
   /** 'task' when it was made from another task's subtask; otherwise it came from a note. */
   fromType?: 'task' | null
-  subtasks?: Subtask[]
+  /**
+   * A light subtask (item 286, what a step was): under a task, with no day, priority or project of its own. Listed only
+   * under its task, drawn with a small circle and its words alone; given any of those it is a full subtask.
+   */
+  light?: number
   /** Named by a link: its address (kept out of the name), and the site's icon once its page was asked. */
   link?: string | null
   linkIcon?: string | null
@@ -210,6 +214,7 @@ export type Task = {
   /** Its section in the project (main/projects.ts), null in none. */
   taskSection?: string | null
 }
+/** A step as words and a tick: given to a save (`subtasks`), each becomes a light subtask under the task (main lightKids). */
 export type Subtask = { text: string; done: boolean }
 /** What a save changed on its own, for an undo to put back: the reschedule count and when it was last told about. */
 export type TaskWas = { reschedules: number; notifiedAt: string | null }
@@ -232,7 +237,7 @@ export type Made = { id: string; number: number; existed: boolean; resolved?: st
 /** What to say after making a task: the usual words, or that it joined one. */
 export const taskSaid = (made: Made | null | undefined, fresh: string): string =>
   made?.existed ? 'Already on your list, so this was linked to that task instead of adding it twice' : made?.filed ? `${fresh} in ${made.filed.name}` : fresh
-export type TaskFull = Task & { /** Where to pick up, said as its last session ended. */ pickup?: string | null; notes: unknown; done: { at: string; recap: string | null }[]; subtasks: Subtask[]; linked: { id: string; tier: string; kind: string; title: string }[] }
+export type TaskFull = Task & { /** Where to pick up, said as its last session ended. */ pickup?: string | null; notes: unknown; done: { at: string; recap: string | null }[]; linked: { id: string; tier: string; kind: string; title: string }[] }
 
 export type Session = { id: string; startedAt: string; endedAt: string | null; recap: string | null; goal?: string | null; plannedMs?: number | null; pausedMs: number; pausedAt: string | null; /** Abandoned: kept in the log, counted in no total. */ abandonedAt?: string | null; /** One of the task's practice's sessions (1): its log line says it already. */ practice?: number }
 /** A session ended on a day, with its task and what was logged in it. */
@@ -300,7 +305,7 @@ export async function askTaskLinks(): Promise<void> {
 }
 
 /** What a task's save may change. */
-export type TaskPatch = Partial<{ /** The task it is a subtask of: drawn under it, a full row of its own. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
+export type TaskPatch = Partial<{ /** The task it is a subtask of: drawn under it, a full row of its own. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; /** Added under it as light subtasks, never stored as steps. */ subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
 
 export const haligtree = {
   /** Other names a note goes by; `setAliases` gives back the list it had, for an undo. */
@@ -473,6 +478,8 @@ export const haligtree = {
     await call('projects:file', [made.id], mark.filed.id)
     return { ...made, filed: mark.filed }
   },
+  /** A light subtask under a task (item 286), its words alone: its id, or null when there is no such task. */
+  lightTask: (parent: string, text: string) => call<string | null>('task:light', parent, text),
   saveTask: (id: string, patch: TaskPatch) =>
     call<TaskWas | true>('task:save', id, patch).then((was) => ((patch.title !== undefined || typeof patch.link === 'string') && void askTaskLinks(), was)),
   /** Gives back what it was, for `undoneTask`. */

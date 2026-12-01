@@ -67,7 +67,7 @@ export function tasksOf(lines: Line[]): ListTask[] {
 export function tasksSaid(tasks: { steps: unknown[] }[]): string {
   const steps = tasks.reduce((sum, task) => sum + task.steps.length, 0)
   const head = tasks.length === 1 ? 'a task' : `${num(tasks.length)} tasks`
-  return steps ? `${head}${tasks.length === 1 ? ' with' : ','} ${plural(steps, 'step')}` : head
+  return steps ? `${head}${tasks.length === 1 ? ' with' : ','} ${plural(steps, 'subtask')}` : head
 }
 
 // --- Sort this out --------------------------------------------------------

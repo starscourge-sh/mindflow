@@ -745,7 +745,8 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
   // and sharing another: islands group, and what is one decision folds behind one line, so the menu stays short (the
   // owner, 1 Dec: "not just grouping but encapsulating similar things together so the main list does not grow too long").
   const movesAt = opening.findIndex((item) => !!item && item !== 'separator' && 'label' in item && item.label === 'Move to project…')
-  const moves: RowItem[] = [...opening.slice(movesAt), open_ && toNoteItem([task.id]), open_ && toFolderItem([task.id])]
+  // A subtask, light or full, out from under its task by keys and right-click as by a drag (item 281).
+  const moves: RowItem[] = [!!task.stepOf && { label: 'Make it a task', hint: 'Out from under its task, a task of its own', run: () => makeItATask(task) }, ...opening.slice(movesAt), open_ && toNoteItem([task.id]), open_ && toFolderItem([task.id])]
   return [
     { island: 'When', rows: [...quick, ...date, ...about] },
     { island: 'Priority', rows: priority },
@@ -952,14 +953,19 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const { ticking: leaving, tickOff } = useTickOff(280, real)
   // The row a thought is being written under, without opening the task.
   const [glossing, setGlossing] = useState<string | null>(null)
-  /** Rows whose steps are unfolded under them, hung off a tree line. */
-  const [stepsOpen, setStepsOpen] = useState<ReadonlySet<string>>(new Set())
-  const foldSteps = (id: string, open = !stepsOpen.has(id)): void => setStepsOpen((all) => {
+  /** Tasks whose subtasks are folded shut under their count (item 286); every other task's hang open on the tree line. */
+  const [shut, setShut] = useState<ReadonlySet<string>>(new Set())
+  const foldKids = (id: string): void => setShut((all) => {
     const next = new Set(all)
-    if (open) next.add(id)
-    else next.delete(id)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
     return next
   })
+  /** A task's subtasks, light and full, for its count: every one not in the Bin. */
+  const kidsCount = (id: string): { done: number; all: number } => {
+    const kids = every.filter((one) => one.stepOf === id && one.status !== 'dropped')
+    return { done: kids.filter((one) => one.status === 'done').length, all: kids.length }
+  }
 
   // Later starts grouped by tag, its interests apart; every other tab by date.
   const [view, setView] = useView(`tasks:${mode}`, { sort: 'manual', group: mode === 'later' ? 'tag' : 'when' })
@@ -1193,16 +1199,22 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // Wherever its task stands in this list (a subtask due today under a task in today's three, say), the subtask
     // stands under it: sorted by its own day it was drawn in another part, flat, as if it had no task (25 Nov). Never
     // into or out of "On hold", which a fresh start keeps apart.
+    // A light subtask (item 286) is never a row of its own in any part: it stands only under its task, wherever that
+    // task is drawn, done ones too, in their order; folded shut with its task's count, it is out of sight.
+    for (const group of groups) group[1] = group[1].filter((task) => !task.light)
     const live = groups.filter((group) => group[2] !== 'held')
     const ids = new Set(live.flatMap(([, list]) => list.map((task) => task.id)))
     const top = new Map(live.flatMap(([, list]) => list).map((task) => [task.id, task]))
     const under = (task: Task): boolean => !!task.stepOf && task.stepOf !== task.id && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf
     const kids = live.flatMap(([, list]) => list).filter(under)
-    if (kids.length)
+    const lights = every.filter((task) => task.light && task.status !== 'dropped' && !task.heldAt && !!task.stepOf && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf)
+      .sort((a, b) => (a.sortOrder ?? 1e12) - (b.sortOrder ?? 1e12) || a.createdAt.localeCompare(b.createdAt))
+    if (kids.length || lights.length)
       for (const group of live)
         group[1] = group[1].filter((task) => !under(task)).flatMap((task) => {
-          const mine = kids.filter((one) => one.stepOf === task.id)
+          const mine = [...kids, ...lights].filter((one) => one.stepOf === task.id)
           if (mine.length) parents.add(task.id)
+          if (shut.has(task.id)) return [task]
           mine.forEach((kid, k) => nested.set(kid.id, k === mine.length - 1 ? 'last' : 'mid'))
           return [task, ...mine]
         })
@@ -1404,51 +1416,6 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     if (kids.length)
       void haligtree.doneTasks(kids.map((one) => one.id)).then((was) =>
         toast(kids.length === 1 ? 'Its subtask is done too' : `Its ${num(kids.length)} subtasks are done too`, () => void haligtree.undoneTasks(kids.map((one, n) => ({ id: one.id, was: was[n] })))))
-  }
-  // The circle fills first, then the row goes: the click is answered before
-  // the list changes under you.
-  // One tap, no asking: the sound and the line through it at once, then it goes (useTickOff).
-  const tick = (task: Task, at: number): void => {
-    const subtasks = task.subtasks ?? []
-    // Unticked sounds like a switch off, as a to-do in a note does.
-    chime(subtasks[at].done ? 'off' : 'done')
-    void haligtree.saveTask(task.id, { subtasks: subtasks.map((one, index) => (index === at ? { ...one, done: !one.done } : one)) }).then(() =>
-      quietly(() => void haligtree.saveTask(task.id, { subtasks })))
-  }
-  // A step under its row on Today and in Tasks has the menu a subtask has on its task's page (`Step`): the same lines,
-  // the same words, the same Undo.
-  /** A step carried alone among its task's steps and let go: their new order, with Undo. */
-  const moveStep = (task: Task, id: string, target: string): void => {
-    const subtasks = task.subtasks ?? []
-    const keys = stepKeys(subtasks, task.id)
-    const order = subtasks.map((one) => keys.get(one))
-    const [from, to] = [order.indexOf(id), order.indexOf(target)]
-    if (from < 0 || to < 0 || from === to) return
-    chime('shift')
-    void haligtree.saveTask(task.id, { subtasks: arrayMove(subtasks, from, to) }).then(() => quietly(() => void haligtree.saveTask(task.id, { subtasks })))
-  }
-  const stepMenu = (task: Task, at: number): RowItem[] => {
-    const subtasks = task.subtasks ?? []
-    const save = (next: Subtask[]): void => void haligtree.saveTask(task.id, { subtasks: next }).then(() => quietly(() => void haligtree.saveTask(task.id, { subtasks })))
-    const swap = (to: number): void => {
-      const moved = [...subtasks]
-      ;[moved[at], moved[to]] = [moved[to], moved[at]]
-      chime('shift')
-      save(moved)
-    }
-    const due = dueSaid(readTask(subtasks[at].text))
-    return [
-      { label: 'Make it a task', hint: `A task of its own${due ? `, ${due}` : ''}, made from this one`, run: () => {
-        const back = (): void => void haligtree.saveTask(task.id, { subtasks })
-        void haligtree.saveTask(task.id, { subtasks: subtasks.filter((_, other) => other !== at) })
-          .then(() => makeTask({ text: subtasks[at].text, origin: task.id }, 'Now a task', { onUndo: back }))
-          .then((made) => void (!made && back()))
-      } },
-      'separator',
-      { label: 'Move up', run: () => swap(at - 1), can: () => at > 0 },
-      { label: 'Move down', run: () => swap(at + 1), can: () => at < subtasks.length - 1 },
-      { label: 'Delete', danger: true, run: () => (chime('away'), save(subtasks.filter((_, other) => other !== at))) }
-    ]
   }
 
   // --- dragging ------------------------------------------------------------------
@@ -1759,13 +1726,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     quietly(() => void haligtree.unmakeTask(made.id, false, [], []))
     return made.id
   }
-  /** A written step, put at the end of its task's steps. */
+  /** A written step: a light subtask last under its task (item 286), its fold opened so it is seen landing. */
   const writeStep = (id: string, text: string): void => {
-    const owner = tasks.find((task) => task.id === id)
-    if (!owner) return
-    const steps = owner.subtasks ?? []
+    if (!tasks.some((task) => task.id === id)) return
     chime('bead')
-    void haligtree.saveTask(id, { subtasks: [...steps, { text, done: false }] }).then(() => quietly(() => void haligtree.saveTask(id, { subtasks: steps })))
+    setShut((all) => (all.has(id) ? new Set([...all].filter((one) => one !== id)) : all))
+    void haligtree.lightTask(id, text).then((made) => made && quietly(() => void haligtree.unmakeTask(made, false, [], [])))
   }
   // Out of writing once a press that started on a row ends, with the line as it is then.
   const stopLater = useRef<(read: { text: string; link?: AtLink }) => void>(() => undefined)
@@ -2188,7 +2154,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               const task = row
               const index = shown.indexOf(task)
               const later = bucket(task)
-              const subtasks = task.subtasks ?? []
+              // Its subtasks counted, light and full (item 286): the count is the fold, where the steps' chip was.
+              const kids = task.stepOf ? { done: 0, all: 0 } : kidsCount(task.id)
               return (
                       <SortableRow key={task.id} id={task.id}>
                       <RowMenu items={() => several.menu(task) ?? [
@@ -2231,7 +2198,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                           picked={several.chosen.includes(task.id)}
                           onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : complete(task))}
                           onRow={(event) => several.click(event, task.id) || (setCursor(index), pick(task.id))}
-                          more={!!(later || subtasks.length > 0 || carried(task) > 0)}
+                          more={!!(later || kids.all > 0 || carried(task) > 0)}
                           extra={<>
                               {carried(task) > 0 && !task.recurrence && (
                                 <Tip label="Times it was carried over: left undone past its day, or moved later">
@@ -2241,66 +2208,26 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                                 </Tip>
                               )}
                               {later && mode !== 'later' && <Tip label="No day yet: waiting in a later list"><span className="flex items-center gap-1"><Telescope className="size-3" />{BUCKETS[later]}</span></Tip>}
-                              {subtasks.length > 0 && (
-                                // Its steps fold out under it, hung off a tree line: the count is the fold, its chevron turning.
-                                <span role="button" tabIndex={-1} data-steps-fold={task.id} aria-expanded={stepsOpen.has(task.id)} aria-label={stepsOpen.has(task.id) ? 'Fold its steps' : 'Show its steps'}
-                                  onClick={(event) => (event.stopPropagation(), chime(stepsOpen.has(task.id) ? 'fold' : 'slide'), foldSteps(task.id))}
+                              {kids.all > 0 && (
+                                // Its subtasks fold open and shut on the tree line under it: the count is the fold, its chevron turning.
+                                <span role="button" tabIndex={-1} data-kids-fold={task.id} aria-expanded={!shut.has(task.id)} aria-label={shut.has(task.id) ? 'Show its subtasks' : 'Fold its subtasks'}
+                                  onClick={(event) => (event.stopPropagation(), chime(shut.has(task.id) ? 'slide' : 'fold'), foldKids(task.id))}
                                   className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 tabular-nums hover:bg-accent hover:text-foreground">
-                                  <ListChecks className="size-3" /><Rolling text={`${num(subtasks.filter((one) => one.done).length)}/${num(subtasks.length)}`} />
-                                  <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${stepsOpen.has(task.id) ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
+                                  <ListChecks className="size-3" /><Rolling text={`${num(kids.done)}/${num(kids.all)}`} />
+                                  <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${shut.has(task.id) ? '' : 'rotate-90'}`} style={{ transitionTimingFunction: EASING }} />
                                 </span>
                               )}
                           </>}>
-                        {/* Grouped by note, the subtasks show under their task, tickable where they are. */}
-                        {/* Grouped by note, or getting ready for its due-by day, the subtasks show under their task, tickable where they are. */}
-                        {/* Or while a step is being written into it, the new one last. */}
-                        {/* They fold open and a new step's line opens in place, gliding: the rows under them move with it, never at once. */}
+                        {/* A subtask being written into it (Today's "Add a step"), its line gliding open in place: saved, it is a light subtask under it. */}
                         <AnimatePresence initial={false}>
-                        {((view.group === 'note' || gettingReady(task) || stepsOpen.has(task.id)) && subtasks.length > 0 || writing?.step === task.id) && (
+                        {writing?.step === task.id && (
                           <motion.div key="steps" className="mf-held-folds w-full overflow-hidden" initial={{ height: still() ? 'auto' : 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: still() ? 'auto' : 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
-                          <Branches rows='[role="listitem"]' className="w-full pt-0.5">
-                          {/* Each step carried on its own, by itself, into a new order among its task's steps: pressed, it
-                              used to carry its whole line (6 Nov, shots 20:32 and 20:33). The task's own row lets a press
-                              here be (data-own-press), so only the step is lifted. */}
-                          <div role="list" data-steps-of={task.id} data-own-press="" className="w-full space-y-0.5 pl-3">
-                            <SortableList items={subtasks} keyOf={(one) => stepKeys(subtasks, task.id).get(one) ?? one.text} onMove={example ? undefined : (id, target) => moveStep(task, id, target)}>
-                            {(steps) => steps.map((one) => {
-                              const at = subtasks.indexOf(one)
-                              const key = stepKeys(subtasks, task.id).get(one) ?? one.text
-                              return (
-                              <SortableRow key={key} id={key}>
-                              {/* Its menu, as a subtask's on its task's page (`Step`): "Make it a task", move it, delete it. */}
-                              <RowMenu items={() => stepMenu(task, at)}>
-                              <div role="listitem" data-step-row={at} className="flex items-center gap-2 text-control">
-                                <button type="button" role="checkbox" aria-checked={one.done} aria-label={one.text} onClick={() => tick(task, at)}
-                                  className="relative cursor-pointer after:absolute after:-inset-[5px] after:rounded-full flex size-3.5 shrink-0 items-center justify-center rounded border transition-colors"
-                                  style={{ background: one.done ? 'var(--tt-brand-color-400)' : undefined, borderColor: one.done ? 'var(--tt-brand-color-400)' : undefined }}>
-                                  {one.done && <Check className="size-2.5 mf-on-accent" />}
-                                </button>
-                                <span className={`truncate ${one.done ? 'text-muted-foreground line-through' : ''}`}>{one.text}</span>
-                              </div>
-                              </RowMenu>
-                              </SortableRow>
-                              )
-                            })}
-                            </SortableList>
-                            <AnimatePresence initial={false}>
-                            {writing?.step === task.id && subtasks.length > 0 && (
-                              <motion.div role="listitem" key="writing" data-write-line data-step className="flex items-center gap-2 overflow-hidden text-control" initial={{ height: still() ? 'auto' : 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: still() ? 'auto' : 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
-                                <span aria-hidden className="size-3.5 shrink-0 rounded border border-dashed border-muted-foreground/60" />
-                                {writeLine(true)}
-                              </motion.div>
-                            )}
-                            </AnimatePresence>
-                            {/* The first step of all: the block itself glides open around it. */}
-                            {writing?.step === task.id && !subtasks.length && (
-                              <div role="listitem" data-write-line data-step className="flex items-center gap-2 text-control">
-                                <span aria-hidden className="size-3.5 shrink-0 rounded border border-dashed border-muted-foreground/60" />
-                                {writeLine(true)}
-                              </div>
-                            )}
+                          <div role="list" data-steps-of={task.id} className="w-full pl-3 pt-0.5">
+                            <div role="listitem" data-write-line data-step className="flex items-center gap-2 text-control">
+                              <span aria-hidden className="size-3.5 shrink-0 rounded-full border border-dashed border-muted-foreground/60" />
+                              {writeLine(true)}
+                            </div>
                           </div>
-                          </Branches>
                           </motion.div>
                         )}
                         </AnimatePresence>
@@ -2427,7 +2354,9 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
 }): React.JSX.Element {
   const done = task.status === 'done'
   const name = taskName(task.title)
-  const said = more || !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || done || name.tags.length > 0 || (!project && task.projectId))
+  // A light subtask (item 286, what a step was): a small circle and its words, nothing more said under it.
+  const light = !!task.light
+  const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || done || name.tags.length > 0 || (!project && task.projectId))
   return (
     <>
       {/* The circle's own column: one of the day's three wears its number under it, on every width and with a task open
@@ -2436,9 +2365,9 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
         <Tip label={done ? 'Not done after all' : tickSaid('Complete', task.priority)}>
           <button type="button" onClick={onTick} data-task-tick data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(name.text, done ? 0 : task.priority)}
             // The tick shows only over the circle, never the row.
-            className="group/tick relative mt-0.5 flex size-[18px] shrink-0 cursor-pointer after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
+            className={`group/tick relative flex shrink-0 cursor-pointer after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent ${light ? 'mt-1 size-3.5' : 'mt-0.5 size-[18px]'}`}
             style={{ ...tickRing(task.priority), ...(going || done ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : {}) }}>
-            <Check className={`size-3 transition-opacity ${going || done ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
+            <Check className={`${light ? 'size-2.5' : 'size-3'} transition-opacity ${going || done ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
           </button>
         </Tip>
         {/* A focus session running on it: its dot stands in the same place instead, and nothing in the row moves (task-time.tsx). */}
@@ -3133,18 +3062,6 @@ function BlockedBy({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
   return !task.blocker ? <Tip label="What is in the way: one of your tasks, or a few words. It shows on the row, and “Blocked” in the filter finds it">{field}</Tip> : field
 }
 
-/**
- * Each step's name while carried: its words, and which of the same words it is. Kept through a tick or a move.
- * `of`, its task's id, where several tasks' steps are on show at once (Today's list), so two tasks' "socks" are two rows.
- */
-const stepKeys = (items: readonly Subtask[], of = ''): Map<Subtask, string> => {
-  const seen = new Map<string, number>()
-  return new Map(items.map((one) => {
-    const n = seen.get(one.text) ?? 0
-    seen.set(one.text, n + 1)
-    return [one, `${of ? `${of}\u0002` : ''}${one.text}\u0001${n}`]
-  }))
-}
 /** A subtask's tick, round as Today's rows are (a smaller ring): filled and checked when done. */
 const STEP_TICK = 'relative flex size-[1.125rem] shrink-0 items-center justify-center rounded-full border-[1.5px] border-muted-foreground/70 transition-colors after:absolute after:-inset-1.5 after:rounded-full'
 /** A subtask's row, as Today's list draws one: its own fill under the pointer, the words at the list's size. */
@@ -3156,10 +3073,12 @@ const STEP_ROW = '-mx-2 flex min-h-9 items-center gap-3 rounded-md px-2 text-bod
  * ⌫ on an empty new row closing it. (17 Nov: "should be a list by default ... i can even hit shift+enter to seperate".)
  */
 function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
-  const [items, setItems] = useState(task.subtasks)
-  // A change made elsewhere (the other window, an undo) taken in; its own saves come back the same.
-  const saved = JSON.stringify(task.subtasks)
-  useEffect(() => setItems(JSON.parse(saved)), [saved])
+  // Its subtasks are tasks under it (item 286, one kind of subtask): light ones (words and a tick) and full ones, read
+  // live, so a tick in the list beside or the other window shows here at once. In their order, done ones kept.
+  const every = useLive(haligtree.tasks, [] as Task[])
+  const kids = useMemo(() => every.filter((one) => one.stepOf === task.id && one.status !== 'dropped')
+    .sort((a, b) => (a.sortOrder ?? 1e12) - (b.sortOrder ?? 1e12) || a.createdAt.localeCompare(b.createdAt)), [every, task.id])
+  const items = useMemo(() => kids.map((one): Subtask => ({ text: one.title, done: one.status === 'done' })), [kids])
   const [draft, setDraft] = useState('')
   // Where the new row stands: after the row ↵ was pressed in, or at the end (null).
   const [at, setAt] = useState<number | null>(null)
@@ -3174,55 +3093,55 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
     field?.focus()
     if (field && want.at !== undefined) field.setSelectionRange(want.at, want.at)
   })
-  const save = (next: typeof items): void => {
-    setItems(next)
-    void haligtree.saveTask(task.id, { subtasks: next })
+  /** Its subtasks put in this order, each its place as its sort order. */
+  const order = (ids: string[]): Promise<unknown> => haligtree.saveTasks(ids.map((id, n) => ({ id, patch: { sortOrder: n + 1 } })))
+  /** New light subtasks made at a place among the rest (at the end when `place` is past them). Gives back their ids. */
+  const add = async (texts: string[], place: number): Promise<string[]> => {
+    const made: string[] = []
+    for (const text of texts) {
+      const id = await haligtree.lightTask(task.id, text)
+      if (id) made.push(id)
+    }
+    if (made.length && place < kids.length) await order([...kids.slice(0, place).map((one) => one.id), ...made, ...kids.slice(place).map((one) => one.id)])
+    return made
   }
-  // Each row's name while carried: its words, and which of the same words it is. Kept through a tick or a move.
-  const ids = useMemo(() => stepKeys(items), [items])
+  const unmake = (ids: string[]): void => ids.forEach((id) => void haligtree.unmakeTask(id, false, [], []))
   const move = (index: number, to: number, follow = false): void => {
-    if (to < 0 || to >= items.length) return chime('nope')
-    const moved = [...items]
-    ;[moved[index], moved[to]] = [moved[to], moved[index]]
+    if (to < 0 || to >= kids.length) return chime('nope')
     chime('shift')
-    // The caret follows the step to its new place.
+    // The caret follows the subtask to its new place.
     if (follow) caret.current = { row: to }
-    save(moved)
+    const was = kids.map((one) => one.id)
+    void order(arrayMove(was, index, to)).then(() => quietly(() => void order(was)))
   }
-  const remove = (index: number): void => {
-    chime('away')
-    save(items.filter((_, other) => other !== index))
-    quietly(() => save(items))
-  }
-  // A subtask taken out and back in where it was, into the list as it is now.
-  const putBack = (index: number, one: Subtask): void =>
-    void haligtree.task(task.id).then((now) => {
-      if (!now) return
-      const next = [...now.subtasks.slice(0, index), one, ...now.subtasks.slice(index)]
-      setItems(next)
-      void haligtree.saveTask(task.id, { subtasks: next })
-    })
-  // "Make it a task": a task of its own, its dates read from its words as a task's name is, made from this one (its
-  // "From" mark, and listed under “For this” here). The step leaves the list; Undo takes the task back and the step in.
+  // Into the Bin, as any task goes, said with its Undo.
+  const remove = (index: number): void => (chime('away'), closeTask(kids[index].id))
+  // "Make it a task": out from under this one, a task of its own; its dates read from its words as a task's name is.
+  // The words in the new row, before any subtask is made of them: a task of its own made from this one, as before.
   const graduate = (words: string, index: number | null): void => {
     const text = words.trim()
     if (!text) return chime('nope')
-    const one = index === null ? null : { ...items[index], text }
-    if (index !== null) save(items.filter((_, other) => other !== index))
-    else setDraft('')
-    const back = (): void => (one && index !== null ? putBack(index, one) : setDraft(text))
-    void makeTask({ text, origin: task.id }, 'Now a task', { onUndo: back }).then((made) => void (!made && back()))
+    if (index === null) {
+      setDraft('')
+      void makeTask({ text, origin: task.id }, 'Now a task', { onUndo: () => setDraft(text) }).then((made) => void (!made && setDraft(text)))
+      return
+    }
+    makeItATask(kids[index], text)
   }
   const tick = (index: number): void => {
-    const item = items[index]
-    const next = items.map((one, other) => (other === index ? { ...one, done: !one.done } : one))
-    if (!item.done) chime('done')
-    save(next)
-    // The last one ticked: finishing the task is offered, never done for you.
-    if (!item.done && task.status === 'open' && next.every((one) => one.done))
-      toast('All done: finish the task too?', undefined, 'info', { label: 'Finish it', key: 'F', run: () => void completeTask(task) })
+    const kid = kids[index]
+    if (kid.status === 'open') {
+      chime('done')
+      void haligtree.saveTask(kid.id, { status: 'done' }).then(() => quietly(() => void haligtree.saveTask(kid.id, { status: 'open' })))
+      // The last one ticked: finishing the task is offered, never done for you.
+      if (task.status === 'open' && kids.every((one) => one.id === kid.id || one.status === 'done'))
+        toast('All done: finish the task too?', undefined, 'info', { label: 'Finish it', key: 'F', run: () => void completeTask(task) })
+    } else {
+      chime('off')
+      void haligtree.saveTask(kid.id, { status: 'open' }).then(() => quietly(() => void haligtree.saveTask(kid.id, { status: 'done', completedAt: kid.completedAt })))
+    }
   }
-  const place = at === null ? items.length : Math.min(at, items.length)
+  const place = at === null ? kids.length : Math.min(at, kids.length)
   const newRow = (
     <div key="new" role="listitem" className={STEP_ROW}>
       <span aria-hidden className={`${STEP_TICK} border-dashed`} />
@@ -3230,18 +3149,22 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
         value={draft}
         onChange={setDraft}
         label="A new subtask"
-        placeholder={items.length ? 'Add another' : 'Add a subtask'}
+        placeholder={kids.length ? 'Add another' : 'Add a subtask'}
         trail={(read) => <MakeItATask read={read} run={() => graduate(draft, null)} />}
         attrs={{
           'data-subtask-new': '',
-          // A pasted list is a subtask a line, ticked ones done; one line pastes as words.
+          // A pasted list is a subtask a line; one line pastes as words.
           onPaste: (event) => {
             const lines = readLines(event.clipboardData.getData('text/plain'))
             if (lines.length < 2) return
             event.preventDefault()
             chime('gather')
-            save([...items.slice(0, place), ...lines.map((line) => ({ text: line.text, done: line.done })), ...items.slice(place)])
-            quietly(() => save(items))
+            void add(lines.map((line) => line.text), place).then((made) => {
+              // Ticked lines come in done.
+              const done = made.filter((_, n) => lines[n]?.done)
+              if (done.length) void haligtree.saveTasks(done.map((id) => ({ id, patch: { status: 'done' } })))
+              quietly(() => unmake(made))
+            })
           }
         }}
         onKeyDown={(event) => {
@@ -3255,7 +3178,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
           const [head, tail] = [draft.slice(0, cut).trim(), draft.slice(cut).trim()]
           if (!head) return chime('nope')
           chime('tap')
-          save([...items.slice(0, place), { text: head, done: false }, ...items.slice(place)])
+          void add([head], place).then((made) => quietly(() => unmake(made)))
           setDraft(tail)
           if (tail) return void ((caret.current = { row: 'new', at: 0 }), at !== null && setAt(place + 1))
           // The next row opens under the one just made, ready for the next.
@@ -3290,52 +3213,64 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
       )}
       </AnimatePresence>
       <h3 className="mb-2 text-control font-semibold">
-        Subtasks {items.length ? <span className="font-normal text-muted-foreground tabular-nums"><Rolling text={`${num(items.filter((one) => one.done).length)}/${num(items.length)}`} /></span> : null}
+        Subtasks {kids.length ? <span className="font-normal text-muted-foreground tabular-nums"><Rolling text={`${num(items.filter((one) => one.done).length)}/${num(items.length)}`} /></span> : null}
       </h3>
       <div ref={list} role="list" data-subtasks className="flex flex-col">
         {/* Carried with the pointer as every list's rows are (sortable.tsx): the one card, room and drop line. */}
-        <SortableList items={items} keyOf={(one) => ids.get(one) ?? one.text} onMove={(id, target) => {
-          const keys = items.map((one) => ids.get(one))
-          const [from, to] = [keys.indexOf(id), keys.indexOf(target)]
+        <SortableList items={kids} keyOf={(one) => one.id} onMove={(id, target) => {
+          const was = kids.map((one) => one.id)
+          const [from, to] = [was.indexOf(id), was.indexOf(target)]
           if (from < 0 || to < 0) return
           chime('shift')
-          save(arrayMove(items, from, to))
+          void order(arrayMove(was, from, to)).then(() => quietly(() => void order(was)))
         }}>
-          {(rows) => rows.map((item, index) => {
-            const id = ids.get(item) ?? item.text
+          {(rows) => rows.map((kid) => {
+            const index = kids.indexOf(kid)
+            const item = items[index]
             return (
-              <Fragment key={id}>
+              <Fragment key={kid.id}>
                 {index === place && at !== null && newRow}
-                <SortableRow id={id} glide={`subtask:${task.id}:${id}`} grip>
+                <SortableRow id={kid.id} glide={`subtask:${task.id}:${kid.id}`} grip>
                   <Step item={item} index={index} count={rows.length}
                     onTick={() => tick(index)}
                     onMove={(to, follow) => move(index, to, follow)}
                     onRemove={() => remove(index)}
                     onGraduate={(words) => graduate(words, index)}
-                    onWords={(words) => void (words !== item.text && save(items.map((one, other) => (other === index ? { ...one, text: words } : one))))}
+                    onWords={(words) => void (words !== kid.title && haligtree.saveTask(kid.id, { title: words }).then(() => quietly(() => void haligtree.saveTask(kid.id, { title: kid.title }))))}
                     onSplit={(head, tail) => {
                       chime('tap')
                       caret.current = { row: index + 1, at: 0 }
-                      save([...items.slice(0, index), { ...item, text: head }, { text: tail, done: false }, ...items.slice(index + 1)])
+                      void haligtree.saveTask(kid.id, { title: head }).then(() => add([tail], index + 1))
                     }}
                     onNext={() => ((caret.current = { row: 'new' }), setDraft(''), setAt(index + 1))}
                     onEmptied={() => {
                       // ⌫ in an emptied subtask takes it away, the caret to the end of the one above (or the next row).
-                      chime('away')
                       const above = items[index - 1]
-                      caret.current = above ? { row: index - 1, at: above.text.length } : items.length > 1 ? { row: 0, at: 0 } : { row: 'new' }
-                      save(items.filter((_, other) => other !== index))
-                      quietly(() => save(items))
+                      caret.current = above ? { row: index - 1, at: above.text.length } : kids.length > 1 ? { row: 0, at: 0 } : { row: 'new' }
+                      remove(index)
                     }} />
                 </SortableRow>
               </Fragment>
             )
           })}
         </SortableList>
-        {(at === null || place >= items.length) && newRow}
+        {(at === null || place >= kids.length) && newRow}
       </div>
     </section>
   )
+}
+
+/**
+ * "Make it a task" on a subtask, light or full (item 281): out from under its task, a task of its own in the same
+ * project, its words kept (and given, if changed on the way); said with its Undo, which puts it back under.
+ */
+export function makeItATask(kid: Task, words = kid.title): void {
+  const under = kid.stepOf ?? null
+  if (!under) return
+  chime('shift')
+  const renamed = words.trim() && words.trim() !== kid.title ? { title: words.trim() } : {}
+  void haligtree.saveTask(kid.id, { stepOf: null, ...renamed }).then(() =>
+    toast(`Made a task of ${quoted(taskName(words || kid.title).text, 40)}`, () => void haligtree.saveTask(kid.id, { stepOf: under, ...(renamed.title ? { title: kid.title } : {}) })))
 }
 
 /** "Make it a task, due Fri 15:00": offered quietly beside a subtask whose words say when; one click, never on its own. */

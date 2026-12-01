@@ -220,7 +220,7 @@ function Sheet({ text, origin, onClose }: { text: string; origin: string | null;
                     </div>
                     {row.kind === 'task' && row.done && <p className="pl-[6.375rem] text-control font-medium text-[var(--tt-color-text-green)]">Ticked on the page: kept as done</p>}
                     {row.kind === 'task' && row.steps.length > 0 && (
-                      <p className="pl-[6.375rem] text-control text-muted-foreground">{num(row.steps.length)} {row.steps.length === 1 ? 'step' : 'steps'}: {row.steps.map((one) => one.text).join(', ')}</p>
+                      <p className="pl-[6.375rem] text-control text-muted-foreground">{num(row.steps.length)} {row.steps.length === 1 ? 'subtask' : 'subtasks'}: {row.steps.map((one) => one.text).join(', ')}</p>
                     )}
                     {row.kind === 'note' && row.tag && <p className="pl-[6.375rem] text-control text-muted-foreground">Tagged #{row.tag}, from its heading</p>}
                   </div>

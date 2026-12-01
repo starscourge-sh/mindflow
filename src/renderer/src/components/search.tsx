@@ -1195,16 +1195,6 @@ function TaskPreview({ id }: { id: string }): React.JSX.Element | null {
         {task.link && <p className="mt-1 flex min-w-0"><TaskLink task={task} edit={false} /></p>}
         <p data-task-facts className="mt-1 text-muted-foreground">{facts.join(' · ')}</p>
       </div>
-      {task.subtasks.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {task.subtasks.map((one, index) => (
-            <li key={index} className={`flex items-baseline gap-2 ${one.done ? 'text-muted-foreground line-through' : ''}`}>
-              <span aria-hidden className="shrink-0">{one.done ? '☑' : '☐'}</span>
-              <span className="min-w-0">{one.text}</span>
-            </li>
-          ))}
-        </ul>
-      )}
       {notes && (
         <div className="-mx-4 border-t pt-1">
           <HaligtreeEditor defaultContent={task.notes as JSONContent} readOnly toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false} />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DndContext, useDraggable, MeasuringStrategy, PointerSensor, closestCorners, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragOverEvent, type UniqueIdentifier } from '@dnd-kit/core'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { Plus } from 'lucide-react'
+import { ListChecks, Plus } from 'lucide-react'
 import { haligtree, useLive, type Task, type TaskFull } from '@/lib/haligtree'
 import { addSection, projects, renameSection, useTaskSections, type BoardNote, type TaskSection } from '@/lib/projects'
 import { useFolders, type FolderItem } from '@/lib/folders'
@@ -70,7 +70,8 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const now = useTaskNow()
   // A drop's new places, drawn from the moment it is let go until the tasks read back hold them, as Tasks' list does.
   const [placing, setPlacing] = useState<Map<string, Partial<Task>> | null>(null)
-  const real = useMemo(() => every.filter((task) => task.projectId === id && !task.heldAt), [every, id])
+  // A light subtask (item 286) is never a card: it is counted on its task's card.
+  const real = useMemo(() => every.filter((task) => task.projectId === id && !task.heldAt && !task.light), [every, id])
   useEffect(() => {
     if (placing && [...placing].every(([one, patch]) => { const task = real.find((t) => t.id === one); return !task || Object.entries(patch).every(([key, value]) => key === 'completedAt' || task[key as keyof Task] === value) })) setPlacing(null)
   }, [real]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,6 +82,12 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   }, [])
   const mine = placing ? real.map((task) => (placing.has(task.id) ? { ...task, ...placing.get(task.id) } : task)) : real
   const byId = new Map(mine.map((task) => [task.id, task]))
+  /** Its subtasks counted on its card, light and full, as its row in the list counts them ("1/3"). */
+  const kidsLine = (task: Task): { more?: boolean; extra?: React.ReactNode } => {
+    const kids = every.filter((one) => one.stepOf === task.id && one.status !== 'dropped')
+    if (!kids.length) return {}
+    return { more: true, extra: <span data-kids-count={task.id} className="flex items-center gap-1 tabular-nums"><ListChecks className="size-3" />{num(kids.filter((one) => one.status === 'done').length)}/{num(kids.length)}</span> }
+  }
   const known = new Set(sections.map((one) => one.id))
   // A subtask rides on its task's card (its count in the small line), never a card of its own beside it.
   const open = mine.filter((task) => task.status === 'open' && !(task.stepOf && byId.get(task.stepOf)?.status === 'open')).sort(yourOrder)
@@ -377,7 +384,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
                         return task ? (
                           <TaskCard key={one} task={task} lane={at} home={homeOf(one)} here={!!cursor && cursor.lane === at && cursor.card === n}
                             menu={() => cardItems(task, at)}>
-                            <TaskLine task={task} time={time} project compact onTick={() => tick(task)} onRow={() => (setCursor({ lane: at, card: n }), pick(task.id))} />
+                            <TaskLine task={task} time={time} project compact onTick={() => tick(task)} onRow={() => (setCursor({ lane: at, card: n }), pick(task.id))} {...kidsLine(task)} />
                           </TaskCard>
                         ) : null
                       })}
