@@ -725,6 +725,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Dark frame" note="The strip round the sidebar and the page goes dark, in your theme’s own colour, so the page stands out." keywords="frame backdrop border window dark edge">
             <Switch aria-label="Dark frame" checked={settings.darkFrame !== false} onCheckedChange={(darkFrame) => set({ darkFrame })} />
           </Setting>
+          <Setting title="Smooth scrolling" note="The wheel and trackpad glide a page to a stop." more="Off, pages move as the Mac moves them. Either way a link or a key takes you straight there." keywords="scroll smooth glide wheel trackpad ease">
+            <Switch aria-label="Smooth scrolling" checked={settings.smoothScroll !== false} onCheckedChange={(smoothScroll) => set({ smoothScroll })} />
+          </Setting>
           <Setting title="Tabs fade into the bar" note="Tabs not on show take the open tab's shape, their colour fading down into the bar." more="Off, each is a pill on the bar's middle line." keywords="tabs tab pill fade shape bar chrome">
             <Switch aria-label="Tabs fade into the bar" checked={settings.tabsFade !== false} onCheckedChange={(tabsFade) => set({ tabsFade })} />
           </Setting>

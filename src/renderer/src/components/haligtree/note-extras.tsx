@@ -41,7 +41,7 @@ import { canSplit, usePane, usePaneWidth } from '@/lib/split'
 import { openApart } from '@/lib/apart'
 import ExternalLinkIcon from '@/components/ui/external-link-icon'
 import { ReadThrough } from './read-through'
-import { ISLAND, Island, POP_ISLANDS, Prop, PropInput, Rolling, Tip, Typed, ask, refuse, toast, quietly, useSmoothScrollOn } from './ui'
+import { ISLAND, Island, POP_ISLANDS, Prop, PropInput, Rolling, Tip, Typed, ask, refuse, toast, quietly } from './ui'
 import { Does, GHOST, GhostText } from './ghost'
 import { cn } from '@/lib/cn'
 import ExpandIcon from '@/components/ui/expand-icon'
@@ -647,7 +647,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   details?: boolean
   className?: string
 } & Parameters<typeof Versions>[0]): React.JSX.Element {
-  const smoothOn = useSmoothScrollOn()
   const at = edited && edited > captured ? edited : captured
   const old = age(at)
   const verb = edited && edited > captured ? 'Edited' : made
@@ -755,8 +754,8 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
         <DropdownMenuRadioItem value="strip" data-menu-line="Footer as a strip" onSelect={(event) => event.preventDefault()}>Footer as a strip</DropdownMenuRadioItem>
         <DropdownMenuRadioItem value="full" data-menu-line="Footer to the bottom" onSelect={(event) => event.preventDefault()}>Footer to the bottom</DropdownMenuRadioItem>
       </DropdownMenuRadioGroup>
-      {/* App-wide, as Page width is: every page and note glides when scrolled, or moves as the Mac moves it. */}
-      {line({ label: 'Smooth scrolling', keep: true, on: smoothOn, run: () => (chime('tap'), void haligtree.setSettings({ smoothScroll: !smoothOn })) })}
+      {/* Smooth scrolling is the whole app's, so it lives in Settings › Look, not in one note's menu (the owner, 1 Dec:
+          "very weird place to put a setting that controls the whole app's behaviour"). */}
       {details && line({ label: detailsOut ? 'Hide details' : 'Show details', run: () => showDetails(!detailsOut, inPane) })}
     </>
   )

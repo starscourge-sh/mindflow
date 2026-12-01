@@ -48,7 +48,7 @@ try {
     if (name === 'Look' && shots) await h.screenshot({ path: `${shots}/note-menu-look.png` })
   }
   const OLD = ['Copy link', 'Version history', 'Read it to me', 'Read', 'Open in a new window', 'Open in a small window', 'Open to the side',
-    'Page width', 'Smooth scrolling', 'Show details', 'Show in list', 'Proofread', 'Keep in folder…', 'Make it private', 'Stick on the desktop',
+    'Page width', 'Show details', 'Show in list', 'Proofread', 'Keep in folder…', 'Make it private', 'Stick on the desktop',
     'Open in a new tab', 'Reading queue', 'Change kind…', 'Archive', 'Export', 'Move to the Bin', 'Date it…', 'Scrapbook look']
   const lost = OLD.filter((name) => ![...seen].some((one) => one.startsWith(name)))
   check('every line the long menu had is still in it', !lost.length && [...seen].some((one) => /Favorites$/.test(one)), `missing: ${lost.join(', ')}`)

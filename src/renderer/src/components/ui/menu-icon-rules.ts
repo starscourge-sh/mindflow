@@ -1,9 +1,10 @@
+import { createElement } from 'react'
 import {
   BookA, SquareMinus,
   ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, ClockArrowDown, ClockArrowUp,
   AlarmClock, AppWindow, PictureInPicture2, ArrowUpRight, BellOff, Archive, ArchiveRestore, BookPlus, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Ban, Bell, Braces, BookCopy, BookOpen, Bookmark, BookmarkMinus, BookmarkPlus, Brain, Calendar,
   CalendarClock, CalendarDays, CalendarPlus, CalendarX, Camera, CameraOff, ChartBar, CheckCheck, ChevronsDownUp, ChevronsUpDown, CircleCheck, CircleOff,
-  CircleX, Clipboard, Clock, Folder, Columns2, Copy, CopyPlus, Dice5, DoorOpen, Dot, Download, GripVertical, Eraser, ExternalLink, Eye, EyeOff, FilePlus, FileText, Files, Flag,
+  PanelBottom, MousePointerClick, CircleX, Clipboard, Clock, Folder, Columns2, Copy, CopyPlus, Dice5, DoorOpen, Download, GripVertical, Eraser, ExternalLink, Eye, EyeOff, FilePlus, FileText, Files, Flag,
   FolderCheck, FolderInput, FolderMinus, FolderPlus, Footprints, Gift, GraduationCap, Hash, History, Hourglass, House, Image, Images, Inbox, Keyboard, LayoutGrid,
   Library, Lightbulb, Link, List, ListChecks, ListStart, Lock, LockOpen, LogOut, Map as MapIcon, Maximize2, Merge, MessageCircleQuestion, MessageSquare, Minimize2, Monitor,
   MonitorUp, MoveRight, NotebookText, Palette, Languages, Scissors, Pause, Play, Scale, ScanText, PanelLeft, PanelRight, Pencil, Pin, PinOff, Plus, Quote, Repeat, RotateCcw, Search, Settings, Shapes, Shield,
@@ -146,6 +147,10 @@ const RULES: [RegExp, LucideIcon][] = [
   [/^missed$/i, CircleX],
   // A goal's own lines: a someday goal wears the telescope wherever it shows; given a day, the calendar with a plus; settled, opened again.
   [/^make it someday$/i, Telescope],
+  [/^everything rated$|^rated$/i, Star],
+  [/^footer as a strip$|^footer to the bottom$/i, PanelBottom],
+  [/^smooth scrolling$/i, MousePointerClick],
+  [/^what's new$|^what’s new$/i, Sparkles],
   // Maybe, one mark wherever it is offered: a cloud, a thought not yet a plan (the owner, 1 Dec: "cloud/thought icon for 'maybe'").
   [/^maybe$|^(move|put) (it |\d+ )?(in|into) maybe|^bring (it|all|\d+) back/i, Cloud],
   [/^give it a day$/i, CalendarPlus],
@@ -457,7 +462,13 @@ const RULES: [RegExp, LucideIcon][] = [
 ]
 
 /** The drawing for a menu line's words, or a quiet dot for words no rule knows yet. */
+/**
+ * A line with no drawing of its own keeps the icons' column clear, its words in line with its neighbours': a bare dot
+ * there read as a broken icon (the owner, 29 Nov and 1 Dec: "Everything rated", "Footer as a strip", "Smooth scrolling").
+ */
+const Blank = ((props: { className?: string }) => createElement('span', { 'aria-hidden': true, className: props.className })) as unknown as LucideIcon
+
 export function menuIcon(label: string): LucideIcon {
   const words = label.replace(/\s+/g, ' ').trim()
-  return RULES.find(([rule]) => rule.test(words))?.[1] ?? Dot
+  return RULES.find(([rule]) => rule.test(words))?.[1] ?? Blank
 }

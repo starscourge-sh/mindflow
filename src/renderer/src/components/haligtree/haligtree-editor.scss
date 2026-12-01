@@ -73,12 +73,9 @@
   flex-direction: column;
   padding: 0;
 
-  // `smoothScroll`. Every scroll the editor makes on its own eases; the drag
-  // loop asks for `instant` and so is unaffected. Honoured by the caret being
-  // scrolled back into view, by vim's motions and by the search.
-  &.is-smooth {
-    scroll-behavior: smooth;
-  }
+  // No easing on the note's own jumps: a link to a heading, the caret brought back into view, vim's motions and the
+  // search go there at once, as anything reached by a click or a key does (the owner, 1 Dec: a link "did not just snap
+  // me there"). The wheel's own feel is Settings' "Smooth scrolling".
 }
 
 // Somebody who has asked their system not to animate gets no animation, even
