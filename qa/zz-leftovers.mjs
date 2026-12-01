@@ -24,23 +24,25 @@ const task = async (id) => (await v('tasks')).find((one) => one.id === id)
 
 try {
   // 1. Ticking off on Home and in Everything.
-  const homeTask = (await v('task:add', 'Water the ferns', undefined, true)).id
+  // Home shows only the first few open tasks: ticked there is whichever task Home leads with, not one made for the walk.
   const allTask = (await v('task:add', 'Return the library books', undefined, true)).id
   await h.reload(); await wait(1500)
+  await go('home'); await wait(900)
+  const homeTask = await h.evaluate(() => document.querySelector('[data-drag-open^="task:"]')?.getAttribute('data-drag-open')?.slice(5) ?? null)
   for (const [where, id, view] of [['Home', homeTask, 'home'], ['Everything', allTask, 'all']]) {
     await go(view); await wait(900)
     // The tick beside the row: the nearest one round it, walking out from the row (capped at 6 steps).
-    const at = await h.evaluate((id) => {
-      let node = document.querySelector(`[data-drag-open="task:${id}"], [data-row][data-id="${id}"]`)
+    const tickAt = (id) => h.evaluate((id) => {
+      let node = id && document.querySelector(`[data-drag-open="task:${id}"], [data-row][data-id="${id}"]`)
       for (let i = 0; node && i < 6; i++, node = node.parentElement) {
         const tick = node.querySelector('[data-task-tick]')
         if (tick) { tick.scrollIntoView({ block: 'center' }); const r = tick.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }
       }
       return null
     }, id)
-    if (!at) { check(`${where}: the task's tick is on show`, false, id); continue }
+    if (!(await tickAt(id))) { check(`${where}: the task's tick is on show`, false, String(id)); continue }
     await wait(300)
-    const spot = await h.evaluate((id) => { let node = document.querySelector(`[data-drag-open="task:${id}"], [data-row][data-id="${id}"]`); for (let i = 0; node && i < 6; i++, node = node.parentElement) { const t = node.querySelector('[data-task-tick]'); if (t) { const r = t.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } } } return null }, id)
+    const spot = await tickAt(id)
     await h.mouse.click(spot.x, spot.y)
     await wait(120)
     const early = await h.evaluate((id) => {
@@ -48,9 +50,11 @@ try {
       const leaving = row?.closest('.mf-tick-leave')
       return { leaving: !!leaving, struck: !!row?.querySelector('.mf-strike, [class*="line-through"]'), opacity: leaving ? Number(getComputedStyle(leaving).opacity) : 1 }
     }, id)
+    // Read at once, before the frames are taken (each takes a while): the save waits for the 640ms motion.
+    const saved = (await task(id))?.status
     await film(`1-${where.toLowerCase()}-tick`)
     check(`${where}: ticked, the row is filled, struck and on its way out, still fully seen at first`, early.leaving && early.struck && early.opacity > 0.9, JSON.stringify(early))
-    check(`${where}: not saved until the motion has played`, (await task(id))?.status === 'open', (await task(id))?.status)
+    check(`${where}: not saved until the motion has played`, saved === 'open', saved)
     await wait(1200)
     const gone = await h.evaluate((id) => !document.querySelector(`[data-drag-open="task:${id}"], [data-row][data-id="${id}"]`), id)
     check(`${where}: then saved done and gone from the list, never back unticked`, (await task(id))?.status === 'done' && gone, `${(await task(id))?.status} gone ${gone}`)
