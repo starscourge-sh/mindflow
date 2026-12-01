@@ -557,7 +557,8 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <ReviewArea key={view.focus ?? ''} focus={view.focus} onOpen={go} />
       ) : view.id === 'today' || view.id === 'upcoming' || view.id === 'routines' || view.id === 'later' || view.id === 'alltasks' ? (
         <TasksView mode={view.id} focus={view.focus} onOpen={go} />
-      ) : view.id === 'projects' ? (
+      ) : view.id === 'projects' || (view.id === 'project' && !view.folder) ? (
+        // A project page that has lost which project it is shows the Projects list, never the page this switch ends on.
         <ProjectsView onOpen={go} />
       ) : view.id === 'project' && view.folder ? (
         <ProjectView id={view.folder} focus={view.focus} onOpen={go} />
@@ -610,8 +611,11 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <FeedView onOpen={go} focus={view.focus} />
       ) : view.id === 'powers' ? (
         <PowersView onView={(id, focus) => does.setView({ id, focus }, key)} />
-      ) : (
+      ) : view.id === 'settings' ? (
         <SettingsView focus={view.focus} nonce={view.nonce} />
+      ) : (
+        // Any page this switch does not know is Home, never Settings: a "Project" tab opened on Settings (the owner, 1 Dec).
+        <HomeView onOpen={(type, id) => (via('home'), go(type, id))} onView={(id, focus) => (via('home'), does.setView({ id, focus }, key))} />
       )}
     </motion.div>
     </CameContext.Provider>
