@@ -4925,3 +4925,12 @@ aside[data-side-on='window'][data-book-tint] {
   background: linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 12%, transparent), transparent 92%);
 }
 [data-tab-look='faded'] [data-tab]:not([data-tab-on]):hover [role='tab'] { color: var(--foreground); }
+
+/* Switching tabs fades, never pops (the owner, 1 Dec: "violating the pop in rule"): the open tab's shape fades in as the
+   faded one under it fades out, the bar's own 120 ms. Motion off: at once. */
+[data-tab-look='faded'] [data-tab-ghost][data-tab-ghost-on] { opacity: 0; }
+[data-tab-look='faded'] [data-tab] { margin-top: 0.25rem; padding-block: 3px; align-self: stretch; height: auto; }
+[data-tab-shape] { animation: mf-tab-in 140ms var(--mf-ease) both; }
+@keyframes mf-tab-in { from { opacity: 0; } to { opacity: 1; } }
+[data-motion='off'] [data-tab-shape], [data-motion='off'] [data-tab-ghost] { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { [data-tab-shape] { animation: none; } }

@@ -95,7 +95,7 @@ const Foot = ({ side }: { side: 'left' | 'right' }): React.JSX.Element => (
 export const TabShape = (): React.JSX.Element => (
   // As wide as the tab's own place, as the other tabs' shapes are: drawn a quarter rem in from each side, its
   // icon and its ✕ sat half as far from its edge as theirs do from theirs ("tab looks thin on the sides", 12 Nov).
-  <span aria-hidden className="pointer-events-none absolute inset-0 rounded-t-[9px] border border-b-0 border-(--mf-tab-line) bg-(--mf-tab)">
+  <span aria-hidden data-tab-shape className="pointer-events-none absolute inset-0 rounded-t-[9px] border border-b-0 border-(--mf-tab-line) bg-(--mf-tab)">
     <Foot side="left" /><Foot side="right" />
   </span>
 )
@@ -132,7 +132,8 @@ function OneTab({ tab, group, actions, lifted, shift }: { tab: TabShown; group: 
           shift === undefined ? '' : 'pointer-events-none transition-transform duration-[160ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none'}`}>
         {on && <TabShape />}
         {/* The others, where tabs fade (Settings › Look): the same shape, its fill fading down into the bar (main.css). */}
-        {!on && <span aria-hidden data-tab-ghost className="pointer-events-none absolute inset-0 hidden rounded-t-[9px]" />}
+        {/* Always there, so switching tabs cross-fades it with the open one's shape instead of one popping in for the other. */}
+        <span aria-hidden data-tab-ghost data-tab-ghost-on={on ? '' : undefined} className="pointer-events-none absolute inset-0 hidden rounded-t-[9px]" />
         <Tip label={pinned ? tab.label : cut ? tab.label : ''}>
           <button type="button" role="tab" aria-selected={on} aria-label={pinned ? `${tab.label}, pinned` : undefined} onClick={() => actions.select(group.pane, tab.key)}
             onPointerEnter={(event) => { const name = event.currentTarget.querySelector('span'); setCut(!!name && name.scrollWidth > name.clientWidth) }}
