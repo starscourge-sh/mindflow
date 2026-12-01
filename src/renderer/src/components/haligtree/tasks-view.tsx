@@ -2054,7 +2054,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         )}
         {!listShown ? null : rows.length ? (
           <Example on={example} tryIt={TRY_TASKS[mode]}>
-          <div ref={rowsBox} {...rowsHover.handlers} className="relative isolate">
+          {/* data-task-list: the box of its rows, inside which a carried task aims at the list, never the split (split-drop.tsx). */}
+          <div ref={rowsBox} data-task-list="" {...rowsHover.handlers} className="relative isolate">
           <Highlight light={rowsHover.light} className="bg-accent/25" />
           {(three.length > 0 || threeOn) && <ThreeBand three={[...three, ...shown.filter((task) => nested.has(task.id) && three.includes(task.stepOf ?? '')).map((task) => task.id)]} />}
           {/* On Today, a row is dragged into your own order, or onto the Upcoming or Later tab. */}

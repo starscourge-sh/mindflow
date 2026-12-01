@@ -239,7 +239,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
 
   useEffect(() => {
     if (!canSplit()) return
-    let down: { x: number; y: number; source: NonNullable<ReturnType<typeof sourceOf>>; column: DOMRect; /** Its own place as the press began, before the drag lifts it. */ home: DOMRect | null; /** Carried at least START at some point, even if brought back to where it began. */ travelled?: boolean } | null = null
+    let down: { x: number; y: number; source: NonNullable<ReturnType<typeof sourceOf>>; column: DOMRect; /** Its own place as the press began, before the drag lifts it. */ home: DOMRect | null; /** Carried at least START at some point, even if brought back to where it began. */ travelled?: boolean; /** A task's list: the box its rows fill (data-task-list), read live as the list may scroll. */ rows: HTMLElement | null } | null = null
     let active = false
     let shown: Zone[] = []
     let over: Zone | null = null
@@ -678,7 +678,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (home) reset()
       if (event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
       const source = sourceOf(event.target)
-      down = source && { x: event.clientX, y: event.clientY, source, column: columnOf(source), home: source.node?.getBoundingClientRect() ?? null }
+      down = source && { x: event.clientX, y: event.clientY, source, column: columnOf(source), home: source.node?.getBoundingClientRect() ?? null, rows: source.node.closest<HTMLElement>('[data-task-list]') }
     }
     const onMove = (event: PointerEvent): void => {
       if (!down || home) return
@@ -711,7 +711,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // Over the list it is ordered in, the list's own drag has it, at the window's edge too: a row reordered in a list
         // against the edge brought both places up and the window stepped back inside a frame (23 Nov).
         const inList = !down.source.edgeOnly && px >= down.column.left - OUTSIDE && px <= down.column.right + OUTSIDE && event.clientY >= down.column.top && event.clientY <= down.column.bottom
-        const atEdge = nearEdge && !onPlace && !inList
+        // Over a task list's own rows (its box, from its left edge in): the list's drag is aiming in its column, an outdent
+        // a little left of the tree line or an indent right of it. In a narrow window that left edge lies inside the edge's
+        // band, and moving left to make a subtask a task of its own brought up "Open on the left" (the owner, 30 Nov, item
+        // 287). Only past the list's own left (or right) edge, toward the window's, do the places come up.
+        const rows = down.rows?.isConnected ? down.rows.getBoundingClientRect() : null
+        const inRows = !!rows && px >= rows.left && px <= rows.right && event.clientY >= rows.top && event.clientY <= rows.bottom
+        const atEdge = nearEdge && !onPlace && !inList && !inRows
         // Out past the list's own column to either side (Pages' rows sit in a narrow column): the list is left, the places come up.
         const out = !down.source.edgeOnly && (px < down.column.left - OUTSIDE || px > down.column.right + OUTSIDE)
         const edge = elsewhere || atEdge || out || otherPane
@@ -719,7 +725,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // Over a card that is up, it stays up: the full card reaches further in than the edge's band, and pointing at its
         // inner half put both away.
         const overCard = active && shown.some((zone) => px >= zone.reach.left && px <= zone.reach.right && event.clientY >= zone.top && event.clientY <= zone.top + zone.height)
-        const back = !elsewhere && !out && !otherPane && !overCard && (inList || onPlace || !box || (!nearEdge && px > box.left && px < box.right) || px < box.left || px > box.right)
+        const back = !elsewhere && !out && !otherPane && !overCard && (inList || inRows || onPlace || !box || (!nearEdge && px > box.left && px < box.right) || px < box.left || px > box.right)
         if (active && back) return hide()
         if (!active && !edge) return
       }
