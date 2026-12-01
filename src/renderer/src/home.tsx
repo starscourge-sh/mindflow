@@ -199,7 +199,11 @@ function Folding({ kept, held, here, head, children }: { kept: FoldKey; held: bo
  * --mf-new-room), so its last row scrolls clear of the button. Only a box laid out as a column takes the spacer: in a
  * row or a grid it would be a cell.
  */
+/** A menu, popover or picker floats over the page: "New" is never under it. A wheel over a menu's rows (React hands a
+ * portal's events to the page) gave the menu that room, a blank band under its last row (the owner, 1 Dec). */
+const FLOATING = '[data-radix-popper-content-wrapper], [role="menu"], [role="listbox"], [role="dialog"]'
 const markRoom = (box: HTMLElement): void => {
+  if (box.closest(FLOATING)) return void box.setAttribute('data-new-room', 'no')
   const style = getComputedStyle(box)
   const column = style.display === 'block' || (style.display === 'flex' && style.flexDirection === 'column')
   // One with a foot of its own drawn by ::after keeps it.
