@@ -3,7 +3,7 @@ import { LABEL } from './book-words'
 import { cardWords, plain, unfinished } from './card-words'
 import { noteTags } from './book-tags'
 import { mentionsIn } from './links-in'
-import { LEARN_TAG, OLDER_CAPTURES } from './name'
+import { LEARN_TAG } from './name'
 import { dayKey, dayjs } from './dates'
 import { pickPassages, type Level, type Passage, type Picked, type Signal } from './insight-pick'
 import { forInsights, isDecision, sharedWord } from './insight-checks'
@@ -79,23 +79,31 @@ export function bookInsights(db: DatabaseSync) {
   }
 
   /** `withPrivate`: private notes and gems too, for the Feed's "Private too" alone; the insights (Apple Intelligence's feed cards) never ask for them. */
+  /**
+   * The day of the last Start fresh: a Journal day written before it was put away with the rest of the book in spirit (a
+   * day page has no Archive of its own), so the Feed brings back only days after it. No Start fresh: every day.
+   */
+  const freshFrom = (): string => {
+    try { return ((db.prepare("select max(at) at from fresh_away").get() as { at: string | null } | undefined)?.at ?? '').slice(0, 10) } catch { return '' }
+  }
   const pool = (withPrivate = false): Kept[] => {
     type Row = { type: Passage['type']; id: string; kind: string; title: string; body: string | null; made: string; who: string | null; visited: string | null; weight: number | null; archive: number; edited?: string | null; fields: string | null; private?: number }
     const kept = withPrivate ? '' : 'and private = 0'
     const days = (db.prepare(`select 'day' as type, day as id, 'day' as kind, day as title, body, day as made, null as who, null as visited, 0 as archive, null as fields,
         (select count(*) from feed_reacts r where r.key = 'day:' || day_pages.day and r.reaction = 'like') as weight
-      from day_pages where day < ? and length(coalesce(body, '')) > 40`).all(dayKey(dayjs().subtract(DAY_AFTER, 'day'))) as Row[])
+      from day_pages where day < ? and day > ? and length(coalesce(body, '')) > 40`).all(dayKey(dayjs().subtract(DAY_AFTER, 'day')), freshFrom()) as Row[])
       // A day keeps no weight of its own: each like in the Feed is a step up, as a note's heart is.
       .map((day) => ({ ...day, weight: Math.min(4, 1.5 ** (day.weight ?? 0)) }))
     const rows = [
       ...db.prepare(`select case when tier = 'question' then 'question' when tier = 'article' then 'article' else 'nugget' end as type, id, kind, gem_name(title, body) as title, body, created_at as made,
           attribution as who, last_visited_at as visited, surfacing_weight as weight, (coalesce(source, '') != '') as archive, updated_at as edited, fields, private
         from nuggets where tier in ('nugget', 'question', 'article') ${kept} and suspended = 0 and binned_at is null and superseded_by is null and archived_at is null and (tier != 'question' or closed_at is null)`).all(),
-      // Put away on its own (Older captures, in Archived), it still comes back here: only what you archived yourself stays out.
+      // Put away is away, however it got there (Older captures too): the Feed brings back only what is in your book, never
+      // what Start fresh or the Archive holds (the owner, 1 Dec: "we put everything away for me to intentionally bring it back").
       // A capture already kept as a gem comes as the gem. A to-do, or a note made into a task, is work to do, not a
       // note: it lives on as its task in Tasks (captures say 'todo', never 'task', so the old test let every one in).
       ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, captured_at as made, attribution as who, surfaced_at as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields, private from captures
-        where kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) ${kept} and status != 'discarded' and (archived_at is null or id in (select id from put_away where folder = ?)) and id not in (select capture_id from nuggets where capture_id is not null)`).all(OLDER_CAPTURES),
+        where kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) ${kept} and status != 'discarded' and archived_at is null and id not in (select capture_id from nuggets where capture_id is not null)`).all(),
       ...days
     ] as Row[]
     const signals = signalsOf(rows)
