@@ -123,6 +123,23 @@ const columnOf = (source: NonNullable<ReturnType<typeof sourceOf>>): DOMRect => 
   return (list && list !== pane ? list : source.node).getBoundingClientRect()
 }
 
+/**
+ * A task list's box and where its rows' ink lies inside it: the top level's left (its ticks), the rows' right. In a narrow
+ * window the box runs to the pane's very edge, so the box alone left no room past it for the split's places; the rows'
+ * own padding is that room. Read once as the press begins (computed styles), then laid on the box as it scrolls.
+ */
+const inkOf = (node: HTMLElement | null): { node: HTMLElement; left: number; right: number } | null => {
+  if (!node) return null
+  const box = node.getBoundingClientRect()
+  const rows = [...node.querySelectorAll<HTMLElement>('[data-task-row]')]
+  if (!rows.length) return null
+  // Every row has the same padding (list-ink); the top level is the row furthest left, a subtask stands in from it.
+  const style = getComputedStyle(rows[0])
+  const left = Math.min(...rows.map((row) => row.getBoundingClientRect().left)) + parseFloat(style.paddingLeft)
+  const right = Math.max(...rows.map((row) => row.getBoundingClientRect().right)) - parseFloat(style.paddingRight)
+  return { node, left: Math.max(0, left - box.left), right: Math.max(0, box.right - right) }
+}
+
 /** How long a carried thing rests on a folded folder before it springs open (Finder's spring-loaded folders). */
 const SPRING_MS = 700
 
@@ -239,7 +256,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
 
   useEffect(() => {
     if (!canSplit()) return
-    let down: { x: number; y: number; source: NonNullable<ReturnType<typeof sourceOf>>; column: DOMRect; /** Its own place as the press began, before the drag lifts it. */ home: DOMRect | null; /** Carried at least START at some point, even if brought back to where it began. */ travelled?: boolean; /** A task's list: the box its rows fill (data-task-list), read live as the list may scroll. */ rows: HTMLElement | null } | null = null
+    let down: { x: number; y: number; source: NonNullable<ReturnType<typeof sourceOf>>; column: DOMRect; /** Its own place as the press began, before the drag lifts it. */ home: DOMRect | null; /** Carried at least START at some point, even if brought back to where it began. */ travelled?: boolean; /** A task's list (data-task-list) and how far in from its box its rows' ink starts and ends (inkOf). */ rows: { node: HTMLElement; left: number; right: number } | null } | null = null
     let active = false
     let shown: Zone[] = []
     let over: Zone | null = null
@@ -678,7 +695,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (home) reset()
       if (event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
       const source = sourceOf(event.target)
-      down = source && { x: event.clientX, y: event.clientY, source, column: columnOf(source), home: source.node?.getBoundingClientRect() ?? null, rows: source.node.closest<HTMLElement>('[data-task-list]') }
+      down = source && { x: event.clientX, y: event.clientY, source, column: columnOf(source), home: source.node?.getBoundingClientRect() ?? null, rows: inkOf(source.node.closest<HTMLElement>('[data-task-list]')) }
     }
     const onMove = (event: PointerEvent): void => {
       if (!down || home) return
@@ -715,8 +732,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // a little left of the tree line or an indent right of it. In a narrow window that left edge lies inside the edge's
         // band, and moving left to make a subtask a task of its own brought up "Open on the left" (the owner, 30 Nov, item
         // 287). Only past the list's own left (or right) edge, toward the window's, do the places come up.
-        const rows = down.rows?.isConnected ? down.rows.getBoundingClientRect() : null
-        const inRows = !!rows && px >= rows.left && px <= rows.right && event.clientY >= rows.top && event.clientY <= rows.bottom
+        const rows = down.rows?.node.isConnected ? down.rows.node.getBoundingClientRect() : null
+        const inRows = !!rows && !!down.rows && px >= rows.left + down.rows.left && px <= rows.right - down.rows.right && event.clientY >= rows.top && event.clientY <= rows.bottom
         const atEdge = nearEdge && !onPlace && !inList && !inRows
         // Out past the list's own column to either side (Pages' rows sit in a narrow column): the list is left, the places come up.
         const out = !down.source.edgeOnly && (px < down.column.left - OUTSIDE || px > down.column.right + OUTSIDE)
