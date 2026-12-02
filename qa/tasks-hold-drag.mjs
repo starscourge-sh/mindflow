@@ -13,7 +13,7 @@ let lookAt = null
 const drag = async (from, to, x = 460) => {
   await h.mouse.move(x, from); await h.mouse.down()
   await h.mouse.move(x, from - 8, { steps: 3 }); await h.mouse.move(x, to, { steps: 14 }); await h.waitForTimeout(300)
-  lookAt = await h.evaluate(() => ({ lit: document.querySelectorAll('[data-drop-hot]').length, words: document.querySelector('[data-carry-card]')?.textContent ?? '' }))
+  lookAt = await h.evaluate(() => ({ lit: document.querySelectorAll('[data-drop-hot]').length, words: document.querySelector('[data-carried-card]')?.textContent ?? '' }))
   await h.mouse.up(); await h.waitForTimeout(1200)
 }
 const rows = rowsAll
@@ -74,8 +74,11 @@ try {
   // subtask since 30 Nov, and 12px down a row under 40px tall was already in that middle, so the task nested and kept no day.
   // Both in the window before the press: the list is taller since a task's subtasks are rows of their own (item 286), and
   // from the top of the list the "No date" row lay below the window, so nothing was ever pressed. The last "Today" row
-  // (the one aimed at) goes to the top, the first undated row then stands as near under it as the list allows.
-  await h.evaluate((id) => document.querySelector(`[data-task-row][data-id="${id}"]`)?.scrollIntoView({ block: 'start' }), inToday?.id); await h.waitForTimeout(600)
+  // (the one aimed at) goes to the middle of the list, the first undated row then stands near under it. Not to the top:
+  // a pointer held still in the top fifth of a scroller scrolls it (the drag library's own edge scroll), so the list ran
+  // up under the hand while it rested and the task was let go on today's three or above, and kept no date. A person
+  // aims at a row in the middle of the screen.
+  await h.evaluate((id) => document.querySelector(`[data-task-row][data-id="${id}"]`)?.scrollIntoView({ block: 'center' }), inToday?.id); await h.waitForTimeout(600)
   const room = await h.evaluate((id) => { const r = document.querySelector(`[data-task-row][data-id="${id}"]`).getBoundingClientRect(); const tabs = document.querySelector('[data-float-switch]')?.getBoundingClientRect(); return { bottom: Math.round(r.bottom), under: Math.round(tabs?.top ?? innerHeight) } }, undated.id)
   if (room.bottom > room.under) console.log(`NOTE  the undated row is still out of reach (its foot ${room.bottom}, the tabs from ${room.under})`)
   const ys = await h.evaluate(([a, b]) => [a, b].map((id) => { const r = document.querySelector(`[data-task-row][data-id="${id}"]`).getBoundingClientRect(); return id === b ? r.top + r.height * 0.4 : r.top + 12 }), [undated.id, inToday.id])
