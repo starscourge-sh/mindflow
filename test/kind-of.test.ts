@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { guessKind, isBit, kindOf } from '../src/main/import.ts'
+import { guessKind, isBit, isProse, kindOf } from '../src/main/import.ts'
 import { retireKinds, tagged, withTag } from '../src/main/kinds.ts'
 
 test('something to do reads as a todo', () => {
@@ -107,4 +107,14 @@ test('your own notes are never quotes: a long note, or "Name: words" with an asi
   assert.equal(kindOf('Vigil: for everything you capture, a place to keep it (is this a good tag line)'), null)
   assert.equal(kindOf('Vigil: for everything you capture, a place to keep it?'), null)
   assert.equal(kindOf('Seneca: we suffer more often in imagination than in reality'), 'quote')
+})
+
+test('the owner\'s paste (2 Dec): a paragraph is a note by its shape, whatever "today" or "work with" sits inside it', () => {
+  const paragraph = 'Spent the afternoon wiring the build pipeline so every hook runs before a commit lands. Today the agents kept stepping on each other, so I moved the checks into one queue. Working with Claude on this made the gaps obvious. Any change now names its cause. No more silent retries. So the next step is a report.'
+  assert.equal(isProse(paragraph), true)
+  assert.equal(kindOf(paragraph), null)
+  // Three short sentences are a thought too; one or two short ones can still be a task.
+  assert.equal(kindOf('Fix the hook. It fired twice. Nobody saw why.'), null)
+  assert.equal(kindOf('Call the bank today. Ask about the fee.'), 'todo')
+  assert.equal(isProse('e.g. buy oat milk at 3.5 per litre'), false)
 })

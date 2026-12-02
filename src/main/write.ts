@@ -3,6 +3,7 @@ import { ipcMain } from 'electron'
 import { database } from './captures'
 import { caps, shaped, understand } from './understand'
 import { num, plural } from './dates'
+import { isProse } from './import'
 
 /**
  * Words written for you by Apple Intelligence's on-device model (FoundationModels,
@@ -110,7 +111,8 @@ export function registerWrite(): void {
   // One of three choices filled by the Mac's model; no answer is no reading (null), and the box stays a note.
   ipcMain.handle('haligtree:ai:kind', async (_event, text: unknown) => {
     const line = String(text ?? '').trim()
-    if (line.split(/\s+/).length < 4) return null
+    // A paragraph is a note by its shape: the model is never asked to make it a task (import.ts isProse).
+    if (line.split(/\s+/).length < 4 || isProse(line)) return null
     // A test run that stands no model in asks this Mac's none: every quick capture probe would read its lines through it.
     if (process.env.HALIGTREE_QA_AWAY && !process.env.HALIGTREE_QA_CAPS) return null
     const said = await shaped<{ kind: string }>('You sort a line someone typed into a quick capture box.', line.slice(0, 400),

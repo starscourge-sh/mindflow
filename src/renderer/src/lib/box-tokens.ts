@@ -108,6 +108,8 @@ export type BoxPlan = {
   later?: { day: string; text: string } | null
   /** ">thesis": kept in that folder, out of the Inbox; the words lit, taken off as it is kept. */
   folder?: { id: string; name: string; text: string } | null
+  /** A task only by the box's guess, not picked or tagged: its ">" list offers folders as well as projects. */
+  guessed?: boolean
 }
 
 type Kept = { kind: TokenKind; from: number; to: number; seq: number }
@@ -196,6 +198,24 @@ const laterDay = (n: number, unit: string, now = new Date()): string => dayKey(d
 /** The words with "@1y" taken off once, and the space it leaves: "Still want the farm? @1y" is kept as "Still want the farm?". */
 export const withoutWord = (text: string, word: string): string =>
   text.replace(new RegExp(`(^|\\s)${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|(?=[.,;:!?)]|$))`), (_, before: string, after: string) => (after ? before : ''))
+
+/** The first ">name" written and not kept as plain words: the place the words ask for, as the box reads it below. */
+function placeNamed(blocks: Block[], isKept: (kind: TokenKind[], from: number, to: number) => boolean): string | null {
+  for (const block of blocks) {
+    if (!block.text.includes('>')) continue
+    for (const match of block.text.matchAll(FOLDER_MARK)) {
+      const index = (match.index ?? 0) + match[0].length - match[1].length
+      if (!isKept(['folder', 'folder-miss'], block.at[index], block.at[index + match[1].length])) return match[2]
+    }
+  }
+  return null
+}
+/** How well a ">name" fits the best of these places, as the one picker matches it (0: none fits; 5: its very name). */
+const fits = (places: Folder[], name: string): number => {
+  const typed = name.replace(/[-_]+/g, ' ').trim().toLowerCase()
+  const open = places.filter((one) => !one.archived)
+  return open.some((one) => one.name.toLowerCase().replace(/[-_\s]+/g, ' ').trim() === typed) ? 5 : (matchFolders(places, typed, open)[0]?.fit ?? 0)
+}
 
 const TASK_KINDS = new Set<TokenKind>(['date', 'deadline', 'repeat', 'priority', 'plan', 'notify', 'length', 'snooze', 'ready', 'person', 'person-new'])
 
@@ -394,7 +414,8 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
   // Where the rules read nothing, the Mac's model may have: a task with no date ("Claude references for the right
   // reddit groups to market to"), someone's words. Said as its reading (`readBy`), with its × to keep it a note.
   // Words added after it was read keep its reading until the model has read them too.
-  const read = !ctx.chosen && !guessed && ctx.read && first.text.trim().startsWith(ctx.read.line) ? ctx.read.kind : null
+  // Never for a paragraph: its shape says note, and the model's word never overrules it (import.ts isProse).
+  const read = !ctx.chosen && !guessed && ctx.read && !isProse(first.text) && first.text.trim().startsWith(ctx.read.line) ? ctx.read.kind : null
   let kind: CaptureType = ctx.chosen ? ctx.kind : guessed === 'link' ? (url ? 'link' : 'note') : (guessed ?? read ?? 'note')
 
   // "4x25 essay": pomodoro rounds, not a capture. The same rule as a timer below.
@@ -452,6 +473,15 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
   // A task reads its first line for a day, a repeat, a priority.
   // A tag that files it in your tasks makes it a task, unless a kind was picked by hand.
   if (tagged) kind = 'todo'
+  // ">name" means one thing: the place it names. A task only guessed (from its wording or the Mac's model, never picked
+  // or tagged) whose ">name" fits a folder better than any project is a note kept in that folder: the place written wins
+  // over the guess, so the ">" list and the line under the box never disagree (the owner, 2 Dec: the list offered
+  // the folder "agentic-work", the line said "no project matches 'agentic-work'").
+  const guessedTask = kind === 'todo' && !ctx.chosen && !tagged
+  if (guessedTask && ctx.folders?.length) {
+    const named = placeNamed(blocks, isKept)
+    if (named && fits(ctx.folders, named) > fits(ctx.projects ?? [], named)) kind = 'note'
+  }
   const task = kind === 'todo'
   const taskPlain: BoxPlan['taskPlain'] = []
   let listPlain: BoxPlan['listPlain']
@@ -507,9 +537,10 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
   // ">thesis": kept in the folder that fits, as the one picker would find it; the first one lit, the rest are words.
   // One that fits none is greyed and says so, so it never looks like it worked.
   let folder: BoxPlan['folder'] = null
-  // A task goes to a project, never a folder: its ">name" is matched among projects.
+  // A task goes to a project, never a folder: its ">name" is matched among projects. One only guessed that names no
+  // place at all says both, as its ">" list offers both.
   const places = task ? ctx.projects : ctx.folders
-  const word = task ? 'project' : 'folder'
+  const word = task ? (guessedTask && ctx.folders?.length ? 'project or folder' : 'project') : 'folder'
   if (places) for (const block of blocks) {
     if (!block.text.includes('>')) continue
     for (const match of block.text.matchAll(FOLDER_MARK)) {
@@ -518,7 +549,7 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
       if (folder || isKept(['folder', 'folder-miss'], from, to)) continue
       const best = matchFolders(places, match[2].replace(/[-_]+/g, ' '), places.filter((one) => !one.archived))[0]
       if (!best) {
-        tokens.push(token('folder-miss', from, to, places.length ? `No ${word} matches ${quoted(trimTitle(match[2]), 80)}` : `No ${word}s yet`))
+        tokens.push(token('folder-miss', from, to, places.length ? `No ${word} matches ${quoted(trimTitle(match[2]), 80)}` : `No ${task ? 'projects' : 'folders'} yet`))
         continue
       }
       folder = { id: best.one.id, name: best.one.name, text: match[1] }
@@ -542,7 +573,7 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
     }
   }
 
-  return { tokens: tokens.sort((a, b) => a.from - b.from), kind, clue: null, miss, timer: null, url, task, taskPlain, ...(listPlain && { listPlain, undated }), plainTags: plainOnly, signature, signatureKept, card: null, later, folder, ...(read && kind === read && { readBy: true }) }
+  return { tokens: tokens.sort((a, b) => a.from - b.from), kind, clue: null, miss, timer: null, url, task, ...(guessedTask && task && { guessed: true }), taskPlain, ...(listPlain && { listPlain, undated }), plainTags: plainOnly, signature, signatureKept, card: null, later, folder, ...(read && kind === read && { readBy: true }) }
 }
 
 // --- the plugin -------------------------------------------------------------

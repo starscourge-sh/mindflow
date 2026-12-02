@@ -31,7 +31,6 @@ import { exampleInbox } from './lib/examples'
 import { Waiting, textOf } from './components/rot-cards'
 import { BOX_PINS } from './components/pins'
 import { THROWS, comboOf } from './lib/keys'
-import { GraphChip, InboxGraph, useGraphShown } from './components/haligtree/inbox-graph'
 import { HintCard, HintRoom } from './components/hint-card'
 import { createPortal, flushSync } from 'react-dom'
 import { TodayPanel } from './components/haligtree/today-panel'
@@ -96,7 +95,7 @@ import { stickOnDesktop } from './components/haligtree/sticky-note'
 import { NotePreview } from './components/haligtree/note-preview'
 
 import { CAPTURE_TYPES, CaptureKindPicker, asksFor, type CaptureType } from './components/capture-kinds/capture-kind-picker'
-import { firstLine, saidBy } from '../../main/import'
+import { firstLine, isProse, saidBy } from '../../main/import'
 import {
   Sheet,
   SheetContent,
@@ -994,7 +993,7 @@ export default function App(): React.JSX.Element {
   const [read, setRead] = useState<{ line: string; kind: CaptureType | null } | null>(null)
   useEffect(() => {
     const line = first.trim()
-    if (!reads || editing || chosen || lesson || read?.line === line || line.split(/\s+/).length < 4 || boxGuess(line)) return
+    if (!reads || editing || chosen || lesson || read?.line === line || line.split(/\s+/).length < 4 || isProse(line) || boxGuess(line)) return
     let live = true
     const rest = window.setTimeout(() => void haligtree.readKind(line).then((kind) => live && setRead({ line, kind })), 700)
     return () => (live = false, window.clearTimeout(rest))
@@ -2732,15 +2731,17 @@ export default function App(): React.JSX.Element {
                 // Ahead of the editor's own keys, which take Tab and ↵ for a list's indent and a new line.
                 if (!saidByPluginKey.getState(editor.state))
                   editor.registerPlugin(saidBySuggestion({ editor, render: saidByRenderer, allow: () => !boxContext.current.off && (planNow(editor)?.kind ?? boxContext.current.kind) === 'quote' }), (plugin, plugins) => [plugin, ...plugins])
-                // ">": the projects (for a task) or folders (for a note) offered as "#" offers tags, ↵ or Tab taking one (lib/place-rows.tsx).
+                // ">": the projects (for a task) or folders (for a note) offered as "#" offers tags, ↵ or Tab taking one (lib/place-rows.tsx);
+                // a task only guessed is offered both, and a folder picked makes it a note kept there (box-tokens.ts).
                 if (!placePluginKey.getState(editor.state))
                   editor.registerPlugin(placeSuggestion({
                     editor,
                     render: placeRenderer,
                     allow: () => !boxContext.current.off,
                     places: () => {
-                      const task = planNow(editor)?.task ?? boxContext.current.kind === 'todo'
-                      return { all: (task ? boxContext.current.projects : boxContext.current.folders) ?? [], task }
+                      const now = planNow(editor)
+                      const task = now?.task ?? boxContext.current.kind === 'todo'
+                      return { all: (task ? boxContext.current.projects : boxContext.current.folders) ?? [], task, ...(now?.guessed && { folders: boxContext.current.folders }) }
                     }
                   }), (plugin, plugins) => [plugin, ...plugins])
               }}
@@ -3527,8 +3528,6 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
   const { groups, islands } = island(grouped)
   // Counted whole: a folded island still holds its captures.
   const listed = grouped.reduce((sum, [, list]) => sum + list.length, 0)
-  // Graph, beside the kinds: the Inbox as a map of what you have been capturing.
-  const [graphed, setGraphed] = useGraphShown('prompt')
   const shown = groups.flatMap(([, list]) => list)
   // The whole list, rows behind "Show N more" and in a folded island too: what ⌘A and "Select all" pick.
   const every = grouped.flatMap(([, list]) => list)
@@ -3763,9 +3762,11 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
                 </Strip>
                 {/* The kinds on one line that scrolls sideways (wrapped, they took two rows the Inbox needed);
                     at the very shortest they make way for a row, and F (Display) still filters. */}
-                <div data-kind-chips className="px-2 pb-2 empty:hidden [@container(max-height:240px)]:hidden">{chips && React.cloneElement(chips, { wrap: false, extra: listed > 0 ? <GraphChip on={graphed} onChange={setGraphed} /> : undefined })}</div>
-                {graphed && listed > 0 && <InboxGraph compact captures={grouped.flatMap(([, list]) => list)} onOpen={onOpenAny} />}
-                {!(graphed && listed > 0) && (islands ? groups.length > 0 : shown.length > 0) && <CaptureList groups={groups} islands={islands} density={density} selected={editing} cursor={cursor} onCursor={setCursor} chosen={chosen} onPick={(id) => onOpen(id, true)} picking={picking}
+                {/* No Graph here (the owner, 2 Dec): in a panel this narrow, sixteen captures with no tag in common were a
+                    ring of dots that read as a loader and said nothing. The list is what you need beside the box; the
+                    Inbox page keeps its Graph. */}
+                <div data-kind-chips className="px-2 pb-2 empty:hidden [@container(max-height:240px)]:hidden">{chips && React.cloneElement(chips, { wrap: false })}</div>
+                {(islands ? groups.length > 0 : shown.length > 0) && <CaptureList groups={groups} islands={islands} density={density} selected={editing} cursor={cursor} onCursor={setCursor} chosen={chosen} onPick={(id) => onOpen(id, true)} picking={picking}
                   // Right-clicked among several picked, the menu speaks for all of them.
                   menu={(capture, usual) => chosen.includes(capture.id) && chosen.length > 1 ? [
                     // The same lines, in the same order, as the selection's menu in the main window's Inbox (capture-list.tsx).
@@ -3783,7 +3784,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
                     { label: 'Clear the selection', keys: 'esc', run: () => (chime('off'), setChosen([])) }
                   ] : [...usual, 'separator', { label: chosen.includes(capture.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => choose(capture.id) }, !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll }]} />}
                 {/* The older open ones, never out of reach: one line under the list, to the Inbox page that lists them. */}
-                {older > 0 && !unloaded(captures) && !(graphed && listed > 0) && (
+                {older > 0 && !unloaded(captures) && (
                   <p data-inbox-older="box" className="px-2 py-2 text-body text-(--mf-muted-strong)">
                     {older === 1 ? '1 older capture waits' : `${num(older)} older captures wait`} in the Inbox{' · '}
                     <button type="button" className="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60" onClick={() => (chime('tap'), window.api.openInHome('view', 'inbox'))}>Open it</button>

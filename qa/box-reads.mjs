@@ -9,11 +9,16 @@
 // 3. A line the wording's rules read nothing in ("Claude references for the right reddit groups to market to") is read
 //    by the Mac's model as a task once the words rest: the kind chip says Task, the line says "A task" and that it was
 //    marked Hal AI's guess; pressing that part keeps it a note, and nothing asks again over that.
+// 4. The owner's paste (2 Dec): a paragraph of about a hundred words, filed with ">" picked from its list. Its shape
+//    makes it a note, whatever the model says ("A task, Hal AI's guess, today, with Claude" was every word wrong): no
+//    day, no person, no "+ Any" chips; the ">" list offers the folder and the line says "Keep in" it, never "no project
+//    matches"; Cmd+Enter keeps it in that folder.
 // Real keys only. QA_SHOTS films each, every 50ms.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-q2/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/box-reads.mjs
 import { mkdirSync } from 'fs'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
+import { paste } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 process.env.HALIGTREE_QA_CAPS = 'ai'
 process.env.HALIGTREE_QA_KIND = 'task'
@@ -93,6 +98,33 @@ try {
   check('pressing it keeps it a note', /note/i.test(await chip()), await chip())
   await wait(1200)
   check('and the Mac is not asked over the kind picked', /note/i.test(await chip()), await chip())
+  await page.keyboard.press('Escape'); await wait(400)
+
+  // 4. A pasted paragraph, filed with ">": a note in that folder, nothing read into its sentences.
+  const folder = await v('folders:make', 'agentic-work')
+  await fresh()
+  const PARAGRAPH = 'Spent the afternoon wiring the build pipeline so every hook runs before a commit lands. Today the agents kept stepping on each other, so I moved the checks into one queue that runs a job at a time. Working with Claude on this made the gaps obvious: the hooks fired twice when a worktree was fresh, and the logs never said which one failed. Any change to the pipeline now has to name its cause before it merges. No more silent retries or timeouts hiding a real fault. So the next step is a small report after each run that a person can read.'
+  await paste(page, PARAGRAPH, EDITOR)
+  await page.keyboard.press('Meta+ArrowDown')
+  await page.keyboard.type(' >agentic', { delay: 40 })
+  await wait(500)
+  const menu = await page.evaluate(() => document.querySelector('[data-note-picker]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+  check('“>” lists the folder by name, under Folders', /Folders/.test(menu) && /agentic-work/.test(menu), menu.slice(0, 160))
+  await page.keyboard.press('Enter')
+  await film('paragraph', 20)
+  // Long enough for the Mac's stand-in to have answered "task", had it been asked.
+  await wait(2000)
+  const para = await line()
+  check('the paragraph stays a note: the kind chip says so', /note/i.test(await chip()), await chip())
+  check('the line says it is kept in agentic-work', /Keep in agentic-work/.test(para), para)
+  check('and nothing else: no task, no day, no Hal AI guess, no project', !/task|today|all day|Hal AI|project/i.test(para), para)
+  check('no person is offered from its sentences (“+ Any”, “+ No”, “+ So”, Claude)', (await page.locator('[data-will="person-new"], [data-box-token="person"]').count()) === 0, para)
+  if (shots) await page.screenshot({ path: `${shots}/paragraph-filed.png` })
+  await page.keyboard.press('Meta+Enter'); await wait(1500)
+  const of = await v('folders:of', 'captures')
+  const filed = Object.keys(of).filter((id) => of[id] === folder)
+  check('⌘↵ keeps it in agentic-work', filed.length === 1, JSON.stringify(filed))
+  check('and no task was made of it', !(await v('tasks')).some((one) => /build pipeline/.test(one.title)))
 } finally {
   await c.close()
 }

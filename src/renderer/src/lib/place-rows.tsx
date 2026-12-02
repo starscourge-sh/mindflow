@@ -35,21 +35,27 @@ export const placeTint = (one: Pick<Folder, 'name' | 'color'>): string => tagHue
 /** "3 open" for a project, "12 notes" for a folder (its pages, notes and gems, as the sidebar counts them): quiet at the row's end. */
 const heldSaid = (one: Folder, task: boolean): string => (task ? `${num(one.tasks)} open` : plural(one.pages + one.notes + one.gems, 'note'))
 
-/** The rows for ">" and what is typed after it: projects for a task, folders for a note; a new name last. */
-export function placeRows(all: Folder[], query: string, task: boolean): NoteSuggestion[] {
+/**
+ * The rows for ">" and what is typed after it: projects for a task, folders for a note; a new name last. A task only
+ * guessed (`folders` given) gets the folders too, under their own heading: picking one makes it a note kept there, as
+ * the line under the box then says (box-tokens.ts), so the list and the line never disagree.
+ */
+export function placeRows(all: Folder[], query: string, task: boolean, folders?: Folder[]): NoteSuggestion[] {
   const typed = query.replace(/[-_]+/g, ' ').trim()
   const group = task ? 'Projects' : 'Folders'
-  const rows: NoteSuggestion[] = matchFolders(all, typed, all.filter((one) => !one.archived)).slice(0, 8).map(({ one, path }) => ({
+  const rowsOf = (some: Folder[], asTask: boolean, most: number): NoteSuggestion[] => matchFolders(some, typed, some.filter((one) => !one.archived)).slice(0, most).map(({ one, path }) => ({
     id: one.id,
     label: one.name,
     crumb: path || undefined,
-    group,
-    icon: task ? <ProjectMark project={one} className="size-4" /> : <FolderIcon folder={one} className="size-4" />,
-    hint: heldSaid(one, task)
+    group: asTask ? 'Projects' : 'Folders',
+    icon: asTask ? <ProjectMark project={one} className="size-4" /> : <FolderIcon folder={one} className="size-4" />,
+    hint: heldSaid(one, asTask)
   }))
+  const both = task && !!folders?.length
+  const rows = [...rowsOf(all, task, both ? 5 : 8), ...(both ? rowsOf(folders!, false, 5) : [])]
   // Typed all small (">garden"), it is named as a name is written: "Garden". Any capital typed is kept as typed.
   const name = typed === typed.toLowerCase() ? typed.charAt(0).toUpperCase() + typed.slice(1) : typed
-  if (typed && !all.some((one) => !one.archived && one.name.toLowerCase() === typed.toLowerCase()))
+  if (typed && ![...all, ...(both ? folders! : [])].some((one) => !one.archived && one.name.toLowerCase() === typed.toLowerCase()))
     rows.push({ id: '', label: name, make: true, group, icon: <FolderPlus className="size-4" />, makeSaid: `New ${task ? 'project' : 'folder'} “${name}”` })
   return rows
 }
@@ -68,7 +74,7 @@ export async function makePlace(name: string, task: boolean): Promise<string | n
  * box reads a task, folders otherwise. Picking writes ">Name " where the mark was, which the box then lights in that
  * place's colour (box-tokens.ts).
  */
-export function placeSuggestion({ editor, allow, places, render }: { editor: Editor; allow: () => boolean; places: () => { all: Folder[]; task: boolean }
+export function placeSuggestion({ editor, allow, places, render }: { editor: Editor; allow: () => boolean; places: () => { all: Folder[]; task: boolean; folders?: Folder[] }
   render: Parameters<typeof Suggestion<NoteSuggestion>>[0]['render'] }): Plugin {
   return Suggestion<NoteSuggestion>({
     floatingUi: IN_WINDOW,
@@ -79,8 +85,8 @@ export function placeSuggestion({ editor, allow, places, render }: { editor: Edi
     shouldShow: typedOnly(),
     allow: ({ state, range }) => allow() && !/[\p{L}\p{N}_-]/u.test(state.doc.textBetween(range.to, Math.min(range.to + 1, state.doc.content.size), '', '')),
     items: ({ query }) => {
-      const { all, task } = places()
-      return placeRows(all, query, task)
+      const { all, task, folders } = places()
+      return placeRows(all, query, task, folders)
     },
     command: ({ editor, range, props }) => {
       const write = (name: string): void => void editor.chain().focus().insertContentAt(range, `${markOf(name)} `).run()

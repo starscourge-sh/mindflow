@@ -29,6 +29,29 @@ const NEVER = new Set(
     .split(' ')
 )
 
+/**
+ * Everyday English words that are never offered as someone new, cued or not: "ask. No", "with Any", "call So" (the
+ * owner, 2 Dec: "+ Any", "+ No", "+ So" offered as people). Plain words, kept here so the box (in the window) and main
+ * read the same list, with no word file to load. A person the book already knows is still matched by their name.
+ */
+const EVERYDAY = new Set(
+  ('any no so yes not nor but if then than as is are was were be been being am do does did done doing have has had having ' +
+    'will would can could shall should may might must ought just only also even still yet ever never always often sometimes ' +
+    'here there where when what which who whom whose why how whether while until unless because since though although ' +
+    'some many much more most less least few several such same other another own each either neither none nothing ' +
+    'something anything everything somewhere anywhere everywhere maybe perhaps please thanks thank okay ok sure well ' +
+    'very too quite rather really almost already enough instead else like unlike into onto upon within without through ' +
+    'across along around between among against toward towards during under above below behind beside near off down ' +
+    'first second third one two three four five six seven eight nine ten new old good bad big small long short high low ' +
+    'right left great little best better worse worst whole half full empty open close done start end part way thing things ' +
+    'people person man woman men women kid kids child children friend friends guy guys folks someone ' +
+    'make get go come see look take give find think know want need use try keep let put say tell show call ask work run ' +
+    'feel seem leave hold bring turn move live play pay meet send read write learn talk speak help check note notes ' +
+    'idea ideas plan plans list lists task tasks project projects meeting meetings email emails message messages ' +
+    'text texts doc docs file files code data app apps site page pages book books post posts hook hooks pipeline pipelines')
+    .split(' ')
+)
+
 type Word = { from: number; to: number; text: string }
 const WORDS = /[\p{L}][\p{L}\p{N}'’-]*/gu
 
@@ -52,10 +75,13 @@ export function namesInTask(text: string, known: Known[], skip: { from: number; 
   const keyed = known.filter((one) => personKey(one.name).replace(/[^\p{L}]/gu, '').length >= 3).sort((a, b) => b.name.length - a.name.length)
   const lower = text.toLowerCase()
   // Cued: right after "with", "call"..., or joined by "and" or a comma to a name that is ("with shaun and rory").
+  // The cue and the name stand in one sentence, side by side: "call. No one" is no cue for "No".
   const cuedAt = (index: number): boolean => {
     if (index <= 0) return false
     const before = words[index - 1].text.toLowerCase()
-    if (CUES.has(before)) return true
+    const gap = text.slice(words[index - 1].to, words[index].from)
+    if (CUES.has(before)) return /^\s+$/.test(gap)
+    if (!/^\s*,?\s*$/.test(gap)) return false
     if (JOINS.has(before)) return index >= 2 && !NEVER.has(words[index - 2].text.toLowerCase()) && cuedAt(index - 2)
     if (/^\s*,\s*$/.test(text.slice(words[index - 1].to, words[index].from))) return !NEVER.has(before) && cuedAt(index - 1)
     return false
@@ -86,10 +112,12 @@ export function namesInTask(text: string, known: Known[], skip: { from: number; 
     const word = words[index]
     if (taken(word.from, word.to) || skipped(word.from, word.to)) continue
     const lowered = word.text.toLowerCase()
-    if (NEVER.has(lowered) || CUES.has(lowered) || JOINS.has(lowered) || word.text.length < 2) continue
+    if (NEVER.has(lowered) || EVERYDAY.has(lowered) || CUES.has(lowered) || JOINS.has(lowered) || word.text.length < 2) continue
     const marked = text[word.from - 1] === '@'
-    // The first word of the line or of a sentence is capitalised for the sentence, not for a name.
-    const opens = index === 0 || /[.!?:]\s*$/.test(text.slice(words[index - 1].to, word.from))
+    // The first word of the line or of a sentence is capitalised for the sentence, not for a name: never offered
+    // unless written "@sam", whatever cue came before it.
+    const opens = index === 0 || /[.!?:;]\s*$/.test(text.slice(words[index - 1].to, word.from))
+    if (opens && !marked) continue
     // "Rory Smith": the capitalised words that follow are the same name.
     let end = index
     if (capital(word.text)) while (end + 1 < words.length && capital(words[end + 1].text) && !NEVER.has(words[end + 1].text.toLowerCase()) && /^\s+$/.test(text.slice(words[end].to, words[end + 1].from)) && !skipped(words[end + 1].from, words[end + 1].to)) end++

@@ -29,3 +29,11 @@ test('a full name mid-line is offered with no cue; a known source is matched onl
   assert.deepEqual(read('reread Dune chapter 3'), [['Dune', 'Dune', true]])
   assert.deepEqual(read('buy dune tickets'), [])
 })
+
+test('only a cue beside a name offers it: never a word that opens a sentence, never an everyday word', () => {
+  // "ask. No", "call. So": the cue ends one sentence, the next word opens another.
+  assert.deepEqual(read('fix the hooks they call. So the fix is to ask. No reply yet'), [])
+  // Cued, but an everyday word, not a name.
+  assert.deepEqual(read('check with any team that uses the pipeline'), [])
+  assert.deepEqual(read('sync with Rory. So far fine'), [['Rory', 'Rory', false]])
+})

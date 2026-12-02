@@ -186,8 +186,17 @@ export function saidBy(line: string): { who: string; where: string; year: string
  * capture box suggests as you type, and the import's guess. Null when it reads
  * as a plain note.
  */
-/** A line too long to be a task: a task is said in a few words; past 20 it is a thought or a brief, whatever its first word. */
-export const isProse = (line: string): boolean => line.trim().split(/\s+/).length > 20
+/**
+ * Words shaped as a paragraph, never a task: a task is said in a few words. Past 20 words, or three sentences or more,
+ * it is a thought or a brief, whatever its first word, and whatever "today" or a capitalised name sits inside it (the
+ * owner, 2 Dec: a 103-word paragraph about pipelines read as "A task, today, with Claude").
+ */
+export const isProse = (line: string): boolean => {
+  const text = line.trim()
+  if (text.split(/\s+/).length > 20) return true
+  // A sentence ends at . ! or ? followed by a space and more words ("e.g." and "3.5" are not ends).
+  return (text.match(/(?<!\b\p{L})[.!?]["”’)]*\s+(?=\S)/gu)?.length ?? 0) >= 2
+}
 
 /** "What is entropy?", "What's a gerund?": a few words asked after, a Word to look up (Lookups), not a question to carry for weeks.
  * Not "What is the meaning of life?" or "What is the point?": words that ask for a view, not a definition. */
