@@ -183,7 +183,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
     if (to !== 'day' && to !== 'week' && to !== 'month') return
     const at = day ? dayjs(day) : dayjs()
     if (!at.isValid()) return
-    setOpened(null), setAdd(null), store('vigil.calendar.mode', to), setModeRaw(to), setAnchor(at.startOf('day'))
+    setAdd(null)
+    glideTo({ mode: to, anchor: at.startOf('day') })
   })
   const setSide = (on: boolean): void => (chime(on ? 'slide' : 'fold'), setSideRaw(on))
   const box = useRef<HTMLElement>(null)
@@ -295,6 +296,21 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   useLayoutEffect(() => (cross(), tidy()))
   // A level drawn ahead that the page reached some other way (a key, a view button) is the level in front now.
   useEffect(() => void (shadow && shadow.mode === mode && setShadow(null)), [shadow, mode])
+  /**
+   * Another level (Day, Week, Month) by Back, Forward or a view button: the two levels cross as a pinch crosses them,
+   * never a jump (owner, 27 Nov: Calendar's Back is "jarring"). The D, W and M keys still change it at once. The same
+   * level on other days is the arrows' change.
+   */
+  const glideTo = (to: Level): void => {
+    const now = inFront().at
+    setOpened(null)
+    if (now.mode === to.mode) return setAnchor(to.anchor)
+    const box = pane.current?.getBoundingClientRect()
+    const deeper = (one: Mode): number => ['day', 'week', 'month'].indexOf(one)
+    wanted.current = { to, way: deeper(to.mode) > deeper(now.mode) ? 'up' : 'closer', at: box ? { x: box.left + box.width / 2, y: box.top + box.height / 3 } : { x: 0, y: 0 }, release: () => undefined }
+    drawAhead(to)
+    cross()
+  }
   usePinchLevels<Level>(pane, (el, way) => {
     const { at, el: layer } = inFront()
     const body = layer?.querySelector<HTMLElement>('[data-cal-body]')
@@ -798,7 +814,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
         </Tip>}
         {/* Day · Week · Month, then ← → Today: the Journal's own group (periods-view.tsx PeriodSteps), the one tab bar and
             the one way of stepping, so going between the two pages nothing changes its look; first on the bar, where every page keeps its tabs (the user, 23 Nov). */}
-        <PeriodSteps calendar unit={unit} scale={mode} scales={['day', 'week', 'month']} short={tight} onScale={(to) => setMode(to as Mode)} atNow={onToday} go={(by) => (by === 0 ? today() : step(by))} />
+        <PeriodSteps calendar unit={unit} scale={mode} scales={['day', 'week', 'month']} short={tight} onScale={(to) => (to !== mode && chime('tap'), setAdd(null), glideTo({ mode: to as Mode, anchor }))} atNow={onToday} go={(by) => (by === 0 ? today() : step(by))} />
         <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
         {/* Grows into the room the controls leave, rather than pushing them onto a line of their own. */}
         <div className="@container/title mr-auto flex min-w-0 flex-1 basis-0 flex-col">

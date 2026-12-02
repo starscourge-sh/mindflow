@@ -711,7 +711,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
   }
   // Opening one is a step Back returns from; Open or Settled is kept in it.
   useOpened(open?.id, focus, pick, () => (asked(), setComing(null), setOpen(null)), { shown: stepped.map((one) => one.id), kind: 'item' })
-  useKept('tab', show, setShow, 'open')
+  useKept('tab', show, setShow, 'open', 'step')
   // Read again when anything changes, so a log added from the box shows.
   useEffect(() => {
     // A reload for the one you left, landing after you switch, is dropped.

@@ -260,7 +260,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
   const thisWeek = mondayOf()
   const [monday, setMonday] = useState(start && /^\d{4}-\d{2}-\d{2}$/.test(start) ? mondayOf(noon(start).toDate()) : thisWeek)
   // The week on show is kept in the step, so Back finds the week you left.
-  useKept('focus', monday, setMonday, thisWeek)
+  useKept('focus', monday, setMonday, thisWeek, 'step')
   const key = `week:${monday}`
   const page = usePeriod(key)
   const current = monday === thisWeek
@@ -426,7 +426,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
   // Opened on any day in a month ("2026-10-12" from a link) or the month itself: always kept as "2026-10".
   const asked = start?.slice(0, 7)
   const [month, setMonth] = useState(asked && /^\d{4}-\d{2}$/.test(asked) ? asked : thisMonth)
-  useKept('focus', month, (to) => setMonth(to.slice(0, 7)), thisMonth)
+  useKept('focus', month, (to) => setMonth(to.slice(0, 7)), thisMonth, 'step')
   const key = `month:${month}`
   const page = usePeriod(key)
   const current = month === thisMonth
@@ -507,7 +507,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
 export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; onScale?: (scale: Scale) => void; onMonth: (month: string) => void; onDay?: (day: string) => void }): React.JSX.Element {
   const thisYear = String(dayjs().year())
   const [year, setYear] = useState(start && /^\d{4}/.test(start) ? start.slice(0, 4) : thisYear)
-  useKept('focus', year, setYear, thisYear)
+  useKept('focus', year, setYear, thisYear, 'step')
   const real = useLive(() => haligtree.year(year), [] as Awaited<ReturnType<typeof haligtree.year>>, [year])
   const current = year === thisYear
   const go = (by: -1 | 1 | 0): void => {

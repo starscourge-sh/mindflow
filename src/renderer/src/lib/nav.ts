@@ -31,8 +31,8 @@ export type Nav = {
   go: (focus: string | null) => void
   /** Kept in the step you are on: what Back returns to. */
   keep: (patch: Partial<Pick<Step, 'focus' | 'tab'>>) => void
-  /** Another tab of this page, as a step of its own: Back returns to the one before (the Inbox's older captures). */
-  step: (patch: Partial<Pick<Step, 'tab'>>) => void
+  /** Another tab of this page, or another day on show, as a step of its own: Back returns to the one before (the Inbox's older captures). */
+  step: (patch: Partial<Pick<Step, 'focus' | 'tab'>>) => void
 }
 export const NavContext = createContext<Nav | null>(null)
 export const useNav = (): Nav | null => useContext(NavContext)
@@ -110,11 +110,12 @@ export function useOpened(id: string | undefined, focus: string | undefined, pic
 }
 
 /**
- * Something a page shows that Back should find as it was (a tab, a filter,
- * the day on show), kept in the step rather than being one. Follows the step
- * when Back or Forward changes it.
+ * Something a page shows that Back should find as it was, kept in the step rather than being one (`keep`: how you look
+ * at a thing, a filter or a sort), or a step of its own (`step`: what you look at, a tab of the page or the day on
+ * show; owner, 28 Nov: "going back took me further back then i expected"). Follows the step when Back or Forward
+ * changes it.
  */
-export function useKept<T extends string>(key: 'tab' | 'focus', value: T, set: (value: T) => void, start: T): void {
+export function useKept<T extends string>(key: 'tab' | 'focus', value: T, set: (value: T) => void, start: T, how: 'keep' | 'step' = 'keep'): void {
   const nav = useNav()
   // Only from this page's own steps: a page on its way out is handed the next
   // page's step for a moment, and Questions' “answered” tab made Home crash.
@@ -136,7 +137,7 @@ export function useKept<T extends string>(key: 'tab' | 'focus', value: T, set: (
   useEffect(() => {
     if (said.current === value) return
     said.current = value
-    if (mine) nav?.keep({ [key]: value === start ? undefined : value })
+    if (mine) nav?.[how]({ [key]: value === start ? undefined : value })
   }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 

@@ -94,6 +94,18 @@ const PLACES = [
     read: () => c.h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button')].find((one) => one.getAttribute('aria-selected') === 'true' || one.getAttribute('aria-pressed') === 'true')?.getAttribute('aria-label') ?? '')
   },
   {
+    // Goals' tabs are what you look at, so each is a step (work list 166).
+    name: 'Goals', view: 'goals', a: 'someday', b: 'settled',
+    pick: (one) => `[data-chips="goals"] [data-chip="${one}"]`,
+    read: () => c.h.evaluate(() => document.querySelector('[data-chips="goals"] [aria-selected="true"]')?.getAttribute('data-chip') ?? '')
+  },
+  {
+    // The Journal's arrows step its days as the Calendar's do: the day before, then the one before that, Back to the first.
+    name: 'Journal day arrows', view: 'day', a: 'one', b: 'two',
+    act: async () => c.h.locator('[data-period-step="before"]').first().click(),
+    read: () => c.h.evaluate(() => document.querySelector('header h1')?.textContent ?? '')
+  },
+  {
     name: 'Journal scales', view: 'day', a: 'weekpage', b: 'monthpage',
     pick: null,
     read: () => c.h.evaluate(() => document.querySelector('header h1')?.textContent ?? '')

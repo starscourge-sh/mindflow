@@ -200,6 +200,43 @@ try {
 
   // --- Beside the page -------------------------------------------------------------------------
   await run('Recent: an entry opened, beside Inbox', async () => { await side('Inbox'); await row(0); await keys('Meta+Shift+y') }, () => click('aside[aria-label="Recent"] button', 'Kessel'))
+  // --- One walk, then back step by step (work list 166: "going back took me further back then i expected") ------
+  // An everyday person: Home, Writing, Gems, a folder in Gems, a note in it, the Calendar, its Month, its Week. Then
+  // ⌘[ once per step lands on each place in turn; ⌘] all the way forward; the mouse's back button walks it again.
+  if (!only.length || only.some((one) => 'journey'.includes(one))) {
+    const trail = []
+    const at = async (name) => trail.push({ name, s: await state() })
+    try {
+      await go('home'); await at('Home')
+      await side('Writing'); await at('Writing')
+      await side('Gems'); await at('Gems')
+      await h.locator('[class*="@container/page"] [data-folder-open]').first().click(); await wait(); await at('a folder')
+      await row(0); await at('a note')
+      await side('Calendar'); await at('Calendar')
+      await click('[data-cal-view="month"]'); await wait(600); await at('Month')
+      await click('[data-cal-view="week"]'); await wait(600); await at('Week')
+      const walk = async (how) => {
+        const landed = []
+        for (let n = trail.length - 2; n >= 0; n--) {
+          if (how === 'key') await keys('Meta+BracketLeft')
+          else { await h.evaluate(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 3 }))); await wait() }
+          landed.push({ want: trail[n], got: await state() })
+        }
+        return landed
+      }
+      for (const how of ['key', 'mouse']) {
+        const landed = await walk(how)
+        const wrong = landed.filter((one) => !same(one.want.s, one.got))
+        const ok = trail.length === 8 && !wrong.length
+        results.push({ name: `Journey back by ${how}`, ok })
+        console.log(`${ok ? 'PASS' : 'FAIL'}  Journey of ${trail.length} places, back by ${how === 'key' ? '⌘[' : 'the mouse’s back button'}: ${landed.map((one) => (same(one.want.s, one.got) ? one.want.name : `${one.want.name}≠${show(one.got)}`)).join(' ← ')}`)
+        if (how === 'key') for (let n = 1; n < trail.length; n++) await keys('Meta+BracketRight')
+      }
+    } catch (error) {
+      results.push({ name: 'Journey', ok: false })
+      console.log(`FAIL  Journey  (${String(error.message ?? error).slice(0, 200)}; reached ${trail.map((one) => one.name).join(', ')})`)
+    }
+  }
 } finally {
   await c.close()
 }

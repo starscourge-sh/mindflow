@@ -77,7 +77,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
   const valid = (to?: string): string => (to && /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : dayOf())
   const [day, setDay] = useState(valid(start))
   // The day on show is kept in the step, so Back finds the day you left.
-  useKept('focus', day, (to) => setDay(valid(to)), dayOf())
+  useKept('focus', day, (to) => setDay(valid(to)), dayOf(), 'step')
   // Only this day's answer: on a quick ← or → the day before's lists, counts
   // and Reviewed would otherwise sit under this day's name for a moment.
   const read = useLive(() => notes.day(day), null as Day | null, [day])
