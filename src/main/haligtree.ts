@@ -417,7 +417,11 @@ const DEFAULTS = {
   // How a #tag chip looks: 'solid', its colour's wash behind its colour's words, or 'dot', an outline with a dot of its colour.
   tagLook: 'solid' as 'solid' | 'dot',
   // The paper a page is written on, as a notebook's: plain, dotted or squared.
-  paper: 'plain' as 'plain' | 'dots',
+  paper: 'plain' as 'plain' | 'dots' | 'grid',
+  // A fine printed rule under a note's title, as a ruled notebook's head (Settings › Paper).
+  paperRule: false as boolean,
+  // Pictures in notes printed as if on film: the paper's dots or squares show faintly through them.
+  filmPictures: false as boolean,
   // A note's foot band (links, mentions, works cited): a strip under one rule, or running on to the foot of the page.
   noteFoot: 'strip' as 'strip' | 'full',
   // How wide a picture shows in a note when it was given no size of its own (its menu's S, M, L give one).

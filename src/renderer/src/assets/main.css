@@ -4081,6 +4081,35 @@ html[data-pill-open] #root { position: fixed; top: var(--pill-top, 0px); height:
   background-size: 100% 100%, var(--mf-paper-step) var(--mf-paper-step);
   background-attachment: local;
 }
+/* Grid, back by the owner's references (29 Nov, the Legacy and Heroine's Journey pages): fainter than the old squares
+   (removed 30 Oct for fighting a note's own lines and tables), and a table, a code block or a callout lies on plain
+   paper, so the squares never cross their own lines. */
+:root[data-paper='grid'] .note-pane .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content,
+:root[data-paper='grid'] :is([data-day-write], [data-week-write], [data-room]) .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content,
+.mf-paper[data-paper-sample='grid'] {
+  --mf-paper-ink: color-mix(in oklab, var(--foreground) 4%, transparent);
+  background-image: radial-gradient(ellipse at 50% 40%, transparent 45%, var(--background) 100%), linear-gradient(var(--mf-paper-ink) 1px, transparent 1px), linear-gradient(90deg, var(--mf-paper-ink) 1px, transparent 1px);
+  background-size: 100% 100%, var(--mf-paper-step) var(--mf-paper-step), var(--mf-paper-step) var(--mf-paper-step);
+  background-attachment: local;
+}
+.mf-paper[data-paper-sample='grid'] { --mf-paper-ink: color-mix(in oklab, var(--foreground) 9%, transparent); }
+:root[data-paper='grid'] .tiptap.ProseMirror.haligtree-editor :is(.tableWrapper, pre, [data-callout]) {
+  background-color: var(--background);
+}
+/* A fine printed rule under a note's title (Settings › Paper › “Rule under the title”), as a ruled notebook's head. */
+:root[data-paper-rule] .note-pane .tiptap.ProseMirror.haligtree-editor > h1:first-child,
+:root[data-paper-rule] [data-day-write] .tiptap.ProseMirror.haligtree-editor > h1:first-child {
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--foreground) 18%, transparent);
+}
+/* Pictures on film (Settings › Paper): the page's dots or squares show faintly through each picture, as through a
+   print on translucent film; multiplied on a light page, a touch see-through on a dark one. */
+:root[data-film-pictures]:is([data-paper='dots'], [data-paper='grid']):not(.dark) .note-pane .tiptap.ProseMirror.haligtree-editor img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
+  mix-blend-mode: multiply;
+}
+:root[data-film-pictures]:is([data-paper='dots'], [data-paper='grid']).dark .note-pane .tiptap.ProseMirror.haligtree-editor img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
+  opacity: 0.88;
+}
 /* The welcome's easter egg (welcome.tsx, useNameEgg): the word "Haligtree" lit gold for a moment as it is said. */
 ::highlight(mf-name-said) { background-color: color-mix(in oklab, #fabd2f 45%, transparent); color: inherit; }
 
