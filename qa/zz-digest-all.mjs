@@ -27,8 +27,6 @@ const state = () => h.evaluate(() => {
   const story = document.querySelector('[data-wrap-story]')
   return story ? { at: Number(story.getAttribute('data-wrap-at')), kind: story.getAttribute('data-wrap-card'), arrival: document.querySelector('[data-wrap-slider]')?.getAttribute('data-wrap-arrival') ?? null, count: document.querySelector('[data-wrap-count]')?.textContent ?? '' } : null
 })
-/** Whether the page is up: the arrival over (the page card fully shown). */
-const pageUp = () => h.evaluate(() => Number(getComputedStyle(document.querySelector('[data-wrap-room]') ?? document.body).opacity) > 0.99)
 const open = async () => {
   await h.keyboard.press('Meta+k')
   await wait(500)
@@ -40,21 +38,35 @@ const open = async () => {
 try {
   // The pointer rests on the dim, below the card, as a reader's hand does: nothing it rests on holds the pages.
   await h.mouse.move(720, 890)
+  // The app's own record, kept in the page by its own frames (never by the probe asking between screenshots, which take
+  // longer the busier the Mac is: the 3 Dec run read a 9 s arrival as 22 s and two turns as one jump): when the page
+  // came up, and every page change with its time. Stops itself after 60 s.
+  await h.evaluate(() => {
+    const t0 = performance.now()
+    const log = (window.__digestLog = { up: null, turns: [], at: null })
+    const tick = () => {
+      const now = performance.now() - t0
+      const room = document.querySelector('[data-wrap-room]')
+      if (log.up === null && room && Number(getComputedStyle(room).opacity) > 0.99) log.up = Math.round(now)
+      const at = document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-at') ?? null
+      if (at !== null && at !== log.at) (log.turns.push({ t: Math.round(now), at: Number(at) }), (log.at = at))
+      if (now < 60000) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
   await open()
   const t0 = Date.now()
-  // The arrival, watched by its own clock: 40 quick frames, then one every 500 ms until the page is up (at most 30).
+  const record = () => h.evaluate(() => window.__digestLog)
+  // The arrival, for the eye: 40 quick frames, then one every 500 ms until the page is up (at most 30).
   for (let i = 0; i < 40; i++) { await frame('arrival-a', t0); await wait(50) }
   const first = await state()
   check('the first opening plays the full arrival', first?.arrival === 'full', JSON.stringify(first))
-  let upAt = null
-  for (let i = 0; i < 30 && upAt === null; i++) {
-    await frame('arrival-b', t0)
-    if (await pageUp()) upAt = Date.now() - t0
-    else await wait(500)
-  }
-  // The onboarding's staging runs about 9 s before the page comes up; never the loader in its place, never a race.
-  check('the arrival holds the light and the name for about 9 s before the page comes up', upAt !== null && upAt >= 7000 && upAt <= 15000, String(upAt))
-  check('the pages wait for the arrival: still the title page when it ends', (await state())?.at === 0, JSON.stringify(await state()))
+  for (let i = 0; i < 30 && (await record()).up === null; i++) { await frame('arrival-b', t0); await wait(500) }
+  // The onboarding's staging runs about 9 s before the page comes up (by the app's own clock, from the ask); never the
+  // loader in its place, never a race.
+  const { up } = await record()
+  check('the arrival holds the light and the name for about 9 s before the page comes up', up !== null && up >= 7000 && up <= 15000, String(up))
+  check('the pages wait for the arrival: still the title page when it ends', (await record()).turns.every((one) => one.at === 0 || one.t > up), JSON.stringify(await record()))
   // One turn by itself: the title page's clock starts once the arrival has ended; frames every 50 ms from just before it ends.
   const clock = await h.evaluate(async () => {
     for (let i = 0; i < 60; i++) {
@@ -66,14 +78,16 @@ try {
   })
   check('the title page runs its clock (6 to 12 s, put off to the bar line) while nothing holds it', !!clock && clock >= 6 && clock <= 14, String(clock))
   if (clock) {
-    const before = (await state())?.at
     const t1 = Date.now()
     await wait(Math.max(0, clock * 1000 - 900))
     for (let i = 0; i < 40; i++) { await frame('turn', t1); await wait(50) }
-    // Turned by itself, once: by the clock's end and not before (a cap past it for a slow machine).
-    let after = (await state())?.at
-    for (let i = 0; i < 20 && after === before; i++) { await wait(100); after = (await state())?.at }
-    check('it turned to the second page by itself, once, when its clock ran out', before === 0 && after === 1, `${before} -> ${after}`)
+    // Turned by itself, one page at a time: the first turn from the title page to the second, not before its clock
+    // (counted from the page coming up), and any later turn at least a whole page's clock (6 s) after the one before.
+    for (let i = 0; i < 30 && (await record()).turns.length < 2; i++) await wait(100)
+    const { turns } = await record()
+    const after = turns.filter((one) => one.t > up)
+    const apart = after.slice(1).every((one, i) => one.t - after[i].t >= 5500)
+    check('it turned to the second page by itself, then one page at a time, each when its clock ran out', after[0]?.at === 1 && after[0].t - up >= 6000 && after.every((one, i) => one.at === i + 1) && apart, JSON.stringify({ up, turns }))
   }
   // Every page, light and dark: held on the foot so nothing turns while it is looked at.
   const foot = await h.locator('[data-wrap-controls]').boundingBox()

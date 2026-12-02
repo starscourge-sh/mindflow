@@ -431,9 +431,11 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // A key turns the page at once, however fast the keys come: each turn is one crossfade, and a new one simply starts
   // from where the last one is.
   // `run` counts turns pressed before the last had faded: the page still fading goes in that frame, so never more
-  // than the two pages of one turn are drawn.
+  // than the two pages of one turn are drawn. Whether a page is still fading is told by the fade itself (its exit
+  // completing), never by a clock: on a page whose drawing keeps the frames busy (the sprig, the horizon) a fade can
+  // outlast its 0.22 s, and a clock let three or four pages pile up under fast keys (the 3 Dec run, the year's last pages).
   const [turn, setTurn] = useState({ dir: 1, run: 0 })
-  const turnedAt = useRef(0)
+  const fading = useRef(false)
   const last = kinds.length - 1
   // The opening: when the card began to rise, and whether the title page is still on its first showing.
   const [rise, setRise] = useState(false)
@@ -448,9 +450,9 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     if (next === at) return
     chime(next === last ? 'wrapped' : 'page')
     firstShow.current = false
-    const now = performance.now()
-    const quick = now - turnedAt.current < TURN.fade * 1000
-    turnedAt.current = now
+    const quick = fading.current
+    // A quick turn cuts the fading page at once (a new run): nothing is left fading. A plain turn starts a fade.
+    fading.current = !quick
     setTurn((was) => ({ dir: next > at ? 1 : -1, run: was.run + (quick ? 1 : 0) }))
     setAt(next)
   }
@@ -763,7 +765,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
               <PageOf kind={kind} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} />
             </div>
           )}
-          {play && <AnimatePresence key={turn.run} initial={false} custom={turn.dir}>
+          {play && <AnimatePresence key={turn.run} initial={false} custom={turn.dir} onExitComplete={() => void (fading.current = false)}>
             {facts && kind && rise && (
               <motion.div key={at} data-wrap-turning className="absolute inset-0" style={{ background: ink.page }}
                 initial={{ opacity: 0, x: turn.dir * TURN.drift }} animate={{ opacity: 1, x: 0 }} custom={turn.dir}
