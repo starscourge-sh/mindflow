@@ -113,7 +113,7 @@ function mend(text: string): { fixed: string; starts: number[]; ends: number[]; 
 }
 
 /** A date chrono found in the words: where it sits in them as typed, the moment, and why it is only a guess, if it is. */
-type DateFound = { index: number; text: string; date: Date; start: ParsedComponents; guess?: string }
+type DateFound = { index: number; text: string; date: Date; start: ParsedComponents; guess?: string; /** The last day of a stretch said as one ("monday to friday", "dec 3 - dec 8"). */ end?: Date }
 
 /**
  * Every date in the words, read the British way (1/11 is the 1st of
@@ -167,7 +167,7 @@ export function datesIn(text: string, at = new Date()): DateFound[] {
     const next = /^next\s+((?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)/i.exec(fixed.slice(found.index, found.index + found.text.length))
     if (!guess && next && dayjs(date).subtract(7, 'day').isAfter(at, 'day'))
       guess = `Read as ${dayjs(date).format('ddd D MMM')}, next week's. Say “this ${next[1].slice(0, 3).toLowerCase()}” for ${dayjs(date).subtract(7, 'day').format('D MMM')}`
-    return { index: from, text: said, date, start: found.start, ...(guess && { guess }) }
+    return { index: from, text: said, date, start: found.start, ...(guess && { guess }), ...(found.end && { end: found.end.date() }) }
   })
 }
 
@@ -285,6 +285,8 @@ export type ReadTask = {
   snooze: string | null
   /** How many days before its due-by date it comes up to get ready for, from "get ready 1 week before". */
   getReady: number | null
+  /** Its last day when it runs over days (item 307), as "2026-12-11": "monday to friday", "till the 12th", "all week", "for 3 days". Its first is `due`. */
+  spanEnd: string | null
   spans: Span[]
 }
 
@@ -419,9 +421,16 @@ export function readTask(text: string, at = new Date(), plain: { from: number; t
     getReady = (Number(ready[1]) || 1) * (/^w/i.test(ready[2]) ? 7 : 1)
     take(ready.index, ready.index + ready[0].length, 'ready')
   }
-  // "until December": a series can end. Read first, so its date is not the due date.
-  const ending = find(/\buntil\s+(.+)$/i)
-  const until = ending ? (datesIn(ending[1], at)[0]?.date ?? null) : null
+  // "until December": a series can end. Read first, so its date is not the due date. With no repeat, "till the 12th"
+  // is a task that runs from today to that day (item 307).
+  const ending = find(/\b(?:until|till|til)\s+(.+)$/i)
+  const ordinalEnd = (words: string): Date | null => {
+    const day = /^(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)\b/i.exec(words.trim())
+    if (!day) return null
+    const month = dayjs(at).startOf('month').add(dayjs(at).date() > Number(day[1]) ? 1 : 0, 'month')
+    return month.date(Math.min(Number(day[1]), month.daysInMonth())).toDate()
+  }
+  let until = ending ? (datesIn(ending[1], at)[0]?.date ?? ordinalEnd(ending[1])) : null
   if (ending && until) take(ending.index, ending.index + ending[0].trimEnd().length, 'repeat')
   const repeat = find(RECURRENCE)
   if (repeat && !recurrence) {
@@ -519,6 +528,20 @@ export function readTask(text: string, at = new Date(), plain: { from: number; t
     [/\b(?:the\s+)?(?:eom|end of (?:the |this )?month)\b/i, () => ({ date: lastOf(today).toDate(), timed: false })],
     [/\b(?:the\s+)?end of (?:the |this )?year\b/i, () => ({ date: today.month(11).date(31).toDate(), timed: false })]
   ]
+  // A task that runs over days (item 307): "all week" runs from today to Sunday; "for 3 days" from its day, three days.
+  let spanEnd: dayjs.Dayjs | null = null
+  let spanDays = 0
+  const allWeek = !recurrence && find(/\b(?:all|the whole|this whole|over the) week\b/i)
+  if (allWeek) {
+    spanEnd = monday.add(6, 'day')
+    take(allWeek.index, allWeek.index + allWeek[0].length, 'date')
+  }
+  const NUMBER_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+  const forDays = !recurrence && find(/\b(?:for|over)\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+days\b/i)
+  if (forDays) {
+    spanDays = Number(forDays[1]) || NUMBER_WORDS.indexOf(forDays[1].toLowerCase())
+    take(forDays.index, forDays.index + forDays[0].length, 'date')
+  }
   for (const [pattern, read] of WORDS) {
     const match = find(pattern)
     if (!match) continue
@@ -574,7 +597,9 @@ export function readTask(text: string, at = new Date(), plain: { from: number; t
     const said = found.text.toLowerCase()
     const before = rest.slice(0, found.index)
     const timeAlone = found.start.isCertain('hour') && !found.start.isCertain('day') && !found.start.isCertain('weekday')
-    if (/^(?:last|past|previous)\b/.test(said) || /\bago$/.test(said) || (!timeAlone && /\b(?:from|since)\s+(?:last\s+|the\s+)?$/i.test(before))) continue
+    // "from monday to friday" is a stretch ahead, not a day looked back on.
+    const stretch = !!found.end && !recurrence && !dayjs(found.end).isSame(found.date, 'day')
+    if (/^(?:last|past|previous)\b/.test(said) || /\bago$/.test(said) || (!stretch && !timeAlone && /\b(?:from|since)\s+(?:last\s+|the\s+)?$/i.test(before))) continue
     if (notADate(said, before, rest.slice(found.index + found.text.length))) continue
     // A month alone is a when with no day, as "this month" is: "in march", "for march".
     if (/^(?:in\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*,?$/i.test(said) && !lead(found.index)) {
@@ -605,7 +630,19 @@ export function readTask(text: string, at = new Date(), plain: { from: number; t
     } else {
       // "on the 2nd of november": the "on the" goes with the day.
       const the = /^(?:\d|weekend)/.test(said) ? /(?:\b(?:on|over|during|at)\s+)?\bthe\s+$/i.exec(before) : null
-      const from = the ? the.index : found.index
+      const saidFrom = stretch ? /\bfrom\s+$/i.exec(before) : null
+      const from = the ? the.index : saidFrom ? saidFrom.index : found.index
+      if (stretch && found.end && !spanEnd) {
+        let first = dayjs(date)
+        let last = dayjs(found.end)
+        // "monday to friday" said on a Wednesday is this week's, already begun: the days it names are still running.
+        if (!found.start.isCertain('day') && found.start.isCertain('weekday') && !last.subtract(7, 'day').isBefore(today, 'day')) {
+          first = first.subtract(7, 'day')
+          last = last.subtract(7, 'day')
+        }
+        date = first.toDate()
+        spanEnd = last
+      }
       add(from, found.index + found.text.length - from, date, found.start.isCertain('hour'), { timeOnly, guess })
     }
   }
@@ -642,6 +679,16 @@ export function readTask(text: string, at = new Date(), plain: { from: number; t
     due = day.toDate()
   }
   if (!due && recurrence) due = new Date(at)
+  // "till the 12th" with no repeat: from today (or the day said) to then, not the end of a series.
+  if (until && !recurrence && !spanEnd) {
+    spanEnd = dayjs(until)
+    until = null
+    for (const span of spans) if (ending && span.from === ending.index && span.kind === 'repeat') span.kind = 'date'
+  }
+  if (spanDays > 0 && !spanEnd) spanEnd = dayjs(due ?? at).add(spanDays - 1, 'day')
+  if (spanEnd && !due) due = new Date(at)
+  // A stretch that ends on or before its first day is one day, no stretch.
+  if (spanEnd && due && !spanEnd.isAfter(due, 'day')) spanEnd = null
   const allDay = !!due && !scheduled?.timed
   if (due && allDay) due.setHours(9, 0, 0, 0)
   const deadline = deadlineAt ? new Date(deadlineAt.date) : null
@@ -683,6 +730,7 @@ export function readTask(text: string, at = new Date(), plain: { from: number; t
     estimate,
     snooze,
     getReady,
+    spanEnd: spanEnd ? spanEnd.format('YYYY-MM-DD') : null,
     spans: spans.sort((a, b) => a.from - b.from)
   }
 }

@@ -283,16 +283,78 @@ export function placed(task: Pick<Task, 'dueAt' | 'deadline'> & Later): number |
   return days.length ? Math.min(...days) : null
 }
 
-/** Set for today, whatever deadline has passed: moved to today, it is on today's list. */
-export const dueToday = (task: Pick<Task, 'dueAt'>): boolean => {
+/** Set for today, whatever deadline has passed: moved to today, it is on today's list. A task that runs over days is set for each of them. */
+export const dueToday = (task: Pick<Task, 'dueAt'> & Later): boolean => {
   const at = task.dueAt ? new Date(task.dueAt).getTime() : NaN
-  return at >= startOfDay() && at < startOfDay(1)
+  return (at >= startOfDay() && at < startOfDay(1)) || running(task)
+}
+
+/**
+ * A task that runs over days (item 307): from its due day to `spanEnd`. Its days as keys ("2026-12-02"), which day of
+ * them today is, and whether it is running today. One reading for the strip, the row's "Day 2 of 5" and Today's list.
+ */
+export type Spanning = Pick<Task, 'dueAt'> & Partial<Pick<Task, 'spanEnd' | 'touched' | 'status'>>
+export const spanOf = (task: Spanning): { first: string; last: string; days: number } | null => {
+  if (!task.dueAt || !task.spanEnd) return null
+  const first = dayKey(task.dueAt)
+  if (task.spanEnd <= first) return null
+  return { first, last: task.spanEnd, days: dayjs(task.spanEnd).diff(dayjs(first), 'day') + 1 }
+}
+export const running = (task: Spanning, day = dayKey()): boolean => {
+  const span = spanOf(task)
+  return !!span && span.first <= day && day <= span.last
+}
+/** "Day 2 of 5" on a running task's row, or null on any other day or task. */
+export const spanSaid = (task: Spanning, day = dayKey()): string | null => {
+  const span = spanOf(task)
+  if (!span || !running(task, day)) return null
+  return `Day ${dayjs(day).diff(dayjs(span.first), 'day') + 1} of ${span.days}`
+}
+/** The days a running task was touched on. */
+export const touchedDays = (task: Spanning): string[] => {
+  try {
+    const days = JSON.parse(task.touched ?? '[]') as unknown
+    return Array.isArray(days) ? days.filter((one): one is string => typeof one === 'string') : []
+  } catch {
+    return []
+  }
+}
+/**
+ * Touched today, or not: the light tick of a task that runs over days, a dot on its bar for the day. Done stays done
+ * for the whole task (its menu's “Done”, or the tick on its last day). Sound and Undo as every tick has.
+ */
+export function touchToday(task: Pick<Task, 'id'> & Spanning, then?: () => void): void {
+  const today = dayKey()
+  const was = task.touched ?? null
+  const days = touchedDays(task)
+  const on = !days.includes(today)
+  const next = on ? [...days, today].sort() : days.filter((one) => one !== today)
+  chime(on ? 'tick' : 'off')
+  void haligtree.saveTask(task.id, { touched: JSON.stringify(next) }).then(() => {
+    then?.()
+    const said = spanSaid(task)
+    toast(on ? `Touched today${said ? `, ${said.toLowerCase()}` : ''}` : 'Not touched today', () => void haligtree.saveTask(task.id, { touched: was }).then(() => then?.()))
+  })
+}
+/** Its last day moved (the strip's bar end dragged, or picked): with Undo. `first` moves its start too. */
+export function setSpan(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Spanning, last: string | null, first?: string, then?: () => void): void {
+  const was = { spanEnd: task.spanEnd ?? null, due: task.dueAt ?? null, allDay: task.allDay ?? 1 }
+  const start = first ?? (task.dueAt ? dayKey(task.dueAt) : dayKey())
+  if (last !== null && last <= start) return chime('nope')
+  if ((task.spanEnd ?? null) === last && (!first || (task.dueAt && dayKey(task.dueAt) === first))) return
+  const due = first || !task.dueAt ? dayjs(start).hour(9).startOf('hour').toISOString() : undefined
+  chime('move')
+  void haligtree.saveTask(task.id, { spanEnd: last, ...(due ? { due, allDay: 1 } : {}) }).then(() => {
+    then?.()
+    toast(last ? `Runs ${dayjs(start).format('ddd D MMM')} to ${dayjs(last).format('ddd D MMM')}` : 'One day again', () =>
+      void haligtree.saveTask(task.id, { spanEnd: was.spanEnd, ...(due ? { due: was.due, allDay: was.allDay } : {}) }).then(() => then?.()))
+  })
 }
 /** Left behind on an earlier day: not set for today, and on a day or past a deadline before it. */
 export const fromBefore = (task: Pick<Task, 'dueAt' | 'deadline'> & Later): boolean => !dueToday(task) && (placed(task) ?? Infinity) < startOfDay()
 
 /** What hiding a task and getting ready for it add to where it shows. */
-type Later = Partial<Pick<Task, 'snoozedUntil' | 'getReady'>>
+type Later = Partial<Pick<Task, 'snoozedUntil' | 'getReady' | 'spanEnd'>>
 
 export { readySaid }
 /** The leads a task can be given, in days. */
@@ -416,24 +478,24 @@ export const atOn = (iso: string, day: string): string => dayjs(day).hour(dayjs(
  * the line is for, when it is not today. Gives back what it set, in words, and how to take it
  * back, or null when the words were only a name and are kept as typed.
  */
-export async function renameTask(task: Pick<Task, 'id' | 'title' | 'priority' | 'estimate' | 'dueAt' | 'allDay' | 'deadline' | 'deadlineTimed' | 'recurrence' | 'repeatUntil' | 'planFor'>, words: string, plain: { from: number; to: number }[] = [], on?: string): Promise<{ said: string; undo: () => void } | null> {
+export async function renameTask(task: Pick<Task, 'id' | 'title' | 'priority' | 'estimate' | 'dueAt' | 'allDay' | 'deadline' | 'deadlineTimed' | 'recurrence' | 'repeatUntil' | 'planFor'> & Partial<Pick<Task, 'spanEnd'>>, words: string, plain: { from: number; to: number }[] = [], on?: string): Promise<{ said: string; undo: () => void } | null> {
   if (!words || words === task.title) return null
   const read = readTask(words, new Date(), plain)
   // A line for a later day (tomorrow's list): a time with no day of its own is on that day, as a line made there is, and
   // so is a repeat that names no day ("every week"): it starts there, never today.
   if (on && read.due && !ownDays(read.recurrence) && dayKey(read.due) < on) read.due = dayjs(on).hour(dayjs(read.due).hour()).minute(dayjs(read.due).minute()).startOf('minute').toISOString()
   if (!(read.priority || read.estimate || read.due || read.deadline || read.recurrence || read.plan) || !read.title.trim()) return void (await haligtree.saveTask(task.id, { title: words })), null
-  const was = { title: task.title, priority: task.priority ?? 0, estimate: task.estimate ?? null, due: task.dueAt ?? null, allDay: task.allDay ?? 0, deadline: task.deadline ?? null, deadlineTimed: task.deadlineTimed ? 1 : 0, recurrence: task.recurrence ?? null, until: task.repeatUntil ?? null, plan: task.planFor ?? null }
+  const was = { spanEnd: task.spanEnd ?? null, title: task.title, priority: task.priority ?? 0, estimate: task.estimate ?? null, due: task.dueAt ?? null, allDay: task.allDay ?? 0, deadline: task.deadline ?? null, deadlineTimed: task.deadlineTimed ? 1 : 0, recurrence: task.recurrence ?? null, until: task.repeatUntil ?? null, plan: task.planFor ?? null }
   await haligtree.saveTask(task.id, {
     title: read.title.trim(),
     ...(read.priority ? { priority: read.priority } : {}),
     ...(read.estimate ? { estimate: read.estimate } : {}),
-    ...(read.due ? { due: read.due, allDay: read.allDay ? 1 : 0 } : {}),
+    ...(read.due ? { due: read.due, allDay: read.allDay ? 1 : 0, spanEnd: read.spanEnd } : {}),
     ...(read.deadline ? { deadline: read.deadline, deadlineTimed: read.deadlineTimed ? 1 : 0 } : {}),
     ...(read.recurrence ? { recurrence: read.recurrence, until: read.until } : {}),
     ...(read.plan && !read.due ? { plan: read.plan } : {})
   })
-  const said = [read.due && `Moved to ${whenInLine(read.due, read.allDay)}`, read.deadline && `due by ${whenInLine(read.deadline, !read.deadlineTimed)}`, read.recurrence && `repeats ${read.recurrence.replace(/^every!?\s*/i, 'every ')}`, read.plan && !read.due && `moved to ${BUCKETS[bucketOf(read.plan) ?? 'someday']}`, read.priority && `${PRIORITY_NAMES[read.priority]} priority`, read.estimate && `${read.estimate} minutes`].filter(Boolean).join(', ')
+  const said = [read.due && (read.spanEnd ? `Runs ${dayjs(read.due).format('ddd D MMM')} to ${dayjs(read.spanEnd).format('ddd D MMM')}` : `Moved to ${whenInLine(read.due, read.allDay)}`), read.deadline && `due by ${whenInLine(read.deadline, !read.deadlineTimed)}`, read.recurrence && `repeats ${read.recurrence.replace(/^every!?\s*/i, 'every ')}`, read.plan && !read.due && `moved to ${BUCKETS[bucketOf(read.plan) ?? 'someday']}`, read.priority && `${PRIORITY_NAMES[read.priority]} priority`, read.estimate && `${read.estimate} minutes`].filter(Boolean).join(', ')
   return { said: said.charAt(0).toUpperCase() + said.slice(1), undo: () => void haligtree.saveTask(task.id, was) }
 }
 

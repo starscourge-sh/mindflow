@@ -28,7 +28,7 @@ const said = (words: string): Date | null =>
  * it. The value goes in and out as an ISO string, or null for none. With
  * `suggest`, it can be said in words too, and those ways are offered first.
  */
-export function DatePicker({ value, onChange, time = false, allDay = false, placeholder = 'Pick a date', suggest, children, lead, className = '', startOpen = false, chip = false, quick = false, tip }: {
+export function DatePicker({ value, onChange, time = false, allDay = false, placeholder = 'Pick a date', suggest, children, lead, className = '', startOpen = false, chip = false, quick = false, tip, span }: {
   value: string | null
   /** `timed`: the time was set, so the day now has an hour (no longer all day). */
   onChange: (iso: string | null, timed?: boolean) => void
@@ -55,6 +55,8 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
   quick?: boolean
   /** Said on hover, over the date. */
   tip?: ReactNode
+  /** A task's days (item 307): from its day to `last` ("2026-12-11", or null for one day), its ends offered one press each. */
+  span?: { last: string | null; onLast: (day: string | null) => void }
 }): React.JSX.Element {
   const [open, setOpen] = useState(startOpen)
   const [words, setWords] = useState('')
@@ -126,6 +128,34 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             )}
           </Island>
         )}
+        {span && date && (() => {
+          // From its day to …: the usual ends, each with the day it lands on.
+          const first = dayjs(date).startOf('day')
+          const friday = first.add((5 - first.day() + 7) % 7 || 7, 'day')
+          const sunday = first.add((7 - first.day()) % 7 || 7, 'day')
+          const ends = ([['For 3 days', first.add(2, 'day')], ['To Friday', friday], ['To Sunday', sunday], ['For a week', first.add(6, 'day')]] as const)
+            .filter(([, day], n, all) => all.findIndex(([, other]) => other.isSame(day, 'day')) === n)
+          return (
+            <Island compact title={`From ${first.format('ddd D MMM')} to …`} className="mt-2">
+              {ends.map(([label, day]) => {
+                const key = day.format('YYYY-MM-DD')
+                return (
+                  <button key={label} type="button" data-span-pick={key} aria-pressed={span.last === key} onClick={() => { span.onLast(key); setOpen(false) }}
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent focus-visible:bg-accent aria-pressed:font-medium">
+                    <span>{label}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">{day.format('ddd D MMM')}</span>
+                  </button>
+                )
+              })}
+              {span.last && (
+                <button type="button" data-span-pick="one" onClick={() => { span.onLast(null); setOpen(false) }}
+                  className="flex w-full cursor-pointer items-center rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent focus-visible:bg-accent">
+                  Just the one day
+                </button>
+              )}
+            </Island>
+          )
+        })()}
         {suggest && <Chips className="mb-2" options={[{ id: 'say', label: 'Say when' }, { id: 'day', label: 'Pick a day' }]} on={(id) => id === pane} pick={(id) => (chime('tap'), setPane(id as 'say' | 'day'))} />}
         {/* Both drawn in one cell, the other one hidden: the panel keeps the taller one's height, so the tabs never move under the pointer. */}
         <div data-when-panes className={suggest ? 'grid w-56 [&>*]:col-start-1 [&>*]:row-start-1' : 'contents'}>

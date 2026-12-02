@@ -9,7 +9,7 @@ const { rollOver } = await import('../src/main/held.ts')
 const fresh = (): DatabaseSync => {
   const db = new DatabaseSync(':memory:')
   db.exec(`create table tasks (id text primary key, status text not null default 'open', due_at text, deadline_at text, get_ready integer,
-    recurrence text, rollovers integer not null default 0, rolled_on text, held_at text)`)
+    recurrence text, rollovers integer not null default 0, rolled_on text, held_at text, span_end text)`)
   return db
 }
 const at = (day: string): string => new Date(`${day}T09:00:00`).toISOString()

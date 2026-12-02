@@ -15,7 +15,7 @@ import { PractiseIt } from './practise-it'
 import { ReadsIn, useReading } from '@/lib/reads-in'
 import { Highlight, useFluidHover } from './glide'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { AlignLeft, CalendarArrowUp, CalendarDays, Info, ChevronRight, CircleX, Ellipsis, Inbox as InboxIcon, ListTree, Plus, RotateCw, Square, Ban, Sun, Sunrise, Tag, Cloud as SomedayMark } from 'lucide-react'
+import { AlignLeft, CalendarArrowUp, CalendarDays, CalendarRange, Info, ChevronRight, CircleX, Ellipsis, Inbox as InboxIcon, ListTree, Plus, RotateCw, Square, Ban, Sun, Sunrise, Tag, Cloud as SomedayMark } from 'lucide-react'
 import { saveImage } from '@/extensions/image-drop'
 import { hrefFor, looksLikeAddress } from '@/extensions/link-tidy'
 import { tagTint } from './tag-icon'
@@ -30,7 +30,8 @@ import { moveToBin, useCameBack } from '@/lib/to-bin'
 import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-list'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
-import { fromBefore, BUCKETS, READY_LEADS, bucket, closeTask, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem, yourOrder } from '@/lib/tasks'
+import { SpanStrip } from './span-strip'
+import { fromBefore, running, setSpan, spanOf, spanSaid, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem, yourOrder } from '@/lib/tasks'
 import { dateIn, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { short } from '@/lib/clock'
@@ -110,9 +111,19 @@ export const dayTone = (iso: string | null | undefined): string | undefined => {
  * the Matrix and quick capture's Tasks.
  */
 export function TaskWhen({ task }: { task: Task }): React.JSX.Element {
+  // A task that runs over days (item 307): "Day 2 of 5" while it runs, in today's colour; its days before it starts.
+  const span = spanOf(task)
+  const runs = spanSaid(task)
   return (
     <>
-      {task.dueAt && (
+      {span && (runs || span.first > dayKey()) ? (
+        <TaskDate task={task} tip={runs ? `Runs ${dayjs(span.first).format('ddd D MMM')} to ${dayjs(span.last).format('ddd D MMM')}: on Today each of its days` : 'The days it runs over'}>
+          <span data-task-when data-task-span={runs ?? 'ahead'} {...loud(runs ? 'today' : undefined, 'flex items-center gap-1')}>
+            <CalendarRange className="size-3" />
+            {runs ?? `${dayjs(span.first).format('ddd D')} to ${dayjs(span.last).format(dayjs(span.first).isSame(span.last, 'month') ? 'ddd D MMM' : 'ddd D MMM')}`}
+          </span>
+        </TaskDate>
+      ) : task.dueAt && (
         <TaskDate task={task} tip={loudOf(task.dueAt) === 'late' ? 'Late: the day you meant to do it has passed' : 'When you mean to do it'}>
           {/* Late or today is never small and grey: larger, medium, in a red or orange that reads (lib/loud.ts), and late says so in words. */}
           <span data-task-when {...loud(loudOf(task.dueAt), 'flex items-center gap-1')}>
@@ -314,18 +325,22 @@ export function TaskLength({ task }: { task: Task }): React.JSX.Element | null {
  * the calendar opens on it with Today, Tomorrow, Next week and No date on
  * top; the change is said with an Undo (⌘Z), as a move by key is.
  */
-export function TaskDate({ task, tip, children, className }: { task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>; tip: string; children: React.ReactNode; className?: string }): React.JSX.Element {
-  return <DatePicker chip quick time={!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} tip={`${tip}. Click to change the date`} className={className}>{children}</DatePicker>
+export function TaskDate({ task, tip, children, className }: { task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'> & Partial<Pick<Task, 'spanEnd' | 'recurrence'>>; tip: string; children: React.ReactNode; className?: string }): React.JSX.Element {
+  // A one-off with a day can run over days (item 307): its picker offers where it ends.
+  const span = task.dueAt && !task.recurrence ? { last: task.spanEnd ?? null, onLast: (day: string | null) => setSpan({ ...task, allDay: task.allDay ?? 1 }, day) } : undefined
+  return <DatePicker chip quick time={!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={span} tip={`${tip}. Click to change the date`} className={className}>{children}</DatePicker>
 }
 
 /**
  * A task's day picked, from wherever its date is shown: said with Undo, and a
  * time set gives it its hour on the calendar (no longer all day).
  */
-export function setDue(task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, due: string | null, timed = false): void {
-  const was = { due: task.dueAt, plan: task.planFor, allDay: task.allDay }
+export function setDue(task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'> & Partial<Pick<Task, 'spanEnd'>>, due: string | null, timed = false): void {
+  const was = { due: task.dueAt, plan: task.planFor, allDay: task.allDay, ...(task.spanEnd ? { spanEnd: task.spanEnd } : {}) }
   const allDay = timed ? false : !!task.allDay
-  void haligtree.saveTask(task.id, { due, ...(timed ? { allDay: 0 } : {}) }).then((before) => {
+  // A task that runs over days keeps its length when its first day moves; with no day it runs over none.
+  const spanEnd = task.spanEnd && task.dueAt ? (due ? dayjs(task.spanEnd).add(dayjs(due).startOf('day').diff(dayjs(task.dueAt).startOf('day'), 'day'), 'day').format('YYYY-MM-DD') : null) : undefined
+  void haligtree.saveTask(task.id, { due, ...(timed ? { allDay: 0 } : {}), ...(spanEnd !== undefined ? { spanEnd } : {}) }).then((before) => {
     toast(due ? `Moved to ${whenInLine(due, allDay)}` : 'No date now', guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
   })
 }
@@ -1068,7 +1083,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const come = (task: Task): boolean =>
     (task.notify ?? notify) === 'pull' &&
     ((!!task.dueAt && !task.allDay && Date.parse(task.dueAt) <= Date.now()) || (!!task.deadline && !!task.deadlineTimed && Date.parse(task.deadline) <= Date.now()))
-  const today = base.filter((task) => dayOf(task) >= startOfDay())
+  // A task that runs over days is today's every day it runs (item 307), never late until its last day has gone.
+  const today = base.filter((task) => dayOf(task) >= startOfDay() || running(task))
   // Today's three, kept for the day (day-list.tsx keptThree): chosen from the late ones, then today's, in your order.
   const [threeTick, setThreeTick] = useState(0)
   void threeTick
@@ -1148,7 +1164,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           // Today's three in a part of their own at the top, under their own name: split across "Overdue" and "Today"
           // they read as two bands and no one knew what they were (the user, 24 Nov). One ticked stays there, struck.
           [THREE, threeTasks],
-          ['Overdue', base.filter((task) => dayOf(task) < startOfDay() && task.id !== frog && !threeIds.includes(task.id))],
+          ['Overdue', base.filter((task) => dayOf(task) < startOfDay() && !running(task) && task.id !== frog && !threeIds.includes(task.id))],
           ['Today', [...today.filter(come), ...today.filter((task) => !come(task))].filter((task) => task.id !== frog && !threeIds.includes(task.id))],
           ['Waiting on someone', waiting]
         ]
@@ -1406,7 +1422,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
 
   // Ticking the task open beside the list opens the next one, as the stepper's ↓ would: the done one never stays open
   // in front of you (the user, 25 Nov). The last one left closes it.
-  const complete = (task: Task): void => {
+  const complete = (task: Task, whole = false): void => {
+    // A task that runs over days, ticked before its last day: touched today, a dot on its bar; done is for its last day,
+    // or its menu's “Done” (item 307).
+    if (!whole && task.status === 'open' && running(task) && dayKey() < (task.spanEnd ?? '')) return touchToday(task)
     if (task.id === open?.id && task.status === 'open') {
       const at = shown.findIndex((one) => one.id === task.id)
       const next = shown.slice(at + 1).find((one) => one.status === 'open') ?? shown.slice(0, Math.max(0, at)).reverse().find((one) => one.status === 'open')
@@ -2012,6 +2031,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
             )}
           </AnimatePresence>
         </form>
+        {/* Tasks that run over days (item 307): this week's on Today, four weeks on Upcoming; nothing when none runs. */}
+        {(mode === 'today' || mode === 'upcoming') && !example && !reading && !project && !unloaded(real) && (
+          <SpanStrip tasks={real} weeks={mode === 'today' ? 1 : 4} most={mode === 'today' ? 5 : 12} onPick={pick} />
+        )}
         {/* How far through the day: "2 of 5 done" and a thin bar, which reaches its end on the last one. */}
         {mode === 'today' && hints && !example && !reading && dayDone > 0 && (
           <div data-day-progress data-said={daySaid} className="list-words mt-3 flex items-center gap-3">
@@ -2171,7 +2194,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                       <SortableRow key={task.id} id={task.id}>
                       <RowMenu items={() => several.menu(task) ?? [
                         // On Today, a step written in place under it; in a project with sections, into another: each in its island.
-                        ...taskMenu(task, { open: () => pick(task.id), complete: () => complete(task), frog: frogOn(settings), now, thought: () => setGlossing(task.id),
+                        ...taskMenu(task, { open: () => pick(task.id), complete: () => complete(task, true), frog: frogOn(settings), now, thought: () => setGlossing(task.id),
                           step: mode === 'today' ? () => (chime('tuck'), setWriting({ after: task.id, step: task.id, text: '' })) : undefined,
                           moreMoves: sectionsHere.length && task.status === 'open' ? [{ label: 'A section', items: [{ id: '', name: 'No section' }, ...sectionsHere].filter((one) => one.id !== (task.taskSection ?? '')).map((one) => ({ label: one.name, run: () => dropInPart(task.id, `tsection:${one.id}`) })) }] : [] }),
                         ...several.rowItems(task.id)
@@ -2367,18 +2390,21 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
   const name = taskName(task.title)
   // A light subtask (item 286, what a step was): a small circle and its words, nothing more said under it.
   const light = !!task.light
+  // Touched today, while it runs over days: a light mark, the circle ringed green with a dot in it (item 307).
+  const touched = !done && running(task) && touchedDays(task).includes(dayKey())
   const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || done || name.tags.length > 0 || (!project && task.projectId))
   return (
     <>
       {/* The circle's own column: one of the day's three wears its number under it, on every width and with a task open
           beside the list, so it never moves into the title or leaves the row (the user, 23 Nov). */}
       <span className="flex shrink-0 flex-col items-center gap-1">
-        <Tip label={done ? 'Not done after all' : tickSaid('Complete', task.priority)}>
-          <button type="button" onClick={onTick} data-task-tick data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(name.text, done ? 0 : task.priority)}
+        <Tip label={done ? 'Not done after all' : running(task) && dayKey() < (task.spanEnd ?? '') ? (touched ? 'Touched today: press again to take it back' : 'Touched it today: a dot on its day. Done is for its last day') : tickSaid('Complete', task.priority)}>
+          <button type="button" onClick={onTick} data-task-tick data-touched={touched || undefined} data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(name.text, done ? 0 : task.priority)}
             // The tick shows only over the circle, never the row.
             className={`group/tick relative flex shrink-0 cursor-pointer after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent ${light ? 'mt-1 size-3.5' : 'mt-0.5 size-[18px]'}`}
             style={{ ...tickRing(task.priority), ...(going || done ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : {}) }}>
             <Check className={`${light ? 'size-2.5' : 'size-3'} transition-opacity ${going || done ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
+            <span aria-hidden className={`absolute size-1.5 rounded-full bg-(--tt-color-text-green) transition-[opacity,scale] duration-200 ${touched && !going ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} />
           </button>
         </Tip>
         {/* A focus session running on it: its dot stands in the same place instead, and nothing in the row moves (task-time.tsx). */}

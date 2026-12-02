@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import type { CaptureMeta } from '../capture-list'
 import { shownName, unloaded, useLive, haligtree, when, whenInLine, type Settings, type Task } from '@/lib/haligtree'
-import { BUCKETS, bucket, placed, taskName } from '@/lib/tasks'
+import { BUCKETS, bucket, placed, spanSaid, taskName } from '@/lib/tasks'
 import { chime } from '@/lib/sound'
 import { num, startOfDay, plural } from '../../../../main/dates'
 import { TaskDate, TaskLength, TaskPriority, dayTone, notDone, taskMenu, type TaskNow } from './tasks-view'
@@ -289,9 +289,10 @@ export function taskEntry(task: Task, { open, now, done, time, tick, kids = [] }
     lead: <><TaskTick task={task} tick={tick} />{time && <SessionDot id={task.id} time={time} className="absolute inset-y-0 right-0 flex w-3 items-center justify-center [.size-4>&]:hidden" />}</>,
     // When it is to be done, in Today's colours; a done one says when it was.
     // Late said in words as well as red: a colour alone is a code to learn.
-    age: finished ? (task.completedAt ? `Done ${whenInLine(task.completedAt)}` : 'Done') : task.dueAt ? `${loudOf(task.dueAt) === 'late' ? 'Late · ' : ''}${when(task.dueAt, !!task.allDay)}` : undefined,
-    ageTint: finished ? undefined : dayTone(task.dueAt),
-    ageLoud: finished ? undefined : loudOf(task.dueAt),
+    // A task that runs over days says how far through, in today's colour, never late while it runs (item 307).
+    age: finished ? (task.completedAt ? `Done ${whenInLine(task.completedAt)}` : 'Done') : spanSaid(task) ?? (task.dueAt ? `${loudOf(task.dueAt) === 'late' ? 'Late · ' : ''}${when(task.dueAt, !!task.allDay)}` : undefined),
+    ageTint: finished ? undefined : spanSaid(task) ? dayTone(new Date().toISOString()) : dayTone(task.dueAt),
+    ageLoud: finished ? undefined : spanSaid(task) ? 'today' : loudOf(task.dueAt),
     ageEdit: finished || !task.dueAt ? undefined : (age) => <TaskDate task={task} tip={loudOf(task.dueAt) === 'late' ? 'Late: the day you meant to do it has passed' : 'When you mean to do it'} className="shrink-0">{age}</TaskDate>,
     alert: !finished && task.deadline ? { text: `Due by ${whenInLine(task.deadline, !task.deadlineTimed)}`, kind: deadlineLoud(task.deadline)! } : undefined,
     sub: (() => {

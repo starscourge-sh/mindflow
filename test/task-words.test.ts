@@ -14,6 +14,24 @@ test('a repeat takes "by" as its start, not a deadline', () => {
   assert.equal(read.deadline, null)
 })
 
+test('a task that runs over days: said every way, this week\'s days when they are running, words that only look like it kept', () => {
+  // A Wednesday: "monday to friday" is this week's, already on its third day.
+  const wednesday = new Date(2026, 11, 2, 18, 0)
+  const outline = readTask('redo the outline monday to friday', wednesday)
+  assert.deepEqual([outline.title, day(outline.due), outline.spanEnd], ['redo the outline', 'Mon Nov 30 2026', '2026-12-04'])
+  assert.equal(readTask('read from mon to fri', wednesday).title, 'read')
+  // On a Saturday the same words are next week's.
+  assert.equal(day(readTask('redo the outline monday to friday', new Date(2026, 11, 5, 10, 0)).due), 'Mon Dec 07 2026')
+  // "till the 12th" runs from today; "until" on a repeat is still the end of the series.
+  const draft = readTask('draft till the 12th', wednesday)
+  assert.deepEqual([day(draft.due), draft.spanEnd], ['Wed Dec 02 2026', '2026-12-12'])
+  assert.equal(readTask('water plants every day until friday', wednesday).spanEnd, null)
+  assert.equal(readTask('garden all week', wednesday).spanEnd, '2026-12-06')
+  assert.equal(readTask('paint for 3 days', wednesday).spanEnd, '2026-12-04')
+  for (const line of ['till the soil', 'the mon-fri rota', 'go from london to paris', 'notes from tuesday', 'call mum tomorrow'])
+    assert.equal(readTask(line, wednesday).spanEnd, null, line)
+})
+
 test('without a repeat, "by" is still a deadline', () => {
   const read = readTask('file taxes by friday', at)
   assert.equal(read.due, null)
