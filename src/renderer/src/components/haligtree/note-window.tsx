@@ -285,6 +285,7 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
           key={`${id}-${rev}`}
           typewriter
           {...notePowers({ table: 'captures', id, kind: capture.kind, fields: capture.fields, text: capture.label, created: capture.capturedAt, updated: capture.editedAt, origin: { captureId: id, from: id }, cites: { who: capture.attribution, where: capture.medium }, onOpen: away })}
+          caretOnOpen
           defaultContent={(capture.body as JSONContent | string | null) ?? ''}
           onOpenNote={(to, heading) => (to === id && heading ? headingIn('capture', id, heading) : follow(to, (type, at) => (pane ? pane.onOpen(type, at) : elsewhere(type, at, heading))))}
           after={<><SourceFoot who={capture.attribution} where={capture.medium} quote={capture.kind === 'quote'} cite={{ table: 'captures', id, fields: capture.fields }} body={capture.body} /><PageThoughts id={id} /><div data-note-foot><WorksCitedFoot editor={editor} /><Mentions id={id} onOpen={away} /></div></>}

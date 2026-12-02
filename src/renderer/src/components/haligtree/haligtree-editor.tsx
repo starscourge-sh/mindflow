@@ -327,7 +327,7 @@ import { TableOfContents } from "@/components/toc/table-of-contents"
 import { OutlineKeys, goToHeading } from "@/components/toc/headings"
 import { SourceView } from "@/components/source/source-view"
 import { NoteLink, kindsAsked, onKindsAsked, showingDocument, takePendingHeading, type NoteLinkOptions } from "@/extensions/note-link"
-import { useReading } from "@/lib/reads-in"
+import { useFocusWhenShown, useReading } from "@/lib/reads-in"
 import { BlockIds } from "@/extensions/block-ids"
 import { LinkTidy, looksLikeAddress } from "@/extensions/link-tidy"
 import { TagsOffName } from "@/extensions/tags-off-name"
@@ -534,6 +534,12 @@ export interface HaligtreeEditorProps {
    * @default false
    */
   autofocus?: boolean | "start" | "end"
+  /**
+   * A note's page: once it is on show, the caret waits at the first letter of its writing (the line under its name),
+   * so where to write is plain at a glance, never the foot band under the words. Only taken from nothing: never from
+   * a field that holds the caret, and the page does not scroll for it.
+   */
+  caretOnOpen?: boolean
   /** Where the words scroll in the editor itself (a note's page): a long note's way back to its top, as a long list has. */
   backToTop?: boolean
   /**
@@ -821,6 +827,7 @@ function Surface({
   vim,
   vimStart = "normal",
   autofocus = false,
+  caretOnOpen = false,
   backToTop = false,
   typewriter = false,
   smoothScroll = true,
@@ -1863,6 +1870,21 @@ function Surface({
   useEffect(() => {
     if (editor) tell(editor)
   }, [editor]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The page on show: the caret at the first letter of its writing, under its name (or of its words, when its title
+  // is kept apart). Without scrolling, so a kept place or Back's put back stays where it is.
+  useFocusWhenShown(() => {
+    if (!editor || editor.isDestroyed || !editor.isEditable) return
+    const { doc } = editor.state
+    const name = !stripFirst && doc.childCount > 1 ? doc.child(0).nodeSize : 0
+    const at = PMSelection.findFrom(doc.resolve(name), 1, true) ?? openingCaret(doc)
+    editor.chain().setTextSelection(at.from).focus(undefined, { scrollIntoView: false }).run()
+  }, () => {
+    if (editor?.isFocused) return true
+    // A row reached by keys (↓ through the Inbox opens each note beside the list) keeps the keys: taking the caret
+    // there made the next ↓ move inside the note. A row clicked, ⌘K closed, a link followed: the caret comes here.
+    const now = document.activeElement
+    return !!now && now !== document.body && now.matches(":focus-visible")
+  }, caretOnOpen && !readOnly && !!editor)
 
   // No squiggles while the words are coming, as iA Writer does: the
   // spellchecker looks again once you pause.
