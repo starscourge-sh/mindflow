@@ -7,6 +7,7 @@ import { chime, installTicks, setPack, setVolume, soundOn, typingOn } from './so
 import { useEditorSetup } from './editor-setup'
 import { watchBands } from './video-bands'
 import type { Bucket } from '../../../main/study'
+import type { Counts, SpanName } from '../../../main/counts'
 import { nameWithoutTags, tagsIn as tagWords } from '../../../main/tag-words'
 // The main process's own shapes, read from where they are made: type only, no code of main's comes along.
 // Settings is every setting as main keeps them (DEFAULTS), GiphyPin a GIF from Giphy kept downloaded.
@@ -257,32 +258,26 @@ export const isSession = (focus: Pick<Focus, 'taskId' | 'kind'>): boolean => !!f
 export type Elsewhere = Focus & { book: string; bookName: string; color: string | null }
 
 export type Pin = { id: string; type: 'capture' | 'nugget' | 'article'; kind: string; title: string; pinnedAt: string; private: number }
+/** Stats (main/haligtree.ts `stats`): every count of a span from counts.ts, one way (work list 303). */
 export type Stats = {
-  exits: { status: string; n: number }[]
-  kinds: { kind: string; n: number }[]
-  week: number
+  spans: Record<SpanName, Counts>
   lastWeek: number
-  nuggets: number
-  articles: number
+  gemsHeld: number
   recall: number
   days: string[]
   opens: { day: string; n: number }[]
-  hints: { shown: number; up: number | null; down: number | null }
-  reviews: { n: number; recalled: number | null }
-  hours: { hour: number; n: number }[]
-  firstUse: number | null
-  tasksDone: number
-  sessions: { n: number; minutes: number | null }
-  tagsWeek: Record<string, number>
-  retention: number
-  estimates: { estimated: number | null; spent: number | null }
-  lead: { exits: number; glosses: number; reviewDays: number; articles: number }
-  leeches: string[]
-  day: { captured: number; exits: number; tasks: number; reviews: number }
-  year: { captured: number; nuggets: number; articles: number; month: string | null }
+  hints: number
   stopped: number
-  unprocessed: { now: number; weekAgo: number }
+  firstUse: number | null
+  tagsMonth: Record<string, number>
+  retention: number
+  estimates: { estimated: number | null; spent: number | null; n: number }
+  lead: { exits: number; glosses: number }
+  inboxWeekAgo: number
+  busiestMonth: string | null
+  leeches: string[]
 }
+export type { Counts, SpanName }
 
 /**
  * Tasks named by a link, each page asked once with the app's link preview (main/index.ts lookUp; YouTube by oEmbed):
@@ -542,6 +537,8 @@ export const haligtree = {
   /** Imported notes kept as they are (sorted), or put back to sort again. */
   sorted: (ids: string[], sorted: boolean) => call<boolean>('imports:sorted', ids, sorted),
   stats: () => call<Stats>('stats'),
+  /** The one count of a span (main/counts.ts): 'today', 'week', 'month', 'year', or between two times. */
+  counts: (span: SpanName | { from: string; to: string }) => call<Counts>('counts', span),
   /** The folder written to; with `pictures: false` when the notes went but their pictures and files could not be copied. */
   defineWord: (word: string) => call<{ word: string; senses: { pos: string; gloss: string; synonyms: string[]; broader: string[]; narrower: string[] }[] } | null>('wordnet:define', word),
   /** `checked`: what was counted in the folder before it was given its name (main/haligtree.ts 'export'). */

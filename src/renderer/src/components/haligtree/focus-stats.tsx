@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { useReading } from '@/lib/reads-in'
 
 import { call, unloaded, useLive, haligtree, when, whenInLine } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
 import { streaks, type FocusStats, type Outcome, type TaskFocus } from '../../../../main/focus-numbers'
-import { dated, dayjs, howLong, num, plural } from '../../../../main/dates'
+import { dated, dayjs, hourWords, howLong, num, plural } from '../../../../main/dates'
 import { moment } from '@/lib/clock'
 import { Chips } from './display'
 import { Island, Rolling, Tags, Tip } from './ui'
@@ -163,7 +163,8 @@ function Tile({ value, label, note }: { value: ReactNode; label: string; note?: 
   )
 }
 
-const PART = { morning: 'Mornings', afternoon: 'Afternoons', evening: 'Evenings', night: 'Late at night' }
+/** An hour said as a person says it (main/dates.ts hourWords). */
+export const hourSaid = hourWords
 
 /**
  * Stats' focus sections: the time, a day or a week at a glance; how sessions
@@ -218,9 +219,9 @@ export function FocusSections(): React.JSX.Element | null {
           </div>
         </div>
         <div className="grid grid-cols-1 gap-2 @[40rem]/page:grid-cols-3">
-          <Tile value={<Rolling text={focus.streak.now ? plural(focus.streak.now, 'day', 'days') : 'None'} />} label={focus.streak.now ? 'in a row, so far' : 'running right now'} note={focus.streak.best > 1 ? <>Longest run: <N>{plural(focus.streak.best, 'day', 'days')}</N></> : undefined} />
+          {/* A run of none is left out (work list 311); the best time of day is its own section below, not a tile here too. */}
+          {focus.streak.now > 0 && <Tile value={<Rolling text={plural(focus.streak.now, 'day', 'days')} />} label="in a row, so far" note={focus.streak.best > 1 ? <>Longest run: <N>{plural(focus.streak.best, 'day', 'days')}</N></> : undefined} />}
           <Tile value={<Rolling text={timeSaid(focus.average)} />} label="a session, on average" note={focus.longest > focus.average ? <>Longest: <N>{timeSaid(focus.longest)}</N></> : undefined} />
-          <Tile value={focus.best && focus.sessions >= 3 ? PART[focus.best.part] : 'Not yet'} label={focus.best && focus.sessions >= 3 ? `you focus best, around ${focus.best.hour}:00` : 'your best time of day'} note={focus.best && focus.sessions >= 3 ? undefined : 'Shown after three sessions'} />
         </div>
         <p>
           {first ? (
@@ -248,17 +249,17 @@ export function FocusSections(): React.JSX.Element | null {
             {focus.outcomes.early ? <> <N>{focus.outcomes.early}</N> ended early, which still counts as focus.</> : ''}
             {focus.outcomes.abandoned ? <> <N>{focus.outcomes.abandoned}</N> {focus.outcomes.abandoned === 1 ? 'was' : 'were'} abandoned and count in no total.</> : ''}
           </p>
-          <p>
-            {focus.breaks.n ? <>You took <N>{plural(focus.breaks.n, 'break', 'breaks')}</N>, <N>{timeSaid(focus.breaks.minutes)}</N> in all. </> : 'No breaks taken yet: “Break” on the session bubble starts five minutes away. '}
-            {focus.pauses.sessions ? <>You paused <N>{plural(focus.pauses.sessions, 'session', 'sessions')}</N>, for <N>{timeSaid(focus.pauses.minutes)}</N>.</> : 'No session was paused.'}
-          </p>
+          {(focus.breaks.n > 0 || focus.pauses.sessions > 0) && <p>
+            {focus.breaks.n ? <>You took <N>{plural(focus.breaks.n, 'break', 'breaks')}</N>, <N>{timeSaid(focus.breaks.minutes)}</N> in all. </> : null}
+            {focus.pauses.sessions ? <>You paused <N>{plural(focus.pauses.sessions, 'session', 'sessions')}</N>, for <N>{timeSaid(focus.pauses.minutes)}</N>.</> : null}
+          </p>}
         </Section>
       )}
 
       <SitesKeptOff />
 
       {focus.sessions >= 3 && focus.best && (
-        <Section title="When you focus" big={{ value: PART[focus.best.part], label: `around ${focus.best.hour}:00` }}>
+        <Section title="When you focus" big={{ value: `Around ${hourSaid(focus.best.hour)}`, label: 'when most of your focus falls, the last 12 weeks' }}>
           <div>
             <Bars className="h-14" values={focus.hours} tips={focus.hours.map((n, hour) => `${hour}:00 · ${n ? timeSaid(n) : 'none'}`)} highlight={focus.hours.indexOf(peak)} peak={timeSaid} />
             <div className="mt-1.5 flex justify-between text-xs tabular-nums"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
@@ -292,7 +293,8 @@ export function FocusSections(): React.JSX.Element | null {
         </Section>
       )}
 
-      {focus.taskTimes.tasks.length > 0 && (() => {
+      {/* Left out when it would list the same tasks as "Where your focus went" (work list 303: the same three tasks twice). */}
+      {focus.taskTimes.tasks.length > 0 && focus.taskTimes.tasks.some((one) => !focus.top.some((top) => top.taskId === one.taskId)) && (() => {
         const most = Math.max(focus.taskTimes.average, ...focus.taskTimes.tasks.map((one) => one.minutes))
         const grew = focus.taskTimes.tasks.filter((one) => one.grew).length
         return (
@@ -497,7 +499,7 @@ export function TagSection(): React.JSX.Element | null {
         {habits.tags.map((one) => (
           <div key={one.tag} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm">
             <span className="truncate font-medium text-foreground">#{one.tag}</span>
-            <span className="text-right text-foreground tabular-nums"><strong className="font-semibold">{num(one.dealt)}</strong> dealt with · <strong className="font-semibold">{num(one.waiting)}</strong> waiting</span>
+            <span className="text-right text-foreground tabular-nums">{[one.dealt > 0 && <><strong key="d" className="font-semibold">{num(one.dealt)}</strong> dealt with</>, one.waiting > 0 && <><strong key="w" className="font-semibold">{num(one.waiting)}</strong> waiting</>].filter(Boolean).map((part, at) => <Fragment key={at}>{at > 0 && ' · '}{part}</Fragment>)}</span>
             <span className="col-span-2 flex h-1.5 gap-[2px] overflow-hidden rounded-none" style={{ width: `${Math.max(4, ((one.dealt + one.waiting) / top) * 100)}%` }}>
               {one.dealt > 0 && <span data-mark className="h-full" style={{ flex: one.dealt, background: INK }} />}
               {one.waiting > 0 && <span data-mark className="h-full" style={{ flex: one.waiting, background: INK_LOW }} />}
@@ -506,7 +508,7 @@ export function TagSection(): React.JSX.Element | null {
         ))}
       </div>
       <p>
-        Captures carrying each of your most used tags, dealt with (the accent) or still waiting in your Inbox (grey).
+        Captures carrying each of your most used tags, dealt with (the full bar) or still waiting in your Inbox (the faint part).
         {most.waiting ? <> Most are waiting under <N>#{most.tag}</N>.</> : ''}
       </p>
     </Section>

@@ -5,7 +5,7 @@ import { chime } from '@/lib/sound'
 import { EASE, still } from '@/lib/motion'
 import { CAM, ENTER, MORPH, MOVE } from './welcome-reel'
 import { useSurface } from '@/lib/use-alive'
-import { call, useLive, haligtree, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
+import { call, useLive, haligtree, type Counts, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { useHas } from '@/lib/needs'
 import { useShelf, type Hue } from '@/lib/books'
 import { pulpFor, type Voice, type WrapPage } from '../../../../main/wrap-lines'
@@ -24,7 +24,10 @@ import { X } from 'lucide-react'
 import { Postmark } from './memory-postcard'
 import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, timesSaid } from './site-block-field'
-import { dayjs, dayKey, howLong, num, plural } from '../../../../main/dates'
+import { dayjs, dayKey, hourWords, howLong, num, plural } from '../../../../main/dates'
+import { nonZero, quietLine, said as figureSaid } from '@/lib/nonzero'
+import { tagTint } from './tag-icon'
+import { shareAsCard } from '@/lib/share-card'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 import { pictureOfElement } from '@/lib/offscreen-picture'
@@ -152,6 +155,12 @@ type Facts = {
   pictures: Picture[]
   /** Days in the span so far: a month still running counts to today. */
   days: number
+  /** The span counted the one way Stats and Home count it (main/counts.ts): reviews, tasks, people and sources. */
+  counts: Counts
+  /** One whole sentence of your own from the span (main's recap: the longest plain one, nothing quoted or private). */
+  line: string | null
+  /** The tag kept most in the span, for its tile. */
+  tag: { name: string; n: number } | null
   /** Too little for a story: one honest page in its stead, saying what there is. */
   thin: boolean
 }
@@ -161,13 +170,14 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
   const prior = dayjs(from).subtract(1, period).startOf(period).toISOString()
   const mondays: string[] = []
   if (period !== 'year') for (let monday = dayjs(from).startOf('week'); dayKey(monday) <= to; monday = monday.add(1, 'week')) mondays.push(dayKey(monday))
-  const [recap, before, book, sessions, tasks, gems, pages, sent, read] = await Promise.all([
+  const [recap, counts, before, book, sessions, tasks, pages, sent, read] = await Promise.all([
     haligtree.recap(period, since) as Promise<Recap>,
-    haligtree.recap(period, prior) as Promise<Recap>,
+    // Every figure that Stats shows too comes from the one count (work list 303), so the two never disagree.
+    haligtree.counts({ from: since, to: until }),
+    haligtree.counts({ from: prior, to: since }),
     call<WrapBook>('wrap:book', from, to),
     haligtree.sessionsSpan(since, until) as Promise<SpanSession[]>,
     haligtree.tasks() as Promise<Task[]>,
-    haligtree.items('nugget') as Promise<Item[]>,
     Promise.all(mondays.map((monday) => haligtree.period(`week:${monday}`))),
     sentAwaySince(since),
     window.api.haligtree('read:stats', since) as Promise<{ rows: { title: string; minutes: number; needs: number; finished: boolean; lastAt: string }[] }>
@@ -189,10 +199,13 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
   return {
     period, from, to, book,
     name: period === 'year' ? dayjs(from).format('YYYY') : period === 'month' ? dayjs(from).format(dayjs(from).isSame(dayjs(), 'year') ? 'MMMM' : 'MMMM YYYY') : `the week of ${dayjs(from).format('D MMMM')}`,
-    captures: recap.captures, before: before.captures, hours: recap.hours, hour: thinkingHour(recap.hours),
+    captures: counts.captures, before: before.captures, hours: recap.hours, hour: thinkingHour(recap.hours),
     minutes: Math.round(total), sessions: sessions.length, focusTasks: most,
     planned: plan.planned, did: plan.did, planRows: plan.rows.map((row) => ({ name: taskName(row.task.title).text, planned: row.planned, did: row.did })),
-    gems: gems.filter((gem) => !gem.private && dayKey(gem.createdAt) >= from && dayKey(gem.createdAt) <= to).length,
+    gems: counts.gems,
+    counts,
+    line: wholeSentence(recap.study?.line ?? null, 200),
+    tag: recap.tags[0] ?? null,
     well: [...new Set(well)],
     sites: bySite(sent, since, until),
     reads: { total: inSpan.length, finished: inSpan.filter((one) => one.finished).length, left: inSpan.filter((one) => !one.finished).map((one) => ({ title: one.title, minutes: one.minutes, needs: one.needs })) },
@@ -200,8 +213,16 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
   }
 }
 
-/** Enough to tell: three or more things caught, gems kept, journal days, focus sessions or articles finished. */
-const enough = (f: Omit<Facts, 'pictures' | 'thin'>): boolean => f.captures + f.book.kept + f.book.journal.days + f.sessions + f.reads.finished >= 3
+/**
+ * Enough for a ceremony (work list 311, owner: "whats the point if there is not enough information for the ceremony"):
+ * five or more things done, of at least two kinds (caught, kept, journal days, reviews, focus sessions, articles
+ * finished). Less is not announced on Home; opened anyway, it is one plain page ("A quiet week: 3 things caught,
+ * nothing reviewed").
+ */
+const enough = (f: Omit<Facts, 'pictures' | 'thin'>): boolean => {
+  const done = nonZero([f.captures, f.gems, f.book.journal.days, f.counts.reviews, f.sessions, f.reads.finished].map((n) => ({ n })))
+  return done.length >= 2 && done.reduce((sum, one) => sum + one.n, 0) >= 5
+}
 /** Whether a span ("week:2026-11-16", "month:2026-10") has enough to wrap: Home and the month's offer ask before offering it. */
 export const worthWrapping = (id: string): Promise<boolean> => factsOf(spanOf(id)).then(enough, () => false)
 
@@ -243,24 +264,24 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
   return found
 }
 
-type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'reading' | 'themes' | 'words' | 'pictures' | 'journal' | 'days' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'figures'
+type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'days' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'figures'
 /** Each page's name: for the counter, the running head and screen readers. */
 /** The word down each page's margin, as a notebook's section tab. */
 const TAB: Record<Kind, string> = {
-  quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', reading: 'Read', themes: 'Themes', words: 'Words', pictures: 'Seen',
+  quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
   journal: 'Journal', days: 'Days', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', figures: 'Figures'
 }
 const LABEL: Record<Kind, string> = {
-  quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', reading: 'What you read from',
+  quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
   themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', days: 'The days you wrote',
   hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', figures: 'In figures'
 }
 /** At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. */
 const MOST = 12
 /** The order pages are read in. */
-const ORDER: Kind[] = ['intro', 'lines', 'thought', 'reading', 'themes', 'words', 'pictures', 'journal', 'days', 'hours', 'well', 'focus', 'sites', 'plan', 'figures']
+const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'days', 'hours', 'well', 'focus', 'sites', 'plan', 'figures']
 /** Which pages are kept when there are too many: what you kept and wrote first, focus and plans last. */
-const WORTH: Kind[] = ['lines', 'thought', 'journal', 'reading', 'themes', 'days', 'words', 'pictures', 'well', 'hours', 'focus', 'sites', 'plan']
+const WORTH: Kind[] = ['lines', 'own', 'thought', 'journal', 'reading', 'met', 'themes', 'tag', 'days', 'words', 'pictures', 'well', 'hours', 'focus', 'sites', 'plan']
 
 const kindsOf = (f: Facts): Kind[] => {
   if (f.thin) return ['quiet']
@@ -268,6 +289,10 @@ const kindsOf = (f: Facts): Kind[] => {
   const has: Partial<Record<Kind, boolean>> = {
     lines: b.lines.length > 0,
     thought: !!b.thought,
+    own: !!f.line,
+    // People and sources (work list 310): a page only with two or more to name, never a page of one or none.
+    met: f.counts.people.all + f.counts.sources.all >= 2,
+    tag: !!f.tag && f.tag.n >= 2,
     reading: b.sources.length > 0 || b.finished.length > 0 || f.reads.total > 0,
     themes: b.themes.length >= 2,
     words: b.used.length >= 3,
@@ -469,6 +494,28 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     toast('Copied as a picture: paste it anywhere')
   }
 
+  // The span to send or post, in the three shapes kept from the old slideshow (Spread, Square, Story; work list 303),
+  // drawn as a stamp: its strongest figures that are not zero, never a 0 (work list 311).
+  const share = (): void => {
+    if (!facts) return
+    const figures = nonZero([
+      { n: facts.captures, one: 'thing caught', many: 'things caught' },
+      { n: facts.gems, one: 'gem kept', many: 'gems kept' },
+      { n: facts.book.journal.days, one: 'day in the journal', many: 'days in the journal' },
+      { n: facts.counts.reviews, one: 'card reviewed', many: 'cards reviewed' },
+      { n: facts.book.pages, one: 'page begun', many: 'pages begun' },
+      { n: facts.counts.tasksDone, one: 'task done', many: 'tasks done' }
+    ])
+    if (!figures.length) return refuse('Nothing to share from this span yet')
+    const told = figures.slice(0, 3).map(figureSaid)
+    shareAsCard({
+      words: `${told.length > 1 ? `${told.slice(0, -1).join(', ')} and ${told.at(-1)}` : told[0]}.`,
+      from: spanSaid(facts),
+      title: titleOf(facts),
+      stamp: { figure: num(figures[0].n), label: figures[0].n === 1 ? figures[0].one : figures[0].many, span: spanSaid(facts), period: facts.period }
+    })
+  }
+
   // The first time, the foot says how to close: there is no close button, the dim round the page and Esc close it.
   const [hint] = useState(() => !localStorage.getItem(CLOSE_HINT))
   useEffect(() => () => localStorage.setItem(CLOSE_HINT, '1'), [])
@@ -556,8 +603,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             <Thread at={at} of={kinds.length} play={play} ink={ink.ink} rest={restAt} />
             <WrapMusic page={kind} at={at} of={kinds.length} cue={openingNow ? { opening: true, start: Math.max(0, OPEN.land - shift), resolve: Math.max(0.1, accentAt) } : { opening: false, start: 0.06, resolve: TURN.resolve }} />
             <span data-wrap-keep className="flex shrink-0 gap-2">
-              <button type="button" data-wrap-copy disabled={keeping} onClick={() => void keep(false)} className={keepButton} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ink.ink} 30%, transparent)` }}>Copy as picture</button>
-              <button type="button" data-wrap-save disabled={keeping} onClick={() => void keep(true)} className={keepButton} style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ink.ink} 30%, transparent)` }}>Save as picture…</button>
+              {/* Soft fills, never a ring round a pill (no outlines). */}
+              <button type="button" data-wrap-share onClick={share} className={keepButton} style={{ background: `color-mix(in srgb, ${ink.ink} 14%, transparent)` }}>Share…</button>
+              <button type="button" data-wrap-copy disabled={keeping} onClick={() => void keep(false)} className={keepButton} style={{ background: `color-mix(in srgb, ${ink.ink} 8%, transparent)` }}>Copy page</button>
+              <button type="button" data-wrap-save disabled={keeping} onClick={() => void keep(true)} className={keepButton} style={{ background: `color-mix(in srgb, ${ink.ink} 8%, transparent)` }}>Save page…</button>
             </span>
             </div>
           </motion.div>
@@ -594,7 +643,7 @@ const CLOSE_HINT = 'haligtree:wrap-close-hint'
 
 /** Each page's one wash, as its drawing wears it: the light behind the card takes it as the page turns. */
 const WASH_OF: Record<Kind, string> = {
-  quiet: WASH.ochre, intro: WASH.ochre, lines: WASH.indigo, thought: WASH.ochre, reading: WASH.madder, themes: WASH.sap, words: WASH.sap,
+  quiet: WASH.ochre, intro: WASH.ochre, lines: WASH.indigo, thought: WASH.ochre, own: WASH.indigo, reading: WASH.madder, met: WASH.rose, themes: WASH.sap, tag: WASH.sap, words: WASH.sap,
   pictures: WASH.rose, journal: WASH.ochre, days: WASH.sienna, hours: WASH.indigo, well: WASH.sap, focus: WASH.sienna, sites: WASH.madder,
   plan: WASH.sienna, figures: WASH.sienna
 }
@@ -621,7 +670,22 @@ const opening = (f: Facts): WrapPage | null => {
 
 const spanWord = (f: Facts): string => (f.period === 'week' ? 'this week' : `in ${f.name}`)
 const dayFull = (day: string): string => dayjs(day).format('D MMMM')
-const hourSaid = (hour: number): string => `${String(hour).padStart(2, '0')}:00`
+const hourSaid = hourWords
+/**
+ * Whole sentences only, never words cut mid-sentence (work list 303: "…but it is bu…"): the sentences from the start
+ * that fit in `most` letters; when even the first does not fit, none (the page leaves the line out).
+ */
+const wholeSentence = (text: string | null, most: number): string | null => {
+  if (!text) return null
+  const clean = text.trim()
+  if (clean.length <= most) return clean
+  let out = ''
+  for (const one of clean.split(/(?<=[.!?])\s+/)) {
+    if ((out ? out.length + 1 : 0) + one.length > most) break
+    out = out ? `${out} ${one}` : one
+  }
+  return out || null
+}
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${num(n)} times`)
 /** Words cut at a word to at most `most` letters, ending in an ellipsis when cut. */
 const cut = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most).replace(/\s+\S*$/, '')}…`)
@@ -783,16 +847,19 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
   switch (kind) {
     case 'quiet': {
       const now = dayKey() <= f.to
-      const there = [
-        f.captures > 0 && `${plural(f.captures, 'thing')} caught`,
-        b.kept > 0 && `${plural(b.kept, 'gem')} kept`,
-        b.journal.days > 0 && `${plural(b.journal.days, 'day')} in the journal`,
-        b.pages > 0 && `${plural(b.pages, 'page')} begun`
-      ].filter((one): one is string => !!one)
+      // Said plainly, in one line: what there was, and the first thing not done at all ("A quiet week: 3 notes, nothing
+      // reviewed", work list 311). No figure is drawn as a 0.
+      const said = quietLine(f.period === 'year' ? 'year' : f.period, [
+        { n: f.captures, one: 'thing caught', many: 'things caught' },
+        { n: f.gems, one: 'gem kept', many: 'gems kept' },
+        { n: b.journal.days, one: 'day in the journal', many: 'days in the journal' },
+        { n: b.pages, one: 'page begun', many: 'pages begun' },
+        { n: f.counts.reviews, one: 'card reviewed', many: 'cards reviewed' }
+      ], [!f.counts.reviews && 'reviewed', !f.captures && 'caught', !f.gems && 'kept'].filter((one): one is string => !!one))
       return sheet({
         a: <>
-          <div><h2 data-wrap-quiet-head className="m-0 text-balance" style={ROLE.headLead}>{f.period === 'week' ? (now ? 'Not much to wrap yet this week' : `Not much to wrap for ${f.name}`) : `Not much to wrap in ${f.name}${now ? ' yet' : ''}`}</h2></div>
-          {there.length > 0 && <div className="mt-[1em]"><ul data-wrap-quiet-has className="m-0 list-none space-y-[0.2em] p-0" style={ROLE.lead}>{there.map((line) => <li key={line}>{line}</li>)}</ul></div>}
+          <div><h2 data-wrap-quiet-head className="m-0 text-balance" style={ROLE.headLead}>{said}</h2></div>
+          <div className="mt-[0.6em]"><Note>{now ? `${f.period === 'week' ? 'This week' : f.name} is still running.` : 'Kept as it was.'}</Note></div>
           <div className="mt-[1.2em]"><Note>Once a few more things are caught, kept or written in the journal, these pages fill with your own lines.</Note></div>
         </>,
         b: <div className="my-auto">{ink('horizon', WASH.ochre, 'w-full')}</div>
@@ -802,7 +869,7 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
       const held: [number, string][] = ([
         [f.captures, f.captures === 1 ? 'thing caught' : 'things caught'],
         [b.quotes, b.quotes === 1 ? 'line kept' : 'lines kept'],
-        [b.kept, b.kept === 1 ? 'gem kept' : 'gems kept'],
+        [f.gems, f.gems === 1 ? 'gem kept' : 'gems kept'],
         [b.journal.days, b.journal.days === 1 ? 'day in the journal' : 'days in the journal']
       ] as [number, string][]).filter(([n]) => n > 0)
       const big = f.period === 'year' ? f.name : f.period === 'month' ? dayjs(f.from).format('MMMM') : 'A week'
@@ -1097,19 +1164,83 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
         </div>
       })
     }
+    case 'own':
+      // From the old month slideshow, kept (work list 303): one whole sentence of your own, set large, nothing else.
+      return sheet({
+        a: <>
+          <Label>In your own words</Label>
+          <p data-wrap-own className="m-0 mt-[0.7em] text-balance" style={ROLE.headLead}>{f.line}</p>
+          <div className="mt-[1em]"><Note>Written {spanWord(f)}, as you wrote it.</Note></div>
+        </>,
+        b: <div className="my-auto">{ink('horizon', WASH.indigo, 'w-full')}</div>
+      })
+    case 'met': {
+      // People and sources you met in the span (work list 310), from the one count: new, back again, quoted most.
+      const { people, sources } = f.counts
+      const names = (list: { name: string; n: number }[]): string => list.slice(0, 4).map((one) => cut(one.name, 28)).join(', ')
+      const rows = ([
+        [people.fresh.length, 'New to your book', names(people.fresh)],
+        [people.returning.length, 'Came back', names(people.returning)],
+        [sources.fresh.length, 'New sources', names(sources.fresh)],
+        [sources.returning.length, 'Sources you returned to', names(sources.returning)]
+      ] as [number, string, string][]).filter(([n]) => n > 0)
+      const top = people.most[0] ?? sources.most[0]
+      return sheet({
+        a: <>
+          <Heading title="Who you met" note={`The people you quoted ${spanWord(f)}, and where your lines came from.`} />
+          {top && <div data-wrap-met-top>
+            <Label>Quoted most</Label>
+            <p className="m-0 mt-[0.3em] text-balance" style={ROLE.headLead}>{cut(top.name, 40)}</p>
+            <Note>{times(top.n)}</Note>
+          </div>}
+        </>,
+        b: <ul data-wrap-met className="m-0 my-auto list-none space-y-[0.9em] p-0">
+          {rows.map(([n, label, who]) => (
+            <li key={label}>
+              <p className="m-0 flex items-baseline gap-[0.45em]"><span className="tabular-nums" style={ROLE.figure}>{num(n)}</span><span style={ROLE.label}>{label}</span></p>
+              <p className="m-0 mt-[0.2em] text-pretty" style={ROLE.body}>{who}</p>
+            </li>
+          ))}
+        </ul>
+      })
+    }
+    case 'tag': {
+      // The tag tile the owner kept from the old slideshow (work list 303): one big flat shape in the tag's colour,
+      // with the paper's grain, cut off by the page's edge; "#haligtree" small at its foot.
+      const tint = tagTint(f.tag!.name)
+      return sheet({
+        ratio: '0.9fr 1.1fr',
+        a: <>
+          <Label>Your tag {spanWord(f)}</Label>
+          <p className="m-0 mt-[0.4em] break-words" style={ROLE.hero}>#{f.tag!.name}</p>
+          <div className="mt-[0.8em]"><Note>On {plural(f.tag!.n, 'note')}, more than any other.</Note></div>
+        </>,
+        b: <div data-wrap-tag-tile className="relative -mr-[12%] -mb-[12%] min-h-[18em] flex-1 overflow-hidden" style={{ background: `color-mix(in oklab, ${tint} 14%, var(--wp-page))` }}>
+          <div aria-hidden className="absolute -right-[28%] -bottom-[30%] aspect-square w-[115%] rounded-full" style={{ background: tint }} />
+          <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'var(--wp-grain-opacity)' as unknown as number }} />
+          <span className="absolute bottom-[6%] left-[6%]" style={{ ...ROLE.label, color: `color-mix(in oklab, ${tint} 45%, var(--wp-ink))` }}>#haligtree</span>
+        </div>
+      })
+    }
     case 'figures': {
       const rows: [string, ReactNode, string?][] = [
-        ['Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} />, 'your own, quotes left out'],
-        ['Days you wrote on', <>{num(b.wroteOn.length)} <span style={{ color: 'var(--wp-quiet)' }}>of {num(f.days)}</span></>],
+        // A figure with nothing in it is left out, never a row of 0 (work list 311); the counts are Stats' own (counts.ts).
+        ...(b.words ? [['Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} />, 'your own, quotes left out'] as [string, ReactNode, string]] : []),
+        ...(b.wroteOn.length ? [['Days you wrote on', <>{num(b.wroteOn.length)} <span style={{ color: 'var(--wp-quiet)' }}>of {num(f.days)}</span></>] as [string, ReactNode]] : []),
         ...(b.streak.n >= 2 ? [['Longest run of days', `${num(b.streak.n)} days`, `${dayFull(b.streak.from)} to ${dayFull(b.streak.to)}`] as [string, ReactNode, string]] : []),
         ...(b.hour ? [['Busiest hour', hourSaid(b.hour.hour), `${plural(b.hour.n, 'thing')} written then`] as [string, ReactNode, string]] : []),
-        ['Things caught', num(f.captures)],
-        ['Gems kept', num(b.kept)],
+        ...(f.captures ? [['Things caught', num(f.captures)] as [string, ReactNode]] : []),
+        ...(f.gems ? [['Gems kept', num(f.gems)] as [string, ReactNode]] : []),
+        ...(f.counts.reviews ? [['Cards reviewed', num(f.counts.reviews), `on ${plural(f.counts.reviewDays, 'day')}`] as [string, ReactNode, string]] : []),
+        ...(f.counts.tasksDone ? [['Tasks done', num(f.counts.tasksDone)] as [string, ReactNode]] : []),
         ...(b.quotes ? [['Lines kept', num(b.quotes), b.hands > 1 ? `in ${num(b.hands)} voices` : undefined] as [string, ReactNode, string?]] : []),
         ...(b.pages ? [['Pages begun', num(b.pages)] as [string, ReactNode]] : []),
         ...(f.minutes >= 1 ? [['Focus', howLong(f.minutes), `over ${plural(f.sessions, 'session')}`] as [string, ReactNode, string]] : [])
       ]
-      const line = b.lines[0] ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
+      // A whole sentence or nothing, never one cut mid-word (work list 303).
+      const first = b.lines[0] ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
+      const whole = first ? wholeSentence(first.text, 150) : null
+      const line = first && whole ? { ...first, text: whole } : null
       return sheet({
         grid: 'quad',
         a: <>
@@ -1132,7 +1263,7 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
           <SpanBook period={f.period} seed={seed} />
           {line && <div className="shrink-0">
             <div><Label>The line of the {f.period}</Label></div>
-            <Hand text={cut(line.text, 150)} className="mt-[0.5em] text-[1.18em] leading-[1.25] text-balance" style={{ color: 'var(--wp-quiet)' }} />
+            <Hand text={line.text} className="mt-[0.5em] text-[1.18em] leading-[1.25] text-balance" style={{ color: 'var(--wp-quiet)' }} />
             <div><Said who={line.who} from={line.from} /></div>
           </div>}
           <p className="m-0 mt-[0.7em] shrink-0 text-balance" style={{ ...ROLE.head, fontSize: '1.5em', color: 'var(--wp-quiet)' }}>That was {f.period === 'week' ? 'the week' : f.name}, kept as you wrote it.</p>

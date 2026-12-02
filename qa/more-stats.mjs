@@ -28,7 +28,7 @@ try {
   check('captures: still in the Inbox, said with what counts as dealt with', /still in your Inbox/.test(text) && /Dealt with: made a gem, a page, a task or a question, resolved, or moved to the Bin/.test(text), text.match(/\d+ captures? (is|are) still in your Inbox[^.]*\./)?.[0])
   const shown = await h.evaluate(() => [...document.querySelectorAll('[data-group]')].map((one) => one.getAttribute('data-group')))
   check('each of the new sections that has something to say is on the page', ['Tasks, on time or late', 'Left unsorted'].every((one) => shown.includes(one)), JSON.stringify(shown))
-  for (const title of ['Cards you keep forgetting', 'Pages started, never touched again', 'Steps toward your goals'])
+  for (const title of ['Cards you keep forgetting', 'Pages left untouched', 'Steps toward your goals'])
     if (shown.includes(title)) console.log(`(${title}: shown)`)
   check('Focus still says how sessions end and where the hours went, unrepeated', !/Sessions finished vs stopped/.test(text))
   if (process.env.SHOTS) {

@@ -145,7 +145,8 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   })
 
   const heading = 'text-control font-semibold tracking-[0.01em] text-foreground'
-  const parts: [string, number][] = week ? [['caught', week.caught], ['kept', week.kept], ['reviewed', week.reviewed], ['finished', week.finished]] : []
+  // A figure with nothing in it is left out, never a 0 (work list 311).
+  const parts: [string, number][] = week ? ([['caught', week.caught], ['kept', week.kept], ['reviewed', week.reviewed], ['finished', week.finished]] as [string, number][]).filter(([, n]) => n > 0) : []
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[6vh]" onMouseDown={close}>
       <div

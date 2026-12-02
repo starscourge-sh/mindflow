@@ -17,7 +17,9 @@ import { linesIn } from '../../../main/blocks'
  * theme's own colours, square or a phone's story. Drawn on a canvas at the size it is shared at, so the sheet shows
  * exactly the picture that is copied or saved, and nothing is photographed off the screen.
  */
-export type CardQuote = { words: string; who?: string | null; from?: string | null; /** The note's name, for the spread's left page. */ title?: string | null; /** A stored picture in it (haligtree://assets/...), for the spread. */ picture?: string | null }
+export type CardQuote = { words: string; who?: string | null; from?: string | null; /** The note's name, for the spread's left page. */ title?: string | null; /** A stored picture in it (haligtree://assets/...), for the spread. */ picture?: string | null
+  /** A digest's span, drawn as a postage stamp instead of a quote (work list 244): its one big figure and what it counts. */
+  stamp?: { figure: string; label: string; span: string; period: 'week' | 'month' | 'year' } }
 
 const SIZES = {
   spread: { label: 'Spread', width: 1600, height: 1100, type: 46 },
@@ -262,9 +264,12 @@ async function drawSpread(ink: CanvasRenderingContext2D, quote: CardQuote, pictu
   while (most > 1 && (tall(lines.slice(0, most)) > room || !lines[most - 1])) most--
   lines = cut(ink, lines, most, column).filter((one, i, all) => one || i < all.length - 1)
   let y = top + pad
-  ink.fillStyle = css(mark)
-  ink.font = `600 150px ${heading}`
-  ink.fillText('“', right - 6, y - 26)
+  // The opening mark only over words someone said, never over a note of your own (work list 303).
+  if (who) {
+    ink.fillStyle = css(mark)
+    ink.font = `600 150px ${heading}`
+    ink.fillText('“', right - 6, y - 26)
+  }
   y += 100
   ink.fillStyle = css(words)
   ink.font = `500 ${at}px ${heading}`
@@ -311,6 +316,10 @@ export async function drawCard(canvas: HTMLCanvasElement, quote: CardQuote, size
   canvas.width = width
   canvas.height = height
   const ink = canvas.getContext('2d')!
+  if (quote.stamp) {
+    await document.fonts.ready
+    return drawStamp(ink, quote, size, fontOf('--mf-heading-font', '') || 'Fraunces, Georgia, serif', fontOf('--mf-font', '') || '-apple-system, system-ui, sans-serif')
+  }
   if (size === 'spread') {
     await document.fonts.ready
     return drawSpread(ink, quote, art.picture, art.colours, fontOf('--mf-heading-font', '') || 'Fraunces, Georgia, serif', fontOf('--mf-font', '') || '-apple-system, system-ui, sans-serif')
@@ -343,11 +352,13 @@ export async function drawCard(canvas: HTMLCanvasElement, quote: CardQuote, size
   const block = 120 + lines.length * lead + (who || from ? 56 : 0) + (who ? 64 : 0) + (from ? 52 : 0)
   let y = Math.max(pad, (height - block) / 2)
 
-  // The opening mark, in the theme's own accent.
-  ink.fillStyle = brand
-  ink.font = `600 220px ${heading}`
+  // The opening mark, in the theme's own accent: only over words someone said, never over a note of your own.
   ink.textBaseline = 'top'
-  ink.fillText('“', pad - 8, y - 40)
+  if (who) {
+    ink.fillStyle = brand
+    ink.font = `600 220px ${heading}`
+    ink.fillText('“', pad - 8, y - 40)
+  }
   y += 120
 
   ink.fillStyle = words
@@ -375,6 +386,113 @@ export async function drawCard(canvas: HTMLCanvasElement, quote: CardQuote, size
 
   // Where it was kept, at the foot.
   await sign(ink, quiet, width - pad, height - pad / 2 - 8, 44, heading, text)
+}
+
+/**
+ * A digest's span as a postage stamp lying on a desk (work list 244, from the owner's references: Studio/ui references'
+ * stamps with big numerals and public-domain art, the Prey/Predator/Side Step series, the Japan 100 trio): a perforated
+ * paper edge, a frame line inside it, the span's one figure huge, what it counts in small capitals, the sentence of its
+ * strongest figures, and a postmark running off the stamp's corner. Two inks: the paper's and the span's cloth.
+ */
+async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: Size, heading: string, text: string): Promise<void> {
+  const { width, height } = SIZES[size]
+  const stamp = quote.stamp!
+  // The span's cloth, as the digest's books are bound: the week blue, the month red, the year purple.
+  const cloth = { week: '#2f4f86', month: '#a23b2c', year: '#5b3b7a' }[stamp.period]
+  const desk = '#e9e2d3'
+  const paper = '#fbf7ee'
+  const words = '#221d1a'
+  ink.fillStyle = desk
+  ink.fillRect(0, 0, width, height)
+  // The desk's grain: a fine scatter of darker specks, the same every time (seeded by place).
+  ink.fillStyle = 'rgba(60, 45, 30, 0.05)'
+  for (let i = 0; i < 2400; i++) ink.fillRect((i * 7919) % width, (i * 104729) % height, 2, 2)
+
+  // The stamp's box: as large as the shape allows, a stamp's own proportion (taller than wide), a slight tilt.
+  const tall = size === 'story'
+  const w = Math.min(width * (size === 'spread' ? 0.42 : 0.72), tall ? width * 0.78 : height * 0.62)
+  const h = w * 1.25
+  const cx = size === 'spread' ? width * 0.3 : width / 2
+  const cy = tall ? height * 0.42 : height / 2
+  ink.save()
+  ink.translate(cx, cy)
+  ink.rotate(-0.025)
+  ink.shadowColor = 'rgba(40, 25, 10, 0.22)'
+  ink.shadowBlur = 24
+  ink.shadowOffsetY = 10
+  // The perforated edge: the paper, its teeth cut as half circles all round.
+  const tooth = w / 22
+  const edge = new Path2D()
+  edge.rect(-w / 2, -h / 2, w, h)
+  ink.fillStyle = paper
+  ink.fill(edge)
+  ink.shadowColor = 'transparent'
+  ink.globalCompositeOperation = 'destination-out'
+  for (let x = -w / 2 + tooth; x < w / 2; x += tooth * 2) for (const y of [-h / 2, h / 2]) (ink.beginPath(), ink.arc(x, y, tooth * 0.55, 0, Math.PI * 2), ink.fill())
+  for (let y = -h / 2 + tooth; y < h / 2; y += tooth * 2) for (const x of [-w / 2, w / 2]) (ink.beginPath(), ink.arc(x, y, tooth * 0.55, 0, Math.PI * 2), ink.fill())
+  ink.globalCompositeOperation = 'source-over'
+  // The printed field inside the frame line: the cloth, with the figure out of it in the paper's colour.
+  const m = w * 0.08
+  ink.fillStyle = cloth
+  ink.fillRect(-w / 2 + m, -h / 2 + m, w - m * 2, h - m * 2)
+  ink.strokeStyle = paper
+  ink.lineWidth = Math.max(2, w / 260)
+  ink.strokeRect(-w / 2 + m * 1.35, -h / 2 + m * 1.35, w - m * 2.7, h - m * 2.7)
+  // The figure, huge, set to fill the field's width.
+  ink.fillStyle = paper
+  ink.textBaseline = 'alphabetic'
+  ink.textAlign = 'left'
+  let at = h * 0.42
+  for (; at > 24; at -= 4) {
+    ink.font = `600 ${at}px ${heading}`
+    if (ink.measureText(stamp.figure).width <= w - m * 4) break
+  }
+  ink.fillText(stamp.figure, -w / 2 + m * 2, -h / 2 + m * 2 + at * 0.95)
+  // What it counts, in small capitals, and the span at the foot, as a stamp's country and value lines.
+  ink.font = `600 ${Math.round(w * 0.045)}px ${text}`
+  const caps = (line: string, x: number, y: number): void => {
+    let along = x
+    for (const letter of line.toUpperCase()) (ink.fillText(letter, along, y), (along += ink.measureText(letter).width + w * 0.006))
+  }
+  caps(stamp.label, -w / 2 + m * 2, -h / 2 + m * 2 + at * 0.95 + w * 0.08)
+  caps(stamp.span, -w / 2 + m * 2, h / 2 - m * 2)
+  ink.textAlign = 'right'
+  caps(APP_NAME, w / 2 - m * 2 - w * 0.12, h / 2 - m * 2)
+  ink.textAlign = 'left'
+  // The postmark, pressed over the stamp's corner and running off it: two rings and wavy cancel lines, half there.
+  ink.globalAlpha = 0.5
+  ink.strokeStyle = words
+  ink.lineWidth = Math.max(2, w / 200)
+  const px = w / 2 - w * 0.05
+  const py = -h / 2 + h * 0.18
+  for (const r of [w * 0.2, w * 0.15]) (ink.beginPath(), ink.arc(px, py, r, 0, Math.PI * 2), ink.stroke())
+  for (let line = 0; line < 4; line++) {
+    ink.beginPath()
+    for (let x = px + w * 0.22; x < px + w * 0.75; x += 4) ink.lineTo(x, py - w * 0.09 + line * w * 0.06 + Math.sin(x / (w * 0.03)) * w * 0.012)
+    ink.stroke()
+  }
+  ink.globalAlpha = 1
+  ink.restore()
+
+  // The sentence beside the stamp (a spread) or under it (a square or story), in the paper's ink.
+  ink.fillStyle = words
+  ink.textBaseline = 'top'
+  const column = size === 'spread' ? width * 0.4 : width * 0.78
+  const left = size === 'spread' ? width * 0.55 : (width - column) / 2
+  let type = size === 'spread' ? 64 : 56
+  let lines: string[] = []
+  for (; type >= 28; type -= 2) {
+    ink.font = `500 ${type}px ${heading}`
+    lines = wrap(ink, quote.words.trim(), column)
+    if (lines.length <= 4) break
+  }
+  let y = size === 'spread' ? height * 0.36 : cy + h * 0.62 + 40
+  if (size === 'square') y = Math.min(y, height - type * 1.3 * lines.length - 120)
+  ink.textAlign = size === 'spread' ? 'left' : 'center'
+  const x = size === 'spread' ? left : width / 2
+  for (const line of lines) (ink.fillText(line, x, y), (y += type * 1.3))
+  ink.textAlign = 'left'
+  await sign(ink, 'rgba(34, 29, 26, 0.6)', width - 72, height - 64, 40, heading, text)
 }
 
 /** A note's words for its card: its lines (not its headings), or its title when it has none. */
@@ -457,14 +575,15 @@ function CardSheet({ quote, onClose }: { quote: CardQuote; onClose: () => void }
       <div role="dialog" aria-label="Share as picture" className={`flex max-h-[calc(100vh-48px)] w-[520px] max-w-[calc(100vw-24px)] flex-col gap-4 rounded-xl p-5 ${FLOAT} animate-in zoom-in-95 duration-200`}>
         <h2 className="font-serif text-xl leading-tight font-semibold text-foreground">Share as picture</h2>
         <div className="grid min-h-0 place-items-center">
+          {/* No border round the picture: its own edge is the shape (no outlines). */}
           {/* A spread fades in once its picture is read and drawn: never drawn plain first, then again in its colours. */}
-          <canvas ref={canvas} data-card-canvas data-card-ready={ready ? '' : undefined} className={`max-h-[56vh] max-w-full rounded-lg border border-border object-contain transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`} style={{ aspectRatio: `${SIZES[size].width} / ${SIZES[size].height}` }} />
+          <canvas ref={canvas} data-card-canvas data-card-ready={ready ? '' : undefined} className={`max-h-[56vh] max-w-full rounded-lg object-contain transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`} style={{ aspectRatio: `${SIZES[size].width} / ${SIZES[size].height}` }} />
         </div>
         <div role="radiogroup" aria-label="Picture shape" className="flex gap-1 self-start rounded-lg bg-accent/60 p-1">
           {(Object.keys(SIZES) as Size[]).map((one) => (
             <button key={one} type="button" role="radio" aria-checked={size === one} data-card-size={one}
               onClick={() => size !== one && (chime('tap'), setSize(one))}
-              className={`cursor-pointer rounded-md px-3 py-1 text-control transition-colors active:scale-[0.97] ${size === one ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+              className={`cursor-pointer rounded-md px-3 py-1 text-control transition-colors active:scale-[0.97] ${size === one ? 'bg-background text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
               {SIZES[one].label}
             </button>
           ))}

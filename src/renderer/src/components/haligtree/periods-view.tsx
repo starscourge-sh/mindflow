@@ -19,7 +19,7 @@ import { exampleMonth, exampleYear } from '@/lib/examples'
 import { Example } from './example'
 import { useKept } from '@/lib/nav'
 import { DayBanner } from './scenery'
-import { MonthReflect } from './reflect-view'
+import { WRAP_ROW, openWrap } from './wrap-story'
 import { EarlierPages, SERIF, weekSpan } from './issue'
 import { FoldItem, MenuRows, Island, Page, Rolling, Tip, Typed, typing } from './ui'
 import { dayjs, noon, num, plural } from '../../../../main/dates'
@@ -427,8 +427,8 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
   const key = `month:${month}`
   const page = usePeriod(key)
   const current = month === thisMonth
-  // Its numbers, told back over the page: kept off the page itself, which asks for none.
-  const [reflect, setReflect] = useState(false)
+  // Its numbers, told back by the month's one recap, its digest (work list 303): kept off the page, which asks for none.
+  const readBack = (): void => openWrap(key)
   const go = (by: -1 | 1 | 0): void => {
     const to = by === 0 ? thisMonth : addMonths(month, by)
     if (to === month) return
@@ -440,18 +440,16 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
   const before = usePeriod(`month:${addMonths(month, -1)}`)
   return (
     <>
-    {/* Over the whole view, its own bar in place of the page's. */}
-    {reflect && <MonthReflect start={month} onClose={() => (chime('fold'), setReflect(false))} />}
     <Page
       waiting={!page || !before}
       title="Month's page"
       lead={<PeriodSteps scale="month" onScale={onScale} atNow={current} go={go} />}
       actions={
         <span data-period-actions className="flex items-center gap-1">
-          <Tip label="Read the month back, told from what you noted down in it">
-            <Button variant="ghost" size="sm" aria-label="Read the month back" onClick={() => (chime('slide'), setReflect(true))}><BookOpenText className="size-3.5" /> Read back</Button>
+          <Tip label="The month's digest, told from what you noted down in it">
+            <Button variant="ghost" size="sm" aria-label={WRAP_ROW.month} data-period-digest={key} onClick={readBack}><BookOpenText className="size-3.5" /> Digest</Button>
           </Tip>
-          <MenuRows><FoldItem icon={BookOpenText} label="Read the month back" onSelect={() => (chime('slide'), setReflect(true))} /></MenuRows>
+          <MenuRows><FoldItem icon={BookOpenText} label={WRAP_ROW.month} onSelect={readBack} /></MenuRows>
         </span>
       }
     >

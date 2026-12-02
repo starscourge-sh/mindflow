@@ -1,5 +1,7 @@
 import { ipcMain } from 'electron'
 import { database } from './captures'
+import { countSpan, spanBounds, type SpanName } from './counts'
+import { dayjs } from './dates'
 
 /**
  * Stats read from what the book really keeps, never guessed (the user, 19 Nov: "i dont want fake metrics"). Each
@@ -16,10 +18,15 @@ const median = (values: number[]): number | null => {
 
 export function registerStatsMore(): void {
   const db = database()
-  // Tasks done in the last 30 days: on their day or before it, or after; how long done ones waited from being made;
-  // and the open ones moved most.
+  // The one count of a span (counts.ts): by name ('today', 'week', 'month', 'year') or between two times.
+  ipcMain.handle('haligtree:counts', (_event, span: SpanName | { from: string; to: string }) => {
+    const { from, to } = typeof span === 'string' ? spanBounds(span) : span
+    return countSpan(db, from, to)
+  })
+  // Tasks done this calendar month (Your month's one span): on their day or before it, or after; how long done ones
+  // waited from being made; and the open ones moved most.
   ipcMain.handle('haligtree:stats:tasks', () => {
-    const since = new Date(Date.now() - 30 * 86_400_000).toISOString()
+    const since = dayjs().startOf('month').toISOString()
     const done = db.prepare(`select created_at as made, completed_at as at, due_at as due from tasks
       where status = 'done' and completed_at is not null and completed_at >= ? and recurrence is null`).all(since) as { made: string; at: string; due: string | null }[]
     const dated = done.filter((one) => one.due)
@@ -31,14 +38,14 @@ export function registerStatsMore(): void {
     return { done: done.length, dated: dated.length, onTime, late: dated.length - onTime, waitedDays: waited, moved }
   })
 
-  // Captures still in the Inbox (open, not archived), the ones there over a week, and how long the ones dealt with in
-  // the last 30 days waited there: from `captured_at` to `exited_at`, when each left it.
+  // Captures still in the Inbox (open, not archived), the ones there over a week, and how long the ones dealt with
+  // this month waited there: from `captured_at` to `exited_at`, when each left it.
   ipcMain.handle('haligtree:stats:captures', () => {
     const week = new Date(Date.now() - 7 * 86_400_000).toISOString()
-    const month = new Date(Date.now() - 30 * 86_400_000).toISOString()
+    const month = dayjs().startOf('month').toISOString()
     const waiting = (db.prepare("select count(*) n from captures where status = 'open' and archived_at is null").get() as { n: number }).n
     const old = (db.prepare("select count(*) n from captures where status = 'open' and archived_at is null and captured_at < ?").get(week) as { n: number }).n
-    const sorted = db.prepare("select captured_at as at, exited_at as out from captures where exited_at is not null and exited_at >= ? and status != 'open'").all(month) as { at: string; out: string }[]
+    const sorted = db.prepare("select captured_at as at, exited_at as out from captures where exited_at is not null and exited_at >= ? and status != 'open' and archived_at is null").all(month) as { at: string; out: string }[]
     return { waiting, old, sorted: sorted.length, waitedDays: median(sorted.map((one) => (Date.parse(one.out) - Date.parse(one.at)) / 86_400_000).filter((n) => n >= 0)) }
   })
 

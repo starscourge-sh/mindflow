@@ -71,8 +71,11 @@ try {
   check('Your month at 560 x 400: nothing past the right edge', !(await edges()).length, (await edges()).join(' | '))
   await size(1440, 900)
   await h.waitForTimeout(600)
-  // The month's play-back sits in the bar and opens the month over the page; Esc puts it away.
-  check('Your month: "Tell me my month" and "Card by card" in the bar', (await h.locator('[data-stats-recap] button').allInnerTexts()).join('|').replace(/\s+/g, ' ').trim() === 'Tell me my month|Card by card', (await h.locator('[data-stats-recap] button').allInnerTexts()).join('|'))
+  // The month's one recap is its digest (work list 303): the bar offers that and nothing else.
+  check('Your month: only “Your month’s digest” in the bar', (await h.locator('[data-stats-recap] button').allInnerTexts()).join('|').replace(/\s+/g, ' ').trim() === 'Your month’s digest', (await h.locator('[data-stats-recap] button').allInnerTexts()).join('|'))
+  // "The doing, this week" is At a glance's (today and this week).
+  await h.locator('[data-chips="stats"] [data-chip="now"]').first().click()
+  await h.waitForTimeout(600)
   // Every section's head: an icon, its name, a fold; folding hides its rows, unfolding brings them back.
   const heads = await h.$$eval('section[data-group] [data-island-head]', (all) => all.map((one) => [one.dataset.islandHead, !!one.querySelector('svg')]))
   check('every Stats section head has its icon', heads.length > 5 && heads.every(([, icon]) => icon), heads.filter(([, icon]) => !icon).map(([name]) => name).join(', '))
@@ -82,7 +85,7 @@ try {
   check('a click on its head folds "The doing, this week"', (await h.locator('section[data-group="The doing, this week"] [data-fact]').count()) === 0 && (await head.getAttribute('aria-expanded')) === 'false')
   await head.click()
   await h.waitForTimeout(300)
-  check('a second click opens it again, its facts in rows', (await h.locator('section[data-group="The doing, this week"] [data-fact]').count()) >= 4)
+  check('a second click opens it again, its facts in rows', (await h.locator('section[data-group="The doing, this week"] [data-fact]').count()) >= 1)
   // The year's marks are square.
   await h.locator('[data-chips="stats"] [data-chip="year"]').first().click()
   await h.waitForTimeout(1200)

@@ -12,10 +12,14 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 ## State on 2 Dec 2026
 
 - On main, not built into a .dmg yet: Close the day as its own night page (item 305), the polish batch (295, 296, 308, 315, 316), pictures saved as WebP plus Settings' “Make pictures smaller” (313), and pictures cropped round faces (306, `lib/picture-for.ts`).
-- In helpers' branches, not merged: the Tasks batch (286, 281, 297, 302, 314) and the digest and stats batch (303, 310, 311, part of 244; its 244 plan goes to the owner before any code).
+- In a helper's branch, not merged: the Tasks batch (286, 281, 297, 302, 314). The 244 digest redraw plan (Studio/research/digest-244-plan.md) waits on the owner's yes.
 - The landing site (~/Documents/forge/haligtree-site) waits on its films (scratchpad film scripts; app films, quick capture and light stills still owed).
 - A task's “Turn into a goal…” lives in its menu's “Move to…” since 1 Dec.
 - Competitor notes: ~/Documents/haligtree/Studio/research/competitors-2dec.md.
+
+- One count: `src/main/counts.ts` `countSpan(db, from, to)` is the only place a span is counted (captures, kinds, hours, where they went, the Inbox, gems apart from terms, pages, questions, reviews, review days, tasks done, focus, people and sources). Stats (`stats` returns `spans`), the digest (wrap-story.tsx factsOf), Home's week card and Close the week (`digest:week`) read it. Never count a span anywhere else.
+- The zero rule lives in `src/renderer/src/lib/nonzero.ts` (nonZero, strongest, quietLine): a figure with nothing in it is left out; a headline takes the strongest non-zero fact.
+- The digest is the one recap: your-month.tsx and reflect-view.tsx are deleted with every door to them. Look script for the lead: `qa/zz-digest.mjs`.
 
 ## State on 30 Nov 2026
 

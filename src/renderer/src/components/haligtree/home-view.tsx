@@ -1035,8 +1035,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       </NowSlot>
       {/* On Home: the time gone, once turned on in Settings, and what waits in the Inbox. */}
       <div data-home-plan className="page-column relative flex w-full flex-col gap-6 px-5 pt-4 empty:hidden">
-        {/* The first week of a month: last month, card by card, Wrapped's way. */}
-        {dayjs().date() <= 7 && <p data-home-your-month className="text-body text-(--mf-muted-strong)"><button type="button" className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60" onClick={() => (chime('slide'), onView('stats', 'yourmonth'))}>Your {dayjs().subtract(1, 'month').format('MMMM')} is ready</button>, card by card.</p>}
+        {/* No line for last month here: Home announces only the digest (its cover above), work list 303. */}
         {settings?.homeTimeGone === true && <TimeGone heading={<Heading chip="Time" title="Time gone" />} />}
       </div>
       {empty && starting ? null : empty ? (

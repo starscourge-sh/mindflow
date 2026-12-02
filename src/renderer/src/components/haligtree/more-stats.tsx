@@ -17,16 +17,17 @@ const daysSaid = (days: number): string => (days < 1 ? 'under a day' : days < 1.
 export function TaskTimingSection(): React.JSX.Element | null {
   const stats = useLive(() => window.api.haligtree('stats:tasks') as Promise<TaskStats>, null as TaskStats | null)
   useReading(!stats)
-  if (!stats) return null
+  // Nothing done this month and nothing moved: left out, never a card of zeros (work list 311).
+  if (!stats || (!stats.done && !stats.moved.length)) return null
   return (
     <Section title="Tasks, on time or late" big={stats.dated ? { value: `${num(stats.onTime)} of ${num(stats.dated)}`, label: 'done on their day or before' } : undefined}>
       {stats.done ? (
         <p data-tasks-timing>
-          In the last 30 days you did <N>{plural(stats.done, 'task')}</N>.{' '}
-          {stats.dated ? <>Of the <N>{num(stats.dated)}</N> with a day, <N>{num(stats.onTime)}</N> {stats.onTime === 1 ? 'was' : 'were'} done on it or before and <N>{num(stats.late)}</N> after.</> : 'None of them had a day, so none was on time or late.'}{' '}
+          This month you did <N>{plural(stats.done, 'task')}</N>.{' '}
+          {stats.dated ? <>Of the <N>{num(stats.dated)}</N> with a day, <N>{num(stats.onTime)}</N> {stats.onTime === 1 ? 'was' : 'were'} done on it or before{stats.late ? <> and <N>{num(stats.late)}</N> after</> : ''}.</> : null}{' '}
           {stats.waitedDays !== null && <>Half waited <N>{daysSaid(stats.waitedDays)}</N> or less from being written down to being done.</>}
         </p>
-      ) : <p data-tasks-timing>No task done in the last 30 days.</p>}
+      ) : null}
       {stats.moved.length > 0 && (
         <div data-tasks-moved>
           <p className="mb-1 font-semibold text-foreground">Moved most</p>
@@ -52,12 +53,12 @@ type Captured = { waiting: number; old: number; sorted: number; waitedDays: numb
 export function UnsortedSection(): React.JSX.Element | null {
   const stats = useLive(() => window.api.haligtree('stats:captures') as Promise<Captured>, null as Captured | null)
   useReading(!stats)
-  if (!stats) return null
+  if (!stats || (!stats.waiting && !stats.sorted)) return null
   return (
-    <Section title="Left unsorted" big={{ value: num(stats.waiting), label: stats.waiting === 1 ? 'capture still in your Inbox' : 'captures still in your Inbox' }}>
+    <Section title="Left unsorted" big={stats.waiting ? { value: num(stats.waiting), label: stats.waiting === 1 ? 'capture still in your Inbox' : 'captures still in your Inbox' } : undefined}>
       <p data-unsorted>
-        <N>{num(stats.waiting)}</N> {stats.waiting === 1 ? 'capture is' : 'captures are'} still in your Inbox, <N>{num(stats.old)}</N> of them for over a week.{' '}
-        {stats.sorted ? <>Of the <N>{num(stats.sorted)}</N> dealt with in the last 30 days, half left the Inbox within <N>{daysSaid(stats.waitedDays ?? 0)}</N> of being caught.</> : 'None was dealt with in the last 30 days.'}
+        {stats.waiting ? <><N>{num(stats.waiting)}</N> {stats.waiting === 1 ? 'capture is' : 'captures are'} still in your Inbox{stats.old ? <>, <N>{num(stats.old)}</N> of them for over a week</> : ''}.{' '}</> : null}
+        {stats.sorted ? <>Of the <N>{num(stats.sorted)}</N> dealt with this month, half left the Inbox within <N>{daysSaid(stats.waitedDays ?? 0)}</N> of being caught.</> : null}
       </p>
       <p className="text-meta text-(--mf-muted-strong)">Dealt with: made a gem, a page, a task or a question, resolved, or moved to the Bin. Archived ones are not counted as waiting.</p>
     </Section>
@@ -94,10 +95,13 @@ type Untouched = { all: number; untouched: number; pages: { id: string; title: s
 export function UntouchedSection(): React.JSX.Element | null {
   const stats = useLive(() => window.api.haligtree('stats:untouched') as Promise<Untouched>, null as Untouched | null)
   useReading(!stats)
-  if (!stats || !stats.all) return null
+  if (!stats || !stats.untouched) return null
   return (
-    <Section title="Pages started, never touched again" big={{ value: `${num(stats.untouched)} of ${num(stats.all)}`, label: 'pages two weeks old or more' }}>
-      <p data-untouched>Of your <N>{plural(stats.all, 'page')}</N> two weeks old or more, <N>{num(stats.untouched)}</N> {stats.untouched === 1 ? 'was' : 'were'} never changed after the day {stats.untouched === 1 ? 'it was' : 'they were'} started.</p>
+    <Section title="Pages left untouched" big={{ value: `${num(stats.untouched)} of ${num(stats.all)}`, label: 'pages two weeks old or more' }}>
+      {/* One page said as one ("Your one page ... was"), never "Of your 1 page ... were" (work list 303). */}
+      <p data-untouched>{stats.all === 1
+        ? <>Your one page two weeks old or more was never changed after the day it was started.</>
+        : <>Of your <N>{plural(stats.all, 'page')}</N> two weeks old or more, <N>{num(stats.untouched)}</N> {stats.untouched === 1 ? 'was' : 'were'} never changed after the day {stats.untouched === 1 ? 'it was' : 'they were'} started.</>}</p>
       {stats.pages.length > 0 && (
         <ul className="flex flex-col">
           {stats.pages.map((one) => (
@@ -118,7 +122,9 @@ type GoalSteps = { id: string; title: string; day: string | null; weeks: number[
 export function GoalStepsSection(): React.JSX.Element | null {
   const goals = useLive(() => window.api.haligtree('stats:goals') as Promise<GoalSteps>, null as GoalSteps | null)
   useReading(!goals)
-  if (!goals || !goals.length) return null
+  // Only goals with a step in the last four weeks: a goal of four zeros is left out (work list 311).
+  const stepped = (goals ?? []).filter((one) => one.weeks.some((n) => n > 0))
+  if (!stepped.length) return null
   const weeksLeft = (day: string | null): string => {
     if (!day) return 'no day set'
     const n = Math.ceil((Date.parse(`${day}T12:00`) - Date.now()) / (7 * 86_400_000))
@@ -128,11 +134,17 @@ export function GoalStepsSection(): React.JSX.Element | null {
     <Section title="Steps toward your goals">
       <p data-goal-rule className="text-meta text-(--mf-muted-strong)">A step is a log written on a goal. A goal does not say how many steps it needs, so each is set beside the weeks left to its day, not against a number made up for it.</p>
       <ul data-goal-steps className="flex flex-col gap-1">
-        {goals.slice(0, 8).map((one) => (
+        {stepped.slice(0, 8).map((one) => (
           <li key={one.id}>
             <button type="button" onClick={() => (chime('open'), window.api.openInHome('goal', one.id))} className="flex w-full cursor-pointer flex-col items-start rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/60">
               <span className="max-w-full truncate text-foreground">{one.title}</span>
-              <span className="text-meta text-muted-foreground">{`${one.weeks.map((n) => num(n)).join(', ')} steps in each of the last four weeks, oldest first · ${weeksLeft(one.day)}`}</span>
+              {/* Four marks, one a week, oldest first: a week with none is a faint stub, never a printed 0. */}
+              <span className="flex w-full items-center gap-3 text-meta text-muted-foreground">
+                <span data-goal-weeks aria-label={`${plural(one.weeks.reduce((sum, n) => sum + n, 0), 'step')} in the last four weeks`} className="flex h-4 items-end gap-[3px]">
+                  {one.weeks.map((n, at) => <span key={at} data-mark className="w-1.5 rounded-none bg-foreground" style={{ height: n ? `${Math.max(30, (n / Math.max(...one.weeks)) * 100)}%` : 2, opacity: n ? 1 : 0.2 }} />)}
+                </span>
+                <span>{plural(one.weeks.reduce((sum, n) => sum + n, 0), 'step')} in four weeks · {weeksLeft(one.day)}</span>
+              </span>
             </button>
           </li>
         ))}

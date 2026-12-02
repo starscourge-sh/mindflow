@@ -4,7 +4,8 @@ import { HabitGrid } from './habits'
 import { Children, useEffect, useState, type ReactNode } from 'react'
 
 import { CAPTURE_TYPES, byKind } from '../capture-kinds/capture-kind-picker'
-import { useFocusTools, useLive, haligtree, type Stats } from '@/lib/haligtree'
+import { useFocusTools, useLive, haligtree, type Counts, type Stats } from '@/lib/haligtree'
+import { nonZero, strongest } from '@/lib/nonzero'
 import { DaysHeatmap } from './days-heatmap'
 import { TONES } from './mono-card'
 import { KeptCard, StudySection } from './study-stats'
@@ -14,13 +15,10 @@ import { ForgottenSection, GoalStepsSection, TaskTimingSection, UnsortedSection,
 import { Count, FoldItem, MenuRows, ISLAND, Page, Rolling } from './ui'
 import { Button } from '@/components/ui/button'
 import { useFold } from './islands'
-import { Activity, BookCheck, BookOpen, Brain, CalendarCheck, CalendarDays, CalendarRange, ChevronRight, Clock, FileText, Flag, Hash, Hourglass, LayoutGrid, ListChecks, MessageSquareText, PenLine, Repeat, Search, Shapes, ShieldBan, Split, Sprout, Sun, Target, Timer, type LucideIcon } from 'lucide-react'
+import { Activity, BookCheck, BookOpen, Brain, CalendarCheck, CalendarDays, CalendarRange, ChevronRight, Clock, FileText, Flag, Hash, Hourglass, ListChecks, PenLine, Repeat, Search, Shapes, ShieldBan, Split, Sprout, Sun, Target, Timer, Users, type LucideIcon } from 'lucide-react'
 import { Tip } from '@/components/haligtree/ui'
-import { chime } from '@/lib/sound'
-import { openWrap } from './wrap-story'
-import { FocusSections, GoalSection, HabitSections, TagSection, timeSaid } from './focus-stats'
-import { MonthReflect } from './reflect-view'
-import { YourMonth } from './your-month'
+import { WRAP_ROW, openWrap } from './wrap-story'
+import { FocusSections, GoalSection, HabitSections, TagSection, hourSaid, timeSaid } from './focus-stats'
 import { PracticeStats } from './practices-view'
 import { PageContents } from './page-contents'
 import { TabChips } from './tab-chips'
@@ -49,11 +47,11 @@ export function N({ children }: { children: ReactNode }): React.JSX.Element {
  * from here. A title not listed has none.
  */
 const SECTION_ICONS: [RegExp, LucideIcon][] = [
-  [/^Writing$/, PenLine], [/^Remembering/, Brain], [/^This week$|^The week, in the work$/, CalendarRange], [/^Days you opened it$/, CalendarCheck],
+  [/^Writing$/, PenLine], [/^Remembering/, Brain], [/^This week$|^The month, in the work$/, CalendarRange], [/^Days you opened it$/, CalendarCheck],
   [/^Pages you open most$/, FileText], [/^How you find things$/, Search], [/^Today$/, Sun], [/^Focus$/, Timer], [/^How sessions end$/, Flag],
   [/^When you focus$|^When you capture$/, Clock], [/^Sites it kept you off$/, ShieldBan], [/^Where your focus went$/, Hash], [/^How long each task took$/, Hourglass], [/^Kept up$/, Repeat],
   [/^Habits$/, Repeat], [/^Goals$/, Target], [/^The doing, this week$/, ListChecks], [/^Is it working$/, Activity], [/so far$/, CalendarDays],
-  [/^Tasks, on time or late$/, CalendarCheck], [/^Left unsorted$/, Shapes], [/^Cards you keep forgetting$/, Brain], [/^Pages started, never touched again$/, FileText], [/^Steps toward your goals$/, Target], [/^Finished or left part way$/, BookCheck], [/^What reading turned into$/, Sprout], [/^What you capture$/, Shapes], [/^Where captures go$/, Split], [/^By tag$/, Hash], [/in your own words$/, BookOpen]
+  [/^Tasks, on time or late$/, CalendarCheck], [/^Left unsorted$/, Shapes], [/^Cards you keep forgetting$/, Brain], [/^Pages left untouched$/, FileText], [/^People and sources$/, Users], [/^Steps toward your goals$/, Target], [/^Finished or left part way$/, BookCheck], [/^What reading turned into$/, Sprout], [/^What you capture$/, Shapes], [/^Where captures go$/, Split], [/^By tag$/, Hash], [/in your own words$/, BookOpen]
 ]
 const iconOf = (title: string): LucideIcon | undefined => SECTION_ICONS.find(([test]) => test.test(title))?.[1]
 
@@ -126,142 +124,167 @@ export function Fact({ label, value, note }: { label: ReactNode; value: ReactNod
  */
 type Part = 'now' | 'month' | 'year'
 
+/** A list said as a sentence: "a, b and c". */
+const sentence = (parts: ReactNode[]): ReactNode => parts.map((part, index) => (
+  <span key={index}>{part}{index < parts.length - 2 ? ', ' : index === parts.length - 2 ? ' and ' : ''}</span>
+))
+
+/**
+ * People and sources you met in a span (work list 310): new ones, who came back, and the most quoted, from the one
+ * count (main/counts.ts). Left out with nobody in it.
+ */
+function MetSection({ counts, span }: { counts: Counts; span: string }): React.JSX.Element | null {
+  const { people, sources } = counts
+  if (!people.all && !sources.all) return null
+  const names = (list: { name: string; n: number }[]): ReactNode => sentence(list.slice(0, 3).map((one) => <N key={one.name}>{one.name}</N>))
+  const lead = strongest([
+    { n: people.fresh.length, one: 'new person quoted', many: 'new people quoted' },
+    { n: people.all, one: 'person quoted', many: 'people quoted' },
+    { n: sources.fresh.length, one: 'new source', many: 'new sources' },
+    { n: sources.all, one: 'source', many: 'sources' }
+  ])
+  return (
+    <Section title="People and sources" big={lead ? { value: lead.n, label: `${lead.n === 1 ? lead.one : lead.many} ${span}` } : undefined}>
+      {people.most[0] && <p>Quoted most: {names(people.most)}.</p>}
+      {people.fresh.length > 0 && <Fact label="New to your book" value={num(people.fresh.length)} note={<>{names(people.fresh)}{people.fresh.length > 3 ? ' and more' : ''}</>} />}
+      {people.returning.length > 0 && <Fact label="Came back" value={num(people.returning.length)} note={<>{names(people.returning)}, quoted before and again {span}</>} />}
+      {sources.all > 0 && <Fact label="Sources" value={num(sources.all)} note={<>{sources.fresh.length ? <>New: {names(sources.fresh)}</> : <>Most: {names(sources.most)}</>}</>} />}
+    </Section>
+  )
+}
+
 export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Element {
   const stats = useLive(haligtree.stats, null as Stats | null)
   // The focus timer turned off (Settings, Tasks): no focus sections.
   const focusTools = useFocusTools()
-  // The month or the year, Wrapped's way, over the page; from here or ⌘K.
   // The column, for the contents beside it to read.
   const [column, setColumn] = useState<HTMLDivElement | null>(null)
-  const [recap, setRecap] = useState<'month' | 'year' | 'cards' | null>(asked === 'month' ? asked : asked === 'yourmonth' ? 'cards' : null)
-  // Asked for the year (⌘K, the menu): its pages open over the window, once.
-  useEffect(() => void (asked === 'year' && openWrap(wrapNow('year'))), [asked])
-  // Which page of Stats: the few parts that matter most, or the rest by the month or the year. Asked for a recap, its page.
-  const [part, setPart] = useState<Part>(asked === 'month' || asked === 'year' ? asked : asked === 'yourmonth' ? 'month' : 'now')
+  // The one recap of a span is its digest (work list 303): asked for a recap (⌘K, the menu), it opens over the window, once.
+  useEffect(() => void ((asked === 'year' || asked === 'month') && openWrap(wrapNow(asked))), [asked])
+  // Which page of Stats, each one span: today and this week, this calendar month, this calendar year.
+  const [part, setPart] = useState<Part>(asked === 'month' || asked === 'year' ? asked : 'now')
   useStepped(part, setPart)
-  const wrap = (period: 'month' | 'year' | 'cards'): void => {
-    // The year's pages (wrap-story.tsx), over the whole window; its own sound.
-    if (period === 'year') return openWrap(wrapNow('year'))
-    chime('slide')
-    setRecap(period)
-  }
   if (!stats) return <Page title="Stats" waiting><div /></Page>
 
-  const by = Object.fromEntries(stats.exits.map((row) => [row.status, row.n]))
-  const total = stats.exits.reduce((sum, row) => sum + row.n, 0)
-  const change = stats.lastWeek ? Math.round(((stats.week - stats.lastWeek) / stats.lastWeek) * 100) : null
-  const busiest = [...stats.hours].sort((a, b) => b.n - a.n)[0]
-  const maxHour = Math.max(1, ...stats.hours.map((row) => row.n))
+  const { today, week, month, year } = stats.spans
+  const change = stats.lastWeek ? Math.round(((week.captures - stats.lastWeek) / stats.lastWeek) * 100) : null
+  const hourCount = year.hours.map((n, hour) => ({ hour, n })).filter((one) => one.n > 0)
+  const busiest = [...hourCount].sort((a, b) => b.n - a.n)[0]
+  const maxHour = Math.max(1, ...year.hours)
   const opened = new Set(stats.days)
-  // Only what happened today, each its own clause: tasks closed count as much as captures caught.
-  const today = [
-    stats.day.captured > 0 && <>noted down <N>{plural(stats.day.captured, 'thing', 'things')}</N></>,
-    stats.day.exits > 0 && <>dealt with <N>{plural(stats.day.exits, 'thing', 'things')}</N> from your Inbox</>,
-    stats.day.tasks > 0 && <>closed <N>{plural(stats.day.tasks, 'task', 'tasks')}</N></>,
-    stats.day.reviews > 0 && <>reviewed <N>{plural(stats.day.reviews, 'card', 'cards')}</N></>
+  // Only what happened today, each its own clause: tasks closed count as much as captures caught. Nothing, no card.
+  const todayDone = [
+    today.captures > 0 && <>noted down <N>{plural(today.captures, 'thing', 'things')}</N></>,
+    today.tasksDone > 0 && <>closed <N>{plural(today.tasksDone, 'task', 'tasks')}</N></>,
+    today.reviews > 0 && <>reviewed <N>{plural(today.reviews, 'card', 'cards')}</N></>,
+    today.gems > 0 && <>kept <N>{plural(today.gems, 'gem', 'gems')}</N></>
   ].filter(Boolean)
-  const exits = [
-    { status: 'promoted', label: 'became gems', tone: TONES[0] },
-    // Kept behind a page or a question, not a gem: counted as what they became (main's `stats`), and shown once there are any.
-    ...(by.writing ? [{ status: 'writing', label: 'moved to Writing', tone: TONES[0] * 0.8 }] : []),
-    ...(by.question ? [{ status: 'question', label: 'went into questions', tone: TONES[0] * 0.64 }] : []),
-    { status: 'resolved', label: 'resolved', tone: TONES[1] },
-    { status: 'discarded', label: 'moved to the Bin', tone: TONES[2] }
-  ]
+  const todayLead = strongest([{ n: today.captures, one: 'thing noted down', many: 'things noted down' }, { n: today.tasksDone, one: 'task closed', many: 'tasks closed' }, { n: today.reviews, one: 'card reviewed', many: 'cards reviewed' }, { n: today.gems, one: 'gem kept', many: 'gems kept' }])
+  const weekLead = strongest([{ n: week.captures, one: 'thing noted down', many: 'things noted down' }, { n: week.tasksDone, one: 'task closed', many: 'tasks closed' }, { n: week.reviews, one: 'card reviewed', many: 'cards reviewed' }])
+  const doing = nonZero([
+    { n: stats.lead.exits, one: 'thing from your Inbox dealt with', many: 'things from your Inbox dealt with', label: 'From your Inbox, dealt with' },
+    { n: stats.lead.glosses, one: 'thought added to your notes', many: 'thoughts added to your notes', label: 'Thoughts added to your notes' },
+    { n: week.reviewDays, one: 'day you reviewed cards', many: 'days you reviewed cards', label: 'Days you reviewed cards' },
+    { n: week.pages, one: 'page started', many: 'pages started', label: 'Pages started' }
+  ])
+  const by = year.went
+  const yearTotal = year.captures
+  const exits = nonZero([
+    { status: 'promoted', label: 'became gems', tone: TONES[0], n: by.promoted ?? 0 },
+    { status: 'term', label: 'kept as terms', tone: TONES[0] * 0.9, n: by.term ?? 0 },
+    { status: 'writing', label: 'moved to Writing', tone: TONES[0] * 0.8, n: by.writing ?? 0 },
+    { status: 'question', label: 'went into questions', tone: TONES[0] * 0.64, n: by.question ?? 0 },
+    { status: 'resolved', label: 'resolved', tone: TONES[1], n: by.resolved ?? 0 },
+    { status: 'discarded', label: 'moved to the Bin', tone: TONES[2], n: by.discarded ?? 0 }
+  ])
+  const tags = Object.entries(stats.tagsMonth).sort((a, b) => b[1] - a[1]).slice(0, 3)
+  const yearLead = strongest([{ n: year.captures, one: 'capture', many: 'captures' }, { n: year.gems, one: 'gem kept', many: 'gems kept' }, { n: year.pages, one: 'page written', many: 'pages written' }])
+  const yearParts = nonZero([{ n: year.captures, one: 'capture', many: 'captures' }, { n: year.gems, one: 'gem kept', many: 'gems kept' }, { n: year.terms, one: 'term kept', many: 'terms kept' }, { n: year.pages, one: 'page written', many: 'pages written' }, { n: year.reviews, one: 'card reviewed', many: 'cards reviewed' }])
+  const digest = part === 'month' ? { label: WRAP_ROW.month, id: wrapNow('month') } : part === 'year' ? { label: WRAP_ROW.year, id: wrapNow('year') } : { label: WRAP_ROW.week, id: wrapNow('week') }
 
   return (
-    <>
-    {/* The month is told back in sentences; the year keeps its pages, Wrapped's way. */}
-    {recap === 'month' && <MonthReflect onClose={() => (chime('fold'), setRecap(null))} />}
-    {recap === 'cards' && <YourMonth onClose={() => (chime('fold'), setRecap(null))} />}
-    <Page title="Stats" beside={(box) => <PageContents key={part} page={column} scroller={box} label="Sections on this page" />} actions={part === 'now' ? undefined : (
-      // The month or the year played back over the page: the bar's right, where every page keeps its own actions.
+    <Page title="Stats" beside={(box) => <PageContents key={part} page={column} scroller={box} label="Sections on this page" />} actions={(
+      // The span's one recap, its digest, on the bar's right where every page keeps its own actions (work list 303).
       <span data-stats-recap className="flex items-center gap-1">
-        {part === 'month' ? <>
-          <Button variant="ghost" size="sm" onClick={() => wrap('month')}><MessageSquareText className="size-3.5" /> Tell me my month</Button>
-          <Button variant="ghost" size="sm" data-your-month-open onClick={() => wrap('cards')}><LayoutGrid className="size-3.5" /> Card by card</Button>
-        </> : <Button variant="ghost" size="sm" onClick={() => wrap('year')}><BookOpen className="size-3.5" /> Your year, page by page</Button>}
-        <MenuRows>{part === 'month' ? <>
-          <FoldItem icon={MessageSquareText} label="Tell me my month" onSelect={() => wrap('month')} />
-          <FoldItem icon={LayoutGrid} label="Card by card" onSelect={() => wrap('cards')} />
-        </> : <FoldItem icon={BookOpen} label="Your year, page by page" onSelect={() => wrap('year')} />}</MenuRows>
+        <Button variant="ghost" size="sm" data-stats-digest={digest.id} onClick={() => openWrap(digest.id)}><BookOpen className="size-3.5" /> {digest.label}</Button>
+        <MenuRows><FoldItem icon={BookOpen} label={digest.label} onSelect={() => openWrap(digest.id)} /></MenuRows>
       </span>
     )} lead={
-      // Four or five parts at a glance; the rest a chip away, by the month and by the year. On the
-      // bar's left, where every page keeps its tabs, in one place whichever is picked.
-      <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}><FloatingSwitch><TabChips name="stats" float tabs={[{ value: 'now', label: 'At a glance' }, { value: 'month', label: 'Your month' }, { value: 'year', label: 'Your year' }] as { value: Part; label: string }[]} value={part} onChange={setPart} /></FloatingSwitch></div>
+      // Each tab one span; on the bar's left, where every page keeps its tabs, in one place whichever is picked.
+      <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}><FloatingSwitch><TabChips name="stats" float tabs={[{ value: 'now', label: 'At a glance', tip: 'Today and this week' }, { value: 'month', label: 'Your month', tip: `${monthName(dayjs().month())} so far` }, { value: 'year', label: 'Your year', tip: `${dayjs().year()} so far` }] as { value: Part; label: string; tip: string }[]} value={part} onChange={setPart} /></FloatingSwitch></div>
     }>
       <div ref={setColumn} className="list-edge max-w-[62ch] pb-20">
         {/* Each page of Stats drawn whole once its parts are read, never a part popping in after the rest. */}
         <ReadsIn key={part} className="contents">
         {part === 'now' ? <>
+        {todayLead && (
+          <Section title="Today" big={{ value: todayLead.n, label: todayLead.n === 1 ? todayLead.one : todayLead.many }}>
+            <p>You {sentence(todayDone)}.</p>
+          </Section>
+        )}
+
+        {weekLead && (
+          <Section title="This week" big={{ value: weekLead.n, label: `${weekLead.n === 1 ? weekLead.one : weekLead.many} since Monday` }}>
+            <p>
+              {week.captures > 0 && <>You noted down <N>{plural(week.captures, 'thing', 'things')}</N> since Monday{change === null ? '' : change === 0 ? ', the same as by this day last week' : <>, {change > 0 ? 'up' : 'down'} <N>{`${Math.abs(change)}%`}</N> on the same days last week</>}. </>}
+              {week.tasksDone > 0 && <>You closed <N>{plural(week.tasksDone, 'task', 'tasks')}</N>.</>}
+            </p>
+          </Section>
+        )}
+
         <WritingSection />
         <KeptCard />
         <StudySection brief />
         {/* What reading in the reader really was: finished or left part way, and what it turned into. */}
         <ReadingSections />
 
-        <Section title="This week" big={{ value: stats.week, label: stats.week === 1 ? 'thing noted down' : 'things noted down' }}>
-          <p>
-            You noted down <N>{stats.week}</N> {stats.week === 1 ? 'thing' : 'things'} in the last seven days
-            {change === null ? ', with nothing the week before to set it against.' : change === 0 ? ', the same as the week before.' : <>, {change > 0 ? 'up' : 'down'} <N>{`${Math.abs(change)}%`}</N> on the week before.</>}{' '}
-            You closed <N>{plural(stats.tasksDone, 'task', 'tasks')}</N>.
-          </p>
-        </Section>
+        {(doing.length > 0 || today.inbox > 0) && (
+          <Section title="The doing, this week" big={doing[0] ? { value: doing[0].n, label: doing[0].n === 1 ? doing[0].one : doing[0].many } : undefined}>
+            {doing.slice(1).map((one) => <Fact key={one.label} label={one.label} value={num(one.n)} />)}
+            {today.inbox > 0 && <Fact label="Captures waiting in your Inbox" value={num(today.inbox)} note={stats.inboxWeekAgo ? `${num(stats.inboxWeekAgo)} a week ago` : undefined} />}
+            {stats.leeches.length > 0 && (
+              <Fact label="Cards forgotten four times or more" value={num(stats.leeches.length)}
+                note={<>Worth rewriting: {stats.leeches.slice(0, 5).map((title, index) => <span key={title}>{index ? ', ' : ''}{quoted(title, 80)}</span>)}{stats.leeches.length > 5 ? ` and ${num(stats.leeches.length - 5)} more, under “Struggling” in Review` : ''}.</>} />
+            )}
+          </Section>
+        )}
 
-        <Section title="Days you opened it" big={{ value: opened.size, label: 'of the last 84 days' }}>
-          {/* Drawn once three days are in; before then the number and the sentence say it all. */}
-          {opened.size >= 3 && <div data-chart="opened"><DaysHeatmap opened={opened} /></div>}
-          <p>
-            <N>{opened.size}</N> of the last 84 days. This is the one number that notices if the app stops being opened at all, so it is the one to watch.
-          </p>
-        </Section>
+        {opened.size > 0 && (
+          <Section title="Days you opened it" big={{ value: opened.size, label: 'of the last 84 days' }}>
+            {/* Drawn once three days are in; before then the number and the sentence say it all. */}
+            {opened.size >= 3 && <div data-chart="opened"><DaysHeatmap opened={opened} /></div>}
+            <p>
+              <N>{opened.size}</N> of the last 84 days. This is the one number that notices if the app stops being opened at all, so it is the one to watch.
+            </p>
+          </Section>
+        )}
 
         <UsageSections />
 
         </> : part === 'month' ? <>
-        <Section title="Today" big={{ value: stats.day.captured, label: stats.day.captured === 1 ? 'thing noted down' : 'things noted down' }}>
-          <p>
-            {today.length ? (
-              <>
-                You {today.map((part, index) => (
-                  <span key={index}>{part}{index < today.length - 2 ? ', ' : index === today.length - 2 ? ' and ' : '.'}</span>
-                ))}
-              </>
-            ) : 'A quiet day here. That is allowed.'}
-          </p>
-        </Section>
-
-        <Section title="Remembering, the last 30 days" big={stats.reviews.n ? { value: percent(stats.reviews.recalled ?? 0, stats.reviews.n), label: 'remembered' } : undefined}>
-          <p>
-            {stats.reviews.n ? (
-              <>
-                You remembered <N>{percent(stats.reviews.recalled ?? 0, stats.reviews.n)}</N> of <N>{plural(stats.reviews.n, 'review', 'reviews')}</N>, and you aim to remember <N>{Math.round(stats.retention * 100)}%</N>.
-              </>
-            ) : 'Nothing has been reviewed yet.'}
-          </p>
-        </Section>
+        {month.reviews > 0 && (
+          <Section title="Remembering, this month" big={{ value: percent(month.recalled, month.reviews), label: 'remembered' }}>
+            <p>
+              You remembered <N>{percent(month.recalled, month.reviews)}</N> of <N>{plural(month.reviews, 'review', 'reviews')}</N> on <N>{plural(month.reviewDays, 'day', 'days')}</N>, and you aim to remember <N>{Math.round(stats.retention * 100)}%</N>.
+            </p>
+          </Section>
+        )}
 
         {/* Each read from what the book keeps (main/stats-more.ts), never guessed. */}
         <TaskTimingSection /><UnsortedSection /><ForgottenSection /><UntouchedSection /><GoalStepsSection />
-        {/* Focus time has its own sections just below; this one is what the week gathered around. */}
-        <Section title="The week, in the work">
-          <p>
-            {Object.keys(stats.tagsWeek).length ? (
-              <>
-                What you captured gathered around{' '}
-                {Object.entries(stats.tagsWeek).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([tag], index, all) => (
-                  <span key={tag}><N>#{tag}</N>{index < all.length - 2 ? ', ' : index === all.length - 2 ? ' and ' : '.'}</span>
-                ))}
-              </>
-            ) : 'Nothing you captured carried a tag.'}
-          </p>
-          {focusTools && stats.estimates.estimated ? (
-            <p>
-              Tasks you estimated at <N>{spent(stats.estimates.estimated)}</N> took <N>{spent(stats.estimates.spent ?? 0)}</N> in sessions.
-            </p>
-          ) : null}
-        </Section>
+        {/* Focus time has its own sections just below; this one is what the month gathered around. */}
+        {(tags.length > 0 || (focusTools && stats.estimates.n > 0)) && (
+          <Section title="The month, in the work">
+            {tags.length > 0 && <p>What you captured gathered around {sentence(tags.map(([tag]) => <N key={tag}>#{tag}</N>))}.</p>}
+            {focusTools && stats.estimates.n > 0 && stats.estimates.estimated ? (
+              <p>
+                The <N>{plural(stats.estimates.n, 'task', 'tasks')}</N> you estimated and worked on in sessions were estimated at <N>{spent(stats.estimates.estimated)}</N> and took <N>{spent(stats.estimates.spent ?? 0)}</N>.
+              </p>
+            ) : null}
+          </Section>
+        )}
+
+        <MetSection counts={month} span="this month" />
 
         {focusTools && <FocusSections />}
 
@@ -273,109 +296,99 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
 
         <GoalSection />
 
-        <Section title="The doing, this week" big={{ value: stats.lead.exits, label: stats.lead.exits === 1 ? 'thing from your Inbox dealt with' : 'things from your Inbox dealt with' }}>
-          <p>No target here, only the trend: the last seven days.</p>
-          <Fact label="Thoughts added to your notes" value={num(stats.lead.glosses)} />
-          <Fact label="Days you reviewed cards" value={num(stats.lead.reviewDays)} />
-          <Fact label="Pages started" value={num(stats.lead.articles)} />
-          <Fact label="Captures waiting in your Inbox" value={num(stats.unprocessed.now)} note={`${num(stats.unprocessed.weekAgo)} a week ago`} />
-          {stats.leeches.length > 0 && (
-            <Fact label="Cards forgotten four times or more" value={num(stats.leeches.length)}
-              note={<>Worth rewriting: {stats.leeches.slice(0, 5).map((title, index) => <span key={title}>{index ? ', ' : ''}{quoted(title, 80)}</span>)}{stats.leeches.length > 5 ? ` and ${num(stats.leeches.length - 5)} more, under “Struggling” in Review` : ''}.</>} />
-          )}
-        </Section>
-
-        <Section title="Is it working" big={stats.firstUse === null ? undefined : { value: daysSaid(stats.firstUse).replace(/^u/, 'U'), label: 'to first use' }}>
-          {stats.firstUse === null ? (
-            <p>No capture has been opened, acted on or dealt with yet, so there is nothing to measure here yet.</p>
-          ) : (
-            <p>A capture waits <N>{daysSaid(stats.firstUse)}</N> on average before it is first opened, acted on or dealt with. If that falls over the months, the app is doing what it is for.</p>
-          )}
-          {stats.hints.shown ? (
-            <Fact label="Hints that stopped you this month" value={percent(stats.stopped, stats.hints.shown)}
-              note={`Of ${plural(stats.hints.shown, 'hint', 'hints')}: voted up, or kept on screen four seconds or more. If that falls, show fewer, not more.`} />
-          ) : (
-            <Fact label="Hints that stopped you this month" value="none yet" note="About one opening in ten shows one, from your gems and old captures." />
-          )}
-          <Fact label="Gems you keep" value={num(stats.nuggets)} note={`${num(stats.recall)} of them tested`} />
-          <Fact label="Pages written from them" value={num(stats.articles)} />
-        </Section>
+        {(stats.firstUse !== null || stats.hints > 0 || month.gems > 0 || month.pages > 0) && (
+          <Section title="Is it working" big={stats.firstUse === null ? undefined : { value: daysSaid(stats.firstUse).replace(/^u/, 'U'), label: 'to first use' }}>
+            {stats.firstUse !== null && (
+              <p>A capture this month waited <N>{daysSaid(stats.firstUse)}</N> on average before it was first opened, acted on or dealt with. If that falls over the months, the app is doing what it is for.</p>
+            )}
+            {stats.hints > 0 && (
+              <Fact label="Hints that stopped you this month" value={percent(stats.stopped, stats.hints)}
+                note={`Of ${plural(stats.hints, 'hint', 'hints')}: voted up, or kept on screen four seconds or more.`} />
+            )}
+            {month.gems > 0 && <Fact label="Gems kept this month" value={num(month.gems)} note={stats.recall ? `${num(stats.recall)} of your ${num(stats.gemsHeld)} gems have a question to test you on` : undefined} />}
+            {month.pages > 0 && <Fact label="Pages written this month" value={num(month.pages)} />}
+          </Section>
+        )}
 
         </> : <>
-        <Section title={`${dayjs().year()} so far`} big={{ value: stats.year.captured, label: stats.year.captured === 1 ? 'capture' : 'captures' }}>
-          <p>
-            <span className="whitespace-nowrap"><N>{plural(stats.year.captured, 'capture', 'captures')}</N>,</span> <N>{plural(stats.year.nuggets, 'gem', 'gems')}</N> kept and{' '}
-            <N>{plural(stats.year.articles, 'page', 'pages')}</N> written.
-            {stats.year.month && <> Your busiest month was <span className="whitespace-nowrap"><N>{monthName(Number(stats.year.month) - 1)}</N>.</span></>}
-          </p>
-        </Section>
+        {yearLead && (
+          <Section title={`${dayjs().year()} so far`} big={{ value: yearLead.n, label: yearLead.n === 1 ? yearLead.one : yearLead.many }}>
+            <p>
+              {sentence(yearParts.map((one) => <N key={one.one}>{plural(one.n, one.one, one.many)}</N>))}.
+              {stats.busiestMonth && <> Your busiest month was <span className="whitespace-nowrap"><N>{monthName(Number(stats.busiestMonth) - 1)}</N>.</span></>}
+            </p>
+          </Section>
+        )}
 
-        <Section title="When you capture" big={busiest ? { value: `${busiest.hour}:00`, label: 'your busiest hour' } : undefined}>
-          {busiest ? <>
-          {/* Pills of the one ink on the card's own surface; an hour with none draws nothing. */}
-          <div data-chart="hours" className="flex h-16 items-end gap-[3px] border-b border-foreground/20 pt-5">
-            {Array.from({ length: 24 }, (_, hour) => {
-              const n = stats.hours.find((row) => row.hour === hour)?.n ?? 0
-              return (
-                <Tip key={hour} label={`${hour}:00 · ${num(n)}`}>
+        {busiest && (
+          <Section title="When you capture" big={{ value: `Around ${hourSaid(busiest.hour)}`, label: `your busiest hour in ${dayjs().year()}` }}>
+            {/* Pills of the one ink on the card's own surface; an hour with none draws nothing. */}
+            <div data-chart="hours" className="flex h-16 items-end gap-[3px] border-b border-foreground/20 pt-5">
+              {year.hours.map((n, hour) => (
+                <Tip key={hour} label={`${hourSaid(hour)} · ${num(n)}`}>
                   <div className="flex h-full flex-1 items-end justify-center">
                     {n > 0 && <span data-mark className="relative block w-1.5 rounded-none bg-foreground" style={{ height: `max(6px, ${(n / maxHour) * 100}%)`, opacity: hour === busiest.hour ? 1 : 0.55 }}>
                       {hour === busiest.hour && <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-control font-semibold text-foreground tabular-nums">{num(n)}</span>}
                     </span>}
                   </div>
                 </Tip>
-              )
-            })}
-          </div>
-          <div className="flex justify-between text-control text-muted-foreground">
-            <span>midnight</span><span>6 am</span><span>noon</span><span>6 pm</span><span>11 pm</span>
-          </div>
-          <p>Every capture you have made, by the hour it was caught. Most come around <span className="whitespace-nowrap"><N>{`${busiest.hour}:00`}</N>.</span></p>
-          </> : <p>Nothing captured yet, so no hours to show.</p>}
-        </Section>
+              ))}
+            </div>
+            <div className="flex justify-between text-control text-muted-foreground">
+              <span>midnight</span><span>6 am</span><span>noon</span><span>6 pm</span><span>11 pm</span>
+            </div>
+            <p>Every capture you made in {dayjs().year()}, by the hour it was caught.</p>
+          </Section>
+        )}
 
-        <Section title="What you capture" big={stats.kinds[0] ? { value: stats.kinds[0].n, label: `${plural(stats.kinds[0].n, (CAPTURE_TYPES.find((one) => one.id === stats.kinds[0].kind) ?? CAPTURE_TYPES[0]).label.toLowerCase()).replace(/^[\d,]+ /, "")}, the most of any kind` } : undefined}>
-          <div data-chart="kinds" className="space-y-2">
-            {/* The bars in the one order of kinds, Note first (kindRank); the big number says which is most. */}
-            {[...stats.kinds].sort((a, b) => byKind(a.kind, b.kind)).map(({ kind, n }) => {
-              const type = CAPTURE_TYPES.find((one) => one.id === kind) ?? CAPTURE_TYPES[0]
-              return (
-                <div key={kind} className="flex items-center gap-3 text-sm">
-                  <type.icon className="size-4 shrink-0" style={{ color: type.tint }} />
-                  <span className="w-24 text-foreground">{type.label}</span>
-                  {/* The bar in the one ink; the kind's own colour stays on its icon, which names it. */}
-                  <span className="h-1.5 flex-1">
-                    <span data-mark className="block h-full min-w-1.5 rounded-none bg-foreground" style={{ width: percent(n, Math.max(...stats.kinds.map((one) => one.n))) }} />
-                  </span>
-                  <span className="min-w-10 shrink-0 text-right font-semibold text-foreground"><Count n={n} /></span>
-                </div>
-              )
-            })}
-          </div>
-        </Section>
+        {year.kinds[0] && (
+          <Section title="What you capture" big={{ value: year.kinds[0].n, label: `${plural(year.kinds[0].n, (CAPTURE_TYPES.find((one) => one.id === year.kinds[0].name) ?? CAPTURE_TYPES[0]).label.toLowerCase()).replace(/^[\d,]+ /, '')} in ${dayjs().year()}, the most of any kind` }}>
+            <div data-chart="kinds" className="space-y-2">
+              {/* The bars in the one order of kinds, Note first (kindRank); the big number says which is most. */}
+              {[...year.kinds].sort((a, b) => byKind(a.name, b.name)).map(({ name: kind, n }) => {
+                const type = CAPTURE_TYPES.find((one) => one.id === kind) ?? CAPTURE_TYPES[0]
+                return (
+                  <div key={kind} className="flex items-center gap-3 text-sm">
+                    <type.icon className="size-4 shrink-0" style={{ color: type.tint }} />
+                    <span className="w-24 text-foreground">{type.label}</span>
+                    {/* The bar in the one ink; the kind's own colour stays on its icon, which names it. */}
+                    <span className="h-1.5 flex-1">
+                      <span data-mark className="block h-full min-w-1.5 rounded-none bg-foreground" style={{ width: percent(n, year.kinds[0].n) }} />
+                    </span>
+                    <span className="min-w-10 shrink-0 text-right font-semibold text-foreground"><Count n={n} /></span>
+                  </div>
+                )
+              })}
+            </div>
+          </Section>
+        )}
         <YearOfAnswers />
 
-        <Section title="Where captures go" big={total ? { value: percent(total - (by.open ?? 0), total), label: 'dealt with' } : undefined}>
-          {/* No bar until something has taken an exit: an empty one reads as a failing grade. */}
-          {exits.some((exit) => by[exit.status]) && (
-            <div data-chart="exits">
-              <div className="flex h-2.5 gap-0.5 overflow-hidden">
-                {/* Tones of the one ink, a 2 px gap between parts; what is still in the Inbox is the faint rest. */}
-                {exits.filter((exit) => by[exit.status]).map((exit) => (
-                  <div key={exit.status} data-mark style={{ flex: `${by[exit.status]} 1 0`, minWidth: 6, background: 'var(--foreground)', opacity: exit.tone }} />
-                ))}
-                {!!by.open && <div style={{ flex: `${by.open} 1 0`, background: 'var(--foreground)', opacity: 0.1 }} />}
+        {yearTotal > 0 && (
+          <Section title="Where captures go" big={{ value: percent(yearTotal - (by.open ?? 0), yearTotal), label: `of ${dayjs().year()}'s captures dealt with` }}>
+            {/* No bar until something has taken an exit: an empty one reads as a failing grade. */}
+            {exits.length > 0 && (
+              <div data-chart="exits">
+                <div className="flex h-2.5 gap-0.5 overflow-hidden">
+                  {/* Tones of the one ink, a 2 px gap between parts; what is still in the Inbox is the faint rest. */}
+                  {exits.map((exit) => (
+                    <div key={exit.status} data-mark style={{ flex: `${exit.n} 1 0`, minWidth: 6, background: 'var(--foreground)', opacity: exit.tone }} />
+                  ))}
+                  {!!by.open && <div style={{ flex: `${by.open} 1 0`, background: 'var(--foreground)', opacity: 0.1 }} />}
+                </div>
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-control">
+                  {exits.map((exit) => <span key={exit.status} className="inline-flex items-center gap-1.5"><span className="size-2" style={{ background: 'var(--foreground)', opacity: exit.tone }} /><strong className="font-semibold text-foreground tabular-nums">{num(exit.n)}</strong> {exit.label}</span>)}
+                  {!!by.open && <span className="inline-flex items-center gap-1.5"><span className="size-2" style={{ background: 'var(--foreground)', opacity: 0.1 }} /><strong className="font-semibold text-foreground tabular-nums">{num(by.open)}</strong> still in your Inbox</span>}
+                </p>
               </div>
-              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-control">
-                {exits.map((exit) => <span key={exit.status} className="inline-flex items-center gap-1.5"><span className="size-2" style={{ background: 'var(--foreground)', opacity: exit.tone }} /><strong className="font-semibold text-foreground tabular-nums">{num(by[exit.status] ?? 0)}</strong> {exit.label}</span>)}
-                {!!by.open && <span className="inline-flex items-center gap-1.5"><span className="size-2" style={{ background: 'var(--foreground)', opacity: 0.1 }} /><strong className="font-semibold text-foreground tabular-nums">{num(by.open)}</strong> still in your Inbox</span>}
-              </p>
-            </div>
-          )}
-          <p>
-            Of all <N>{total}</N> captures you have made, <N>{by.open ?? 0}</N> still wait in your Inbox. Letting one go counts as much as saving it as a gem; the split says what you tend to capture.
-          </p>
-        </Section>
+            )}
+            <p>
+              Of the <N>{yearTotal}</N> captures you made in {dayjs().year()}{by.open ? <>, <N>{by.open}</N> still wait in your Inbox</> : ', none waits in your Inbox'}. Letting one go counts as much as saving it as a gem; the split says what you tend to capture.
+            </p>
+          </Section>
+        )}
+
+        <MetSection counts={year} span={`in ${dayjs().year()}`} />
 
         <TagSection />
 
@@ -383,6 +396,5 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
         </ReadsIn>
       </div>
     </Page>
-    </>
   )
 }

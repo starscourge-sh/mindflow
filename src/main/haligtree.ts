@@ -5,6 +5,7 @@ import { chipLabel } from './cite-ids'
 import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
 import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './meeting-doc'
 import { awayDays } from './away'
+import { countSpan, spanBounds, type SpanName } from './counts'
 import { Notification, app, dialog, ipcMain, net, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { copyFile, cp, mkdir, readdir, rename, rm, writeFile } from 'fs/promises'
@@ -2339,31 +2340,21 @@ export function registerHaligtree(): void {
 
   // --- the weekly digest: the seven days to now, caught, kept, reviewed and finished. Nothing leaves the Mac.
   // The week as Wrapped reads it, Monday to now (dates.ts weekStart), so its card and its wrap count the same days.
-  const digest = (from = dayjs().startOf('week').toISOString()): { caught: number; kept: number; pages: number; reviewed: number; finished: number; lifted: { passages: number; notes: number }; from: string } => {
-    const n = (sql: string): number => (db.prepare(sql).get(from) as { n: number }).n
+  // Counted by the one count of a span (counts.ts, work list 303), so Home's week card, Close the week, Stats and the
+  // digest say the same numbers: caught = captures, kept = gems and pages, reviewed = reviews, finished = tasks done.
+  type Week = { caught: number; kept: number; pages: number; reviewed: number; finished: number; lifted: { passages: number; notes: number }; from: string }
+  const digest = (from = dayjs().startOf('week').toISOString(), to = dayjs().toISOString()): Week => {
+    const counted = countSpan(db, from, to)
     // Kept in one go, not over the week: ten or more gems lifted out of notes in the same minute (a pass over saved
     // links, each quoted passage a gem), said apart as what it was, never as a week of keeping (the owner, 29 Nov).
-    const lifted = db.prepare(`select count(*) passages, count(distinct capture_id) notes from nuggets where created_at >= ? and tier in ('nugget', 'article') and archived_at is null and capture_id is not null
-      and substr(created_at, 1, 16) in (select substr(created_at, 1, 16) from nuggets where created_at >= ? and capture_id is not null group by 1 having count(*) >= 10)`).get(from, from) as { passages: number; notes: number }
-    return {
-      lifted,
-      caught: n('select count(*) n from captures where captured_at >= ? and archived_at is null'),
-      kept: n("select count(*) n from nuggets where created_at >= ? and tier in ('nugget', 'article') and archived_at is null"),
-      // Of those kept, how many are pages: a week of one page is said as "1 page kept", not "1 kept".
-      pages: n("select count(*) n from nuggets where created_at >= ? and tier = 'article' and archived_at is null"),
-      reviewed: n('select count(*) n from review_log where reviewed_at >= ?'),
-      finished: n("select count(*) n from task_done where done_at >= ? and task_id not in (select id from tasks where status = 'dropped')"),
-      from
-    }
+    const lifted = db.prepare(`select count(*) passages, count(distinct capture_id) notes from nuggets where created_at >= ? and created_at <= ? and tier in ('nugget', 'article') and binned_at is null and archived_at is null and capture_id is not null
+      and substr(created_at, 1, 16) in (select substr(created_at, 1, 16) from nuggets where created_at >= ? and created_at <= ? and capture_id is not null group by 1 having count(*) >= 10)`).get(from, to, from, to) as { passages: number; notes: number }
+    return { lifted, caught: counted.captures, kept: counted.gems + counted.pages, pages: counted.pages, reviewed: counted.reviews, finished: counted.tasksDone, from }
   }
-  // A week's figures, Monday to Sunday: this week's to now, or a past one's, from its Monday less what came after it.
-  const weekOf = (monday = dayKey(dayjs().startOf('week'))): ReturnType<typeof digest> => {
-    const since = digest(dayjs(monday).toISOString())
-    if (!dayjs(monday).add(1, 'week').isBefore(dayjs())) return since
-    const after = digest(dayjs(monday).add(1, 'week').toISOString())
-    const less = (key: 'caught' | 'kept' | 'pages' | 'reviewed' | 'finished'): number => since[key] - after[key]
-    return { ...since, caught: less('caught'), kept: less('kept'), pages: less('pages'), reviewed: less('reviewed'), finished: less('finished'),
-      lifted: { passages: since.lifted.passages - after.lifted.passages, notes: since.lifted.notes - after.lifted.notes } }
+  // A week's figures, Monday to Sunday: this week's to now, or a past one's whole.
+  const weekOf = (monday = dayKey(dayjs().startOf('week'))): Week => {
+    const end = dayjs(monday).add(1, 'week')
+    return digest(dayjs(monday).toISOString(), (end.isBefore(dayjs()) ? end.subtract(1, 'millisecond') : dayjs()).toISOString())
   }
   handle('digest:week', (monday?: string) => weekOf(monday))
 
@@ -5349,79 +5340,55 @@ export function registerHaligtree(): void {
   handle('review:seen', () => write(db.prepare("delete from nudges where key = 'review-again'").run().changes > 0))
   setInterval(remindNow, 30_000)
 
-  // --- the numbers: observations with a comparison, never a score to keep up
+  // --- the numbers: observations with a comparison, never a score to keep up. Every count of things in a span comes
+  // from counts.ts, so Stats, the digest and Home never disagree (work list 303). Each tab reads one span: At a glance
+  // today and this week (from Monday), Your month this calendar month, Your year this calendar year.
   handle('stats', () => {
     const one = <T>(sql: string, ...args: (string | number)[]): T => db.prepare(sql).get(...args) as T
     const all = <T>(sql: string, ...args: (string | number)[]): T[] => db.prepare(sql).all(...args) as T[]
+    const span = (name: SpanName): ReturnType<typeof countSpan> => { const { from, to } = spanBounds(name); return countSpan(db, from, to) }
+    const monday = dayjs().startOf('week').toISOString()
+    const month = dayjs().startOf('month').toISOString()
+    const year = dayjs().startOf('year').toISOString()
     return {
-      // Where each went, by what it became: a capture kept behind a page in Writing, or inside a question, is
-      // "promoted" too, and counted as a gem it said so of pages and questions.
-      exits: all<{ status: string; n: number }>(`select case when status != 'promoted' then status
-          when exists (select 1 from nuggets a where a.capture_id = captures.id and a.tier = 'article') then 'writing'
-          when exists (select 1 from nuggets q where q.capture_id = captures.id and q.tier = 'question') then 'question'
-          when exists (select 1 from glosses g join nuggets n on n.id = g.item_id where g.source_id = captures.id and n.tier = 'question') then 'question'
-          else status end as status, count(*) n from captures group by 1`),
-      kinds: all<{ kind: string; n: number }>('select kind, count(*) n from captures group by kind order by n desc'),
-      week: one<{ n: number }>('select count(*) n from captures where captured_at >= ?', ago(7)).n,
-      lastWeek: one<{ n: number }>('select count(*) n from captures where captured_at >= ? and captured_at < ?', ago(14), ago(7)).n,
-      nuggets: one<{ n: number }>("select count(*) n from nuggets where tier = 'nugget' and archived_at is null").n,
-      articles: one<{ n: number }>("select count(*) n from nuggets where tier = 'article' and archived_at is null").n,
-      recall: one<{ n: number }>("select count(*) n from nuggets where coalesce(prompt, '') != '' and archived_at is null").n,
+      spans: { today: span('today'), week: span('week'), month: span('month'), year: span('year') },
+      // This week so far, set beside the same days of the week before.
+      lastWeek: countSpan(db, dayjs(monday).subtract(1, 'week').toISOString(), dayjs().subtract(1, 'week').toISOString()).captures,
+      // Gems held (all time: what you keep, not what a span made), and those with a question to be tested on.
+      gemsHeld: one<{ n: number }>("select count(*) n from nuggets where tier = 'nugget' and kind != 'word' and binned_at is null and archived_at is null").n,
+      recall: one<{ n: number }>("select count(*) n from nuggets where tier = 'nugget' and kind != 'word' and coalesce(prompt, '') != '' and binned_at is null and archived_at is null").n,
       days: all<{ day: string }>("select distinct date(opened_at, 'localtime') day from app_opens where opened_at >= ?", ago(84)).map((row) => row.day),
       // A year of opens, a count a day, for the month calendar's marks on Home.
       opens: all<{ day: string; n: number }>("select date(opened_at, 'localtime') day, count(*) n from app_opens where opened_at >= ? group by day", ago(400)),
-      hints: one<{ shown: number; up: number; down: number }>(
-        "select count(*) shown, sum(reaction = 'up') up, sum(reaction = 'down') down from hint_events where shown_at >= ?", ago(30)),
-      reviews: one<{ n: number; recalled: number }>('select count(*) n, sum(grade > 1) recalled from review_log where reviewed_at >= ?', ago(30)),
-      hours: all<{ hour: number; n: number }>("select cast(strftime('%H', captured_at, 'localtime') as integer) hour, count(*) n from captures group by hour"),
-      firstUse: one<{ days: number | null }>(
-        `select avg(julianday(first_used_at) - julianday(captured_at)) days from captures where first_used_at >= ?`, ago(90)).days,
-      tasksDone: one<{ n: number }>("select count(*) n from task_done where done_at >= ? and task_id not in (select id from tasks where status = 'dropped')", ago(7)).n,
-      // Wrapped: what the week was, in the work itself.
-      sessions: one<{ n: number; minutes: number | null }>(
-        "select count(*) n, sum((julianday(ended_at) - julianday(started_at)) * 1440 - paused_ms / 60000.0) minutes from sessions where ended_at is not null and abandoned_at is null and started_at >= ?", ago(7)),
+      hints: one<{ shown: number }>('select count(*) shown from hint_events where shown_at >= ?', month).shown,
+      // A hint "stopped you" if you voted it up, or it stayed on screen four seconds or more.
+      stopped: one<{ n: number }>("select count(*) n from hint_events where shown_at >= ? and (reaction = 'up' or dwell_ms >= 4000)", month).n,
+      firstUse: one<{ days: number | null }>('select avg(julianday(first_used_at) - julianday(captured_at)) days from captures where first_used_at >= ? and archived_at is null', month).days,
       // Private notes' tags are not counted: a tag can say as much as a title.
-      tagsWeek: (db.prepare('select title, body from captures where captured_at >= ? and private = 0 and archived_at is null').all(ago(7)) as { title: string; body: string }[])
+      tagsMonth: (db.prepare('select title, body from captures where captured_at >= ? and private = 0 and archived_at is null').all(month) as { title: string; body: string }[])
         .flatMap((row) => tagsIn(`${row.title} ${plain(JSON.parse(row.body ?? 'null'))}`))
         .reduce<Record<string, number>>((counts, tag) => ({ ...counts, [tag]: (Object.hasOwn(counts, tag) ? counts[tag] : 0) + 1 }), {}),
       retention: settings().retention,
-      estimates: one<{ estimated: number | null; spent: number | null }>(
-        `select sum(t.estimate) estimated, sum((select sum((julianday(s.ended_at) - julianday(s.started_at)) * 1440 - s.paused_ms / 60000.0) from sessions s where s.task_id = t.id and s.ended_at is not null and s.abandoned_at is null)) spent
-         from tasks t where t.estimate is not null and t.status = 'done' and t.completed_at >= ?`, ago(30)),
-      // Lead measures: the doing, this week, day by day. No target; the trend.
+      // Estimates set beside the time spent, only for tasks done this month that were both estimated and worked on in
+      // a session: a task with no session took no measured time, and summing its estimate said "2 h 30 min took
+      // under a minute" (work list 303).
+      estimates: one<{ estimated: number | null; spent: number | null; n: number }>(
+        `select count(*) n, sum(estimate) estimated, sum(spent) spent from (select t.estimate, (select sum((julianday(s.ended_at) - julianday(s.started_at)) * 1440 - s.paused_ms / 60000.0)
+           from sessions s where s.task_id = t.id and s.ended_at is not null and s.abandoned_at is null) spent
+         from tasks t where t.estimate is not null and t.status = 'done' and t.completed_at >= ?) where spent >= 1`, month),
+      // The doing, this week: what left the Inbox and the thoughts added to notes, since Monday.
       lead: {
-        exits: one<{ n: number }>("select count(*) n from captures where exited_at >= ?", ago(7)).n,
-        glosses: one<{ n: number }>("select count(*) n from glosses where author = 'user' and created_at >= ?", ago(7)).n,
-        reviewDays: one<{ n: number }>("select count(distinct date(reviewed_at, 'localtime')) n from review_log where reviewed_at >= ?", ago(7)).n,
-        articles: one<{ n: number }>("select count(*) n from nuggets where tier = 'article' and created_at >= ?", ago(7)).n
+        exits: one<{ n: number }>('select count(*) n from captures where exited_at >= ? and archived_at is null', monday).n,
+        glosses: one<{ n: number }>("select count(*) n from glosses where author = 'user' and created_at >= ?", monday).n
       },
-      // Wrapped, for the day and for the year: what happened, set down plainly.
-      day: (() => {
-        const since = dayjs().startOf('day').toISOString()
-        return one<{ captured: number; exits: number; tasks: number; reviews: number }>(
-          `select (select count(*) from captures where captured_at >= ? and archived_at is null) captured, (select count(*) from captures where exited_at >= ?) exits,
-            (select count(*) from task_done where done_at >= ? and task_id not in (select id from tasks where status = 'dropped')) tasks, (select count(*) from review_log where reviewed_at >= ?) reviews`, since, since, since, since)
-      })(),
-      year: (() => {
-        const since = dayjs().startOf('year').toISOString()
-        return {
-          ...one<{ captured: number; nuggets: number; articles: number }>(
-            `select (select count(*) from captures where captured_at >= ? and archived_at is null) captured,
-              (select count(*) from nuggets where tier = 'nugget' and archived_at is null and created_at >= ?) nuggets,
-              (select count(*) from nuggets where tier = 'article' and archived_at is null and created_at >= ?) articles`, since, since, since),
-          month: one<{ month: string | null }>(
-            "select strftime('%m', captured_at, 'localtime') month from captures where captured_at >= ? and archived_at is null group by month order by count(*) desc limit 1", since)?.month ?? null
-        }
-      })(),
+      // What waited in the Inbox a week ago, by the Inbox's one definition (open, not put away).
+      inboxWeekAgo: one<{ n: number }>("select coalesce(sum(captured_at < ? and (status = 'open' or exited_at >= ?)), 0) n from captures where archived_at is null", ago(7), ago(7)).n,
+      busiestMonth: one<{ month: string | null } | undefined>(
+        "select strftime('%m', captured_at, 'localtime') month from captures where captured_at >= ? and archived_at is null group by month order by count(*) desc limit 1", year)?.month ?? null,
       // Leeches, named: a card forgotten four times wants rewriting, not hiding.
       // Private cards never by name, and none at all in safe mode or quiet hours, as the recap.
       leeches: gate().held ? [] : all<{ title: string }>(
-        "select title from nuggets where private = 0 and archived_at is null and (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) >= 4").map((row) => row.title),
-      // A hint "stopped you" if you voted it up, or it stayed on screen four
-      // seconds or more: the rare signal and the universal one together.
-      stopped: one<{ n: number }>("select count(*) n from hint_events where shown_at >= ? and (reaction = 'up' or dwell_ms >= 4000)", ago(30)).n,
-      unprocessed: one<{ now: number; weekAgo: number }>(
-        "select coalesce(sum(status = 'open'), 0) now, coalesce(sum(captured_at < ? and (status = 'open' or exited_at >= ?)), 0) weekAgo from captures", ago(7), ago(7))
+        "select title from nuggets where private = 0 and archived_at is null and (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) >= 4").map((row) => row.title)
     }
   })
 

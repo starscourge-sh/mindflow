@@ -2486,7 +2486,6 @@ export function Home(): React.JSX.Element {
             // The recap, Wrapped's way, over Stats.
             { label: WRAP_ROW.month, hint: 'The lines you kept, what you read from, your themes, the days you wrote and the journal, a page at a time', cue: null, run: () => openWrap(wrapNow('month')) },
             { label: WRAP_ROW.week, hint: 'A few pages on the week', cue: null, run: () => openWrap(wrapNow('week')) },
-            { label: 'Your month in study, card by card', hint: 'Cards reviewed, days studied, how much stayed, the book you read most, one line of your own', run: () => setView({ id: 'stats', focus: 'yourmonth', nonce: Date.now() }) },
             { label: WRAP_ROW.year, hint: 'Your year in notes, a page at a time', cue: null, run: () => openWrap(wrapNow('year')) }
           // Each one says it came from ⌘K, for the usage counts.
           ] satisfies Action[]).map((one) => ({ ...one, run: () => (via('palette'), one.run()) }))}
