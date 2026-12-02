@@ -27,18 +27,6 @@ import { useHas } from '@/lib/needs'
 import { chime } from '@/lib/sound'
 import { toast } from './ui'
 
-/** The bar's own tooltip: what a click does, its keys, and the quick way past the card. */
-function Tip({ does, keys, children }: { does: string; keys: string; children: React.ReactElement }): React.JSX.Element {
-  return (
-    <Tooltip delay={200}>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent>
-        {does} <ShortcutDisplay shortcuts={[keys]} />
-        <span className="block text-muted-foreground">⌘-click keeps it as selected</span>
-      </TooltipContent>
-    </Tooltip>
-  )
-}
 
 /**
  * Select-to-anything: highlight words in a note and make them a capture, a
@@ -121,7 +109,7 @@ function KeepAs({ editor, origin }: { editor: Editor; origin: Origin }): React.J
     const { from, to } = editor.state.selection
     return { text: editor.state.doc.textBetween(from, to, '\n').trim(), from, to }
   }
-  const line = (label: string, does: string, Icon: typeof Inbox, run: (event: React.MouseEvent) => void, data: string): React.JSX.Element => (
+  const line = (label: string, does: string, Icon: React.ComponentType<{ className?: string }>, run: (event: React.MouseEvent) => void, data: string): React.JSX.Element => (
     <button key={label} type="button" role="menuitem" tabIndex={-1} data-keep-as={data} data-keep-word
       className="flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left text-control hover:bg-accent [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
       onClick={run}>
