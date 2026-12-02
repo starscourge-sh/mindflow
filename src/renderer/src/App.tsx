@@ -87,6 +87,7 @@ import { useHas } from './lib/needs'
 import { saidBySuggestion } from './lib/source-rows'
 import { placeRenderer, saidByRenderer } from './components/note-link/note-link-menu'
 import { placeSuggestion } from './lib/place-rows'
+import { useKnownNames, useNamesOff } from './lib/task-people'
 import { boxTokensPlugin, boxGuess, withoutWord, keepPlain, keptMessage, planNow, rearm, replan, type BoxContext, type BoxPlan, type BoxToken } from './lib/box-tokens'
 import { chime, soundOn } from './lib/sound'
 import { liftFrom } from './lib/fly-home'
@@ -1003,8 +1004,11 @@ export default function App(): React.JSX.Element {
   // Projects read as folders are, for a task's ">name" (box-tokens.ts).
   const everyProject = useProjects()
   const allProjects = useMemo(() => asFolders(everyProject), [everyProject])
-  boxContext.current = { off: !!editing, kind, chosen, held, actionTags, timers: appSettings?.focusTools === true, read, folders: allFolders, projects: allProjects }
-  useEffect(() => void (editorRef.current !== retired.current && replan(editorRef.current)), [editing, kind, chosen, held, actionTags, read, allFolders, allProjects])
+  // "with Shaun" in a task: the people and sources the book knows, and the names turned down (lib/task-people.tsx).
+  const knownNames = useKnownNames()
+  const namesOff = useNamesOff()
+  boxContext.current = { off: !!editing, kind, chosen, held, actionTags, timers: appSettings?.focusTools === true, read, folders: allFolders, projects: allProjects, names: knownNames, namesOff }
+  useEffect(() => void (editorRef.current !== retired.current && replan(editorRef.current)), [editing, kind, chosen, held, actionTags, read, allFolders, allProjects, knownNames, namesOff])
   // Its reading arrived after the last key: the kind chip takes it, as it takes the wording's own guess.
   useEffect(() => { if (!chosen && !editing && plan?.readBy && plan.kind !== kind) setKind(plan.kind) }, [plan?.readBy, plan?.kind]) // eslint-disable-line react-hooks/exhaustive-deps
   // "+name" read as a clue, or as a name nothing matches yet.

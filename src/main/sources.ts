@@ -8,6 +8,7 @@ import { personKey } from './names'
 import { voiceOf, type Voice } from './voice'
 import { tagsIn, withoutTags } from './tag-words'
 import { plural } from './dates'
+import { namesInTask, type Known } from './task-people'
 
 /**
  * Sources and people as pages. A who (attribution) or a where (medium) stays
@@ -55,7 +56,9 @@ export type SourcePage = { field: SourceField; name: string; thoughts: string; i
   /** Each source's year, by its key, for the line under a quote. */
   years: Record<string, string>
   /** Set when they are a character in a work, not a real person. */
-  character: Character | null } & SourceFacts
+  character: Character | null
+  /** The tasks whose names point at them ("meeting with Shaun"), open first (task-people.ts). */
+  tasks: { id: string; title: string; status: string; dueAt: string | null }[] } & SourceFacts
 /** The small card in a note's margin: the source it cites, who wrote it, and the rest of its line. */
 export type SourceCard = { field: SourceField; name: string; author: string; what: string; born: string; died: string; via: string; viaPage: SourceRef | null }
 /** Beside a page being written: the people it names (their own words, newest first) and word gems sharing its tags. */
@@ -75,6 +78,54 @@ const renamed = new Map<string, { field: SourceField; keys: string[]; puts: Rena
 
 const FIELDS: SourceField[] = ['attribution', 'medium']
 const isField = (field: unknown): field is SourceField => field === 'attribution' || field === 'medium'
+
+const ensureTaskPeople = (): void => database().exec('create table if not exists task_people (task_id text not null, field text not null, name text not null, primary key (task_id, field, name))')
+
+/**
+ * Every person and source the book knows by name, as People and Sources list them: what a task's words are matched
+ * against (task-people.ts). A character is kept apart from People and is not matched; a source named by a long
+ * line or an address is no name.
+ */
+export function knownNames(): Known[] {
+  const db = database()
+  const rows = db.prepare(`select 'attribution' as field, attribution as name from captures where coalesce(trim(attribution), '') != '' and status != 'discarded'
+    union select 'attribution', attribution from nuggets where coalesce(trim(attribution), '') != '' and binned_at is null
+    union select 'medium', medium from captures where coalesce(trim(medium), '') != '' and status != 'discarded'
+    union select 'medium', medium from nuggets where coalesce(trim(medium), '') != '' and binned_at is null
+    union select field, name from source_pages where work = ''`).all() as Known[]
+  const cast = new Set((db.prepare("select key from source_pages where field = 'attribution' and work != ''").all() as { key: string }[]).map((one) => one.key))
+  const seen = new Set<string>()
+  return rows.filter((one) => {
+    const key = `${one.field}:${personKey(one.name)}`
+    if (seen.has(key) || one.name.length > 60 || /[/:]/.test(one.name) || (one.field === 'attribution' && cast.has(personKey(one.name)))) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/**
+ * Link the people and sources a task's name points at, as it is made (`skip`: the places read as a date or kept as
+ * plain words, as readTask got them). Renamed (`was`, the old name): a name newly in it is linked, one no longer in
+ * it is let go, and one in both keeps whatever it had, so a link taken off by its chip's x stays off.
+ */
+export function linkTaskPeople(taskId: string, text: string, skip: { from: number; to: number }[] = [], was?: string): void {
+  ensureTaskPeople()
+  const db = database()
+  const known = knownNames()
+  const keyOf = (one: { field: string; name: string }): string => `${one.field}:${personKey(one.name)}`
+  const now = namesInTask(text, known, skip).filter((one) => one.known)
+  const before = was === undefined ? null : new Set(namesInTask(was, known).filter((one) => one.known).map(keyOf))
+  const after = new Set(now.map(keyOf))
+  if (before) for (const row of db.prepare('select field, name from task_people where task_id = ?').all(taskId) as { field: string; name: string }[])
+    if (!after.has(keyOf(row))) db.prepare('delete from task_people where task_id = ? and field = ? and name = ?').run(taskId, row.field, row.name)
+  for (const one of now) if (!before?.has(keyOf(one))) db.prepare('insert or ignore into task_people (task_id, field, name) values (?, ?, ?)').run(taskId, one.field, one.name)
+}
+
+/** The people and sources a task is linked to, for its page. */
+export function taskPeople(taskId: string): Known[] {
+  ensureTaskPeople()
+  return database().prepare('select field, name from task_people where task_id = ? order by rowid').all(taskId) as Known[]
+}
 
 export function registerSources(): void {
   const db = database()
@@ -216,7 +267,11 @@ export function registerSources(): void {
     const links = [...sides.values()].sort((a, b) => b.length - a.length).slice(0, 8).map((names) => ({ field: other, name: spelt(names) }))
     const years: Record<string, string> = {}
     for (const one of all) if (one.field === 'medium' && one.born) years[one.key] = one.born
-    return { field, name: items.length ? spelt(items.map((one) => one[field]!)) : page?.name ?? name.trim(), thoughts: page?.thoughts ?? '', what: page?.what ?? '', born: page?.born ?? '', died: page?.died ?? '', via,
+    ensureTaskPeople()
+    const tasks = (db.prepare(`select t.id, t.title, t.status, t.due_at as dueAt, p.name from task_people p join tasks t on t.id = p.task_id
+      where p.field = ? and t.status != 'dropped' order by t.status = 'open' desc, coalesce(t.due_at, t.created_at) desc`).all(field) as { id: string; title: string; status: string; dueAt: string | null; name: string }[])
+      .filter((one) => personKey(one.name) === key).map((one) => ({ id: one.id, title: one.title, status: one.status, dueAt: one.dueAt }))
+    return { tasks, field, name: items.length ? spelt(items.map((one) => one[field]!)) : page?.name ?? name.trim(), thoughts: page?.thoughts ?? '', what: page?.what ?? '', born: page?.born ?? '', died: page?.died ?? '', via,
       viaPage: via ? viaPageOf(via, everything(), all) : null, found, items, bio: page?.bio ?? '', bioUrl: page?.bioUrl ?? '', bioAt: page?.bioAt ?? '', tags, links, years,
       character: field === 'attribution' ? characterOf(page, items.length ? spelt(items.map((one) => one[field]!)) : page?.name ?? name.trim(), undefined, all) : null }
   })
@@ -235,6 +290,18 @@ export function registerSources(): void {
   })
 
   // A page made by hand, or your thoughts on it saved: kept by its name, whether or not anything is from it yet.
+  ipcMain.handle('haligtree:task:people', (_event, id: unknown) => (typeof id === 'string' ? taskPeople(id) : []))
+  // A task's link to a person or a source taken off (its chip's x) or put back (Undo).
+  ipcMain.handle('haligtree:task:people:set', (_event, id: unknown, field: unknown, name: unknown, on: unknown) => {
+    if (typeof id !== 'string' || !isField(field) || typeof name !== 'string' || !name.trim()) return false
+    ensureTaskPeople()
+    if (on) db.prepare('insert or ignore into task_people (task_id, field, name) values (?, ?, ?)').run(id, field, name.trim())
+    else db.prepare('delete from task_people where task_id = ? and field = ? and name = ?').run(id, field, name.trim())
+    changed()
+    return true
+  })
+  ipcMain.handle('haligtree:names:known', () => knownNames())
+
   ipcMain.handle('haligtree:source:set', (_event, field: unknown, name: unknown, thoughts: unknown) => {
     if (!isField(field) || typeof name !== 'string' || !personKey(name)) return false
     const was = pages().find((one) => one.field === field && one.key === personKey(name))

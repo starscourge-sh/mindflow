@@ -739,10 +739,11 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
     connects: `What connects to ${them}`,
     found: 'Found through it',
     met: `When you first met ${them}`,
-    cited: 'Notes citing it'
+    cited: 'Notes citing it',
+    tasks: field === 'attribution' ? 'Tasks with them' : 'Tasks for it'
   }
   const { groups: showing, islands } = island<unknown>(page ? [
-    [said.words, voices.theirs], [said.cited, citers], [said.yours, yours], [said.thoughts, [page.thoughts]], [said.connects, linked], [said.found, page.found], [said.met, first ? [first] : []]
+    [said.words, voices.theirs], [said.tasks, page.tasks ?? []], [said.cited, citers], [said.yours, yours], [said.thoughts, [page.thoughts]], [said.connects, linked], [said.found, page.found], [said.met, first ? [first] : []]
   ] : [])
   /** What shows of a section: its first few, or all of it once opened past "Show more". */
   const shown = <T,>(title: string): T[] => (showing.find(([one]) => one === title)?.[1] ?? []) as T[]
@@ -757,6 +758,8 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
   const theirs = shown<SourceItem>(said.words)
   const mine = shown<SourceItem>(said.yours)
   const citing = shown<Citer>(said.cited)
+  const tasks = shown<SourcePage['tasks'][number]>(said.tasks)
+  const TaskKind = kindOf('todo')
   return (
     <Page title={name} count={page?.items.length ?? 0} unit={['note', 'notes']} waiting={unloaded(workRead)}>
       <div className="page-column pb-16" data-source-page={field}>
@@ -785,11 +788,15 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
         </div>
         )}
         <Bio key={`${field}:${name}`} field={field} name={name} page={page} />
-        {page && !page.items.length && !citers.length && <p className="mt-8 px-5 text-body text-muted-foreground">{field === 'attribution' ? `Nothing from ${name} yet. A note that says ${name} said it shows here.` : `Nothing from ${name} yet. A note that says it came from here shows here.`}</p>}
+        {page && !page.items.length && !citers.length && !page.tasks?.length && <p className="mt-8 px-5 text-body text-muted-foreground">{field === 'attribution' ? `Nothing from ${name} yet. A note that says ${name} said it shows here.` : `Nothing from ${name} yet. A note that says it came from here shows here.`}</p>}
         {page && (
           <div data-source-islands className="mx-3 mt-8">
             {box('words', said.words, <QuoteKind.icon aria-hidden className="size-4 shrink-0" style={{ color: QuoteKind.tint }} />,
               <NoteList groups={[['', theirs.map((item) => ({ ...quoteEntry(field, page, item), menu: menu(item) }))]]} density="list" table="nuggets" cursor={-1} onPick={pick(theirs)} />, theirs.length)}
+            {/* The tasks whose names point at them ("meeting with Shaun", main/task-people.ts), open ones first. */}
+            {box('tasks', said.tasks, <TaskKind.icon aria-hidden className="size-4 shrink-0" style={{ color: TaskKind.tint }} />,
+              <NoteList groups={[['', tasks.map((one) => ({ id: one.id, type: 'task', title: one.title, tags: [], icon: TaskKind.icon, tint: TaskKind.tint, sub: one.status === 'done' ? 'Done' : one.dueAt ? dayFull(one.dueAt) : undefined, menu: [{ label: 'Open', run: () => (chime('open'), onOpen('task', one.id)) }] }))]]}
+                density="list" table="nuggets" cursor={-1} onPick={(id) => (chime('open'), onOpen('task', id))} />, tasks.length)}
             {box('cited', said.cited, <BookMarked aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
               <NoteList groups={[['', citing.map((one) => ({ id: one.id, type: one.type, title: one.title, tags: [], icon: kindOf(one.kind).icon, tint: kindOf(one.kind).tint, menu: [{ label: 'Open', run: () => (chime('open'), onOpen(one.type, one.id)) }] }))]]}
                 density="list" table="nuggets" cursor={-1} onPick={(id) => { const one = citing.find((each) => each.id === id); if (one) (chime('open'), onOpen(one.type, one.id)) }} />, citing.length)}

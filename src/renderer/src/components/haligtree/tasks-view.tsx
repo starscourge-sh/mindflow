@@ -35,6 +35,7 @@ import { dateIn, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../mai
 import { arrayMove } from '@dnd-kit/sortable'
 import { short } from '@/lib/clock'
 import { PriorityRing, PriorityWord, TaskInput, keptIn, planFor, setPriority, tickRing, tickSaid, useKept } from './task-input'
+import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './pass'
 import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
@@ -2517,6 +2518,7 @@ export function TaskRows({ task }: { task: Task }): React.JSX.Element {
             <TagRow bare tags={named.tags} field={tagField} onAdd={(tag) => retag([...named.tags, tag], `Tagged #${tag}`)} onRemove={(tag) => retag(named.tags.filter((one) => one !== tag), `#${tag} taken off`)} onDone={() => tagField.current?.blur()} />
           </div>
         </PanelRow>
+        <TaskPeople taskId={task.id} />
       </Island>
     </div>
   )

@@ -21,6 +21,7 @@ import { TAG, tagsIn } from '../../../main/tag-words'
 import { matchFolders, type Folder } from './folders'
 import { clip, cut } from '../../../main/clip'
 import { quoted } from '../../../main/clip'
+import { namesInTask, type Known } from '../../../main/task-people'
 
 /**
  * The box reads plain words as commands: "5m tea" is a timer, "+name:" a clue,
@@ -32,7 +33,7 @@ import { quoted } from '../../../main/clip'
  * only. The send reads the same plan, so what is lit is what happens.
  */
 
-type TokenKind = 'clue' | 'clue-miss' | 'timer' | 'rounds' | Span['kind'] | 'task-tag' | 'book' | 'bit' | 'signature' | 'link' | 'milestone' | 'milestone-miss' | 'later' | 'folder' | 'folder-miss'
+type TokenKind = 'clue' | 'clue-miss' | 'timer' | 'rounds' | Span['kind'] | 'task-tag' | 'book' | 'bit' | 'signature' | 'link' | 'milestone' | 'milestone-miss' | 'later' | 'folder' | 'folder-miss' | 'person' | 'person-new'
 
 export type BoxToken = {
   /** Stable while you type: the kind and the words. */
@@ -49,6 +50,8 @@ export type BoxToken = {
   day?: { key: string; said: string }
   /** A date read as a guess, and why: "Read “tomorow” as tomorrow". Shown as one, never set silently. */
   guess?: string
+  /** A person or a source named in a task (main/task-people.ts): who, and whether the book knows them. */
+  named?: { name: string; field: Known['field'] }
 }
 
 export type BoxContext = {
@@ -66,6 +69,9 @@ export type BoxContext = {
   folders?: Folder[]
   /** Every project, read as folders are: a task's ">name" goes to the project that fits (lib/projects.ts). */
   projects?: Folder[]
+  /** Every person and source the book knows, and the names turned down: a task's "with Shaun" (main/task-people.ts). */
+  names?: Known[]
+  namesOff?: Set<string>
 }
 
 export type BoxPlan = {
@@ -111,7 +117,7 @@ type Meta = { keep?: Kept; rearm?: number; refresh?: true }
 const COLOR: Record<TokenKind, BlockColor> = {
   clue: 'purple', 'clue-miss': 'gray', timer: 'yellow', rounds: 'red', date: 'blue', deadline: 'red', repeat: 'purple', priority: 'orange', plan: 'green', notify: 'pink', length: 'gray', snooze: 'gray', ready: 'yellow',
   'task-tag': 'green', book: 'brown', bit: 'gray', signature: 'pink', link: 'blue', milestone: 'orange', 'milestone-miss': 'gray', later: 'purple',
-  folder: 'brown', 'folder-miss': 'gray'
+  folder: 'brown', 'folder-miss': 'gray', person: 'pink', 'person-new': 'gray'
 }
 
 /**
@@ -158,7 +164,7 @@ const DROPPED: Record<TokenKind, string> = {
   clue: 'no clue added', 'clue-miss': 'it will be a capture', timer: 'no timer', rounds: 'no rounds', date: 'no date', deadline: 'no deadline', length: 'no length', snooze: 'not hidden', ready: 'no get-ready day',
   repeat: 'no repeat', priority: 'no priority', plan: 'no plan', notify: 'no reminder', 'task-tag': 'not a task',
   book: 'not a book', bit: 'not private', signature: 'no speaker', link: 'not saved as a link', milestone: 'no day marked', 'milestone-miss': 'no day marked', later: 'kept in your Inbox now',
-  folder: 'in no folder', 'folder-miss': 'in no folder'
+  folder: 'in no folder', 'folder-miss': 'in no folder', person: 'not linked', 'person-new': 'not offered'
 }
 
 /** The toast for words kept plain: "“5m” stays as words, no timer". */
@@ -191,7 +197,7 @@ const laterDay = (n: number, unit: string, now = new Date()): string => dayKey(d
 export const withoutWord = (text: string, word: string): string =>
   text.replace(new RegExp(`(^|\\s)${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|(?=[.,;:!?)]|$))`), (_, before: string, after: string) => (after ? before : ''))
 
-const TASK_KINDS = new Set<TokenKind>(['date', 'deadline', 'repeat', 'priority', 'plan', 'notify', 'length', 'snooze', 'ready'])
+const TASK_KINDS = new Set<TokenKind>(['date', 'deadline', 'repeat', 'priority', 'plan', 'notify', 'length', 'snooze', 'ready', 'person', 'person-new'])
 
 type Read = ReturnType<typeof readTask>
 /**
@@ -475,6 +481,11 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
       const read = readCached(line.text, now, plain)
       if (!read.due && !read.recurrence) undated += 1
       for (const one of effectsOf(read, line.text, now)) tokens.push({ ...token(one.kind, at(one.from), at(one.to), one.effect), ...(one.day && { day: one.day }), ...(one.guess && { guess: one.guess }) })
+      // "with Shaun": a person or a source the book knows is linked as the task is made; one it does not know is offered.
+      if (ctx.names) for (const one of namesInTask(line.text, ctx.names, [...plain, ...read.spans], ctx.namesOff)) {
+        const kind: TokenKind = one.known ? 'person' : 'person-new'
+        tokens.push({ ...token(kind, at(one.from), at(one.to), one.known ? `With ${one.name}` : `Add ${one.name} to People?`), named: { name: one.name, field: one.field } })
+      }
     }
   }
 
@@ -550,7 +561,7 @@ function keptFor(doc: ProseMirrorNode): Kept[] {
 const key = new PluginKey<State>('box-tokens')
 
 const paint = (doc: ProseMirrorNode, plan: BoxPlan): DecorationSet =>
-  DecorationSet.create(doc, plan.tokens.map((one) => Decoration.inline(one.from, one.to, {
+  DecorationSet.create(doc, plan.tokens.filter((one) => one.kind !== 'person-new').map((one) => Decoration.inline(one.from, one.to, {
     class: 'box-token',
     'data-box-token': one.kind,
     'data-token-color': one.color,
@@ -681,7 +692,7 @@ export function boxTokensPlugin({ context, onPlan, onKept, onHover }: BoxTokensO
         // A quote's "- who, where" is words being written, not a command: Backspace mends a typo in it and it is read
         // again as typed. Kept plain at the first press, a mistyped "where from" lost the whole credit. Its click and
         // its x under the box still keep it plain.
-        if (!token || token.kind === 'signature') return false
+        if (!token || token.kind === 'signature' || token.kind === 'person-new') return false
         onKept(token, keepPlain(view, token))
         return true
       },

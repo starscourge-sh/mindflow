@@ -6,6 +6,7 @@ import type { NoteSuggestion } from '@/extensions/note-link'
 import { asFolders, useProjects } from '@/lib/projects'
 import { FOLDER_MARK } from '@/lib/box-tokens'
 import { makePlace, markOf, placeFor, placeRows, placeTint } from '@/lib/place-rows'
+import { NameChips, useTaskNames } from '@/lib/task-people'
 
 /** One canvas for measuring where a # stands in a task's field. */
 let measure: CanvasRenderingContext2D | undefined
@@ -216,13 +217,15 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
 }): React.JSX.Element {
   const plain = useMemo(() => (kept ? keptIn(kept.list, value) : []), [kept, value])
   const read = useMemo(() => (value.trim() ? readTask(value, new Date(), plain) : null), [value, plain])
+  // People and sources it names (lib/task-people.tsx): a known one lit and a chip, as a date is; an unknown one offered.
+  const names = useTaskNames(value, [...plain, ...(read?.spans ?? [])])
   // Kept words deleted are let go, not held for later: typed again ("!!!" after ⌫ and a fresh start), they are read
   // again (the user, 23 Nov: "if i backspace sometimes then start again ... it stop inferring?").
   useEffect(() => {
     if (kept && plain.length !== kept.list.length) kept.set(plain)
   }, [kept, plain])
   // Keep a reading's words as words: one act, its own quiet sound, the chip folding away as the words go plain.
-  const keep = (spans: Span[]): void => {
+  const keep = (spans: { from: number; to: number }[]): void => {
     if (!kept || !spans.length) return
     chime('off')
     kept.set([...plain, ...spans.map((one) => ({ from: one.from, to: one.to, text: value.slice(one.from, one.to) }))])
@@ -283,6 +286,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
     const best = placeFor(places, match[2])
     spans.push({ from, to: from + match[1].length, tint: best ? placeTint(best.one) : 'gray' })
   }
+  for (const one of names) if (one.known) spans.push({ from: one.from, to: one.to, tint: 'pink' })
   const filing = spans.some((one) => one.tint !== 'gray' && value[one.from] === '>')
   for (const match of value.matchAll(TAGS)) {
     const from = match.index + match[1].length
@@ -325,7 +329,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
       // ⌫ just after lit words (as Todoist's): the first press keeps them as words, the next deletes as ever.
       const el = event.currentTarget
       const after = kept && event.key === 'Backspace' && !event.metaKey && !event.altKey && !event.ctrlKey && el.selectionStart === el.selectionEnd
-        ? read?.spans.filter((one) => one.to === el.selectionStart) ?? [] : []
+        ? [...(read?.spans ?? []), ...names.filter((one) => one.known)].filter((one) => one.to === el.selectionStart) : []
       if (after.length) return (event.preventDefault(), keep(after))
       if (offered.length && !event.metaKey && !event.altKey) {
         // A tag typed out whole is kept as typed: ↵ adds the task, Tab still takes the one offered.
@@ -357,6 +361,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
         )}
       </span>
       {trail ? trail(read) : <TaskChips read={read} value={value} onKeep={kept && ((kind) => keep(read?.spans.filter((one) => one.kind === kind) ?? []))} />}
+      {!trail && names.length > 0 && <NameChips names={names.filter((one) => one.known || one.to !== caret)} onKeep={kept && ((one) => keep(names.filter((other) => other.known && other.name === one.name)))} />}
     </span>
   )
 }

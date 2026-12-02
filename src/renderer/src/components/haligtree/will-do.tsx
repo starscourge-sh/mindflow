@@ -4,6 +4,7 @@ import { call, haligtree, type Task } from '@/lib/haligtree'
 import { clock, dayjs, plural, whenInLine } from '../../../../main/dates'
 
 import type { BoxPlan, BoxToken } from '@/lib/box-tokens'
+import { NameChips } from '@/lib/task-people'
 import { Kbd, Tip } from './ui'
 import { loud } from '@/lib/loud'
 import { quoted } from '../../../../main/clip'
@@ -86,7 +87,8 @@ export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotT
         if (plan.undated) items.push({ key: 'list-undated', effect: `${plan.undated} with no day`, color: 'gray', tokens: [], info: true })
         continue
       }
-      if (token.kind === 'clue-miss' || token.kind === 'milestone-miss') continue
+      // A name the book does not know is offered as its own faint chip, after the line (lib/task-people.tsx).
+      if (token.kind === 'clue-miss' || token.kind === 'milestone-miss' || token.kind === 'person-new') continue
       // Who said a quote, and where: shown once, in its Who and Where fields under the box, where it can be changed.
       if (token.kind === 'signature') continue
       // A list makes every line a task already, each with its own tags.
@@ -150,6 +152,12 @@ export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotT
           )}
         </span>
       ))}
+      {/* "+ Rory": a name in a task the book does not know, offered once, quietly (lib/task-people.tsx). */}
+      {plan && plan.tokens.some((one) => one.kind === 'person-new') && (
+        <span data-will="person-new" className="ml-1.5 inline-flex shrink-0 items-center">
+          <NameChips names={plan.tokens.filter((one) => one.kind === 'person-new' && one.named).map((one) => ({ from: one.from, to: one.to, name: one.named!.name, field: one.named!.field, known: false }))} />
+        </span>
+      )}
       {/* It will be a task, and a line asks something: "or a question", Tab makes it one instead (BoxOffers takes the key). */}
       {orQuestion && items.length > 0 && (
         <span data-will="or-question" className="inline-flex shrink-0 items-center">

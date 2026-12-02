@@ -23,6 +23,7 @@ import { ask as askReader, left as leftReader } from './reader'
 import { named as timed } from './stalls'
 import { docList, tasksSaid } from './day-lines'
 import { advance, dateIn, leadingTag, readTask } from './task-words'
+import { linkTaskPeople } from './sources'
 import { linkName, linkOut, wordsLeft } from './task-links'
 import { clock, dayKey, dayMonth, dayjs, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
 import { backUpWatched, backupBase, backupDir, backupStatus, checkMarkdown, chooseFolder, why, writeMarkdown } from './backup'
@@ -1208,6 +1209,8 @@ function addTask(text: string, origin: string | null = null, today = false, plai
   // "show again monday", "get ready 1 week before".
   if (task.snooze || task.getReady) db.prepare('update tasks set snoozed_until = ?, get_ready = ? where id = ?').run(task.snooze, task.getReady, id)
   if (href) db.prepare('update tasks set link = ? where id = ?').run(href, id)
+  // The people and sources its words name, as the field lit them (task-people.ts): "meeting with Shaun" shows on Shaun's page.
+  linkTaskPeople(id, linkOut(text).text, [...plain, ...task.spans])
   return { id, number, existed: false }
 }
 
@@ -4663,6 +4666,9 @@ export function registerHaligtree(): void {
     const deadlineWas = patch.deadline !== undefined ? (db.prepare('select deadline_at from tasks where id = ?').get(id) as { deadline_at: string | null } | undefined)?.deadline_at : undefined
     // A subtask put in the Bin leaves its task, so the Bin offers it back as a task of its own.
     if (patch.status === 'dropped' && patch.stepOf === undefined) patch = { ...patch, stepOf: null }
+    // Renamed: the people and sources it names now are linked, the ones it no longer names let go (task-people.ts).
+    const nameWas = typeof patch.title === 'string' ? (db.prepare('select title from tasks where id = ?').get(id) as { title: string } | undefined)?.title : undefined
+    if (typeof patch.title === 'string' && nameWas !== undefined && nameWas !== patch.title) linkTaskPeople(id, patch.title, [], nameWas)
     for (const [key, column] of Object.entries(TASK_COLUMNS))
       if (patch[key as keyof typeof patch] !== undefined) db.prepare(`update tasks set ${column} = ? where id = ?`).run(patch[key as keyof typeof patch] as string | number | null, id)
     // Important and priority are one thing said two ways: Urgent and High are
