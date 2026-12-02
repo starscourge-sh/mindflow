@@ -17,7 +17,7 @@ import { dayjs } from './dates'
  *   never named: new (first named in the span), returning (named before it too), and the most quoted.
  */
 export type SpanName = 'today' | 'week' | 'month' | 'year'
-export type Named = { name: string; n: number }
+export type Named = { name: string; n: number; /** People and sources: the first time the span named them (the digest's timeline). */ first?: string }
 export type Counts = {
   from: string; to: string
   captures: number
@@ -83,16 +83,25 @@ export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
   const focus = db.prepare(`select count(*) n, coalesce(sum((julianday(ended_at) - julianday(started_at)) * 1440 - paused_ms / 60000.0), 0) minutes
     from sessions where ended_at is not null and abandoned_at is null and started_at >= ? and started_at <= ?`).get(from, to) as { n: number; minutes: number }
   // People and sources: in the span, and before it, so new and returning can be told apart. Private ones never named.
-  const who = (column: 'attribution' | 'medium', when: string): Map<string, number> =>
-    named(all<{ name: string | null }>(`select ${column} as name from captures where private = 0 and status != 'discarded' and archived_at is null and ${when}`, from, ...(when.includes('<=') ? [to] : [])), column === 'medium' ? workOf : undefined)
+  const rows = (column: 'attribution' | 'medium', when: string): { name: string | null; at: string }[] =>
+    all<{ name: string | null; at: string }>(`select ${column} as name, captured_at as at from captures where private = 0 and status != 'discarded' and archived_at is null and ${when}`, from, ...(when.includes('<=') ? [to] : []))
   const met = (column: 'attribution' | 'medium'): Counts['people'] => {
-    const now = who(column, 'captured_at >= ? and captured_at <= ?')
-    const before = new Set([...who(column, 'captured_at < ?').keys()].map((name) => name.toLowerCase()))
+    const shape = column === 'medium' ? workOf : (name: string): string => name
+    const span = rows(column, 'captured_at >= ? and captured_at <= ?')
+    const now = named(span, shape)
+    const before = new Set([...named(rows(column, 'captured_at < ?'), shape).keys()].map((name) => name.toLowerCase()))
+    // When each was first named in the span, for the digest's timeline of who came.
+    const first = new Map<string, string>()
+    for (const row of span) {
+      const key = shape((row.name ?? '').trim()).toLowerCase()
+      if (key && (!first.has(key) || row.at < first.get(key)!)) first.set(key, row.at)
+    }
+    const dated = (list: Named[]): Named[] => list.map((one) => ({ ...one, first: first.get(one.name.toLowerCase()) }))
     return {
       all: now.size,
-      fresh: sorted(now, (name) => !before.has(name.toLowerCase())),
-      returning: sorted(now, (name) => before.has(name.toLowerCase())),
-      most: sorted(now, () => true, 3)
+      fresh: dated(sorted(now, (name) => !before.has(name.toLowerCase()))),
+      returning: dated(sorted(now, (name) => before.has(name.toLowerCase()))),
+      most: dated(sorted(now, () => true, 3))
     }
   }
   return {

@@ -21,19 +21,19 @@ import { WrapMusic } from './wrap-music'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { refuse, Tip, toast } from './ui'
 import { X } from 'lucide-react'
-import { Postmark } from './memory-postcard'
 import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, timesSaid } from './site-block-field'
 import { dayjs, dayKey, hourWords, howLong, num, plural } from '../../../../main/dates'
 import { nonZero, quietLine, said as figureSaid } from '@/lib/nonzero'
 import { tagTint } from './tag-icon'
-import { shareAsCard } from '@/lib/share-card'
+import { issueOf, shareAsCard } from '@/lib/share-card'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
+import { Detail, FilmStrip, HourDots, MonoCard, MonthSheet, Pillars, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, Stub, Timeline, TonesBar, TornCalendar, TreeCollage } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -91,8 +91,12 @@ const ARRIVE = { duration: 0.35, ease: ENTER, opacity: { duration: 0.4, ease: MO
 const TURN = { fade: 0.22, drift: 5, accent: 0.25, rest: 0.25, resolve: 0.45 } as const
 /** How long an accent takes. */
 const ACCENT = 0.6
-/** The one accent each page may have; most have none. */
-const ACCENT_OF: Partial<Record<Kind, 'stamp' | 'roll'>> = { intro: 'stamp', days: 'roll', figures: 'roll' }
+/**
+ * The one accent each page may have, after it has landed (work list 244, the digest as printed things): the title's
+ * object set down and postmarked, stubs slid in, spines risen, the timeline drawn, tags hung, the film slid a frame,
+ * the torn days lifted, the closing stamps laid; a count rolling up. The rest have none.
+ */
+const ACCENT_OF: Partial<Record<Kind, 'stamp' | 'roll' | 'set'>> = { intro: 'stamp', lines: 'set', reading: 'set', met: 'set', themes: 'set', pictures: 'set', journal: 'set', days: 'roll', figures: 'roll' }
 
 /**
  * The type system. Four roles, each one face (wrap-look.ts TYPE), each stepped by rank in size and never in a second
@@ -780,37 +784,6 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
   )
 }
 
-/**
- * One of your pictures as the welcome's postcards are (memory-postcard.tsx): a print with a rounded paper border and
- * a two-layer shadow, and under the picture the card's back-side strip, its name written there in the hand, a small
- * stamp (a corner of the picture itself) at its right, franked with a postmark of the day it was kept.
- */
-function Postcard({ picture, tilt, tall = false }: { picture: Picture; tilt: number; tall?: boolean }): React.JSX.Element {
-  const paper = 'color-mix(in srgb, var(--wp-page) 80%, white)'
-  return (
-    <figure data-wrap-postcard className="relative m-0 rounded-[10px] p-[0.3em]"
-      style={{ background: paper, rotate: `${tilt}deg`, boxShadow: '0 1px 2px rgb(0 0 0 / 0.18), 0 14px 30px -12px rgb(0 0 0 / 0.5)' }}>
-      <div className="overflow-hidden rounded-[7px]" style={{ boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--wp-ink) 10%, transparent)' }}>
-        {/* As the Journal's banner: its room and a paper wash from the first frame, the picture fading in once decoded,
-            never dropping in as it loads (the owner, 27 Nov: "these images glitch downwards the first time"). */}
-        <img src={picture.stored ?? picture.src} alt={picture.title} draggable={false} decoding="async"
-          onLoad={(event) => void (event.currentTarget.style.opacity = '1')} ref={(img) => void (img?.complete && img.naturalWidth && (img.style.opacity = '1'))}
-          className={`block w-full object-cover opacity-0 transition-opacity duration-500 ease-out motion-reduce:transition-none ${tall ? 'aspect-[4/3.2]' : 'aspect-[3/2]'}`}
-          style={{ background: 'color-mix(in srgb, var(--wp-ink) 8%, var(--wp-page))' }} />
-        <div className="relative flex h-[2.5em] items-center pr-[6.6em] pl-[0.6em]" style={{ background: paper }}>
-          {/* Cut to what the strip holds, in words: a caption never runs under the stamp. */}
-          <figcaption className="min-w-0 truncate text-[1.05em] leading-none" style={{ ...ROLE.hand, color: 'var(--wp-ink)' }}>{cut(picture.title, tall ? 36 : 18)}</figcaption>
-        </div>
-      </div>
-      <span aria-hidden data-wrap-postcard-stamp className="absolute right-[0.85em] bottom-[0.6em] block h-[2.5em] w-[2.05em] rotate-[4deg] bg-white p-[2px]"
-        style={{ outline: '2px dotted white', outlineOffset: '-1px', boxShadow: '0 1px 3px rgb(0 0 0 / 0.3)' }}>
-        <img src={picture.stored ?? picture.src} alt="" draggable={false} className="block size-full object-cover" style={{ objectPosition: '70% 30%' }} />
-      </span>
-      {picture.at && <Postmark at={picture.at} color="var(--wp-ink)" className="absolute right-[1.3em] bottom-[0.3em] h-[2.1em] w-auto" />}
-    </figure>
-  )
-}
-
 
 /**
  * The one thing that goes through every page: a small ink bird on a fine horizon in the page's foot, flying to where
@@ -862,7 +835,8 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
           <div className="mt-[0.6em]"><Note>{now ? `${f.period === 'week' ? 'This week' : f.name} is still running.` : 'Kept as it was.'}</Note></div>
           <div className="mt-[1.2em]"><Note>Once a few more things are caught, kept or written in the journal, these pages fill with your own lines.</Note></div>
         </>,
-        b: <div className="my-auto">{ink('horizon', WASH.ochre, 'w-full')}</div>
+        // One small stamp with no numeral: the issue still came, there was little in it. No ceremony.
+        b: <div className="my-auto grid place-items-center"><SeriesStamp period={f.period} from={f.from} words={spanSaid(f)} blank mark={false} className="w-[38%]" /></div>
       })
     }
     case 'intro': {
@@ -872,29 +846,28 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
         [f.gems, f.gems === 1 ? 'gem kept' : 'gems kept'],
         [b.journal.days, b.journal.days === 1 ? 'day in the journal' : 'days in the journal']
       ] as [number, string][]).filter(([n]) => n > 0)
-      const big = f.period === 'year' ? f.name : f.period === 'month' ? dayjs(f.from).format('MMMM') : 'A week'
       const small = f.period === 'year' ? `1 January to ${dayjs(f.days >= 365 ? f.to : dayKey()).format('D MMMM')}` : f.period === 'month' ? `1 to ${dayjs(f.days < dayjs(f.to).date() ? dayKey() : f.to).format('D MMMM YYYY')}` : `${dayjs(f.from).format('D')} to ${dayjs(f.to).format('D MMMM YYYY')}`
+      const picture = f.pictures[0]
+      // The span's own printed thing, large, laid on the page (Kokuro 1995, LUCK N-198, the Stone Temple Pilots tape).
+      const object = f.period === 'week'
+        ? <SeriesStamp period="week" from={f.from} words={small} at={accent} className="w-[min(58%,14em)]" />
+        : f.period === 'month'
+          ? <SeriesTicket from={f.from} to={f.to} picture={picture ? { src: picture.stored ?? picture.src, title: picture.title } : undefined} at={accent} className="w-[94%]" />
+          : <SeriesCassette from={f.from} at={accent} className="w-[88%]" />
+      // The year's twelve month tickets, each with its days written (nothing in a month: no figure on its ticket).
+      const months = Array.from({ length: 12 }, (_, i) => b.wroteOn.filter((day) => dayjs(day).month() === i).length)
       return sheet({
-        ratio: '1.1fr 1fr',
-        thump: accent,
+        ratio: '1.15fr 1fr',
         a: <>
-          <Label>{bookName}, a digest</Label>
-          <div className="mt-[0.5em]">
-            <h1 className="m-0 text-balance" style={ROLE.hero}>{big}</h1>
-            <p className="m-0 mt-[0.5em]" style={{ ...ROLE.lead, color: 'var(--wp-quiet)' }}>{small}</p>
-          </div>
-          {/* A wider gap, as a title page leaves, before the line under it: space, not a rule. */}
-          {/* Fades in where it stands when it comes after the page (the model's answer); nothing above it moves. */}
-          {lead && <motion.p data-wrap-lead initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: EASE }} className="m-0 mt-[2.2em] text-pretty" style={ROLE.lead}>{lead}</motion.p>}
+          <Label>{bookName}, a digest · {f.period === 'year' ? `${f.name} in full` : `No. ${issueOf(f.period, f.from)}`}</Label>
+          <div data-wrap-object className="flex min-h-0 flex-1 items-center py-[1em]">{object}</div>
+          <h1 data-wrap-dateline className="m-0" style={{ ...ROLE.label, fontSize: '0.8em', color: 'var(--wp-ink)' }}>{f.period === 'week' ? `The week of ${small}` : f.period === 'month' ? `${dayjs(f.from).format('MMMM')}, ${small}` : `${f.name}, ${small}`}</h1>
         </>,
         b: <div className="my-auto">
-          {/* One of your own pictures from the span, as a postcard; with none, the low sun drawn in ink. */}
-          {f.pictures[0]
-            ? <div className="mb-[1.6em] ml-auto w-[78%]"><Postcard picture={f.pictures[0]} tilt={2.2} /></div>
-            : ink('horizon', WASH.ochre, 'mb-[1.6em] w-full')}
-          {/* The first figure leads, a step under the span's name; the rest step down under it, smaller and quieter. */}
+          {f.period === 'year' && <div className="mb-[1.4em]"><Label className="mb-[0.6em]">The twelve months, by days you wrote on</Label><MonthSheet from={f.from} days={months} /></div>}
+          {/* The strongest figure that is not zero leads; the rest step down under it, smaller and quieter. */}
           <ul data-wrap-held className="m-0 list-none p-0">
-            {held.map(([n, said], i) => (
+            {held.slice(0, f.period === 'year' ? 2 : 4).map(([n, said], i) => (
               <li key={said} data-wrap-held-lead={i === 0 ? '' : undefined} className={`flex items-baseline gap-[0.45em] ${i === 0 ? 'mb-[0.7em]' : 'mt-[0.3em]'}`} style={i ? { color: 'var(--wp-quiet)' } : undefined}>
                 {i === 0
                   ? <><span className="tabular-nums" style={ROLE.headLead}>{num(n)}</span><span style={ROLE.lead}>{said}</span></>
@@ -902,111 +875,94 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
               </li>
             ))}
           </ul>
+          {/* Fades in where it stands when it comes after the page (the model's answer); nothing above it moves. */}
+          {lead && <motion.p data-wrap-lead initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: EASE }} className="m-0 mt-[1.6em] text-pretty" style={ROLE.lead}>{lead}</motion.p>}
         </div>
       })
     }
     case 'lines': {
-      const [first, ...rest] = b.lines
-      const more = fitted(rest, 240, 2)
+      // Each kept line a ticket stub in a column, its source on the stub (Rijksmuseum's three, the Louvre strip).
+      const stubs = [b.lines[0], ...fitted(b.lines.slice(1), 240, 2)]
       return sheet({
         grid: 'quad',
+        ratio: '0.85fr 1.15fr',
         a: <>
           <Heading title="Lines you will want again" wash={WASH.indigo} />
           <div className="text-pretty" style={{ ...ROLE.body, lineHeight: 1.55, color: 'var(--wp-quiet)' }}>
             <DropCap letter="Y" />
-            ou kept {plural(b.quotes, 'line')} {spanWord(f)}{b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}. Copied out again here, the {b.lines.length > 1 ? 'ones' : 'one'} most worth carrying.
+            ou kept {plural(b.quotes, 'line')} {spanWord(f)}{b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}. Copied out again here, the {stubs.length > 1 ? 'ones' : 'one'} most worth carrying.
           </div>
-          {/* The kept line is the page's hero, stepped down as it grows long so it and who said it stay on the page. */}
-          <div className="mt-[1.2em]">
-            <Hand text={first.text} className={`${first.text.length > 180 ? 'text-[1.35em]' : first.text.length > 110 ? 'text-[1.6em]' : 'text-[2.05em]'} leading-[1.22] text-pretty`} />
-            <div><Said who={first.who} from={first.from} /></div>
-          </div>
+          <div className="mt-auto hidden pt-[1em] @2xl:block">{ink('quill', WASH.indigo, 'w-[30%]')}</div>
         </>,
-        drawing: ink('quill', WASH.indigo, 'w-[22%]'),
-        b: more.length ? <div className="my-auto">
-          {more.map((one, i) => (
-            <div key={one.id} className={i ? 'mt-[2em]' : ''}>
-              <div>
-                <p data-wrap-hand aria-label={one.text} className="m-0 text-[1.15em] leading-[1.3] text-pretty" style={{ ...ROLE.hand, color: 'var(--wp-quiet)' }}>{cut(one.text, 150)}</p>
-                <Said who={one.who} from={one.from} />
-              </div>
-            </div>
+        b: <div data-wrap-stubs className="my-auto space-y-[0.9em]">
+          {stubs.map((one, i) => (
+            <Stub key={one.id} period={f.period} i={i} at={accent} big={i === 0 && one.text.length < 170}
+              source={<>{one.who ? cut(one.who, 30) : ''}{one.who && one.from ? ', ' : ''}{one.from ? cut(one.from, 38) : ''}</>}>
+              {cut(one.text, i === 0 ? 280 : 150)}
+            </Stub>
           ))}
-        </div> : undefined
+        </div>
       })
     }
     case 'thought': {
       const t = b.thought!
+      // Your sentence large on the left, a detail of one of your pictures on the right (the editorial pair, the face
+      // crop): never the whole picture. With none, the lamp drawn in ink.
+      const detail = f.pictures[1] ?? f.pictures[0]
       return sheet({
         a: <>
           <Heading title="A passage, and what you made of it" wash={WASH.ochre} />
           <div>
             <Label>The passage</Label>
             {/* The opening mark hangs in the margin beside the first line, so the passage starts flush and reads as one quote. */}
-            <p data-wrap-passage className="relative m-0 mt-[0.6em] text-pretty" style={{ ...ROLE.body, lineHeight: 1.5 }}>
+            <p data-wrap-passage className="relative m-0 mt-[0.5em] text-pretty" style={{ ...ROLE.small, lineHeight: 1.5 }}>
               <span aria-hidden data-wrap-hang className="absolute top-[-0.14em] right-full mr-[0.12em] select-none" style={{ fontFamily: TYPE.display, fontSize: '2.6em', lineHeight: 1, color: WASH.ochre }}>“</span>
-              {quoted(t.passage, 300).replace(/^“|”$/g, '')}
+              {quoted(t.passage, 220).replace(/^“|”$/g, '')}
             </p>
-            <Said who={t.who} from={t.from} className="mt-[0.7em]" />
+            <Said who={t.who} from={t.from} className="mt-[0.5em]" />
           </div>
+          <div className="mt-[1.4em]"><Label>Your note, {dayFull(t.at)}</Label></div>
+          <Hand text={t.text} className={`mt-[0.4em] ${t.text.length > 160 ? 'text-[1.45em]' : 'text-[1.9em]'} leading-[1.22] text-pretty`} />
+          {b.margins > 1 && <div className="mt-[1em]"><Note>One of {plural(b.margins, 'note')} you wrote beside a passage {spanWord(f)}.</Note></div>}
         </>,
-        drawing: ink('lamp', WASH.ochre, 'w-[34%]'),
-        b: <div className="my-auto">
-          <div><Label>Your note, {dayFull(t.at)}</Label></div>
-          <div className="relative mt-[1em] pl-[1.4em]">
-            <svg aria-hidden viewBox="0 0 40 120" preserveAspectRatio="none" className="absolute top-0 left-0 h-full w-[0.9em]">
-              <path d="M34 4 C 12 10, 22 52, 4 60 C 22 68, 12 110, 34 116" fill="none" style={{ stroke: WASH.ochre }} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            </svg>
-            <Hand text={t.text} className="text-[2em] leading-[1.22] text-pretty" />
-          </div>
-          {b.margins > 1 && <div className="mt-[1.4em]"><Note>One of {plural(b.margins, 'note')} you wrote beside a passage {spanWord(f)}.</Note></div>}
-        </div>
+        b: detail ? <DetailOf picture={detail} /> : <div className="my-auto">{ink('lamp', WASH.ochre, 'w-[70%]')}</div>
       })
     }
     case 'reading': {
       const { total, finished, left } = f.reads
+      // The works you kept lines from as spines on a shelf, the most lines tallest ("Favorite books", the re-reads page).
+      const shelf = b.sources.length > 0
+      const more = (b.finished.length > 0 || total > 0) && <div className={`space-y-[1.4em] ${shelf ? 'mt-[0.4em]' : 'my-auto'}`}>
+        {b.finished.length > 0 && <div>
+          <Label>Books finished {spanWord(f)}</Label>
+          {b.finished.slice(0, 3).map((one) => <p key={one.title} className="m-0 mt-[0.4em] text-[1.05em]"><i>{cut(one.title, 48)}</i>{one.by ? <span style={{ color: 'var(--wp-quiet)' }}>, {cut(one.by, 26)}</span> : null}</p>)}
+        </div>}
+        {total > 0 && <div>
+          <Label>Articles in the reader</Label>
+          <p className="m-0 mt-[0.4em] text-[1.05em] leading-[1.4]">You finished {num(finished)} of the {plural(total, 'article')} you opened.</p>
+          {left.slice(0, shelf ? 2 : 3).map((one, i) => (
+            <p key={one.title + i} className="m-0 mt-[0.35em] flex items-baseline gap-[0.6em] text-[0.92em]"><span className="min-w-0 flex-1 italic">{cut(one.title, 36)}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{one.minutes < 1 ? 'under a minute' : `${num(one.minutes)} min`} of {num(Math.max(1, one.needs))} read</span></p>
+          ))}
+          <Note className="mt-[0.6em]">Finished: read to its end, with at least half its reading time spent.</Note>
+        </div>}
+      </div>
       return sheet({
         grid: 'quad',
         a: <>
-          <Heading lead title="Where your lines came from" note={b.sources.length ? 'Each work you kept lines from, and how many.' : undefined} wash={WASH.madder} />
-          {b.sources.length > 0 && <ol data-wrap-sources className="m-0 list-none p-0 text-[1em] leading-[1.4]">
-            {b.sources.slice(0, 5).map((one) => (
-              <div key={one.title} className="mb-[0.55em] pl-[1.4em] -indent-[1.4em]">
-                <li><i>{cut(one.title, 44)}</i>{one.by ? <>, {cut(one.by, 26)}</> : null}<span style={{ color: 'var(--wp-quiet)' }}>. {plural(one.n, 'line')} kept.</span></li>
-              </div>
-            ))}
-          </ol>}
+          <Heading lead title={shelf ? 'Where your lines came from' : 'What you read'} wash={WASH.madder} />
+          {shelf ? more : null}
         </>,
-        drawing: ink('books', WASH.madder, 'w-[34%]'),
-        b: (b.finished.length > 0 || total > 0) ? <div className="my-auto space-y-[1.6em]">
-          {b.finished.length > 0 && <div>
-            <Label>Books finished {spanWord(f)}</Label>
-            {b.finished.slice(0, 3).map((one) => <p key={one.title} className="m-0 mt-[0.4em] text-[1.05em]"><i>{cut(one.title, 48)}</i>{one.by ? <span style={{ color: 'var(--wp-quiet)' }}>, {cut(one.by, 26)}</span> : null}</p>)}
-          </div>}
-          {total > 0 && <div>
-            <Label>Articles in the reader</Label>
-            <p className="m-0 mt-[0.4em] text-[1.05em] leading-[1.4]">You finished {num(finished)} of the {plural(total, 'article')} you opened.</p>
-            {left.slice(0, 3).map((one, i) => (
-              <p key={one.title + i} className="m-0 mt-[0.35em] flex items-baseline gap-[0.6em] text-[0.92em]"><span className="min-w-0 flex-1 italic">{cut(one.title, 36)}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{one.minutes < 1 ? 'under a minute' : `${num(one.minutes)} min`} of {num(Math.max(1, one.needs))} read</span></p>
-            ))}
-            <Note className="mt-[0.6em]">Finished: read to its end, with at least half its reading time spent.</Note>
-          </div>}
-        </div> : undefined
+        drawing: shelf ? undefined : ink('books', WASH.madder, 'w-[34%]'),
+        b: shelf ? <div data-wrap-sources className="my-auto"><Shelf books={b.sources.slice(0, 8)} period={f.period} at={accent} /></div> : more || undefined
       })
     }
     case 'themes':
       return sheet({
         ratio: '0.8fr 1.2fr',
         grid: 'quad',
-        a: <Heading lead title="What you kept coming back to" note="An index of your tags, and how many notes and gems carried each." wash={WASH.sap} />,
-        drawing: ink('sprig', WASH.sap, 'w-[60%]'),
-        b: <ul data-wrap-index className="m-0 my-auto list-none columns-2 gap-x-[1.8em] p-0 text-[1em] leading-[1.75]">
-          {b.themes.map((one) => (
-            <div key={one.name} className="break-inside-avoid">
-              <li className="flex items-baseline gap-[0.3em]"><span className="min-w-0 whitespace-nowrap">{cut(one.name, 16)}</span><span aria-hidden className="mb-[0.25em] min-w-[0.6em] flex-1 border-b border-dotted" style={{ borderColor: 'var(--wp-rule)' }} /><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{num(one.n)}</span></li>
-            </div>
-          ))}
-        </ul>
+        a: <Heading lead title="What you kept coming back to" note="Your tags hung on the tree, the most used lowest and largest; the figure on each, how many notes and gems carried it." wash={WASH.sap} />,
+        // Collage on a tree (the three tree collages): each tag a small picture in its colour, hung on a branch.
+        b: <div data-wrap-index className="my-auto"><TreeCollage themes={b.themes} at={accent} /></div>
       })
     case 'words':
       return sheet({
@@ -1023,19 +979,13 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
       })
     case 'pictures': {
       const n = f.pictures.length
-      const tilt = [-2.2, 1.6, -1.2, 2.4]
       return sheet({
         ratio: '0.75fr 1.25fr',
         grid: 'quad',
         a: <Heading title="What you saw" note={`${n === 1 ? 'A picture' : `${num(n)} of the pictures`} you kept ${spanWord(f)}: photos and paintings, never a screenshot.`} wash={WASH.rose} />,
         // A little pile of postcards, each overlapping the last a little, already dealt.
-        b: <div data-wrap-prints className={`my-auto grid ${n > 1 ? 'grid-cols-2 gap-x-[0.2em] gap-y-0 px-[0.6em]' : 'px-[8%]'}`}>
-          {f.pictures.map((one, i) => (
-            <div key={one.id} className="relative" style={{ zIndex: i + 1, marginTop: i >= 2 ? '-0.25em' : 0, marginLeft: i % 2 ? '-1.2em' : 0, top: i % 2 ? '0.9em' : 0 }}>
-              <Postcard picture={one} tilt={tilt[i]} tall={n <= 2} />
-            </div>
-          ))}
-        </div>
+        // A strip of film across the page (Past Lives, the portrait strip, the photostrip on the journal).
+        b: <div data-wrap-prints className="my-auto"><FilmStrip pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} at={accent} /></div>
       })
     }
     case 'journal': {
@@ -1047,9 +997,9 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
             <DropCap letter="Y" />
             ou wrote in your journal on {plural(j.days, 'day')} {spanWord(f)}.{j.run.n >= 2 ? ` The longest run was ${num(j.run.n)} days in a row, ${dayFull(j.run.from)} to ${dayFull(j.run.to)}.` : ''}{j.word ? ` The word that came up most was “${j.word.word}”, ${times(j.word.n)}.` : ''}
           </div>
-          <JournalDays f={f} wash={WASH.ochre} />
+          {f.period === 'year' ? <JournalDays f={f} wash={WASH.ochre} /> : <div className="mt-[1.2em]"><TornCalendar from={f.from} to={f.to} period={f.period} written={new Set(j.written)} at={accent} /></div>}
         </>,
-        drawing: ink('horizon', WASH.ochre, 'w-[70%]'),
+        drawing: f.period === 'year' ? ink('horizon', WASH.ochre, 'w-[70%]') : undefined,
         b: <div className="my-auto space-y-[1.8em]">
           {j.first && <div>
             <div><Label>{j.last ? 'The first line' : 'Its one day'}, {dayFull(j.first.day)}</Label></div>
@@ -1077,43 +1027,29 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
             <Note className="mt-[0.2em]">Not a streak to keep: just how it went.</Note>
           </div>}
         </>,
-        b: <Almanac f={f} wash={WASH.sienna} />
+        // A wall calendar with the days you wrote torn open, a line of yours under each it has (the torn calendar).
+        b: f.period === 'year' ? <Almanac f={f} wash={WASH.sienna} /> : <TornCalendar from={f.from} to={f.to} period={f.period} written={new Set(b.wroteOn)} lines={journalLines(f)} />
       })
     case 'hours': {
       const hour = f.hour ?? 0
-      const bands = [['Morning', 5, 12], ['Afternoon', 12, 17], ['Evening', 17, 22], ['Night', 22, 29]] as const
-      const most = Math.max(1, ...bands.map(([, from, to]) => sumHours(f.hours, from, to)))
       return sheet({
-        a: <>
-          <Heading title={`Your ideas came in the ${hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : hour >= 17 && hour < 22 ? 'evening' : 'night'}`} wash={WASH.indigo} />
-          <div>
-            <p className="m-0"><span className="block tabular-nums" style={ROLE.big}>{hourSaid(hour)}</span>
-              <span className="mt-[0.4em] block text-pretty" style={ROLE.small}>{num(f.hours[hour])} of the {plural(f.captures, 'thing')} you caught came in that hour, more than in any other. A good time to keep free for thinking.</span></p>
-          </div>
-        </>,
+        a: <Heading title={`Your ideas came in the ${hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : hour >= 17 && hour < 22 ? 'evening' : 'night'}`} wash={WASH.indigo}
+          note={`${num(f.hours[hour])} of the ${plural(f.captures, 'thing')} you caught came in around ${hourSaid(hour)}, more than in any other hour. A good time to keep free for thinking.`} />,
         drawing: ink('lamp', WASH.indigo, 'w-[34%]'),
-        b: <div data-wrap-hours className="my-auto space-y-[0.9em]">
-          <Label>Things caught, by time of day</Label>
-          {bands.map(([name, from, to]) => {
-            const n = sumHours(f.hours, from, to)
-            const lit = (hour >= from && hour < to) || (name === 'Night' && hour < 5)
-            return (
-              <div key={name}>
-                <p className="m-0 flex items-baseline justify-between gap-[1em] text-[1.05em]"><span style={lit ? { color: 'var(--wp-red)' } : undefined}>{name}{lit ? `, around ${hourSaid(hour)}` : ''}</span><span className="tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{plural(n, 'thing')}</span></p>
-                <span aria-hidden className="mt-[0.3em] block h-[2px]" style={{ width: `${Math.max(2, (n / most) * 100)}%`, background: lit ? WASH.indigo : 'var(--wp-rule)' }} />
-              </div>
-            )
-          })}
+        // Mono Charts' dot matrix: one hero, two chips, 24 small tight dots.
+        b: <div data-wrap-hours className="my-auto">
+          <MonoCard hero={hourSaid(hour)} unit="the hour most came in" chips={[`${num(f.hours[hour])} caught then`, `${num(f.captures)} in all`]}><HourDots hours={f.hours} hour={hour} /></MonoCard>
         </div>
       })
     }
     case 'well': {
       const lines = f.well.slice(0, 6)
       const [a, c] = [lines.slice(0, 3), lines.slice(3)]
+      // Set on a ruled notebook page in your hand (the fountain pen spreads): each line of yours on its own rule.
       const list = (rows: string[], from: number): React.JSX.Element => (
-        <div className="flex flex-col gap-[0.9em]">
-          {rows.map((line, i) => <Hand key={line} text={quoted(line, 140).replace(/^“|”$/g, '')} className={`${from + i ? 'text-[1.15em]' : 'text-[1.75em]'} leading-[1.25] text-pretty`} style={from + i ? { color: 'var(--wp-quiet)' } : undefined} />)}
-        </div>
+        <ol data-wrap-ruled start={from + 1} className="m-0 list-none p-0" style={{ fontFamily: TYPE.hand, fontSize: '1.3em', lineHeight: '1.8em', backgroundImage: 'linear-gradient(to bottom, transparent calc(1.8em - 1px), color-mix(in srgb, var(--wp-ink) 22%, transparent) calc(1.8em - 1px))', backgroundSize: '100% 1.8em' }}>
+          {rows.map((line) => <li key={line} className="text-pretty">{quoted(line, 140).replace(/^“|”$/g, '')}</li>)}
+        </ol>
       )
       return sheet({
         a: <><Heading title="What went well" note={`From your weekly notes ${spanWord(f)}, in your words.`} wash={WASH.sap} />{list(a, 0)}</>,
@@ -1121,47 +1057,33 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
       })
     }
     case 'focus':
+      // Mono Charts: one hero, two chips, a stacked tones bar of where it went.
       return sheet({
-        a: <>
-          <Heading title="Where your focus went" wash={WASH.sienna} />
-          <div>
-            <p className="m-0"><span className="block" style={ROLE.big}>{howLong(f.minutes)}</span>
-              <span className="mt-[0.4em] block" style={ROLE.small}>of focus {spanWord(f)}, over {plural(f.sessions, 'session')}.</span></p>
-          </div>
-        </>,
+        a: <Heading lead title="Where your focus went" note={`${howLong(f.minutes)} of focus ${spanWord(f)}, over ${plural(f.sessions, 'session')}.`} wash={WASH.sienna} />,
         drawing: ink('hourglass', WASH.sienna, 'w-[20%]'),
-        b: f.focusTasks.length ? <div className="my-auto space-y-[0.6em]">
-          <Label>Where it went</Label>
-          {f.focusTasks.map((one) => (
-            <div key={one.name}><p className="m-0 flex items-baseline gap-[1em] text-[1.05em]"><span className="min-w-0 flex-1">{cut(one.name, 48)}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{howLong(one.minutes)}</span></p></div>
-          ))}
-        </div> : undefined
+        b: <MonoCard hero={howLong(f.minutes)} unit={`of focus ${spanWord(f)}`} chips={[plural(f.sessions, 'session'), ...(f.focusTasks.length ? [plural(f.focusTasks.length, 'task')] : [])]}>
+          {f.focusTasks.length > 0 && <TonesBar parts={f.focusTasks.map((one) => ({ name: cut(one.name, 40), n: one.minutes, said: howLong(one.minutes) }))} />}
+        </MonoCard>
       })
     case 'sites': {
       const [first] = f.sites
       const total = f.sites.reduce((n, one) => n + one.count, 0)
       return sheet({
-        a: <>
-          <Heading lead title={<>Kept you off <span className="break-all">{first.site}</span> {timesSaid(first.count)}</>} note={`Sent away ${plural(total, 'time')} in all while you focused ${spanWord(f)}.`} wash={WASH.madder} />
-        </>,
-        b: <div className="my-auto space-y-[0.6em]">
-          <Label>Sites it sent away</Label>
-          {f.sites.slice(0, 6).map((one) => (
-            <div key={one.site}><p className="m-0 flex items-baseline gap-[1em] text-[1.05em]"><span className="min-w-0 flex-1 break-all">{cut(one.site, 40)}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{timesSaid(one.count)}</span></p></div>
-          ))}
-        </div>
+        a: <Heading lead title={<>Kept you off <span className="break-all">{first.site}</span> {timesSaid(first.count)}</>} note={`Sent away ${plural(total, 'time')} in all while you focused ${spanWord(f)}.`} wash={WASH.madder} />,
+        b: <MonoCard hero={num(total)} unit="times a site was sent away" chips={[plural(f.sites.length, 'site'), spanWord(f)]}>
+          <Pillars rows={f.sites.slice(0, 6).map((one) => ({ name: cut(one.site, 16), n: one.count, said: timesSaid(one.count) }))} />
+        </MonoCard>
       })
     }
     case 'plan': {
       const rows = [...f.planRows].sort((a, c) => Math.abs(c.did - c.planned) - Math.abs(a.did - a.planned)).slice(0, 5)
       return sheet({
         a: <Heading lead title={<>You planned {howLong(f.planned)}{f.did ? <> and did {howLong(f.did)}</> : null}</>} note={`On ${plural(f.planRows.length, 'task')} with a time planned and a date ${spanWord(f)}.`} wash={WASH.sienna} />,
-        b: <div className="my-auto space-y-[0.6em]">
-          <Label>Planned, and done</Label>
-          {rows.map((row, i) => (
-            <div key={row.name + i}><p className="m-0 flex items-baseline gap-[1em] text-[1.05em]"><span className="min-w-0 flex-1">{cut(row.name, 48)}</span><span className="shrink-0 tabular-nums" style={{ color: 'var(--wp-quiet)' }}>{row.did ? `${howLong(row.did)} of ${howLong(row.planned)}` : `${howLong(row.planned)} planned, none done`}</span></p></div>
-          ))}
-        </div>
+        // Planned behind in grey, done in front in white; nothing done is said in words, never drawn as a 0%.
+        b: <MonoCard hero={f.did ? `${num(Math.round((f.did / Math.max(1, f.planned)) * 100))}%` : howLong(f.planned)} unit={f.did ? 'of the time planned, done' : 'planned, none done yet'}
+          chips={[`${howLong(f.planned)} planned`, ...(f.did ? [`${howLong(f.did)} done`] : [])]}>
+          <Pillars rows={rows.map((row) => ({ name: cut(row.name, 16), n: row.did, of: row.planned, said: row.did ? `${howLong(row.did)} of ${howLong(row.planned)}` : `${howLong(row.planned)}, none done` }))} />
+        </MonoCard>
       })
     }
     case 'own':
@@ -1172,7 +1094,7 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
           <p data-wrap-own className="m-0 mt-[0.7em] text-balance" style={ROLE.headLead}>{f.line}</p>
           <div className="mt-[1em]"><Note>Written {spanWord(f)}, as you wrote it.</Note></div>
         </>,
-        b: <div className="my-auto">{ink('horizon', WASH.indigo, 'w-full')}</div>
+        b: (f.pictures[2] ?? f.pictures[0]) ? <DetailOf picture={(f.pictures[2] ?? f.pictures[0])!} /> : <div className="my-auto">{ink('horizon', WASH.indigo, 'w-full')}</div>
       })
     case 'met': {
       // People and sources you met in the span (work list 310), from the one count: new, back again, quoted most.
@@ -1192,12 +1114,20 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
       // The person quoted most, by their own best line of the span, so the left half carries words, not a gap.
       const said = top ? b.lines.find((one) => one.who?.toLowerCase() === top.name.toLowerCase()) : undefined
       const line = said ? wholeSentence(said.text, 180) : null
+      // Who came, in the order they first came (the 22.07 portraits, Jeanne's journey): people with their faces; with
+      // fewer than two people, the sources join them. The counts say how many, and "and 3 more" past six.
+      const came = [
+        ...people.fresh.map((one) => ({ name: one.name, first: one.first, note: `New to your book, quoted ${times(one.n)}`, face: true })),
+        ...people.returning.map((one) => ({ name: one.name, first: one.first, note: `Came back, quoted ${times(one.n)}`, face: true })),
+        ...(people.all < 2 ? [...sources.fresh, ...sources.returning].map((one) => ({ name: one.name, first: one.first, note: `A source, ${plural(one.n, 'line')}`, face: false })) : [])
+      ].sort((x, y) => (x.first ?? '').localeCompare(y.first ?? ''))
+      const shown = came.slice(0, 6)
       const list = (
-        <ul data-wrap-met className="m-0 list-none space-y-[0.9em] p-0">
+        <ul data-wrap-met className="m-0 list-none space-y-[0.7em] p-0">
           {rows.map(([n, label, who]) => (
             <li key={label}>
               <p className="m-0 flex items-baseline gap-[0.45em]"><span className="tabular-nums" style={ROLE.figure}>{num(n)}</span><span style={ROLE.label}>{label}</span></p>
-              <p className="m-0 mt-[0.2em] text-pretty" style={ROLE.body}>{who}</p>
+              <p className="m-0 mt-[0.2em] text-pretty" style={ROLE.small}>{who}</p>
             </li>
           ))}
         </ul>
@@ -1207,13 +1137,15 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
           <Heading title="Who you met" note={`The people you quoted ${spanWord(f)}, and where your lines came from.`} />
           {top && <div data-wrap-met-top>
             <Label>Quoted most, {times(top.n)}</Label>
-            <p className="m-0 mt-[0.3em] text-balance" style={ROLE.headLead}>{cut(top.name, 40)}</p>
-            {line && <p data-wrap-met-line className="m-0 mt-[0.8em] text-pretty italic" style={ROLE.lead}>“{line}”{said?.from ? <span className="not-italic" style={{ ...ROLE.small, display: 'block', marginTop: '0.4em' }}>{cut(said.from, 60)}</span> : null}</p>}
+            <p className="m-0 mt-[0.3em] text-balance" style={ROLE.head}>{cut(top.name, 40)}</p>
+            {line && <p data-wrap-met-line className="m-0 mt-[0.6em] text-pretty italic" style={ROLE.body}>“{line}”{said?.from ? <span className="not-italic" style={{ ...ROLE.small, display: 'block', marginTop: '0.3em' }}>{cut(said.from, 60)}</span> : null}</p>}
           </div>}
-          {/* With no line of theirs to show, the lists take the left half's room. */}
-          {!line && <div className="mt-[1.4em]">{list}</div>}
+          <div className="mt-[1.2em]">{list}</div>
         </>,
-        b: line ? <div className="my-auto">{list}</div> : <div className="my-auto">{ink('horizon', WASH.rose, 'w-full')}</div>
+        b: <div className="my-auto">
+          <Timeline rows={shown} at={accent} />
+          {came.length > shown.length && <Note className="mt-[0.8em] pl-[3.5em]">and {num(came.length - shown.length)} more</Note>}
+        </div>
       })
     }
     case 'tag': {
@@ -1238,7 +1170,7 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
       const rows: [string, ReactNode, string?][] = [
         // A figure with nothing in it is left out, never a row of 0 (work list 311); the counts are Stats' own (counts.ts).
         ...(b.words ? [['Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} />, 'your own, quotes left out'] as [string, ReactNode, string]] : []),
-        ...(b.wroteOn.length ? [['Days you wrote on', <>{num(b.wroteOn.length)} <span style={{ color: 'var(--wp-quiet)' }}>of {num(f.days)}</span></>] as [string, ReactNode]] : []),
+        ...(b.wroteOn.length ? [['Days you wrote on', num(b.wroteOn.length), `of ${plural(f.days, 'day')}`] as [string, ReactNode, string]] : []),
         ...(b.streak.n >= 2 ? [['Longest run of days', `${num(b.streak.n)} days`, `${dayFull(b.streak.from)} to ${dayFull(b.streak.to)}`] as [string, ReactNode, string]] : []),
         ...(b.hour ? [['Busiest hour', hourSaid(b.hour.hour), `${plural(b.hour.n, 'thing')} written then`] as [string, ReactNode, string]] : []),
         ...(f.captures ? [['Things caught', num(f.captures)] as [string, ReactNode]] : []),
@@ -1257,17 +1189,8 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
         grid: 'quad',
         a: <>
           <Heading title={`The ${f.period} in figures`} wash={WASH.sienna} />
-          <table data-wrap-figures className="w-full border-collapse text-[0.98em]">
-            <tbody>
-              {rows.slice(0, 8).map(([label, value, note]) => (
-                <tr key={label} className="border-b"
-                  style={{ borderColor: 'color-mix(in srgb, var(--wp-rule) 45%, transparent)' }}>
-                  <td className="py-[0.3em] pr-[0.6em] align-baseline">{label}{note && <span className="block" style={{ ...ROLE.small, fontSize: '0.8em', lineHeight: 1.3 }}>{note}</span>}</td>
-                  <td className="py-[0.3em] text-right align-baseline whitespace-nowrap tabular-nums" style={{ ...ROLE.figure, fontSize: '1.35em' }}>{value}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {/* A sheet of stamps, one a figure (GK.DSN's nine): laid one after another, the last postmarked. */}
+          <StampSheet period={f.period} at={accent} figures={rows.slice(0, 9).map(([label, value, note]) => ({ label, value, note }))} />
         </>,
         // The right half closes the span on your book, Settings' own (reader-card.tsx), bound in the span's cloth, with
         // the line of the span and the last word under it.
@@ -1329,11 +1252,18 @@ function SpanBook({ period, seed }: { period: Period; seed: number | undefined }
   )
 }
 
-const sumHours = (hours: number[], from: number, to: number): number => {
-  let n = 0
-  for (let h = from; h < to; h++) n += hours[h % 24] ?? 0
-  return n
+/** One of your pictures as a detail, never whole, with what it is a detail of under it (the thought and own pages). */
+function DetailOf({ picture }: { picture: Picture }): React.JSX.Element {
+  return (
+    <figure data-wrap-detail className="m-0 my-auto ml-auto w-[76%]">
+      <Detail src={picture.stored ?? picture.src} title={picture.title} className="aspect-[3/4] w-full rounded-[3px] shadow-[0_10px_24px_-12px_rgb(0_0_0/0.5)]" />
+      <figcaption className="mt-[0.6em] text-right" style={ROLE.label}>A detail of {cut(picture.title, 40)}</figcaption>
+    </figure>
+  )
 }
+
+/** The journal's first and last lines by their days, for the torn calendar's lines under its days. */
+const journalLines = (f: Facts): Map<string, string> => new Map([f.book.journal.first, f.book.journal.last].filter((one): one is { day: string; line: string } => !!one).map((one) => [one.day, one.line]))
 
 /**
  * The days written, as an almanac prints a month: a grid of the span's days, each day written on ringed in the wash,

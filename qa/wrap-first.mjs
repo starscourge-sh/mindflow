@@ -6,7 +6,7 @@
 // close", the dim round the page shows the hand; opened again, the foot no longer says it.
 // Checked on the way, against the sandbox's own database: the title page names the month and says the month's
 // "things caught"; every line copied out is a gem the book holds; the journal page says its days; the figures say
-// "Things caught" and "Gems kept" as the book counts them; every page has words, none past the page or under its
+// "Things caught" and "Gems kept" as the book counts them, each a stamp on the closing sheet (its figure, then its word); every page has words, none past the page or under its
 // controls; the counter says where you are; "Copy as picture" and "Save as picture…" are on every page.
 //   qa/run-one.sh out-x wrap-first [QA_SHOTS=/some/folder]
 import { mkdirSync } from 'node:fs'
@@ -118,7 +118,7 @@ try {
       const known = said.filter((line) => [...kept].some((title) => title && (line.startsWith(title.slice(0, 40)) || title.startsWith(line.slice(0, 40)))))
       check('every line copied out is a gem the book holds', said.length > 0 && known.length === said.length, JSON.stringify(said))
     }
-    if (now.kind === 'figures') check(`the figures say ${recap.captures} things caught and ${book.kept} gems kept`, page.words.includes(`Things caught ${recap.captures.toLocaleString('en')}`) && page.words.includes(`Gems kept ${book.kept.toLocaleString('en')}`), page.words.slice(0, 300))
+    if (now.kind === 'figures') check(`the figures say ${recap.captures} things caught and ${book.kept} gems kept`, page.words.toLowerCase().includes(`${recap.captures.toLocaleString('en')} things caught`) && page.words.toLowerCase().includes(`${book.kept.toLocaleString('en')} gems kept`), page.words.slice(0, 300))
     if (now.kind === 'journal') check(`the journal says ${book.journal.days} days`, page.words.includes(`on ${book.journal.days} days`), page.words.slice(0, 200))
     check(`${now.kind}: "Copy as picture" and "Save as picture…" are there`, await h.locator('[data-wrap-copy]').isVisible() && await h.locator('[data-wrap-save]').isVisible())
   }

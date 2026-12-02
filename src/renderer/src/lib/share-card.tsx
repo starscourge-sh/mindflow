@@ -9,6 +9,7 @@ import { UNATTRIBUTED } from '@/lib/sources'
 import { APP_NAME } from '../../../main/name'
 import { pictureName } from './picture-name'
 import { linesIn } from '../../../main/blocks'
+import { dayjs } from '../../../main/dates'
 
 /**
  * A note, quote or gem as a picture to send or post. First a spread: the book lying open on a desk, a picture from
@@ -17,6 +18,7 @@ import { linesIn } from '../../../main/blocks'
  * theme's own colours, square or a phone's story. Drawn on a canvas at the size it is shared at, so the sheet shows
  * exactly the picture that is copied or saved, and nothing is photographed off the screen.
  */
+
 export type CardQuote = { words: string; who?: string | null; from?: string | null; /** The note's name, for the spread's left page. */ title?: string | null; /** A stored picture in it (haligtree://assets/...), for the spread. */ picture?: string | null
   /** A digest's span, drawn as a postage stamp instead of a quote (work list 244): its one big figure and what it counts. */
   stamp?: { figure: string; label: string; span: string; period: 'week' | 'month' | 'year' } }
@@ -394,11 +396,21 @@ export async function drawCard(canvas: HTMLCanvasElement, quote: CardQuote, size
  * paper edge, a frame line inside it, the span's one figure huge, what it counts in small capitals, the sentence of its
  * strongest figures, and a postmark running off the stamp's corner. Two inks: the paper's and the span's cloth.
  */
+/** The span's cloth, as the digest's books are bound and its printed things inked: the week blue, the month red, the year purple. */
+export const SPAN_INK = { week: '#2f4f86', month: '#a23b2c', year: '#5b3b7a' } as const
+
+/** The issue's number within its year: the week's (No. 48), the month's (No. 11); a year is its own number. */
+export const issueOf = (period: 'week' | 'month' | 'year', from: string): number => {
+  const d = dayjs(from)
+  if (period === 'month') return d.month() + 1
+  if (period === 'year') return d.year()
+  return Math.floor(d.diff(d.startOf('year').startOf('week'), 'day') / 7) + 1
+}
 async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: Size, heading: string, text: string): Promise<void> {
   const { width, height } = SIZES[size]
   const stamp = quote.stamp!
   // The span's cloth, as the digest's books are bound: the week blue, the month red, the year purple.
-  const cloth = { week: '#2f4f86', month: '#a23b2c', year: '#5b3b7a' }[stamp.period]
+  const cloth = SPAN_INK[stamp.period]
   const desk = '#e9e2d3'
   const paper = '#fbf7ee'
   const words = '#221d1a'
@@ -412,67 +424,75 @@ async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: 
   // The stamp and the sentence each get their own room, never one over the other: on a square or a story the stamp
   // takes at most 60% of the height from the top, and the sentence starts under its foot.
   const tall = size === 'story'
-  const h = size === 'spread' ? width * 0.42 * 1.25 : Math.min(width * 0.72 * 1.25, height * 0.6)
-  const w = h / 1.25
-  const cx = size === 'spread' ? width * 0.3 : width / 2
-  const cy = size === 'spread' ? height / 2 : tall ? height * 0.42 : 72 + h / 2
-  ink.save()
-  ink.translate(cx, cy)
-  ink.rotate(-0.025)
-  ink.shadowColor = 'rgba(40, 25, 10, 0.22)'
-  ink.shadowBlur = 24
-  ink.shadowOffsetY = 10
-  // The perforated edge: the paper, its teeth cut as half circles all round.
-  const tooth = w / 22
-  const edge = new Path2D()
-  edge.rect(-w / 2, -h / 2, w, h)
-  ink.fillStyle = paper
-  ink.fill(edge)
-  ink.shadowColor = 'transparent'
-  ink.globalCompositeOperation = 'destination-out'
-  for (let x = -w / 2 + tooth; x < w / 2; x += tooth * 2) for (const y of [-h / 2, h / 2]) (ink.beginPath(), ink.arc(x, y, tooth * 0.55, 0, Math.PI * 2), ink.fill())
-  for (let y = -h / 2 + tooth; y < h / 2; y += tooth * 2) for (const x of [-w / 2, w / 2]) (ink.beginPath(), ink.arc(x, y, tooth * 0.55, 0, Math.PI * 2), ink.fill())
-  ink.globalCompositeOperation = 'source-over'
-  // The printed field inside the frame line: the cloth, with the figure out of it in the paper's colour.
-  const m = w * 0.08
-  ink.fillStyle = cloth
-  ink.fillRect(-w / 2 + m, -h / 2 + m, w - m * 2, h - m * 2)
-  ink.strokeStyle = paper
-  ink.lineWidth = Math.max(2, w / 260)
-  ink.strokeRect(-w / 2 + m * 1.35, -h / 2 + m * 1.35, w - m * 2.7, h - m * 2.7)
-  // The figure, huge, set to fill the field's width.
-  ink.fillStyle = paper
-  ink.textBaseline = 'alphabetic'
-  ink.textAlign = 'left'
-  let at = h * 0.42
-  for (; at > 24; at -= 4) {
-    ink.font = `600 ${at}px ${heading}`
-    if (ink.measureText(stamp.figure).width <= w - m * 4) break
+  // Each span's object in its own proportion: the week's stamp taller than wide, the month's ticket and the year's
+  // cassette wide.
+  const aspect = stamp.period === 'week' ? 0.8 : stamp.period === 'month' ? 2.15 : 1.6
+  const w = stamp.period === 'week'
+    ? (size === 'spread' ? width * 0.42 : Math.min(width * 0.72, height * 0.6 * 0.8))
+    : size === 'spread' ? width * 0.47 : width * 0.82
+  const h = w / aspect
+  const cx = size === 'spread' ? (stamp.period === 'week' ? width * 0.3 : width * 0.3) : width / 2
+  const cy = size === 'spread' ? height / 2 : tall ? height * (stamp.period === 'week' ? 0.42 : 0.36) : 72 + h / 2 + (stamp.period === 'week' ? 0 : 60)
+  if (stamp.period !== 'week') drawSeriesObject(ink, stamp, { cx, cy, w, h, cloth, paper, words, heading, text })
+  else {
+    ink.save()
+    ink.translate(cx, cy)
+    ink.rotate(-0.025)
+    ink.shadowColor = 'rgba(40, 25, 10, 0.22)'
+    ink.shadowBlur = 24
+    ink.shadowOffsetY = 10
+    // The perforated edge: the paper, its teeth cut as half circles all round.
+    const tooth = w / 22
+    const edge = new Path2D()
+    edge.rect(-w / 2, -h / 2, w, h)
+    ink.fillStyle = paper
+    ink.fill(edge)
+    ink.shadowColor = 'transparent'
+    ink.globalCompositeOperation = 'destination-out'
+    for (let x = -w / 2 + tooth; x < w / 2; x += tooth * 2) for (const y of [-h / 2, h / 2]) (ink.beginPath(), ink.arc(x, y, tooth * 0.55, 0, Math.PI * 2), ink.fill())
+    for (let y = -h / 2 + tooth; y < h / 2; y += tooth * 2) for (const x of [-w / 2, w / 2]) (ink.beginPath(), ink.arc(x, y, tooth * 0.55, 0, Math.PI * 2), ink.fill())
+    ink.globalCompositeOperation = 'source-over'
+    // The printed field inside the frame line: the cloth, with the figure out of it in the paper's colour.
+    const m = w * 0.08
+    ink.fillStyle = cloth
+    ink.fillRect(-w / 2 + m, -h / 2 + m, w - m * 2, h - m * 2)
+    ink.strokeStyle = paper
+    ink.lineWidth = Math.max(2, w / 260)
+    ink.strokeRect(-w / 2 + m * 1.35, -h / 2 + m * 1.35, w - m * 2.7, h - m * 2.7)
+    // The figure, huge, set to fill the field's width.
+    ink.fillStyle = paper
+    ink.textBaseline = 'alphabetic'
+    ink.textAlign = 'left'
+    let at = h * 0.42
+    for (; at > 24; at -= 4) {
+      ink.font = `600 ${at}px ${heading}`
+      if (ink.measureText(stamp.figure).width <= w - m * 4) break
+    }
+    ink.fillText(stamp.figure, -w / 2 + m * 2, -h / 2 + m * 2 + at * 0.95)
+    // What it counts, in small capitals, and the span at the foot, as a stamp's country and value lines.
+    ink.font = `600 ${Math.round(w * 0.045)}px ${text}`
+    const caps = (line: string, x: number, y: number): void => {
+      let along = x
+      for (const letter of line.toUpperCase()) (ink.fillText(letter, along, y), (along += ink.measureText(letter).width + w * 0.006))
+    }
+    caps(stamp.label, -w / 2 + m * 2, -h / 2 + m * 2 + at * 0.95 + w * 0.08)
+    caps(stamp.span, -w / 2 + m * 2, h / 2 - m * 2)
+    // The app's name is signed once, at the card's foot (sign), not printed on the stamp too.
+    // The postmark, pressed over the stamp's corner and running off it: two rings and wavy cancel lines, half there.
+    ink.globalAlpha = 0.5
+    ink.strokeStyle = words
+    ink.lineWidth = Math.max(2, w / 200)
+    const px = w / 2 - w * 0.05
+    const py = -h / 2 + h * 0.18
+    for (const r of [w * 0.2, w * 0.15]) (ink.beginPath(), ink.arc(px, py, r, 0, Math.PI * 2), ink.stroke())
+    for (let line = 0; line < 4; line++) {
+      ink.beginPath()
+      for (let x = px + w * 0.22; x < px + w * 0.75; x += 4) ink.lineTo(x, py - w * 0.09 + line * w * 0.06 + Math.sin(x / (w * 0.03)) * w * 0.012)
+      ink.stroke()
+    }
+    ink.globalAlpha = 1
+    ink.restore()
   }
-  ink.fillText(stamp.figure, -w / 2 + m * 2, -h / 2 + m * 2 + at * 0.95)
-  // What it counts, in small capitals, and the span at the foot, as a stamp's country and value lines.
-  ink.font = `600 ${Math.round(w * 0.045)}px ${text}`
-  const caps = (line: string, x: number, y: number): void => {
-    let along = x
-    for (const letter of line.toUpperCase()) (ink.fillText(letter, along, y), (along += ink.measureText(letter).width + w * 0.006))
-  }
-  caps(stamp.label, -w / 2 + m * 2, -h / 2 + m * 2 + at * 0.95 + w * 0.08)
-  caps(stamp.span, -w / 2 + m * 2, h / 2 - m * 2)
-  // The app's name is signed once, at the card's foot (sign), not printed on the stamp too.
-  // The postmark, pressed over the stamp's corner and running off it: two rings and wavy cancel lines, half there.
-  ink.globalAlpha = 0.5
-  ink.strokeStyle = words
-  ink.lineWidth = Math.max(2, w / 200)
-  const px = w / 2 - w * 0.05
-  const py = -h / 2 + h * 0.18
-  for (const r of [w * 0.2, w * 0.15]) (ink.beginPath(), ink.arc(px, py, r, 0, Math.PI * 2), ink.stroke())
-  for (let line = 0; line < 4; line++) {
-    ink.beginPath()
-    for (let x = px + w * 0.22; x < px + w * 0.75; x += 4) ink.lineTo(x, py - w * 0.09 + line * w * 0.06 + Math.sin(x / (w * 0.03)) * w * 0.012)
-    ink.stroke()
-  }
-  ink.globalAlpha = 1
-  ink.restore()
 
   // The sentence beside the stamp (a spread) or under it (a square or story), in the paper's ink.
   ink.fillStyle = words
@@ -495,6 +515,135 @@ async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: 
   for (const line of lines) (ink.fillText(line, x, y), (y += type * 1.3))
   ink.textAlign = 'left'
   await sign(ink, 'rgba(34, 29, 26, 0.6)', width - 72, height - 64, 40, heading, text)
+}
+
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+/** Bars of a barcode, the same for a seed every time: the share card's ticket and the digest's (wrap-series.tsx). */
+export const barsOf = (seed: string, n = 34): number[] => {
+  let h = 2166136261
+  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  return Array.from({ length: n }, (_, i) => 1 + ((h >>> (i % 29)) & 3) + (i % 7 === 0 ? 1 : 0))
+}
+
+/**
+ * The month's ticket and the year's cassette label, as the digest's title page draws them (wrap-series.tsx): the month
+ * a ticket with chamfered corners, the cloth spine, the figure huge and what it counts, a dotted fold and the stub with
+ * its barcode and serial, postmarked; the year a cassette in the cloth with a paper label, the figure on it, side A and
+ * side B along its band, the reels in their window.
+ */
+function drawSeriesObject(ink: CanvasRenderingContext2D, stamp: NonNullable<CardQuote['stamp']>, at: { cx: number; cy: number; w: number; h: number; cloth: string; paper: string; words: string; heading: string; text: string }): void {
+  const { cx, cy, w, h, cloth, paper, words, heading, text } = at
+  const caps = (line: string, x: number, y: number, size: number, colour: string, weight = 700): number => {
+    ink.font = `${weight} ${Math.round(size)}px ${text}`
+    ink.fillStyle = colour
+    let along = x
+    for (const letter of line.toUpperCase()) (ink.fillText(letter, along, y), (along += ink.measureText(letter).width + size * 0.14))
+    return along - x
+  }
+  const fit = (value: string, room: number, most: number): number => {
+    let size = most
+    for (; size > 20; size -= 4) {
+      ink.font = `600 ${size}px ${heading}`
+      if (ink.measureText(value).width <= room) break
+    }
+    return size
+  }
+  ink.save()
+  ink.translate(cx, cy)
+  ink.rotate(-0.02)
+  ink.shadowColor = 'rgba(40, 25, 10, 0.22)'
+  ink.shadowBlur = 24
+  ink.shadowOffsetY = 10
+  const [x0, y0] = [-w / 2, -h / 2]
+  ink.textBaseline = 'alphabetic'
+  ink.textAlign = 'left'
+  if (stamp.period === 'month') {
+    const c = w * 0.035
+    const shape = new Path2D()
+    shape.moveTo(x0 + c, y0); shape.lineTo(x0 + w - c, y0); shape.lineTo(x0 + w, y0 + c); shape.lineTo(x0 + w, y0 + h - c)
+    shape.lineTo(x0 + w - c, y0 + h); shape.lineTo(x0 + c, y0 + h); shape.lineTo(x0, y0 + h - c); shape.lineTo(x0, y0 + c); shape.closePath()
+    ink.fillStyle = paper
+    ink.fill(shape)
+    ink.shadowColor = 'transparent'
+    ink.save()
+    ink.clip(shape)
+    // The cloth spine with the span set up it.
+    ink.fillStyle = cloth
+    ink.fillRect(x0, y0, w * 0.1, h)
+    ink.save()
+    ink.translate(x0 + w * 0.065, y0 + h - h * 0.08)
+    ink.rotate(-Math.PI / 2)
+    caps(stamp.span, 0, 0, w * 0.03, paper, 800)
+    ink.restore()
+    ink.restore()
+    const main = x0 + w * 0.14
+    caps('Haligtree · a digest · admit one', main, y0 + h * 0.15, w * 0.019, 'rgba(34, 29, 26, 0.6)')
+    const size = fit(stamp.figure, w * 0.5, h * 0.5)
+    ink.font = `600 ${size}px ${heading}`
+    ink.fillStyle = cloth
+    ink.fillText(stamp.figure, main, y0 + h * 0.68)
+    caps(stamp.label, main, y0 + h * 0.84, w * 0.026, words)
+    // The fold: a dotted line, then the stub.
+    const fold = x0 + w * 0.74
+    ink.fillStyle = 'rgba(34, 29, 26, 0.45)'
+    for (let y = y0 + h * 0.06; y < y0 + h * 0.94; y += w * 0.012) (ink.beginPath(), ink.arc(fold, y, w * 0.0025, 0, Math.PI * 2), ink.fill())
+    const bars = barsOf(stamp.span)
+    const unit = (w * 0.18) / bars.reduce((s, b) => s + b + 1, 0)
+    let bx = fold + w * 0.04
+    ink.fillStyle = words
+    bars.forEach((b, i) => { if (i % 2 === 0) ink.fillRect(bx, y0 + h * 0.4, b * unit, h * 0.22); bx += (b + 1) * unit })
+    caps(stamp.span.split(' ')[0].slice(0, 3), fold + w * 0.04, y0 + h * 0.24, w * 0.03, cloth, 800)
+    caps(`N-${String(MONTHS.indexOf(stamp.span.split(' ')[0].toLowerCase()) + 1).padStart(3, '0')}`, fold + w * 0.04, y0 + h * 0.82, w * 0.022, words)
+    // The postmark over the stub's corner, running off it.
+    ink.globalAlpha = 0.5
+    ink.strokeStyle = words
+    ink.lineWidth = Math.max(2, w / 300)
+    const [px, py] = [x0 + w * 0.92, y0 + h * 0.88]
+    for (const r of [w * 0.08, w * 0.06]) (ink.beginPath(), ink.arc(px, py, r, 0, Math.PI * 2), ink.stroke())
+    ink.globalAlpha = 1
+  } else {
+    // The cassette: shell, screws, label with ruled lines, the band with side A and side B, the reels.
+    const round = (x: number, y: number, rw: number, rh: number, r: number, colour: string): void => {
+      ink.fillStyle = colour
+      ink.beginPath()
+      ink.roundRect(x, y, rw, rh, r)
+      ink.fill()
+    }
+    round(x0, y0, w, h, w * 0.04, cloth)
+    ink.shadowColor = 'transparent'
+    ink.fillStyle = 'rgba(0, 0, 0, 0.3)'
+    for (const [sx, sy] of [[0.045, 0.07], [0.955, 0.07], [0.045, 0.93], [0.955, 0.93]]) (ink.beginPath(), ink.arc(x0 + w * sx, y0 + h * sy, w * 0.014, 0, Math.PI * 2), ink.fill())
+    const label = { x: x0 + w * 0.075, y: y0 + h * 0.11, w: w * 0.85, h: h * 0.64 }
+    round(label.x, label.y, label.w, label.h, w * 0.02, paper)
+    ink.strokeStyle = 'rgba(111, 101, 90, 0.4)'
+    ink.lineWidth = Math.max(1, w / 600)
+    for (const y of [0.22, 0.3]) (ink.beginPath(), ink.moveTo(label.x + w * 0.03, y0 + h * y), ink.lineTo(label.x + label.w - w * 0.03, y0 + h * y), ink.stroke())
+    const size = fit(stamp.figure, w * 0.3, h * 0.2)
+    ink.font = `600 ${size}px ${heading}`
+    ink.fillStyle = cloth
+    ink.fillText(stamp.figure, label.x + w * 0.035, y0 + h * 0.29)
+    caps(stamp.label, label.x + w * 0.04 + ink.measureText(stamp.figure).width + w * 0.02, y0 + h * 0.29, w * 0.022, words)
+    ink.textAlign = 'right'
+    ink.font = `600 ${Math.round(h * 0.16)}px ${heading}`
+    ink.fillText(stamp.span, label.x + label.w - w * 0.035, y0 + h * 0.29)
+    ink.textAlign = 'left'
+    ink.fillStyle = cloth
+    ink.fillRect(label.x, y0 + h * 0.66, label.w, h * 0.09)
+    caps('Side A · Jan to Jun', label.x + w * 0.035, y0 + h * 0.727, w * 0.022, paper)
+    const sideB = 'Side B · Jul to Dec'
+    ink.font = `700 ${Math.round(w * 0.022)}px ${text}`
+    caps(sideB, label.x + label.w - w * 0.035 - ink.measureText(sideB.toUpperCase()).width - sideB.length * w * 0.022 * 0.14, y0 + h * 0.727, w * 0.022, paper)
+    round(x0 + w * 0.26, y0 + h * 0.45, w * 0.48, h * 0.26, h * 0.13, 'rgba(34, 29, 26, 0.9)')
+    for (const rx of [0.36, 0.64]) {
+      ink.fillStyle = paper
+      ink.beginPath(); ink.arc(x0 + w * rx, y0 + h * 0.58, h * 0.09, 0, Math.PI * 2); ink.fill()
+      ink.fillStyle = cloth
+      ink.beginPath(); ink.arc(x0 + w * rx, y0 + h * 0.58, h * 0.035, 0, Math.PI * 2); ink.fill()
+    }
+    ink.fillStyle = 'rgba(34, 29, 26, 0.28)'
+    ink.beginPath(); ink.moveTo(x0 + w * 0.27, y0 + h); ink.lineTo(x0 + w * 0.32, y0 + h * 0.82); ink.lineTo(x0 + w * 0.68, y0 + h * 0.82); ink.lineTo(x0 + w * 0.73, y0 + h); ink.closePath(); ink.fill()
+  }
+  ink.restore()
 }
 
 /** A note's words for its card: its lines (not its headings), or its title when it has none. */
