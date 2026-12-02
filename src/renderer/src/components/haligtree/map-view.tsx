@@ -91,21 +91,22 @@ function SourceMap({ onOpen, modes }: { onOpen: (type: string, id: string) => vo
 
 function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void; modes: React.ReactNode }): React.JSX.Element {
   const real = useLive(notes.map, null as NoteMap | null)
-  // No links yet: a made-up map of a few books shows what it draws, dimmed and out of reach.
-  const example = !!real && !real.nodes.length
-  const examples = useMemo(exampleMap, [])
   // The Map's own settings (the gear): kept in the library's settings, followed here at once as they change.
   const settings = useLive(haligtree.settings, null as Settings | null)
   const [look, setLook] = useState<MapLook | null>(null)
   const saved = settings ? lookOf(settings.mapLook as Partial<MapLook> | undefined) : null
   const now = look ?? saved ?? lookOf(null)
+  // No links yet (nor anyone or anything a note is from, while those show): a made-up map of a few books shows what it
+  // draws, dimmed and out of reach.
+  const example = !!real && !real.nodes.length && !(now.sources && real.lonely?.some((one) => one.people?.length || one.works?.length))
+  const examples = useMemo(exampleMap, [])
   const [panel, setPanel] = useState(false)
   const change = (patch: Partial<MapLook>, save = true): void => {
     const next = { ...now, ...patch }
     setLook(next)
     if (save) void haligtree.setSettings({ mapLook: next })
   }
-  const map = useMemo(() => (example ? examples : real ? shownMap(real, now) : null), [example, examples, real, now.tags, now.files, now.pictures, now.hideLonely, now.search]) // eslint-disable-line react-hooks/exhaustive-deps
+  const map = useMemo(() => (example ? examples : real ? shownMap(real, now) : null), [example, examples, real, now.tags, now.files, now.pictures, now.sources, now.hideLonely, now.search]) // eslint-disable-line react-hooks/exhaustive-deps
   // The colour groups as the panel shows them: the saved ones, or until one is edited the automatic tag colours.
   const groups = useMemo(() => now.groups ?? autoGroups(real?.nodes ?? []), [now.groups, real])
   const paint = useCallback((node: MapNode): string | undefined => {
@@ -115,9 +116,13 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
   }, [now.groups])
   const canvasLook = useMemo(() => ({ names: now.names, dotSize: now.dotSize, lineSize: now.lineSize, arrows: now.arrows, centre: now.centre, push: now.push, linkPull: now.linkPull, linkLength: now.linkLength }),
     [now.names, now.dotSize, now.lineSize, now.arrows, now.centre, now.push, now.linkPull, now.linkLength])
-  // A tag's dot opens its tag; a picture's, the note it is in.
+  // A tag's dot opens its tag; a person's or a source's, their page on Sources (as on the Sources map); a picture's, the note it is in.
   const open = (type: string, id: string): void => {
     if (type === 'tag') return onOpen('tag', id.slice(4))
+    if (type === 'source') {
+      const node = map?.nodes.find((one) => one.id === id)
+      return node ? openSource(id.startsWith('who:') ? 'attribution' : 'medium', node.title) : undefined
+    }
     if (type === 'picture') {
       const from = map?.nodes.find((node) => node.id === id)?.from
       const note = [...(real?.nodes ?? []), ...(real?.lonely ?? [])].find((node) => node.id === from)
@@ -137,6 +142,8 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
     const tagged = new Map<string, { count: number; tint: string }>()
     let untagged = false
     for (const node of map?.nodes ?? []) {
+      // A person's or a source's dot wears its own mark and no tag: not a kind of note, nor a note with no tag.
+      if (node.type === 'source') continue
       seen.add(kindOf(node.kind)?.id ?? 'note')
       if (node.tag) tagged.set(node.tag, { count: (tagged.get(node.tag)?.count ?? 0) + 1, tint: tintOf(node) })
       else untagged = true
@@ -145,9 +152,9 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
   }, [map])
 
   // Whether there is a map at all (the settings may still narrow it to nothing), and how many dots show.
-  const count = (example ? examples.nodes.length : real?.nodes.length) ?? 0
+  const count = (example ? examples.nodes.length : (real?.nodes.length ?? 0) + (now.sources ? real?.lonely?.filter((one) => one.people?.length || one.works?.length).length ?? 0 : 0)) ?? 0
   // Notes only: a tag's or a picture's dot is not a note.
-  const dots = map?.nodes.filter((node) => node.type !== 'tag' && node.type !== 'picture').length ?? 0
+  const dots = map?.nodes.filter((node) => node.type !== 'tag' && node.type !== 'picture' && node.type !== 'source').length ?? 0
   // A calm key, as a printed map's, in the "Key" popover: two groups, each a short word over a small table of marks.
   const legend = (): React.JSX.Element => {
     const group = (label: string, items: React.ReactNode[]): React.JSX.Element => (

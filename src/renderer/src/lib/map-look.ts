@@ -1,4 +1,5 @@
 import type { MapEdge, MapNode, NoteMap } from './notes'
+import { personKey } from '../../../main/names'
 
 /**
  * The Map's own settings, behind the gear in its corner (as Obsidian's graph
@@ -13,6 +14,8 @@ export type MapLook = {
   files: boolean
   /** Each picture in a note as a dot, joined to its note. */
   pictures: boolean
+  /** Each person and source a note is from or names (the Sources page's), as a dot joined to it. */
+  sources: boolean
   /** Notes with no links left off (on), or shown as dots on their own (off). */
   hideLonely: boolean
   /** Only the notes whose name holds these words. */
@@ -33,7 +36,7 @@ export type MapLook = {
 }
 
 export const MAP_LOOK: MapLook = {
-  tags: false, files: true, pictures: false, hideLonely: true, search: '', groups: null,
+  tags: false, files: true, pictures: false, sources: true, hideLonely: true, search: '', groups: null,
   // Line thickness 31% and pull to the middle 15% of their sliders, the owner's picks (27 Nov).
   names: 12.3, dotSize: 0.5, lineSize: 1.3, arrows: true,
   centre: 0.09, push: 1, linkPull: 0.3, linkLength: 35,
@@ -79,7 +82,10 @@ const fileName = (url: string): string => url.slice(url.lastIndexOf('/') + 1)
 
 /** The map as the settings show it: tags and pictures added as dots, files and lonely notes left off or on, narrowed by the search. */
 export function shownMap(map: NoteMap, look: MapLook): NoteMap {
-  let nodes: MapNode[] = [...map.nodes, ...(look.hideLonely ? [] : map.lonely ?? [])]
+  // A note with no link to another but from someone or something (a quote and who said it) is joined to them, so it is
+  // on the map with them even while notes with no links are left off.
+  const sourced = (node: MapNode): boolean => !!(node.people?.length || node.works?.length)
+  let nodes: MapNode[] = [...map.nodes, ...(look.hideLonely ? look.sources ? (map.lonely ?? []).filter(sourced) : [] : map.lonely ?? [])]
   let edges: MapEdge[] = [...map.edges]
   if (!look.files) {
     const files = new Set(nodes.filter((node) => node.type === 'pdf' || node.type === 'web').map((node) => node.id))
@@ -102,6 +108,24 @@ export function shownMap(map: NoteMap, look: MapLook): NoteMap {
         if (!seen.has(id)) seen.set(id, { type: 'tag', id, title: `#${tag}`, kind: 'tag', links: 0, tag, tint: tints.get(tag), at: node.at })
         edges.push([node.id, id, 1, 1])
       }
+    extra.push(...seen.values())
+  }
+  if (look.sources) {
+    // As the Sources map draws them (main/sources.ts `sources:graph`): `who:` a person, `where:` a work, one dot each
+    // however it is written, a person joined to the work they said it in.
+    const seen = new Map<string, MapNode>()
+    const dot = (field: 'who' | 'where', name: string, node: MapNode): string => {
+      const id = `${field}:${personKey(name)}`
+      if (!seen.has(id)) seen.set(id, { type: 'source', id, title: name, kind: field === 'who' ? 'person' : 'source', links: 0, at: node.at })
+      edges.push([node.id, id, 1, 1])
+      return id
+    }
+    const pairs = new Set<string>()
+    for (const node of nodes) {
+      const who = (node.people ?? []).map((name) => dot('who', name, node))
+      const where = (node.works ?? []).map((name) => dot('where', name, node))
+      for (const a of who.slice(0, 1)) for (const b of where) if (!pairs.has(`${a} ${b}`)) (pairs.add(`${a} ${b}`), edges.push([a, b, 1, 1]))
+    }
     extra.push(...seen.values())
   }
   if (look.pictures) {

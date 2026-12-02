@@ -37,6 +37,9 @@ export type MapNode = {
   tags?: string[]
   /** A picture's dot: the note it is in, opened when it is clicked. */
   from?: string
+  /** Who it is from and the people it names as links, and the work it is from, for "Sources and people" (map-look.ts). */
+  people?: string[]
+  works?: string[]
   /** When it was caught (a gem: when its note was), for the Map's replay. */
   at?: string
 }

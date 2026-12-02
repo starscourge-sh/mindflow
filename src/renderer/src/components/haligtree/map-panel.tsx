@@ -66,6 +66,7 @@ export function MapPanel({ look, groups, onChange, onClose }: {
           <Toggle id="tags" label="Tags as dots" on={look.tags} set={(on) => onChange({ tags: on })} />
           <Toggle id="files" label="PDFs and web pages as dots" on={look.files} set={(on) => onChange({ files: on })} />
           <Toggle id="pictures" label="Pictures as dots" on={look.pictures} set={(on) => onChange({ pictures: on })} />
+          <Toggle id="sources" label="People and sources as dots" on={look.sources} set={(on) => onChange({ sources: on })} />
           <Toggle id="lonely" label="Hide notes with no links" on={look.hideLonely} set={(on) => onChange({ hideLonely: on })} />
         </Section>
         <Section id="groups" title="Colour groups" open={look.open.groups} onFold={fold}>

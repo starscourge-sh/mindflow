@@ -30,10 +30,10 @@ export function bookMap(db: DatabaseSync) {
   const map = () => {
     const rows = [
       // A note saved as a gem is on the map once, as the gem.
-      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, body, fields, captured_at as at from captures where status != 'discarded' and private = 0 and archived_at is null
+      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, body, fields, attribution, medium, captured_at as at from captures where status != 'discarded' and private = 0 and archived_at is null
         and not (status = 'promoted' and exists (select 1 from nuggets n where n.capture_id = captures.id and n.private = 0 and n.tier not in ('card', 'deck')))`).all(),
-      ...db.prepare("select tier as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, kind, body, fields, coalesce((select captured_at from captures c where c.id = nuggets.capture_id), created_at) as at from nuggets where private = 0 and archived_at is null and tier not in ('card', 'deck')").all()
-    ] as (Node & { kind: string; body: string | null; fields?: string | null; at: string })[]
+      ...db.prepare("select tier as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, kind, body, fields, attribution, medium, coalesce((select captured_at from captures c where c.id = nuggets.capture_id), created_at) as at from nuggets where private = 0 and archived_at is null and tier not in ('card', 'deck')").all()
+    ] as (Node & { kind: string; body: string | null; fields?: string | null; attribution?: string | null; medium?: string | null; at: string })[]
     const known = new Set(rows.map((row) => row.id))
     // A PDF or a kept article linked from a note is on the map too, as a dot of its own, once.
     const files = new Map<string, ReturnType<typeof fileLink>>()
@@ -48,8 +48,15 @@ export function bookMap(db: DatabaseSync) {
     // Each pair once, weighed by how often either one links to the other, and which way (1: the first to the
     // second, 2: back, 3: both), for the Map's arrows.
     const pairs = new Map<string, [string, string, number, number]>()
+    // The people a note names as links (@ a person or a character), for "Sources and people" (map-look.ts).
+    const named = new Map<string, string[]>()
     for (const row of [...rows])
       for (const [link, times] of mentionsIn(row.body)) {
+        const person = /^(?:person|character):(.+)$/.exec(link)?.[1]?.trim()
+        if (person) {
+          named.set(row.id, [...(named.get(row.id) ?? []), person])
+          continue
+        }
         // A link names its note as `id` or `tier:id`; a file as `pdf:` or `web:` and its address.
         const to = /^(pdf|web):/.test(link) ? (fileOf(link, row.at)?.id ?? '') : link.includes(':') ? link.split(':')[1] : link
         if (to === row.id || !known.has(to)) continue
@@ -86,11 +93,15 @@ export function bookMap(db: DatabaseSync) {
     for (const [tag] of [...counted].sort((a, b) => b[1] - a[1]))
       if (!hue.has(tag)) hue.set(tag, free.length ? free[next++ % free.length] : HUES[next++ % HUES.length])
     const PICTURES = new RegExp(PICTURE.source, 'g')
-    const dotOf = ({ type, id, title, kind, body, at }: (typeof rows)[number]) => {
+    const dotOf = ({ type, id, title, kind, body, at, attribution, medium }: (typeof rows)[number]) => {
       const tag = mains.get(id), tags = tagsOf.get(id)!
       // Every picture in it, for "Pictures as dots"; the first one for its own dot.
       const pictures = body?.includes('haligtree://assets/') ? [...new Set(body.match(PICTURES))] : []
-      return { type, id, title, kind, links: links.get(id) ?? 0, at, ...(tag ? { tag, tint: hue.get(tag)! } : {}), ...(tags.length ? { tags } : {}), ...(pictures.length ? { picture: pictures[0], pictures } : {}) }
+      // Who it is from and the people it names, and the work it is from: the Sources page's people and sources, as dots.
+      const people = [...new Set([attribution?.trim() ?? '', ...(named.get(id) ?? [])].filter(Boolean))]
+      const work = medium?.trim()
+      return { type, id, title, kind, links: links.get(id) ?? 0, at, ...(tag ? { tag, tint: hue.get(tag)! } : {}), ...(tags.length ? { tags } : {}), ...(pictures.length ? { picture: pictures[0], pictures } : {}),
+        ...(people.length ? { people } : {}), ...(work ? { works: [work] } : {}) }
     }
     return {
       nodes: linked.map(dotOf),
