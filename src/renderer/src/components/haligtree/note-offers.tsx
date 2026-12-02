@@ -23,6 +23,8 @@ import type { NoteOffers as Offers } from '../../../../main/offers'
 import { clip, cut, quoted, unquoted } from '../../../../main/clip'
 import { draftQuestions } from '../../../../main/note-questions'
 import { num, plural } from '../../../../main/dates'
+import { tagsIn } from '../../../../main/tag-words'
+import { tagsKept } from '../../../../main/property-tags'
 import { makeQuestions } from './note-questions'
 
 /**
@@ -40,7 +42,20 @@ import { makeQuestions } from './note-questions'
 
 type Person = { name: string; known: boolean }
 type Cast = Person & { work: string }
-type Fit = { tag: string; notes: number; of: number }
+/** A tag offered: by how many of the notes most like it carry it, or `ai`, picked by Hal AI from your own tags. */
+type Fit = { tag: string; notes: number; of: number; ai?: boolean }
+
+/**
+ * Up to three of your own tags Hal AI picks for these words, on this Mac (main/write.ts `ai:tags`), those the note
+ * carries already left out, most used offered to it first; null when it cannot pick (no Apple Intelligence, an error).
+ */
+async function tagsByAi(text: string, kept: string[]): Promise<Fit[] | null> {
+  const has = new Set([...tagsIn(text), ...kept.map((one) => one.toLowerCase())])
+  const yours = (await haligtree.tags().catch(() => [])).filter((one) => !has.has(one.tag) && one.tag !== 'bit').sort((a, b) => b.count - a.count).map((one) => one.tag)
+  if (!yours.length) return null
+  const said = await window.api.haligtree<{ tags: string[] } | { error: string }>('ai:tags', text, yours).catch(() => null)
+  return said && 'tags' in said ? said.tags.map((tag) => ({ tag, notes: 0, of: 0, ai: true })) : null
+}
 type Offer =
   | { kind: 'same'; key: string; title: string }
   | { kind: 'folder'; id: string; name: string }
@@ -227,6 +242,8 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
   const canName = useRef(false)
   canName.current = useHas('ai')
   const named = useRef<string | null>(null)
+  // Hal AI's tags, asked once a note, as its name is: the model is not run again at every pause in the typing.
+  const picks = useRef<Fit[] | null>(null)
   useEffect(() => void haligtree.settings().then((settings) => setOn(settings.noteOffers !== false)), [])
   useEffect(() => {
     if (!editor || !on) return
@@ -255,7 +272,12 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       const people = found.people.filter((one) => !linked.includes(`person:${one.name}`) && !gone.has(`${own}|person:${one.name}`))
       const deck = await call<{ tag: string; language: string } | null>('offers:language', text).catch(() => null)
       if (!live || turn !== asked.current) return
-      const tags = found.tags.filter((one) => !gone.has(`${own}|tag:${one.tag}`) && one.tag !== deck?.tag)
+      // Hal AI, where the Mac has it, picks from your own tags by what the note is about, so a note on the same subject in
+      // other words is offered them too (main/write.ts `ai:tags`); without it, or when it picks none, the tags the notes
+      // most like it carry, by shared words, as before.
+      const picked = canName.current ? (picks.current ??= await tagsByAi(text, [...tagsKept((item as { fields?: unknown } | null)?.fields), ...tagsKept((row as { fields?: unknown } | null | undefined)?.fields)])) : null
+      if (!live || turn !== asked.current) return
+      const tags = (picked?.length ? picked : found.tags).filter((one) => !gone.has(`${own}|tag:${one.tag}`) && one.tag !== deck?.tag)
       const cast = found.characters.filter((one) => !linked.includes(`character:${one.name}`) && !gone.has(`${own}|character:${one.name}`))
       const all: Offer[] = [
         ...(found.same ? [{ kind: 'same' as const, ...found.same }] : []),
@@ -317,6 +339,9 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
   useEffect(() => {
     setOff(new Set())
     setWhole(false)
+    // Another note's name and tags are never offered on this one, should the same view be handed another note.
+    named.current = null
+    picks.current = null
   }, [id])
   // A celebration on screen (a milestone, "100 captures kept") is a rare moment of its own: the offer waits
   // until it has gone, so the eye has one thing at a time.
@@ -476,7 +501,8 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
   } else if (offer.kind === 'tag') {
     icon = <Hash className="size-4" />
     lead = `Tag it #${offer.tag}?`
-    rest = offer.notes === offer.of ? `The ${offer.of} notes most like it carry it.` : `${offer.notes} of the ${offer.of} notes most like it carry it.`
+    rest = offer.ai ? 'Picked by Hal AI from your tags, on this Mac.' : offer.notes === offer.of ? `The ${offer.of} notes most like it carry it.` : `${offer.notes} of the ${offer.of} notes most like it carry it.`
+    if (offer.ai) icon = <Sparkles className="size-4" />
     // Written in as the strip's "+" writes a tag: after the last tag in the words, or at the end of the title line.
     // The keys go back to the note, as after "Link it", so ⌘Z takes the tag back after its notice has gone too.
     actions = [{ label: 'Add the tag', data: 'tag', run: () => {
@@ -494,7 +520,8 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
   } else if (offer.kind === 'tags') {
     icon = <Hash className="size-4" />
     lead = 'Tag it?'
-    rest = `The notes most like it carry these ${num(offer.list.length)}.`
+    rest = offer.list[0]?.ai ? 'Picked by Hal AI from your tags, on this Mac.' : `The notes most like it carry these ${num(offer.list.length)}.`
+    if (offer.list[0]?.ai) icon = <Sparkles className="size-4" />
     // All the ticked ones written in where the strip's "+" writes a tag, as one edit: one notice, one Undo, one ⌘Z.
     actions = [many('Add', () => {
       const list = offer.list.filter((one) => !off.has(`tag:${one.tag}`)).map((one) => one.tag)

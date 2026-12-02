@@ -107,6 +107,20 @@ export function registerWrite(): void {
     if ('error' in said) console.warn(`No name offered for a note (${words.slice(0, 60).replace(/\s+/g, ' ')}…): ${said.error}`)
     return 'error' in said ? said : { text: said.title }
   })
+  // Tags for a note, a gem or a quote, picked by the Mac's model from the person's own tags alone (choices it cannot step
+  // outside), never a new one: no #productivity beside #productivity-tips (the owner, 28 Nov: "suggest tags … similar to
+  // how it suggests a shorter name"). `tags`: theirs, most used first, those the note carries already left out.
+  ipcMain.handle('haligtree:ai:tags', async (_event, text: unknown, tags: unknown) => {
+    const words = String(text ?? '').trim().slice(0, 2400)
+    const own = [...new Set((Array.isArray(tags) ? tags : []).map((one) => String(one ?? '').trim().toLowerCase()).filter(Boolean))].slice(0, 200)
+    if (words.length < 12 || !own.length) return { error: 'Nothing to pick from' }
+    const said = await shaped<{ tags: string[] }>('You pick the tags that fit a note, choosing only among the person\'s own tags. Pick one to three, only those that clearly fit what the note is about; none if none fits.',
+      words, { type: 'object', properties: [{ name: 'tags', type: 'array', min: 0, max: 3, items: { type: 'string', choices: own }, description: 'Up to three of the given tags that fit the note' }] },
+      // A test run's stand-in: the tags whose words the note holds.
+      () => ({ tags: own.filter((tag) => tag.split(/[-_]/).every((part) => words.toLowerCase().includes(part))).slice(0, 3) }))
+    if ('error' in said) return said
+    return { tags: [...new Set(said.tags.map((one) => String(one).toLowerCase()).filter((one) => own.includes(one)))].slice(0, 3) }
+  })
   // Quick capture's line, where the wording's own rules read no kind: something to do, someone's words, or a note.
   // One of three choices filled by the Mac's model; no answer is no reading (null), and the box stays a note.
   ipcMain.handle('haligtree:ai:kind', async (_event, text: unknown) => {
