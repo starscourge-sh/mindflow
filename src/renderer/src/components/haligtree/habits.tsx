@@ -69,7 +69,7 @@ export function HabitList(): React.JSX.Element {
  * its number key, about fifteen seconds in all. Nothing reminds you, and a
  * habit not ticked is only that.
  */
-export function HabitTicks({ day, heading }: { day: string; heading: string }): React.JSX.Element {
+export function HabitTicks({ day, heading, className = '' }: { day: string; heading: string; /** The section, as the page lays it out (Close the day: its name left, the habits right). */ className?: string }): React.JSX.Element {
   const habits = useHabits()
   const [done, setDone] = useState<string[] | null>(null)
   const [adding, setAdding] = useState(false)
@@ -101,7 +101,7 @@ export function HabitTicks({ day, heading }: { day: string; heading: string }): 
     return () => window.removeEventListener('keydown', onKey, true)
   }, [day]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <section data-close-habits>
+    <section data-close-habits className={className}>
       <div className="flex items-center gap-2">
         <h3 className={heading}>This season's habits</h3>
         {habits.length > 0 && done && <span className="text-control font-medium text-foreground tabular-nums">{num(habits.filter((one) => done.includes(one)).length)} of {num(habits.length)}</span>}

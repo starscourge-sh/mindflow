@@ -512,6 +512,9 @@ const PAINTINGS: Record<string, string> = {
 const credit = (name?: string, folder?: string): string | null =>
   ((folder === 'Sandbox scenery' || folder === 'Scenery') && name && PAINTINGS[name]) || [readable(name), readable(folder)].filter(Boolean).join(', ') || null
 
+/** A shipped painting's credit by its file name (“Moonlit Night on the Dnieper, Arkhip Kuindzhi, 1880”), for pages that hang one of their own. */
+export const paintingCredit = (name: string): string | null => PAINTINGS[name] ?? null
+
 /** The credit for a scene, or nothing when its name says nothing fit to print. */
 export const sceneCredit = (scene?: Scene | null): string | null => (scene ? credit(scene.name, scene.folder) : null)
 

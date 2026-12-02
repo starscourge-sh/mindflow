@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { eveningAt } from '@/lib/sun'
 import { chime } from '@/lib/sound'
-import { byKeys, useByKeys } from '@/lib/motion'
+import { useByKeys } from '@/lib/motion'
 import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
 import { readLines } from '../../../../main/day-lines'
 import { smallHours } from '../../../../main/day-parts'
@@ -103,8 +103,8 @@ export async function takeBack(night: string, ids: string[]): Promise<void> {
   writeNight(night, all.filter((one) => !ids.includes(one.id)))
 }
 
-/** Specific lines, the kind that helped most. Neutral examples, typed in turn. */
-const EXAMPLES = ['Email Sam the draft', 'Book the dentist at 9', 'Return the library books', 'Ask Ana when the essay is due', 'Buy bread on the way home']
+/** What the empty line says: what goes there, never a made-up task that reads as one of yours (owner, 1 Dec, item 305). */
+const HINT = 'Something to do tomorrow, a line each'
 
 /**
  * The lines themselves: what tonight's list holds, each written straight
@@ -243,14 +243,6 @@ export function TomorrowLines({ night, alsoAbove = false, label = 'A line for to
     return shared(event, line, 'new')
   }
 
-  // The examples take turns while the line is empty: a new one every few seconds, typed in.
-  const [example, setExample] = useState(() => Math.floor(Math.random() * EXAMPLES.length))
-  useEffect(() => {
-    if (draft || byKeys()) return
-    const every = setInterval(() => setExample((at) => (at + 1) % EXAMPLES.length), 9000)
-    return () => clearInterval(every)
-  }, [draft])
-
   const lineClass = 'w-full text-[0.9375rem] leading-snug text-foreground'
   return (
     <div ref={box} data-tomorrow-lines={night}>
@@ -303,10 +295,10 @@ export function TomorrowLines({ night, alsoAbove = false, label = 'A line for to
         <div className="flex items-start gap-2.5 py-1">
           <span aria-hidden className="mt-[0.3rem] size-[1.0625rem] shrink-0 rounded-full border-[1.5px] border-dashed border-muted-foreground/45" />
           <div className="relative min-w-0 flex-1">
-            {/* The example, typed in as the app's hints are, where the words will go. */}
+            {/* The hint, typed in as the app's hints are, where the words will go. */}
             {!draft && (
               <span aria-hidden data-tomorrow-example className="pointer-events-none absolute inset-0 truncate text-[0.9375rem] leading-snug text-muted-foreground">
-                <Typed key={example} text={lines.length ? 'Another one' : `${EXAMPLES[example]}`} step={30} delay={600} />
+                <Typed text={lines.length ? 'Another one' : HINT} step={30} delay={600} />
               </span>
             )}
             <DayLine lineKey="new" register={field('new')} value="" label={label} attrs={{ 'data-tomorrow-field': true, 'data-tomorrow-new': true }}

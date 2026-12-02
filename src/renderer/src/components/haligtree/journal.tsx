@@ -10,7 +10,7 @@ import { unloaded, useLive } from '@/lib/haligtree'
 const call = <T,>(channel: string, ...args: unknown[]): Promise<T> => window.api.haligtree(channel, ...args) as Promise<T>
 
 /** Close the day's two questions, each kept as you leave its box (or press ↵). */
-export function JournalQuestions({ day, heading }: { day: string; heading: string }): React.JSX.Element {
+export function JournalQuestions({ day, heading, className = '' }: { day: string; heading: string; /** Each question's section, as the page lays it out (Close the day: its name left, its box right). */ className?: string }): React.JSX.Element {
   const [answers, setAnswers] = useState<Partial<Record<Question, string>>>({})
   const [kept, setKept] = useState<Partial<Record<Question, string>>>({})
   // What was kept for the day comes in under anything typed before it arrived, and never from a day since left.
@@ -29,9 +29,9 @@ export function JournalQuestions({ day, heading }: { day: string; heading: strin
   return (
     <>
       {(Object.keys(QUESTIONS) as Question[]).map((question) => (
-        <section key={question} data-close-journal={question}>
+        <section key={question} data-close-journal={question} className={className}>
           <h3 className={heading}>{QUESTIONS[question]}</h3>
-          <form className="mt-1.5 flex items-center gap-2 rounded-md border px-2.5 py-1.5 focus-within:border-foreground/25" onSubmit={(event) => (event.preventDefault(), keep(question))}>
+          <form className="mt-1.5 flex min-w-0 items-center gap-2 rounded-md border px-2.5 py-1.5 focus-within:border-foreground/25" onSubmit={(event) => (event.preventDefault(), keep(question))}>
             <input value={answers[question] ?? ''} onChange={(event) => setAnswers((was) => ({ ...was, [question]: event.target.value }))} onBlur={() => keep(question)}
               placeholder={question === 'well' ? 'One thing, however small' : 'Something you know now'} aria-label={QUESTIONS[question]}
               className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
