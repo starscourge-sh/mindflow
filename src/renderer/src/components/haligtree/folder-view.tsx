@@ -21,7 +21,7 @@ import { openItems } from '@/lib/split'
 import { chime } from '@/lib/sound'
 import { haligtree, unloaded, useLive, type Item } from '@/lib/haligtree'
 import { moveOneToBookItem } from '@/lib/books'
-import { askFolder, folders, pathOf, useFolderOf, useFolders, writeFrom, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
+import { askFolder, folders, gatherItem, pathOf, useFolderOf, useFolders, writeFrom, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
 import { FolderRows, TOP_DROP, folderDrop, newFolderHere } from './side-folder-section'
 import { calendarInk, events, useCalendars } from '@/lib/events'
 import { clock } from '@/lib/clock'
@@ -116,6 +116,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
       gemsItem && { label: gemsItem.label, hint: gemsItem.hint, run: gemsItem.run },
       gemsItem && 'separator',
       folder && { label: 'Write from this folder', run: () => void writeFrom(folder) },
+      folder && gatherItem(folder),
       project && { label: project.label, hint: project.hint, run: project.run },
       path.length < 6 && { label: 'New folder', run: () => newFolderHere(top ? null : id) }
     ]

@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
-import { call, useLive } from '@/lib/haligtree'
+import { call, haligtree, useLive } from '@/lib/haligtree'
 import { useKept } from '@/lib/groups'
 import { chime } from '@/lib/sound'
 import { num, plural } from '../../../main/dates'
-import { refuse, toast } from '@/components/haligtree/ui'
+import { ask, refuse, toast } from '@/components/haligtree/ui'
 
 /**
  * Folders, one tree for the whole book (src/main/folders.ts): where a thing lives, of any kind. Every way of filing
@@ -118,10 +118,11 @@ export function pathOf(all: Folder[], id: string | null): Folder[] {
 }
 export const pathSaid = (all: Folder[], id: string | null): string => pathOf(all, id).map((one) => one.name).join(' / ')
 
-/** What these things are, said: "the page", "3 notes". */
+/** What these things are, said: "the page", "3 notes", "5 things" when they are of several kinds. */
 const said = (things: Thing[]): string => {
-  if (things.length !== 1) return `${num(things.length)} things`
-  return ({ article: 'the page', nugget: 'the gem', question: 'the question', capture: 'the note', task: 'the task' } as const)[things[0].type]
+  const kinds = { article: ['the page', 'pages'], nugget: ['the gem', 'gems'], question: ['the question', 'questions'], capture: ['the note', 'notes'], task: ['the task', 'tasks'] } as const
+  if (things.length === 1) return kinds[things[0].type][0]
+  return `${num(things.length)} ${things.every((one) => one.type === things[0].type) ? kinds[things[0].type][1] : 'things'}`
 }
 
 /**
@@ -137,7 +138,7 @@ export async function keepIn(things: Thing[], folder: { id: string; name: string
   if (!moved.length) return refuse(folder ? `Already in “${folder.name}”` : 'Already in no folder')
   const fromInbox = folder && was.some((one) => one.type === 'capture' && one.status === 'open')
   chime(folder ? 'gather' : 'separate')
-  const text = folder ? `Moved ${said(moved)} into “${folder.name}”${fromInbox ? ', out of the Inbox' : ''}` : `Took ${said(moved)} out of its folder`
+  const text = folder ? `Moved ${said(moved)} into “${folder.name}”${fromInbox ? ', out of the Inbox' : ''}${tasksStay(things)}` : `Took ${said(moved)} out of its folder`
   toast(text, () => void folders.unfile(was).then(() => chime(folder ? 'separate' : 'gather')))
   if (away) window.api.sayInHome({ text, unfile: was, undo: [], open: null })
 }
@@ -151,8 +152,14 @@ export async function keepInNew(things: Thing[], name: string, parent: string | 
     return id
   }
   const was = await folders.file(things, id)
-  toast(`Moved ${said(things)} into the new folder “${name}”`, () => void folders.unfile(was).then(() => folders.remove(id)))
+  toast(`Moved ${said(was)} into the new folder “${name}”${tasksStay(things)}`, () => void folders.unfile(was).then(() => folders.remove(id)))
   return id
+}
+
+/** Tasks among things put in a folder stay where they are, in Tasks (main skips them): said after the move, so none seems lost. */
+const tasksStay = (things: Thing[]): string => {
+  const tasks = things.filter((one) => one.type === 'task').length
+  return tasks && tasks < things.length ? `. ${tasks === 1 ? 'The task stays' : `The ${num(tasks)} tasks stay`} in Tasks` : ''
 }
 
 /** Asks the one folder picker to open for these things (folder-picker.tsx, mounted once in the main window). */
@@ -174,7 +181,38 @@ export async function moveFoldersAgain(): Promise<void> {
 export const askFolderFor = (folder: Folder, at?: Element | null): void => void window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things: [], moving: folder, at } }))
 
 /** `at`: what it stands beside; left out, what was last pressed (picker-at.tsx `placeFor`). */
-export const askFolder = (things: Thing[], at?: Element | null): void => void window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things, at } }))
+/** `name`: typed in its field to start with, so its last row offers that new folder ("app ideas" for #app-idea). */
+export const askFolder = (things: Thing[], at?: Element | null, name?: string): void => void window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things, at, name } }))
+
+/** A tag's name as a folder's, in words and many: #app-idea is “app ideas”; one that ends in s stays (#notes is “notes”). */
+export const folderNameOf = (tag: string): string => {
+  const words = tag.replace(/^#/, '').replace(/[-_/]+/g, ' ').trim()
+  return /s$/i.test(words) ? words : `${words}s`
+}
+
+/**
+ * Everything carrying #tag kept in a folder, in one move with one notice and one Undo (`keepIn`): into `folder`, or
+ * the folder picker asked, named after the tag. Notes and captures go (out of the Inbox); tasks stay in Tasks and the
+ * notice says so; the tag stays on them all. The tag page's "Keep all in a folder…", a folder's "Gather a tag here…"
+ * and a tag dropped on a folder in the sidebar all end here (the owner, 28 Nov: "gather items from tags").
+ */
+export async function gatherTag(tag: string, folder?: { id: string; name: string } | null, at?: Element | null): Promise<void> {
+  const things: Thing[] = (await haligtree.tagRead(tag)).flatMap((one) => (FOLDER_KINDS.includes(one.type as FolderKind) ? [{ type: one.type as FolderKind, id: one.id }] : []))
+  if (!things.length) return refuse(`Nothing carries #${tag} now`)
+  if (folder) return keepIn(things, folder)
+  askFolder(things, at, folderNameOf(tag))
+}
+const FOLDER_KINDS: FolderKind[] = ['article', 'nugget', 'question', 'capture', 'task']
+
+/** A folder's "Gather a tag here…" (its menu, its page's): which tag is asked, tags offered as you type, then `gatherTag`. */
+export const gatherItem = (folder: { id: string; name: string }): { label: string; hint: string; run: () => void } => ({
+  label: 'Gather a tag here…',
+  hint: 'Everything carrying it moves in',
+  run: () => void ask(`Gather a tag into “${folder.name}”`, 'app-idea', { field: 'tag', action: 'Gather' }).then((tag) => {
+    const name = tag?.trim().replace(/^#/, '').toLowerCase()
+    if (name) void gatherTag(name, folder)
+  })
+})
 
 /** Finds a folder by its name or a path typed with "/" between levels, any case: quick capture's `>work/clients`. */
 export function findFolder(all: Folder[], typed: string): Folder | undefined {

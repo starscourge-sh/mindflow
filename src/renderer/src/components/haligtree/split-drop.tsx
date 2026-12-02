@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { keepIn, type FolderKind } from '@/lib/folders'
+import { gatherTag, keepIn, type FolderKind } from '@/lib/folders'
 import { moveToProject } from '@/lib/projects'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useMotionValue, useSpring, type MotionValue } from 'motion/react'
@@ -568,7 +568,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         else delete document.documentElement.dataset.binHot
         // "Not in a folder" (and the Folders heading) take it out of the one it is in.
         // A capture over Writing's row becomes a page there (said first: the row also takes things out of their folders).
-        if (queue?.dataset.binDrop !== undefined) setSaid('Move to the Bin')
+        if (down?.source.carried.open?.startsWith('tag:')) setSaid(queue?.dataset.keepDrop && queue.dataset.keepDrop !== 'none' ? `Gather #${down.source.carried.open.slice('tag:'.length)} into “${queue.dataset.folderName ?? 'this folder'}”` : queue ? 'Tags gather into folders' : undefined)
+        else if (queue?.dataset.binDrop !== undefined) setSaid('Move to the Bin')
         else if (queue?.dataset.projectDrop === 'none') setSaid(carriesTask(down?.source) ? 'Take out of its project' : null)
         else if (queue?.dataset.projectDrop) setSaid(carriesTask(down?.source) ? `Move to “${queue.dataset.folderName ?? 'this project'}”` : 'Projects hold tasks')
         else if (down?.source.node.dataset.type === 'capture' && queue?.dataset.writingDrop !== undefined) setSaid(toWritingSaid(queue, down.source.node))
@@ -781,6 +782,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         event.preventDefault()
         swallowClick()
         if (pane) dropRef.current.onRow(what, pane, document.querySelectorAll(`[data-tab-row="${CSS.escape(pane)}"] [data-tab]`).length)
+      } else if (!side && queued && what.open?.startsWith('tag:')) {
+        // A tag from the sidebar onto a folder: everything carrying it gathers there (lib/folders.ts `gatherTag`), as the
+        // tag page's "Keep all in a folder…" and the folder's "Gather a tag here…" do. Anywhere else, said where it goes.
+        dropListDrag()
+        event.preventDefault()
+        const keep = queued.dataset.keepDrop
+        if (keep && keep !== 'none') void gatherTag(what.open.slice('tag:'.length), { id: keep, name: queued.dataset.folderName ?? 'the folder' })
+        else refuse('Drop a tag on a folder to gather what carries it there')
       } else if (!side && queued?.dataset.sideDrop && what.open) {
         dropListDrag()
         event.preventDefault()

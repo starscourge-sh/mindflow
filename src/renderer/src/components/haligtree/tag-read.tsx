@@ -32,6 +32,7 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { glance } from './note-preview'
 import { madeDeck } from './decks'
+import { gatherTag } from '@/lib/folders'
 import { Tip } from './ui'
 import { Display, FilterChips, arrange, useView, type Facet } from './display'
 import { ListSearch } from './note-list'
@@ -739,6 +740,7 @@ function TagMenu({ tag, color, onTag, onShuffle, homeHidden }: {
   const all = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>).map((one) => one.tag)
   const side = sideTagLine(tag, useLive(haligtree.settings, null)?.sideTags, all)
   const decks = useLive(haligtree.madeDecks, [] as string[])
+  const more = useRef<HTMLButtonElement>(null)
   const colourTo = (one: string): void => {
     const next = color === one ? null : one
     void haligtree.setTag(tag, { color: next }).then(() => (chime('settled'), toast(next ? `#${tag} is ${next} now` : `#${tag} has no colour now`, () => void haligtree.setTag(tag, { color }).then(() => chime('undo')))))
@@ -747,7 +749,7 @@ function TagMenu({ tag, color, onTag, onShuffle, homeHidden }: {
     <DropdownMenu modal={false}>
       <Tip label="More for this tag">
         <DropdownMenuTrigger asChild>
-          <button type="button" aria-label="More for this tag" data-tag-more className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,scale] duration-150 hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.94] data-[state=open]:text-foreground">
+          <button ref={more} type="button" aria-label="More for this tag" data-tag-more className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,scale] duration-150 hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.94] data-[state=open]:text-foreground">
             <AliveIcon icon={DotsHorizontalIcon} size={20} />
           </button>
         </DropdownMenuTrigger>
@@ -756,6 +758,8 @@ function TagMenu({ tag, color, onTag, onShuffle, homeHidden }: {
         {onShuffle && <DropdownMenuItem onSelect={onShuffle}>Read in a random order</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => void renameTag(tag, onTag)}>Rename or merge…</DropdownMenuItem>
         <DropdownMenuItem data-tag-side onSelect={side.run}>{side.label}</DropdownMenuItem>
+        {/* Everything carrying it into one folder, named after it (“app ideas”): out of the Inbox, tasks staying in Tasks. */}
+        <DropdownMenuItem data-tag-gather onSelect={() => void gatherTag(tag, null, more.current)}>Keep all in a folder…</DropdownMenuItem>
         {/* Its colour in the menu itself under a small heading, as a book's is (row-menu.tsx lines): a submenu of it was a
             second step for nothing (the user, 21 Nov: "why did color have to be a submenu"). Picking the one worn takes it off. */}
         <DropdownMenuSeparator />

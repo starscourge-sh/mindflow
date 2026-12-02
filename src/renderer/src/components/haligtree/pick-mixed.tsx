@@ -7,6 +7,7 @@ import { manyTaskItems } from './late-tasks'
 import { binItem, moveToBin } from '@/lib/to-bin'
 import { makeTasks, type TaskNote } from '@/lib/tasks'
 import { enqueue } from '@/lib/reading-queue'
+import { askFolder, type FolderKind } from '@/lib/folders'
 import { num } from '../../../../main/dates'
 import { Button } from '@/components/ui/button'
 import { Tip, typing } from './ui'
@@ -19,6 +20,8 @@ const keyOf = (one: Pick<Pickable, 'type' | 'id'>): string => `${one.type}:${one
 const BINNABLE = ['capture', 'task', 'nugget', 'article', 'question', 'goal']
 /** What can become a task: a capture (still in the inbox, or it is skipped and said), a gem, a piece of writing. */
 const taskable = (one: Pickable): boolean => one.type === 'capture' || one.type === 'nugget' || one.type === 'article'
+/** What a folder keeps; a task among them stays in Tasks, and the move's notice says so (lib/folders.ts keepIn). */
+const FILED = ['capture', 'nugget', 'article', 'question']
 const noteOf = (one: Pickable): TaskNote =>
   one.type === 'capture' ? { id: one.id, title: one.title, private: !!one.private, capture: true, open: (one.status ?? 'open') === 'open' } : { id: one.id, title: one.title, private: !!one.private }
 
@@ -91,6 +94,9 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
   const reads = list.filter((one) => one.type !== 'task')
   const makeEach = (): void => void makeTasks(tasks.map(noteOf)).then((made) => made && setChosen([]))
   const queue = (next: boolean): void => void enqueue(reads.map((one) => one.id), next).then(() => setChosen([]))
+  // Into one folder, from the one picker (folder-picker.tsx), the tasks among them sent too so the notice says they stay.
+  const filed = list.filter((one) => FILED.includes(one.type))
+  const keepAll = (at?: Element | null): void => askFolder(list.filter((one) => FILED.includes(one.type) || one.type === 'task').map((one) => ({ type: one.type as FolderKind, id: one.id })), at)
   const barWith = (own: React.ReactNode): React.JSX.Element | null => live.length ? (
     <span data-picked-bar className="flex flex-wrap items-center gap-1">
       <span className="mr-1 text-sm font-medium whitespace-nowrap text-foreground tabular-nums">{num(live.length)} selected</span>
@@ -103,6 +109,11 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
       {reads.length > 0 && (
         <Tip label="At the end of your reading queue; ⌥-click to read them next">
           <Button variant="ghost" size="sm" onClick={(event) => queue(event.altKey)}>Add to queue</Button>
+        </Tip>
+      )}
+      {filed.length > 0 && (
+        <Tip label={`Out of the Inbox, into a folder you pick or make${keys ? '  ⇧⌘M' : ''}`}>
+          <Button variant="ghost" size="sm" onClick={(event) => keepAll(event.currentTarget)}>Keep in folder…</Button>
         </Tip>
       )}
       {refsOf(live).length > 0 && (
@@ -118,6 +129,7 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
   const menu = (one: Pick<Pickable, 'type' | 'id'>): RowItem[] | null => live.includes(keyOf(one)) && live.length > 1 ? [
     tasks.length > 0 && { label: tasks.length === 1 ? 'Make it a task' : `Make ${num(tasks.length)} tasks`, run: makeEach },
     reads.length > 0 && { label: `Add ${num(reads.length)} to the queue`, run: () => queue(false) },
+    filed.length > 0 && { label: 'Keep in folder…', keys: keys ? '⇧⌘M' : undefined, run: () => keepAll() },
     'separator',
     // The tasks among them: their day, priority and tags, as one task's menu has them.
     ...manyTaskItems(list.filter((one) => one.type === 'task').map((one) => one.id), { mixed: list.some((one) => one.type !== 'task'), after: () => setChosen([]) }),

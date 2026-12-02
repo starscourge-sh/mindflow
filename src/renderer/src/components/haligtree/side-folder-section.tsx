@@ -26,7 +26,7 @@ import { voiceOf, type Voice } from '@/lib/sources'
 import { chime } from '@/lib/sound'
 import { moveOneToBookItem } from '@/lib/books'
 import { binItem } from '@/lib/to-bin'
-import { FOLDER_DEPTH, askFolder, askFolderFor, folders, writeFrom, keepIn, pathOf, useFolders, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
+import { FOLDER_DEPTH, askFolder, askFolderFor, folders, gatherItem, writeFrom, keepIn, pathOf, useFolders, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
 import { calendarInk, calendarsNow, events, type Calendar } from '@/lib/events'
 
 /** Folders shown under Writing in the sidebar before the rest fold behind "Show all". */
@@ -272,6 +272,8 @@ export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, on
     { label: 'Make a project for this folder', hint: 'Or open the one already working from it', run: () => void projects.list().then((all) => folderProjectItem(folder, all, (id) => window.api.openInHome('project', id)).run()) },
     // A page in Writing with the folder's gems and highlights beside it; the folder stays a folder.
     { label: 'Write from this folder', run: () => void writeFrom(folder) },
+    // Everything carrying a tag picked here moves in, as the tag page's "Keep all in a folder…" does (lib/folders.ts).
+    gatherItem(folder),
     level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id) },
     folder.parent ? { label: 'Move to the top of Writing', run: () => void folders.nest(folder.id, null).then(() => (chime('gather'), toast(`Moved “${folder.name}” to the top of Writing`, () => void folders.nest(folder.id, folder.parent).then(() => chime('undo'))))) } : null,
     // With all it holds, out of sight everywhere but the Archive page, where it is brought back (lib/archive.ts).

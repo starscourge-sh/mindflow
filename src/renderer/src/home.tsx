@@ -2886,6 +2886,8 @@ export function Home(): React.JSX.Element {
               type="button"
               data-side-row
               data-side-tag={tag}
+              // Carried as a pin is (split-drop.tsx): onto a folder, everything carrying it gathers there (item 169).
+              data-drag-open={`tag:${tag}`}
               {...hoverNote('tag', tag)}
               aria-current={light === `tag:${tag}` ? 'page' : undefined}
               onClick={() => setView({ id: 'tags', focus: tag })}

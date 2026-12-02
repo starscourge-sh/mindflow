@@ -41,10 +41,10 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
   const allProjects = useProjects()
   useEffect(() => {
     const ask = (event: Event): void => {
-      const { things: these, at, moving, movingProject, merging } = (event as CustomEvent<{ things: Thing[]; at?: Element | null; moving?: Folder; movingProject?: Project; merging?: Project }>).detail
+      const { things: these, at, moving, movingProject, merging, name } = (event as CustomEvent<{ things: Thing[]; at?: Element | null; moving?: Folder; movingProject?: Project; merging?: Project; name?: string }>).detail
       if (!these.length && !moving && !movingProject && !merging) return
       chime('open')
-      setTyped('')
+      setTyped(name ?? '')
       // Given back on closing, so the list (and ⌘Z for the move) has the keys again, as before it opened.
       before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setAsked({ things: these, at: placeFor(at), moving, movingProject, merging })
@@ -146,7 +146,8 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
           event.stopPropagation()
           if (event.key === 'Escape') close()
         }}>
-          <CommandInput autoFocus value={typed} onValueChange={setTyped} placeholder={`Find or make a ${word}…`} />
+          {/* A name it was asked with (a tag's, "app ideas") starts picked, so typing another replaces it. */}
+          <CommandInput autoFocus onFocus={(event) => event.currentTarget.select()} value={typed} onValueChange={setTyped} placeholder={`Find or make a ${word}…`} />
           {/* About seven rows, the rest a scroll away under the lists' own fades at either edge (main.css .mf-more). */}
           <CommandList data-note-side data-folder-pick-list="" className="mf-more" style={{ maxHeight: `calc(7 * ${ROW})` }}>
             {!name && !shown.length && <CommandEmpty>No {word}s yet. Type a name to make one.</CommandEmpty>}
