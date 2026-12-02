@@ -1469,13 +1469,14 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     void saving.then(() => setPlacing((now) => (now?.at === at ? { at, saved: true } : now)), (error: unknown) => (setPlacing((now) => (now?.at === at ? null : now)), refuse(`Not moved: ${whyFailed(error)}.`, 'error')))
     return saving
   }
-  /** Put in today's three, a task is today's: one with no day, or another day, moves to today. Gives what puts it back, for the one Undo. */
+  /** Put in today's three, a task is today's: one with no day, or another day, moves to today, and one in Maybe comes back. Gives what puts it back, for the one Undo. */
   const toToday = (id: string): (() => void) => {
     const task = shown.find((one) => one.id === id)
-    if (!task || (dayOf(task) >= startOfDay() && dayOf(task) < startOfDay(1))) return () => undefined
-    const { was, save } = onDay(task, 0)
-    void haligtree.saveTask(id, save)
-    return () => void haligtree.saveTask(id, was)
+    if (!task) return () => undefined
+    const day = dayOf(task) >= startOfDay() && dayOf(task) < startOfDay(1) ? null : onDay(task, 0)
+    const back = task.heldAt ? call<string | null>('task:back', id) : Promise.resolve(null)
+    const saved = back.then(() => day && haligtree.saveTask(id, day.save))
+    return () => void saved.then(() => day && haligtree.saveTask(id, day.was)).then(() => back).then((at) => at && call('task:hold', id, at))
   }
   /**
    * Carried out of Overdue onto Today's rows: moved to today, and drawn there at once (before the row it was let go on,
