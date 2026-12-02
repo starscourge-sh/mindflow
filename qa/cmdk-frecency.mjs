@@ -24,17 +24,33 @@ const answered = () => h.waitForFunction(() => {
   return !!box && document.querySelector('[data-answers]')?.getAttribute('data-answers') === box.value
 }, null, { timeout: 5000 })
 const typeIn = async (words) => { for (const key of words) await h.keyboard.press(key === ' ' ? 'Space' : key); await answered(); await wait(150) }
-const open = async () => { await s.go('home'); await wait(500); await h.keyboard.press('Meta+k'); await answered(); await wait(300) }
+// ⌘K opened afresh from Home: anything left open by a failed step is closed first, and the box must open empty.
+const open = async () => {
+  for (let i = 0; i < 4 && (await h.locator('[role="dialog"][aria-label="Search"]').count()); i++) await h.keyboard.press('Escape'), await wait(300)
+  await s.go('home'); await wait(500); await h.keyboard.press('Meta+k'); await answered(); await wait(300)
+  const words = await h.evaluate(() => document.querySelector('[aria-label="Search"] input')?.value ?? null)
+  if (words !== '') check('⌘K opens with an empty box', false, JSON.stringify(words))
+}
 try {
   await v('settings:set', { sounds: false, hintRate: 0, motion: false })
   if (!book) {
-    // Kepler: found under "ke", reached with the arrows, opened with Enter; three times.
+    // Kepler, three times: "ke" first; where it is not among the rows showing (its island shows its newest few, and
+    // the sandbox has newer gems with "ke" in their names), one more letter, "kep", as a person narrows; reached with
+    // the arrows (never past the results, onto "Look it up"), opened with Enter. A pick after "kep" counts for "ke".
+    const reach = async () => {
+      for (let i = 0; i < 15; i++) {
+        if (/^Kepler, drawn/.test((await lit()) ?? '')) return true
+        if (await h.evaluate(() => !!document.querySelector('[data-search-at][data-look], [data-search-at][data-look-asking]'))) return false
+        await h.keyboard.press('ArrowDown'); await wait(40)
+      }
+      return false
+    }
     for (let round = 0; round < 3; round++) {
       await open(); await typeIn('ke')
-      let found = false
-      for (let i = 0; i < 40 && !found; i++) (found = /^Kepler, drawn/.test((await lit()) ?? '')) || (await h.keyboard.press('ArrowDown'), await wait(40))
-      check(`round ${round + 1}: Kepler is reached under "ke" with the arrows`, found, await lit())
-      await h.keyboard.press('Enter'); await wait(800)
+      const found = (await reach()) || ((await typeIn('p')), await reach())
+      check(`round ${round + 1}: Kepler is reached with the arrows, under "ke" or "kep"`, found, await lit())
+      if (found) await h.keyboard.press('Enter')
+      await wait(800)
     }
     await open(); await typeIn('ke')
     const first = await h.evaluate(() => {
@@ -87,7 +103,11 @@ try {
   }
   const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
   const all = (list) => list.every((one) => one !== null)
-  console.log(`open ${took.open.join(' ')} ms; keys ${took.key.join(' ')} ms`)
+  // Which key was slowest says where the time went: the 1st after opening (the book's list read again after a change),
+  // the 4th "kepl" (the first search forgiving a slip), or another.
+  const KEYS = [...'kepler orbit'].map((one) => (one === ' ' ? 'space' : one)).concat(Array(12).fill('⌫'))
+  const worst = took.key.indexOf(Math.max(...took.key))
+  console.log(`open ${took.open.join(' ')} ms; keys ${took.key.join(' ')} ms; slowest: round ${Math.floor(worst / 24) + 1}, key ${(worst % 24) + 1} (${KEYS[worst % 24]}); load ${(await import('os')).loadavg()[0].toFixed(1)}`)
   check('⌘K opens to its first paint in under 80 ms (median)', all(took.open) && median(took.open) < 80, took.open.join(' '))
   check('each key is answered in under 50 ms (median)', all(took.key) && median(took.key) < 50, `median ${median(took.key)}`)
   check('no key takes over 200 ms', all(took.key) && Math.max(...took.key) <= 200, `worst ${Math.max(...took.key)}`)
