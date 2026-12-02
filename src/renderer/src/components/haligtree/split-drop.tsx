@@ -70,8 +70,11 @@ const OUTSIDE = 24
 /** How far the pointer moves before anything is carried. */
 const START = 8
 
+/** Several of one kind, as the card carrying them says it. */
+const MANY: Record<string, string> = { nugget: 'gems', article: 'pages', question: 'questions', task: 'tasks', card: 'cards' }
+
 /** What can be carried from where the pointer went down, or null for anything else. */
-function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Carried; column: boolean; edgeOnly?: boolean } | null {
+function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Carried; column: boolean; edgeOnly?: boolean; /** Several picked, carried by the one in hand: only sidebar places take them, never a split. */ many?: number } | null {
   if (!(target instanceof Element)) return null
   if (target.closest('input, textarea, select, [data-no-split], [role="menu"], [role="separator"]')) return null
   const tab = target.closest<HTMLElement>('[data-tab]')
@@ -96,16 +99,20 @@ function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Car
   // pointer is at the page's very edge: a row nudged up or down in its list,
   // or carried over the task open beside it, never brings the places up, nor
   // lets go into one by surprise. Today's rows sort by a drag and still wait for the edge (data-split-edge).
-  // Several picked travel as one list drag. A split place takes one thing, so it stays down while more than one is picked (16 Nov).
-  // Tasks are the exception: their list has no drag of its own for several, so the picked ones travel here, by the one
-  // in hand, onto a project under Tasks (all of them move: the drop reads the picked rows).
-  if (document.querySelectorAll('[data-row][data-picked]').length > 1 && !listed.closest('[data-task-row]')) return null
+  // Several picked travel by the one in hand onto a place in the sidebar (a folder, Writing, the Queue, the Bin, a
+  // project), all of them going (the drop reads the picked rows). A split takes one thing, so its places never come up
+  // for them (`many`). Before, several picked travelled only as the list's own reorder, which knows no sidebar, and
+  // dropped on a Writing folder they did nothing (the owner, 28 Nov: "it only works when i drag 1").
+  const picked = listed.hasAttribute('data-picked') ? listed.closest('[data-pane]')!.querySelectorAll('[data-row][data-picked]').length : 0
   // Every list row waits for the page's very edge, a row in your own order too: brought up as it left its column,
   // the page stepped back for the strips while the row was carried to a folder beside the list, and the folder moved
   // from under the pointer (the owner, 29 Nov).
   // Whether it is a task, read now: the list's own drag draws the row afresh while it is carried, and the element held
   // here is then out of the page, with no task row round it to ask (a task let go on a project read "Projects hold tasks").
-  return { node: listed, carried: { row: { pane, id: listed.dataset.id! }, title: titleOf(listed), kind: listed.dataset.dragKind ?? (listed.closest('[data-task-row]') ? 'task' : undefined) }, column: true, edgeOnly: true }
+  const kind = listed.dataset.dragKind ?? (listed.closest('[data-task-row]') ? 'task' : undefined)
+  // The card says how many go: "3 notes", "2 tasks".
+  const title = picked > 1 ? `${picked} ${kind === 'task' ? 'tasks' : (MANY[listed.dataset.type ?? ''] ?? 'notes')}` : titleOf(listed)
+  return { node: listed, carried: { row: { pane, id: listed.dataset.id! }, title, kind }, column: true, edgeOnly: true, ...(picked > 1 ? { many: picked } : {}) }
 }
 
 /**
@@ -176,6 +183,13 @@ const toWritingSaid = (place: HTMLElement | null, node: HTMLElement | undefined)
   if (!place || node?.dataset.type !== 'capture') return null
   if (place.dataset.writingDrop !== undefined) return 'Move to Writing'
   return place.dataset.folderList === 'article' ? `Move to “${place.dataset.folderName ?? 'this folder'}”` : null
+}
+
+/** The picked rows of the list a carried row came from, when it is one of them (else none). */
+const pickedWith = (carried: Carried): HTMLElement[] => {
+  if (!carried.row) return []
+  const rows = [...document.querySelectorAll<HTMLElement>(`[data-pane="${CSS.escape(carried.row.pane)}"] [data-row][data-picked]`)]
+  return rows.length > 1 && rows.some((row) => row.dataset.id === carried.row!.id) ? rows : []
 }
 
 /** A sidebar folder of one list, and a row of the other carried over it. */
@@ -256,7 +270,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
 
   useEffect(() => {
     if (!canSplit()) return
-    let down: { x: number; y: number; source: NonNullable<ReturnType<typeof sourceOf>>; column: DOMRect; /** Its own place as the press began, before the drag lifts it. */ home: DOMRect | null; /** Carried at least START at some point, even if brought back to where it began. */ travelled?: boolean; /** A task's list (data-task-list) and how far in from its box its rows' ink starts and ends (inkOf). */ rows: { node: HTMLElement; left: number; right: number } | null } | null = null
+    let down: { x: number; y: number; /** The sidebar is showing, left of the page: the way to its places. */ sideLeft?: boolean; source: NonNullable<ReturnType<typeof sourceOf>>; column: DOMRect; /** Its own place as the press began, before the drag lifts it. */ home: DOMRect | null; /** Carried at least START at some point, even if brought back to where it began. */ travelled?: boolean; /** A task's list (data-task-list) and how far in from its box its rows' ink starts and ends (inkOf). */ rows: { node: HTMLElement; left: number; right: number } | null } | null = null
     let active = false
     let shown: Zone[] = []
     let over: Zone | null = null
@@ -307,6 +321,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (!box) return null
       const under = Math.max(box.top, ...[...document.querySelectorAll('[data-tabs]')].map((one) => one.getBoundingClientRect().bottom))
       return new DOMRect(box.left, under, box.width, box.bottom - under)
+    }
+    /** Whether the sidebar shows, left of the pages: its rows lie wholly left of their area. Read once, as a press begins. */
+    const sidebarLeft = (): boolean => {
+      const box = area()
+      return !!box && [...document.querySelectorAll('[data-side-row]')].some((one) => { const r = one.getBoundingClientRect(); return r.width > 0 && r.right <= box.left + 1 })
     }
     const dividers = (): number[] => [...document.querySelectorAll('[data-pane-divider]')].map((one) => { const box = one.getBoundingClientRect(); return box.left + box.width / 2 })
     /** The gap in a row of tabs shown no more. */
@@ -449,6 +468,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       binStep = 0
       binWins = false
       delete document.documentElement.dataset.binOwns
+      delete document.documentElement.dataset.sideOwns
       const binEl = document.querySelector<HTMLElement>('[data-bin-drop]')
       if (binEl) (binEl.style.removeProperty('--bin-t'), delete binEl.dataset.binNear)
     }
@@ -476,6 +496,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       binStep = 0
       binWins = false
       delete document.documentElement.dataset.binOwns
+      delete document.documentElement.dataset.sideOwns
       const binEl = document.querySelector<HTMLElement>('[data-bin-drop]')
       if (binEl) (binEl.style.removeProperty('--bin-t'), delete binEl.dataset.binNear)
     }
@@ -537,9 +558,16 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const under = queueAt(px, py)
         if (under && !under.dataset.tabRow && down && takes(under, down.source.carried, down.source.node)) (target = null), (toX = px - grab.x), (toY = py - grab.y)
       }
+      // Over the sidebar (left of the pages, while it shows): its places have it, and the split's cards step out of the
+      // way, so a row filed into a folder never passes an "Open on the left" (the owner, 28 Nov).
+      const inSidebar = !tab && !!down?.sideLeft && px < (area()?.left ?? 0)
+      if (inSidebar) target = null
       const found = target ? null : queueAt(px, py)
       // A place that would not take it stays unlit: lit, it promises what letting go there would not do.
-      const queue = found && down && !takes(found, down.source.carried, down.source.node) ? null : found
+      // Several picked take no row of tabs (a tab opens one thing).
+      const queue = found && down && (!takes(found, down.source.carried, down.source.node) || (down.source.many && found.dataset.tabRow)) ? null : found
+      if (inSidebar || (queue && !queue.dataset.tabRow && queue.dataset.binDrop === undefined)) document.documentElement.dataset.sideOwns = ''
+      else delete document.documentElement.dataset.sideOwns
       // Over a row of tabs: the gap it would land in opens there, and the row scrolls on when pressed against its end.
       const row = queue?.dataset.tabRow ? queue : null
       if (row && down) {
@@ -659,7 +687,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (!box || !down) return
       active = true
       quiet = still()
-      shown = zonesIn(box, dividers(), down.source.column ? down.column : undefined, !!down.source.edgeOnly)
+      shown = down.source.many ? [] : zonesIn(box, dividers(), down.source.column ? down.column : undefined, !!down.source.edgeOnly)
       const tabbed = down.source.carried.tab
       if (tabbed) {
         // A tab is taken up as itself (liftUp); over the page its places are the halves of the panes (halfAt), never
@@ -696,7 +724,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (home) reset()
       if (event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
       const source = sourceOf(event.target)
-      down = source && { x: event.clientX, y: event.clientY, source, column: columnOf(source), home: source.node?.getBoundingClientRect() ?? null, rows: inkOf(source.node.closest<HTMLElement>('[data-task-list]')) }
+      down = source && { x: event.clientX, y: event.clientY, source, column: columnOf(source), home: source.node?.getBoundingClientRect() ?? null, rows: inkOf(source.node.closest<HTMLElement>('[data-task-list]')), sideLeft: sidebarLeft() }
     }
     const onMove = (event: PointerEvent): void => {
       if (!down || home) return
@@ -721,7 +749,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const home = down.source.node?.closest('[data-pane]')
         const there = document.elementsFromPoint(px, event.clientY).map((one) => one.closest('[data-pane]')).find(Boolean)
         const otherPane = !!home && !!there && there !== home
-        const nearEdge = !!box && ((px >= box.left && px < box.left + EDGE) || (px <= box.right && px > box.right - EDGE))
+        // The left edge brings no places while the sidebar lies past it: that way is the way to its folders, and a row
+        // filed there passed through "Open on the left" every time (the owner, 28 Nov: "why does this keep happening").
+        // The right edge still brings both up.
+        const nearEdge = !!box && ((px >= box.left && px < box.left + EDGE && !down.sideLeft) || (px <= box.right && px > box.right - EDGE))
         // Over a place on the page that takes rows (a page's tab): the list's own drag has it there, even at the page's
         // edge. The first tab of a page stands in that edge, and carried onto it a row was offered a split, never the tab.
         // Looked for only at the edge (or with the places up): a carry down the middle of a long list reads nothing more.
@@ -738,7 +769,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const atEdge = nearEdge && !onPlace && !inList && !inRows
         // Out past the list's own column to either side (Pages' rows sit in a narrow column): the list is left, the places come up.
         const out = !down.source.edgeOnly && (px < down.column.left - OUTSIDE || px > down.column.right + OUTSIDE)
-        const edge = elsewhere || atEdge || out || otherPane
+        // Several picked go only to a place that takes them all (a folder, Writing, the Queue, the Bin, a project).
+        const edge = down.source.many ? elsewhere && !side?.dataset.tabRow : elsewhere || atEdge || out || otherPane
         // Back in over its column, away from the edge: they go, and the list's drag carries on.
         // Over a card that is up, it stays up: the full card reaches further in than the edge's band, and pointing at its
         // inner half put both away.
@@ -807,8 +839,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         event.preventDefault()
         swallowClick()
         if (ref) {
-          const picked = ref.type === 'task' ? [...document.querySelectorAll<HTMLElement>('[data-task-row] [data-row][data-picked]')].map((row) => row.dataset.id!).filter(Boolean) : []
-          const refs = picked.includes(ref.id) ? picked.map((id) => ({ type: 'task', id })) : [ref]
+          // Every picked row goes with it, of any kind the Bin takes, as onto a project or a folder.
+          const picked = pickedWith(what).map((row) => ({ type: row.closest('[data-task-row]') ? 'task' : row.dataset.type ?? '', id: row.dataset.id! })).filter((one) => BINNABLE.includes(one.type))
+          const refs = picked.some((one) => one.id === ref.id) ? picked : [ref]
           if (!still()) edgeTap()
           requestAnimationFrame(() => void moveToBin(refs))
         }
@@ -834,7 +867,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const type = opened ? opened[0] : down.source.node?.dataset.type
         const thing = { type: (['article', 'nugget', 'question', 'capture', 'task'].includes(type ?? '') ? type : down.source.node?.closest('[data-task-row]') ? 'task' : 'nugget') as FolderKind, id: opened ? opened[1] : what.row!.id }
         const folder = queued.dataset.keepDrop === 'none' ? null : { id: queued.dataset.keepDrop, name: queued.dataset.folderName ?? 'the folder' }
-        if (window.dispatchEvent(new CustomEvent('haligtree:keep-drop', { cancelable: true, detail: { folder, thing } }))) void keepIn([thing], folder)
+        // Every picked row with it, from any list (the Inbox's captures too), one notice and one Undo.
+        const many = pickedWith(what).map((row) => ({ type: thing.type, id: row.dataset.id! }))
+        if (window.dispatchEvent(new CustomEvent('haligtree:keep-drop', { cancelable: true, detail: { folder, thing } }))) void keepIn(many.length ? many : [thing], folder)
       } else if (!side && queued?.dataset.folderNo !== undefined && what.row) {
         dropListDrag()
         event.preventDefault()
@@ -848,7 +883,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       } else if (!side && queued && queued.dataset.queueDrop !== undefined && id) {
         dropListDrag()
         event.preventDefault()
-        void enqueue([id])
+        const many = pickedWith(what).filter((row) => !row.closest('[data-task-row]')).map((row) => row.dataset.id!)
+        void enqueue(many.length ? many : [id])
       } else if (side) {
         // Where the card was let go, read first, while the page is still as last drawn: read after the drag lets go
         // of the page, it worked out every element's style again in the middle of the drop.

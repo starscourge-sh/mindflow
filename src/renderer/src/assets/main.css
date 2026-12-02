@@ -4903,6 +4903,9 @@ aside[data-side-on='window'][data-book-tint] {
    Bin has the hand, the split's cards step back. */
 :root[data-split-drag] [data-slot='tooltip-content'] { display: none; }
 :root[data-bin-owns] [data-split-zone] { opacity: 0.25 !important; scale: 0.97; transition: opacity 160ms, scale 160ms; }
+/* Over a place in the sidebar (a folder, Writing, the Queue), or anywhere over the sidebar: the place has it, and the
+   split's cards fade away, so filing a row never shows "Open on the left" (item 176). */
+:root[data-side-owns] [data-split-zone] { opacity: 0 !important; scale: 0.97; pointer-events: none; transition: opacity 160ms, scale 160ms; }
 /* Its drawing takes the Bin's warming colour (the place's icon sets a colour of its own). */
 [data-bin-drop]:is([data-bin-near], [data-queue-hot]) * { color: inherit !important; }
 /* The card over the Bin: a red glow round it, the card itself, never a box drawn round it. */
