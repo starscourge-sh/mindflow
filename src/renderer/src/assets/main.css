@@ -4939,3 +4939,25 @@ aside[data-side-on='window'][data-book-tint] {
 /* A page with a floating switch (tab-chips.tsx FloatingSwitch): its list keeps room under the last row for the switch,
    with or without "New", so nothing ends under it. */
 :root[data-float-room] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: 5.5rem; pointer-events: none; }
+
+/* A panel's names in one column across its islands (Display, display.tsx): the panel is a grid of two columns (the
+   widest name, never under 4.75rem, then what each sets), and each island, its body and each PanelRow borrow those
+   columns, so "New tasks go" keeps one line and every picker starts at one edge. Anything else spans both. In the
+   utilities layer, so an island hidden while empty (its own class, more specific) stays hidden. */
+@layer utilities {
+  .mf-panel-names {
+    display: grid;
+    grid-template-columns: minmax(4.75rem, max-content) minmax(0, 1fr);
+  }
+  .mf-panel-names > *,
+  .mf-panel-names > section > *,
+  .mf-panel-names > section > .mf-island > * {
+    grid-column: 1 / -1;
+  }
+  .mf-panel-names > section,
+  .mf-panel-names > section > .mf-island,
+  .mf-panel-names > section > .mf-island > [data-panel-row] {
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+}

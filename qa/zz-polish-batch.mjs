@@ -76,8 +76,15 @@ try {
   await go('today')
   await h.locator('[data-display]').first().click()
   await wait(600)
-  const labels = await h.evaluate(() => [...document.querySelectorAll('[data-panel-row] > :first-child')].map((one) => ({ text: one.textContent.trim(), h: Math.round(one.getBoundingClientRect().height), x: Math.round(one.nextElementSibling?.getBoundingClientRect().left ?? 0) })))
-  check('296: every Display row’s name keeps one line', labels.length > 0 && labels.every((one) => one.h <= 28), JSON.stringify(labels))
+  // Lines counted from the words themselves (a range over them), not the box, which is as tall as its picker's line.
+  const labels = await h.evaluate(() => [...document.querySelectorAll('.mf-panel-names [data-panel-row] > :first-child')].map((one) => {
+    const range = document.createRange()
+    range.selectNodeContents(one)
+    const tops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
+    return { text: one.textContent.trim(), lines: tops.size, x: Math.round(one.nextElementSibling?.getBoundingClientRect().left ?? 0) }
+  }))
+  check('296: every Display row’s name keeps one line', labels.length > 0 && labels.every((one) => one.lines === 1), JSON.stringify(labels))
+  check('296: every picker in Display starts at one edge, across its islands', new Set(labels.map((one) => one.x)).size === 1, JSON.stringify(labels))
   check('296: “New tasks go” is among them', labels.some((one) => one.text === 'New tasks go'), JSON.stringify(labels.map((one) => one.text)))
   await shot('296-tasks-display')
   await h.keyboard.press('Escape')
@@ -100,14 +107,16 @@ try {
     await h.mouse.move(at.x + at.width / 2, at.y + 120)
     await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:swipe-phase', { detail: 'began' })))
     for (let i = 0; i < 12; i++) (await h.mouse.wheel(0, -60), await wait(16))
+    // The page's own content, marked so the checks after read the same element (other parts of a page move too).
     const pulled = await h.evaluate(() => {
       const moved = [...document.querySelectorAll('[data-page] *')].find((one) => one.style?.transform?.startsWith('translateY('))
+      moved?.setAttribute('data-zz-band', '')
       return moved ? parseFloat(moved.style.transform.slice(11)) : 0
     })
     await shot('308-pulled')
     // Filmed as it springs back: where the page stands on every frame for half a second, read from its drawn transform.
     const film = h.evaluate(() => new Promise((resolve) => {
-      const moved = [...document.querySelectorAll('[data-page] *')].find((one) => one.style?.transform?.startsWith('translateY('))
+      const moved = document.querySelector('[data-zz-band]')
       const out = []
       const t0 = performance.now()
       const look = () => {
@@ -124,9 +133,9 @@ try {
     console.log(`  spring back, [ms, px] per frame: ${JSON.stringify(frames)}`)
     check('308: the spring back glides (no frame moves more than 20px)', Math.max(...steps) <= 20, `largest step ${Math.max(...steps)}px`)
     await wait(100)
-    const after = await h.evaluate(() => [...document.querySelectorAll('[data-page] *')].some((one) => one.style?.transform?.startsWith('translateY(')))
+    const after = await h.evaluate(() => { const one = document.querySelector('[data-zz-band]'); return one ? one.style.transform || getComputedStyle(one).transform : 'gone' })
     check('308: past the top the page gives, a little and no more than 80px', pulled > 5 && pulled <= 80, `${pulled}px`)
-    check('308: it springs back once the fingers lift', !after)
+    check('308: it springs back once the fingers lift', after === 'none' || after === '', after)
   } else check('308: found the page’s scroller', false)
 
   // 316: a drawing in a note.

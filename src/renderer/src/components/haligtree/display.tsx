@@ -679,8 +679,9 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   }
   // A choice in one of its menus is inside Display, not a click away.
   const inside = (event: Event): void => void ((event.target as Element | null)?.closest?.('[data-slot="dropdown-menu-content"]') && event.preventDefault())
+  // One column of names for the whole panel, across its islands (main.css .mf-panel-names): every picker starts at one edge.
   const panel = (
-    <>
+    <div className="mf-panel-names">
     {(groups.length > 1 || sorts.length > 1) && (
       <Section title="Sort by">
         {sorts.length > 1 && <SortList sorts={sorts} sort={view.sort} note={sortNote} onSort={(sort) => onChange({ ...view, sort })} />}
@@ -754,7 +755,7 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
         </button>
       </div>
     )}
-    </>
+    </div>
   )
   // Nothing to order, filter or draw another way: no button that opens onto nothing.
   if (few && !onDensity && !shownFacets.length && !active) return null
