@@ -6,7 +6,7 @@ import { heroAround, heroOpen } from '@/lib/hero'
 import { hoverNote, hoverThought } from './note-preview'
 import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Heart, CornerDownRight, EyeOff, ImageDown, HelpCircle, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Share, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
 
-import { call, haligtree, splitTags, unloaded, unread, useLive, type Gloss } from '@/lib/haligtree'
+import { call, haligtree, splitTags, unloaded, unread, useLive, type Gloss, type Settings } from '@/lib/haligtree'
 import { thumbsRead, useThumb } from '@/lib/notes'
 import { useDecoded } from '@/lib/decoded'
 import { chime, type Cue } from '@/lib/sound'
@@ -27,7 +27,10 @@ import { Switch } from '@/components/ui/switch'
 import { Avatar } from './avatar'
 import { motion } from 'motion/react'
 import { EASE, motionNow } from '@/lib/motion'
-import { GlossLine, cutWords, openGloss } from './gloss-line'
+import { GlossLine, cutWords, keepGloss, openGloss } from './gloss-line'
+import { VERDICT_SAID, meaningGrade, useMeaning, useStudyAi, wordsOf } from '@/lib/study-ai'
+import { useHas } from '@/lib/needs'
+import { Orb } from './orb'
 import { MenuButton } from './collection-header'
 import { copyLinkItem, type MenuItem } from './row-menu'
 import { dayLinkName } from './day-view'
@@ -433,6 +436,8 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
       const press = (what: string): void => (event.preventDefault(), node.querySelector<HTMLElement>(what)?.click())
       if (post.quiz) {
         if (event.key === ' ') press('[data-feed-quiz-show]')
+        // Esc stops Hal AI checking what an explanation means, as in Review.
+        else if (event.key === 'Escape' && node.querySelector('[data-job-stop]')) press('[data-job-stop]')
         else if (['1', '2', '3', '4'].includes(event.key)) press(`[data-feed-grade="${event.key}"]`)
         else if (event.key === 'Enter' && !(event.target as HTMLElement | null)?.closest?.('button, a, [role="link"]')) (event.preventDefault(), open('nugget', post.id))
         return
@@ -1229,9 +1234,20 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
   const [said, setSaid] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
   const exactly = !!said.trim() && sameAnswer(said, quiz.answer, false)
+  // "Explain it": Review's own check by meaning (lib/study-ai.ts useMeaning), on a Mac with Hal AI. Its verdict
+  // suggests a grade and says what was missed; the grade stays yours. Without it there is no box, as in Review.
+  const ai = useStudyAi(useLive(haligtree.settings, null as Settings | null))
+  const answerBox = useHas('ai')
+  const answerWords = wordsOf(quiz.answer)
+  const judgeKey = ai && shown && !graded && answerWords && said.trim() && !exactly ? `${post.id}\n${said}` : null
+  const { verdict, judging, stop } = useMeaning(judgeKey, quiz.prompt, answerWords, said)
+  const leaning = !said.trim() || !shown ? null : exactly ? 4 : verdict ? meaningGrade(verdict.verdict) : null
+  const suggested = leaning === null ? null : two ? (leaning === 1 ? 1 : 3) : leaning
   const grade = (value: 1 | 2 | 3 | 4): void => {
     if (graded || !shown) return
     chime((['again', 'hard', 'good', 'easy'] as const)[value - 1])
+    // What you wrote is kept as a dated thought on the card, as Review keeps it.
+    if (said.trim()) void keepGloss(post.id, said)
     void haligtree.grade(post.id, value, Date.now() - started.current).then((due) => {
       setGraded({ grade: value, due })
       void call('feed:quiz', post.id, value, due)
@@ -1279,23 +1295,33 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
           {shown ? (
             <>
               {said.trim() && (
-                <p data-feed-quiz-said-typed className="text-control text-muted-foreground">
-                  <span className="font-medium text-foreground">{exactly ? 'Word for word. ' : 'You wrote: '}</span>{exactly ? 'You had it.' : said.trim()}
+                // One line, the same height waiting and answered, so the grades under it never move; what was missed is under them.
+                <p data-feed-quiz-said-typed data-feed-meaning={verdict ? verdict.verdict : judging ? 'wait' : exactly ? 'exact' : 'self'} className="flex min-h-6 items-center text-control text-muted-foreground">
+                  {judging ? <Orb label="Checking what it means, on this Mac…" stop={stop} />
+                    : (verdict || exactly) && suggested ? <strong className="font-semibold" style={{ color: grades.find((one) => one.grade === suggested)?.tone }}>{exactly ? 'Word for word' : VERDICT_SAID[verdict!.verdict]}: that suggests {gradeName(suggested)}.</strong>
+                    : <span><span className="font-medium text-foreground">You wrote: </span>{said.trim()} <span>Set it beside the answer and grade it yourself.</span></span>}
                 </p>
               )}
               <div className={cn('grid max-w-[28rem] gap-2', two ? 'grid-cols-2' : 'grid-cols-4')}>
                 {grades.map(({ grade: value, label, hint, tone }) => (
                   <Tip key={value} label={`${hint}: back ${backIn(intervals[value])}`}>
                     <button type="button" data-feed-grade={value} disabled={!!graded && graded.grade !== value} aria-pressed={graded?.grade === value} onClick={() => grade(value)}
-                      style={{ '--tone': tone } as React.CSSProperties}
+                      style={{ '--tone': tone } as React.CSSProperties} data-suggested={(!graded && suggested === value) || undefined}
                       className={cn('flex min-h-12 w-full min-w-0 flex-col items-center justify-center rounded-md border px-2 py-1.5 text-control transition-colors disabled:opacity-40',
-                        graded?.grade === value ? 'border-[color-mix(in_srgb,var(--tone)_60%,var(--border))] bg-[color-mix(in_srgb,var(--tone)_10%,transparent)]' : !graded && 'hover:border-[color-mix(in_srgb,var(--tone)_45%,var(--border))] hover:bg-[color-mix(in_srgb,var(--tone)_10%,transparent)]')}>
+                        graded?.grade === value || (!graded && suggested === value) ? 'border-[color-mix(in_srgb,var(--tone)_60%,var(--border))] bg-[color-mix(in_srgb,var(--tone)_10%,transparent)]' : !graded && 'hover:border-[color-mix(in_srgb,var(--tone)_45%,var(--border))] hover:bg-[color-mix(in_srgb,var(--tone)_10%,transparent)]')}>
                       <span className="font-semibold" style={{ color: tone }}>{label}</span>
                       <span className="max-w-full truncate text-meta text-muted-foreground tabular-nums">{backIn(intervals[value])}</span>
                     </button>
                   </Tip>
                 ))}
               </div>
+              {verdict && !graded && (
+                // What was missed, in a line under the grades, so its length moves nothing above it.
+                <p data-feed-quiz-missed className="max-w-[34rem] text-control text-foreground">
+                  {verdict.missing ? <><span className="font-medium">What you missed: </span>{verdict.missing.replace(/\.?$/, '.')}</> : 'Nothing missed.'} The grade is yours.
+                  <span className="mt-0.5 block text-meta text-muted-foreground">Checked by meaning with Hal AI, on this Mac. What you wrote is kept as a thought on the card when you grade it.</span>
+                </p>
+              )}
               <p data-feed-quiz-said className="min-h-5 text-control text-muted-foreground">
                 {graded ? `Graded ${quoted(gradeName(graded.grade), 80)}, as Review would: back ${backIn(graded.due)}.` : 'How did it feel? It counts as a review.'}
                 {' '}{graded && <><button type="button" data-undo-grade onClick={undo} className="rounded-sm text-control text-(--mf-muted-strong) underline-offset-2 hover:text-foreground hover:underline">Undo {quoted(gradeName(graded.grade), 80)}</button>{' '}</>}
@@ -1308,23 +1334,23 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
               <div className="grid transition-[grid-template-rows] duration-200 ease-(--mf-ease)" style={{ gridTemplateRows: typingOn ? '1fr' : '0fr' }}>
                 <div className="min-h-0 overflow-hidden">
                   <label data-feed-quiz-type className="flex cursor-text flex-col gap-1 rounded-lg border bg-accent/25 px-4 py-3 focus-within:bg-accent/40">
-                    <span className="text-control font-medium text-foreground">Your answer</span>
+                    <span className="text-control font-medium text-foreground">In your own words</span>
                     <textarea ref={field} value={said} rows={2} tabIndex={typingOn ? 0 : -1} aria-label="Your answer"
                       onChange={(event) => setSaid(event.target.value)}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' && event.metaKey) (event.preventDefault(), reveal())
                         else if (event.key === 'Escape') (event.stopPropagation(), setTyping(false), event.currentTarget.blur())
                       }}
-                      placeholder="Type it, then ⌘↵ to check it against the card"
+                      placeholder="Explain it, then ⌘↵ to check it by meaning"
                       className="mf-ruled mt-0.5 resize-none border-0 bg-transparent p-0 text-body text-foreground outline-none placeholder:italic placeholder:text-muted-foreground" />
                   </label>
                 </div>
               </div>
               <span className="flex items-center gap-3">
                 <button type="button" data-feed-quiz-show onClick={reveal} className="h-8 w-[9rem] cursor-pointer rounded-md border text-control font-medium text-foreground transition-colors hover:bg-foreground/[0.06]">Show answer</button>
-                {!typingOn && (
+                {answerBox && !typingOn && (
                   <button type="button" data-feed-quiz-typing onClick={() => (chime('open'), setTyping(true), requestAnimationFrame(() => field.current?.focus({ preventScroll: true })))}
-                    className="h-8 rounded-md px-2 text-control text-(--mf-muted-strong) transition-colors hover:bg-foreground/[0.06] hover:text-foreground">Type the answer</button>
+                    className="h-8 rounded-md px-2 text-control text-(--mf-muted-strong) transition-colors hover:bg-foreground/[0.06] hover:text-foreground">Explain it</button>
                 )}
                 <OpenLink onOpen={onOpen}>Open the card</OpenLink>
               </span>

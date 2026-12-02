@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { Settings } from '@/lib/haligtree'
 import { useHas } from '@/lib/needs'
 import type { Verdict } from '../../../main/study-ai'
@@ -24,3 +25,27 @@ export const cardsFrom = (title: string, text: string, count: number): Promise<C
 
 /** An answer's own words, pictures, links and #tags left out: what a hint or a check by meaning is built from. */
 export const wordsOf = (text: string): string => text.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/(?<=^|\s)#[\p{L}\p{N}_/-]+/gu, ' ').replace(/\s+/g, ' ').trim()
+
+/**
+ * A typed answer checked by its meaning, once per `key` (null: nothing to check): Review's and the Feed's review
+ * cards share it, so both say the same thing. `stop` (Esc) gives up waiting; the answer then stands beside the card.
+ */
+export function useMeaning(key: string | null, question: string, answer: string, said: string): { verdict: { verdict: Verdict; missing: string } | null; judging: boolean; stop: () => void } {
+  const [meaning, setMeaning] = useState<{ key: string; got: Judged | null } | null>(null)
+  useEffect(() => {
+    if (!key) return
+    let live = true
+    setMeaning({ key, got: null })
+    void judge(question, answer, said).then((got) => live && setMeaning((was) => (was?.key === key && !was.got ? { key, got } : was)))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  const judged = key && meaning?.key === key ? meaning.got : null
+  return {
+    verdict: judged && 'verdict' in judged ? judged : null,
+    judging: !!key && meaning?.key === key && !meaning.got,
+    stop: () => setMeaning((was) => (was && !was.got ? { key: was.key, got: { error: 'stopped' } } : was))
+  }
+}

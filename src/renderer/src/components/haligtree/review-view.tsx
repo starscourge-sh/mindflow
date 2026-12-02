@@ -54,7 +54,7 @@ import { hoverNote } from './note-preview'
 import { CoveredPicture } from './picture-cards'
 import { occlusionOf, type Occlusion } from '../../../../main/occlusion'
 import { Orb } from './orb'
-import { VERDICT_SAID, cutWords, hint as askHint, hintedTimes, judge, meaningGrade, useStudyAi, wordsOf, type Judged } from '@/lib/study-ai'
+import { VERDICT_SAID, cutWords, hint as askHint, hintedTimes, meaningGrade, useMeaning, useStudyAi, wordsOf } from '@/lib/study-ai'
 import { useHas } from '@/lib/needs'
 
 /**
@@ -496,24 +496,10 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   const { grades, two, name: gradeName } = useGrades()
   // With two grades, Hard and Easy are both Got it: the suggestion is one of the buttons there.
   const judgeKey = ai && shown && card && answerWords && said.trim() && !exactly ? `${card.id}\n${said}` : null
-  const [meaning, setMeaning] = useState<{ key: string; got: Judged | null } | null>(null)
-  useEffect(() => {
-    if (!judgeKey) return
-    let live = true
-    setMeaning({ key: judgeKey, got: null })
-    void judge(asked, answerWords, said).then((got) => live && setMeaning((was) => (was?.key === judgeKey && !was.got ? { key: judgeKey, got } : was)))
-    return () => {
-      live = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [judgeKey])
-  const judged = judgeKey && meaning?.key === judgeKey ? meaning.got : null
-  const judging = !!judgeKey && meaning?.key === judgeKey && !meaning.got
-  const verdict = judged && 'verdict' in judged ? judged : null
+  const { verdict, judging, stop: stopJudge } = useMeaning(judgeKey, asked, answerWords, said)
   // The grade it suggests: Easy for the answer word for word, else this Mac's judgement of its meaning, else none.
   const leaning = !said.trim() || !shown ? null : exactly ? 4 : verdict ? meaningGrade(verdict.verdict) : null
   const suggested = leaning === null ? null : two ? (leaning === 1 ? 1 : 3) : leaning
-  const stopJudge = (): void => setMeaning((was) => (was && !was.got ? { key: was.key, got: { error: 'stopped' } } : was))
   // Split, only the pane in front answers keys.
   const here = useHere()
   // Its keys are a tool's (lib/tool-keys.ts): asked before the app's own, so G then R goes to Review and C, on a card, is never also a capture.
