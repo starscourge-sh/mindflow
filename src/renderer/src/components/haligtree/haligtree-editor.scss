@@ -5379,7 +5379,7 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   height: 1.75rem;
   min-width: 0;
   padding: 0 0.5rem;
-  border-radius: 0.5rem;
+  border-radius: 0;
   font-size: 0.9375rem;
   text-align: left;
   color: inherit;
@@ -5415,7 +5415,7 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   justify-content: center;
   width: 1.5rem;
   height: 1.5rem;
-  border-radius: 0.5rem;
+  border-radius: 0;
   color: var(--mf-muted);
   opacity: 0;
   cursor: pointer;
@@ -5449,7 +5449,7 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
     height: 1.5rem;
     padding: 0 0.25rem;
     border: 1px solid transparent;
-    border-radius: 0.375rem;
+    border-radius: 0;
     background: transparent;
     font-size: 0.75rem;
     color: var(--mf-muted);
@@ -5473,7 +5473,7 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   height: 1.75rem;
   margin: 0.125rem 0 0 1.625rem;
   padding: 0 0.5rem;
-  border-radius: 0.5rem;
+  border-radius: 0;
   font-size: 0.8125rem;
   color: var(--mf-muted);
   cursor: pointer;
