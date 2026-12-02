@@ -78,18 +78,9 @@ for (const level of ['every', 'macos15', 'macos26', 'ai']) {
     for (let t = 0; t < 12000 && !clues.some((one) => one.line); t += 300) (await wait(300), (clues = await h.evaluate(() => [...document.querySelectorAll('[data-offer-clue]')].map((one) => ({ name: one.querySelector('[data-offer-note]')?.textContent ?? '', line: one.querySelector('[data-clue-line]')?.textContent ?? '' })))))
     const notes = clues.filter((one) => !/^What did the Stoics think/.test(one.name))
     check(`${level}: each clue offered quotes its own matching line, and no Mac-written reason`, clues.length > 0 && (notes.length > 0 || level === 'ai') && notes.every((one) => /^“.+”$/.test(one.line)) && !(await h.$('[data-ai-why]')), JSON.stringify(clues).slice(0, 300))
-    // Ask your book: every Mac gets the notes; with the model, one short sentence from those notes only.
-    let answer = null
-    for (let t = 0; t < 8000 && ai && !/stand-in|Not answered|do not answer/.test(answer ?? ''); t += 300) (await wait(300), (answer = await h.evaluate(() => document.querySelector('[data-ai-answer]')?.textContent ?? null)))
-    if (!ai) answer = await h.evaluate(() => document.querySelector('[data-ai-answer]')?.textContent ?? null)
-    check(`${level}: the question's notes ${ai ? 'come with one sentence from them, said in full on pointing' : 'come alone, no answer line'}`,
-      ai ? /^Your notes say: /.test(answer ?? '') && /Written on this Mac/.test(await h.$eval('[data-ai-answer]', (one) => one.title)) : answer === null, answer)
-    // Held to two lines for good (20 Nov), so nothing under it moves when the Mac's words come in late.
-    if (ai) {
-      await wait(400)
-      const held = await h.evaluate(() => [...document.querySelectorAll('[data-ai-answer]')].map((one) => one.clientHeight / parseFloat(getComputedStyle(one).lineHeight)))
-      check(`${level}: the answer keeps two lines`, held.length === 1 && Math.abs(held[0] - 2) < 0.1, JSON.stringify(held))
-    }
+    // No answer line under the clues on any Mac (the owner, 27 Nov 2026, of "Your notes do not answer this yet.": "maybe
+    // safer not to have it"): Hal AI is hit or miss, so a verdict could be plainly wrong. The clues alone.
+    check(`${level}: the question's clues come alone, no Hal AI verdict under them`, !(await h.$('[data-ai-answer]')) && !/do not answer this/.test(await h.evaluate(() => document.querySelector('[data-offer-clues]')?.textContent ?? '')))
     if (ai && process.env.SHOT) await c.both(`${process.env.SHOT}/ai-why`)
     // What Haligtree can do.
     // The page opens in tabs (27d91f0ff): each tab clicked in turn, its Apple Intelligence cards read.
@@ -101,8 +92,8 @@ for (const level of ['every', 'macos15', 'macos26', 'ai']) {
       await wait(300)
       cards.push(...await h.evaluate(() => [...document.querySelectorAll('[data-power][data-mac-needs="ai"]')].map((one) => ({ id: one.getAttribute('data-power'), lacking: one.hasAttribute('data-mac-lacking'), says: /Needs Apple Intelligence/.test(one.textContent) }))))
     }
-    const three = cards.filter((one) => ['weekparagraph', 'untitled', 'cluewhy'].includes(one.id))
-    check(`${level}: What Haligtree can do ${ai ? 'lists the three as working here' : 'lists no Apple Intelligence feature at all'}`, ai ? three.length === 3 && cards.every((one) => !one.lacking) : !cards.length, JSON.stringify(cards))
+    const two = cards.filter((one) => ['weekparagraph', 'untitled'].includes(one.id))
+    check(`${level}: What Haligtree can do ${ai ? 'lists the two as working here' : 'lists no Apple Intelligence feature at all'}`, ai ? two.length === 2 && cards.every((one) => !one.lacking) : !cards.length, JSON.stringify(cards))
     check(`${level}: no page errors`, !c.errors.length, c.errors.slice(0, 3).join(' | '))
   } finally {
     await c.close()

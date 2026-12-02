@@ -134,8 +134,6 @@ export const POWERS: Power[] = [
     show: { view: 'questions', at: ROW, text: 'Every open question, with its clues.' }, used: (s) => s.items.some((item) => item.tier === 'question') },
   { id: 'clue', group: 'Reading and questions', name: 'Add a clue to a question', tryIt: 'In quick capture, type + and the start of a question’s name.', line: 'In quick capture, start with + and a question’s or a goal’s name, and what you write joins it.', keys: ['⌘.'],
     show: { view: 'questions', at: ROW, text: 'Each question here gathers clues. In quick capture, type + and the start of its name.' }, used: (s) => s.items.some((item) => item.tier === 'question' && item.clues > 0) },
-  { id: 'cluewhy', group: 'Reading and questions', name: 'Ask your book', needs: 'ai', line: 'Open a question and Hal AI answers it in one line from your own notes, or says they do not.',
-    show: { view: 'questions', text: 'Open a question: under the notes that may answer it, one sentence from them.' } },
   { id: 'readthrough', group: 'Reading and questions', name: 'Read through a list', line: 'Go through a list of notes or gems one at a time, full size, with nothing else on screen.', keys: ['⇧⌘R'],
     show: { view: 'nuggets', at: '[aria-label="Read through"]', text: 'Press ⇧⌘R on a list of notes or gems.' } },
   { id: 'queue', group: 'Reading and questions', name: 'A reading queue', tryIt: 'Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”.', line: 'Line up what you mean to read, then read it one after another with “Up next” under the page.', keys: ['G B'],

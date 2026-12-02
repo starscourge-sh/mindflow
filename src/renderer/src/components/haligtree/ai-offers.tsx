@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Sparkles } from 'lucide-react'
 
-import { meets, useCaps, useHas } from '@/lib/needs'
-import { useReading } from '@/lib/reads-in'
+import { useHas } from '@/lib/needs'
 import { chime } from '@/lib/sound'
 import { Orb } from './orb'
 import { Grows } from './ui'
@@ -53,43 +51,6 @@ export function WeekParagraph({ monday, had, onKeep }: { monday: string; had: st
         </div>
       )}
     </Grows>
-  )
-}
-
-/**
- * The room an answer written on this Mac is held in: two lines, from the first frame and for good, so nothing under it
- * ever moves when the words come in (this Mac may take seconds). Longer words end in "…", whole on pointing (`title`).
- */
-const WORDS_ROOM = 'h-[2lh] overflow-hidden'
-const WORDS_CUT = 'block line-clamp-2'
-
-/**
- * Ask your book, on a question's page: one sentence answering it from the notes found for it, those only, each named.
- * Only where the Mac has Apple Intelligence; elsewhere the notes alone are the answer (offers-about.tsx).
- */
-export function AnswerLine({ question, notes }: { question: string; notes: { title: string; words: string }[] }): React.JSX.Element | null {
-  const caps = useCaps()
-  useReading(caps === null)
-  const has = meets(caps, 'ai') && notes.length > 0
-  const asked = notes.map((one) => `${one.title}. ${one.words}`)
-  const [said, setSaid] = useState<Written | null>(null)
-  useEffect(() => {
-    if (!has) return
-    let live = true
-    setSaid(null)
-    void window.api.haligtree<Written>('ai:answer', question, asked).then((one) => live && setSaid(one), (error: Error) => live && setSaid({ error: error.message }))
-    return () => void (live = false)
-  }, [has, question, asked.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!has) return null
-  // The notes it read are the list just above, so the answer alone: naming them again after it ran it past two lines,
-  // cut mid-word ("…written on"). When the notes do not answer it, the page says so in its own few words.
-  const words = said && 'text' in said ? said.text || 'Your notes do not answer this yet.' : said ? `Not answered: ${said.error}.` : null
-  const answered = !!said && 'text' in said && !!said.text
-  return (
-    // Two lines held from the first frame: the orb while this Mac writes, then the answer in that same room.
-    <p data-mac-needs="ai" data-ai-answer data-room-held title={answered ? `${words} Written on this Mac from the notes above.` : words ?? undefined} className={`mt-1 ${WORDS_ROOM} text-body ${answered ? 'text-foreground' : 'text-muted-foreground'}`}>
-      {words === null ? <Orb label="Asking this Mac from your notes…" /> : <span className={`${WORDS_CUT} animate-in fade-in-0 duration-200`}>{answered && <Sparkles aria-hidden className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" />}{words}</span>}
-    </p>
   )
 }
 

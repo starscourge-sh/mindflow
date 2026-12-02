@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { AnswerLine } from './ai-offers'
 import { BookOpen, X } from 'lucide-react'
 
 import { call, haligtree } from '@/lib/haligtree'
@@ -85,9 +84,6 @@ export function QuestionClues({ id, title, onOpen }: { id: string; title: string
           </li>
         ))}
       </ul>
-      {/* Last in the island: the answer opens to its own height as it comes (WORDS_ROOM), and from here that moves
-          only the island's own end, never the clues (it sat over them and pushed them 21 to 72px down as it came). */}
-      <AnswerLine question={title} notes={list} />
     </section>
   )
 }
