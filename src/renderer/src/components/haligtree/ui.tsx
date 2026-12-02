@@ -1644,7 +1644,8 @@ let lastEdit = 0
 // The page's hint line at its foot is stepped round too: a notice sat over its words, text over text (16 Nov 2026).
 // So are a note's word counts while they show (count/word-count.tsx): the picked words' at the foot of the note, the
 // whole note's past its last line. A notice sat over them (18 Nov 2026).
-const PANELS = '[role="dialog"],[role="alertdialog"],[role="menu"],[data-slot="sheet-content"],[data-slot="popover-content"],[data-composer],[data-hint-line],[data-picked-count]:not([data-on-words]),.tiptap-word-count[data-clear]'
+// And a list's floating switch (tab-chips.tsx FloatingSwitch): risen above "New", it sat over a notice's Undo (2 Dec).
+const PANELS = '[role="dialog"],[role="alertdialog"],[role="menu"],[data-slot="sheet-content"],[data-slot="popover-content"],[data-composer],[data-hint-line],[data-picked-count]:not([data-on-words]),.tiptap-word-count[data-clear],[data-float-switch]'
 
 /**
  * Where the toast goes, clear of open panels: its usual place at the bottom
