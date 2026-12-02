@@ -56,10 +56,12 @@ export function UnsortedSection(): React.JSX.Element | null {
   useReading(!stats)
   if (!stats || (!stats.waiting && !stats.sorted)) return null
   return (
-    <Section title="Left unsorted" big={stats.waiting ? { value: num(stats.waiting), label: stats.waiting === 1 ? 'capture still in your Inbox' : 'captures still in your Inbox' } : undefined}>
+    // What got sorted leads; what waits is said once, plainly, with no age on it: an unread count shown as a debt is
+    // what the audience page warns of ("a special anxiety reserved for unread lists of unread things", 2 Dec).
+    <Section title="Sorting the Inbox" big={stats.sorted ? { value: num(stats.sorted), label: stats.sorted === 1 ? 'capture dealt with this month' : 'captures dealt with this month' } : undefined}>
       <p data-unsorted>
-        {stats.waiting ? <><N>{num(stats.waiting)}</N> {stats.waiting === 1 ? 'capture is' : 'captures are'} still in your Inbox{stats.old ? <>, <N>{num(stats.old)}</N> of them for over a week</> : ''}.{' '}</> : null}
-        {stats.sorted ? <>Of the <N>{num(stats.sorted)}</N> dealt with this month, half left the Inbox {(stats.waitedDays ?? 0) < 1 ? <>the day they were caught</> : <>within <N>{daysSaid(stats.waitedDays ?? 0)}</N> of being caught</>}.</> : null}
+        {stats.sorted ? <>Half of them left the Inbox {(stats.waitedDays ?? 0) < 1 ? <>the day they were caught</> : <>within <N>{daysSaid(stats.waitedDays ?? 0)}</N> of being caught</>}.{' '}</> : null}
+        {stats.waiting ? <><N>{num(stats.waiting)}</N> {stats.waiting === 1 ? 'is' : 'are'} in the Inbox for when you want them.</> : null}
       </p>
       <p className="text-meta text-(--mf-muted-strong)">Dealt with: made a gem, a page, a task or a question, resolved, or moved to the Bin. Archived ones are not counted as waiting.</p>
     </Section>

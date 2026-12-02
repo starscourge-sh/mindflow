@@ -51,7 +51,7 @@ const SECTION_ICONS: [RegExp, LucideIcon][] = [
   [/^Pages you open most$/, FileText], [/^How you find things$/, Search], [/^Today$/, Sun], [/^Focus$/, Timer], [/^How sessions end$/, Flag],
   [/^When you focus$|^When you capture$/, Clock], [/^Sites it kept you off$/, ShieldBan], [/^Where your focus went$/, Hash], [/^How long each task took$/, Hourglass], [/^Kept up$/, Repeat],
   [/^Habits$/, Repeat], [/^Goals$/, Target], [/^The doing, this week$/, ListChecks], [/^Is it working$/, Activity], [/so far$/, CalendarDays],
-  [/^Tasks, on time or late$/, CalendarCheck], [/^Left unsorted$/, Shapes], [/^Cards you keep forgetting$/, Brain], [/^Pages left untouched$/, FileText], [/^People and sources$/, Users], [/^Steps toward your goals$/, Target], [/^Finished or left part way$/, BookCheck], [/^What reading turned into$/, Sprout], [/^What you capture$/, Shapes], [/^Where captures go$/, Split], [/^By tag$/, Hash], [/in your own words$/, BookOpen]
+  [/^Tasks, on time or late$/, CalendarCheck], [/^Sorting the Inbox$/, Shapes], [/^Cards you keep forgetting$/, Brain], [/^Pages left untouched$/, FileText], [/^People and sources$/, Users], [/^Steps toward your goals$/, Target], [/^Finished or left part way$/, BookCheck], [/^What reading turned into$/, Sprout], [/^What you capture$/, Shapes], [/^Where captures go$/, Split], [/^By tag$/, Hash], [/in your own words$/, BookOpen]
 ]
 const iconOf = (title: string): LucideIcon | undefined => SECTION_ICONS.find(([test]) => test.test(title))?.[1]
 

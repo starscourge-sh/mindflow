@@ -562,7 +562,7 @@ The book's test copy was rebuilt 27 Nov from all 4 of the owner's books (qa/make
 ## 6. From the Audience page and the rival sites (2 Dec): ideas for the owner to pick, not asks
 
 Not built and not queued; each needs the owner's go. Sources: the Haligtree Audience artifact (updated 2 Dec) and ~/Documents/haligtree/Studio/research/competitors-2dec.md.
-- A clash with work in flight: Stats' "Left unsorted" reads "100 captures still in your Inbox, 80 for over a week", a count of unread things shown as a debt, which the audience page warns against ("a special anxiety reserved for unread lists of unread things"). Decide before the digest batch merges: keep, soften, or drop.
+- DONE 2 Dec (owner: "incorporate what feels right"): Stats' "Left unsorted" became "Sorting the Inbox": it leads with what got sorted this month, and says what waits once, with no age ("for over a week" gone), since an unread count shown as a debt is what the audience page warns against.
 - The same day in other years beside today's Journal page (five-year journals; "the cheapest delight on this page").
 - A gem in three optional parts: the passage, "in my words", "what I think" (the copy, paraphrase, use method; Holiday's cards).
 - A practice-paper note whose wrong answers become cards, each marked "slip" or "didn't know" (named in four study videos).
