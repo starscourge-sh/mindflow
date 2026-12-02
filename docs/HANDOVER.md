@@ -9,6 +9,14 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## State on 2 Dec 2026
+
+- On main, not built into a .dmg yet: Close the day as its own night page (item 305), the polish batch (295, 296, 308, 315, 316), pictures saved as WebP plus Settings' “Make pictures smaller” (313), and pictures cropped round faces (306, `lib/picture-for.ts`).
+- In helpers' branches, not merged: the Tasks batch (286, 281, 297, 302, 314) and the digest and stats batch (303, 310, 311, part of 244; its 244 plan goes to the owner before any code).
+- The landing site (~/Documents/forge/haligtree-site) waits on its films (scratchpad film scripts; app films, quick capture and light stills still owed).
+- A task's “Turn into a goal…” lives in its menu's “Move to…” since 1 Dec.
+- Competitor notes: ~/Documents/haligtree/Studio/research/competitors-2dec.md.
+
 ## State on 30 Nov 2026
 
 - Newest build `dist/Haligtree-0.4.0-beta.229.dmg` (29 Nov night); 30 Nov work is in `npm run dev` only.

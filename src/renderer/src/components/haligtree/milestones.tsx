@@ -371,7 +371,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                     ? <span data-day-number aria-current={now ? 'date' : undefined} className={dayNumberLook(now, false, false)}>{fact.date}</span>
                     : <span className={`text-xs tabular-nums ${now ? 'font-semibold text-[var(--tt-brand-color-400)]' : gone ? 'text-(--mf-muted-strong)' : 'text-foreground'}`}>{fact.date}</span>}
                   {!calendar && !!kept.get(day) && <span className="ml-auto shrink-0 text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">{num(kept.get(day)!)}<span className="hidden @min-[4.75rem]:inline"> kept</span></span>}
-                  {due > 0 && <span data-due-count className="ml-auto shrink-0 text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">{num(due)}<span className="hidden @min-[4.75rem]:inline"> due</span></span>}
+                  {due > 0 && <span data-due-count className="ml-auto shrink-0 text-[0.6875rem] text-foreground/80 tabular-nums">{num(due)}<span className="hidden @min-[4.75rem]:inline"> due</span></span>}
                 </span>
                 {calendar ? (
                   <>

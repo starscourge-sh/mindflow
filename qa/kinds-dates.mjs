@@ -1,7 +1,7 @@
 // Kinds and dates, walked by a power user who reads history: a tag given a property is a kind of their own (#book
 // with an Author); typing "@Middlemarch" in a note offers to make a page of any kind, and "New #book “Middlemarch”"
 // makes it at once, linked; "Date it…" in a note's "More" menu takes "27 November 1871", and that day's page, in any
-// year, lists it under "Dated this day"; words that are no date are refused in plain words; "Scrapbook look" in the
+// year, lists it under "This day in other years"; words that are no date are refused in plain words; "Scrapbook look" in the
 // same menu tilts and tapes that one note's pictures, and "Plain look" puts them back. Frames under QA_SHOTS.
 //   QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/kinds-dates.mjs
 import { mkdirSync } from 'node:fs'
@@ -59,11 +59,17 @@ try {
   const year = new Date().getFullYear()
   await c.send('day', `${year}-11-27`); await wait(1500)
   const dated = await h.evaluate(() => [...document.querySelectorAll('[data-dated-this-day] [data-row]')].map((one) => one.textContent))
-  check('the Day page for 27 November lists it under "Dated this day", with its year', dated.some((one) => /Reading list, Victorian/.test(one) && /27 November 1871/.test(one) && /years ago/.test(one)), JSON.stringify(dated))
+  check('the Day page for 27 November lists it under "This day in other years", with its year', dated.some((one) => /Reading list, Victorian/.test(one) && /27 November 1871/.test(one) && /years ago/.test(one)), JSON.stringify(dated))
+  // A few words on last year's page for the same date come back beside this year's (the five-year journal).
+  await c.send('day', `${year - 1}-11-27`); await wait(1500)
+  await h.locator('.ProseMirror').first().click(); await h.keyboard.type('Snow on the canal, first of the year.'); await wait(2500)
+  await c.send('day', `${year}-11-27`); await wait(1500)
+  const pages = await h.evaluate(() => [...document.querySelectorAll('[data-dated-this-day] [data-row]')].map((one) => one.textContent))
+  check('last year\'s Journal page for 27 November shows under "This day in other years"', pages.some((one) => /Your page that day/.test(one) && /a year ago|1 year ago/.test(one)), JSON.stringify(pages))
   for (const name of ['light', 'dark']) { await c.look(name); await h.evaluate(() => document.querySelector('[data-dated-this-day]')?.scrollIntoView({ block: 'center' })); await wait(300); await shot(`dated-${name}`) }
   await c.look('light')
   await c.send('day', `${year}-11-28`); await wait(1200)
-  check('the day after has no "Dated this day"', !(await h.locator('[data-dated-this-day]').count()))
+  check('the day after has no "This day in other years"', !(await h.locator('[data-dated-this-day]').count()))
 
   // 3. Scrapbook look, on one note only, and back.
   const gem = await h.evaluate(() => window.api.haligtree('items', 'nugget').then((all) => all.find((one) => one.thumb || one.picture)?.id ?? all[0]?.id))

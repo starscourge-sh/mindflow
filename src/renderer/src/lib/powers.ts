@@ -260,7 +260,7 @@ export const POWERS: Power[] = [
     show: { view: 'settings', settings: 'Appearance', find: 'Count in a session', at: '[data-setting]', text: 'Turn it on, then start a session.' } },
 
   // Days and seasons
-  { id: 'pages', group: 'Days and seasons', name: 'A page for every day, week and month', tryIt: 'Switch between “Day”, “Week”, “Month” and “Year” at the top of the Journal.', line: 'Write on today’s page in the Journal, then step back to the week, the month and the year.', keys: ['G P'],
+  { id: 'pages', group: 'Days and seasons', name: 'A page for every day, week and month', tryIt: 'Switch between “Day”, “Week”, “Month” and “Year” at the foot of the Journal.', line: 'Write on today’s page in the Journal, then step back to the week, the month and the year.', keys: ['G P'],
     show: { view: 'day', at: '[aria-label="Week"]', text: 'Switch between “Day”, “Week”, “Month” and “Year” here.' } },
   { id: 'wrapped', group: 'Days and seasons', name: 'Your month’s digest', tryIt: 'Press ⌘K and choose “Your month’s digest”.', line: 'Your week, month or year made into a book you page through: the lines you kept, what you read, your days.', keys: ['⌘K'],
     show: { view: 'stats', text: 'Press ⌘K and choose “Your month’s digest”, or “Your year’s digest”.' } },

@@ -343,7 +343,10 @@ const page = (): Element | null => document.querySelector('.\\@container\\/page'
 
 /** What to point at, once the page has come in: the first match, or the first holding the words asked for. */
 function find(at: string, words?: string): Element | null {
-  const all = [...(page()?.querySelectorAll(at) ?? [])].filter((one) => (one as HTMLElement).offsetParent)
+  // The page, then the floating switch over it (Journal's scales, Tasks' Today and Later, Review's tabs): the switch is
+  // drawn outside the page and fixed, so it has no offsetParent; being drawn at all is what counts.
+  const places = [page(), document.querySelector('[data-float-switch]')]
+  const all = places.flatMap((place) => [...(place?.querySelectorAll(at) ?? [])]).filter((one) => one.getClientRects().length > 0)
   if (!words) return all[0] ?? null
   const word = words.replace(/^#/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const test = new RegExp(`(^|[^\\w])${words.startsWith('#') && at === 'p' ? '#' : ''}${word}([^\\w]|$)`, 'i')

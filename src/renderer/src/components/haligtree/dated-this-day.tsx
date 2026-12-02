@@ -11,10 +11,10 @@ import { dayjs } from '../../../../main/dates'
 
 /**
  * A note dated by when it is about, not when it was written (main/dated.ts): a year, years, a month or a day, set
- * from its menu ("Date it…"). "Dated this day" on the Day page gathers the notes dated to this day in other years.
+ * from its menu ("Date it…"). "This day in other years" on the Day page gathers the notes dated to this day in other years.
  */
 type DatedNote = { type: string; id: string; title: string; kind: string; dated: string; from: string; to: string; day: boolean }
-const ICON: Record<string, Entry['icon']> = { capture: StickyNote, nugget: Gem, article: FileText }
+const ICON: Record<string, Entry['icon']> = { capture: StickyNote, nugget: Gem, article: FileText, day: CalendarRange }
 
 /** "Date it…": asks when, says what it was read as, and keeps the words as written; empty takes the date off. */
 export async function dateIt(table: NoteTable, id: string): Promise<void> {
@@ -36,7 +36,7 @@ export function DatedThisDay({ day, onOpen, className = '' }: { day: string; onO
   if (!shown.length) return null
   const year = Number(day.slice(0, 4))
   return (
-    <div data-dated-this-day className={className}><Island className="list-out" title={<span className="flex items-center gap-2"><CalendarRange className="size-4 text-muted-foreground" /> Dated this day</span>}>
+    <div data-dated-this-day className={className}><Island className="list-out" title={<span className="flex items-center gap-2"><CalendarRange className="size-4 text-muted-foreground" /> This day in other years</span>}>
       {shown.map((one) => {
         const then = Number(one.from.slice(0, 4))
         const gone = year - then

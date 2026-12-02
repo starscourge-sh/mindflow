@@ -163,6 +163,8 @@ try {
     for (let i = 0; i < 20 && !(await h.locator(`[data-row][data-id="${task.id}"]`).count()); i++) (await h.mouse.move(800, 600), await h.mouse.wheel(0, 600), await wait(200))
     await h.locator(`[data-row][data-id="${task.id}"]`).click({ button: 'right' })
     await wait(400)
+    // Since 1 Dec it waits in “Move to…”, with the other ways a task goes elsewhere.
+    await h.getByRole('menuitem', { name: 'Move to…' }).first().hover(); await wait(400)
     await h.getByRole('menuitem', { name: /Turn into a goal/ }).first().click()
     await wait(800)
     const named = await h.locator('input[aria-label="The goal"]').inputValue().catch(() => '')
