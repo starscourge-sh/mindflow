@@ -13,6 +13,7 @@ import { atomically, changed, database, setting } from './captures'
  * written to project_move so "Put them back" (`unmoveProjects`) returns each task to its folder exactly.
  */
 
+import { LIGHT } from './light-subtask'
 import { GROUPS, LIST, PROJECT_DEPTH, SECTIONS, TOO_DEEP, type Project, type SectionWas, type TaskSection, type Was } from './project-shapes'
 export * from './project-shapes'
 
@@ -158,7 +159,16 @@ function putTasks(ids: string[], project: string | null): Was[] {
     if (!row) continue
     was.push({ id, ...row })
     // Into another project: out of its group and its section, which were the old project's.
-    if (row.project !== project) db.prepare('update tasks set project_id = ?, task_group = null, task_section = null where id = ?').run(project, id)
+    if (row.project === project) continue
+    // Its light subtasks (item 286) go with it: left in the old project they would stand there as tasks of their own.
+    // Read before it moves, while they still match their task's project.
+    const lights = row.project ? (db.prepare(`select id, task_group as "group", task_section as section from tasks where tasks.step_of = ? and tasks.project_id is not null and ${LIGHT}`).all(id) as { id: string; group: string | null; section: string | null }[]) : []
+    db.prepare('update tasks set project_id = ?, task_group = null, task_section = null where id = ?').run(project, id)
+    for (const kid of lights) {
+      if (ids.includes(kid.id)) continue
+      was.push({ id: kid.id, project: row.project, group: kid.group, section: kid.section })
+      db.prepare('update tasks set project_id = ?, task_group = null, task_section = null where id = ?').run(project, kid.id)
+    }
   }
   return was
 }

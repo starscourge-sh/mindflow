@@ -1416,7 +1416,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     }
     tickOff(task)
     // Its open subtasks are done with it, as Todoist does, said once with one Undo for them all.
-    const kids = task.status === 'open' ? real.filter((one) => one.stepOf === task.id && one.status === 'open') : []
+    const kids = task.status === 'open' ? every.filter((one) => one.stepOf === task.id && one.status === 'open') : []
     if (kids.length)
       void haligtree.doneTasks(kids.map((one) => one.id)).then((was) =>
         toast(kids.length === 1 ? 'Its subtask is done too' : `Its ${num(kids.length)} subtasks are done too`, () => void haligtree.undoneTasks(kids.map((one, n) => ({ id: one.id, was: was[n] })))))
@@ -1593,7 +1593,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const beside = shown.find((one) => one.id === target)
     const next = into !== undefined ? into : after && beside && parents.has(beside.id) ? beside.id : nested.has(target) ? beside?.stepOf ?? null : null
     const stepOf = next === id ? null : next
-    const also = task && (task.stepOf ?? null) !== stepOf && !shown.some((one) => one.stepOf === id) ? { id, patch: { stepOf }, save: haligtree.saveTask(id, { stepOf }) } : undefined
+    // A subtask with no day of its own (a light one) carried out into "Today" or "Tomorrow" is given that day, as any
+    // undated task let go there is: with none it left the part it was dropped in the moment it landed.
+    const dayPart = DAY_PARTS[partOf.get(target) ?? '']
+    const dated = task && !stepOf && task.stepOf && !task.dueAt && dayPart !== undefined ? onDay(task, dayPart) : undefined
+    if (dated) was.forEach((one) => one.id === id && Object.assign(one.patch, dated.was))
+    const also = task && (task.stepOf ?? null) !== stepOf && !shown.some((one) => one.stepOf === id) ? { id, patch: { stepOf, ...dated?.patch }, save: haligtree.saveTask(id, { stepOf, ...dated?.save }) } : undefined
     chime('shift')
     const saving = place(order, also)
     // Said, as a drop in Writing is (“Moved”), with its Undo.
