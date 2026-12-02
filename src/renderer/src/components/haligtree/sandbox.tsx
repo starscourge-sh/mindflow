@@ -358,7 +358,9 @@ export function SandboxHost(): React.JSX.Element | null {
       )}
       {/* While the examples go in, the book is not shown half-made (an empty Journal saying "nothing is due", then
           its page changing under you): the one loader covers the window, and the finished book is revealed once. */}
-      <AnimatePresence>
+      {/* On the page's top layer: inside the app's own layers, the floating switches (drawn on the page's top layer)
+          stood over it, the Journal's "Day Week Month Year" floating on a blank cover (the owner, 2 Dec). */}
+      {createPortal(<AnimatePresence>
         {seeding && (
           <motion.div key="seeding-cover" role="status" data-sandbox-seeding initial={false} exit={{ opacity: 0, transition: { duration: 0.35, ease: EASE } }}
             className="fixed inset-0 z-[1000] grid place-items-center bg-background" style={NO_DRAG}>
@@ -366,7 +368,7 @@ export function SandboxHost(): React.JSX.Element | null {
             <Orb label="Setting out the examples…" />
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
       <AnimatePresence>
         {stale && !seeding && (
           <motion.div key="stale" role="status"

@@ -60,8 +60,13 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
 export function FloatingSwitch({ children }: { children: React.ReactNode }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
   const [at, setAt] = useState<{ left: number; bottom: number } | null>(null)
+  // Drawn into the app's own top element, not the document's: there the sheets that cover the whole window (Close the
+  // day, the sandbox's cover, the tour) stand over it by their own layer, where from the document it showed through them
+  // (the owner, 2 Dec, "Day Week Month Year" floating on the sandbox's blank cover).
+  const [layer, setLayer] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {
     const pane = mark.current?.closest<HTMLElement>('[data-pane]') ?? document.body
+    setLayer(mark.current?.closest<HTMLElement>('[data-tab-look]') ?? document.body)
     // Centred on its pane.
     const place = (): void => {
       const r = pane.getBoundingClientRect()
@@ -90,7 +95,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   }, [])
   return (
     <span ref={mark} className="contents">
-      {at && createPortal(<div data-float-switch className="fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow)" style={{ left: at.left, bottom: at.bottom }}>{children}</div>, document.body)}
+      {at && layer && createPortal(<div data-float-switch className="fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow)" style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
     </span>
   )
 }

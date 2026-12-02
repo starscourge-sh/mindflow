@@ -958,6 +958,11 @@ body {
   /* A style's boxes (Brutal, Paper) on the frame: a faint light fill, outlined in the light ink. */
   --card: color-mix(in oklab, var(--background) 8%, transparent);
 }
+:root[data-light] [data-frame='dark'] [data-on-frame] [data-more-below] button {
+  /* The sidebar's "More below" on the window: the frame's own dark, a shade lighter, with its light ink, never a
+     paper disc on the dark (the owner, 2 Dec, "bug", a pale circle sitting over "Map"). Solid, as every floating part. */
+  background-color: oklch(from var(--mf-frame-tint) calc(0.46 - var(--mf-frame-depth, 75) * 0.0026) calc(c * 0.8) h);
+}
 :root[data-light][data-style='brutal'] [data-frame='dark'] :is([data-on-frame], [data-tabs]) {
   --mf-line: var(--foreground);
 }
