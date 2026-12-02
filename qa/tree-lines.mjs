@@ -102,6 +102,8 @@ const readingFold = h.locator(`aside [data-project-row="${reading}"]`).first()
 if (await readingFold.count()) await unfold(`aside [data-folder-fold="${reading}"]`)
 await h.locator(`aside [data-project-row="${hab}"]`).first().click()
 await wait(1200)
+// Its subtasks are light ones (item 286), tucked under the task's count until it is clicked, as steps were.
+if (!(await h.locator('[data-task-row][data-twig-of]').count())) { await h.locator('[data-kids-fold]').first().click(); await wait(700) }
 const steps = await h.locator('[data-task-row][data-twig-of]').count()
 check('The Hab shows its task with its subtasks under it', steps >= 2, `${steps} subtask rows`)
 // Each subtask's twig ends at its row and leaves the trunk under its task's tick.

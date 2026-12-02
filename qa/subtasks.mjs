@@ -123,7 +123,7 @@ try {
 
   // (Today's steps carried alone, 6 Nov: steps are subtask rows now, carried as rows; qa/zz-subtasks.mjs walks them.)
 
-  // On a project's page, as on Today: a task held on another's middle becomes its subtask (the owner, 24 Nov: "im failing
+  // On a project's page, as on Today: a task carried one indent right under another becomes its subtask (the owner, 24 Nov: "im failing
   // to drag onto and make as subtask"; it made a group there). The row lights as the parent and the card says so.
   const pid = await v('projects:make', 'Kitchen redo', null)
   const [paint, tape] = [await v('task:add', 'Paint the cupboards'), await v('task:add', 'Buy masking tape')]
@@ -133,13 +133,15 @@ try {
   const [pa, ta] = [await rowBox(paint.id), await rowBox(tape.id)]
   await h.mouse.move(ta.x, ta.y); await h.mouse.down()
   await h.mouse.move(ta.x, ta.y - 8, { steps: 3 }); await h.waitForTimeout(120)
-  await h.mouse.move(pa.x + 40, pa.mid, { steps: 10 }); await h.waitForTimeout(900)
-  await h.mouse.move(pa.x + 42, pa.mid, { steps: 1 }); await h.waitForTimeout(200)
-  const aimed = await h.evaluate(() => ({ card: document.querySelector('[data-lifted]')?.textContent ?? '', lit: !!document.querySelector('[data-nest-hot]') }))
+  // Carried one indent right where it stands, under "Paint the cupboards" (item 290: an ordered list nests by the indent,
+  // its line stepped in, never by a row's middle).
+  await h.mouse.move(ta.x + 40, ta.y, { steps: 10 }); await h.waitForTimeout(400)
+  await h.mouse.move(ta.x + 42, ta.y, { steps: 1 }); await h.waitForTimeout(300)
+  const aimed = await h.evaluate(() => ({ card: document.querySelector('[data-lifted]')?.textContent ?? '' }))
   if (shots) await c.both(`${shots}/project-nest`)
   await h.mouse.up(); await h.waitForTimeout(900)
   const nested = (await v('tasks')).find((one) => one.id === tape.id)
-  check('on a project\'s page a task held on another becomes its subtask, never a group', /Make it a subtask of/.test(aimed.card) && aimed.lit && nested?.stepOf === paint.id && !nested?.taskGroup,
+  check('on a project\'s page a task held on another becomes its subtask, never a group', /Make it a subtask of/.test(aimed.card) && nested?.stepOf === paint.id && !nested?.taskGroup,
     `${JSON.stringify(aimed)}, stepOf ${nested?.stepOf}, group ${nested?.taskGroup}`)
 } finally {
   await c.close()

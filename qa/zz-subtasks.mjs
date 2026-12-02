@@ -31,6 +31,8 @@ try {
   const pack = await v('task:add', 'Pack for the trip today')
   await v('task:save', pack.id, { subtasks: [{ text: 'socks', done: false }, { text: 'charger', done: false }, { text: 'passport', done: false }] })
   const after = await v('task:add', 'Water the plants today')
+  // Last on Today (new tasks go at the top), so a top row stands under the task's subtasks to carry one out above.
+  await v('task:save', after.id, { sortOrder: 1e9 })
   await c.go('today'); await h.waitForTimeout(1500)
   await h.evaluate((id) => document.querySelector(`[data-task-row][data-id="${id}"]`)?.scrollIntoView({ block: 'center' }), pack.id); await h.waitForTimeout(500)
   await shot('1-today')
@@ -73,7 +75,13 @@ try {
   // 6. Carried out: the last subtask let go left of the tree line, just above the next top task, is a task of its own.
   const last = four[3]
   const from = await h.locator(`[data-task-row][data-id="${last.id}"] [data-title]`).first().boundingBox()
-  const next = await h.locator(`[data-task-row][data-id="${after.id}"]`).first().boundingBox()
+  // The next top row under it that is not one of today's three: a slot of the three takes a drop on itself, never beside it.
+  const nextId = await h.evaluate((kid) => {
+    const rows = [...document.querySelectorAll('[role="main"] [data-task-row]')]
+    const at = rows.findIndex((one) => one.getAttribute('data-id') === kid)
+    return rows.slice(at + 1).find((one) => !one.hasAttribute('data-subtask-of') && !one.querySelector('[data-three]'))?.getAttribute('data-id') ?? null
+  }, last.id)
+  const next = nextId ? await h.locator(`[data-task-row][data-id="${nextId}"]`).first().boundingBox() : null
   if (from && next) {
     await h.mouse.move(from.x + 10, from.y + from.height / 2); await h.mouse.down()
     await h.mouse.move(from.x + 10, from.y + from.height / 2 + 8, { steps: 3 }); await h.waitForTimeout(150)

@@ -80,7 +80,9 @@ try {
   await h.locator('[data-display]').first().click(); await wait(400)
   await shot('302-sort-panel')
   check('302: Sort and View offers "Ticked tasks"', (await h.getByText('Ticked tasks', { exact: true }).count()) > 0)
-  await h.getByText('Stay until tomorrow', { exact: true }).first().click(); await wait(300)
+  const tickedField = h.getByText('Ticked tasks', { exact: true }).first().locator('xpath=ancestor::*[.//button][1]').locator('button').first()
+  await tickedField.click(); await wait(300)
+  await h.getByRole('menuitem', { name: 'Stay until tomorrow' }).first().click(); await wait(300)
   await h.keyboard.press('Escape'); await wait(400)
   const countOf = () => h.evaluate(() => document.querySelector('[data-page] header')?.textContent?.match(/(\d+) to go/)?.[1] ?? '')
   const before = Number(await countOf())
@@ -92,7 +94,8 @@ try {
   check('302: "to go" goes down by one', after === before - 1, `${before} then ${after}`)
   // Back to leaving: the next one ticked leaves.
   await h.locator('[data-display]').first().click(); await wait(400)
-  await h.getByText('Leave the list', { exact: true }).first().click(); await wait(300)
+  await h.getByText('Ticked tasks', { exact: true }).first().locator('xpath=ancestor::*[.//button][1]').locator('button').first().click(); await wait(300)
+  await h.getByRole('menuitem', { name: 'Leave the list' }).first().click(); await wait(300)
   await h.keyboard.press('Escape'); await wait(600)
   check('302: "Leave the list" again: the ticked one is gone from Today', (await row(stay.id).count()) === 0)
 
