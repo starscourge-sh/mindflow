@@ -19,7 +19,7 @@ import { applyTheme, currentTheme, type Theme } from '@/lib/theme'
 import { comboOf, fixed, keyFor, listen, saveKeys, useKeyChanges } from '@/lib/keys'
 import { NO_SETUP, onboarding, type Onboarding, type Setup } from '@/lib/onboarding'
 import { ImportMap, sourceFrom } from './welcome-import'
-import { FIELD, answered, applySetup, Payoff, YouPage } from './welcome-you'
+import { FIELD, QUESTIONS, answered, applySetup, askedOf, Payoff, useYouQuestion } from './welcome-you'
 import { enterSandbox, SANDBOX, sandboxState, type Carry } from '@/lib/sandbox'
 import { examples, fillBox, holdKeys, STORY_DAY, tellBox } from '@/lib/welcome-box'
 import { pickStory, story } from '@/lib/welcome-stories'
@@ -790,7 +790,7 @@ export function Welcome(): React.JSX.Element | null {
               // A click on the picture while it plays: its end, as a key does.
               onPointerDown={(event) => void (event.isTrusted && veiled ? rush() : event.isTrusted && !(event.target as HTMLElement).closest('button, a, [role="slider"]') && !reel.current.done && !reel.current.waiting && settled())}>
               {at === WHY && !veiled && <ThesisChapter play={play} report={report} />}
-              {at === YOU && <YouChapter setup={setup} onChange={answer} still={!play} report={report} paid={paid} onPaid={setPaid} />}
+              {at === YOU && <YouChapter setup={setup} onChange={answer} still={!play} report={report} paid={paid} onPaid={setPaid} onNext={next} />}
               {at === CATCH && <CatchChapter play={play} report={report} state={state} onState={setState} setup={setup} turn={turn} mine={mine} />}
               {at === WRITE && <WriteChapter play={play} report={report} setup={setup} />}
               {at === BACK && <RememberChapter play={play} report={report} setup={setup} />}
@@ -1210,27 +1210,35 @@ function ThesisChapter({ play, report }: { play: boolean; report: (now: Reel) =>
 // --- 2 You ------------------------------------------------------------------------
 
 /**
- * Two questions before anything else, then a first space and a goal: all
- * optional (welcome-you.tsx). Then, if anything was answered, what Haligtree did
- * with it, done there and then, each with its Undo; with nothing answered,
- * Next goes straight on.
+ * About you: five questions, one to a page, each set as Name it is (the tag, the question as the title, one line, its
+ * answer under them, and beside them what it makes: welcome-you.tsx). All optional: Continue or Return goes on with
+ * or without an answer, Back comes back a question. After the last, if anything was answered, what Haligtree did with
+ * it, done there and then, each with its Undo; with nothing answered, Next goes straight on.
  */
-function YouChapter({ setup, onChange, still, report, paid, onPaid: setPaid }: { setup: Setup; onChange: (next: Setup) => void; still: boolean; report: (now: Reel) => void; /** The summary is up (kept by the welcome, so coming back shows it again). */ paid: boolean; onPaid: (paid: boolean) => void }): React.JSX.Element {
+// The question you were on, kept while the app is open: back from Catch, About you opens where you left it.
+let youAt = 0
+function YouChapter({ setup, onChange, still, report, paid, onPaid: setPaid, onNext }: { setup: Setup; onChange: (next: Setup) => void; still: boolean; report: (now: Reel) => void; /** The summary is up (kept by the welcome, so coming back shows it again). */ paid: boolean; onPaid: (paid: boolean) => void; /** Return in an answer's field: Continue. */ onNext: () => void }): React.JSX.Element {
   const [working, setWorking] = useState(false)
-  // The five questions (or what was done with them) a little smaller where the window is short, so the last one is
-  // never under the footer, the goal's card beside them drawn smaller with them; fitted again as answers make a row wrap.
+  const [at, setAt] = useState(youAt)
+  const turn = (to: number): void => void (setAt((youAt = to)), chime('page'))
+  const q = QUESTIONS[at]
+  const asked = askedOf(q, setup)
+  const { answer, side } = useYouQuestion({ q, setup, onChange, still, onNext })
+  // The summary a little smaller where the window is short, so its last line is never under the footer.
   const stage = useRef<HTMLDivElement>(null)
-  const asked = useRef<HTMLDivElement>(null)
-  useFitPicture(asked, stage)
+  const paidBox = useRef<HTMLDivElement>(null)
+  useFitPicture(paidBox, stage)
   report({
     done: !working,
     settle: () => undefined,
-    // Back from the summary: the questions, every answer as it was given.
-    less: () => (paid ? (setPaid(false), true) : false),
+    // Back: from the summary to the last question, every answer as it was given; then a question at a time.
+    less: () => (paid ? (setPaid(false), true) : at > 0 ? (turn(at - 1), true) : false),
     // From the summary, Next says where it goes: Catch, which shows quick capture.
     label: paid ? 'Show me quick capture' : undefined,
     more: () => {
-      if (paid || !answered(setup)) return false
+      if (paid) return false
+      if (at < QUESTIONS.length - 1) return (turn(at + 1), true)
+      if (!answered(setup)) return false
       setWorking(true)
       void applySetup(setup).then((next) => {
         onChange(next)
@@ -1240,19 +1248,26 @@ function YouChapter({ setup, onChange, still, report, paid, onPaid: setPaid }: {
       return true
     }
   })
-  return (
-    <>
-      <Words key={paid ? 'paid' : 'ask'} tag="About you" title={paid ? `${APP_NAME} is shaped for you now.` : `Tell ${APP_NAME} a little about you.`} docked still={still} done>
-        {paid ? 'Here is what that means for you.' : 'Every question is optional.'}
-      </Words>
-      <div ref={stage} className="mf-more relative flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto pb-2">
-        <div ref={asked} className="w-full">
-          {paid
-            ? <Payoff setup={setup} onChange={onChange} onBack={() => (chime('page'), setPaid(false))} still={still} />
-            : <YouPage setup={setup} onChange={onChange} still={still} />}
+  if (paid) {
+    return (
+      <>
+        <Words key="paid" tag="About you" title={`${APP_NAME} is shaped for you now.`} still={still} done>Here is what that means for you.</Words>
+        <div ref={stage} className="mf-more relative flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto pb-2">
+          <div ref={paidBox} className="w-full"><Payoff setup={setup} onChange={onChange} onBack={() => (chime('page'), setPaid(false))} still={still} /></div>
         </div>
-      </div>
-    </>
+      </>
+    )
+  }
+  return (
+    // Each question arrives as a page of its own does: its words rise, its answer and the thing beside it come after.
+    <Split key={q} fit words={<>
+      <Words tag={`About you · ${at + 1} of ${QUESTIONS.length}`} title={asked.title} still={still} done>{asked.line}</Words>
+      <motion.div data-you-answer={q} className="mt-[clamp(0.75rem,3vh,2rem)] w-[min(30rem,100%)]" initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: ENTER, delay: 0.1 }}>
+        {answer}
+      </motion.div>
+    </>}>
+      {side}
+    </Split>
   )
 }
 

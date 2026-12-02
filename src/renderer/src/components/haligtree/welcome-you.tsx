@@ -294,34 +294,40 @@ function useTypedHint(words: string[], still: boolean, rest: string): string {
   return stopped ? rest : shown
 }
 
-// A little tighter in a narrow window, so a row of picked tools (each with its tick) still fits on one line.
-const CHIP = 'flex h-9 items-center gap-1.5 rounded-full border px-3.5 [@container(max-width:960px)]:px-3 text-[0.9375rem] transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97]'
+// The chips at the size of the step's one question: large enough to be the page, as Name it's field is.
+const CHIP = 'flex h-11 cursor-pointer items-center gap-2 rounded-full border px-4.5 text-[1.0625rem] transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97]'
 export const FIELD = 'h-10 min-w-0 rounded-lg border border-foreground/15 bg-popover px-3 text-[0.9375rem] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground/30'
+/** A written answer's field, as Name it's: tall, at the size of what is said in it. */
+const BIG_FIELD = `${FIELD} h-14 w-full text-[1.25rem]`
 
 function Pick({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }): React.JSX.Element {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
       className={`${CHIP} ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-foreground/15 text-foreground hover:bg-foreground/[0.05]'}`}>
-      {on && <Check className="size-3.5" strokeWidth={2.6} />}{children}
+      {on && <Check className="size-4" strokeWidth={2.6} />}{children}
     </button>
   )
 }
 
-/** A question, large, on its own line; its answers under it. */
-function Ask({ said, note, children, delay = 0, still }: { said: string; note?: string; children: ReactNode; delay?: number; still: boolean }): React.JSX.Element {
-  return (
-    <motion.div className="flex flex-col gap-2.5" initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE, delay }}>
-      {/* The note under the question, on a line of its own, so a narrow column wraps it instead of cutting it off. */}
-      <p className="flex min-w-0 flex-col gap-1 font-heading text-[clamp(1.125rem,min(2.2vw,3.2vh),1.5rem)] leading-tight text-foreground">
-        <span>{said}</span>
-        {note && <span className="font-sans text-[0.68em] leading-snug text-pretty text-(--mf-wl-body)">{note}</span>}
-      </p>
-      <div className="flex flex-wrap items-center gap-2 [@container(max-width:960px)]:gap-x-1.5">{children}</div>
-    </motion.div>
-  )
+/** The five questions, one to a page: each its title, the one line under it, and what is shown beside it. */
+export type Question = 'mind' | 'use' | 'from' | 'tag' | 'goal'
+export const QUESTIONS: Question[] = ['mind', 'use', 'from', 'tag', 'goal']
+const ASKED: Record<Question, { title: string; line: (setup: Setup) => string }> = {
+  mind: { title: 'What’s on your mind?', line: () => 'It becomes your first note. Old notes can come over at the end.' },
+  use: { title: `What is ${APP_NAME} for, mostly?`, line: () => 'Pick the one that fits best, or none.' },
+  from: { title: 'What did you use before?', line: () => 'Any that apply. Each brings a habit that carries over.' },
+  tag: { title: 'Your first tag.', line: (setup) => (setup.use === 'study' ? 'A course, and its exam date.' : 'For a project, a book or a subject.') },
+  goal: { title: 'A goal, if you have one.', line: () => 'It counts down on your desktop, so it stays in sight.' }
 }
+export const askedOf = (q: Question, setup: Setup): { title: string; line: string } => ({ title: ASKED[q].title, line: ASKED[q].line(setup) })
 
-export function YouPage({ setup, onChange, still }: { setup: Setup; onChange: (next: Setup) => void; still: boolean }): React.JSX.Element {
+/**
+ * One question of About you, as Name it is set: its answer under the step's words (`answer`), and beside them the one
+ * thing it makes (`side`): your note in the Inbox, what Haligtree will do for what it is for, the habit that carries
+ * over, the tag on a note, the goal's card on the desktop. Before anything is answered the side shows an example,
+ * lighter and said to be one. Return in a field keeps it and goes on (`onNext`), as on Name it.
+ */
+export function useYouQuestion({ q, setup, onChange, still, onNext }: { q: Question; setup: Setup; onChange: (next: Setup) => void; still: boolean; onNext: () => void }): { answer: ReactNode; side: ReactNode } {
   const set = (patch: Partial<Setup>): void => {
     chime('tap')
     onChange({ ...setup, ...patch })
@@ -333,10 +339,10 @@ export function YouPage({ setup, onChange, still }: { setup: Setup; onChange: (n
   const [own, setOwn] = useState('')
   const [focused, setFocused] = useState(false)
   // Examples type themselves into the empty field, as quick capture's hints do; it stops once you are in it.
-  const hint = useTypedHint(OWN_TAGS, still || focused || !!own, 'your own tag')
+  const hint = useTypedHint(OWN_TAGS, still || q !== 'tag' || focused || !!own, 'your own tag')
   // The goal field types its examples the same way, until you are in it.
   const [inGoal, setInGoal] = useState(false)
-  const goalHint = useTypedHint(EXAMPLE_GOALS, still || inGoal || !!setup.goal, 'Your goal')
+  const goalHint = useTypedHint(EXAMPLE_GOALS, still || q !== 'goal' || inGoal || !!setup.goal, 'Your goal')
   // While an example types itself into the empty field, the card shows it too, marked as an example, so the card is seen
   // before a goal comes to mind. Between examples it keeps the last one, so it never blinks out. Never saved: only shown.
   const lastExample = useRef(EXAMPLE_GOALS[0])
@@ -349,71 +355,111 @@ export function YouPage({ setup, onChange, still }: { setup: Setup; onChange: (n
     const timer = setTimeout(() => setShownGoal(goal), goal ? 400 : 0)
     return () => clearTimeout(timer)
   }, [setup.goal])
-  const keepOwn = (): void => {
+  // The first note's words as they are typed, for the note beside the field.
+  const [mind, setMind] = useState('')
+  const keepOwn = (): boolean => {
     const tag = own.replace(/-+$/, '')
-    if (!tag) return
-    if (!isTag(tag)) return void chime('nope')
+    if (!tag) return true
+    if (!isTag(tag)) return (chime('nope'), false)
     setOwn('')
     set({ space: tag })
+    return true
   }
-  return (
-    // Where the goal's card shows beside them, the questions make room for it, so a long row of chips wraps rather than runs under it.
-    <div className="flex w-full max-w-[52rem] flex-col gap-[clamp(1rem,3.2vh,1.75rem)] [@container(min-width:1141px)]:max-w-[min(52rem,calc(100%-22rem))]">
-      {/* Start from what is on your mind: it is your first capture, in the Inbox. Old notes can come over later. */}
-      <Ask said="What's on your mind?" note="It becomes your first note. Old notes can come over at the end." still={still}>
-        <FirstCapture setup={setup} onChange={onChange} />
-      </Ask>
-      <Ask said={`What is ${APP_NAME} for, mostly?`} delay={0.04} still={still}>
-        {USES.map(([id, label]) => <Pick key={id} on={setup.use === id} onClick={() => set({ use: setup.use === id ? null : id })}>{label}</Pick>)}
-      </Ask>
-      <Ask said="What did you use before?" note="Any that apply" delay={0.08} still={still}>
+  const lastFrom = [...setup.from].reverse().find((one) => FROM_SAID[one])
+  const answer: Record<Question, ReactNode> = {
+    mind: <FirstCapture setup={setup} onChange={onChange} onText={setMind} onNext={onNext} />,
+    use: <Chips>{USES.map(([id, label]) => <Pick key={id} on={setup.use === id} onClick={() => set({ use: setup.use === id ? null : id })}>{label}</Pick>)}</Chips>,
+    from: (
+      <Chips>
         {FROM.map((name) => {
           const on = setup.from.includes(name)
           // Nothing yet stands alone; anything else takes it away.
           const next = on ? setup.from.filter((one) => one !== name) : name === 'Nothing yet' ? [name] : [...setup.from.filter((one) => one !== 'Nothing yet'), name]
           return <Pick key={name} on={on} onClick={() => set({ from: next })}>{name}</Pick>
         })}
-      </Ask>
-      <Ask said="Your first tag" note={use === 'study' ? 'A course, and its exam date' : 'For a project, a book or a subject'} delay={0.16} still={still}>
-        {picks.map((tag) => <Pick key={tag} on={space === tag} onClick={() => set({ space: space === tag ? null : tag })}>#{tag}</Pick>)}
-        {/* Your own, once kept: a chip like the others, picked. */}
-        {space && !picks.includes(space) && <Pick on onClick={() => set({ space: null })}>#{space}</Pick>}
+      </Chips>
+    ),
+    tag: (
+      <div className="flex flex-col gap-3">
+        <Chips>
+          {picks.map((tag) => <Pick key={tag} on={space === tag} onClick={() => set({ space: space === tag ? null : tag })}>#{tag}</Pick>)}
+          {/* Your own, once kept: a chip like the others, picked. */}
+          {space && !picks.includes(space) && <Pick on onClick={() => set({ space: null })}>#{space}</Pick>}
+        </Chips>
         <HashField aria-label="Your own tag" placeholder={hint} value={own} maxLength={41}
           onFocus={() => setFocused(true)}
-          className={`${FIELD} w-44 focus-within:border-foreground/30`}
+          className={`${FIELD} h-11 w-[min(16rem,100%)] text-[1.0625rem] focus-within:border-foreground/30`}
           onChange={setOwn}
           onKeyDown={(event) => {
             if (event.key !== 'Enter') return
             event.preventDefault()
             event.stopPropagation()
-            keepOwn()
+            // Kept, then on; refused (not a tag), it stays to be put right.
+            if (keepOwn() && !own) onNext()
           }}
           onBlur={() => (setFocused(false), keepOwn())} />
         {use === 'study' && space && (
-          <DatePicker value={setup.exam} onChange={(exam) => set({ exam })} placeholder="Exam date" suggest={['in 1 month', 'in 3 months']} className="h-10 border border-foreground/15 bg-popover" />
+          <DatePicker value={setup.exam} onChange={(exam) => set({ exam })} placeholder="Exam date" suggest={['in 1 month', 'in 3 months']} className="h-11 w-fit border border-foreground/15 bg-popover" />
         )}
-      </Ask>
-      <Ask said="A goal, if you have one" note="Optional" delay={0.24} still={still}>
-        <input aria-label="A goal" className={`${FIELD} w-[min(24rem,100%)]`} placeholder={goalHint} value={setup.goal ?? ''} maxLength={120}
+      </div>
+    ),
+    goal: (
+      <div className="flex flex-col gap-3">
+        <input aria-label="A goal" autoFocus className={BIG_FIELD} placeholder={goalHint} value={setup.goal ?? ''} maxLength={120}
           onFocus={() => setInGoal(true)} onBlur={() => (setInGoal(false), setShownGoal(setup.goal?.trim() ?? ''))}
-          onKeyDown={(event) => void (event.key === 'Enter' && setShownGoal(setup.goal?.trim() ?? ''))}
+          onKeyDown={(event) => void (event.key === 'Enter' && (event.preventDefault(), event.stopPropagation(), setShownGoal(setup.goal?.trim() ?? ''), onNext()))}
           onChange={(event) => onChange({ ...setup, goal: event.target.value || null })} />
         {setup.goal && (
           // Read as one sentence, "Finish reading The Godfather by 26 Oct": the "by" said once, here, and not
           // again when the goal already has one ("…by June") or in the picker's own empty words.
-          <>
-            {!/\bby\b/i.test(setup.goal) && <span data-goal-by className="self-center text-[clamp(1rem,1.6vw,1.125rem)] text-(--mf-wl-body)">by</span>}
-            <DatePicker value={setup.goalBy ?? setup.exam ?? null} onChange={(goalBy) => (goalBy && dayjs(goalBy).isBefore(dayjs(), 'day') ? refuse('Pick a day from today on') : set({ goalBy }))} placeholder="a date" suggest={['in 1 month', 'in 3 months', 'in 6 months']} className="h-10 border border-foreground/15 bg-popover" />
-          </>
+          <span className="flex items-center gap-2">
+            {!/\bby\b/i.test(setup.goal) && <span data-goal-by className="text-[1.125rem] text-(--mf-wl-body)">by</span>}
+            <DatePicker value={setup.goalBy ?? setup.exam ?? null} onChange={(goalBy) => (goalBy && dayjs(goalBy).isBefore(dayjs(), 'day') ? refuse('Pick a day from today on') : set({ goalBy }))} placeholder="a date" suggest={['in 1 month', 'in 3 months', 'in 6 months']} className="h-11 border border-foreground/15 bg-popover" />
+          </span>
         )}
-      </Ask>
-      <GoalOnDesk title={shownGoal || example} example={!shownGoal && !!example} by={goalDay(setup)} still={still} />
-    </div>
+      </div>
+    )
+  }
+  const tagShown = space || own.replace(/-+$/, '')
+  const side: Record<Question, ReactNode> = {
+    mind: <Slip head="Inbox · just now" said={mind.trim() || 'Call the dentist before Friday'} example={!mind.trim()} caption="It waits in your Inbox, with everything you catch later." still={still} />,
+    use: <Slip head={`For ${USE_SAID[setup.use ?? 'study']}`} said={USE_DOES[setup.use ?? 'study']} example={!setup.use} caption="What it will do for you, from the first day." still={still} />,
+    from: <Slip head={`From ${lastFrom ?? 'Obsidian'}`} said={<TipLine line={tipsOf({ ...setup, from: [lastFrom ?? 'Obsidian'] })[0]?.line ?? ''} />} example={!lastFrom} caption="A habit that carries over." still={still} />,
+    tag: <Slip head="A note, tagged" said={<>Chapter notes, and the questions they raised <span className="text-[color-mix(in_oklab,var(--primary)_80%,var(--foreground))]">#{tagShown || picks[0]}</span></>} example={!tagShown} caption="Add it to anything you catch. Tags are easy to rename or drop later." still={still} />,
+    goal: <GoalOnDesk title={shownGoal || example} example={!shownGoal && !!example} by={goalDay(setup)} still={still} />
+  }
+  return { answer: answer[q], side: side[q] }
+}
+
+/** A question's choices, a wrapping row under its words. */
+function Chips({ children }: { children: ReactNode }): React.JSX.Element {
+  return <div className="flex flex-wrap items-center gap-2.5">{children}</div>
+}
+
+/**
+ * What an answer makes, shown beside it as a card on the paper, floating a little as the welcome's postcard does,
+ * with one line under it saying where it goes. Before an answer, an example: lighter, and said to be one.
+ */
+function Slip({ head, said, caption, example, still }: { head: string; said: ReactNode; caption: string; example: boolean; still: boolean }): React.JSX.Element {
+  return (
+    <motion.figure data-you-side data-you-example={example || undefined} className="flex w-[min(20rem,100%)] flex-col items-center gap-4"
+      initial={still ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={still ? { duration: 0 } : { type: 'spring', duration: 0.7, bounce: 0.15, delay: 0.35 }}>
+      <Float hold={false}>
+        <div className="w-full -rotate-1 rounded-[8px] bg-popover px-5 py-4 shadow-(--mf-panel-shadow) transition-opacity duration-300" style={{ opacity: example ? 0.62 : 1 }}>
+          <p className="text-[0.8125rem] font-semibold text-(--mf-wl-body)">{head}</p>
+          <p className="mt-1.5 font-heading text-[1.25rem] leading-snug text-pretty text-foreground">{said}</p>
+        </div>
+      </Float>
+      <figcaption className="text-center text-[1.0625rem] leading-snug font-medium text-balance text-foreground">
+        {example && <span className="mb-1 block text-[0.8125rem] font-semibold tracking-wide text-(--mf-wl-body) uppercase">Example</span>}
+        {caption}
+      </figcaption>
+    </motion.figure>
   )
 }
 
 /** One line, kept as your first capture once you press Return or move on; changed, the same capture changes. */
-function FirstCapture({ setup, onChange }: { setup: Setup; onChange: (next: Setup) => void }): React.JSX.Element {
+function FirstCapture({ setup, onChange, onText, onNext }: { setup: Setup; onChange: (next: Setup) => void; /** Its words as typed, for the note shown beside it. */ onText: (text: string) => void; /** Return: kept, and on to the next question. */ onNext: () => void }): React.JSX.Element {
   const [text, setText] = useState('')
   const [kept, setKept] = useState('')
   // Back on this page after Next: the thought already kept is in its field again, never a blank one.
@@ -423,13 +469,16 @@ function FirstCapture({ setup, onChange }: { setup: Setup; onChange: (next: Setu
     let live = true
     void window.api.captures.list().then((rows) => {
       const line = rows.find((one) => one.id === firstId)?.label.split('\n')[0].trim()
-      if (live && line) (setText((now) => now || line), setKept(line))
+      if (live && line) (setText((now) => now || line), setKept(line), onText(line))
     })
     return () => void (live = false)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // The line being kept now: Return then the field's blur as the page turns would keep it twice.
+  const keeping = useRef('')
   const keep = async (): Promise<void> => {
     const line = text.trim()
-    if (!line || line === kept) return
+    if (!line || line === kept || line === keeping.current) return
+    keeping.current = line
     const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: line }] }] }
     const was = setup.made?.firstId
     if (was) await window.api.captures.save(was, { body })
@@ -438,24 +487,26 @@ function FirstCapture({ setup, onChange }: { setup: Setup; onChange: (next: Setu
     setKept(line)
   }
   return (
-    <span className="flex w-full max-w-[38rem] min-w-0 items-center gap-3">
-      <input data-welcome-first aria-label="What's on your mind?" className={`${FIELD} w-full max-w-[30rem] min-w-0 flex-1 text-ellipsis`} placeholder="A thought, a worry, a reminder" value={text} maxLength={400}
-        onChange={(event) => setText(event.target.value)} onBlur={() => void keep()}
-        onKeyDown={(event) => void (event.key === 'Enter' && (event.preventDefault(), event.stopPropagation(), keep()))} />
-      {kept && kept === text.trim() && <span data-welcome-first-kept className="flex shrink-0 items-center gap-1.5 text-[1.0625rem] font-medium whitespace-nowrap text-foreground"><Check className="size-4" /> In your Inbox</span>}
+    <span className="flex w-full min-w-0 flex-col gap-3">
+      <input data-welcome-first aria-label="What's on your mind?" autoFocus className={`${BIG_FIELD} text-ellipsis`} placeholder="A thought, a worry, a reminder" value={text} maxLength={400}
+        onChange={(event) => (setText(event.target.value), onText(event.target.value))} onBlur={() => void keep()}
+        onKeyDown={(event) => void (event.key === 'Enter' && (event.preventDefault(), event.stopPropagation(), void keep(), onNext()))} />
+      {/* Its room kept whether it shows, so nothing moves as it is kept. */}
+      <span className="flex h-7 items-center">
+        {kept && kept === text.trim() && <span data-welcome-first-kept className="flex shrink-0 items-center gap-1.5 text-[1.0625rem] font-medium whitespace-nowrap text-foreground"><Check className="size-4" /> In your Inbox</span>}
+      </span>
     </span>
   )
 }
 
 /**
  * The goal you typed, as its card will sit on your desktop: the real card,
- * floating a little like the postcard, beside the questions, with one line
- * saying where it goes. Only where there is room beside them: in a narrow
- * window it never covers a question (the next page shows the goal too).
+ * floating a little like the postcard, beside the question, with one line
+ * saying where it goes.
  */
 function GoalOnDesk({ title, by, still, example = false }: { title: string; by: string; still: boolean; /** One of the typed-in examples, not your goal: shown lighter, and said to be an example. */ example?: boolean }): React.JSX.Element {
   return (
-    <div aria-live="polite" inert className="pointer-events-none absolute top-1/2 right-[clamp(1.5rem,5vw,4rem)] -translate-y-1/2 [@container(max-width:1140px)]:hidden">
+    <div aria-live="polite" inert className="pointer-events-none">
       <AnimatePresence>
         {title && (
           <motion.figure key="goal" data-goal-desk className="flex w-[15rem] flex-col items-center gap-4"
