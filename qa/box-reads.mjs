@@ -141,7 +141,7 @@ try {
     await wait(400)
     const laid = await page.evaluate(() => {
       const lines = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor > *')]
-      const meaning = document.querySelector('[data-define="ghost"]')?.getBoundingClientRect()
+      const meaning = document.querySelector('[data-define="ghost"], [data-define="kept"]')?.getBoundingClientRect()
       const last = lines.at(-1)?.getBoundingClientRect()
       return { lines: lines.length, top: Math.round(meaning?.top ?? 0), lastBottom: Math.round(last?.bottom ?? 0) }
     })
@@ -158,7 +158,7 @@ try {
       return { kept: !!meaning && getComputedStyle(meaning).visibility !== 'hidden', top: Math.round(at?.top ?? 0), lastBottom: Math.round(lines.at(-1)?.getBoundingClientRect().bottom ?? 0) }
     })
     check('typing on the next line keeps the meaning, under that line', under.kept && under.top >= under.lastBottom, JSON.stringify(under))
-    check('the kind stays Word', /word/i.test(await chip()), await chip())
+    check('the kind stays a Word (its chip says Term)', /^term$/i.test(await chip()), await chip())
     await page.keyboard.press('Meta+Enter'); await wait(1500)
     const saved = (await page.evaluate(async () => (await window.api.captures.list()) ?? [])).find((one) => /^assimilate/i.test(one.label ?? ''))
     const fields = saved ? await v('notes:fields', 'captures', saved.id) : {}
