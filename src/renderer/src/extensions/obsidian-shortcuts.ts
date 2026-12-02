@@ -5,7 +5,7 @@ import { AllSelection, Plugin, TextSelection, type EditorState, type Transaction
 
 // --- Lib ---
 import { grow, markGrown } from "@/lib/grow-selection"
-import { retypeList, toggleChecks } from "@/lib/retype-list"
+import { liftOutOf, retypeList, toggleChecks } from "@/lib/retype-list"
 import { wordRangeAt } from "@/lib/word-range"
 import { vimPluginKey } from "@/extensions/vim-mode"
 
@@ -343,6 +343,10 @@ export const ObsidianShortcuts = Extension.create<ObsidianShortcutOptions>({
       (): boolean => {
         const { editor } = this
         if (editor.isActive("details")) editor.commands.toggleHeadingSection()
+        // Already that kind of list, every line: the key takes them back to plain text, so it toggles (owner 28 Nov,
+        // "once its been turned into a bullet, it does not get unturned"). A selection only partly this list turns
+        // the rest on. Checkboxes keep their own rule: on checkboxes the key ticks (toggleChecks, before this).
+        if (list !== "taskList" && liftOutOf(editor, list)) return true
         // Only when there is nothing selected. With a run selected, "already a
         // checklist" is true the moment the *first* line is one, and bailing
         // here left the rest of the selection as bullets.

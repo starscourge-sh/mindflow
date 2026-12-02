@@ -217,3 +217,41 @@ function converted(node: ProseMirrorNode, type: NodeType, item: NodeType): Prose
   })
   return type.create(node.attrs, items)
 }
+
+/** The kind of list the line at this position sits in, the innermost one, or null when it is in none. */
+function listAt(doc: ProseMirrorNode, pos: number): string | null {
+  const $pos = doc.resolve(pos)
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    const name = $pos.node(depth).type.name
+    if (LISTS.includes(name)) return name
+  }
+  return null
+}
+
+/** Every line the selection touches sits in a list of this kind (its nearest list, not one further out). */
+function allInList(editor: Editor, list: string): boolean {
+  const { doc, selection } = editor.state
+  let all = true
+  let any = false
+  doc.nodesBetween(selection.from, selection.to, (node, pos) => {
+    if (!all || !node.isTextblock) return all
+    any = true
+    if (listAt(doc, pos + 1) !== list) all = false
+    return false
+  })
+  return any && all
+}
+
+/**
+ * The same key a second time takes the lines back out of the list, as Obsidian's and Notion's do: ⌥⌘5 on a bullet
+ * makes it plain text again. Lifted step by step while the lines still sit in that kind of list, so a bullet under a
+ * bullet comes out as plain text too, not as its parent's bullet. Capped at the deepest list a note could hold.
+ */
+export function liftOutOf(editor: Editor, list: string): boolean {
+  const item = ITEM_OF[list]
+  if (!item || !allInList(editor, list)) return false
+  for (let step = 0; step < 12 && allInList(editor, list); step++) {
+    if (!editor.commands.liftListItem(item)) break
+  }
+  return true
+}
