@@ -31,7 +31,8 @@ import { Proofread } from './proofread'
 import { useWritingSound } from './writing-sound'
 import { DayMarks } from './milestones'
 import { markDay } from '@/lib/milestones'
-import { FlagTriangleRight, Link2, Maximize2 } from 'lucide-react'
+import { FlagTriangleRight, Link2, Maximize2, Mic } from 'lucide-react'
+import { SpokenThemes, speakEntry } from './spoken-entry'
 import { GoalStrip } from './goals-view'
 import { GlossButton, GlossLine } from './gloss-line'
 import { DaySessions } from './session-timeline'
@@ -147,6 +148,9 @@ export function DayView({ onOpen, start, onScale, onView }: {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
+  // A spoken entry: its recording, while its words are made out and its themes offered (spoken-entry.tsx).
+  const [spoken, setSpoken] = useState<{ day: string; src: string } | null>(null)
+  const speak = (): void => void (writer && speakEntry(writer).then((src) => src && setSpoken({ day, src })))
   const tick = (): void => {
     const on = !data?.reviewed
     chime(on ? 'done' : 'off')
@@ -215,6 +219,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           {room.on && <RoomFoot editor={writer} title={day === today ? `Today, ${named(day)}` : named(day)} spent={spent} proof live={false} />}
           {/* Proofread when asked, for a day worth keeping; never checking as you write. */}
           <Proofread editor={writer} ask />
+          {spoken?.day === day && <SpokenThemes editor={writer} src={spoken.src} onDone={() => setSpoken(null)} />}
           </div>
         )}
   </>)
@@ -227,6 +232,10 @@ export function DayView({ onOpen, start, onScale, onView }: {
       lead={<PeriodSteps scale="day" onScale={onScale} atNow={day === today} go={(by) => go(by === 0 ? today : shift(day, by))} />}
       actions={
         <span data-period-actions className="flex items-center gap-1">
+          {/* Always here and one width, greyed on a day still to come, so the bar never moves between days. */}
+          <Tip label={ahead ? 'A day still to come: speak about it once it has been' : 'Say it: recorded here, written out under the recording, with its themes offered as tags. On this Mac'}>
+            <Button data-speak-entry variant="ghost" size="sm" disabled={!writer || ahead} onClick={speak}><Mic className="size-3.5" /> Speak</Button>
+          </Tip>
           <Tip label="Only the words, over the whole window  ⇧⌘↵">
             <Button data-room-open data-day-keep variant="ghost" size="sm" disabled={!writer} onClick={room.toggle}><Maximize2 className="size-3.5" /> Writing room</Button>
           </Tip>
@@ -247,6 +256,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           </Button>
           </Tip>
           <MenuRows>
+            <FoldItem icon={Mic} label="Speak" disabled={!writer || ahead} onSelect={speak} />
             <FoldItem icon={Maximize2} label="Writing room" keys="⇧⌘↵" disabled={!writer} onSelect={room.toggle} />
             <FoldItem icon={Link2} label="Copy link" onSelect={() => copyLink(`day:${day}`, named(day))} />
             <FoldItem icon={FlagTriangleRight} label="Name" onSelect={() => void markDay(day)} />

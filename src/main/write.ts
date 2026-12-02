@@ -75,8 +75,29 @@ function ownWriting(db: ReturnType<typeof database>): string[] {
   return recent.map((row) => row.text.replace(/\s+/g, ' ').slice(0, 400))
 }
 
+/** A theme as a #tag reads: lower case, words joined by hyphens, letters and numbers only. */
+const asTag = (word: string): string => word.toLowerCase().normalize('NFKC').replace(/^#/, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 30)
+
+/**
+ * The themes of a spoken Journal entry, as up to three tags to offer (never put in unasked): with Hal AI, read from its
+ * words, your own tags first where one fits; without it, the tags you already use that its words name. Found on this Mac.
+ */
+export async function themesOf(text: string, known: string[]): Promise<{ tags: string[]; by: 'ai' | 'words' }> {
+  const words = text.replace(/\[\d{1,2}(?::\d{2}){1,2}\]\s*/g, ' ').replace(/\s+/g, ' ').trim()
+  const yours = known.map(asTag).filter((tag) => tag.length > 2 && new RegExp(`(?<![\\p{L}\\p{N}])${tag.replace(/-/g, '[\\s-]')}(?![\\p{L}\\p{N}])`, 'iu').test(words))
+  const said = await shaped<{ themes: string[] }>(
+    'You name the themes of a short spoken journal entry, as tags someone would file it under. Prefer one of THEIR TAGS where it fits. Never invent events; only what the words are about.',
+    `THEIR TAGS: ${known.slice(0, 80).join(', ')}\n\nENTRY: ${words.slice(0, 3000)}`,
+    { type: 'object', properties: [{ name: 'themes', type: 'array', min: 1, max: 3, description: 'One to three themes, each one or two plain words in the entry\'s language, such as sleep, work, family', items: { type: 'string' } }] },
+    () => ({ themes: [...yours, 'stand-in'].slice(0, 3) }))
+  if ('error' in said) return { tags: [...new Set(yours)].slice(0, 3), by: 'words' }
+  return { tags: [...new Set(said.themes.map(asTag).filter(Boolean))].slice(0, 3), by: 'ai' }
+}
+
 export function registerWrite(): void {
   const db = database()
+  ipcMain.handle('haligtree:ai:themes', (_event, text: unknown, known: unknown) =>
+    themesOf(String(text ?? ''), Array.isArray(known) ? known.map(String).slice(0, 400) : []))
   // A week's notes (made that week, not private), a few hundred words each at most, as the model's prompt.
   ipcMain.handle('haligtree:ai:week', async (_event, monday: unknown) => {
     const from = new Date(`${String(monday)}T00:00`)

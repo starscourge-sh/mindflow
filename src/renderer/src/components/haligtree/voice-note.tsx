@@ -81,22 +81,31 @@ async function openRecorder(slot?: HTMLElement | null, over?: HTMLElement | null
   })
 }
 
-/** Record, then keep it where the caret is in this editor. */
-export async function recordInto(editor: Editor, slot?: HTMLElement | null): Promise<void> {
+/**
+ * Record, then keep it where the caret is in this editor. `words`: made into words as soon as it is kept, whatever
+ * Settings says (the Journal's spoken entry). Gives back the recording's stored address, or null when none was kept.
+ */
+export async function recordInto(editor: Editor, slot?: HTMLElement | null, words?: boolean): Promise<string | null> {
   // Floating, the pill is centred on the note it writes into, not on the window (a list or a panel may sit beside it).
   const kept = await recordVoice(slot, editor.view.dom as HTMLElement)
-  if (!kept) return
+  if (!kept) return null
   // Its tab was left while it ran, so that note's editor is gone: the words are never lost, they are a capture of their own, said so.
-  if (editor.isDestroyed) return keepAsCapture(kept, (id) => toast('Its note was closed, so the recording is a new capture', undefined, 'success', undefined, { type: 'capture', id, title: 'Voice note' }))
+  if (editor.isDestroyed) {
+    await keepAsCapture(kept, (id) => toast('Its note was closed, so the recording is a new capture', undefined, 'success', undefined, { type: 'capture', id, title: 'Voice note' }))
+    return null
+  }
   try {
     // A block picked (the last recording, just kept) is stepped past, not replaced: two in a row keep both.
     const { selection } = editor.state
     const chain = editor.chain().focus()
     if (selection instanceof NodeSelection) chain.setTextSelection(selection.to)
-    chain.setAttachment({ ...(await saveAttachment(kept.file)), duration: kept.seconds, transcribe: await wantsWords() }).run()
+    const stored = await saveAttachment(kept.file)
+    chain.setAttachment({ ...stored, duration: kept.seconds, transcribe: words || (await wantsWords()) }).run()
     chime('saved')
+    return stored.src
   } catch {
     refuse('The recording could not be kept. Try again')
+    return null
   }
 }
 
