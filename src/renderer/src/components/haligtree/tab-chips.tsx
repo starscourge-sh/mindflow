@@ -19,7 +19,9 @@ export type TabChip<T extends string> = { value: T; label: string; count?: numbe
  * A page's own tabs, the one switch every page uses (Review, Stats, Goals,
  * Tasks, Questions, the Feed): a 32px track of quiet ink holding 28px tabs, the
  * chosen one a raised pill of the page's colour that slides under its word.
- * Fixed at the left of the page's line, where they stay put (DESIGN.md, Chip tabs).
+ * Fixed at the left of the page's line, where they stay put (DESIGN.md, Chip tabs). Floating (`float`, Dia's switch):
+ * a pill of the page's paper with a hairline, the chosen tab a pill of the theme's own ink (dark on a light theme,
+ * light on a dark one) gliding between them.
  */
 export function TabChips<T extends string>({ name, tabs, value, onChange, className, drops, data, quiet = false, float = false }: {
   /** On the floating shelf with New (Tasks' when-switch): the chosen tab a raised pill, as the boxed look's. */
@@ -40,14 +42,26 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
   // boxed bar with a raised pill.
   const boxed = useLive(haligtree.settings, null as Settings | null)?.tabLook === 'boxed'
   return (
-    <span role="tablist" data-chips={name} data-tab-look={float ? 'float' : boxed ? 'boxed' : 'plain'} className={cn('flex w-fit shrink-0 items-center text-control', float ? 'isolate h-7 gap-0.5' : boxed ? cn('h-8', SEG_TRACK) : 'h-8 gap-0.5', className)}>
+    <span role="tablist" data-chips={name} onKeyDown={(event) => {
+      // ← and → move the choice along the row from a tab reached by Tab, as a Mac segmented control does; the new tab takes
+      // the focus. A tab only clicked leaves them to the page (the Journal's ← and → step its days).
+      if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || !event.currentTarget.querySelector(':focus-visible')) return
+      const at = tabs.findIndex((one) => one.value === value)
+      const to = tabs[Math.min(tabs.length - 1, Math.max(0, at + (event.key === 'ArrowRight' ? 1 : -1)))]
+      event.preventDefault()
+      event.stopPropagation()
+      if (!to || to.value === value) return
+      if (!quiet) chime('tap')
+      onChange(to.value)
+      event.currentTarget.querySelector<HTMLElement>(`[data-chip="${to.value}"]`)?.focus()
+    }} data-tab-look={float ? 'float' : boxed ? 'boxed' : 'plain'} className={cn('flex w-fit shrink-0 items-center text-control', float ? 'isolate h-7 gap-0.5' : boxed ? cn('h-8', SEG_TRACK) : 'h-8 gap-0.5', className)}>
       {tabs.map((one) => (
         <Tip key={one.value} label={one.tip ?? ''}>
           <button type="button" role="tab" data-chip={one.value} {...(data ? { [`data-${data}`]: one.value } : {})} aria-selected={value === one.value}
             aria-label={!one.count ? one.label : `${one.label} ${num(one.count)}`} data-row-drop={drops?.[one.value]}
             onClick={() => void (quiet ? onChange(one.value) : value !== one.value && (chime('tap'), onChange(one.value)))}
-            className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', !float && boxed ? 'rounded-md' : 'rounded-full', ' transition-[color,transform] duration-[120ms] ease-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? 'text-foreground' : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
-            {value === one.value && <motion.span layoutId={`${name}-tab`} className={cn('absolute inset-0 -z-10', float ? 'rounded-full border border-foreground/15 bg-background shadow-sm' : boxed ? SEG_LIT : 'rounded-full bg-accent')} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+            className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', !float && boxed ? 'rounded-md' : 'rounded-full', ' transition-[color,transform] duration-[120ms] ease-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? (float ? 'text-background' : 'text-foreground') : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
+            {value === one.value && <motion.span layoutId={`${name}-tab`} className={cn('absolute inset-0 -z-10', float ? 'rounded-full bg-foreground shadow-sm' : boxed ? SEG_LIT : 'rounded-full bg-accent')} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
             {one.label}
             {!!one.count && <span data-chip-count className="ml-1.5 text-muted-foreground tabular-nums"><Rolling text={num(one.count)} /></span>}
           </button>
