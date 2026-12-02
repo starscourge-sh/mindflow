@@ -3406,8 +3406,9 @@ export function Home(): React.JSX.Element {
               : keyed(inFolderRef.current ? (inFolderRef.current.tier === 'folder' ? 'A new page in this folder' : 'A new note in this group') : 'A blank page', '⌘N')}>
               <button type="button" data-new={inFolderRef.current ? 'folder' : newPage ? 'page' : 'capture'} onClick={makeNew}
                 onMouseDown={(event) => event.preventDefault()}
-                className="pointer-events-auto flex h-9 cursor-pointer items-center gap-1.5 rounded-full border bg-popover pr-4 pl-3.5 text-control font-medium text-foreground shadow-(--mf-panel-shadow) transition-[background-color,scale] duration-100 hover:bg-accent active:scale-[0.97]">
-                <AliveIcon icon={PenIcon} size={15} />
+                className="pointer-events-auto flex cursor-pointer items-center gap-1.5 rounded-full border bg-popover py-1 pr-3 pl-2.5 text-control font-medium text-foreground shadow-(--mf-panel-shadow) transition-[background-color,scale] duration-100 hover:bg-accent active:scale-[0.97]">
+                {/* The size of "Top" over it (ui.tsx FLOAT_PILL): the owner, 2 Dec, "inconsistent sizing, I prefer the smaller". */}
+                <AliveIcon icon={PenIcon} size={14} />
                 New
               </button>
             </Tip>

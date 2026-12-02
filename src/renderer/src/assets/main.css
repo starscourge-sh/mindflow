@@ -4694,7 +4694,7 @@ textarea[data-talking]::selection {
 [data-docked] [data-back-to-top] { margin-bottom: var(--mf-dock-h, 0px); }
 
 /* The floating "New" at the main window's bottom right (home.tsx): its height and its gap from the window's foot,
-   the one room every page keeps under its last row so it scrolls clear of the button (h-9 at bottom-5). A page's
+   the one room every page keeps under its last row so it scrolls clear of the button (the size of "Top", at bottom-5). A page's
    scroller, marked on its first scroll or wheel (home.tsx roomForNew), keeps it at its foot; a note over its thought
    bar keeps at least it (above, [data-docked]), New standing over the bar. */
 :root[data-new-float] { --mf-new-room: calc(var(--spacing) * 14); }
