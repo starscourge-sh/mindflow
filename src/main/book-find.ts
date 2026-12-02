@@ -8,6 +8,7 @@ import { LABEL, LIST, like } from './book-words'
 import { IN_PICTURE, pictureHolding, type Pictures } from './picture-lines'
 import { articlesToFind, mediaToFind, pdfsToFind, worksToFind } from './find-files'
 import { familyOf } from './wordnet'
+import { frecency, readPicks } from './picks'
 
 /**
  * Search, as a read of the book and nothing else (no Electron in it): what
@@ -34,10 +35,14 @@ const fieldsOf = (db: DatabaseSync, type: string, id: string): Record<string, un
   }
 }
 
+/** How many of the newest notes a search forgiving a slip reads through. */
+const NEAR_ROWS = 3000
+
 type Found = { type: string; id: string; number: number | null; kind: string; status: string; source: string; attribution: string | null; label: string; capturedAt: string }
 type Searchable = Found & { text: string; raw?: string; there?: string[] }
 /** `near`: for a row found by close spellings only, the words in it that stood in for those typed (near.ts). */
-export type FoundRow = Found & { line?: string; picture?: string; match?: 'name' | 'words' | 'picture' | 'near'; near?: string[] }
+/** `used`: how much ⌘K has seen it picked lately; `picked`: how much it was picked after these same words (picks.ts). */
+export type FoundRow = Found & { line?: string; picture?: string; match?: 'name' | 'words' | 'picture' | 'near'; near?: string[]; used?: number; picked?: number }
 /** What a link written by name, or `@`, is offered: notes by name, gems and pages by name, and the PDFs and kept articles of that name. */
 export type Named = { captures: Record<string, unknown>[]; items: Record<string, unknown>[]; files: FoundRow[] }
 
@@ -124,9 +129,20 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
       return rows.filter((one) => one.type !== 'capture' || !gems.has(one.id))
     }
     const rows = searchable(stamp).filter((one) => (!kind || one.kind === kind) && (!types || types.has(one.type)))
+    // What ⌘K has seen picked (picks.ts): within each tier below, what was picked after these words first, then what
+    // is picked most and most lately, then the newest. Never across tiers: a note named with the words stays over one
+    // that only holds them. One picked is never left out by the cap on how many are looked at.
+    const weighed = frecency(readPicks(db))
+    const learned = weighed.learned(said.join(' '))
+    const keyOf = (one: { type: string; id: string }): string => `${one.type}:${one.id}`
+    const lift = <T extends { type: string; id: string }>(list: T[]): T[] =>
+      list.map((one, at) => ({ one, at, picked: learned[keyOf(one)] ?? 0, used: weighed.used[keyOf(one)] ?? 0 }))
+        .sort((a, b) => b.picked - a.picked || b.used - a.used || a.at - b.at).map(({ one }) => one)
+    const marked = <T extends { type: string; id: string }>(list: T[]): (T & { used?: number; picked?: number })[] =>
+      list.map((one) => (weighed.used[keyOf(one)] ? { ...one, used: weighed.used[keyOf(one)], ...(learned[keyOf(one)] ? { picked: learned[keyOf(one)] } : {}) } : one))
     const take = (keep: (one: Searchable) => boolean, n: number): Searchable[] => {
       const out: Searchable[] = []
-      for (const one of rows) if (out.length < n && keep(one)) out.push(one)
+      for (const one of rows) if ((out.length < n || weighed.used[keyOf(one)]) && keep(one)) out.push(one)
       return out
     }
     // The line the words were found on, as it reads, with a little either side: so a row says why it
@@ -194,13 +210,13 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     // and past the first 60 by date it was not shown at all. A word's family counts: "decide" finds "decision".
     const all = take((one) => terms.every((term) => covers(term, one.text)), 600)
     const named = (one: Searchable): boolean => terms.every((term) => (one.label ?? '').toLowerCase().includes(term))
-    const titled = all.filter(named)
-    const rest = all.filter((one) => !named(one)).slice(0, 120).map((one) => shown(one))
-    const found = once([
+    const titled = lift(all.filter(named))
+    const rest = lift(all.filter((one) => !named(one))).slice(0, 120).map((one) => shown(one))
+    const found = marked(once([
       ...titled.slice(0, 60).map((one) => shown(one)).map((one) => ({ ...one, match: 'name' as const })),
       ...rest.filter((one) => !one.picture).map((one) => ({ ...one, match: 'words' as const })),
       ...rest.filter((one) => one.picture).map((one) => ({ ...one, match: 'picture' as const }))
-    ]).slice(0, 60)
+    ]).slice(0, 60))
     if (filters.length) return found.filter((one) => one.type !== 'task' && one.type !== 'event' && one.type !== 'day' && passes(fieldsOf(db, one.type, one.id), filters))
     // Nothing as typed: spelling forgiven (near.ts), a word a slip of the keys away standing in. Only then, as ⌘K's
     // own line says ("Nothing has … as you typed it"): with one real match, 52 notes holding "fault" and "fast" stood
@@ -208,7 +224,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     // the words that stood in. Read over the newest 3000 only, so a slip in a big book never stalls the typing.
     const plain = words.filter((word) => !word.startsWith('kind:'))
     if (found.length || !plain.some((word) => word.length >= 4)) return found
-    const close = rows.slice(0, 3000).flatMap((one, at) => {
+    const close = rows.slice(0, NEAR_ROWS).flatMap((one, at) => {
       const by = forgiven(plain, one.text, (one.there ??= wordsOf(one.text)))
       return by ? [{ one, at, ...by }] : []
     })

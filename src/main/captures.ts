@@ -28,6 +28,7 @@ import { cut, fittedTitle } from './clip'
 import { registerRenames, resolveWaiting, watchName } from './renames'
 import { LABEL, LIST, bookFunctions } from './book-words'
 import { makeFindTables } from './find-files'
+import { addPick, makePicks, readPicks } from './picks'
 import { ask, endReader, forgetWords, startReader } from './reader'
 import { OLDER_CAPTURES } from './name'
 
@@ -492,6 +493,10 @@ export function registerCaptures(): void {
   // `@` by name, ⌘K by words, and a link written by name, which asks once for all it needs. `asker` names the one
   // search box asking: of its asks, one not yet begun gives way to a newer one.
   makeFindTables(db)
+  // What ⌘K remembers of what is picked in it (picks.ts): read here for its actions, and by the reading thread for what it finds.
+  makePicks(db)
+  ipcMain.handle('haligtree:picks', () => readPicks(db))
+  ipcMain.handle('haligtree:picks:add', (_event, key: unknown, typed: unknown) => void (typeof key === 'string' && addPick(db, key, String(typed ?? ''))))
   startReader(db, file)
   // The log of saves (haligtree.db-wal) is folded into the file when the app rests, by name, never inside an
   // answer. Left to SQLite, it is folded at the end of whichever statement comes after a save once the log has

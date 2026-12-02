@@ -64,6 +64,8 @@ import { hoverNote } from './haligtree/note-preview'
 import { forgives, rank } from '@/lib/slash-rank'
 import { ICE, KIND_ICON, type GoalKind } from '@/lib/goal-kind'
 import { quoted } from '../../../main/clip'
+import { frecency, type Frecency, type Pick } from '../../../main/picks'
+import { Star } from 'lucide-react'
 
 type Capture = Awaited<ReturnType<typeof window.api.captures.find>>[number]
 
@@ -146,6 +148,10 @@ const followRoomy = (change: () => void): (() => void) => {
 
 /** How many of the notes opened last ⌘K lists under Recent before anything is typed. */
 const RECENT_COUNT = 5
+/** How many of the things picked most and most lately ⌘K lists under Suggested before anything is typed, and how many
+ * it lifts there once words are typed that they were picked after before. */
+const SUGGEST_COUNT = 5
+const LEARNED_COUNT = 3
 
 /** The islands searched results fall into, in the Inbox's order (writing first): its kinds by their names, a gem among the writing, then the rest. */
 const ISLAND_ORDER = ['Notes', 'Gems', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Web pages', 'Files', 'Close spellings']
@@ -167,6 +173,7 @@ const byKind = (list: Capture[]): [string, Capture[]][] => {
 }
 /** An island's own mark where it is not one of the Inbox's kinds. */
 const ISLAND_ICON: Record<string, React.JSX.Element> = {
+  Suggested: <Star aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
   Recent: <History aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
   Gems: <Gem aria-hidden className="size-4 shrink-0" style={{ color: 'var(--tt-color-text-purple)' }} />,
   Events: <CalendarDays aria-hidden className="size-4 shrink-0" style={{ color: 'var(--tt-color-text-blue)' }} />,
@@ -184,10 +191,16 @@ const ISLAND_ICON: Record<string, React.JSX.Element> = {
  */
 export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClose, onKeep, keeps = ['note', 'task', 'question'], initial = '', actions: everyAction = [], placeholder, menus = true, scope, choose: chooseFirst, inPane, inCard = false }: { /** Drawn over quick capture's card and no further, at the card's own size and corners: the window never grows for it and the chips round the card stay in sight. */ inCard?: boolean;/** Drawn inside a pane of the split (⌘\\) as its page, not over the window: no scrim, not a dialog, and Esc (onClose) closes the pane. What it opens takes the pane's place. */ inPane?: { title: string; lead: ReactNode }; /** Opened straight on one action's choices, by its label (“Start focus…” from its key anywhere). */ choose?: string; /** Opened about one thing (a task picked on the Calendar): its name before the words, and only its actions until ⌫ leaves it. */ scope?: { label: string; actions: Action[] }; onOpen: (type: string, id: string) => void; /** ⌥↵: open it beside the page, in a pane of its own (the main window's split view). */ onAside?: (type: string, id: string) => void; onTab?: (type: string, id: string) => void; onClose: () => void; /** Words that match nothing, kept as something new (Arc's "search or make"). */ onKeep?: (as: Keep, text: string) => void; keeps?: Keep[]; initial?: string; actions?: Action[]; placeholder?: string; /** A right click on a result offers what its list's would; off where a pick is all a result is for. */ menus?: boolean }): React.JSX.Element {
   // A file added to Media with no note has no page of its own: it opens on its tile in Media, from any window. Where a pick is all a result is for, the picker decides.
-  const onOpen = (type: string, id: string): void => (type === 'media' && menus ? (showMediaFile(id), onClose()) : told(type, id))
-  const onAside = toldAside && ((type: string, id: string): void => (type === 'media' && menus ? (showMediaFile(id), onClose()) : toldAside(type, id)))
-  const onTab = toldTab && ((type: string, id: string): void => (type === 'media' && menus ? (showMediaFile(id), onClose()) : toldTab(type, id)))
+  // Each pick remembered with the words typed before it (main/picks.ts): what is picked most and most lately, and what
+  // was picked after the same words, comes first next time. ⌘K's own picks only, never a picker's.
+  const remember = (key: string): void => void (menus && call('picks:add', key, query))
+  const onOpen = (type: string, id: string): void => (remember(`${type}:${id}`), type === 'media' && menus ? (showMediaFile(id), onClose()) : told(type, id))
+  const onAside = toldAside && ((type: string, id: string): void => (remember(`${type}:${id}`), type === 'media' && menus ? (showMediaFile(id), onClose()) : toldAside(type, id)))
+  const onTab = toldTab && ((type: string, id: string): void => (remember(`${type}:${id}`), type === 'media' && menus ? (showMediaFile(id), onClose()) : toldTab(type, id)))
   const [query, setQuery] = useState(initial)
+  // The picks, read once as it opens: the actions are weighed here; what it finds comes weighed from the reading thread.
+  const [weighed, setWeighed] = useState<Frecency | null>(null)
+  useEffect(() => void (menus && call<Pick[]>('picks').then((list) => setWeighed(frecency(list)))), []) // eslint-disable-line react-hooks/exhaustive-deps
   const [scoped, setScoped] = useState(!!scope)
   const actions = scoped && scope ? scope.actions : everyAction
   // A free site's prefix and a space before the words ("w roman empire"): that site searched alone, its line the only row.
@@ -222,14 +235,20 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     (!titleOnly || words.every((word) => one.label.toLowerCase().includes(word))) &&
     (!types.length || types.includes(one.type === 'article' || one.type === 'question' || one.type === 'goal' ? 'nugget' : one.type)) &&
     (!kinds.length || kinds.includes(one.kind)))
-  // Before anything is typed, the notes you opened last come first, under Recent.
+  // Before anything is typed, what you pick most and most lately comes first, under Suggested (Raycast's), then the
+  // notes you opened last, under Recent. Typed, what you picked after these same words before ("ke" and then Kepler)
+  // is lifted out of its kind, under Suggested.
   const [opened] = useState(() => recentlyOpened(RECENT_COUNT))
-  const recent = query.trim() ? [] : opened.map((key) => matching.find((one) => `${one.type}:${one.id}` === key)).filter((one): one is Capture => !!one)
-  const results = recent.length ? [...recent, ...matching.filter((one) => !recent.includes(one))] : matching
+  const suggested = query.trim()
+    ? matching.filter((one) => one.picked).sort((a, b) => (b.picked ?? 0) - (a.picked ?? 0)).slice(0, LEARNED_COUNT)
+    : matching.filter((one) => one.used).sort((a, b) => (b.used ?? 0) - (a.used ?? 0)).slice(0, SUGGEST_COUNT)
+  const recent = query.trim() ? [] : opened.map((key) => matching.find((one) => `${one.type}:${one.id}` === key)).filter((one): one is Capture => !!one && !suggested.includes(one))
+  const rest = matching.filter((one) => !suggested.includes(one) && !recent.includes(one))
+  const results = [...suggested, ...recent, ...rest]
   // The Inbox's islands: before typing, one of what was opened and kept last; searched, one a kind, in the Inbox's
   // order, each its best matches first (main/captures.ts ranks them), a few showing and "Show N more" under them.
   const toIslands = useIslands('cmdk', true)
-  const { groups: islandGroups, islands } = toIslands(pre ? [] : query.trim() ? byKind(results) : [['Recent', results]])
+  const { groups: islandGroups, islands } = toIslands(pre ? [] : [['Suggested', suggested], ...(query.trim() ? byKind(rest) : [['Recent', [...recent, ...rest]] as [string, Capture[]]])])
   // The rows the islands show, in order: what the arrows, Enter and ⇧↵ walk.
   const rowsShown = islandGroups.flatMap(([, list]) => list)
   // Raycast's ⌘K: what you can do comes first, matched by the same words,
@@ -255,6 +274,10 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const settled = searched ?? ''
   const settledWords = settled.toLowerCase().split(/\s+/).filter((word) => word && !word.startsWith('kind:'))
   const named = (one: Action): number => rank({ title: one.label, group: '', hint: one.hint, keywords: one.words?.split(' ') }, settledWords.join(' ')) ?? 8
+  // How much each action is picked, and picked after these words (main/picks.ts).
+  const learnedNow = weighed?.learned(settled) ?? {}
+  const usedOf = (one: Action): number => weighed?.used[`action:${one.label}`] ?? 0
+  const learnedOf = (one: Action): number => learnedNow[`action:${one.label}`] ?? 0
   // A web address typed or pasted: the reader first, as every link's own menu offers it (pdf-reader.tsx, isReadable).
   // Its sound is the reader's own page turn, as it opens.
   const address = !scoped && isReadable(typed) ? typed : null
@@ -266,9 +289,11 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
       .filter((one) => !(heard.length && one.heard) && (!one.typed || settled.trim()) && forgives(settledWords.join(' '), `${one.label} ${one.hint ?? ''} ${one.words ?? ''}`))
       // Then the best answer first, as the / menu ranks (lib/slash-rank.ts): the words as its name before the words only
       // in another's hint ("Add many cards at once" before "New deck", whose hint says "add many at once").
-      .sort((a, b) => (settled.trim() ? Number(!!b.own) - Number(!!a.own) || named(a) - named(b) : 0))
+      // Picked after these words before, first; then the best answer; then the one picked most and most lately.
+      // Before typing: the page's own first, then the ones you pick most.
+      .sort((a, b) => (settled.trim() ? Number(!!b.own) - Number(!!a.own) || learnedOf(b) - learnedOf(a) || named(a) - named(b) || usedOf(b) - usedOf(a) : Number(!!b.own) - Number(!!a.own) || usedOf(b) - usedOf(a)))
       // Before typing, only the few most used (the page's own first), as Raycast opens: the rest are a word away.
-      .filter((one, _, all) => settled.trim() || scoped || !all.some((each) => each.own || each.first) || one.own || one.first)
+      .filter((one, _, all) => settled.trim() || scoped || !all.some((each) => each.own || each.first) || one.own || one.first || usedOf(one) > 0)
       .slice(0, settled.trim() ? 4 : scoped ? 12 : 6)
   ]
   // An action the words name ("What's new") is what Enter does; keeping the words as a note comes after it.
@@ -280,6 +305,14 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const keepingShown = keepIsland.folded ? [] : keeping
   const doing = keepFirst ? [...keepingShown, ...actingShown] : [...actingShown, ...keepingShown]
   const [at, setAt] = useState(0)
+  // Each answer puts the light on the top row; on a thing picked after these words before, ahead of any action picked
+  // after them, when there is one (the 4th "ke" lands on Kepler, wherever its island stands).
+  const thingFirst = !!suggested[0]?.picked && suggested[0].picked > Math.max(0, ...acting.map(learnedOf)) && !keepFirst
+  const [litFor, setLitFor] = useState<string | null>(null)
+  if (litFor !== searched) {
+    setLitFor(searched)
+    setAt(thingFirst ? doing.length : 0)
+  }
   // Wikipedia and the other free sites, a line each under your own results, as Raycast's fallback commands: nothing
   // is sent to a site until its line is picked (↵ or a click), then only the words typed; or, with “Look things up as I
   // search” on, as you type, to the ticked sites whose terms allow it (below). Its answers take the line's
@@ -394,7 +427,6 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
       setSlow(false)
       setFound(list)
       setSearched(query)
-      setAt(0)
     })
     return () => {
       old = true
@@ -540,8 +572,9 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const rows = useRef<HTMLDivElement>(null)
   const lit = useChosen(rows, '[data-search-at], [data-theme-at], [data-choice-at]', `${picking ? 'theme' : choosing ? 'choice' : 'row'}:${picking ? themeAt : choosing ? choiceAt : at}`)
   const run = (action: Action, aside = false): void => {
-    if (action.themes) return pickTheme(action)
+    if (action.themes) return (remember(`action:${action.label}`), pickTheme(action))
     if (action.choices) {
+      remember(`action:${action.label}`)
       chime('slide')
       setChoiceQuery('')
       setChoiceAt(0)
@@ -549,6 +582,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     }
     // null: the action sounds for itself (the sound switch, the panel).
     if (action.cue !== null) chime(action.cue ?? 'tap')
+    if (!action.keep) remember(`action:${action.label}`)
     leave()
     ;(aside && action.aside ? action.aside : action.run)()
   }
