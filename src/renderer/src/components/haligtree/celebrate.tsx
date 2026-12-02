@@ -429,8 +429,8 @@ function Card({ moment, media, origin, fill, docked = false, onDone, onTooLong }
       onMouseLeave={() => setHover(false)}
       onClick={() => done.current()}
       className={fill
-        ? 'pointer-events-auto absolute inset-0 flex cursor-default flex-col overflow-hidden rounded-[inherit] bg-popover text-popover-foreground select-none'
-        : `pointer-events-auto relative ${docked ? 'w-full' : 'w-72'} cursor-default rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-(--mf-panel-shadow) select-none`}
+        ? 'pointer-events-auto absolute inset-0 flex cursor-pointer flex-col overflow-hidden rounded-[inherit] bg-popover text-popover-foreground select-none'
+        : `pointer-events-auto relative ${docked ? 'w-full' : 'w-72'} cursor-pointer rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-(--mf-panel-shadow) select-none`}
     >
       <div className={`relative overflow-hidden ${fill ? 'min-h-0 flex-1' : docked ? 'h-28 rounded-lg' : 'h-40 rounded-lg'}`} style={{ background: `color-mix(in oklab, ${moment.tint} 30%, var(--popover))`, height: tall }}>
         {media && !broken ? (

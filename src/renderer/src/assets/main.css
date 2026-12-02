@@ -969,7 +969,9 @@ body {
 :root[data-light][data-style='paper'] [data-frame='dark'] :is([data-on-frame], [data-tabs]) {
   --mf-line: color-mix(in oklab, var(--foreground) 26%, transparent);
 }
-:root[data-light] [data-frame='dark'] [data-tabs] [data-tab-on] {
+/* A light card set on the frame (the open tab, a milestone card docked in the sidebar) takes the page's own ink back,
+   or its words were the frame's light ink on paper (the owner, 2 Dec, "100 captures kept" unreadable). */
+:root[data-light] [data-frame='dark'] :is([data-tabs] [data-tab-on], [data-celebration]) {
   --foreground: var(--mf-page-ink);
   --muted-foreground: var(--mf-page-muted);
   --accent: var(--mf-page-accent);
