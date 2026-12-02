@@ -15,7 +15,8 @@
 //    matches"; Cmd+Enter keeps it in that folder.
 // 5. A word with its meaning offered under it (the owner, 29 Nov, item 218: "all i did was hit enter to new line"):
 //    Return starts a line under the word, and the meaning moves down below that line; its hint is never drawn over
-//    the meaning's first line.
+//    the meaning's first line. Return takes the meaning in, and it stays, kept and under the last line, while a line
+//    of the person's own is written under the word; ⌘↵ keeps a Word with both.
 // Real keys only. QA_SHOTS films each, every 50ms.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-q2/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/box-reads.mjs
 import { mkdirSync } from 'fs'
@@ -145,6 +146,24 @@ try {
       return { lines: lines.length, top: Math.round(meaning?.top ?? 0), lastBottom: Math.round(last?.bottom ?? 0) }
     })
     check('Return starts a line, and the meaning sits under it, not over it', laid.lines === 2 && laid.top >= laid.lastBottom, JSON.stringify(laid))
+    check('and Return took the meaning in: it says it is saved with the word', (await page.locator('[data-define="kept"]').count()) === 1)
+    // The person's own line under the word: the meaning stays, kept, and moves down under it.
+    await page.keyboard.type('to take in and make it your own, as I did with the Stoics', { delay: 20 })
+    await film('meaning-write-under', 8)
+    await wait(1200)
+    const under = await page.evaluate(() => {
+      const lines = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor > *')]
+      const meaning = document.querySelector('[data-define="kept"]')
+      const at = meaning?.getBoundingClientRect()
+      return { kept: !!meaning && getComputedStyle(meaning).visibility !== 'hidden', top: Math.round(at?.top ?? 0), lastBottom: Math.round(lines.at(-1)?.getBoundingClientRect().bottom ?? 0) }
+    })
+    check('typing on the next line keeps the meaning, under that line', under.kept && under.top >= under.lastBottom, JSON.stringify(under))
+    check('the kind stays Word', /word/i.test(await chip()), await chip())
+    await page.keyboard.press('Meta+Enter'); await wait(1500)
+    const saved = (await page.evaluate(async () => (await window.api.captures.list()) ?? [])).find((one) => /^assimilate/i.test(one.label ?? ''))
+    const fields = saved ? await v('notes:fields', 'captures', saved.id) : {}
+    const whole = saved ? await page.evaluate((id) => window.api.captures.get(id), saved.id) : null
+    check('⌘↵ keeps a Word with its meaning and the line under it', saved?.kind === 'word' && !!fields.definition && /Stoics/.test(JSON.stringify(whole?.body ?? '')), JSON.stringify({ kind: saved?.kind, label: saved?.label, definition: fields.definition }))
   }
 } finally {
   await c.close()

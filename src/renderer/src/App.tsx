@@ -1023,8 +1023,25 @@ export default function App(): React.JSX.Element {
   // or words lit to do something else (a timer, a clue, a task).
   const meanings = appSettings?.wordMeanings ?? 'one-word'
   const asksMeaning = meanings === 'one-word' ? kind === 'word' : meanings === 'word-kind' && chosen && kind === 'word'
-  const defining = !editing && !lesson && !secret && asksMeaning && !plan?.timer && !plan?.clue && !plan?.task ? defineable(boxText) : null
-  const { definition, keep: keepDefinition, hide: hideDefinition } = useDefinition(defining)
+  // A meaning taken in (Tab, or ↵ to write under it) stays while lines are written under the word: the word is still
+  // asked about for as long as it is the first line (the owner, 29 Nov, item 218: "thinking i could also add to the
+  // generated definition").
+  const meaningKept = useRef<string | null>(null)
+  const firstWord = defineable(boxText.trim().split('\n')[0] ?? '')
+  const heldWord = firstWord && firstWord.toLowerCase() === meaningKept.current ? firstWord : null
+  const defining = !editing && !lesson && !secret && asksMeaning && !plan?.timer && !plan?.clue && !plan?.task ? (defineable(boxText) ?? heldWord) : null
+  const { definition, keep: takeDefinition, hide: hideDefinition } = useDefinition(defining)
+  meaningKept.current = definition?.kept ? definition.word : null
+  // Taken in, the capture is a Word whatever is written under it, as if Word were picked; left out again, the
+  // wording guesses once more.
+  const meaningPicked = useRef(false)
+  if (!definition) meaningPicked.current = false
+  const keepDefinition = (): void => {
+    if (definition?.state !== 'found') return
+    if (!definition.kept && !chosen) (setKind('word'), setChosen(true), (meaningPicked.current = true))
+    else if (definition.kept && meaningPicked.current) (setChosen(false), (meaningPicked.current = false))
+    takeDefinition()
+  }
   // A timer newly lit is about to act: a brief warm light round the box says so.
   const timerLit = !editing && (!!plan?.timer || !!plan?.rounds)
   useEffect(() => void (timerLit && beam('warm')), [timerLit])

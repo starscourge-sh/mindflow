@@ -143,6 +143,16 @@ const say = async (found: Defined): Promise<void> => {
   void audio.play().catch(() => URL.revokeObjectURL(src))
 }
 
+/** The caret at the very end of the writing, nothing picked: where ↵ starts a line under the word. */
+const caretAtEnd = (from: HTMLElement): boolean => {
+  const prose = from.closest('.ProseMirror')
+  const picked = getSelection()
+  if (!prose || !picked?.rangeCount || !picked.isCollapsed) return false
+  const rest = picked.getRangeAt(0).cloneRange()
+  rest.setEndAfter(prose.lastChild ?? prose)
+  return !rest.toString().trim()
+}
+
 /** Back to the writing after a click or a menu: the box is for typing. */
 const backToWriting = (): void => document.querySelector<HTMLElement>('.tiptap.ProseMirror')?.focus()
 
@@ -172,6 +182,10 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
       const now = live.current
       if (!now || event.shiftKey || event.metaKey || event.altKey || event.ctrlKey) return
       if (!(event.target as HTMLElement | null)?.closest?.('.ProseMirror') || menuShowing('.tiptap-suggestion-popup')) return
+      // ↵ at the word's end, its meaning offered: the meaning taken in and the new line started under the word, the
+      // editor's own ↵ going on (the owner, 29 Nov, item 218: "all i did was hit enter to new line, thinking i could
+      // also add to the generated definition").
+      if (event.key === 'Enter' && now.state === 'found' && !now.kept && caretAtEnd(event.target as HTMLElement)) return void acts.current.onKeep()
       if (event.key === 'Tab' && now.state === 'found') acts.current.onKeep()
       // Esc, while a meaning (or its fix) is up: that Esc is the meaning's, not the box's.
       else if (event.key === 'Escape' && now.state !== 'quiet' && (now.state !== 'looking' || shownLate.current) && !document.querySelector('[role=menu], [role=dialog]')) acts.current.onHide()
@@ -211,11 +225,14 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
       // under the word), that room is the next block and the empty line's
       // "Write a thought…", which it covered: then it shows nowhere.
       const said = definition?.word.trim().toLowerCase()
-      const last = [...prose.children].filter((line) => line.textContent?.trim() || line.matches('.react-renderer')).at(-1)
-      if (!last || last.matches('.react-renderer') || !said || !last.textContent?.toLowerCase().includes(said)) return void (el.style.visibility = 'hidden')
-      // Empty lines started under the word (↵ to add to the meaning) push it down with them: it hangs under the last
-      // line of all, so a new line's "Write a thought…" is never drawn over its first line (the owner, 29 Nov, item 218).
-      const word = { left: last.getBoundingClientRect().left, bottom: [...prose.children].at(-1)!.getBoundingClientRect().bottom }
+      const written = [...prose.children].filter((line) => line.textContent?.trim() || line.matches('.react-renderer'))
+      const last = written.at(-1)
+      // The word is the first line; lines may follow it only once its meaning is taken in (↵, or Tab), to write under.
+      const first = definition?.kept ? written[0] : last
+      if (!last || !first || last.matches('.react-renderer') || !said || !first.textContent?.toLowerCase().includes(said)) return void (el.style.visibility = 'hidden')
+      // Lines started under the word (↵ to add to the meaning) push it down with them: it hangs under the last line of
+      // all, so a new line and its "Write a thought…" are never drawn over it (the owner, 29 Nov, item 218).
+      const word = { left: first.getBoundingClientRect().left, bottom: [...prose.children].at(-1)!.getBoundingClientRect().bottom }
       const box = surface.getBoundingClientRect()
       el.style.top = `${Math.round(word.bottom - box.top + surface.scrollTop + 4)}px`
       el.style.paddingLeft = `${Math.round(word.left - box.left)}px`
@@ -330,7 +347,7 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
           <span data-define-keep className={`inline-flex items-center gap-1.5 ${kept ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>
             {kept
               ? <><Check className="size-3.5 text-[var(--tt-color-text-green)]" />Saved with the word <span className="font-normal text-muted-foreground">· <Kbd>Tab</Kbd> to leave out</span></>
-              : <><Kbd>Tab</Kbd> to save it with the word</>}
+              : <><Kbd>Tab</Kbd> to save it with the word, <Kbd>↵</Kbd> to save it and write under it</>}
           </span>
           {/* Off from the meaning itself, not only from its menu or Settings: undoable, and says where it comes back. */}
           <button type="button" data-define-stop onMouseDown={(event) => event.preventDefault()} onClick={() => (stopLookingUp(mode), backToWriting())}
