@@ -1988,7 +1988,7 @@ export function registerHaligtree(): void {
   // Promote: a gem made from the capture, which stays as it was. A word
   // comes with its prompt, the one kind with a natural question and answer.
   const promote = (id: string, line?: string, bare = false): string | null => {
-    const capture = db.prepare(`select kind, body, private, attribution, medium, status, ${LABEL} as title from captures where id = ?`).get(id) as Record<string, string> | undefined
+    const capture = db.prepare(`select kind, body, private, attribution, medium, status, fields, ${LABEL} as title from captures where id = ?`).get(id) as Record<string, string> | undefined
     if (!capture) return null
     // An exit is taken from the inbox only: promoted twice is two gems.
     if (capture.status !== 'open') return 'not-open'
@@ -2013,9 +2013,10 @@ export function registerHaligtree(): void {
       goalsTold()
       return write(goal)
     }
-    // A word is tested on its meaning, so it needs one: after a dash or colon
-    // on its first line, or on the lines below. Without it, asked for here,
-    // and the answer is written under the word.
+    // A word is tested on its meaning, so it needs one: its "Meaning or answer" (the `definition` field, where a
+    // meaning looked up or typed is kept), else after a dash or colon on its first line, or on the lines below.
+    // Without any, asked for here. A meaning not already in its words is written under the word, so the card's
+    // back has it (28 Nov: a Term with its meaning filled was asked for it again).
     let body = capture.body
     let prompt: string | null = null
     if (capture.kind === 'word') {
@@ -2024,9 +2025,11 @@ export function registerHaligtree(): void {
       const [first = '', ...rest] = words(parsed).trim().split('\n')
       const [, term = first, after = ''] = /^(.+?)\s+[-—–:]\s+(.+)$/.exec(first) ?? /^(.+?):\s*(.+)$/.exec(first) ?? []
       const meaning = [after, ...rest].join(' ').trim()
-      if (!meaning && !line?.trim()) return 'needs-meaning'
-      if (!meaning && line?.trim()) {
-        const more = line.trim()
+      let field = ''
+      try { const fields = JSON.parse(capture.fields || '{}'); if (typeof fields?.definition === 'string') field = fields.definition.trim() } catch { /* no fields */ }
+      if (!meaning && !field && !line?.trim()) return 'needs-meaning'
+      if (!meaning) {
+        const more = line?.trim() || field
         body = JSON.stringify(typeof parsed === 'string' || !parsed
           ? `${String(parsed ?? '').trim()}\n\n${more}`
           : { ...(parsed as Doc), content: [...((parsed as Doc).content ?? []), { type: 'paragraph', content: [{ type: 'text', text: more }] }] })

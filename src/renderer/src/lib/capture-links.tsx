@@ -19,6 +19,7 @@ import { headingsIn } from '@/components/toc/headings'
 import { linesIn } from '../../../main/blocks'
 import type { JSONContent } from '@tiptap/core'
 import { haligtree, shownName } from '@/lib/haligtree'
+import { notes } from '@/lib/notes'
 import { UNATTRIBUTED, sources } from '@/lib/sources'
 import { TagIcon } from '@/components/haligtree/tag-icon'
 import type { SaveResult } from '../../../main/captures'
@@ -273,7 +274,10 @@ export async function takeExit(id: string, status: string): Promise<unknown> {
   // A word is tested on its meaning: asked for here, so its card can be answered.
   if (result === 'needs-meaning') {
     const meaning = await ask(`What does ${quoted((await window.api.captures.get(id))?.label ?? 'it', 60)} mean?`, 'Its meaning, in a line', { action: 'Keep the meaning' })
-    return meaning ? haligtree.promote(id, meaning) : 'cancelled'
+    if (!meaning) return 'cancelled'
+    // Kept as its "Meaning or answer" too, as a meaning looked up is: Lookups then counts it answered.
+    await notes.setField('captures', id, 'definition', meaning)
+    return haligtree.promote(id, meaning)
   }
   if (result !== 'needs-words') return result
   // A line of yours beside the quote, asked for and never forced: Enter on nothing, or Skip, keeps it without one.
