@@ -10,9 +10,9 @@ const { h, close } = s
 h.setDefaultTimeout(8000)
 const rowsAll = () => h.evaluate(() => [...document.querySelectorAll('[data-task-row]')].map((r) => ({ id: r.dataset.id, held: r.hasAttribute('data-set-aside'), y: r.getBoundingClientRect().top + 12 })))
 let lookAt = null
-const drag = async (from, to) => {
-  await h.mouse.move(460, from); await h.mouse.down()
-  await h.mouse.move(460, from - 8, { steps: 3 }); await h.mouse.move(460, to, { steps: 14 }); await h.waitForTimeout(300)
+const drag = async (from, to, x = 460) => {
+  await h.mouse.move(x, from); await h.mouse.down()
+  await h.mouse.move(x, from - 8, { steps: 3 }); await h.mouse.move(x, to, { steps: 14 }); await h.waitForTimeout(300)
   lookAt = await h.evaluate(() => ({ lit: document.querySelectorAll('[data-drop-hot]').length, words: document.querySelector('[data-carry-card]')?.textContent ?? '' }))
   await h.mouse.up(); await h.waitForTimeout(1200)
 }
@@ -73,7 +73,10 @@ try {
   // Let go on a "Today" row, clear of the heading above it: a move into Today. Since 1 Dec a row's middle makes no subtask in an ordered list (one indent right does). Before, its middle (0.3 to 0.7 of its height, sortable.tsx) made a
   // subtask since 30 Nov, and 12px down a row under 40px tall was already in that middle, so the task nested and kept no day.
   const ys = await h.evaluate(([a, b]) => [a, b].map((id) => { const r = document.querySelector(`[data-task-row][data-id="${id}"]`).getBoundingClientRect(); return id === b ? r.top + r.height * 0.4 : r.top + 12 }), [undated.id, inToday.id])
-  await drag(ys[0], ys[1])
+  // Held by its words' start: the tabs float at the list's foot, centred (since 1 Dec), and a row low in the window lies
+  // under them in the middle, where a press takes the tab, not the row.
+  const left = await h.evaluate((id) => Math.round(document.querySelector(`[data-task-row][data-id="${id}"] [data-title]`).getBoundingClientRect().left + 30), undated.id)
+  await drag(ys[0], ys[1], left)
   const moved = (await s.v('tasks')).find((t) => t.id === undated.id)
   check('a task with no date dropped on "Today" is moved to today', !!moved?.dueAt && new Date(moved.dueAt).toDateString() === new Date(await h.evaluate(() => Date.now())).toDateString(), JSON.stringify(lookAt) + JSON.stringify({ due: moved?.dueAt }))
   // 3 into "On hold": put on hold.

@@ -833,13 +833,16 @@ await part('One look: Tasks', async () => {
   const today = (await order()).filter((id) => [t.wash, t.bake, t.mend, t.weed].includes(id))
   const next = today[today.indexOf(t.bake) + 1] ?? today[today.indexOf(t.bake) - 1]
   const down = today.indexOf(next) > today.indexOf(t.bake)
-  const grip = async (id) => { const r = await sortRow(id); return { x: r.x + 220, y: r.y + 14 } }
-  const edge = async (id, low) => { const r = await sortRow(id); return { x: r.x + 220, y: r.y + r.h * (low ? 0.86 : 0.14) } }
+  // Held by its words' start: low in the window the middle of a row lies under the floating tabs (since 1 Dec), where a
+  // press takes the tab, not the row.
+  const grip = async (id) => { const r = await sortRow(id); return { x: r.x + 70, y: r.y + 14 } }
+  const edge = async (id, low) => { const r = await sortRow(id); return { x: r.x + 70, y: r.y + r.h * (low ? 0.86 : 0.14) } }
   // Folded in the hand, the rows under it come up by what it folded away: the row aimed at is that much higher by then.
   const aimed = async () => { const to = await edge(next, down); return down ? { x: to.x, y: to.y - (tall - plain) } : to }
   let was = await boxes()
   let at = await hold(await grip(t.bake), await aimed())
-  await oneLook('Tasks, a task with steps open carried among Today', at, { words: 'Move here', tall: plain })
+  // Its subtasks go with it, and the card says so (item 287: "with 3 subtasks").
+  await oneLook('Tasks, a task with steps open carried among Today', at, { words: /^Move here with 3 subtasks$/, tall: plain })
   await putBack('Tasks, among Today', was)
   const before = await order()
   await hold(await grip(t.bake), await aimed()); await wait(350); await h.mouse.up(); await wait(1200)
@@ -874,13 +877,14 @@ await part('One look: Tasks', async () => {
   check('Tasks: refused, let go: nothing moved', JSON.stringify(await boxes()) === JSON.stringify(was) && new Date((await task(t.wash)).dueAt).toDateString() === c.now().toDateString(), '')
   const mid = await sortRow(t.wash)
   // Carried one indent right as it comes onto the middle: the 1 Dec rule (straight up or down, a middle is passed by).
-  at = await hold(await grip(t.weed), { x: mid.x + 220 + INDENT_RIGHT, y: mid.y + mid.h / 2 }); await wait(750)
+  at = await hold(await grip(t.weed), { x: mid.x + 70 + INDENT_RIGHT, y: mid.y + mid.h / 2 }); await wait(750)
   await h.mouse.move(at.x + 1, at.y); await wait(100)
   // One indent right among the rows: a subtask of the task its line steps in under, said by the card, one line, no lit box.
   await oneLook('Tasks, a task carried one indent right', at, { words: /^Make it a subtask of “/ })
   await putBack('Tasks, rested on a task', was)
   // Onto a tab: the tab lights, the card says where it goes.
-  const tab = await h.locator('[data-page] header button[aria-label="Later"]').first().boundingBox()
+  // The tabs float at the list's foot since 1 Dec (tab-chips.tsx FloatingSwitch).
+  const tab = await h.locator('[data-float-switch] [role="tab"][aria-label^="Later"]').first().boundingBox()
   at = await hold(await grip(t.mend), { x: tab.x + tab.width / 2, y: tab.y + tab.height / 2 })
   await h.mouse.move(at.x + 1, at.y); await wait(350)
   const onTab = await drawn()
