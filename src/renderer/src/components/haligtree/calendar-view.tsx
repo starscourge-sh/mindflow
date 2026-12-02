@@ -26,7 +26,8 @@ import { MORE_STEP } from './show-more'
 import { IslandBox, useFold } from './islands'
 import { RowMenu, type RowItem } from './row-menu'
 import { AddPopover, DraftMark, OpenPopover, addLines as addMenu, daysOf, placeKey, placeOf, stayPut, useLeaving, type Add, type Opened } from './cal-add'
-import { MonthPlan, MonthShowMenu, Passing, clickOpens } from './month-plan'
+import { MonthPlan, MonthShowMenu, Passing, clickOpens, type DayPicture } from './month-plan'
+import type { Media } from '../../../../main/media'
 import { PeriodSteps } from './periods-view'
 import { crossLevels, crossed, usePinchLevels, type Way } from './cal-pinch'
 import { taskMenu, useTaskNow } from './tasks-view'
@@ -53,6 +54,26 @@ import '@/lib/carry-cursor'
 type Mode = 'day' | 'week' | 'month'
 /** One level of the Calendar: a month, a week or a day, about a day. */
 type Level = { mode: Mode; anchor: Dayjs }
+
+/** Every file in the book, as Files lists them (main/media.ts), read again as the book changes. */
+const mediaList = (): Promise<Media[]> => call<Media[]>('media:list')
+/**
+ * The pictures days earned on the Calendar's Month (work list 261): a day wears the first picture the person kept that
+ * day in a note (never a deck's, never one gone), and how many more; a day with none stays empty.
+ */
+function useDayPictures(): Map<string, DayPicture> {
+  const all = useLive(mediaList, [] as Media[], [], ['capture', 'item'])
+  return useMemo(() => {
+    const by = new Map<string, DayPicture>()
+    for (const one of [...all].sort((a, b) => a.at.localeCompare(b.at))) {
+      if (one.kind !== 'picture' || one.deck || one.gone || one.private || !one.at) continue
+      const day = dayKey(dayjs(one.at))
+      const was = by.get(day)
+      by.set(day, was ? { ...was, more: was.more + 1 } : { src: one.src, more: 0, title: one.uses[0]?.title ?? '' })
+    }
+    return by
+  }, [all])
+}
 /**
  * A second level in the days' pane beside the one in front, unseen: the one a pinch is heading for, drawn ahead of
  * the change (`ahead`), or the one just left, on its way out (`leaving`). `top`: where its hours start from, the
@@ -429,6 +450,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const shownEvents = putAt ? allEvents.map((one) => (one.key !== putAt.key ? one : { ...one, ...(stretch && { allDay: true }), start: putAt.start, end: putAt.end })) : allEvents
   useEffect(() => void (placed && !allEvents.some((one) => one.key === placed.key && (one.start !== placed.start || one.end !== placed.end)) && setPlaced(null)))
   const shownTasks = layers.tasks ? tasks : []
+  const dayPictures = useDayPictures()
   // Month's events by day, sorted once a draw rather than sought again for each day: a fling draws a new week every few frames.
   // A single day's all-day event sits on its day; those over several days are the month's bars.
   const eventsByDay = new Map<string, Shown[]>()
@@ -907,7 +929,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                 <Kept still={!top} of={`${one.mode} ${dayKey(one.anchor)}`}>
                 {one.mode === 'month' ? (
                   <div className="flex min-h-0 flex-1 flex-col p-3">
-                    <MonthPlan bare month={one.anchor} tasks={shownTasks} onOpen={onOpen} extraSaid={[eventsSaid, study, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
+                    <MonthPlan bare month={one.anchor} tasks={shownTasks} onOpen={onOpen} pictures={dayPictures} extraSaid={[eventsSaid, study, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
                       // A double-click on a day: an event there, all day, written in the popover beside its draft. A task in the month opens in that popover by a click.
                       onSide={setPanel} onTask={openTask} onAddDay={(day) => openAdd({ day, minute: null, length: 0, kind: 'event' })}
                       onPickDay={setPickedDay} dayMenu={(day) => addLines(day, null)}

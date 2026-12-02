@@ -17,6 +17,7 @@ import { Overlay, SETTLE } from './sortable'
 import { MarkChip } from './milestones'
 import { chime, quietFor } from '@/lib/sound'
 import { taskName } from '@/lib/tasks'
+import { smallPicture } from '@/lib/notes'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { loud } from '@/lib/loud'
 import { detent, edge } from '@/lib/haptics'
@@ -134,7 +135,9 @@ export function MonthShowMenu({ children }: { /** More lines under the switches:
  * the month named above changing as a month's first week reaches the top.
  * Sideways swipes are never the month's: they are Back and Forward.
  */
-export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid = [], bars = [], onPickDay, dayMenu, onDrawDays }: {
+export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid = [], bars = [], onPickDay, dayMenu, onDrawDays, pictures }: {
+  /** A picture a day earned (the Calendar's, calendar-view.tsx `useDayPictures`): drawn behind its date and things. */
+  pictures?: Map<string, DayPicture>
   /** A press on a day's empty part, which dragged across days draws one event over them (the Calendar's). */
   onDrawDays?: (event: React.PointerEvent, day: string) => void
   /** A task opened from a day (a click on its line, ↵): the page's own popover, tied to `at`. Left out, the month opens it in its own. */
@@ -324,7 +327,7 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
     const said: unknown[] = [today, marks, adding, drawn?.kind, draftColor, marking, counting, wide, !onTask, ...extraSaid]
     for (let at = 0; at < 7; at++) {
       const key = dayKey(monday.add(at, 'day'))
-      said.push(on.get(key), caught.get(key), opens.get(key))
+      said.push(on.get(key), caught.get(key), opens.get(key), pictures?.get(key))
     }
     return said
   }
@@ -349,7 +352,7 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
             extra={draftAt && draftAt.day === key ? [<DraftMark key="draft" shape="line" kind={draftAt.kind} color={draftColor} at={placeKey(draftAt)} />, ...(dayExtra?.(key) ?? [])] : dayExtra?.(key)}
             onAdd={() => (onAddDay ? onAddDay(key) : openAdd({ day: key, minute: null, length: 0, kind: 'task' }))}
             onPress={onDrawDays && ((event) => onDrawDays(event, key))}
-            onPick={onPickDay ? () => onPickDay(key) : own ? () => setPickedOwn(key) : undefined}
+            onPick={onPickDay ? () => onPickDay(key) : own ? () => setPickedOwn(key) : undefined} picture={pictures?.get(key)}
             menu={dayMenu ? () => dayMenu(key) : own ? () => addLines(openAdd, key, null) : undefined} />
         })}
         {/* The week's bars, each one piece across the days it covers, under the dates. */}
@@ -791,7 +794,37 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
   )
 }
 
-function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, onAdd, onPress, onPick, menu, onDay, onLine, onPickLine, lineMenu, onItem, room, reserve = 0, extra: given = [] }: {
+/**
+ * A picture a day earned (owner, 29 Nov: "drawings on current calendar days? or some of them?", the month of film
+ * posters and the month of ink sketches on the board): the first picture the person kept that day, and how many more.
+ * Ordinary days stay empty, so the full ones mean something.
+ */
+export type DayPicture = { src: string; more: number; title: string }
+
+/**
+ * The day's picture, laid in its lower corner like a print stuck on a planner's page: a white edge, a hair of tilt,
+ * behind the date and the day's things, which stay on top and readable; a busy day says "+N" on its corner.
+ */
+function DaySticker({ one, day }: { one: DayPicture; day: Dayjs }): React.JSX.Element {
+  const [small, setSmall] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    void smallPicture(one.src).then((got) => live && setSmall(got || one.src), () => live && setSmall(one.src))
+    return () => void (live = false)
+  }, [one.src])
+  const tilt = [-3, 2, -1.5, 3, -2.5, 1.5, -1][day.date() % 7]
+  return (
+    <span aria-hidden data-day-picture={one.more || undefined} className="pointer-events-none absolute right-1.5 bottom-1.5 z-0 block h-[58%] max-h-24 min-h-8 aspect-[4/5] rounded-[2px] bg-[#fbf8f1] p-[3px] shadow-[0_1px_2px_rgb(40_30_20/0.25),0_4px_10px_-4px_rgb(40_30_20/0.3)] transition-opacity duration-300"
+      style={{ rotate: `${tilt}deg`, opacity: small ? 1 : 0 }}>
+      {small && <img src={small} alt="" draggable={false} decoding="async" className="size-full rounded-[1px] object-cover" />}
+      {one.more > 0 && <span className="absolute -top-1.5 -right-1.5 rounded-full bg-foreground px-1.5 text-[10px] leading-4 font-semibold text-background tabular-nums">+{num(one.more)}</span>}
+    </span>
+  )
+}
+
+function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, onAdd, onPress, onPick, menu, onDay, onLine, onPickLine, lineMenu, onItem, room, reserve = 0, extra: given = [], picture }: {
+  /** The picture the day earned, behind its date and things. */
+  picture?: DayPicture
   /** A press on the day's empty part, which may become a drag across days. */
   onPress?: (event: React.PointerEvent) => void
   /** Room for each thing by name; narrow (a small window), a dot for each and the count. */
@@ -852,9 +885,11 @@ function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, 
       onPointerDown={onPress && ((event) => empty(event) && onPress(event))}
       onClick={(event) => empty(event) && (onPick ? onPick() : (chime('tap'), onAdd()))}
       onDoubleClick={onPick ? (event) => empty(event) && onAdd() : undefined}
-      className={`group/day relative flex min-h-0 min-w-0 cursor-pointer flex-col overflow-hidden p-1.5 transition-colors ${onPress ? 'select-none' : ''} ${isOver ? 'bg-accent ring-1 ring-foreground/25 ring-inset' : adding ? 'bg-[color-mix(in_oklab,var(--foreground)_7%,var(--background))]' : rest} ${outside ? '[&_:is([data-plan-more],[data-plan-task])]:[--foreground:var(--muted-foreground)] [&_:is([data-plan-more],[data-plan-task])]:text-foreground [&_:is([data-plan-more],[data-plan-task],[data-mark-flag])_:is(svg,img)]:opacity-50' : ''}`}>
+      data-picture={picture ? '' : undefined}
+      className={`group/day relative flex min-h-0 min-w-0 cursor-pointer flex-col overflow-hidden p-1.5 transition-colors [&>*:not([data-day-picture])]:relative [&>*:not([data-day-picture])]:z-[1] ${onPress ? 'select-none' : ''} ${isOver ? 'bg-accent ring-1 ring-foreground/25 ring-inset' : adding ? 'bg-[color-mix(in_oklab,var(--foreground)_7%,var(--background))]' : rest} ${outside ? '[&_:is([data-plan-more],[data-plan-task])]:[--foreground:var(--muted-foreground)] [&_:is([data-plan-more],[data-plan-task])]:text-foreground [&_:is([data-plan-more],[data-plan-task],[data-mark-flag])_:is(svg,img)]:opacity-50' : ''}`}>
+      {picture && !outside && <DaySticker one={picture} day={day} />}
       <div className="flex items-center gap-1.5">
-        <button type="button" onClick={() => (chime('open'), onDay(key))} aria-label={`Open ${day.format('dddd D MMMM')}${count ? `. Opened ${APP_NAME}${count > 1 ? ` ${num(count)} times` : ''}` : ''}${caught ? `. ${plural(caught, 'capture')}` : caught === 0 ? '. Nothing captured' : ''}`}
+        <button type="button" onClick={() => (chime('open'), onDay(key))} aria-label={`Open ${day.format('dddd D MMMM')}${picture ? `. ${picture.more ? `${num(picture.more + 1)} pictures` : 'A picture'} kept` : ''}${count ? `. Opened ${APP_NAME}${count > 1 ? ` ${num(count)} times` : ''}` : ''}${caught ? `. ${plural(caught, 'capture')}` : caught === 0 ? '. Nothing captured' : ''}`}
           aria-current={key === today ? 'date' : undefined}
           data-day-number className={dayNumberLook(key === today, !!outside, day.date() === 1)}>
           {day.date() === 1 ? day.format('D MMM') : day.date()}
