@@ -1273,18 +1273,20 @@ export function LaneBox({ id, title, tint, count, folded, here, renaming, onFold
   const dot = <span aria-hidden data-lane-dot="" className="size-2 shrink-0 rounded-full" style={{ background: 'var(--lane-tint)' }} />
   if (folded)
     return (
-      // As tall as what it says, not the whole board: a folded list is a tab, not a wall.
+      // A folded list is its heading alone, level and read as one (the owner, 1 Dec, item 314: "No section 12" and
+      // "Done 5" stood on their sides in tall narrow pills): its chevron, its dot, its name, its count beside it, as
+      // tall as the open lists' headings and no wider than its words.
       <RowMenu list items={menu}>
         <section ref={setNodeRef} data-sortable-id={id} data-lane="" data-folded="" style={style} data-board-cursor={here || undefined}
-          className={`flex max-h-full w-10 shrink-0 flex-col items-center rounded-[14px] py-1.5 ${here ? 'ring-2 ring-ring/60' : ''} ${isDragging ? HELD : ''}`}>
+          className={`flex h-10 max-w-56 shrink-0 items-center gap-1.5 self-start rounded-[14px] pr-3 pl-1.5 ${here ? 'ring-2 ring-ring/60' : ''} ${isDragging ? HELD : ''}`}>
           {isDragging && <RoomIn moves={false} how={id} />}
           <Tip label={`Unfold ${name}  F`}>
-            <button type="button" onClick={onFold} className={`${TOOL} size-7 cursor-pointer`}><ChevronRight /></button>
+            <button type="button" onClick={onFold} className={`${TOOL} ${REACH} size-6 cursor-pointer [&_svg]:size-3.5`}><ChevronRight /></button>
           </Tip>
           <button type="button" onClick={onFold} {...attributes} {...listeners} tabIndex={-1}
-            className="mt-1.5 flex min-h-0 cursor-pointer items-start gap-2 py-1 text-heading font-semibold [writing-mode:vertical-rl]">
+            className="flex min-w-0 cursor-pointer items-center gap-1.5 text-heading font-semibold">
             {dot}
-            <span data-lane-name="" className="max-h-64 truncate">{name}</span>
+            <span data-lane-name="" className="min-w-0 truncate">{name}</span>
             <Count n={count} className="text-meta font-normal text-muted-foreground tabular-nums" />
           </button>
         </section>
