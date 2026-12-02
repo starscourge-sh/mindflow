@@ -101,7 +101,8 @@ try {
   // (tasks-view.tsx homeOf), so one held task is given yesterday first, as a task left in Maybe since then would be.
   const lapsed = (await s.v('tasks:held')).find((t) => !t.dueAt)
   const yesterday = await h.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 1); d.setHours(9, 0, 0, 0); return d.toISOString() })
-  if (lapsed) await s.v('task:save', lapsed.id, { due: yesterday })
+  // A day saved brings a task out of Maybe (main's task:save clears held_at), so it is put back in Maybe after.
+  if (lapsed) { await s.v('task:save', lapsed.id, { due: yesterday }); await s.v('task:hold', lapsed.id, new Date().toISOString()) }
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(1200)
   // The slot a little under the list's top edge scroll, Maybe open under it.
   const fold = h.locator('[data-on-hold]')
