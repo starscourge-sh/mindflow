@@ -39,8 +39,11 @@ const typeOf = (field: Field): Prop['type'] =>
 /** Keys the app keeps for itself, never shown: when a thing was decided or answered, a deck card's own Anki fields. */
 const KEPT = new Set(['_kept', '_scrapbook', 'decidedAt', 'heldAt', 'answeredAt', '_anki', '_meaningRead', TAGS_KEY])
 
-/** A value, said short: "3 Nov", "Yes", "★★★★". */
-function said(prop: Prop): string {
+/**
+ * A value, said: "3 Nov", "Yes", "★★★★". Whole on the page, where the row cuts it by the room it has (28 Nov: cut at
+ * 48 letters with half the row empty); `short` cuts it at 48 for a notice, which has no room to spare.
+ */
+function said(prop: Prop, short = false): string {
   const { value } = prop
   if (value === undefined || value === '') return ''
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
@@ -48,7 +51,33 @@ function said(prop: Prop): string {
   // A date says itself as one, whatever the property is typed as.
   if (typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value)) return dayMonth(value)
   const text = String(value)
-  return text.length > 48 ? `${text.slice(0, 47)}…` : text
+  return short && text.length > 48 ? `${text.slice(0, 47)}…` : text
+}
+
+/**
+ * A text value at its length: it wraps, three lines and then “Show more”, since a meaning or an example is the thing
+ * you came to read. Measured once per value, not per render.
+ */
+function LongValue({ text }: { text: string }): React.JSX.Element {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [more, setMore] = useState<boolean | null>(null)
+  const [whole, setWhole] = useState(false)
+  useLayoutEffect(() => {
+    setWhole(false)
+    const el = ref.current
+    setMore(el ? el.scrollHeight > el.clientHeight + 1 : false)
+  }, [text])
+  return (
+    <span className="flex min-w-0 flex-col items-start">
+      <span ref={ref} className={`private-text text-foreground hyphens-auto [overflow-wrap:break-word] ${whole ? '' : 'line-clamp-3'}`}>{text}</span>
+      {more && !whole && (
+        // Inside the value's own button: a press here shows the rest and stops there, never opening the editor.
+        <span role="button" tabIndex={0} data-show-more className="cursor-pointer text-meta text-muted-foreground hover:text-foreground"
+          onClick={(event) => (event.stopPropagation(), event.preventDefault(), chime('open'), setWhole(true))}
+          onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && (event.stopPropagation(), event.preventDefault(), setWhole(true))}>Show more</span>
+      )}
+    </span>
+  )
 }
 
 /** A linked note's name, once looked up. */
@@ -169,7 +198,7 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
     if (was === value) return
     await notes.setField(table, id, key, value === '' ? null : value)
     chime(value === null || value === '' ? 'off' : 'noted')
-    toast(value === null || value === '' ? `${propSaid(label)}: cleared` : `${propSaid(label)}: ${said({ ...(all.find((one) => one.key === key) ?? { key, label, type: 'text', options: [], tag: null }), value })}`,
+    toast(value === null || value === '' ? `${propSaid(label)}: cleared` : `${propSaid(label)}: ${said({ ...(all.find((one) => one.key === key) ?? { key, label, type: 'text', options: [], tag: null }), value }, true)}`,
       () => void notes.setField(table, id, key, was).then(() => chime('undo')))
   }
   // A kind changed: words that do not read as the new one are kept as typed.
@@ -302,8 +331,9 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
                   <Popover open={open === prop.key} onOpenChange={(next) => setOpen(next ? prop.key : null)}>
                     <PopoverTrigger asChild>
                       <button type="button" data-property={prop.key} data-empty={prop.value === undefined || prop.value === '' ? '' : undefined}
-                        className={`inline-flex ${panel ? 'min-h-8 py-1.5' : 'h-7'} min-w-0 items-center rounded-md ${size.pad} text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-[state=open]:bg-accent`}>
+                        className={`inline-flex ${panel ? 'min-h-8 py-1.5' : prop.type === 'text' ? 'min-h-7 py-1' : 'h-7'} min-w-0 items-center rounded-md ${size.pad} text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-[state=open]:bg-accent`}>
                         {prop.value === undefined || prop.value === '' ? <span className="text-muted-foreground">Empty</span>
+                          : prop.type === 'text' && typeof prop.value === 'string' && !/^\d{4}-\d\d-\d\dT/.test(prop.value) ? <LongValue text={prop.value} />
                           : <span className={`private-text text-foreground ${panel ? 'line-clamp-2 hyphens-auto [overflow-wrap:break-word]' : 'truncate'}`}>{prop.type === 'link' ? <LinkName link={String(prop.value)} /> : said(prop)}</span>}
                       </button>
                     </PopoverTrigger>
