@@ -64,6 +64,13 @@ try {
   const task = (await v('tasks')).find((one) => one.title === NAME)
   check('ticked before its last day, it is touched today, not done', !!touched && dot === 1 && task?.status === 'open' && JSON.parse(task?.touched ?? '[]').includes(today), JSON.stringify({ touched, dot, status: task?.status, days: task?.touched }))
   check('it stays in Today\'s list', (await rows.count()) === 1)
+  // The touch dot sits on today's column, on the rule (it once sat alone left of Monday, outside the columns).
+  const onToday = await h.evaluate((day) => {
+    const dot = document.querySelector('[data-span-touch]')?.getBoundingClientRect()
+    const column = document.querySelector(`[data-span-day="${day}"]`)?.getBoundingClientRect()
+    return dot && column ? Math.abs(dot.left + dot.width / 2 - (column.left + column.width / 2)) : null
+  }, today)
+  check('the touch dot sits on today\'s column', onToday !== null && onToday <= 2, String(onToday))
 
   // The rule's end dragged from Friday to Saturday, then taken back with Undo.
   const end = await h.locator('[data-span-end]').first().boundingBox()
