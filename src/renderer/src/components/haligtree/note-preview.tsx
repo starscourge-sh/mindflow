@@ -317,11 +317,25 @@ export function NotePreview(): React.JSX.Element | null {
   // The link it hangs from gone from the page (another page opened, the row
   // restored out of the Bin under a resting pointer): the card goes with it,
   // never left floating over the next page, in the way of what is clicked.
+  // Its link moved by what came into the page around it (a post drawn above it in the Feed after the card opened), the
+  // card moves with it, so it never stands 200px off its name under a resting pointer. Read at most once a frame.
   useEffect(() => {
     if (!shown) return
-    const watch = new MutationObserver(() => void (!shown.anchor.isConnected && setShown(null)))
+    let was = shown.anchor.getBoundingClientRect().top
+    let frame = 0
+    const check = (): void => {
+      frame = 0
+      if (!shown.anchor.isConnected) return setShown(null)
+      const now = shown.anchor.getBoundingClientRect().top
+      const card = place.current
+      if (!card || Math.abs(now - was) < 1) return
+      if (card.style.top) card.style.top = `${parseFloat(card.style.top) + now - was}px`
+      else if (card.style.bottom) card.style.bottom = `${parseFloat(card.style.bottom) - (now - was)}px`
+      was = now
+    }
+    const watch = new MutationObserver(() => void (frame ||= requestAnimationFrame(check)))
     watch.observe(document.body, { childList: true, subtree: true })
-    return () => watch.disconnect()
+    return () => (watch.disconnect(), cancelAnimationFrame(frame))
   }, [shown])
   // Its link scrolled away under a resting pointer: the card goes, never left floating over the page.
   useEffect(() => {
