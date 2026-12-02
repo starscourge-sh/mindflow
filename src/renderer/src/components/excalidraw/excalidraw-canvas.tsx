@@ -1,7 +1,7 @@
 import { forwardRef, memo, useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ComponentType, type CSSProperties, type ReactNode, type RefAttributes } from 'react'
 import { motion, useAnimate, type DOMKeyframesDefinition } from 'motion/react'
-import { Circle, Eraser, Focus, Hand, ImagePlus, Minus, MousePointer2, MoveUpRight, Plus, Slash, Square, type LucideIcon } from 'lucide-react'
-import { CaptureUpdateAction, Excalidraw, FONT_FAMILY, getSceneVersion, restoreElements } from '@excalidraw/excalidraw'
+import { Circle, Eraser, Focus, Hand, ImagePlus, Minus, MousePointer2, MoveUpRight, Plus, Slash, Square, Triangle, type LucideIcon } from 'lucide-react'
+import { CaptureUpdateAction, Excalidraw, FONT_FAMILY, convertToExcalidrawElements, getSceneVersion, restoreElements } from '@excalidraw/excalidraw'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import drawingStyles from '@excalidraw/excalidraw/index.css?url'
 
@@ -84,6 +84,9 @@ const TOOLS = [
   [
     { type: 'rectangle', label: 'Box', keys: ['R', '2'], icon: moving(Square, { rotate: [0, 90], scale: [1, 0.85, 1] }) },
     { type: 'ellipse', label: 'Circle', keys: ['O', '4'], icon: moving(Circle, { scaleX: [1, 1.25, 0.9, 1] }) },
+    // Not one of Excalidraw's own: a closed line of three sides, set down in the middle of the view, picked, with the
+    // handles every shape has ("why is there no triangle shape?", 1 Dec).
+    { type: 'triangle', label: 'Triangle', keys: [], icon: moving(Triangle, { rotate: [0, 120], scale: [1, 0.85, 1] }) },
     { type: 'arrow', label: 'Arrow', keys: ['A', '5'], icon: moving(MoveUpRight, { x: [0, 3, 0], y: [0, -3, 0] }) },
     { type: 'line', label: 'Line', keys: ['L', '6'], icon: moving(Slash, { rotate: [0, 30, -10, 0] }) }
   ],
@@ -95,7 +98,7 @@ const TOOLS = [
   [{ type: 'eraser', label: 'Eraser', keys: ['E', '0'], icon: moving(Eraser, { x: [0, -2.5, 2.5, -2.5, 0] }) }]
 ] as const
 
-type Tool = (typeof TOOLS)[number][number]['type']
+type Tool = Exclude<(typeof TOOLS)[number][number]['type'], 'triangle'>
 const SHAPES = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'text', 'image'])
 
 /** Behind the canvas on export: the page, or one of Excalidraw's own papers. */
@@ -222,6 +225,33 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
     return api.onScrollChange((x, y, zoom) => place(x, y, zoom.value))
   }, [api])
 
+  // Two fingers move the canvas and a pinch (or ⌘ with them) zooms about the pointer, as the trackpad does everywhere on
+  // the Mac (1 Dec: "is there a reason 2 finger zoom does not work here"). Heard first, on the canvas's own box, so no
+  // page scroller, swipe or smooth scrolling round it ever takes the wheel.
+  useEffect(() => {
+    const element = box.current
+    if (!api || !element) return
+    const onWheel = (event: WheelEvent): void => {
+      // A list inside the canvas (Excalidraw's own panels, the find sidebar) scrolls as itself.
+      if ((event.target as Element | null)?.closest?.('.Island, .sidebar, .App-menu, .dropdown-menu, textarea, .ttd-dialog')) return
+      event.preventDefault()
+      event.stopPropagation()
+      const { zoom, scrollX, scrollY, offsetLeft, offsetTop } = api.getAppState()
+      if (event.ctrlKey || event.metaKey) {
+        const next = Math.min(30, Math.max(0.1, zoom.value * Math.exp(-event.deltaY * 0.01)))
+        const x = event.clientX - offsetLeft
+        const y = event.clientY - offsetTop
+        set({ zoom: { value: next as AppState['zoom']['value'] }, scrollX: scrollX + x / next - x / zoom.value, scrollY: scrollY + y / next - y / zoom.value })
+        return
+      }
+      // ⇧ with a mouse wheel moves it sideways.
+      const [dx, dy] = event.shiftKey && !event.deltaX ? [event.deltaY, 0] : [event.deltaX, event.deltaY]
+      set({ scrollX: scrollX - dx / zoom.value, scrollY: scrollY - dy / zoom.value })
+    }
+    element.addEventListener('wheel', onWheel, { passive: false, capture: true })
+    return () => element.removeEventListener('wheel', onWheel, { capture: true })
+  }, [api]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // A label keeps the width it was measured at, and the canvas draws it cut at that width. Measured before its
   // hand-drawn face had loaded (a drawing laid down by the sandbox, or made in another app), "a² = 9" opened as
   // "a² = ʿ": Excalidraw redraws the label once the face is in, but never measures it again. So once each label's
@@ -269,9 +299,10 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
     if (event.shiftKey ? seen.redo : seen.undo) chime(event.shiftKey ? 'redo' : 'undo')
   }
 
-  const pick = (type: Tool): void => {
+  const pick = (type: Tool | 'triangle'): void => {
     if (!api) return
     click('tick')
+    if (type === 'triangle') return void triangle(api)
     // Picture opens the file picker, as its key does.
     api.setActiveTool({ type })
   }
@@ -291,7 +322,8 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
 
         <span className={`${PILL} mf-segs relative`} style={NO_DRAG} role="toolbar" aria-label="Tools">
           {TOOLS.map((group, n) => (
-            <span key={n} className={`mf-seg flex items-center ${n ? 'pl-[3px]' : ''}`}>
+            // One gap either side of each group's hairline (2px), so the icons sit evenly along the pill's one centre line.
+            <span key={n} className={`mf-seg flex h-[22px] items-center ${n ? 'ml-[3px] pl-[2px]' : ''}`}>
               {group.map(({ type, label, keys, icon }) => {
                 const on = seen.tool === type
                 return (
@@ -308,7 +340,8 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
                     >
                       {/* The picked tool's mark glides to the next one rather than blinking over. */}
                       {on && <motion.span layoutId={`tool-${glide}`} transition={spring.slow} className="absolute inset-0 rounded-full bg-accent" />}
-                      <span className="relative"><AliveIcon icon={icon} size={15} /></span>
+                      {/* A box of its own, not a line of text: an inline icon sat on the text's baseline, off the pill's centre. */}
+                      <span className="relative flex size-[15px] items-center justify-center"><AliveIcon icon={icon} size={15} /></span>
                     </button>
                   </Tip>
                 )
@@ -384,7 +417,8 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
               </button>
             </DropdownMenuTrigger>
           </Tip>
-          <DropdownMenuContent align="end" className="w-64 text-control" onCloseAutoFocus={(event) => event.preventDefault()}>
+          {/* Over the drawing made large (its frame stands at z 100, haligtree-editor.scss): at the menus' own 51 it opened underneath. */}
+          <DropdownMenuContent align="end" className="z-[101] w-64 text-control" onCloseAutoFocus={(event) => event.preventDefault()}>
             {/* Here too, where a narrow bar has no room for its button (the menu is not in the bar's container). */}
             <DropdownMenuItem onSelect={fit}>
               <Focus className="size-3.5 text-muted-foreground" />
@@ -445,6 +479,67 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
   )
 }
 
+/** A triangle set down in the middle of the view, in the colours a new shape takes, picked so its handles show. */
+function triangle(api: ExcalidrawImperativeAPI): void {
+  const state = api.getAppState()
+  const size = 120 / state.zoom.value
+  const x = -state.scrollX + state.width / 2 / state.zoom.value - size / 2
+  const y = -state.scrollY + state.height / 2 / state.zoom.value - size / 2
+  const [made] = convertToExcalidrawElements([{
+    type: 'line', x, y,
+    // Closed (its last point is its first), so it takes a fill as a box does.
+    points: [[0, size], [size / 2, 0], [size, size], [0, size]] as never,
+    strokeColor: state.currentItemStrokeColor,
+    backgroundColor: state.currentItemBackgroundColor,
+    fillStyle: state.currentItemFillStyle,
+    strokeWidth: state.currentItemStrokeWidth,
+    roughness: state.currentItemRoughness
+  }])
+  api.updateScene({
+    elements: [...api.getSceneElementsIncludingDeleted(), made],
+    appState: { selectedElementIds: { [made.id]: true } } as unknown as AppState,
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY
+  })
+  api.setActiveTool({ type: 'selection' })
+  chime('pop')
+}
+
+/** How light a colour is (0 dark to 1 light), for "#rgb" and "#rrggbb"; null for anything else (transparent). */
+function lightness(color: string): number | null {
+  const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(color)?.[1]
+  if (!hex) return null
+  const full = hex.length === 3 ? [...hex].map((c) => c + c).join('') : hex
+  const [r, g, b] = [0, 2, 4].map((at) => parseInt(full.slice(at, at + 2), 16) / 255)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/**
+ * Words typed into a filled shape take an ink that reads on its fill: dark on a light fill, light on a dark one (1 Dec:
+ * dark amber on a dark fill, nearly unseen). Set once, as the words begin; a colour picked for them after is kept. The
+ * caret is drawn in the words' own colour, so it follows. A dark canvas turns every colour round alike, so the pair
+ * still reads there.
+ */
+function readableInk(api: ExcalidrawImperativeAPI, seen: Set<string>): void {
+  const all = api.getSceneElementsIncludingDeleted()
+  const fresh = all.filter((one) => one.type === 'text' && !seen.has(one.id))
+  if (!fresh.length) return
+  for (const one of fresh) seen.add(one.id)
+  const byId = new Map(all.map((one) => [one.id, one]))
+  const ink = new Map<string, string>()
+  for (const one of fresh) {
+    const shape = one.type === 'text' && one.containerId ? byId.get(one.containerId) : undefined
+    const fill = shape && shape.fillStyle === 'solid' ? lightness(shape.backgroundColor) : null
+    const words = lightness(one.strokeColor)
+    if (fill === null || words === null || Math.abs(fill - words) >= 0.45) continue
+    ink.set(one.id, fill > 0.5 ? '#1e1e1e' : '#ffffff')
+  }
+  if (!ink.size) return
+  api.updateScene({
+    elements: all.map((one) => (ink.has(one.id) ? { ...one, strokeColor: ink.get(one.id)!, version: one.version + 1, versionNonce: Math.floor(Math.random() * 2 ** 31) } : one)),
+    captureUpdate: CaptureUpdateAction.NEVER
+  })
+}
+
 /**
  * The editor itself. Dragging the block's resize grip re-renders the view on
  * every pointer move, and the bar above on every change of tool or zoom; its
@@ -459,12 +554,15 @@ const Editor = memo(function Editor({ scene, onChange, onApi, onState }: {
   // Excalidraw reports a change on mount and after every pointer move. The
   // version only moves when a shape does, so an idle canvas writes nothing.
   const version = useRef(getSceneVersion(scene?.elements ?? []))
+  // The words already in the drawing as it opens keep their colours; only words begun here are given an ink.
+  const texts = useRef(new Set((scene?.elements ?? []).filter((one) => one.type === 'text').map((one) => one.id)))
+  const live = useRef<ExcalidrawImperativeAPI | null>(null)
 
   return (
     <Excalidraw
       // Dark, except under the app's light themes.
       theme={isLight(currentTheme()) ? 'light' : 'dark'}
-      excalidrawAPI={onApi}
+      excalidrawAPI={(api) => ((live.current = api), onApi(api))}
       initialData={{
         elements: scene?.elements ?? [],
         files: scene?.files,
@@ -484,6 +582,7 @@ const Editor = memo(function Editor({ scene, onChange, onApi, onState }: {
         const next = getSceneVersion(elements)
         if (next === version.current) return
         version.current = next
+        if (live.current) readableInk(live.current, texts.current)
         // Deleted shapes are kept only so undo can bring them back; they are
         // the editor's business, not the note's.
         onChange({ elements: elements.filter((element) => !element.isDeleted), files })

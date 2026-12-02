@@ -3583,16 +3583,19 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   transition: outline-color 150ms var(--mf-ease);
 }
 
-// Filling the window, edge to edge as a picture or a PDF opened large does, with a 52px strip on top for the window's
-// own traffic lights (at 20px in, 20px down). Fixed rather than tall, so it is the same canvas with more room and not
-// a second one: the block underneath keeps its own height.
+// Over the window as the app's other floating things are (the capture box, the session and recording pills): one
+// sheet with rounded corners, a hairline edge and the panel shadow, a little in from the window's own edges, with a
+// 52px strip on top for the window's own traffic lights (1 Dec: "why arent the corners rounded here"). Fixed rather
+// than tall, so it is the same canvas with more room and not a second one: the block underneath keeps its own height.
 .mf-canvas-frame.is-full {
   position: fixed;
   z-index: 100;
-  inset: 0;
+  inset: 0.5rem;
   display: flex;
   flex-direction: column;
-  border: 0;
+  border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  border-radius: 14px;
+  box-shadow: var(--mf-panel-shadow, 0 8px 24px rgba(0, 0, 0, 0.28));
 }
 
 .mf-canvas-head {
