@@ -103,7 +103,9 @@ const PLACES = [
     // The Journal's arrows step its days as the Calendar's do: the day before, then the one before that, Back to the first.
     name: 'Journal day arrows', view: 'day', a: 'one', b: 'two',
     act: async () => c.h.locator('[data-period-step="before"]').first().click(),
-    read: () => c.h.evaluate(() => document.querySelector('header h1')?.textContent ?? '')
+    // The day page names its day in an h1 in the page itself (day-view.tsx), not in the bar's header as the week's,
+    // month's and year's pages do; today's is read out only, so after a step back it is the day shown.
+    read: () => c.h.evaluate(() => [...document.querySelectorAll('[class*="@container/page"] h1')].map((one) => (one.textContent ?? '').trim()).find(Boolean) ?? '')
   },
   {
     name: 'Journal scales', view: 'day', a: 'weekpage', b: 'monthpage',

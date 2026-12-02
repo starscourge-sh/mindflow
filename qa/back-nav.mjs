@@ -28,7 +28,8 @@ const state = () => h.evaluate(() => {
   const pane = page?.querySelector('.note-pane')
   const words = (pane?.querySelector('[data-page-title] [contenteditable="true"], input.font-heading')?.[pane?.querySelector('[data-page-title] [contenteditable="true"]') ? 'textContent' : 'value'] || pane?.querySelector('input')?.value || [...(pane?.querySelectorAll('.ProseMirror') ?? [])].find((one) => !one.closest('[data-plain-field]'))?.firstElementChild?.textContent || '').trim()
   const tops = page ? [...page.querySelectorAll('*')].map((one) => one.scrollTop).filter(Boolean) : []
-  const tabs = page ? [...page.querySelectorAll('[role="tab"][aria-selected="true"], header [aria-pressed="true"]')].map((one) => (one.textContent ?? '').trim() || one.getAttribute('aria-label')) : []
+  // The page's own switch floats at the pane's foot, outside the page (tab-chips.tsx FloatingSwitch): read there too.
+  const tabs = page ? [...page.querySelectorAll('[role="tab"][aria-selected="true"], header [aria-pressed="true"]'), ...document.querySelectorAll('[data-float-switch] [role="tab"][aria-selected="true"]')].map((one) => (one.textContent ?? '').trim() || one.getAttribute('aria-label')) : []
   // The period a day, week, month or year page shows, by its title.
   const title = [...(page?.querySelectorAll('h1, h2, h3') ?? [])].map((one) => (one.textContent ?? '').trim()).find(Boolean) ?? ''
   return {
@@ -154,7 +155,8 @@ try {
 
   // --- Kept --------------------------------------------------------------------------------
   await run('Gems: one open, another row', async () => { await side('Gems'); await row(0) }, () => row(1))
-  await run('Questions: Answered, then a section', async () => { await side('Questions'); await click('[class*="@container/page"] button', 'Answered') }, () => side('Home'))
+  // Questions' switch floats at the pane's foot, drawn outside the page since e81819b61 (tab-chips.tsx FloatingSwitch).
+  await run('Questions: Answered, then a section', async () => { await side('Questions'); await click('[data-chips="questions"] [data-chip="answered"]') }, () => side('Home'))
   await run('Questions: one open, then a section', async () => { await side('Questions'); await row(0) }, () => side('Home'))
   // The sidebar's Today row is Tasks since 23 Oct (3ea604c23, b05a17e95): Today is its first tab.
   await run('Goals: one open, then a section', async () => { await go('goals'); await row(0) }, () => side('Tasks'))
@@ -210,8 +212,10 @@ try {
       await go('home'); await at('Home')
       await side('Writing'); await at('Writing')
       await side('Gems'); await at('Gems')
-      await h.locator('[class*="@container/page"] [data-folder-open]').first().click(); await wait(); await at('a folder')
-      await row(0); await at('a note')
+      // A folder as a person reaches one from Gems: its line in the sidebar (Writing's folders; a folder's rows are drawn
+      // only on the folders' own page). Then the first note in it: a note's row carries data-id, a sub-folder's does not.
+      await h.locator('aside [data-side-folder]').first().click(); await wait(); await at('a folder')
+      await h.locator('[class*="@container/page"] [data-row][data-id]').first().click(); await wait(); await at('a note')
       await side('Calendar'); await at('Calendar')
       await click('[data-cal-view="month"]'); await wait(600); await at('Month')
       await click('[data-cal-view="week"]'); await wait(600); await at('Week')
