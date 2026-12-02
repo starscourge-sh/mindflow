@@ -61,6 +61,7 @@ import { toasters, whyFailed } from './components/haligtree/ui'
 import { chime } from './lib/sound'
 import { wearSavedFonts } from './lib/editor-setup'
 import { setHost } from './lib/host'
+import { rubberBand } from './lib/rubber-band'
 
 // `npm run dev` only (React's development build; the built app has none of this). For its own warnings to name the
 // component that made an element, that build records where each element was made, an Error and a console task
@@ -177,6 +178,7 @@ if (params.get('view') === 'home') putDetailsAway()
  * sticky never loads a drawing. Everything in this file is what they share.
  */
 export function start(page: ReactNode): void {
+  rubberBand()
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       {/* What a Motion animation moves on unless it says otherwise: the app's curve (--mf-ease), at a UI pace. */}
