@@ -65,14 +65,6 @@ try {
   const under = await h.evaluate((id) => { const row = document.querySelector(`[data-task-row][data-id="${id}"]`); const heads = [...document.querySelectorAll('[data-row-part]')].filter((one) => row && one.getBoundingClientRect().top < row.getBoundingClientRect().top); return heads.at(-1)?.dataset.rowPart ?? null }, keep.id)
   check('carried over another part, room opens where it lands; no heading lights', lookAt?.lit === 0, JSON.stringify(lookAt))
   check('a task on hold dropped on "Today" is brought back for today and stands under "Today"', !(await held(keep.id)) && !!back?.dueAt && new Date(back.dueAt).toDateString() === new Date(await h.evaluate(() => Date.now())).toDateString() && under === 'Today', JSON.stringify({ todayRow: !!todayRow, due: back?.dueAt, under }))
-  // 2b, into today's three: a task with no date let go on one of them is today's (the lead, 2 Dec); it kept "No date" before.
-  // A new one, so 2c still finds its own undated task. The slot in the middle of the screen, clear of the list's edge scroll.
-  const loose = await s.v('task:add', 'Ring the plumber'); await h.waitForTimeout(800)
-  const slot = await h.evaluate(() => { const one = document.querySelector('[data-row-drop^="three:"]'); one?.scrollIntoView({ block: 'center' }); return one?.getAttribute('data-row-drop') ?? null }); await h.waitForTimeout(600)
-  const ends = await h.evaluate((id) => { const row = document.querySelector(`[data-task-row][data-id="${id}"]`); const one = document.querySelector('[data-row-drop^="three:"]'); const r = row?.getBoundingClientRect(); const t = one?.getBoundingClientRect(); return r && t ? { from: r.top + 12, x: Math.round(row.querySelector('[data-title]').getBoundingClientRect().left + 30), to: t.top + t.height / 2 } : null }, loose.id)
-  if (ends) await drag(ends.from, ends.to, ends.x)
-  const rung = (await s.v('tasks')).find((t) => t.id === loose.id)
-  check('a task with no date dropped on one of today’s three is given today', !!rung?.dueAt && new Date(rung.dueAt).toDateString() === new Date(await h.evaluate(() => Date.now())).toDateString(), JSON.stringify({ slot, ends, words: lookAt?.words, due: rung?.dueAt }))
   // 2c the user's next try: a task with no date let go on "Today" is moved to today, not refused.
   await foot()
   const parts = await partsNow()
@@ -103,6 +95,31 @@ try {
   const into = list.find((r) => r.held)
   await drag(away.y, into.y)
   check('a live task dragged into "On hold" goes on hold', await held(away.id), away.id)
+  // 4 into today's three, on the Today tab where the three stands (All has none): a task in Maybe with no date, let go on
+  // one of the three's slots, is today's (the lead, 2 Dec). Before, it stayed in Maybe with no date, so the three, which
+  // takes no task in Maybe, never showed it. The slot set a little under the list's top edge scroll, Maybe open under it.
+  await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(1200)
+  if ((await h.locator('[data-on-hold]').getAttribute('aria-expanded')) === 'false') { await h.locator('[data-on-hold]').click(); await h.waitForTimeout(600) }
+  const undatedHeld = new Set((await s.v('tasks:held')).filter((t) => !t.dueAt).map((t) => t.id))
+  const ends = await h.evaluate(async (ids) => {
+    const slot = document.querySelector('[data-row-drop^="three:"]')
+    if (!slot) return { slot: null }
+    let sc = slot.parentElement
+    while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement
+    if (sc) { const box = sc.getBoundingClientRect(); sc.scrollTop += slot.getBoundingClientRect().top - (box.top + box.height * 0.3) }
+    await new Promise((done) => setTimeout(done, 500))
+    const tabs = document.querySelector('[data-float-switch]')?.getBoundingClientRect().top ?? innerHeight
+    const row = [...document.querySelectorAll('[data-task-row][data-set-aside]')].find((one) => ids.includes(one.dataset.id) && one.getBoundingClientRect().bottom < tabs - 8)
+    const t = slot.getBoundingClientRect()
+    if (!row) return { slot: slot.dataset.rowDrop, row: null, tabs: Math.round(tabs), at: Math.round(t.top) }
+    const r = row.getBoundingClientRect()
+    return { slot: slot.dataset.rowDrop, id: row.dataset.id, from: r.top + 12, x: Math.round(row.querySelector('[data-title]').getBoundingClientRect().left + 30), to: t.top + t.height / 2 }
+  }, [...undatedHeld])
+  if (ends.id) await drag(ends.from, ends.to, ends.x)
+  const put = ends.id ? (await s.v('tasks')).find((t) => t.id === ends.id) : null
+  check('a task in Maybe with no date dropped on one of today’s three is dated today', !!put?.dueAt && new Date(put.dueAt).toDateString() === new Date(await h.evaluate(() => Date.now())).toDateString(), JSON.stringify({ ...ends, words: lookAt?.words, due: put?.dueAt }))
+  check('and it is out of Maybe', !!ends.id && !(await held(ends.id)), String(ends.id))
+  await h.getByRole('tab', { name: 'All' }).first().click(); await h.waitForTimeout(1200)
   // The add box (the user, 23 Nov): ⌫ once keeps "!!!" as words; deleted and typed again, it is read again.
   const box = h.getByPlaceholder(/Add a task/).first()
   await box.click(); await h.keyboard.type('ship it !!!', { delay: 20 }); await h.waitForTimeout(300)
