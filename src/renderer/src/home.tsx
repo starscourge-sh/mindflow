@@ -2573,7 +2573,7 @@ export function Home(): React.JSX.Element {
       <Popover open={customizing} onOpenChange={setCustomizing}>
       <PopoverAnchor asChild>
       {/* Anything the sidebar opens, its menus too, was found by the sidebar (lib/usage.ts). */}
-      <aside data-chrome data-book-tint data-hero-still data-side-on={sidebar && settings?.sidebarOnWindow !== false ? 'window' : 'card'} data-on-frame={sidebar && settings?.sidebarOnWindow !== false ? '' : undefined} style={sideStyle} onClickCapture={() => via('sidebar')} className={`group/side flex shrink-0 flex-col overflow-hidden rounded-xl border bg-accent/20 ${narrow ? 'mt-9 w-12 [:root[data-fullscreen]_&]:mt-0' : 'w-56'} ${opened ? 'mf-opened-side' : ''}`}>
+      <aside data-chrome data-book-tint data-hero-still data-side-on={sidebar && settings?.sidebarOnWindow !== false ? 'window' : 'card'} data-on-frame={sidebar && settings?.sidebarOnWindow !== false ? '' : undefined} style={sideStyle} onClickCapture={() => via('sidebar')} className={`group/side relative flex shrink-0 flex-col overflow-hidden rounded-xl border bg-accent/20 ${narrow ? 'mt-9 w-12 [:root[data-fullscreen]_&]:mt-0' : 'w-56'} ${opened ? 'mf-opened-side' : ''}`}>
         {/* Room for the traffic lights, and somewhere to hold the window by.
             It stays put: only the list under the search scrolls, so nothing
             ever slides under the window's buttons. */}
@@ -2612,7 +2612,9 @@ export function Home(): React.JSX.Element {
             )
           })()}
         </div>
-        {/* More places and folders under the fold: a ↓ pill says so, as Arc's sidebar does. */}
+        {/* More places and folders under the fold: a ↓ pill says so, as Arc's sidebar does. Placed in the sidebar's own box
+            (it is `relative`): placed in the window's row, it kept the left side's spot after the sidebar moved right, since a
+            move changes no size to measure (2 Dec, a ↓ at the foot of the note on the left). */}
         <MoreBelow target={sideList} />
         <div ref={sideList} {...sideHover.handlers}
           className={`mf-fade-end ${narrow ? 'mf-fade-tall snap-y snap-mandatory scroll-pt-1 [&_[data-side-row]]:snap-start' : ''} relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1 pb-3`}>
