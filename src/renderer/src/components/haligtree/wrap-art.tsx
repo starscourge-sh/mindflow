@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { num } from '../../../../main/dates'
-import { awakeFrames, useStill } from '@/lib/motion'
+import { awakeFrames, still, useStill } from '@/lib/motion'
 import { PAPER, TYPE } from './wrap-look'
 
 /**
@@ -40,6 +40,30 @@ export function Roll({ n, play, at: when = 0.3, takes }: { n: number; play: bool
     return () => run.stop()
   }, [n, play, at, pace, value, takes])
   return <motion.span aria-label={num(n)} className="tabular-nums">{shown}</motion.span>
+}
+
+/**
+ * Any figure said in words counting up into place (work list 131, second point: "numbers like 21:00 count"): every run
+ * of digits in `text` rolls from 0 to its value together, keeping its width ("21:00" passes 07:00, 14:00 on the way),
+ * so "3 h 20 min", "61%" and "9 pm" all count. `at` undefined: simply there.
+ */
+export function RollText({ text, at, takes = 0.9 }: { text: string; at?: number; takes?: number }): React.JSX.Element {
+  const parts = text.split(/(\d[\d,]*)/)
+  const value = useMotionValue(at === undefined ? 1 : 0)
+  const shown = useTransform(value, (k) => parts.map((one, i) => {
+    if (i % 2 === 0) return one
+    const n = Number(one.replace(/,/g, ''))
+    const now = Math.round(n * k)
+    // A clock's figures keep their two places (07:00), any other figure grows as it counts.
+    const clock = parts[i - 1]?.endsWith(':') || parts[i + 1]?.startsWith(':')
+    return one.includes(',') ? num(now) : String(now).padStart(clock ? one.length : 0, '0')
+  }).join(''))
+  useEffect(() => {
+    if (at === undefined || still()) return void value.set(1)
+    const run = animate(value, 1, { duration: takes, delay: at, ease: [0.16, 1, 0.3, 1] })
+    return () => run.stop()
+  }, [at, takes, value])
+  return <motion.span aria-label={text} className="tabular-nums">{shown}</motion.span>
 }
 
 /**

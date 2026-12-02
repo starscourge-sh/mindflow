@@ -11,7 +11,7 @@
 //   qa/run-one.sh out-x wrap-book [QA_SHOTS=/some/folder]
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { sandbox } from './sandbox-lib.mjs'
+import { pastArrival, sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 
 const SHOTS = process.env.QA_SHOTS ?? ''
@@ -24,6 +24,7 @@ const shot = async (name) => SHOTS && h.screenshot({ path: join(SHOTS, `book-${n
 const open = async (id) => {
   await h.evaluate((one) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: one })), id)
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
+  await pastArrival(h)
   await wait(1200)
 }
 const closeIt = async () => {
@@ -161,6 +162,7 @@ try {
   })
   await h.evaluate((one) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: one })), `month:${span.month}`)
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
+  await pastArrival(h)
   await wait(2600)
   const film = await h.evaluate(() => window.__wrapOpening)
   const shown = film.filter((one) => one.w !== null && one.op > 0.02)

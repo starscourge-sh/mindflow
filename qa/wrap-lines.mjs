@@ -6,7 +6,7 @@
 // and never the stand-in's words. Without it (HALIGTREE_QA_CAPS=macos26, the default), a pulp line at once.
 //   qa/run-one.sh out-x wrap-lines HALIGTREE_QA_CAPS=ai   (and again with HALIGTREE_QA_CAPS=macos26)
 import { checks } from './harness.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { pastArrival, sandbox } from './sandbox-lib.mjs'
 import { PULP } from '../src/main/wrap-lines.ts'
 process.env.QA_ARGS ??= '--sandbox'
 // Unset, the app reads this Mac itself, which may have Apple Intelligence: the run without it then tested nothing it says.
@@ -23,6 +23,7 @@ const BANK = new Set(Object.values(PULP.intro).flat().map((line) => line.replace
 const epigraph = async () => {
   await h.evaluate((id) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: id })), month)
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
+  await pastArrival(h)
   await wait(2400)
   const said = await h.locator('[data-wrap-lead]').first().innerText().catch(() => null)
   await h.keyboard.press('Escape')

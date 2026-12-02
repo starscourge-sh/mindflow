@@ -93,7 +93,6 @@ async function bitmapOf(src: string | null | undefined): Promise<ImageBitmap | n
 }
 
 /** A CSS variable of the theme, as a colour the canvas can paint. */
-const themed = (name: string, fallback: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
 const fontOf = (name: string, fallback: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
 
 /** Words in lines no wider than `width`, at the canvas's current font. */
@@ -326,68 +325,150 @@ export async function drawCard(canvas: HTMLCanvasElement, quote: CardQuote, size
     await document.fonts.ready
     return drawSpread(ink, quote, art.picture, art.colours, fontOf('--mf-heading-font', '') || 'Fraunces, Georgia, serif', fontOf('--mf-font', '') || '-apple-system, system-ui, sans-serif')
   }
-  const paper = themed('--background', '#f5efe2')
-  const words = themed('--foreground', '#2b2522')
-  const quiet = themed('--muted-foreground', '#7a6f66')
-  const brand = themed('--tt-brand-color-400', '#a0662a')
+  // The square and the story as the digest's printed things (work list 162, 244's look): a sheet of the digest's
+  // squared paper lying on the desk at a slight tilt, its red margin rule, a small-capitals line naming where the words
+  // are from, the passage (its first paragraph or its first whole sentences, never the whole note), who said it, and a
+  // postmark in the cloth's ink pressed over the corner. The same in light and dark, as a printed thing is.
   const heading = fontOf('--mf-heading-font', '') || 'Fraunces, Georgia, serif'
   const text = fontOf('--mf-font', '') || '-apple-system, system-ui, sans-serif'
   await document.fonts.ready
-
-  ink.fillStyle = paper
+  const desk = '#e9e2d3'
+  const paper = '#fbf7ee'
+  const words = '#221d1a'
+  const quiet = '#6f655a'
+  const red = '#b5473a'
+  const cloth = SPAN_INK.month
+  ink.fillStyle = desk
   ink.fillRect(0, 0, width, height)
-  const pad = 112
-  const column = width - pad * 2
+  ink.fillStyle = 'rgba(60, 45, 30, 0.05)'
+  for (let i = 0; i < 2400; i++) ink.fillRect((i * 7919) % width, (i * 104729) % height, 2, 2)
+
   const who = quote.who && quote.who !== UNATTRIBUTED ? quote.who : ''
   const from = quote.from?.trim() ?? ''
+  const passage = passageFor(quote.words)
+  // The sheet: nearly the whole card, a margin of desk round it, tilted a hair.
+  const margin = width * 0.07
+  const sheet = { w: width - margin * 2, h: height - margin * 2 - 60 }
+  ink.save()
+  ink.translate(width / 2, margin + sheet.h / 2)
+  ink.rotate(-0.012)
+  ink.translate(-sheet.w / 2, -sheet.h / 2)
+  ink.save()
+  ink.shadowColor = 'rgba(40, 25, 10, 0.22)'
+  ink.shadowBlur = 30
+  ink.shadowOffsetY = 12
+  ink.fillStyle = paper
+  ink.fillRect(0, 0, sheet.w, sheet.h)
+  ink.restore()
+  // The squared ruling, faint, and the red margin rule.
+  ink.strokeStyle = 'rgba(70, 90, 120, 0.09)'
+  ink.lineWidth = 1.5
+  const square = 36
+  for (let x = square; x < sheet.w; x += square) (ink.beginPath(), ink.moveTo(x, 0), ink.lineTo(x, sheet.h), ink.stroke())
+  for (let y = square; y < sheet.h; y += square) (ink.beginPath(), ink.moveTo(0, y), ink.lineTo(sheet.w, y), ink.stroke())
+  const rule = sheet.w * 0.13
+  ink.strokeStyle = 'rgba(181, 71, 58, 0.55)'
+  ink.lineWidth = 2
+  ink.beginPath(); ink.moveTo(rule, 0); ink.lineTo(rule, sheet.h); ink.stroke()
 
-  // The words as large as fit: smaller only until every line sits in the room left by the name under them.
-  const room = height - pad * 2 - 150 - (who ? 64 : 0) - (from ? 52 : 0)
-  let at = type
-  let lines: string[] = []
-  for (; at >= 30; at -= 2) {
-    ink.font = `500 ${at}px ${heading}`
-    lines = wrap(ink, quote.words.trim(), column)
-    if (lines.length * at * 1.3 <= room) break
+  const left = rule + sheet.w * 0.06
+  const column = sheet.w - left - sheet.w * 0.08
+  const caps = (line: string, x: number, y: number, size: number, colour: string): void => {
+    ink.font = `600 ${size}px ${text}`
+    ink.fillStyle = colour
+    let along = x
+    for (const letter of line.toUpperCase()) (ink.fillText(letter, along, y), (along += ink.measureText(letter).width + size * 0.14))
   }
-  const lead = at * 1.3
-  const block = 120 + lines.length * lead + (who || from ? 56 : 0) + (who ? 64 : 0) + (from ? 52 : 0)
-  let y = Math.max(pad, (height - block) / 2)
-
-  // The opening mark, in the theme's own accent: only over words someone said, never over a note of your own.
   ink.textBaseline = 'top'
-  if (who) {
-    ink.fillStyle = brand
-    ink.font = `600 220px ${heading}`
-    ink.fillText('“', pad - 8, y - 40)
-  }
-  y += 120
+  let y = sheet.h * 0.09
+  const named = (quote.title?.trim() && !quote.words.trim().startsWith(quote.title.trim()) ? quote.title.trim() : '') || from
+  caps(named ? `From ${named.length > 38 ? `${named.slice(0, 37).trimEnd()}…` : named}` : who ? 'A line kept' : 'From my book', left, y, 24, quiet)
+  y += 70
 
+  // The passage as large as fits the room above who said it, each paragraph its own block half a line apart.
+  const room = sheet.h - y - sheet.h * 0.1 - (who ? 70 : 0) - (from && named !== from ? 50 : 0) - 40
+  let at: number = type
+  let lines: string[] = []
+  const laid = (): string[] => passage.flatMap((one, i) => [...(i ? [''] : []), ...wrap(ink, one, column)])
+  const tall = (some: string[]): number => some.reduce((sum, one) => sum + (one ? 1 : 0.5), 0) * at * 1.28
+  for (; at >= 34; at -= 2) {
+    ink.font = `500 ${at}px ${heading}`
+    lines = laid()
+    if (tall(lines) <= room) break
+  }
+  let most = lines.length
+  while (most > 1 && (tall(lines.slice(0, most)) > room || !lines[most - 1])) most--
+  lines = cut(ink, lines, most, column).filter((one, i, all) => one || i < all.length - 1)
+  if (who) {
+    ink.fillStyle = red
+    ink.font = `600 ${Math.round(at * 2)}px ${heading}`
+    ink.fillText('“', left - at * 0.9, y - at * 0.35)
+  }
   ink.fillStyle = words
   ink.font = `500 ${at}px ${heading}`
-  for (const line of lines) (ink.fillText(line, pad, y), (y += lead))
-
-  // A short rule, then who and where: only when there is someone to name.
-  if (who || from) {
-    y += 40
-    ink.fillStyle = brand
-    ink.fillRect(pad, y, 64, 4)
-    y += 28
-  }
+  for (const line of lines) line ? (ink.fillText(line, left, y), (y += at * 1.28)) : (y += at * 0.64)
   if (who) {
-    ink.fillStyle = words
-    ink.font = `600 40px ${text}`
-    ink.fillText(wrap(ink, who, column)[0] ?? '', pad, y)
-    y += 64
+    y += 34
+    ink.fillStyle = red
+    ink.fillRect(left, y, 56, 4)
+    y += 26
+    caps(who.length > 40 ? `${who.slice(0, 39)}…` : who, left, y, 26, words)
+    y += 50
   }
-  if (from) {
+  if (from && named !== from) {
     ink.fillStyle = quiet
-    ink.font = `400 34px ${text}`
-    ink.fillText(wrap(ink, from, column)[0] ?? '', pad, y)
+    ink.font = `italic 400 30px ${heading}`
+    ink.fillText(cut(ink, wrap(ink, from, column), 1, column)[0] ?? '', left, y)
   }
 
-  // Where it was kept, at the foot.
-  await sign(ink, quiet, width - pad, height - pad / 2 - 8, 44, heading, text)
+  // The postmark, in the cloth's ink, pressed over the sheet's top right corner and running off it.
+  const px = sheet.w - sheet.w * 0.13
+  const py = sheet.h * 0.1
+  const r = sheet.w * 0.085
+  ink.globalAlpha = 0.55
+  ink.strokeStyle = cloth
+  ink.lineWidth = 3
+  for (const ring of [r, r * 0.74]) (ink.beginPath(), ink.arc(px, py, ring, 0, Math.PI * 2), ink.stroke())
+  ink.fillStyle = cloth
+  ink.font = `700 ${Math.round(r * 0.3)}px ${text}`
+  ink.textAlign = 'center'
+  ink.fillText(dayjs().format('MMM').toUpperCase(), px, py - r * 0.32)
+  ink.font = `600 ${Math.round(r * 0.42)}px ${heading}`
+  ink.fillText(dayjs().format('YYYY'), px, py - r * 0.02)
+  ink.textAlign = 'left'
+  for (let line = 0; line < 3; line++) {
+    ink.beginPath()
+    for (let x = px - r * 3.2; x < px - r * 1.1; x += 4) ink.lineTo(x, py - r * 0.4 + line * r * 0.4 + Math.sin(x / (r * 0.18)) * r * 0.06)
+    ink.stroke()
+  }
+  ink.globalAlpha = 1
+  ink.restore()
+
+  // Where it was kept, signed on the desk under the sheet.
+  await sign(ink, 'rgba(34, 29, 26, 0.6)', width - margin, height - 44, 44, heading, text)
+}
+
+/**
+ * The passage a card carries (work list 162): the first paragraph, or its first whole sentences up to about 280
+ * letters, never the whole note; a short first paragraph takes the next one with it. Paragraphs stay apart.
+ */
+const passageFor = (words: string): string[] => {
+  const paragraphs = words.split(/\n+/).map((one) => one.trim()).filter(Boolean)
+  const out: string[] = []
+  let size = 0
+  for (const one of paragraphs) {
+    if (size && size + one.length > 280) break
+    if (one.length > 280) {
+      const sentences = one.match(/[^.!?]+[.!?]+["”’)]?\s*|[^.!?]+$/g) ?? [one]
+      let kept = ''
+      for (const sentence of sentences) if (!kept || kept.length + sentence.length <= 280) kept += sentence
+      out.push(kept.trim())
+      break
+    }
+    out.push(one)
+    size += one.length
+  }
+  return out.length ? out : [words.trim()]
 }
 
 /**
@@ -411,7 +492,11 @@ async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: 
   const stamp = quote.stamp!
   // The span's cloth, as the digest's books are bound: the week blue, the month red, the year purple.
   const cloth = SPAN_INK[stamp.period]
-  const desk = '#e9e2d3'
+  // Each span's object alone on one strong flat colour, as the owner's stamp references are laid (2026-12-01T1859-49,
+  // -43, -20, -39: red, green, ochre, maroon), never on a grey card: the week's blue stamp on vermilion, the month's
+  // red ticket on a deep green, the year's purple cassette on ochre.
+  const desk = ({ week: '#c9472f', month: '#2e4a3f', year: '#d9a93c' } as const)[stamp.period]
+  const said = stamp.period === 'year' ? '#221d1a' : '#f7f1e3'
   const paper = '#fbf7ee'
   const words = '#221d1a'
   ink.fillStyle = desk
@@ -419,6 +504,11 @@ async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: 
   // The desk's grain: a fine scatter of darker specks, the same every time (seeded by place).
   ink.fillStyle = 'rgba(60, 45, 30, 0.05)'
   for (let i = 0; i < 2400; i++) ink.fillRect((i * 7919) % width, (i * 104729) % height, 2, 2)
+  const lit = ink.createRadialGradient(width / 2, height * 0.4, Math.min(width, height) * 0.1, width / 2, height / 2, Math.max(width, height) * 0.75)
+  lit.addColorStop(0, 'rgba(255, 252, 244, 0.16)')
+  lit.addColorStop(1, 'rgba(20, 12, 6, 0.28)')
+  ink.fillStyle = lit
+  ink.fillRect(0, 0, width, height)
 
   // The stamp's box: as large as the shape allows, a stamp's own proportion (taller than wide), a slight tilt.
   // The stamp and the sentence each get their own room, never one over the other: on a square or a story the stamp
@@ -427,12 +517,14 @@ async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: 
   // Each span's object in its own proportion: the week's stamp taller than wide, the month's ticket and the year's
   // cassette wide.
   const aspect = stamp.period === 'week' ? 0.8 : stamp.period === 'month' ? 2.15 : 1.6
+  // The object is the picture (the owner, 2 Dec: the three shapes were "tacky", mostly empty paper round a small
+  // ticket): as large as the shape allows, the words sharing what is left, never a margin of bare desk round it.
   const w = stamp.period === 'week'
-    ? (size === 'spread' ? width * 0.42 : Math.min(width * 0.72, height * 0.6 * 0.8))
-    : size === 'spread' ? width * 0.47 : width * 0.82
+    ? (size === 'spread' ? Math.min(width * 0.4, height * 0.78 * 0.8) : Math.min(width * 0.8, height * (tall ? 0.5 : 0.6) * 0.8))
+    : size === 'spread' ? width * 0.58 : width * 0.9
   const h = w / aspect
-  const cx = size === 'spread' ? (stamp.period === 'week' ? width * 0.3 : width * 0.3) : width / 2
-  const cy = size === 'spread' ? height / 2 : tall ? height * (stamp.period === 'week' ? 0.42 : 0.36) : 72 + h / 2 + (stamp.period === 'week' ? 0 : 60)
+  const cx = size === 'spread' ? width * 0.06 + w / 2 : width / 2
+  const cy = size === 'spread' ? height * 0.48 : tall ? height * 0.12 + h / 2 + 40 : height * 0.08 + h / 2
   if (stamp.period !== 'week') drawSeriesObject(ink, stamp, { cx, cy, w, h, cloth, paper, words, heading, text })
   else {
     ink.save()
@@ -494,16 +586,16 @@ async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: 
     ink.restore()
   }
 
-  // The sentence beside the stamp (a spread) or under it (a square or story), in the paper's ink.
-  ink.fillStyle = words
+  // The sentence beside the stamp (a spread) or under it (a square or story), in the ink that reads on its field.
+  ink.fillStyle = said
   ink.textBaseline = 'top'
-  const column = size === 'spread' ? width * 0.4 : width * 0.78
-  const left = size === 'spread' ? width * 0.55 : (width - column) / 2
+  const column = size === 'spread' ? width * 0.94 - (cx + w / 2 + width * 0.05) : width * 0.82
+  const left = size === 'spread' ? cx + w / 2 + width * 0.05 : (width - column) / 2
   // Under the stamp's foot (its tilt lifts a corner by about 2% of its width), or beside it on a spread; smaller type
   // until every line fits above the signature at the foot.
-  let y = size === 'spread' ? height * 0.36 : cy + h / 2 + w * 0.03 + 48
-  const room = height - y - 120
-  let type = size === 'spread' ? 64 : 56
+  let y = size === 'spread' ? height * 0.3 : cy + h / 2 + w * 0.04 + 56
+  const room = height - y - 140
+  let type = size === 'spread' ? 72 : tall ? 84 : 66
   let lines: string[] = []
   for (; type >= 28; type -= 2) {
     ink.font = `500 ${type}px ${heading}`
@@ -514,7 +606,7 @@ async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: 
   const x = size === 'spread' ? left : width / 2
   for (const line of lines) (ink.fillText(line, x, y), (y += type * 1.3))
   ink.textAlign = 'left'
-  await sign(ink, 'rgba(34, 29, 26, 0.6)', width - 72, height - 64, 40, heading, text)
+  await sign(ink, stamp.period === 'year' ? 'rgba(34, 29, 26, 0.6)' : 'rgba(247, 241, 227, 0.75)', width - 72, height - 64, 40, heading, text)
 }
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
@@ -594,13 +686,7 @@ function drawSeriesObject(ink: CanvasRenderingContext2D, stamp: NonNullable<Card
     bars.forEach((b, i) => { if (i % 2 === 0) ink.fillRect(bx, y0 + h * 0.4, b * unit, h * 0.22); bx += (b + 1) * unit })
     caps(stamp.span.split(' ')[0].slice(0, 3), fold + w * 0.04, y0 + h * 0.24, w * 0.03, cloth, 800)
     caps(`N-${String(MONTHS.indexOf(stamp.span.split(' ')[0].toLowerCase()) + 1).padStart(3, '0')}`, fold + w * 0.04, y0 + h * 0.82, w * 0.022, words)
-    // The postmark over the stub's corner, running off it.
-    ink.globalAlpha = 0.5
-    ink.strokeStyle = words
-    ink.lineWidth = Math.max(2, w / 300)
-    const [px, py] = [x0 + w * 0.92, y0 + h * 0.88]
-    for (const r of [w * 0.08, w * 0.06]) (ink.beginPath(), ink.arc(px, py, r, 0, Math.PI * 2), ink.stroke())
-    ink.globalAlpha = 1
+    // No postmark on a ticket: the ring hanging off its stub read as a stray (the owner, 2 Dec: "wtf is this").
   } else {
     // The cassette: shell, screws, label with ruled lines, the band with side A and side B, the reels.
     const round = (x: number, y: number, rw: number, rh: number, r: number, colour: string): void => {
@@ -646,10 +732,37 @@ function drawSeriesObject(ink: CanvasRenderingContext2D, stamp: NonNullable<Card
   ink.restore()
 }
 
-/** A note's words for its card: its lines (not its headings), or its title when it has none. */
-const wordsIn = (body: unknown, title: string): string => {
-  const lines = linesIn(body).filter((one) => !one.heading && one.text.trim()).map((one) => one.text.trim())
-  return (lines.join('\n') || title).slice(0, 600)
+/**
+ * A note's words for its card (work list 162): its paragraphs (not its headings, drawings, tables or pictures), each
+ * kept apart; #tags taken out (they file the note, they are not its words); a sentence with maths in it left out
+ * whole, never printed with a gap where the formula was ("Earth's orbit is : almost a circle"); a link keeps its words.
+ * Its title when nothing is left.
+ */
+const MATHS = '\u0000'
+export const wordsIn = (body: unknown, title: string): string => {
+  const doc = typeof body === 'string' ? (() => { try { return JSON.parse(body) as unknown } catch { return null } })() : body
+  const paragraphs: string[] = []
+  const said = (node: { type?: string; text?: string; attrs?: Record<string, unknown>; content?: unknown[] }): string =>
+    node.type === 'text' ? node.text ?? ''
+      : node.type === 'inlineMath' || node.type === 'math' ? MATHS
+        : node.type === 'hardBreak' ? ' '
+          : node.type === 'noteLink' ? String(node.attrs?.text || node.attrs?.label || '')
+            : (node.content as typeof node[] | undefined ?? []).map(said).join('')
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return
+    const one = node as { type?: string; content?: unknown[] }
+    if (one.type === 'heading' || one.type === 'codeBlock' || one.type === 'table') return
+    if (one.type === 'paragraph') {
+      const sentences = (said(one).match(/[^.!?]+[.!?]+["”’)]?\s*|[^.!?]+$/g) ?? []).filter((s) => !s.includes(MATHS))
+      const clean = sentences.join('').replace(/(^|\s)#[\p{L}\p{N}_/-]+/gu, '$1').replace(/\s{2,}/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim()
+      if (clean && /\p{L}/u.test(clean)) paragraphs.push(clean)
+      return
+    }
+    one.content?.forEach(walk)
+  }
+  walk(doc)
+  if (!paragraphs.length && !doc) paragraphs.push(...linesIn(body).filter((one) => !one.heading).map((one) => one.text.replace(/(^|\s)#[\p{L}\p{N}_/-]+/gu, '$1').trim()).filter(Boolean))
+  return (paragraphs.join('\n') || title).slice(0, 900)
 }
 
 /** A note's, quote's or gem's menu line for its picture, in the same Export group as "Copy as picture". */

@@ -3,7 +3,7 @@ import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { Volume2, VolumeX } from '@/components/ui/icons'
 import { Tip } from './ui'
-import { advance, release, scoreOf, turn, type Cue } from './wrap-score'
+import { advance, BAR, coda, release, scoreOf, turn, type Cue } from './wrap-score'
 
 export type { Cue }
 
@@ -35,6 +35,25 @@ let rig: Rig | null = null
 let made = false
 ;(window as unknown as { haligtreeWrapMusic?: () => unknown }).haligtreeWrapMusic = () => ({ made, playing: !!rig && rig.context.state === 'running' && !!rig.score.page })
 
+/**
+ * For a probe: the score written into an OfflineAudioContext (rendered into memory, never to a speaker, so a test
+ * stays silent): an opening and a second page, and what came out (the loudest sample, which layers wrote notes, how
+ * many organ voices hold the chord, how many clock ticks the arrival built with).
+ */
+;(window as unknown as { haligtreeWrapScore?: () => Promise<unknown> }).haligtreeWrapScore = async () => {
+  const context = new OfflineAudioContext(2, 44100 * 10, 44100)
+  const score = scoreOf(context, context.destination, 7, true)
+  turn(score, 'intro', 0, 12, { opening: true, start: 0.3, resolve: 4 }, 0, 0.06)
+  const opening = { organ: score.organ.length, clock: score.notes.length }
+  advance(score, 6)
+  turn(score, 'lines', 1, 12, { opening: false, start: 0.06, resolve: 0.45 }, 6, 0.06)
+  advance(score, 10)
+  const sound = await context.startRendering()
+  let peak = 0
+  for (let c = 0; c < sound.numberOfChannels; c++) for (const v of sound.getChannelData(c)) peak = Math.max(peak, Math.abs(v))
+  return { peak, opening, layers: [...new Set(score.log?.map((one) => one.layer))], figureBars: score.log?.filter((one) => one.layer === 'figure').length ?? 0 }
+}
+
 function rigged(): Rig {
   if (rig) return rig
   made = true
@@ -53,6 +72,26 @@ function sound(page: string, at: number, of: number, level: number, cue: Cue | n
   advance(score, context.currentTime + AHEAD)
   clearInterval(one.timer)
   one.timer = window.setInterval(() => advance(score, context.currentTime + AHEAD), EVERY)
+}
+
+/**
+ * Seconds from `after` seconds from now to the score's next bar line, so a page turned on its own lands on it (work
+ * list 147). 0 when no music is playing (muted, Sounds off, under test): the turn simply comes when the page is read.
+ */
+export function barLeft(after: number): number {
+  const one = rig
+  if (!one || one.context.state !== 'running' || !one.score.page) return 0
+  const t = one.context.currentTime + after
+  const k = Math.ceil((t - one.score.origin) / BAR - 0.001)
+  return Math.max(0, one.score.origin + k * BAR - t)
+}
+
+/** The score's last word as the digest is finished (131's finish): one low hit on the next beat, then silence. */
+export function finale(): void {
+  const one = rig
+  if (!one || one.context.state !== 'running' || !one.score.page) return
+  coda(one.score, one.context.currentTime + 0.05)
+  clearInterval(one.timer)
 }
 
 /** Faded out, every voice let go, and the context put to sleep once silent. */

@@ -8,6 +8,7 @@ import { watch, type FSWatcher } from 'fs'
 import { basename, dirname, extname, isAbsolute, join, relative } from 'path'
 import { changed } from './captures'
 import { isPack, packFolder } from './sandbox'
+import { assetsDir } from './pictures'
 import { begin, end } from './jobs'
 import helper from '../../resources/labels?asset&asarUnpack'
 
@@ -421,11 +422,23 @@ async function list(folders: string[], use = 'scenery'): Promise<{ scenes: Scene
   return { scenes, scanning: !!scanning }
 }
 
+/** Your own pictures' framings, asked once a session. */
+const framed = new Map<string, Promise<Framing | null>>()
+
 export function registerScenery(): void {
   ipcMain.handle('haligtree:scenery', (_event, folders: unknown, use: unknown) =>
     // Whole folders only, named from the top of the disk: nothing relative to wherever the app runs.
     // Haligtree's paintings are always the pack where it is written now, so every one shipped is there.
     list([...new Set(Array.isArray(folders) ? folders.filter((one): one is string => typeof one === 'string' && isAbsolute(one)).map((one) => (isPack(one) ? packFolder() : one)) : [])], use === 'covers' ? 'covers' : 'scenery'))
+  // One of your own pictures framed as the scenery is (Vision's faces and subject), so the digest's crops never cut
+  // through a face (the owner, 2 Dec: "i thought you could focus on image faces"). Asked once per picture a session.
+  ipcMain.handle('haligtree:picture:frame', (_event, src: unknown) => {
+    const name = typeof src === 'string' ? /^haligtree:\/\/assets\/([a-f0-9]{64}\.[a-z0-9]+)(?:\?.*)?$/i.exec(src)?.[1] : undefined
+    if (!name) return null
+    const asked = framed.get(name) ?? frameOf(join(assetsDir(), name)).then((one) => one ?? null)
+    framed.set(name, asked)
+    return asked
+  })
   ipcMain.handle('haligtree:scenery:folder', async () => {
     const { filePaths } = await dialog.showOpenDialog({ title: 'Choose a folder of pictures', buttonLabel: 'Use this folder', properties: ['openDirectory'] })
     return filePaths[0] ?? null

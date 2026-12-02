@@ -49,7 +49,9 @@ export type WrapBook = {
   /** Themes you came back to: tags, with how many notes and gems carried each, most first. */
   themes: { name: string; n: number }[]
   /** The journal: days written, the longest run, the word that came most, its first and last lines. */
-  journal: { days: number; run: { n: number; from: string; to: string }; word: { word: string; n: number } | null; first: { day: string; line: string } | null; last: { day: string; line: string } | null; written: string[] }
+  journal: { days: number; run: { n: number; from: string; to: string }; word: { word: string; n: number } | null; first: { day: string; line: string } | null; last: { day: string; line: string } | null; written: string[]
+    /** What the journal says about its writer (work list 131 and the owner's 20, 22 and 27 Nov asks), each read only from the entries and shown with the line it came from; never a diagnosis. */
+    insight: JournalInsight }
 }
 
 const parse = (text: string | null): unknown => {
@@ -102,6 +104,61 @@ const counted = (words: string[]): { word: string; n: number }[] => {
 }
 /** "Meditations, Book 4, tr. George Long (1862)" read as the work "Meditations". */
 const workOf = (medium: string | null): string | null => medium?.split(/,|\(| tr\. /)[0].trim() || null
+
+/**
+ * The words people use for how they feel, as plain words to look for (no model, nothing inferred): the ones that lift
+ * and the ones that weigh, so the page can say which way the month leaned, with the line each came from.
+ */
+const LIFTS = ['glad', 'grateful', 'thankful', 'happy', 'calm', 'proud', 'excited', 'hopeful', 'rested', 'content', 'joy', 'relieved', 'loved', 'peaceful', 'good']
+const WEIGHS = ['tired', 'anxious', 'worried', 'stressed', 'sad', 'angry', 'lonely', 'frustrated', 'overwhelmed', 'afraid', 'bored', 'exhausted', 'restless', 'low']
+export type JournalInsight = {
+  /** The weekday written on most, and on how many of the days written. */
+  weekday: { name: string; n: number } | null
+  /** Words an entry, on average, and the fullest day. */
+  perDay: number
+  fullest: { day: string; words: number } | null
+  /** The feeling words that came most, each with a line it came from; which way they leaned, lifts against weighs. */
+  feelings: { word: string; n: number; line: string; day: string; lifts: boolean }[]
+  lean: { lifts: number; weighs: number }
+  /** The same span a year before: days written then, and the feeling word that came most then. */
+  yearAgo: { days: number; word: string | null } | null
+}
+function journalInsight(entries: { day: string; text: string }[], from: string, to: string): JournalInsight {
+  const db = database()
+  const tally = new Map<number, number>()
+  for (const one of entries) tally.set(dayjs(one.day).day(), (tally.get(dayjs(one.day).day()) ?? 0) + 1)
+  const [best] = [...tally].sort((a, b) => b[1] - a[1])
+  const sizes = entries.map((one) => ({ day: one.day, words: wordsIn(one.text).length }))
+  const fullest = [...sizes].sort((a, b) => b.words - a.words)[0] ?? null
+  const feelings = new Map<string, { n: number; line: string; day: string }>()
+  for (const one of entries) {
+    for (const sentence of one.text.split(/(?<=[.!?])\s+|\n+/)) {
+      for (const word of new Set(sentence.toLowerCase().match(/\p{L}+/gu) ?? [])) {
+        if (!LIFTS.includes(word) && !WEIGHS.includes(word)) continue
+        const was = feelings.get(word)
+        feelings.set(word, { n: (was?.n ?? 0) + 1, line: was?.line ?? sentence.trim().slice(0, 160), day: was?.day ?? one.day })
+      }
+    }
+  }
+  const felt = [...feelings].map(([word, one]) => ({ word, ...one, lifts: LIFTS.includes(word) })).sort((a, b) => b.n - a.n).filter((one) => (one.word !== 'good' && one.word !== 'low') || one.n >= 3)
+  const lean = { lifts: felt.filter((one) => one.lifts).reduce((n, one) => n + one.n, 0), weighs: felt.filter((one) => !one.lifts).reduce((n, one) => n + one.n, 0) }
+  // The same span a year before, read the same way.
+  const [then0, then1] = [dayjs(from).subtract(1, 'year').format('YYYY-MM-DD'), dayjs(to).subtract(1, 'year').format('YYYY-MM-DD')]
+  const before = (db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""')`).all(then0, then1) as { day: string; body: string }[])
+    .map((one) => mine(plain(parse(one.body)))).filter((text) => /\p{L}/u.test(text))
+  const thenWords = before.flatMap((text) => text.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => LIFTS.includes(word) || WEIGHS.includes(word))
+  const thenTally = new Map<string, number>()
+  for (const word of thenWords) thenTally.set(word, (thenTally.get(word) ?? 0) + 1)
+  const thenWord = [...thenTally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+  return {
+    weekday: best && entries.length >= 4 && best[1] >= 2 ? { name: dayjs().day(best[0]).format('dddd'), n: best[1] } : null,
+    perDay: entries.length ? Math.round(sizes.reduce((n, one) => n + one.words, 0) / entries.length) : 0,
+    fullest: fullest && fullest.words ? fullest : null,
+    feelings: felt.slice(0, 4),
+    lean,
+    yearAgo: before.length ? { days: before.length, word: thenWord } : null
+  }
+}
 
 export function wrapBook(from: string, to: string): WrapBook {
   const db = database()
@@ -194,7 +251,8 @@ export function wrapBook(from: string, to: string): WrapBook {
       word: journalWord,
       first: journalDays[0] ? { day: journalDays[0].day, line: firstLine(journalDays[0].text) } : null,
       last: journalDays.length > 1 ? { day: journalDays.at(-1)!.day, line: lastLine(journalDays.at(-1)!.text) } : null,
-      written: journalDays.map((one) => one.day)
+      written: journalDays.map((one) => one.day),
+      insight: journalInsight(journalDays, from, to)
     }
   }
 }

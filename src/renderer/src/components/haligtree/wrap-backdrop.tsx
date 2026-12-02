@@ -2,7 +2,16 @@ import { AnimatePresence, motion } from 'motion/react'
 import Grainient from '@/components/ui/grainient-rb'
 import Silk from '@/components/ui/silk'
 import GradientBlinds from '@/components/ui/gradient-blinds'
+import MagnetLines from '@/components/ui/magnet-lines-rb'
+import HoloMosaic from '@/components/ui/holo-mosaic-rb'
+import NeonGlyphs from '@/components/ui/neon-glyphs-rb'
+import Ferrofluid from '@/components/ui/ferrofluid-rb'
+import Particles from '@/components/ui/particles-rb'
+import Beams from '@/components/ui/beams-rb'
+import Galaxy from '@/components/ui/galaxy-rb'
+import LineWaves from '@/components/ui/line-waves-rb'
 import { useStill } from '@/lib/motion'
+import { SPAN_INK } from '@/lib/share-card'
 
 /**
  * The light behind Wrapped's card, one React Bits background per span (components/ui, each copied as published, with
@@ -15,6 +24,14 @@ import { useStill } from '@/lib/motion'
  *   and any page whose wash is already orange, wear the published palette as it is,
  *   edge to edge.
  * - a year: Silk, slow folds of silk with a sheen, in the wash, laid faintly over the dimmed window.
+ * The title page and the last page wear the span's own; every other page its own kind's, from eight more React Bits
+ * backgrounds (work list 151, each copied as published with its licence notice), so the run stays interesting and the
+ * light says what the page is about: the lines you kept as glyphs drifting in the dark, where they came from as beams
+ * of a reading lamp, your themes and words as iron filings answering the pointer, your pictures as a mosaic of prints,
+ * the days and hours as a slow galaxy, the journal as dust in the light, what went well as lines of light that swell
+ * and settle (Line Waves, the twelfth the owner linked), focus and plans as ferrofluid. Each is tinted
+ * by the page's wash and laid at three quarters, so the frosted window still shows through. The title page's light is
+ * the book's own cloth (SPAN_INK: the series object's ink and the book on the last page; work list 131's eighth point).
  * Only one is drawn at a time; the page's colour changes (a fade) only once a turned page has come to rest
  * (wrap-story.tsx), and each draws nothing while the window is hidden. With Reduce motion or the app's Motion off they
  * hold still.
@@ -30,9 +47,19 @@ const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] 
 const BROWN: Rgb = [58, 40, 28]
 const CREAM: Rgb = [247, 236, 214]
 
-type Look = 'blinds' | 'grain' | 'silk'
+type Look = 'blinds' | 'grain' | 'silk' | 'glyphs' | 'beams' | 'magnet' | 'mosaic' | 'galaxy' | 'particles' | 'ferro' | 'waves'
 /** The one background each span is lit by. */
 export const LOOK_OF = { week: 'blinds', month: 'grain', year: 'silk' } as const satisfies Record<string, Look>
+/** Each page kind's own light; a kind not named (the title, the last page, a quiet span) wears the span's. */
+export const KIND_LOOK: Record<string, Look> = {
+  lines: 'glyphs', thought: 'glyphs', own: 'glyphs',
+  reading: 'beams', met: 'beams',
+  themes: 'magnet', tag: 'magnet', words: 'magnet',
+  pictures: 'mosaic',
+  days: 'galaxy', hours: 'galaxy',
+  journal: 'particles', well: 'waves',
+  focus: 'ferro', sites: 'ferro', plan: 'ferro'
+}
 
 /** React Bits' own Grainient palette (grainient-rb.tsx DEFAULT_COLORS), its key colour the fourth. */
 const GRAIN = ['#120f17', '#2a0f0a', '#9a3412', '#f97316', '#fed7aa']
@@ -63,22 +90,47 @@ const grainFor = (wash: string | null): string[] => {
   })
 }
 
-export function WrapBackdrop({ period, wash, first }: { period: keyof typeof LOOK_OF; wash: string; /** The title page: Grainient wears its published palette. */ first: boolean }): React.JSX.Element {
+export function WrapBackdrop({ period, wash, first, kind, last }: { period: keyof typeof LOOK_OF; wash: string; /** The title page: it wears the book's cloth (Grainient its published palette). */ first: boolean; /** The page at rest, for its own light. */ kind?: string; /** The last page: the span's own light comes back. */ last?: boolean }): React.JSX.Element {
   const calm = useStill()
-  const look = LOOK_OF[period]
-  const w = rgbOf(wash)
+  // With Reduce motion or Motion off, only the span's own, held still: one light that never changes under still pages.
+  const look: Look = calm || first || last || !kind ? LOOK_OF[period] : KIND_LOOK[kind] ?? LOOK_OF[period]
+  const tint = first && look !== 'grain' ? SPAN_INK[period] : wash
+  const w = rgbOf(tint)
+  const deep = hexOf(mix(BROWN, w, 0.35))
+  const bright = hexOf(mix(w, CREAM, 0.45))
+  const own = look === 'blinds' || look === 'grain' || look === 'silk'
   return (
     <div aria-hidden data-wrap-backdrop={look} className="pointer-events-none absolute inset-0">
       <AnimatePresence initial={false}>
-        {/* Edge to edge, as React Bits draws them, at three quarters, so the frosted window still shows through. */}
-        <motion.div key={`${look}:${wash}:${first}`} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}>
+        {/* Edge to edge, as React Bits draws them; the seven page lights on a dark ground in the wash, at three quarters,
+            so the frosted window still shows through. */}
+        <motion.div key={`${look}:${tint}:${first}`} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: own ? 1 : 0.78 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}
+          style={own ? undefined : { background: hexOf(mix([14, 11, 9], w, 0.14)) }}>
           {look === 'blinds'
             ? <GradientBlinds gradientColors={[hexOf(mix(BROWN, w, 0.3)), hexOf(mix(w, CREAM, 0.3))]} lightColor={hexOf(CREAM)} angle={-8} noise={0.45} blindCount={11} spotlightRadius={0.6} spotlightOpacity={0.8} shine={0.3} relief={0.4} glow={0.25} sway={0.25} speed={0.5} mouseDampening={0.3} clickEffect="none" intro={false} paused={calm} dpr={1} />
             : look === 'grain'
               // React Bits' own settings; only the click's swirl is off (a click on the dim closes Wrapped) and its
               // opening flourish, which would play again at every page.
               ? <Grainient colors={grainFor(first ? null : wash)} speed={calm ? 0 : 1} clickSwirl={false} intro={false} />
-              : <Silk color={hexOf(mix(BROWN, w, 0.55))} sheenColor={hexOf(CREAM)} speed={calm ? 0 : 3} noiseIntensity={1.4} sheen={0.4} glow={0.25} clickRipple={false} intro={false} paused={calm} dpr={1} />}
+              : look === 'silk'
+                ? <Silk color={hexOf(mix(BROWN, w, 0.55))} sheenColor={hexOf(CREAM)} speed={calm ? 0 : 3} noiseIntensity={1.4} sheen={0.4} glow={0.25} clickRipple={false} intro={false} paused={calm} dpr={1} />
+                // The seven page lights: React Bits' own components, calmed (slower, dimmer), every click effect and
+                // opening flourish off (a click on the dim closes the digest; the flourish would replay at every page).
+                : look === 'glyphs'
+                  ? <NeonGlyphs colors={[deep, hexOf(w), bright]} speed={0.08} density={0.07} glow={0.5} flicker={0.2} scramble={0.3} brightness={0.75} aberration={0.25} burstOnClick={false} intro={false} dpr={1} />
+                  : look === 'beams'
+                    ? <Beams color={bright} speed={0.6} brightness={1.1} glow={0.4} grain={0.3} mouseInteraction={false} intro={false} dpr={1} />
+                    : look === 'magnet'
+                      ? <MagnetLines lineColor={bright} accentColor={hexOf(w)} spacing={34} lineWidth={2} lineHeight={20} radius={220} clickPulse={false} intro={false} maxDevicePixelRatio={1} />
+                      : look === 'mosaic'
+                        ? <HoloMosaic color={deep} metalColor={bright} speed={0.3} intensity={0.9} glitter={0.5} flipOnClick={false} intro={false} dpr={1} />
+                        : look === 'galaxy'
+                          ? <Galaxy starColors={[bright, hexOf(w), hexOf(CREAM)]} starSpeed={0.25} speed={0.6} density={0.9} glowIntensity={0.25} twinkleIntensity={0.25} rotationSpeed={0.04} mouseRepulsion={false} clickWarp={false} intro={false} dpr={1} />
+                          : look === 'particles'
+                            ? <Particles particleColors={[bright, hexOf(w), hexOf(CREAM)]} particleCount={160} speed={0.06} glow={0.4} twinkle={0.25} moveParticlesOnHover={false} clickBurst={false} intro={false} pixelRatio={1} />
+                            : look === 'waves'
+                              ? <LineWaves color1={bright} color2={hexOf(w)} color3={hexOf(CREAM)} speed={0.18} lineCount={56} glow={0.45} brightness={0.8} enableMouseInteraction={false} clickRipple={false} intro={false} maxDevicePixelRatio={1} />
+                              : <Ferrofluid colors={[deep, hexOf(w), bright]} speed={0.3} brightness={0.85} clickPulse={false} intro={false} dpr={1} />}
         </motion.div>
       </AnimatePresence>
     </div>

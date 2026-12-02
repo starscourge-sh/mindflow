@@ -11,7 +11,7 @@
 //   qa/run-one.sh out-x wrap-first [QA_SHOTS=/some/folder]
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { sandbox } from './sandbox-lib.mjs'
+import { pastArrival, sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 
 const SHOTS = process.env.QA_SHOTS ?? ''
@@ -55,6 +55,7 @@ const open = async () => {
   await wait(600)
   await h.keyboard.press('Enter')
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
+  await pastArrival(h)
   await wait(900)
 }
 

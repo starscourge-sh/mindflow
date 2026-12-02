@@ -12,7 +12,7 @@
 //
 //   qa/run-one.sh out-x wrap-worlds QA_PART=keys [QA_SHOTS=/some/folder]
 import { mkdirSync } from 'node:fs'
-import { sandbox } from './sandbox-lib.mjs'
+import { pastArrival, sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 
 const OUT = process.env.QA_SHOTS ?? ''
@@ -29,6 +29,7 @@ const ids = await h.evaluate(() => { const d = new Date(); const m = new Date(d)
 const open = async (id, worst) => {
   await h.evaluate(([id, worst]) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: worst ? { id, worst } : id })), [id, worst])
   await h.waitForSelector('[data-wrap-page-card]:not([data-wrap-page-card="loading"])', { timeout: 15000 })
+  await pastArrival(h)
 }
 const closeIt = async () => { await h.keyboard.press('Escape'); await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 }) }
 const state = () => h.evaluate(() => {
@@ -89,6 +90,7 @@ try {
     await wait(600)
     await h.keyboard.press('Enter')
     await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
+    await pastArrival(h)
     await wait(700)
     check('⌘K "Your year’s digest" opens the year on its title page', (await h.locator('[data-wrap-story]').getAttribute('data-wrap-story')) === ids.year)
     await h.keyboard.press('ArrowLeft')

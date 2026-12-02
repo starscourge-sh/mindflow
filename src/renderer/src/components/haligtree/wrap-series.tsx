@@ -1,5 +1,5 @@
-import { useEffect, type CSSProperties, type ReactNode } from 'react'
-import { motion, type TargetAndTransition, type Transition } from 'motion/react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { animate, motion, useMotionTemplate, useMotionValue, useTransform, type TargetAndTransition, type Transition } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { paper as paperSound, stamp as stampSound } from '@/lib/sound'
 import { barsOf, issueOf, SPAN_INK } from '@/lib/share-card'
@@ -7,6 +7,9 @@ import { dayjs, num } from '../../../../main/dates'
 import { TYPE } from './wrap-look'
 import { Avatar } from './avatar'
 import { tagTint } from './tag-icon'
+import { RollText } from './wrap-art'
+import { useTilt } from './tilt'
+import { useFaceDetail, useFaceFocus } from '@/lib/face-focus'
 
 /**
  * The digest as a series of printed things (work list 244, Studio/research/digest-244-plan.md, from the owner's board in
@@ -66,6 +69,132 @@ const perforated = (w: number, h: number, teeth: number): string => {
 /** A shaped thing's shadow follows its shape (never a box round it: no outlines). */
 const LIFT: CSSProperties = { filter: 'drop-shadow(0 1px 1px rgb(30 20 10 / 0.22)) drop-shadow(0 10px 16px rgb(30 20 10 / 0.22))' }
 
+/**
+ * A printed thing held in the hand, as the 3D book is (reader-card.tsx, the owner, 2 Dec: "realism can help (e.g the
+ * 3d interactive book)"): it tips toward the pointer in depth (the same tilt, tilt.tsx), a light slides across its
+ * paper with the pointer, and its shadow on the page deepens and drifts as it lifts, the shadow cut to its own shape
+ * (a drop-shadow, so a perforation or a chamfer casts as it is). Let go, it lies back down. Motion off: flat and lit.
+ */
+export function Held({ children, className = '', by = 9 }: { children: ReactNode; className?: string; /** How far it may tip, in degrees. */ by?: number }): React.JSX.Element {
+  const tilt = useTilt(by, 1.025)
+  const place = useRef<HTMLDivElement>(null)
+  // Over the object's own resting shadow (LIFT): only the lift's, growing and drifting away from the light as it tips.
+  const shadow = useMotionTemplate`drop-shadow(${useTransform(tilt.y, (v) => -v * 0.9)}px ${useTransform(tilt.glow, (g) => 3 + g * 12)}px ${useTransform(tilt.glow, (g) => 6 + g * 14)}px rgb(30 20 10 / ${useTransform(tilt.glow, (g) => 0.06 + g * 0.14)}))`
+  return (
+    <div ref={place} data-series-held className={`[perspective:900px] ${className}`}
+      onPointerMove={(event) => place.current && tilt.lean(event, place.current)} onPointerLeave={tilt.flat}>
+      <motion.div className="relative [transform-style:preserve-3d]" style={{ rotateX: tilt.x, rotateY: tilt.y, scale: tilt.grow, filter: shadow }}>
+        {children}
+        {/* The light on the paper, where the pointer is; soft-light, so it brightens the ink and the paper alike. */}
+        <motion.span aria-hidden className="pointer-events-none absolute inset-0 mix-blend-soft-light" style={{ backgroundImage: tilt.sheen, opacity: tilt.glow }} />
+      </motion.div>
+    </div>
+  )
+}
+
+/**
+ * A till receipt, one more printed thing in the series (the owner, 2 Dec, on the week's focus, sites and plan pages:
+ * "low quality amateur first draft ... that doesn't even fit into the app"; the black Mono card was a stranger on the
+ * paper): thermal paper with torn zigzag ends, the shop's line in spaced capitals, each row a name, a dotted leader and
+ * its figure in a typewriter face, a rule, the total large in the display face, and a barcode. With `at`, the rows
+ * print one after another, the steps shortening, and the total counts up as the last lands.
+ */
+export function Receipt({ title, when, rows, total, totalSaid, foot, at }: { title: string; when: string; rows: { name: string; said: string }[]; /** The total's label. */ total: string; totalSaid: string; foot?: string; at?: number }): React.JSX.Element {
+  // The torn ends, 6 px of teeth: the top's points up, the foot's down.
+  const zig = (top: boolean): string => {
+    const teeth = 22
+    const points = Array.from({ length: teeth * 2 + 1 }, (_, i) => `${((i / (teeth * 2)) * 100).toFixed(2)}% ${(i % 2 ? 0 : 6) * (top ? 1 : -1) + (top ? 0 : 6)}px`)
+    return top ? `polygon(${points.join(', ')}, 100% 6px, 0% 6px)` : `polygon(0% 0px, 100% 0px, ${points.reverse().join(', ')})`
+  }
+  const mono = 'ui-monospace, "SF Mono", Menlo, monospace'
+  const shown = rows.slice(0, 7)
+  const print = (i: number): { initial: false | TargetAndTransition; animate: TargetAndTransition; transition: Transition } => ({
+    initial: at === undefined || still() ? false : { opacity: 0, y: -4 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.28, ease: EASE, delay: (at ?? 0) + 0.12 * Math.pow(i, 0.85) }
+  })
+  return (
+    <div data-series-receipt className="relative mx-auto w-full max-w-[22em] rotate-[1.2deg]" style={{ color: PRINT.ink, filter: 'drop-shadow(0 1px 1px rgb(30 20 10 / 0.2)) drop-shadow(0 12px 18px rgb(30 20 10 / 0.18))' }}>
+      <div className="h-[6px]" style={{ background: '#fbf8f1', clipPath: zig(true) }} />
+      <div className="px-[1.6em] pt-[1em] pb-[1.2em]" style={{ background: 'linear-gradient(180deg, #fbf8f1, #f6f1e6 70%, #f1ead9)', fontFamily: mono }}>
+        <p className="m-0 text-center" style={caps('0.78em', { letterSpacing: '0.32em' })}>{title}</p>
+        <p className="m-0 mt-[0.35em] text-center text-[0.72em]" style={{ color: PRINT.quiet }}>{when}</p>
+        <div className="my-[0.9em] border-t border-dashed" style={{ borderColor: 'rgb(34 29 26 / 0.35)' }} />
+        <ul className="m-0 list-none space-y-[0.5em] p-0 text-[0.86em]">
+          {shown.map((one, i) => (
+            <motion.li key={one.name + i} data-series-receipt-row className="flex items-baseline gap-[0.5em]" {...print(i)}>
+              <span className="min-w-0 truncate">{one.name}</span>
+              <span aria-hidden className="min-w-[1em] flex-1 translate-y-[-0.2em] border-b border-dotted" style={{ borderColor: 'rgb(34 29 26 / 0.4)' }} />
+              <span className="shrink-0 tabular-nums">{one.said}</span>
+            </motion.li>
+          ))}
+          {rows.length > shown.length && <li className="text-[0.9em]" style={{ color: PRINT.quiet }}>and {num(rows.length - shown.length)} more</li>}
+        </ul>
+        <div className="my-[0.9em] border-t" style={{ borderColor: 'rgb(34 29 26 / 0.55)' }} />
+        <div className="flex items-baseline justify-between gap-[1em]">
+          <span style={caps('0.72em', { letterSpacing: '0.2em' })}>{total}</span>
+          <span className="tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '2.4em', lineHeight: 1 }}><RollText text={totalSaid} at={at === undefined ? undefined : at + 0.12 * Math.pow(shown.length, 0.85)} /></span>
+        </div>
+        <div aria-hidden className="mt-[1em] flex h-[2.2em] items-stretch justify-center gap-[1.5px]">
+          {barsOf(title + when).map((wide, i) => <span key={i} style={{ width: wide * 1.4, background: PRINT.ink }} />)}
+        </div>
+        {foot && <p className="m-0 mt-[0.6em] text-center text-[0.72em]" style={{ color: PRINT.quiet }}>{foot}</p>}
+      </div>
+      <div className="h-[6px]" style={{ background: '#f1ead9', clipPath: zig(false) }} />
+    </div>
+  )
+}
+
+/**
+ * Your tag as a real one: a manila shipping tag on its string (the owner, 2 Dec, on the old flat circle: "tacky"),
+ * its corners cut, a brass eyelet, a band in the tag's own colour, the tag's name written large and how many notes
+ * carried it stamped under. It hangs from its string and sways a little on its own; a click sets it swinging, and it
+ * settles back (the 26 Nov "sway gently ... with click interaction"). Motion off: it hangs still.
+ */
+/** The CC0 cut-paper shapes the ticket on Home prints (assets/stamp-art, its README says where each came from). */
+const TAG_ART = Object.values(import.meta.glob('../../assets/stamp-art/*.svg', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>)
+const hashOf = (text: string): number => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0
+export function LuggageTag({ name, count, tint, at }: { name: string; count: string; tint: string; at?: number }): React.JSX.Element {
+  const swing = useMotionValue(0)
+  const [push, setPush] = useState(0)
+  useEffect(() => {
+    if (still()) return
+    // An idle sway, slow and small, from where it hangs; a push swings it further, dying away on a soft spring.
+    const run = animate(swing, push ? [push, -push * 0.6, push * 0.3, 0, -1.2, 1.2, 0] : [0, -1.4, 1.4, 0], push
+      ? { duration: 2.6, ease: 'easeOut', times: [0, 0.2, 0.42, 0.6, 0.75, 0.9, 1] }
+      : { duration: 6.5, ease: 'easeInOut', repeat: Infinity })
+    return () => run.stop()
+  }, [push, swing])
+  return (
+    <div data-series-tag className="relative mx-auto w-[min(100%,19em)] pt-[3.5em]">
+      {/* The string, from above the page to the eyelet. */}
+      <svg aria-hidden viewBox="0 0 100 60" preserveAspectRatio="none" className="absolute top-0 left-1/2 h-[4.2em] w-[3em] -translate-x-1/2 overflow-visible">
+        <path d="M50 -40 C 46 10, 56 30, 50 60" fill="none" stroke="#8a6a3f" strokeWidth="2.4" strokeLinecap="round" />
+      </svg>
+      <motion.button type="button" aria-label={`#${name}, ${count}`} onClick={() => setPush((was) => (was > 0 ? -9 : 9))}
+        className="relative block w-full cursor-pointer text-left" style={{ rotate: swing, transformOrigin: '50% 0.9em' }}
+        initial={at === undefined || still() ? false : { y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 120, damping: 14, delay: at ?? 0 }}>
+        <div className="relative aspect-[5/8] w-full" style={{ clipPath: 'polygon(22% 0, 78% 0, 100% 14%, 100% 100%, 0 100%, 0 14%)', background: 'linear-gradient(160deg, #efdcae, #e2c88f 60%, #d6b97c)', filter: 'drop-shadow(0 10px 14px rgb(30 20 10 / 0.3))' }}>
+          {/* Paper fibre, faint. */}
+          <div aria-hidden className="absolute inset-0 opacity-40 mix-blend-multiply" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '140px' }} />
+          {/* The brass eyelet and its reinforcing ring. */}
+          <span aria-hidden className="absolute top-[4%] left-1/2 size-[2.2em] -translate-x-1/2 rounded-full" style={{ background: 'radial-gradient(circle, transparent 38%, #c9a55c 40%, #f2dc9c 52%, #a98439 66%, #e8d3a3 68%)' }} />
+          {/* The tag's printed face, after the card the owner liked (2026-12-01T1702-03.jpg): a dark field in the tag's
+              own colour, one big cut-paper shape in its light tone cropped by the tag's edge, a second shape faint
+              behind it as a repeating motif, grain over all, and the name small in a bold serif at its foot. */}
+          <div className="absolute inset-x-[7%] top-[22%] bottom-[16%] overflow-hidden rounded-[3px]" style={{ background: `color-mix(in oklab, ${tint} 32%, #22262c)` }}>
+            <span aria-hidden className="absolute -top-[18%] -right-[30%] size-[85%] opacity-45 [&_svg]:size-full" style={{ color: `color-mix(in oklab, ${tint} 60%, #22262c)` }} dangerouslySetInnerHTML={{ __html: TAG_ART[(hashOf(name) + 3) % TAG_ART.length] }} />
+            <span aria-hidden className="absolute -bottom-[14%] -left-[22%] size-[105%] [&_svg]:size-full" style={{ color: `color-mix(in oklab, ${tint} 55%, #f4efe4)` }} dangerouslySetInnerHTML={{ __html: TAG_ART[hashOf(name) % TAG_ART.length] }} />
+            <span aria-hidden className="absolute inset-0 opacity-50 mix-blend-overlay" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '120px' }} />
+            <span className="absolute bottom-[6%] left-[8%] right-[8%] [overflow-wrap:anywhere]" style={{ fontFamily: TYPE.serif, fontWeight: 700, fontSize: name.length > 14 ? '1.05em' : '1.35em', lineHeight: 1.05, color: `color-mix(in oklab, ${tint} 25%, #f4efe4)` }}>#{name}</span>
+          </div>
+          <span className="absolute bottom-[4%] left-[8%] inline-block rounded-[3px] border-2 px-[0.5em] py-[0.1em] rotate-[-4deg]" style={{ ...caps('0.72em'), borderColor: '#5b4526', color: '#5b4526' }}>{count}</span>
+        </div>
+      </motion.button>
+    </div>
+  )
+}
+
 /** The postmark: two rings and wavy cancel lines, pressed over a corner and running off it (Prey '26, the J-stamp). */
 export function Postmark({ at, className = '', style, label, waves = true }: { at?: number; className?: string; style?: CSSProperties; label?: string; /** The cancel lines beside the rings; off where they would run over words. */ waves?: boolean }): React.JSX.Element {
   useCue(at, stampSound)
@@ -91,7 +220,7 @@ const caps = (size: string, extra: CSSProperties = {}): CSSProperties => ({ font
  * inside it and engraved hairlines across its foot, the issue's numeral huge with a round full stop, the year's mark in
  * the value corner, the span in small capitals. `blank`: the quiet page's stamp, no numeral. `at`: set down then.
  */
-export function SeriesStamp({ period, from, words, blank = false, at, mark = true, className = '' }: { period: Period; from: string; /** The span, in small capitals at its foot. */ words: string; blank?: boolean; at?: number; /** The postmark, pressed after it lands. */ mark?: boolean; className?: string }): React.JSX.Element {
+export function SeriesStamp({ period, from, words, blank = false, at, mark = true, picture, className = '' }: { period: Period; from: string; /** The span, in small capitals at its foot. */ words: string; blank?: boolean; at?: number; /** The postmark, pressed after it lands. */ mark?: boolean; /** One of your pictures, printed in the stamp's field in the cloth's ink, as a stamp's engraving is. */ picture?: { src: string; title: string }; className?: string }): React.JSX.Element {
   const cloth = clothInk(period)
   const issue = issueOf(period, from)
   return (
@@ -106,6 +235,17 @@ export function SeriesStamp({ period, from, words, blank = false, at, mark = tru
         <rect x="8" y="82" width="84" height="35" fill={`url(#engrave-${period})`} />
         <rect x="11.5" y="11.5" width="77" height="102" fill="none" stroke={PRINT.paper} strokeWidth="0.6" opacity="0.85" />
       </svg>
+      {/* A real stamp's picture (the owner's references: postage stamps with public-domain art and a big numeral; the
+          owner, 2 Dec, on the flat field with a pale disc: "tacky"): one of your pictures printed in two inks, its
+          darks in the cloth and its lights the paper, cropped round its faces, fine engraving lines over it, and the
+          cloth deepening at its foot so the numeral and the words stay legible. */}
+      {picture && <div aria-hidden data-series-stamp-picture className="absolute top-[6.4%] right-[8%] bottom-[6.4%] left-[8%] overflow-hidden" style={{ background: PRINT.paper }}>
+        <Detail src={picture.src} title={picture.title} zoom={1.15} className="size-full [&_img]:[filter:grayscale(1)_contrast(1.25)_brightness(1.08)]" />
+        <span className="absolute inset-0 mix-blend-screen" style={{ background: cloth }} />
+        <span className="absolute inset-0" style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${cloth} 70%, transparent) 0%, transparent 26%, transparent 42%, color-mix(in srgb, ${cloth} 92%, transparent) 78%)` }} />
+        <span className="absolute inset-0 opacity-30" style={{ backgroundImage: `repeating-linear-gradient(0deg, ${PRINT.paper} 0 0.5px, transparent 0.5px 2.4px)` }} />
+        <span className="absolute inset-[4%] border" style={{ borderColor: `color-mix(in srgb, ${PRINT.paper} 85%, transparent)` }} />
+      </div>}
       <div className="absolute inset-[12%_14%_12%_14%] flex flex-col" style={{ color: PRINT.paper }}>
         <div className="flex items-start justify-between">
           <span style={caps('6.5cqw')}>Haligtree</span>
@@ -119,7 +259,8 @@ export function SeriesStamp({ period, from, words, blank = false, at, mark = tru
       </div>
       {/* Pressed over the field's sun, right of the numeral, its cancel lines running off the right edge: across the
           picture and the edge, never over a word. */}
-      {mark && <Postmark at={at === undefined ? undefined : at + 0.3} label={dayjs(from).format('D MMM').toUpperCase()} className="top-[24%] right-[-58%] w-[86%]" />}
+      {/* Pressed on the stamp's own top right corner, rings only: the cancel lines that ran off into the page read as a stray. */}
+      {mark && <Postmark at={at === undefined ? undefined : at + 0.3} waves={false} label={dayjs(from).format('D MMM').toUpperCase()} className="top-[2%] right-[-10%] w-[44%] opacity-90" />}
     </motion.div>
   )
 }
@@ -137,9 +278,14 @@ export function Barcode({ seed, className = '', color = PRINT.ink, vertical = fa
 }
 
 /** A detail of one of your pictures, never the whole image (MUMO's crops, "Sometimes we are too sad"). */
-export function Detail({ src, title, focus = '50% 32%', zoom = 2.1, className = '', brackets }: { src: string; title: string; focus?: string; zoom?: number; className?: string; /** MUMO's thin "( )" round the face, in this ink. */ brackets?: string }): React.JSX.Element {
+export function Detail({ src, title, focus: asked = '50% 32%', zoom: near = 2.1, className = '', brackets }: { src: string; title: string; focus?: string; zoom?: number; className?: string; /** MUMO's thin "( )" round the face, in this ink. */ brackets?: string }): React.JSX.Element {
+  // Leaned in on the faces the Mac finds (lib/face-focus.ts), never through them; a picture with none is shown less
+  // close, from its middle, so a figure too small to be found is not sliced either.
+  const faces = useFaceDetail(src)
+  const focus = faces ? faces.focus : faces === null ? '50% 45%' : asked
+  const zoom = faces ? faces.zoom : faces === null ? Math.min(near, 1.35) : near
   return (
-    <div data-series-detail className={`relative overflow-hidden ${className}`}>
+    <div data-series-detail data-faces={faces ? 'framed' : faces === null ? 'none' : undefined} className={`relative overflow-hidden ${className}`}>
       <img src={src} alt={title} draggable={false} decoding="async" className="block size-full object-cover" style={{ transform: `scale(${zoom})`, transformOrigin: focus, objectPosition: focus }} />
       {brackets && <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-between px-[6%]" style={{ color: brackets, fontFamily: TYPE.display, fontSize: '3.2em', lineHeight: 1, opacity: 0.9 }}><span>(</span><span>)</span></span>}
     </div>
@@ -186,9 +332,8 @@ export function SeriesTicket({ from, to, picture, at, className = '' }: { from: 
           <span className="tabular-nums" style={caps('2.6cqw')}>N-{String(issue).padStart(3, '0')}</span>
         </div>
       </div>
-      {/* Rings only, pressed across the ticket's foot edge over the hairline between its days: never over the stub's
-          serial, its barcode or a word. */}
-      <Postmark at={at === undefined ? undefined : at + 0.3} waves={false} label={dayjs(to).format('MMM').toUpperCase()} className="bottom-[-18%] left-[26%] w-[36%]" />
+      {/* No postmark: a ticket is torn at its stub, never cancelled, and a ring hanging off its foot read as a stray
+          (the owner, 2 Dec: "wtf is this"). */}
     </motion.div>
   )
 }
@@ -202,30 +347,62 @@ export function SeriesCassette({ from, at, className = '' }: { from: string; at?
   const cloth = clothInk('year')
   const year = dayjs(from).format('YYYY')
   const cy = 49
-  const reel = (cx: number): React.JSX.Element => (
-    <motion.g style={{ originX: `${cx}px`, originY: `${cy}px`, transformBox: 'view-box' } as CSSProperties} initial={false} animate={{ rotate: at === undefined ? 0 : 360 }} transition={{ duration: 1.1, ease: EASE, delay: (at ?? 0) + 0.35 }}>
-      <circle cx={cx} cy={cy} r="8" fill={PRINT.paper} />
-      <circle cx={cx} cy={cy} r="3" fill={cloth} />
-      {[0, 60, 120, 180, 240, 300].map((a) => <rect key={a} x={cx - 0.8} y={cy - 7.6} width="1.6" height="3" fill={cloth} transform={`rotate(${a} ${cx} ${cy})`} />)}
-    </motion.g>
+  // How far through the year the tape has run: the left spool full at New Year, the right one by December (the
+  // photoreal tapes' wound spools, 2026-11-29T2036-24, -30).
+  const run = Math.min(1, Math.max(0, dayjs().diff(dayjs(from).startOf('year'), 'day') / 365))
+  const reel = (cx: number, wound: number): React.JSX.Element => (
+    <g>
+      {/* The tape wound on this spool, brown and glossy, as wide as what has run onto it. */}
+      <circle cx={cx} cy={cy} r={8 + wound * 8} fill="#3b2a1e" />
+      <circle cx={cx} cy={cy} r={8 + wound * 8} fill="url(#tape-sheen)" />
+      {/* The hub turns: once as the cassette is set down, then slowly on, as a tape plays (Motion off: still). */}
+      <motion.g style={{ originX: `${cx}px`, originY: `${cy}px`, transformBox: 'view-box' } as CSSProperties} initial={false}
+        animate={still() ? { rotate: 0 } : { rotate: [0, 360] }} transition={still() ? { duration: 0 } : { duration: 9, ease: 'linear', repeat: Infinity, delay: (at ?? 0) + 0.35 }}>
+        <circle cx={cx} cy={cy} r="7" fill={PRINT.paper} />
+        <circle cx={cx} cy={cy} r="3" fill={cloth} />
+        {[0, 60, 120, 180, 240, 300].map((a) => <rect key={a} x={cx - 0.8} y={cy - 6.6} width="1.6" height="3" fill={cloth} transform={`rotate(${a} ${cx} ${cy})`} />)}
+      </motion.g>
+    </g>
   )
   return (
     <motion.div data-series-cassette className={`relative ${className}`} style={LIFT} {...setDown(at)}>
+      {/* A tape as the owner's photoreal references are (2026-11-29T2036-24, -27, -30): a ribbed plastic shell in the
+          cloth with screws, light raking across it and an edge catching it, the reels' window showing the wound tape
+          and the hubs turning, a typed label with its two sides and fine print. */}
       <svg role="img" aria-label={`The ${year} cassette: side A, January to June; side B, July to December`} viewBox="0 0 160 100" className="block w-full">
+        <defs>
+          <linearGradient id="shell-light" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#fff" stopOpacity="0.28" />
+            <stop offset="0.45" stopColor="#fff" stopOpacity="0.04" />
+            <stop offset="1" stopColor="#000" stopOpacity="0.3" />
+          </linearGradient>
+          <pattern id="shell-ribs" width="1.6" height="100" patternUnits="userSpaceOnUse"><rect width="0.5" height="100" fill="#000" opacity="0.12" /></pattern>
+          <radialGradient id="tape-sheen" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stopColor="#c8925c" stopOpacity="0.55" /><stop offset="0.6" stopColor="#c8925c" stopOpacity="0.08" /><stop offset="1" stopColor="#000" stopOpacity="0.25" /></radialGradient>
+          <clipPath id="reel-window"><rect x="40" y="37" width="80" height="24" rx="12" /></clipPath>
+          <linearGradient id="window-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.22" /><stop offset="0.5" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        </defs>
         <rect x="0" y="0" width="160" height="100" rx="6" fill={cloth} />
-        {[[7, 7], [153, 7], [7, 93], [153, 93], [80, 93]].map(([x, y]) => <g key={`${x}${y}`}><circle cx={x} cy={y} r="2.2" fill={PRINT.ink} opacity="0.35" /><path d={`M${x - 1.3} ${y} H${x + 1.3}`} stroke={PRINT.paper} strokeWidth="0.5" opacity="0.6" /></g>)}
+        <rect x="0" y="0" width="160" height="100" rx="6" fill="url(#shell-ribs)" />
+        <rect x="0" y="0" width="160" height="100" rx="6" fill="url(#shell-light)" />
+        <rect x="0.4" y="0.4" width="159.2" height="99.2" rx="5.8" fill="none" stroke="#fff" strokeOpacity="0.25" strokeWidth="0.8" />
+        {[[7, 7], [153, 7], [7, 93], [153, 93], [80, 93]].map(([x, y]) => <g key={`${x}${y}`}><circle cx={x} cy={y} r="2.2" fill="#d8d2c8" /><circle cx={x} cy={y} r="2.2" fill="url(#shell-light)" /><path d={`M${x - 1.3} ${y} H${x + 1.3} M${x} ${y - 1.3} V${y + 1.3}`} stroke={PRINT.ink} strokeWidth="0.45" opacity="0.6" /></g>)}
         <rect x="12" y="11" width="136" height="64" rx="3" fill={PRINT.paper} />
         {[22, 28, 34].map((y) => <path key={y} d={`M18 ${y} H142`} stroke={PRINT.quiet} strokeWidth="0.3" opacity="0.55" />)}
         <text x="18" y="20" fontSize="9" fill={PRINT.ink} style={{ fontFamily: TYPE.hand }}>my {year}, kept</text>
+        <text x="18" y="33" fontSize="3" fill={PRINT.quiet} style={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>SIDE A: January to June · SIDE B: July to December</text>
         <rect x="12" y="66" width="136" height="9" fill={cloth} opacity="0.92" />
         <text x="18" y="72.4" fontSize="4.2" fontWeight="700" letterSpacing="0.6" fill={PRINT.paper} style={{ fontFamily: TYPE.label }}>A · JAN TO JUN</text>
         <text x="142" y="72.4" fontSize="4.2" fontWeight="700" letterSpacing="0.6" textAnchor="end" fill={PRINT.paper} style={{ fontFamily: TYPE.label }}>B · JUL TO DEC</text>
-        {/* The reels' window sits on the label above its band, clear of every word on it. */}
-        <rect x="44" y="39" width="72" height="20" rx="10" fill={PRINT.ink} opacity="0.9" />
-        {reel(58)}
-        {reel(102)}
-        <path d="M44 100 L52 82 H108 L116 100 Z" fill={PRINT.ink} opacity="0.28" />
+        {/* The reels' window sits on the label above its band, clear of every word on it; glass over it. */}
+        <rect x="40" y="37" width="80" height="24" rx="12" fill="#14110e" />
+        <g clipPath="url(#reel-window)">
+          {reel(58, 1 - run)}
+          {reel(102, run)}
+        </g>
+        <rect x="40" y="37" width="80" height="24" rx="12" fill="url(#window-glass)" stroke="#000" strokeOpacity="0.5" strokeWidth="0.6" />
+        <path d="M44 100 L52 82 H108 L116 100 Z" fill={PRINT.ink} opacity="0.3" />
         <text x="142" y="33" textAnchor="end" fontSize="14" fill={cloth} style={{ fontFamily: TYPE.display }}>{year}</text>
+        <text x="148" y="80.5" textAnchor="end" fontSize="2.6" fill="#fff" opacity="0.55" style={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>365 DAYS · TYPE II · HIGH BIAS</text>
       </svg>
     </motion.div>
   )
@@ -285,23 +462,40 @@ export function Stub({ children, source, period, i, at, big = false, line }: { c
 export function Shelf({ books, period, at }: { books: { title: string; by?: string | null; n: number }[]; period: Period; at?: number }): React.JSX.Element {
   const most = Math.max(1, ...books.map((one) => one.n))
   const tones = [0, 22, 10, 34, 16, 28]
+  // Legible first (the owner, 2 Dec: "not leggible"): each spine as wide as the shelf allows, its title on a printed
+  // paper label down the spine in the app's own sans, dark on cream, large enough to read across the room; the spine
+  // itself shaded round as cloth over board is, its head and tail bands catching the light.
   return (
     <div data-series-shelf className="my-auto">
-      <div className="flex h-[17em] items-end gap-[0.35em] overflow-hidden px-[0.4em]">
-        {books.map((one, i) => (
-          <motion.div key={one.title} data-series-spine className="flex w-[2.7em] shrink-0 flex-col items-center justify-between rounded-t-[2px] py-[0.6em]"
-            style={{ height: `${46 + 54 * (one.n / most)}%`, background: `color-mix(in srgb, ${clothInk(period)} ${100 - tones[i % tones.length]}%, ${PRINT.ink})`, color: PRINT.paper }}
-            initial={at === undefined ? false : { y: '102%' }} animate={{ y: '0%' }} transition={{ duration: 0.42, ease: EASE, delay: (at ?? 0) + i * 0.04 }}>
-            <span aria-hidden className="h-[0.18em] w-[70%]" style={{ background: PRINT.paper, opacity: 0.5 }} />
-            <span className="min-h-0 flex-1 overflow-hidden py-[0.5em] text-[0.92em] leading-[1.05]" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)', fontFamily: TYPE.display }}>
-              {one.title.length > 34 ? `${one.title.slice(0, 33).replace(/\s+\S*$/, '')}…` : one.title}
+      <div className="flex h-[19em] items-end gap-[0.3em] overflow-hidden px-[0.4em]">
+        {books.map((one, i) => i === 0 && books.length > 1 ? (
+          // The work you kept most from stands turned face out on the shelf, its cover readable at a glance, as the
+          // owner's board shows a favourite among spines ("ui references" videoframe_4567.png, "FAVORITE BOOKS").
+          <motion.div key={one.title} data-series-face className="relative flex h-[88%] w-[9.5em] shrink-0 flex-col justify-between rounded-r-[3px] p-[0.9em]"
+            style={{ background: `linear-gradient(90deg, rgb(0 0 0 / 0.35) 0, rgb(255 255 255 / 0.12) 4%, transparent 9%), color-mix(in srgb, ${clothInk(period)} 88%, ${PRINT.ink})`, color: PRINT.paper, boxShadow: '4px 6px 10px -4px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.08)' }}
+            initial={at === undefined ? false : { y: '102%' }} animate={{ y: '0%' }} transition={{ duration: 0.42, ease: EASE, delay: at ?? 0 }}>
+            <span aria-hidden className="h-px w-full" style={{ background: 'linear-gradient(90deg, #b8913a, #f0d488, #b8913a)' }} />
+            <span className="text-balance" style={{ fontFamily: TYPE.display, fontSize: '1.45em', lineHeight: 1.05 }}>{one.title.length > 48 ? `${one.title.slice(0, 47).replace(/\s+\S*$/, '')}…` : one.title}</span>
+            {one.by && <span style={caps('0.62em', { color: 'rgb(247 241 227 / 0.8)' })}>{one.by.length > 28 ? `${one.by.slice(0, 27)}…` : one.by}</span>}
+            <span className="flex items-baseline justify-between"><span style={caps('0.6em')}>Kept from most</span><span className="tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '1.6em', lineHeight: 1 }}>{num(one.n)}</span></span>
+          </motion.div>
+        ) : (
+          <motion.div key={one.title} data-series-spine className="relative flex min-w-[3em] max-w-[4.8em] flex-1 flex-col items-center justify-between rounded-t-[3px] py-[0.55em]"
+            style={{ height: `${52 + 48 * (one.n / most)}%`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.10) 28%, rgb(255 255 255 / 0.04) 55%, rgb(0 0 0 / 0.30)), color-mix(in srgb, ${clothInk(period)} ${100 - tones[i % tones.length]}%, ${PRINT.ink})`, color: PRINT.paper, boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 0.18), 2px 0 3px -1px rgb(0 0 0 / 0.35)' }}
+            initial={at === undefined ? false : { y: '102%' }} animate={{ y: '0%' }} transition={{ duration: 0.42, ease: EASE, delay: (at ?? 0) + 0.05 * Math.pow(i, 0.85) }}>
+            <span aria-hidden className="h-[0.2em] w-[78%] rounded-full" style={{ background: 'linear-gradient(90deg, #b8913a, #f0d488, #b8913a)', opacity: 0.85 }} />
+            <span className="my-[0.5em] flex min-h-0 w-[78%] flex-1 items-center justify-center overflow-hidden rounded-[2px] px-[0.15em] py-[0.6em]" style={{ background: PRINT.paper, color: PRINT.ink, boxShadow: 'inset 0 0 0 1px rgb(34 29 26 / 0.15)' }}>
+              <span className="max-h-full overflow-hidden text-[1.02em] leading-[1.1] font-semibold" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)', fontFamily: TYPE.label }}>
+                {one.title.length > 30 ? `${one.title.slice(0, 29).replace(/\s+\S*$/, '')}…` : one.title}
+              </span>
             </span>
-            <span className="tabular-nums" style={caps('0.62em', { letterSpacing: '0.04em' })}>{num(one.n)}</span>
+            <span className="tabular-nums" style={caps('0.78em', { letterSpacing: '0.02em' })}>{num(one.n)}</span>
+            <span aria-hidden className="mt-[0.35em] h-[0.2em] w-[78%] rounded-full" style={{ background: 'linear-gradient(90deg, #b8913a, #f0d488, #b8913a)', opacity: 0.85 }} />
           </motion.div>
         ))}
       </div>
-      <div aria-hidden className="h-[0.35em] rounded-[1px]" style={{ background: 'color-mix(in srgb, var(--wp-ink) 70%, transparent)' }} />
-      <p className="m-0 mt-[0.5em]" style={caps('0.62em', { color: 'var(--wp-quiet)' })}>Each spine a work you kept lines from; the figure, how many</p>
+      <div aria-hidden className="h-[0.45em] rounded-[1px]" style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--wp-ink) 80%, transparent), color-mix(in srgb, var(--wp-ink) 55%, transparent))', boxShadow: '0 6px 10px -6px rgb(0 0 0 / 0.5)' }} />
+      <p className="m-0 mt-[0.6em]" style={caps('0.66em', { color: 'var(--wp-quiet)' })}>Each spine a work you kept lines from; the figure, how many</p>
     </div>
   )
 }
@@ -366,33 +560,72 @@ export function TreeCollage({ themes, at }: { themes: { name: string; n: number 
   )
 }
 
-/** Your photos as a strip of film (Past Lives, the portrait strip): sprocket holes, frame numbers; it slides one frame left and stops. */
-export function FilmStrip({ pictures, at }: { pictures: { src: string; title: string; id: string }[]; at?: number }): React.JSX.Element {
-  useCue(at, () => paperSound('slide'))
-  const holes = (key: string): React.JSX.Element => (
-    <div key={key} aria-hidden className="flex justify-between px-[0.4em] py-[0.35em]">
-      {Array.from({ length: 6 * pictures.length + 2 }, (_, i) => <span key={i} className="h-[0.45em] w-[0.6em] rounded-[1.5px]" style={{ background: '#e9dfc9', opacity: 0.85 }} />)}
+/**
+ * Your pictures as a stereo viewer's reel (the owner's references, 1 Dec: "Reels around Malaysia" and "Europe Deluxe,
+ * Disc 1, June 2026", 2026-12-01-From Klickpin.com-*.mp4; the amateur film strip went, 2 Dec 4795): a cream card disc,
+ * fourteen little windows round its rim, each picture in two of them opposite each other as a reel's stereo pairs are,
+ * numbered 1 to 7 at their side, notches between; in its middle the span's name in a red script, "Disc" and its issue,
+ * the month and year either side of the hole, and what it includes in small type. It turns slowly on its own, as the
+ * reference films do; a click clicks it on one scene, as the viewer's lever does. Each window is cropped round its
+ * faces (lib/face-focus.ts). Motion off: it holds still.
+ */
+export function Reel({ pictures, title, issue, when, at }: { pictures: { src: string; title: string; id: string }[]; /** The script in its middle. */ title: string; issue: string; /** Its two sides of the hole, e.g. ["November", "2026"]. */ when: [string, string]; at?: number }): React.JSX.Element {
+  const scenes = Array.from({ length: 7 }, (_, i) => pictures[i % Math.max(1, pictures.length)]).filter(Boolean)
+  const turn = useMotionValue(0)
+  const [lever, setLever] = useState(0)
+  useEffect(() => {
+    if (still()) return
+    // A click of the lever moves it on one scene with a small overshoot, from wherever it is; then the slow drift round
+    // (three minutes a turn) goes on from there, never a jump.
+    let drift: ReturnType<typeof animate> | undefined
+    const round = (): void => void (drift = animate(turn, [turn.get(), turn.get() + 360], { duration: 180, ease: 'linear', repeat: Infinity }))
+    const click = lever ? animate(turn, turn.get() + 360 / 7, { duration: 0.5, ease: [0.3, 1.35, 0.5, 1] }) : null
+    if (click) void click.then(round)
+    else round()
+    return () => (click?.stop(), drift?.stop())
+  }, [lever, turn])
+  const named = [...new Set(pictures.map((one) => one.title.replace(/\.[a-z0-9]+$/i, '').trim()).filter(Boolean))].slice(0, 3)
+  return (
+    <div data-series-reel className="relative mx-auto aspect-square w-[min(100%,24em)] [container-type:inline-size]">
+      <motion.button type="button" aria-label={`${title}: ${scenes.length} pictures. Click to turn on one.`} onClick={() => setLever((was) => was + 1)}
+        className="absolute inset-0 cursor-pointer rounded-full" style={{ rotate: turn, filter: 'drop-shadow(0 2px 2px rgb(30 20 10 / 0.25)) drop-shadow(0 16px 22px rgb(30 20 10 / 0.3))' }}
+        initial={at === undefined || still() ? false : { scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 140, damping: 18, delay: at ?? 0 }}>
+        {/* The card disc: cream board, a faint fibre, a little lighter where the light falls. */}
+        <span className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle at 35% 30%, #fbf6e8, #efe6d2 60%, #e3d7bd)', boxShadow: 'inset 0 0 0 1px rgb(120 95 60 / 0.25)' }} />
+        <span className="absolute inset-0 rounded-full opacity-40 mix-blend-multiply" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '120px' }} />
+        {Array.from({ length: 14 }, (_, i) => {
+          const scene = scenes[i % 7]
+          const angle = (i / 14) * 360
+          return (
+            <span key={i} className="absolute top-1/2 left-1/2" style={{ transform: `rotate(${angle}deg) translateY(-37cqw)` }}>
+              {/* The window, its picture set square in the card as a reel's film chip is. */}
+              {scene && <ReelWindow src={scene.src} title={scene.title} />}
+              {/* A notch between each pair of windows, and each scene's number beside its first window. */}
+              <span aria-hidden className="absolute top-[-1.2cqw] left-[6.6cqw] h-[3cqw] w-[1.3cqw] rounded-[1px]" style={{ background: '#2a2219', transform: 'rotate(13deg)' }} />
+              {i < 7 && <span aria-hidden className="absolute top-[7cqw] left-[-8.6cqw] tabular-nums" style={{ ...caps('2.6cqw'), color: '#3a2e22' }}>{i + 1}</span>}
+            </span>
+          )
+        })}
+        <span aria-hidden className="absolute top-1/2 left-1/2 size-[5.5cqw] -translate-1/2 rounded-full" style={{ background: 'radial-gradient(circle, #1b1510 55%, #6b5a44 60%, #efe6d2 66%)' }} />
+        <span className="absolute inset-[24%] flex flex-col items-center justify-center text-center" style={{ color: '#2a2219' }}>
+          <span style={{ fontFamily: TYPE.hand, fontSize: '7.5cqw', lineHeight: 1, color: '#b5362b' }}>{title}</span>
+          <span className="mt-[1cqw]" style={caps('2.6cqw')}>{issue}</span>
+          <span className="mt-[9cqw] flex w-full justify-between px-[4cqw]" style={{ fontFamily: TYPE.display, fontSize: '4.2cqw' }}><span>{when[0]}</span><span>{when[1]}</span></span>
+          {named.length > 0 && <span className="mt-[2cqw] line-clamp-2 max-w-[80%] text-[2.6cqw] leading-[1.25]" style={{ fontFamily: TYPE.label, fontWeight: 600 }}>Includes {named.join(', ')}</span>}
+        </span>
+      </motion.button>
     </div>
   )
+}
+
+/** One window of the reel: square, cropped round its faces, with the faint shine of film in it. */
+function ReelWindow({ src, title }: { src: string; title: string }): React.JSX.Element {
+  const at = useFaceFocus(src, 1)
   return (
-    <div data-series-film className="my-auto overflow-hidden">
-      <motion.div className="inline-block max-w-full rounded-[3px]" style={{ background: '#161311' }}
-        initial={at === undefined ? false : { x: `${100 / (pictures.length + 1)}%` }} animate={{ x: '0%' }} transition={{ duration: 0.7, ease: EASE, delay: at ?? 0 }}>
-        {holes('top')}
-        <div className="flex gap-[0.5em] px-[0.5em]">
-          {pictures.map((one) => (
-            <img key={one.id} src={one.src} alt={one.title} draggable={false} decoding="async" className="block aspect-[4/3] min-w-0 flex-1 object-cover" style={{ width: `${Math.min(13, 34 / pictures.length)}em` }} />
-          ))}
-        </div>
-        <div className="flex gap-[0.5em] px-[0.5em] pt-[0.3em]">
-          {pictures.map((one, i) => <span key={one.id} className="flex-1 tabular-nums" style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.62em', color: '#e2a54a' }}>{i + 1} ▸ {i + 1}A</span>)}
-        </div>
-        {holes('foot')}
-      </motion.div>
-      <div className="mt-[0.6em] flex gap-[1.2em]">
-        {pictures.map((one, i) => <span key={one.id} className="min-w-0 flex-1 truncate text-[0.95em]" style={{ fontFamily: TYPE.hand }}>{i + 1}. {one.title}</span>)}
-      </div>
-    </div>
+    <span className="absolute -top-[5.5cqw] -left-[5.5cqw] block size-[11cqw] overflow-hidden rounded-[1.4cqw]" style={{ boxShadow: 'inset 0 0 0 0.5cqw #2a2219, 0 0 0 0.4cqw rgb(255 255 255 / 0.5)' }}>
+      <img data-series-print data-faces={at ? 'framed' : undefined} src={src} alt={title} draggable={false} decoding="async" className="block size-full object-cover" style={{ objectPosition: at }} />
+      <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgb(255 255 255 / 0.28), transparent 45%)' }} />
+    </span>
   )
 }
 
@@ -442,15 +675,24 @@ export function TornCalendar({ from, to, period, written, lines, at }: { from: s
 
 /**
  * A figure card in the manner of Mono Charts: one hero number top left, what it is under it, two small chips in mono
- * type, then one chart; white and greys on near black, the same in light and dark.
+ * type, then one chart; white and greys on near black, the same in light and dark. With `at` (work list 131, second
+ * point) the page's one accent is the card's: the hero counts up and its chart grows with it, together, the marks
+ * landing in a wave whose steps shorten as it goes (a wave, not a queue: the choreograph skill).
  */
 const MONO = { card: '#131313', ink: '#f2f2f2', grey: '#8d8d8d', dim: '#2b2b2b', chip: '#232323' } as const
-export function MonoCard({ hero, unit, chips, children }: { hero: ReactNode; unit: string; chips: string[]; children: ReactNode }): React.JSX.Element {
+/** The `i`th mark's growing in, from its foot or its left edge, `at` seconds after the page shows; none without `at`. */
+const grow = (at: number | undefined, i: number, axis: 'x' | 'y'): { initial: false | TargetAndTransition; animate: TargetAndTransition; transition: Transition; style: CSSProperties } => ({
+  initial: at === undefined || still() ? false : axis === 'y' ? { scaleY: 0 } : { scaleX: 0 },
+  animate: axis === 'y' ? { scaleY: 1 } : { scaleX: 1 },
+  transition: { duration: 0.55, ease: EASE, delay: (at ?? 0) + 0.07 * Math.pow(i, 0.8) },
+  style: { transformOrigin: axis === 'y' ? '50% 100%' : '0% 50%' }
+})
+export function MonoCard({ hero, unit, chips, at, children }: { hero: ReactNode; unit: string; chips: string[]; /** The page's accent: the hero counts up. */ at?: number; children: ReactNode }): React.JSX.Element {
   return (
     <div data-series-mono className="my-auto rounded-[8px] p-[1.3em]" style={{ background: MONO.card, color: MONO.ink }}>
       <div className="flex items-start justify-between gap-[1em]">
         <div className="min-w-0">
-          <p className="m-0 tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '2.5em', fontWeight: 600, lineHeight: 1, letterSpacing: '-0.02em' }}>{hero}</p>
+          <p data-series-hero className="m-0 tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '2.5em', fontWeight: 600, lineHeight: 1, letterSpacing: '-0.02em' }}>{typeof hero === 'string' ? <RollText text={hero} at={at} /> : hero}</p>
           <p className="m-0 mt-[0.35em] text-[0.85em]" style={{ color: MONO.grey, fontFamily: TYPE.label }}>{unit}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-[0.35em]">
@@ -463,7 +705,7 @@ export function MonoCard({ hero, unit, chips, children }: { hero: ReactNode; uni
 }
 
 /** Mono Charts' dot matrix: the day's 24 hours, a column each, filled by how much came in; the busiest hour in white. */
-export function HourDots({ hours, hour }: { hours: number[]; hour: number }): React.JSX.Element {
+export function HourDots({ hours, hour, at }: { hours: number[]; hour: number; at?: number }): React.JSX.Element {
   const most = Math.max(1, ...hours)
   const rows = 6
   return (
@@ -473,7 +715,12 @@ export function HourDots({ hours, hour }: { hours: number[]; hour: number }): Re
           const lit = n ? Math.max(1, Math.round((n / most) * rows)) : 0
           return (
             <span key={h} className="flex flex-col-reverse items-center gap-[0.16em]">
-              {Array.from({ length: rows }, (_, r) => <span key={r} className="size-[0.42em] rounded-full" style={{ background: r < lit ? (h === hour ? MONO.ink : MONO.grey) : MONO.dim }} />)}
+              {/* The lit dots fill up their column from the foot as the hour figure counts: midnight first, the day across. */}
+              {Array.from({ length: rows }, (_, r) => (
+                <motion.span key={r} className="size-[0.42em] rounded-full" style={{ background: r < lit ? (h === hour ? MONO.ink : MONO.grey) : MONO.dim }}
+                  initial={r < lit && at !== undefined && !still() ? { background: MONO.dim } : false} animate={{ background: r < lit ? (h === hour ? MONO.ink : MONO.grey) : MONO.dim }}
+                  transition={{ duration: 0.25, ease: EASE, delay: (at ?? 0) + h * 0.025 + r * 0.04 }} />
+              ))}
             </span>
           )
         })}
@@ -485,49 +732,37 @@ export function HourDots({ hours, hour }: { hours: number[]; hour: number }): Re
   )
 }
 
-/** Mono Charts' stacked tones bar: one bar split by share, white to greys, and its key under it. */
-export function TonesBar({ parts }: { parts: { name: string; n: number; said: string }[] }): React.JSX.Element {
-  const total = parts.reduce((s, one) => s + one.n, 0) || 1
-  const tone = (i: number): string => [MONO.ink, '#bdbdbd', '#8d8d8d', '#5e5e5e', '#454545'][i % 5]
+/**
+ * "The words you reach for" as a poster and a graph in one (work list 131, first point; the owner, 2 Dec, on the old
+ * page: "straight dog shit"; the big-word posters 2026-12-01T1859-46 "TOMORROW" and -33): the word you wrote most set
+ * huge in the display face, fitted to the column's width, in the page's ink; under it the next words, each a hairline
+ * bar as long as its share with the word at its start and the count at its end, ruled like a ledger. Printed on the
+ * page's own paper, not a card. The hero rises in first, then the bars draw out top first, the steps shortening.
+ */
+export function WordBars({ words, at }: { words: { word: string; n: number }[]; at?: number }): React.JSX.Element {
+  const [top, ...rest] = words.slice(0, 8)
+  const most = Math.max(1, top?.n ?? 1)
+  // The hero fills the column: fewer letters, larger, never past its edge (cqw: the column's own width).
+  const size = Math.min(34, 150 / Math.max(3, top?.word.length ?? 3))
   return (
-    <div data-series-tones>
-      <div className="flex h-[0.9em] gap-[2px] overflow-hidden rounded-[2px]">
-        {parts.map((one, i) => <span key={one.name} style={{ width: `${(one.n / total) * 100}%`, background: tone(i) }} />)}
-      </div>
-      <div className="mt-[0.9em] space-y-[0.4em]">
-        {parts.map((one, i) => (
-          <p key={one.name} className="m-0 flex items-center gap-[0.6em] text-[0.9em]" style={{ fontFamily: TYPE.label }}>
-            <span aria-hidden className="size-[0.6em] shrink-0 rounded-[1px]" style={{ background: tone(i) }} />
-            <span className="min-w-0 flex-1 truncate">{one.name}</span>
-            <span className="shrink-0 tabular-nums" style={{ color: MONO.grey }}>{one.said}</span>
-          </p>
+    <div data-series-word-bars className="[container-type:inline-size]">
+      {top && <motion.p className="m-0 leading-[0.85] tracking-[-0.02em]" style={{ fontFamily: TYPE.display, fontSize: `${size}cqw`, color: 'var(--wp-ink)' }}
+        initial={at === undefined || still() ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: at ?? 0 }}>
+        {top.word}
+      </motion.p>}
+      {top && <p className="m-0 mt-[0.5em] tabular-nums" style={caps('0.7em', { color: 'var(--wp-red)' })}><RollText text={`${num(top.n)} times`} at={at} /></p>}
+      <ol className="m-0 mt-[1.2em] list-none space-y-[0.55em] border-t p-0 pt-[0.7em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 30%, transparent)' }}>
+        {rest.map((one, i) => (
+          <li key={one.word} className="grid items-center gap-x-[0.8em]" style={{ gridTemplateColumns: 'minmax(5em, auto) minmax(0, 1fr) auto' }}>
+            <span className="truncate text-[1.05em]" style={{ fontFamily: TYPE.serif }}>{one.word}</span>
+            <span className="relative h-[0.5em]">
+              <motion.span className="absolute inset-y-0 left-0 block" {...grow(at === undefined ? undefined : at + 0.3, i, 'x')}
+                style={{ ...grow(at, i, 'x').style, width: `${Math.max(2, (one.n / most) * 100)}%`, background: `color-mix(in srgb, var(--wp-ink) ${i < 2 ? 70 : 40}%, transparent)` }} />
+            </span>
+            <span className="text-[0.8em] tabular-nums" style={{ color: 'var(--wp-quiet)', fontFamily: TYPE.label }}>{num(one.n)}×</span>
+          </li>
         ))}
-      </div>
-    </div>
-  )
-}
-
-/** Mono Charts' pillars: one per row, by size; `of`, a second quieter pillar behind it (planned against done). */
-export function Pillars({ rows }: { rows: { name: string; n: number; of?: number; said: string }[] }): React.JSX.Element {
-  const most = Math.max(1, ...rows.map((one) => Math.max(one.n, one.of ?? 0)))
-  return (
-    <div data-series-pillars>
-      <div className="flex h-[7em] items-end gap-[0.8em]">
-        {rows.map((one) => (
-          <span key={one.name} className="relative flex h-full min-w-0 flex-1 items-end justify-center">
-            {one.of !== undefined && <span className="absolute bottom-0 w-[70%] rounded-[2px]" style={{ height: `${Math.max(3, (one.of / most) * 100)}%`, background: MONO.dim }} />}
-            <span className="relative w-[70%] rounded-[2px]" style={{ height: `${one.n ? Math.max(3, (one.n / most) * 100) : 0}%`, background: MONO.ink }} />
-          </span>
-        ))}
-      </div>
-      <div className="mt-[0.5em] flex gap-[0.8em]">
-        {rows.map((one) => (
-          <span key={one.name} className="min-w-0 flex-1 text-center" style={{ fontFamily: TYPE.label }}>
-            <span className="block truncate text-[0.72em]">{one.name}</span>
-            <span className="block truncate text-[0.66em] tabular-nums" style={{ color: MONO.grey }}>{one.said}</span>
-          </span>
-        ))}
-      </div>
+      </ol>
     </div>
   )
 }
@@ -556,8 +791,9 @@ export function StampSheet({ figures, period, at }: { figures: { label: string; 
               <span className="mt-auto" style={caps('7.4cqw', { letterSpacing: '0.08em' })}>{one.label}</span>
               {one.note && <span className="mt-[1.5cqw] truncate" style={caps('5.6cqw', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.7 })}>{one.note}</span>}
             </div>
-            {/* Across the last stamp's top right corner and off it: never over its figure or its words. */}
-            {i === last && <Postmark at={at === undefined ? undefined : at + i * 0.05 + 0.3} waves={false} className="top-[-26%] right-[-62%] w-[80%]" />}
+            {/* Pressed on the last stamp itself, over its top right corner, inside its edge: a ring floating between the
+                stamps read as a stray (the owner, 2 Dec). */}
+            {i === last && <Postmark at={at === undefined ? undefined : at + i * 0.05 + 0.3} waves={false} className="top-[4%] right-[2%] w-[46%] opacity-80" />}
           </motion.div>
         )
       })}

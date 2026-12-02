@@ -82,7 +82,8 @@ export function MemoryPostcard({ at, seed, className = '', hold = true, floats =
  * or worked in, paused off screen or with the window hidden, and never moving
  * at all with Motion off or Reduce motion.
  */
-export function Float({ children, hold = true }: { children: ReactNode; /** Still while pointed at, for a card you act on; a card only to look at keeps floating. */ hold?: boolean }): React.JSX.Element {
+export function Float({ children, hold = true, clock }: { children: ReactNode; /** Still while pointed at, for a card you act on; a card only to look at keeps floating. */ hold?: boolean; /** Its own slow clock (seconds a float, and how far into it it starts), so cards side by side never rise in unison. */ clock?: { period: number; phase: number } }): React.JSX.Element {
+  const timing = clock ? { animationDuration: `${clock.period}s`, animationDelay: `${-clock.phase}s` } : undefined
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -96,8 +97,8 @@ export function Float({ children, hold = true }: { children: ReactNode; /** Stil
   }, [])
   return (
     <div ref={ref} data-float data-hold={hold || undefined} className="mf-float-wrap relative">
-      <div aria-hidden className="mf-float-shadow pointer-events-none absolute inset-x-[8%] -bottom-2 h-6 rounded-[50%] bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--mf-shadow-ink)_22%,transparent),transparent)]" />
-      <div className="mf-float relative">{children}</div>
+      <div aria-hidden className="mf-float-shadow pointer-events-none absolute inset-x-[8%] -bottom-2 h-6 rounded-[50%] bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--mf-shadow-ink)_22%,transparent),transparent)]" style={timing} />
+      <div className="mf-float relative" style={timing}>{children}</div>
     </div>
   )
 }

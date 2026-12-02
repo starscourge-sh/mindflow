@@ -21,6 +21,23 @@ export function shiftClock(offset) {
 export const CALM_HOUR = '14:10'
 
 /**
+ * Past the digest's arrival as a person gets past it: one click on the card while it plays (wrap-story.tsx ARRIVAL;
+ * any turn or click skips it), then waits for the page to be up. Probes about the pages call it after opening; the
+ * arrival itself is watched once, whole, by qa/zz-digest-all.mjs.
+ */
+export async function pastArrival(h) {
+  const playing = () => h.evaluate(() => {
+    const room = document.querySelector('[data-wrap-room]')
+    return !!room && Number(getComputedStyle(room).opacity) < 0.99
+  })
+  if (!(await playing())) return
+  const box = await h.locator('[data-wrap-slider]').boundingBox()
+  if (box) await h.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  for (let i = 0; i < 40 && (await playing()); i++) await h.waitForTimeout(50)
+  await h.waitForTimeout(300)
+}
+
+/**
  * `at: 'HH:MM'` runs the app as if it were that time today, in the main
  * process and every window, so a probe that depends on the hour (the evening,
  * the small hours) reads the same whatever the real clock says. `now()` is

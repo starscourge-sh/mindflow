@@ -12,20 +12,25 @@
  *   to D with a low hit and the strings swelling. A page also builds while it is open (the heartbeat goes from one
  *   thump a bar to one a beat) and settles if left for long.
  * - Every bar is written fresh from a seeded chance, and never the same phrase twice in a row for one layer.
+ * - Under all of it, the score's spine in the manner of a space film's organ score (work list 160; our own notes,
+ *   nobody's tune, synthesized, so nothing to license): a pipe organ's held chord swelling slowly, a four-note figure
+ *   repeated in eighths from the second page on and thickened by octaves as the run builds, and a clock ticking every
+ *   beat; on “Finish” one last low hit on the beat, then silence (`coda`). Sampled organ and strings were the owner's
+ *   first pick; no recordings released for any use are on this Mac, so this is the synthesized version.
  */
 
 export type Cue = { opening: boolean; start: number; resolve: number }
-export type Layer = 'pluck' | 'tick' | 'heart' | 'bass' | 'marimba' | 'xylo' | 'musicbox' | 'piano' | 'strings'
-export const LAYERS: Layer[] = ['pluck', 'tick', 'heart', 'bass', 'marimba', 'xylo', 'musicbox', 'piano', 'strings']
+export type Layer = 'pluck' | 'tick' | 'heart' | 'bass' | 'marimba' | 'xylo' | 'musicbox' | 'piano' | 'strings' | 'organ' | 'figure' | 'clock'
+export const LAYERS: Layer[] = ['pluck', 'tick', 'heart', 'bass', 'marimba', 'xylo', 'musicbox', 'piano', 'strings', 'organ', 'figure', 'clock']
 
 const TEMPO = 96
 const STEP = 60 / TEMPO / 4
-const BAR = STEP * 16
+export const BAR = STEP * 16
 /** How long a layer's fade on a turn takes to be mostly over (a time constant: about three of them to arrive). */
 const FADE = 0.5
 
 /** Each layer's own level, so they sit together at the same mix number. */
-const SEAT: Record<Layer, number> = { pluck: 0.7, tick: 0.22, heart: 0.8, bass: 0.6, marimba: 0.42, xylo: 0.24, musicbox: 0.26, piano: 0.5, strings: 0.32 }
+const SEAT: Record<Layer, number> = { pluck: 0.7, tick: 0.22, heart: 0.8, bass: 0.6, marimba: 0.42, xylo: 0.24, musicbox: 0.26, piano: 0.5, strings: 0.32, organ: 0.5, figure: 0.34, clock: 0.3 }
 
 /** Each page's texture: which layers play, and how much (0 to 1). The last page of a run plays 'figures', whatever it is. */
 const MIX: Record<string, Partial<Record<Layer, number>>> = {
@@ -115,6 +120,7 @@ export type Score = {
   page: Page | null
   bed: Voices[]
   strings: Voices[]
+  organ: Voices[]
   notes: { source: AudioScheduledSourceNode; at: number }[]
   turns: number
   seed: number
@@ -175,7 +181,7 @@ export function scoreOf(context: BaseAudioContext, out: AudioNode, seed = 1, log
     gains[layer] = g
   }
   const zero = (): Record<Layer, number> => Object.fromEntries(LAYERS.map((l) => [l, 0])) as Record<Layer, number>
-  return { context, master, bus, dry, noise, gains, want: zero(), tail: zero(), last: {}, origin: 0, next: 0, fromStep: 0, page: null, bed: [], strings: [], notes: [], turns: 0, seed, log: log ? [] : null }
+  return { context, master, bus, dry, noise, gains, want: zero(), tail: zero(), last: {}, origin: 0, next: 0, fromStep: 0, page: null, bed: [], strings: [], organ: [], notes: [], turns: 0, seed, log: log ? [] : null }
 }
 
 /** A note not yet heard, dropped (stopped before it starts, it never sounds). */
@@ -281,9 +287,63 @@ function play(s: Score, layer: Layer, midi: number, at: number, vel: number): vo
     case 'heart':
       thump(s, dest, at, vel, 72, 44, 0.09, 0.07)
       return thump(s, dest, at + 0.17, vel * 0.62, 66, 42, 0.08, 0.06)
+    case 'figure':
+      // A pipe organ's flue stop struck short: its fundamental with the octave and the twelfth, a breath of wind on top.
+      strike(s, toneInto(s, dest, at, 2400, 1200, 0.3), f, at, vel, [[1, 1, 0.5], [2, 0.5, 0.4], [3, 0.22, 0.3], [4, 0.12, 0.2]], 0.02)
+      return hiss(s, dest, at, vel * 0.04, f * 2, 2, 0.05, 0.03)
+    case 'clock':
+      // A dry wooden tick: a short click high in the band, its partner a little lower (tick, tock).
+      return hiss(s, dest, at, vel, midi ? 4200 : 3300, 9, 0.012, 0.004)
+    case 'organ':
     case 'strings':
       return
   }
+}
+
+/**
+ * The organ's held chord (work list 160): pipe ranks as pure partials, 16', 8', 4', 2 2/3' and 2', breathing in very
+ * slowly, as a church organ swells when its box opens. The bed's place in the music; it brightens as the run builds.
+ */
+function organVoices(s: Score, chord: number[], at: number, bright: number, rise: number): Voices {
+  const { context } = s
+  const gain = context.createGain()
+  gain.gain.setValueAtTime(0, at)
+  gain.gain.setTargetAtTime(1, at, rise)
+  const filter = context.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.value = bright
+  filter.connect(gain).connect(s.gains.organ)
+  const sources: AudioScheduledSourceNode[] = []
+  const [bass, a, b, c] = chord
+  const ranks: [number, number][] = [[0.5, 0.5], [1, 1], [2, 0.45], [3, 0.2], [4, 0.16]]
+  for (const [m, share] of [[bass, 1], [a, 0.7], [b, 0.55], [c, 0.5]] as [number, number][]) {
+    for (const [ratio, part] of ranks) {
+      const osc = context.createOscillator()
+      osc.frequency.value = hz(m) * ratio
+      osc.detune.value = (ratio * 3) % 5 - 2
+      const level = context.createGain()
+      level.gain.value = 0.03 * share * part
+      osc.connect(level).connect(filter)
+      osc.start(at)
+      sources.push(osc)
+    }
+  }
+  return { gain, sources }
+}
+
+/**
+ * The end (131's finish, 160's "then silence"): the organ and the figure swell into one last low hit on the next
+ * beat, and everything falls away to nothing over four seconds.
+ */
+export function coda(s: Score, t: number): void {
+  const beat = STEP * 4
+  const at = s.origin + Math.ceil((t - s.origin) / beat) * beat
+  hit(s, at, 1)
+  for (const n of s.notes) if (n.at > at + 0.05) stop(n.source, at + 0.05)
+  s.notes = s.notes.filter((n) => n.at <= at + 0.05)
+  s.next = Infinity
+  s.master.gain.cancelScheduledValues(at)
+  s.master.gain.setTargetAtTime(0, at + 0.4, 1.1)
 }
 
 /** A sustained chord, breathing in from `at`: the bed (sines, warm) or the strings (detuned saws, swelling). */
@@ -428,6 +488,25 @@ function bar(layer: Layer, rng: () => number, chord: number[], d: number, k: num
       }
       return out
     }
+    case 'figure': {
+      // The four-note figure (work list 160, our own, never anyone's tune): the chord's root, its fifth, its third an
+      // octave up, the fifth again, in steady eighths, over and over. Thickened as the run builds: an octave above
+      // joins from the middle of the run (d past 0.55), an octave below near its end (d past 0.8).
+      const [, root, third, fifth] = chord
+      const four = [root + 12, fifth + 12, third + 24, fifth + 12]
+      for (let step = 0; step < 16; step += 2) {
+        const m = four[(step / 2) % 4]
+        out.push({ step, midi: m, vel: step % 8 === 0 ? 0.85 : 0.62 })
+        if (d > 0.55) out.push({ step, midi: m + 12, vel: 0.32 })
+        if (d > 0.8 && step % 4 === 0) out.push({ step, midi: m - 12, vel: 0.4 })
+      }
+      return out
+    }
+    case 'clock':
+      // A clock's tick on every beat, the second of each pair a shade lower: time passing under everything.
+      for (let step = 0; step < 16; step += 4) out.push({ step, midi: step % 8 === 0 ? 1 : 0, vel: step % 8 === 0 ? 0.9 : 0.7 })
+      return out
+    case 'organ':
     case 'strings':
       return out
   }
@@ -447,10 +526,10 @@ function writeBar(s: Score, start: number, from: number): void {
   const d = Math.min(1, (0.25 + 0.6 * page.lift + 0.15 * Math.min(1, k / 3)) * (page.settled ? 0.6 : 1))
   const index = Math.round((start - s.origin) / BAR)
   for (const layer of LAYERS) {
-    if (layer === 'strings' || (s.want[layer] < 0.01 && start > s.tail[layer])) continue
+    if (layer === 'strings' || layer === 'organ' || (s.want[layer] < 0.01 && start > s.tail[layer])) continue
     let notes = bar(layer, page.rng, page.chord, d, k, index % 2 === 1)
     let sig = JSON.stringify(notes.map((n) => [n.step, n.midi]))
-    for (let again = 0; again < 6 && sig === s.last[layer] && layer !== 'heart' && layer !== 'tick'; again++) {
+    for (let again = 0; again < 6 && sig === s.last[layer] && layer !== 'heart' && layer !== 'tick' && layer !== 'figure' && layer !== 'clock'; again++) {
       notes = bar(layer, page.rng, page.chord, d, k, index % 2 === 1)
       sig = JSON.stringify(notes.map((n) => [n.step, n.midi]))
     }
@@ -530,6 +609,11 @@ export function turn(s: Score, kind: string, at: number, of: number, cue: Cue | 
   const mix = MIX[texture]
   for (const layer of LAYERS) {
     let want = (mix[layer] ?? 0) * (0.72 + 0.28 * lift)
+    // Under every page, the score's own spine (work list 160): the organ swelling, the figure from the second page on,
+    // thickening, the clock ticking, all rising with the run.
+    if (layer === 'organ') want = 0.35 + 0.65 * lift
+    if (layer === 'figure') want = at === 0 ? 0 : 0.3 + 0.7 * lift
+    if (layer === 'clock') want = 0.45 + 0.4 * lift
     if (layer === 'strings' && !last) want = Math.max(want, 0.45 * Math.max(0, lift - 0.45) / 0.55)
     if (layer === 'bass' && lift > 0.6 && !mix.bass) want = 0.25
     want *= SEAT[layer]
@@ -547,13 +631,23 @@ export function turn(s: Score, kind: string, at: number, of: number, cue: Cue | 
   s.bed.push(chordVoices(s, chord, first ? enter : reveal - 0.2, 'bed', bright, first ? 0.9 : 0.6))
   letGo(s.strings, reveal, 0.8)
   if (s.want.strings > 0 || s.strings.length) s.strings.push(chordVoices(s, chord, reveal - 0.1, 'strings', 900 + 1800 * lift, last ? 1.4 : 0.8))
+  // The organ moves to the new chord as slowly as a held chord on pipes can: the old dies away as the new swells.
+  letGo(s.organ, first ? t : reveal, first ? 0.05 : 1.2)
+  // On the opening the organ swells from the very start of the arrival, a long slow breath up to the stamp (tension).
+  const swellFrom = first && cue?.opening ? t + cue.start : first ? enter : reveal - 0.3
+  s.organ.push(organVoices(s, chord, swellFrom, 600 + 2200 * lift, first && cue?.opening ? Math.max(1.8, (reveal - swellFrom) / 2.5) : first ? 1.8 : last ? 2.4 : 1.4))
   // The accent on the reveal.
   if (cue?.opening) {
     // The opening's question: plucks rising over a quickening tick, from nothing to the stamp.
     const span = Math.max(0.2, cue.resolve - cue.start)
     const ask = [69, 74, 76, 83]
     ask.forEach((m, i) => play(s, 'pluck', m, t + cue.start + span * (i / ask.length), 0.35 + 0.15 * i))
-    for (let i = 0; i < 5; i++) play(s, 'tick', i, t + cue.start + span * (1 - (1 - i / 5) ** 1.4), 0.3 + 0.12 * i)
+    // A clock under the arrival, a tick a beat at first, quickening and louder toward the stamp: the build (work list
+    // 131 and 160; the onboarding's arrival builds the same way under its fog).
+    const ticks = Math.max(5, Math.round(span / 0.55))
+    for (let i = 0; i < ticks; i++) play(s, 'clock', i % 2, t + cue.start + span * (1 - (1 - i / ticks) ** 1.6), 0.35 + 0.6 * (i / ticks))
+    s.gains.clock.gain.setValueAtTime(SEAT.clock, t)
+    s.gains.clock.gain.setTargetAtTime(s.want.clock, reveal + 0.3, FADE)
     s.gains.pluck.gain.setValueAtTime(SEAT.pluck * 0.8, t)
     s.gains.tick.gain.setValueAtTime(SEAT.tick * 0.8, t)
     s.gains.pluck.gain.setTargetAtTime(s.want.pluck, reveal + 0.3, FADE)
@@ -584,6 +678,7 @@ export function release(s: Score, t: number, fall: number): void {
   s.notes = []
   letGo(s.bed, t, fall)
   letGo(s.strings, t, fall)
+  letGo(s.organ, t, fall)
   for (const layer of LAYERS) {
     s.gains[layer].gain.cancelScheduledValues(t)
     s.gains[layer].gain.setTargetAtTime(0, t, fall)
