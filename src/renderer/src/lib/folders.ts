@@ -184,10 +184,13 @@ export const askFolderFor = (folder: Folder, at?: Element | null): void => void 
 /** `name`: typed in its field to start with, so its last row offers that new folder ("app ideas" for #app-idea). */
 export const askFolder = (things: Thing[], at?: Element | null, name?: string): void => void window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things, at, name } }))
 
-/** A tag's name as a folder's, in words and many: #app-idea is “app ideas”; one that ends in s stays (#notes is “notes”). */
+/**
+ * A tag's name as a folder's, in words: #app-idea is “app ideas”, a name of things made many. One word stays as it is
+ * (#cooking, #history, #renaissance), and so does a last word that is never made many that way (#deep-reading, #book-notes).
+ */
 export const folderNameOf = (tag: string): string => {
   const words = tag.replace(/^#/, '').replace(/[-_/]+/g, ' ').trim()
-  return /s$/i.test(words) ? words : `${words}s`
+  return !words.includes(' ') || /(s|y|ing|ism|ics|ure|ance|ence)$/i.test(words) ? words : `${words}s`
 }
 
 /**
