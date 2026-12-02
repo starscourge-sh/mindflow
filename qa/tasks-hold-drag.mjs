@@ -95,12 +95,18 @@ try {
   const into = list.find((r) => r.held)
   await drag(away.y, into.y)
   check('a live task dragged into "On hold" goes on hold', await held(away.id), away.id)
-  // 4 into today's three, on the Today tab where the three stands (All has none): a task in Maybe with no date, let go on
-  // one of the three's slots, is today's (the lead, 2 Dec). Before, it stayed in Maybe with no date, so the three, which
-  // takes no task in Maybe, never showed it. The slot set a little under the list's top edge scroll, Maybe open under it.
+  // 4 into today's three, on the Today tab where the three stands (All has none): a task in Maybe from an earlier day, let
+  // go on one of the three's slots, is today's and out of Maybe (the lead, 2 Dec). Before, it stayed in Maybe on its old
+  // day, so the three, which takes no task in Maybe, never showed it. Today's Maybe holds only tasks of today or before
+  // (tasks-view.tsx homeOf), so one held task is given yesterday first, as a task left in Maybe since then would be.
+  const lapsed = (await s.v('tasks:held')).find((t) => !t.dueAt)
+  const yesterday = await h.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 1); d.setHours(9, 0, 0, 0); return d.toISOString() })
+  if (lapsed) await s.v('task:save', lapsed.id, { due: yesterday })
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(1200)
-  if ((await h.locator('[data-on-hold]').getAttribute('aria-expanded')) === 'false') { await h.locator('[data-on-hold]').click(); await h.waitForTimeout(600) }
-  const undatedHeld = new Set((await s.v('tasks:held')).filter((t) => !t.dueAt).map((t) => t.id))
+  // The slot a little under the list's top edge scroll, Maybe open under it.
+  const fold = h.locator('[data-on-hold]')
+  if ((await fold.count()) && (await fold.first().getAttribute('aria-expanded')) === 'false') { await fold.first().click(); await h.waitForTimeout(600) }
+  const pickedHeld = new Set(lapsed ? [lapsed.id] : [])
   const ends = await h.evaluate(async (ids) => {
     const slot = document.querySelector('[data-row-drop^="three:"]')
     if (!slot) return { slot: null }
@@ -114,10 +120,10 @@ try {
     if (!row) return { slot: slot.dataset.rowDrop, row: null, tabs: Math.round(tabs), at: Math.round(t.top) }
     const r = row.getBoundingClientRect()
     return { slot: slot.dataset.rowDrop, id: row.dataset.id, from: r.top + 12, x: Math.round(row.querySelector('[data-title]').getBoundingClientRect().left + 30), to: t.top + t.height / 2 }
-  }, [...undatedHeld])
+  }, [...pickedHeld])
   if (ends.id) await drag(ends.from, ends.to, ends.x)
   const put = ends.id ? (await s.v('tasks')).find((t) => t.id === ends.id) : null
-  check('a task in Maybe with no date dropped on one of today’s three is dated today', !!put?.dueAt && new Date(put.dueAt).toDateString() === new Date(await h.evaluate(() => Date.now())).toDateString(), JSON.stringify({ ...ends, words: lookAt?.words, due: put?.dueAt }))
+  check('a task in Maybe from yesterday dropped on one of today’s three is dated today', !!put?.dueAt && new Date(put.dueAt).toDateString() === new Date(await h.evaluate(() => Date.now())).toDateString(), JSON.stringify({ lapsed: lapsed?.id ?? null, fold: await fold.count(), ...ends, words: lookAt?.words, due: put?.dueAt }))
   check('and it is out of Maybe', !!ends.id && !(await held(ends.id)), String(ends.id))
   await h.getByRole('tab', { name: 'All' }).first().click(); await h.waitForTimeout(1200)
   // The add box (the user, 23 Nov): ⌫ once keeps "!!!" as words; deleted and typed again, it is read again.
