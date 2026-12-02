@@ -448,7 +448,7 @@ function Chips({ children }: { children: ReactNode }): React.JSX.Element {
  */
 function Slip({ head, said, caption, example, still }: { head: string; said: ReactNode; caption: string; example: boolean; still: boolean }): React.JSX.Element {
   return (
-    <motion.figure data-you-side data-you-example={example || undefined} className="flex w-[min(20rem,100%)] flex-col items-center gap-4"
+    <motion.figure data-you-side data-you-example={example || undefined} className="flex w-[min(20rem,100%)] flex-col items-start gap-4"
       initial={still ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={still ? { duration: 0 } : { type: 'spring', duration: 0.7, bounce: 0.15, delay: 0.35 }}>
       <Float hold={false}>
         <div className="w-full -rotate-1 rounded-[8px] bg-popover px-5 py-4 shadow-(--mf-panel-shadow) transition-opacity duration-300" style={{ opacity: example ? 0.62 : 1 }}>
@@ -456,7 +456,7 @@ function Slip({ head, said, caption, example, still }: { head: string; said: Rea
           <p className="mt-1.5 font-heading text-[1.25rem] leading-snug text-pretty text-foreground">{said}</p>
         </div>
       </Float>
-      <figcaption className="text-center text-[1.0625rem] leading-snug font-medium text-balance text-foreground">
+      <figcaption className="text-[1.0625rem] leading-snug font-medium text-pretty text-foreground">
         {example && <span className="mb-1 block text-[0.8125rem] font-semibold tracking-wide text-(--mf-wl-body) uppercase">Example</span>}
         {caption}
       </figcaption>
@@ -512,7 +512,7 @@ function GoalOnDesk({ title, by, still, example = false }: { title: string; by: 
     <div aria-live="polite" inert className="pointer-events-none">
       <AnimatePresence>
         {title && (
-          <motion.figure key="goal" data-goal-desk className="flex w-[15rem] flex-col items-center gap-4"
+          <motion.figure key="goal" data-goal-desk className="flex w-[15rem] flex-col items-start gap-4"
             initial={still ? { opacity: 0 } : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: still ? 0 : 8, transition: { duration: 0.18, ease: EASE } }}
             transition={still ? { duration: 0.2 } : { type: 'spring', duration: 0.7, bounce: 0.15 }}>
             <Float hold={false}>
@@ -522,7 +522,7 @@ function GoalOnDesk({ title, by, still, example = false }: { title: string; by: 
                 <div className="origin-top-left scale-75"><GoalCardPreview title={title} goalAt={by} /></div>
               </div>
             </Float>
-            <figcaption data-goal-example={example || undefined} className="text-center text-[1.0625rem] leading-snug font-medium text-balance text-foreground">
+            <figcaption data-goal-example={example || undefined} className="text-[1.0625rem] leading-snug font-medium text-pretty text-foreground">
               {example ? <><span className="mb-1 block text-[0.8125rem] font-semibold tracking-wide text-(--mf-wl-body) uppercase">Example</span>Your goal sits on your desktop like this, so it stays in sight.</> : 'It sits on your desktop, so the goal stays in sight.'}
             </figcaption>
           </motion.figure>
