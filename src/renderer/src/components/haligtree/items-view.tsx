@@ -983,7 +983,10 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           </Example>
         ) : all.length && query.trim() ? (
           <Empty title="Nothing matches">No title here has those words. Escape clears the search.</Empty>
-        ) : unloaded(all) ? null : inFolder && inFolder.id !== 'unfiled' ? null : (
+        ) : unloaded(all) ? null : (inFolder && inFolder.id !== 'unfiled') || (!opened && noteGroups.length) ? null : (
+          // A folder made, even an empty one, is something made here: its own row stands alone above, its "Empty" saying
+          // the rest, and the made-up pages go (the owner, 28 Nov: "should placeholder content be still showing now that
+          // i've created a folder").
           // Nothing on show (none kept yet, or only archived ones): the page as it will look, with a few made-up ones.
           // One empty page either way: a second one, laid out apart, showed for a moment before this one.
           <Example tryIt={`${tier === 'nugget' ? 'pick a note in your Inbox list and press P. It lands here, ready to come back to you.' : 'press “New page” above, or pick a few gems with X and choose “Start a page”.'} ${LIFECYCLE}`}>
