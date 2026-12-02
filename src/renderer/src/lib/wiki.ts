@@ -3,7 +3,12 @@ import { call } from './haligtree'
 
 /** Wikipedia's summary of an article, as main asks for it and keeps it (pdf-highlights.ts, `wiki_answers`). */
 export type WikiPage = { title: string; description: string; extract: string; url: string; picture?: string | null; /** The words asked, when Wikipedia redirected them to this page. */ from?: string | null }
-export type WikiAnswer = WikiPage | { missing: true } | { offline: true } | { failed: true } | null
+/** `resting`: Wikipedia asked for a pause after many asks (its 429), for so many seconds (main/free-sites.ts). */
+export type WikiAnswer = WikiPage | { missing: true } | { offline: true } | { failed: true } | { resting: number } | null
+
+/** A pause Wikipedia asked for, said as ⌘K says it (search.tsx), never as "did not answer". */
+export const pauseLine = (seconds: number): string =>
+  `Wikipedia asked for a pause after many searches: try again in ${seconds <= 90 ? `${seconds} second${seconds === 1 ? '' : 's'}` : `${Math.ceil(seconds / 60)} minutes`}`
 
 /** Its first two sentences: a line or two about them, never the whole lead. */
 export const firstSentences = (text: string, count = 2): string => {
@@ -16,7 +21,7 @@ export const firstSentences = (text: string, count = 2): string => {
  * when the machine comes back online after an offline answer: never a spinner
  * left turning, never an error. `null` term asks nothing.
  */
-export function useWiki(term: string | null): { state: 'asking' | 'found' | 'missing' | 'offline' | 'failed' | 'idle'; page: WikiPage | null } {
+export function useWiki(term: string | null): { state: 'asking' | 'found' | 'missing' | 'offline' | 'failed' | 'idle'; page: WikiPage | null; resting?: number } {
   const [answer, setAnswer] = useState<{ term: string; said: WikiAnswer } | null>(null)
   const [tries, setTries] = useState(0)
   useEffect(() => {
@@ -36,6 +41,7 @@ export function useWiki(term: string | null): { state: 'asking' | 'found' | 'mis
   if (!term) return { state: 'idle', page: null }
   if (said === undefined) return { state: 'asking', page: null }
   if (said && 'extract' in said) return { state: 'found', page: said }
+  if (said && 'resting' in said) return { state: 'failed', page: null, resting: said.resting }
   return { state: offline ? 'offline' : said && 'failed' in said ? 'failed' : 'missing', page: null }
 }
 

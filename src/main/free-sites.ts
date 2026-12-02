@@ -24,16 +24,20 @@ const AGENT = { 'User-Agent': `Haligtree/${app.getVersion()} (a commonplace book
  */
 const restUntil = new Map<string, number>()
 /** A site that asked to be left alone, and for how many seconds more. */
-class Resting extends Error {
+export class Resting extends Error {
   constructor(readonly seconds: number) {
     super(`Asked to wait ${seconds} s`)
   }
 }
-const ask = (url: string, wait = 8000): Promise<Response> => {
+/**
+ * A site asked, keeping to its pause: a 429 throws Resting with the seconds it gave, any other refusal its status.
+ * Shared with the Wikipedia look-ups of words (pdf-highlights.ts), which test against a stand-in on this Mac (`get`).
+ */
+export const ask = (url: string, wait = 8000, get: (url: string, init?: RequestInit) => Promise<Response> = fetchOutside): Promise<Response> => {
   const host = new URL(url).host
   const until = restUntil.get(host) ?? 0
   if (until > Date.now()) return Promise.reject(new Resting(Math.ceil((until - Date.now()) / 1000)))
-  return fetchOutside(url, { headers: AGENT, signal: AbortSignal.timeout(wait) }).then((response) => {
+  return get(url, { headers: AGENT, signal: AbortSignal.timeout(wait) }).then((response) => {
     if (response.status === 429) {
       const said = Number(response.headers.get('retry-after'))
       const seconds = Number.isFinite(said) && said > 0 ? Math.min(said, 600) : 60

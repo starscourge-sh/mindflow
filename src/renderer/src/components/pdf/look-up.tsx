@@ -12,6 +12,7 @@ import { Orb } from "@/components/haligtree/orb"
 import { canSplit, openAside } from "@/lib/split"
 import type { Answer } from "../../../../main/define"
 import { quoted } from '../../../../main/clip'
+import { pauseLine } from '@/lib/wiki'
 
 /** Two to four words, as a phrase is picked: what WordNet is asked for (one word goes to the dictionary). */
 export const PHRASE = /^\p{L}[\p{L}'-]*(?:\s+\p{L}[\p{L}'-]*){1,3}$/u
@@ -25,7 +26,7 @@ const dayOf = (at: string): string => {
   return day.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })
 }
 
-type Wiki = { title: string; description: string; extract: string; url: string; picture?: string | null } | { missing: true } | { offline: true } | { failed: true } | null
+type Wiki = { title: string; description: string; extract: string; url: string; picture?: string | null } | { missing: true } | { offline: true } | { failed: true } | { resting: number } | null
 
 /** Where the words were looked up: said on the Lookup kept, with a link back to the very place. */
 export type LookedUpIn = { where: string; link: string; sentence?: string; /** From a PDF: the book alone, and the page, kept apart so the book is one source. */ source?: string; page?: number; /** The note it was looked up in, when it was: the Lookup points back to it. */ origin?: string | null }
@@ -223,7 +224,7 @@ export function LookUpCard({ words, at, from, range, put, onClose }: { words: st
           <p className="look-up-extract">{page.extract}</p>
         </div>
       ) : (
-        <p className="look-up-quiet" data-look="wikipedia">{wiki && "offline" in wiki ? "This Mac is offline, so Wikipedia could not be asked." : wiki && "failed" in wiki ? "Wikipedia did not answer just now." : "No Wikipedia article by that name."}</p>
+        <p className="look-up-quiet" data-look="wikipedia">{wiki && "offline" in wiki ? "This Mac is offline, so Wikipedia could not be asked." : wiki && "resting" in wiki ? `${pauseLine(wiki.resting)}.` : wiki && "failed" in wiki ? "Wikipedia did not answer just now." : "No Wikipedia article by that name."}</p>
       )}
       <div className="look-up-foot">
         {kept?.asking ? (

@@ -44,7 +44,7 @@ import { ReadThrough } from './read-through'
 import { MenuButton } from './collection-header'
 import { call } from '@/lib/haligtree'
 import { readAgain, useWhole } from '@/lib/same-words'
-import { firstSentences, pageFor, useWiki } from '@/lib/wiki'
+import { firstSentences, pageFor, pauseLine, useWiki } from '@/lib/wiki'
 import type { Answer } from '../../../../main/define'
 import BulbSvg from '@/components/ui/bulb-svg'
 import { WorksCitedFoot } from '@/extensions/citation'
@@ -150,6 +150,7 @@ function Suggested({ item }: { item: ItemFull }): React.JSX.Element | null {
   const page = wiki.page && (one || pageFor(wiki.page, about)) ? wiki.page : null
   if (!found && !page) {
     if (wiki.state === 'offline' || definedOffline) return <p data-suggest="offline" className="mt-4 text-body text-muted-foreground">Offline: suggestions will come when you’re back.</p>
+    if (wiki.resting) return <p data-suggest="resting" className="mt-4 text-body text-muted-foreground">No suggestions just now: {pauseLine(wiki.resting)}.</p>
     if (wiki.state === 'failed' || definedFailed) return <p data-suggest="failed" className="mt-4 text-body text-muted-foreground">No suggestions just now: Wikipedia or the dictionary did not answer.</p>
     return null
   }

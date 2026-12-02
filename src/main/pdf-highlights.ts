@@ -6,6 +6,7 @@ import { statSync } from 'fs'
 import { join } from 'path'
 import { assetsDir } from './pictures'
 import { fetchOutside, unreached } from './outside'
+import { ask as askSite, Resting } from './free-sites'
 import type { DatabaseSync } from 'node:sqlite'
 import { LABEL, bookStamp, database } from './captures'
 import { ask } from './reader'
@@ -215,7 +216,8 @@ export function registerPdfHighlights(): void {
   db.exec('create table if not exists wiki_answers (term text primary key, answer text not null, at text not null)')
   const askWiki = async (term: string): Promise<unknown> => {
     const answer = await wikiOnline(term)
-    if (answer && !('offline' in answer)) db.prepare('insert or replace into wiki_answers (term, answer, at) values (?, ?, ?)').run(term.toLowerCase(), JSON.stringify(answer), new Date().toISOString())
+    // Kept only when Wikipedia answered: a pause or a failure is asked again next time.
+    if (answer && ('title' in answer || 'missing' in answer)) db.prepare('insert or replace into wiki_answers (term, answer, at) values (?, ?, ?)').run(term.toLowerCase(), JSON.stringify(answer), new Date().toISOString())
     return answer
   }
   ipcMain.handle('haligtree:wiki', async (_event, raw: unknown) => {
@@ -278,14 +280,16 @@ export function unjoinGem(db: DatabaseSync, gem: string, was: string, now: strin
   return true
 }
 
-/** Wikipedia's summary of the article the words name, asked now: found, missing, or offline. */
-async function wikiOnline(term: string): Promise<{ missing: true } | { offline: true } | { failed: true } | { title: string; description: string; extract: string; picture: string | null; pictures: number; url: string; from: string | null }> {
+/**
+ * Wikipedia's summary of the article the words name, asked now: found, missing, offline, asked to pause (with the
+ * seconds Wikipedia gave), or failed. Asked as ⌘K asks the free sites (free-sites.ts `ask`), so a 429 "too many
+ * requests" is kept to by both and said as a pause, never as "did not answer".
+ */
+async function wikiOnline(term: string): Promise<{ missing: true } | { offline: true } | { failed: true } | { resting: number } | { title: string; description: string; extract: string; picture: string | null; pictures: number; url: string; from: string | null }> {
   const base = (process.env.HALIGTREE_USER_DATA && process.env.HALIGTREE_QA_WIKI) || 'https://en.wikipedia.org/api/rest_v1/page/summary/'
   try {
     const url = `${base}${encodeURIComponent(term.replace(/ /g, '_'))}?redirect=true`
-    const response = base.startsWith('http://127.0.0.1') ? await fetch(url, { signal: AbortSignal.timeout(5000) }) : await fetchOutside(url, { signal: AbortSignal.timeout(5000), headers: { 'Api-User-Agent': 'Haligtree (a commonplace book)' } })
-    if (response.status === 404) return { missing: true }
-    if (!response.ok) return unreached()
+    const response = await askSite(url, 5000, base.startsWith('http://127.0.0.1') ? fetch : fetchOutside)
     const page = (await response.json()) as { type?: string; title?: string; description?: string; extract?: string; thumbnail?: { source?: string }; content_urls?: { desktop?: { page?: string } } }
     if (!page.extract || page.type === 'disambiguation') return { missing: true }
     // The article's lead picture, only when it lives on Wikimedia Commons (freely licensed); an English-only file can be fair use.
@@ -294,7 +298,9 @@ async function wikiOnline(term: string): Promise<{ missing: true } | { offline: 
     // as theirs. The address answered is the last one followed, here and in fetchOutside.
     const landed = response.url && new URL(response.url).pathname !== new URL(url).pathname
     return { title: page.title ?? term, description: page.description ?? '', extract: page.extract, picture, pictures: 2, url: page.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(term.replace(/ /g, '_'))}`, from: landed ? term : null }
-  } catch {
+  } catch (error) {
+    if (error instanceof Resting) return { resting: error.seconds }
+    if (error instanceof Error && error.message === '404') return { missing: true }
     return unreached()
   }
 }
