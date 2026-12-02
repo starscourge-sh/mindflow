@@ -136,7 +136,8 @@ const sentence = (parts: ReactNode[]): ReactNode => parts.map((part, index) => (
 function MetSection({ counts, span }: { counts: Counts; span: string }): React.JSX.Element | null {
   const { people, sources } = counts
   if (!people.all && !sources.all) return null
-  const names = (list: { name: string; n: number }[]): ReactNode => sentence(list.slice(0, 3).map((one) => <N key={one.name}>{one.name}</N>))
+  // Every name, up to six, then "and 2 more": the count beside a list always equals what it lists.
+  const names = (list: { name: string; n: number }[]): ReactNode => sentence([...list.slice(0, 6).map((one) => <N key={one.name}>{one.name}</N>), ...(list.length > 6 ? [`${num(list.length - 6)} more`] : [])])
   const lead = strongest([
     { n: people.fresh.length, one: 'new person quoted', many: 'new people quoted' },
     { n: people.all, one: 'person quoted', many: 'people quoted' },
@@ -145,10 +146,11 @@ function MetSection({ counts, span }: { counts: Counts; span: string }): React.J
   ])
   return (
     <Section title="People and sources" big={lead ? { value: lead.n, label: `${lead.n === 1 ? lead.one : lead.many} ${span}` } : undefined}>
-      {people.most[0] && <p>Quoted most: {names(people.most)}.</p>}
-      {people.fresh.length > 0 && <Fact label="New to your book" value={num(people.fresh.length)} note={<>{names(people.fresh)}{people.fresh.length > 3 ? ' and more' : ''}</>} />}
+      {people.most[0] && <p>Quoted most: <N>{people.most[0].name}</N>, {people.most[0].n === 1 ? 'once' : people.most[0].n === 2 ? 'twice' : `${num(people.most[0].n)} times`}.</p>}
+      {people.fresh.length > 0 && <Fact label="New to your book" value={num(people.fresh.length)} note={names(people.fresh)} />}
       {people.returning.length > 0 && <Fact label="Came back" value={num(people.returning.length)} note={<>{names(people.returning)}, quoted before and again {span}</>} />}
-      {sources.all > 0 && <Fact label="Sources" value={num(sources.all)} note={<>{sources.fresh.length ? <>New: {names(sources.fresh)}</> : <>Most: {names(sources.most)}</>}</>} />}
+      {sources.fresh.length > 0 && <Fact label={sources.fresh.length === 1 ? 'New source' : 'New sources'} value={num(sources.fresh.length)} note={names(sources.fresh)} />}
+      {sources.returning.length > 0 && <Fact label={sources.returning.length === 1 ? 'Source you went back to' : 'Sources you went back to'} value={num(sources.returning.length)} note={names(sources.returning)} />}
     </Section>
   )
 }

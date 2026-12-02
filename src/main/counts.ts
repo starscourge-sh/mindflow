@@ -41,15 +41,26 @@ export const spanBounds = (name: SpanName, now = dayjs()): { from: string; to: s
   return { from: now.startOf(unit).toISOString(), to: now.endOf(unit).toISOString() }
 }
 
-const named = (rows: { name: string | null }[]): Map<string, number> => {
+/**
+ * A source is the work, never a place in it: "Hamlet, Act 4, Scene 7" and "Hamlet, Act 1" are both "Hamlet", and the
+ * two lines from "Lives of the Painters, Life of Leonardo" and "..., Life of Giotto" are one source (work list 310).
+ */
+export const workOf = (where: string): string => where.split(/,\s+|\s+[-:]\s+/)[0].trim()
+/** Each name once, however it is spelt in case; the first spelling met is the one shown. */
+const named = (rows: { name: string | null }[], shape: (name: string) => string = (name) => name): Map<string, number> => {
   const out = new Map<string, number>()
+  const spelt = new Map<string, string>()
   for (const row of rows) {
-    const name = (row.name ?? '').trim()
-    if (name) out.set(name, (out.get(name) ?? 0) + 1)
+    const name = shape((row.name ?? '').trim())
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (!spelt.has(key)) spelt.set(key, name)
+    const shown = spelt.get(key)!
+    out.set(shown, (out.get(shown) ?? 0) + 1)
   }
   return out
 }
-const sorted = (map: Map<string, number>, keep: (name: string) => boolean, limit = 5): Named[] =>
+const sorted = (map: Map<string, number>, keep: (name: string) => boolean, limit = Infinity): Named[] =>
   [...map].filter(([name]) => keep(name)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(([name, n]) => ({ name, n }))
 
 export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
@@ -73,7 +84,7 @@ export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
     from sessions where ended_at is not null and abandoned_at is null and started_at >= ? and started_at <= ?`).get(from, to) as { n: number; minutes: number }
   // People and sources: in the span, and before it, so new and returning can be told apart. Private ones never named.
   const who = (column: 'attribution' | 'medium', when: string): Map<string, number> =>
-    named(all<{ name: string | null }>(`select ${column} as name from captures where private = 0 and status != 'discarded' and archived_at is null and ${when}`, from, ...(when.includes('<=') ? [to] : [])))
+    named(all<{ name: string | null }>(`select ${column} as name from captures where private = 0 and status != 'discarded' and archived_at is null and ${when}`, from, ...(when.includes('<=') ? [to] : [])), column === 'medium' ? workOf : undefined)
   const met = (column: 'attribution' | 'medium'): Counts['people'] => {
     const now = who(column, 'captured_at >= ? and captured_at <= ?')
     const before = new Set([...who(column, 'captured_at < ?').keys()].map((name) => name.toLowerCase()))

@@ -37,7 +37,7 @@ const HINTS: Record<string, string> = {
   routines: '**What you do again and again.** Write ‘every week’ as you type a task, and it comes round.',
   later: '**For what has no day yet.** Say ‘this month’, ‘this year’ or ‘someday’ as you type it, and it waits here.',
   upcoming: '**Every task after today, day by day, then the ones with no date.** T, M or W on a row moves it to today, tomorrow or next week.',
-  stats: `**How you have been using ${APP_NAME}, in sentences.** The few parts that matter most first; “Your month” and “Your year” hold the rest.`,
+  stats: `**How you have been using ${APP_NAME}, in sentences.** Each tab is one span: “At a glance” today and this week, “Your month” and “Your year” the calendar month and year.`,
   map: '**Every note you linked, as dots joined by lines.** Type @ in a note to link it.',
   feed: '**Your own notes, coming back as a feed.** Each day a new mix from what you kept: gems, quotes, pictures, pages and Journal days a week old, with a card to answer now and then. Nothing in it comes from outside your book.',
   calendar: '**Your days, with your tasks on them.** Double-click a day to add to it. Drag a task from “Unscheduled” onto a day or an hour; the same tasks are in Tasks and your Journal.',

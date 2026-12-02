@@ -409,11 +409,13 @@ async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: 
   for (let i = 0; i < 2400; i++) ink.fillRect((i * 7919) % width, (i * 104729) % height, 2, 2)
 
   // The stamp's box: as large as the shape allows, a stamp's own proportion (taller than wide), a slight tilt.
+  // The stamp and the sentence each get their own room, never one over the other: on a square or a story the stamp
+  // takes at most 60% of the height from the top, and the sentence starts under its foot.
   const tall = size === 'story'
-  const w = Math.min(width * (size === 'spread' ? 0.42 : 0.72), tall ? width * 0.78 : height * 0.62)
-  const h = w * 1.25
+  const h = size === 'spread' ? width * 0.42 * 1.25 : Math.min(width * 0.72 * 1.25, height * 0.6)
+  const w = h / 1.25
   const cx = size === 'spread' ? width * 0.3 : width / 2
-  const cy = tall ? height * 0.42 : height / 2
+  const cy = size === 'spread' ? height / 2 : tall ? height * 0.42 : 72 + h / 2
   ink.save()
   ink.translate(cx, cy)
   ink.rotate(-0.025)
@@ -456,9 +458,7 @@ async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: 
   }
   caps(stamp.label, -w / 2 + m * 2, -h / 2 + m * 2 + at * 0.95 + w * 0.08)
   caps(stamp.span, -w / 2 + m * 2, h / 2 - m * 2)
-  ink.textAlign = 'right'
-  caps(APP_NAME, w / 2 - m * 2 - w * 0.12, h / 2 - m * 2)
-  ink.textAlign = 'left'
+  // The app's name is signed once, at the card's foot (sign), not printed on the stamp too.
   // The postmark, pressed over the stamp's corner and running off it: two rings and wavy cancel lines, half there.
   ink.globalAlpha = 0.5
   ink.strokeStyle = words
@@ -479,15 +479,17 @@ async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: 
   ink.textBaseline = 'top'
   const column = size === 'spread' ? width * 0.4 : width * 0.78
   const left = size === 'spread' ? width * 0.55 : (width - column) / 2
+  // Under the stamp's foot (its tilt lifts a corner by about 2% of its width), or beside it on a spread; smaller type
+  // until every line fits above the signature at the foot.
+  let y = size === 'spread' ? height * 0.36 : cy + h / 2 + w * 0.03 + 48
+  const room = height - y - 120
   let type = size === 'spread' ? 64 : 56
   let lines: string[] = []
   for (; type >= 28; type -= 2) {
     ink.font = `500 ${type}px ${heading}`
     lines = wrap(ink, quote.words.trim(), column)
-    if (lines.length <= 4) break
+    if (lines.length <= 4 && lines.length * type * 1.3 <= room) break
   }
-  let y = size === 'spread' ? height * 0.36 : cy + h * 0.62 + 40
-  if (size === 'square') y = Math.min(y, height - type * 1.3 * lines.length - 120)
   ink.textAlign = size === 'spread' ? 'left' : 'center'
   const x = size === 'spread' ? left : width / 2
   for (const line of lines) (ink.fillText(line, x, y), (y += type * 1.3))

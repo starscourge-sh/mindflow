@@ -25,7 +25,8 @@ export function TaskTimingSection(): React.JSX.Element | null {
         <p data-tasks-timing>
           This month you did <N>{plural(stats.done, 'task')}</N>.{' '}
           {stats.dated ? <>Of the <N>{num(stats.dated)}</N> with a day, <N>{num(stats.onTime)}</N> {stats.onTime === 1 ? 'was' : 'were'} done on it or before{stats.late ? <> and <N>{num(stats.late)}</N> after</> : ''}.</> : null}{' '}
-          {stats.waitedDays !== null && <>Half waited <N>{daysSaid(stats.waitedDays)}</N> or less from being written down to being done.</>}
+          {/* One plain claim, never "under a day or less" (work list 303). */}
+          {stats.waitedDays !== null && (stats.waitedDays < 1 ? <>Half were done the same day they were written down.</> : <>Half were done within <N>{daysSaid(stats.waitedDays)}</N> of being written down.</>)}
         </p>
       ) : null}
       {stats.moved.length > 0 && (
@@ -58,7 +59,7 @@ export function UnsortedSection(): React.JSX.Element | null {
     <Section title="Left unsorted" big={stats.waiting ? { value: num(stats.waiting), label: stats.waiting === 1 ? 'capture still in your Inbox' : 'captures still in your Inbox' } : undefined}>
       <p data-unsorted>
         {stats.waiting ? <><N>{num(stats.waiting)}</N> {stats.waiting === 1 ? 'capture is' : 'captures are'} still in your Inbox{stats.old ? <>, <N>{num(stats.old)}</N> of them for over a week</> : ''}.{' '}</> : null}
-        {stats.sorted ? <>Of the <N>{num(stats.sorted)}</N> dealt with this month, half left the Inbox within <N>{daysSaid(stats.waitedDays ?? 0)}</N> of being caught.</> : null}
+        {stats.sorted ? <>Of the <N>{num(stats.sorted)}</N> dealt with this month, half left the Inbox {(stats.waitedDays ?? 0) < 1 ? <>the day they were caught</> : <>within <N>{daysSaid(stats.waitedDays ?? 0)}</N> of being caught</>}.</> : null}
       </p>
       <p className="text-meta text-(--mf-muted-strong)">Dealt with: made a gem, a page, a task or a question, resolved, or moved to the Bin. Archived ones are not counted as waiting.</p>
     </Section>
@@ -72,8 +73,10 @@ export function ForgottenSection(): React.JSX.Element | null {
   useReading(!stats)
   if (!stats || !stats.cards) return null
   return (
-    <Section title="Cards you keep forgetting" big={stats.heldDays !== null ? { value: daysSaid(stats.heldDays), label: 'half your cards are held for, or longer' } : undefined}>
-      <p data-held>Of your <N>{plural(stats.cards, 'card')}</N> reviewed at least once, half are held for <N>{daysSaid(stats.heldDays ?? 0)}</N> or longer before the chance of remembering one falls to 9 in 10.</p>
+    <Section title="Cards you keep forgetting" big={stats.heldDays !== null && stats.heldDays >= 1 ? { value: daysSaid(stats.heldDays), label: 'or longer, for half your cards' } : undefined}>
+      <p data-held>{(stats.heldDays ?? 0) < 1
+        ? <>Of your <N>{plural(stats.cards, 'card')}</N> reviewed at least once, half are not yet held for a day before the chance of remembering one falls to 9 in 10.</>
+        : <>Of your <N>{plural(stats.cards, 'card')}</N> reviewed at least once, half are held for <N>{daysSaid(stats.heldDays ?? 0)}</N> or longer before the chance of remembering one falls to 9 in 10.</>}</p>
       {stats.missed.length ? (
         <ul data-missed className="flex flex-col">
           {stats.missed.map((one) => (

@@ -1176,25 +1176,24 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
       })
     case 'met': {
       // People and sources you met in the span (work list 310), from the one count: new, back again, quoted most.
+      // Every count is the length of the list under it; a long list ends "and 3 more", so the two always agree.
       const { people, sources } = f.counts
-      const names = (list: { name: string; n: number }[]): string => list.slice(0, 4).map((one) => cut(one.name, 28)).join(', ')
+      const names = (list: { name: string; n: number }[]): string => {
+        const shown = list.slice(0, 6).map((one) => cut(one.name, 40))
+        return list.length > 6 ? `${shown.join(', ')} and ${num(list.length - 6)} more` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0] ?? ''
+      }
       const rows = ([
         [people.fresh.length, 'New to your book', names(people.fresh)],
         [people.returning.length, 'Came back', names(people.returning)],
-        [sources.fresh.length, 'New sources', names(sources.fresh)],
-        [sources.returning.length, 'Sources you returned to', names(sources.returning)]
+        [sources.fresh.length, sources.fresh.length === 1 ? 'New source' : 'New sources', names(sources.fresh)],
+        [sources.returning.length, sources.returning.length === 1 ? 'Source you went back to' : 'Sources you went back to', names(sources.returning)]
       ] as [number, string, string][]).filter(([n]) => n > 0)
-      const top = people.most[0] ?? sources.most[0]
-      return sheet({
-        a: <>
-          <Heading title="Who you met" note={`The people you quoted ${spanWord(f)}, and where your lines came from.`} />
-          {top && <div data-wrap-met-top>
-            <Label>Quoted most</Label>
-            <p className="m-0 mt-[0.3em] text-balance" style={ROLE.headLead}>{cut(top.name, 40)}</p>
-            <Note>{times(top.n)}</Note>
-          </div>}
-        </>,
-        b: <ul data-wrap-met className="m-0 my-auto list-none space-y-[0.9em] p-0">
+      const top = people.most[0] ?? null
+      // The person quoted most, by their own best line of the span, so the left half carries words, not a gap.
+      const said = top ? b.lines.find((one) => one.who?.toLowerCase() === top.name.toLowerCase()) : undefined
+      const line = said ? wholeSentence(said.text, 180) : null
+      const list = (
+        <ul data-wrap-met className="m-0 list-none space-y-[0.9em] p-0">
           {rows.map(([n, label, who]) => (
             <li key={label}>
               <p className="m-0 flex items-baseline gap-[0.45em]"><span className="tabular-nums" style={ROLE.figure}>{num(n)}</span><span style={ROLE.label}>{label}</span></p>
@@ -1202,6 +1201,19 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
             </li>
           ))}
         </ul>
+      )
+      return sheet({
+        a: <>
+          <Heading title="Who you met" note={`The people you quoted ${spanWord(f)}, and where your lines came from.`} />
+          {top && <div data-wrap-met-top>
+            <Label>Quoted most, {times(top.n)}</Label>
+            <p className="m-0 mt-[0.3em] text-balance" style={ROLE.headLead}>{cut(top.name, 40)}</p>
+            {line && <p data-wrap-met-line className="m-0 mt-[0.8em] text-pretty italic" style={ROLE.lead}>“{line}”{said?.from ? <span className="not-italic" style={{ ...ROLE.small, display: 'block', marginTop: '0.4em' }}>{cut(said.from, 60)}</span> : null}</p>}
+          </div>}
+          {/* With no line of theirs to show, the lists take the left half's room. */}
+          {!line && <div className="mt-[1.4em]">{list}</div>}
+        </>,
+        b: line ? <div className="my-auto">{list}</div> : <div className="my-auto">{ink('horizon', WASH.rose, 'w-full')}</div>
       })
     }
     case 'tag': {
