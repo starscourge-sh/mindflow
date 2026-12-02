@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useLive } from '@/lib/haligtree'
 import { notes, type NoteTable } from '@/lib/notes'
 import { placeOf } from '@/lib/note-place'
+import { LOOK_FIELD } from '@/lib/page-look-keys'
 import { chime } from '@/lib/sound'
 import { toast } from './ui'
 import './page-looks.css'
@@ -23,7 +24,7 @@ import './page-looks.css'
  */
 export type Palette = 'sepia' | 'duotone' | 'mono'
 export type PageLooks = { form: boolean; margin: boolean; furniture: boolean; palette: Palette | null; entry: boolean }
-const FIELD = { form: '_form', margin: '_margin', furniture: '_furniture', palette: '_palette', entry: '_entry' } as const
+const FIELD = LOOK_FIELD
 const PALETTES: { id: Palette; label: string; hint: string }[] = [
   { id: 'sepia', label: 'Sepia', hint: 'Warm browns, as old prints fade' },
   { id: 'duotone', label: 'Two inks', hint: 'Each picture in the page’s ink and paper' },
@@ -142,16 +143,38 @@ export function FormHead({ begun }: { begun: string }): React.JSX.Element {
 }
 
 /**
+ * The note's words' own box (the editor's content, which scrolls with them), for a look that draws beside the words.
+ * The header is drawn before the editor (a note opened with a look already on found no editor yet, and drew nothing:
+ * Book furniture on the lead's run, 2 Dec), and the editor is made again when the note is read afresh: so the pane is
+ * watched for the editor arriving or being replaced, and the box is taken from it then.
+ */
+function useWordsBox(on: boolean, mark: React.RefObject<HTMLSpanElement | null>): HTMLElement | null {
+  const [box, setBox] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    const pane = on ? mark.current?.closest<HTMLElement>('[data-open]') : null
+    if (!pane) return setBox(null)
+    let found: HTMLElement | null = null
+    const look = (): void => {
+      if (found?.isConnected) return
+      found = pane.querySelector<HTMLElement>('.haligtree-editor-content')
+      setBox(found)
+    }
+    look()
+    const watch = new MutationObserver(look)
+    watch.observe(pane, { childList: true, subtree: true })
+    return () => watch.disconnect()
+  }, [on, mark])
+  return box
+}
+
+/**
  * Where a quote or gem came from, in the margin column beside its first lines (item 249): “book, 2016 / from The
  * Revenge of Analog”, in the person's hand font, level with the words it belongs to. On a page too narrow for a
  * margin it is not drawn, and the source stays where it always is, under the words.
  */
 export function MarginSource({ on, who, where, year }: { on: boolean; who?: string | null; where?: string | null; year?: string | null }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
-  const [box, setBox] = useState<HTMLElement | null>(null)
-  useLayoutEffect(() => {
-    setBox(on ? mark.current?.closest('[data-open]')?.querySelector<HTMLElement>('.haligtree-editor-content') ?? null : null)
-  }, [on])
+  const box = useWordsBox(on, mark)
   // Level with the words it belongs to: the first line after the title, in the margin column's own left edge (the
   // words' column is centred on a wide page, so both are read from it as it is, when its size changes).
   const [at, setAt] = useState<{ left: number; top: number } | null>(null)
@@ -195,27 +218,25 @@ const PAGE_RATIO = 1.41
  */
 export function Furniture({ on, place }: { on: boolean; /** The note's kept place's name (its documentId). */ place: string }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
-  const [box, setBox] = useState<HTMLElement | null>(null)
+  const box = useWordsBox(on, mark)
   const [laid, setLaid] = useState<{ pages: number; page: number; tabs: { top: number; label: string; at: number }[] }>({ pages: 0, page: 0, tabs: [] })
   // Read once as the note opens: where you stopped last time, before this visit moves it.
   const [ribbon] = useState(() => {
     const kept = placeOf(place)
     return kept && !kept.done && kept.top > 400 ? kept.top : null
   })
-  useLayoutEffect(() => {
-    setBox(on ? mark.current?.closest('[data-open]')?.querySelector<HTMLElement>('.haligtree-editor-content') ?? null : null)
-  }, [on])
   useEffect(() => {
     const words = box?.querySelector<HTMLElement>('.tiptap.ProseMirror')
     if (!box || !words) return
     const measure = (): void => {
       const page = Math.round(words.clientWidth * PAGE_RATIO)
-      const tall = words.scrollHeight
+      const tall = words.getBoundingClientRect().height
+      const top = box.getBoundingClientRect().top
       const heads = [...words.querySelectorAll<HTMLElement>(':scope > h1, :scope > h2')].filter((head, at) => !(at === 0 && head === words.firstElementChild))
       setLaid({
         page,
         pages: page > 0 && tall > page * 1.5 ? Math.floor(tall / page) : 0,
-        tabs: heads.length >= 2 ? heads.slice(0, 12).map((head, at) => ({ top: head.offsetTop, label: (head.textContent ?? '').trim().slice(0, 18), at })) : []
+        tabs: heads.length >= 2 ? heads.slice(0, 12).map((head, at) => ({ top: Math.round(head.getBoundingClientRect().top - top), label: (head.textContent ?? '').trim().slice(0, 18), at })) : []
       })
     }
     const watch = new ResizeObserver(measure)
