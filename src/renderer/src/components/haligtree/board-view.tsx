@@ -1298,7 +1298,9 @@ export function LaneBox({ id, title, tint, count, folded, here, renaming, onFold
       {isDragging && <RoomIn moves={false} how={id} />}
       {/* The heading is the list's handle: drag it to move the list; its chevron and ⋯ answer a click, a right click opens its menu where it was clicked. */}
       <RowMenu list items={renaming ? [] : menu}>
-        <header {...(renaming ? {} : { ...attributes, ...listeners })} tabIndex={-1} aria-label={`Drag ${name}`} role="group"
+        {/* A fixed list ("No section", "Done") cannot be carried, but its heading's chevron and ⋯ still work: the drag's
+            aria-disabled left on the heading said every button in it was disabled (2 Dec). */}
+        <header {...(renaming ? {} : { ...attributes, ...listeners })} aria-disabled={undefined} tabIndex={-1} aria-label={`Drag ${name}`} role="group"
           className="flex h-10 shrink-0 touch-none items-center gap-1.5 pr-1.5 pl-1.5 outline-none">
           <Tip label={`Fold ${name}  F`}>
             <button type="button" onClick={onFold} className={`${TOOL} ${REACH} size-6 cursor-pointer [&_svg]:size-3.5`}><ChevronDown /></button>
