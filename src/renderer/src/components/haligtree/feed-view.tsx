@@ -956,7 +956,7 @@ const pairSaid = (why: NonNullable<FeedPost['pair']>['why']): React.ReactNode =>
 
 /** Each insight's quiet label, and what its tip says it is. */
 const INSIGHT: Record<Insight['level'], { label: string; tip: string }> = {
-  connect: { label: 'Connect', tip: 'Two of your notes not linked yet: the words both say, and why they may belong together' },
+  connect: { label: 'Connect', tip: 'Two different notes not linked yet: what both come back to, and why they may belong together' },
   reframe: { label: 'Reframe', tip: 'A view one of your notes holds, quoted, and seen the other way' },
   stretch: { label: 'Stretch', tip: 'A line of one of your notes, quoted, and the question it raises and leaves open' },
   surprise: { label: 'Surprise me', tip: 'Two of your things drawn at random from far apart, sharing no tag or link: what they turn out to share' }
@@ -1001,35 +1001,33 @@ function InsightPost({ card, onOpen, mark }: { card: Insight; onOpen: (type: str
             <p data-insight-made className="text-meta font-medium text-muted-foreground">{MADE_BY}</p>
             {/* What it is about first, quoted from the note (checked in code to be there), then what the model made of it. */}
             <p data-insight-quote className="text-body leading-relaxed text-foreground">
-              {card.level === 'reframe' || card.level === 'stretch' ? 'Your note says: ' : 'Both notes say: '}<span className="font-medium">“{card.quote}”</span>
+              {card.level === 'reframe' || card.level === 'stretch' ? 'Your note says: ' : 'Both come back to '}<span className="font-medium">“{card.quote}”</span>
             </p>
             <p data-insight-words className="text-body leading-relaxed text-(--mf-muted-strong)">{card.level === 'reframe' ? 'Seen the other way: ' : card.level === 'stretch' ? 'It leaves open: ' : ''}{card.words}</p>
           </div>
-          {/* The notes it came from, one a line under "From", each opening its note. */}
+          {/* The notes it came from, right under the card's words: each one line, its icon and its name, a link as the
+              line above it is words (never a box: the tall grain boxes were OfferNote's old data-note-foot, 27 Nov). */}
           <div data-insight-sources className="flex min-w-0 items-baseline gap-2 text-control text-muted-foreground">
             <span className="shrink-0">From</span>
-            <ul className="flex min-w-0 flex-col gap-1">
-              {card.sources.map((one) => (
-                <li key={one.id} className="flex min-w-0">
-                  {/* A note, gem or question opens as every note named in an offer does (note-offers.tsx OfferNote): beside
-                      the Feed when there is room for a split, ⌘-click in a new tab, its card saying so. */}
-                  {one.type === 'capture' || one.type === 'nugget' || one.type === 'question' ? (
-                    <OfferNote link={`${one.type}:${one.id}`} onOpen={onOpen}
-                      className="flex min-w-0 max-w-[48ch] cursor-pointer items-baseline gap-1.5 rounded-sm text-left text-foreground/85 underline-offset-2 hover:text-foreground hover:underline">
-                      <span data-insight-source={`${one.type}:${one.id}`} className="contents">
-                        <FileText className="size-3.5 shrink-0 self-center text-muted-foreground" />
-                        <span className="truncate">{one.title}</span>
-                      </span>
-                    </OfferNote>
-                  ) : (
-                    <button type="button" data-insight-source={`${one.type}:${one.id}`} onClick={() => openSource(one)}
-                      className="flex min-w-0 max-w-[48ch] items-baseline gap-1.5 rounded-sm text-left text-foreground/85 underline-offset-2 hover:text-foreground hover:underline">
-                      <FileText className="size-3.5 shrink-0 self-center text-muted-foreground" />
-                      <span className="truncate">{one.title}</span>
-                    </button>
-                  )}
-                </li>
-              ))}
+            <ul className="flex min-w-0 flex-1 flex-col gap-0.5">
+              {card.sources.map((one) => {
+                const name = (
+                  <span data-insight-source={`${one.type}:${one.id}`} className="flex min-w-0 items-center gap-1.5">
+                    <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span data-insight-source-name className="truncate">{one.title}</span>
+                  </span>
+                )
+                const look = 'flex min-w-0 max-w-full cursor-pointer rounded-sm text-left text-foreground/85 underline-offset-2 hover:text-foreground hover:underline'
+                return (
+                  <li key={one.id} className="flex min-w-0" title={one.title}>
+                    {/* A note, gem or question opens as every note named in an offer does (note-offers.tsx OfferNote): beside
+                        the Feed when there is room for a split, ⌘-click in a new tab, its card saying so. */}
+                    {one.type === 'capture' || one.type === 'nugget' || one.type === 'question'
+                      ? <OfferNote link={`${one.type}:${one.id}`} onOpen={onOpen} className={look}>{name}</OfferNote>
+                      : <button type="button" onClick={() => openSource(one)} className={look}>{name}</button>}
+                  </li>
+                )
+              })}
             </ul>
           </div>
           <div data-feed-actions className="-ml-2 flex items-center gap-1 whitespace-nowrap text-muted-foreground">
@@ -1090,15 +1088,20 @@ function CheckBackPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: 
   return (
     <li data-feed-post="checkback" data-feed-id={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
       <CursorRing on={!!mark?.cursor} />
-      <p data-feed-context className="pl-12 text-control text-muted-foreground">Your decision, in your own words · check back {when}</p>
+      {/* Laid out as every post: the avatar beside one header line (who, what it is, when), then the decision as a
+          one-line link, its lines, and the actions (the owner, 2 Dec: an avatar alone, the icon on a line of its own). */}
       <div className="flex gap-3">
         <div className="flex w-9 shrink-0 flex-col items-center"><Avatar name="You" size={36} className="mt-0.5 shrink-0" /></div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <h3 data-checkback-head className="flex min-w-0 items-baseline gap-1.5 text-body font-semibold text-foreground">
-            <CalendarCheck className="size-4 shrink-0 self-center text-muted-foreground" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <p className="flex min-w-0 items-baseline gap-1.5 text-control">
+            <span data-feed-account className="shrink-0 font-semibold text-foreground">You</span>
+            <span data-feed-context className="truncate text-muted-foreground">your decision, in your own words · check back {when}</span>
+          </p>
+          <h3 data-checkback-head className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-body font-semibold text-foreground">
+            <CalendarCheck className="size-4 shrink-0 text-muted-foreground" />
             <span className="shrink-0">Check back:</span>
             <OfferNote link={`${back.open.type}:${back.open.id}`} onOpen={onOpen} className="min-w-0 cursor-pointer truncate rounded-sm text-left underline-offset-2 hover:underline">
-              <span data-checkback-title className="truncate">{post.title}</span>
+              <span data-checkback-title>{post.title}</span>
             </OfferNote>
           </h3>
           {back.call && <p data-checkback-call className="text-body hyphens-auto [overflow-wrap:break-word] text-foreground/90">You decided: “{back.call}”</p>}
@@ -1268,7 +1271,7 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
                 <>
                   <hr className="my-1 border-dashed" />
                   <span className="text-meta font-medium text-muted-foreground">Answer</span>
-                  <p data-feed-quiz-answer className="line-clamp-[8] text-body leading-relaxed whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground">{quiz.answer}</p>
+                  <p data-feed-quiz-answer className="text-body leading-relaxed whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground">{quiz.answer}</p>
                 </>
               )}
             </motion.div>

@@ -181,8 +181,10 @@ export function OfferNote({ link, onOpen, className = NOTE_NAME, children }: { l
     chime('open')
     follow(link, onOpen, undefined, { from: event.currentTarget.closest('[data-pane]')?.getAttribute('data-pane') ?? null })
   }
+  // What its preview's foot says goes in data-open-foot, never data-note-foot: that name is a note's foot band
+  // (main.css), and every name carrying it drew as a tall grain box 3.5rem below its line (the owner, 27 Nov).
   return (
-    <span role="link" tabIndex={0} data-offer-note={link} {...hoverNote(type, id)} data-note-foot={canSplit() ? 'Click to open it beside, ⌘-click in a new tab.' : 'Click to open it.'}
+    <span role="link" tabIndex={0} data-offer-note={link} {...hoverNote(type, id)} data-open-foot={canSplit() ? 'Click to open it beside, ⌘-click in a new tab.' : 'Click to open it.'}
       className={className} onClick={open} onKeyDown={(event) => void (event.key === 'Enter' && open(event))}>{children}</span>
   )
 }

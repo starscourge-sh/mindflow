@@ -286,7 +286,7 @@ export function NotePreview(): React.JSX.Element | null {
             lead: found.lead,
             cast: found.cast,
             // A name that opens its own way (an offer's, beside the note) says so; a tag, anywhere, opens as a link does.
-            foot: link.getAttribute('data-note-foot') ?? (type === 'tag' ? `${clicks(false)}.` : undefined),
+            foot: link.getAttribute('data-open-foot') ?? (type === 'tag' ? `${clicks(false)}.` : undefined),
             tally: found.tally,
             latest: found.latest
           })
