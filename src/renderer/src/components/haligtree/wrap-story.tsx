@@ -475,15 +475,32 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // sets off), or, read only after the card came (`late`), it fades in in place over the orb. `gap`: how long the laid
   // page waits for the card, so its accent and rest still count from the card.
   const [late, setLate] = useState(false)
+  // The full arrival on a digest's first opening, opened from anywhere but its own postcard (that one grows from the
+  // card it was asked from); the short one after.
+  const [full] = useState(() => !still() && !origin && !arrivedBefore(id))
+  // When the card set off.
+  const cardAt = useRef(0)
+  // The full arrival over and the pages still not read: only then the loader (a time the person sees: the arrival's length).
+  const [overdue, setOverdue] = useState(false)
+  useEffect(() => {
+    if (!full) return
+    const due = setTimeout(() => setOverdue(true), ARRIVAL.page * 1000 + OPEN.lead * 1000)
+    return () => clearTimeout(due)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [openedAt] = useState(() => performance.now())
   const [gap, setGap] = useState(0)
   useEffect(() => {
     if (!facts || rise) return
-    setGap(stage === 'room' ? Math.max(0, OPEN.lead - (performance.now() - openedAt) / 1000) : 0)
+    // Read before the card set off: how long the page waits for it. Read after (the full arrival never waits for its
+    // facts): how far into the arrival it already is, so every moment keeps the arrival's own clock (a negative gap).
+    setGap(stage === 'room' ? Math.max(0, OPEN.lead - (performance.now() - openedAt) / 1000) : -(performance.now() - cardAt.current) / 1000)
     setRise(true)
   }, [facts]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (stage !== 'room' || !led || !(rise || slow)) return
+    // The full arrival sets off on the room's lead whatever the facts: its light, its line and its name need none of
+    // them (the 2 Dec run showed the loader standing in for the arrival while the pictures were framed and read).
+    if (stage !== 'room' || !led || !(rise || slow || full)) return
+    cardAt.current = performance.now()
     setStage('card')
     setLate(!rise)
   }, [stage, led, rise, slow])
@@ -491,11 +508,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // Where the slider sets off from: the postcard it was opened from, else the middle of where it rests, a little
   // smaller and lower. Measured once, as it opens; a uniform scale, so its light and its corners keep their shape.
   const [from] = useState(() => launchFrom(origin))
-  // The page's own start after the card's: it comes up as the card settles, its accent and rest counted from there.
-  // The arrival's lingering on the light alone (PRELUDE): only when the page was ready as the card came.
-  // The full arrival on a digest's first opening, opened from anywhere but its own postcard (that one grows from the
-  // card it was asked from); the short one after.
-  const [full] = useState(() => !still() && !origin && !arrivedBefore(id))
+  // Once played, a digest's later openings get the short arrival.
   useEffect(() => void (full && markArrived(id)), []) // eslint-disable-line react-hooks/exhaustive-deps
   const tl = full ? ARRIVAL : SHORT
   // The whole window, as a uniform scale of the card's rest box, for the full arrival to start from.
@@ -505,13 +518,19 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   })
   // Skipped by any turn (a key, an arrow, ‹ ›) or a click on the card while it plays; `arriving` until the page is up.
   const [skipped, setSkipped] = useState(false)
+  // The page is up: the arrival (full, short or skipped) has ended. With Reduce motion, at once.
+  const [arrived, setArrived] = useState(() => still())
   const arriving = useRef(!still())
-  const prelude = late || still() || skipped ? 0 : tl.page - OPEN.page
+  // A late page cuts the short arrival out; the full one plays on its own clock whatever (the page then comes up at its
+  // end, or the moment its facts are read if they come after).
+  const cut = late && !full
+  const prelude = cut || still() || skipped ? 0 : tl.page - OPEN.page
   /** A target a hair off its own, so a skip starts the move to it again, now, on the quick transition. */
   const hair = skipped ? 0.001 : 0
-  const shift = late || still() ? 0 : -(OPEN.page + prelude + gap)
+  const shift = cut || still() ? 0 : -(OPEN.page + prelude + gap)
   // The page and its foot: after the arrival, or at once when they come after the card; with Reduce motion, a fade.
-  const pageIn = still() ? { duration: 0.25, ease: ENTER } : { ...ARRIVE, delay: late ? 0 : OPEN.page + prelude, opacity: { ...ARRIVE.opacity, delay: late ? 0 : OPEN.page + prelude } }
+  const upAt = cut ? 0 : Math.max(0, gap + OPEN.page + prelude)
+  const pageIn = still() ? { duration: 0.25, ease: ENTER } : { ...ARRIVE, delay: upAt, opacity: { ...ARRIVE.opacity, delay: upAt } }
   const openingNow = firstShow.current && at === 0
   const shownKind = kinds[at] as Kind | undefined
   const accentKind = shownKind ? ACCENT_OF[shownKind] : undefined
@@ -535,15 +554,17 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const [clock, setClock] = useState<{ at: number; total: number } | null>(null)
   useEffect(() => {
     setClock(null)
-    if (!auto || !kinds.length || at === last || stage === 'room') return
+    // Never before the arrival has ended and the page is up (`arrived`): the first page's clock starts at its rest.
+    if (!auto || !arrived || !kinds.length || at === last || stage === 'room') return
     // Measured once the page has come to rest, so its own words are on it.
     const measure = setTimeout(() => {
       const words = (card.current?.querySelector('[data-wrap-page-area]')?.textContent ?? '').split(/\s+/).filter(Boolean).length
       const read = Math.min(AUTO.most, Math.max(AUTO.least, (words / AUTO.wpm) * 60 + AUTO.beat))
       setClock({ at, total: read + barLeft(read) })
-    }, restAt * 1000)
+    // The opening page's rest is counted from the start of the arrival; this effect runs once it has ended, so a beat is enough.
+    }, (openingNow ? 1 : restAt) * 1000)
     return () => clearTimeout(measure)
-  }, [at, kinds.length, stage === 'room']) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [at, kinds.length, stage === 'room', arrived]) // eslint-disable-line react-hooks/exhaustive-deps
   // The clock runs only while nothing holds it; what is left is kept across a hold.
   const left = useRef({ at: -1, ms: 0 })
   useEffect(() => {
@@ -570,6 +591,9 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
+      // A sheet open over the pages (Share as picture) has the keys: its Esc closes it, never the digest under it (the
+      // 2 Dec run: Esc on the share sheet closed both).
+      if (document.querySelector('[data-share-card]')) return
       // Keys typed into a field (a description box, a search) are the field's, never a page turn (the owner, 22 Nov: "i am
       // pressing shift enter but instead creating description box, it iss paginating through the wrapped").
       const field = event.target as HTMLElement | null
@@ -716,10 +740,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           </motion.div>
         )}
       <AnimatePresence>
-        {late && !rise && <motion.div key="orb" className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.45)]"
+        {late && !rise && (!full || overdue) && <motion.div key="orb" className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.45)]"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2, ease: ENTER } }} transition={{ duration: 0.2, ease: ENTER }}><Orb label="Gathering your pages…" /></motion.div>}
       </AnimatePresence>
-      <motion.div ref={card} data-wrap-room onAnimationComplete={() => void (arriving.current = false)} data-wrap-page-card={kind ?? 'loading'} data-wrap-grain={grain ? '' : undefined}
+      <motion.div ref={card} data-wrap-room onAnimationComplete={() => ((arriving.current = false), setArrived(true))} data-wrap-page-card={kind ?? 'loading'} data-wrap-grain={grain ? '' : undefined}
         initial={still() ? { opacity: 0 } : { opacity: 0, transform: 'translateY(8px)' }} animate={up ? { opacity: 1, transform: `translateY(${hair}px)` } : undefined}
         transition={pageIn}
         className="wrap-card @container flex cursor-default flex-col overflow-hidden"
@@ -792,7 +816,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[18px]`}>›</button>
             {held.key && at !== last && <span data-wrap-held className="text-[12px] whitespace-nowrap" style={{ color: ink.quiet, fontFamily: TYPE.label }}>Held · P to play</span>}
             <Thread at={at} of={kinds.length} play={play} ink={ink.ink} rest={restAt} />
-            <WrapMusic page={kind} at={at} of={kinds.length} cue={openingNow ? { opening: true, start: prelude ? gap + 0.5 : Math.max(0, OPEN.land - shift), resolve: Math.max(0.1, accentAt) } : { opening: false, start: 0.06, resolve: TURN.resolve }} />
+            <WrapMusic page={kind} at={at} of={kinds.length} cue={openingNow ? { opening: true, start: prelude ? Math.max(0, gap + 0.5) : Math.max(0, OPEN.land - shift), resolve: Math.max(0.1, accentAt) } : { opening: false, start: 0.06, resolve: TURN.resolve }} />
             <span data-wrap-keep className="flex shrink-0 gap-2">
               {/* Soft fills, never a ring round a pill (no outlines). */}
               {at === last && kinds.length > 1 && <button type="button" data-wrap-finish disabled={finishing} onClick={finish} className={keepButton} style={{ background: ink.ink, color: ink.page }}>Finish</button>}
@@ -1075,16 +1099,20 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
               ticket laid over the banner's corner as the issue's seal, smaller, no longer the whole page (the owner,
               2 Dec, of both: "tacky"). The year keeps its cassette as the hero (it was "good"). */}
           {brief && picture ? (
-            <div data-wrap-brief className="relative my-auto pb-[2.4em]">
+            <div data-wrap-brief className="my-auto">
               <BriefBanner src={picture.stored ?? picture.src} title={picture.title}
                 lead={f.period === 'week' ? `Week ${issueOf('week', f.from)}` : dayjs(f.from).format('MMMM')}
                 edges={[dayjs(f.from).format('D MMM YYYY').toUpperCase(), dayjs(f.to).format('D MMM').toUpperCase()]} at={accent} />
-              <div className="mt-[0.6em] flex items-baseline justify-between gap-[1em]">
-                <span className="min-w-0 truncate italic" style={ROLE.small}>{cut(picture.title.replace(/\.[a-z0-9]+$/i, ''), 60)}</span>
-                <span className="shrink-0" style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.62em', color: 'var(--wp-quiet)' }}>YOUR PICTURE · {dayjs(picture.at ?? f.from).format('D MMM').toUpperCase()}</span>
-              </div>
-              <div data-wrap-object className={`absolute right-[-3%] bottom-[-6%] ${f.period === 'week' ? 'w-[30%]' : 'w-[50%]'} rotate-[3deg]`}>
-                <Float hold={false} clock={{ period: 7.4, phase: 2.2 }}><Held>{object}</Held></Float>
+              {/* Under the banner, side by side and never over each other or over a word (the lead, 2 Dec: the ticket
+                  sat over the caption): the caption and its credit on the left, the issue's seal on the right. */}
+              <div className="mt-[0.7em] flex items-start gap-[1.2em]">
+                <div className="min-w-0 flex-1 pt-[0.2em]">
+                  <p className="m-0 text-pretty italic" style={ROLE.small}>{cut(picture.title.replace(/\.[a-z0-9]+$/i, ''), 90)}</p>
+                  <p className="m-0 mt-[0.3em]" style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.62em', color: 'var(--wp-quiet)' }}>YOUR PICTURE · {dayjs(picture.at ?? f.from).format('D MMM').toUpperCase()}</p>
+                </div>
+                <div data-wrap-object className={`${f.period === 'week' ? 'w-[22%]' : 'w-[40%]'} shrink-0 rotate-[2deg]`}>
+                  <Float hold={false} clock={{ period: 7.4, phase: 2.2 }}><Held>{object}</Held></Float>
+                </div>
               </div>
             </div>
           ) : (
@@ -1162,7 +1190,7 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
                 {t.who && <p className="m-0 mt-[0.5em] text-right" style={{ ...ROLE.small, fontStyle: 'italic' }}>{t.who}</p>}
               </div>
             </Held>
-            <Held by={6} className="relative -mt-[1.4em] ml-auto w-[78%] rotate-[2.2deg]">
+            <Held by={6} className="relative -mt-[0.5em] ml-auto w-[78%] rotate-[2.2deg]">
               <div data-wrap-card-note className="px-[1.3em] pt-[0.9em] pb-[1em]" style={{ background: '#fffdf6', backgroundImage: 'linear-gradient(#e7a8a0, #e7a8a0), repeating-linear-gradient(180deg, transparent 0 1.55em, rgb(90 120 170 / 0.28) 1.55em calc(1.55em + 1px))', backgroundSize: '100% 1px, 100% 100%', backgroundPosition: '0 1.75em, 0 0.4em', backgroundRepeat: 'no-repeat, repeat' }}>
                 <p className="m-0" style={{ ...ROLE.label, fontSize: '0.6em' }}>Your note, {dayFull(t.at)}</p>
                 <Hand text={t.text} className={`mt-[0.35em] ${t.text.length > 160 ? 'text-[1.3em]' : 'text-[1.6em]'} leading-[1.55em] text-pretty`} />
@@ -1196,6 +1224,18 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
         grid: 'quad',
         a: <>
           <Heading lead title={shelf ? 'Where your lines came from' : 'What you read'} wash={WASH.madder} />
+          {/* Beside the shelf, what it says in words and the best line from the book turned face out, so the left half is
+              the shelf's reading, never bare paper (the 2 Dec run). */}
+          {shelf && (() => {
+            const top = b.sources[0]
+            const line = b.lines.find((one) => one.from && one.from.toLowerCase().startsWith(top.title.toLowerCase()))
+            return (
+              <div data-wrap-shelf-said className="my-auto">
+                <p className="m-0 text-pretty" style={ROLE.lead}>You kept lines from {plural(b.sources.length, 'work')} {spanWord(f)}; most from <i>{cut(top.title, 48)}</i>{top.by ? `, ${cut(top.by, 30)}` : ''}.</p>
+                {line && <Hand text={cut(line.text, 160)} className="mt-[0.8em] text-[1.45em] leading-[1.25] text-pretty" />}
+              </div>
+            )
+          })()}
           {shelf ? more : null}
         </>,
         drawing: shelf ? undefined : ink('books', WASH.madder, 'w-[34%]'),
@@ -1206,7 +1246,19 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
       return sheet({
         ratio: '0.8fr 1.2fr',
         grid: 'quad',
-        a: <Heading lead title="What you kept coming back to" note="Your tags hung on the tree, the most used lowest and largest; the figure on each, how many notes and gems carried it." wash={WASH.sap} />,
+        // The heading, then the three most carried as a short ruled ledger, so the left half reads, never bare paper.
+        a: <>
+          <Heading lead title="What you kept coming back to" note="Your tags hung on the tree, the most used lowest and largest; the figure on each, how many notes and gems carried it." wash={WASH.sap} />
+          <ol data-wrap-themes-top className="m-0 my-auto list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
+            {[...b.themes].sort((x, y) => y.n - x.n).slice(0, 3).map((one, i) => (
+              <li key={one.name} className="flex items-baseline gap-[0.7em] border-b py-[0.5em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 15%, transparent)' }}>
+                <span className="w-[1.2em] tabular-nums" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate" style={{ ...ROLE.lead, fontFamily: TYPE.display, fontSize: '1.5em' }}>#{one.name}</span>
+                <span className="tabular-nums" style={ROLE.small}>{plural(one.n, 'note')}</span>
+              </li>
+            ))}
+          </ol>
+        </>,
         // Collage on a tree (the three tree collages): each tag a small picture in its colour, hung on a branch.
         b: <div data-wrap-index className="my-auto"><TreeCollage themes={b.themes} at={accent} /></div>
       })
@@ -1463,11 +1515,29 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
     }
     case 'tag': {
       // The tag as a real shipping tag hung on its string (LuggageTag), in the tag's own colour: the old flat circle
-      // read as "tacky" (the owner, 2 Dec).
+      // read as "tacky" (the owner, 2 Dec). Beside it, the other tags you filed under, each with its count as a kraft
+      // label strung on a line, so the page is never half blank (the lead, 2 Dec).
       const tint = tagTint(f.tag!.name)
+      const others = b.themes.filter((one) => one.name.toLowerCase() !== f.tag!.name.toLowerCase()).slice(0, 5)
       return sheet({
-        ratio: '1fr 0.9fr',
-        a: <Heading lead title="The tag you kept reaching for" note={`#${f.tag!.name}, on ${plural(f.tag!.n, 'note')} ${spanWord(f)}, more than any other. Swing it if you like.`} wash={tint} />,
+        ratio: '1fr 0.8fr',
+        a: <>
+          <Heading lead title="The tag you kept reaching for" note={`#${f.tag!.name}, on ${plural(f.tag!.n, 'note')} ${spanWord(f)}, more than any other. Click the tag to swing it.`} wash={tint} />
+          {others.length > 0 && <div data-wrap-tag-others className="my-auto">
+            <Label className="mb-[0.7em]">Also on your notes</Label>
+            <ul className="m-0 flex list-none flex-wrap gap-[0.6em] p-0">
+              {others.map((one, i) => (
+                <motion.li key={one.name} className="flex items-center gap-[0.5em] rounded-[3px] py-[0.35em] pr-[0.8em] pl-[0.5em] shadow-[0_2px_4px_-1px_rgb(30_20_10/0.25)]"
+                  style={{ background: 'linear-gradient(160deg, #efdcae, #e2c88f)', color: '#2a1f12', rotate: `${(i % 3) - 1}deg` }}
+                  initial={accent === undefined || still() ? false : { opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE, delay: (accent ?? 0) + 0.3 + 0.08 * Math.pow(i, 0.8) }}>
+                  <span aria-hidden className="size-[0.55em] rounded-full" style={{ background: tagTint(one.name), boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.2)' }} />
+                  <span style={{ fontFamily: TYPE.serif, fontWeight: 600 }}>#{cut(one.name, 24)}</span>
+                  <span className="tabular-nums" style={{ ...ROLE.label, color: '#5b4526' }}>{plural(one.n, 'note')}</span>
+                </motion.li>
+              ))}
+            </ul>
+          </div>}
+        </>,
         b: <div data-wrap-tag-tile className="my-auto"><LuggageTag name={f.tag!.name} count={plural(f.tag!.n, 'note')} tint={tint} at={accent} /></div>
       })
     }
@@ -1568,7 +1638,7 @@ function BriefBanner({ src, title, lead, edges, at }: { src: string; title: stri
   const warm = '#f3d27a'
   const edge = { fontFamily: TYPE.serif, fontStyle: 'italic', fontSize: '0.72em', letterSpacing: '0.12em', color: warm, writingMode: 'vertical-rl' } as const
   return (
-    <figure data-wrap-banner className="relative m-0 aspect-[16/10] w-full overflow-hidden rounded-[6px] shadow-[0_14px_30px_-16px_rgb(0_0_0/0.6)]">
+    <figure data-wrap-banner className="relative m-0 aspect-[16/9] w-full overflow-hidden [container-type:inline-size] rounded-[6px] shadow-[0_14px_30px_-16px_rgb(0_0_0/0.6)]">
       <img src={src} alt={title} draggable={false} decoding="async" className="absolute inset-0 size-full object-cover" style={{ objectPosition: focus }} />
       <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgb(10 8 6 / 0.12) 0%, rgb(10 8 6 / 0.05) 40%, rgb(10 8 6 / 0.72) 100%)' }} />
       <span aria-hidden className="absolute top-[6%] left-[2.5%]" style={{ ...edge, transform: 'rotate(180deg)' }}>{edges[0]}</span>
@@ -1576,7 +1646,7 @@ function BriefBanner({ src, title, lead, edges, at }: { src: string; title: stri
       <motion.figcaption className="absolute right-[8%] bottom-[7%] left-[8%] [text-shadow:0_2px_14px_rgb(0_0_0/0.45)]" style={{ color: warm }}
         initial={at === undefined || still() ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: ENTER, delay: at ?? 0 }}>
         <span className="block italic" style={{ fontFamily: TYPE.serif, fontSize: '1.3em', lineHeight: 1 }}>The</span>
-        <span className="block" style={{ fontFamily: TYPE.display, fontSize: '3.6em', lineHeight: 0.9, letterSpacing: '-0.01em' }}>{lead} Digest</span>
+        <span className="block" style={{ fontFamily: TYPE.display, fontSize: 'min(3.4em, 10.5cqw)', lineHeight: 0.9, letterSpacing: '-0.01em' }}>{lead} Digest</span>
       </motion.figcaption>
     </figure>
   )

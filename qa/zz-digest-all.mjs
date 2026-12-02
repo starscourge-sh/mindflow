@@ -20,10 +20,15 @@ const c = await sandbox({ width: 1440, height: 900 })
 const { h } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const shot = (name) => h.screenshot({ path: join(SHOTS, `${name}.png`) })
+// A quick frame for a run of them: small and cheap, so frames come near their 50 ms (a full-size picture takes a few
+// hundred ms, and the 2 Dec run's "50 ms" frames were really half a second apart). Named by its time since `t0`.
+const frame = (name, t0) => h.screenshot({ path: join(SHOTS, `${name}-${String(Date.now() - t0).padStart(5, '0')}ms.jpg`), type: 'jpeg', quality: 55, scale: 'css' })
 const state = () => h.evaluate(() => {
   const story = document.querySelector('[data-wrap-story]')
   return story ? { at: Number(story.getAttribute('data-wrap-at')), kind: story.getAttribute('data-wrap-card'), arrival: document.querySelector('[data-wrap-slider]')?.getAttribute('data-wrap-arrival') ?? null, count: document.querySelector('[data-wrap-count]')?.textContent ?? '' } : null
 })
+/** Whether the page is up: the arrival over (the page card fully shown). */
+const pageUp = () => h.evaluate(() => Number(getComputedStyle(document.querySelector('[data-wrap-room]') ?? document.body).opacity) > 0.99)
 const open = async () => {
   await h.keyboard.press('Meta+k')
   await wait(500)
@@ -36,17 +41,21 @@ try {
   // The pointer rests on the dim, below the card, as a reader's hand does: nothing it rests on holds the pages.
   await h.mouse.move(720, 890)
   await open()
-  // The arrival: 40 frames at 50 ms, then one every 500 ms (at most 20) until the page is up.
-  for (let i = 0; i < 40; i++) { await shot(`arrival-a${String(i).padStart(2, '0')}`); await wait(50) }
+  const t0 = Date.now()
+  // The arrival, watched by its own clock: 40 quick frames, then one every 500 ms until the page is up (at most 30).
+  for (let i = 0; i < 40; i++) { await frame('arrival-a', t0); await wait(50) }
   const first = await state()
   check('the first opening plays the full arrival', first?.arrival === 'full', JSON.stringify(first))
-  for (let i = 0; i < 20; i++) {
-    await shot(`arrival-b${String(i).padStart(2, '0')}`)
-    const up = await h.evaluate(() => Number(getComputedStyle(document.querySelector('[data-wrap-room]') ?? document.body).opacity))
-    if (up > 0.99) break
-    await wait(500)
+  let upAt = null
+  for (let i = 0; i < 30 && upAt === null; i++) {
+    await frame('arrival-b', t0)
+    if (await pageUp()) upAt = Date.now() - t0
+    else await wait(500)
   }
-  // One turn by itself: the page's clock runs once it is at rest; frames every 50 ms from just before it ends.
+  // The onboarding's staging runs about 9 s before the page comes up; never the loader in its place, never a race.
+  check('the arrival holds the light and the name for about 9 s before the page comes up', upAt !== null && upAt >= 7000 && upAt <= 15000, String(upAt))
+  check('the pages wait for the arrival: still the title page when it ends', (await state())?.at === 0, JSON.stringify(await state()))
+  // One turn by itself: the title page's clock starts once the arrival has ended; frames every 50 ms from just before it ends.
   const clock = await h.evaluate(async () => {
     for (let i = 0; i < 60; i++) {
       const now = document.querySelector('[data-wrap-progress-now="running"]')
@@ -55,11 +64,16 @@ try {
     }
     return null
   })
-  check('the title page runs its clock while nothing holds it', !!clock && clock >= 6 && clock <= 14, String(clock))
+  check('the title page runs its clock (6 to 12 s, put off to the bar line) while nothing holds it', !!clock && clock >= 6 && clock <= 14, String(clock))
   if (clock) {
-    await wait(Math.max(0, clock * 1000 - 800))
-    for (let i = 0; i < 40; i++) { await shot(`turn-${String(i).padStart(2, '0')}`); await wait(50) }
-    check('it turned to the second page by itself', (await state())?.at === 1)
+    const before = (await state())?.at
+    const t1 = Date.now()
+    await wait(Math.max(0, clock * 1000 - 900))
+    for (let i = 0; i < 40; i++) { await frame('turn', t1); await wait(50) }
+    // Turned by itself, once: by the clock's end and not before (a cap past it for a slow machine).
+    let after = (await state())?.at
+    for (let i = 0; i < 20 && after === before; i++) { await wait(100); after = (await state())?.at }
+    check('it turned to the second page by itself, once, when its clock ran out', before === 0 && after === 1, `${before} -> ${after}`)
   }
   // Every page, light and dark: held on the foot so nothing turns while it is looked at.
   const foot = await h.locator('[data-wrap-controls]').boundingBox()
@@ -87,6 +101,8 @@ try {
   }
   await h.keyboard.press('Escape')
   await wait(400)
+  // Esc on the share sheet closes the sheet, never the digest under it (the 2 Dec run closed both).
+  check('Esc on the share sheet closes only the sheet', (await h.locator('[data-share-card]').count()) === 0 && !!(await state()), JSON.stringify(await state()))
   // Finish on the last page: the "Kept" postmark, then the card goes.
   await h.keyboard.press('End')
   await wait(1200)

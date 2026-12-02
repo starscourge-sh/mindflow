@@ -524,7 +524,9 @@ async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: 
     : size === 'spread' ? width * 0.58 : width * 0.9
   const h = w / aspect
   const cx = size === 'spread' ? width * 0.06 + w / 2 : width / 2
-  const cy = size === 'spread' ? height * 0.48 : tall ? height * 0.12 + h / 2 + 40 : height * 0.08 + h / 2
+  // On a square or a story the object and its sentence sit together in the middle as one group (the 2 Dec run: a
+  // story with its ticket at the top and half the card bare).
+  const cy = size === 'spread' ? height * 0.48 : Math.max((tall ? 140 : 60) + h / 2, (height - (h + (tall ? 420 : 300))) / 2 + h / 2)
   if (stamp.period !== 'week') drawSeriesObject(ink, stamp, { cx, cy, w, h, cloth, paper, words, heading, text })
   else {
     ink.save()

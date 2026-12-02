@@ -166,7 +166,7 @@ export function LuggageTag({ name, count, tint, at }: { name: string; count: str
     return () => run.stop()
   }, [push, swing])
   return (
-    <div data-series-tag className="relative mx-auto w-[min(100%,19em)] pt-[3.5em]">
+    <div data-series-tag className="relative mx-auto w-[min(100%,13.5em)] pt-[3em]">
       {/* The string, from above the page to the eyelet. */}
       <svg aria-hidden viewBox="0 0 100 60" preserveAspectRatio="none" className="absolute top-0 left-1/2 h-[4.2em] w-[3em] -translate-x-1/2 overflow-visible">
         <path d="M50 -40 C 46 10, 56 30, 50 60" fill="none" stroke="#8a6a3f" strokeWidth="2.4" strokeLinecap="round" />
@@ -544,7 +544,7 @@ export function TreeCollage({ themes, at }: { themes: { name: string; n: number 
         const size = 2.6 + 2.2 * (one.n / most)
         const tint = tagTint(one.name)
         return (
-          <motion.div key={one.name} data-series-hung={one.name} className="absolute flex -translate-x-1/2 flex-col items-center" style={{ left: `${x}%`, top: `${y}%`, transformOrigin: '50% 0' }}
+          <motion.div key={one.name} data-series-hung={one.name} className="absolute flex -translate-x-1/2 flex-col items-center" style={{ left: `${x}%`, top: `${y}%`, transformOrigin: '50% 0', zIndex: 100 - Math.round(y) }}
             initial={at === undefined ? false : { opacity: 0, rotate: 2 }} animate={{ opacity: 1, rotate: at === undefined ? 0 : [2, -1.3, 0.6, 0] }}
             transition={{ opacity: { duration: 0.2, delay: (at ?? 0) + i * 0.05 }, rotate: { duration: 0.9, ease: 'easeOut', delay: (at ?? 0) + i * 0.05 } }}>
             <span aria-hidden className="h-[0.9em] w-px" style={{ background: 'var(--wp-ink)', opacity: 0.5 }} />
@@ -552,7 +552,7 @@ export function TreeCollage({ themes, at }: { themes: { name: string; n: number 
               <span aria-hidden className="absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '120px', mixBlendMode: 'multiply', opacity: 0.5 }} />
               <span className="relative tabular-nums" style={caps('0.62em', { color: PRINT.paper, letterSpacing: '0.04em' })}>{num(one.n)}</span>
             </span>
-            <span className="mt-[0.2em] max-w-[7em] truncate text-[0.78em]" style={{ fontFamily: TYPE.display }}>{one.name}</span>
+            <span className="mt-[0.2em] max-w-[7em] truncate rounded-[2px] px-[0.25em] text-[0.78em]" style={{ fontFamily: TYPE.display, background: "color-mix(in srgb, var(--wp-page) 85%, transparent)" }}>{one.name}</span>
           </motion.div>
         )
       })}
@@ -774,7 +774,6 @@ export function WordBars({ words, at }: { words: { word: string; n: number }[]; 
  */
 export function StampSheet({ figures, period, at }: { figures: { label: string; value: ReactNode; note?: string }[]; period: Period; at?: number }): React.JSX.Element {
   const cloth = clothInk(period)
-  const last = figures.length - 1
   return (
     <div data-series-figures className="grid grid-cols-3 gap-[0.9em]">
       {figures.map((one, i) => {
@@ -791,9 +790,6 @@ export function StampSheet({ figures, period, at }: { figures: { label: string; 
               <span className="mt-auto" style={caps('7.4cqw', { letterSpacing: '0.08em' })}>{one.label}</span>
               {one.note && <span className="mt-[1.5cqw] truncate" style={caps('5.6cqw', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.7 })}>{one.note}</span>}
             </div>
-            {/* Pressed on the last stamp itself, over its top right corner, inside its edge: a ring floating between the
-                stamps read as a stray (the owner, 2 Dec). */}
-            {i === last && <Postmark at={at === undefined ? undefined : at + i * 0.05 + 0.3} waves={false} className="top-[4%] right-[2%] w-[46%] opacity-80" />}
           </motion.div>
         )
       })}
