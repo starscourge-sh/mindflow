@@ -229,7 +229,7 @@ export function registerInsights(aiOn: () => boolean): void {
     // Both lines, as the card said them: what it is about, quoted, then the other side (or why the two belong).
     const [lead, rest] = row.level === 'reframe' ? ['Your note says: ', 'Seen the other way: '] : row.level === 'stretch' ? ['Your note says: ', 'It leaves open: '] : ['Both come back to ', '']
     const line = (text: string): Node => ({ type: 'paragraph', content: [{ type: 'text', text }] })
-    const doc: Node = { type: 'doc', content: [...(row.quote ? [line(`${lead}“${row.quote}”`)] : []), line(`${rest}${row.words}`), { type: 'paragraph', content: from }] }
+    const doc: Node = { type: 'doc', content: [...(row.quote ? [line(`${lead}“${row.quote}”`)] : []), line(`${rest}${row.words}`), { type: 'paragraph', attrs: { saidFrom: true }, content: from }] }
     const gem = randomUUID()
     const at = new Date().toISOString()
     db.prepare("insert into nuggets (id, kind, title, body, created_at, updated_at) values (?, 'note', ?, ?, ?, ?)").run(gem, cut(row.level === 'reframe' && row.quote ? `“${row.quote}”, seen the other way` : row.words, 160), JSON.stringify(doc), at, at)
