@@ -181,7 +181,12 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
   // Read a frame later, once Excalidraw's own undo button has caught up with
   // the change, and once a frame at most however fast the changes come.
   const latest = useRef<{ state: AppState; frame: number } | null>(null)
+  // Excalidraw starts on its own white paper (its default state) and takes the drawing's, transparent, only once its
+  // scene has loaded, a tick or more later: that was the white flash as a drawing opened or grew to full screen
+  // (owner, 27 Nov). Its canvases are held back until its first change, which it reports only once loaded.
+  const [loaded, setLoaded] = useState(false)
   const onState = useCallback((state: AppState) => {
+    if (!state.isLoading) setLoaded(true)
     if (latest.current) return void (latest.current.state = state)
     latest.current = { state, frame: requestAnimationFrame(() => read()) }
   }, [])
@@ -470,7 +475,7 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
         {end}
       </header>
 
-      <div ref={box} data-swipe-own className="relative min-h-0 flex-1 [container-type:size]" onKeyDown={onKeyDown}>
+      <div ref={box} data-swipe-own data-loaded={loaded || undefined} className="relative min-h-0 flex-1 [container-type:size] [&:not([data-loaded])_canvas]:invisible" onKeyDown={onKeyDown}>
         {/* Paper, not graph paper: a faint dot where each grid line would cross. Its lines come back with Snap to the grid. */}
         <div ref={dots} aria-hidden className={`drawing-dots absolute inset-0 ${seen.grid ? 'hidden' : ''}`} />
         <Editor scene={scene} onChange={onChange} onApi={setApi} onState={onState} />

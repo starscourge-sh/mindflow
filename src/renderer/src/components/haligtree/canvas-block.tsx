@@ -15,9 +15,11 @@ import { Tip } from '@/components/haligtree/ui'
  */
 
 /**
- * Full screen for a canvas block. The frame is a different element in each place (inline in the note, or portalled
- * to the body), so there is nothing to transition: the new one is measured against where the old one stood and played
- * from there, and plays back the same way. Esc leaves it, unless words are being typed.
+ * Full screen for a canvas block. The frame is drawn once, into a holder of its own that moves between its place in
+ * the note and the body, so growing and shrinking keep the same canvas: it was portalled to the body only while full,
+ * a different place to React, which threw the canvas away and made a new one each way (Excalidraw's new one painted
+ * its own white paper until its drawing loaded: the white flash, owner 27 Nov). The frame is measured against where
+ * it stood and played from there, and plays back the same way. Esc leaves it, unless words are being typed.
  *
  * `settle` runs once it has landed, for a canvas that has to measure itself again.
  */
@@ -30,6 +32,12 @@ export function useFullScreen(settle?: (full: boolean, frame: HTMLElement) => vo
 } {
   const [full, setFull] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  // The holder the frame is drawn into, and its place in the note; no box of its own in either.
+  const [holder] = useState(() => Object.assign(document.createElement('div'), { className: 'contents' }))
+  const slot = useRef<HTMLSpanElement>(null)
+  // Moved before the frame is measured (the effect below) and before the page is painted.
+  useLayoutEffect(() => void (full ? document.body : slot.current)?.appendChild(holder), [full, holder])
+  useEffect(() => () => holder.remove(), [holder])
   const from = useRef<DOMRect | null>(null)
   const after = useRef(settle)
   useEffect(() => void (after.current = settle))
@@ -70,8 +78,13 @@ export function useFullScreen(settle?: (full: boolean, frame: HTMLElement) => vo
     return () => window.removeEventListener('keydown', onKey, true)
   }, [full])
 
-  // Portalled while full: inside the editor it would be clipped by the overflow that scrolls the document.
-  const place = (frame: ReactNode): ReactNode => (full ? createPortal(frame, document.body) : frame)
+  // On the body while full: inside the editor it would be clipped by the overflow that scrolls the document.
+  const place = (frame: ReactNode): ReactNode => (
+    <>
+      <span ref={slot} className="contents" />
+      {createPortal(frame, holder)}
+    </>
+  )
   return { full, toggle, box, place }
 }
 
