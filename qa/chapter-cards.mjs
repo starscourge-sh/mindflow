@@ -45,6 +45,13 @@ for (const level of ['every', 'ai']) {
   const { h, v, send } = c
   const wait = (ms) => h.waitForTimeout(ms)
   const waitFor = async (test, ms = 10000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (await test()) return true; return false }
+  /** A reader tool as a person reaches it: on the bar, or behind “More” when the pane folds the tools away (as qa/pdf-reader.mjs does). */
+  const tool = async (selector, label) => {
+    const shown = h.locator(`.pdf-reader .pdf-reader-bar ${selector}:visible`).first()
+    if (await shown.count()) return shown.click()
+    await h.click('.pdf-reader .pdf-reader-bar button[aria-label="More"]'); await wait(300)
+    await h.click(`[data-fit-menu] [data-tool="${label}"]`)
+  }
   try {
     const article = await v('article:new')
     await v('item:save', article, { title: 'Reading', body: { type: 'doc', content: [{ type: 'paragraph' }] } })
@@ -74,7 +81,7 @@ for (const level of ['every', 'ai']) {
     await h.evaluate(() => document.querySelector('.pdf-reader .pdf-page[data-page="8"]')?.scrollIntoView())
     await wait(800)
     const made = (await v('cards:all')).length
-    await h.click(ask)
+    await tool('[data-chapter-cards-ask]', 'Five cards from this chapter')
     // The wait says how much it reads, not the section's long name again, and stays inside the panel (20 Nov: it ran off its edge cut mid-word).
     await waitFor(() => h.evaluate(() => !!document.querySelector('[data-chapter-cards] .chapter-cards-wait .mf-orb-pill')), 3000)
     const waitLine = await h.evaluate(() => { const pill = document.querySelector('[data-chapter-cards] .chapter-cards-wait .mf-orb-pill'); const body = pill?.closest('.chapter-cards-body'); return pill && { words: pill.textContent, right: Math.round(pill.getBoundingClientRect().right), edge: Math.round(body.getBoundingClientRect().right) } })
@@ -101,10 +108,10 @@ for (const level of ['every', 'ai']) {
     check('ai: “p. 10” turns the book to page 10 and the panel stays open', /10/.test(String(turned.page)) && turned.panel, JSON.stringify(turned))
     if (shots) {
       await h.screenshot({ path: join(shots, 'chapter-panel-docked.png') })
-      await h.click('.pdf-reader-bar button[aria-label="Details"]')
+      await tool('button[aria-label="Details"]', 'Details')
       await wait(500)
       await h.screenshot({ path: join(shots, 'chapter-sibling-details.png') })
-      await h.click(ask)
+      await tool('[data-chapter-cards-ask]', 'Five cards from this chapter')
       await waitFor(() => h.evaluate(() => /\d/.test(document.querySelector('[data-chapter-cards]')?.getAttribute('data-chapter-cards') ?? '')))
       await c.size(390, 844)
       await wait(800)

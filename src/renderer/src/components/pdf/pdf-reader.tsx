@@ -1231,6 +1231,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
     if (reading) return stopReadOn()
     if (root && doc) readFromHere(pdfSource(root, src, doc.numPages), page - 1)
   }
+  const readRow = <DropdownMenuItem data-tool="Read to me" disabled={!doc} onSelect={readAloud}><Headphones />{reading ? "Stop reading" : "Read to me"}{reading && <MenuCheck />}</DropdownMenuItem>
   const moreMenu = (
     <>
       <DropdownMenuItem data-tool="Sidebar" onSelect={toggleRail}><PanelLeft />Pages and outline{railShown && <MenuCheck />}</DropdownMenuItem>
@@ -1246,7 +1247,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
       {ai && <DropdownMenuItem data-tool="Five cards from this chapter" data-mac-needs="ai" onSelect={chapterCards}><Sparkles />{outline.length ? "Five cards from this chapter" : "Five cards from these pages"}{chaptering && <MenuCheck />}</DropdownMenuItem>}
       <DropdownMenuItem data-tool="Keep a figure" onSelect={() => (setSnipping(!snipping), setSnip(null), setSnipped(null))}><Scissors />Keep a figure{snipping && <MenuCheck />}</DropdownMenuItem>
       <DropdownMenuItem data-tool="Laser pointer" onSelect={toggleLaser}><Presentation />Laser pointer{laser && <MenuCheck />}<DropdownMenuShortcut>L</DropdownMenuShortcut></DropdownMenuItem>
-      <DropdownMenuItem data-tool="Read to me" disabled={!doc} onSelect={readAloud}><Headphones />{reading ? "Stop reading" : "Read to me"}{reading && <MenuCheck />}</DropdownMenuItem>
+      {readRow}
       <DropdownMenuItem data-tool="Find" onSelect={() => (finding ? closeFind() : (setFinding(true), requestAnimationFrame(() => findField.current?.focus())))}><Search />Find<DropdownMenuShortcut>⌘F</DropdownMenuShortcut></DropdownMenuItem>
       <DropdownMenuSeparator />
       {/* Not a line that closes the menu: each press steps the size, the menu staying open to step again. */}
@@ -1282,7 +1283,15 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
           )}
         </span>
         {/* The title wins the room: in a narrow pane the tools wait behind "More", in the same order. */}
-        <FitActions room={doc?.numPages} menu={moreMenu}>
+        {/* “Read to me” is the least used tool on the bar: in a narrow pane it gives way first, so chapter cards, Find and zoom stay out. */}
+        <FitActions room={doc?.numPages} menu={moreMenu} spare={{
+          actions: (
+            <Button data-style="ghost" aria-label="Read to me" data-read-to-me disabled={!doc} title={reading ? "Stop reading  Esc" : "Read to me: the book aloud from this page, on and on, in your Mac's voice"} data-active-state={reading ? "on" : "off"} onClick={readAloud}>
+              <Headphones className="tiptap-button-icon" />
+            </Button>
+          ),
+          rows: readRow
+        }}>
           <Button data-style="ghost" aria-label="Sidebar" title="Pages and outline" data-active-state={railShown ? "on" : "off"} onClick={toggleRail}>
             <PanelLeft className="tiptap-button-icon" />
           </Button>
@@ -1305,9 +1314,6 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
           </Button>
           <Button data-style="ghost" aria-label="Laser pointer" title="Laser pointer, for showing the pages on a shared screen  L" data-laser-toggle data-active-state={laser ? "on" : "off"} onClick={toggleLaser}>
             <Presentation className="tiptap-button-icon" />
-          </Button>
-          <Button data-style="ghost" aria-label="Read to me" data-read-to-me disabled={!doc} title={reading ? "Stop reading  Esc" : "Read to me: the book aloud from this page, on and on, in your Mac's voice"} data-active-state={reading ? "on" : "off"} onClick={readAloud}>
-            <Headphones className="tiptap-button-icon" />
           </Button>
           <Button data-style="ghost" aria-label="Find" title={finding ? undefined : "Find  ⌘F"} data-active-state={finding ? "on" : "off"} onClick={() => (finding ? closeFind() : (setFinding(true), requestAnimationFrame(() => findField.current?.focus())))}>
             <Search className="tiptap-button-icon" />

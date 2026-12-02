@@ -255,13 +255,18 @@ export function FoldItem({ label, keys, icon: Icon, onSelect, disabled, on }: { 
  * there. A narrow pane of a split page (or a narrow window) has less room
  * than they need: then they wait behind one ⋯ button, as a menu of rows
  * (each action's MenuRows), in the same order.
+ * `spare`, the least used, stands last and gives way first: behind a ⋯ of
+ * its own rows in its place, the rest staying on the line, before everything folds.
  * Measured on the line itself, so it follows the pane, not the window.
  */
-export function FitActions({ children, menu, keep, room }: { children: ReactNode; /** The menu's rows, where the actions do not give their own (MenuRows): a reader's bar. Never the bar's bare icons in a column. */ menu?: ReactNode; /** Never folded behind ⋯: a list's search, a box to type in, not a menu line. */ keep?: ReactNode; /** What sets the line's width (the list narrowed beside a note): measured again, at once, when it changes. */ room?: unknown }): React.JSX.Element {
+export function FitActions({ children, menu, keep, room, spare }: { children: ReactNode; /** The menu's rows, where the actions do not give their own (MenuRows): a reader's bar. Never the bar's bare icons in a column. */ menu?: ReactNode; /** Never folded behind ⋯: a list's search, a box to type in, not a menu line. */ keep?: ReactNode; /** What sets the line's width (the list narrowed beside a note): measured again, at once, when it changes. */ room?: unknown; /** The least used actions, on the line first, and their rows for ⋯ when they are the first to give way (a reader's “Read to me”). */ spare?: { actions: ReactNode; rows: ReactNode } }): React.JSX.Element {
   const line = useRef<HTMLDivElement>(null)
-  // The width they took the last time they were all on the line.
-  const need = useRef(0)
-  const [folded, setFolded] = useState(false)
+  // How much has given way: 0 nothing, then the spare actions (when there are any), then all of them.
+  const most = spare ? 2 : 1
+  const [level, setLevel] = useState(0)
+  const folded = level === most
+  // The width the line took at each level, the last time it was drawn at that level.
+  const need = useRef<number[]>([])
   const [open, setOpen] = useState(false)
   // Each action's rows, kept as they draw; the menu is drawn again only while it is open.
   const folds = useRef(new Map<string, Fold>())
@@ -283,10 +288,9 @@ export function FitActions({ children, menu, keep, room }: { children: ReactNode
     const box = line.current
     if (!box || !seen) return
     const fit = (): void => {
-      if (!folded) {
-        need.current = box.scrollWidth
-        if (box.scrollWidth > box.clientWidth + 1) setFolded(true)
-      } else if (box.clientWidth >= need.current) setFolded(false)
+      if (level < most) need.current[level] = box.scrollWidth
+      if (level < most && box.scrollWidth > box.clientWidth + 1) setLevel(level + 1)
+      else if (level > 0 && box.clientWidth >= need.current[level - 1]) setLevel(level - 1)
     }
     // Measured by the observer alone, which reports once as it starts and again as sizes change, each
     // time after the browser's own layout and before the frame is painted: measured a frame later, a
@@ -300,8 +304,8 @@ export function FitActions({ children, menu, keep, room }: { children: ReactNode
     // and find field 26 to 38px right (qa/no-flash.mjs open:task). The page is laid out to be painted anyway.
     if (seen) fit()
     return () => watch.disconnect()
-  }, [folded, room, seen])
-  useEffect(() => void (!folded && setOpen(false)), [folded])
+  }, [level, most, room, seen])
+  useEffect(() => setOpen(false), [level])
   // In the order the actions stand on the line, a line between groups.
   const rows = open && !menu ? [...folds.current.values()].filter((one) => one.at.isConnected).sort((a, b) => (a.at.compareDocumentPosition(b.at) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)) : []
   return (
@@ -334,9 +338,25 @@ export function FitActions({ children, menu, keep, room }: { children: ReactNode
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <div hidden>{children}</div>
+          <div hidden>{children}{spare?.actions}</div>
         </>
-      ) : children}
+      ) : level === 1 && spare ? (
+        // Only the spare actions gave way: the rest stay on the line, the spare behind a ⋯ of their own rows.
+        <>
+          {children}
+          <div hidden>{spare.actions}</div>
+          <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+            <Tip label="More">
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label="More" data-fit-more className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground data-[state=open]:bg-accent/60 data-[state=open]:text-foreground">
+                  <AliveIcon icon={DotsHorizontalIcon} size={16} />
+                </button>
+              </DropdownMenuTrigger>
+            </Tip>
+            <DropdownMenuContent align="end" className="w-64" data-fit-menu>{spare.rows}</DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      ) : <>{children}{spare?.actions}</>}
       </FoldsInto.Provider>
       </div>
     </div>
