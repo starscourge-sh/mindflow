@@ -83,10 +83,10 @@ import { RECORDING_KINDS } from '@/lib/recordings'
 import { SANDBOX, enterSandbox, leaveSandbox, startSandboxOver } from '@/lib/sandbox'
 import { HoldButton } from './hold-button'
 import { SiteBlockField, openAutomation, useBlockRefused } from './site-block-field'
-import { askBook, askCards, bookCardNow, bookCardOf, deleteBook, moveBook, newBook, renameBook, switchBook, useShelf, type Book } from '@/lib/books'
+import { HUES, askBook, askCards, bookCardNow, bookCardOf, deleteBook, hueName, markInk, moveBook, newBook, pickBookColor, renameBook, switchBook, useShelf, type Book, type Hue } from '@/lib/books'
 import { SortableList, SortableRow } from './sortable'
 import { BookMark, bookMenu } from './books'
-import { RowMenu, openFromGrip } from './row-menu'
+import { RowMenu, Swatch as ColourSwatch, openFromGrip } from './row-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { NameInPlace } from './name-in-place'
 import { useHere } from '@/lib/split'
@@ -95,7 +95,7 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
-import { type DeskLevel, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, callRecordChoices, deskChoices, deskLevel, DESK_RULES, TypingSample } from './settings-show'
+import { type DeskLevel, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, callRecordChoices, deskChoices, deskLevel, DESK_RULES, TypingSample, Win, Words, Column, COLUMN_OF, DarkFrame } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -537,20 +537,23 @@ const START_PAGES = ['day', 'home', 'articles', 'inbox', 'today', 'review', 'cal
 
 /** A small window with its sidebar on one side, for the side's tiles. */
 function SideSample({ side }: { side: 'left' | 'right' }): React.JSX.Element {
-  return (
-    <span className={`absolute inset-2 flex gap-1 ${side === 'right' ? 'flex-row-reverse' : ''}`}>
-      <span className="w-1/4 rounded-sm bg-[var(--tt-brand-color-400)]/70" />
-      <span className="flex flex-1 flex-col gap-1 rounded-sm border border-border p-1"><span className="h-1 w-3/4 rounded-full bg-foreground/40" /><span className="h-1 w-1/2 rounded-full bg-foreground/25" /></span>
-    </span>
-  )
+  return <Win right={side === 'right'} tabs><Words width="80%" /></Win>
 }
 
-/** A small window whose hidden sidebar slides out while its edge is pointed at, as the real one does. */
+/**
+ * The window with its sidebar hidden, which slides out as a card over the page while the sample is pointed at, as the
+ * real one does at the window's edge.
+ */
 function PeekSample({ side, on }: { side: 'left' | 'right'; on: boolean }): React.JSX.Element {
   return (
-    <span data-peek-sample className="group/peek relative flex h-9 w-20 overflow-hidden rounded-md border border-border bg-background">
-      <span className="m-1 flex flex-1 flex-col gap-1 p-0.5"><span className="h-1 w-3/4 rounded-full bg-foreground/40" /><span className="h-1 w-1/2 rounded-full bg-foreground/25" /></span>
-      {on && <span className={`absolute inset-y-1 w-5 rounded-sm bg-[var(--tt-brand-color-400)] transition-transform duration-200 ease-out motion-reduce:transition-none ${side === 'right' ? 'right-1 translate-x-7 group-hover/peek:translate-x-0' : 'left-1 -translate-x-7 group-hover/peek:translate-x-0'}`} />}
+    <span data-peek-sample className="group/peek relative block h-12 w-24 shrink-0">
+      <Win side={false} tabs className="absolute inset-0"><Words width="80%" /></Win>
+      {on && (
+        <span className={`absolute inset-y-[3px] flex w-[30%] flex-col gap-[3px] rounded-[3px] bg-background p-[3px] shadow-md ring-1 ring-foreground/10 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-opacity ${side === 'right' ? 'right-[3px] translate-x-3 group-hover/peek:translate-x-0' : 'left-[3px] -translate-x-3 group-hover/peek:translate-x-0'} opacity-0 group-hover/peek:opacity-100`}>
+          <span className="-mx-[1px] block rounded-[2px] bg-foreground/10 px-[1px] py-[1.5px]"><span className="block h-[2px] w-[80%] rounded-full bg-foreground/60" /></span>
+          {[70, 85, 60].map((w) => <span key={w} className="block h-[2px] rounded-full bg-foreground/25" style={{ width: `${w}%` }} />)}
+        </span>
+      )}
     </span>
   )
 }
@@ -564,7 +567,7 @@ function FoldersFollowSample({ on }: { on: boolean }): React.JSX.Element {
   const line = (name: string, first: boolean): React.JSX.Element => (
     <>
       <span className={`rounded-sm px-1.5 transition-colors duration-200 motion-reduce:transition-none ${first ? 'bg-accent group-hover/follow:bg-transparent' : 'group-hover/follow:bg-accent'}`}>{name}</span>
-      <span className={`overflow-hidden pl-4 text-muted-foreground transition-[opacity,max-height] duration-200 motion-reduce:transition-none ${!on || first ? 'max-h-5 opacity-100' : 'max-h-0 opacity-0 group-hover/follow:max-h-5 group-hover/follow:opacity-100'}`}>📁 {first ? 'Money' : 'Quotes'}</span>
+      <span className={`ml-2 overflow-hidden border-l border-foreground/20 pl-2 text-muted-foreground transition-[opacity,max-height] duration-200 motion-reduce:transition-none ${!on || first ? 'max-h-5 opacity-100' : 'max-h-0 opacity-0 group-hover/follow:max-h-5 group-hover/follow:opacity-100'}`}>📁 {first ? 'Money' : 'Quotes'}</span>
     </>
   )
   return (
@@ -712,7 +715,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
       <PageContents page={column} scroller={scroller} label="Settings on this page" />
       <div ref={setScroller} className="mf-more min-h-0 flex-1 overflow-y-auto">
       <Query.Provider value={{ query: found, all: false }}>
-      <Shown.Provider value={section}>
+      <Shown.Provider value={section}><DarkFrame.Provider value={settings.darkFrame !== false}>
       <div ref={holdColumn} data-settings-column className="w-full max-w-2xl px-6 pt-4 pb-16 [&:has([data-setting])>[data-none]]:hidden">
         {!listing && <h2 className="px-1 text-lg font-semibold text-foreground"><Term>{section}</Term></h2>}
         <p data-none className="px-1 text-body text-muted-foreground">Nothing here matches {quoted(found, 80)}. Try fewer letters, or what it changes.</p>
@@ -722,6 +725,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch aria-label="Preview on hover" checked={settings.themePreview === true} onCheckedChange={(themePreview) => set({ themePreview })} />
           </Setting>
           <Setting under title="Turn the dial" note="The same themes on a dial: drag it round, or use ← and →." more="The one at the top is kept when you stop." below={<ThemeDialRow />} keywords={allThemes().map(themeName).join(' ') + ' theme dial turn wheel'} />
+          <AccentRow />
           <Setting title="Dark frame" note="The strip round the sidebar and the page goes dark, in your theme’s own colour, so the page stands out." keywords="frame backdrop border window dark edge">
             <Switch aria-label="Dark frame" checked={settings.darkFrame !== false} onCheckedChange={(darkFrame) => set({ darkFrame })} />
           </Setting>
@@ -767,7 +771,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Page width" note="How wide notes and pages are, also set from a note's ⋯ menu." keywords="full width wide narrow column page layout"
             below={<Choices label="Page width" options={widthChoices} on={(id) => id === widthOf(settings)} pick={(id) => setPageWidth(id as PageWidth)} />} />
           <Setting title="Articles in the reader" note="How wide a page read from a link is: as wide as your notes, or a book's narrow column." keywords="reader article web page width wide narrow column"
-            below={<Choices label="Articles in the reader" options={[{ id: 'notes', label: 'As wide as notes', show: <span aria-hidden className="flex w-full flex-col items-center gap-1.5 px-3">{[0, 1, 2].map((one) => <span key={one} className="h-1 rounded-full bg-foreground/40" style={{ width: '88%' }} />)}</span>, said: 'Follows Page width above' }, { id: 'book', label: 'A book’s width', show: <span aria-hidden className="flex w-full flex-col items-center gap-1.5 px-3">{[0, 1, 2].map((one) => <span key={one} className="h-1 rounded-full bg-foreground/40" style={{ width: '48%' }} />)}</span>, said: 'About 60 letters a line' }]} on={(id) => id === (settings.readerWidth ?? 'notes')} pick={(id) => set({ readerWidth: id as 'notes' | 'book' })} />} />
+            below={<Choices label="Articles in the reader" options={[{ id: 'notes', label: 'As wide as notes', show: <Column width={COLUMN_OF[widthOf(settings)]} title="On Walking" />, said: 'Follows Page width above' }, { id: 'book', label: 'A book’s width', show: <Column width="36%" title="On Walking" />, said: 'About 60 letters a line' }]} on={(id) => id === (settings.readerWidth ?? 'notes')} pick={(id) => set({ readerWidth: id as 'notes' | 'book' })} />} />
           <Setting title="Motion" note="Things ease in and out; point at these cards to see." more="Off, everything appears at once.">
             <MotionSample on={settings.motion} />
             <Switch checked={settings.motion} onCheckedChange={(motion) => set({ motion })} />
@@ -907,7 +911,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
                 {/* Its sample: the row, and a folder under it that comes and goes with the switch. */}
                 <span data-folders-sample={list} className="inline-flex flex-col rounded-md border border-border bg-background px-2.5 py-1 text-control text-foreground">
                   <span>{name}</span>
-                  <span className={`overflow-hidden pl-3 transition-[opacity,max-height] duration-200 ${on ? 'max-h-6 text-(--mf-muted-strong)' : 'max-h-0 opacity-0'}`}>📁 Money</span>
+                  <span className={`ml-1 overflow-hidden border-l border-foreground/20 pl-2 transition-[opacity,max-height] duration-200 ${on ? 'max-h-6 text-(--mf-muted-strong)' : 'max-h-0 opacity-0'}`}>📁 Money</span>
                 </span>
                 <Switch checked={on} onCheckedChange={(shown) => set({ sidebarFolders: { ...(settings.sidebarFolders ?? { article: true, nugget: true }), [list]: shown } })} aria-label={`Show groups in the sidebar: ${name}`} />
               </Setting>
@@ -1541,7 +1545,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <ShortcutRows />
         </Group>
       </div>
-      </Shown.Provider>
+      </DarkFrame.Provider></Shown.Provider>
       </Query.Provider>
       </div>
       <BackToTop target={scroller} />
@@ -1779,6 +1783,56 @@ function BookRows({ asked, nonce = 0 }: { /** 'book:<id>', 'book-rename:<id>' or
  * → once it is picked; each theme is worn as it comes to the top, with a tick
  * per detent, and kept once the dial rests for half a second.
  */
+/**
+ * “Accent”, right under the theme (item 264): the theme's own first, then the hues a book can wear. Pointed at, a hue
+ * is tried on the theme tiles' accent and the dial's (main.css, data-accent-try), so it is seen before it is chosen;
+ * picked, it is the open book's colour, the one setting Your book's “…” colour also sets, so the two never fight.
+ */
+function AccentRow(): React.JSX.Element | null {
+  const shelf = useShelf()
+  const book = shelf?.books.find((one) => one.current)
+  const trying = useRef(false)
+  const tryOn = (hue: Hue | null | undefined): void => {
+    const root = document.documentElement
+    if (hue === undefined) {
+      trying.current = false
+      delete root.dataset.accentTry
+      return void root.style.removeProperty('--accent-try')
+    }
+    // A tick as the first swatch is reached, as the theme tiles step: the rest glide on quietly.
+    if (!trying.current) step(0)
+    trying.current = true
+    root.dataset.accentTry = hue ?? 'own'
+    root.style.setProperty('--accent-try', hue ? `var(--tt-color-text-${hue})` : 'var(--mf-theme-accent, var(--primary))')
+  }
+  useEffect(() => () => tryOn(undefined), [])
+  if (SANDBOX || !book) return null
+  const hues: (Hue | null)[] = [null, ...HUES]
+  return (
+    <Setting title="Accent" note="The colour of links, ticks, the caret and what is chosen. This book wears it; each book can have its own."
+      keywords={`accent colour color hue tint book ${HUES.join(' ')}`}
+      below={
+        <div role="radiogroup" aria-label="Accent" data-accent-row className="mt-3 flex flex-wrap items-center gap-1" onPointerLeave={() => tryOn(undefined)}>
+          {hues.map((hue) => {
+            const on = hue === book.color
+            const name = hue ? hueName(hue) : 'The theme’s own'
+            // The theme's own says its name in words already: a tip would only repeat it.
+            const tipped = (button: React.JSX.Element): React.JSX.Element => (hue ? <Tip key={hue} label={name}>{button}</Tip> : <span key="own" className="contents">{button}</span>)
+            return tipped(
+                <button type="button" role="radio" aria-checked={on} aria-label={name} data-accent={hue ?? 'own'}
+                  onPointerEnter={() => tryOn(hue)} onFocus={() => tryOn(hue)} onBlur={() => tryOn(undefined)}
+                  onClick={() => (on ? chime('nope') : (chime('tap'), pickBookColor(book, hue)))}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-md p-1.5 outline-none hover:bg-accent focus-visible:bg-accent ${hue ? '' : 'pr-2'}`}>
+                  <ColourSwatch color={markInk(hue)} on={on} />
+                  {!hue && <span className={`text-control ${on ? 'text-foreground' : 'text-muted-foreground'}`}>The theme’s own</span>}
+                </button>
+            )
+          })}
+        </div>
+      } />
+  )
+}
+
 function ThemeDialRow(): React.JSX.Element {
   const keep = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(keep.current), [])
@@ -3118,18 +3172,9 @@ function SmallerPictures(): React.JSX.Element {
 
 /** “Sidebar on the window”, shown: a small window, its sidebar either rows on the ground or a card of its own, the page a raised sheet. */
 function SideOnSample({ on }: { on: boolean }): React.JSX.Element {
-  const rows = [0, 1, 2, 3].map((n) => <span key={n} className={`block h-1.5 rounded-full ${n === 1 ? 'w-10' : 'w-8'} ${on ? 'bg-white/45' : 'bg-foreground/25'}`} />)
   return (
-    <span data-side-on-sample={on ? 'window' : 'card'} aria-hidden className="mt-2 flex h-20 w-56 gap-1.5 rounded-lg p-1.5" style={{ background: 'oklch(from color-mix(in oklab, var(--primary) 35%, var(--background)) 0.25 calc(c * 0.8) h)' }}>
-      <span className={`flex w-16 flex-col gap-1.5 rounded-md px-1.5 py-2 transition-colors duration-200 ${on ? '' : 'bg-background/90'}`}>
-        {on && <span className="-mx-1 block rounded-sm bg-white/12 px-1 py-0.5"><span className="block h-1.5 w-9 rounded-full bg-white/70" /></span>}
-        {rows}
-      </span>
-      <span className="flex flex-1 flex-col gap-1.5 rounded-md bg-background p-2 shadow-sm">
-        <span className="block h-2 w-16 rounded-full bg-foreground/50" />
-        <span className="block h-1.5 w-full rounded-full bg-foreground/15" />
-        <span className="block h-1.5 w-4/5 rounded-full bg-foreground/15" />
-      </span>
+    <span data-side-on-sample={on ? 'window' : 'card'} aria-hidden className="mt-2 block">
+      <Win sideCard={!on} tabs className="relative h-[4.5rem] w-48 rounded-lg border"><Words width="84%" lines={[100, 92, 97, 70, 88]} /></Win>
     </span>
   )
 }

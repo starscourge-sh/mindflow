@@ -2,7 +2,7 @@ import { AudioLines, MousePointer2 } from 'lucide-react'
 import { tidySpeech } from '@/lib/fillers'
 import { Orb } from './orb'
 import { PlaceIcon, SECTIONS } from './places'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { BorderBeam } from 'border-beam'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
@@ -135,7 +135,7 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
               style={{ background: 'var(--sw-bg)', color: 'var(--sw-ink)' }}>
               <span className="flex items-start justify-between">
                 <span className="text-[15px] leading-none font-semibold" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))', color: 'var(--sw-heading)' }}>Aa</span>
-                <span className="h-2 w-5 rounded-full" style={{ background: 'var(--sw-accent)' }} />
+                <span data-tile-accent className="h-2 w-5 rounded-full transition-[background-color] duration-200" style={{ background: 'var(--sw-accent)' }} />
               </span>
               <span className="flex flex-col gap-1">
                 <span className="block h-[3px] w-[85%] rounded-full bg-current opacity-60" />
@@ -912,14 +912,80 @@ export const deskChoices = [
 
 // --- Where things go ------------------------------------------------------------
 
-/** A screen, small: its menu bar, and whatever sits on it. */
+/** The desktop's wallpaper in the small screens: a soft wash of the accent, so a screen reads as a screen and not an empty box. */
+const WALLPAPER = 'linear-gradient(160deg, color-mix(in oklab, var(--tt-brand-color-400) 22%, var(--background)), color-mix(in oklab, var(--tt-brand-color-400) 8%, var(--background)))'
+/** The Mac's screen in small, for the samples of what sits on the desktop: the wallpaper under the menu bar, and whatever sits on it. */
 const Screen = ({ children, notch = false }: { children?: ReactNode; notch?: boolean }): React.JSX.Element => (
-  <span className="absolute inset-1.5 overflow-hidden rounded-md border bg-accent/40">
-    <span className="absolute inset-x-0 top-0 h-[5px] bg-foreground/10" />
+  <span className="absolute inset-1.5 overflow-hidden rounded-md border" style={{ background: WALLPAPER }}>
+    <span className="absolute inset-x-0 top-0 h-[5px] bg-background/70" />
     {notch && <span className="absolute top-0 left-1/2 h-[7px] w-7 -translate-x-1/2 rounded-b-[4px] bg-black" />}
     {children}
   </span>
 )
+/**
+ * Whether the window's frame is dark (Settings › “Dark frame”), told by Settings to every small window it draws, so
+ * a sample's window stands on the same ground the real one does.
+ */
+export const DarkFrame = createContext(true)
+
+/**
+ * Haligtree's window in small, the one drawing language for every Settings sample that shows the app (item 263): the
+ * window's ground (the dark frame, or the paper's own shade) with its three buttons, the sidebar's rows on it (the row
+ * you are on lit), a tab strip where a setting touches it, and the page as one raised sheet in the theme's own paper
+ * and ink. The page holds the sample's own words (`children`); `Words` draws a heading and lines for it.
+ */
+export function Win({ children, side = true, right = false, tabs = false, sideCard = false, className = 'absolute inset-1.5' }: {
+  children?: ReactNode
+  /** The sidebar shown; `right` puts it on the right. */
+  side?: boolean
+  right?: boolean
+  /** A tab strip over the page, the first tab open and joined to it. */
+  tabs?: boolean
+  /** The sidebar a card of its own instead of rows straight on the window (“Sidebar on the window” off). */
+  sideCard?: boolean
+  className?: string
+}): React.JSX.Element {
+  const dark = useContext(DarkFrame)
+  const ink = dark ? 'bg-white/40' : 'bg-foreground/25'
+  return (
+    <span data-win className={`flex flex-col overflow-hidden rounded-md ${className}`}
+      style={{ background: dark ? 'oklch(from color-mix(in oklab, var(--primary) 35%, var(--background)) calc(l * 0.3) calc(c * 0.8) h)' : 'color-mix(in oklab, var(--foreground) 7%, var(--background))' }}>
+      <span className={`flex min-h-0 flex-1 gap-[3px] p-[3px] ${right ? 'flex-row-reverse' : ''}`}>
+        {side && (
+          <span data-win-side className={`flex w-[26%] shrink-0 flex-col gap-[3px] rounded-[3px] px-[3px] pt-[3px] transition-colors duration-200 ${sideCard ? 'bg-background/90' : ''}`}>
+            {/* The window's three buttons, where the sidebar leaves room for them. */}
+            <span className={`mb-[2px] flex gap-[2px] ${right ? 'invisible' : ''}`}>{['#ff5f57', '#febc2e', '#28c840'].map((one) => <i key={one} className="block size-[3px] rounded-full" style={{ background: one }} />)}</span>
+            <span className={`-mx-[2px] block rounded-[2px] px-[2px] py-[1.5px] ${sideCard ? 'bg-foreground/10' : dark ? 'bg-white/15' : 'bg-foreground/10'}`}><span className={`block h-[2px] w-[80%] rounded-full ${sideCard ? 'bg-foreground/60' : dark ? 'bg-white/75' : 'bg-foreground/60'}`} /></span>
+            {[70, 85, 60, 75].map((w) => <span key={w} className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%` }} />)}
+          </span>
+        )}
+        <span className="flex min-w-0 flex-1 flex-col">
+          {tabs && (
+            <span className="flex h-[7px] shrink-0 items-end gap-[2px] pl-[3px]">
+              <span className="block h-full w-[30%] rounded-t-[2px] bg-background" />
+              <span className={`mb-[2px] block h-[2px] w-[18%] rounded-full ${ink}`} />
+              <span className={`mb-[2px] block h-[2px] w-[14%] rounded-full ${ink}`} />
+            </span>
+          )}
+          <span data-win-page className={`relative min-h-0 flex-1 overflow-hidden bg-background text-foreground shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink,#000)_25%,transparent)] ${tabs ? 'rounded-[3px] rounded-tl-none' : 'rounded-[3px]'}`}>
+            {children}
+          </span>
+        </span>
+      </span>
+    </span>
+  )
+}
+
+/** A page's words in small: a real heading word in the heading font, then soft lines, in a column `width` wide, centred. */
+export const Words = ({ width = '80%', title = 'Notes', lines = [100, 92, 97, 70], top = 5 }: { width?: string; title?: string; lines?: number[]; top?: number }): React.JSX.Element => (
+  <span className="absolute inset-x-0 flex justify-center transition-[top] duration-200" style={{ top }}>
+    <span className="flex flex-col gap-[3px] transition-[width] duration-200" style={{ width }}>
+      <span className="block truncate text-[7px] leading-[8px] font-semibold" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))' }}>{title}</span>
+      {lines.map((w, i) => <span key={i} className="block h-[2px] rounded-full bg-foreground/30" style={{ width: `${w}%` }} />)}
+    </span>
+  </span>
+)
+
 /** Quick capture in small: a box with a line to write on. */
 const Box = ({ className = '', style }: { className?: string; style?: CSSProperties }): React.JSX.Element => (
   <span className={`absolute block h-3.5 w-12 rounded-[4px] border border-foreground/30 bg-popover shadow-sm ${className}`} style={style}>
@@ -937,8 +1003,8 @@ const Pointer = ({ className = '' }: { className?: string }): React.JSX.Element 
 const TwoScreens = ({ on }: { on: 'left' | 'right' }): React.JSX.Element => (
   <span className="absolute inset-1.5 flex gap-1">
     {(['left', 'right'] as const).map((side) => (
-      <span key={side} className="relative flex-1 overflow-hidden rounded-md border bg-accent/40">
-        <span className="absolute inset-x-0 top-0 h-[5px] bg-foreground/10" />
+      <span key={side} className="relative flex-1 overflow-hidden rounded-md border" style={{ background: WALLPAPER }}>
+        <span className="absolute inset-x-0 top-0 h-[5px] bg-background/70" />
         {on === side && <Box className="top-1/2 left-1/2 w-9 -translate-x-1/2 -translate-y-1/2" />}
         {side === 'right' && <Pointer className="right-2 bottom-1.5" />}
       </span>
@@ -996,27 +1062,19 @@ export function StepAsideSample({ on }: { on: boolean }): React.JSX.Element {
   )
 }
 
-/** A page in a window: its column narrow, wide, or edge to edge. */
-const Column = ({ width }: { width: string }): React.JSX.Element => (
-  <Screen>
-    <span className="absolute inset-y-0 left-0 w-3 border-r border-foreground/10 bg-foreground/5" />
-    <span className="absolute top-[12px] right-1 left-4 flex justify-center">
-      <span className="flex flex-col gap-[3px]" style={{ width }}>
-        <span className="block h-[3px] w-[55%] rounded-full bg-foreground/60" />
-        {[100, 92, 97, 70].map((w, i) => <span key={i} className="block h-[2px] rounded-full bg-foreground/30" style={{ width: `${w}%` }} />)}
-      </span>
-    </span>
-  </Screen>
+/** A page in the window: its column narrow, wide, or edge to edge. */
+export const Column = ({ width, title = 'Notes' }: { width: string; title?: string }): React.JSX.Element => (
+  <Win tabs><Words width={width} title={title} /></Win>
 )
-/** A page with a picture on it, as wide as each “Pictures in notes” choice draws one. */
+/** A page with a picture on it, as wide as each “Pictures in notes” choice draws one: one of Haligtree's own drawings. */
 const PicturedPage = ({ width }: { width: string }): React.JSX.Element => (
-  <Screen>
-    <span className="absolute inset-x-3 top-[10px] flex flex-col gap-[3px]">
+  <Win side={false} tabs>
+    <span className="absolute inset-x-2 top-[4px] flex flex-col gap-[3px]">
       <span className="block h-[2px] w-[80%] rounded-full bg-foreground/30" />
-      <span className="block h-7 rounded-[3px] bg-[color-mix(in_oklab,var(--tt-color-text-blue)_35%,transparent)]" style={{ width }} />
+      <img src={PICTURE} alt="" draggable={false} className="block h-6 rounded-[2px] object-cover" style={{ width }} />
       <span className="block h-[2px] w-[90%] rounded-full bg-foreground/30" />
     </span>
-  </Screen>
+  </Win>
 )
 export const pictureSizeChoices = [
   { id: 'full', label: 'Full width', show: <PicturedPage width="100%" /> },
@@ -1033,26 +1091,28 @@ const PropsPage = ({ beside }: { beside: boolean }): React.JSX.Element => {
     </span>
   )
   return (
-    <Screen>
-      <span className="absolute top-[10px] left-3 flex flex-col gap-[3px] transition-[right] duration-200" style={{ right: beside ? '38%' : '0.75rem' }}>
-        <span className="block h-[3px] w-[60%] rounded-full bg-foreground/55" />
+    <Win side={false} tabs>
+      <span className="absolute top-[4px] left-2 flex flex-col gap-[3px] transition-[right] duration-200" style={{ right: beside ? '38%' : '0.5rem' }}>
+        <span className="block truncate text-[7px] leading-[8px] font-semibold" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))' }}>Notes</span>
         {!beside && rows}
         <span className="block h-[2px] w-[90%] rounded-full bg-foreground/30" />
         <span className="block h-[2px] w-[80%] rounded-full bg-foreground/30" />
         <span className="block h-[2px] w-[85%] rounded-full bg-foreground/30" />
       </span>
-      {beside && <span className="absolute top-[16px] right-2 w-[30%] border-l border-foreground/15 pl-[3px]">{rows}</span>}
-    </Screen>
+      {beside && <span className="absolute top-[10px] right-1.5 w-[30%] border-l border-foreground/15 pl-[3px]">{rows}</span>}
+    </Win>
   )
 }
 export const propsPlaceChoices = [
   { id: 'above', label: 'Above the text', show: <PropsPage beside={false} /> },
   { id: 'beside', label: 'Beside the page', show: <PropsPage beside /> }
 ]
+/** How much of the page each Page width takes in the small windows (also the reader's “As wide as notes”). */
+export const COLUMN_OF: Record<string, string> = { narrow: '56%', wide: '78%', full: '94%' }
 export const widthChoices = [
-  { id: 'narrow', label: 'Narrow', show: <Column width="48%" /> },
-  { id: 'wide', label: 'Wide', show: <Column width="74%" /> },
-  { id: 'full', label: 'Full', show: <Column width="96%" /> }
+  { id: 'narrow', label: 'Narrow', show: <Column width={COLUMN_OF.narrow} /> },
+  { id: 'wide', label: 'Wide', show: <Column width={COLUMN_OF.wide} /> },
+  { id: 'full', label: 'Full', show: <Column width={COLUMN_OF.full} /> }
 ]
 
 /**

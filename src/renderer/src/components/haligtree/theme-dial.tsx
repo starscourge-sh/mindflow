@@ -279,7 +279,7 @@ export function ThemeDial({ size: asked = 200, big = false, calm = false, wear =
         {/* The middle: a sample of the words, in the theme being worn. */}
         <div aria-hidden className="pointer-events-none absolute flex flex-col items-center justify-center rounded-full" style={{ inset: band }}>
           <span className="font-heading leading-none tracking-[-0.02em] text-foreground" style={{ fontSize: Math.max(32, size * 0.17) }}>Aa</span>
-          <span className="mt-1.5 h-[3px] w-6 rounded-full bg-primary" />
+          <span data-dial-accent className="mt-1.5 h-[3px] w-6 rounded-full bg-[var(--mf-accent-ink,var(--primary))] transition-[background-color] duration-200" />
         </div>
         {big && <DialParticles size={size} band={band} per={per} turn={turn} at={at} touched={touched} grabbing={grabbing} light={isLight(themes[at])} sparks={sparks} />}
       </div>

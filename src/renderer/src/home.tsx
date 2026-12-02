@@ -26,7 +26,7 @@ import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { AnimatePresence, motion } from 'motion/react'
-import { EASE, byKeys, byPointer, keyedMotion, shift, spring } from './lib/motion'
+import { EASE, EASING, byKeys, byPointer, keyedMotion, motionNow, shift, spring } from './lib/motion'
 import { Highlight, Unfold, useChosen, useFluidHover, Weighted } from './components/haligtree/glide'
 import { chime, chimedWithin, pageTurn, paper, soundOn, tickedWithin, turnedNow } from './lib/sound'
 import { peekRead, readOnPress, whenRead } from './lib/early-read'
@@ -1548,6 +1548,33 @@ export function Home(): React.JSX.Element {
   }, [settings, quiet])
   // The sidebar on the right, and its peek: with it hidden, pointing at that edge of the window slides it out over the page.
   const right = settings?.sidebarSide === 'right'
+  // The side changed (Settings or the book menu): the row is laid out mirrored at once, and each part glides from
+  // where it stood. The row is padded the same on both sides, so a part's old place is its new place mirrored.
+  const sideRow = useRef<HTMLDivElement | null>(null)
+  const sideWas = useRef(right)
+  useLayoutEffect(() => {
+    const row = sideRow.current
+    if (sideWas.current === right || !row) return
+    sideWas.current = right
+    if (motionNow() === 'none') return
+    const box = row.getBoundingClientRect()
+    const parts: HTMLElement[] = []
+    const gather = (from: Element): void => {
+      for (const child of Array.from(from.children) as HTMLElement[]) {
+        const how = getComputedStyle(child)
+        if (how.display === 'contents') gather(child)
+        else if (how.position !== 'absolute' && how.position !== 'fixed') parts.push(child)
+      }
+    }
+    gather(row)
+    for (const part of parts) {
+      const now = part.getBoundingClientRect()
+      const by = box.left + box.right - now.right - now.left
+      if (Math.abs(by) < 1) continue
+      part.animate(motionNow() === 'fade' ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: `translateX(${by}px)` }, { transform: 'none' }],
+        { duration: motionNow() === 'fade' ? 160 : 420, easing: EASING })
+    }
+  }, [right])
   const [peek, setPeekState] = useState(false)
   const peekLeave = useRef(0)
   const setPeek = (on: boolean): void => {
@@ -2515,7 +2542,7 @@ export function Home(): React.JSX.Element {
           the window's buttons set into it, and the page beside it has only a
           slim bar. The bar and the card's top drag the window; every control
           on them says it does not. */}
-      <div className={`relative flex min-h-0 flex-1 gap-2 p-2 ${right ? 'flex-row-reverse' : ''}`}>
+      <div ref={sideRow} className={`relative flex min-h-0 flex-1 gap-2 p-2 ${right ? 'flex-row-reverse' : ''}`}>
       {/* Hidden, the sidebar waits at its edge of the window: point there and it slides out over the page. */}
       {!sidebar && settings?.sidebarPeek !== false && (
         <div data-sidebar-edge aria-hidden className={`absolute inset-y-0 z-40 w-1.5 ${right ? 'right-0' : 'left-0'}`} onPointerEnter={() => setPeek(true)} onPointerLeave={() => setPeek(false)} />
@@ -3177,6 +3204,22 @@ export function Home(): React.JSX.Element {
               <DropdownMenuSeparator />
               {/* Customize leads (the user's ask, 928); Settings closes the menu, its ⌘, still beside it. */}
               <DropdownMenuItem data-peek="customize" onSelect={() => setTimeout(() => setCustomizing(true), 0)}>Customize sidebar…</DropdownMenuItem>
+              {/* Which side the sidebar sits on: the same setting as Settings' “Sidebar side”, the pair inline as the
+                  colour swatches above are (never a submenu of one row), the side on show lit. Picking the other shuts
+                  the menu and the sidebar glides across (the row's own effect, `sideRow`). */}
+              <div role="group" aria-label="Sidebar side" data-side-pair className="flex items-center gap-1 py-0.5 pr-1 pl-2">
+                <span className="flex-1 text-control text-foreground">Sidebar on the</span>
+                {(['left', 'right'] as const).map((side) => {
+                  const on = (side === 'right') === right
+                  return (
+                    <DropdownMenuItem key={side} role="menuitemradio" aria-checked={on} data-side-pick={side}
+                      onSelect={(event) => (on ? event.preventDefault() : (chime('slide'), void haligtree.setSettings({ sidebarSide: side })))}
+                      className={`min-h-0 rounded-md px-2 py-1 text-control ${on ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground focus:text-foreground'}`}>
+                      {side === 'left' ? 'Left' : 'Right'}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </div>
               {/* Every way to bring notes in, under one line. */}
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>Import</DropdownMenuSubTrigger>
