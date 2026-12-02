@@ -270,7 +270,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
 
   useEffect(() => {
     if (!canSplit()) return
-    let down: { x: number; y: number; /** The sidebar is showing, left of the page: the way to its places. */ sideLeft?: boolean; source: NonNullable<ReturnType<typeof sourceOf>>; column: DOMRect; /** Its own place as the press began, before the drag lifts it. */ home: DOMRect | null; /** Carried at least START at some point, even if brought back to where it began. */ travelled?: boolean; /** A task's list (data-task-list) and how far in from its box its rows' ink starts and ends (inkOf). */ rows: { node: HTMLElement; left: number; right: number } | null } | null = null
+    let down: { x: number; y: number; /** The sidebar is showing, left of the page: the way to its places. */ sideLeft?: boolean; /** Something that opens beside (an edge, past the column, the other pane) was reached: the split's cards may show. */ cardsAsked?: boolean; source: NonNullable<ReturnType<typeof sourceOf>>; column: DOMRect; /** Its own place as the press began, before the drag lifts it. */ home: DOMRect | null; /** Carried at least START at some point, even if brought back to where it began. */ travelled?: boolean; /** A task's list (data-task-list) and how far in from its box its rows' ink starts and ends (inkOf). */ rows: { node: HTMLElement; left: number; right: number } | null } | null = null
     let active = false
     let shown: Zone[] = []
     let over: Zone | null = null
@@ -669,19 +669,19 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Over one of the split's cards the card is what is meant: no pull toward the Bin there (a beam ran from the card
       // all the way to the Bin, the owner, 30 Nov: "wtf").
       // On or right round a card (its own box and a margin, not its tall reach, which runs down past the Bin's level).
-      const sidebar = !!down?.sideLeft && px < (area()?.left ?? 0)
-      const onCard = !sidebar && shown.some((zone) => px >= zone.left - 40 && px <= zone.left + zone.width + 40 && py >= zone.top - 24 && py <= zone.top + zone.height + 24)
+      const cardsOut = !!down?.sideLeft && px < (area()?.left ?? 0)
+      const onCard = !cardsOut && shown.some((zone) => px >= zone.left - 40 && px <= zone.left + zone.width + 40 && py >= zone.top - 24 && py <= zone.top + zone.height + 24)
       // Close in (BIN_WINS), the Bin has it whatever lies round it; further out a card has it. One owner at a time, so the
       // two never take turns lighting as the hand crosses from a card to the Bin (the owner, 30 Nov: "the two are fighting").
       // Held with a margin both ways, so a hand resting near the line never flips the two back and forth: the Bin keeps it
       // until the hand is well away (BIN_WINS + BIN_HOLD), and a card that has it keeps it until the hand is well in.
       // Over the sidebar the cards are out of play, so the Bin takes it at its usual reach.
       const far = mid ? Math.hypot(px - mid.x, py - mid.y) : Infinity
-      binWins = far < (binWins ? BIN_WINS + BIN_HOLD : over && !sidebar ? BIN_WINS - BIN_HOLD : BIN_WINS)
+      binWins = far < (binWins ? BIN_WINS + BIN_HOLD : over && !cardsOut ? BIN_WINS - BIN_HOLD : BIN_WINS)
       // While the Bin has the hand, the split's cards step back out of the way: one place on offer at a time.
       if (binWins) document.documentElement.dataset.binOwns = ''
       else delete document.documentElement.dataset.binOwns
-      const inReach = !sidebar && shown.some((zone) => px >= zone.reach.left && px <= zone.reach.right && py >= zone.reach.top && py <= zone.reach.bottom)
+      const inReach = !cardsOut && shown.some((zone) => px >= zone.reach.left && px <= zone.reach.right && py >= zone.reach.top && py <= zone.reach.bottom)
       const t = mid && (binWins || (!onCard && !inReach)) ? Math.max(0, Math.min(1, 1 - (Math.hypot(px - mid.x, py - mid.y) - 14) / NEAR)) : 0
       binT.set(t)
       if (bin) (t > 0 ? (bin.style.setProperty('--bin-t', t.toFixed(3)), (bin.dataset.binNear = '')) : (bin.style.removeProperty('--bin-t'), delete bin.dataset.binNear))
@@ -694,7 +694,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (!box || !down) return
       active = true
       quiet = still()
-      shown = down.source.many ? [] : zonesIn(box, dividers(), down.source.column ? down.column : undefined, !!down.source.edgeOnly)
+      // Drawn only once asked for: a carry taken up by a place (the Bin, a folder) has none, so none can show or count.
+      shown = down.source.many || !down.cardsAsked ? [] : zonesIn(box, dividers(), down.source.column ? down.column : undefined, !!down.source.edgeOnly)
       const tabbed = down.source.carried.tab
       if (tabbed) {
         // A tab is taken up as itself (liftUp); over the page its places are the halves of the panes (halfAt), never
@@ -731,7 +732,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (home) reset()
       if (event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
       const source = sourceOf(event.target)
-      down = source && { x: event.clientX, y: event.clientY, source, column: columnOf(source), home: source.node?.getBoundingClientRect() ?? null, rows: inkOf(source.node.closest<HTMLElement>('[data-task-list]')), sideLeft: sidebarLeft() }
+      down = source && { x: event.clientX, y: event.clientY, source, column: columnOf(source), home: source.node?.getBoundingClientRect() ?? null, rows: inkOf(source.node.closest<HTMLElement>('[data-task-list]')),
+        // Only a row carried in from a page's list: a pin or row carried within the sidebar stays the sidebar's own drag.
+        sideLeft: !!source.node.closest('[data-pane]') && sidebarLeft(),
+        // Anything not a list's own row (a card on Home, a link, a tab) is carried for the split from the start.
+        cardsAsked: !source.column }
     }
     const onMove = (event: PointerEvent): void => {
       if (!down || home) return
@@ -782,6 +787,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // list between (the owner, 2 Dec).
         const overSide = !!box && !!down.sideLeft && px < box.left
         const edge = down.source.many ? (elsewhere && !side?.dataset.tabRow) || overSide : elsewhere || atEdge || out || otherPane || overSide
+        // The split's cards are asked for only by what opens beside (an edge, past the column, the other pane): a carry
+        // taken up by a place (the Bin's reach, a sidebar folder) never shows them, not even for the frames they fade.
+        if (!down.source.many && (atEdge || out || otherPane) && !down.cardsAsked) {
+          down.cardsAsked = true
+          // Already carried (taken up by a place first): the cards come now.
+          if (active && box) (shown = zonesIn(box, dividers(), down.source.column ? down.column : undefined, !!down.source.edgeOnly)), setZones(shown)
+        }
         // Back in over its column, away from the edge: they go, and the list's drag carries on.
         // Over a card that is up, it stays up: the full card reaches further in than the edge's band, and pointing at its
         // inner half put both away.
