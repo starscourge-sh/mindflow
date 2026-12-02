@@ -941,7 +941,7 @@ function openDrawing(id: string, scene: unknown, note: Electron.WebContents, nam
     // The app's own bar, as the main window has, not a grey system strip saying "Drawing".
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 11 },
-    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, scrollBounce: true }
   })
 
   const entry = { window, note, scene, picture, kept: true as boolean | Promise<boolean> }
@@ -1280,7 +1280,7 @@ function showFocus(on: boolean): void {
     // Under the notch it sits over the menu bar, where a window is otherwise kept from.
     enableLargerThanScreen: true,
     show: false,
-    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, scrollBounce: true }
   })
   focusPill.setAlwaysOnTop(true, 'floating')
   // Its place said again once made, as a sticky's is: a QA run's parked window keeps it as its own (HALIGTREE_QA_VIRTUAL),
@@ -1350,7 +1350,7 @@ function makeGlow(): BrowserWindow {
     enableLargerThanScreen: true,
     show: false,
     // Left to idle while hidden: its glow has faded to nothing before it is put away.
-    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, scrollBounce: true }
   })
   glow.setIgnoreMouseEvents(true)
   // Above the menu bar and full-screen apps too: the edge is the whole screen's.
@@ -1494,7 +1494,7 @@ function showNudge(nudge: Nudge): boolean {
       type: 'panel', width: NUDGE_WIDTH, height: 150, frame: false, transparent: true, backgroundColor: '#00000000', roundedCorners: false,
       resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, focusable: false, skipTaskbar: true, hasShadow: false, show: false,
       // Left to idle while hidden: it hides only once its last card has slid away.
-      webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+      webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, scrollBounce: true }
     })
     win.setAlwaysOnTop(true, 'floating')
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
@@ -1547,7 +1547,7 @@ function meetingWindow(): BrowserWindow {
     title: APP_NAME, closable: false,
     type: 'panel', width: meetingSize.width, height: meetingSize.height, frame: false, transparent: true, backgroundColor: '#00000000', roundedCorners: false,
     resizable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, hasShadow: false, show: false,
-    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, scrollBounce: true }
   })
   win.setAlwaysOnTop(true, 'floating')
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
@@ -2163,7 +2163,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
     skipTaskbar: true,
     hasShadow: glass,
     show: false,
-    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, scrollBounce: true }
   })
   // Its place said again once made: the same, but a QA run's parked window keeps it as its own (HALIGTREE_QA_VIRTUAL).
   if (process.env.HALIGTREE_QA_VIRTUAL) win.setBounds(place)
@@ -2771,7 +2771,7 @@ function makeScene(display: Electron.Display): BrowserWindow {
     show: false,
     title: '',
     // Its clock is the screen's: never slowed while another window has the focus.
-    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, backgroundThrottling: false }
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, scrollBounce: true, backgroundThrottling: false }
   })
   // Above the menu bar and the Dock: the fog is the whole screen's.
   win.setAlwaysOnTop(true, 'screen-saver')
@@ -2952,7 +2952,7 @@ function makeHome(): BrowserWindow {
     // way Claude's and Linear's are, rather than a grey strip saying "Electron".
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 20, y: 20 },
-    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, scrollBounce: true }
   }))
   // Small enough to sit in a corner, not so small its pages fold up.
   home.setMinimumSize(560, 400)
@@ -5853,6 +5853,9 @@ ipcMain.on('clock:twelve', (event) => void (event.returnValue = twelveHour()))
 ipcMain.on('book:here', (event) => void (event.returnValue = here()))
 // The welcome's first sound plays as it arrives, before anything has been clicked (renderer's lib/sound.ts, ambience).
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
+// The Mac's rubber band on every list and row that scrolls (scrollBounce on each window), not only the page itself, as
+// Spotify's lists do. The page as a whole stays put (main.css, html's overscroll-behavior).
+app.commandLine.appendSwitch('enable-features', 'OverscrollEffectOnNonRootScrollers')
 app.whenReady().then(() => {
   reached('ready')
   // The hand and the I-beam in quick capture, which has the keys while Haligtree is not the active app (haptic.ts).
@@ -6970,7 +6973,7 @@ app.whenReady().then(() => {
       // the viewer in a window; the page's own dim lies over it either way.
       ...(blurOn() ? { vibrancy: 'fullscreen-ui' as const, visualEffectState: 'active' as const } : {}),
       show: false,
-      webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+      webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, scrollBounce: true }
     })
     win.setAlwaysOnTop(true, 'pop-up-menu')
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })

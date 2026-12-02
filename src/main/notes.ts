@@ -596,7 +596,7 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
       autoHideMenuBar: true,
       titleBarStyle: 'hiddenInset',
       trafficLightPosition: { x: 16, y: 16 },
-      webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+      webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, scrollBounce: true }
     })
     open.set(link, win)
     // Closed wherever else it is open: the box, the main window, the other.
