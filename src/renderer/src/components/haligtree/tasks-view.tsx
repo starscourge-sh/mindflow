@@ -745,13 +745,15 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
   // and sharing another: islands group, and what is one decision folds behind one line, so the menu stays short (the
   // owner, 1 Dec: "not just grouping but encapsulating similar things together so the main list does not grow too long").
   const movesAt = opening.findIndex((item) => !!item && item !== 'separator' && 'label' in item && item.label === 'Move to project…')
-  // A subtask, light or full, out from under its task by keys and right-click as by a drag (item 281).
-  const moves: RowItem[] = [!!task.stepOf && { label: 'Make it a task', hint: 'Out from under its task, a task of its own', run: () => makeItATask(task) }, ...opening.slice(movesAt), open_ && toNoteItem([task.id]), open_ && toFolderItem([task.id])]
+  const moves: RowItem[] = [...opening.slice(movesAt), open_ && toNoteItem([task.id]), open_ && toFolderItem([task.id])]
+  // A subtask, light or full, out from under its task by right-click as by a drag (item 281): a line of its own, never
+  // folded inside "Move to…", where it could not be found.
+  const out: RowItem[] = task.stepOf ? [{ label: 'Make it a task', hint: 'Out from under its task, a task of its own', run: () => makeItATask(task) }] : []
   return [
     { island: 'When', rows: [...quick, ...date, ...about] },
     { island: 'Priority', rows: priority },
     { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish, open_ && !!step && { label: 'Add a step', hint: 'Something to do as part of it', run: step }] },
-    { island: 'Elsewhere', rows: [...opening.slice(0, movesAt), { label: 'Move to…', items: [...moves, ...moreMoves] }, { label: 'Share', items: share }] },
+    { island: 'Elsewhere', rows: [...out, ...opening.slice(0, movesAt), { label: 'Move to…', items: [...moves, ...moreMoves] }, { label: 'Share', items: share }] },
     ...leaving
   ]
 }
