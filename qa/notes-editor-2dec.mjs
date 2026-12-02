@@ -35,11 +35,26 @@ const state = async (step) => {
   if (shots) await h.screenshot({ path: `${shots}/notes-editor-${step}.png` })
   return got
 }
+/**
+ * Waits (at most 3 s) until the editor's own selection has caught up with the caret the keys moved: its head in the
+ * line holding `words`, and, with `whole`, the whole line picked. In the parked test window the page hears the
+ * caret's moves late (2 Dec: after a click and ⌘→ on one line the editor still held the line typed before, so ⌥⌘5
+ * bulleted that one), and a key pressed before then acts on the old place.
+ */
+const caretIn = (words, whole = false) => h.waitForFunction(([sel, words, whole]) => {
+  const editor = document.querySelector(sel)?.editor
+  if (!editor) return false
+  const { $head, from, to } = editor.state.selection
+  const text = $head.parent.textContent
+  return (typeof words === 'string' ? text.includes(words) : new RegExp(words).test(text)) && (!whole || editor.state.doc.textBetween(from, to) === text)
+}, [EDITOR, typeof words === 'string' ? words : words.source, whole], { timeout: 3000 }).catch(() => console.log(`caret never reached “${words}”`))
 /** The line holding `words` picked whole, from its first letter to its last, by click, ⌘→ and ⇧⌘←. */
 const pickLine = async (words) => {
   await h.locator(`${EDITOR} p`, { hasText: words }).first().click()
   await h.keyboard.press('Meta+ArrowRight')
+  await caretIn(words)
   await h.keyboard.press('Shift+Meta+ArrowLeft')
+  await caretIn(words, true)
 }
 try {
   await v('settings:set', { sounds: false, hintRate: 0, motion: false })
@@ -62,9 +77,11 @@ try {
   // 186: a #tag line typed at the end stays when the caret goes up and comes back.
   await h.locator(`${EDITOR} p`, { hasText: 'Set straight' }).first().click()
   await h.keyboard.press('Meta+ArrowRight')
+  await caretIn(/^Set straight$/)
   await h.keyboard.press('Enter')
   await h.keyboard.type('#bit')
   await h.keyboard.press('ArrowUp')
+  await caretIn(/^Set straight$/)
   await h.waitForTimeout(200)
   await state('2-tag-typed')
   const tagShown = await h.evaluate((sel) => [...document.querySelectorAll(`${sel} > p`)].some((p) => p.textContent === '#bit' && !p.classList.contains('mf-tags-twice') && p.offsetHeight > 0), EDITOR)
@@ -73,6 +90,7 @@ try {
   // 202: ⌥⌘5 twice, a bullet and then plain words again.
   await h.locator(`${EDITOR} p`, { hasText: 'First thoughts' }).first().click()
   await h.keyboard.press('Meta+ArrowRight')
+  await caretIn('First thoughts')
   await state('3-before-bullet')
   const typeOf = () => h.evaluate((sel) => {
     const p = [...document.querySelectorAll(`${sel} p`)].find((one) => one.textContent === 'First thoughts on the essay')
@@ -118,6 +136,7 @@ try {
   // 259: "/justify" on a fresh line under a short one, then the line above set justified by the same menu.
   await h.locator(`${EDITOR} p`, { hasText: /^Set straight$/ }).first().click()
   await h.keyboard.press('Meta+ArrowLeft')
+  await caretIn(/^Set straight$/)
   await h.keyboard.type('/justify'); await h.waitForTimeout(500)
   await state('11-slash-typed')
   await h.keyboard.press('Enter'); await h.waitForTimeout(300)
