@@ -83,11 +83,14 @@ export async function writeFrom(folder: { id: string; name: string }): Promise<v
  */
 /** `among`: the ones that may be offered (the rest still name the paths). */
 export function matchFolders(all: Folder[], typed: string, among: Folder[] = all): { one: Folder; path: string; fit: number }[] {
-  const words = typed.trim().toLowerCase()
+  // A dash or _ reads as a space on both sides: ">agentic-work" is the folder "agentic-work" as much as "Agentic work"
+  // (the owner, 2 Dec: the box said "no folder matches 'agentic-work'" of a folder of that very name).
+  const plain = (words: string): string => words.toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const words = plain(typed)
   const fit = (one: Folder, path: string): number => {
     if (!words) return 1
-    const named = one.name.toLowerCase()
-    return named.startsWith(words) ? 4 : named.split(/[\s/·:-]+/).some((word) => word.startsWith(words)) ? 3 : named.includes(words) ? 2 : path.toLowerCase().includes(words) ? 1 : 0
+    const named = plain(one.name)
+    return named.startsWith(words) ? 4 : named.split(/[\s/·:-]+/).some((word) => word.startsWith(words)) ? 3 : named.includes(words) ? 2 : plain(path).includes(words) ? 1 : 0
   }
   return among.map((one) => { const path = pathOf(all, one.parent).map((up) => up.name).join(' › '); return { one, path, fit: fit(one, path) } })
     .filter((one) => one.fit > 0)

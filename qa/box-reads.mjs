@@ -111,7 +111,7 @@ try {
   await page.keyboard.press('Meta+ArrowDown')
   await page.keyboard.type(' >agentic', { delay: 40 })
   await wait(500)
-  const menu = await page.evaluate(() => document.querySelector('[data-note-picker]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+  const menu = await page.evaluate(() => document.querySelector('.tiptap-slash-menu')?.textContent?.replace(/\s+/g, ' ').trim() ?? '')
   check('“>” lists the folder by name, under Folders', /Folders/.test(menu) && /agentic-work/.test(menu), menu.slice(0, 160))
   await page.keyboard.press('Enter')
   await film('paragraph', 20)
