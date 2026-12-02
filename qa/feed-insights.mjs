@@ -1,5 +1,5 @@
 // The Feed's one way of bringing things back, as a person meets it. With Apple Intelligence (stand-in,
-// HALIGTREE_QA_CAPS=ai) the Feed opened makes three insights, Connect or Reframe, each set apart and labelled as made and
+// HALIGTREE_QA_CAPS=ai) the Feed opened makes three insights (Connect, Reframe, Stretch or Surprise), each set apart and labelled as made and
 // naming the notes it came from; a source opens its note; Keep makes a gem linked to its notes; Dismiss takes the card
 // away and lowers its kind's share; the day stops at nine; and no note is in the Feed twice that day, as a post, in a
 // pair or in an insight. The same book without Apple Intelligence: no insight cards, the Feed full from its posts alone.
@@ -42,7 +42,9 @@ try {
   await h.waitForTimeout(1000)
   check('three at a time, no more', (await cards.count()) === 3, await cards.count())
   const levels = await cards.evaluateAll((all) => all.map((one) => one.dataset.insight))
-  check('only Connect and Reframe: what comes back as itself is a post', levels.every((one) => one === 'connect' || one === 'reframe'), levels.join(', '))
+  // The insight kinds (insight-pick.ts LEVELS: Stretch since 27 Nov, Surprise since); a note coming back as itself
+  // (the old Resurface card) is a post, never an insight card.
+  check('only insight kinds (Connect, Reframe, Stretch, Surprise): what comes back as itself is a post', levels.every((one) => ['connect', 'reframe', 'stretch', 'surprise'].includes(one)), levels.join(', '))
   check('each names the notes it came from', (await cards.evaluateAll((all) => all.every((one) => one.querySelector('[data-insight-source]')))), levels.join(', '))
   check('every card sits in its panel, labelled as made', (await cards.locator('[data-insight-panel] [data-insight-made]').count()) === (await cards.count()))
   const ids = await shownIds(h, v)
