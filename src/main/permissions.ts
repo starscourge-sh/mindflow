@@ -4,6 +4,7 @@ import { readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { app, BrowserWindow, ipcMain, nativeImage, nativeTheme, screen, shell, systemPreferences } from 'electron'
 import { screenAccess } from './shots'
+import { askFailed, unsignedApp } from './mac-ask'
 
 /**
  * Settings' Permissions island and the welcome's Permissions step (permissions.tsx): every macOS permission Haligtree
@@ -22,8 +23,15 @@ import { screenAccess } from './shots'
  */
 
 export type PermitId = 'screen' | 'camera' | 'mic' | 'reminders' | 'contacts' | 'documents'
-/** `restart`: allowed since Haligtree started; macOS lets it be used once Haligtree opens again. */
-export type Stand = 'granted' | 'unasked' | 'denied' | 'restart'
+/**
+ * `restart`: allowed since Haligtree started; macOS lets it be used once Haligtree opens again. `failed`: macOS could not
+ * be asked at all (the helper that asks failed or never answered); its words are in the answer's `why`, never said as a
+ * refusal.
+ */
+export type Stand = 'granted' | 'unasked' | 'denied' | 'restart' | 'failed'
+/** Every row's state; `why` for each one that failed, and `unsigned` when a refusal may be an earlier build's switch. */
+export type Permits = Record<PermitId, Stand> & { why?: Partial<Record<PermitId, string>>; unsigned?: boolean }
+type Framed = { reminders: Stand; contacts: Stand; why?: string }
 
 const PANES: Record<PermitId, string> = {
   screen: 'Privacy_ScreenCapture',
@@ -68,14 +76,15 @@ function run(argv) {
 }
 `
 
-/** Reminders and Contacts as macOS has them, asking first for `ask` if it never has. */
-function frameworks(ask?: 'reminders' | 'contacts'): Promise<{ reminders: Stand; contacts: Stand }> {
+/** Reminders and Contacts as macOS has them, asking first for `ask` if it never has; a failed ask says why. */
+function frameworks(ask?: 'reminders' | 'contacts'): Promise<Framed> {
   return new Promise((done) =>
-    execFile('osascript', ['-l', 'JavaScript', '-e', SCRIPT, ask ?? 'status'], { timeout: ask ? 130_000 : 15_000 }, (error, out) => {
+    execFile('osascript', ['-l', 'JavaScript', '-e', SCRIPT, ask ?? 'status'], { timeout: ask ? 130_000 : 15_000 }, (error, out, err) => {
+      if (error) return done({ reminders: 'failed', contacts: 'failed', why: askFailed(error, err) })
       try {
-        done(error ? { reminders: 'denied', contacts: 'denied' } : (JSON.parse(String(out).trim()) as { reminders: Stand; contacts: Stand }))
+        done(JSON.parse(String(out).trim()) as Framed)
       } catch {
-        done({ reminders: 'denied', contacts: 'denied' })
+        done({ reminders: 'failed', contacts: 'failed', why: 'its answer could not be read' })
       }
     }))
 }
@@ -112,11 +121,14 @@ async function documentsStand(ask = false): Promise<Stand> {
 }
 
 /** Every one, as macOS has it now. */
-export async function permits(): Promise<Record<PermitId, Stand>> {
+export async function permits(): Promise<Permits> {
   if (fake) return { ...fake }
   if (process.platform !== 'darwin') return { screen: 'granted', camera: 'granted', mic: 'granted', reminders: 'denied', contacts: 'denied', documents: 'granted' }
-  const said = await frameworks()
-  return { screen: screenStand(), camera: media('camera'), mic: media('microphone'), ...said, documents: await documentsStand() }
+  const { why, ...said } = await frameworks()
+  const now: Permits = { screen: screenStand(), camera: media('camera'), mic: media('microphone'), ...said, documents: await documentsStand() }
+  if (why) now.why = { reminders: why, contacts: why }
+  if (Object.values(now).includes('denied')) now.unsigned = await unsignedApp()
+  return now
 }
 
 /** Haligtree's own bundle, the thing System Settings' list takes: in development, the Electron.app running it. */
@@ -203,6 +215,8 @@ async function toSettings(id: PermitId): Promise<void> {
 async function grant(id: PermitId): Promise<Stand | 'settings'> {
   const now = (await permits())[id]
   if (now === 'granted') return now
+  // Could not be asked: asked again, never sent to System Settings for a refusal that was not one.
+  if (now === 'failed' && (id === 'reminders' || id === 'contacts')) return (await frameworks(id))[id]
   if (id === 'screen' || now !== 'unasked') return toSettings(id).then(() => 'settings' as const)
   if (fake) return (fake[id] = 'granted')
   if (id === 'documents') return documentsStand(true)

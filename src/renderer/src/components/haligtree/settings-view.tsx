@@ -341,12 +341,12 @@ function GroupIsland({ title, section, query, bare, aside, children }: { title: 
  * how many are granted beside the heading. A search finds a row by its name or its line, or all by "permission".
  */
 function PermissionsGroup(): React.JSX.Element {
-  const { stands, grant, reopen } = usePermissions()
+  const { stands, grant, reopen, why } = usePermissions()
   const { query } = useContext(Query)
   const all = !query.trim() || matches(query, 'Permissions', 'Help', 'permission privacy allow access macos system settings grant')
   return (
     <Group section="Help" title="Permissions" aside={<PermissionCount stands={stands} />}>
-      <PermissionRows setting stands={stands} grant={grant} reopen={reopen} shows={(name, line) => all || matches(query, name, line)} />
+      <PermissionRows setting stands={stands} grant={grant} reopen={reopen} why={why} shows={(name, line) => all || matches(query, name, line)} />
     </Group>
   )
 }
@@ -2853,17 +2853,18 @@ function WorkHoursSetting({ hours, set }: { hours: number; set: (hours: number) 
  */
 function MacCalendarSetting({ on, set }: { on: boolean; set: (on: boolean) => void }): React.JSX.Element {
   const [status, setStatus] = useState<string | null>(null)
+  const [why, setWhy] = useState<string | undefined>()
   const span = (): [string, string] => [new Date().toISOString(), new Date(Date.now() + 86400000).toISOString()]
   useEffect(() => {
-    if (on) void calendar.events(...span()).then((said) => setStatus(said.status))
+    if (on) void calendar.events(...span()).then((said) => (setStatus(said.status), setWhy(said.why)))
   }, [on])
   const turn = (next: boolean): void => {
     set(next)
     if (!next) return setStatus(null)
     setStatus('asking')
-    void calendar.ask(...span()).then((said) => (setStatus(said.status), chime(said.status === 'on' ? 'on' : 'nope')))
+    void calendar.ask(...span()).then((said) => (setStatus(said.status), setWhy(said.why), chime(said.status === 'on' ? 'on' : 'nope')))
   }
-  const line = status === 'asking' ? 'Waiting for macOS to ask you…' : status === 'denied' ? `macOS has not let ${APP_NAME} read your calendar.` : status === 'on' ? 'Reading your calendar: today’s events show in the brief and the week.' : null
+  const line = status === 'asking' ? 'Waiting for macOS to ask you…' : status === 'denied' ? `macOS has not let ${APP_NAME} read your calendar.` : status === 'failed' ? `${APP_NAME} could not ask for your calendar: ${why ?? 'it gave no reason'}. Turn it off and on to try again.` : status === 'on' ? 'Reading your calendar: today’s events show in the brief and the week.' : null
   return (
     <Setting title="Your Mac's calendar" note="Your calendar's events on Today's report and the week, read only." more={`macOS asks once before ${APP_NAME} can see them; nothing is ever changed or sent.`} keywords="calendar mac apple ical events meetings eventkit today week">
       <span className="flex items-center gap-2">

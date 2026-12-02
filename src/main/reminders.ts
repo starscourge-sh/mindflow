@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { ipcMain, shell } from 'electron'
 import { database } from './captures'
+import { askFailed, unsignedApp } from './mac-ask'
 
 /**
  * A task as a Reminder: "Add to Reminders" puts it in your Mac's default
@@ -16,7 +17,8 @@ import { database } from './captures'
  */
 
 type State = { id: string; exists: boolean; completed: boolean }
-type Answer = { status: 'on' | 'denied' | 'unasked'; id?: string; states?: State[] }
+/** `failed`: Reminders could not be asked at all, `why` in its own words; `unsigned` on a refusal (main/mac-ask.ts). */
+type Answer = { status: 'on' | 'denied' | 'unasked' | 'failed'; why?: string; unsigned?: boolean; id?: string; states?: State[] }
 
 const SCRIPT = `
 ObjC.import('EventKit')
@@ -90,11 +92,14 @@ function ask(op: string, a = '', b = '', c = ''): Promise<Answer> {
   if (process.env.HALIGTREE_QA_REMINDERS) return Promise.resolve(standIn(op, a, b, process.env.HALIGTREE_QA_REMINDERS))
   if (process.platform !== 'darwin') return Promise.resolve({ status: 'denied' })
   return new Promise((done) => {
-    execFile('osascript', ['-l', 'JavaScript', '-e', SCRIPT, op, a, b, c], { timeout: op === 'add' ? 130_000 : 20_000 }, (error, out) => {
+    execFile('osascript', ['-l', 'JavaScript', '-e', SCRIPT, op, a, b, c], { timeout: op === 'add' ? 130_000 : 20_000 }, (error, out, err) => {
+      if (error) return done({ status: 'failed', why: askFailed(error, err) })
       try {
-        done(error ? { status: 'denied' } : (JSON.parse(String(out).trim()) as Answer))
+        const said = JSON.parse(String(out).trim()) as Answer
+        if (said.status !== 'denied') return done(said)
+        void unsignedApp().then((unsigned) => done({ ...said, unsigned }))
       } catch {
-        done({ status: 'denied' })
+        done({ status: 'failed', why: 'its answer could not be read' })
       }
     })
   })
@@ -108,7 +113,8 @@ export function registerReminders(): void {
   ipcMain.handle('haligtree:reminders:linked', () => links().map((one) => one.task))
   ipcMain.handle('haligtree:reminders:add', async (_event, task: unknown, title: unknown, due: unknown, allDay: unknown) => {
     const said = await ask('add', String(title ?? ''), typeof due === 'string' ? due : '', allDay ? 'day' : 'time')
-    if (said.status !== 'on' || !said.id) return { status: said.status === 'on' ? 'denied' : said.status }
+    if (said.status === 'on' && !said.id) return { status: 'failed', why: 'Reminders kept no new reminder' }
+    if (said.status !== 'on' || !said.id) return said
     db.prepare('insert or replace into task_reminders (task_id, reminder_id) values (?, ?)').run(String(task), said.id)
     return { status: 'on' }
   })

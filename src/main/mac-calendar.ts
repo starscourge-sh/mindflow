@@ -1,5 +1,6 @@
 import { execFile } from 'child_process'
 import { ipcMain, shell } from 'electron'
+import { askFailed } from './mac-ask'
 
 /**
  * Your Mac's calendar, read only: the events of a few days, for Today's brief
@@ -9,7 +10,8 @@ import { ipcMain, shell } from 'electron'
  * then. HALIGTREE_QA_CALENDAR stands a list of events in, for tests.
  */
 export type MacEvent = { title: string; start: string; end: string; allDay: boolean; calendar: string; color: string | null; people?: string[] }
-export type MacCalendar = { status: 'on' | 'denied' | 'unasked' | 'none'; events: MacEvent[] }
+/** `failed`: the calendar could not be asked at all, `why` in its own words; never said as a refusal. */
+export type MacCalendar = { status: 'on' | 'denied' | 'unasked' | 'none' | 'failed'; why?: string; events: MacEvent[] }
 
 // JavaScript for Automation over EventKit: asked (if `ask`) and then read.
 const SCRIPT = `
@@ -62,15 +64,18 @@ function read(from: string, to: string, ask: boolean, fresh = false): Promise<Ma
   const under = reading.get(key)
   if (under && !ask) return under
   const now = new Promise<MacCalendar>((done) => {
-    execFile('osascript', ['-l', 'JavaScript', '-e', SCRIPT, from, to, ask ? 'ask' : 'read'], { timeout: ask ? 130_000 : 15_000 }, (error, out) => {
-      let said: MacCalendar = { status: 'denied', events: [] }
+    execFile('osascript', ['-l', 'JavaScript', '-e', SCRIPT, from, to, ask ? 'ask' : 'read'], { timeout: ask ? 130_000 : 15_000 }, (error, out, err) => {
+      // Each cause as it is: a helper that failed is no refusal, and an unreadable answer never an empty day.
+      let said: MacCalendar = { status: 'failed', why: error ? askFailed(error, err) : 'its answer could not be read', events: [] }
       try {
         if (!error) said = JSON.parse(String(out).trim()) as MacCalendar
       } catch {
-        // Unreadable: said as not allowed, never as an empty day.
+        // Kept as failed, with why.
       }
       said.events.sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start))
-      cache.set(key, { at: Date.now(), said })
+      // A failure is not kept: the next look asks again.
+      if (said.status === 'failed') cache.delete(key)
+      else cache.set(key, { at: Date.now(), said })
       reading.delete(key)
       done(said)
     })

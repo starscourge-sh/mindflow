@@ -67,25 +67,28 @@ export function CalendarNote({ said, offToo = false, className = '' }: { said: M
   if (!settings) return null
   const on = !!settings.macCalendar
   const denied = on && said.status === 'denied'
-  if (!denied && (on || !offToo)) return null
+  // Could not be asked at all: said with its own reason (main/mac-ask.ts), never as "closed".
+  const failed = on && said.status === 'failed'
+  if (!denied && !failed && (on || !offToo)) return null
   const turnOn = (): void => {
     setAsking(true)
     const span: [string, string] = [new Date().toISOString(), new Date(Date.now() + 86400000).toISOString()]
     void haligtree.setSettings({ macCalendar: true }).then(() => calendar.ask(...span)).then((got) => {
       setAsking(false)
       chime(got.status === 'on' ? 'on' : 'nope')
-      if (got.status !== 'on') toast(`macOS has not let ${APP_NAME} read your calendar`, undefined, 'error')
+      if (got.status === 'failed') toast(`${APP_NAME} could not ask for your calendar: ${got.why ?? 'it gave no reason'}`, undefined, 'error')
+      else if (got.status !== 'on') toast(`macOS has not let ${APP_NAME} read your calendar`, undefined, 'error')
     }, () => setAsking(false))
   }
   return (
-    <div data-calendar-note={denied ? 'denied' : 'off'} className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border px-3 py-2 ${className}`}>
+    <div data-calendar-note={denied ? 'denied' : failed ? 'failed' : 'off'} className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border px-3 py-2 ${className}`}>
       <p className="min-w-0 flex-1 text-control text-foreground/85">
-        <span className="font-semibold text-foreground">{denied ? `Your calendar is closed to ${APP_NAME}.` : 'Only tasks are counted.'}</span>{' '}
-        {denied ? `macOS has not let ${APP_NAME} read it, so only tasks show here.` : `Use your Mac’s calendar to count meetings too; ${APP_NAME} only reads it.`}
+        <span className="font-semibold text-foreground">{denied ? `Your calendar is closed to ${APP_NAME}.` : failed ? `${APP_NAME} could not read your calendar.` : 'Only tasks are counted.'}</span>{' '}
+        {denied ? `macOS has not let ${APP_NAME} read it, so only tasks show here.` : failed ? `${said.why ? `${said.why[0].toUpperCase()}${said.why.slice(1)}` : 'It gave no reason'}, so only tasks show here.` : `Use your Mac’s calendar to count meetings too; ${APP_NAME} only reads it.`}
       </p>
       {denied
         ? <Button size="sm" variant="outline" onClick={() => (chime('open'), void window.api.haligtree('calendar:privacy'))}>Open Privacy settings</Button>
-        : <Button size="sm" variant="outline" disabled={asking} onClick={turnOn}>{asking ? 'Waiting for macOS…' : 'Use my calendar'}</Button>}
+        : <Button size="sm" variant="outline" disabled={asking} onClick={turnOn}>{asking ? 'Waiting for macOS…' : failed ? 'Try again' : 'Use my calendar'}</Button>}
     </div>
   )
 }

@@ -17,15 +17,21 @@ let linked = new Set<string>()
 const load = (): Promise<void> => window.api.haligtree<string[]>('reminders:linked').then((ids) => void (linked = new Set(ids)), () => undefined)
 if (typeof window !== 'undefined' && window.api) void load()
 
-const denied = (): void =>
-  toast('Haligtree can’t reach Reminders yet: allow it in System Settings, Privacy & Security, Reminders', undefined, 'info', { label: 'Open Settings', key: 'S', run: () => void window.api.haligtree('reminders:privacy') })
+type Said = { status: string; why?: string; unsigned?: boolean }
+/** Each cause as main checked it (main/mac-ask.ts): could not ask at all, or refused, and then maybe an earlier build's switch. */
+const notIn = (said: Said): void =>
+  said.status === 'failed'
+    ? toast(`Haligtree could not ask Reminders: ${said.why ?? 'it gave no reason'}. Try once more`, undefined, 'error')
+    : toast(said.unsigned
+      ? 'macOS refuses Reminders to this build. Builds are not signed by a developer yet, so a switch turned on for an earlier one may not count: remove Haligtree in Privacy & Security, Reminders, and add it again'
+      : 'Haligtree can’t reach Reminders yet: allow it in System Settings, Privacy & Security, Reminders', undefined, 'info', { label: 'Open Settings', key: 'S', run: () => void window.api.haligtree('reminders:privacy') })
 
 export async function addToReminders(task: Task): Promise<void> {
   const title = splitTags(task.title).text || task.title
   // Known here first, so the lists main redraws on the change already say "Take out of Reminders".
   linked.add(task.id)
-  const said = await window.api.haligtree<{ status: string }>('reminders:add', task.id, title, task.dueAt, !!task.allDay)
-  if (said.status !== 'on') return (linked.delete(task.id), denied())
+  const said = await window.api.haligtree<Said>('reminders:add', task.id, title, task.dueAt, !!task.allDay)
+  if (said.status !== 'on') return (linked.delete(task.id), notIn(said))
   await load()
   chime('noted')
   toast(`In Reminders: ${quoted(title, 80)}. Ticked there, it is done here`, () => void window.api.haligtree('reminders:remove', task.id).then(load))

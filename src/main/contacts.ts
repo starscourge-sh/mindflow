@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
-import { app, ipcMain, shell } from 'electron'
+import { ipcMain, shell } from 'electron'
 import { database } from './captures'
+import { askFailed, unsignedApp } from './mac-ask'
 
 /**
  * A person's page linked to a real contact in the Mac's Contacts (Contacts framework, through JavaScript for
@@ -23,12 +23,6 @@ type Status = 'on' | 'unasked' | 'denied' | 'restricted'
  * refused though its switch was on).
  */
 type Answer = { status: Status | 'failed'; why?: string; unsigned?: boolean; contacts?: Contact[] }
-
-/** Whether this copy of Haligtree is signed ad hoc, as its signature says (`codesign`); asked once a run. */
-let adHoc: Promise<boolean> | null = null
-const unsignedApp = (): Promise<boolean> =>
-  (adHoc ??= new Promise((done) =>
-    execFile('codesign', ['-dv', dirname(dirname(dirname(app.getPath('exe'))))], (_error, _out, err) => done(/Signature=adhoc/i.test(String(err))))))
 
 const SCRIPT = `
 ObjC.import('Contacts')
@@ -77,7 +71,7 @@ function ask(op: 'status' | 'find', name = ''): Promise<Answer> {
   return new Promise((done) =>
     execFile('osascript', ['-l', 'JavaScript', '-e', SCRIPT, op, name], { timeout: op === 'find' ? 130_000 : 20_000, maxBuffer: 8 * 1024 * 1024 }, (error, out, err) => {
       // Each cause as it is: the helper failing or not answering is no refusal (it was said as "does not let" every time).
-      if (error) return done({ status: 'failed', why: error.killed ? 'it did not answer in time' : String(err).trim().split('\n').pop()?.replace(/^.*?execution error:\s*/, '').slice(0, 160) || `it stopped (${error.code ?? 'no code'})` })
+      if (error) return done({ status: 'failed', why: askFailed(error, err) })
       try {
         const said = JSON.parse(String(out).trim()) as Answer
         if (said.status !== 'denied') return done(said)
