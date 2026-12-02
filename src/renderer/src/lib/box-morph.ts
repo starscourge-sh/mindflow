@@ -26,6 +26,21 @@ export type BoxRoom = { left: number; top: number; right: number; bottom: number
 let resizes = 0
 addEventListener('resize', () => void resizes++)
 const resized = (since: number): Promise<void> => (resizes !== since ? Promise.resolve() : new Promise((done) => addEventListener('resize', () => done(), { once: true })))
+
+/**
+ * The panel's state told to main as the box starts: resolves once the room main gives back is laid out and the
+ * window's new size (when main changed it) has reached the page. The box measures its writing only after this
+ * (App.tsx, fit-box's first fit): measured before, against the card the box had before the panel, a draft taller
+ * than that card was held at its own height (fit-box's `pin`), and main, which keeps the box with its panel at its
+ * full height, never came to that height to let it go: the box stood short with the panel's list cut off at its foot.
+ */
+export async function startRoom(open: boolean, ask: (open: boolean) => Promise<BoxRoom | null>): Promise<void> {
+  const heard = resizes
+  const room = await ask(open)
+  if (!room) return
+  applyRoom(room)
+  if (room.resized) await resized(heard)
+}
 type Rect = { left: number; top: number; width: number; height: number }
 type Look = Rect & { radius: number }
 

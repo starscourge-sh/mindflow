@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, type CSSPrope
 import { cardUp, cardsUp } from './lib/link-card'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, byKeys, shift, spring } from './lib/motion'
-import { applyRoom, morphBox } from './lib/box-morph'
+import { morphBox, startRoom } from './lib/box-morph'
 import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
 import type { Editor, JSONContent } from '@tiptap/core'
@@ -1204,7 +1204,10 @@ export default function App(): React.JSX.Element {
   // Said to main only once the settings are read: before, "One line to start" reads as off, the full box's panel
   // was asked for, and the box widened and narrowed again as it opened.
   const settingsRead = appSettings !== null
-  useEffect(() => void (settingsRead && ((panelTold.current = panel), window.api.setPanel(panel).then((room) => room && applyRoom(room)))), [oneLineOn, settingsRead]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The box measures its writing only once main's answer is laid out (lib/box-morph.ts startRoom): measured first, a
+  // draft taller than the card it had before the panel was held at that height inside the box with its panel.
+  const [panelSaid, setPanelSaid] = useState(false)
+  useEffect(() => void (settingsRead && ((panelTold.current = panel), startRoom(panel, window.api.setPanel).then(() => setPanelSaid(true)))), [oneLineOn, settingsRead]) // eslint-disable-line react-hooks/exhaustive-deps
   // Turned on or off in Settings: drawn (or not) and the box sized to match, without a sound.
   useEffect(() => {
     if (panelTold.current === null || panelTold.current === panel) return
@@ -1450,7 +1453,7 @@ export default function App(): React.JSX.Element {
   foldPill.current = () => (glance !== 'write' ? (pickGlance('write', 'fold'), true) : oneLine && opened && !wraps && !plan?.tokens.length ? (chime('fold'), setOpened(false), true) : false)
   // The window as tall as the writing, from short to full (or one line, as the pill): see fit-box. A page read in quick
   // capture takes its full height; a small window's page is its note, as tall as its words.
-  const box = useFitBox(column, (Boolean(reading) && !SMALL) || sheetUp, pill, appSettings !== null)
+  const box = useFitBox(column, (Boolean(reading) && !SMALL) || sheetUp, pill, appSettings !== null && panelSaid)
   // While it waits, the meaning is still "looking" under the word (the orb, if the wait was long enough to show it),
   // and its place under the writing is kept: made afresh, it came a render after the box was measured, short.
   useEffect(() => {
