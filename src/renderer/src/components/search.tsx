@@ -64,7 +64,7 @@ import { hoverNote } from './haligtree/note-preview'
 import { forgives, rank } from '@/lib/slash-rank'
 import { ICE, KIND_ICON, type GoalKind } from '@/lib/goal-kind'
 import { quoted } from '../../../main/clip'
-import { frecency, type Frecency, type Pick } from '../../../main/picks'
+import { frecency, typedKey, type Frecency, type Pick } from '../../../main/picks'
 import { Star } from 'lucide-react'
 
 type Capture = Awaited<ReturnType<typeof window.api.captures.find>>[number]
@@ -153,6 +153,27 @@ const RECENT_COUNT = 5
 const SUGGEST_COUNT = 5
 const LEARNED_COUNT = 3
 
+/**
+ * ⌘K's picks (main/picks.ts), read once per window while it rests and kept here, each new pick added as it is made. Read
+ * as ⌘K opened, the answer came in just before its first paint and drew the whole box a second time (and the actions
+ * offered could change under the eye); kept, the box opens with them in one render. A book is changed by a relaunch, so
+ * one window's picks are always its book's.
+ */
+let picksKept: Pick[] | null = null
+let picksWeighed: Frecency | null = null
+const weighedPicks = (): Frecency | null => (picksKept && (picksWeighed ??= frecency(picksKept)))
+const readPicksOnce = (): void => {
+  if (picksKept) return
+  picksKept = []
+  void call<Pick[]>('picks').then((list) => ((picksKept = [...list, ...(picksKept ?? [])]), (picksWeighed = null)), () => (picksKept = null))
+}
+const keepPick = (key: string, typed: string): void => {
+  void call('picks:add', key, typed)
+  picksKept = [{ key, typed: typedKey(typed), at: new Date().toISOString() }, ...(picksKept ?? [])]
+  picksWeighed = null
+}
+if (typeof requestIdleCallback === 'function') requestIdleCallback(() => readPicksOnce(), { timeout: 5000 })
+
 /** The islands searched results fall into, in the Inbox's order (writing first): its kinds by their names, a gem among the writing, then the rest. */
 const ISLAND_ORDER = ['Notes', 'Gems', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Web pages', 'Files', 'Close spellings']
 /** Which island a result goes in: a capture by its kind (a to-do among the tasks), anything else by what it is; one
@@ -193,14 +214,14 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // A file added to Media with no note has no page of its own: it opens on its tile in Media, from any window. Where a pick is all a result is for, the picker decides.
   // Each pick remembered with the words typed before it (main/picks.ts): what is picked most and most lately, and what
   // was picked after the same words, comes first next time. ⌘K's own picks only, never a picker's.
-  const remember = (key: string): void => void (menus && call('picks:add', key, query))
+  const remember = (key: string): void => void (menus && keepPick(key, query))
   const onOpen = (type: string, id: string): void => (remember(`${type}:${id}`), type === 'media' && menus ? (showMediaFile(id), onClose()) : told(type, id))
   const onAside = toldAside && ((type: string, id: string): void => (remember(`${type}:${id}`), type === 'media' && menus ? (showMediaFile(id), onClose()) : toldAside(type, id)))
   const onTab = toldTab && ((type: string, id: string): void => (remember(`${type}:${id}`), type === 'media' && menus ? (showMediaFile(id), onClose()) : toldTab(type, id)))
   const [query, setQuery] = useState(initial)
-  // The picks, read once as it opens: the actions are weighed here; what it finds comes weighed from the reading thread.
-  const [weighed, setWeighed] = useState<Frecency | null>(null)
-  useEffect(() => void (menus && call<Pick[]>('picks').then((list) => setWeighed(frecency(list)))), []) // eslint-disable-line react-hooks/exhaustive-deps
+  // The picks, kept in the window (picksKept above): the actions are weighed here, in the same render as the box opens;
+  // what it finds comes weighed from the reading thread.
+  const [weighed] = useState(() => (menus ? (readPicksOnce(), weighedPicks()) : null))
   const [scoped, setScoped] = useState(!!scope)
   const actions = scoped && scope ? scope.actions : everyAction
   // A free site's prefix and a space before the words ("w roman empire"): that site searched alone, its line the only row.
