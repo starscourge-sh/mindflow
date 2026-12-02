@@ -1131,26 +1131,69 @@ function SlideSide({ width, grip, over, out, onOut, takeKeys, children }: { widt
 }
 
 /** A small month beside the grid: the days shown are a band, today a filled pill, and a day clicked goes there. */
-/** Month's own jump: the year's twelve months, the one shown in a band, this month in red; a year at a time with the arrows. */
+/**
+ * Month's own jump, as Apple's Calendar draws a year: each of the twelve months a small month of its own (its name, then
+ * its days as a field of dots on their weekdays), so a month is picked by its look and not from a word list. This
+ * month's name is red and today is a red dot, as Calendar marks them; the month shown sits in a soft band. The owner,
+ * 27 Nov, of the old twelve names with a red block on one: "looks low effort a.i slop, anti-Apple/Dia, nothing premium /
+ * thoughtful about it". The arrows go a year at a time, the months fading across, and the arrow keys walk the months.
+ */
 function MiniYear({ anchor, onPick }: { anchor: Dayjs; onPick: (month: Dayjs) => void }): React.JSX.Element {
   const [year, setYear] = useState(anchor.startOf('year'))
   useEffect(() => setYear(anchor.startOf('year')), [anchor])
-  const now = dayjs().format('YYYY-MM')
+  const now = dayjs()
+  const thisMonth = now.format('YYYY-MM')
+  const today = dayKey(now)
   const shown = anchor.format('YYYY-MM')
+  const grid = useRef<HTMLDivElement>(null)
+  // The month the keys walked to across a year's edge, focused once that year's months are drawn.
+  const [landAt, setLandAt] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    if (landAt === null) return
+    grid.current?.querySelector<HTMLElement>(`[data-cal-mini-at="${landAt}"]`)?.focus()
+    setLandAt(null)
+  }, [year, landAt])
+  // The arrows walk the months as a grid of three across; past an edge of the year, the year turns.
+  const walk = (event: React.KeyboardEvent, at: number): void => {
+    const by = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 } as Record<string, number>)[event.key]
+    if (!by) return
+    event.preventDefault()
+    const to = at + by
+    if (to < 0 || to > 11) {
+      setYear(year.add(to < 0 ? -1 : 1, 'year'))
+      setLandAt((to + 12) % 12)
+      return
+    }
+    grid.current?.querySelector<HTMLElement>(`[data-cal-mini-at="${to}"]`)?.focus()
+  }
   return (
     <div data-cal-mini-year className="flex flex-col gap-1.5">
       <div className="flex h-7 items-center gap-0.5 pl-1">
-        <span className="flex-1 text-body font-semibold text-foreground">{year.format('YYYY')}</span>
+        <span className={`flex-1 text-body font-semibold tabular-nums ${year.year() === now.year() ? 'text-[var(--tt-color-text-red)]' : 'text-foreground'}`}>{year.format('YYYY')}</span>
         <Tip label="The year before"><Button variant="ghost" size="icon-sm" aria-label="The year before" onClick={() => (chime('tap'), setYear(year.subtract(1, 'year')))}><ChevronLeft /></Button></Tip>
         <Tip label="The year after"><Button variant="ghost" size="icon-sm" aria-label="The year after" onClick={() => (chime('tap'), setYear(year.add(1, 'year')))}><ChevronRight /></Button></Tip>
       </div>
-      <div className="grid grid-cols-3 gap-1">
-        {Array.from({ length: 12 }, (_, at) => year.add(at, 'month')).map((month) => {
+      {/* Keyed by the year, so a new year's months fade in where the last ones stood: nothing slides or jumps. */}
+      <div ref={grid} key={year.year()} className="grid grid-cols-3 gap-x-1 gap-y-1.5 animate-in fade-in-0 duration-200 motion-reduce:animate-none">
+        {Array.from({ length: 12 }, (_, at) => year.add(at, 'month')).map((month, at) => {
           const key = month.format('YYYY-MM')
+          const lead = month.startOf('month').day()
+          const count = month.daysInMonth()
           return (
-            <button key={key} type="button" data-cal-mini-month={key} aria-label={month.format('MMMM YYYY')} aria-current={key === shown ? 'date' : undefined} onClick={() => onPick(month)}
-              className={`flex h-9 items-center justify-center rounded-md text-control outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${key === now ? 'bg-[var(--tt-color-text-red)] font-semibold text-white' : key === shown ? 'bg-accent font-medium text-foreground' : 'text-foreground hover:bg-foreground/8'}`}>
-              {month.format('MMM')}
+            <button key={key} type="button" data-cal-mini-month={key} data-cal-mini-at={at} aria-label={month.format('MMMM YYYY')} aria-current={key === shown ? 'date' : undefined}
+              onClick={() => onPick(month)} onKeyDown={(event) => walk(event, at)}
+              className={`group/month flex cursor-pointer flex-col items-start gap-1 rounded-lg px-2 pt-1.5 pb-2 text-left outline-none transition-colors duration-150 motion-reduce:transition-none focus-visible:bg-accent ${key === shown ? 'bg-accent' : 'hover:bg-accent/60'}`}>
+              <span className={`text-control leading-4 ${key === thisMonth ? 'font-semibold text-[var(--tt-color-text-red)]' : key === shown ? 'font-semibold text-foreground' : 'font-medium text-foreground/85'}`}>{month.format('MMM')}</span>
+              {/* Its days on their weekdays: a dot each, today's red, the weekend's a shade lighter. */}
+              <span aria-hidden className="grid grid-cols-7 gap-[3px]">
+                {Array.from({ length: lead }, (_, i) => <span key={`gap${i}`} className="size-[3px]" />)}
+                {Array.from({ length: count }, (_, i) => {
+                  const day = month.date(i + 1)
+                  const isToday = dayKey(day) === today
+                  const weekend = day.day() === 0 || day.day() === 6
+                  return <span key={i} className={`size-[3px] rounded-full ${isToday ? 'scale-[1.6] bg-[var(--tt-color-text-red)]' : weekend ? 'bg-foreground/20' : 'bg-foreground/40'}`} />
+                })}
+              </span>
             </button>
           )
         })}
