@@ -24,7 +24,7 @@ const numbers = (url) => electron.evaluate(({ BrowserWindow }, tail) => {
 const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` }).catch((error) => console.log(`no picture ${name}: ${error.message.split('\n')[0]}`))
 
 try {
-  await c.v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, motion: true })
+  await c.v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, motion: true })
   for (const theme of ['light', 'dark']) {
     await c.look(theme)
     // Arriving from the key: its place and opacity every 50 ms, and its page as it fills.

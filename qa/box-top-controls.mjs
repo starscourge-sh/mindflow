@@ -53,7 +53,7 @@ const steps = async (ms) => {
 const open = async () => { await page.evaluate(() => window.api.showPrompt()); await wait(1300) }
 const close = async () => { await page.evaluate(() => window.api.hidePrompt()); await wait(500) }
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: false })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: false })
   await close()
 
   // Thrown up with ⌃⌥↑: it lands flush with the top, its controls' row under the menu bar, not behind it.

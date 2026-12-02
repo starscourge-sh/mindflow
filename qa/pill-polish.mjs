@@ -69,7 +69,7 @@ const steady = (frames) => {
   return { moved, low, overlap, frames: frames.length }
 }
 
-await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxHideButtons: false, boxOneLine: true })
+await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxHideButtons: false, boxOneLine: true })
 // Every height the box's page asks main for, and when, to set beside what the card measures if it is ever wrong.
 await electron.evaluate(({ ipcMain }) => {
   globalThis.__fits = []

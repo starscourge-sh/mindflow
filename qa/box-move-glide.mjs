@@ -19,7 +19,7 @@ const reopen = async () => {
   await page.evaluate(() => window.api.showPrompt()); await wait(1400)
 }
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, motion: true, boxPlace: 'last', boxScreen: 'same' })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, motion: true, boxPlace: 'last', boxScreen: 'same' })
   await reopen()
   if (await page.$('[aria-label="Hide the side panel"]')) { await page.keyboard.press('Meta+Backslash'); await wait(1000) }
   await reopen()

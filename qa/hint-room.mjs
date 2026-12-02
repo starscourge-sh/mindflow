@@ -165,7 +165,7 @@ async function shape(name, ready = async () => {}) {
 }
 
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: false, boxPlace: 'last', boxScreen: 'same' })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: false, boxPlace: 'last', boxScreen: 'same' })
   // Plenty for hints to come from: the store hands each out only now and then.
   for (let n = 0; n < 30; n += 1) await c.h.evaluate((body) => window.api.captures.create({ body }), `A long one, number ${n + 1}: the best way to remember something is to explain it to someone else in your own words, then find the part you could not explain, and go back to the source for exactly that part.`)
   await reopen()

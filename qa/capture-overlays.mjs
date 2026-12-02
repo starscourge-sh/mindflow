@@ -181,7 +181,7 @@ async function growAndFold(look) {
 }
 
 try {
-  await c.v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: true })
+  await c.v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: true })
   for (const look of ['dark', 'light']) {
     await c.look(look)
     // On screen only: parked off screen at its edge, the window has no room beside the pill, so its controls sit above it.

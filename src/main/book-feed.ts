@@ -6,6 +6,7 @@ import { linkedAmong } from './links-in'
 import { LEARN_TAG } from './name'
 import { dayKey, dayjs } from './dates'
 import { findPair, type PairNote } from './feed-pair'
+import { backKindOf, backSpin, backTakes, type BackDial, type BackKind } from './come-back'
 import { bookInsights, highlightHref, highlightName, type Kept } from './book-insights'
 import { REST_DAYS, pickPassages } from './insight-pick'
 import type { FeedPost, FeedSide, Reaction } from './feed'
@@ -24,7 +25,7 @@ import type { FeedPost, FeedSide, Reaction } from './feed'
  */
 
 /** Whether the Feed takes your Pages too, and your private notes and gems too (Settings, or the switches on the Feed itself). */
-export type Takes = { pages: boolean; private?: boolean }
+export type Takes = { pages: boolean; private?: boolean; /** What comes back and how often, kind by kind (Settings' "What comes back"). */ dials?: Record<BackKind, BackDial> }
 export type Row = { type: FeedPost['type']; id: string; kind: string; title: string; body: string | null; who: string | null; made: string; visited: string | null; weight: number; archive?: number | boolean; href?: string; fields?: string | null; private?: boolean | number; /** What it was lifted from (book-insights.ts). */ origin?: string | null }
 /** One look at the Feed: the day, the day's kept set if it has one, and else the poll and quiz keys main picked for it. */
 export type FeedAsk = { today: string; takes: Takes; kept: string | undefined; asks: string[] }
@@ -86,7 +87,7 @@ const linkCardOf = (body: string | null): FeedPost['linkCard'] => {
 export function bookFeed(db: DatabaseSync) {
   const insights = bookInsights(db)
   /** Everything the Feed may show (book-insights.ts, the insights' own pool): #bits and lessons are never read; Pages and private ones only once asked for. */
-  const pool = (takes: Takes): Kept[] => insights.pool(takes.private === true).filter((row) => takes.pages || row.type !== 'article')
+  const pool = (takes: Takes): Kept[] => insights.pool(takes.private === true).filter((row) => (takes.pages || row.type !== 'article') && (!takes.dials || takes.dials[backKindOf(row)].on))
   /** One note by its feed key, read on its own: a restack's old note, a liked one, or "Use this". Private and binned ones never. */
   const rowOf = (key: string): Row | undefined => {
     const type = key.slice(0, key.indexOf(':'))
@@ -270,11 +271,13 @@ export function bookFeed(db: DatabaseSync) {
       const never = new Set([...rested, ...taken])
       const voices = new Map<string, number>()
       const picked: Kept[] = []
-      for (let turn = 0; picked.length < room && turn < room * 8; turn++) {
+      for (let turn = 0; picked.length < room && turn < room * 16; turn++) {
         const one = pickPassages(rows, 'resurface', `${today}:feed`, turn, never)?.passages[0]
         if (!one) break
         never.add(one.id)
         const row = byId.get(one.id)!
+        // A kind dialled down to Rarely or Sometimes is passed over some of the time (come-back.ts), the same ones all day.
+        if (takes.dials && !backTakes(takes.dials, backKindOf(row), backSpin(`${today}:${row.id}`))) continue
         // Quotes spread across who said them: no more than two from one person a day.
         const voice = row.kind === 'quote' ? row.who?.trim().toLowerCase() : undefined
         if (voice && (voices.get(voice) ?? 0) >= 2) continue
@@ -356,6 +359,13 @@ export function bookFeed(db: DatabaseSync) {
     return { notes: rows.length, quotes: rows.filter((row) => row.kind === 'quote' || row.type === 'highlight' || /\]\([^)]*\.(?:webp|png|jpe?g)\)|"type":"image"/i.test(row.body ?? '')).length }
   }
 
+  /** How many notes of each kind the Feed could bring back, whatever the dials say: for "about 3 a week" in Settings. */
+  const kinds = (takes: Takes): Partial<Record<BackKind, number>> => {
+    const out: Partial<Record<BackKind, number>> = {}
+    for (const row of insights.pool(takes.private === true)) out[backKindOf(row)] = (out[backKindOf(row)] ?? 0) + 1
+    return out
+  }
+
   /** Every source and tag gone quiet a month or more, the quietest first. */
   const quietAll = (): FeedSide['quiet'] => {
     const { seen } = seenOf()
@@ -402,5 +412,5 @@ export function bookFeed(db: DatabaseSync) {
     return { quiet, week }
   }
 
-  return { pool, rowOf, seenOf, words, tagsOfRow, linksOf, filingTags, lookUp, feed, goal, side }
+  return { pool, rowOf, seenOf, words, tagsOfRow, linksOf, filingTags, lookUp, feed, goal, kinds, side }
 }

@@ -88,7 +88,7 @@ const notes = () => h.evaluate(() => window.api.captures.list())
 const spyOpens = () => electron.evaluate(({ ipcMain }) => { globalThis.__opened = []; ipcMain.on('home:open', (_event, type, id) => globalThis.__opened.push([type, id])) })
 const opened = () => electron.evaluate(() => globalThis.__opened ?? [])
 
-await v('settings:set', { hintRate: 0, rotCount: 0, boxHideButtons: false, boxOneLine: true, boxGlance: true })
+await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, boxHideButtons: false, boxOneLine: true, boxGlance: true })
 await wait(900)
 await fresh()
 const start = { screen: await onScreen(), page: await drawn() }
@@ -513,7 +513,7 @@ if (part('today')) {
   ;({ page, v, electron, h } = c)
   const again = (await tasks()).find((task) => task.id === id)
   check('the app opened again: the task is still ticked', again?.status === 'done', JSON.stringify(again && [again.title, again.status]))
-  await v('settings:set', { hintRate: 0, rotCount: 0, boxHideButtons: false, boxOneLine: true, boxGlance: true })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, boxHideButtons: false, boxOneLine: true, boxGlance: true })
   await wait(900)
   await fresh()
 }

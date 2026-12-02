@@ -16,6 +16,7 @@ import { propertySorts } from '@/lib/property-sorts'
 import { ReadsIn, useFocusWhenShown } from '@/lib/reads-in'
 import { caretAsked, caretTaken } from '@/lib/what-note'
 import { quoted } from '../../../../main/clip'
+import { backOf } from '../../../../main/come-back'
 import { UNATTRIBUTED, openSource, voiceOf, type SourceField } from '@/lib/sources'
 import { Avatar } from './avatar'
 import { personKey } from '../../../../main/names'
@@ -320,7 +321,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   const inView = new Set(pinnedQuestions.map((one) => one.id))
   // Whether open questions come back at all, so each row's "can come back" line is true (question:back).
   const backSettings = useLive(haligtree.settings, null as Settings | null)
-  const backOn = backSettings?.questionsBack !== false && backSettings?.hintRate !== 0
+  const backOn = backOf(backSettings?.comeBack, 'questions').on && backSettings?.hintRate !== 0
   // Questions' Words: the word gems you are learning, read only while that filter is on.
   const learning = useLive(() => (writing && only === 'questions' && ask === 'words' ? haligtree.items('nugget') : Promise.resolve([] as Item[])), [] as Item[], [writing, only, ask], ['item'], 'questions-words')
   const all = useMemo(() => (unloaded(own) || unloaded(held) ? unread([] as Item[]) : !writing ? own : questionsOnly && onAsk && ask === 'words' ? (unloaded(learning) ? unread([] as Item[]) : learning.filter((one) => one.kind === 'word')) : questionsOnly ? (onAsk ? held.filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)) : held) : own),

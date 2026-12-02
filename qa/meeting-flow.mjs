@@ -14,7 +14,7 @@ export async function recorded({ lines, repeat = 1, long, speed, width = 1200, h
   if (speed) process.env.HALIGTREE_QA_MEETING_SPEED = String(speed)
   if (apps) process.env.HALIGTREE_QA_MEETING_APPS = JSON.stringify(apps)
   const c = await sandbox({ width, height, at: CALM_HOUR })
-  await c.v('settings:set', { sounds: false, hintRate: 0, rotCount: 0 })
+  await c.v('settings:set', { sounds: false, hintRate: 0, comeBack: { captures: { on: false } } })
   const card = async () => {
     for (let i = 0; i < 80; i += 1) {
       const one = c.electron.windows().find((w) => w.url().includes('view=meeting'))

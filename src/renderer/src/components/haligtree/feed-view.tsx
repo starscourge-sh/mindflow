@@ -4,7 +4,7 @@ import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'r
 import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
 import { hoverNote, hoverThought } from './note-preview'
-import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Heart, CornerDownRight, EyeOff, ImageDown, HelpCircle, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Share, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CalendarCheck, Check, FileText, Flag, SlidersHorizontal, Heart, CornerDownRight, EyeOff, ImageDown, HelpCircle, Link2, Lock, MessageCircle, Repeat2, RefreshCcw, Share, Shuffle, Sparkles, SquareStack, Trash2, X } from 'lucide-react'
 
 import { call, haligtree, splitTags, unloaded, unread, useLive, type Gloss, type Settings } from '@/lib/haligtree'
 import { thumbsRead, useThumb } from '@/lib/notes'
@@ -21,7 +21,9 @@ import { openSource, sources, type SourceSummary } from '@/lib/sources'
 import { distinctInitials } from '@/lib/people'
 import { MenuRows, Kbd, Page, SectionHead, Tip, askSure, jumpTo, openTag, quietly, toast, typing } from './ui'
 import { sameAnswer } from '../../../../main/study'
-import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
+import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { setBack } from '@/lib/come-back'
+import { backOf } from '../../../../main/come-back'
 import { ListSearch, matches } from './note-list'
 import { Switch } from '@/components/ui/switch'
 import { Avatar } from './avatar'
@@ -97,7 +99,7 @@ const SAMPLE_POSTS: FeedPost[] = ([
 }))
 const react = (post: FeedPost, reaction: Reaction | null): Promise<Reaction | null> => call<Reaction | null>('feed:react', `${post.type}:${post.id}`, reaction)
 
-const KIND_WORD: Record<FeedPost['type'], string> = { nugget: 'Gem', capture: 'Note', article: 'Page', question: 'Question', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Check back' }
+const KIND_WORD: Record<FeedPost['type'], string> = { nugget: 'Gem', capture: 'Note', article: 'Page', question: 'Question', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Check back', someday: 'Someday goal' }
 export const kindWord = (post: { kind: string; type: FeedPost['type'] }): string => (post.kind === 'quote' ? 'Quote' : KIND_WORD[post.type])
 
 /** A date: "4 Mar", with the year once it is not this year's, or always (`years`) in a thread that spans years. */
@@ -300,7 +302,7 @@ export function FeedView({ onOpen: openNote, focus }: { onOpen: (type: string, i
   }
   // Pages beside gems and notes, asked for here or in Settings; on the right, in the Notes tab only.
   const settings = useLive(haligtree.settings, null)
-  const pages = settings?.feedPages === true
+  const pages = backOf(settings?.comeBack, 'pages').on
   // Private notes and gems too, each with its lock mark: off to start, remembered, the same switch as Settings'.
   const privateToo = settings?.feedPrivate === true
   // The tabs on the left of the page's top line, where Review, Stats and Goals keep theirs; the line's words
@@ -309,9 +311,13 @@ export function FeedView({ onOpen: openNote, focus }: { onOpen: (type: string, i
   const extra = tab === 'notes' && settings ? (
     // Set as the Inbox's "Show dealt with too" is: the switch, then its words, on a row that lights on hover.
     <label data-feed-pages className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-control whitespace-nowrap text-foreground/85 hover:bg-accent/60">
-      <Switch checked={pages} onCheckedChange={(feedPages) => (chime(feedPages ? 'tick' : 'tap'), void haligtree.setSettings({ feedPages }))} />
+      <Switch checked={pages} onCheckedChange={(on) => (chime(on ? 'tick' : 'tap'), void setBack(settings, 'pages', { on }))} />
       Pages too
-      <MenuRows><DropdownMenuCheckboxItem checked={pages} onCheckedChange={(feedPages) => void haligtree.setSettings({ feedPages })} onSelect={(event) => event.preventDefault()}><FileText />Pages too</DropdownMenuCheckboxItem></MenuRows>
+      <MenuRows>
+        <DropdownMenuCheckboxItem checked={pages} onCheckedChange={(on) => void setBack(settings, 'pages', { on })} onSelect={(event) => event.preventDefault()}><FileText />Pages too</DropdownMenuCheckboxItem>
+        {/* Every kind's switch and how often, in one place (Settings' "What comes back"). */}
+        <DropdownMenuItem data-feed-come-back onSelect={() => (chime('open'), window.api.openInHome('view', 'settings', 'What comes back'))}><SlidersHorizontal />What comes back…</DropdownMenuItem>
+      </MenuRows>
     </label>
   ) : undefined
   const extraPrivate = tab === 'notes' && settings ? (
@@ -326,7 +332,9 @@ export function FeedView({ onOpen: openNote, focus }: { onOpen: (type: string, i
 
 function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: string, id: string) => void; tabs: React.ReactNode; extra?: React.ReactNode; pages: boolean; privateToo: boolean }): React.JSX.Element {
   // Read again when pages or private ones are let in or kept out.
-  const feed = useLive(readFeed, NO_FEED, [pages, privateToo], ['capture', 'item'], 'feed')
+  // The dials too (Settings' "What comes back"): turned, the day is picked again.
+  const dials = JSON.stringify(useLive(haligtree.settings, null)?.comeBack ?? {})
+  const feed = useLive(readFeed, NO_FEED, [pages, privateToo, dials], ['capture', 'item'], 'feed')
   // Until the book has enough in it, the goal and a faded made-up Feed; met once, the real one for good.
   const goal = useLive(readGoal, null, [], ['capture', 'item'])
   const { real, moment } = useReady('feed', goal ? goal.notes >= FEED_NOTES && goal.quotes >= FEED_QUOTES : null)
@@ -408,7 +416,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
       return false
     }
   })
-  const plain = preview || feed.safe ? -1 : posts.findIndex((post) => !post.poll && !post.quiz && !post.insight && !post.checkback)
+  const plain = preview || feed.safe ? -1 : posts.findIndex((post) => !post.poll && !post.quiz && !post.insight && !post.checkback && !post.someday)
   useEffect(() => {
     if (!explain || plain < 0) return
     try {
@@ -452,6 +460,11 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
       if (post.checkback) {
         if (event.key === 'Backspace' || event.key === 'Delete') press('[data-checkback-dismiss]')
         else if (event.key === 'Enter' && !(event.target as HTMLElement | null)?.closest?.('button, a, [role="link"]')) press('[data-checkback-open]')
+        return
+      }
+      // A someday goal: Enter opens it, as its title does.
+      if (post.someday) {
+        if (event.key === 'Enter' && !(event.target as HTMLElement | null)?.closest?.('button, a, [role="link"]')) (event.preventDefault(), open('goal', post.id))
         return
       }
       if (post.poll || post.pair) return
@@ -517,6 +530,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
                 return post.insight ? <InsightPost key={`insight:${post.id}`} card={post.insight} mark={mark} onOpen={open} />
                   : post.pair ? <PairPost key={`pair:${post.id}`} post={post} mark={mark} onOpen={open} />
                   : post.checkback ? <CheckBackPost key={`checkback:${post.id}`} post={post} mark={mark} onOpen={open} />
+                  : post.someday ? <SomedayPost key={`someday:${post.id}`} post={post} mark={mark} onOpen={open} />
                   : post.poll ? <PollPost key={`poll:${post.id}`} post={post} mark={mark} onOpen={() => open(post.poll!.open.type, post.poll!.open.id)} />
                   : post.quiz ? <QuizPost key={`quiz:${post.id}`} post={post} mark={mark} onOpen={() => open('nugget', post.id)} />
                   : <Post key={`${post.type}:${post.id}`} post={post} mark={mark} onOpen={() => open(post.type, post.id)} onOpenOther={open} onThread={() => openThread(post)} explain={explain && at === plain} />
@@ -1132,6 +1146,74 @@ function CheckBackPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: 
                     <X className="size-4 shrink-0" /> Dismiss
                   </button>
                 </Tip>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </li>
+  )
+}
+
+/**
+ * A someday goal, asked "Still want this?" once in a while (Settings' "What comes back", goals' dial): “Keep” leaves it
+ * on the life list until it is asked again, “Make it a real goal” opens it to give it a day, “Let it go” ends it as a
+ * goal given up, with Undo. Laid out as a check back is, the same buttons in the same place.
+ */
+function SomedayPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: string, id: string) => void; mark?: Mark }): React.JSX.Element {
+  const asked = post.someday!
+  const [said, setSaid] = useState(asked.said)
+  const say = (what: typeof said): void => (setSaid(what), void call('feed:someday', post.id, what))
+  const keep = (): void => {
+    chime('decided')
+    say('kept')
+    toast('Kept on your life list: asked again in a while', () => (say(null), chime('undo')), 'success')
+  }
+  const real = (): void => {
+    say('real')
+    onOpen('goal', post.id)
+  }
+  const letGo = async (): Promise<void> => {
+    if (!(await haligtree.closeGoal(post.id, 'let go'))) return toast('That goal could not be ended', undefined, 'error')
+    chime('tap')
+    say('let go')
+    toast('Let go: it is in Goals under “Ended”', () => void haligtree.reopenGoal(post.id).then(() => (say(null), chime('undo'))), 'success')
+  }
+  const done = said === 'kept' ? 'Kept on your life list. Asked again in a while.' : said === 'real' ? 'Opened to give it a day.' : said === 'let go' ? 'Let go.' : null
+  return (
+    <li data-feed-post="someday" data-feed-id={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
+      <CursorRing on={!!mark?.cursor} />
+      <div className="flex gap-3">
+        <div className="flex w-9 shrink-0 flex-col items-center"><Avatar name="You" size={36} className="mt-0.5 shrink-0" /></div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <p className="flex min-w-0 items-baseline gap-1.5 text-control">
+            <span data-feed-account className="shrink-0 font-semibold text-foreground">You</span>
+            <span data-feed-context className="truncate text-muted-foreground">a someday goal, on your life list since {dayMonth(asked.made)}</span>
+          </p>
+          <h3 data-someday-head className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-body font-semibold text-foreground">
+            <Flag className="size-4 shrink-0 text-muted-foreground" />
+            <span className="shrink-0">Still want this?</span>
+            <OfferNote link={`goal:${post.id}`} onOpen={onOpen} className="min-w-0 cursor-pointer truncate rounded-sm text-left underline-offset-2 hover:underline">
+              <span data-someday-title>{post.title}</span>
+            </OfferNote>
+          </h3>
+          {asked.why && <p data-someday-why className="text-body hyphens-auto [overflow-wrap:break-word] text-foreground/90">Why it mattered: “{asked.why}”</p>}
+          {/* Always the same height: the buttons give way to what was done, so nothing below moves. */}
+          <div data-feed-actions className="-ml-2 flex h-7 items-center gap-1 whitespace-nowrap text-muted-foreground">
+            {done ? <p data-someday-done className="px-2 text-control text-muted-foreground">{done}</p> : (
+              <>
+                <button type="button" data-someday-keep onClick={keep}
+                  className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-control transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
+                  <Check className="size-4 shrink-0" /> Keep
+                </button>
+                <button type="button" data-someday-real onClick={real}
+                  className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-control transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
+                  <CalendarCheck className="size-4 shrink-0" /> Make it a real goal
+                </button>
+                <button type="button" data-someday-let-go onClick={() => void letGo()}
+                  className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-control transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
+                  <X className="size-4 shrink-0" /> Let it go
+                </button>
               </>
             )}
           </div>

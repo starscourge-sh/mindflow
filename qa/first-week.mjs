@@ -35,7 +35,7 @@ const shot = async (name) => {
 }
 try {
   await v('onboarding:set', { welcomed: new Date().toISOString(), newsSeen: true, welcoming: false, pageHints: false })
-  await v('settings:set', { sounds: false, hintRate: 0, rotCount: 0, quietStart: '00:00', quietEnd: '00:00', wrapOffer: true, wrapsSeen: [] })
+  await v('settings:set', { sounds: false, hintRate: 0, comeBack: { captures: { on: false } }, quietStart: '00:00', quietEnd: '00:00', wrapOffer: true, wrapsSeen: [] })
   // One page made in Writing, as "New page" makes it, left untitled.
   await v('article:new')
   // What the book holds now, said in every check below: a new book is one page and nothing else.

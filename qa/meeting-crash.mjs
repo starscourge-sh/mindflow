@@ -54,7 +54,7 @@ const sleep = (ms) => new Promise((go) => setTimeout(go, ms))
 let c = null
 const launch = async () => {
   c = await sandbox({ width: 1200, height: 860, at: CALM_HOUR })
-  await c.v('settings:set', { sounds: false, hintRate: 0, rotCount: 0 })
+  await c.v('settings:set', { sounds: false, hintRate: 0, comeBack: { captures: { on: false } } })
   await c.h.waitForTimeout(800)
   return c
 }

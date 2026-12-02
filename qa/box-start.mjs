@@ -13,7 +13,7 @@ const c = await sandbox({ width: 1100, height: 760 })
 const { page, v } = c
 const results = []
 const check = (name, ok, detail = '') => (results.push(!!ok), console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`))
-await v('settings:set', { hintRate: 0, rotCount: 0, motion: false, sounds: false, focusTools: false })
+await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, motion: false, sounds: false, focusTools: false })
 const text = () => page.evaluate(() => document.querySelector('.tiptap.ProseMirror')?.textContent ?? '')
 try {
   await page.evaluate(() => window.api.showPrompt()); await page.waitForTimeout(800)

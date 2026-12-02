@@ -15,6 +15,7 @@ import { EASE, shift } from '@/lib/motion'
 
 import { HaligtreeEditor } from '../haligtree'
 import { chime } from '@/lib/sound'
+import { backOf } from '../../../../main/come-back'
 import { useLive, haligtree, when, shownName, splitTags, withTagsOf, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { flying, follow, noteLinkText } from '@/lib/capture-links'
 import { archive, saveAttachments, useOpenNote } from '@/lib/notes'
@@ -76,18 +77,18 @@ export function QuestionsSaid({ on }: { on: Asked }): React.JSX.Element | null {
   // The page waits for it, so the line below never drops in after the page shows.
   useReading(!settings)
   // Questions coming back is a whole-book setting: when it is off, said here once with the way to turn it on, not on every row.
-  const why = !settings ? null : settings.hintRate === 0 ? 'hints' : settings.questionsBack === false ? 'questions' : null
+  const why = !settings ? null : settings.hintRate === 0 ? 'hints' : !backOf(settings.comeBack, 'questions').on ? 'questions' : null
   const turnOn = (): void => {
-    const was = { hintRate: settings!.hintRate, questionsBack: settings!.questionsBack }
+    const was = { hintRate: settings!.hintRate, comeBack: settings!.comeBack }
     chime('on')
-    void haligtree.setSettings(why === 'hints' ? { hintRate: 0.1, questionsBack: true } : { questionsBack: true })
+    void haligtree.setSettings({ ...(why === 'hints' ? { hintRate: 0.1 } : {}), comeBack: { ...settings!.comeBack, questions: { ...settings!.comeBack?.questions, on: true } } })
       .then(() => toast('Open questions can come back to you now', () => void haligtree.setSettings(was)))
   }
   // On every list of the page, so switching lists moves nothing under it.
   if (!why) return null
   return (
     <p data-questions-back-off={why} data-question-list={on} className="mb-1 flex flex-wrap items-center gap-x-2 text-body text-foreground/90">
-      <span><strong className="font-semibold">They don’t come back to you now:</strong> {why === 'hints' ? 'hints are off in Settings.' : 'questions coming back is off in Settings.'}</span>
+      <span><strong className="font-semibold">They don’t come back to you now:</strong> {why === 'hints' ? 'hints are off in Settings.' : 'questions are off in “What comes back” in Settings.'}</span>
       <Button variant="outline" size="sm" data-questions-back-on onClick={turnOn}>{why === 'hints' ? 'Turn hints on' : 'Turn it on'}</Button>
     </p>
   )

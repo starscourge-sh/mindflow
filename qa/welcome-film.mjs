@@ -55,7 +55,7 @@ try {
   if (MODE === 'first') {
     await c.theme(THEME)
   } else {
-    await c.v('settings:set', { hintRate: 0, rotCount: 0 })
+    await c.v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } } })
     await c.look(THEME)
   }
   if (MODE === 'replay') {

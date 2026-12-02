@@ -41,7 +41,7 @@ const arrows = (target) => target.evaluate(() => {
 })
 
 try {
-  await c.v('settings:set', { sounds: false, hintRate: 0, rotCount: 0 })
+  await c.v('settings:set', { sounds: false, hintRate: 0, comeBack: { captures: { on: false } } })
   // Quick capture has the keys while Haligtree is not the active app, and macOS shows only the active app's cursor unless told.
   const shown = await c.electron.evaluate(() => globalThis.haligtreeCursorShown?.() ?? false)
   check('the window server shows Haligtree\'s cursor while another app is in front (quick capture)', shown === true, String(shown))

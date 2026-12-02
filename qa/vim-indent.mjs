@@ -14,7 +14,7 @@ const c = await sandbox({ width: 1000, height: 700 })
 const { page, v } = c
 const results = []
 const check = (name, ok, detail = '') => (results.push(!!ok), console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`))
-await v('settings:set', { hintRate: 0, rotCount: 0, motion: false })
+await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, motion: false })
 const ED = '.tiptap.ProseMirror.haligtree-editor[contenteditable=true]:not(.is-line)'
 
 const LIST = '- top\n  - sub\n    - aa\n    - bb\n    - cc\n    - dd\n'

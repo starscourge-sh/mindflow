@@ -40,7 +40,7 @@ const offered = () => h.evaluate(() => [...document.querySelectorAll('[data-fold
   .filter((one) => { let node = one; while (node) { if (Number(getComputedStyle(node).opacity) < 0.5) return false; node = node.parentElement } return true }).length)
 const offerPlaced = () => h.evaluate(() => { const offer = document.querySelector('[data-folder-gems-line]'); return !offer || !!offer.closest('[data-folder-path]') })
 try {
-  await c.v('settings:set', { hintRate: 0, rotCount: 0, sounds: false })
+  await c.v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false })
   // An everyday user: the lists' first-visit drag tips were seen on an earlier day (a first visit draws one over the
   // first row, once; qa/groups.mjs checks that it shows).
   await h.evaluate(() => { for (const name of ['own-order', 'sorted-drag', 'grouped-drag']) localStorage.setItem(`hint:${name}`, '1') })

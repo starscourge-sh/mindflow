@@ -9,7 +9,7 @@ const c = await sandbox({ width: 1100, height: 760, seeded: false })
 const { h, v } = c
 try {
   await v('onboarding:set', { welcomed: new Date().toISOString(), newsSeen: true, welcoming: false, pageHints: false })
-  await v('settings:set', { sounds: false, hintRate: 0, rotCount: 0 })
+  await v('settings:set', { sounds: false, hintRate: 0, comeBack: { captures: { on: false } } })
   await h.waitForTimeout(1200)
   check('a fresh book has no tags', (await v('tags')).length === 0, JSON.stringify(await v('tags')))
   await c.go('tags')

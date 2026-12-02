@@ -28,7 +28,7 @@ const parentOf = async (id) => (await c.v('folders')).find((one) => one.id === i
 const row = (id) => h.locator(`[data-page] [data-folder-open="${id}"]`)
 try {
   console.log(`load ${loadavg()[0].toFixed(1)}`)
-  await c.v('settings:set', { hintRate: 0, rotCount: 0, sounds: false })
+  await c.v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false })
   await h.evaluate(() => { for (const name of ['own-order', 'sorted-drag', 'grouped-drag']) localStorage.setItem(`hint:${name}`, '1') })
   const trip = await c.v('folders:make', 'Lisbon trip')
   const maps = await c.v('folders:make', 'Maps', trip)

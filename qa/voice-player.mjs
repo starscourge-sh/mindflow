@@ -56,7 +56,7 @@ const playerState = (target, sel) => target.evaluate((sel) => {
 const spread = (list) => { const mean = list.reduce((a, b) => a + b, 0) / (list.length || 1); return Math.sqrt(list.reduce((a, b) => a + (b - mean) ** 2, 0) / (list.length || 1)) }
 
 try {
-  await v('settings:set', { sounds: false, hintRate: 0, rotCount: 0 })
+  await v('settings:set', { sounds: false, hintRate: 0, comeBack: { captures: { on: false } } })
 
   // 1. Quick capture, from its mic.
   await page.evaluate(() => window.api.showPrompt())

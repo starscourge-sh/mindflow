@@ -74,6 +74,8 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       feed: (_gone: Gone, asked: FeedAsk) => feed.feed(asked),
       /** How near the Feed is to full. */
       'feed:goal': (_gone: Gone, takes: Takes) => feed.goal(takes),
+      /** How many of each kind the Feed could bring back (Settings' "What comes back"). */
+      'feed:kinds': (_gone: Gone, takes: Takes) => feed.kinds(takes),
       /** The Feed's side column: who and what has gone quiet, and this week's tags. */
       'feed:side': (_gone: Gone, takes: Takes) => feed.side(takes),
       /** The passages for one of the Feed's insights (book-insights.ts). */

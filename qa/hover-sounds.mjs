@@ -10,7 +10,7 @@ const c = await sandbox({ width: 1100, height: 760 })
 const { h, go, v } = c
 const results = []
 const check = (name, ok, detail = '') => (results.push(!!ok), console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`))
-await v('settings:set', { sounds: true, hintRate: 0, rotCount: 0 })
+await v('settings:set', { sounds: true, hintRate: 0, comeBack: { captures: { on: false } } })
 await h.waitForTimeout(400)
 const heard = () => h.evaluate(() => (window.haligtreeHeard ?? []).splice(0))
 // Hover sounds: the soft row click and its kin. Anything else under a still hand is a press sound.

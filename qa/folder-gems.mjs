@@ -25,7 +25,7 @@ const until = async (ask) => { for (let i = 0; i < 50; i++) { const got = await 
 const said = () => h.evaluate(() => [...document.querySelectorAll('[role="status"]')].map((one) => one.textContent?.trim()).filter(Boolean).join(' | '))
 const shot = async (name) => shots && c.both(`${shots}/${name}`)
 try {
-  await c.v('settings:set', { hintRate: 0, rotCount: 0, sounds: false })
+  await c.v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false })
   const folder = await c.v('folders:make', 'Thesis')
   // A note in it: someone's words, a highlighted line of the person's own, and plain lines that are no gem.
   const QUOTE = '“We are what we repeatedly do. Excellence, then, is not an act, but a habit.” - Will Durant'

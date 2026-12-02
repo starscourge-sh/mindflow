@@ -74,6 +74,7 @@ import { cleanTitle } from './clean-title'
 import { broughtBack } from './start-fresh'
 import { LIGHT } from './light-subtask'
 import { gatherTagged } from './projects'
+import { ROT_AT_ONCE, backOf, type BackDials } from './come-back'
 
 // A note as words lives in card-words.ts (the reading thread reads it too); named here for the files that always found it here.
 export { cardWords, plain }
@@ -362,9 +363,11 @@ const DEFAULTS = {
   boxScreen: 'pointer' as 'pointer' | 'same',
   // Which of the nine packs they play through.
   soundPack: 'soft' as string,
-  // The share of prompt opens that show a hint, and how many rot cards.
+  // The share of prompt opens that show a hint.
   hintRate: 0.1,
-  rotCount: 2,
+  // What comes back and how often, kind by kind (come-back.ts): a switch and Rarely, Sometimes or Often for each.
+  // Only what was changed is kept; the rest reads BACK_START.
+  comeBack: {} as BackDials,
   retention: 0.9,
   newPerDay: 10,
   // No limit on reviews: a capped review waits past its day and fades. Fewer
@@ -523,9 +526,6 @@ const DEFAULTS = {
   giphyStars: [] as string[],
   // One GIF from Giphy pinned for a kind of moment, kept downloaded so it plays offline too (giphy.ts).
   giphyPins: {} as Pins,
-  // A question you are holding comes back now and then as a hint card: still
-  // open, how long, how many clues. Off in Settings.
-  questionsBack: true,
   // Goals at the top of Home and of today's Journal page. Off until asked for (the user, 12 Nov: "showing goals on
   // home should be opt in and i should be able to pick"); then the nearest few (goalsNearest), or only the ones
   // chosen, in the order they were put (goalsChosen, their ids).
@@ -536,8 +536,6 @@ const DEFAULTS = {
   // to them. Only sites whose terms let a paid app do that (lib/free-sites.ts `asYouType`), ticked in Settings.
   lookAsYouSearch: false,
   lookSources: ['wikipedia', 'wiktionary'] as string[],
-  // Pages in the Feed's Notes, beside gems and notes: off to start, as a Feed of short things reads best; Reading has the pages.
-  feedPages: false,
   // Private notes and gems in the Feed's Notes, each with its lock mark: off to start, private ones stay out of what comes back.
   feedPrivate: false,
   // Home's month calendar marks the days you opened Haligtree; off until chosen.
@@ -1028,8 +1026,12 @@ function settings(): Settings {
  * never what you asked for.
  */
 /** Whether the Feed's Notes takes pages too, beside gems and notes (Settings, or the switch on the Feed itself). */
-export const feedTakesPages = (): boolean => settings().feedPages === true
+export const feedTakesPages = (): boolean => backOf(settings().comeBack, 'pages').on
+/** What comes back and how often, kind by kind (Settings' "What comes back"). */
+export const comeBackDials = (): BackDials => settings().comeBack ?? {}
 /** Whether the Feed's Notes takes private ones too (Settings, or the switch on the Feed itself); never while quiet hours or safe mode hold private things back. */
+/** How many old captures are offered at a time: the captures' dial in "What comes back" (Settings). */
+const rotAtOnce = (): number => (backOf(settings().comeBack, 'captures').on ? ROT_AT_ONCE[backOf(settings().comeBack, 'captures').level] : 0)
 export const feedTakesPrivate = (): boolean => settings().feedPrivate === true && !gate().hidePrivate
 
 /**
@@ -2262,7 +2264,7 @@ export function registerHaligtree(): void {
         `select * from (select ${LIST}, body, back_at as backAt, row_number() over (partition by kind order by (julianday('now') - julianday(${AGED}) + 1) * (abs(random()) % 1000) desc) as turn
          from captures where status = 'open' and archived_at is null and back_at is null and ${OWED} < ? and ${SHOWN} ${held ? 'and 0' : ''}
          and id not in (select nugget_id from hint_events where shown_at >= ? union select capture_id from nuggets where capture_id is not null and id in (select nugget_id from hint_events where shown_at >= ?)))
-         order by turn, abs(random()) limit ${Math.max(0, Math.min(10, settings().rotCount))}`
+         order by turn, abs(random()) limit ${rotAtOnce()}`
       )
       // Only what has sat a day: anything newer is in the list right below,
       // and a card for it would only say the same thing twice.
@@ -3209,7 +3211,7 @@ export function registerHaligtree(): void {
   // at most one a day, and never the same one twice in a fortnight.
   handle('question:back', () => {
     const { blackout, held } = gate()
-    if (blackout || held || !settings().questionsBack) return null
+    if (blackout || held || !backOf(settings().comeBack, 'questions').on) return null
     const row = db.prepare(`select id, title, created_at as createdAt, (select count(*) from glosses where item_id = nuggets.id) as clues from nuggets
       where tier = 'question' and closed_at is null and archived_at is null and private = 0 and id not in (select nugget_id from hint_events where shown_at >= ?)
       order by random() limit 1`).get(ago(14)) as { id: string; title: string; createdAt: string; clues: number } | undefined
@@ -4390,7 +4392,7 @@ export function registerHaligtree(): void {
   // when the cards themselves hold back. For the box's "3 old" chip.
   handle('rot:waiting', () => {
     const { blackout, held } = gate()
-    return blackout || held ? 0 : Math.min(settings().rotCount, (db.prepare(`select count(*) n from captures where status = 'open' and archived_at is null and ${OWED} < ? and ${SHOWN}`).get(ago(1)) as { n: number }).n)
+    return blackout || held ? 0 : Math.min(rotAtOnce(), (db.prepare(`select count(*) n from captures where status = 'open' and archived_at is null and ${OWED} < ? and ${SHOWN}`).get(ago(1)) as { n: number }).n)
   })
 
   // --- the two passes: a daily tidy that only makes things findable, and a

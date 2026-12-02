@@ -20,7 +20,7 @@ const EDITOR = '.tiptap.ProseMirror.haligtree-editor'
 const only = (process.env.QA_CASES ?? '').split(',').filter(Boolean)
 
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: true, boxGlance: true, boxHideButtons: false })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: true, boxGlance: true, boxHideButtons: false })
   await wait(800)
   // Main's record: the window's own frame and its card, at every show of the box and every 2 ms.
   await electron.evaluate(({ BrowserWindow }) => {

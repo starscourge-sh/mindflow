@@ -16,7 +16,7 @@ page.on('console', (m) => m.type() === 'error' && boxErrors.push(m.text().slice(
 const wait = (ms) => page.waitForTimeout(ms)
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor'
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: true, boxGlance: false })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: true, boxGlance: false })
   await page.evaluate(() => window.api.showPrompt())
   await wait(1200)
   check('quick capture opens as the one-line pill', await page.evaluate(() => !!document.querySelector('.app-container[data-pill]')))

@@ -17,7 +17,7 @@ const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain
 const textOf = (body) => { const doc = typeof body === 'string' ? JSON.parse(body) : body; return typeof doc === 'string' ? doc : (doc?.content ?? []).map((block) => (block.content ?? []).map((one) => one.text ?? '').join('')).join('\n') }
 const labelOf = async (id) => (await sql("select label(title, body, named) as name from captures where id = ?", id))[0]?.name
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: false })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: false })
   // Saved before: a note with a tag in its name, as the user's book has them.
   const old = await sql("select id from captures where status = 'open' order by captured_at desc limit 1")
   const oldId = old[0].id

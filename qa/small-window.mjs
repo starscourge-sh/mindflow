@@ -81,7 +81,7 @@ try {
       check('where it was, at the size it had', b && saved && b.x === saved.x && b.width === saved.width && b.height === saved.height, JSON.stringify({ now: b, saved }))
     }
   } else {
-    await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, motion: true, boxAutoHide: true })
+    await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, motion: true, boxAutoHide: true })
     // 1. From quick capture: what is in the box moves into a small window, and the box is blank.
     await boxPage.evaluate(() => window.api.showPrompt()); await wait(1200)
     await boxPage.click(EDITOR)

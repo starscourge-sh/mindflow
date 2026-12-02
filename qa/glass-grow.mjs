@@ -24,7 +24,7 @@ const frame = () => electron.evaluate(({ BrowserWindow }, [url, file]) => {
 }, [BOX, NODE])
 const fits = (f) => !!f && Math.abs(f[0] - f[2]) < 1 && Math.abs(f[1] - f[3]) < 1 && Math.abs(f[1] - f[5]) < 1 && Math.abs(f[0] - f[4]) < 1
 try {
-  await c.v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: true })
+  await c.v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: true })
   for (const look of ['dark', 'light']) {
     await c.look(look)
     await page.evaluate(() => window.api.showPrompt())

@@ -11,7 +11,7 @@ const c = await sandbox({ width: 1100, height: 760 })
 const { page, electron, v } = c
 const results = []
 const check = (name, ok, detail = '') => (results.push(!!ok), console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`))
-await v('settings:set', { hintRate: 0, rotCount: 0, motion: false })
+await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, motion: false })
 
 /** The toast, and every field above or beside it that is in sight and under it. */
 const read = () => page.evaluate(() => {

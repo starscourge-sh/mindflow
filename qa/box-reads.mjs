@@ -53,7 +53,7 @@ const fresh = async () => {
   await wait(300)
 }
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: false, boxGlance: false })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: false, boxGlance: false })
   // 1. "every sat": one calm line, the box the same height, the wording says it repeats.
   await fresh()
   const empty = await box()

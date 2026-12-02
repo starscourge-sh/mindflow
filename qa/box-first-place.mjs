@@ -28,7 +28,7 @@ for (const [shape, oneLine] of [['pill', true], ['box', false]].filter(([one]) =
   delete process.env.HALIGTREE_QA_ONSCREEN
   delete process.env.HALIGTREE_QA_COLD
   let c = await sandbox({ width: 1100, height: 760, at: CALM_HOUR })
-  await c.v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: oneLine })
+  await c.v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: oneLine })
   await new Promise((r) => setTimeout(r, 1500))
   await c.close()
   // The second start: the box's window on screen for real, shown only when asked.

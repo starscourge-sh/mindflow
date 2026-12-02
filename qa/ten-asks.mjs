@@ -58,7 +58,7 @@ const open = async (id) => { await send('capture', id); await wait(1600) }
 const byTitle = async (title) => (await list()).find((one) => one.title === title || one.label === title)
 
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, motion: false, sounds: false })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, motion: false, sounds: false })
   // Plain typing, not Vim: the sandbox's old notes would turn Vim on.
   for (const p of [h, page]) await p.evaluate(() => localStorage.setItem('vim', 'off'))
   await h.reload(); await page.reload(); await wait(2500)

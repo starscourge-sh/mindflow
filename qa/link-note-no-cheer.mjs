@@ -17,7 +17,7 @@ const had = () => execFileSync('sqlite3', [join(process.env.QA_DATA, 'haligtree.
 const cheer = async () => (await Promise.all([page, h].map((one) => one.evaluate(() => document.querySelector('[data-celebration] [role=status]')?.textContent ?? '').catch(() => '')))).join(' ').trim()
 try {
   await v('onboarding:set', { welcomed: new Date().toISOString(), newsSeen: true, welcoming: false, pageHints: false })
-  await v('settings:set', { sounds: false, hintRate: 0, rotCount: 0, celebrate: true, quietStart: '00:00', quietEnd: '00:00', boxOneLine: false })
+  await v('settings:set', { sounds: false, hintRate: 0, comeBack: { captures: { on: false } }, celebrate: true, quietStart: '00:00', quietEnd: '00:00', boxOneLine: false })
   await wait(1200)
   const before = (await h.evaluate(() => window.api.captures.list())).length
   await page.evaluate(() => window.api.showPrompt())

@@ -42,7 +42,7 @@ async function capture(name) {
 }
 
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: true })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: true })
   await page.evaluate(() => window.api.showPrompt()); await wait(900)
   await page.click(EDITOR); await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace'); await wait(600)
 

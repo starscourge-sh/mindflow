@@ -5,7 +5,8 @@ import { randomUUID } from 'crypto'
 
 import { LABEL, changed, database } from './captures'
 import { cut } from './clip'
-import { cardForQuiz, cardWords, dueCards, feedTakesPages, feedTakesPrivate, gate, plain } from './haligtree'
+import { cardForQuiz, cardWords, comeBackDials, dueCards, feedTakesPages, feedTakesPrivate, gate, plain } from './haligtree'
+import { BACK_KINDS, SOMEDAY_DAYS, backAll, backOf, type BackKind } from './come-back'
 import { LEARN_TAG } from './name'
 import { READING_PACE } from './word-count'
 import { dayKey, dayjs } from './dates'
@@ -24,7 +25,7 @@ import { checkBackOf, holdNext, localDay, type CheckBack } from './insight-check
  * once shown. Never private unless "Private too" is on, never a #bit, nothing at all in Safe mode.
  */
 export type FeedPost = {
-  type: 'capture' | 'nugget' | 'article' | 'question' | 'day' | 'highlight' | 'poll' | 'quiz' | 'pair' | 'insight' | 'checkback'
+  type: 'capture' | 'nugget' | 'article' | 'question' | 'day' | 'highlight' | 'poll' | 'quiz' | 'pair' | 'insight' | 'checkback' | 'someday'
   id: string
   kind: string
   title: string
@@ -65,6 +66,8 @@ export type FeedPost = {
   poll?: { open: { type: 'capture' | 'nugget'; id: string }; answer: PollAnswer | null; answers: Record<PollAnswer, number> }
   /** A decision's check-back date near: its call, the question it said to ask, what would reopen it, in its own words. No model. */
   checkback?: CheckBack & { open: { type: 'capture' | 'nugget'; id: string } }
+  /** A someday goal asked "Still want this?" (Settings' "What comes back", goals' dial): what was said today, if anything. */
+  someday?: { why: string | null; made: string; said: 'kept' | 'real' | 'let go' | null }
   /** A Review card due, asked here: its question, its answer, each grade's next date, and today's grade once given. */
   quiz?: { prompt: string; answer: string; intervals: Record<number, string>; graded: { grade: number; due: string } | null }
   /** "Two subjects, one thread": two notes with no tag in common, and what they share (feed-pair.ts). */
@@ -170,7 +173,8 @@ export function registerFeed(): void {
   db.exec('create table if not exists feed_changed (id text primary key, new_id text not null, at text not null)')
   const changedOf = db.prepare('select new_id as id, at from feed_changed where id = ? and new_id in (select id from nuggets where binned_at is null and archived_at is null)')
   ipcMain.handle('haligtree:feed:changed', (_event, id: string): { id: string; at: string } | null => (changedOf.get(String(id)) as { id: string; at: string } | undefined) ?? null)
-  const modeNow = (): string => [feedTakesPages() && 'pages', feedTakesPrivate() && 'private'].filter(Boolean).join('+')
+  // The dials too: turned, the day is picked again with them.
+  const modeNow = (): string => [feedTakesPages() && 'pages', feedTakesPrivate() && 'private', JSON.stringify(comeBackDials())].filter(Boolean).join('+')
 
   // --- polls: a decision made weeks ago, asked about again.
   type Decision = { table: 'captures' | 'nuggets'; id: string; title: string; fields: string; made: string }
@@ -292,6 +296,27 @@ export function registerFeed(): void {
     return true
   })
 
+  // --- someday goals: one on the life list (no day to it) asked "Still want this?" once in a while (SOMEDAY_DAYS,
+  // from the goals' dial), the one asked longest ago first; never one made in that time. Shown all day once asked.
+  db.exec('create table if not exists feed_someday (id text primary key, day text not null, said text)')
+  const somedayOf = (today: string): FeedPost[] => {
+    const dial = backOf(comeBackDials(), 'goals')
+    if (!dial.on) return []
+    const since = dayKey(dayjs(today).subtract(SOMEDAY_DAYS[dial.level], 'day'))
+    const rows = db.prepare(`select n.id, gem_name(n.title, n.body) as title, n.why, n.created_at as made, s.day, s.said from nuggets n left join feed_someday s on s.id = n.id
+      where n.tier = 'goal' and n.goal_at is null and n.closed_at is null and n.binned_at is null and n.archived_at is null and n.private = 0`).all() as { id: string; title: string; why: string | null; made: string; day: string | null; said: string | null }[]
+    // Asked today already (answered or not), it stays for the day; else one is asked when the last ask is far enough back.
+    const one = rows.find((row) => row.day === today) ?? (rows.some((row) => (row.day ?? '') > since) ? undefined
+      : rows.filter((row) => localDay(row.made) <= since).sort((a, b) => (a.day ?? '').localeCompare(b.day ?? '') || a.made.localeCompare(b.made))[0])
+    if (!one) return []
+    if (one.day !== today) db.prepare('insert or replace into feed_someday (id, day, said) values (?, ?, null)').run(one.id, today)
+    return [{ ...blank, type: 'someday', id: one.id, kind: 'goal', title: one.title.replace(/\s+/g, ' ').trim() || 'Untitled', text: '', made: one.made,
+      someday: { why: one.why?.trim() || null, made: one.made, said: one.day === today ? (one.said as 'kept' | 'real' | 'let go' | null) : null } }]
+  }
+  // What was said to it today ("Keep", "Make it a real goal", "Let it go"; null for taken back): kept for the day, so a reload shows it.
+  ipcMain.handle('haligtree:feed:someday', (_event, id: string, said: 'kept' | 'real' | 'let go' | null): boolean =>
+    db.prepare('update feed_someday set said = ? where id = ?').run(said && ['kept', 'real', 'let go'].includes(said) ? said : null, String(id)).changes > 0)
+
   // --- quizzes: a Review card due, asked in the Feed and graded by Review's own grading.
   const pickQuiz = (): string[] => {
     const due = dueCards().map((one) => one.id)
@@ -308,7 +333,7 @@ export function registerFeed(): void {
 
   // What the Feed may show and how it reads it: book-feed.ts, the same code the reading thread runs.
   const book = bookFeed(db)
-  const takes = (): Takes => ({ pages: feedTakesPages(), private: feedTakesPrivate() })
+  const takes = (): Takes => ({ pages: feedTakesPages(), private: feedTakesPrivate(), dials: backAll(comeBackDials()) })
   const filingTags = (): Set<string> => book.filingTags(takes())
   const { words, tagsOfRow, linksOf, lookUp } = book
   // A highlight's way back into its PDF or web page, for a post, a quoted one or a Liked one opened by its id.
@@ -386,6 +411,8 @@ export function registerFeed(): void {
       const posts = [...backs, ...day.filter((post) => !String(post.id).split('+').some((one) => backIds.has(one.slice(one.lastIndexOf(':') + 1))))].slice(0, Math.max(day.length, backs.length))
       // Now and then, one note kept three months or more and never linked, set among the rest: opening it is the way to link it.
       if (read.lone) posts.splice(Math.min(posts.length, 6), 0, read.lone)
+      // A someday goal, asked once in a while, early in the day's set.
+      posts.splice(Math.min(posts.length, backs.length + 2), 0, ...somedayOf(today))
       return { day: today, posts, safe: false }
     })
   }
@@ -405,6 +432,14 @@ export function registerFeed(): void {
   // --- the side column: who and what you have not heard from, and this week's tags.
   // How near the Feed is to full: the notes it can show (not private, not a #bit, not a learn card), and of them the quotes and pictures.
   ipcMain.handle('haligtree:feed:goal', (): Promise<{ notes: number; quotes: number }> => ask('feed:goal', [takes()]))
+  // How many of each kind could come back, for Settings' "about 3 a week": the Feed's kinds (read on the reading
+  // thread), the captures waiting a day or more in the Inbox, and the someday goals.
+  ipcMain.handle('haligtree:feed:kinds', async (): Promise<Record<BackKind, number>> => {
+    const feed = (await ask('feed:kinds', [{ ...takes(), dials: undefined }])) as Partial<Record<BackKind, number>>
+    const captures = (db.prepare("select count(*) n from captures where status = 'open' and archived_at is null and coalesce(back_at, '') = '' and captured_at < ?").get(dayjs().subtract(1, 'day').toISOString()) as { n: number }).n
+    const goals = (db.prepare("select count(*) n from nuggets where tier = 'goal' and goal_at is null and closed_at is null and binned_at is null and archived_at is null and private = 0").get() as { n: number }).n
+    return Object.fromEntries(BACK_KINDS.map((kind) => [kind, kind === 'captures' ? captures : kind === 'goals' ? goals : feed[kind] ?? 0])) as Record<BackKind, number>
+  })
   // Who and what has gone quiet, and this week's tags: they read every note of yours, so on the reading thread
   // (book-feed.ts `side`), never on this one, which answers every window (it held them all 263 ms on a real book).
   ipcMain.handle('haligtree:feed:side', (): FeedSide | Promise<FeedSide> => (gate().blackout ? { quiet: [], week: [] } : ask('feed:side', [takes()])))

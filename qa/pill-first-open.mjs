@@ -47,7 +47,7 @@ const box = async (c) => {
 
 // First run: "One line to start" on, kept for the next start.
 let c = await sandbox({ width: 1100, height: 760, at: CALM_HOUR })
-await c.v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: true })
+await c.v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: true })
 await new Promise((r) => setTimeout(r, 1500))
 await c.close()
 

@@ -221,7 +221,7 @@ const pickHomeWords = () => h.evaluate(() => {
 const VIEWS = [['Home', 'home'], ['Today', 'today'], ['Writing', 'articles'], ['Journal', 'day'], ['Feed', 'feed'], ['Map', 'map'], ['Review', 'review']]
 
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: true, scenery: true, sceneryRest: true, sceneryToday: true, sceneryRecap: true })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: true, scenery: true, sceneryRest: true, sceneryToday: true, sceneryRecap: true })
   for (const look of ['light', 'dark']) {
     await c.look(look)
     for (const [where, view] of VIEWS) {

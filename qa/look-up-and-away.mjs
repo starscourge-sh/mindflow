@@ -25,7 +25,7 @@ const marked = () => h.evaluate(() => {
   return { words: lit ? [...lit].map((one) => one.toString()).join(' ') : '', bands: document.querySelectorAll('.mf-look-up-marks > span').length }
 })
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxAutoHide: true })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxAutoHide: true })
 
   // --- A word looked up in a note stays lit while its card is open -------------------------------------------------
   const id = await h.evaluate((text) => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] } }), `After the storm the air smelt of ${WORD} and wet stone`)

@@ -25,7 +25,7 @@ const where = () => page.evaluate(() => document.querySelector('input[data-box-w
 const QUOTE = '“Listen to them.” - jonatha'
 
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: true, boxGlance: false })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: true, boxGlance: false })
   // Two Jonathans, Swift first and Harker since (so Harker is the one used last), Harker with a portrait; and a work.
   await v('source:set', 'attribution', 'Jonathan Swift', '')
   await wait(1100)

@@ -34,7 +34,7 @@ const seen = async () => {
 const fine = (s) => !s || !s.visible || s.opacity === 0 || (s.cardShown && s.onScreen)
 const open = async () => { await page.evaluate(() => window.api.showPrompt()); await wait(1300) }
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: false })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: false })
   await page.evaluate(() => window.api.hidePrompt()); await wait(500)
   for (const oneLine of [false, true]) {
     const shape = oneLine ? '"One line to start"' : 'the box'

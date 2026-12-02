@@ -42,7 +42,7 @@ async function run({ key, block, label }) {
       console.log('SKIP  nokey: this build has a key of its own built in')
       return
     }
-    await v('settings:set', { safeMode: false, hintRate: 0, rotCount: 0, celebrate: true, celebrationSources: { taskDone: 'giphy' }, quietStart: '00:00', quietEnd: '00:00' })
+    await v('settings:set', { safeMode: false, hintRate: 0, comeBack: { captures: { on: false } }, celebrate: true, celebrationSources: { taskDone: 'giphy' }, quietStart: '00:00', quietEnd: '00:00' })
     await c.go('home')
     const done = async () => {
       const task = await v('task:add', `Giphy check ${Math.random().toString(36).slice(2, 6)}`)

@@ -297,7 +297,7 @@ async function places() {
 
   // Quick capture: its "Create ⌘↵", and a hint card come back, a vote's tooltip with its key.
   const { page } = c
-  await v('settings:set', { hintRate: 1, rotCount: 0 })
+  await v('settings:set', { hintRate: 1, comeBack: { captures: { on: false } } })
   let card = null
   for (const roll of [0.05, 0.2, 0.4, 0.6, 0.8]) {
     await page.evaluate(() => window.api.hidePrompt())

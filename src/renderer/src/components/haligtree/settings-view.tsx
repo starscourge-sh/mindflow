@@ -34,6 +34,8 @@ import { useCaptures, inInboxWindow } from '../capture-list'
 import { appSizeOf, call, unloaded, useLive, haligtree, windowRootSize, type BackupStatus, type GiphyMedia, type GiphyPin, type Item, type MomentKind, type Settings } from '@/lib/haligtree'
 import { wearFinish } from './review-toolbar'
 import { Chips } from './display'
+import { BACK_KINDS, backAll, backPerWeek, backSaid, type BackKind, type BackLevel } from '../../../../main/come-back'
+import { setBack } from '@/lib/come-back'
 import { fromZotero } from '@/lib/cite'
 import { AS_YOU_TYPE } from '@/lib/free-sites'
 import { HOME_GOALS, goalsForHome, moveOnHome, openOnes, setOnHome, useHomeGoals } from './goals-view'
@@ -1149,28 +1151,26 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           />
         </Group>
 
-        <Group section="What comes back to you" title="Hints and cards">
-          <Setting title="Pages in the Feed" note="Your pages come up in the Feed's Notes, beside your gems and notes." more="Off to start, so the Feed is short things to read in a moment; Reading has your pages either way. The Feed has the same switch at its top." keywords="feed pages writing articles posts notes gems include">
-            <Switch checked={settings.feedPages === true} onCheckedChange={(feedPages) => set({ feedPages })} />
-          </Setting>
-          <Setting title="Private notes in the Feed" note="Your private notes and gems come up in the Feed's Notes too, each with its lock mark." more="Off to start. A private one is never shared, made a picture or used in the Feed's cards from Hal AI, and stays out during quiet hours. The Feed has the same switch at its top." keywords="feed private locked gems notes include">
+        <Group section="What comes back to you" title="What comes back">
+          <ComeBackRows settings={settings} />
+          <Setting title="Private ones too" note="Your private notes and gems come back in the Feed too, each with its lock mark." more="Off to start. A private one is never shared, made a picture or used in the Feed's cards from Hal AI, and stays out during quiet hours. The Feed has the same switch at its top." keywords="feed private locked gems notes include come back">
             <Switch checked={settings.feedPrivate === true} onCheckedChange={(feedPrivate) => set({ feedPrivate })} />
           </Setting>
+          <Setting title="“Start here” on Home" note="The card at the top of Home: the day's one thing, your Inbox and today's Feed." more="Its × hides it until tomorrow; this turns it off until you turn it back on." keywords="home start here today card sticker inbox feed morning hide">
+            <Switch checked={settings.homeStartHere !== false} onCheckedChange={(homeStartHere) => set({ homeStartHere })} aria-label="“Start here” on Home" />
+          </Setting>
+          <Setting title="On your desk" note="How much your goal cards come out onto the desktop, beside your sticky notes." more="Balanced brings a card out at a pause: when you come back to the Mac, open Haligtree, or stop typing for a moment every few hours; it goes again after a minute, and in a goal's last week it stays. Present keeps them out, folded to pills at the screen's edge from 9 to 5 and during a focus session; point at a pill to open it. Every card steps away in meetings. A goal can choose its own." keywords="goals beacon on screen desk desktop cards stack calm balanced present always sometimes off tuck away hide peek pill edge work hours focus session"
+            below={<Choices label="On your desk" options={deskChoices} on={(id) => id === deskLevel(settings)} pick={(id) => set({ ...DESK_RULES[id as DeskLevel] })} />} />
+        </Group>
+        <Group section="What comes back to you" title="Hints and cards">
           <Setting title="Hints" note="How often quick capture shows you something you kept." more="Rare is the point: a hint every time is one you learn to ignore.">
             <SettingSlider min={0} max={0.5} step={0.05} rest={0.1} value={settings.hintRate} onSave={(hintRate) => set({ hintRate })} />
             <span className={SLIDER_VALUE}><Rolling text={settings.hintRate ? `1 in ${Math.round(1 / settings.hintRate)}` : 'never'} /></span>
           </Setting>
           <HintTuning />
-          <Setting title="Captures that come back" note="How many captures you never dealt with are offered to tidy, in a line at the top of the Inbox." more="A few at a time, never the whole pile." keywords="old captures that come back rot cards">
-            <SettingSlider min={0} max={6} step={1} rest={2} value={settings.rotCount} onSave={(rotCount) => set({ rotCount })} />
-            <span className={SLIDER_VALUE}><Rolling text={settings.rotCount ? `${settings.rotCount} at once` : 'None'} /></span>
-          </Setting>
           {/* Both come as hints: with hints set to never, they say so and rest. */}
           <Setting off={!settings.hintRate && 'Memories come as hints, and “Hints” is set to never. Move it up to change this.'} title="Memories" note="Some hints are memories, the way Photos brings them back." more="A year ago today, this week in an earlier year, more from one source, each saying which.">
             <Switch disabled={!settings.hintRate} checked={settings.memories} onCheckedChange={(memories) => set({ memories })} />
-          </Setting>
-          <Setting off={!settings.hintRate && 'Questions come back as hints, and “Hints” is set to never. Move it up to change this.'} title="Questions come back" note="Now and then a question you hold comes back as a hint." more="How long it has been open and how many clues, with a way to add one; rare, never in quiet hours.">
-            <Switch disabled={!settings.hintRate} checked={settings.questionsBack} onCheckedChange={(questionsBack) => set({ questionsBack })} />
           </Setting>
           <Setting title="Questions in view" note="Questions you keep in view show small while you capture, ready for a clue." more="Up to twelve, from Questions; also while you tidy.">
             <Switch checked={settings.pinnedQuestions !== false} onCheckedChange={(pinnedQuestions) => set({ pinnedQuestions })} />
@@ -1178,11 +1178,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Recent reaches back" note="How many days the Recent panel lists." more="Newest first, every kind of thing; ⇧⌘Y opens it beside any page.">
             <SettingSlider min={1} max={30} step={1} rest={7} value={settings.recentDays ?? 7} onSave={(recentDays) => set({ recentDays })} />
             <span className={SLIDER_VALUE}><Rolling text={(settings.recentDays ?? 7) === 1 ? '1 day' : `${settings.recentDays ?? 7} days`} /></span>
-          </Setting>
-        </Group>
-        <Group section="What comes back to you" title="Start here">
-          <Setting title="“Start here” on Home" note="The card at the top of Home: the day's one thing, your Inbox and today's Feed." more="Its × hides it until tomorrow; this turns it off until you turn it back on." keywords="home start here today card sticker inbox feed morning hide">
-            <Switch checked={settings.homeStartHere !== false} onCheckedChange={(homeStartHere) => set({ homeStartHere })} aria-label="“Start here” on Home" />
           </Setting>
         </Group>
         <Group section="What comes back to you" title="Goals">
@@ -1204,8 +1199,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Marked days" note="The next three marked days in the menu bar's menu, with the days to go." more="A day is marked from its page, a right-click on any day, or !milestone in quick capture." keywords="marked days in the menu bar milestones marked days exam launch birthday menu bar countdown">
             <Switch checked={settings.milestonesInMenu !== false} onCheckedChange={(milestonesInMenu) => set({ milestonesInMenu })} />
           </Setting>
-          <Setting title="On your desk" note="How much your goal cards come out onto the desktop, beside your sticky notes." more="Balanced brings a card out at a pause: when you come back to the Mac, open Haligtree, or stop typing for a moment every few hours; it goes again after a minute, and in a goal's last week it stays. Present keeps them out, folded to pills at the screen's edge from 9 to 5 and during a focus session; point at a pill to open it. Every card steps away in meetings. A goal can choose its own." keywords="goals beacon on screen desk desktop cards stack calm balanced present always sometimes off tuck away hide peek pill edge work hours focus session"
-            below={<Choices label="On your desk" options={deskChoices} on={(id) => id === deskLevel(settings)} pick={(id) => set({ ...DESK_RULES[id as DeskLevel] })} />} />
           <Setting title="Goal nudges" note="A goal with no progress logged for a week says so in quick capture." more="More often as the quiet goes on or the day comes near; never in quiet hours." keywords="goals nudge reminder log">
             <Switch checked={settings.goalNudges !== false} onCheckedChange={(goalNudges) => set({ goalNudges })} />
           </Setting>
@@ -2136,6 +2129,47 @@ const gradeChoices = ([['2', 'Two', [['Forgot', 'var(--tt-color-text-red)'], ['G
 }))
 
 /** Said out loud when the app has turned the hints down itself, and why. */
+/** Each kind's row in "What comes back": what it is, in a line. */
+const BACK_ROWS: Record<BackKind, { title: string; note: string; keywords: string }> = {
+  gems: { title: 'Gems', note: 'Ideas you kept in your own words, back in the Feed.', keywords: 'gems ideas feed resurface' },
+  notes: { title: 'Notes', note: 'Notes from your Inbox and old Journal days, back in the Feed.', keywords: 'notes captures journal days feed resurface' },
+  quotes: { title: 'Quotes', note: 'Lines you kept from someone else, back in the Feed.', keywords: 'quotes quotations feed resurface' },
+  highlights: { title: 'Highlights', note: 'Lines you highlighted in a PDF or a web page, back in the Feed.', keywords: 'highlights pdf web reader feed resurface' },
+  pages: { title: 'Pages', note: 'Your longer pieces from Writing, back in the Feed. Reading has them either way.', keywords: 'pages writing articles feed include' },
+  questions: { title: 'Questions', note: 'Questions you hold, back in the Feed and now and then as a hint.', keywords: 'questions open hints feed come back clue' },
+  captures: { title: 'Old captures', note: 'Captures you never dealt with, offered to tidy at the top of the Inbox.', keywords: 'old captures that come back rot cards inbox tidy' },
+  goals: { title: 'Someday goals', note: 'A goal with no day to it asks “Still want this?” in the Feed.', keywords: 'someday goals life list still want this keep real goal' }
+}
+const LEVELS: { id: BackLevel; label: string }[] = [{ id: 'rarely', label: 'Rarely' }, { id: 'sometimes', label: 'Sometimes' }, { id: 'often', label: 'Often' }]
+
+/**
+ * "What comes back": a row for each kind of thing the app brings back, each a switch and a three-step dial (Rarely,
+ * Sometimes, Often), with about how many a week beside it, worked out from the book's own counts (come-back.ts).
+ * Cards due in Review are not on it (their spacing is the memory), nor the Feed's likes (they still pick which).
+ */
+function ComeBackRows({ settings }: { settings: Settings }): React.JSX.Element {
+  const counts = useLive(() => call<Record<BackKind, number>>('feed:kinds'), null as Record<BackKind, number> | null, [], ['capture', 'item'], 'come-back-counts')
+  const dials = backAll(settings.comeBack)
+  const week = counts && backPerWeek(dials, counts)
+  return (
+    <>
+      {BACK_KINDS.map((kind) => {
+        const dial = dials[kind]
+        const row = BACK_ROWS[kind]
+        return (
+          <Setting key={kind} anchor={`back:${kind}`} title={row.title} note={row.note} keywords={`${row.keywords} what comes back resurface how often rarely sometimes often dial`}>
+            <span data-back-week={kind} className="w-32 text-right text-control text-muted-foreground tabular-nums">{week && counts ? <Rolling text={backSaid(week[kind], counts[kind])} /> : ''}</span>
+            <div inert={!dial.on} className={dial.on ? '' : 'opacity-50'}>
+              <Chips options={LEVELS} on={(id) => id === dial.level} pick={(level) => void setBack(settings, kind, { level: level as BackLevel })} />
+            </div>
+            <Switch checked={dial.on} aria-label={row.title} onCheckedChange={(on) => void setBack(settings, kind, { on })} />
+          </Setting>
+        )
+      })}
+    </>
+  )
+}
+
 function HintTuning(): React.JSX.Element | null {
   const tuning = useLive(haligtree.hintRate, null as Awaited<ReturnType<typeof haligtree.hintRate>> | null)
   if (!tuning?.tuned) return null

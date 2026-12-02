@@ -12,7 +12,7 @@ const heard = () => h.evaluate(() => (window.haligtreeHeard ?? []).splice(0))
 const PACKS = ['soft', 'aero', 'organic', 'glass', 'minimal', 'crisp', 'retro', 'arcade', 'industrial', 'calm']
 
 try {
-  await v('settings:set', { sounds: true, hintRate: 0, rotCount: 0 })
+  await v('settings:set', { sounds: true, hintRate: 0, comeBack: { captures: { on: false } } })
   await go('settings')
   await h.waitForTimeout(800)
   await h.locator('[data-section="Sound"]').first().click()

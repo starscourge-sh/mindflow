@@ -9,7 +9,7 @@ const c = await sandbox({ width: 1100, height: 600 })
 const { page, h, v } = c
 const results = []
 const check = (name, ok, detail = '') => (results.push(!!ok), console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`))
-await v('settings:set', { hintRate: 0, rotCount: 0, motion: false })
+await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, motion: false })
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
 // A notice sent as the app sends any (ui.tsx listens for it in every window).
 const say = (target, text) => target.evaluate((words) => window.dispatchEvent(new CustomEvent('haligtree:toast', { detail: { text: words, tone: 'info' } })), text)

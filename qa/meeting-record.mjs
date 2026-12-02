@@ -51,7 +51,7 @@ const film = async (target, name, ms) => {
 }
 
 try {
-  await v('settings:set', { sounds: false, hintRate: 0, rotCount: 0 })
+  await v('settings:set', { sounds: false, hintRate: 0, comeBack: { captures: { on: false } } })
 
   // 1. The first time: what is recorded, and the line about telling people, before anything records.
   await v('meeting:start', null)

@@ -29,7 +29,7 @@ const wait = (ms) => page.waitForTimeout(ms)
 const tag = [process.env.QA_LOOK ?? 'dark', process.env.QA_STYLE ?? 'satin', process.env.QA_PINS === '0' ? 'nopins' : 'pins', process.env.QA_CENTRED === '0' ? 'left' : 'centred', process.env.QA_EDGE ? 'edge' : 'mid'].join('-')
 
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: true, boxGlance: false, boxCentred: process.env.QA_CENTRED !== '0' })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: true, boxGlance: false, boxCentred: process.env.QA_CENTRED !== '0' })
   // The style rides with the theme (lib/theme.ts): set first, then the look puts both on.
   if (process.env.QA_STYLE) await c.h.evaluate((s) => localStorage.setItem('style', s), process.env.QA_STYLE)
   await c.look(process.env.QA_LOOK === 'light' ? 'light' : 'dark')
