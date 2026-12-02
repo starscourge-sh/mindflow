@@ -3888,7 +3888,7 @@ html:not([data-light]) {
 /* Named on the root (welcome.tsx data-welcoming; lib/menu-showing.ts markFloats data-cover-up), never asked as
    :root:has(...): that had Chromium look through every element of the window each time anything's data-state changed
    (every tip, menu and popover opening), and the 18 and 20 Nov freezes stopped in the first look after a menu opened. */
-:root:is([data-welcoming], [data-cover-up]) [data-writer-line] { display: none; }
+:root:is([data-welcoming], [data-cover-up]) [data-writer-line], [data-writer-line][data-covered] { display: none; }
 /* The writing room (writing-room.tsx): the page's own words laid over the
    whole window, a centred column with room above, a quiet foot at the bottom.
    Everything else about the page (its header, what sits under the words) is

@@ -453,6 +453,11 @@ export function WriterLine({ editor, day, spent, today }: { editor: Editor | nul
     document.documentElement.toggleAttribute('data-writer-shown', shown)
     return () => document.documentElement.removeAttribute('data-writer-shown')
   }, [shown])
+  // Anything laid across the page (⌘K's search, a sheet, a dialog, the sandbox's opening and leaving screens) puts the
+  // line away until it goes. Looked for only while the line shows, once a frame at most: most of them are drawn inside
+  // the app's root, where the root's own marks (lib/menu-showing.ts, data-cover-up) never look, and asked as a
+  // page-wide :root:has() they made the browser look through the whole window at every tip and menu.
+  const covered = useCovered(shown)
   if (!shown) return null
   const aim = aimOf(`day-${day}`)
   const share = aim ? Math.min(1, words / aim.words) : 0
@@ -460,7 +465,7 @@ export function WriterLine({ editor, day, spent, today }: { editor: Editor | nul
   // Over the words and tasks blurring out under it (BlurEdge), so what scrolls past never runs sharp through its numbers.
   // Its words and the blur's layers fade, never the line itself: faded, it would leave the blur nothing to see.
   return createPortal(
-    <div data-writer-line data-in-use={inUse || undefined} inert={!inUse} className="pointer-events-none fixed z-40 flex flex-col items-center pt-4 pb-[1.125rem] text-sm text-muted-foreground tabular-nums"
+    <div data-writer-line data-in-use={inUse || undefined} data-covered={covered || undefined} inert={!inUse} className="pointer-events-none fixed z-40 flex flex-col items-center pt-4 pb-[1.125rem] text-sm text-muted-foreground tabular-nums"
       style={{ left: column.left, width: column.width, bottom: column.foot }}>
       <BlurEdge bar hide={!inUse} />
       <span className="relative flex items-center justify-center gap-3 transition-opacity duration-300 motion-reduce:transition-none" style={{ opacity: inUse ? 1 : 0 }}>
@@ -485,4 +490,21 @@ export function WriterLine({ editor, day, spent, today }: { editor: Editor | nul
     </div>,
     document.body
   )
+}
+
+/** What lays itself across the whole page: a dialog that says so, an open Radix dialog, the leaving screen. */
+const COVERS = '[role="dialog"][aria-modal="true"], [role="dialog"][data-state="open"], [data-going]'
+/** Whether something is laid across the page now, watched while `on`: read again at most once a frame after the page changes. */
+function useCovered(on: boolean): boolean {
+  const [covered, setCovered] = useState(false)
+  useEffect(() => {
+    if (!on) return setCovered(false)
+    let frame = 0
+    const read = (): void => void ((frame = 0), setCovered(!!document.querySelector(COVERS)))
+    const watch = new MutationObserver(() => void (frame ||= requestAnimationFrame(read)))
+    watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-modal', 'data-state', 'data-going', 'role'] })
+    read()
+    return () => (watch.disconnect(), cancelAnimationFrame(frame))
+  }, [on])
+  return covered
 }
