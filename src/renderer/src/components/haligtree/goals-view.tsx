@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useS
 import { useToday } from '@/lib/use-today'
 import { CalendarDays, CalendarPlus, Flag, Plus, Snowflake, StickyNote, Telescope } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { menuIcon } from '@/components/ui/menu-icon-rules'
+import { menuIcon } from '@/components/ui/menu-icon'
 
 import { EASE, still } from '@/lib/motion'
 import { chime, stamp } from '@/lib/sound'

@@ -1,19 +1,18 @@
 // Run with: node --test test/menu-icons.test.ts
-// Every menu line the app can show gets a drawing: a line whose words no rule knows falls back to a quiet dot,
+// Every menu line the app can show gets a drawing: a line whose words no rule knows falls back to a blank (a quiet dot before 1 Dec),
 // which the user has called out again and again ("why are there still places missing icons?").
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { Dot } from 'lucide-react'
-import { menuIcon } from '../src/renderer/src/components/ui/menu-icon-rules.ts'
+import { menuRule } from '../src/renderer/src/components/ui/menu-icon-rules.ts'
 
 const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name)
   return statSync(path).isDirectory() ? files(path) : /\.tsx?$/.test(name) ? [path] : []
 })
 
-test('every menu line has a drawing, never the fallback dot', () => {
+test('every menu line has a drawing, never the fallback blank', () => {
   const missing = new Set<string>()
   for (const file of files('src/renderer/src')) {
     const text = readFileSync(file, 'utf8')
@@ -24,7 +23,7 @@ test('every menu line has a drawing, never the fallback dot', () => {
       for (const said of m[1].matchAll(/'([^'`$]+)'|"([^"`$]+)"/g)) {
         const label = said[1] ?? said[2]
         // A menu line starts with a capital; a lower-case piece is part of a sum of words, not a line.
-        if (/^[A-Z]/.test(label) && menuIcon(label) === Dot) missing.add(`${label}  (${file})`)
+        if (/^[A-Z]/.test(label) && !menuRule(label)) missing.add(`${label}  (${file})`)
       }
     }
   }
@@ -41,7 +40,7 @@ test('every menu line drawn by hand, and every choice listed for one, has a draw
   for (const file of files('src/renderer/src')) {
     const text = readFileSync(file, 'utf8')
     if (!/Menu(?:Radio|Checkbox)Item\b/.test(text) || file.includes('/components/ui/') || file.includes('tiptap-ui-primitive')) continue
-    for (const m of text.matchAll(MENU_LINE)) if (menuIcon(m[1].trim()) === Dot) missing.add(`${m[1].trim()}  (${file})`)
+    for (const m of text.matchAll(MENU_LINE)) if (!menuRule(m[1].trim())) missing.add(`${m[1].trim()}  (${file})`)
     // The lists mapped into its ticked lines: LOOKS.map((one) => <DropdownMenuRadioItem …>{one.label}…
     const lists = [...text.matchAll(/\b([A-Z][A-Z_]+)(?:\.filter\(.*?\))?\.map\(\(\w+\)\s*=>\s*\(?\s*<(?:Dropdown|Context)Menu(?:Radio|Checkbox)Item/g)].map((m) => m[1])
     const near = [file, ...[...text.matchAll(/from\s+['"]\.\/([\w-]+)['"]/g)].flatMap((m) => ['.ts', '.tsx'].map((end) => join(file, '..', m[1] + end)))]
@@ -49,11 +48,11 @@ test('every menu line drawn by hand, and every choice listed for one, has a draw
       let source = ''
       try { source = readFileSync(one, 'utf8') } catch { continue }
       const kept = source.match(new RegExp(`const ${list}\\b[^=]*=\\s*\\[([\\s\\S]*?)\\n?\\]`))
-      for (const m of kept?.[1].matchAll(CHOICE) ?? []) if (menuIcon(m[1] ?? m[2]) === Dot) missing.add(`${m[1] ?? m[2]}  (${one})`)
+      for (const m of kept?.[1].matchAll(CHOICE) ?? []) if (!menuRule(m[1] ?? m[2])) missing.add(`${m[1] ?? m[2]}  (${one})`)
     }
     // A list written in place: [{ label: 'Snap to the grid', … }].map(({ label }) => <DropdownMenuCheckboxItem …
     for (const m of text.matchAll(/\[((?:[^[\]]|\[[^[\]]*\])*)\]\.map\(\([^)]*\)\s*=>\s*\(?\s*<(?:Dropdown|Context)Menu(?:Radio|Checkbox)Item/g)) {
-      for (const said of m[1].matchAll(/label:\s*(?:'([A-Z][^']*)'|"([A-Z][^"]*)")/g)) if (menuIcon(said[1] ?? said[2]) === Dot) missing.add(`${said[1] ?? said[2]}  (${file})`)
+      for (const said of m[1].matchAll(/label:\s*(?:'([A-Z][^']*)'|"([A-Z][^"]*)")/g)) if (!menuRule(said[1] ?? said[2])) missing.add(`${said[1] ?? said[2]}  (${file})`)
     }
   }
   assert.deepEqual([...missing], [], `give these menu lines a rule in menu-icon-rules.ts:\n${[...missing].join('\n')}`)
@@ -71,18 +70,18 @@ test('ticked menu lines and switches set their icon in front, as plain lines do'
 
 // Files' first line for a file used by no note, chosen by its kind in media-view.tsx (mediaMenu), so read by no scan above.
 test("every kind's first line in Files' menu has its icon", () => {
-  for (const label of ['Look at it', 'Open in the reader', 'Play it', 'Preview it', 'Open in its app']) assert.notEqual(menuIcon(label), Dot, label)
+  for (const label of ['Look at it', 'Open in the reader', 'Play it', 'Preview it', 'Open in its app']) assert.ok(menuRule(label), label)
 })
 
 // One drawing, one meaning (11 Nov): "Open" and "Open in…" shared the arrow, a new tab and the side shared the two
 // columns, and "Hide until…" wore private's closed eye.
 test('the ways to open a thing each have a drawing of their own, and hiding until a day is not the closed eye of private', () => {
-  const ways = ['Open', 'Open in…', 'Open in a new tab', 'Open to the side', 'Open in a new window', 'Read'].map(menuIcon)
+  const ways = ['Open', 'Open in…', 'Open in a new tab', 'Open to the side', 'Open in a new window', 'Read'].map(menuRule)
   assert.equal(new Set(ways).size, ways.length)
-  assert.ok(!ways.includes(Dot))
-  assert.notEqual(menuIcon('Hide until…'), menuIcon('Make it private'))
-  assert.equal(menuIcon('Hide until…'), menuIcon('Hidden until Fri 13 Nov'))
-  assert.notEqual(menuIcon('Hide until…'), Dot)
+  assert.ok(!ways.includes(null))
+  assert.notEqual(menuRule('Hide until…'), menuRule('Make it private'))
+  assert.equal(menuRule('Hide until…'), menuRule('Hidden until Fri 13 Nov'))
+  assert.ok(menuRule('Hide until…'))
 })
 
 // The block menu draws its lines with <MenuGlyph label="…" />: "Block" (the menu for the whole line a link sits on)
@@ -91,7 +90,7 @@ test('every <MenuGlyph label="…" /> has a drawing', () => {
   const missing = new Set<string>()
   for (const file of files('src/renderer/src')) {
     const text = readFileSync(file, 'utf8')
-    for (const m of text.matchAll(/<MenuGlyph\s+label=["']([^"']+)["']/g)) if (menuIcon(m[1]) === Dot) missing.add(`${m[1]}  (${file})`)
+    for (const m of text.matchAll(/<MenuGlyph\s+label=["']([^"']+)["']/g)) if (!menuRule(m[1])) missing.add(`${m[1]}  (${file})`)
   }
   assert.deepEqual([...missing], [], `give these menu lines a rule in menu-icon-rules.ts:\n${[...missing].join('\n')}`)
 })

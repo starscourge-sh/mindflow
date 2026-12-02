@@ -1,4 +1,3 @@
-import { createElement } from 'react'
 import {
   BookA, SquareMinus,
   ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, ClockArrowDown, ClockArrowUp,
@@ -11,7 +10,9 @@ import {
   ShieldCheck, Smile, Snowflake, Sparkles, SquareCheck, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
   PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, type LucideIcon
 } from 'lucide-react'
-import { Cabinet } from '@/components/ui/icons'
+/** The projects' own cabinet, named here and drawn by menu-icon.tsx: its drawing (components/ui/icons.tsx) is not
+ * imported, so these rules stay plain words and lucide's icons, read by the tests under plain `node --test`. */
+export const CABINET = 'cabinet'
 
 /**
  * One icon for every line of a menu, app-wide: a right click on a row, a ⋯
@@ -19,7 +20,7 @@ import { Cabinet } from '@/components/ui/icons'
  * themselves stay lists of words and the drawing follows the meaning. The
  * first rule that fits wins, so the narrow ones come before the broad.
  */
-const RULES: [RegExp, LucideIcon][] = [
+const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^painted$/i, Brush],
   [/^black and white$/i, Contrast],
   [/^where it tears$/i, Scissors],
@@ -44,13 +45,13 @@ const RULES: [RegExp, LucideIcon][] = [
   [/^reposition/i, Crop],
   [/^(remove|take off) (the )?(picture|photo|cover)|^take the picture off/i, ImageOff],
   // Projects, where tasks live (side-projects.tsx, projects-view.tsx): a project wears its cabinet, as its row does.
-  [/^all projects/i, Cabinet],
+  [/^all projects/i, CABINET],
   [/^new project/i, FolderPlus],
   // A task grown into a goal (tasks-view.tsx): the goal's own flag.
   [/^turn into a goal/i, Flag],
   [/^define a word/i, BookA],
   [/^take off the board/i, SquareMinus],
-  [/^make a project for this folder/i, Cabinet],
+  [/^make a project for this folder/i, CABINET],
   [/^move (?:[0-9,]+ )?to project/i, FolderInput],
   [/^archive project$/i, Archive],
   [/^bring back from the archive$/i, ArchiveRestore],
@@ -464,14 +465,8 @@ const RULES: [RegExp, LucideIcon][] = [
   [/^eras/i, Eraser]
 ]
 
-/** The drawing for a menu line's words, or a quiet dot for words no rule knows yet. */
-/**
- * A line with no drawing of its own keeps the icons' column clear, its words in line with its neighbours': a bare dot
- * there read as a broken icon (the owner, 29 Nov and 1 Dec: "Everything rated", "Footer as a strip", "Smooth scrolling").
- */
-const Blank = ((props: { className?: string }) => createElement('span', { 'aria-hidden': true, className: props.className })) as unknown as LucideIcon
-
-export function menuIcon(label: string): LucideIcon {
+/** The drawing a menu line's words call for (the cabinet by its name), or null for words no rule knows yet. */
+export function menuRule(label: string): LucideIcon | typeof CABINET | null {
   const words = label.replace(/\s+/g, ' ').trim()
-  return RULES.find(([rule]) => rule.test(words))?.[1] ?? Blank
+  return RULES.find(([rule]) => rule.test(words))?.[1] ?? null
 }

@@ -57,11 +57,11 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - The owner runs `npm run dev` from this folder and reports bugs with screenshots. Fix on `main`, commit each fix on its own with a plain message saying what the user now sees and why.
 
 ## Known failures (not caused by the newest work)
-- 2 Dec: `node --test test/menu-icons.test.ts` cannot run on main at all: menu-icon-rules.ts imports `Cabinet` from `@/components/ui/icons`, which pulls in every .tsx icon drawing through the `@/` alias that plain Node cannot follow (since 0097f2e67). The test needs the Cabinet rule to take its icon without importing the drawings (for example a name the test can stub), or the test run through the app's own resolver. Until then the bare-dot icon check guards nothing.
+- 2 Dec, fixed in item 111 (not yet run): `test/menu-icons.test.ts` and `test/sticky-menu-icons.test.ts` load under plain `node --test` again: menu-icon-rules.ts names the cabinet (`CABINET`) and menu-icon.tsx draws it; the tests ask `menuRule` (null for words no rule knows) instead of comparing with lucide's Dot, which the blank fallback had replaced, so the check guards again. A first run may list menu lines that lost their rule while it could not run.
 
 - 29 Nov: `qa/back-nav.mjs` 3 of 37 ("Home scrolled, a card opened", "Everything: a task open, then a section", "Today's page: a row of the day's brief"): Back lands on the right page each time, the restored scroll differs. Seen in every run today; not traced whether older than today.
 - 29 Nov: `qa/every-screen.mjs` 9: the calendar's day heads touch (0px apart) at every size. Not touched today.
-- `qa/code-table.mjs` (28 Nov): "the block menu's Copy, Duplicate and Delete carry icons" finds no such lines ([]), the same on main before the code block header change; the other 4 checks pass. Not traced.
+- `qa/code-table.mjs` (28 Nov): "the block menu's Copy, Duplicate and Delete carry icons" found no lines because each row's text carries its keys (Copy⌘C); the probe now reads the row's title (2 Dec, item 111, not yet run).
 - `qa/flex-rows.mjs` ("Media's PDF shelf opens on the same covers row", "Continue reading's Show all… in view", then a click timeout) and `qa/first-week.mjs` (8 s timeout on `[data-now-more]`, line 69): fail the same on main before and after the 26 Nov Wrapped work. Not traced.
 
 
@@ -72,8 +72,8 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - `qa/task-in-session.mjs`: 5 of 63 checks fail (the running session's time, the task's page); "2 Everything" fixed 25 Nov (the probe scrolls to its task).
 - `qa/tasks-drag.mjs`: stops at its last step ("A tab's menu"); same on older code.
 - `qa/drag-hint-still.mjs`: on Today with "Write out my day" open, starting a drag moves "For tomorrow" down 19px (the write line closes on the drag and the list's height catches up late). Real; not fixed.
-- Unit tests: num-format fails on settings-view.tsx:1845 and premium-export.ts:224 (counts not through num()); the Wrapped files pass all three scans.
-- `qa/folders.mjs` "about seven rows show": the fresh test book has too few folders to scroll.
+- Unit tests: num-format fails on settings-view.tsx:1845 and premium-export.ts:224 (counts not through num()); the Wrapped files pass all three scans. Possibly stale: 88b4f6336 (26 Nov) says the style checks pass; the 2 Dec helper did not run it.
+- `qa/folders.mjs` "about seven rows show": the fresh test book has too few folders to scroll. The probe now makes folders up to 12 before the check (2 Dec, item 111, not yet run).
 - `qa/folder-page.mjs` "Home is above Inbox": the fresh test book lists Inbox first.
 - The reminder card's new look (`nudge-card.tsx`) has not been seen on screen: no test raises a task reminder yet.
 - A "Maximum update depth exceeded" crash was reported once (24 Nov) and not reproduced; today's three now write once a day, the likely cause.
@@ -82,7 +82,7 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - 26 Nov: `qa/wrap-book.mjs` "covers no control or notice": at 21:00 on the Journal the month's offer postcard lands over the practice reminder notice when both are up at once (the room between "Versions" and the notice is too short for it). Rare (the offer comes once a month); fix would move notices left of the card while it shows (`--toast-right`).
 - 27 Nov: `qa/side-folds.mjs` on the sandbox (not `+book`): 1 of 5 section drags never starts ("pinned over tags: line none, dragging false"); passes 9/9 on `+book`. `qa/cal-add.mjs`: 1 to 4 fail when the day it picks sits below the month view (probe; a fix that scrolls is on branch a8c8-with-calendar with a calendar change that broke 15 more checks).
 - 30 Nov: `qa/powers-claims-c.mjs` stops at its checkback part (Home's “Your answer” field for “Did I sleep better?” never becomes clickable: locator.click timeout); not traced, and not touched by the Maybe change (its later part was updated for Maybe and does not run). `qa/one-drag.mjs` was updated for Maybe but not run this round (it is long).
-- 26 Nov baselines on main: `qa/one-drag.mjs` 10 fail from the Matrix part on (one state left in the window; not traced); `qa/gestures.mjs` 2 Today-page checks; `qa/no-flash.mjs` "open:task" (the Today bar's find field drawn then gone); `qa/tasks-new-top.mjs` "out: … no row of the three lies on it" counts the carried row itself (probe at fault).
+- 26 Nov baselines on main: `qa/one-drag.mjs` 10 fail from the Matrix part on (one state left in the window; not traced); `qa/gestures.mjs` 2 Today-page checks; `qa/no-flash.mjs` "open:task" (the Today bar's find field drawn then gone); `qa/tasks-new-top.mjs` "out: … no row of the three lies on it" counted the carried row itself; the probe now leaves the row in the hand out (2 Dec, item 111, not yet run).
 
 ## Decided recently (keep to these)
 

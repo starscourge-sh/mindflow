@@ -29,7 +29,7 @@ try {
   await h.hover('[data-open] .tiptap:not(.is-line):not(.is-plain) pre'); await wait(400)
   const handle = h.locator('.tiptap-drag-handle-grip').first()
   await handle.click(); await wait(600)
-  const icons = await h.evaluate(() => [...document.querySelectorAll('.tiptap-block-menu-list [role=menuitem]')].filter((one) => /^(Copy|Duplicate|Delete)$/.test(one.textContent.trim())).map((one) => !!one.querySelector('svg, [data-menu-icon]')))
+  const icons = await h.evaluate(() => [...document.querySelectorAll('.tiptap-block-menu-list [role=menuitem]')].filter((one) => /^(Copy|Duplicate|Delete)$/.test((one.querySelector('.tiptap-slash-menu-title') ?? one).textContent.trim())).map((one) => !!one.querySelector('svg, [data-menu-icon]')))
   check('the block menu\'s Copy, Duplicate and Delete carry icons', icons.length >= 3 && icons.every(Boolean), JSON.stringify(icons))
   if (process.env.SHOTS) await h.screenshot({ path: `${process.env.SHOTS}/code-table-menu.png` })
 } catch (error) {

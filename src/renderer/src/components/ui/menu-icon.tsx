@@ -1,7 +1,20 @@
 import { Children, type ReactNode } from 'react'
+import type { LucideIcon } from 'lucide-react'
 import { MENU_LINE } from '@/lib/float'
-import { menuIcon } from './menu-icon-rules'
-export { menuIcon }
+import { Cabinet } from '@/components/ui/icons'
+import { CABINET, menuRule } from './menu-icon-rules'
+
+/**
+ * A line with no drawing of its own keeps the icons' column clear, its words in line with its neighbours': a bare dot
+ * there read as a broken icon (the owner, 29 Nov and 1 Dec: "Everything rated", "Footer as a strip", "Smooth scrolling").
+ */
+const Blank = ((props: { className?: string }) => <span aria-hidden className={props.className} />) as unknown as LucideIcon
+
+/** The drawing for a menu line's words (menu-icon-rules.ts), or a blank of an icon's size for words no rule knows yet. */
+export function menuIcon(label: string): LucideIcon {
+  const rule = menuRule(label)
+  return rule === CABINET ? Cabinet : (rule ?? Blank)
+}
 
 /**
  * A menu line's children, its icon set in front: only when the line begins

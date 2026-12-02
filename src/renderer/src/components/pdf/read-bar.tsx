@@ -5,7 +5,7 @@ import { translatable, translateWords } from "@/lib/translate"
 import { capsNow, meets } from "@/lib/needs"
 import { Toolbar } from "@/components/tiptap-ui-primitive/toolbar"
 import { ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger } from "@/components/ui/context-menu"
-import { menuIcon } from "@/components/ui/menu-icon-rules"
+import { menuIcon } from '@/components/ui/menu-icon'
 import { HELP_LINES, helpWords, type Away } from "@/components/haligtree/writing-help"
 import { MenuPeek, type MenuPeekEntry } from "@/components/haligtree/menu-peeks"
 import { MCard } from "@/components/haligtree/peek"

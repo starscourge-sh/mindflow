@@ -296,6 +296,8 @@ try {
 
   // The picker's order and shape: the folder kept in most and most lately first; about seven rows, the rest under
   // the lists' fade; a folder inside another with its way there, faint, before its name.
+  // A book with a dozen folders, as a person's has: the fresh test book has too few for the list to scroll at all.
+  for (let n = (await c.v('folders')).length; n < 12; n++) await c.v('folders:make', `Shelf ${n + 1}`)
   await c.go('articles')
   await menu(h.locator('[data-page="articles"] button[data-row]').nth(2), 'Keep in folder…')
   const pickIds = () => h.locator('[data-folder-pick]').evaluateAll((all) => all.map((one) => one.getAttribute('data-folder-pick')))

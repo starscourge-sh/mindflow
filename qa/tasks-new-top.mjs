@@ -85,7 +85,8 @@ try {
   const frame = () => h.evaluate(() => {
     const bands = [...document.querySelectorAll('[data-three-band]')].map((one) => one.getBoundingClientRect())
     const head = [...document.querySelectorAll('[data-row-part]')].find((one) => one.dataset.rowPart === 'Today')?.getBoundingClientRect()
-    const three = [...document.querySelectorAll('[data-task-row][data-row-drop]')].map((one) => one.getBoundingClientRect())
+    // The row in the hand goes where the pointer takes it, over the heading too: only the rows the three keep count.
+    const three = [...document.querySelectorAll('[data-task-row][data-row-drop]')].filter((one) => one.dataset.id !== window.__carriedId).map((one) => one.getBoundingClientRect())
     const card = document.querySelector('[data-carried-card], [data-lifted]')?.textContent ?? ''
     // The carried row's own place: over a full slot, the task that slot gives up stands there, faded (26 Nov).
     const stand = document.querySelector('[data-stand-in]')
@@ -97,6 +98,7 @@ try {
   // `at`: how far down the target the pointer comes to rest (a row's middle, held, makes a subtask; its top edge lands beside it).
   const carry = async (name, fromSel, toSel, at = 0.5) => {
     const a = await box(fromSel); const b = await box(toSel)
+    await h.evaluate((s) => void (window.__carriedId = document.querySelector(s)?.closest('[data-task-row]')?.dataset.id ?? null), fromSel)
     const seen = [await frame()]
     await h.mouse.move(a.x + 60, a.y + 8); await h.mouse.down()
     // Each step on the way read too (`path`), so what it crossed can be told apart from where it came to rest.
