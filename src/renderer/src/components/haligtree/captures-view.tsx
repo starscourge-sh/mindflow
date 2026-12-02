@@ -73,7 +73,8 @@ import { ListSearch, NoteRail, PaneButtons, Peek, matches } from './note-list'
 import { archive, changeKind, notes, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { TAGS_KEY, tagsKept } from '../../../../main/property-tags'
 import { askBook, moveToBookItem } from '@/lib/books'
-import { askFolder } from '@/lib/folders'
+import { askFolder, useCaptureFolderOf, useFolders } from '@/lib/folders'
+import { FolderIcon } from './kept-groups'
 import { useOpened } from '@/lib/nav'
 import { readAhead, readCapture, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
@@ -593,16 +594,22 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const openAt = shown.findIndex((one) => one.id === open?.id)
   if (open && openAt >= 0) sat.current = { id: open.id, at: openAt }
   const status = meta?.id === open?.id ? meta?.status : undefined
-  const was = useRef<{ id?: string; status?: string }>({})
+  // Or moved out of this list by any way (a folder, ⇧⌘M, the place chip, a drag onto the sidebar): the pane follows the
+  // list, as Mail's and Notes' do, rather than stay on a note no longer in it, still labelled "Inbox" (the owner, 28 Nov:
+  // "ive just moved the open note to a folder called 'app ideas' its still open?").
+  // Read by the list's own rule, not by which part (recent or older) is on show: switching parts leaves it be.
+  const belongs = !!listedOpen && keep(listedOpen)
+  const was = useRef<{ id?: string; status?: string; belongs?: boolean }>({})
   useEffect(() => {
     const before = was.current
-    was.current = { id: open?.id, status }
-    if (!open || before.id !== open.id || before.status !== 'open' || !status || status === 'open') return
+    was.current = { id: open?.id, status, belongs }
+    const left = !!open && before.id === open.id && !!before.belongs && !belongs && !unloaded(all)
+    if (!open || before.id !== open.id || (!left && (before.status !== 'open' || !status || status === 'open'))) return
     const next = openAt >= 0 ? shown[openAt + 1] ?? shown[openAt - 1]
       : sat.current?.id === open.id ? shown[sat.current.at] ?? shown[sat.current.at - 1] : undefined
     if (next && next.id !== open.id) pick(next.id)
     else setOpen(null)
-  }, [open?.id, status]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open?.id, status, belongs]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     // The list and the note open beside it come in together, once both are read (lib/reads-in.tsx): never the note, then the list.
@@ -1070,7 +1077,11 @@ export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, '
     window.addEventListener('haligtree:merge', onAsk)
     return () => window.removeEventListener('haligtree:merge', onAsk)
   }, [capture.id])
-  const inInbox = capture.status === 'open'
+  // Kept in a folder: the chip names it, read live, so a note open in its own tab or window says where it went at once.
+  const allFolders = useFolders()
+  const folderOf = useCaptureFolderOf()[capture.id]
+  const keptIn = folderOf ? allFolders.find((one) => one.id === folderOf) : undefined
+  const inInbox = capture.status === 'open' && !keptIn
   const Status = STATUS_ICON[capture.status as keyof typeof STATUS_ICON] ?? STATUS_ICON.open
   const ways = captureWays(capture, { onBack, folders, merge: () => (chime('open'), setMerging(true)) })
   // What it can become, a rule, then the ways to be done with it; the menu puts the Bin last itself.
@@ -1078,9 +1089,9 @@ export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, '
   return (
     <>
       <PlaceChip
-        label={inInbox ? 'Inbox' : statusSaid(capture.status, capture.keptIn)}
-        // The Inbox's own mark and colour, as the sidebar draws its row.
-        icon={inInbox ? <INBOX.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--mf-icon-tint, var(--tt-color-text-${INBOX.tint}))` }} /> : <Status aria-hidden className="size-3.5 shrink-0" />}
+        label={keptIn ? keptIn.name : inInbox ? 'Inbox' : statusSaid(capture.status, capture.keptIn)}
+        // The Inbox's own mark and colour, as the sidebar draws its row; a folder's, as the sidebar draws it.
+        icon={keptIn ? <FolderIcon folder={keptIn} /> : inInbox ? <INBOX.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--mf-icon-tint, var(--tt-color-text-${INBOX.tint}))` }} /> : <Status aria-hidden className="size-3.5 shrink-0" />}
         tip={inInbox ? 'Where it goes' : 'Where it went'}
         items={[{ heading: inInbox ? 'Where it goes' : 'Where it went' }, ...(done > 0 ? [...ways.slice(0, done), 'separator' as const, ...ways.slice(done)] : ways)]} />
       {merging && <MergePicker capture={capture} onClose={() => setMerging(false)} />}

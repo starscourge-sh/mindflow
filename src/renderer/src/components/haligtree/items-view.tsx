@@ -662,6 +662,19 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   })
   // Opening one, or putting it away, is a step Back returns from.
   const hush = useOpened(open?.id, focus, pick, () => (asked(), setComing(null), setOpen(null)), { shown: items.map((one) => one.id), kind: 'item' })
+  // The open one moved to another folder (the place chip, ⇧⌘M, a drag onto the sidebar) and so gone from this list: the
+  // pane follows the list to the one beside it, as Mail's does, never left on a page no longer here (item 175).
+  const sat = useRef<{ id: string; at: number; folder?: string } | null>(null)
+  const openAt = items.findIndex((one) => one.id === open?.id)
+  const openFolder = open ? folderOfItem[open.id] : undefined
+  useEffect(() => {
+    const before = sat.current
+    if (open && openAt >= 0) sat.current = { id: open.id, at: openAt, folder: openFolder }
+    if (!open || openAt >= 0 || before?.id !== open.id || before.folder === openFolder) return
+    const next = items[before.at] ?? items[before.at - 1]
+    if (next && !isGroup(next.id)) pick(next.id)
+    else (asked(), setComing(null), setOpen(null))
+  }, [open?.id, openAt, openFolder]) // eslint-disable-line react-hooks/exhaustive-deps
   // The ones either side, read ahead for the stepper's ↓ and ↑.
   useEffect(() => {
     const at = items.findIndex((one) => one.id === open?.id)

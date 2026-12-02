@@ -105,6 +105,8 @@ export const useFolders = (): Folder[] => {
 }
 /** Where each page, gem or question lives: its folder's id. */
 export const useFolderOf = (): Record<string, string> => useLive(() => folders.of('nuggets'), {} as Record<string, string>, [], undefined, 'folders:of:nuggets')
+/** Where each capture lives, when it was kept in a folder (its status then 'filed'): its folder's id. */
+export const useCaptureFolderOf = (): Record<string, string> => useLive(() => folders.of('captures'), {} as Record<string, string>, [], undefined, 'folders:of:captures')
 
 /** What a folder holds itself, every kind, in sight. */
 export const heldIn = (one: Folder): number => one.pages + one.gems + one.notes + one.tasks
