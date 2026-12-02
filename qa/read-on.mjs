@@ -25,6 +25,13 @@ const book = async () => {
 const c = await sandbox({ width: 1300, height: 900 })
 const { h, v, send } = c
 const wait = (ms) => h.waitForTimeout(ms)
+/** “Read to me” as a person reaches it: on the bar, or behind “More” when the pane folds the tools away (as qa/pdf-reader.mjs does). */
+const readToMe = async () => {
+  const shown = h.locator('.pdf-reader .pdf-reader-bar [data-read-to-me]:visible').first()
+  if (await shown.count()) return shown.click()
+  await h.click('.pdf-reader .pdf-reader-bar button[aria-label="More"]'); await h.waitForTimeout(300)
+  await h.click('[data-fit-menu] [data-tool="Read to me"]')
+}
 const waitFor = async (test, ms = 10000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (await test()) return true; return false }
 try {
   await v('settings:set', { sounds: false, hintRate: 0 })
@@ -44,7 +51,7 @@ try {
   await h.waitForSelector('.pdf-reader .pdf-page[data-page="1"] .textLayer span', { timeout: 15000 })
   await wait(600)
 
-  await h.click('.pdf-reader-bar [data-read-to-me]')
+  await readToMe()
   const player = h.locator('[data-read-player]')
   check('“Read to me” shows the player: back, pause, on, speed, where, stop', await waitFor(() => player.isVisible()) &&
     (await player.locator('[data-read-back], [data-read-pause], [data-read-on], [data-read-rate], [data-read-stop]').count()) === 5)
@@ -61,7 +68,7 @@ try {
   await h.keyboard.press('Escape'); await wait(300)
   check('Esc stops it: the player and the light go', !(await player.isVisible().catch(() => false)) && (await h.evaluate(() => !CSS.highlights.get('read-aloud'))))
 
-  await h.click('.pdf-reader-bar [data-read-to-me]')
+  await readToMe()
   check('opened again, it goes on from where it stopped and says so', await waitFor(async () => /p\. 2 of 4, where you stopped/.test(await h.locator('[data-read-where]').innerText().catch(() => ''))))
   if (shots) await h.screenshot({ path: `${shots}/read-on-resumed.png` })
   await h.click('[data-read-stop]')

@@ -76,8 +76,8 @@ test('a nested list is its top lines as tasks, the indented ones their steps, a 
   assert.equal(tasks.length, 6)
   assert.equal(tasks[2].text, 'camping')
   assert.deepEqual(tasks[2].steps.map((one) => one.done), [false, true, false])
-  assert.equal(tasksSaid(tasks), '6 tasks, 5 steps')
-  assert.equal(tasksSaid(tasks.slice(1, 2)), 'a task with 2 steps')
+  assert.equal(tasksSaid(tasks), '6 tasks, 5 subtasks')
+  assert.equal(tasksSaid(tasks.slice(1, 2)), 'a task with 2 subtasks')
   assert.equal(tasksSaid(tasks.slice(0, 1)), 'a task')
   // A colon with nothing under it is the line's own words.
   assert.equal(tasksOf(readLines('ask about:\nthen this'))[0].text, 'ask about:')

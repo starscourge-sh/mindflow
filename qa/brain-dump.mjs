@@ -37,9 +37,10 @@ try {
   const after = await titles()
   const made = after.filter((one) => !before.includes(one))
   check('three tasks made in one go, the milk not among them', made.length === 3 && !made.some((one) => /milk/i.test(one)), JSON.stringify(made))
-  const toast = h.locator('[data-sonner-toast]').filter({ hasText: 'Made' }).first()
+  // The app's one notice (ui.tsx toast, data-toast), with its Undo.
+  const toast = h.locator('[data-toast]').filter({ hasText: 'Made' }).first()
   check('one notice says so: “Made: 3 tasks”', /Made: 3 tasks/.test(await toast.innerText().catch(() => '')))
-  await toast.getByRole('button', { name: /Undo/ }).click(); await wait(1200)
+  await toast.locator('button', { hasText: 'Undo' }).first().click(); await wait(1200)
   const undone = (await titles()).filter((one) => !before.includes(one))
   check('one Undo takes all three back', undone.length === 0, JSON.stringify(undone))
 } catch (error) { check('ran', false, error.stack) } finally { await c.close() }
