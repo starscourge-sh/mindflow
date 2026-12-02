@@ -118,17 +118,21 @@ export function FocusPill(): React.JSX.Element | null {
     document.documentElement.style.background = 'transparent'
     document.body.style.background = 'transparent'
   }, [])
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 500)
-    return () => clearInterval(timer)
-  }, [])
   // The session's clock, heard: ticking if asked for, the last ten seconds
   // tenser, nothing paused, over or in safe mode. Silenced as the pill goes.
   // A break is a rest: no clock ticks through it, however the session's is set.
   const resting = !!focus && (focus.kind === 'break' || roundsPhase(focus.rounds) !== 'work')
   const running = !!focus && !focus.pausedAt && !settings?.safeMode && !resting
   const timeLeft = focus?.plannedMs ? focus.plannedMs - worked(focus, now) : null
-  useEffect(() => sessionClock({ running, left: timeLeft, tick: !!settings?.sessionTick, level: settings?.sessionTickVolume ?? 0.5, sound: settings?.sessionTickSound, under: settings?.sessionTickUnder === true }), [running, timeLeft, settings?.sessionTick, settings?.sessionTickVolume, settings?.sessionTickSound, settings?.sessionTickUnder])
+  // The seconds turn over when the time left crosses a half second (clock() rounds): drawn at that very moment, and the
+  // tick heard then too, so the number and the tick are one beat. A half-second poll drew it up to half a second after
+  // the tick, which landed on the wall clock's seconds instead (the owner, 2 Dec: "why is it not in sync?").
+  const turn = timeLeft === null ? 0.5 : ((((timeLeft - 500) % 1000) + 1000) % 1000) / 1000
+  useEffect(() => {
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(20, turn * 1000) + 4)
+    return () => clearTimeout(timer)
+  }, [now, turn])
+  useEffect(() => sessionClock({ running, left: timeLeft, turn, tick: !!settings?.sessionTick, level: settings?.sessionTickVolume ?? 0.5, sound: settings?.sessionTickSound, under: settings?.sessionTickUnder === true }), [running, timeLeft, settings?.sessionTick, settings?.sessionTickVolume, settings?.sessionTickSound, settings?.sessionTickUnder])
   useEffect(() => () => sessionClock({ running: false, left: null, tick: false, level: 0 }), [])
   // Under the notch, where Settings puts it and the Mac has one: how tall the notch is, 0 for none.
   // Null until asked, so a pill never drops in at the top and then jumps to the notch.

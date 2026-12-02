@@ -1005,7 +1005,7 @@ export async function saberLength(up: boolean): Promise<number> {
  * or not, an alarm clock's three rings. All of it stops the moment the
  * session pauses, ends or is called off, and none of it plays in safe mode.
  */
-type Clock = { running: boolean; left: number | null; tick: boolean; level: number; sound?: TickSound; /** Under a cinematic sound, the made clock ticks too, quietly. */ under?: boolean }
+type Clock = { running: boolean; left: number | null; /** Seconds until the shown clock next turns over: the ticks land on it. */ turn?: number; tick: boolean; level: number; sound?: TickSound; /** Under a cinematic sound, the made clock ticks too, quietly. */ under?: boolean }
 
 /** The clock Haligtree makes itself, never a file: its id in place of a file's address. */
 const MADE = 'made:clock'
@@ -1073,7 +1073,7 @@ const toNextSecond = (): number => (1000 - (Date.now() % 1000)) / 1000
 /** From five minutes left, the clock quickens a little at a time: a fifth faster at the end. No other sound takes over. */
 const QUICKEN_FROM = 5 * 60_000
 const quickness = (left: number | null): number => (left === null || left >= QUICKEN_FROM || left <= 0 ? 1 : 1 + 0.2 * (1 - left / QUICKEN_FROM))
-export function sessionClock({ running, left, tick, level, sound, under }: Clock): void {
+export function sessionClock({ running, left, turn, tick, level, sound, under }: Clock): void {
   const kind = !running || !tick || !enabled || !volume ? null : left === null || left > 0 ? 'calm' : null
   const cinematic = TICKS.find((one) => one.id === sound)?.kind === 'cinematic'
   // Started again only when what should play changes, or how loud; its pace follows the time left as it plays.
@@ -1081,17 +1081,19 @@ export function sessionClock({ running, left, tick, level, sound, under }: Clock
   const rate = quickness(left)
   if (key && key === ticking?.key) {
     const context = audio()
-    for (const one of ticking.sources) void one.then((source) => source && context && source.playbackRate.setTargetAtTime(rate, context.currentTime, 0.5))
+    // The watch under a cinematic sound keeps the shown clock's seconds: only the main sound quickens.
+    for (const one of ticking.sources.slice(0, 1)) void one.then((source) => source && context && source.playbackRate.setTargetAtTime(rate, context.currentTime, 0.5))
     return
   }
   if (key === (ticking?.key ?? null)) return
   hush()
   if (!kind || !key) return
   // The made clock lands on the wall clock's seconds.
-  const at = sound === 'made' ? toNextSecond() : 0
+  const beat = turn ?? toNextSecond()
+  const at = sound === 'made' ? beat : 0
   const sources = [recording(tickOf(sound), 0.35 * level, `clock-tick ${sound ?? 'wall'}`, { loop: true, at, rate })]
   // Under a cinematic sound, time passing, quietly: a pocket watch's one dry tick, once a second: the made clock rang like a ping, and the whole watch ticked five a second (the owner, 2 Dec: "tick by the second").
-  if (cinematic && under) sources.push(recording(watchSecondUrl, 0.2 * level, 'clock-under', { loop: true, at: toNextSecond(), rate }))
+  if (cinematic && under) sources.push(recording(watchSecondUrl, 0.2 * level, 'clock-under', { loop: true, at: beat }))
   ticking = { key, sources }
 }
 let sample: Promise<AudioBufferSourceNode | null> | null = null
