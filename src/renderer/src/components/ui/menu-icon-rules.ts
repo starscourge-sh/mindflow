@@ -85,6 +85,25 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // Files: the pictures most like this one (picture-sight.ts).
   [/^more like this$/i, Images],
   // Lines found falling back to the dot (test/menu-icons.test.ts lists any new ones).
+  // ⌘K's Actions and the lines menus build from a name (the owner, 27 Nov: "Go again: Chip at the wall…" on a bare dot).
+  [/^go again\b/i, RotateCcw],
+  [/^define\b|^what .+ means by\b/i, BookA],
+  [/^what can .+ do\?$/i, Lightbulb],
+  [/^i have \d+ minutes?$|^~\d/i, Hourglass],
+  [/^keep “/i, Plus],
+  [/^a project…$/i, FolderInput],
+  [/^a section$/i, ListStart],
+  [/^change .+…$/i, Pencil],
+  [/^get [A-Z]/, Download],
+  [/^mark [0-9,]+ done$/i, CircleCheck],
+  [/^mark .+ as read$/i, CheckCheck],
+  [/^take .+ out of (read|the queue)$/i, CircleX],
+  [/^unlink\b/i, Unlink],
+  [/^play from\b/i, Play],
+  [/^don’t show\b|^don't show\b/i, EyeOff],
+  [/^gathers a tag|^gather them$/i, Hash],
+  [/^follow a link$|^another$/i, Footprints],
+  [/^plain look$|^scrapbook look$/i, Palette],
   // A link to a name two notes in the vault have (note-link.ts chooseNote): each note by its path, or neither.
   [/\.md$/i, FileText],
   [/^a new empty note instead$/i, FilePlus],
@@ -177,7 +196,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^the session$|^i have \d+ min/i, Timer],
   [/^make it a line/i, Minus],
   [/^keep the link/i, Link],
-  [/^look up$/i, Search],
+  [/^look up$|^look up “/i, Search],
   [/^highlight$/i, Highlighter],
   [/^reopen what you closed/i, RotateCcw],
   // A read that failed, asked again (ui.tsx's notice, a tag's page).
