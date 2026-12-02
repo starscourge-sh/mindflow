@@ -3,7 +3,7 @@
 //   2. “Accent” under Theme: a hue pointed at (tried on the theme tiles and the dial), then picked, then the theme's own again.
 //      The sandbox has no book colour, so the row is not there: run once more on a copy of a real book for this part
 //      (QA_ARGS= QA_DATA=<a clone of book-master>); the script says SKIP when the row is missing.
-//   3. The book menu at the sidebar's foot: its "Sidebar" row (two icon segments, each with a tip), then Right picked and Left again, a frame every 50 ms
+//   3. The book menu at the sidebar's foot: its "Sidebar" row (two icon segments, each with its card beside the menu), then Right picked and Left again, a frame every 50 ms
 //      across each glide.
 //
 //   qa/run-one.sh out-gate zz-settings-look QA_SHOTS=/tmp/settings-look
@@ -88,13 +88,17 @@ try {
       const pair = document.querySelector('[data-side-pair]')
       const near = document.querySelector('[data-peek="customize"]')
       const icon = (el) => el.querySelector('[data-menu-icon]').getBoundingClientRect().left
-      return { edge: Math.round(icon(pair) - icon(near)), tall: Math.round(pair.getBoundingClientRect().height - near.getBoundingClientRect().height) }
+      // Its control ends where the shortcuts end (⌥⌘S on "Safe mode", ? on "Keyboard shortcuts").
+      const keys = document.querySelector('[data-peek="shortcuts"] [data-slot="dropdown-menu-shortcut"]').getBoundingClientRect().right
+      const seg = document.querySelector('[data-side-pick="right"]').parentElement.getBoundingClientRect().right
+      return { edge: Math.round(icon(pair) - icon(near)), tall: Math.round(pair.getBoundingClientRect().height - near.getBoundingClientRect().height), end: Math.round(seg - keys) }
     })
-    check('the Sidebar row starts and stands as the rows beside it', rows.edge === 0 && rows.tall === 0, `left ${rows.edge}px, height ${rows.tall}px off`)
-    // The segment not lit, pointed at: its tip says what it does.
+    check('the Sidebar row starts, ends and stands as the rows beside it', rows.edge === 0 && rows.tall === 0 && rows.end === 0, `left ${rows.edge}px, right ${rows.end}px, height ${rows.tall}px off`)
+    // The segment not lit, pointed at: the menu's own card beside it says what it does (no tip opens inside a menu).
     await h.locator(`[data-side-pick="${side}"]`).hover()
     await h.waitForTimeout(900)
-    await h.screenshot({ path: `${SHOTS}/menu-${back}-tip-${side}.png` })
+    check(`pointing at "${side}" shows its card`, /Sidebar on the/.test((await h.locator('[data-menu-peek]').textContent().catch(() => '')) ?? ''))
+    await h.screenshot({ path: `${SHOTS}/menu-${back}-card-${side}.png` })
     await h.locator(`[data-side-pick="${side}"]`).click()
     await film(`glide-to-${side}`)
     const at = await h.evaluate(() => document.querySelector('aside[data-book-tint]').getBoundingClientRect().left)

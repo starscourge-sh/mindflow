@@ -3210,10 +3210,12 @@ export function Home(): React.JSX.Element {
               <DropdownMenuItem data-peek="customize" onSelect={() => setTimeout(() => setCustomizing(true), 0)}>Customize sidebar…</DropdownMenuItem>
               {/* Which side the sidebar sits on: the same setting as Settings' “Sidebar side”, one row as a Mac menu holds
                   a two-way choice (never a submenu of one row): its icon and name at the rows' own left edge and height, and
-                  at the right a small segmented control of the two sides, drawn as the app's boxed tabs are (tab-chips.tsx
-                  SEG_TRACK, SEG_LIT), each a picture of the window that Settings' own tiles draw large. Picking the other
+                  at the right, ending where the shortcuts end (a row's px-2), a small segmented control of the two sides,
+                  drawn as the app's boxed tabs are (tab-chips.tsx SEG_TRACK, SEG_LIT). Inside a menu no tip opens (one
+                  hover, one surface: tooltip.tsx inFloating), so each segment says what it does in the menu's own card
+                  beside it (menu-peeks.tsx side-left, side-right), Settings' own window drawn there. Picking the other
                   shuts the menu and the sidebar glides across (the row's own effect, `sideRow`). */}
-              <div role="group" aria-label="Sidebar side" data-side-pair className="flex min-h-7 items-center gap-2 pr-1 pl-2">
+              <div role="group" aria-label="Sidebar side" data-side-pair className="flex min-h-7 items-center gap-2 px-2">
                 <MenuGlyph label="Sidebar side" small />
                 <span className="flex-1 text-control text-foreground">Sidebar</span>
                 <span className={`flex items-center gap-0.5 ${SEG_TRACK}`}>
@@ -3221,13 +3223,11 @@ export function Home(): React.JSX.Element {
                     const on = (side === 'right') === right
                     const Icon = side === 'left' ? PanelLeft : PanelRight
                     return (
-                      <Tip key={side} label={side === 'left' ? 'Sidebar on the left' : 'Sidebar on the right'}>
-                        <DropdownMenuItem role="menuitemradio" aria-checked={on} data-side-pick={side}
-                          onSelect={(event) => (on ? event.preventDefault() : (chime('slide'), void haligtree.setSettings({ sidebarSide: side })))}
-                          className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
-                          <Icon className="size-3.5" />
-                        </DropdownMenuItem>
-                      </Tip>
+                      <DropdownMenuItem key={side} role="menuitemradio" aria-checked={on} aria-label={`Sidebar on the ${side}`} data-side-pick={side} data-peek={`side-${side}`}
+                        onSelect={(event) => (on ? event.preventDefault() : (chime('slide'), void haligtree.setSettings({ sidebarSide: side })))}
+                        className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
+                        <Icon className="size-3.5" />
+                      </DropdownMenuItem>
                     )
                   })}
                 </span>

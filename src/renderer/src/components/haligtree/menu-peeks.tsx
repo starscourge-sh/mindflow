@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Book, BookOpen, Check, FlaskConical, Keyboard, Lightbulb, Bookmark, RotateCcw, Settings2, Sparkles, Undo2, Upload } from 'lucide-react'
 import { BesidePeek, MCard, MChip, MRow, MTitle, PeekCard, carrying, previewsOff, tinted } from './peek'
 import { APP_NAME } from '../../../../main/name'
+import { Win, Words } from './settings-show'
 
 /**
  * The Haligtree menu's previews, at the foot of the sidebar: pointed at or
@@ -169,6 +170,15 @@ const PEEKS: Record<string, MenuPeekEntry> = {
   reset: {
     text: "**Reset the sandbox: their book as it was at the start.** What you tried there goes.",
     art: () => <div className="flex h-full items-center justify-center gap-2"><RotateCcw className="size-5 text-muted-foreground" /><div className="text-[10px]">Fresh examples,<br />as on day one</div></div>
+  },
+  // The book menu's two sidebar segments: the words a tip would give, and the window Settings' “Sidebar side” draws.
+  'side-left': {
+    text: "**Sidebar on the left: your pages down the window's left edge.** The same as Settings' “Sidebar side”.",
+    art: () => <div className="relative h-full min-h-20"><Win tabs><Words width="80%" /></Win></div>
+  },
+  'side-right': {
+    text: "**Sidebar on the right: your pages down the window's right edge.** The same as Settings' “Sidebar side”.",
+    art: () => <div className="relative h-full min-h-20"><Win right tabs><Words width="80%" /></Win></div>
   },
   customize: {
     text: '**Customize sidebar: choose which pages it lists.** One switched off leaves the sidebar, still a G or ⌘K away.',
