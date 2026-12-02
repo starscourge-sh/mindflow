@@ -246,7 +246,7 @@ type ListProps<T> = {
    * level: "Move into …", "Move out of …", its line `indent` in at that level), or why it cannot go there, refused
    * before letting go (side-projects.tsx).
    */
-  moveSays?: (id: string, target: string, after: boolean, /** How far right of where it was picked up the pointer is: a tree reads its level by it. */ x: number) => { says: string; indent?: number; into?: string | null; /** The line goes before this row instead (a tree has no place for it here). */ before?: string } | { refused: string }
+  moveSays?: (id: string, target: string, after: boolean, /** How far right of where it was picked up the pointer is: a tree reads its level by it. */ x: number, /** How far down the target row the pointer is, 0 to 1. */ down?: number) => { says: string; indent?: number; into?: string | null; /** The line goes before this row instead (a tree has no place for it here). */ before?: string; /** It lands just after the target whichever way the hand came (made its subtask from below). */ after?: true } | { refused: string }
   /**
    * Places on the page a row can be dropped on, as well as among its rows (a
    * tab, a card): any element marked `data-row-drop` with what it is. Lit
@@ -454,7 +454,6 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     // Among the rows, the one under the pointer makes way: up if the carried row came from above it, down if from below.
     const [from, to] = [keys.indexOf(id), keys.indexOf(target)]
     const gap = from < to ? to : to - 1
-    const next = keys[gap + 1]
     // Another part of the list, whose own rule says what is in it: taken in, room opens where it lands, as among rows,
     // with the headings between sliding along with the rows; the card says what letting go does there ("Move to Today").
     // Refused, nothing opens and the card says why.
@@ -473,7 +472,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     // Beside a row of another level of a tree: its words say where it goes, or why it cannot, and then nothing opens.
     // How far right of where it was picked up the hand has gone (a tree reads its level from it, as an outline does): the
     // pointer's place on the row was only where the row happened to be grabbed.
-    const says = moveSays?.(id, target, from < to, pointerAt().x - liftX.current)
+    const says = moveSays?.(id, target, from < to, pointerAt().x - liftX.current, at)
     if (says && 'refused' in says) return point({ target, how: 'join', into: null, label: says.refused, gap: null, around: [], refused: true })
     // Its words may move the line to where a tree lets it go (between a task and its first subtask, not indented: before the task).
     if (says && says.before) {
@@ -483,7 +482,11 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     // Last of its part (a heading comes next), the room sits close under the row before it.
     const label = says?.says ?? 'Move here'
     const more = alongIds.length ? alongSays?.(id, alongIds.length) ?? '' : ''
-    point({ target, how: from < to ? 'after' : 'before', into: says?.into ?? null, label: label + more, indent: says?.indent, gap, around: [], snug: next === undefined || (!!parts && parts.of(next) !== parts.of(id)) })
+    // Made the subtask of the row it is on, from below: it lands just under that row, the line there too.
+    const under = !!says && 'after' in says && !!says.after && from > to
+    const lands = under ? to : gap
+    const then = keys[lands + 1]
+    point({ target, how: under || from < to ? 'after' : 'before', into: says?.into ?? null, label: label + more, indent: says?.indent, gap: lands, around: [], snug: then === undefined || (!!parts && parts.of(then) !== parts.of(id)) })
   }
   const end = (): void => {
     restHeads()
