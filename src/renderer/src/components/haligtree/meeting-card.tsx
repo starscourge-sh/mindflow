@@ -24,7 +24,6 @@ const LIVE = { width: 388, height: 100 }
 /** Before it records: room for what is recorded, "Sound from", "Microphone", "My microphone" and the line about telling people. */
 const READY = { width: 388, height: 288 }
 /** Put up by a call starting: one line more, saying so (READY's own room, 288, plus the line and its gap). */
-const READY_CALL = { width: 388, height: 332 }
 /** One tab in a browser can't be told from its other tabs: a browser chosen says so. */
 const BROWSERS = /^(com\.google\.Chrome|com\.apple\.Safari|org\.mozilla\.firefox|com\.microsoft\.edgemac|com\.brave\.Browser|company\.thebrowser\.|com\.operasoftware\.|com\.vivaldi\.|org\.chromium\.|app\.zen-browser|com\.kagi\.)/
 export const isBrowser = (bundle: string | null): boolean => !!bundle && BROWSERS.test(bundle)
@@ -85,14 +84,13 @@ export function MeetingCard(): React.JSX.Element {
 
   // The window is the card's size, tucked or not, its bottom middle staying where it was.
   const waiting = live?.state === 'ready' || live?.state === 'denied'
-  const byCall = live?.state === 'ready' && !!live.call
   const recordingNow = live?.state === 'live' || live?.state === 'paused'
   // A wait with nothing to choose (getting ready, macOS asking, keeping it): a pill with its orb, never a wide empty card.
   const brief = live?.state === 'starting' || live?.state === 'asking' || live?.state === 'saving'
   useLayoutEffect(() => {
-    const size = tucked || brief ? PILL : waiting ? (byCall ? READY_CALL : READY) : recordingNow && !choosing ? LIVE : CARD
+    const size = tucked || brief ? PILL : waiting ? READY : recordingNow && !choosing ? LIVE : CARD
     void call('meeting:size', size.width + ROOM * 2, size.height + ROOM * 2)
-  }, [tucked, waiting, byCall, recordingNow, choosing, brief])
+  }, [tucked, waiting, recordingNow, choosing, brief])
 
   // In the card's own window: M notes the moment, Space pauses, Esc tucks it away.
   useEffect(() => {
@@ -139,7 +137,7 @@ export function MeetingCard(): React.JSX.Element {
     <div data-clear style={{ padding: ROOM }}>
       <div className="group relative">
       <Grabber label="Move the meeting card" style={MOVES} />
-      <div data-meeting-card={live.state} className={cn(shell, brief && 'rounded-full')} style={brief ? PILL : waiting ? (byCall ? READY_CALL : READY) : recordingNow && !choosing ? LIVE : CARD}>
+      <div data-meeting-card={live.state} className={cn(shell, brief && 'rounded-full')} style={brief ? PILL : waiting ? READY : recordingNow && !choosing ? LIVE : CARD}>
         {choosing === 'sound' ? <SoundFrom live={live} onDone={() => setChoosing(null)} />
           : choosing === 'mic' ? <MicFrom live={live} onDone={() => setChoosing(null)} />
           : recording ? <Recording live={live} level={level} onTuck={() => setTucked(true)} onChoose={setChoosing} />
@@ -246,10 +244,7 @@ function Before({ live, onChoose }: { live: Live; onChoose: (what: 'sound' | 'mi
     </>)
   if (live.state === 'failed' || live.state === 'too-old' || live.state === 'saved')
     return body(live.state === 'saved' ? 'Recording kept' : live.stopped ? 'The recording stopped' : 'Nothing was recorded', <p>{live.message}</p>, live.state === 'saved' ? undefined : close)
-  // Put up by a call starting (Settings, “When a call starts”): it says so, and that it stops when the call does.
-  const byCall = live.call ? (live.event?.title ? `A call has started: ${quoted(live.event.title, 60)}` : 'A call has started') : null
-  return body(byCall ?? (live.event?.title ? `Record ${quoted(live.event.title, 80)}` : 'Record a call or lecture'), <>
-    {byCall && <p data-meeting-by-call className="text-foreground">Record it? It stops when the call ends.</p>}
+  return body((live.event?.title ? `Record ${quoted(live.event.title, 80)}` : 'Record a call or lecture'), <>
     <p><b className="font-semibold text-foreground">{live.from.mic ? 'Your microphone and the sound from ' : 'The sound from '}{live.from.bundle ? live.from.name || 'one app' : 'this Mac'}</b>{live.from.bundle ? '' : ' (the call, in its app or the browser)'}, kept in your book. Nothing leaves this Mac.</p>
     <div className="space-y-1 [--mf-drag:0]">
       <div className="flex h-7 items-center justify-between gap-3">
@@ -272,13 +267,6 @@ function Before({ live, onChoose }: { live: Live; onChoose: (what: 'sound' | 'mi
     {isBrowser(live.from.bundle) && <p data-meeting-browser className="text-foreground">Every tab in {live.from.name} is heard: mute the others.</p>}
     {live.first && <p data-meeting-consent className="text-foreground">Let people know you are recording. In many places you must.</p>}
   </>, <>
-    {/* Put up by a call: one press turns it off for good, so it never nags (the owner, 27 Nov); Settings' "When a call starts" turns it back on. */}
-    {live.call && (
-      <Tip label="Turn it back on in Settings, “When a call starts”">
-        <button type="button" data-meeting-never onClick={() => void call('settings:set', { callRecord: 'off' }).then(() => call('meeting:stop'))}
-          className={cn(BUTTON, 'mr-auto -ml-2 text-meta text-muted-foreground hover:bg-accent hover:text-foreground')}>Don’t ask again</button>
-      </Tip>
-    )}
     {close}
     <button type="button" data-meeting-start autoFocus onClick={() => void call('meeting:begin')} className={cn(BUTTON, 'bg-[var(--tt-brand-color-500)] mf-on-accent hover:brightness-110')}>Start recording</button>
   </>)

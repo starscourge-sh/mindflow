@@ -51,8 +51,6 @@ export type Live = {
     device: { uid: string; name: string } | null }
   /** The recording ended by itself and what it holds is safe: the card says so, not "nothing was recorded". */
   stopped?: boolean
-  /** Put up by a call starting (call-start.ts): offered (“Ask”) or started by itself (“Start by itself”); none when you asked. */
-  call?: 'ask' | 'auto'
   /** What the meeting program itself says it records now (a probe checks it is what was chosen). */
   recording?: { bundle: string | null; mic: boolean; /** The microphone picked, by its lasting id; null the Mac's own. */ device?: string | null }
 }
@@ -181,21 +179,19 @@ function screenAllowed(): boolean {
  * it waits on "Start recording" with what will be recorded and the line about letting people know; after that it
  * starts at once. While one records, this notes the moment instead.
  */
-export async function startMeeting(event: MeetingEvent | null = null, call?: 'ask' | 'auto'): Promise<void> {
-  if (child) return void (call || noteMoment())
-  if (live.state === 'saving') return void (call || shown?.open())
-  live = { ...blank(), event, ...(call ? { call } : {}) }
+export async function startMeeting(event: MeetingEvent | null = null): Promise<void> {
+  if (child) return void noteMoment()
+  if (live.state === 'saving') return void shown?.open()
+  live = { ...blank(), event }
   const mac = await caps()
   if (process.platform !== 'darwin' || mac.major < 13) live = { ...live, state: 'too-old', message: 'Recording a meeting needs macOS 13 or later' }
   else if (!screenAllowed()) live = { ...live, state: setting('meetingAsked', false) ? 'denied' : 'ready' }
   shown?.open()
   tell()
-  // Offered by a call (“Ask”), it waits on “Start recording”; asked for by you, or “Start by itself”, it starts.
-  if (live.state === 'ready' && !live.first && call !== 'ask') await begin()
+  // Asked for by you, it starts at once (the first time it waits for the consent line to be read).
+  if (live.state === 'ready' && !live.first) await begin()
 }
 
-/** The card up now was put up by a call starting, and has not been taken over by you since. */
-export const meetingByCall = (): boolean => !!live.call && live.state !== 'saved' && live.state !== 'failed' && live.state !== 'too-old'
 /** A recording is under way, or on its way in or out. */
 export const meetingBusy = (): boolean => !!child || ['asking', 'starting', 'live', 'paused', 'saving'].includes(live.state)
 

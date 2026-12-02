@@ -824,43 +824,6 @@ export const stickyChoices = [
   { id: 'glass', label: 'Glass', said: 'Your desktop shows through, blurred.' }
 ].map((one) => ({ ...one, show: <Sticky made={one.id as 'paper'} /> }))
 
-/**
- * “When a call starts”, small: a call's window on the screen, and the recording card at its foot as each choice has
- * it: asking with its two buttons, recording (the red dot, the time running), or no card at all.
- */
-function CallCard({ mode }: { mode: 'ask' | 'auto' | 'off' }): React.JSX.Element {
-  return (
-    <Screen>
-      {/* The call, in its own app: two faces. */}
-      <span className="absolute top-2 left-1/2 flex h-6 w-16 -translate-x-1/2 gap-[3px] rounded-[4px] bg-foreground/15 p-[3px]">
-        <span className="flex-1 rounded-[2px] bg-foreground/20" />
-        <span className="flex-1 rounded-[2px] bg-foreground/20" />
-      </span>
-      {mode !== 'off' && (
-        <span data-preview-card={mode} className="absolute bottom-1 left-1/2 flex h-4 w-14 -translate-x-1/2 items-center gap-1 rounded-[5px] border border-foreground/15 bg-popover px-1 shadow-[0_3px_6px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)]">
-          {mode === 'ask' ? <>
-            <span className="block h-[2px] flex-1 rounded-full bg-foreground/40" />
-            <span className="block h-2 w-3 rounded-full bg-[var(--tt-brand-color-500)]" />
-          </> : <>
-            <span className="block size-1.5 shrink-0 animate-pulse rounded-full bg-[var(--tt-color-text-red)] motion-reduce:animate-none" />
-            <span className="block h-[2px] flex-1 rounded-full bg-foreground/40" />
-          </>}
-        </span>
-      )}
-    </Screen>
-  )
-}
-export const callRecordChoices = [
-  { id: 'ask', label: 'Ask', said: 'The card asks; you press “Start recording”.' },
-  { id: 'auto', label: 'Start by itself', said: 'Recording starts, and the card says so.' },
-  { id: 'off', label: 'Off', said: 'Nothing comes up; ⌃⌥⌘M still records.' }
-].map((one) => ({ ...one, show: <CallCard mode={one.id as 'ask'} /> }))
-
-/**
- * “On your desk”: one choice for how much the goal cards come out, in place of the seven switches it replaced (“Goal on
- * screen”, “Tuck away” and the five under it). Each is the set of those it stands for; picking one writes them all, and
- * the one chosen is read back from them, so what shows is always what the desk does. A goal can still choose its own.
- */
 export type DeskLevel = 'calm' | 'balanced' | 'present'
 type DeskRules = { goalBeacon: 'off' | 'sometimes' | 'always'; goalTuck: boolean; goalShowUntil: string; goalShowFrom: string; goalBetween: 'peek' | 'tuck'; goalInFocus: 'tuck' | 'peek' | 'stay'; goalPeekOut: boolean }
 const DESK_BASE = { goalShowUntil: '09:00', goalShowFrom: '17:00', goalPeekOut: true } as const
