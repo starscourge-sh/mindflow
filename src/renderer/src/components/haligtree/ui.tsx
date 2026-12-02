@@ -3524,7 +3524,7 @@ export function Island({ title, actions, children, className, compact, name, gro
           {actions && <div className="ml-auto flex items-center gap-1">{actions}</div>}
         </div>
       )}
-      <div className={cn(ISLAND, compact ? ISLAND_COMPACT : 'rounded-xl')}>{children}</div>
+      <div className={cn(ISLAND, ISLAND_ROWS, compact ? ISLAND_COMPACT : 'rounded-xl')}>{children}</div>
     </section>
   )
 }
@@ -3561,6 +3561,11 @@ export function Grows({ className, inner, children, ...rest }: { className?: str
 }
 
 export const ISLAND = 'mf-island divide-y divide-border/60 overflow-hidden border bg-accent/25'
+/**
+ * An island holding panel rows lays them on one grid of two columns (names, then what they set), so every name in it
+ * keeps one line and every picker starts at the same edge; anything else in it spans both columns as before.
+ */
+const ISLAND_ROWS = 'has-[>[data-panel-row]]:grid has-[>[data-panel-row]]:grid-cols-[minmax(4.75rem,max-content)_minmax(0,1fr)] has-[>[data-panel-row]]:[&>*]:col-span-full'
 const ISLAND_COMPACT = 'rounded-lg [&>*]:rounded-none [&>button]:w-full [&>textarea]:border-0 [&>textarea]:bg-transparent [&>textarea]:shadow-none [&>textarea]:focus-visible:ring-0 [&>input]:border-0 [&>input]:bg-transparent [&>input]:shadow-none [&>input]:focus-visible:ring-0'
 
 /**
@@ -3608,7 +3613,7 @@ function FoldingIsland({ title, name, filled, actions, className, children }: { 
       </div>
       <div className="grid" style={{ gridTemplateRows: open ? '1fr' : '0fr' }} inert={!open}>
         <div className="min-h-0 overflow-hidden">
-          <div data-island-body className={cn(ISLAND, ISLAND_COMPACT, 'mt-1 mb-1')}>{children}</div>
+          <div data-island-body className={cn(ISLAND, ISLAND_ROWS, ISLAND_COMPACT, 'mt-1 mb-1')}>{children}</div>
         </div>
       </div>
     </section>
@@ -3625,14 +3630,17 @@ export const POP_ISLANDS = '[&_.mf-island]:rounded-sm'
 // Its name sits at the top, level with the first line of what it names: beside choices that wrap to two lines or a
 // field that grows, a name centred on the whole height floated loose (the Calendar's chips, the user, 25 Nov). A switch
 // is one line high and stays centred on it.
-export const PANEL_ROW = 'grid grid-cols-[4.75rem_1fr] items-start gap-x-2 px-2 py-1 [&>button[role=switch]]:self-center'
+// A name keeps one line (1 Dec: "New tasks go" wrapped beside its picker): its column is as wide as the widest name
+// in the island (the island lays its rows on one grid, ISLAND_ROWS, and each row borrows its columns), never under
+// 4.75rem; a row the island cannot reach (inside a wrapper) still takes its own name's width.
+export const PANEL_ROW = 'grid grid-cols-[minmax(4.75rem,max-content)_minmax(0,1fr)] items-start gap-x-2 px-2 py-1 [&>button[role=switch]]:self-center [.mf-island>&]:grid-cols-subgrid'
 /** A panel row's name: as tall as one line of its fields (28px), its words centred on that line. */
-export const PANEL_LABEL = 'flex min-h-7 items-center text-muted-foreground'
+export const PANEL_LABEL = 'flex min-h-7 items-center whitespace-nowrap text-muted-foreground'
 /** The field on a panel row's right that shows what is chosen and opens the choices (Display's Grouping, the Calendar's Reminder). */
 export const PANEL_FIELD = 'flex min-h-7 w-full min-w-0 items-center justify-between gap-1.5 rounded-md border border-input px-2 text-left'
 export function PanelRow({ label, children, className, ...rest }: { label: ReactNode; children: ReactNode; className?: string } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>): React.JSX.Element {
   return (
-    <div className={cn(PANEL_ROW, className)} {...rest}>
+    <div data-panel-row= className={cn(PANEL_ROW, className)} {...rest}>
       <div className={PANEL_LABEL}>{label}</div>
       {children}
     </div>
