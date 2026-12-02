@@ -114,6 +114,15 @@ function pump(): void {
   })
 }
 
+// After a search, while nothing else is asked, the words of the notes a slip is looked for in are split a few at a
+// time (book-find.ts `warm`): each turn a few milliseconds, never in an ask's way.
+let warming: NodeJS.Timeout | null = null
+function warmNear(): void {
+  warming = null
+  if (asked.length || inHand.size) return
+  if (book.warm()) warming = setTimeout(warmNear, 0)
+}
+
 async function answer({ id, kind, args }: Extract<ToThread, { kind: unknown }>): Promise<void> {
   inHand.add(id)
   try {
@@ -125,6 +134,7 @@ async function answer({ id, kind, args }: Extract<ToThread, { kind: unknown }>):
   }
   inHand.delete(id)
   left.delete(id)
+  if (kind === 'find' && !warming) warming = setTimeout(warmNear, 0)
   if (unread.size) {
     say({ unread: [...unread] })
     unread.clear()

@@ -53,6 +53,8 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
   named: (stamp: number, query: unknown, exact?: unknown) => Named
   /** New words were read in a picture: the list is read again. */
   forget: () => void
+  /** A few more notes' words split for forgiving a slip, between asks; false once there are none left to split. */
+  warm: () => boolean
   /** How many times the whole list was read: a probe checks a note being opened adds none. */
   reads: () => number
 } {
@@ -257,5 +259,17 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     files: String(query ?? '').trim() ? find(stamp, query, exact ? ['pdf', 'web'] : undefined).filter((one) => one.type === 'pdf' || one.type === 'web') : []
   })
 
-  return { find, search, items, named, forget: () => void (everything = null), reads: () => reads }
+  // The first search that forgave a slip split the newest 3000 notes' words then and there: 290 ms for one key on a
+  // 920-note book (26 Nov). Split a few at a time while nothing is asked, so that key finds them ready.
+  const warm = (): boolean => {
+    const start = performance.now()
+    for (const one of everything?.rows.slice(0, NEAR_ROWS) ?? []) {
+      if (one.there) continue
+      if (performance.now() - start > 4) return true
+      one.there = wordsOf(one.text)
+    }
+    return false
+  }
+
+  return { find, search, items, named, forget: () => void (everything = null), reads: () => reads, warm }
 }

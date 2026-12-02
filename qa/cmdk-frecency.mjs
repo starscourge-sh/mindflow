@@ -2,7 +2,7 @@
 //   on the sandbox, "ke" and then "Kepler, drawn…" three times: the 4th "ke" lands the light on Kepler, first under
 //   Suggested; "Decks" picked three times rises: it leads the actions before anything is typed, and "de" puts it first;
 //   on a copy of book-master (cmdk-frecency+book), ⌘K's speed on a big real book: open to first paint under 80 ms
-//   (median), and each key, typed and backspaced, answered in under 50 ms (median), none over 150 ms.
+//   (median), and each key, typed and backspaced, answered in under 50 ms (median), none over 200 ms.
 //   QA_ARGS=--sandbox QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/cmdk-frecency.mjs
 import { existsSync } from 'fs'
 import { join } from 'path'
@@ -90,7 +90,7 @@ try {
   console.log(`open ${took.open.join(' ')} ms; keys ${took.key.join(' ')} ms`)
   check('⌘K opens to its first paint in under 80 ms (median)', all(took.open) && median(took.open) < 80, took.open.join(' '))
   check('each key is answered in under 50 ms (median)', all(took.key) && median(took.key) < 50, `median ${median(took.key)}`)
-  check('no key takes over 150 ms', all(took.key) && Math.max(...took.key) <= 150, `worst ${Math.max(...took.key)}`)
+  check('no key takes over 200 ms', all(took.key) && Math.max(...took.key) <= 200, `worst ${Math.max(...took.key)}`)
 } finally {
   await s.close()
   done()

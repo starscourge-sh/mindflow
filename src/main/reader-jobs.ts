@@ -141,6 +141,8 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
     },
     /** New words were read in a picture: search's list is read again. */
     forget: finder.forget,
+    /** Search's slips made ready between asks (book-find.ts `warm`). */
+    warm: finder.warm,
     /** How many times search's whole list was read. */
     reads: finder.reads
   }
