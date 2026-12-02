@@ -174,6 +174,14 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const focusOlder = !!focus && older.some((one) => one.id === focus)
   const olderShown = older.length > 0 && (nav ? nav.here.tab === OLDER || (focusOlder && nav.here.tab !== RECENT) : olderAsked)
   if (olderShown) for (const one of older) held.current.add(one.id)
+  // Made while the older ones are on show (a line turned into a note, ⌘N, quick capture, a drop): it lands among them for
+  // now, on top, rather than in the recent list out of sight (the owner, 28 Nov: "i have now turned this into a note, i
+  // dont see it in the list on the left"). Read by what is new since the list was last drawn.
+  const seen = useRef<Set<string> | null>(null)
+  if (!unloaded(all)) {
+    if (olderShown && seen.current) for (const one of all) if (!seen.current.has(one.id) && keep(one)) held.current.add(one.id)
+    seen.current = new Set(all.map((one) => one.id))
+  }
   const inView = (one: CaptureMeta): boolean => !windowed || isOlder(one) === olderShown
   // Pressed at the list's end, the older ones are read from their start: the line saying what they are, at the top.
   // Only when pressed: a tab or a step shown again on them keeps the place it was left at (panes.tsx).
@@ -1009,7 +1017,7 @@ function OlderLine({ days, older, shown = false, onFlip }: { days: number; older
   const since = dayjs().subtract(days, 'day').format('D MMMM')
   const link = 'font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60'
   return (
-    <p data-inbox-older={shown ? 'shown' : 'line'} className={`mx-5 flex min-h-8 items-center text-body text-(--mf-muted-strong) ${shown ? 'mt-2' : 'mt-1 mb-6'}`}>
+    <p data-inbox-older={shown ? 'shown' : 'line'} className={`mx-5 flex min-h-8 items-center text-body text-(--mf-muted-strong) ${shown ? 'mt-2 rounded-lg bg-foreground/[0.045] px-3 py-2' : 'mt-1 mb-6'}`}>
       <span className="min-w-0">
         {shown
           ? <><strong className="font-semibold text-foreground">{older === 1 ? '1 older capture' : `${num(older)} older captures`}</strong>, from before {since}.{' '}</>
