@@ -120,7 +120,7 @@ export function TaskWhen({ task }: { task: Task }): React.JSX.Element {
         <TaskDate task={task} tip={runs ? `Runs ${dayjs(span.first).format('ddd D MMM')} to ${dayjs(span.last).format('ddd D MMM')}: on Today each of its days` : 'The days it runs over'}>
           <span data-task-when data-task-span={runs ?? 'ahead'} {...loud(runs ? 'today' : undefined, 'flex items-center gap-1')}>
             <CalendarRange className="size-3" />
-            {runs ?? `${dayjs(span.first).format('ddd D')} to ${dayjs(span.last).format(dayjs(span.first).isSame(span.last, 'month') ? 'ddd D MMM' : 'ddd D MMM')}`}
+            {runs ?? `${dayjs(span.first).format('ddd D')} to ${dayjs(span.last).format('ddd D MMM')}`}
           </span>
         </TaskDate>
       ) : task.dueAt && (

@@ -13,9 +13,12 @@ const { check, done } = checks()
 const c = await sandbox({ width: 1300, height: 860, at: CALM_HOUR, weekday: 3 })
 const { h, v, go } = c
 const shots = process.env.QA_SHOTS
-const key = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-const plus = (days) => { const day = c.now(); day.setDate(day.getDate() + days); return key(day) }
-const [monday, today, friday, saturday] = [plus(-2), plus(0), plus(2), plus(3)]
+// The days as the app keys them ("2026-12-02"), from the app's own moved clock: Monday, today (Wednesday), Friday, Saturday.
+const [monday, today, friday, saturday] = [-2, 0, 2, 3].map((days) => {
+  const day = c.now()
+  day.setDate(day.getDate() + days)
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+})
 const NAME = 'redo the outline'
 try {
   await v('settings:set', { sounds: false, hintRate: 0, motion: false })
