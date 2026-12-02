@@ -47,7 +47,7 @@ import { readAgain, useSameWords } from '@/lib/same-words'
 import { Apart } from '@/lib/apart'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { clip, quoted } from '../../../../main/clip'
-import { Act, MenuRows, Empty, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, Pressed, quietly, guarded, askClearWho } from './ui'
+import { Act, ask, MenuRows, Empty, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, Pressed, quietly, guarded, askClearWho } from './ui'
 import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
@@ -70,7 +70,7 @@ import BookIcon from '@/components/ui/book-icon'
 import TrashIcon from '@/components/ui/trash-icon'
 import { Aliases, KindFields, LocalGraph, NoteHeader, PlaceChip, TopicName, WritingSpent } from './note-extras'
 import { ListSearch, NoteRail, PaneButtons, Peek, matches } from './note-list'
-import { archive, changeKind, notes, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { archive, changeKind, notes, notes as noteFields, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { TAGS_KEY, tagsKept } from '../../../../main/property-tags'
 import { askBook, moveToBookItem } from '@/lib/books'
 import { askFolder, useCaptureFolderOf, useFolders } from '@/lib/folders'
@@ -394,6 +394,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     setListOut(false)
     if (query) setQuery('')
     if (hidden) toast('Filters cleared to show it in the list', () => setView(was))
+    // In the other part of the Inbox (the older ones, or the last few days): that part is shown (the owner, 28 Nov: "where
+    // is the currently opened note in the list?").
+    const inOlder = older.some((one) => one.id === id)
+    if (windowed && id && all.some((one) => one.id === id && keep(one)) && inOlder !== olderShown) showOlder(inOlder)
     for (const [name, list] of narrowed) {
       const at = list.findIndex((one) => one.id === id)
       if (at >= 0 && islands?.[name]) islands[name].onShow(at)
@@ -484,6 +488,24 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const inbox = notes.filter((id) => all.find((one) => one.id === id)?.status === 'open')
   const picks = chosen.flatMap((id) => taskOf(id) ?? [])
   const manyWays = selectionWays(inbox, () => setChosen([]))
+  // The kinds picked, counted ("3 terms, 2 links"), and whether they are all Terms, whose menu fits a term.
+  const pickedRows = notes.flatMap((id) => all.find((one) => one.id === id) ?? [])
+  const pickedKinds = [...new Set(pickedRows.map((one) => one.kind))].map((kind) => {
+    const n = pickedRows.filter((one) => one.kind === kind).length
+    const type = CAPTURE_TYPES.find((one) => one.id === kind)
+    return `${num(n)} ${(n === 1 ? type?.label ?? 'note' : type?.many ?? 'notes').toLowerCase()}`
+  })
+  const termsOnly = pickedRows.length > 0 && pickedRows.every((one) => one.kind === 'word') && !picks.length
+  const meaningless = pickedRows.filter((one) => one.kind === 'word' && one.lookup === 'asked')
+  // Each term with no meaning yet asked in turn, as turning one into a gem asks; Esc stops at that one.
+  const fillMeanings = async (terms: CaptureMeta[]): Promise<void> => {
+    for (const term of terms) {
+      const meaning = await ask(`What does ${quoted(term.label.split('\n')[0], 60)} mean?`, 'Its meaning, in a line', { action: 'Keep the meaning' })
+      if (!meaning) return
+      await noteFields.setField('captures', term.id, 'definition', meaning)
+    }
+    chime('done')
+  }
   const doneEach = (): void => void doneTasks(picks.filter((one) => one.status === 'open')).then(() => setChosen([]))
   // ⌘-click, ⇧-click, ⇧↑ and ⇧↓ pick as Finder does; x is a ⌘-click on the row under the cursor.
   const picking = usePicking(shown.map((one) => one.id), chosen, setChosen)
@@ -750,16 +772,30 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               // Their day, priority and tags, as one task's menu has them; said as the tasks' only when notes are picked too.
               ...manyTaskItems(picks.map((one) => one.id), { mixed: notes.length > 0, after: () => setChosen([]) }),
               picks.length > 0 && 'separator',
+              // What is picked, said at the head when it is a mix: "3 terms, 2 links" (the owner, 28 Nov: "i anticipate confusion").
+              pickedKinds.length > 1 && { heading: pickedKinds.join(', ') },
               // Only those still in the inbox take a way out: the rest have taken theirs. What they can become first, each
               // with the key that does it on the selection, then being done with them (one list, capture-list.tsx).
-              ...manyWays.filter((way) => way.id === 'promoted' || way.id === 'writing'),
-              inbox.length > 0 && { label: inbox.length === 1 ? 'Make it a task' : `Make ${num(inbox.length)} tasks`, run: makeEach },
-              inbox.length > 1 && { label: 'Make one task', hint: 'From all of them', run: makeOne },
-              ...manyWays.filter((way) => way.id === 'question'),
-              inbox.length > 0 && 'separator',
-              ...manyWays.filter((way) => way.id === 'resolved'),
-              // Where they go, as one note's menu has it: a folder, or another book (lib/books.ts).
-              notes.length > 0 && { label: `Keep ${num(notes.length)} in folder…`, keys: '⇧⌘M', run: () => askFolder(notes.map((id) => ({ type: 'capture' as const, id }))) },
+              // Terms alone: what a term needs (its meaning), studied as cards, kept in Words; never a folder or Writing
+              // (items 200, 201). Tasks and questions from words are rarely meant: folded under "More".
+              ...(termsOnly ? ([
+                meaningless.length > 0 && { label: meaningless.length === 1 ? 'Fill in its meaning' : `Fill in ${num(meaningless.length)} meanings`, hint: 'Asked one at a time', run: () => void fillMeanings(meaningless) },
+                ...manyWays.filter((way) => way.id === 'promoted').map((way) => ({ ...way, label: inbox.length === 1 ? 'Study it as a card' : `Study ${num(inbox.length)} as cards` })),
+                ...manyWays.filter((way) => way.id === 'resolved').map((way) => ({ ...way, label: inbox.length === 1 ? 'Keep it in Words' : `Keep ${num(inbox.length)} in Words` })),
+                inbox.length > 0 && { label: 'More', items: [
+                  { label: `Make ${num(inbox.length)} tasks`, run: makeEach },
+                  ...manyWays.filter((way) => way.id === 'question')
+                ] }
+              ] as RowItem[]) : ([
+                ...manyWays.filter((way) => way.id === 'promoted' || way.id === 'writing'),
+                inbox.length > 0 && { label: inbox.length === 1 ? 'Make it a task' : `Make ${num(inbox.length)} tasks`, run: makeEach },
+                inbox.length > 1 && { label: 'Make one task', hint: 'From all of them', run: makeOne },
+                ...manyWays.filter((way) => way.id === 'question'),
+                inbox.length > 0 && 'separator',
+                ...manyWays.filter((way) => way.id === 'resolved')
+              ] as RowItem[])),
+              // Where they go, as one note's menu has it: a folder, or another book (lib/books.ts). Terms live in Words.
+              notes.length > 0 && !termsOnly && { label: `Keep ${num(notes.length)} in folder…`, keys: '⇧⌘M', run: () => askFolder(notes.map((id) => ({ type: 'capture' as const, id }))) },
               notes.length > 0 && moveToBookItem(notes.map((id) => ({ table: 'captures' as const, id })), binRefs(notes)),
               notes.length > 0 && { label: `Add a tag to ${num(notes.length)}…`, run: tagEach },
               notes.length > 0 && { label: archived ? `Unarchive ${num(notes.length)}` : `Archive ${num(notes.length)}`, hint: archived ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('captures', notes, !archived).then(() => setChosen([])) },
@@ -858,7 +894,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                 setOpen(found)
                 setRev((n) => n + 1)
               })}
-              left={<ReadsIn apart reading={listUnread} className="contents" data-apart="stepper"><Stepper turns at={whole.findIndex((one) => one.id === open.id)} total={whole.length} onStep={stepTo} /></ReadsIn>}
+              left={<ReadsIn apart reading={listUnread} className="contents" data-apart="stepper">{whole.some((one) => one.id === open.id) || listUnread
+                ? <Stepper turns at={whole.findIndex((one) => one.id === open.id)} total={whole.length} onStep={stepTo} />
+                // Not among the rows beside it (edited, so gone from the older ones; filtered out): said in place of "1 / 23".
+                : <button type="button" data-not-listed className="cursor-pointer text-meta text-(--mf-muted-strong) hover:text-foreground" onClick={() => (chime('tap'), showOpen.run())}>Not in this list · <span className="text-foreground underline decoration-foreground/30 underline-offset-2">Show it</span></button>}</ReadsIn>}
               place={<CapturePlace capture={meta} onBack={comeBack} />}
               edited={meta.editedAt} captured={meta.capturedAt}
               pinned={!!meta.pinnedAt} onPin={() => pin('captures', meta.id, !meta.pinnedAt)} copyKey={noteLinkText(meta.id, meta.label)}
@@ -1066,7 +1105,8 @@ export function GoThrough({ compact, canRead, onRead, className = '' }: { compac
 // The row's menu, the same lines (Hide until… opening beside it): only Open
 // is left out, the note being open already. The header says Pin and Copy link itself.
 export const captureDots = (capture: CaptureMeta): (MenuItem | { label: string; items: RowItem[] })[] =>
-  captureMenu(capture).flatMap((item): (MenuItem | { label: string; items: RowItem[] })[] => (item && item !== 'separator' && 'items' in item ? [item] : flatMenu([item]))).filter((item) => !item || item === 'separator' || item.label !== 'Open')
+  // Its islands laid out as runs of lines between rules, their submenus (“Turn it into”) kept as submenus.
+  captureMenu(capture).flatMap((item): RowItem[] => (item && item !== 'separator' && 'island' in item ? ['separator', ...item.rows] : [item])).flatMap((item): (MenuItem | { label: string; items: RowItem[] })[] => (item && item !== 'separator' && 'items' in item ? [item] : flatMenu([item]))).filter((item) => !item || item === 'separator' || item.label !== 'Open')
 
 /** The Inbox as the sidebar lists it: its mark and its colour. */
 const INBOX = SECTIONS.find((one) => one.id === 'inbox')!

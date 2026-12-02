@@ -251,64 +251,71 @@ export const selectionWays = (ids: string[], after?: () => void): Way[] =>
   })
 
 /** A capture's right-click menu: the same on a row in the list and on a card. */
-export const captureMenu = (capture: CaptureMeta, onPick?: (id: string) => void): RowItem[] => [
-  { label: 'Open', run: () => onPick?.(capture.id), keys: '↵' },
-  'separator',
-  // Its ways out, from the one list every surface draws them from (`captureWays`). Resolve on its own line, the one
-  // most taken; everything it can become together on one line beside it, so the menu stays short (each still has its
-  // key: P, W, H). The Bin is the menu's last line, as on every card.
-  ...((): RowItem[] => {
-    const ways = captureWays(capture)
-    const by = (id: string): Way[] => ways.filter((one) => one.id === id)
-    return capture.status === 'open'
-      ? [
-          ...by('resolved').map(({ hint: _, ...one }) => one),
-          ...by('keep'),
-          { label: 'Turn it into', items: [
-            ...['promoted', 'writing', 'question', 'task'].flatMap((id) => by(id)).map(({ hint: _, ...one }) => one),
-            // A goal, with a day or none (Someday, for the life list): named from the capture's words, opened on Goals.
-            { label: 'Make it a goal…', hint: 'With a day, or Someday with none', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
-            ...by('clue').map((one) => ({ ...one, hint: 'Filed under a question you already have' })),
-            capture.kind !== 'word' && { label: 'Each quoted passage a gem', hint: 'Linked back to where it came from', run: () => void highlightsToGems([capture.id]) },
-            'separator' as const,
-            { label: 'Change kind…', run: () => void changeKind('captures', capture.id, capture.kind) }
-          ] }
-        ]
-      : by('back')
-  })(),
-  capture.status !== 'discarded' && snoozeItems('capture', capture, () => onPick?.(capture.id)),
-  'separator',
-  // Out of the Inbox, into a place: Folders' one picker (lib/folders.ts).
-  capture.status !== 'discarded' && { label: 'Keep in folder…', keys: '⇧⌘M', run: () => askFolder([{ type: 'capture', id: capture.id }]) },
-  capture.status !== 'discarded' && moveToBookItem([{ table: 'captures', id: capture.id }], [{ type: 'capture', id: capture.id, status: capture.status }]),
-  { label: 'Add a tag…', run: () => void tagCaptures([capture.id]) },
-  { label: capture.pinnedAt ? 'Remove from Favorites' : 'Add to Favorites', run: () => pin('captures', capture.id, !capture.pinnedAt) },
-  { label: capture.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('captures', capture.id, !capture.private) },
-  { label: 'Stick on the desktop', run: () => stickOnDesktop('capture', capture.id) },
-  { label: 'Open in a new window', keys: '⌥⌘-click', run: () => openApart('capture', capture.id) },
-  { label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', run: () => openSmall('capture', capture.id) },
-  // A Word is one word and its meaning: nothing to read through or queue up.
-  // Its hint one line, as every menu line's: at "the notes it links to open in place" it ran to two in the submenu.
-  capture.kind !== 'word' && { label: 'Read', hint: 'Read it through, its links open in place', run: () => openRead(capture.id) },
-  ...openItems('capture', capture.id),
-  capture.kind !== 'word' && queueMenu(capture.id),
-  'separator',
-  capture.status !== 'open' && { label: 'Change kind…', run: () => void changeKind('captures', capture.id, capture.kind) },
-  { label: capture.archivedAt ? 'Unarchive' : 'Archive', hint: capture.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('captures', [capture.id], !capture.archivedAt) },
-  copyLinkItem(capture.id, capture.label),
-  // Taking it elsewhere, together, so the menu stays short.
-  { label: 'Export', items: [
-    { label: 'Copy text', run: () => copy(capture.label) },
-    { label: 'Save attachments…', hint: 'Its pictures and files, to a folder', run: () => void saveAttachments([{ table: 'captures', id: capture.id }]) },
-    { label: 'Publish as a website…', hint: 'With the notes it links to, as web pages', run: () => void publishSite(capture.id) },
-    ...pictureItems(`capture-${capture.id}`, capture.label),
-    // Any capture can go out as a picture: a book open on a desk, in its picture's colours, or a card.
-    cardItem({ body: () => window.api.captures.get(capture.id).then((one) => one?.body), title: capture.label, attribution: capture.attribution, medium: capture.medium })
-  ] },
-  // Housekeeping last, as on every card's menu.
-  capture.status !== 'discarded' && 'separator',
-  capture.status !== 'discarded' && binItem([{ type: 'capture', id: capture.id, status: capture.status }])
-]
+export const captureMenu = (capture: CaptureMeta, onPick?: (id: string) => void): RowItem[] => {
+  const live = capture.status !== 'discarded'
+  // Its ways out, from the one list every surface draws them from (`captureWays`), each still with its key (R, P, W, H).
+  const ways = captureWays(capture)
+  const by = (id: string): Way[] => ways.filter((one) => one.id === id)
+  const folder = live && capture.kind !== 'word' && { label: 'Keep in folder…', keys: '⇧⌘M', run: () => askFolder([{ type: 'capture', id: capture.id }]) }
+  // Grouped by what the person is doing (the owner, 28 Nov: "isn't 'turn into' a form of resolving?", item 183): every
+  // way out of the Inbox in one island, "Deal with it" (resolving, what it becomes, filing it, hiding it till later);
+  // then keeping it in order; then where to open it; then taking it elsewhere; the Bin last. Each line has one home:
+  // "Change kind…" (what it is, not what it becomes) sits with its tags, never inside "Turn it into" too.
+  const deal: RowItem[] = capture.status === 'open'
+    ? [
+        // A Term's home is Words, its glossary: out of the Inbox it is kept there, never filed in a folder or Writing,
+        // where it is found only by remembering the folder (the owner, 28 Nov, item 201).
+        ...by('resolved').map(({ hint: _, ...one }) => (capture.kind === 'word' ? { ...one, label: 'Keep in Words' } : one)),
+        ...by('keep'),
+        { label: 'Turn it into', items: [
+          ...['promoted', 'writing', 'question', 'task'].filter((id) => capture.kind !== 'word' || id !== 'writing').flatMap((id) => by(id)).map(({ hint: _, ...one }) => one),
+          // A goal, with a day or none (Someday, for the life list): named from the capture's words, opened on Goals.
+          { label: 'Make it a goal…', hint: 'With a day, or Someday with none', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
+          ...by('clue').map((one) => ({ ...one, hint: 'Filed under a question you already have' })),
+          capture.kind !== 'word' && { label: 'Each quoted passage a gem', hint: 'Linked back to where it came from', run: () => void highlightsToGems([capture.id]) }
+        ] },
+        // Filing is dealing with it too: out of the Inbox, into a place (Folders' one picker, lib/folders.ts).
+        folder,
+        snoozeItems('capture', capture, () => onPick?.(capture.id))
+      ]
+    : [...by('back'), folder, live && snoozeItems('capture', capture, () => onPick?.(capture.id))]
+  return [
+    { label: 'Open', run: () => onPick?.(capture.id), keys: '↵' },
+    { island: capture.status === 'open' ? 'Deal with it' : 'Where it went', rows: deal },
+    { island: 'Keep', rows: [
+      { label: 'Add a tag…', run: () => void tagCaptures([capture.id]) },
+      { label: 'Change kind…', run: () => void changeKind('captures', capture.id, capture.kind) },
+      { label: capture.pinnedAt ? 'Remove from Favorites' : 'Add to Favorites', run: () => pin('captures', capture.id, !capture.pinnedAt) },
+      { label: capture.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('captures', capture.id, !capture.private) },
+      { label: capture.archivedAt ? 'Unarchive' : 'Archive', hint: capture.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('captures', [capture.id], !capture.archivedAt) }
+    ] },
+    { island: 'Open', rows: [
+      // A Word is one word and its meaning: nothing to read through or queue up.
+      capture.kind !== 'word' && { label: 'Read', hint: 'Read it through, its links open in place', run: () => openRead(capture.id) },
+      { label: 'Open in a new window', keys: '⌥⌘-click', run: () => openApart('capture', capture.id) },
+      { label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', run: () => openSmall('capture', capture.id) },
+      ...openItems('capture', capture.id),
+      { label: 'Stick on the desktop', run: () => stickOnDesktop('capture', capture.id) },
+      capture.kind !== 'word' && queueMenu(capture.id)
+    ] },
+    { island: 'Share', rows: [
+      copyLinkItem(capture.id, capture.label),
+      { label: 'Export', items: [
+        { label: 'Copy text', run: () => copy(capture.label) },
+        { label: 'Save attachments…', hint: 'Its pictures and files, to a folder', run: () => void saveAttachments([{ table: 'captures', id: capture.id }]) },
+        { label: 'Publish as a website…', hint: 'With the notes it links to, as web pages', run: () => void publishSite(capture.id) },
+        ...pictureItems(`capture-${capture.id}`, capture.label),
+        // Any capture can go out as a picture: a book open on a desk, in its picture's colours, or a card.
+        cardItem({ body: () => window.api.captures.get(capture.id).then((one) => one?.body), title: capture.label, attribution: capture.attribution, medium: capture.medium })
+      ] },
+      // Another book is rare: last before the Bin, never among everyday lines.
+      live && moveToBookItem([{ table: 'captures', id: capture.id }], [{ type: 'capture', id: capture.id, status: capture.status }])
+    ] },
+    // Housekeeping last, as on every card's menu.
+    live && 'separator',
+    live && binItem([{ type: 'capture', id: capture.id, status: capture.status }])
+  ]
+}
 
 /** A capture as any list draws it: its kind, its words, when and where from, and its menu. */
 export const captureEntry = (capture: CaptureMeta, onPick?: (id: string) => void): Entry => {
