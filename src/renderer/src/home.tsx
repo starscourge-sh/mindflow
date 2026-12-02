@@ -1943,6 +1943,8 @@ export function Home(): React.JSX.Element {
     else if (type === 'view' && (id === 'tidy' || id === 'decide')) openPass(id)
     // Review on one of its pages (":decks" from an import's notice).
     else if (type === 'view' && id === 'review' && heading?.startsWith(':')) setView({ id, focus: heading })
+    // Settings at one of its rows (":come-back", the Feed's “What comes back…”): SettingsView's own `focus`.
+    else if (type === 'view' && id === 'settings' && heading?.startsWith(':')) setView({ id, focus: heading.slice(1), nonce: Date.now() })
     // The Bin at what was just put there (a "Moved to the Bin" toast's click).
     else if (type === 'view' && id === 'discarded' && heading) setView({ id, focus: heading, nonce: Date.now() })
     // Files on one kind (⌘K's "show it in Files"): the kind is the step's own, as Back and Forward keep it (lib/nav.ts).

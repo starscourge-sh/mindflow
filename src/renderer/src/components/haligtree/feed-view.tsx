@@ -19,9 +19,9 @@ import { useGrades } from './review-view'
 import { backIn } from '@/lib/back-in'
 import { openSource, sources, type SourceSummary } from '@/lib/sources'
 import { distinctInitials } from '@/lib/people'
-import { MenuRows, Kbd, Page, SectionHead, Tip, askSure, jumpTo, openTag, quietly, toast, typing } from './ui'
+import { Act, MenuRows, Kbd, Page, SectionHead, Tip, askSure, jumpTo, openTag, quietly, toast, typing } from './ui'
 import { sameAnswer } from '../../../../main/study'
-import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
 import { setBack } from '@/lib/come-back'
 import { backOf } from '../../../../main/come-back'
 import { ListSearch, matches } from './note-list'
@@ -313,11 +313,7 @@ export function FeedView({ onOpen: openNote, focus }: { onOpen: (type: string, i
     <label data-feed-pages className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-control whitespace-nowrap text-foreground/85 hover:bg-accent/60">
       <Switch checked={pages} onCheckedChange={(on) => (chime(on ? 'tick' : 'tap'), void setBack(settings, 'pages', { on }))} />
       Pages too
-      <MenuRows>
-        <DropdownMenuCheckboxItem checked={pages} onCheckedChange={(on) => void setBack(settings, 'pages', { on })} onSelect={(event) => event.preventDefault()}><FileText />Pages too</DropdownMenuCheckboxItem>
-        {/* Every kind's switch and how often, in one place (Settings' "What comes back"). */}
-        <DropdownMenuItem data-feed-come-back onSelect={() => (chime('open'), window.api.openInHome('view', 'settings', 'What comes back'))}><SlidersHorizontal />What comes back…</DropdownMenuItem>
-      </MenuRows>
+      <MenuRows><DropdownMenuCheckboxItem checked={pages} onCheckedChange={(on) => void setBack(settings, 'pages', { on })} onSelect={(event) => event.preventDefault()}><FileText />Pages too</DropdownMenuCheckboxItem></MenuRows>
     </label>
   ) : undefined
   const extraPrivate = tab === 'notes' && settings ? (
@@ -327,7 +323,12 @@ export function FeedView({ onOpen: openNote, focus }: { onOpen: (type: string, i
       <MenuRows><DropdownMenuCheckboxItem checked={privateToo} onCheckedChange={(feedPrivate) => void haligtree.setSettings({ feedPrivate })} onSelect={(event) => event.preventDefault()}><Lock />Private too</DropdownMenuCheckboxItem></MenuRows>
     </label>
   ) : undefined
-  return <QueuedProvider>{tab === 'reading' ? <FeedReading tabs={tabs} onOpen={onOpen} /> : tab === 'liked' ? <FeedLiked tabs={tabs} onOpen={onOpen} /> : <FeedNotes tabs={tabs} extra={extra && <>{extra}{extraPrivate}</>} onOpen={onOpen} pages={pages} privateToo={privateToo} />}</QueuedProvider>
+  // Every kind's switch and how often, in one place (Settings' "What comes back"); behind ⋯ with the rest when the line is narrow.
+  const dials = tab === 'notes' && settings ? (
+    <Act label="What comes back…" tip="Which kinds come back, and how often: in Settings" icon={SlidersHorizontal} words={false} data-feed-come-back=""
+      onSelect={() => (chime('open'), window.api.openInHome('view', 'settings', ':come-back'))} />
+  ) : undefined
+  return <QueuedProvider>{tab === 'reading' ? <FeedReading tabs={tabs} onOpen={onOpen} /> : tab === 'liked' ? <FeedLiked tabs={tabs} onOpen={onOpen} /> : <FeedNotes tabs={tabs} extra={extra && <>{extra}{extraPrivate}{dials}</>} onOpen={onOpen} pages={pages} privateToo={privateToo} />}</QueuedProvider>
 }
 
 function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: string, id: string) => void; tabs: React.ReactNode; extra?: React.ReactNode; pages: boolean; privateToo: boolean }): React.JSX.Element {
