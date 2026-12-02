@@ -1560,6 +1560,19 @@ function Surface({
               parseHTML: (element) => element.getAttribute("data-tear"),
               renderHTML: ({ tear }) => (tear ? { "data-tear": tear } : {}),
             },
+            // Its caption read as a museum's label (item 252): small, under it, its source and date, apart from words
+            // written about it.
+            label: {
+              default: false,
+              parseHTML: (element) => element.hasAttribute("data-label"),
+              renderHTML: ({ label }) => (label ? { "data-label": "" } : {}),
+            },
+            // Run the full width of the page, over the margin column: the one picture that breaks the grid (item 258).
+            bleed: {
+              default: false,
+              parseHTML: (element) => element.hasAttribute("data-bleed"),
+              renderHTML: ({ bleed }) => (bleed ? { "data-bleed": "" } : {}),
+            },
             paintedOn: {
               default: false,
               parseHTML: (element) => element.hasAttribute("data-painted-on"),

@@ -1,4 +1,5 @@
 import { MenuGlyph } from "@/components/ui/menu-icon"
+import { bleedAt, labelAt } from "@/components/image/picture-looks"
 import { useEffect, useRef, useState } from "react"
 import { Selection, type Transaction } from "@tiptap/pm/state"
 import type { Node as PMNode } from "@tiptap/pm/model"
@@ -738,6 +739,27 @@ export function BlockMenu({
             <button type="button" onClick={() => void copyImage()}>
               <MenuGlyph label="Copy image" />
               <span className="tiptap-slash-menu-title">Copy image</span>
+            </button>
+          </DropdownMenuItem>
+        ) : null}
+        {/* Its caption as a museum's label, and the one picture that runs across the margin (components/image/picture-looks.ts). */}
+        {imageSrc && editor.isEditable && matches("Caption as a label") ? (
+          <DropdownMenuItem asChild>
+            <button type="button" data-label-line aria-checked={!!thing?.attrs.label} role="menuitemcheckbox"
+              onClick={() => { const pos = resolve()?.pos; if (pos != null) labelAt(editor, pos) }}>
+              <MenuGlyph label="Caption as a label" />
+              <span className="tiptap-slash-menu-title">Caption as a label</span>
+              <span className="tiptap-slash-menu-hint">{thing?.attrs.label ? "On" : "Off"}</span>
+            </button>
+          </DropdownMenuItem>
+        ) : null}
+        {imageSrc && editor.isEditable && matches("Across the margin") ? (
+          <DropdownMenuItem asChild>
+            <button type="button" data-bleed-line aria-checked={!!thing?.attrs.bleed} role="menuitemcheckbox"
+              onClick={() => { const pos = resolve()?.pos; if (pos != null) bleedAt(editor, pos) }}>
+              <MenuGlyph label="Across the margin" />
+              <span className="tiptap-slash-menu-title">Across the margin</span>
+              <span className="tiptap-slash-menu-hint">{thing?.attrs.bleed ? "On" : "Off"}</span>
             </button>
           </DropdownMenuItem>
         ) : null}

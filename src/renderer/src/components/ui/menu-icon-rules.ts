@@ -23,6 +23,9 @@ export const CABINET = 'cabinet'
 const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^painted$/i, Brush],
   [/^black and white$/i, Contrast],
+  // A picture run across the margin column, breaking the page's grid on purpose (page-looks.css).
+  [/^across the margin$/i, ArrowLeftRight],
+  [/^cut out the subject$/i, Scissors],
   [/^where it tears$/i, Scissors],
   [/^right round$/i, WandSparkles],
   [/^no tear$/i, CircleOff],

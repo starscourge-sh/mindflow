@@ -136,6 +136,42 @@
 }
 html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition: none; }
 
+/* --- A picture's own label (item 252): its caption as a museum's label, a small printed card set under the picture's
+   left edge, a hairline round it, in the sans at a small size: the app's print, apart from the person's own words. */
+.tiptap.ProseMirror.haligtree-editor img[data-label] + .mf-caption {
+  display: block;
+  width: fit-content;
+  max-width: min(22rem, 100%);
+  margin-top: 0.5rem;
+  padding: 0.45rem 0.65rem 0.5rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--foreground) 2.5%, var(--background));
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  font-style: normal;
+  letter-spacing: 0.01em;
+  color: color-mix(in oklab, var(--foreground) 78%, transparent);
+}
+
+/* --- Across the margin (item 258): one picture a note runs the full width of the page, over the gutters and, with
+   “Source in the margin” on, over the margin column and its rule, as the bat sticker crosses the reference's rule. */
+@container note (min-width: 40rem) {
+  .tiptap.ProseMirror.haligtree-editor img[data-bleed] {
+    width: calc(100% + 7rem) !important;
+    max-width: none !important;
+    margin-left: -3.5rem;
+  }
+}
+@container note (min-width: 46rem) {
+  [data-look-margin] .tiptap.ProseMirror.haligtree-editor img[data-bleed] {
+    width: calc(100% + var(--mf-margin-col) + 4.5rem) !important;
+    margin-left: calc(-1 * var(--mf-margin-col) - 1rem);
+    position: relative;
+  }
+}
+
 /* --- Dictionary entry (item 255): the "love / [luv] noun" card, a panel a shade from the page. */
 [data-dictionary-entry] [data-entry-panel] {
   display: flex;
