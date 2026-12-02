@@ -124,10 +124,12 @@ function OneTab({ tab, group, actions, lifted, shift }: { tab: TabShown; group: 
         // name reads whole and a long one keeps enough to know it; past that the row scrolls (10 Nov). The open one keeps
         // room for about twenty, so in a narrow window what is on show still reads ("AI Engineering Buil", 25 Nov).
         // Opening another tab, the room passes from one to the other in a glide, never a jump.
-        style={{ minWidth: pinned ? undefined : Math.min(54 + [...tab.label].length * 7, on ? 190 : 124), transform: shift ? `translateX(${shift}px)` : undefined, transition: shift === undefined && !still() ? 'min-width 180ms cubic-bezier(0.2,0,0,1)' : undefined }}
+        // The open one may also grow past the others' cap, to 18rem, where the row has room: a book's name read
+        // "Computer Systems: A Pr" with the bar half empty (1 Dec, item 295).
+        style={{ minWidth: pinned ? undefined : Math.min(54 + [...tab.label].length * 7, on ? 190 : 124), transform: shift ? `translateX(${shift}px)` : undefined, transition: shift === undefined && !still() ? 'min-width 180ms cubic-bezier(0.2,0,0,1), max-width 180ms cubic-bezier(0.2,0,0,1)' : undefined }}
         // The open tab stands on the page, 4px under the bar's top (its shape joins the page); the others are pills the
         // arrows' and "+"'s height, on the bar's middle line with them, never low against the page (20 Nov).
-        className={`group/tab relative mx-0.5 flex items-stretch ${pinned ? 'w-10 shrink-0' : 'max-w-52 flex-[1000_1_0]'} ${on ? 'z-10 mt-1 py-[3px]' : 'h-6 self-center'} ${lifted ? 'opacity-0' : ''} ${
+        className={`group/tab relative mx-0.5 flex items-stretch ${pinned ? 'w-10 shrink-0' : `${on ? 'max-w-72' : 'max-w-52'} flex-[1000_1_0]`} ${on ? 'z-10 mt-1 py-[3px]' : 'h-6 self-center'} ${lifted ? 'opacity-0' : ''} ${
           // Carrying: no hover lights, and the row makes way together (Chrome's and Safari's tabs).
           shift === undefined ? '' : 'pointer-events-none transition-transform duration-[160ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none'}`}>
         {on && <TabShape />}

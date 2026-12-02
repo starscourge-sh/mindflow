@@ -393,6 +393,8 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
   const outline = usePdfOutline(doc)
   // The book's printed page numbers ("48" for the file's 50th page), named everywhere a page is (pdf-labels.ts).
   const { labels, label, find: findLabel } = usePageLabels(src, doc)
+  // The most characters any page is written with, for the page field's width.
+  const pageChars = useMemo(() => (labels ?? []).reduce((most, _, at) => Math.max(most, label(at + 1).length), String(doc?.numPages ?? 1).length), [labels, label, doc])
   /** The pages a chapter starts on: felt firmly as you scroll or scrub onto one. */
   const chapters = useMemo(() => new Set(outline.map((one) => one.page)), [outline])
 
@@ -1259,7 +1261,8 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
           <span className="pdf-reader-title">{title}</span>
           {chapter && <span data-pdf-chapter className="pdf-reader-chapter">{chapter}</span>}
         </span>
-        <span className="pdf-reader-page">
+        {/* As wide as the book's widest page needs ("2614", "xviii"), never touching its box's edges (1 Dec, item 295). */}
+        <span className="pdf-reader-page" style={{ "--page-chars": pageChars } as React.CSSProperties}>
           {/* The page as the book prints it; where the file counts differently, its own page and count beside, quietly. */}
           <ScrubField value={page} max={doc?.numPages ?? 1} onChange={go} marks={chapters} show={label} read={labels ? findLabel : undefined} />
           {labels ? (
