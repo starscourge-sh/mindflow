@@ -55,7 +55,11 @@ const icon = (kind: KeptKind, id: string, state: "live" | "bin") => (): HTMLElem
   dom.dataset.kept = kind
   dom.dataset.keptState = state
   dom.dataset.keptFor = id
-  const root = createRoot(dom)
+  // A word joiner first, so the mark sits at the line's end and wraps with its last word, never alone on a line of
+  // its own under the words (owner 28 Nov, shot 48). React draws into the span after it.
+  const held = document.createElement("span")
+  dom.append("\u2060", held)
+  const root = createRoot(held)
   const button = createElement("button", {
     type: "button",
     "aria-label": SAID[kind][state],

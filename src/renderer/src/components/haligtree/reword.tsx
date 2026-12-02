@@ -12,6 +12,8 @@ import { Kbd, refuse, toast, whyFailed } from './ui'
 import { markKept, type Spot } from '@/extensions/kept'
 import { Gem, Inbox } from '@/components/ui/icons'
 import { num } from '../../../../main/dates'
+import { sortOut } from '../../../../main/day-lines'
+import { isProse } from '../../../../main/import'
 
 /**
  * Reword before it is kept: selected words are rarely exactly the thought, so
@@ -32,6 +34,27 @@ const KINDS: Record<Kind, { label: string; icon: typeof Gem; hue: string; home: 
 }
 
 // --- keeping it ----------------------------------------------------------------
+
+/** How each shape is said in the notice: "A task in your Inbox". */
+const SHAPE_SAID: Record<string, string> = { todo: 'a task ', link: 'a link ', quote: 'a quote ', word: 'a term ', note: '' }
+
+/**
+ * A line's kind from its shape alone (main/day-lines.ts `sortOut`, the reader quick capture's paste sorting uses), and
+ * a checkbox line in the note a task whatever its words. Prose (main/import.ts `isProse`) is always a note.
+ */
+function shapeOf(words: string, at?: Spot | null): string {
+  if (at && !at.editor.isDestroyed) {
+    try {
+      const $at = at.editor.state.doc.resolve(at.from)
+      for (let depth = $at.depth; depth > 0; depth--) if ($at.node(depth).type.name === 'taskItem') return 'todo'
+    } catch {
+      // The note changed under it: read from the words alone.
+    }
+  }
+  if (words.includes('\n') || isProse(words)) return 'note'
+  const kind = sortOut(words)[0]?.kind
+  return kind === 'task' ? 'todo' : kind === 'saying' ? 'quote' : kind === 'link' || kind === 'word' ? kind : 'note'
+}
 
 /**
  * What has already been lifted, by kind and words, so the same words twice
@@ -61,12 +84,17 @@ export async function keep(kind: Kind, text: string, question: string, origin: O
   try {
     if (kind === 'capture') {
       chime('send')
-      const id = await window.api.captures.create({ body: words, ...(origin.from ? { origin: origin.from } : {}) })
+      // What the line is, from its own shape, as quick capture reads it: a checkbox line a task, a bare link a link,
+      // words in quote marks or with who said them a quote, a lone word a term (owner 28 Nov: a ticked-box line
+      // "write blogs about haligtree vs obsidian" became an Inbox note, not a task). A paragraph stays a note.
+      const shape = shapeOf(words, at)
+      const id = await window.api.captures.create({ body: words, ...(shape !== 'note' ? { kind: shape as never } : {}), ...(origin.from ? { origin: origin.from } : {}) })
       // From a note not saved yet: it is linked back once that note is.
       if (!origin.from) origin.onLifted?.(id)
       land?.()
       const unmark = markKept(at, 'capture', id)
-      toast(origin.said ?? (unmark ? 'In your Inbox; the line is marked in your note' : origin.from ? 'In your Inbox, linked back to here' : 'In your Inbox, linked once this note is saved'),
+      const as = SHAPE_SAID[shape]
+      toast(origin.said ?? (unmark ? `${as}in your Inbox; the line is marked in your note` : origin.from ? `${as}in your Inbox, linked back to here` : `${as}in your Inbox, linked once this note is saved`).replace(/^./, (one) => one.toUpperCase()),
         () => (unmark?.(), void haligtree.unlift('capture', id).then(() => forget(kind, words))),
         'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', id) })
       return true
