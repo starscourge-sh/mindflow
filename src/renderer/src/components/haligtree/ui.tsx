@@ -2285,6 +2285,7 @@ export const useSmoothScrollOn = (): boolean => useSyncExternalStore(watchSmooth
 /** The same easing on any scrolling box, whose first child is what scrolls. */
 export function useSmooth(box: HTMLElement | null): void {
   useScrollOnlyWhenNeeded(box)
+  useRubberBand(box)
   // "Smooth scrolling" in a note's "…" menu (Settings' smoothScroll, said on the root): off, the box scrolls as the Mac does.
   const plain = useSyncExternalStore(watchSmoothSetting, () => document.documentElement.dataset.smoothScroll === 'off')
   useEffect(() => {
@@ -2327,6 +2328,84 @@ export function useSmooth(box: HTMLElement | null): void {
   }, [box, plain])
 }
 const smooth = new WeakMap<HTMLElement, Lenis>()
+
+/** The most a page gives past its top or end, and how far the fingers push for it: about a third at first, less after. */
+const BAND_MOST = 80
+const BAND_PUSH = 240
+/**
+ * A page gives a little past its top and its end and springs back when the fingers lift, as a Mac's own pages do
+ * (1 Dec: "the dia page has a nice bounce if i overscroll"). The Mac's own bounce never reaches a box that scrolls
+ * inside the window, only the window's own page, so it is drawn here: past an end, what the box holds moves with the
+ * fingers against a growing resistance (a third of the push at first, never more than 80px), and on lifting glides
+ * back in 350ms on the app's spring-like curve. Only while fingers are on the trackpad (the Mac says when they touch
+ * and lift, as swipe back hears it), so a flick's glide into the end lands still; a box inside the page that scrolls
+ * itself keeps the wheel and never bounces the page. Off with Motion off and Reduce motion.
+ */
+function useRubberBand(box: HTMLElement | null): void {
+  useEffect(() => {
+    const wrapper = box
+    if (!wrapper || still()) return
+    let touching = false
+    let push = 0
+    let shown = 0
+    let back: Animation | null = null
+    const content = (): HTMLElement | null => wrapper.firstElementChild as HTMLElement | null
+    const draw = (): void => {
+      const inner = content()
+      if (!inner) return
+      shown = Math.sign(push) * BAND_MOST * (1 - Math.exp(-Math.abs(push) / BAND_PUSH))
+      inner.style.transform = shown ? `translateY(${shown}px)` : ''
+    }
+    const letGo = (): void => {
+      const inner = content()
+      push = 0
+      if (!inner || !shown) return
+      const from = shown
+      shown = 0
+      inner.style.transform = ''
+      back = inner.animate([{ transform: `translateY(${from}px)` }, { transform: 'translateY(0)' }], { duration: 350, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
+    }
+    // A box between the pointer and the page that scrolls up and down itself: the wheel is its, never the page's band.
+    const ownScroller = (target: EventTarget | null): boolean => {
+      for (let el = target instanceof Element ? target : null; el && el !== wrapper; el = el.parentElement)
+        if (el.scrollHeight > el.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return true
+      return false
+    }
+    const onWheel = (event: WheelEvent): void => {
+      if (!touching || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || wrapper.style.overflowY === 'hidden') return
+      const top = wrapper.scrollTop <= 0
+      const end = wrapper.scrollTop >= wrapper.scrollHeight - wrapper.clientHeight - 1
+      // Past the top the page comes down (push > 0), past the end it goes up (push < 0).
+      const pastTop = push > 0 || (!push && top && event.deltaY < 0)
+      const pastEnd = push < 0 || (!push && end && event.deltaY > 0)
+      if (!pastTop && !pastEnd) return
+      if (!push && ownScroller(event.target)) return
+      back?.cancel()
+      back = null
+      const next = push - event.deltaY
+      // Back past where it started: the page scrolls again as itself.
+      push = pastTop ? Math.max(0, next) : Math.min(0, next)
+      draw()
+    }
+    const onPhase = (kind: string): void => {
+      touching = kind === 'began'
+      if (kind === 'ended') letGo()
+    }
+    // A probe says what the Mac would (the same event swipe back hears, qa/swipe-back.mjs).
+    const onProbe = (event: Event): void => onPhase(String((event as CustomEvent).detail))
+    wrapper.addEventListener('wheel', onWheel, { passive: true })
+    window.addEventListener('haligtree:swipe-phase', onProbe)
+    const off = window.api?.onSwipePhase?.(onPhase)
+    return () => {
+      wrapper.removeEventListener('wheel', onWheel)
+      window.removeEventListener('haligtree:swipe-phase', onProbe)
+      off?.()
+      back?.cancel()
+      const inner = content()
+      if (inner) inner.style.transform = ''
+    }
+  }, [box])
+}
 
 /**
  * Brings a scrolling box to `top`: a glide with Motion on (through the box's own
