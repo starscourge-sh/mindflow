@@ -105,8 +105,25 @@ try {
       return moved ? parseFloat(moved.style.transform.slice(11)) : 0
     })
     await shot('308-pulled')
+    // Filmed as it springs back: where the page stands on every frame for half a second, read from its drawn transform.
+    const film = h.evaluate(() => new Promise((resolve) => {
+      const moved = [...document.querySelectorAll('[data-page] *')].find((one) => one.style?.transform?.startsWith('translateY('))
+      const out = []
+      const t0 = performance.now()
+      const look = () => {
+        const m = moved ? new DOMMatrix(getComputedStyle(moved).transform === 'none' ? undefined : getComputedStyle(moved).transform) : null
+        out.push([Math.round(performance.now() - t0), m ? Math.round(m.m42 * 10) / 10 : null])
+        if (performance.now() - t0 < 500) requestAnimationFrame(look)
+        else resolve(out)
+      }
+      requestAnimationFrame(look)
+    }))
     await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:swipe-phase', { detail: 'ended' })))
-    await wait(450)
+    const frames = await film
+    const steps = frames.slice(1).map(([, y], i) => Math.abs((y ?? 0) - (frames[i][1] ?? 0)))
+    console.log(`  spring back, [ms, px] per frame: ${JSON.stringify(frames)}`)
+    check('308: the spring back glides (no frame moves more than 20px)', Math.max(...steps) <= 20, `largest step ${Math.max(...steps)}px`)
+    await wait(100)
     const after = await h.evaluate(() => [...document.querySelectorAll('[data-page] *')].some((one) => one.style?.transform?.startsWith('translateY(')))
     check('308: past the top the page gives, a little and no more than 80px', pulled > 5 && pulled <= 80, `${pulled}px`)
     check('308: it springs back once the fingers lift', !after)

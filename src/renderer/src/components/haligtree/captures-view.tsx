@@ -1232,7 +1232,7 @@ const touched = (one: CaptureMeta): string => {
  * sets them: the same in the main window and the prompt. `name` keeps each
  * list's choice apart.
  */
-export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: View['filter'], archived = false, nested = false, byKind = true): {
+export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: View['filter'], archived = false, nested = false, kindChips = true): {
   groups: [string, CaptureMeta[]][]
   display: React.JSX.Element
   /** The filters set, as chips over the list, and the kinds a click away. */
@@ -1303,7 +1303,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
     // In the one order, Note first (kindRank): with tasks among them, the tasks' chip stands where Task does.
     // The Inbox's folds already part it by kind (1 Dec: "what exactly do the toggle filter options do of substance"):
     // no Kind chips there and no Kind filter, so nothing hides a fold's rows behind the folds' backs.
-    ...(byKind ? [{ key: 'kind', label: 'Kind', options: CAPTURE_TYPES.flatMap((type) => (withTasks && type.id === 'todo' ? [TASK_KIND] : reach.some((one) => one.kind === type.id) ? [{ id: type.id, label: type.label, icon: type.icon, tint: type.tint }] : [])) as Choice[], test: (one: CaptureMeta, kind: string) => one.kind === kind || (withTasks && kind === 'task' && one.kind === 'todo') }] : []),
+    ...(kindChips ? [{ key: 'kind', label: 'Kind', options: CAPTURE_TYPES.flatMap((type) => (withTasks && type.id === 'todo' ? [TASK_KIND] : reach.some((one) => one.kind === type.id) ? [{ id: type.id, label: type.label, icon: type.icon, tint: type.tint }] : [])) as Choice[], test: (one: CaptureMeta, kind: string) => one.kind === kind || (withTasks && kind === 'task' && one.kind === 'todo') }] : []),
     // A Word is a lookup: asked until its answer is written. Offered once there is one.
     ...(reach.some((one) => one.lookup) ? [{ key: 'lookup', label: 'Meaning', options: [{ id: 'asked', label: 'No meaning yet' }, { id: 'answered', label: 'Written' }], test: (one: CaptureMeta, state: string) => one.lookup === state }] : []),
     { key: 'when', label: 'Captured', options: AGES, test: (one, when) => inAge(one.capturedAt, when) },
@@ -1365,7 +1365,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
       sections={density === 'list' || density === 'compact' ? islandsOn : undefined}
     />
   )
-  const chips = <FilterChips view={view} onChange={setView} facets={facets} defaults={filter ?? {}} quick={byKind ? 'kind' : ''} wrap />
+  const chips = <FilterChips view={view} onChange={setView} facets={facets} defaults={filter ?? {}} quick={kindChips ? 'kind' : ''} wrap />
   // Rows only: tiles keep their plain headings.
   const island = useIslands(name, islandsOn(view) && (density === 'list' || density === 'compact'))
   return { groups, display, chips, density, view, setView, move, moveBy, island, ownUnread: unloaded(own.order), reorders: view.sort === 'manual' || view.sort === first }

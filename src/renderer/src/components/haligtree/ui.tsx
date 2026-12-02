@@ -3719,7 +3719,7 @@ export const PANEL_LABEL = 'flex min-h-7 items-center whitespace-nowrap text-mut
 export const PANEL_FIELD = 'flex min-h-7 w-full min-w-0 items-center justify-between gap-1.5 rounded-md border border-input px-2 text-left'
 export function PanelRow({ label, children, className, ...rest }: { label: ReactNode; children: ReactNode; className?: string } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>): React.JSX.Element {
   return (
-    <div data-panel-row= className={cn(PANEL_ROW, className)} {...rest}>
+    <div data-panel-row="" className={cn(PANEL_ROW, className)} {...rest}>
       <div className={PANEL_LABEL}>{label}</div>
       {children}
     </div>
