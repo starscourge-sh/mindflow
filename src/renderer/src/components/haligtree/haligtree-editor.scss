@@ -4784,9 +4784,11 @@ html[data-motion="off"] .tiptap.ProseMirror :is(.mf-kept, .mf-kept-icon button) 
    Its least height (38% of the window) and its share of the column's spare room left a gap of a third of the window
    under "Add property" (the owner, 2 Dec, Leonardo's and the Frankenstein gem). A press in the room under the foot
    still starts the words (haligtree-editor.tsx, startBody on the scroller's bare room), as does one on the hint line.
-   `flex: none`, not the editor's `flex: 1` (a basis of 0), so it is never shorter than its words either (26 Nov). */
-.tiptap.ProseMirror.mf-canvas {
+   `flex: none`, not the editor's `flex: 1` (a basis of 0), so it is never shorter than its words either (26 Nov).
+   Asked from its scroller and with the editor's own class, so no rule that grows a note's editor outranks it. */
+.haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor.mf-canvas {
   flex: none;
+  min-height: 0;
   cursor: text;
 }
 .tiptap.ProseMirror > .mf-body-hint {
