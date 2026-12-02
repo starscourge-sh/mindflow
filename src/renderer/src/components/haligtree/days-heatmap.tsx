@@ -45,11 +45,15 @@ export function DaysHeatmap({ opened = [], amount, unit = ['word', 'words'], wee
     return first.month() !== dayjs(days[week * 7 - 7]).month() ? first.format('MMM') : ''
   })
   return (
-    <div data-days-year className={`grid w-fit grid-cols-[auto_auto] gap-x-1.5 gap-y-1 text-[11px] leading-none text-muted-foreground ${className}`}>
-      <div aria-hidden className="grid grid-rows-7 gap-[3px]">{rows.map((name, at) => <span key={at} className="flex h-2.5 items-center">{name}</span>)}</div>
-      {grid}
-      <span />
-      <div aria-hidden data-year-months className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${weeks}, 10px)` }}>{months.map((name, week) => <span key={week} className="overflow-visible whitespace-nowrap">{name}</span>)}</div>
+    // The weekdays stay in view; in a narrow window it is the oldest weeks that go past the left edge, never the names.
+    <div data-days-year className={`grid max-w-full grid-cols-[auto_minmax(0,auto)] gap-x-1.5 text-[11px] leading-none text-muted-foreground ${className}`}>
+      <div aria-hidden className="grid grid-rows-7 gap-[3px] self-start">{rows.map((name, at) => <span key={at} className="flex h-2.5 items-center">{name}</span>)}</div>
+      <div className="flex min-w-0 justify-end overflow-hidden">
+        <div className="grid shrink-0 gap-y-1">
+          {grid}
+          <div aria-hidden data-year-months className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${weeks}, 10px)` }}>{months.map((name, week) => <span key={week} className="overflow-visible whitespace-nowrap">{name}</span>)}</div>
+        </div>
+      </div>
     </div>
   )
 }

@@ -58,7 +58,7 @@ export function WritingSection({ onOpen }: { onOpen?: (type: string, id: string)
       <DotRule className="flex flex-wrap items-center gap-x-1.5">Each square is a day, the darker the more words you wrote
         <span aria-hidden className="inline-flex items-center gap-[3px]">{[0, 1, 2, 3, 4].map((step) => <span key={step} className="size-2.5 rounded-[2px]" style={{ background: inkShade(step) }} />)}</span>
       </DotRule>
-      <div data-words-year className="flex justify-end overflow-hidden"><DaysHeatmap amount={amount} weeks={52} className="shrink-0" /></div>
+      <div data-words-year className="flex justify-end overflow-hidden"><DaysHeatmap amount={amount} weeks={52} className="min-w-0" /></div>
       <p className="text-control">Counted as you write: words you add to a note, a gem, a page or a day's page. Words taken out never count against you.</p>
     </Section>
   )

@@ -192,6 +192,9 @@ const usePeriod = (period: string): PeriodPage | null => {
 const saveField = (period: string, key: string, text: string): void =>
   void haligtree.savePeriod(period, { fields: { [key]: text || null } }).then(() => chime('noted'))
 
+/** A period page's title: the week's, the month's and the year's, one size and face (the Year's was 24px semibold beside the Month's 36px). */
+const HEADLINE = `${SERIF} text-[clamp(1.625rem,3.6vw,2.25rem)] leading-[1.15] font-medium tracking-[-0.015em] text-balance`
+
 /**
  * The top of a week's or month's page: the headline, in the heading face,
  * then its facts in one plain line under it. Until you name the stretch, its
@@ -200,7 +203,7 @@ const saveField = (period: string, key: string, text: string): void =>
 function Masthead({ parts, headline, named }: { parts: React.ReactNode[]; headline: string; named: boolean }): React.JSX.Element {
   return (
     <header>
-      <h1 className={`mt-5 ${SERIF} text-[clamp(1.625rem,3.6vw,2.25rem)] leading-[1.15] font-medium tracking-[-0.015em] text-balance ${named ? 'text-foreground' : 'text-(--mf-muted-strong)'}`}>
+      <h1 className={`mt-5 ${HEADLINE} ${named ? 'text-foreground' : 'text-(--mf-muted-strong)'}`}>
         {/* A title, so simply there: the line under it is the one that speaks (lib/motion.ts). */}
         {headline}
       </h1>
@@ -528,7 +531,7 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
       lead={<PeriodSteps scale="year" onScale={onScale} atNow={current} go={go} />}
     >
       <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16">
-        <h1 className="text-title font-semibold tabular-nums"><Rolling text={year} /></h1>
+        <h1 className={`${HEADLINE} text-foreground tabular-nums`}><Rolling text={year} /></h1>
         <p className="mt-1 text-meta text-muted-foreground">
           {!unloaded(months) && <Typed key={`${year}-${named}`} text={named ? `${num(named)} of ${plural(all.length, 'month')} named so far.` : 'No month has a name yet: looking back, give one a name on its month\'s page, and it lines up here as these examples do.'} step={28} />}
         </p>

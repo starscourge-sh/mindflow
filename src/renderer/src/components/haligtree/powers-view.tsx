@@ -297,11 +297,11 @@ function Card({ power, used, caps, onView, first }: { power: Power; used: boolea
     // A card out of sight is not styled, laid out or painted at all (content-visibility), its last size kept so the
     // scroll never jumps: a tab of cards, each a painting under a tilted sheet with its shadow, was most of the work of
     // opening the page and of every tab switch, very little of it in the page's own code.
-    <article data-power={power.id} data-mac-needs={power.needs ?? 'every'} data-mac-lacking={has ? undefined : ''} className="flex flex-col rounded-2xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] p-1.5 [content-visibility:auto] [contain-intrinsic-size:auto_24rem]">
+    <article data-power={power.id} data-mac-needs={power.needs ?? 'every'} data-mac-lacking={has ? undefined : ''} className="flex flex-col rounded-xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] p-1.5 [content-visibility:auto] [contain-intrinsic-size:auto_24rem]">
       {/* A painted canvas, as Dia's tours set theirs: a crop of a public-domain painting, the power working on a sheet of
-          paper laid on it a degree off true, and what to do, as a card floating at its foot. 9px: the card's 16px corner
+          paper laid on it a degree off true, and what to do, as a card floating at its foot. 7px: the card's 14px corner (every card's and island's)
           less its 6px edge and 1px line, so the corners nest. */}
-      <div data-power-canvas className="relative h-[17rem] overflow-hidden rounded-[9px] bg-foreground/[0.06] bg-no-repeat" style={canvasOf(power.id)}>
+      <div data-power-canvas className="relative h-[17rem] overflow-hidden rounded-[7px] bg-foreground/[0.06] bg-no-repeat" style={canvasOf(power.id)}>
         {/* Held to itself (contain): a demo's fold grows its card by height,
             which a fold has to (a clip would leave the card's edge where it
             was), and contained, each frame of it lays out only this stage. */}
