@@ -1,0 +1,139 @@
+/* A gallery wall (gallery-wall.tsx): the owner's oxblood and green walls (Studio/research/commonplace-refs-29nov,
+   gallery-wall-love.png and gallery-wall-green.png). Every frame is drawn here in gradients and borders: no picture of
+   a frame is used. The light falls from the top left, so every shadow falls down and to the right. */
+[data-gallery-wall] {
+  --wall: #3a0d10;
+  --wall-edge: #2a080b;
+  background: radial-gradient(ellipse at 35% 25%, color-mix(in oklab, var(--wall) 88%, white), var(--wall) 55%, var(--wall-edge));
+  color: #efe6d6;
+  cursor: default;
+}
+[data-gallery-wall='green'] { --wall: #173d1c; --wall-edge: #0e2912; }
+[data-gallery-wall='ink'] { --wall: #1b1d22; --wall-edge: #111215; }
+
+[data-gallery-tools] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.9rem 1.25rem 0.9rem 5.5rem;
+  pointer-events: none;
+}
+[data-gallery-tools] > * { pointer-events: auto; }
+[data-wall-swatch] {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  transition: box-shadow 120ms ease, scale 120ms ease;
+}
+[data-wall-swatch='oxblood'] { background: #5a161b; }
+[data-wall-swatch='green'] { background: #245a2b; }
+[data-wall-swatch='ink'] { background: #2a2d34; }
+[data-wall-swatch][aria-checked='true'] { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35), 0 0 0 2px #efe6d6; }
+[data-wall-swatch]:hover { scale: 1.1; }
+[data-gallery-close] {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  color: #efe6d6;
+  background: rgb(0 0 0 / 0.25);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+[data-gallery-close]:hover { background: rgb(0 0 0 / 0.4); }
+[data-gallery-close] kbd { font: inherit; font-size: 0.6875rem; opacity: 0.7; }
+
+/* A tight masonry with even gaps. */
+[data-gallery-frames] {
+  columns: 3 15rem;
+  column-gap: 1.75rem;
+  max-width: 64rem;
+  margin: 1rem auto 0;
+  padding: 0 2rem;
+}
+[data-frame] {
+  display: block;
+  width: 100%;
+  margin: 0 0 1.75rem;
+  break-inside: avoid;
+  cursor: pointer;
+  box-shadow: 6px 10px 14px -2px rgb(0 0 0 / 0.55), 2px 3px 4px rgb(0 0 0 / 0.35);
+  transition: translate 200ms ease, box-shadow 200ms ease;
+}
+[data-frame]:hover { translate: 0 -2px; box-shadow: 8px 14px 20px -2px rgb(0 0 0 / 0.6), 2px 3px 4px rgb(0 0 0 / 0.35); }
+html[data-motion='off'] [data-frame] { transition: none; }
+[data-frame] [data-mat] { display: block; }
+[data-frame] img { display: block; width: 100%; height: auto; }
+
+/* Gilt: a broad gold moulding, lit at its top left, a fine inner bead. */
+[data-frame='gilt'] {
+  padding: 14px;
+  background:
+    linear-gradient(135deg, #f3d98b 0%, #b8892f 22%, #f6e3a1 40%, #8a6420 62%, #d9b25a 80%, #6e4d17 100%);
+  box-shadow: inset 0 0 0 2px #5c3f10, inset 0 0 0 5px #e9cc7a, inset 0 0 0 7px #7a5718, 6px 10px 14px -2px rgb(0 0 0 / 0.55), 2px 3px 4px rgb(0 0 0 / 0.35);
+}
+[data-frame='gilt'] [data-mat] { padding: 3px; background: #6e4d17; }
+/* Carved: gold with a worked, uneven moulding (layered stripes), wider. */
+[data-frame='carved'] {
+  padding: 18px;
+  background:
+    repeating-linear-gradient(45deg, rgb(90 60 15 / 0.35) 0 2px, transparent 2px 6px),
+    linear-gradient(160deg, #e7c66f, #94701f 35%, #f0d48a 55%, #7d5a1a 80%, #c9a24d);
+  box-shadow: inset 0 0 0 3px #4d3409, inset 0 0 0 8px rgb(255 230 160 / 0.25), 6px 10px 14px -2px rgb(0 0 0 / 0.55);
+}
+[data-frame='carved'] [data-mat] { padding: 4px; background: #4d3409; }
+/* Walnut: dark wood with a cream mat. */
+[data-frame='walnut'] {
+  padding: 10px;
+  background: repeating-linear-gradient(92deg, #3b2416 0 3px, #4a2e1c 3px 7px, #35200f 7px 9px);
+  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.12), 6px 10px 14px -2px rgb(0 0 0 / 0.55);
+}
+[data-frame='walnut'] [data-mat] { padding: clamp(10px, 9%, 26px); background: #efe7d6; box-shadow: inset 1px 1px 3px rgb(0 0 0 / 0.35); }
+/* Light oak with a white mat. */
+[data-frame='oak'] {
+  padding: 9px;
+  background: repeating-linear-gradient(88deg, #b48a57 0 4px, #c49b66 4px 9px, #a87e4c 9px 11px);
+  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.25), 6px 10px 14px -2px rgb(0 0 0 / 0.55);
+}
+[data-frame='oak'] [data-mat] { padding: clamp(10px, 8%, 22px); background: #f6f2ea; box-shadow: inset 1px 1px 3px rgb(0 0 0 / 0.3); }
+/* Ebony: a thin black frame. */
+[data-frame='ebony'] { padding: 7px; background: linear-gradient(135deg, #2b2b2b, #0c0c0c); }
+[data-frame='ebony'] [data-mat] { padding: clamp(8px, 7%, 18px); background: #f2ede3; }
+/* Round: a gilt ring, the picture cut to a circle. */
+[data-frame='round'] {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 12px;
+  background: conic-gradient(from 210deg, #f3d98b, #8a6420, #e9cc7a, #6e4d17, #f3d98b);
+}
+[data-frame='round'] [data-mat] { height: 100%; border-radius: 50%; overflow: hidden; box-shadow: inset 0 0 0 2px #5c3f10; }
+[data-frame='round'] img { height: 100%; object-fit: cover; }
+
+/* The wall's name under it, centred, in a typewriter serif. */
+[data-gallery-title] {
+  margin: 2rem 0 4rem;
+  text-align: center;
+  font-family: 'American Typewriter', 'Courier Prime', 'Courier New', serif;
+  font-weight: 400;
+  font-size: 2.25rem;
+  letter-spacing: 0.02em;
+  color: #efe6d6;
+}
+[data-gallery-empty] {
+  display: flex;
+  min-height: 70%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  font-family: 'American Typewriter', 'Courier New', serif;
+}
+[data-gallery-empty] p:first-child { font-size: 1.5rem; }
+[data-gallery-empty] p:last-child { font-size: 0.9375rem; opacity: 0.75; }

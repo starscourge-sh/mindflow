@@ -113,6 +113,7 @@ import DownChevron from '@/components/ui/down-chevron'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { ShortcutSheet } from '@/components/haligtree/shortcut-sheet'
 import { UnusedFiles } from '@/components/haligtree/unused-files'
+import { GalleryWall, askGallery } from '@/components/haligtree/gallery-wall'
 import { Tour } from '@/components/haligtree/tour'
 import { SandboxHost, SandboxPill } from '@/components/haligtree/sandbox'
 import { SANDBOX, enterSandbox, leaveSandbox, resetSandbox } from '@/lib/sandbox'
@@ -2272,6 +2273,7 @@ export function Home(): React.JSX.Element {
       <ShortcutSheet />
       <WordNotes />
       <UnusedFiles />
+      <GalleryWall />
       <Passes onOpen={(type, id) => open(type, id)} />
       <QueueReader />
       <Welcome />
@@ -2493,6 +2495,10 @@ export function Home(): React.JSX.Element {
               { label: 'Ungroup', hint: 'The group the picked notes are in comes apart; they stay where they are', words: 'separate ungroup', keys: '⇧⌘G', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:group', { detail: true })) }
             ] : []),
             { label: 'Keyboard shortcuts', hint: 'Every key, by what it does', keys: '?', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:shortcuts')) },
+            // A folder's pictures, or the whole book's, hung as a gallery wall (gallery-wall.tsx).
+            view.id === 'folders' && view.folder
+              ? { label: 'Gallery wall of this folder', hint: 'Its pictures hung in frames on a deep wall', words: 'gallery wall frames pictures museum', cue: null, run: () => askGallery({ folder: { id: String(view.folder), name: labelOf(view) } }) }
+              : { label: 'Gallery wall', hint: 'Your book’s pictures hung in frames on a deep wall', words: 'gallery wall frames pictures museum', cue: null, run: () => askGallery() },
             { label: 'Clear unused pictures…', hint: 'Pictures no note shows any more: see them, keep any, the rest go to the Mac’s Bin', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:unused')) },
             ...themeActions((text, undo) => toast(text, undo)),
             { label: settings?.blur === false ? 'Turn blurring on' : 'Turn blurring off', hint: settings?.blur === false ? 'Private notes blurred until you point at them' : 'Private notes shown plainly', cue: null, run: blurring },
