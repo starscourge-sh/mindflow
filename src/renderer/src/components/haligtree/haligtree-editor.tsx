@@ -1,5 +1,6 @@
 "use client"
 
+import { Ornaments } from "@/extensions/ornaments"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { afterPaint } from "@/lib/haligtree"
 import { createPortal } from "react-dom"
@@ -1573,6 +1574,18 @@ function Surface({
               parseHTML: (element) => element.hasAttribute("data-bleed"),
               renderHTML: ({ bleed }) => (bleed ? { "data-bleed": "" } : {}),
             },
+            // Its subject lifted from its background on this Mac (item 247, image/picture-looks.ts `cutoutAt`), kept as
+            // a copy beside the original, and whether the cut-out is the one shown.
+            cutout: {
+              default: null,
+              parseHTML: (element) => element.getAttribute("data-cutout"),
+              renderHTML: ({ cutout }) => (cutout ? { "data-cutout": cutout } : {}),
+            },
+            cutoutOn: {
+              default: false,
+              parseHTML: (element) => element.hasAttribute("data-cutout-on"),
+              renderHTML: ({ cutoutOn }) => (cutoutOn ? { "data-cutout-on": "" } : {}),
+            },
             paintedOn: {
               default: false,
               parseHTML: (element) => element.hasAttribute("data-painted-on"),
@@ -1606,7 +1619,9 @@ function Surface({
           img.loading = at < 3000 ? "eager" : "lazy"
           img.decoding = "async"
           // One found gone before is its small box from the first frame, never first the size its file once had.
-          const shown = node.attrs.paintedOn && node.attrs.painted ? String(node.attrs.painted) : node.attrs.src
+          const shown = node.attrs.cutoutOn && node.attrs.cutout ? String(node.attrs.cutout) : node.attrs.paintedOn && node.attrs.painted ? String(node.attrs.painted) : node.attrs.src
+          // A cut-out set to one side lets the words flow round its own shape, as the list steps round the statue's wing.
+          if (node.attrs.cutoutOn && node.attrs.cutout && (node.attrs.align === "left" || node.attrs.align === "right")) img.style.shapeOutside = `url("${String(node.attrs.cutout)}")`
           if (shown && heldMissing(img, String(shown))) return { dom: img, update: (next) => next.sameMarkup(node) }
           if (shown) img.setAttribute("src", shown)
           holdPlace(img, at < 1200)
@@ -1636,6 +1651,7 @@ function Surface({
       Callout,
       TextColumns,
       Caption,
+      Ornaments,
       Columns,
       Column,
       Attachment,

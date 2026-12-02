@@ -2,7 +2,7 @@ import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus"
 import { NodeSelection } from "@tiptap/pm/state"
 import { EditorContext, useEditorState, type Editor } from "@tiptap/react"
 import { useState } from "react"
-import { AlignCenter, AlignLeft, AlignRight, Brush, Captions, Contrast } from "lucide-react"
+import { AlignCenter, AlignLeft, AlignRight, Brush, Captions, Contrast, Scissors } from "lucide-react"
 import { AliveIcon } from "@/components/ui/alive-icon"
 import TrashIcon from "@/components/ui/trash-icon"
 import { crumpleAway } from "@/lib/fly-home"
@@ -15,6 +15,7 @@ import { host } from "@/lib/host"
 import MagnifierIcon from "@/components/ui/magnifier-icon"
 import { lookAtSelected } from "@/components/image/image-look"
 import { paintPicture, type Tear } from "@/lib/painted"
+import { cutoutAt } from "@/components/image/picture-looks"
 
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from "@/components/tiptap-ui-primitive/toolbar"
 import { Button } from "@/components/tiptap-ui-primitive/button"
@@ -65,6 +66,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       alt: String(instance?.getAttributes("image").alt ?? ""),
       paintedOn: Boolean(instance?.getAttributes("image").paintedOn),
       mono: Boolean(instance?.getAttributes("image").mono),
+      cutoutOn: Boolean(instance?.getAttributes("image").cutoutOn),
       tear: (instance?.getAttributes("image").tear ?? "auto") as Tear,
       // Read with the rest, so a change in Settings shows the next time a picture is picked.
       pictureSize: document.documentElement.dataset.pictureSize ?? "full",
@@ -85,6 +87,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
   })
 
   const [painting, setPainting] = useState(false)
+  const [cutting, setCutting] = useState(false)
   if (!editor || !attrs) return null
 
   const set = (next: Record<string, string>): boolean =>
@@ -195,6 +198,19 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
             >
               <Contrast className="tiptap-button-icon" />
             </Button>
+            {/* Cut out the subject: lifted from its background by the Mac's Vision, kept as a copy (picture-looks.ts). */}
+            {attrs.src.startsWith("haligtree://assets/") && navigator.platform.startsWith("Mac") && (
+              <Button
+                data-style="ghost"
+                tooltip={cutting ? "Cutting out…" : attrs.cutoutOn ? "Show the whole picture" : "Cut out the subject"}
+                aria-label="Cut out the subject"
+                data-active-state={attrs.cutoutOn ? "on" : "off"}
+                disabled={cutting}
+                onClick={() => (setCutting(true), void cutoutAt(editor, editor.state.selection.from).finally(() => setCutting(false)))}
+              >
+                <Scissors className="tiptap-button-icon" />
+              </Button>
+            )}
             <Button data-style="ghost" tooltip="Look" shortcutKeys="Space" aria-label="Look" onClick={() => lookAtSelected(editor)}>
               <AliveIcon icon={MagnifierIcon} size={16} className="tiptap-button-icon" />
             </Button>

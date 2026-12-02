@@ -1,5 +1,8 @@
 import { execFile, spawn } from 'node:child_process'
 import { basename, join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { randomUUID } from 'node:crypto'
+import { readFile, rm } from 'node:fs/promises'
 import { ipcMain } from 'electron'
 import helper from '../../resources/labels?asset&asarUnpack'
 import { assetsDir } from './pictures'
@@ -75,7 +78,32 @@ function pictureFocus(src: string): Promise<{ x: number; y: number } | null> {
   })
 }
 
+/**
+ * A picture's subject lifted from its background, on this Mac (native/labels.swift --cutout, Vision's foreground mask):
+ * the PNG's bytes, see-through round the subject, for the renderer to keep as a copy beside the original; or the
+ * helper's own reason (no subject found, an older macOS), said as it is.
+ */
+function cutOut(src: string): Promise<{ bytes: Uint8Array } | { error: string }> {
+  const stored = STORED.exec(src)
+  if (process.platform !== 'darwin') return Promise.resolve({ error: 'Cutting out a subject needs a Mac' })
+  if (!stored) return Promise.resolve({ error: 'Only a picture kept in your book can be cut out' })
+  const out = join(tmpdir(), `haligtree-cutout-${randomUUID()}.png`)
+  return new Promise((resolve) => {
+    execFile(helper, ['--cutout', join(assetsDir(), basename(stored[1])), out], { timeout: 60_000 }, (error, said) => {
+      let why: string | null = null
+      try {
+        why = (JSON.parse(String(said).trim().split('\n').pop() || '{}') as { error?: { message?: string } }).error?.message ?? null
+      } catch {
+        why = null
+      }
+      if (error || why) return resolve({ error: why ?? `The helper stopped: ${error?.message ?? 'no answer'}` })
+      void readFile(out).then((bytes) => (void rm(out, { force: true }), resolve({ bytes: new Uint8Array(bytes) })), (failed: Error) => resolve({ error: `The cut-out could not be read: ${failed.message}` }))
+    })
+  })
+}
+
 export function registerLabels(): void {
+  ipcMain.handle('haligtree:picture:cutout', (_event, src: unknown) => cutOut(String(src ?? '')))
   ipcMain.handle('haligtree:picture:focus', (_event, src: unknown) => pictureFocus(String(src ?? '')))
   ipcMain.handle('haligtree:labels', (_event, src: unknown) => findLabels(String(src ?? '')))
 }

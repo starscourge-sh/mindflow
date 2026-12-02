@@ -1,5 +1,5 @@
 import { MenuGlyph } from "@/components/ui/menu-icon"
-import { bleedAt, labelAt } from "@/components/image/picture-looks"
+import { bleedAt, cutoutAt, labelAt } from "@/components/image/picture-looks"
 import { useEffect, useRef, useState } from "react"
 import { Selection, type Transaction } from "@tiptap/pm/state"
 import type { Node as PMNode } from "@tiptap/pm/model"
@@ -760,6 +760,16 @@ export function BlockMenu({
               <MenuGlyph label="Across the margin" />
               <span className="tiptap-slash-menu-title">Across the margin</span>
               <span className="tiptap-slash-menu-hint">{thing?.attrs.bleed ? "On" : "Off"}</span>
+            </button>
+          </DropdownMenuItem>
+        ) : null}
+        {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && navigator.platform.startsWith("Mac") && matches("Cut out the subject") ? (
+          <DropdownMenuItem asChild>
+            <button type="button" data-cutout-line aria-checked={!!thing?.attrs.cutoutOn} role="menuitemcheckbox"
+              onClick={() => { const pos = resolve()?.pos; if (pos != null) void cutoutAt(editor, pos) }}>
+              <MenuGlyph label="Cut out the subject" />
+              <span className="tiptap-slash-menu-title">Cut out the subject</span>
+              <span className="tiptap-slash-menu-hint">{thing?.attrs.cutoutOn ? "On" : "Off"}</span>
             </button>
           </DropdownMenuItem>
         ) : null}

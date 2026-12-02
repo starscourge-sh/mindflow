@@ -172,6 +172,26 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
   }
 }
 
+/* --- Stickers and ornaments (item 251, extensions/ornaments.ts): an ornament cut out with a thin white die-cut edge
+   and a soft shadow, as a sticker sits on the page; no box round it. A caption banner: a line in a bold display hand. */
+.tiptap.ProseMirror.haligtree-editor img[data-sticker] {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(2px 4px 4px rgb(0 0 0 / 0.22));
+  rotate: -2deg;
+}
+.tiptap.ProseMirror.haligtree-editor > :nth-child(even) img[data-sticker] { rotate: 1.5deg; }
+.tiptap.ProseMirror.haligtree-editor p[data-banner] {
+  font-family: var(--mf-hand);
+  font-weight: 700;
+  font-size: 1.6em;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  text-align: center;
+  margin-block: 0.6em 0.4em;
+}
+
 /* --- Dictionary entry (item 255): the "love / [luv] noun" card, a panel a shade from the page. */
 [data-dictionary-entry] [data-entry-panel] {
   display: flex;

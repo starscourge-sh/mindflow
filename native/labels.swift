@@ -25,6 +25,7 @@
 //                             lists and tables, top to bottom, one line:
 //                             {"blocks":[{"heading":".."},{"paragraph":".."},{"list":["..",".."],"ordered":true},{"table":[["a","b"],..]}]}
 //                             on an older Mac {"error":{"code":"unavailable",...}}, and the caller reads it as --text does
+import CoreImage
 import CoreText
 import Foundation
 import ImageIO
@@ -49,6 +50,7 @@ if args.count > 2 && args[1] == "--lines" { lines(args[2]) }
 if args.count > 2 && args[1] == "--doc" { readDocument(args[2]) }
 if args.count > 2 && args[1] == "--sight" { sight(args[2]) }
 if args.count > 2 && args[1] == "--frame" { frame(Array(args.dropFirst(2))) }
+if args.count > 3 && args[1] == "--cutout" { cutout(args[2], args[3]) }
 
 /**
  * How each picture is framed, for crops that never cut a face (main/scenery.ts): its upright size, every face's box,
@@ -210,6 +212,29 @@ func lines(_ path: String) -> Never {
   // The size it is seen at: a turned photo's sides swap.
   let sideways = [.left, .right, .leftMirrored, .rightMirrored].contains(turn)
   say(["lines": found.map { $0.1 }, "width": sideways ? image.height : image.width, "height": sideways ? image.width : image.height])
+  exit(0)
+}
+
+/**
+ * The picture's subject lifted from its background (Vision's foreground mask, macOS 14 and later), written as a PNG
+ * that is see-through round the subject and cropped to it: the cut-out a note shows as a sticker (the app's
+ * "Cut out the subject"). {"cutout":{"width":W,"height":H}} once written, or {"error":...}.
+ *   labels --cutout <picture> <out.png>
+ */
+func cutout(_ path: String, _ out: String) -> Never {
+  guard #available(macOS 14.0, *) else { fail("unsupported", "Cutting out a subject needs macOS 14 or later") }
+  guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { fail("unreadable", "The picture could not be read") }
+  let handler = VNImageRequestHandler(cgImage: image, orientation: orientationOf(source), options: [:])
+  let request = VNGenerateForegroundInstanceMaskRequest()
+  do { try handler.perform([request]) } catch { fail("failed", "The picture could not be looked at: \(error.localizedDescription)") }
+  guard let found = request.results?.first, !found.allInstances.isEmpty else { fail("none", "No subject stands out from its background") }
+  guard let buffer = try? found.generateMaskedImage(ofInstances: found.allInstances, from: handler, croppedToInstancesExtent: true) else { fail("failed", "The subject could not be lifted") }
+  let lifted = CIImage(cvPixelBuffer: buffer)
+  guard let made = CIContext().createCGImage(lifted, from: lifted.extent),
+        let file = CGImageDestinationCreateWithURL(URL(fileURLWithPath: out) as CFURL, "public.png" as CFString, 1, nil) else { fail("failed", "The cut-out could not be written") }
+  CGImageDestinationAddImage(file, made, nil)
+  guard CGImageDestinationFinalize(file) else { fail("failed", "The cut-out could not be written") }
+  say(["cutout": ["width": made.width, "height": made.height]])
   exit(0)
 }
 

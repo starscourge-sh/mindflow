@@ -1,5 +1,6 @@
 import { ChartSpline, Columns2, Columns3, GalleryHorizontal, Workflow as DiagramIcon, FileStack as EmbedIcon, Link2 as LinkIcon, TableOfContents as ContentsIcon, Minus as DividerIcon, Sigma as SigmaIcon, Superscript as FootnoteIcon, Table as TableIcon, Paperclip, Speech, SquarePlay as VideoIcon, Users, BookMarked as CiteIcon } from 'lucide-react'
 
+import { ORNAMENTS } from '@/extensions/ornaments'
 import type { Editor } from '@tiptap/core'
 import { isInTable } from '@tiptap/pm/tables'
 import { Selection } from '@tiptap/pm/state'
@@ -403,6 +404,25 @@ export const slashItems: SlashItem[] = [
     // An empty block, not a prompt for a URL: the picture is usually a file on
     // the disk, and a menu that only takes a link cannot take one.
     run: (editor) => editor.commands.insertImagePlaceholder()
+  },
+  // Ornaments drawn for the app, each a sticker with a die-cut edge (extensions/ornaments.ts), and a caption banner.
+  ...ORNAMENTS.map((one) => ({
+    title: `Ornament: ${one.name}`,
+    group: 'Media',
+    keywords: ['ornament', 'sticker', 'decoration', one.name.toLowerCase()],
+    hint: 'a sticker',
+    icon: <img src={one.src} alt="" className="size-5" />,
+    when: (editor: Editor) => !!editor.schema.nodes.image,
+    run: (editor: Editor) => void editor.chain().focus().insertContent({ type: 'image', attrs: { src: one.src, alt: one.name, sticker: true, width: '35%' } }).run()
+  })),
+  {
+    title: 'Caption banner',
+    group: 'Basic blocks',
+    keywords: ['banner', 'caption', 'display', 'hand', 'title', 'sticker'],
+    hint: 'in a bold hand',
+    icon: <TextIcon />,
+    when: (editor) => editor.isActive('paragraph'),
+    run: (editor) => void editor.chain().focus().toggleBanner().run()
   },
   {
     title: 'File',
