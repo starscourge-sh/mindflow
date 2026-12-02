@@ -8,6 +8,8 @@ import slideUrl from '@/assets/sounds/paper-slide.m4a'
 import tickUrl from '@/assets/sounds/clock-tick.m4a'
 import wallUrl from '@/assets/sounds/clock-wall.m4a'
 import watchUrl from '@/assets/sounds/clock-watch.m4a'
+// One tick of the pocket watch in a second of quiet: under a cinematic sound it ticks once a second, on the second.
+import watchSecondUrl from '@/assets/sounds/clock-watch-second.m4a'
 import deskUrl from '@/assets/sounds/clock-desk.m4a'
 import alarmUrl from '@/assets/sounds/clock-alarm.m4a'
 import saberOnUrl from '@/assets/sounds/saber-on.m4a'
@@ -1086,8 +1088,8 @@ export function sessionClock({ running, left, tick, level, sound, under }: Clock
   // The made clock lands on the wall clock's seconds.
   const at = sound === 'made' ? toNextSecond() : 0
   const sources = [recording(tickOf(sound), 0.35 * level, `clock-tick ${sound ?? 'wall'}`, { loop: true, at, rate })]
-  // Under a cinematic sound, time passing, quietly: a pocket watch recorded, small dry ticks: the made clock rang like a ping, not a watch (the owner, 2 Dec).
-  if (cinematic && under) sources.push(recording(watchUrl, 0.16 * level, 'clock-under', { loop: true, rate }))
+  // Under a cinematic sound, time passing, quietly: a pocket watch's one dry tick, once a second: the made clock rang like a ping, and the whole watch ticked five a second (the owner, 2 Dec: "tick by the second").
+  if (cinematic && under) sources.push(recording(watchSecondUrl, 0.2 * level, 'clock-under', { loop: true, at: toNextSecond(), rate }))
   ticking = { key, sources }
 }
 let sample: Promise<AudioBufferSourceNode | null> | null = null
@@ -1103,7 +1105,7 @@ export function tickSample(sound: TickSound, level: number, under = false): void
   const fade = { loop: true, fadeIn: 0.6, fadeAt: 4.2, fadeOut: 0.8 }
   sample = recording(tickOf(sound), 0.35 * level, `tick-sample ${sound}`, fade)
   const cinematic = TICKS.find((one) => one.id === sound)?.kind === 'cinematic'
-  sampleUnder = under && cinematic ? recording(watchUrl, 0.16 * level, 'tick-sample-under', fade) : null
+  sampleUnder = under && cinematic ? recording(watchSecondUrl, 0.2 * level, 'tick-sample-under', { ...fade, at: toNextSecond() }) : null
 }
 /** Time up: the alarm clock, short; the drawn bell if it cannot load. */
 export function alarm(): void {

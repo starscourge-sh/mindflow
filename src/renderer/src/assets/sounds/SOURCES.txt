@@ -2,6 +2,7 @@ paper-rip.m4a: "Paper Ripping", supplied by the project owner (the shredder's di
 paper-fold.m4a: one fold cut from "Paper Folding", supplied by the project owner (a review card turning over).
 clock-tick.m4a: four tick-tocks cut as a loop from "Old Clock Ticking" by universfield (Pixabay, sound 352288), supplied by the project owner (the tick while a session runs).
 clock-wall.m4a: twelve ticks cut as a loop from "The Mechanical Wall Clock Ticks One Minute" by spinopel (Pixabay, sound 253101), supplied by the project owner (Wall clock, a choice of tick in Settings).
+clock-watch-second.m4a: the first tick of clock-watch.m4a, faded out and padded to one second, looped once a second under the cinematic sounds.
 clock-watch.m4a: twelve ticks cut as a loop from "Clock Ticking" by reddog0607 (Pixabay, sound 365218), supplied by the project owner (Pocket watch: small, dry ticks, five a second).
 clock-desk.m4a: twelve ticks cut as a loop from "Clock Ticking Sound Effect" by 11325622 (Pixabay, sound 240503), supplied by the project owner (Desk clock: brighter ticks, about four a second).
 All three brought to the loudness of clock-tick.m4a (Old clock; Wall clock is the default).
