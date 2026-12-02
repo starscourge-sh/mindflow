@@ -537,7 +537,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
                   : <Post key={`${post.type}:${post.id}`} post={post} mark={mark} onOpen={() => open(post.type, post.id)} onOpenOther={open} onThread={() => openThread(post)} explain={explain && at === plain} />
               })}
             </ol>
-            {!searching && <footer ref={endRef} data-feed-end className="flex flex-col items-center gap-1.5 py-12 text-center">
+            {!searching && <footer ref={endRef} data-feed-end className="flex flex-col items-start gap-1.5 py-12">
               <p className="text-lead font-semibold tracking-[-0.01em] text-foreground">That's all for today</p>
               <p data-feed-summary className="max-w-[44ch] text-body text-foreground/85">{listed} came up today.</p>
               {!unloaded(insights) && !insights.done && <p data-feed-insights-more className="max-w-[44ch] text-body text-muted-foreground">A few more insights come later today, while Haligtree is open.</p>}

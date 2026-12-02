@@ -374,7 +374,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
       </header>
       {/* What this pass asks, on a line of its own over the card: a whole sentence that wraps, never cut. */}
       {!(items && (finished || !items.length)) && (
-        <p data-pass-lead className="mx-auto w-full max-w-[40rem] shrink-0 px-8 pt-1 text-center text-body text-pretty text-foreground">
+        <p data-pass-lead className="mx-auto w-full max-w-[40rem] shrink-0 px-8 pt-1 text-body text-pretty text-foreground">
           <Typed key={mode} text={lead} step={28} delay={300} within={900} />
         </p>
       )}
@@ -393,7 +393,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
           className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-8 pt-5 pb-5 [--mf-padding:0] [&_.tiptap-word-count]:hidden [&_.tiptap.ProseMirror]:text-[1.1rem] [&_.tiptap.ProseMirror]:leading-[1.65]"
         >
           {items && (finished || !items.length) ? (
-            <div className="m-auto max-w-sm text-center">
+            <div className="m-auto max-w-sm">
               <p className="text-title font-semibold">{!items.length ? (tidy ? 'Nothing to tidy' : 'Nothing to decide') : tidy ? 'All tidy' : 'Decided for this week'}</p>
               {summary && <p data-pass-summary className="mt-3 text-heading font-medium text-pretty text-foreground">{summary}</p>}
               <p className="mt-2 text-muted-foreground">
@@ -401,7 +401,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
                   ? tidy ? 'Everything from the last week is findable already.' : 'Nothing is set aside, and nothing has waited too long. It all keeps.'
                   : tidy ? `Everything from the last few days is findable now. Nothing was decided, and nothing needed to be.` : `What you left open stays findable. Anything you set aside comes back next ${day}.`} />
               </p>
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+              <div className="mt-6 flex flex-wrap items-center gap-2">
                 {next && <Button data-pass-next variant="outline" size="lg" onClick={() => (chime('tap'), next.run())}>{next.said}</Button>}
                 <Button variant="ghost" size={next ? "lg" : "sm"} onClick={onClose}>Close</Button>
               </div>

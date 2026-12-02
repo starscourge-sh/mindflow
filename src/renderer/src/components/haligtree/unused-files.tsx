@@ -123,8 +123,8 @@ export function UnusedFiles(): React.JSX.Element | null {
         {/* Faded at an edge while there is more past it (mf-more). */}
         <div className="mf-more min-h-0 flex-1 overflow-y-auto p-4">
           {!found && <div className="flex justify-center py-6"><Orb label="Looking through your notes…" stop={() => (close(), toast('Stopped: nothing was moved', undefined, 'info'))} /></div>}
-          {found && !Array.isArray(found) && <p className="py-4 text-center text-control text-muted-foreground">{found.error} Nothing was moved.</p>}
-          {Array.isArray(found) && !found.length && <p className="py-4 text-center text-control text-muted-foreground"><Typed text="Nothing unused: every picture and file is in a note or in Files." delay={200} /></p>}
+          {found && !Array.isArray(found) && <p className="py-4 text-control text-muted-foreground">{found.error} Nothing was moved.</p>}
+          {Array.isArray(found) && !found.length && <p className="py-4 text-control text-muted-foreground"><Typed text="Nothing unused: every picture and file is in a note or in Files." delay={200} /></p>}
           {list.length > 0 && (
             // Comes in whole, its first pictures drawn in its first frame (small copies, never a whole photo for a square).
             <ReadsIn data-unused-grid="" className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
