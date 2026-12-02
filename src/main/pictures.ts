@@ -1,6 +1,6 @@
 import { app, ipcMain, nativeImage, powerMonitor } from 'electron'
 import { imageSizeFromFile } from 'image-size/fromFile'
-import { existsSync } from 'fs'
+import { closeSync, existsSync, openSync, readSync } from 'fs'
 import { mkdir, readdir, writeFile } from 'fs/promises'
 import { dirname, join } from 'path'
 import { execFile } from 'child_process'
@@ -48,7 +48,27 @@ export const assetsDir = (): string => join(app.getPath('userData'), 'assets')
  * cannot read (an SVG).
  */
 const copyPath = (name: string, size: number, tall = false): string =>
-  join(assetsDir(), '..', 'thumbs', `${name.replace(/\.[a-z0-9]+$/, '')}-s${tall ? 'h' : ''}${size}.${/\.png$/i.test(name) ? 'png' : 'jpg'}`)
+  join(assetsDir(), '..', 'thumbs', `${name.replace(/\.[a-z0-9]+$/, '')}-s${tall ? 'h' : ''}${size}.${/\.png$/i.test(name) || clearWebP(name) ? 'png' : 'jpg'}`)
+/**
+ * A WebP with see-through parts (a pasted screenshot of a window, its shadow clear, kept as WebP since item 313): its
+ * copy stays a PNG, as the PNG's did, so a JPEG never fills the clear parts black. Read from its first 21 bytes, where
+ * a WebP says whether it has an alpha channel (the VP8X chunk's flags).
+ */
+const clearWebP = (name: string): boolean => {
+  if (!/\.webp$/i.test(name)) return false
+  try {
+    const head = Buffer.alloc(21)
+    const file = openSync(join(assetsDir(), name), 'r')
+    try {
+      readSync(file, head, 0, 21, 0)
+    } finally {
+      closeSync(file)
+    }
+    return head.toString('latin1', 12, 16) === 'VP8X' && (head[20] & 0x10) !== 0
+  } catch {
+    return false
+  }
+}
 export async function smallCopy(name: string, size: number, tall = false): Promise<string | null> {
   const small = copyPath(name, size, tall)
   if (existsSync(small)) return small

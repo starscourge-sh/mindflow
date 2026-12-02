@@ -43,6 +43,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } 
 import { catchFreezes } from './freeze-catch'
 import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'fs/promises'
 import { convertOnMac, MAC_CONVERTS } from './mac-convert'
+import { inPage, smaller, TURNS } from './webp'
 import { writeWhole, writeWholeSync } from './write-whole'
 import { basename, dirname, join, relative } from 'path'
 import { uptime } from 'os'
@@ -99,6 +100,7 @@ import type { Nudge } from './nudge'
 import { firstRun, isWelcoming, keepWindowBeforeWelcome, welcomeName, noteChord, welcomeBoxSpot, windowBeforeWelcome, pretendTaken, registerOnboarding, whenWelcoming, whereTray } from './onboarding'
 import { SCENE_COVERED, SCENE_HANDOVER, SCENE_WORDS } from './arrival'
 import { registerUnused } from './unused'
+import { registerSmallerPictures } from './smaller-pictures'
 import { registerMedia } from './media'
 import { collecting, keepPicturesWith, registerCollect, startCollect, stop as stopCollect, toggleCollect, whenCollecting } from './collect'
 import { registerTranscribe } from './transcribe'
@@ -5895,6 +5897,7 @@ app.whenReady().then(() => {
   registerCelebrations()
   registerOnboarding()
   registerUnused()
+  registerSmallerPictures()
   registerMedia()
   registerCollect(() => (home && !home.isDestroyed() ? home : null))
   registerTranscribe()
@@ -7061,6 +7064,12 @@ app.whenReady().then(() => {
       return shown ? storeImage(into === 'jpeg' ? 'image/jpeg' : 'image/png', shown) : ''
     }
 
+    // A PNG taken here (the clipboard collector, a snip, a picture from the web) is kept as WebP, about a fifth the
+    // size (webp.ts); a page's own pictures were turned already, in the preload.
+    if (TURNS.has(mime) && bytes.byteLength) {
+      const small = await inPage((encode) => smaller(bytes, encode)).catch(() => null)
+      if (small) return storeImage('image/webp', small)
+    }
     const extension = EXTENSIONS[mime]
     if (!extension) return ''
     if (!bytes.byteLength) return ''

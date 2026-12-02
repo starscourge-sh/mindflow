@@ -550,6 +550,10 @@ export const haligtree = {
   /** Stored pictures and files no note points at; `extra` is text only a window holds, like the box's draft. Null when stopped, or overtaken by a newer look. */
   unusedFind: (extra: string[]) => call<{ name: string; size: number; image: boolean; at: number }[] | { error: string } | null>('unused:find', extra),
   unusedStop: () => call('unused:stop'),
+  /** “Make pictures smaller” (main/smaller-pictures.ts): how many PNGs and about what turning them to WebP saves; `undo`: a run can be undone. */
+  smallerMeasure: () => call<{ count: number; bytes: number; saves: number; undo: boolean }>('pictures:smaller:measure'),
+  smallerRun: () => call<{ turned: number; before: number; after: number } | { error: string }>('pictures:smaller:run'),
+  smallerUndo: () => call<{ restored: number } | { error: string }>('pictures:smaller:undo'),
   unusedBin: (names: string[], extra: string[]) => call<{ moved: number; size: number }>('unused:bin', names, extra),
   bury: (id: string) => call('review:bury', id),
   /** The last grade or Not today on this card taken back: its schedule as it was. False when it was not the last. */

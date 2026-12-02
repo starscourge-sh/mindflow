@@ -45,7 +45,7 @@ import { SoundPacks } from './sound-packs'
 import { FontPicker } from './font-picker'
 import { TEXT_SIZES } from '@/lib/editor-setup'
 import { SCRUB, ScrubField } from '../pdf/scrub-field'
-import { BackToTop, Kbd, Rolling, Tip, ask, listEnd, quietly, refuse, stopJob, toast, useSmooth, waiting } from './ui'
+import { BackToTop, Kbd, Rolling, Tip, ask, listEnd, quietly, refuse, stopJob, toast, useSmooth, waiting, whyFailed } from './ui'
 import { PermissionCount, PermissionRows, usePermissions } from './permissions'
 import { working } from './beam'
 import { Term } from './term'
@@ -1521,6 +1521,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           {settings.mcp && <McpReads />}
           <SavedPagePictures />
+          <SmallerPictures />
           <Setting title="Unused pictures and files" note="Pictures and files no note points at any more and not added to Files, to move to the Bin." more="Nor any old version or page. You see them first and keep any you like; the rest go to the Bin, never deleted outright." keywords="clear clean space disk images attachments trash bin">
             <Button variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('haligtree:unused'))}>Find them</Button>
           </Setting>
@@ -3067,6 +3068,50 @@ function SavedPagePictures(): React.JSX.Element {
       more="Cleared, each picture leaves a quiet line in its place, and the page brings its pictures back the next time you read it online. A picture a note also uses stays. The rest go to the Bin, never deleted outright."
       keywords="clear saved pages pictures images reader articles web space disk offline fandom wiki">
       <Button variant="outline" size="sm" disabled={!room?.pictures || clearing} onClick={() => void clear()}>{clearing ? 'Clearing…' : 'Clear'}</Button>
+    </Setting>
+  )
+}
+
+/**
+ * “Make pictures smaller” (main/smaller-pictures.ts, item 313): pictures pasted before new ones were kept as WebP,
+ * turned now, only when asked. The row says first how many and about how much it saves; a backup is made before
+ * anything changes, and the notice's Undo (or the row's “Put them back”) brings the PNGs back from it.
+ */
+function SmallerPictures(): React.JSX.Element {
+  const [room, setRoom] = useState<{ count: number; bytes: number; saves: number; undo: boolean } | null>(null)
+  const [working, setWorking] = useState<'measuring' | 'turning' | 'undoing' | null>('measuring')
+  const read = (): void => void haligtree.smallerMeasure().then(setRoom, () => setRoom(null)).finally(() => setWorking(null))
+  useEffect(read, [])
+  const mb = (bytes: number): string => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${Math.round(bytes / 1e6).toLocaleString()} MB`)
+  const undo = async (): Promise<void> => {
+    setWorking('undoing')
+    const done = await haligtree.smallerUndo().catch((error: unknown) => ({ error: whyFailed(error) }))
+    read()
+    if ('error' in done) return toast(`The pictures were not put back: ${done.error}`, undefined, 'error')
+    chime('done')
+    toast(`${plural(done.restored, 'picture')} put back as they were`)
+  }
+  const run = async (): Promise<void> => {
+    setWorking('turning')
+    const done = await haligtree.smallerRun().catch((error: unknown) => ({ error: whyFailed(error) }))
+    read()
+    if ('error' in done) return toast(done.error, undefined, 'error')
+    chime('done')
+    toast(done.turned ? `${plural(done.turned, 'picture')} made smaller: ${mb(done.before)} is now ${mb(done.after)}` : 'Nothing was made smaller: every picture is as small as it gets', done.turned ? () => void undo() : undefined)
+  }
+  const note = !room
+    ? 'Pictures you pasted before are kept as PNG. New ones are kept as WebP, about a fifth the size.'
+    : room.count
+      ? `${plural(room.count, 'picture')} kept as PNG, ${mb(room.bytes)}. **Made smaller, they save about ${mb(room.saves)}.**`
+      : 'Every picture is already kept small.'
+  return (
+    <Setting title="Make pictures smaller" note={note}
+      more="A backup of the book is made first. Each picture is kept as WebP, which looks the same, and every note that shows it still does. Undo puts the old ones back from the backup."
+      keywords="smaller pictures images webp png compress space disk shrink size">
+      <span className="flex gap-2">
+        {room?.undo && <Button variant="ghost" size="sm" disabled={!!working} onClick={() => void undo()}>{working === 'undoing' ? 'Putting back…' : 'Put them back'}</Button>}
+        <Button variant="outline" size="sm" data-smaller-pictures disabled={!room?.count || !!working} onClick={() => void run()}>{working === 'turning' ? 'Making smaller…' : working === 'measuring' ? 'Measuring…' : 'Make smaller'}</Button>
+      </span>
     </Setting>
   )
 }

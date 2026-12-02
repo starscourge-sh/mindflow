@@ -6,6 +6,7 @@ import type { Moment } from '../main/celebrate'
 import type { Slept } from '../main/session-log'
 import type { PictureLines } from '../main/picture-words'
 import { standInClipboard } from './stand-in-clipboard'
+import { encodeWebP, smaller, TURNS } from '../main/webp-encode'
 
 // A test run's pages copy to and paste from main's stand-in, never the Mac's clipboard (main/pasteboard.ts).
 if (process.env.HALIGTREE_QA_AWAY)
@@ -127,9 +128,11 @@ const api = {
   keepCardPictures: (image: string, icon: string): Promise<{ image: string; icon: string }> =>
     ipcRenderer.invoke('keep-card-pictures', image, icon),
 
-  /** Store image bytes and get back the URL that reads them again. */
-  saveImage: (mime: string, bytes: Uint8Array): Promise<string> =>
-    ipcRenderer.invoke('save-image', mime, bytes),
+  /** Store image bytes and get back the URL that reads them again. A PNG goes as WebP, turned here (main/webp-encode.ts). */
+  saveImage: async (mime: string, bytes: Uint8Array): Promise<string> => {
+    const small = TURNS.has(mime) ? await smaller(bytes, encodeWebP) : null
+    return ipcRenderer.invoke('save-image', small ? 'image/webp' : mime, small ?? bytes)
+  },
 
   /** Store any file and get back the URL that reads it again. */
   saveFile: (name: string, bytes: Uint8Array): Promise<string> =>
