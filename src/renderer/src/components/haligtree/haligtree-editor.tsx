@@ -2343,7 +2343,7 @@ function Surface({
               <ToolbarGroup>
                 <TextAlignDropdownMenu
                   modal={false}
-                  aligns={["left", "center", "right"]}
+                  aligns={["left", "center", "right", "justify"]}
                   showTooltip={false}
                 />
               </ToolbarGroup>

@@ -34,6 +34,10 @@ import { ListTodoIcon } from '@/components/tiptap-icons/list-todo-icon'
 import { BlockquoteIcon } from '@/components/tiptap-icons/blockquote-icon'
 import { CodeBlockIcon } from '@/components/tiptap-icons/code-block-icon'
 import { ImagePlusIcon } from '@/components/tiptap-icons/image-plus-icon'
+import { AlignLeftIcon } from '@/components/tiptap-icons/align-left-icon'
+import { AlignCenterIcon } from '@/components/tiptap-icons/align-center-icon'
+import { AlignRightIcon } from '@/components/tiptap-icons/align-right-icon'
+import { AlignJustifyIcon } from '@/components/tiptap-icons/align-justify-icon'
 
 /** A rounded strip, the ribbon divider's own shape. */
 const RibbonIcon = (): React.JSX.Element => (
@@ -198,6 +202,16 @@ export const slashItems: SlashItem[] = [
       editor.chain().focus().toggleBlockquote().run()
     }
   },
+  // How the line sits: findable by name, as the toolbar's "More text styles" holds them (owner 29 Nov, "text align?").
+  // A heading too, so a title can be set right. Picking the one already set puts the line back on the left.
+  ...([['Align left', 'left', AlignLeftIcon], ['Align centre', 'center', AlignCenterIcon], ['Align right', 'right', AlignRightIcon], ['Justify', 'justify', AlignJustifyIcon]] as const).map(([title, align, Icon]): SlashItem => ({
+    title,
+    group: 'Basic blocks',
+    keywords: ['align', 'alignment', align, align === 'center' ? 'centre' : align === 'justify' ? 'justified' : `${align} align`],
+    icon: <Icon />,
+    when: (editor) => editor.isActive('paragraph') || editor.isActive('heading'),
+    run: (editor) => void editor.chain().focus().setTextAlign(align !== 'left' && editor.isActive({ textAlign: align }) ? 'left' : align).run()
+  })),
   {
     title: 'Code',
     group: 'Basic blocks',

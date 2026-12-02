@@ -60,7 +60,7 @@ export const textAlignLabels: Record<TextAlign, string> = {
   left: "Align left",
   center: "Align centre",
   right: "Align right",
-  justify: "Align justify",
+  justify: "Justify",
 }
 
 /**

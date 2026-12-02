@@ -6,6 +6,7 @@ import { Button } from "@/components/tiptap-ui-primitive/button"
 import { AlignCenterIcon } from "@/components/tiptap-icons/align-center-icon"
 import { AlignLeftIcon } from "@/components/tiptap-icons/align-left-icon"
 import { AlignRightIcon } from "@/components/tiptap-icons/align-right-icon"
+import { AlignJustifyIcon } from "@/components/tiptap-icons/align-justify-icon"
 import { ChevronDownIcon } from "@/components/tiptap-icons/chevron-down-icon"
 import { SubscriptIcon } from "@/components/tiptap-icons/subscript-icon"
 import { SuperscriptIcon } from "@/components/tiptap-icons/superscript-icon"
@@ -162,7 +163,7 @@ function SubMenu({ editor, label, choices, fallback, plain = -1 }: { editor: Edi
 }
 
 const MARKS = ["strike", "underline", "code", "superscript", "subscript"] as const
-const ALIGNS = [["left", "Align left", AlignLeftIcon], ["center", "Align centre", AlignCenterIcon], ["right", "Align right", AlignRightIcon]] as const
+const ALIGNS = [["left", "Align left", AlignLeftIcon], ["center", "Align centre", AlignCenterIcon], ["right", "Align right", AlignRightIcon], ["justify", "Justify", AlignJustifyIcon]] as const
 
 /**
  * "Aa": the rest of the text's look, each by name: strikethrough, underline,
@@ -202,17 +203,17 @@ export const HighlightMenu = ({ editor }: { editor: Editor }): React.JSX.Element
   )
 }
 
-/** Left, centre, right. */
+/** Left, centre, right, and justified (set with hyphens, so no rivers open). */
 export const AlignMenu = ({ editor }: { editor: Editor }): React.JSX.Element => (
   <SubMenu
     editor={editor}
     label="Alignment"
     fallback={AlignLeftIcon}
     plain={0}
-    choices={(["left", "center", "right"] as const).map((align, i) => ({
-      label: ["Align left", "Align centre", "Align right"][i],
-      icon: [AlignLeftIcon, AlignCenterIcon, AlignRightIcon][i],
-      active: (editor) => (align === "left" ? !editor.isActive({ textAlign: "center" }) && !editor.isActive({ textAlign: "right" }) : editor.isActive({ textAlign: align })),
+    choices={(["left", "center", "right", "justify"] as const).map((align, i) => ({
+      label: ["Align left", "Align centre", "Align right", "Justify"][i],
+      icon: [AlignLeftIcon, AlignCenterIcon, AlignRightIcon, AlignJustifyIcon][i],
+      active: (editor) => (align === "left" ? !["center", "right", "justify"].some((other) => editor.isActive({ textAlign: other })) : editor.isActive({ textAlign: align })),
       apply: (editor) => void editor.chain().focus().setTextAlign(align).run(),
     }))}
   />

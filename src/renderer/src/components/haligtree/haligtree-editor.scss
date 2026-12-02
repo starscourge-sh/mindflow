@@ -274,6 +274,13 @@
   display: none !important;
 }
 
+// Justified lines, set as a printed page is: hyphens by the page's language (the window's lang="en", or a note's own),
+// so the straight right edge never opens rivers of space between words (item 259).
+.tiptap.ProseMirror.haligtree-editor [style*="text-align: justify"] {
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
 // A last line that is only the note's #tags, shown once in Properties above (extensions/tags-twice.ts).
 .tiptap.ProseMirror.haligtree-editor > .mf-tags-twice {
   display: none !important;
