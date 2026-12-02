@@ -95,7 +95,7 @@ const PRELUDE = 2.2
  * The full arrival, the first time a digest is opened: the onboarding's own staging (welcome-scene.tsx SCENE), its
  * moments kept in the same order and the same proportions at 0.6 of its pace (seconds from the card setting off):
  *   welcome (ms)                  digest (s)   what
- *   coverFrom 900, coverTo 3300   0.15-1.6     the light rolls up over the whole window from its foot (the fog)
+ *   coverFrom 900, coverTo 3300   0.45-1.9     after the room has dimmed (softenFrom 400), the light rolls up over the whole window from its foot (the fog)
  *   lightFrom 3300, lightTo 5000  1.4-2.4      the light comes: dim to full
  *   handFrom 5600, handTo 7600    2.8-4.0      a line in the book's hand is written on: "A digest kept by …"
  *   markFrom 9600, nameFrom 10400 5.0, 5.4     the issue rises, then the name a word at a time
@@ -104,7 +104,7 @@ const PRELUDE = 2.2
  *   sweepFrom 16000               8.9          the page comes up over them (`page`), the stamp thumps on with the music
  * The music builds under all of it: the organ swelling from the start and a clock quickening to the stamp.
  */
-const ARRIVAL = { cover: [0.15, 1.6], light: [1.4, 2.4], hand: [2.8, 4.0], mark: [5.0, 6.0], name: [5.4, 6.3], shrink: [6.3, 7.2], titleOut: [8.4, 9.0], page: 8.9 } as const
+const ARRIVAL = { cover: [0.45, 1.9], light: [1.4, 2.4], hand: [2.8, 4.0], mark: [5.0, 6.0], name: [5.4, 6.3], shrink: [6.3, 7.2], titleOut: [8.4, 9.0], page: 8.9 } as const
 /** A digest opened again: the short arrival, the name over the card's light, then the page. */
 const SHORT = { hand: null, mark: [0.55, 1.2], name: [0.75, 1.5], titleOut: [OPEN.page + PRELUDE + 0.1, OPEN.page + PRELUDE + 0.55], page: OPEN.page + PRELUDE } as const
 /** The digests whose full arrival has been seen. */
@@ -673,8 +673,9 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: OPEN.room, ease: ENTER }} />
     <div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Digest'} data-wrap-story={id} data-wrap-card={rise ? (kind ?? 'loading') : 'loading'} data-wrap-at={at} data-wrap-stage={stage}
       className="fixed inset-0 z-50 cursor-pointer overflow-hidden [-webkit-app-region:no-drag]"
-      // Closed by a click that began and ended on the dim, never by a drag let go over it.
-      onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && close()}>
+      // Closed by a click that began and ended on the dim, never by a drag let go over it. While the arrival plays, a
+      // click there skips it instead: its light is clipped as it rolls in, so a click meant for it falls to the dim.
+      onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && (arriving.current ? go(at) : close())}>
       {/* The dim, the room's other half: a layer of its own, so the slider's fade is never multiplied by it. */}
       <motion.div aria-hidden data-wrap-dim className="pointer-events-none absolute inset-0" style={{ background: STAGE.dim }}
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: OPEN.room, ease: ENTER }} />
@@ -685,11 +686,11 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         // A whole transform string, so the browser runs it off the page's thread: drawing the page never stalls it.
         // The full arrival (the onboarding's, ARRIVAL): the card starts as the whole window, its light rolling up from
         // the foot as the welcome's fog does, and draws in to its place once the name has risen.
-        initial={still() ? { opacity: 0 } : full ? { opacity: 1, transform: `translate(0px, 0px) scale(${cover})`, clipPath: 'inset(100% 0% 0% 0%)' } : { opacity: 0, transform: `translate(${from.x}px, ${from.y}px) scale(${from.scale})` }}
+        initial={still() ? { opacity: 0 } : full ? { opacity: 0, transform: `translate(0px, 0px) scale(${cover})`, clipPath: 'inset(100% 0% 0% 0%)' } : { opacity: 0, transform: `translate(${from.x}px, ${from.y}px) scale(${from.scale})` }}
         animate={stage === 'room' ? undefined : full ? { opacity: 1, transform: `translate(0px, ${hair}px) scale(1)`, clipPath: `inset(0% 0% 0% ${hair}%)` } : { opacity: 1, transform: 'translate(0px, 0px) scale(1)' }}
         exit={still() ? { opacity: 0, transition: CLOSE.slider } : { opacity: 0, transform: 'translate(0px, 0px) scale(0.96)', transition: CLOSE.slider }}
         transition={still() ? { duration: 0.25, ease: ENTER } : full && skipped ? { duration: 0.45, ease: ENTER } : full
-          ? { opacity: { duration: 0 }, clipPath: { delay: ARRIVAL.cover[0], duration: ARRIVAL.cover[1] - ARRIVAL.cover[0], ease: [0.65, 0, 0.35, 1] }, transform: { delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.16, 1, 0.3, 1] } }
+          ? { opacity: { delay: ARRIVAL.cover[0], duration: 0.15 }, clipPath: { delay: ARRIVAL.cover[0], duration: ARRIVAL.cover[1] - ARRIVAL.cover[0], ease: [0.65, 0, 0.35, 1] }, transform: { delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.16, 1, 0.3, 1] } }
           : { default: from.far ? MORPH : CAM, opacity: { duration: from.far ? 0.2 : 0.3, ease: MOVE } }}
         onAnimationComplete={() => setStage((was) => (was === 'card' ? 'set' : was))}>
         {/* The light comes, as the welcome's does once its fog has rolled in: dim to full. */}

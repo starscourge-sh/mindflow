@@ -144,9 +144,11 @@ try {
     await closeIt()
   }
 
-  // Opening, from ⌘K's middle: the room changes first (the window behind dims and softens, no card yet), then the slider
-  // grows to its place in one motion. Read every frame from the ask to rest: the slider only ever grows, never past its
-  // size at rest, and the moving light inside it is drawn at one size throughout (never resized, never drawn afresh).
+  // Opening, from ⌘K's middle: the room changes first (the window behind dims and softens, no card yet). This is the
+  // month's first opening, so it is the full arrival (the owner's 2 Dec ask, the onboarding's staging): the light covers
+  // the whole window, then the scene draws in to the card in one motion, only ever smaller, ending at its rest size (a
+  // later opening grows from the middle instead, and only ever grows). Read every frame from the ask to rest; the moving
+  // light inside it is drawn at one size throughout (never resized, never drawn afresh).
   await h.evaluate(() => {
     const t0 = performance.now()
     const rows = (window.__wrapOpening = [])
@@ -169,12 +171,16 @@ try {
   const first = film.find((one) => one.frost !== null && one.frost > 0.1)
   const rest = shown.at(-1)?.w ?? 0
   const shrank = shown.filter((one, i) => i && one.w < shown[i - 1].w - 0.5).map((one) => one.t)
+  const grew = shown.filter((one, i) => i && one.w > shown[i - 1].w + 0.5).map((one) => one.t)
   const over = shown.filter((one) => one.w > rest + 0.5).map((one) => one.t)
+  const under = shown.filter((one) => one.w < rest - 0.5).map((one) => one.t)
+  const full = await h.evaluate(() => document.querySelector('[data-wrap-slider]')?.getAttribute('data-wrap-arrival') === 'full')
   // Read only where the slider shows: React Bits' canvases are 300x150 for the one frame between being laid down and
   // their first sizing (their effect), which falls in the room's lead, while the slider is still unseen.
   const sizes = [...new Set(shown.map((one) => one.canvas).filter(Boolean))]
   check('opening: the room dims and softens first, with no card on it yet', !!first && first.op !== null && first.op < 0.02 && first.page < 0.02, JSON.stringify(first))
-  check('then the slider grows to its place in one motion: never smaller than a frame before, never larger than at rest', shown.length > 5 && !shrank.length && !over.length, JSON.stringify({ frames: shown.length, rest, shrank, over }))
+  if (full) check('then the light covers the window and the scene draws in to the card in one motion: never larger than a frame before, never smaller than at rest', shown.length > 5 && !grew.length && !under.length, JSON.stringify({ frames: shown.length, rest, grew, under }))
+  else check('then the slider grows to its place in one motion: never smaller than a frame before, never larger than at rest', shown.length > 5 && !shrank.length && !over.length, JSON.stringify({ frames: shown.length, rest, shrank, over }))
   check('the moving light inside it is drawn at one size from the first frame it shows (never resized or drawn afresh)', sizes.length === 1 && !!shown[0]?.canvas, sizes.join(' then '))
   check('the page comes up only once the slider shows', !film.some((one) => one.page > 0.05 && !(one.op > 0.5)), JSON.stringify(film.find((one) => one.page > 0.05)))
   const set = await h.evaluate(() => {
