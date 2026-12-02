@@ -48,6 +48,58 @@ if args.count > 2 && args[1] == "--focus" { focus(args[2]) }
 if args.count > 2 && args[1] == "--lines" { lines(args[2]) }
 if args.count > 2 && args[1] == "--doc" { readDocument(args[2]) }
 if args.count > 2 && args[1] == "--sight" { sight(args[2]) }
+if args.count > 2 && args[1] == "--frame" { frame(Array(args.dropFirst(2))) }
+
+/**
+ * How each picture is framed, for crops that never cut a face (main/scenery.ts): its upright size, every face's box,
+ * the box the eye goes to first (Vision's saliency), and its three main colours. Boxes are shares of the picture from
+ * the top left. One line a picture, in the order asked:
+ * {"frame":{"path":"..","width":1600,"height":1067,"faces":[{"x":..,"y":..,"w":..,"h":..}],"subject":{"x":..},"colours":["#a1b2c3",..]}}
+ * {"error":{"path":"..","code":"unreadable","message":".."}}
+ */
+func frame(_ paths: [String]) -> Never {
+  for path in paths {
+    guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+      say(["error": ["path": path, "code": "unreadable", "message": "The picture could not be read"]])
+      continue
+    }
+    let orientation = orientationOf(source)
+    let handler = VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:])
+    let faces = VNDetectFaceRectanglesRequest()
+    let salient = VNGenerateAttentionBasedSaliencyImageRequest()
+    try? handler.perform([faces, salient])
+    // Vision measures from the bottom left; a crop is placed from the top left.
+    let box = { (rect: CGRect) -> [String: Double] in
+      ["x": (Double(rect.minX) * 1000).rounded() / 1000, "y": (Double(1 - rect.maxY) * 1000).rounded() / 1000, "w": (Double(rect.width) * 1000).rounded() / 1000, "h": (Double(rect.height) * 1000).rounded() / 1000]
+    }
+    let boxes = ((salient.results?.first as? VNSaliencyImageObservation)?.salientObjects ?? []).map { $0.boundingBox }
+    let subject = boxes.first.map { first in boxes.dropFirst().reduce(first) { $0.union($1) } }
+    // Turned a quarter (a phone's portrait shot): its upright width is its stored height.
+    let turned = [.left, .leftMirrored, .right, .rightMirrored].contains(orientation)
+    var line: [String: Any] = ["path": path, "width": turned ? image.height : image.width, "height": turned ? image.width : image.height,
+                               "faces": (faces.results ?? []).map { box($0.boundingBox) }, "colours": mainColours(image)]
+    if let subject { line["subject"] = box(subject) }
+    say(["frame": line])
+  }
+  exit(0)
+}
+
+/** A picture's three main colours: drawn 24 across, each pixel put in one of 64 buckets, the three fullest averaged. */
+func mainColours(_ image: CGImage) -> [String] {
+  let side = 24
+  var pixels = [UInt8](repeating: 0, count: side * side * 4)
+  guard let context = CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return [] }
+  context.interpolationQuality = .medium
+  context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+  var sums = [Int: (r: Int, g: Int, b: Int, n: Int)]()
+  for at in stride(from: 0, to: pixels.count, by: 4) {
+    let (r, g, b) = (Int(pixels[at]), Int(pixels[at + 1]), Int(pixels[at + 2]))
+    let bucket = (r >> 6) << 4 | (g >> 6) << 2 | (b >> 6)
+    let was = sums[bucket] ?? (0, 0, 0, 0)
+    sums[bucket] = (was.r + r, was.g + g, was.b + b, was.n + 1)
+  }
+  return sums.values.sorted { $0.n > $1.n }.prefix(3).map { String(format: "#%02x%02x%02x", $0.r / $0.n, $0.g / $0.n, $0.b / $0.n) }
+}
 
 /** A page read whole: each part with the top of its box, so they are said top to bottom. */
 func readDocument(_ path: String) -> Never {

@@ -10,6 +10,7 @@ import { SceneBlur } from './scene-blur'
 import { AnimatePresence, motion } from 'motion/react'
 import { useLive, haligtree, type Mood, type Scene, type Settings } from '@/lib/haligtree'
 import { dayOf } from '@/lib/notes'
+import { facesFit, framedAt } from '@/lib/picture-for'
 import { dayjs } from '../../../../main/dates'
 import { chime } from '@/lib/sound'
 import { ImageIcon, RotateCcw, Shuffle } from 'lucide-react'
@@ -28,6 +29,9 @@ import { MenuGlyph } from '@/components/ui/menu-icon'
  */
 
 export type Place = 'rest' | 'recap' | 'today' | 'focus'
+
+/** About how wide each place's box is, over its height: the Day, Week and Month banners are a strip, Focus a window. */
+const ASPECT: Record<Place, number> = { today: 4, rest: 2.5, recap: 2.5, focus: 1.6 }
 
 const SWITCH: Record<Place, keyof Settings> = { rest: 'sceneryRest', recap: 'sceneryRecap', today: 'sceneryToday', focus: 'sceneryFocus' }
 
@@ -60,7 +64,8 @@ const NEAR_BLACK = 0.13
 function choose(scenes: Scene[], seed: string, moods: Mood[] | null, wide: boolean, dry = false): Scene | null {
   // A Day, Week or Month banner is never near black (Moonlit Night on the Dnieper): it read as a dark slab, not a painting.
   const bright = /^(day|week|month):/.test(seed) ? scenes.filter((one) => one.light >= NEAR_BLACK) : scenes
-  const shaped = wide ? bright.filter((one) => one.width >= one.height * 1.2) : bright
+  // Nor one whose faces a strip would cut through (its framing, lib/picture-for.ts).
+  const shaped = wide ? bright.filter((one) => one.width >= one.height * 1.2 && facesFit(one, 3)) : bright
   const tiers = [shaped.filter((one) => !moods || moods.includes(one.mood)), shaped, bright.length ? bright : scenes]
   const pool = tiers.find((one) => one.length) ?? []
   const key = `${seed}:${moods?.join() ?? ''}:${wide}`
@@ -276,7 +281,8 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
   }[text]
   const melt = fade ? 'linear-gradient(to bottom, black 0%, black 40%, transparent 96%)' : undefined
   // Where the picture sits in its box: the painting and its stand-in cropped alike.
-  const at = (one: Scene): string => (y !== undefined ? `center ${y}%` : one.height > one.width ? 'center 30%' : 'center 42%')
+  // Unmoved, centred on what Vision found (lib/picture-for.ts): its faces whole, else what the eye goes to first.
+  const at = (one: Scene): string => (y !== undefined ? `center ${y}%` : (framedAt(one, ASPECT[place]) ?? (one.height > one.width ? 'center 30%' : 'center 42%')))
   // The painting's own colours stand in for it until it is decoded (the owner, 25 Nov: a bare cream box under the
   // Report's title). Decoded this session already, it is drawn straight away and the stand-in is never seen. A blur of
   // the painting itself reads as the painting coming into focus, never as a different picture or a broken one.

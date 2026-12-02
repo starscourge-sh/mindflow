@@ -9,6 +9,7 @@ import { basename, dirname, extname, isAbsolute, join, relative } from 'path'
 import { changed } from './captures'
 import { isPack, packFolder } from './sandbox'
 import { begin, end } from './jobs'
+import helper from '../../resources/labels?asset&asarUnpack'
 
 /**
  * Scenery: pictures from folders you choose, shown at the quiet moments (an
@@ -45,7 +46,13 @@ export type Scene = {
    * blurred in a banner's first frame, so the box always holds the painting's own colours while the painting decodes.
    */
   blur?: string
+  /** How it is framed (Vision, on this Mac: native/labels.swift `--frame`), for crops that never cut a face (lib/picture-for.ts). */
+  frame?: Framing
 }
+/** A box as a share of the picture, from the top left. */
+export type Box = { x: number; y: number; w: number; h: number }
+/** Every face's box, the box the eye goes to first, and the three main colours, most first. */
+export type Framing = { faces: Box[]; subject?: Box; colours: string[] }
 /** `from`: the chosen folder its copy was made from. */
 type Entry = Scene & { path: string; key: string; from?: string }
 
@@ -211,6 +218,20 @@ async function decode(path: string): Promise<Electron.NativeImage> {
  */
 const madeFrom = (one: Entry, folder: string): boolean => !!one.from && (one.from === folder || (folder === packFolder() && isPack(one.from)))
 
+/** How a copy is framed, asked of Vision once (native/labels.swift `--frame`); none off a Mac or when it cannot say. */
+const frameOf = (file: string): Promise<Framing | undefined> =>
+  new Promise((done) => {
+    if (process.platform !== 'darwin') return done(undefined)
+    execFile(helper, ['--frame', file], { timeout: 30_000 }, (error, out) => {
+      try {
+        const said = (JSON.parse(String(out).trim().split('\n')[0]) as { frame?: Framing & { width: number } }).frame
+        done(error || !said ? undefined : { faces: said.faces, subject: said.subject, colours: said.colours })
+      } catch {
+        done(undefined)
+      }
+    })
+  })
+
 /** The copy for one picture, made if it is new or has changed since. */
 async function prepare(path: string, folder: string): Promise<Entry | null> {
   const facts = await stat(path)
@@ -230,6 +251,13 @@ async function prepare(path: string, folder: string): Promise<Entry | null> {
         filled = true
         await breathe()
       }
+    }
+    // And one made before pictures carried their framing gets that too, from its copy (Vision reads a 1600-wide copy
+    // as surely as the original, and faster).
+    if (!kept.frame) {
+      await started
+      kept.frame = await frameOf(join(sceneryDir(), kept.url.split('/').pop()!))
+      if (kept.frame) (filled = true, await breathe())
     }
     return Object.assign(kept, { path, from: folder })
   }
@@ -251,7 +279,8 @@ async function prepare(path: string, folder: string): Promise<Entry | null> {
   const ext = pixel || clear ? 'png' : 'jpg'
   await writeFile(join(sceneryDir(), `${key}.${ext}`), ext === 'png' ? copy.toPNG() : copy.toJPEG(80))
   const size = copy.getSize()
-  return { id: key, key, path, from: folder, url: `haligtree://scenery/${key}.${ext}`, small, width: size.width, height: size.height, pixel, blur: blurOf(shrunk), ...read(copy) }
+  const frame = await frameOf(join(sceneryDir(), `${key}.${ext}`))
+  return { id: key, key, path, from: folder, url: `haligtree://scenery/${key}.${ext}`, small, width: size.width, height: size.height, pixel, blur: blurOf(shrunk), frame, ...read(copy) }
 }
 
 /**
@@ -387,7 +416,7 @@ async function list(folders: string[], use = 'scenery'): Promise<{ scenes: Scene
   // Only what the windows need: where a picture lives on disk stays here.
   // `root`: which of the chosen folders it came from, so Settings can show each folder's own pictures.
   const rootOf = (one: Entry): string | undefined => folders.find((folder) => madeFrom(one, folder))
-  const scenes: Scene[] = [...known.values()].filter((one) => rootOf(one)).map((one) => ({ id: one.id, url: one.url, mood: one.mood, width: one.width, height: one.height, pixel: one.pixel, color: one.color, light: one.light, name: basename(one.path, extname(one.path)), folder: basename(dirname(one.path)), root: rootOf(one), small: one.small, blur: one.blur }))
+  const scenes: Scene[] = [...known.values()].filter((one) => rootOf(one)).map((one) => ({ id: one.id, url: one.url, mood: one.mood, width: one.width, height: one.height, pixel: one.pixel, color: one.color, light: one.light, name: basename(one.path, extname(one.path)), folder: basename(dirname(one.path)), root: rootOf(one), small: one.small, blur: one.blur, frame: one.frame }))
   if (scanning && !scenes.length) toldLooking = true
   return { scenes, scanning: !!scanning }
 }
