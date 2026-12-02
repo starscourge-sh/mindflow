@@ -1086,15 +1086,15 @@ export function sessionClock({ running, left, tick, level, sound, under }: Clock
   // The made clock lands on the wall clock's seconds.
   const at = sound === 'made' ? toNextSecond() : 0
   const sources = [recording(tickOf(sound), 0.35 * level, `clock-tick ${sound ?? 'wall'}`, { loop: true, at, rate })]
-  // Under a cinematic sound, time passing: the made clock, quietly, on the seconds.
-  if (cinematic && under) sources.push(recording(MADE, 0.12 * level, 'clock-under', { loop: true, at: toNextSecond(), rate }))
+  // Under a cinematic sound, time passing, quietly: a pocket watch recorded, small dry ticks: the made clock rang like a ping, not a watch (the owner, 2 Dec).
+  if (cinematic && under) sources.push(recording(watchUrl, 0.16 * level, 'clock-under', { loop: true, rate }))
   ticking = { key, sources }
 }
 let sample: Promise<AudioBufferSourceNode | null> | null = null
 let sampleUnder: Promise<AudioBufferSourceNode | null> | null = null
 /**
  * A sound picked in Settings, heard for five seconds at the session's volume, rising in and dying away, so you know it
- * before a session. `under`: a cinematic one with the made clock ticking quietly beneath it, as "Clock under cinematic
+ * before a session. `under`: a cinematic one with the pocket watch ticking quietly beneath it, as "Clock under cinematic
  * sounds" plays it in a session, with the same rise and fall.
  */
 export function tickSample(sound: TickSound, level: number, under = false): void {
@@ -1103,7 +1103,7 @@ export function tickSample(sound: TickSound, level: number, under = false): void
   const fade = { loop: true, fadeIn: 0.6, fadeAt: 4.2, fadeOut: 0.8 }
   sample = recording(tickOf(sound), 0.35 * level, `tick-sample ${sound}`, fade)
   const cinematic = TICKS.find((one) => one.id === sound)?.kind === 'cinematic'
-  sampleUnder = under && cinematic ? recording(MADE, 0.12 * level, 'tick-sample-under', { ...fade, at: toNextSecond() }) : null
+  sampleUnder = under && cinematic ? recording(watchUrl, 0.16 * level, 'tick-sample-under', fade) : null
 }
 /** Time up: the alarm clock, short; the drawn bell if it cannot load. */
 export function alarm(): void {
