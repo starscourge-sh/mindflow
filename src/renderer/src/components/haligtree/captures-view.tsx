@@ -906,6 +906,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                 : <button type="button" data-not-listed className="cursor-pointer text-meta text-(--mf-muted-strong) hover:text-foreground" onClick={() => (chime('tap'), showOpen.run())}>Not in this list · <span className="text-foreground underline decoration-foreground/30 underline-offset-2">Show it</span></button>}</ReadsIn>}
               place={<CapturePlace capture={meta} onBack={comeBack} />}
               edited={meta.editedAt} captured={meta.capturedAt}
+              source={{ who: meta.attribution, where: meta.medium, year: fieldOf(meta.fields, 'year') }}
+              word={meta.kind === 'word' ? { ...headword(splitTags(meta.label).text, fieldOf(meta.fields, 'definition')), phonetic: fieldOf(meta.fields, 'phonetic') || undefined, part: fieldOf(meta.fields, 'part') || undefined } : undefined}
               pinned={!!meta.pinnedAt} onPin={() => pin('captures', meta.id, !meta.pinnedAt)} copyKey={noteLinkText(meta.id, meta.label)}
               menu={[
                 open.original ? { label: 'See the original', hint: 'As it was first written', run: () => (chime('rewind'), setFirst(open.original)) } : null,

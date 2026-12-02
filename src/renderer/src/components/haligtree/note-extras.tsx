@@ -4,6 +4,7 @@ import { CameBy } from './came-by'
 import { RateIt } from './rate-it'
 import { dateIt } from './dated-this-day'
 import { ScrapbookMark, scrapbookLine, useScrapbook } from './scrapbook'
+import { DictionaryEntry, FormHead, Furniture, MarginSource, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, usePageLooks } from './page-looks'
 import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -618,7 +619,11 @@ export const TOOL = 'flex size-7 shrink-0 items-center justify-center rounded-md
  * right, quietly, when it last changed (a click goes back through its
  * versions), a book to read it, and everything else behind the dots. `looking` takes the right side while an older text is shown.
  */
-export function NoteHeader({ left, place, back, type = 'capture', edited, captured, made = 'Captured', pinned, onPin, copyKey, menu, looking, board, tools, details = true, size, className = '', ...versions }: {
+export function NoteHeader({ left, place, back, type = 'capture', edited, captured, made = 'Captured', pinned, onPin, copyKey, menu, looking, board, tools, details = true, size, source, word, className = '', ...versions }: {
+  /** Where its words came from, for “Source in the margin” (page-looks.tsx). */
+  source?: { who?: string | null; where?: string | null; year?: string | null }
+  /** A kept word as a dictionary prints it, for “Dictionary entry” (page-looks.tsx). */
+  word?: { word: string; phonetic?: string; part?: string; meaning?: string }
   left?: React.ReactNode
   /** How big the note is (`NoteSize`), beside when it was written. */
   size?: React.ReactNode
@@ -660,7 +665,10 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // "Date it…": when the note is about, a year to a day (dated-this-day.tsx), on every note's menu.
   const ownTable = versions.table === 'captures' || versions.table === 'nuggets' ? versions.table : undefined
   const scrapbook = useScrapbook(ownTable, String(versions.id))
-  const dating = ownTable ? [{ label: 'Date it…', hint: 'When it is about: 1831, 1818 to 1831, or a day', run: () => void dateIt(ownTable, String(versions.id)) }, scrapbookLine(ownTable, String(versions.id), scrapbook)] : []
+  // How its page looks, one note at a time (page-looks.tsx): each a tick under “Look”.
+  const looks = usePageLooks(ownTable, String(versions.id))
+  const sourced = !!(source?.who || source?.where)
+  const dating = ownTable ? [{ label: 'Date it…', hint: 'When it is about: 1831, 1818 to 1831, or a day', run: () => void dateIt(ownTable, String(versions.id)) }, scrapbookLine(ownTable, String(versions.id), scrapbook), ...pageLookLines(ownTable, String(versions.id), looks, { source: sourced, word: !!word })] : []
   const all = (fits([...(show ? [show, 'separator' as const] : []), ...menu, ...dating]) as typeof menu).filter((item) => item && (item === 'separator' || !OWN.includes(item.label))) as Exclude<MenuItem | { label: string; items: RowItem[] }, false | null | undefined>[]
   // The ways to look at this note, together at the top of "…", each saying how it differs from the others.
   const VIEW_SAYS: Record<string, string> = {
@@ -684,14 +692,14 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const CHANGE = /^(Change kind…|Make it private|Make it not private|Proofread|See the original|Give it a title|Writing tools|Turn it into)/
   const says = (item: Line | Nest): Line | Nest => ('run' in item && VIEW_SAYS[item.label] ? { ...item, hint: VIEW_SAYS[item.label] } : item)
   const opens = named((label) => OPEN_IN.includes(label)).sort((a, b) => OPEN_IN.indexOf(a.label) - OPEN_IN.indexOf(b.label)).map(says)
-  const looks = named((label) => LOOK.test(label)).map(says)
+  const lookLines = named((label) => LOOK.test(label) || PAGE_LOOK_LABELS.test(label)).map(says)
   const queue = named((label) => label === 'Reading queue')
   const keeps = named((label) => KEEP.test(label))
   const changes = named((label) => CHANGE.test(label))
   const exported = named((label) => label === 'Export')
   const archives = named((label) => label === 'Archive' || label === 'Unarchive')
   const binned = given.filter((item) => 'run' in item && item.danger)
-  const placed = new Set([...opens, ...looks, ...queue, ...keeps, ...changes, ...exported, ...archives, ...binned].map((item) => item.label))
+  const placed = new Set([...opens, ...lookLines, ...queue, ...keeps, ...changes, ...exported, ...archives, ...binned].map((item) => item.label))
   const rest = given.filter((item) => !placed.has(item.label))
   const [reading, setReading] = useState(false)
   const detailsOut = useDetailsShown()
@@ -764,6 +772,9 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     <>
     <CameBy id={String(versions.id)} />
     <ScrapbookMark on={scrapbook} />
+    <PageLooksMark looks={looks} />
+    <MarginSource on={looks.margin && sourced} who={source?.who} where={source?.where} year={source?.year} />
+    <Furniture on={looks.furniture} place={`${versions.table === 'nuggets' ? 'item' : 'capture'}-${versions.id}`} />
     <div data-note-head className={`@container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>
       {reading && <ReadThrough items={[{ type, id: versions.id }]} onClose={() => setReading(false)} />}
       {/* Where it lives first, then the list's stepper: the stepper comes with the list, so nothing beside it ever moves when it does. */}
@@ -810,7 +821,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 {island('Open and look', false, [
                   nest('Open in…', opens),
                   nest('Read', [...readLines, ...queue]),
-                  nest('Look', looks, lookExtra)
+                  nest('Look', lookLines, lookExtra)
                 ])}
                 {island('Keep', true, [
                   onPin && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
@@ -840,6 +851,8 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     </div>
     {/* A note you changed your mind on says so under its head, and opens what you think now. */}
     {type !== 'task' && type !== 'goal' && <ChangedLine id={String(versions.id)} className="mx-3 mt-1 @[40rem]/page:mx-[clamp(0.75rem,10%,4.25rem)]" />}
+    {looks.form && <FormHead begun={captured} />}
+    {looks.entry && word && <DictionaryEntry {...word} />}
     </>
   )
 }

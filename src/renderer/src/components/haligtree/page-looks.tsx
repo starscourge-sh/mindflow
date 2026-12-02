@@ -1,0 +1,267 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+
+import { useLive } from '@/lib/haligtree'
+import { notes, type NoteTable } from '@/lib/notes'
+import { placeOf } from '@/lib/note-place'
+import { chime } from '@/lib/sound'
+import { toast } from './ui'
+import './page-looks.css'
+
+/**
+ * How one note's page can look, from the owner's commonplace-book references (29 Nov: the Legacy and Heroine's Journey
+ * pages). Each is a choice made on one note, in its ⋯ menu's “Look”, and off until asked for, as “Scrapbook look” is:
+ *  - “Subject and date”: the head as a printed form, the date it was begun set as a rubber stamp (item 248).
+ *  - “Source in the margin”: where a quote or gem came from, in a hand, in a narrow margin column beside its words,
+ *    and a quote's opening mark hung out into the margin (item 249).
+ *  - “Book furniture”: page numbers down a long note, its sections as printed tabs on the fore-edge, and a ribbon
+ *    where you stopped reading (item 256).
+ *  - “Pictures' palette”: every picture in the note drawn toward one palette, sepia, two inks or black and white (257).
+ *  - “Dictionary entry”: a kept word set as a dictionary prints it (item 255).
+ * Only the look: the words and pictures are as they were, and each is kept in the note's own hidden property, so it
+ * travels with the note.
+ */
+export type Palette = 'sepia' | 'duotone' | 'mono'
+export type PageLooks = { form: boolean; margin: boolean; furniture: boolean; palette: Palette | null; entry: boolean }
+const FIELD = { form: '_form', margin: '_margin', furniture: '_furniture', palette: '_palette', entry: '_entry' } as const
+const PALETTES: { id: Palette; label: string; hint: string }[] = [
+  { id: 'sepia', label: 'Sepia', hint: 'Warm browns, as old prints fade' },
+  { id: 'duotone', label: 'Two inks', hint: 'Each picture in the page’s ink and paper' },
+  { id: 'mono', label: 'Black and white', hint: 'Many sources made one set' }
+]
+
+export const usePageLooks = (table: NoteTable | undefined, id: string): PageLooks => {
+  const fields = useLive<Record<string, unknown>>(() => (table ? notes.fields(table, id) : Promise.resolve({})), {}, [table, id], undefined, `pagelooks:${table}:${id}`)
+  const palette = fields[FIELD.palette]
+  return {
+    form: !!fields[FIELD.form],
+    margin: !!fields[FIELD.margin],
+    furniture: !!fields[FIELD.furniture],
+    palette: palette === 'sepia' || palette === 'duotone' || palette === 'mono' ? palette : null,
+    entry: !!fields[FIELD.entry]
+  }
+}
+
+type Line = { label: string; hint: string; run: () => void; on: boolean; keep?: boolean }
+
+/** One look turned on or off, said with its Undo. */
+function flip(table: NoteTable, id: string, key: keyof typeof FIELD, now: unknown, next: unknown, said: string): void {
+  chime(next ? 'on' : 'off')
+  void notes.setField(table, id, FIELD[key], (next ?? null) as string | boolean | null).then(() => toast(said, () => void notes.setField(table, id, FIELD[key], (now ?? null) as string | boolean | null)))
+}
+
+/**
+ * The note's lines for its “Look”: each a tick that says what it does. The source line only on a note that names a
+ * source, the dictionary line only on a word: never a choice that would change nothing.
+ */
+export function pageLookLines(table: NoteTable, id: string, looks: PageLooks, has: { source: boolean; word: boolean }): (Line | { label: string; items: Line[] })[] {
+  const line = (key: 'form' | 'margin' | 'furniture' | 'entry', label: string, hint: string, on: string, off: string): Line => ({
+    label, hint, on: looks[key], run: () => flip(table, id, key, looks[key] || null, !looks[key] || null, looks[key] ? off : on)
+  })
+  return [
+    line('form', 'Subject and date', 'Its head as a printed form, the day it was begun stamped', 'Subject and date on, for this note only', 'The plain head is back'),
+    ...(has.source ? [line('margin', 'Source in the margin', 'Where it came from beside its words, in a hand', 'Its source sits in the margin now', 'Its source is back under its words')] : []),
+    line('furniture', 'Book furniture', 'Page numbers, tabs for its sections, a ribbon where you stopped', 'Book furniture on, for this note only', 'Book furniture put away'),
+    ...(has.word ? [line('entry', 'Dictionary entry', 'The word as a dictionary prints it', 'Set as a dictionary entry', 'The plain word is back')] : []),
+    {
+      label: 'Pictures’ palette',
+      items: [
+        { label: 'As taken', hint: 'Each picture in its own colours', on: !looks.palette, run: () => looks.palette && flip(table, id, 'palette', looks.palette, null, 'Its pictures are back in their own colours') },
+        ...PALETTES.map((one) => ({ ...one, on: looks.palette === one.id, run: () => looks.palette !== one.id && flip(table, id, 'palette', looks.palette, one.id, `Its pictures in ${one.label.toLowerCase()}, for this note only`) }))
+      ]
+    }
+  ]
+}
+
+/** Every look's own label, for the ⋯ menu to place them under “Look” (note-extras.tsx). */
+export const PAGE_LOOK_LABELS = /^(Subject and date|Source in the margin|Book furniture|Dictionary entry|Pictures’ palette)$/
+
+/** The two shared filters (the stamp's uneven ink, the two-ink pictures), drawn once in the window. */
+function useFilters(): void {
+  useEffect(() => {
+    if (document.getElementById('mf-page-filters')) return
+    const holder = document.createElement('div')
+    holder.id = 'mf-page-filters'
+    holder.setAttribute('aria-hidden', 'true')
+    holder.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'
+    holder.innerHTML = `<svg width="0" height="0"><defs>
+      <filter id="mf-stamp-ink" x="-5%" y="-10%" width="110%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" result="n"/>
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 1.75" result="holes"/>
+        <feComposite in="SourceGraphic" in2="holes" operator="in" result="inked"/><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="1" seed="3" result="m"/>
+        <feDisplacementMap in="inked" in2="m" scale="1.4"/></filter>
+      <filter id="mf-two-inks" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 1 0"/>
+        <feComponentTransfer><feFuncR type="table" tableValues=".16 .93"/><feFuncG type="table" tableValues=".13 .89"/><feFuncB type="table" tableValues=".2 .8"/></feComponentTransfer></filter>
+    </defs></svg>`
+    document.body.append(holder)
+  }, [])
+}
+
+/** The pane's marks for the looks on, read by page-looks.css; a hidden span, nothing drawn of its own. */
+export function PageLooksMark({ looks }: { looks: PageLooks }): React.JSX.Element {
+  const mark = useRef<HTMLSpanElement>(null)
+  useFilters()
+  useLayoutEffect(() => {
+    const pane = mark.current?.closest<HTMLElement>('[data-open]')
+    if (!pane) return
+    pane.toggleAttribute('data-look-form', looks.form)
+    pane.toggleAttribute('data-look-margin', looks.margin)
+    pane.toggleAttribute('data-look-furniture', looks.furniture)
+    if (looks.palette) pane.dataset.lookPalette = looks.palette
+    else delete pane.dataset.lookPalette
+    return () => {
+      for (const name of ['data-look-form', 'data-look-margin', 'data-look-furniture', 'data-look-palette']) pane.removeAttribute(name)
+    }
+  }, [looks.form, looks.margin, looks.furniture, looks.palette])
+  return <span ref={mark} hidden />
+}
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+/** "OCT 09 2025", as a date stamp sets it. */
+export const stamped = (iso: string): string => {
+  const at = new Date(iso)
+  return Number.isNaN(at.getTime()) ? '' : `${MONTHS[at.getMonth()]} ${String(at.getDate()).padStart(2, '0')} ${at.getFullYear()}`
+}
+
+/**
+ * The head as a form (item 248): “subject :” over the note's own title (the first line of its words, under this), and
+ * “date :” with the day it was begun stamped beside it, inked a little unevenly. Printed labels are the app's; the
+ * subject is the person's own title, untouched. A note begun the day after the last reads on from it, as stamped
+ * pages do.
+ */
+export function FormHead({ begun }: { begun: string }): React.JSX.Element {
+  const date = stamped(begun)
+  return (
+    <div data-form-head aria-label={`Begun ${date}`} className="note-column mt-3 -mb-1 flex items-end justify-between gap-4 select-none">
+      <span data-form-label>subject :</span>
+      <span className="flex items-end gap-2">
+        <span data-form-label>date :</span>
+        <span data-stamp>{date}</span>
+      </span>
+    </div>
+  )
+}
+
+/**
+ * Where a quote or gem came from, in the margin column beside its first lines (item 249): “book, 2016 / from The
+ * Revenge of Analog”, in the person's hand font, level with the words it belongs to. On a page too narrow for a
+ * margin it is not drawn, and the source stays where it always is, under the words.
+ */
+export function MarginSource({ on, who, where, year }: { on: boolean; who?: string | null; where?: string | null; year?: string | null }): React.JSX.Element {
+  const mark = useRef<HTMLSpanElement>(null)
+  const [box, setBox] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    setBox(on ? mark.current?.closest('[data-open]')?.querySelector<HTMLElement>('.haligtree-editor-content') ?? null : null)
+  }, [on])
+  // Level with the words it belongs to: the first line after the title, in the margin column's own left edge (the
+  // words' column is centred on a wide page, so both are read from it as it is, when its size changes).
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null)
+  useEffect(() => {
+    const words = box?.querySelector<HTMLElement>('.tiptap.ProseMirror')
+    if (!words) return setAt(null)
+    const measure = (): void => {
+      const style = getComputedStyle(words)
+      const column = parseFloat(style.getPropertyValue('--mf-margin-col')) * parseFloat(getComputedStyle(document.documentElement).fontSize) || 0
+      const titled = words.firstElementChild?.tagName === 'H1'
+      const first = (titled ? words.children[1] : words.firstElementChild) as HTMLElement | undefined
+      setAt({ left: words.offsetLeft + parseFloat(style.paddingLeft) - column, top: words.offsetTop + (first?.offsetTop ?? 0) })
+    }
+    const watch = new ResizeObserver(measure)
+    watch.observe(words)
+    return () => watch.disconnect()
+  }, [box])
+  const first = [who, year].filter(Boolean).join(', ')
+  return (
+    <>
+      <span ref={mark} hidden />
+      {box && at && (who || where) && createPortal(
+        <aside data-margin-source aria-label="Source" style={{ left: at.left, top: at.top }}>
+          {first && <span>{first}</span>}
+          {where && <span>from {where}</span>}
+        </aside>,
+        box
+      )}
+    </>
+  )
+}
+
+/** A page of a long note: as tall as a notebook's page is for its width (1 : 1.41). */
+const PAGE_RATIO = 1.41
+
+/**
+ * Book furniture (item 256), each only where it says something true: a page number at the foot of each page of a
+ * note longer than a page and a half; a printed tab on the fore-edge for each section (a heading after the title),
+ * level with it, opening it on a click; and, in a note you have read into before, the ribbon laid where you stopped.
+ * Measured when the words' box changes size (a ResizeObserver), never on each render.
+ */
+export function Furniture({ on, place }: { on: boolean; /** The note's kept place's name (its documentId). */ place: string }): React.JSX.Element {
+  const mark = useRef<HTMLSpanElement>(null)
+  const [box, setBox] = useState<HTMLElement | null>(null)
+  const [laid, setLaid] = useState<{ pages: number; page: number; tabs: { top: number; label: string; at: number }[] }>({ pages: 0, page: 0, tabs: [] })
+  // Read once as the note opens: where you stopped last time, before this visit moves it.
+  const [ribbon] = useState(() => {
+    const kept = placeOf(place)
+    return kept && !kept.done && kept.top > 400 ? kept.top : null
+  })
+  useLayoutEffect(() => {
+    setBox(on ? mark.current?.closest('[data-open]')?.querySelector<HTMLElement>('.haligtree-editor-content') ?? null : null)
+  }, [on])
+  useEffect(() => {
+    const words = box?.querySelector<HTMLElement>('.tiptap.ProseMirror')
+    if (!box || !words) return
+    const measure = (): void => {
+      const page = Math.round(words.clientWidth * PAGE_RATIO)
+      const tall = words.scrollHeight
+      const heads = [...words.querySelectorAll<HTMLElement>(':scope > h1, :scope > h2')].filter((head, at) => !(at === 0 && head === words.firstElementChild))
+      setLaid({
+        page,
+        pages: page > 0 && tall > page * 1.5 ? Math.floor(tall / page) : 0,
+        tabs: heads.length >= 2 ? heads.slice(0, 12).map((head, at) => ({ top: head.offsetTop, label: (head.textContent ?? '').trim().slice(0, 18), at })) : []
+      })
+    }
+    const watch = new ResizeObserver(measure)
+    watch.observe(words)
+    return () => watch.disconnect()
+  }, [box])
+  const open = (at: number): void => {
+    const words = box?.querySelector<HTMLElement>('.tiptap.ProseMirror')
+    const heads = words ? [...words.querySelectorAll<HTMLElement>(':scope > h1, :scope > h2')].filter((head, n) => !(n === 0 && head === words.firstElementChild)) : []
+    chime('tap')
+    heads[at]?.scrollIntoView({ behavior: document.documentElement.dataset.motion === 'off' ? 'auto' : 'smooth', block: 'start' })
+  }
+  return (
+    <>
+      <span ref={mark} hidden />
+      {box && createPortal(
+        <div data-furniture aria-hidden={laid.tabs.length ? undefined : true}>
+          {Array.from({ length: laid.pages }, (_, n) => (
+            <span key={n} data-page-number style={{ top: `${(n + 1) * laid.page}px` }}>{n + 1}</span>
+          ))}
+          {laid.tabs.map((tab) => (
+            <button key={tab.at} type="button" data-fore-tab aria-label={`Go to ${tab.label}`} style={{ top: `${tab.top}px` }} onClick={() => open(tab.at)}>{tab.label}</button>
+          ))}
+          {ribbon !== null && <span data-ribbon-mark title="Where you stopped" style={{ top: `${ribbon}px` }} />}
+        </div>,
+        box
+      )}
+    </>
+  )
+}
+
+/**
+ * A kept word as a dictionary prints it (item 255, the "love / [luv] noun" card on the oxblood wall): the word large in
+ * a serif, its sound and part of speech under it, the meaning in small serif, on a panel a shade from the page. Made by
+ * the app from the word's own fields, so it is a panel of its own, apart from the person's words under it.
+ */
+export function DictionaryEntry({ word, phonetic, part, meaning }: { word: string; phonetic?: string; part?: string; meaning?: string }): React.JSX.Element {
+  const sound = phonetic ? (/^[[/]/.test(phonetic) ? phonetic : `[${phonetic}]`) : ''
+  return (
+    <section data-dictionary-entry aria-label={`${word}, as a dictionary entry`} className="note-column mt-3 mb-1">
+      <div data-entry-panel>
+        <span data-entry-word>{word}</span>
+        {(sound || part) && <span data-entry-said>{[sound, part].filter(Boolean).join(' ')}</span>}
+        {meaning ? <p data-entry-meaning>{meaning}</p> : <p data-entry-meaning data-entry-none>No meaning kept yet: write it in its details.</p>}
+      </div>
+    </section>
+  )
+}
+

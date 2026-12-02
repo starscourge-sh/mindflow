@@ -1,0 +1,154 @@
+/* How one note's page can look (page-looks.tsx), each turned on in that note's "Look" alone. From the owner's
+   commonplace-book references, 29 Nov: Studio/research/commonplace-refs-29nov (the Legacy and Heroine's Journey pages). */
+
+/* --- Subject and date (item 248): tiny printed labels, the date as a rubber stamp. */
+[data-form-head] {
+  font-family: var(--font-sans);
+  pointer-events: none;
+}
+[data-form-head] [data-form-label] {
+  font-size: 0.6875rem;
+  letter-spacing: 0.02em;
+  color: var(--mf-muted, var(--muted-foreground));
+  line-height: 1;
+  padding-bottom: 0.25rem;
+}
+/* Condensed caps, pressed a little unevenly (the shared #mf-stamp-ink filter), as a date stamp inks. The Mac's own
+   condensed faces: nothing bundled, nothing to license. */
+[data-form-head] [data-stamp] {
+  font-family: 'DIN Condensed', 'Avenir Next Condensed', 'Arial Narrow', var(--font-sans);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: color-mix(in oklab, var(--foreground) 82%, transparent);
+  filter: url(#mf-stamp-ink);
+  rotate: -0.6deg;
+}
+
+/* --- Source in the margin (item 249). Only on a page wide enough for a margin column; narrower, nothing moves. */
+[data-margin-source] { display: none; }
+@container note (min-width: 46rem) {
+  [data-look-margin] .haligtree-editor-content { position: relative; }
+  [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor {
+    --mf-margin-col: 9rem;
+    padding-left: calc(4.75rem + var(--mf-margin-col));
+    /* The margin rule: one fine printed line down the page, the column's edge. */
+    background-image: linear-gradient(color-mix(in oklab, var(--foreground) 16%, transparent), color-mix(in oklab, var(--foreground) 16%, transparent));
+    background-size: 1px 100%;
+    background-repeat: no-repeat;
+    background-position: calc(4.75rem + var(--mf-margin-col) - 1.25rem) 0;
+  }
+  /* The title spans the page above the margin, as a form's head does, covering the rule behind it. */
+  [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > h1:first-child {
+    margin-left: calc(-1 * var(--mf-margin-col));
+    background: var(--background);
+  }
+  [data-margin-source] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    position: absolute;
+    width: calc(9rem - 2rem);
+    font-family: var(--mf-hand);
+    font-size: 1.15rem;
+    line-height: 1.15;
+    color: color-mix(in oklab, var(--foreground) 72%, transparent);
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+  [data-margin-source] > :first-child { font-size: 1.3rem; }
+  /* A quote's opening mark hung out past the words' edge, as a printer hangs it. */
+  [data-look-margin] .tiptap.ProseMirror.haligtree-editor blockquote { position: relative; }
+  [data-look-margin] .tiptap.ProseMirror.haligtree-editor blockquote > p:first-child::after {
+    content: '\201C';
+    position: absolute;
+    left: -1.05em;
+    top: -0.2em;
+    font-family: 'Instrument Serif', Georgia, serif;
+    font-size: 2em;
+    line-height: 1;
+    color: var(--mf-muted, var(--muted-foreground));
+    pointer-events: none;
+  }
+}
+
+/* --- Book furniture (item 256). */
+[data-look-furniture] .haligtree-editor-content { position: relative; }
+[data-furniture] { position: absolute; inset: 0; pointer-events: none; }
+[data-furniture] [data-page-number] {
+  position: absolute;
+  right: 1.75rem;
+  translate: 0 -100%;
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: 0.75rem;
+  color: var(--mf-muted, var(--muted-foreground));
+}
+/* A section's tab, printed on the page's fore-edge like the "NOTES" tab in the reference: words down the edge, square,
+   a shade from the paper. Clickable, so the hand shows. */
+[data-furniture] [data-fore-tab] {
+  position: absolute;
+  right: 0;
+  writing-mode: vertical-rl;
+  max-height: 7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.5rem 0.2rem;
+  border-radius: 2px 0 0 2px;
+  font-family: var(--font-sans);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mf-muted, var(--muted-foreground));
+  background: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  pointer-events: auto;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+[data-furniture] [data-fore-tab]:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 11%, var(--background)); }
+/* The ribbon: a silk band laid across the page where you stopped, its tail hanging past the edge. */
+[data-furniture] [data-ribbon-mark] {
+  position: absolute;
+  right: 3.25rem;
+  width: 0.7rem;
+  height: 4.5rem;
+  translate: 0 -0.5rem;
+  background: linear-gradient(90deg, #6f2a2a, #8e3a36 45%, #6f2a2a);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  opacity: 0.9;
+}
+
+/* --- Pictures' palette (item 257): every picture in the note drawn toward one palette; the files are untouched. */
+[data-look-palette] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
+  transition: filter 240ms ease;
+}
+[data-look-palette='sepia'] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
+  filter: sepia(0.6) saturate(0.85) contrast(0.97);
+}
+[data-look-palette='mono'] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
+  filter: grayscale(1) contrast(1.06);
+}
+[data-look-palette='duotone'] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
+  filter: url(#mf-two-inks);
+}
+html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition: none; }
+
+/* --- Dictionary entry (item 255): the "love / [luv] noun" card, a panel a shade from the page. */
+[data-dictionary-entry] [data-entry-panel] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 28rem;
+  padding: 1.25rem 1.5rem 1.35rem;
+  border-radius: 0.875rem;
+  background: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  font-family: 'Instrument Serif', Georgia, serif;
+  color: var(--foreground);
+}
+[data-dictionary-entry] [data-entry-word] { font-size: 2.6rem; line-height: 1; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+[data-dictionary-entry] [data-entry-said] { font-size: 1.35rem; line-height: 1.2; color: color-mix(in oklab, var(--foreground) 85%, transparent); }
+[data-dictionary-entry] [data-entry-meaning] { margin: 0.5rem 0 0; font-family: 'Fraunces Variable', Georgia, serif; font-size: 0.9375rem; line-height: 1.5; }
+[data-dictionary-entry] [data-entry-none] { color: var(--mf-muted, var(--muted-foreground)); font-style: italic; }

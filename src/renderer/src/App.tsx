@@ -2128,6 +2128,9 @@ export default function App(): React.JSX.Element {
         if (meaning) {
           await notes.setField('captures', id, 'definition', meaning.definition)
           if (meaning.example) await notes.setField('captures', id, 'example', meaning.example)
+          // How it sounds and what part of speech it is, for its page set as a dictionary entry (page-looks.tsx).
+          if (meaning.phonetic) await notes.setField('captures', id, 'phonetic', meaning.phonetic)
+          if (meaning.part) await notes.setField('captures', id, 'part', meaning.part)
         }
         // A letter to future you: out of every list until its day, then back on Today saying when you wrote it.
         if (later && !action) await haligtree.snoozeCapture(id, later.day)
