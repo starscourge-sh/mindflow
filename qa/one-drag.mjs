@@ -545,6 +545,18 @@ await part('A task onto a task makes a subtask', async () => {
     check(`${look}: a task with subtasks of its own is refused, in words`, (await said()).includes('subtasks of its own') && !(await lit()), await said())
     await h.mouse.up(); await wait(1000)
     check(`${look}: refused, nothing changed`, (await task(ids.seeds))?.status === 'open' && !(await stepsOf(ids.water)).length, '')
+    // Item 298 (the owner, 1 Dec): the row just over a task with its subtasks open, carried down onto that task's top edge,
+    // is in its own place: no room, line or "Move here" over that task, and let go, nothing moves. Its room slid down past
+    // itself onto the task, its place left open above it.
+    if (look === 'light') {
+      if (!(await order()).includes(ids.soil)) { await h.locator(`[data-kids-fold="${ids.seeds}"]`).first().click(); await wait(600) }
+      const was = await order()
+      await onto(was[was.indexOf(ids.seeds) - 1], ids.seeds, { name: 'over-a-tall-task', at: 0.2, rest: 500 })
+      const held = await h.evaluate((id) => { const r = document.querySelector(`[data-sortable-id="${id}"]`).getBoundingClientRect(); return [...document.querySelectorAll('[data-drop-room], [data-drop-line]')].some((one) => { const b = one.getBoundingClientRect(); const mid = b.top + b.height / 2; return b.height > 0 && mid > r.top + 2 && mid < r.bottom }) }, ids.seeds)
+      const words = await said()
+      await h.mouse.up(); await wait(1000)
+      check('carried onto the top edge of the task right under it (one with subtasks): nothing drawn over that task, nothing moved', !held && words !== 'Move here' && (await order()).join() === was.join(), JSON.stringify({ held, words, was, now: await order() }))
+    }
   }
   await c.look('light'); await wait(150)
   // On Later as well (a list not in your own order: rows never slide, a middle still takes a step).

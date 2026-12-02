@@ -477,6 +477,11 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     // Its words may move the line to where a tree lets it go (between a task and its first subtask, not indented: before the task).
     if (says && says.before) {
       const at = keys.indexOf(says.before)
+      // Moved there, the row in hand stands where it already is (it was the row just over that task, or only its own
+      // subtasks lie between): no move, as over its own place. Aimed at its own place as a gap, the room slid down past
+      // itself, onto the task under it: its place stood open above a task with subtasks and the band and line lay over
+      // that task, the card saying "Move here" (the owner, 1 Dec, item 298).
+      if (at > from && keys.slice(from + 1, at).every((one) => alongIds.includes(one))) return point(null, true)
       return point({ target: says.before, how: 'before', into: null, label: says.says, indent: 0, gap: at - 1, around: [] })
     }
     // Last of its part (a heading comes next), the room sits close under the row before it.
