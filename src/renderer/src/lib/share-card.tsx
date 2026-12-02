@@ -816,7 +816,8 @@ function CardSheet({ quote, onClose }: { quote: CardQuote; onClose: () => void }
     const keys = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
       event.preventDefault()
-      event.stopPropagation()
+      // Every other key listener on the window too (the digest under it listens there as well): this Esc is the sheet's alone.
+      event.stopImmediatePropagation()
       onClose()
     }
     window.addEventListener('keydown', keys, true)

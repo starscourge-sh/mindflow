@@ -1110,7 +1110,7 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
                   <p className="m-0 text-pretty italic" style={ROLE.small}>{cut(picture.title.replace(/\.[a-z0-9]+$/i, ''), 90)}</p>
                   <p className="m-0 mt-[0.3em]" style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.62em', color: 'var(--wp-quiet)' }}>YOUR PICTURE · {dayjs(picture.at ?? f.from).format('D MMM').toUpperCase()}</p>
                 </div>
-                <div data-wrap-object className={`${f.period === 'week' ? 'w-[22%]' : 'w-[40%]'} shrink-0 rotate-[2deg]`}>
+                <div data-wrap-object className={`${f.period === 'week' ? 'w-[22%]' : 'w-[40%]'} mt-[1.1em] shrink-0 rotate-[2deg]`}>
                   <Float hold={false} clock={{ period: 7.4, phase: 2.2 }}><Held>{object}</Held></Float>
                 </div>
               </div>
