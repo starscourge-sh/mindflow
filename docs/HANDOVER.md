@@ -11,15 +11,13 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 
 ## State on 2 Dec 2026
 
-- On main, not built into a .dmg yet: Close the day as its own night page (item 305), the polish batch (295, 296, 308, 315, 316), pictures saved as WebP plus Settings' “Make pictures smaller” (313), and pictures cropped round faces (306, `lib/picture-for.ts`).
-- In a helper's branch, not merged: the Tasks batch (286, 281, 297, 302, 314). The 244 digest redraw plan (Studio/research/digest-244-plan.md) waits on the owner's yes.
-- The landing site (~/Documents/forge/haligtree-site) waits on its films (scratchpad film scripts; app films, quick capture and light stills still owed).
-- A task's “Turn into a goal…” lives in its menu's “Move to…” since 1 Dec.
+- On main, not built into a .dmg yet: Close the day (305); the polish batch (295, 296, 308, 315, 316); WebP pictures and "Make pictures smaller" (313); pictures cropped round faces (306); one counting module and the digest as the one recap (303, 310, 311); people and sources picked up in a task (294); the Feed's cards (141, 207); subtasks as one kind, ticked tasks may stay, "Write out my day" gone (286, 281, 297, 302, 314); Settings' samples redrawn, Accent under Theme, sidebar side in the book menu (263, 264, 265). Also: "This day in other years" on the Day page, Stats' "Sorting the Inbox", Show me finds floating switches, floating switches drawn under full-window sheets, contrast fixes on the month grid and Review's grey cards.
+- In a helper's branch: the digest redraw (244), approved by the owner.
+- Known failures, older than this work: one-drag "Archived, mixed"; tasks-hold-drag "a task with no date dropped on Today" (fails on main); one-app "Goals: the road is round dots".
+- Queued, found 2 Dec: a gem page's empty gap above "said by" (work list, end).
+- The landing site (~/Documents/forge/haligtree-site): the Apple-styled version, kept and improved in place (a bare redesign was rejected); app stills and the reading films come from scratchpad film scripts; screens the app is changing wait in its RETAKE.md.
+- A task's "Turn into a goal…" lives in its menu's "Move to…" since 1 Dec.
 - Competitor notes: ~/Documents/haligtree/Studio/research/competitors-2dec.md.
-
-- One count: `src/main/counts.ts` `countSpan(db, from, to)` is the only place a span is counted (captures, kinds, hours, where they went, the Inbox, gems apart from terms, pages, questions, reviews, review days, tasks done, focus, people and sources). Stats (`stats` returns `spans`), the digest (wrap-story.tsx factsOf), Home's week card and Close the week (`digest:week`) read it. Never count a span anywhere else.
-- The zero rule lives in `src/renderer/src/lib/nonzero.ts` (nonZero, strongest, quietLine): a figure with nothing in it is left out; a headline takes the strongest non-zero fact.
-- The digest is the one recap: your-month.tsx and reflect-view.tsx are deleted with every door to them. Look script for the lead: `qa/zz-digest.mjs`.
 
 ## State on 30 Nov 2026
 
