@@ -212,3 +212,25 @@ export function docList(doc: unknown, todo: boolean): { list: ListTask[]; mixed:
   const mixed = worthSorting(text) && sortOut(text).some((one) => one.kind === 'link' || one.kind === 'saying')
   return { list: tasksOf(lines), mixed, text }
 }
+
+/**
+ * A brain dump, said or pasted as it came ("call mum friday, pay rent by the 1st and then book the dentist"): one
+ * thing a piece. Lines stay lines; inside one, a comma or semicolon, a full stop, or a joining "and then", "then",
+ * "also" or "plus" starts the next. A comma before a number ("5 Dec, 2026", "1,000") stays put, and so does a plain
+ * "and" ("mum and dad"): it is rarely two things. Fillers at the start ("um", "so", "I need to") go.
+ */
+export function splitDump(text: string): string[] {
+  const FILLER = /^(?:(?:um+|uh+|er+|so|ok(?:ay)?|right|well|and|also|plus|then|oh)\b[\s,]*)+|^(?:i\s+(?:need|have|want|ought|should|must|gotta|got)\s+(?:to\s+)?|i'?ll\s+|remember\s+to\s+|don'?t\s+forget\s+to\s+)/i
+  return text.replace(/\r\n?/g, '\n').split('\n')
+    .flatMap((line) => line.trim().replace(MARK, '').split(/\s*;\s*|,(?!\s*\d)\s*|(?<=[a-z\d)])[.!?]+\s+(?=\S)|\s+(?:and then|and also|then|also|plus)\s+/i))
+    .map((one) => {
+      let words = one.trim()
+      for (let was = ''; was !== words; ) (was = words), (words = words.replace(FILLER, '').trim())
+      return words.replace(/[.,;!?\s]+$/, '')
+    })
+    .filter((one) => /[\p{L}\p{N}]{2}/u.test(one))
+}
+
+/** A brain dump as the sheet shows it: each piece a task to fix, change or leave out before any is made. */
+export const dumpOut = (text: string): Sorted[] =>
+  splitDump(text).map((words, n) => ({ id: `d${n}`, kind: 'task', text: words.charAt(0).toUpperCase() + words.slice(1), steps: [], done: false, under: null, tag: null, suggest: null }))

@@ -3,6 +3,7 @@ import { haligtree, splitTags, type Task } from './haligtree'
 import { chime } from './sound'
 import { toast } from '@/components/haligtree/ui'
 import { quoted } from '../../../main/clip'
+import { readTask } from '../../../main/task-words'
 
 /**
  * A task in your Mac's Reminders (main/reminders.ts): the menu line that puts
@@ -28,6 +29,21 @@ export async function addToReminders(task: Task): Promise<void> {
   await load()
   chime('noted')
   toast(`In Reminders: ${quoted(title, 80)}. Ticked there, it is done here`, () => void window.api.haligtree('reminders:remove', task.id).then(load))
+}
+
+/** Whether you keep tasks in Reminders already: a brain dump then puts its tasks there too, unless you say not. */
+export const remindersInUse = (): boolean => linked.size > 0
+
+/**
+ * A task just made (a brain dump's) put in Reminders quietly, its day read from its words as the task's was. Refused,
+ * it says so once; true when it is there.
+ */
+export async function inReminders(id: string, words: string): Promise<boolean> {
+  const read = readTask(words)
+  const said = await window.api.haligtree<{ status: string }>('reminders:add', id, splitTags(read.title).text || read.title, read.due, read.allDay)
+  if (said.status !== 'on') return (denied(), false)
+  linked.add(id)
+  return true
 }
 
 export async function outOfReminders(task: Task): Promise<void> {

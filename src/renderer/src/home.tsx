@@ -159,7 +159,7 @@ import { WebReader, articleName } from '@/components/pdf/web-reader'
 import { BinView } from '@/components/haligtree/bin-view'
 import { CloseDaySheet, openCloseDay } from '@/components/haligtree/close-day'
 import { SortSheet } from '@/components/haligtree/sort-out'
-import { openInboxSort } from '@/lib/sort-out'
+import { openDump, openInboxSort } from '@/lib/sort-out'
 import { ReadSheet } from '@/components/haligtree/read-through'
 import { openCloseWeek } from '@/components/haligtree/close-week'
 import { FIT_CHOICES, FitsSheet, fitsHeard, openFits } from '@/components/haligtree/fits'
@@ -2387,6 +2387,7 @@ export function Home(): React.JSX.Element {
             { label: 'Open a random note', hint: 'A page or gem by chance, then follow its links', words: 'random shuffle surprise wander serendipity', keys: '⌥⌘J', cue: null, run: () => void wander(open) },
             { label: 'Close the day', first: true, hint: "What got done, and tomorrow's first task", cue: null, run: openCloseDay },
             { label: 'Sort out the Inbox', hint: 'About ten minutes: where each capture goes', cue: null, run: openInboxSort },
+            { label: 'Brain dump to tasks', hint: 'Say or paste what is on your mind: each thing a task, with its day', words: 'brain dump speak messy list tasks reminders voice dictate', cue: null, run: () => openDump() },
             { label: 'Close the week', hint: 'What went well, what moves on, and the one thing for next week', cue: null, run: openCloseWeek },
             // A spare few minutes: what fits them, in the Matrix's order. "i have 20" or "20 min" asks straight away.
             // One of the focus tools: offered only while they are on, as in Tasks' ⋯.

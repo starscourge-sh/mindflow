@@ -10,7 +10,14 @@ export function openSort(text: string, origin: string | null = null): void {
   else window.api.openInHome('sort', JSON.stringify(detail))
 }
 
-const SORTED_KEY = 'morning-sort:done'
+/** A brain dump: everything on your mind, said or pasted, split into tasks to check before any is made. */
+export function openDump(text = ''): void {
+  const detail = { text, origin: null, dump: true }
+  if (new URLSearchParams(location.search).get('view') === 'home') window.dispatchEvent(new CustomEvent('haligtree:sort-out', { detail }))
+  else window.api.openInHome('sort', JSON.stringify(detail))
+}
+
+const SORTED_KEY ='morning-sort:done'
 const today = (): string => new Date().toLocaleDateString('en-CA')
 const read = (key: string): string | null => {
   try {

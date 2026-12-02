@@ -1,7 +1,7 @@
 // Run with: node --test test/day-lines.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { docList, isList, readLines, sortOut, tasksOf, tasksSaid, worthSorting } from '../src/main/day-lines.ts'
+import { docList, isList, readLines, sortOut, splitDump, tasksOf, tasksSaid, worthSorting } from '../src/main/day-lines.ts'
 
 test('reads list marks, ticks and indents', () => {
   const lines = readLines('- [ ] Call the bank\n  - [x] Find the form\n* Water plants\n\n1. Book the dentist\n[x] Pay rent')
@@ -104,4 +104,11 @@ test('a note read as a list, as "Make it a task" and quick capture read it', () 
   // Links and sayings among the lines: a page to sort, not a task a line.
   const mixed = docList(doc(...['wash the car', 'https://example.com/garden-ideas', '“Well begun is half done.” - an old saying', 'post the parcel', 'water the herbs'].map(para)), true)!
   assert.equal(mixed.mixed, true)
+})
+
+// Someone holds the mic and says what is on their mind in one breath: each thing a task, its day left in its words.
+test('a brain dump said in one breath splits into one task a thing', () => {
+  assert.deepEqual(splitDump('um so I need to call mum and dad friday, pay rent by 1 Dec, 2026 and then book the dentist. Also buy milk; email Sam at 3:30'),
+    ['call mum and dad friday', 'pay rent by 1 Dec, 2026', 'book the dentist', 'buy milk', 'email Sam at 3:30'])
+  assert.deepEqual(splitDump('- water plants\n- [ ] renew passport next week then pick up parcel\n\nok'), ['water plants', 'renew passport next week', 'pick up parcel'])
 })
