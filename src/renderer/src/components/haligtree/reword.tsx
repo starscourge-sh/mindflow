@@ -486,7 +486,8 @@ function Waiting({ draft }: { draft: Draft }): React.JSX.Element {
       className="group flex h-8 max-w-[min(280px,calc(100vw-32px))] items-center rounded-float border bg-popover text-control shadow-(--mf-panel-shadow)"
       style={{ transformOrigin: '0% 100%' }}
     >
-      <button type="button" aria-label={`Open the ${label.toLowerCase()} draft`} onClick={() => (chime('open'), drafts.forEach((one) => release(one)), set(drafts.map((one) => ({ ...one, open: one.key === draft.key, anchor: null }))))}
+      {/* What it is, on pointing: a lone chip of words read as a stray (the owner, 28 Nov: "whats happening here?"). */}
+      <button type="button" aria-label={`Open the ${label.toLowerCase()} draft`} title={`${label} draft, waiting: click to finish it, ✕ to throw it away`} onClick={() => (chime('open'), drafts.forEach((one) => release(one)), set(drafts.map((one) => ({ ...one, open: one.key === draft.key, anchor: null }))))}
         className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-l-lg pl-2 pr-1 text-left hover:bg-accent/60 [&_svg]:size-3.5 [&_svg]:shrink-0">
         <span style={{ color: hue }}><Icon /></span>
         <span className="truncate">{draft.text.trim() || 'Empty draft'}</span>
@@ -512,8 +513,11 @@ function Layer(): React.JSX.Element {
   const [, redraw] = useState(0)
   useEffect(() => {
     const again = (): void => redraw((n) => n + 1)
+    // And as the page or its panes change (a note opened or closed, another page): placed by a note that had gone, the
+    // stack floated mid-page over Home (the owner, 28 Nov).
     addEventListener('resize', again)
-    return () => removeEventListener('resize', again)
+    addEventListener('haligtree:note-open', again)
+    return () => (removeEventListener('resize', again), removeEventListener('haligtree:note-open', again))
   }, [])
   const all = useSyncExternalStore((tell) => (told.add(tell), () => void told.delete(tell)), () => drafts)
   const by = all.find((one) => one.open && one.anchor)
@@ -528,6 +532,8 @@ function Layer(): React.JSX.Element {
       <div data-reword-stack="" data-slot="popover-content" aria-label="Drafts waiting" style={corner.length ? stackSpot() : undefined} className="pointer-events-none fixed bottom-4 left-4 z-[55] flex flex-col-reverse items-start gap-1.5 *:pointer-events-auto">
         <AnimatePresence initial={false}>
           {corner.map((one) => (one.open ? <Card key={one.key} draft={one} by={false} /> : <Waiting key={one.key} draft={one} />))}
+          {/* Said over the stack: drafts kept, not stray chips. Last in a reversed column, so it sits on top. */}
+          {corner.some((one) => !one.open) && <motion.p key="drafts-head" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="!pointer-events-none px-1 text-meta font-medium text-(--mf-muted-strong)">{corner.filter((one) => !one.open).length === 1 ? 'Draft waiting' : 'Drafts waiting'}</motion.p>}
         </AnimatePresence>
       </div>
     </MotionConfig>
