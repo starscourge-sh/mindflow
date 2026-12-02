@@ -5,7 +5,7 @@
  * source quoted, or kept within the same hour. Filing tags (#quote, #mine and
  * the like) count for nothing. No honest pair, no post.
  */
-export type PairNote = { key: string; id: string; title: string; text: string; tags: string[]; who: string | null; made: string; /** Brought in by an importer: its date is the import's, so never "kept within the same hour". */ imported?: boolean }
+export type PairNote = { key: string; id: string; title: string; text: string; tags: string[]; who: string | null; made: string; /** Brought in by an importer: its date is the import's, so never "kept within the same hour". */ imported?: boolean; /** What it was lifted from: two parts of one saved thing are never a pair (the owner, 29 Nov). */ origin?: string | null }
 export type PairWhy = { kind: 'word'; word: string } | { kind: 'source'; source: string } | { kind: 'hour' }
 export type Pair = { a: PairNote; b: PairNote; why: PairWhy }
 
@@ -28,7 +28,8 @@ export function findPair(notes: PairNote[], filing: Set<string>, book: string[],
   const subjects = (note: PairNote): string[] => note.tags.map((tag) => tag.toLowerCase()).filter((tag) => !filing.has(tag))
   // Only notes with a subject of their own: two subjects, so each says what it is about.
   const usable = notes.filter((note) => subjects(note).length > 0)
-  const apart = (a: PairNote, b: PairNote): boolean => a.id !== b.id && !subjects(a).some((tag) => subjects(b).includes(tag))
+  const oneThing = (a: PairNote, b: PairNote): boolean => [a.id, a.origin].some((key) => !!key && (key === b.id || key === b.origin))
+  const apart = (a: PairNote, b: PairNote): boolean => a.id !== b.id && !oneThing(a, b) && !subjects(a).some((tag) => subjects(b).includes(tag))
   const turn = <T,>(list: T[]): T | undefined => list[Math.abs(seed) % Math.max(1, list.length)]
 
   // How many notes of the whole book each word is in.

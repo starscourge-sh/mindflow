@@ -25,7 +25,7 @@ import type { FeedPost, FeedSide, Reaction } from './feed'
 
 /** Whether the Feed takes your Pages too, and your private notes and gems too (Settings, or the switches on the Feed itself). */
 export type Takes = { pages: boolean; private?: boolean }
-export type Row = { type: FeedPost['type']; id: string; kind: string; title: string; body: string | null; who: string | null; made: string; visited: string | null; weight: number; archive?: number | boolean; href?: string; fields?: string | null; private?: boolean | number }
+export type Row = { type: FeedPost['type']; id: string; kind: string; title: string; body: string | null; who: string | null; made: string; visited: string | null; weight: number; archive?: number | boolean; href?: string; fields?: string | null; private?: boolean | number; /** What it was lifted from (book-insights.ts). */ origin?: string | null }
 /** One look at the Feed: the day, the day's kept set if it has one, and else the poll and quiz keys main picked for it. */
 export type FeedAsk = { today: string; takes: Takes; kept: string | undefined; asks: string[] }
 /** The Feed as read: the day's set (`picked` when it was picked just now, from `pooled` notes), each post in order
@@ -218,7 +218,7 @@ export function bookFeed(db: DatabaseSync) {
   // --- "Two subjects, one thread": two notes with no tag in common that share a rare word, a source, or an hour.
   const textOf = (body: string | null): string => { try { return plain(JSON.parse(body ?? '')) } catch { return body ?? '' } }
   const pairOf = (filing: Set<string>, rows: Row[], seed: number): string | null => {
-    const notes: PairNote[] = rows.filter((row) => row.type !== 'day' && row.type !== 'article').map((row) => ({ key: `${row.type}:${row.id}`, id: row.id, title: row.title, text: textOf(row.body), tags: tagsOfRow(row).filter((tag) => tag !== 'bit' && tag !== LEARN_TAG), who: row.who, made: row.made, imported: !!row.archive }))
+    const notes: PairNote[] = rows.filter((row) => row.type !== 'day' && row.type !== 'article').map((row) => ({ key: `${row.type}:${row.id}`, id: row.id, title: row.title, text: textOf(row.body), tags: tagsOfRow(row).filter((tag) => tag !== 'bit' && tag !== LEARN_TAG), who: row.who, made: row.made, imported: !!row.archive, origin: row.origin ?? null }))
     // How rare a word is: across every note of the book you could be shown, kept or not.
     const book = [
       ...db.prepare("select title, body from nuggets where private = 0 and binned_at is null and tier not in ('card', 'deck')").all(),

@@ -11,7 +11,7 @@ import { dictating } from './dictation'
 import { cut } from './clip'
 import { LEVELS, REST_DAYS, levelOf, newFacts, type CardLevel, type Passage } from './insight-pick'
 import { shownSince } from './book-feed'
-import { checkConnect, checkReframe, checkStretch, sharedWord } from './insight-checks'
+import { checkConnect, checkReframe, checkStretch, sharedPhrase } from './insight-checks'
 
 /**
  * Insights in the Feed, drawn from the person's own book: Connect (two notes not linked, the words both say, and one
@@ -52,7 +52,7 @@ const FLOOR = 0.3
  * vague line a person once saw ("What if the silence broke..."), which shares no word with its note and is dropped.
  */
 let qaReframes = 0
-const QA_THREAD = (passages: Passage[]): string => sharedWord(`${passages[0]?.title} ${passages[0]?.text}`, `${passages[1]?.title} ${passages[1]?.text}`) ?? ''
+const QA_THREAD = (passages: Passage[]): string => sharedPhrase(`${passages[0]?.title} ${passages[0]?.text}`, `${passages[1]?.title} ${passages[1]?.text}`) ?? ''
 const QA_REFRAME = (one: Passage): { view: string; other: string } => {
   const view = one.text.split(/\s+/).filter(Boolean).slice(0, 6).join(' ')
   const key = [...view.toLowerCase().matchAll(/\p{L}{5,}/gu)].map((word) => word[0]).sort((a, b) => b.length - a.length)[0] ?? 'this'
@@ -125,7 +125,7 @@ export function registerInsights(aiOn: () => boolean): void {
         given,
         { type: 'object', properties: [
           { name: 'belong', type: 'string', choices: ['yes', 'no'], description: 'yes when the two notes truly share an idea worth thinking about; no when any link would be forced, or either note is a to-do, a bug, an app feature idea, a transcript or a list of links' },
-          { name: 'thread', type: 'string', description: 'A word or short phrase, one to four words, that appears word for word in both notes and names what they share' },
+          { name: 'thread', type: 'string', description: 'A short phrase, two to five words, that appears word for word in both notes and names the idea they share; never a single word' },
           { name: 'why', type: 'string', description: 'One plain sentence, under 30 words, saying what the two notes share, naming something from each' }
         ] },
         () => ({ belong: 'yes', thread: QA_THREAD(passages), why: `Both notes, in a stand-in's words, come back to ${QA_THREAD(passages)} from two sides` }))
@@ -227,7 +227,7 @@ export function registerInsights(aiOn: () => boolean): void {
       : { type: 'noteLink', attrs: { id: one.type === 'capture' ? one.id : one.type === 'day' ? `day:${one.id}` : `nugget:${one.id}`, label: one.title } }
     const from: Node[] = sources.flatMap((one, at) => [...(at ? [{ type: 'text', text: ', ' }] : [{ type: 'text', text: 'From ' }]), linkOf(one)])
     // Both lines, as the card said them: what it is about, quoted, then the other side (or why the two belong).
-    const [lead, rest] = row.level === 'reframe' ? ['Your note says: ', 'Seen the other way: '] : row.level === 'stretch' ? ['Your note says: ', 'It leaves open: '] : ['Both notes say: ', '']
+    const [lead, rest] = row.level === 'reframe' ? ['Your note says: ', 'Seen the other way: '] : row.level === 'stretch' ? ['Your note says: ', 'It leaves open: '] : ['Both come back to ', '']
     const line = (text: string): Node => ({ type: 'paragraph', content: [{ type: 'text', text }] })
     const doc: Node = { type: 'doc', content: [...(row.quote ? [line(`${lead}“${row.quote}”`)] : []), line(`${rest}${row.words}`), { type: 'paragraph', content: from }] }
     const gem = randomUUID()

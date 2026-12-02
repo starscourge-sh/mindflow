@@ -49,6 +49,9 @@ export type Passage = {
   links: string[]
   /** A highlight's way back into its PDF or page. */
   href?: string
+  /** The thing it was lifted from (a gem's note, a capture's page or source, a highlight's PDF), if any: two passages
+   * of one saved thing are never a Connect or a Surprise, however much they share (the owner, 29 Nov). */
+  origin?: string | null
   /** How much sooner it comes than others in its share: a heart raises it, "Less of this" lowers it. 1 when unset. */
   weight?: number
   /** What the person did with it and when: a heart, a reply, an open, an edit, a link from another note. */
@@ -126,8 +129,13 @@ export const lanesOf = (pool: Passage[], now: Date): Record<Lane, Passage[]> => 
   }
 }
 
-/** Two notes linked either way. */
-const linkedTo = (a: Passage, b: Passage): boolean => a.links.includes(b.id) || b.links.includes(a.id)
+/** Two notes linked either way, or two parts of one saved thing (one lifted from the other, or both from the same). */
+const linkedTo = (a: Passage, b: Passage): boolean => a.links.includes(b.id) || b.links.includes(a.id) || sameThing(a, b)
+export const sameThing = (a: Passage, b: Passage): boolean => {
+  const of = (one: Passage): string[] => [one.id, ...(one.origin ? [one.origin] : [])]
+  const mine = of(a)
+  return of(b).some((key) => mine.includes(key))
+}
 
 /** A passage's words cut at a word to a size. */
 export const cutTo = (text: string, size: number): string => {

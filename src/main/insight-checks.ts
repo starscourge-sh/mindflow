@@ -78,29 +78,55 @@ export const checkStretch = (line: string, open: string, note: string): Stretch 
   return { line: l, open: o }
 }
 
-/** A word that means something, said in both texts as it is written in the first: none, null. */
-export const sharedWord = (a: string, b: string): string | null => {
-  const inB = new Set(wordsOf(b))
-  return wordsOf(a).find((word) => word.length >= 5 && !STOP.has(word) && inB.has(word)) ?? null
+/**
+ * A word too plain to say what two notes share: any two notes "create" or "use" something, and any two things kept
+ * were "saved" (the owner, 29 Nov: a Connect said only "Both notes say: “saved”"). Never a thread, nor the word a pair
+ * is drawn on.
+ */
+const PLAIN = new Set(('create creating created made making build building built start started using used work working worked thing things '
+  + 'people time times life good great better best need needs needed help today tomorrow later first last part kind type able going getting '
+  + 'look looks looking feel feels world right wrong save saved saving keep kept keeping note notes noted link links linked read reading '
+  + 'post posts posted comment comments chat chats message messages reply page pages list lists app apps free version paid share shared '
+  + 'idea ideas think thinking thought write writing written video videos online website email point points place really thanks '
+  + 'little small big large long short whole maybe never often still just well something someone everything nothing years months weeks').split(' '))
+/** A word that says something: four letters or more, neither little nor plain. */
+const telling = (word: string): boolean => word.length >= 4 && !STOP.has(word) && !PLAIN.has(word)
+/**
+ * A phrase of two or three words said in both texts, as written in the first, that holds a word that says something
+ * and neither starts nor ends on a little word ("arguing about bread", "the long way home" is not one): none, null.
+ * One word both say is no idea ("Both notes say: “walk”", the owner, 2 Dec), so a Connect is only asked of two notes
+ * that share such a phrase.
+ */
+export const sharedPhrase = (a: string, b: string): string | null => {
+  const mine = wordsOf(a)
+  const theirs = ` ${wordsOf(b).join(' ')} `
+  const little = (word: string): boolean => word.length < 4 || STOP.has(word)
+  for (const size of [3, 2]) {
+    for (let at = 0; at + size <= mine.length; at++) {
+      const words = mine.slice(at, at + size)
+      if (little(words[0]) || little(words[size - 1]) || !words.some(telling)) continue
+      if (theirs.includes(` ${words.join(' ')} `)) return words.join(' ')
+    }
+  }
+  return null
 }
 
 /** Connect: what both notes say, word for word, and one sentence on why they belong together. */
 export type Connect = { thread: string; why: string }
 /**
- * Kept only when it names the thread: `thread` is said in each note (a meaningful word in it), and `why` is at most 30
- * words and shares a meaningful word with each note. Anything else: null.
+ * Kept only when it names the thread: `thread` is a phrase of two words or more, said in each note, holding a word
+ * that is neither little nor plain (PLAIN), and `why` is at most 30 words and shares such a word with each note. Anything else: null.
  */
-/** A thread too plain to say what two notes share: any two notes "create" or "use" something. */
-const PLAIN = new Set(('create creating made making build building start started using used work working thing people time life good great better '
-  + 'best need needs help today tomorrow later first last part kind type able going getting look looks feel feels world right wrong').split(' '))
 export const checkConnect = (thread: string, why: string, notes: [string, string]): Connect | null => {
   const t = clean(thread)
   const w = clean(why)
-  if (wordsOf(t).every((word) => PLAIN.has(word) || STOP.has(word) || word.length < 4)) return null
+  // A phrase of two words or more, one of them telling: a single word both say is no idea.
+  if (wordsOf(t).length < 2 || !wordsOf(t).some(telling)) return null
   if (!meaningful(t).size || wordsOf(t).length > 6 || !notes.every((one) => quotedIn(t, one))) return null
   const count = wordsOf(w).length
   if (count < 4 || count > 30) return null
-  const said = meaningful(w)
+  // The why names something from each note in a word that means something: "both were saved" names nothing.
+  const said = meaningful(wordsOf(w).filter((word) => !PLAIN.has(word)).join(' '))
   if (!notes.every((one) => shares(said, meaningful(one)))) return null
   return { thread: t, why: w }
 }

@@ -27,8 +27,15 @@ test('a vague other side, sharing no word that means something with the note, is
   assert.equal(checkReframe('pdf export looks like dogshit', 'The pdf export is a mess, it does not look right', 'pdf export looks like dogshit'), null)
   // Connect: the words both notes say must be in both, and why must touch each.
   const bread = 'Sourdough on Sundays\nThe starter needs feeding every morning, like a pet that smells of bread.'
-  assert.ok(checkConnect('bread', 'Both notes listen to the street and the bread, one on a walk, one at the starter.', [walking, bread]))
+  // One word both say is no idea (the owner, 2 Dec: "Both notes say: “walk”"); a phrase both say, with a why naming each, is.
+  assert.equal(checkConnect('bread', 'Both notes listen to the street and the bread, one on a walk, one at the starter.', [walking, bread]), null)
+  const cafe = 'Cafe mornings\nAt the counter, two people arguing about the price of coffee, and nobody listening.'
+  assert.ok(checkConnect('two people arguing', 'Both notes notice strangers arguing in public, one on a street walk, one at a cafe counter.', [walking, cafe]))
   assert.equal(checkConnect('patience', 'Both are about patience in daily life and small rituals.', [walking, bread]), null)
+  // A plain word both happen to say is no thread, and a why that names nothing from either is none (the owner, 29 Nov).
+  const chat = 'Raindrop chat\nI saved the thread about bookmarks syncing late.'
+  const chat2 = 'Raindrop reply\nThey saved my question for the next release.'
+  assert.equal(checkConnect('saved', 'Both notes were saved from the same chat.', [chat, chat2]), null)
 })
 
 test('a decision note never goes to Reframe or Connect, though it may still be a Feed post', () => {

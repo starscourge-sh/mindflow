@@ -6,7 +6,7 @@ import { mentionsIn } from './links-in'
 import { LEARN_TAG } from './name'
 import { dayKey, dayjs } from './dates'
 import { pickPassages, type Level, type Passage, type Picked, type Signal } from './insight-pick'
-import { forInsights, isDecision, sharedWord } from './insight-checks'
+import { forInsights, isDecision, sharedPhrase } from './insight-checks'
 import { lineNotWorth, notWorth } from './worth'
 import { standsAlone } from './gem-worth'
 
@@ -87,7 +87,7 @@ export function bookInsights(db: DatabaseSync) {
     try { return ((db.prepare("select max(at) at from fresh_away").get() as { at: string | null } | undefined)?.at ?? '').slice(0, 10) } catch { return '' }
   }
   const pool = (withPrivate = false): Kept[] => {
-    type Row = { type: Passage['type']; id: string; kind: string; title: string; body: string | null; made: string; who: string | null; visited: string | null; weight: number | null; archive: number; edited?: string | null; fields: string | null; private?: number }
+    type Row = { type: Passage['type']; id: string; kind: string; title: string; body: string | null; made: string; who: string | null; visited: string | null; weight: number | null; archive: number; edited?: string | null; fields: string | null; private?: number; origin?: string | null }
     const kept = withPrivate ? '' : 'and private = 0'
     const days = (db.prepare(`select 'day' as type, day as id, 'day' as kind, day as title, body, day as made, null as who, null as visited, 0 as archive, null as fields,
         (select count(*) from feed_reacts r where r.key = 'day:' || day_pages.day and r.reaction = 'like') as weight
@@ -96,13 +96,15 @@ export function bookInsights(db: DatabaseSync) {
       .map((day) => ({ ...day, weight: Math.min(4, 1.5 ** (day.weight ?? 0)) }))
     const rows = [
       ...db.prepare(`select case when tier = 'question' then 'question' when tier = 'article' then 'article' else 'nugget' end as type, id, kind, gem_name(title, body) as title, body, created_at as made,
-          attribution as who, last_visited_at as visited, surfacing_weight as weight, (coalesce(source, '') != '') as archive, updated_at as edited, fields, private
+          attribution as who, last_visited_at as visited, surfacing_weight as weight, (coalesce(source, '') != '') as archive, updated_at as edited, fields, private,
+          coalesce((select coalesce(c.origin_id, c.page_url) from captures c where c.id = nuggets.capture_id), capture_id, nullif(lower(trim(medium)), '')) as origin
         from nuggets where tier in ('nugget', 'question', 'article') ${kept} and suspended = 0 and binned_at is null and superseded_by is null and archived_at is null and (tier != 'question' or closed_at is null)`).all(),
       // Put away is away, however it got there (Older captures too): the Feed brings back only what is in your book, never
       // what Start fresh or the Archive holds (the owner, 1 Dec: "we put everything away for me to intentionally bring it back").
       // A capture already kept as a gem comes as the gem. A to-do, or a note made into a task, is work to do, not a
       // note: it lives on as its task in Tasks (captures say 'todo', never 'task', so the old test let every one in).
-      ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, captured_at as made, attribution as who, surfaced_at as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields, private from captures
+      ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, captured_at as made, attribution as who, surfaced_at as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields, private,
+          coalesce(origin_id, page_url, nullif(lower(trim(medium)), '')) as origin from captures
         where kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) ${kept} and status != 'discarded' and archived_at is null and id not in (select capture_id from nuggets where capture_id is not null)`).all(),
       ...days
     ] as Row[]
@@ -132,7 +134,7 @@ export function bookInsights(db: DatabaseSync) {
       let fields: Record<string, unknown> | null = null
       try { fields = row.fields ? JSON.parse(row.fields) as Record<string, unknown> : null } catch { /* None to read. */ }
       out.push({
-        type: row.type, id: row.id, kind: row.kind, title, text, body: row.body, made: row.made, who: row.who, visited: row.visited, weight: row.weight ?? 1, archive: !!row.archive, tags, signals: signals(row.id),
+        type: row.type, id: row.id, kind: row.kind, title, text, body: row.body, made: row.made, who: row.who, visited: row.visited, weight: row.weight ?? 1, archive: !!row.archive, tags, signals: signals(row.id), origin: row.origin ?? null,
         ...(isDecision(row.kind, fields) ? { decision: true } : {}),
         ...(row.private ? { private: true } : {}),
         links: [...mentionsIn(row.body).keys()].map((link) => (link.includes(':') ? link.slice(link.indexOf(':') + 1) : link))
@@ -149,7 +151,7 @@ export function bookInsights(db: DatabaseSync) {
         // last left at, so the reading that marked it, still on that page, does not count).
         const read = reading.get(one.src)
         const reread: Signal[] = read && read.page === one.page && new Date(read.at).getTime() - new Date(one.created_at).getTime() >= 86_400_000 ? [{ kind: 'open', at: read.at }] : []
-        out.push({ type: 'highlight', id: one.id, kind: 'highlight', title: highlightName(one.src), text, body: text, made: one.created_at, who: null, visited: null, weight: one.surfacing_weight ?? 1, archive: false, tags: [], links: [], href: highlightHref(one), signals: [...signals(one.id), ...reread] })
+        out.push({ type: 'highlight', id: one.id, kind: 'highlight', title: highlightName(one.src), text, body: text, made: one.created_at, who: null, visited: null, weight: one.surfacing_weight ?? 1, archive: false, tags: [], links: [], href: highlightHref(one), origin: one.src, signals: [...signals(one.id), ...reread] })
       }
     } catch {
       // A book from before highlights: none.
@@ -165,8 +167,8 @@ export function bookInsights(db: DatabaseSync) {
   }
   // A decision is never Connected or Reframed: its call is the person's own, and comes back as itself, as a "Check back"
   // post on its date (feed.ts) with the words it was decided in.
-  // A Connect is only asked of two notes that share a word that means something (a fact the app finds, insight-checks.ts
-  // `sharedWord`): up to eight pairs are drawn for the turn, each the same every time, before the turn is given up.
+  // A Connect is only asked of two notes that share a phrase that says something (two or three words, never one) (a fact the app finds, insight-checks.ts
+  // `sharedPhrase`): up to eight pairs are drawn for the turn, each the same every time, before the turn is given up.
   // An insight is only made from a note with a line that stands alone read cold, as a gem must (gem-worth.ts): Hal AI is
   // never asked to turn over a to-do, a question about a feature or a list of titles, nor a note with a link, code, the
   // app or a bug anywhere in it (worth.ts `lineNotWorth`, read over the whole note).
@@ -177,7 +179,7 @@ export function bookInsights(db: DatabaseSync) {
       const picked = pickPassages(from, level, day, turn + draw * 1000, new Set(rested))
       if (!picked) return null
       const [a, b] = picked.passages
-      if (a && b && sharedWord(`${a.title} ${a.text}`, `${b.title} ${b.text}`)) return picked
+      if (a && b && sharedPhrase(`${a.title} ${a.text}`, `${b.title} ${b.text}`)) return picked
     }
     return null
   }

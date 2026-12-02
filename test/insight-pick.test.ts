@@ -5,9 +5,9 @@ import { BUDGET, levelOf, newFacts, pickPassages, type Lane, type Passage } from
 
 const NOW = new Date('2026-11-20T12:00:00.000Z')
 const daysAgo = (n: number): string => new Date(NOW.getTime() - n * 86_400_000).toISOString()
-// A book of 200 notes over two years, a few linked, a few sharing a tag.
+// A book of 200 notes over two years, a few linked, a few sharing a tag, a quarter gems lifted from one saved chat.
 const book: Passage[] = Array.from({ length: 200 }, (_, at) => ({
-  type: 'nugget', id: `n${at}`, title: `Note ${at}`, text: `A thought worth keeping about walking slowly, number ${at}. `.repeat(20), made: daysAgo(at * 3.6), tags: at % 17 === 0 ? ['walking'] : [], links: at % 23 === 0 && at ? [`n${at - 1}`] : []
+  type: 'nugget', id: `n${at}`, title: `Note ${at}`, text: `A thought worth keeping about walking slowly, number ${at}. `.repeat(20), made: daysAgo(at * 3.6), tags: at % 17 === 0 ? ['walking'] : [], links: at % 23 === 0 && at ? [`n${at - 1}`] : [], origin: at % 4 === 0 ? 'raindrop-chat' : null
 }))
 for (const one of book) for (const to of one.links) book.find((other) => other.id === to)!.links.push(one.id)
 
@@ -31,12 +31,13 @@ test('a note used in the last 14 days is never picked', () => {
   for (let turn = 0; turn < 30; turn++) for (const one of pickPassages(book, 'connect', '2026-11-20', turn, rested, NOW)?.passages ?? []) assert.ok(!rested.has(one.id), one.id)
 })
 
-test('Connect gives two notes not linked; every request fits the budget', () => {
+test('Connect gives two notes not linked and not lifted from one saved thing (29 Nov); every request fits the budget', () => {
   for (let turn = 0; turn < 50; turn++) {
     const picked = pickPassages(book, 'connect', '2026-11-20', turn, new Set(), NOW)!
     assert.equal(picked.passages.length, 2)
     const [a, b] = picked.passages
     assert.ok(a.id !== b.id && !a.links.includes(b.id) && !b.links.includes(a.id))
+    assert.ok(!(a.origin && a.origin === b.origin), `${a.id} and ${b.id} are both from ${a.origin}`)
     assert.ok(picked.passages.reduce((sum, one) => sum + one.text.length, 0) <= BUDGET + 2)
   }
 })
