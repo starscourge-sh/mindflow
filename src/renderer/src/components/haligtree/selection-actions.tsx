@@ -19,6 +19,10 @@ import { pickedBlocks, sharePicture } from '@/lib/note-picture'
 import { shareAsCard } from '@/lib/share-card'
 import { WritingHelp, helpWith } from './writing-help'
 import { BarMore } from './bar-choice'
+import { BarMenu } from './sub-menu'
+import { saidBy } from '../../../../main/import'
+import { call } from '@/lib/haligtree'
+import { notes } from '@/lib/notes'
 import { useHas } from '@/lib/needs'
 import { chime } from '@/lib/sound'
 import { toast } from './ui'
@@ -59,29 +63,10 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
       <>
         <ToolbarSeparator />
         <ToolbarGroup>
-          {/* Always offered: words too raw for a nugget go to the inbox to be
-              worked on. When they were lifted out of something saved, they
-              point back to it. */}
-          <Tip does="Capture, reworded first" keys="⌃⌘C">
-          <button
-            type="button"
-            className={button}
-            aria-label="Capture" data-keep-word
-            onClick={(event) => (event.metaKey ? keepAsIs : reword)('capture', editor, origin)}
-          >
-            <Inbox /> <span className="tiptap-button-text">Capture</span>
-          </button>
-          </Tip>
-          <Tip does="Gem, reworded first" keys="⌃⌘I">
-          <button
-            type="button"
-            className={button}
-            aria-label="Gem" data-keep-word
-            onClick={(event) => (event.metaKey ? keepAsIs : reword)('nugget', editor, origin)}
-          >
-            <Gem /> <span className="tiptap-button-text">Gem</span>
-          </button>
-          </Tip>
+          {/* One "Keep as…" with the kinds named inside (owner 28 Nov: the bar's lookalike buttons; "how exactly a
+              note becomes a quote or term"): a capture or a gem, reworded first (⌘-click keeps them as they are),
+              or the words exact as a quote, or a word as a term. Each points back to this note. */}
+          <KeepAs editor={editor} origin={origin} />
           {/* Locked for reading, words are kept, never changed: no tasks or pages made out of its lines. */}
           {!reading && <>
           {/* Several lines picked: a task each, each linked to its line, which becomes a checklist line ticked with it. */}
@@ -128,6 +113,63 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
       </>
     )
   }
+}
+
+/** The kinds picked words can be kept as, each named, each with what it does. */
+function KeepAs({ editor, origin }: { editor: Editor; origin: Origin }): React.JSX.Element {
+  const picked = (): { text: string; from: number; to: number } => {
+    const { from, to } = editor.state.selection
+    return { text: editor.state.doc.textBetween(from, to, '\n').trim(), from, to }
+  }
+  const line = (label: string, does: string, Icon: typeof Inbox, run: (event: React.MouseEvent) => void, data: string): React.JSX.Element => (
+    <button key={label} type="button" role="menuitem" tabIndex={-1} data-keep-as={data} data-keep-word
+      className="flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left text-control hover:bg-accent [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+      onClick={run}>
+      <Icon />
+      <span className="min-w-0"><span className="block text-foreground">{label}</span><span className="block text-meta text-muted-foreground">{does}</span></span>
+    </button>
+  )
+  return (
+    <BarMenu label="Keep as" text="Keep as…" icon={Gem} lit={false} column
+      tip={<>Keep these words as a capture, a gem, a quote or a term<span className="block text-muted-foreground">⌘-click a capture or a gem: keep it as is</span></>}>
+      {(close) => <>
+        {line('Capture', 'To the Inbox, edit the words first', Inbox, (event) => (close(), (event.metaKey ? keepAsIs : reword)('capture', editor, origin)), 'capture')}
+        {line('Gem', 'An idea to keep, edit the words first', Gem, (event) => (close(), (event.metaKey ? keepAsIs : reword)('nugget', editor, origin)), 'gem')}
+        {line('Quote', 'The words exact, with who said them', Quote, () => (close(), void keepQuote(editor, origin, picked())), 'quote')}
+        {line('Term', 'A word to learn, with its meaning', Bookmark, () => (close(), void keepTerm(editor, origin, picked())), 'term')}
+      </>}
+    </BarMenu>
+  )
+}
+
+/**
+ * The picked words kept exact as a Quote: who said it read from the line ("— Marcus Aurelius", "said Tom"), else the
+ * note's own source, and linked back to the note. The words stay in the note, marked as kept, as a capture's are.
+ */
+async function keepQuote(editor: Editor, origin: Origin, { text, from, to }: { text: string; from: number; to: number }): Promise<void> {
+  if (!text || !once('capture', `quote:${text}`)) return
+  const said = saidBy(text)
+  const words = said.said ? text.slice(0, said.from).trim() : text
+  const who = said.said ? said.who : origin.attribution ?? ''
+  const id = await window.api.captures.create({ kind: 'quote', body: words.replace(/^[“"']|[”"']$/g, ''), ...(who ? { attribution: who } : {}), ...(said.where ? { medium: said.where } : {}), ...(origin.from ? { origin: origin.from } : {}) })
+  chime('promote')
+  const unmark = markKept({ editor, from, to }, 'capture', id)
+  toast(who ? `Kept as a quote by ${who}` : 'Kept as a quote; add who said it on its page', () => (unmark?.(), void haligtree.unlift('capture', id)),
+    'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', id) })
+}
+
+/** The picked word kept as a Term: its meaning from the dictionary when it has one, else asked on its page. */
+async function keepTerm(editor: Editor, origin: Origin, { text, from, to }: { text: string; from: number; to: number }): Promise<void> {
+  const word = text.replace(/\s+/g, ' ').trim()
+  if (!word || word.length > 80 || !once('capture', `term:${word}`)) return
+  const id = await window.api.captures.create({ kind: 'word', title: word, body: word, ...(origin.from ? { origin: origin.from } : {}) })
+  chime('promote')
+  const unmark = markKept({ editor, from, to }, 'capture', id)
+  const answer = await call<{ found?: { definition: string; example?: string } } | null>('define', word).catch(() => null)
+  const meaning = answer && 'found' in answer ? answer.found : null
+  if (meaning) await notes.setField('captures', id, 'definition', meaning.definition)
+  toast(meaning ? `Kept “${word}” as a term, with its meaning` : `Kept “${word}” as a term; write its meaning on its page`, () => (unmark?.(), void haligtree.unlift('capture', id)),
+    'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', id) })
 }
 
 const BUTTON = 'flex h-8 items-center gap-1.5 rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-4'
