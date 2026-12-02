@@ -3086,12 +3086,15 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
   const [draft, setDraft] = useState('')
   // Where the new row stands: after the row ↵ was pressed in, or at the end (null).
   const [at, setAt] = useState<number | null>(null)
-  // The field to put the caret in once the rows are drawn: a subtask's (its index) or the new row's.
-  const caret = useRef<{ row: number | 'new'; at?: number } | null>(null)
+  // The field to put the caret in once the rows are drawn: a subtask's (its index) or the new row's. A subtask made or
+  // split is saved as a task and comes back in the live list a moment later: the caret waits until the rows stand as
+  // they will (`ready`), for a row put in earlier moves the new row and draws it afresh, and the caret was lost to the
+  // page (item 286: typing on after ↵ went nowhere).
+  const caret = useRef<{ row: number | 'new'; at?: number; ready?: (now: Task[]) => boolean } | null>(null)
   const list = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const want = caret.current
-    if (!want) return
+    if (!want || (want.ready && !want.ready(kids))) return
     caret.current = null
     const field = list.current?.querySelector<HTMLInputElement>(want.row === 'new' ? '[data-subtask-new]' : `[data-subtask="${want.row}"]`)
     field?.focus()
@@ -3184,10 +3187,13 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
           chime('tap')
           void add([head], place).then((made) => quietly(() => unmake(made)))
           setDraft(tail)
-          if (tail) return void ((caret.current = { row: 'new', at: 0 }), at !== null && setAt(place + 1))
+          // Ready once the one just made stands where the new row was, the new row under it.
+          const had = new Set(kids.map((one) => one.id))
+          const ready = (now: Task[]): boolean => now.length === had.size + 1 && !had.has(now[place]?.id ?? '')
+          if (tail) return void ((caret.current = { row: 'new', at: 0, ready }), at !== null && setAt(place + 1))
           // The next row opens under the one just made, ready for the next.
           if (at !== null) setAt(place + 1)
-          caret.current = { row: 'new' }
+          caret.current = { row: 'new', ready }
         }}
       />
     </div>
@@ -3243,7 +3249,8 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
                     onWords={(words) => void (words !== kid.title && haligtree.saveTask(kid.id, { title: words }).then(() => quietly(() => void haligtree.saveTask(kid.id, { title: kid.title }))))}
                     onSplit={(head, tail) => {
                       chime('tap')
-                      caret.current = { row: index + 1, at: 0 }
+                      const had = new Set(kids.map((one) => one.id))
+                      caret.current = { row: index + 1, at: 0, ready: (now) => now.length === had.size + 1 && !had.has(now[index + 1]?.id ?? '') }
                       void haligtree.saveTask(kid.id, { title: head }).then(() => add([tail], index + 1))
                     }}
                     onNext={() => ((caret.current = { row: 'new' }), setDraft(''), setAt(index + 1))}
@@ -3343,6 +3350,8 @@ function Step({ item, index, count, onTick, onMove, onRemove, onGraduate, onWord
               const cut = field.selectionStart ?? field.value.length
               const [head, tail] = [field.value.slice(0, cut).trim(), field.value.slice(cut).trim()]
               if (!head || !tail) return chime('nope')
+              // Its own words cut to the head at once: leaving the field after the split saved the whole line back.
+              setWords(head)
               return onSplit(head, tail)
             }
             // ↵ keeps it and opens a new row under it, ready for the next.
