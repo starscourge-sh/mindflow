@@ -4779,12 +4779,14 @@ html[data-motion="off"] .tiptap.ProseMirror :is(.mf-kept, .mf-kept-icon button) 
 
 /* The line where a gem's words go while it has only its quote (extensions/body-hint.ts): drawn as an empty line with
    its hint, the text caret over it as over any line. */
-/* Never shorter than its words: the editor is `flex: 1` (a basis of 0) in its scroller's column, and only the default
-   `min-height: auto` kept it from shrinking. This min-height replaced that, so a gem with a picture was held to the
-   canvas's height and its words ran out of it, under why it was kept, "Also in Review" and the related cards (26 Nov). */
+/* A gem's page is one card: the editor is as tall as its words, never stretched to the pane and never held open by a
+   reserved height, so its properties, why it was kept, "said by" and the source's rows follow right under the words.
+   Its least height (38% of the window) and its share of the column's spare room left a gap of a third of the window
+   under "Add property" (the owner, 2 Dec, Leonardo's and the Frankenstein gem). A press in the room under the foot
+   still starts the words (haligtree-editor.tsx, startBody on the scroller's bare room), as does one on the hint line.
+   `flex: none`, not the editor's `flex: 1` (a basis of 0), so it is never shorter than its words either (26 Nov). */
 .tiptap.ProseMirror.mf-canvas {
-  flex: 1 0 auto;
-  min-height: max(12rem, 38vh);
+  flex: none;
   cursor: text;
 }
 .tiptap.ProseMirror > .mf-body-hint {

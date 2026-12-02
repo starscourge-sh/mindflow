@@ -90,8 +90,8 @@ export const BodyHint = Extension.create<BodyHintOptions>({
         },
         props: {
           decorations: (state) => KEY.getState(state),
-          // The page under the quote is room to write in, tall enough to read as a canvas: what is not your words (why
-          // you kept it, your thoughts, what links here) waits below it, and a press anywhere in it starts your words.
+          // A gem's page: as tall as its words, so what is not your words (why you kept it, your thoughts, what links
+          // here) follows right under them, one card (haligtree-editor.scss, .mf-canvas).
           attributes: (): Record<string, string> => (hint() ? { class: "mf-canvas" } : {}),
           handleDOMEvents: {
             mousedown: (view, event) => !!(event.target as HTMLElement | null)?.closest?.("[data-body-hint]") && view.state.doc.childCount === 1 && startBody(view, event),

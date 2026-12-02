@@ -17,13 +17,18 @@ const blocks = () => h.evaluate(() => {
   const editor = document.querySelector('.note-pane[data-open] .tiptap.ProseMirror[contenteditable="true"]')
   return editor ? [...editor.children].filter((one) => one.matches('p, h1, h2, h3, ul, ol, blockquote') && !one.hasAttribute('data-body-hint')).map((one) => one.textContent ?? '') : []
 })
-// A click low in the page's empty room, well under its last line and nowhere near one: where a person expecting a canvas clicks.
+// A click low in the page's empty room, well under everything drawn and nowhere near a line: where a person expecting a
+// canvas clicks. The page is as tall as its words (2 Dec: no reserved gap), so that room is the scroller's own, under
+// its foot; a page whose foot fills the pane has none, and the hint line is the place.
 const clickLow = async () => {
   const at = await h.evaluate(() => {
-    const editor = document.querySelector('.note-pane[data-open] .tiptap.ProseMirror')
-    const box = editor?.getBoundingClientRect()
-    const last = [...(editor?.children ?? [])].pop()?.getBoundingClientRect()
-    return box && last && { x: box.left + box.width / 2, y: Math.max(last.bottom + 60, box.bottom - 30) }
+    const pane = document.querySelector('.note-pane[data-open]')
+    const scroller = pane?.querySelector('.haligtree-editor-content')?.getBoundingClientRect()
+    const drawn = [...(pane?.querySelectorAll('.haligtree-editor-content > *') ?? [])].map((one) => one.getBoundingClientRect()).filter((r) => r.height > 0)
+    const lowest = Math.max(...drawn.map((r) => r.bottom))
+    const hint = pane?.querySelector('[data-body-hint]')?.getBoundingClientRect()
+    if (scroller && scroller.bottom - 30 > lowest + 20) return { x: scroller.left + scroller.width / 2, y: scroller.bottom - 30 }
+    return hint && { x: hint.left + hint.width / 2, y: hint.top + hint.height / 2 }
   })
   await h.mouse.click(at.x, at.y)
   await h.waitForTimeout(250)
@@ -45,6 +50,18 @@ try {
   check('one quiet line says where your words go in the page, and only one', look.hints.length === 1 && /your own words/.test(look.hints[0]) && !look.writeOn, JSON.stringify(look.hints))
   check('the thought bar at the foot says it is a thought for later, another act', look.bar?.words === '"A thought for later…"', JSON.stringify(look.bar))
   check('the foot names its rows "More from this source"', look.heading === 'More from this source' && look.links, JSON.stringify(look))
+  // One card (2 Dec, the owner: a large empty gap under "Add property", over "said by" and the rest): from the foot of
+  // the page's properties to the next thing drawn under them (the hint line, why it was kept, the source's rows) is
+  // a line's room, never a reserved stretch of the window.
+  const gap = await h.evaluate(() => {
+    const pane = document.querySelector('.note-pane[data-open]')
+    const props = pane?.querySelector('.mf-property-holder')?.getBoundingClientRect()
+    if (!props) return null
+    const below = [...(pane?.querySelectorAll('.tiptap.ProseMirror > *, [data-apart="foot"] *') ?? [])].map((one) => one.getBoundingClientRect()).filter((r) => r.height > 0 && r.top >= props.bottom - 1)
+    const next = Math.min(...below.map((r) => r.top))
+    return { props: Math.round(props.bottom), next: Math.round(next), gap: Math.round(next - props.bottom) }
+  })
+  check('a gem page reads as one card: under 48px from its properties to what follows them', gap && Number.isFinite(gap.gap) && gap.gap < 48, JSON.stringify(gap))
   // One left edge: the links list's heading and "More from this source" start where the page's words start.
   const edges = await h.evaluate(() => {
     const left = (el) => el ? Math.round(el.getBoundingClientRect().left) : null
