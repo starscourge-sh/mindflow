@@ -55,6 +55,13 @@ try {
   await h.keyboard.press('End')
   await h.keyboard.type(' and so it went on ', { delay: 30 }); await wait(900)
   check('writing three words there brings the writer\'s line', (await line()) === '1', await line())
+  // A power user reaches for ⌘K mid-sentence: what is laid over the page hides the line (html[data-cover-up], set by
+  // lib/menu-showing.ts, not a page-wide :has()), and it comes back when the dialog goes.
+  const shown = () => h.evaluate(() => { const one = document.querySelector('[data-writer-line]'); return one ? getComputedStyle(one).display : 'none' })
+  await h.keyboard.press('Meta+k'); await wait(500)
+  check('⌘K over the day page hides the writer\'s line', (await shown()) === 'none', await shown())
+  await h.keyboard.press('Escape'); await wait(600)
+  check('and Esc brings it back', (await shown()) !== 'none', await shown())
   check('and the line clicked does not move', Math.abs(after - target.y) < 3, `${target.y} -> ${after}`)
   check('no page errors', !c.errors?.some((one) => /PAGEERROR/.test(one)), (c.errors ?? []).slice(0, 2).join(' | '))
 } catch (error) {
