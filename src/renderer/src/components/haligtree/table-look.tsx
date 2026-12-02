@@ -12,8 +12,12 @@ export const TABLE_ROWS = 'divide-y divide-border/60'
 export const TABLE_ROW = 'flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 py-2 outline-none transition-colors duration-100 [&:not([data-picked]):hover]:bg-accent/40 [&:not([data-picked]):focus-visible]:bg-accent/40'
 /** The keyboard's row. */
 export const TABLE_CURSOR = 'bg-accent/40'
-/** The quiet first column: a kind, a stage; as wide as its longest word ("Not studied" with its dot). */
-export const TABLE_LEAD = 'w-24 shrink-0 truncate text-xs text-muted-foreground'
+/**
+ * The quiet first column: a kind, a stage; as wide as its longest word ("Not studied" with its dot). Narrower in a
+ * narrow page (a window under about 700px), so the name keeps the room: at 560 wide the Bin cut "Bake a loaf" to
+ * "Bake a lo…" beside a 96px column holding "Task".
+ */
+export const TABLE_LEAD = 'w-16 @[36rem]/page:w-24 shrink-0 truncate text-xs text-muted-foreground'
 /** The name, in ink, taking the room left. */
 export const TABLE_NAME = 'min-w-0 flex-1 truncate text-body text-foreground'
 /** A quiet column after the name: a second line of words, a deck. */
