@@ -471,12 +471,23 @@ function AddTag({ table, id, tags, kept }: { table: NoteTable; id: string; tags:
   const [text, setText] = useState('')
   // Enter then blur would otherwise keep the same tag twice.
   const sent = useRef(false)
-  const put = (): void => {
-    if (sent.current || !text.trim()) return
-    const name = cleanTag(text)
+  // The book's tags, as "#" offers them in the words (the owner, 28 Nov, item 185: "how come manually typing the tag
+  // does not similarly provide auto complete?"): those holding what is typed, the ones that start so first, the most
+  // used next, with their counts. Nothing marked until the arrows move: Enter on a new name keeps it as typed.
+  const book = useLive(() => (open ? haligtree.tags() : Promise.resolve([])), [] as Awaited<ReturnType<typeof haligtree.tags>>, [open])
+  const [at, setAt] = useState(-1)
+  const typed = text.trim().replace(/^#/, '').toLowerCase()
+  const starts = (tag: string): number => Number(!tag.startsWith(typed))
+  const offered = book.filter((one) => one.tag.toLowerCase().includes(typed) && !tags.includes(one.tag)).sort((a, b) => starts(a.tag.toLowerCase()) - starts(b.tag.toLowerCase()) || b.count - a.count).slice(0, 8)
+  const list = useRef<HTMLDivElement>(null)
+  const room = useListRoom(list, offered.length)
+  const put = (picked = text): void => {
+    if (sent.current || !picked.trim()) return
+    const name = cleanTag(picked)
     if (!name) return void chime('nope')
     sent.current = true
     setText('')
+    setAt(-1)
     // Back to the quiet "+". Another tag is another click.
     setOpen(false)
     if (tags.includes(name)) return
@@ -494,14 +505,35 @@ function AddTag({ table, id, tags, kept }: { table: NoteTable; id: string; tags:
     </Tip>
   )
   return (
-    <input data-tag-input autoFocus value={text} placeholder="tag" aria-label="New tag" spellCheck={false}
-      onChange={(event) => { sent.current = false; setText(event.target.value) }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ',' || (event.key === ' ' && text.trim())) (event.preventDefault(), put())
-        else if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), setText(''), setOpen(false))
-      }}
-      onBlur={() => (put(), setOpen(false))}
-      className="h-6 w-24 rounded-full bg-foreground/[0.06] px-2.5 text-foreground outline-none placeholder:text-muted-foreground" />
+    <span className="relative flex">
+      <input data-tag-input autoFocus value={text} placeholder="tag" aria-label="New tag" spellCheck={false} role="combobox" aria-expanded={offered.length > 0}
+        onChange={(event) => { sent.current = false; setText(event.target.value); setAt(-1) }}
+        onKeyDown={(event) => {
+          if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && offered.length) {
+            event.preventDefault()
+            setAt((was) => (event.key === 'ArrowDown' ? (was + 1) % offered.length : was <= 0 ? offered.length - 1 : was - 1))
+          } else if (event.key === 'Enter' || event.key === ',' || (event.key === ' ' && text.trim())) (event.preventDefault(), put(at >= 0 ? offered[at].tag : text))
+          else if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), setText(''), setOpen(false))
+        }}
+        onBlur={() => (put(), setOpen(false))}
+        className="h-6 w-24 rounded-full bg-foreground/[0.06] px-2.5 text-foreground outline-none placeholder:text-muted-foreground" />
+      {offered.length > 0 && (
+        // The new property's list, the same material, motion and room rule (NewProp).
+        <div ref={list} role="listbox" data-tag-options data-state="open" data-side={room?.up ? 'top' : 'bottom'} style={room ? { maxHeight: room.tall } : undefined}
+          className={`${FLOAT} mf-pop absolute left-0 z-50 flex max-h-80 ${room?.up ? 'bottom-full mb-1' : 'top-full mt-1'} w-56 flex-col overflow-y-auto rounded-float p-1`}>
+          {offered.map((one, index) => (
+            <button key={one.tag} type="button" role="option" aria-selected={index === at} data-tag-option={one.tag}
+              // Down, not click: the field keeps its focus, so this is never taken as leaving it.
+              onMouseDown={(event) => (event.preventDefault(), put(one.tag))} onMouseEnter={() => setAt(index)}
+              className="flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-foreground aria-selected:bg-accent">
+              <Hash className="size-3.5 shrink-0" style={{ color: tagTint(one.tag, one.color) }} />
+              <span className="min-w-0 flex-1 truncate">{one.tag}</span>
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{num(one.count)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </span>
   )
 }
 
@@ -517,6 +549,41 @@ async function addToTag(tag: string, prop: Prop): Promise<void> {
   await notes.setTagFields(tag, fields)
   chime('promote')
   toast(`Every note tagged #${tag} now has ${quoted(prop.label, 80)}`, () => void notes.setTagFields(tag, was ?? []).then(() => chime('undo')))
+}
+
+/**
+ * Where a list of names hangs from its field: under it while it fits above the page's "Add a thought..." bar or the
+ * window's foot, else over it on the roomier side, never taller than that room (the slash menu's rule,
+ * suggestion-renderer.ts). Read as the list opens, as its rows change, and as the window changes size under it.
+ * Shared by a new property's names and a new tag's (NewProp, AddTag).
+ */
+function useListRoom(list: React.RefObject<HTMLDivElement | null>, count: number): { up: boolean; tall: number } | null {
+  const [room, setRoom] = useState<{ up: boolean; tall: number } | null>(null)
+  useLayoutEffect(() => {
+    const box = list.current
+    if (!box) return
+    const place = (): void => {
+      const field = box.parentElement?.getBoundingClientRect()
+      if (!field) return
+      let foot = window.innerHeight - 12
+      for (const bar of document.querySelectorAll<HTMLElement>('[data-composer]')) {
+        const at = bar.getBoundingClientRect()
+        if (at.height && at.top >= field.bottom) foot = Math.min(foot, at.top - 8)
+      }
+      const below = foot - field.bottom - 4
+      // Clear of the title bar, as every menu keeps (MENU_ROOM in the menus), and of the fade at the top of the page
+      // it scrolls in (main.css, 1.5rem), where its first rows went dim.
+      let page = box.parentElement
+      while (page && !/auto|scroll/.test(getComputedStyle(page).overflowY)) page = page.parentElement
+      const above = field.top - Math.max(52, (page?.getBoundingClientRect().top ?? 0) + 26) - 4
+      const up = below < Math.min(box.scrollHeight, 320) && above > below
+      setRoom({ up, tall: Math.max(72, Math.min(320, Math.floor(up ? above : below))) })
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [count])
+  return room
 }
 
 /**
@@ -547,36 +614,8 @@ function NewProp({ className, size, names, waiting, onField, onName, onCancel }:
   // The arrows run down the kind's fields, then the names in use.
   const choose = (index: number): void => (index < fields.length ? onField(fields[index].key) : pick(offered[index - fields.length]?.name ?? name))
   const count = fields.length + offered.length
-  // The names hang under the field while they fit above the page's "Add a thought…" bar, or the window's foot; else
-  // over it, on the roomier side, never taller than that room (the slash menu's rule, suggestion-renderer.ts): in a
-  // short window they ran under the bar, cut off (16 Nov, shot 03-c). Read as the list opens, as its rows change, and
-  // as the window changes size under it (a small window grows while a list is open, lib/fit-box.ts).
   const list = useRef<HTMLDivElement>(null)
-  const [room, setRoom] = useState<{ up: boolean; tall: number } | null>(null)
-  useLayoutEffect(() => {
-    const box = list.current
-    if (!box) return
-    const place = (): void => {
-      const field = box.parentElement?.getBoundingClientRect()
-      if (!field) return
-      let foot = window.innerHeight - 12
-      for (const bar of document.querySelectorAll<HTMLElement>('[data-composer]')) {
-        const at = bar.getBoundingClientRect()
-        if (at.height && at.top >= field.bottom) foot = Math.min(foot, at.top - 8)
-      }
-      const below = foot - field.bottom - 4
-      // Clear of the title bar, as every menu keeps (MENU_ROOM in the menus), and of the fade at the top of the page
-      // it scrolls in (main.css, 1.5rem), where its first rows went dim.
-      let page = box.parentElement
-      while (page && !/auto|scroll/.test(getComputedStyle(page).overflowY)) page = page.parentElement
-      const above = field.top - Math.max(52, (page?.getBoundingClientRect().top ?? 0) + 26) - 4
-      const up = below < Math.min(box.scrollHeight, 320) && above > below
-      setRoom({ up, tall: Math.max(72, Math.min(320, Math.floor(up ? above : below))) })
-    }
-    place()
-    window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
-  }, [count])
+  const room = useListRoom(list, count)
   return (
     <div className={className} data-new-property>
       <span className={`relative flex ${size.h} min-w-0 items-center gap-2 ${size.pad} text-muted-foreground`}>
