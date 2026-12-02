@@ -16,11 +16,34 @@ export type Hit = { title: string; line: string; href: string; picture: string |
 // The app named as Wikimedia's rules for its APIs ask (a bare "node" was answered 429 every time), and the same for
 // Gutenberg's and the Stanford Encyclopedia's.
 const AGENT = { 'User-Agent': `Haligtree/${app.getVersion()} (a commonplace book)`, 'Api-User-Agent': 'Haligtree (a commonplace book)' }
-const ask = (url: string, wait = 8000): Promise<Response> =>
-  fetchOutside(url, { headers: AGENT, signal: AbortSignal.timeout(wait) }).then((response) => {
+/**
+ * When each site said to stop asking for a while (the user, 2 Dec 2026: ⌘K's Wikipedia search kept failing). The cause:
+ * Wikimedia answers 429 "too many requests" after about a dozen asks in a few seconds, then for up to a minute (its
+ * Retry-After), and ⌘K asked at every letter typed, two searches each. A refusal is kept here until the time the site
+ * gave, so nothing asks it again before then, and ⌘K says so (not "did not answer").
+ */
+const restUntil = new Map<string, number>()
+/** A site that asked to be left alone, and for how many seconds more. */
+class Resting extends Error {
+  constructor(readonly seconds: number) {
+    super(`Asked to wait ${seconds} s`)
+  }
+}
+const ask = (url: string, wait = 8000): Promise<Response> => {
+  const host = new URL(url).host
+  const until = restUntil.get(host) ?? 0
+  if (until > Date.now()) return Promise.reject(new Resting(Math.ceil((until - Date.now()) / 1000)))
+  return fetchOutside(url, { headers: AGENT, signal: AbortSignal.timeout(wait) }).then((response) => {
+    if (response.status === 429) {
+      const said = Number(response.headers.get('retry-after'))
+      const seconds = Number.isFinite(said) && said > 0 ? Math.min(said, 600) : 60
+      restUntil.set(host, Date.now() + seconds * 1000)
+      throw new Resting(seconds)
+    }
     if (!response.ok) throw new Error(`${response.status}`)
     return response
   })
+}
 /** A site's marked-up words as plain words: its tags gone, its entities read. */
 const words = (html: string | null | undefined): string =>
   (parseHTML(`<p>${html ?? ''}</p>`).document.querySelector('p')?.textContent ?? '').replace(/\s+/g, ' ').trim()
@@ -122,16 +145,54 @@ const SEARCH: Record<Site, (typed: string) => Promise<{ hits: Hit[]; suggest?: s
   sep: async (typed) => ({ hits: await sep(typed) })
 }
 
-/** ⌘K asks one site for the words typed: its answers (and, with none, its "Did you mean"), or that it could not be reached. */
+type Answer = { hits: Hit[]; suggest?: string } | { offline: true } | { failed: true } | { resting: number } | { gaveWay: true }
+
+/** Each site's answers by the words asked, so words typed again (a letter taken back) never ask the site twice. */
+const answered = new Map<string, { hits: Hit[]; suggest?: string }>()
+/**
+ * Each site is asked one search at a time. Words typed while one is out wait behind it, and a letter typed after them
+ * takes their place: typing "serendipity" asks two or three times, not eleven.
+ */
+const line = new Map<Site, { out: boolean; waiting: ((go: boolean) => void) | null }>()
+function turn(site: Site): Promise<boolean> {
+  const one = line.get(site) ?? { out: false, waiting: null }
+  line.set(site, one)
+  if (!one.out) return Promise.resolve((one.out = true))
+  one.waiting?.(false)
+  return new Promise((resolve) => void (one.waiting = resolve))
+}
+function done(site: Site): void {
+  const one = line.get(site)
+  if (!one) return
+  const next = one.waiting
+  one.waiting = null
+  if (next) next(true)
+  else one.out = false
+}
+
+async function search(site: Site, asked: string): Promise<Answer> {
+  const key = `${site} ${asked.toLowerCase()}`
+  const kept = answered.get(key)
+  if (kept) return kept
+  if (!(await turn(site))) return { gaveWay: true }
+  try {
+    const found = answered.get(key) ?? (await SEARCH[site](asked))
+    answered.set(key, found)
+    if (answered.size > 200) answered.delete(answered.keys().next().value as string)
+    return found
+  } catch (error) {
+    // Said as it is: the site asked for a pause; else offline only when the Mac is; else it did not answer.
+    return error instanceof Resting ? { resting: error.seconds } : unreached()
+  } finally {
+    done(site)
+  }
+}
+
+/** ⌘K asks one site for the words typed: its answers (and, with none, its "Did you mean"), or why there are none. */
 export function registerFreeSites(): void {
   ipcMain.handle('haligtree:free:search', async (_event, site: unknown, typed: unknown) => {
     const asked = typeof typed === 'string' ? typed.replace(/\s+/g, ' ').trim() : ''
     if (!SITES.includes(site as Site) || !asked || asked.length > 200) return { hits: [] }
-    try {
-      return await SEARCH[site as Site](asked)
-    } catch {
-      // Offline only when the Mac is: a site that turned the asking away, or was slow, did not answer.
-      return unreached()
-    }
+    return search(site as Site, asked)
   })
 }

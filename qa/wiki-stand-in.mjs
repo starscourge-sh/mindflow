@@ -125,6 +125,8 @@ export async function standIn() {
   const asked = []
   let down = false
   let wait = 0
+  // As Wikimedia does after a burst of searches: "too many requests", and how many seconds to wait (`busy(seconds)`).
+  let busy = 0
   const server = createServer((request, response) => {
     asked.push(request.url)
     if (down) return void request.socket.destroy()
@@ -135,6 +137,7 @@ export async function standIn() {
     // app once said as "this Mac seems to be offline" (15 Nov 2026).
     const agent = request.headers['user-agent'] ?? ''
     if (!agent || agent === 'node' || /^undici/i.test(agent)) return send(429, 'text/plain', 'Too many requests')
+    if (busy && /\/w\/(rest|api)\.php/.test(url.pathname)) return (response.writeHead(429, { 'content-type': 'text/plain', 'retry-after': String(busy) }), response.end('You are making too many requests to the API.'))
     // Words of a Faust's bargain, misspelt or not, find it, as Wikipedia's own search forgives spelling; "nothing" finds nothing.
     // A wiki's search answers after `slow(ms)`'s wait, to film the section while it waits and as the answers land.
     const later = (body) => void setTimeout(() => send(200, 'application/json', JSON.stringify(body)), wait)
@@ -163,5 +166,5 @@ export async function standIn() {
     send(404, 'text/plain', 'not here')
   })
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
-  return { base: `http://127.0.0.1:${server.address().port}`, asked, offline: (on) => void (down = on), slow: (ms) => void (wait = ms), close: () => server.close() }
+  return { base: `http://127.0.0.1:${server.address().port}`, asked, offline: (on) => void (down = on), slow: (ms) => void (wait = ms), busy: (seconds) => void (busy = seconds), close: () => server.close() }
 }

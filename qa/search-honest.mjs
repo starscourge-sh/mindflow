@@ -149,6 +149,32 @@ try {
   check('a site that found nothing shows nothing', !noneNow.some((one) => one.startsWith('wikipedia') || one.startsWith('wiktionary')), JSON.stringify(noneNow))
   void none
 
+  // A power user types a word fast, letter by letter (the user, 2 Dec 2026: ⌘K's Wikipedia search kept failing). Each
+  // letter used to ask Wikipedia twice, and Wikimedia turns an app away for a minute after about a dozen asks. Now
+  // the site is asked one search at a time, a newer letter taking a waiting one's place, so a word is a few asks.
+  site.slow(400)
+  const fastBefore = searches().filter((one) => one.includes('en.wikipedia.org')).length
+  await h.keyboard.press('Escape')
+  await h.keyboard.press('Meta+k')
+  await h.waitForSelector('[role="dialog"] input', { timeout: 5000 })
+  await h.keyboard.type('serendipitous', { delay: 30 })
+  await until(() => h.evaluate(() => !!document.querySelector('[data-look="wikipedia"][data-look-kind="count"]')), 6000)
+  const fastAsks = searches().filter((one) => one.includes('en.wikipedia.org')).length - fastBefore
+  check('typing “serendipitous” fast asks Wikipedia a few times, not once a letter', fastAsks > 0 && fastAsks <= 4, `${fastAsks} searches for 13 letters`)
+  site.slow(0)
+  // Wikipedia says "too many requests, wait 45 seconds": the row says that, and Wikipedia is not asked again meanwhile.
+  site.busy(45)
+  await ask('mnemosyne')
+  await until(() => h.evaluate(() => /pause/.test(document.querySelector('[data-look="wikipedia"]')?.textContent ?? '')), 4000)
+  const said = await h.evaluate(() => document.querySelector('[data-look="wikipedia"]')?.textContent ?? '')
+  check('a site that asks for a pause is said so, with when to try again', /Wikipedia asked for a pause after many searches: try again in 4\d seconds/.test(said), said)
+  const afterBusy = site.asked.filter((one) => one.includes('en.wikipedia.org/w/')).length
+  await ask('mnemosyne theatre')
+  await wait(800)
+  check('…and is not asked again until then', site.asked.filter((one) => one.includes('en.wikipedia.org/w/')).length === afterBusy, `${site.asked.filter((one) => one.includes('en.wikipedia.org/w/')).length - afterBusy} asked`)
+  await shoot('look-pause')
+  site.busy(0)
+
   check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

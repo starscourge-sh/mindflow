@@ -86,6 +86,10 @@ export type Choice = { label: string; note?: string; mark?: ReactNode; run: () =
  * `count`: a site asked as you type (“Look things up as I search”), folded to one row saying how many it found; `under`: one of
  * its answers, shown when that row is open, hung under it. `suggest`: the site's own "Did you mean", where it found nothing;
  * `waiting`: a site asked as you type and not yet answered, its room kept (the orb only once the wait is a real one). */
+/** What main says back for a site's search (free-sites.ts): its answers, or why there are none. */
+type FreeAnswer = { hits?: FreeHit[]; suggest?: string; offline?: true; failed?: true; resting?: number; gaveWay?: true }
+/** A site that asked Haligtree to stop for a while (Wikimedia's "too many requests"), said as that, with when to try again. */
+const resting = (site: FreeSite, seconds: number): string => `${site.word} asked for a pause after many searches: try again in ${seconds <= 90 ? plural(seconds, 'second') : plural(Math.ceil(seconds / 60), 'minute')}`
 type Look = { site: FreeSite; hit?: FreeHit; said?: string; asking?: boolean; count?: number; under?: boolean; suggest?: string; waiting?: boolean }
 /** A look row's own name among its section's, the same from one keystroke to the next, so a row that stays is never drawn afresh. */
 const lookKey = (one: Look): string => one.waiting ? 'look:waiting' : `${one.site.id}:${one.hit?.href ?? (one.count !== undefined ? 'count' : one.suggest !== undefined ? 'suggest' : one.said ? 'said' : one.asking || one.waiting ? 'asking' : 'line')}`
@@ -340,14 +344,14 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // place, or one plain line says it could not be reached; words typed since bring the line back.
   const lookWords = pre?.words ?? typed
   const lookSites = pre ? [pre.site] : menus && !scoped && !address && lookWords.length > 1 && !typed.startsWith('kind:') ? FREE_SITES : []
-  const [outside, setOutside] = useState<{ site: FreeSite['id']; words: string; hits: FreeHit[] | null; suggest?: string; offline?: boolean; failed?: boolean } | null>(null)
+  const [outside, setOutside] = useState<{ site: FreeSite['id']; words: string; hits: FreeHit[] | null; suggest?: string; offline?: boolean; failed?: boolean; resting?: number } | null>(null)
   // “Look things up as I search” (Settings, off at first): the ticked sites whose terms allow it are asked once your own
   // results are in, with the words typed and nothing else. Each that found something is one folded row under your
   // results ("Wikipedia · 5 results ›"); one that found nothing shows nothing (or its own "Did you mean"); one that did not answer keeps its line,
   // which asks again and says why. The last answer stays until the next one lands, so nothing blinks as you type.
   const settings = useLive(haligtree.settings, null as Settings | null)
   const asYouType = settings?.lookAsYouSearch && !pre ? lookSites.filter((one) => one.asYouType && (settings.lookSources ?? []).includes(one.id)) : []
-  const [typedAsk, setTypedAsk] = useState<Partial<Record<FreeSite['id'], { words: string; hits?: FreeHit[]; suggest?: string }>>>({})
+  const [typedAsk, setTypedAsk] = useState<Partial<Record<FreeSite['id'], { words: string; hits?: FreeHit[]; suggest?: string; resting?: number }>>>({})
   const [openSites, setOpenSites] = useState<FreeSite['id'][]>([])
   // Counted up each time a site's answer lands: the render it lands in is the only one whose new rows move (LOOK_ROW).
   const [landed, setLanded] = useState(0)
@@ -359,9 +363,10 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     if (!typedSites || searched !== query) return
     let old = false
     for (const site of asYouType)
-      void call<{ hits?: FreeHit[]; suggest?: string }>('free:search', site.id, lookWords).then((got) => {
-        if (old) return
-        setTypedAsk((now) => ({ ...now, [site.id]: { words: lookWords, hits: got.hits, suggest: got.suggest } }))
+      void call<FreeAnswer>('free:search', site.id, lookWords).then((got) => {
+        // A letter typed since took this ask's place in the site's line: the newer words' answer is the one to show.
+        if (old || got.gaveWay) return
+        setTypedAsk((now) => ({ ...now, [site.id]: { words: lookWords, hits: got.hits, suggest: got.suggest, resting: got.resting } }))
         setLanded((n) => n + 1)
       })
     return () => void (old = true)
@@ -376,12 +381,14 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     if (!got && typedAt >= 0 && firstOut >= 0 && typedAt >= firstOut) return typedAt === firstOut ? [{ site, waiting: true }] : []
     const typedGot = typedAt >= 0 ? typedAsk[site.id] : undefined
     if (!got && typedGot) {
+      if (typedGot.resting) return [{ site, said: resting(site, typedGot.resting) }]
       if (!typedGot.hits) return [{ site }]
       if (!typedGot.hits.length) return typedGot.suggest ? [{ site, suggest: typedGot.suggest, said: `${site.word} has nothing by that name` }] : []
       return [{ site, count: typedGot.hits.length }, ...(openSites.includes(site.id) ? typedGot.hits.map((hit) => ({ site, hit, under: true })) : [])]
     }
     if (!got) return [{ site }]
     if (got.offline) return [{ site, said: `${site.word} cannot be reached: this Mac is offline` }]
+    if (got.resting) return [{ site, said: resting(site, got.resting) }]
     if (got.failed) return [{ site, said: `${site.word} did not answer just now` }]
     if (!got.hits) return [{ site, asking: true }]
     if (!got.hits.length) return [{ site, said: `${site.word} has nothing by that name`, suggest: got.suggest }]
@@ -395,8 +402,9 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     chime('tap')
     landOn.current = site.id
     setOutside({ site: site.id, words, hits: null })
-    void call<{ hits?: FreeHit[]; suggest?: string; offline?: true; failed?: true }>('free:search', site.id, words).then((got) => {
-      setOutside((now) => (now?.site === site.id && now.words === words ? { site: site.id, words, hits: got.hits ?? null, suggest: got.suggest, offline: !!got.offline, failed: !!got.failed } : now))
+    void call<FreeAnswer>('free:search', site.id, words).then((got) => {
+      if (got.gaveWay) return
+      setOutside((now) => (now?.site === site.id && now.words === words ? { site: site.id, words, hits: got.hits ?? null, suggest: got.suggest, offline: !!got.offline, failed: !!got.failed, resting: got.resting } : now))
       setLanded((n) => n + 1)
     })
   }
