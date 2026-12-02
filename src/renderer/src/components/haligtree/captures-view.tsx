@@ -110,8 +110,11 @@ export const keepInbox = (capture: CaptureMeta): boolean => capture.status === '
 /** With "Show dealt with too": every note kept and every task, the Bin aside. */
 const keepEverything = (capture: CaptureMeta): boolean => capture.status !== 'discarded'
 
-export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lookups: lookupsPage = false, lead: given_lead, said, nested = false }: {
+export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lookups: lookupsPage = false, lead: given_lead, said, nested = false, tiles = false }: {
   title: string
+  /** The Words page: its words read as tiles until you choose another size. Only a page that is words by what it is,
+   * never one that holds only words for now (the Inbox with a Term left last turned to tiles, 28 Nov). */
+  tiles?: boolean
   /** A folder's own notes (folder-view.tsx): drawn as the folder shows them unfolded, with no date headings. */
   nested?: boolean
   /** Questions › Looked up: the words and quick questions you looked up, kept under their own name and filed A to Z. */
@@ -207,7 +210,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const lookups = lookupsPage
   const examples = unloaded(all) || kept.length || (all.length && !archived && !lookups) || (everything && (unloaded(tasks) || tasks.length)) ? [] : archived ? exampleArchived() : lookups ? exampleLookups() : [...exampleInbox(), ...exampleDiscarded()].filter(keep)
   // Its own Display is kept under the name it had as All captures, so how you set it stays.
-  const { groups: every, display, chips, density, view, setView, move, moveBy, island, ownUnread, reorders } = useCaptureDisplay(everything ? 'captures:All captures' : lookups ? LOOKED_UP : `captures:${title}`, kept, undefined, archived, nested, title !== 'Inbox')
+  const { groups: every, display, chips, density, view, setView, move, moveBy, island, ownUnread, reorders } = useCaptureDisplay(everything ? 'captures:All captures' : lookups ? LOOKED_UP : `captures:${title}`, kept, undefined, archived, nested, title !== 'Inbox', tiles)
   // Open, Done or Both: which tasks show, a pill of its own now the kind chips are gone.
   const taskChoice = everything ? <TaskStateMenu state={taskState} onState={(next) => (setTaskState(next), setChosen([]))} /> : null
   // A note made into a task lives on as the task: hidden for it, unless asked
@@ -1233,7 +1236,7 @@ const touched = (one: CaptureMeta): string => {
  * sets them: the same in the main window and the prompt. `name` keeps each
  * list's choice apart.
  */
-export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: View['filter'], archived = false, nested = false, kindChips = true): {
+export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: View['filter'], archived = false, nested = false, kindChips = true, tiles = false): {
   groups: [string, CaptureMeta[]][]
   display: React.JSX.Element
   /** The filters set, as chips over the list, and the kinds a click away. */
@@ -1322,7 +1325,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   const books = new Set(kept.map((one) => one.kind === 'word' && one.medium).filter(Boolean)).size
   const rated = kept.some((one) => fieldOf(one.fields, 'rating'))
   const sources = new Set(kept.map((one) => !!one.source)).size
-  // A page of Words reads best as tiles: short names, each on its own sketch.
+  // Only words here: they may be grouped by first letter.
   const wordsOnly = kept.length > 0 && kept.every((one) => one.kind === 'word')
   // Any property in use is a way to sort (lib/property-sorts.ts).
   const byProp = propertySorts(kept, (a, b) => b.capturedAt.localeCompare(a.capturedAt))
@@ -1349,7 +1352,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   const wide = view.pane === 'wide'
   // Looked up, a list of Questions, is one-line rows in newspaper columns or the List, as Questions' other lists are.
   const columned = name === LOOKED_UP
-  const density = columned ? columnsOrList(view) : (wide ? view.wideDensity ?? 'grid' : view.density) ?? (wordsOnly ? 'small' : 'list')
+  const density = columned ? columnsOrList(view) : (wide ? view.wideDensity ?? 'grid' : view.density) ?? (tiles ? 'small' : 'list')
   const display = (
     <Display
       view={view}

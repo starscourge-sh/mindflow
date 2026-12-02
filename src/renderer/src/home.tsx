@@ -557,7 +557,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
       ) : view.id === 'practices' || view.id === 'kind:practice' ? (
         <PracticesView key={view.focus === 'new' ? `new-${view.nonce ?? ''}` : 'practices'} focus={view.focus} onOpen={go} />
       ) : kind(view) ? (
-        <CapturesView title={kind(view)!.label} keep={(capture) => capture.kind === kind(view)!.id && capture.status !== 'discarded'} focus={view.focus} onOpen={go} />
+        <CapturesView title={kind(view)!.label} tiles={kind(view)!.id === 'word'} keep={(capture) => capture.kind === kind(view)!.id && capture.status !== 'discarded'} focus={view.focus} onOpen={go} />
       ) : view.id === 'review' ? (
         <ReviewArea key={view.focus ?? ''} focus={view.focus} onOpen={go} />
       ) : view.id === 'today' || view.id === 'upcoming' || view.id === 'routines' || view.id === 'later' || view.id === 'alltasks' ? (
