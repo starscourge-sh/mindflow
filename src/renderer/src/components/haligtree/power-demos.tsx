@@ -2608,7 +2608,47 @@ const ProjectBoardDemo: Demo = ({ live }) => {
   )
 }
 
+/**
+ * A PDF's ribbon (pdf/ribbon.tsx), small: “Lay the ribbon here” on a page's right-click menu lays it across the page's
+ * top edge, standing a little above it; read on, and ⇧⌘D brings you back, the book's line saying where it lies.
+ */
+const RibbonDemo: Demo = ({ live }) => {
+  const at = useSteps([900, 1300, 1500, 1300, 2800], live, 4)
+  const page = at === 3 ? 140 : 92
+  const laid = at === 2 || at === 4
+  return (
+    <div className="relative w-full max-w-[15rem] pt-1.5">
+      <div className="relative h-[6.75rem] rounded-[4px] border bg-background px-3 pt-3">
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.div key={page} className="flex flex-col gap-1.5" initial={{ opacity: 0, x: page === 140 ? 14 : -14 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: page === 140 ? -14 : 14 }} transition={{ duration: 0.32, ease: EASE }}>
+            <span className="font-[Times_New_Roman,serif] text-control text-foreground">{page === 92 ? 'Chapter X' : 'Chapter XVI'}</span>
+            <Line w="92%" /><Line w="86%" /><Line w="90%" /><Line w="58%" />
+            <span className="self-end text-meta text-muted-foreground tabular-nums">p. {page}</span>
+          </motion.div>
+        </AnimatePresence>
+        {/* Out of the page's top edge, 6px above it as a ribbon comes out of the top of a book, and down over the page. */}
+        <motion.span aria-hidden className="pw-ribbon absolute -top-1.5 right-[12%] w-3.5" initial={false}
+          animate={{ height: laid ? 56 : 0, opacity: laid ? 1 : 0 }} transition={laid ? { type: 'spring', stiffness: 420, damping: 26 } : { duration: 0.2, ease: EASE }} />
+      </div>
+      <div className="mt-2 flex h-6 items-center gap-2 px-0.5 text-meta text-foreground">
+        {at === 3 && <motion.span key="back" {...rise} className="flex items-center gap-1.5 text-muted-foreground"><Kbd>⇧⌘D</Kbd> back to the ribbon</motion.span>}
+        {at === 4 && <motion.span key="where" {...rise} className="flex w-full items-center gap-2"><span aria-hidden className="pw-ribbon-mark" />Ribbon on p. 92<Btn className="ml-auto">Go to it</Btn></motion.span>}
+      </div>
+      <AnimatePresence>
+        {at === 1 && (
+          <motion.div key="menu" initial={{ opacity: 0, scale: 0.96, y: -4 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}
+            className={`absolute top-12 left-10 z-10 w-48 rounded-lg border bg-popover p-1 text-meta ${POP}`}>
+            <div className="flex items-center rounded bg-accent px-2 py-1 text-foreground">Lay the ribbon here<span className="ml-auto text-muted-foreground">⌘D</span></div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {live && <Pointer x={at === 1 ? 44 : 200} y={at === 1 ? 40 : 120} press={at === 1} />}
+    </div>
+  )
+}
+
 export const DEMOS: Record<string, Demo> = {
+  ribbon: RibbonDemo,
   taskwords: TaskWordsDemo, pdfcard: PdfCardDemo, feed: FeedDemo, lookitup: LookItUpDemo,
   calls: CallsDemo, cluewhy: ClueWhyDemo, untitled: UntitledDemo, writinghelp: WritingHelpDemo, faces: FacesDemo, reminders: RemindersDemo, away: AwayDemo,
   hint: HintDemo, chaptercards: ChapterCardsDemo, anotherway: AnotherWayDemo, weekparagraph: WeekParagraphDemo, sun: SunDemo, split: SplitDemo, finder: FinderDemo,

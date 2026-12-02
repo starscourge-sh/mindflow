@@ -13,6 +13,23 @@
   50% { opacity: 0; }
 }
 :root[data-motion='off'] .pw-caret { animation: none; }
+
+/* A PDF's ribbon, small (the ribbon demo): the reader's satin (pdf.css .ribbon-satin), its end cut in a V, and the
+   book line's mark of it (pdf.css .book-bar-ribbon-mark). pdf.css comes only with the reader, so both are drawn here. */
+.pw-ribbon {
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 2px),
+    linear-gradient(90deg, rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.14) 38%, rgb(255 255 255 / 0.04) 55%, rgb(0 0 0 / 0.18)),
+    var(--mf-ribbon);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 5px), 0 100%);
+}
+.pw-ribbon-mark {
+  flex: none;
+  width: 8px;
+  height: 14px;
+  background: var(--mf-ribbon);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 3px), 0 100%);
+}
 @media (prefers-reduced-motion: reduce) {
   .pw-caret { animation: none; }
 }
