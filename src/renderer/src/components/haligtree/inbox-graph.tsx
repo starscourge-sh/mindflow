@@ -170,7 +170,9 @@ export function InboxGraph({ captures, onOpen, compact = false }: { captures: Ca
           <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label="Fit the map" onClick={() => (chime('tap'), fit.current())}><Fit className="size-3.5" /></Button>
         </Tip>
       </div>
-      {graph.nodes.length ? (
+      {/* Dots with no line between them are no graph: a ring of them read as a loader (the owner, 2 Dec, "16 captures ·
+          none share a tag"). Drawn only once two captures share a tag; until then, said plainly with what joins them. */}
+      {graph.nodes.length && (mode === 'tags' || graph.edges.length) ? (
         <>
           <GraphCanvas key={`${mode}-${range}`} map={graph} fit={fit} hold={HOLD} keepFit paint={looseTint} counts={countOf} className={`flex-1 rounded-lg border bg-accent/20 ${compact ? 'min-h-44' : 'min-h-64'}`} onOpen={pick} />
           {picked && (
@@ -199,6 +201,10 @@ export function InboxGraph({ captures, onOpen, compact = false }: { captures: Ca
           )}
           <p data-inbox-graph-said className="px-1 pt-1.5 text-body text-(--mf-muted-strong)">{said}</p>
         </>
+      ) : graph.drawn && mode === 'captures' && captures.some((one) => splitTags(one.label, one.tagLine).tags.length) ? (
+        <Empty compact={compact} title="Nothing joined yet">
+          {graph.drawn === 1 ? 'One capture, so nothing to join.' : `None of these ${num(graph.drawn)} captures shares a #tag with another.`} Give two the same #tag and they join here.
+        </Empty>
       ) : graph.drawn ? (
         <Empty compact={compact} title="No tags here yet">
           {graph.drawn === 1 ? 'This capture has no #tag yet.' : `None of these ${num(graph.drawn)} captures has a #tag yet.`} Give one a #tag and it shows here.
