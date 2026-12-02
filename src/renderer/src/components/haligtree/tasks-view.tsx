@@ -1469,6 +1469,14 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     void saving.then(() => setPlacing((now) => (now?.at === at ? { at, saved: true } : now)), (error: unknown) => (setPlacing((now) => (now?.at === at ? null : now)), refuse(`Not moved: ${whyFailed(error)}.`, 'error')))
     return saving
   }
+  /** Put in today's three, a task is today's: one with no day, or another day, moves to today. Gives what puts it back, for the one Undo. */
+  const toToday = (id: string): (() => void) => {
+    const task = shown.find((one) => one.id === id)
+    if (!task || (dayOf(task) >= startOfDay() && dayOf(task) < startOfDay(1))) return () => undefined
+    const { was, save } = onDay(task, 0)
+    void haligtree.saveTask(id, save)
+    return () => void haligtree.saveTask(id, was)
+  }
   /**
    * Carried out of Overdue onto Today's rows: moved to today, and drawn there at once (before the row it was let go on,
    * when it was let go on one). Saved by its date alone, it stood back in Overdue until the save came back, then jumped (58).
@@ -1496,9 +1504,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       const at = beside && threeIds.includes(beside.row) ? threeIds.indexOf(beside.row) + (beside.after ? 1 : 0) : 0
       const next = [...threeIds.slice(0, at), id, ...threeIds.slice(at)].slice(0, 3)
       const was = threeIds
+      const undate = toToday(id)
       chime('settled')
       setThree(next)
-      return void toast('One of today’s three', () => setThree(was))
+      return void toast('One of today’s three', () => (setThree(was), undate()))
     }
     // Out of today's three, let go among Today's rows: its slot stays empty, and it stands where it was let go.
     if (partOf.get(id) === THREE) {
@@ -1723,9 +1732,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // Kept in slot order; an empty slot's place goes to the next, so the numbers 1, 2, 3 stay in a row.
     const next = slots.filter((one): one is string => !!one)
     if (next.join() === was.join()) return
+    const undate = from >= 0 ? () => undefined : toToday(id)
     chime('settled')
     setThree(next)
-    toast(from >= 0 ? 'Changed places' : was[n] ? 'Swapped into today’s three' : 'One of today’s three', () => setThree(was))
+    toast(from >= 0 ? 'Changed places' : was[n] ? 'Swapped into today’s three' : 'One of today’s three', () => (setThree(was), undate()))
   }
   const dropOnTab = (id: string, place: string): void => {
     const task = shown.find((one) => one.id === id)

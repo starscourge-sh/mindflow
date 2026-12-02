@@ -65,6 +65,14 @@ try {
   const under = await h.evaluate((id) => { const row = document.querySelector(`[data-task-row][data-id="${id}"]`); const heads = [...document.querySelectorAll('[data-row-part]')].filter((one) => row && one.getBoundingClientRect().top < row.getBoundingClientRect().top); return heads.at(-1)?.dataset.rowPart ?? null }, keep.id)
   check('carried over another part, room opens where it lands; no heading lights', lookAt?.lit === 0, JSON.stringify(lookAt))
   check('a task on hold dropped on "Today" is brought back for today and stands under "Today"', !(await held(keep.id)) && !!back?.dueAt && new Date(back.dueAt).toDateString() === new Date(await h.evaluate(() => Date.now())).toDateString() && under === 'Today', JSON.stringify({ todayRow: !!todayRow, due: back?.dueAt, under }))
+  // 2b, into today's three: a task with no date let go on one of them is today's (the lead, 2 Dec); it kept "No date" before.
+  // A new one, so 2c still finds its own undated task. The slot in the middle of the screen, clear of the list's edge scroll.
+  const loose = await s.v('task:add', 'Ring the plumber'); await h.waitForTimeout(800)
+  const slot = await h.evaluate(() => { const one = document.querySelector('[data-row-drop^="three:"]'); one?.scrollIntoView({ block: 'center' }); return one?.getAttribute('data-row-drop') ?? null }); await h.waitForTimeout(600)
+  const ends = await h.evaluate((id) => { const row = document.querySelector(`[data-task-row][data-id="${id}"]`); const one = document.querySelector('[data-row-drop^="three:"]'); const r = row?.getBoundingClientRect(); const t = one?.getBoundingClientRect(); return r && t ? { from: r.top + 12, x: Math.round(row.querySelector('[data-title]').getBoundingClientRect().left + 30), to: t.top + t.height / 2 } : null }, loose.id)
+  if (ends) await drag(ends.from, ends.to, ends.x)
+  const rung = (await s.v('tasks')).find((t) => t.id === loose.id)
+  check('a task with no date dropped on one of today’s three is given today', !!rung?.dueAt && new Date(rung.dueAt).toDateString() === new Date(await h.evaluate(() => Date.now())).toDateString(), JSON.stringify({ slot, ends, words: lookAt?.words, due: rung?.dueAt }))
   // 2c the user's next try: a task with no date let go on "Today" is moved to today, not refused.
   await foot()
   const parts = await partsNow()
