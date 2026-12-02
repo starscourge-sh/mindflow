@@ -412,6 +412,25 @@ const fresh = (typed: boolean) => Promise.all([
 let shared: ReturnType<typeof fresh> | null = null
 const sharedLists = (): ReturnType<typeof fresh> => (shared ??= fresh(true).finally(() => (shared = null)))
 
+/**
+ * A note's row named as it was found. Its own name holding what was typed: that name. Else found by one of its other
+ * names (Aliases, note-extras.tsx; "SPQR" for "Roman Empire"): that name on the row with the note's own after it,
+ * and the link says it, as an alias link does in Obsidian (renames.ts keeps it when the note is renamed).
+ */
+const byName = (name: string | null | undefined, aliases: string | null | undefined, words: string): { label: string; detail?: string } => {
+  const own = shownName(name ?? '') || 'New note'
+  if (!words || !aliases || own.toLowerCase().includes(words)) return { label: own }
+  let list: unknown = null
+  try {
+    list = JSON.parse(aliases)
+  } catch {
+    return { label: own }
+  }
+  const others = Array.isArray(list) ? list.map(String).filter((one) => one.toLowerCase().includes(words)) : []
+  const other = others.find((one) => one.toLowerCase().startsWith(words)) ?? others[0]
+  return other ? { label: other, detail: own } : { label: own }
+}
+
 /** What `@` offers in any editor that can link captures. */
 /** `exact`: only a note of just that name is wanted (a link resolved as a note opens), so nothing is forgiven. */
 export async function findCaptures(query: string, { exact = false }: { exact?: boolean } = {}): Promise<NoteSuggestion[]> {
@@ -432,9 +451,9 @@ export async function findCaptures(query: string, { exact = false }: { exact?: b
   }
   const rows = [
     // A quiet word to choose by: when it was last written in.
-    ...captures.map((capture) => row(capture.kind in linkKinds() ? capture.kind : 'note', { id: capture.id, label: shownName(capture.label ?? '') || 'New note', key: captureKey(capture.number), hint: edited(capture.editedAt ?? capture.capturedAt) })),
+    ...captures.map((capture) => row(capture.kind in linkKinds() ? capture.kind : 'note', { id: capture.id, ...byName(capture.label, capture.aliases, words), key: captureKey(capture.number), hint: edited(capture.editedAt ?? capture.capturedAt) })),
     // A nugget's or article's link carries its tier, so a click knows where to go.
-    ...items.map((item) => goalMarked(item, row(item.tier === 'nugget' ? 'idea' : item.tier, { id: `${item.tier}:${item.id}`, label: shownName(item.title ?? '') || 'New note', hint: edited(item.updatedAt) }))),
+    ...items.map((item) => goalMarked(item, row(item.tier === 'nugget' ? 'idea' : item.tier, { id: `${item.tier}:${item.id}`, ...byName(item.title, item.aliases, words), hint: edited(item.updatedAt) }))),
     // Open ones first, as the list already has them.
     ...tasks.filter((task) => task.title.toLowerCase().includes(words)).slice(0, 4)
       .map((task) => row('task', { id: `task:${task.id}`, label: shownName(task.title ?? '') || 'New note', key: `T-${task.number}` })),

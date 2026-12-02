@@ -80,6 +80,8 @@ export function rewrite(link: string, from: string, to: string): { count: number
   ]
   let count = 0
   const done: Undo[] = []
+  // A link that calls it by another of its names (picked from @ by an alias) keeps it; one saying the old name follows.
+  const keep = namesOf(link).slice(1).filter((name) => name.toLowerCase() !== from.trim().toLowerCase())
   atomically(() => {
     for (const row of rows) {
       let body: unknown
@@ -88,7 +90,7 @@ export function rewrite(link: string, from: string, to: string): { count: number
       } catch {
         body = row.body
       }
-      const out = renameLinks(body, { ids: [link], from, to })
+      const out = renameLinks(body, { ids: [link], from, to, keep })
       if (!out.count) continue
       const after = JSON.stringify(out.body)
       db.prepare(`update ${row.tab} set body = ? where id = ?`).run(after, row.id)

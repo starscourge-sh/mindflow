@@ -221,7 +221,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
   const search = (query: unknown): Record<string, unknown>[] =>
     db
       .prepare(
-        `select ${LIST} from captures
+        `select ${LIST}, aliases from captures
          where archived_at is null and (${LABEL} like ? escape '\\' or ('${NOTE_KEY}-' || number) like ? escape '\\' or ('V-' || number) like ? escape '\\' or ('MF-' || number) like ? escape '\\' or coalesce(aliases, '') like ? escape '\\')
          order by captured_at desc limit 8`
       )
@@ -229,7 +229,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
 
   // What @ offers besides captures: gems and articles by name.
   const items = (query: unknown): Record<string, unknown>[] =>
-    db.prepare("select id, tier, gem_name(title, body) as name, gem_name(title, body) as title, updated_at as updatedAt, goal_at as goalAt, closed_how as closedHow from nuggets where tier not in ('card', 'deck') and (name like ? escape '\\' or coalesce(aliases, '') like ? escape '\\') and superseded_by is null and archived_at is null order by updated_at desc limit 6")
+    db.prepare("select id, tier, gem_name(title, body) as name, gem_name(title, body) as title, updated_at as updatedAt, goal_at as goalAt, closed_how as closedHow, aliases from nuggets where tier not in ('card', 'deck') and (name like ? escape '\\' or coalesce(aliases, '') like ? escape '\\') and superseded_by is null and archived_at is null order by updated_at desc limit 6")
       .all(`%${like(String(query))}%`, `%${like(String(query))}%`) as Record<string, unknown>[]
 
   // A link written by name, or `@` and some letters, asked the three above one after the other, each a wait on

@@ -16,20 +16,22 @@ export interface Renamed {
   ids: string[]
   from: string
   to: string
+  /** The note's other names (its aliases): a link that calls it by one of them, picked from @ by it, keeps saying it. */
+  keep?: string[]
 }
 
 const same = (a: unknown, b: string): boolean => typeof a === 'string' && a.trim().toLowerCase() === b.trim().toLowerCase()
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** The body with its links to the note renamed, and how many changed. The body given is never changed. */
-export function renameLinks(body: unknown, { ids, from, to }: Renamed): { body: unknown; count: number } {
+export function renameLinks(body: unknown, { ids, from, to, keep = [] }: Renamed): { body: unknown; count: number } {
   const name = to.trim()
   if (!name || !from.trim() || same(from, name) && from.trim() === name) return { body, count: 0 }
   let count = 0
   if (typeof body === 'string') {
     // Markdown, as an import left it: `[[@id|name]]` and `[[@id#Heading|name]]` carry the id.
     let text = body.replace(/\[\[@([^|#\]]+)(#[^|\]]+)?\|([^\]]+)\]\]/g, (whole, id: string, heading = '', label: string) => {
-      if (!ids.includes(id) || label === name) return whole
+      if (!ids.includes(id) || label === name || keep.some((other) => same(label, other))) return whole
       count++
       return `[[@${id}${heading}|${name}]]`
     })
@@ -46,7 +48,7 @@ export function renameLinks(body: unknown, { ids, from, to }: Renamed): { body: 
     if ((node.type === 'noteLink' || node.type === 'noteEmbed') && node.attrs) {
       const id = typeof node.attrs.id === 'string' ? node.attrs.id : ''
       const mine = id ? ids.includes(id) : same(node.attrs.label, from)
-      if (mine && node.attrs.label !== name) {
+      if (mine && node.attrs.label !== name && !keep.some((other) => same(node.attrs!.label, other))) {
         count++
         next = { ...node, attrs: { ...node.attrs, id: id || ids[0], label: name } }
       }

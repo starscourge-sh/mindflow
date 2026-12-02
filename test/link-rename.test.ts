@@ -106,3 +106,11 @@ test('a page a link made, dropped again: links pointed at it wait for its name o
   assert.deepEqual((out as { content: { content: { attrs: { id: string; label: string; key: string } }[] }[] }).content[0].content.map((one) => [one.attrs.id, one.attrs.label, one.attrs.key]), [['', 'Ghost page', ''], ['n2', 'Other', '']])
   assert.equal(unresolveLinks('See [[@g1|Ghost page]], [[@g1#Part|Ghost page]] and [[@n2|Other]].', 'g1').body, 'See [[Ghost page]], [[Ghost page#Part]] and [[@n2|Other]].')
 })
+
+test('a link picked from @ by one of the note’s other names keeps that name when the note is renamed', () => {
+  const body = doc(line(link({ id: 'n1', label: 'SPQR' }), link({ id: 'n1', label: 'Old name' })))
+  const { body: out, count } = renameLinks(body, { ...target, keep: ['spqr'] })
+  assert.equal(count, 1)
+  assert.deepEqual((out as { content: { content: { attrs: { label: string } }[] }[] }).content[0].content.map((one) => one.attrs.label), ['SPQR', 'New name'])
+  assert.equal(renameLinks('[[@n1|SPQR]] and [[@n1|Old name]]', { ...target, keep: ['SPQR'] }).body, '[[@n1|SPQR]] and [[@n1|New name]]')
+})
