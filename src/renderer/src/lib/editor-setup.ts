@@ -94,6 +94,8 @@ function wearFonts(fonts: Fonts, keep = false): void {
     if (value === null) root.removeProperty(name)
     else root.setProperty(name, value)
   }
+  // OpenDyslexic, a reading aid, wins over any hand a note's words are written in (haligtree-editor.scss, .mf-hand).
+  document.documentElement.toggleAttribute("data-reading-font", /OpenDyslexic/.test(fonts["--mf-font"] ?? ""))
   if (keep) localStorage.setItem(FONTS, JSON.stringify(fonts))
 }
 

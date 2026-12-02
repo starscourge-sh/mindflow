@@ -2,7 +2,7 @@ import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus"
 import { NodeSelection } from "@tiptap/pm/state"
 import { EditorContext, useEditorState, type Editor } from "@tiptap/react"
 import { useState } from "react"
-import { AlignCenter, AlignLeft, AlignRight, Brush, Captions } from "lucide-react"
+import { AlignCenter, AlignLeft, AlignRight, Brush, Captions, Contrast } from "lucide-react"
 import { AliveIcon } from "@/components/ui/alive-icon"
 import TrashIcon from "@/components/ui/trash-icon"
 import { crumpleAway } from "@/lib/fly-home"
@@ -64,6 +64,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       src: String(instance?.getAttributes("image").src ?? ""),
       alt: String(instance?.getAttributes("image").alt ?? ""),
       paintedOn: Boolean(instance?.getAttributes("image").paintedOn),
+      mono: Boolean(instance?.getAttributes("image").mono),
       tear: (instance?.getAttributes("image").tear ?? "auto") as Tear,
       // Read with the rest, so a change in Settings shows the next time a picture is picked.
       pictureSize: document.documentElement.dataset.pictureSize ?? "full",
@@ -184,6 +185,16 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
                 <Brush className="tiptap-button-icon" />
               </Button>
             )}
+            {/* Black and white: only how it is drawn, so any picture can be, and turning it off gives its colours back. */}
+            <Button
+              data-style="ghost"
+              tooltip={attrs.mono ? "Show in colour" : "Black and white"}
+              aria-label="Black and white"
+              data-active-state={attrs.mono ? "on" : "off"}
+              onClick={() => monoAt(editor, editor.state.selection.from)}
+            >
+              <Contrast className="tiptap-button-icon" />
+            </Button>
             <Button data-style="ghost" tooltip="Look" shortcutKeys="Space" aria-label="Look" onClick={() => lookAtSelected(editor)}>
               <AliveIcon icon={MagnifierIcon} size={16} className="tiptap-button-icon" />
             </Button>
@@ -241,6 +252,16 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       </EditorContext.Provider>
     </BubbleMenu>
   )
+}
+
+/** The picture at `at` in black and white, or back in colour: one step, undone by ⌘Z or the notice. */
+export function monoAt(editor: Editor, at: number): void {
+  const node = editor.state.doc.nodeAt(at)
+  if (node?.type.name !== "image") return
+  const mono = !node.attrs.mono
+  editor.chain().focus().setNodeSelection(at).updateAttributes("image", { mono }).run()
+  chime(mono ? "on" : "off")
+  toast(mono ? "In black and white" : "Back in colour", () => (editor.chain().focus().undo().run(), chime("undo")))
 }
 
 /**

@@ -20,7 +20,7 @@ import {
 import { slashItems } from "@/components/slash/slash-items"
 import { dockRoom } from "@/lib/dock-room"
 import { lookAtSelected } from "@/components/image/image-look"
-import { paintAt } from "@/components/image/image-menu"
+import { monoAt, paintAt } from "@/components/image/image-menu"
 import type { Tear } from "@/lib/painted"
 import { startCaption } from "@/extensions/caption"
 import { isAudio, transcribe } from "@/lib/transcribe"
@@ -749,6 +749,16 @@ export function BlockMenu({
               <MenuGlyph label="Painted" />
               <span className="tiptap-slash-menu-title">Painted</span>
               <span className="tiptap-slash-menu-hint">{thing?.attrs.paintedOn ? "On" : "Off"}</span>
+            </button>
+          </DropdownMenuItem>
+        ) : null}
+        {imageSrc && editor.isEditable && thing?.type.name === "image" && matches("Black and white") ? (
+          <DropdownMenuItem asChild>
+            <button type="button" data-mono-line aria-checked={!!thing.attrs.mono} role="menuitemcheckbox"
+              onClick={() => { const pos = resolve()?.pos; if (pos != null) monoAt(editor, pos) }}>
+              <MenuGlyph label="Black and white" />
+              <span className="tiptap-slash-menu-title">Black and white</span>
+              <span className="tiptap-slash-menu-hint">{thing.attrs.mono ? "On" : "Off"}</span>
             </button>
           </DropdownMenuItem>
         ) : null}

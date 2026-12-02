@@ -312,6 +312,15 @@ export const slashItems: SlashItem[] = [
       editor.commands.toggleHeadingSection()
     }
   },
+  // A section set in two or three columns, one flow, as a newsletter (owner 29 Nov). Picked lines, or the caret's.
+  ...([['Text in two columns', 2], ['Text in three columns', 3]] as const).map(([title, count]): SlashItem => ({
+    title,
+    group: 'Basic blocks',
+    keywords: ['columns', 'newsletter', 'flow', 'multi column', `${count} columns`, 'magazine'],
+    icon: count === 2 ? <Columns2 /> : <Columns3 />,
+    when: (editor) => editor.can().setTextColumns(count),
+    run: (editor) => void editor.chain().focus().setTextColumns(count).run()
+  })),
   {
     title: 'Callout',
     group: 'Basic blocks',

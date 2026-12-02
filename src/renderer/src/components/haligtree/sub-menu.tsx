@@ -7,6 +7,7 @@ import { AlignCenterIcon } from "@/components/tiptap-icons/align-center-icon"
 import { AlignLeftIcon } from "@/components/tiptap-icons/align-left-icon"
 import { AlignRightIcon } from "@/components/tiptap-icons/align-right-icon"
 import { AlignJustifyIcon } from "@/components/tiptap-icons/align-justify-icon"
+import type { Hand } from "@/extensions/hand"
 import { ChevronDownIcon } from "@/components/tiptap-icons/chevron-down-icon"
 import { SubscriptIcon } from "@/components/tiptap-icons/subscript-icon"
 import { SuperscriptIcon } from "@/components/tiptap-icons/superscript-icon"
@@ -165,6 +166,9 @@ function SubMenu({ editor, label, choices, fallback, plain = -1 }: { editor: Edi
 const MARKS = ["strike", "underline", "code", "superscript", "subscript"] as const
 const ALIGNS = [["left", "Align left", AlignLeftIcon], ["center", "Align centre", AlignCenterIcon], ["right", "Align right", AlignRightIcon], ["justify", "Justify", AlignJustifyIcon]] as const
 
+/** The hands a line can be written in, print first (no hand at all). */
+const HAND_LINES: [Hand | null, string][] = [[null, "Print"], ["hand", "Hand"], ["script", "Script"], ["display", "Display"]]
+
 /**
  * "Aa": the rest of the text's look, each by name: strikethrough, underline,
  * code, raised and lowered, and the alignment. Bold, italic and link sit out
@@ -179,6 +183,19 @@ export const MarkMenu = ({ editor }: { editor: Editor }): React.JSX.Element => {
         {MARKS.map((type) => (
           <MarkButton key={type} editor={editor} type={type} text={markLabels[type]} showTooltip={false} role="menuitem" className="justify-start" onClick={close} />
         ))}
+        <hr className="mx-1.5 my-0.5 border-0 border-t border-border" />
+        {/* Hands: the words in print, in your handwriting, in script or as a display line (extensions/hand.ts). Each
+            line written in its own hand, so it shows itself. */}
+        {HAND_LINES.map(([hand, label]) => {
+          const on = hand === null ? !editor.isActive("hand") : editor.isActive("hand", { hand })
+          return (
+            <Button key={label} type="button" variant="ghost" role="menuitemradio" aria-checked={on} tabIndex={-1} className="justify-start" aria-label={label}
+              data-hand-line={hand ?? "print"} data-active-state={on && hand !== null ? "on" : "off"}
+              onClick={() => (editor.chain().focus().setHand(hand).run(), close())}>
+              <span className="tiptap-button-text mf-hand" data-hand={hand ?? undefined}>{label}</span>
+            </Button>
+          )
+        })}
         <hr className="mx-1.5 my-0.5 border-0 border-t border-border" />
         {ALIGNS.map(([align, label, Shown]) => (
           <Button key={align} type="button" variant="ghost" role="menuitem" tabIndex={-1} className="justify-start" aria-label={label}

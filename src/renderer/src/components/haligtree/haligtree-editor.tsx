@@ -29,6 +29,7 @@ import { TextAlign } from "@tiptap/extension-text-align"
 import { Typography } from "@tiptap/extension-typography"
 import { Highlight } from "@tiptap/extension-highlight"
 import { Subscript } from "@tiptap/extension-subscript"
+import { HandMark } from "@/extensions/hand"
 import { Superscript } from "@tiptap/extension-superscript"
 import { Selection, CharacterCount, Placeholder } from "@tiptap/extensions"
 import { BlockFormula, InlineFormula } from "@/extensions/math"
@@ -89,6 +90,7 @@ import { BlockControls } from "@/extensions/block-controls"
 import { BlockGestures } from "@/extensions/block-gestures"
 import { Bookmark } from "@/extensions/bookmark"
 import { Callout } from "@/extensions/callout"
+import { TextColumns } from "@/extensions/text-columns"
 import { Caption, captioned } from "@/extensions/caption"
 import { Column, Columns, draggedOf, dropBeside, moveBlocks } from "@/extensions/columns"
 import { Attachment } from "@/extensions/attachment"
@@ -1563,6 +1565,14 @@ function Surface({
               parseHTML: (element) => element.hasAttribute("data-painted-on"),
               renderHTML: ({ paintedOn }) => (paintedOn ? { "data-painted-on": "" } : {}),
             },
+            // Shown in black and white, as a journal page's prints are (owner 29 Nov). Only how it is drawn: the file,
+            // and its painted copy, keep their colours, so turning it off brings them back; painted and black and white
+            // go together as an old print.
+            mono: {
+              default: false,
+              parseHTML: (element) => element.hasAttribute("data-mono"),
+              renderHTML: ({ mono }) => (mono ? { "data-mono": "" } : {}),
+            },
           }
         },
         // A <figcaption> with a picture beside it is that picture's caption
@@ -1593,6 +1603,8 @@ function Surface({
       Typography,
       ...(has("superscript") ? [Superscript] : []),
       ...(has("subscript") ? [Subscript] : []),
+      // Words in another hand (script, your handwriting, a display face), as the “Aa” menu sets them.
+      HandMark,
       Selection,
       // In every editor: `search` only says whether find is offered now, and that changes while an editor lives (quick
       // capture is made as the one-line pill and grows into the box), but an editor's extensions are fixed when it is
@@ -1609,6 +1621,7 @@ function Surface({
       PlainCopy,
       Bookmark,
       Callout,
+      TextColumns,
       Caption,
       Columns,
       Column,

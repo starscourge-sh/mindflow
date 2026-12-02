@@ -281,6 +281,48 @@
   -webkit-hyphens: auto;
 }
 
+// Text in columns (extensions/text-columns.ts): one flow, set as a newsletter. A rule between the columns, as print
+// draws it; a heading stays with the lines under it, a line is never split across two columns' feet. On a narrow page,
+// one column again (item 260).
+.tiptap.ProseMirror.haligtree-editor .mf-text-columns {
+  column-count: 2;
+  column-gap: 2rem;
+  column-rule: 1px solid var(--tt-border-color);
+  margin-block: 0.75rem;
+
+  &[data-count="3"] { column-count: 3; column-gap: 1.5rem; }
+  > :first-child { margin-top: 0; }
+  :is(h1, h2, h3, h4) { break-after: avoid; break-inside: avoid; }
+  :is(img, figure, blockquote, pre, table, li) { break-inside: avoid; }
+  p { orphans: 2; widows: 2; }
+}
+
+@container page (width < 36rem) {
+  .tiptap.ProseMirror.haligtree-editor .mf-text-columns { column-count: 1; column-rule: none; }
+}
+
+// Hands (extensions/hand.ts): words written in another hand within a note. Each its own size and line height, since a
+// script at the body's size reads smaller than print; a display line is set larger, as a title. The person's own
+// handwriting is the one from Settings (--mf-hand). OpenDyslexic, a reading aid, wins: every hand drawn in it.
+.mf-hand[data-hand] {
+  line-height: 1.3;
+}
+.mf-hand[data-hand="hand"] { font-family: var(--mf-hand); font-size: 1.2em; }
+.mf-hand[data-hand="script"] { font-family: 'Dancing Script', 'Caveat', cursive; font-size: 1.15em; }
+.mf-hand[data-hand="display"] { font-family: 'Instrument Serif', 'New York', Georgia, serif; font-size: 1.3em; line-height: 1.15; letter-spacing: -0.005em; }
+.mf-hand[data-hand="caveat"] { font-family: 'Caveat', cursive; font-size: 1.2em; }
+.mf-hand[data-hand="kalam"] { font-family: 'Kalam', 'Caveat', cursive; font-size: 1.05em; }
+.mf-hand[data-hand="patrick"] { font-family: 'Patrick Hand', 'Caveat', cursive; font-size: 1.1em; }
+.mf-hand[data-hand="nanum"] { font-family: 'Nanum Pen Script', 'Caveat', cursive; font-size: 1.3em; }
+.mf-hand[data-hand="aurore"] { font-family: 'Haligtree Signature', 'Caveat', cursive; font-size: 1.1em; }
+:root[data-reading-font] .mf-hand[data-hand] { font-family: inherit; font-size: inherit; line-height: inherit; letter-spacing: inherit; }
+
+// A picture set to black and white (its toolbar's and its right-click menu's “Black and white”): drawn so, its file
+// untouched (item 246).
+.tiptap.ProseMirror.haligtree-editor img[data-mono] {
+  filter: grayscale(1);
+}
+
 // A last line that is only the note's #tags, shown once in Properties above (extensions/tags-twice.ts).
 .tiptap.ProseMirror.haligtree-editor > .mf-tags-twice {
   display: none !important;
@@ -4708,7 +4750,9 @@ html[data-motion="off"] .mf-aim .mf-aim-fill::after {
   }
 }
 .tiptap.ProseMirror .mf-kept-icon {
-  display: inline-flex;
+  // Inline, so its word joiner holds it to the last word; the button inside is the box.
+  display: inline;
+  white-space: nowrap;
   vertical-align: -0.14em;
   margin: 0 0 0 0.16em;
   user-select: none;
