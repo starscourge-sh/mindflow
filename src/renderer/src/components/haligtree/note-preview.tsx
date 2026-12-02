@@ -358,6 +358,12 @@ export function NotePreview(): React.JSX.Element | null {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [shown])
+  // Said on the root while the card is up, for main.css (no tip beside it), never asked as :root:has().
+  const up = !!shown
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-preview-up', up)
+    return () => document.documentElement.removeAttribute('data-preview-up')
+  }, [up])
   if (!shown) return null
   const look = linkKind(shown.kind)
   // A face round, any other picture with soft corners: small, beside the title, as a contact card shows one.

@@ -3885,7 +3885,10 @@ html:not([data-light]) {
 }
 /* The day page's writer's line is the day page's own: never over the welcome laid across it. */
 /* Nor over anything laid across the page: the opening and leaving screens, a dialog or a sheet. */
-:root:is(:has(.mf-welcome), :has([data-going]), :has([role='dialog'][data-state='open']), :has([aria-modal='true'])) [data-writer-line] { display: none; }
+/* Named on the root (welcome.tsx data-welcoming; lib/menu-showing.ts markFloats data-cover-up), never asked as
+   :root:has(...): that had Chromium look through every element of the window each time anything's data-state changed
+   (every tip, menu and popover opening), and the 18 and 20 Nov freezes stopped in the first look after a menu opened. */
+:root:is([data-welcoming], [data-cover-up]) [data-writer-line] { display: none; }
 /* The writing room (writing-room.tsx): the page's own words laid over the
    whole window, a centred column with room above, a quiet foot at the bottom.
    Everything else about the page (its header, what sits under the words) is
@@ -4788,7 +4791,8 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
 
 /* One floating thing at a time: a name's card (note-preview.tsx) is up, so no tooltip beside it ("Change who said it"
    stood over Marcus Aurelius's card, 23 Nov). */
-:root:has([data-note-preview]) [data-slot='tooltip-content'] { visibility: hidden; }
+/* Named on the root by note-preview.tsx while its card is up, never :root:has() (see [data-cover-up] above). */
+:root[data-preview-up] [data-slot='tooltip-content'] { visibility: hidden; }
 
 /* Marquee (components/haligtree/marquee.tsx): rest, glide to the end, rest, glide back. Its keyframes rest a fixed share
    of the cycle at each end (2s of it); the travel is linear so the words read at an even pace. */

@@ -5,6 +5,7 @@ import {
   isValidElement,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -31,6 +32,7 @@ import {
 import "@/components/tiptap-ui-primitive/tooltip/tooltip.scss"
 import { roomFrom } from "@/lib/traffic-lights"
 import { inFloating } from "@/components/ui/tooltip"
+import { onScrollAway } from "@/lib/scroll-away"
 
 interface TooltipProviderProps {
   children: React.ReactNode
@@ -92,7 +94,12 @@ function useTooltip({
     placement,
     open,
     onOpenChange: setOpen,
-    whileElementsMounted: autoUpdate,
+    // A tip sits still over a still button: placed as it opens and kept there. It shuts on a scroll (onScrollAway
+    // below), so it never follows one: walking every scroll parent of a button deep in a long note to listen to each,
+    // and watching both for size and shifts, was work done on every tip for nothing (the 18 and 20 Nov freeze logs
+    // stopped inside that same walk, getOverflowAncestors, as a menu opened).
+    whileElementsMounted: (reference, floating, update) =>
+      autoUpdate(reference, floating, update, { ancestorScroll: false, ancestorResize: false, elementResize: false, layoutShift: false }),
     middleware: [
       // Clear of the button it names, and of the window's edges: the same
       // breathing room as the app's own tooltips.
@@ -122,6 +129,9 @@ function useTooltip({
     enabled: controlledOpen == null,
   })
   const dismiss = useDismiss(context)
+  // Shut when what it names scrolls, by the app's one rule for every hover card (lib/scroll-away.ts): one listener on
+  // the window, never one on each scroll parent.
+  useEffect(() => (open ? onScrollAway(() => data.refs.domReference.current, () => setAny(false)) : undefined), [open, data.refs, setAny])
   const role = useRole(context, { role: "tooltip" })
 
   const interactions = useInteractions([hover, focus, dismiss, role])

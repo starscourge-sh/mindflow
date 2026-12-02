@@ -9,11 +9,18 @@
 export const menuShowing = (): boolean => !!document.querySelector('[role="menu"]:not([data-state="closed"]), .tiptap-slash-menu')
 
 /** Marks on the page for what floats over it, each looked for in the body's own children, where Radix, "/" and the viewers put theirs. */
-const FLOATS = { 'data-menu-up': '.tiptap-slash-menu, .tiptap-block-menu, [role="menu"]', 'data-look': '.mf-look' }
+const FLOATS = {
+  'data-menu-up': '.tiptap-slash-menu, .tiptap-block-menu, [role="menu"]',
+  'data-look': '.mf-look',
+  // Something laid across the page (a dialog, a sheet, a popover, the sandbox's opening and leaving screen): the day
+  // page's writer's line gives way to it (main.css [data-writer-line]).
+  'data-cover-up': '[role="dialog"][data-state="open"], [aria-modal="true"], [data-going]'
+}
 
 /**
- * Keeps html[data-menu-up] while a menu is up and html[data-look] while a picture or a file is open in its viewer
- * (image-look.tsx, file-look.tsx), for the styles that give way to one: a note's word count, a menu over the viewer.
+ * Keeps html[data-menu-up] while a menu is up, html[data-look] while a picture or a file is open in its viewer
+ * (image-look.tsx, file-look.tsx), and html[data-cover-up] while a dialog, sheet or popover is open, for the styles that
+ * give way to one: a note's word count, a menu over the viewer, the day page's writer's line.
  * They were asked as body:has(...), which had Chromium look through every element in the window whenever anything
  * with a role came or went (⌘K's rows, a menu's lines): over the largest note, about 15 ms each time.
  */
