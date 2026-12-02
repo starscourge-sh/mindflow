@@ -327,6 +327,8 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
     ...page,
     ...([
       ...ways,
+      // Its row in the list beside it (lib/show-in-list.ts), as the note's ⋯ menu and ⌥⌘L have it.
+      { label: 'Show in list', hint: 'Its row in the list, found and lit', keys: '⌥⌘L', cue: null, run: () => void window.dispatchEvent(new Event('haligtree:show-in-list')) },
       { label: 'Change kind…', cue: null, run: () => void changeKind(note.table, note.id, note.kind) },
       { label: note.archived ? 'Unarchive this note' : 'Archive this note', hint: note.archived ? 'Back in sight' : 'Kept, out of sight', cue: null, run: () => void archive(note.table, [note.id], !note.archived) },
       // A capture's Bin is among its ways out, above.

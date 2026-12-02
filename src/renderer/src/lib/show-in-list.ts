@@ -51,8 +51,11 @@ export function useShowInList(id: string | undefined, bringOut: () => void): Sho
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => void (isShowKey(event) && now.current.id && here() && (event.preventDefault(), run()))
+    // ⌘K's “Show in list” asks the page in front the same way.
+    const onAsk = (): void => void (now.current.id && here() && run())
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('haligtree:show-in-list', onAsk)
+    return () => (window.removeEventListener('keydown', onKey), window.removeEventListener('haligtree:show-in-list', onAsk))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return { label: 'Show in list', keys: SHOW_KEY, run }
 }
