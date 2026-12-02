@@ -202,11 +202,6 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
             <span className="files-sheet files-sheet-front" style={{ '--r': '-1deg', '--x': '0%' } as React.CSSProperties}>
               {files[0] && <Cover one={files[0]} className="size-full" />}
             </span>
-            <svg aria-hidden viewBox="0 0 40 26" className="files-clip">
-              <path d="M4 24 L 8 6 H 32 L 36 24 Z" fill="#cfc6b6" stroke="#2b2622" strokeWidth="1" strokeLinejoin="round" />
-              <path d="M12 6 C 12 -2, 28 -2, 28 6" fill="none" stroke="#2b2622" strokeWidth="1.1" strokeLinecap="round" />
-              <path d="M9 18 H 31" stroke="#2b2622" strokeWidth="0.6" opacity="0.5" />
-            </svg>
           </span>
         )}
         {/* The glass tray in front: the things' feet seen through its frost, a light along its top edge, four screws. */}

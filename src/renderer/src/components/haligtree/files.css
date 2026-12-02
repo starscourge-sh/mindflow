@@ -176,7 +176,8 @@
   }
 }
 
-/* Documents: a small sheaf of paper under a clip, the newest page on top. */
+/* Documents: a small sheaf of paper filed in the glass tray, the newest page on top (no clip: the owner, 27 Nov,
+   "why are documents shown clipped AND filed in the glass file"). */
 .files-sheaf {
   position: absolute;
   left: 50%;
@@ -204,14 +205,6 @@
 .files-sheet-front [data-cover] img {
   background: transparent !important;
   mix-blend-mode: multiply;
-}
-.files-clip {
-  position: absolute;
-  top: -8%;
-  left: 50%;
-  z-index: 2;
-  width: 30%;
-  transform: translateX(-50%);
 }
 @media (hover: hover) and (pointer: fine) {
   .files-pile:hover .files-sheet:not(.files-sheet-front) {
