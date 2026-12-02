@@ -783,7 +783,9 @@ function recording(url: string, level: number, name: string, options: { loop?: b
     // Turned off while it loaded: nothing after all.
     if (!sound || !enabled || !volume) return null
     const source = context.createBufferSource()
-    source.buffer = options.loop && url !== MADE ? seamless(context, sound) : sound
+    // A loop is trimmed to its sound and crossfaded, except one whose silence is its timing (the made clock, the watch's
+    // once-a-second tick): trimmed, the second of quiet went and it ticked ten times a second (the owner, 2 Dec).
+    source.buffer = options.loop && url !== MADE && url !== watchSecondUrl ? seamless(context, sound) : sound
     source.loop = Boolean(options.loop)
     // Played faster, the same paper sounds lighter and shorter: a smaller sheet.
     source.playbackRate.value = options.rate ?? 1
