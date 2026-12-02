@@ -75,6 +75,8 @@ export type View = {
   islands?: boolean
   /** Each row's folder at its right edge (Writing, Gems, Questions): on unless turned off. */
   folders?: boolean
+  /** A task list's ticked tasks (item 302): leave the list at once (the default), or stay in place, struck, until tomorrow. */
+  ticked?: 'leave' | 'stay'
 }
 
 /** Whether a list's groups are drawn as islands: asked for, or grouped by kind and not turned off. */
@@ -543,7 +545,7 @@ const GROUP_WORD: Record<string, string> = { date: 'date', kind: 'kind', letter:
 /** Open the Display of the page in front, from a menu line where it has no button of its own. */
 export const openDisplay = (): void => void window.dispatchEvent(new CustomEvent(DISPLAY_ASKED))
 
-export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, sections, count, hidden = false, sortNote, items, onOpen, room, addAt }: {
+export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, sections, count, hidden = false, sortNote, items, onOpen, room, addAt, ticked = false }: {
   /** No button of its own: opened by F, or from a page's ⋯ (openDisplay), as a sheet from the right. */
   hidden?: boolean
   /** Told as it opens and shuts: the one-line pill grows into the box to hold the sheet. */
@@ -571,6 +573,8 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   sortNote?: string
   /** Where a new row lands in the list's own order (Tasks' "New tasks go"): offered while that order is chosen. */
   addAt?: { at: 'top' | 'bottom'; manual: string; onPick: (at: 'top' | 'bottom') => void }
+  /** A task list: offers "Ticked tasks", leave the list or stay until tomorrow, kept in this list's view. */
+  ticked?: boolean
   groups?: Choice[]
   /** How the list is drawn now, and how to change it: offered as View as. */
   density?: Density
@@ -689,6 +693,12 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
           <PanelRow label="New tasks go">
             <Pick options={[{ id: 'top', label: 'At the top' }, { id: 'bottom', label: 'At the bottom' }]} chosen={[addAt.at]} many={false}
               onPick={(at) => (chime('tap'), addAt.onPick(at as 'top' | 'bottom'))} />
+          </PanelRow>
+        )}
+        {ticked && (
+          <PanelRow label="Ticked tasks">
+            <Pick options={[{ id: 'leave', label: 'Leave the list' }, { id: 'stay', label: 'Stay until tomorrow', hint: 'Struck through where they were, gone at the day’s turn' }]} chosen={[view.ticked ?? 'leave']} many={false}
+              onPick={(as) => (chime('tap'), onChange({ ...view, ticked: as as 'leave' | 'stay' }))} />
           </PanelRow>
         )}
         {groups.length > 1 && (

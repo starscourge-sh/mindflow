@@ -1029,7 +1029,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Found by its words as you type, the lists' own search field (note-list.tsx `ListSearch`), as the Bin is: its name
   // and its tags, what its row shows. Every list (Today, Upcoming, All...) and the buttons act on what it leaves.
   const found = (task: Task): boolean => !typed.trim() || task.title.toLowerCase().includes(typed.trim().toLowerCase())
-  const open_ = chosenTasks.filter((task) => task.status === 'open' && found(task))
+  // Ticked tasks kept where they were (item 302, Sort and View's "Ticked tasks: Stay until tomorrow", this list's own
+  // choice): one done today stands in its place, filled and struck, as today's three keep theirs; the day's turn takes
+  // it away (the minute's look below reads the day again). Counted in "done today", never in "to go".
+  const stay = !example && view.ticked === 'stay'
+  const doneNow = (task: Task): boolean => task.status === 'done' && !!task.completedAt && dayKey(task.completedAt) === dayKey()
+  const open_ = chosenTasks.filter((task) => (task.status === 'open' || (stay && doneNow(task))) && found(task))
   // Someday is put away on purpose: Later holds it, never the All tab's list of what is still to do (the user, 25 Nov).
   // A project's page holds all of its open tasks, someday ones too (its count in the sidebar and head counts them).
   const live = mode === 'alltasks' ? open_.filter((task) => !!project || bucket(task) !== 'someday') : open_.filter((task) => !task.waitingOn && (homeOf(task) === home || (mode === 'today' && !!task.recurrence && dayOf(task) < startOfDay(1))))
@@ -1080,7 +1085,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const heldShown = heldOpen
   const onlyHeld = !open_.some((task) => !task.heldAt && (mode === 'alltasks' || homeOf(task) === home))
   const heldGroup: [string, Task[], string?][] = !example && held.length ? [[ON_HOLD, heldShown ? held : [], 'held']] : []
-  const doneList = !example && (mode === 'alltasks' || project) ? tasks.filter((task) => task.status === 'done' && !!task.completedAt && found(task)).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)) : []
+  const doneList = !example && (mode === 'alltasks' || project) ? tasks.filter((task) => task.status === 'done' && !!task.completedAt && found(task) && !(stay && doneNow(task))).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)) : []
   // Done, by when (the owner, 30 Nov: "so where does this end? ... what is the time window too?"): This week, Last
   // week, then each month, every one folded with its count and only the latest open. The last two weeks show at
   // first; the rest is one press away ("Earlier · 41"), never cut off unsaid.
@@ -1830,6 +1835,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               sorts={matrixed ? [{ id: view.sort, label: 'Your order' }] : TASK_SORTS.filter((one) => !(mode === 'later' && one.id === 'due') && !(mode === 'routines' && one.id === 'deadline'))}
               room={TASK_SORTS.map((one) => one.label)}
               // Where a typed task lands in your own order: the top by default (the user, 26 Nov), or the bottom.
+              ticked={!matrixed}
               addAt={matrixed ? undefined : { at: settings?.newTasksTop === false ? 'bottom' : 'top', manual: 'manual', onPick: (at) => void haligtree.setSettings({ newTasksTop: at === 'top' }) }}
               groups={matrixed ? [] : [{ id: 'when', label: mode === 'later' ? 'By list' : mode === 'routines' ? 'Together' : 'By date' }, ...(mode === 'today' ? [{ id: '135', label: '1-3-5' }] : []), { id: 'tag', label: 'By tag' }, { id: 'note', label: 'By note' }, { id: 'none', label: 'None' }]}
             />
@@ -1862,7 +1868,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       {/* Sent here for one task: the page waits for it too, so it opens on the task beside the list, not on the list alone first;
           the task never waits for the list, which comes in whole beside it once drawn. */}
       <Page aside={!!open || !!coming} waiting={(reading && !example) || (!!focus && !matrixed && (coming ?? open?.id) !== focus) || !listShown} apart={sent}
- title={mode} lead={several.bar ? undefined : givenLead ?? lead} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-40" fold />}</>} count={example ? undefined : several.chosen.length || shown.filter((task) => !task.heldAt && !task.light).length + foldedCount} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
+ title={mode} lead={several.bar ? undefined : givenLead ?? lead} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-40" fold />}</>} count={example ? undefined : several.chosen.length || shown.filter((task) => !task.heldAt && !task.light && task.status === 'open').length + foldedCount} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
         {/* A folder's head, where it sits on its Pages and Notes (list-words, 16px down), so switching tabs moves nothing. */}
         {said && <div data-kind-chips="" className="list-words pt-4 pb-2">{said}</div>}
 
@@ -2179,7 +2185,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-subtask-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
                         data-twig-id={parents.has(task.id) ? task.id : undefined}
                         data-twig-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
-                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(task.id) && task.status === 'open' && !three.includes(task.id) ? 'mf-tick-leave' : ''}`}
+                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(task.id) && task.status === 'open' && !three.includes(task.id) && !stay ? 'mf-tick-leave' : ''}`}
                         style={fresh(task.id) > 0 ? { animationDelay: `${Math.min(fresh(task.id), 8) * 30}ms` } : undefined}
                       >
                         {/* Rested on as a drop's target: where the task will land, one step in, under it, drawn as every drop's
