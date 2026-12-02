@@ -47,6 +47,19 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // Projects, where tasks live (side-projects.tsx, projects-view.tsx): a project wears its cabinet, as its row does.
   [/^all projects/i, CABINET],
   [/^new project/i, FolderPlus],
+  // Moving a task into a project picked from the list (task-pick.tsx): the project's cabinet.
+  [/^a project…?$/i, CABINET],
+  // A project that gathers a tag's tasks to itself (side-projects.tsx, lib/projects.ts): drawn in, as by a magnet.
+  [/^gathers? (a tag|them)/i, Magnet],
+  // Wander (lib/wander.ts): on along a link, or another note by chance.
+  [/^follow a link/i, Footprints],
+  [/^another$/i, Dice5],
+  // A sticky task's own menu (main's sticky menu): ticked off.
+  [/^mark (it )?complete/i, CircleCheck],
+  // Home's “Start here” card put away (home-brief.tsx).
+  [/^don.t show/i, EyeOff],
+  // The scrapbook's look turned back to plain pages (scrapbook.tsx).
+  [/^plain look$/i, FileText],
   // A task grown into a goal (tasks-view.tsx): the goal's own flag.
   [/^turn into a goal/i, Flag],
   [/^define a word/i, BookA],

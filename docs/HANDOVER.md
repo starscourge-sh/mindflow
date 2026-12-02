@@ -73,7 +73,7 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - `qa/tasks-drag.mjs`: stops at its last step ("A tab's menu"); same on older code.
 - `qa/drag-hint-still.mjs`: on Today with "Write out my day" open, starting a drag moves "For tomorrow" down 19px (the write line closes on the drag and the list's height catches up late). Real; not fixed.
 - Unit tests: num-format fails on settings-view.tsx:1845 and premium-export.ts:224 (counts not through num()); the Wrapped files pass all three scans. Possibly stale: 88b4f6336 (26 Nov) says the style checks pass; the 2 Dec helper did not run it.
-- `qa/folders.mjs` "about seven rows show": the fresh test book has too few folders to scroll. The probe now makes folders up to 12 before the check (2 Dec, item 111, not yet run).
+- `qa/folders.mjs` "about seven rows show": the fresh test book has too few folders to scroll. The probe now makes folders up to 12 before the check (2 Dec, item 111; passes). Two left on 3 Dec: "with a page open, the folder's list stands beside it as Writing's does" (Writing true, folder false: after Thesis is reopened from the sidebar and its first page opened, no row of the folder's list is drawn; not traced, older than the 12-folder change, which comes later in the probe); "Settings > Backups offers to put the old folders back" now follows main's folders:move-state, since the example book has no old folders to move.
 - `qa/folder-page.mjs` "Home is above Inbox": the fresh test book lists Inbox first.
 - The reminder card's new look (`nudge-card.tsx`) has not been seen on screen: no test raises a task reminder yet.
 - A "Maximum update depth exceeded" crash was reported once (24 Nov) and not reproduced; today's three now write once a day, the likely cause.
