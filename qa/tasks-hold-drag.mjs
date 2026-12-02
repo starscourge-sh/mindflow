@@ -69,9 +69,15 @@ try {
   await foot()
   const parts = await partsNow()
   const undated = parts.find((r) => r.part === 'No date')
-  const inToday = parts.find((r) => r.part === 'Today')
+  const inToday = parts.filter((r) => r.part === 'Today').at(-1)
   // Let go on a "Today" row, clear of the heading above it: a move into Today. Since 1 Dec a row's middle makes no subtask in an ordered list (one indent right does). Before, its middle (0.3 to 0.7 of its height, sortable.tsx) made a
   // subtask since 30 Nov, and 12px down a row under 40px tall was already in that middle, so the task nested and kept no day.
+  // Both in the window before the press: the list is taller since a task's subtasks are rows of their own (item 286), and
+  // from the top of the list the "No date" row lay below the window, so nothing was ever pressed. The last "Today" row
+  // (the one aimed at) goes to the top, the first undated row then stands as near under it as the list allows.
+  await h.evaluate((id) => document.querySelector(`[data-task-row][data-id="${id}"]`)?.scrollIntoView({ block: 'start' }), inToday?.id); await h.waitForTimeout(600)
+  const room = await h.evaluate((id) => { const r = document.querySelector(`[data-task-row][data-id="${id}"]`).getBoundingClientRect(); const tabs = document.querySelector('[data-float-switch]')?.getBoundingClientRect(); return { bottom: Math.round(r.bottom), under: Math.round(tabs?.top ?? innerHeight) } }, undated.id)
+  if (room.bottom > room.under) console.log(`NOTE  the undated row is still out of reach (its foot ${room.bottom}, the tabs from ${room.under})`)
   const ys = await h.evaluate(([a, b]) => [a, b].map((id) => { const r = document.querySelector(`[data-task-row][data-id="${id}"]`).getBoundingClientRect(); return id === b ? r.top + r.height * 0.4 : r.top + 12 }), [undated.id, inToday.id])
   // Held by its words' start: the tabs float at the list's foot, centred (since 1 Dec), and a row low in the window lies
   // under them in the middle, where a press takes the tab, not the row.

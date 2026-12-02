@@ -839,12 +839,17 @@ await part('One look: Tasks', async () => {
   const edge = async (id, low) => { const r = await sortRow(id); return { x: r.x + 70, y: r.y + r.h * (low ? 0.86 : 0.14) } }
   // Folded in the hand, the rows under it come up by what it folded away: the row aimed at is that much higher by then.
   const aimed = async () => { const to = await edge(next, down); return down ? { x: to.x, y: to.y - (tall - plain) } : to }
+  // In view before each carry: with a task's subtasks rows of their own (item 286) the list runs past the window, and an
+  // aim below it was a pointer off the page (the card stayed where it was, y 1034 in a shorter window).
+  const inView = async (id) => { await h.evaluate((one) => document.querySelector(`[data-pane] [data-sortable-id="${CSS.escape(one)}"]`)?.scrollIntoView({ block: 'center' }), id); await wait(400) }
+  await inView(t.bake)
   let was = await boxes()
   let at = await hold(await grip(t.bake), await aimed())
   // Its subtasks go with it, and the card says so (item 287: "with 3 subtasks").
   await oneLook('Tasks, a task with steps open carried among Today', at, { words: /^Move here with 3 subtasks$/, tall: plain })
   await putBack('Tasks, among Today', was)
   const before = await order()
+  await inView(t.bake)
   await hold(await grip(t.bake), await aimed()); await wait(350); await h.mouse.up(); await wait(1200)
   const after = await order()
   check('Tasks: let go, it stands where the room was', down ? after.indexOf(t.bake) === after.indexOf(next) + 1 : after.indexOf(t.bake) === after.indexOf(next) - 1, `${before.join()} -> ${after.join()}`)
@@ -854,12 +859,14 @@ await part('One look: Tasks', async () => {
   const ask = await h.evaluate((id) => { const one = document.querySelector(`[data-pane] [data-sortable-id="${id}"]`); const q = one?.querySelector('[data-task-ask]'); return q ? { tall: Math.round(one.getBoundingClientRect().height), question: Math.round(q.getBoundingClientRect().height) } : null }, t.plumber)
   check('Tasks: a task carried over many times shows its question under its row', !!ask && ask.tall > plain + 30, JSON.stringify(ask))
   if (ask) {
+    await inView(t.plumber)
     was = await boxes()
     at = await hold(await grip(t.plumber), await edge(t.late, false))
     await oneLook('Tasks, a task with its “Carried over” question carried', at, { words: 'Move here', tall: plain })
     await putBack('Tasks, a task with its question', was)
   }
   // Out of Overdue over Today's rows: Today's heading lights, the card says where it goes, and the drop is said with Undo.
+  await inView(t.late)
   was = await boxes()
   at = await hold(await grip(t.late), await edge(t.wash, true))
   await oneLook('Tasks, Overdue carried over Today', at, { words: 'Move to Today' })
@@ -870,11 +877,13 @@ await part('One look: Tasks', async () => {
   await h.mouse.click(5, 450); await h.keyboard.press('Meta+z'); await wait(1300)
   check('Tasks: ⌘Z makes it late again', new Date((await task(t.late)).dueAt).toDateString() === yesterday.toDateString(), String((await task(t.late)).dueAt))
   // Today's over Overdue's rows: refused in words, the pointer says no, nothing moves.
+  await inView(t.wash)
   was = await boxes()
   at = await hold(await grip(t.wash), await edge(t.plumber, false))
   await oneLook('Tasks, Today carried over Overdue', at, { words: /date puts a task in “Overdue”/, refused: true })
   await h.mouse.up(); await wait(900)
   check('Tasks: refused, let go: nothing moved', JSON.stringify(await boxes()) === JSON.stringify(was) && new Date((await task(t.wash)).dueAt).toDateString() === c.now().toDateString(), '')
+  await inView(t.wash)
   const mid = await sortRow(t.wash)
   // Carried one indent right as it comes onto the middle: the 1 Dec rule (straight up or down, a middle is passed by).
   at = await hold(await grip(t.weed), { x: mid.x + 70 + INDENT_RIGHT, y: mid.y + mid.h / 2 }); await wait(750)
