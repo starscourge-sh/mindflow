@@ -127,9 +127,10 @@ type Reel = {
   /** What Next goes on to, when it is more of this page ("Next: Evening"). */ label?: string
   /** A page with an earlier part of its own (the answers before their summary, an earlier moment of the day): true when Back went to it rather than to the page before. */ less?: () => boolean
   /** Held at the end of a part, with more of the page still to come: Next is ready, and goes on to it. */ waiting?: boolean
+  /** A page of several pages of its own (About you's questions): how far along it you are, 0 to 1, filled in its foot mark. */ sub?: number
 }
 /** What Next shows: whether the page is still playing (and its part), and what it goes on to. */
-type Cue = { done: boolean; part: Part | null; label?: string; waiting?: boolean }
+type Cue = { done: boolean; part: Part | null; label?: string; waiting?: boolean; sub?: number }
 /** Where you are in Your turn, in the real box. */
 type Turn = 'idle' | 'open' | 'away' | 'kept'
 
@@ -725,9 +726,9 @@ export function Welcome(): React.JSX.Element | null {
     if (shown.current !== at) return
     reel.current = now
     // Next follows along: filling while the page plays, ready once it waits for you.
-    const next: Cue = { done: now.done, part: now.done || now.waiting ? null : (now.part ?? null), label: now.label, waiting: now.waiting }
+    const next: Cue = { done: now.done, part: now.done || now.waiting ? null : (now.part ?? null), label: now.label, waiting: now.waiting, sub: now.sub }
     const was = cueAt.current
-    if (was.done !== next.done || was.label !== next.label || !!was.waiting !== !!next.waiting || Math.abs((was.part?.to ?? 0) - (next.part?.to ?? 0)) > 30 || Math.abs((was.part?.from ?? 0) - (next.part?.from ?? 0)) > 30) {
+    if (was.done !== next.done || was.label !== next.label || was.sub !== next.sub || !!was.waiting !== !!next.waiting || Math.abs((was.part?.to ?? 0) - (next.part?.to ?? 0)) > 30 || Math.abs((was.part?.from ?? 0) - (next.part?.from ?? 0)) > 30) {
       cueAt.current = next
       queueMicrotask(() => setCue(next))
     }
@@ -826,7 +827,7 @@ export function Welcome(): React.JSX.Element | null {
         )}
         <footer className={`relative flex h-[clamp(4rem,9vmin,5.5rem)] shrink-0 items-center gap-3 px-[clamp(1.5rem,5vw,4rem)] transition-opacity ${closing ? 'duration-300' : 'duration-1000'} ${veiled || closing ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
           <div className="mr-auto flex min-w-0 items-center gap-[clamp(0.5rem,2vw,1.5rem)]">
-            <Progress at={at} seen={played} onBack={back} onGo={(to) => (to === at ? undefined : go(to, to < at))} />
+            <Progress at={at} sub={cue.sub} seen={played} onBack={back} onGo={(to) => (to === at ? undefined : go(to, to < at))} />
             {/* The ways past a page sit with Back and the marks, far from the arrow, so the arrow only ever points from nothing to Next.
                 Worded alike: Skip the welcome, or, on Your turn, Skip trying it. */}
             {/* Always a way out, on every page until the welcome ends, whatever was caught on the way. */}
@@ -944,7 +945,7 @@ function Finale({ name, carry, onRisen }: { name: string; /** The window has gro
  * one you are in drawn longer and in gold, and its name. Each mark is a way
  * to its chapter. The prologue has no number.
  */
-function Progress({ at, seen, onBack, onGo }: { at: number; /** The chapters already shown: one skipped past stays faint. */ seen: Set<number>; onBack: () => void; onGo: (to: number) => void }): React.JSX.Element {
+function Progress({ at, sub, seen, onBack, onGo }: { at: number; /** How far along the page's own pages (About you's questions): its mark fills so far. */ sub?: number; /** The chapters already shown: one skipped past stays faint. */ seen: Set<number>; onBack: () => void; onGo: (to: number) => void }): React.JSX.Element {
   return (
     <div className="flex items-center gap-3 text-[clamp(0.8125rem,1.8vmin,1rem)] text-(--mf-wl-quiet)">
       <span className="sr-only">{at > 0 ? `Chapter ${at} of ${CHAPTERS.length}: ${CHAPTERS[at - 1]}` : 'Welcome'}</span>
@@ -962,9 +963,12 @@ function Progress({ at, seen, onBack, onGo }: { at: number; /** The chapters alr
           <button key={name} type="button" data-mark-to={i + 1} aria-label={`${name}${i + 1 === at ? ', here' : ''}`} aria-current={i + 1 === at ? 'step' : undefined} onClick={() => onGo(i + 1)}
             // A click leaves the keys where they were: ↵ after it still means Continue, not this mark again.
             tabIndex={-1} onMouseDown={(event) => event.preventDefault()} className="flex h-7 items-center px-[3px]">
-            <motion.span className="block h-[3px] w-5 origin-left rounded-full" initial={false}
-              animate={{ opacity: i + 1 === at ? 1 : seen.has(i + 1) ? 0.4 : 0.16, scaleX: i + 1 === at ? 1 : 0.55, backgroundColor: i + 1 === at ? 'var(--primary)' : 'var(--foreground)' }} transition={spring.moderate}
-              whileHover={{ opacity: i + 1 === at ? 1 : 0.7 }} />
+            <motion.span className="relative block h-[3px] w-5 origin-left overflow-hidden rounded-full" initial={false}
+              animate={{ opacity: i + 1 === at ? 1 : seen.has(i + 1) ? 0.4 : 0.16, scaleX: i + 1 === at ? 1 : 0.55, backgroundColor: i + 1 !== at ? 'var(--foreground)' : sub === undefined ? 'var(--primary)' : 'color-mix(in oklab, var(--primary) 30%, transparent)' }} transition={spring.moderate}
+              whileHover={{ opacity: i + 1 === at ? 1 : 0.7 }}>
+              {/* A page of pages (About you): the gold fills the mark as far as you have got, a question at a time. */}
+              {i + 1 === at && sub !== undefined && <motion.span aria-hidden className="absolute inset-0 origin-left rounded-full bg-primary" initial={false} animate={{ scaleX: sub }} transition={spring.moderate} />}
+            </motion.span>
           </button>
         ))}
       </span>
@@ -1235,6 +1239,8 @@ function YouChapter({ setup, onChange, still, report, paid, onPaid: setPaid, onN
     less: () => (paid ? (setPaid(false), true) : at > 0 ? (turn(at - 1), true) : false),
     // From the summary, Next says where it goes: Catch, which shows quick capture.
     label: paid ? 'Show me quick capture' : undefined,
+    // The foot's mark fills a fifth a question, whole on the summary, agreeing with the tag's "N of 5".
+    sub: paid ? 1 : (at + 1) / QUESTIONS.length,
     more: () => {
       if (paid) return false
       if (at < QUESTIONS.length - 1) return (turn(at + 1), true)

@@ -316,7 +316,7 @@ const ASKED: Record<Question, { title: string; line: (setup: Setup) => string }>
   mind: { title: 'What’s on your mind?', line: () => 'It becomes your first note. Old notes can come over at the end.' },
   use: { title: `What is ${APP_NAME} for, mostly?`, line: () => 'Pick the one that fits best, or none.' },
   from: { title: 'What did you use before?', line: () => 'Any that apply. Each brings a habit that carries over.' },
-  tag: { title: 'Your first tag.', line: (setup) => (setup.use === 'study' ? 'A course, and its exam date.' : 'For a project, a book or a subject.') },
+  tag: { title: 'Your first tag.', line: (setup) => (setup.use === 'study' ? 'One word for a course, to gather its notes and count down to its exam.' : 'One word to gather the notes of a project, a book or a subject.') },
   goal: { title: 'A goal, if you have one.', line: () => 'It counts down on your desktop, so it stays in sight.' }
 }
 export const askedOf = (q: Question, setup: Setup): { title: string; line: string } => ({ title: ASKED[q].title, line: ASKED[q].line(setup) })
@@ -355,8 +355,14 @@ export function useYouQuestion({ q, setup, onChange, still, onNext }: { q: Quest
     const timer = setTimeout(() => setShownGoal(goal), goal ? 400 : 0)
     return () => clearTimeout(timer)
   }, [setup.goal])
-  // The first note's words as they are typed, for the note beside the field.
+  // The first note's words as typed, and the line kept as it: held here, not in the field, so Back to the question finds
+  // them as they were left (the field is drawn again for each visit).
   const [mind, setMind] = useState('')
+  const [mindKept, setMindKept] = useState('')
+  // The answers as they are now, for a keeping that ends after its question has turned (Return goes on at once): it adds
+  // the first note to these, never to the answers as they were when Return was pressed.
+  const latest = useRef(setup)
+  latest.current = setup
   const keepOwn = (): boolean => {
     const tag = own.replace(/-+$/, '')
     if (!tag) return true
@@ -367,7 +373,7 @@ export function useYouQuestion({ q, setup, onChange, still, onNext }: { q: Quest
   }
   const lastFrom = [...setup.from].reverse().find((one) => FROM_SAID[one])
   const answer: Record<Question, ReactNode> = {
-    mind: <FirstCapture setup={setup} onChange={onChange} onText={setMind} onNext={onNext} />,
+    mind: <FirstCapture setup={setup} text={mind} onText={setMind} kept={mindKept} onKept={setMindKept} onMade={(firstId) => onChange({ ...latest.current, made: { ...latest.current.made, firstId } })} onNext={onNext} />,
     use: <Chips>{USES.map(([id, label]) => <Pick key={id} on={setup.use === id} onClick={() => set({ use: setup.use === id ? null : id })}>{label}</Pick>)}</Chips>,
     from: (
       <Chips>
@@ -459,17 +465,15 @@ function Slip({ head, said, caption, example, still }: { head: string; said: Rea
 }
 
 /** One line, kept as your first capture once you press Return or move on; changed, the same capture changes. */
-function FirstCapture({ setup, onChange, onText, onNext }: { setup: Setup; onChange: (next: Setup) => void; /** Its words as typed, for the note shown beside it. */ onText: (text: string) => void; /** Return: kept, and on to the next question. */ onNext: () => void }): React.JSX.Element {
-  const [text, setText] = useState('')
-  const [kept, setKept] = useState('')
-  // Back on this page after Next: the thought already kept is in its field again, never a blank one.
+function FirstCapture({ setup, text, onText, kept, onKept, onMade, onNext }: { setup: Setup; /** Its words as typed. */ text: string; onText: (text: string) => void; /** The line kept as the first note. */ kept: string; onKept: (line: string) => void; /** The first note made: its id, kept with the answers. */ onMade: (id: string) => void; /** Return: kept, and on to the next question. */ onNext: () => void }): React.JSX.Element {
+  // A welcome played again, the thought kept the first time: in its field again, never a blank one.
   const firstId = setup.made?.firstId
   useEffect(() => {
-    if (!firstId) return
+    if (!firstId || text) return
     let live = true
     void window.api.captures.list().then((rows) => {
       const line = rows.find((one) => one.id === firstId)?.label.split('\n')[0].trim()
-      if (live && line) (setText((now) => now || line), setKept(line), onText(line))
+      if (live && line) (onText(line), onKept(line))
     })
     return () => void (live = false)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -480,16 +484,15 @@ function FirstCapture({ setup, onChange, onText, onNext }: { setup: Setup; onCha
     if (!line || line === kept || line === keeping.current) return
     keeping.current = line
     const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: line }] }] }
-    const was = setup.made?.firstId
-    if (was) await window.api.captures.save(was, { body })
-    else onChange({ ...setup, made: { ...setup.made, firstId: await window.api.captures.create({ kind: 'note', body }) } })
+    if (firstId) await window.api.captures.save(firstId, { body })
+    else onMade(await window.api.captures.create({ kind: 'note', body }))
     chime('send')
-    setKept(line)
+    onKept(line)
   }
   return (
     <span className="flex w-full min-w-0 flex-col gap-3">
       <input data-welcome-first aria-label="What's on your mind?" autoFocus className={`${BIG_FIELD} text-ellipsis`} placeholder="A thought, a worry, a reminder" value={text} maxLength={400}
-        onChange={(event) => (setText(event.target.value), onText(event.target.value))} onBlur={() => void keep()}
+        onChange={(event) => onText(event.target.value)} onBlur={() => void keep()}
         onKeyDown={(event) => void (event.key === 'Enter' && (event.preventDefault(), event.stopPropagation(), void keep(), onNext()))} />
       {/* Its room kept whether it shows, so nothing moves as it is kept. */}
       <span className="flex h-7 items-center">

@@ -57,6 +57,14 @@ try {
     await h.click('.mf-welcome footer button:has-text("Continue")')
     await settle()
     check(`Continue turns to question ${want}`, (await tag()).includes(want), await tag())
+    // The foot's mark for About you fills a fifth a question, agreeing with the tag.
+    const filled = await h.evaluate(() => {
+      const mark = document.querySelector('[data-mark-to][aria-current="step"] > span')
+      const fill = mark?.querySelector('span')
+      return mark && fill ? fill.getBoundingClientRect().width / mark.getBoundingClientRect().width : -1
+    })
+    const should = Number(want[0]) / 5
+    check(`the foot's mark is ${Math.round(should * 100)}% filled on question ${want}`, Math.abs(filled - should) < 0.08, filled.toFixed(2))
     if (want === '3 of 5') await shot('3-from')
     if (want === '4 of 5') await shot('4-tag')
   }
