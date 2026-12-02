@@ -12,7 +12,7 @@ The owner's call on 27 Nov: finish three things, put everything else on ice.
 **On ice (do not start until the owner says):**
 - The Map at 10,000 notes (106): branch `map-10k-done` (worktree `.claude/worktrees/agent-ae26bf3c3b2cc06a5`). Opens in 341 ms (was 627), 9 of 11 checks pass; fading in and zooming still one frame in twenty late. The out-of-memory build is fixed (2 Dec, 4021dc296 on worktree-agent-a878c2f3ba35fa4a5: Vite re-mapped the whole page chunk holding `new Worker(new URL(...))`; that line now has a chunk of its own).
 - New idea from the owner (27 Nov), item 124 below: Sources and People on the Map.
-- The look-pass branch (`worktree-agent-a011e8bc23808b008`, items 91, 92, 93, 101, 107) with the "Jun" label fix on top (`a8c8-stats-jun`): 3 of its 4 failing probes fixed there, context-menu still stops on a tag token (same on main).
+- DONE 2 Dec: the look-pass branch (`worktree-agent-a011e8bc23808b008`, items 91, 92, 93, 101, 107) and its four fixes on top (`a8c8-stats-jun`: the "Jun" label, the writer's line under ⌘K, the name card following its name, a probe wait) and ⌘K's frecency (item 34) brought onto main as fresh commits; their probes wait for the lead's batch. context-menu still stops on a tag token (same on main).
 - Everything else below not marked done.
 
 **Done 28 Nov (owner: "fix it now"):** item 195, the note you are working on leaves the list beside it (with 178 and 197, one fix: what is in a list is read when you arrive, not after every edit). "why do list items keep disappearing while i am cleaning/processing the text fixing things etc" (shot 19.19.49: 28 → 23 → 19 → 15 older captures as each was edited).
@@ -78,7 +78,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 31. Sidebar rows under the traffic lights at 560x400 | **not a fault**; the sweep now guards it (merged)
 - 32. "Maximum update depth" while typing a capture | **not reproduced**; qa/capture-long-typing.mjs guards it (merged)
 - 33. Sticky guide lines move while aligning | **holds**; qa/snap-guides.mjs 30/30 guards it (merged)
-- 34. ⌘K remembers what you open (frecency) and speed | **branch** worktree-agent-ad5ff5cd6f5921191, in test
+- 34. ⌘K remembers what you open (frecency) and speed | **done** 2 Dec (brought onto main from the 27 Nov branch): picks kept in the book (src/main/picks.ts), Suggested before typing, what you picked after the same words first (ae1744d68); the first forgiving search splits words between asks instead of inside one key (7e19cdc48); probe qa/cmdk-frecency.mjs (ae3080d78) waits for the lead's batch
 - 35. A Year page edge fix | **done** 27 Nov, c81bc207a (page-edges 38/38)
 - 36. A #tag's day lands on its tasks | **done** 26 Nov, Tasks merge
 - 37. Wrapped: Grainient, Silk and Blinds as React Bits ships them | see 7
@@ -159,9 +159,9 @@ Onboarding and sandbox
 - 90. Own keycaps in the welcome | **done** (already on main): the ⌘ and . keys on Catch are Haligtree's own 3D render (650e31077, ead96b8ae; welcome.tsx `KeycapPicture`, scripts/render-keycaps.mjs), every other key in the welcome is the app's one keycap (ui.tsx `Kbd`), and the quick capture copy on Catch draws its ⌘↵ exactly as the real box does (App.tsx, welcome-reel.tsx:247)
 
 Look, app-wide
-- 91. Every menu, context menu and popover for relevance | **branch** worktree-agent-a011e8bc23808b008, in test
-- 92. Continuity pass: one tab bar (Review, Stats), the strip walk | **branch** worktree-agent-a011e8bc23808b008, in test
-- 93. One-app pass: one type rule, one card material, one tab switch, one time-chart | **branch** worktree-agent-a011e8bc23808b008, in test
+- 91. Every menu, context menu and popover for relevance | **done** 2 Dec (brought onto main from the 27 Nov branch): a menu laid flat says each action once, Home's ⋯ on a gem has one way to read, a tag's sidebar menu matches its Tags row (a89459fad); naming a voice in a meeting is an island, and its “Same person as” (newer on main) a second island under it (76a2eccf3)
+- 92. Continuity pass: one tab bar (Review, Stats), the strip walk | **done** 2 Dec (brought onto main from the 27 Nov branch): table lists give the name the room in a narrow window (a11be1cd9); Stats' year of writing reads like Review's year of study (02cdc4c4c), never cutting a month's name at 560 wide (b8247bc86)
+- 93. One-app pass: one type rule, one card material, one tab switch, one time-chart | **done** 2 Dec (brought onto main from the 27 Nov branch): the Year page's title is the Week's and Month's, the cards of “What Haligtree can do” take the 14px corner, both year charts name weekdays in 11px (05f5efdd3)
 - 94. Animation audit, then narrow windows at 390, 560, 820 | **done** 27 Nov: three motion faults fixed, Review's year fits at 560 (no cut month names found anywhere at 560); the frames walk of every page still **working** (scroll helper)
 - 95. The painting breathes, a slow drift | **done** before (3a16410b7, 11de54047)
 - 96. Share spread, colours from a picture | **done** 27 Nov, merged 8158056ce: "Share as picture…" on any note, quote or gem opens a book spread (picture left, words right, colours from the picture); gestures 145/145, no-flash 44/44 (the header no longer jumps 30px as a page opens)
@@ -171,13 +171,13 @@ Look, app-wide
 - 100. The sidebar toggle somewhere that suits a phone too | **done** before (ea1c823d5): the toggle sits on the sidebar's own top edge, ⌘B
 
 Other
-- 101. The popover freeze (floating-ui walking scroll parents) | **partly** (branch worktree-agent-a011e8bc23808b008): page-wide :has() rules and editor tips' scroll listening removed; the freeze never reproduced
+- 101. The popover freeze (floating-ui walking scroll parents) | **partly**, landed 2 Dec (brought onto main from the 27 Nov branch: 67355b2cf, probe lines in qa/day-page-cap.mjs e37eb0a56; ⌘K and the app's own sheets hide the day's writer's line again, 50cb2f0e3; a name's card moves with its name, c840ec6a7): page-wide :has() rules and editor tips' scroll listening removed; the freeze never reproduced
 - 102. Your own handbook, after the rule clean-up | **queued**
 - 103. Backup: a full iCloud, pictures in backups and exports, proven | **done** 27 Nov, merged: a restored book keeps its pictures (backup-trust 24/24, export-trust 15/15, byte for byte); errors say the real reason
 - 104. The Mac's powers: "Who said it", context on capture | **done** 27 Nov, merged: a quote typed over a web page offers that page's named author ("Use it ⇥"); box-who 13/13. Where you captured from was already kept
 - 105. Meetings: same person, live line highlight, mic switch | **done** 27 Nov, merged (c390ae60a): "Same person as", the microphone picker; Sources person menu "Copy link" and "Move to the Bin"; meeting-record 36/36, meeting-sound-from 15/15, source-person-menu 7/7
 - 106. The Map at 10,000 notes | **branch** worktree-agent-a878c2f3ba35fa4a5 (2 Dec): map-10k-done's 4 commits carried over (694da7c7b..197efb28c) and the build's out-of-memory fixed (4021dc296: the worker's start in a chunk of its own, build 23 s). Owed: qa/map-10k.mjs run by the lead; fading in and zoomed in close were still one frame in twenty late on 27 Nov
-- 107. "What Haligtree can do" feels sluggish | **branch** worktree-agent-a011e8bc23808b008, in test
+- 107. "What Haligtree can do" feels sluggish | **done** 2 Dec (brought onto main from the 27 Nov branch): cards out of sight are not styled, laid out or painted until near, each keeping its size (324619308)
 - 108. Three transcripts: insights, then an artifact | **queued**
 - 109. 20 more public-domain landscapes | **done** 27 Nov, merged: 20 public-domain landscapes added, 57 in all
 - 110. Missed Asks: the word stays lit while its Wikipedia card is open; windows left after a hard quit; quick capture closes on click-away; a fold-all button atop the sidebar; three code simplifications | **done** 27 Nov: the lit word was already built (look-up-and-away 7/7); quick capture closes on click-away (4b81f7690); fold-all now folds Tasks' sub-projects too (side-folds+book 9/9); earlier: crash-left windows, one name formula, one Esc rule
