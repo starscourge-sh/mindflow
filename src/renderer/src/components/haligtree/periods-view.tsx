@@ -1,4 +1,5 @@
 import { FloatingSwitch, TabChips } from './tab-chips'
+import { WeekAtlas } from './week-atlas'
 import { useEffect, useState } from 'react'
 import { WeekParagraph } from './ai-offers'
 import type { JSONContent } from '@tiptap/core'
@@ -348,6 +349,8 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
             />
             </div>
         </div>}
+        {/* A week given to one subject, a column a day (week-atlas.tsx), when asked for. */}
+        {page && <WeekAtlas key={`atlas-${key}`} period={key} monday={monday} raw={fields.atlas} theme={fields.theme} />}
         <WeekTasks monday={monday} onOpen={onOpen} />
         {current && <WeekCaught onOpen={onOpen} />}
         <div className="list-out mt-8"><DayGrid label="The week's days" days={Array.from({ length: 7 }, (_, at) => addDays(monday, at))} onOpenDay={onDay} /></div>

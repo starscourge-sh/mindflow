@@ -1,0 +1,66 @@
+/* A week given to one subject (week-atlas.tsx), from the owner's queens week: seven narrow columns on the page's own
+   paper, each split from the next by a fine rule, a day's number and name in small print at its head, a picture cut to
+   a rectangle, a name in capitals, and dense lines under it. */
+[data-atlas-columns] {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(7.5rem, 1fr));
+  overflow-x: auto;
+  border-top: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+[data-atlas-day] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem 0.55rem 0.75rem;
+  border-left: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+[data-atlas-day]:first-child { border-left: 0; }
+[data-atlas-date] {
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  color: var(--mf-muted, var(--muted-foreground));
+}
+[data-atlas-date] b { font-size: 0.8125rem; font-weight: 600; color: var(--foreground); margin-right: 0.15rem; }
+[data-atlas-picture] {
+  display: flex;
+  aspect-ratio: 4 / 5;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 2px;
+  color: var(--mf-muted, var(--muted-foreground));
+  background: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+[data-atlas-picture]:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 9%, var(--background)); }
+[data-atlas-picture] img { width: 100%; height: 100%; object-fit: cover; transition: filter 300ms ease; }
+[data-week-atlas][data-mono] [data-atlas-picture] img { filter: grayscale(1) contrast(1.08); }
+html[data-motion='off'] [data-atlas-picture] img { transition: none; }
+/* The name hand-lettered in capitals, in the person's hand font. */
+[data-atlas-name] {
+  width: 100%;
+  background: transparent;
+  outline: none;
+  font-family: var(--mf-hand);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: var(--foreground);
+}
+[data-atlas-words] {
+  width: 100%;
+  min-height: 9rem;
+  flex: 1;
+  resize: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--foreground);
+  field-sizing: content;
+}
+[data-atlas-name]::placeholder,
+[data-atlas-words]::placeholder { color: var(--placeholder-color, var(--mf-muted)); text-transform: none; }
