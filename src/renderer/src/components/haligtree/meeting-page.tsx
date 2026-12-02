@@ -11,7 +11,7 @@ import { call, haligtree, useLive } from '@/lib/haligtree'
 import { pointAtLine } from '@/extensions/meeting'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { SoundPlayer, clock } from './sound-player'
-import { toast } from './ui'
+import { Island, POP_ISLANDS, toast } from './ui'
 import { readTake, type Take } from '@/lib/meeting-take'
 import { aimNow, aimTaken } from '@/lib/meeting'
 import { sameVoice, settledVoices, transcriptLines, voiceName, type ActionItem, type MeetingLine } from '../../../../main/meeting-doc'
@@ -560,25 +560,30 @@ function NameVoice({ who, el, was, people, others, onName, onSame, onClose }: { 
     <Popover open onOpenChange={(open) => !open && onClose()}>
       <PopoverAnchor virtualRef={anchor} />
       {/* Closed, the focus goes back to the name pressed: still in the note, so a key after it is the note's. */}
-      <PopoverContent data-meeting-naming align="start" className="w-64 gap-2 p-3" onCloseAutoFocus={(event) => (event.preventDefault(), anchor.current.isConnected && anchor.current.focus({ preventScroll: true }))}>
-        <div className="text-control font-semibold">Who is {was || voiceName(who)}?</div>
-        <input autoFocus value={text} onChange={(event) => setText(event.target.value)} placeholder="Their name"
-          onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), onName(text))}
-          className="h-7 w-full rounded-md border bg-transparent px-2 text-control outline-none focus:border-foreground/25" />
-        {people.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {people.map((one) => <button key={one} type="button" data-meeting-person onClick={() => onName(one)} className={CHIP}>That's {one}</button>)}
-          </div>
-        )}
-        <div className="text-meta text-muted-foreground">Every line in this voice takes the name.</div>
-        {/* One person heard as two voices (the Mac's guess at who is who): folded into the other, with Undo. */}
-        {others.length > 0 && (
-          <div data-meeting-same className="mt-1 flex flex-col gap-1.5 border-t pt-2.5">
-            <div className="text-control font-semibold">Same person as</div>
-            <div className="flex flex-wrap gap-1.5">
-              {others.map((one) => <button key={one.who} type="button" data-meeting-same-as={one.who} onClick={() => onSame(one.who)} className={CHIP}><UserRound className="size-3" />{one.name}</button>)}
+      <PopoverContent data-meeting-naming align="start" className={`w-64 gap-0 p-3 ${POP_ISLANDS}`} onCloseAutoFocus={(event) => (event.preventDefault(), anchor.current.isConnected && anchor.current.focus({ preventScroll: true }))}>
+        {/* One island, as every popover groups its rows (the highlight's, the kinds'): the question its title, the
+            name and the people already named its rows, the hint under it. */}
+        <Island compact title={`Who is ${was || voiceName(who)}?`}>
+          <input autoFocus value={text} onChange={(event) => setText(event.target.value)} placeholder="Their name"
+            onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), onName(text))}
+            className="h-8 w-full px-3 text-control outline-none" />
+          {people.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 px-3 py-2">
+              {people.map((one) => <button key={one} type="button" data-meeting-person onClick={() => onName(one)} className={CHIP}>That's {one}</button>)}
             </div>
-            <div className="text-meta text-muted-foreground">Their lines join that voice, and this one goes.</div>
+          )}
+        </Island>
+        <p className="mt-1.5 px-1 text-meta text-muted-foreground">Every line in this voice takes the name.</p>
+        {/* One person heard as two voices (the Mac's guess at who is who): folded into the other, with Undo. Its own
+            island under the naming one, its hint under it, as above. */}
+        {others.length > 0 && (
+          <div data-meeting-same>
+            <Island compact title="Same person as">
+              <div className="flex flex-wrap gap-1.5 px-3 py-2">
+                {others.map((one) => <button key={one.who} type="button" data-meeting-same-as={one.who} onClick={() => onSame(one.who)} className={CHIP}><UserRound className="size-3" />{one.name}</button>)}
+              </div>
+            </Island>
+            <p className="mt-1.5 px-1 text-meta text-muted-foreground">Their lines join that voice, and this one goes.</p>
           </div>
         )}
       </PopoverContent>
