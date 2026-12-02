@@ -58,7 +58,7 @@ const GAP = 12
 const readMedia = (): Promise<Media[]> => call<Media[]>('media:list')
 
 /** Any kind asked for, as one of the shelves or every kind: a GIF, an image or a video is a picture, a word it does not know is everything, never an empty page. */
-const asShelf = (kind: string | null | undefined): 'all' | Shelf => kind === 'gif' || kind === 'image' || kind === 'video' ? 'picture' : SHELVES.find((one) => one.id === kind)?.id ?? 'all'
+const asShelf = (kind: string | null | undefined): 'all' | Shelf => kind === 'gif' || kind === 'image' || kind === 'video' ? 'picture' : kind === 'document' ? 'pdf' : SHELVES.find((one) => one.id === kind)?.id ?? 'all'
 let nextKind: 'all' | Shelf | null = null
 const takeKind = (): 'all' | Shelf | null => ((kind) => ((nextKind = null), kind))(nextKind)
 /** Media, opened (or already open) on one kind. */
@@ -357,6 +357,8 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   const onShow = (src: string): void => setShowing(src)
   // The grid's tiles take the page's ways through one held ref, so a scroll draws no tile again (files-shelves.tsx).
   const tileWays = useTileWays(menuFor, clickTile, (use, src) => openUse(use, src, onOpen))
+  // Reading's documents, under its books (the library draws only the PDFs).
+  const papers = library ? shown.filter((one) => one.kind === 'document') : []
   // The "Add" box, open in the page.
   const [adding, setAdding] = useState(false)
   // In the page's column, over the kinds, on every tab alike (its place in each layout below).
@@ -469,7 +471,16 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
         // PDFs as a library: a shelf of covers, each book once, the picked one's panel docked at the page's edge.
         // The box goes in the shelf's own column, over the kinds as on every other tab: put over the library, it was a
         // row of the page's docked layout, as wide as the page, and stayed there over the shelf.
-        <PdfLibrary query={query} top={<>{addBox}{kinds}</>} files={all} only={unlinkedOnly ? shown.map((one) => one.src) : undefined} keys={!putting} onPut={(srcs) => setPutting(all.filter((one) => srcs.includes(one.src)))} />
+        // Reading holds the documents too (Word, Pages, a spreadsheet): under the books, as files, each opening as it does elsewhere.
+        <PdfLibrary query={query} top={<>{addBox}{kinds}</>} files={all} only={unlinkedOnly ? shown.map((one) => one.src) : undefined} keys={!putting} onPut={(srcs) => setPutting(all.filter((one) => srcs.includes(one.src)))}
+          below={papers.length > 0 && (
+            <section data-reading-documents className="mt-8 flex flex-col gap-2">
+              <h3 className="text-body font-medium text-foreground">Documents</h3>
+              <div className="grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${TILE}px, 1fr))`, gap: GAP }}>
+                {papers.map((one) => <Tile key={keyOf(one)} one={one} at={false} picked={chosen.includes(keyOf(one))} ways={tileWays} />)}
+              </div>
+            </section>
+          )} />
       ) : all.length ? (
         <div ref={box} data-media-grid data-media-shelf={piles ? 'all' : kind} className={`mx-5 mb-4 ${mixed ? 'files-unlinked' : kind === 'audio' ? 'files-audio-list' : ''}`}>
           {addBox}

@@ -18,16 +18,17 @@ import type { Media, MediaUse } from '../../../../main/media'
 
 /**
  * The shelves Files sorts everything onto: Pictures holds the stills, the GIFs and the videos (a film is a picture that
- * plays; its page filters them, files-shelves' PictureFilter), and Documents holds every file that is not a book, a
- * picture or a recording (Word, Pages, a spreadsheet, a slideshow, a ZIP, anything), as Finder's Documents folder would.
+ * plays; its page filters them, files-shelves' PictureFilter), and Reading holds every PDF and book and every other
+ * document (Word, Pages, a spreadsheet, a slideshow, a ZIP, anything). Books and documents were two shelves until 2 Dec
+ * 2026 (the owner, 27 Nov: "most people will not differentiate between 'books' and docs on this screen; the separation
+ * would feel forced"): a file's own kind (`one.kind`) still says which it is, where it is drawn.
  */
 export type Shelf = 'pdf' | 'picture' | 'audio' | 'document'
-export const shelfOf = (one: Media): Shelf => (one.kind === 'gif' || one.kind === 'video' ? 'picture' : one.kind)
+export const shelfOf = (one: Media): Shelf => (one.kind === 'gif' || one.kind === 'video' ? 'picture' : one.kind === 'document' ? 'pdf' : one.kind)
 export const SHELVES: { id: Shelf; label: string; one: string; many: string }[] = [
-  { id: 'pdf', label: 'Books', one: 'book', many: 'books' },
+  { id: 'pdf', label: 'Reading', one: 'file', many: 'files' },
   { id: 'picture', label: 'Pictures', one: 'picture', many: 'pictures' },
-  { id: 'audio', label: 'Audio', one: 'recording', many: 'recordings' },
-  { id: 'document', label: 'Documents', one: 'document', many: 'documents' }
+  { id: 'audio', label: 'Audio', one: 'recording', many: 'recordings' }
 ]
 /** What Pictures shows: every picture and film, the stills alone, or the films alone. */
 export type PictureFilter = 'all' | 'images' | 'videos'
@@ -642,7 +643,7 @@ function unlinkedLines(files: Media[], across: number, books: number): UnlinkedL
       continue
     }
     for (const shelf of ['picture', 'audio', 'pdf', 'document'] as Shelf[]) {
-      const these = line.files.filter((one) => shelfOf(one) === shelf)
+      const these = line.files.filter((one) => (one.kind === 'document' ? 'document' : shelfOf(one)) === shelf)
       if (!these.length) continue
       const from = line.from + line.files.indexOf(these[0])
       // Videos and documents as squares, as the pictures are: each its face.

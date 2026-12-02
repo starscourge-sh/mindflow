@@ -55,7 +55,7 @@ async function looks() {
     await styled(style)
     await v('settings:set', { interfaceSize: size })
     await wait(700)
-    for (const [page, view, then] of [['files-books', 'media', 'Books'], ['files-images', 'media', 'Pictures'], ['review-decks', 'review', null]]) {
+    for (const [page, view, then] of [['files-books', 'media', 'Reading'], ['files-images', 'media', 'Pictures'], ['review-decks', 'review', null]]) {
       await go(view); await wait(1100)
       if (then) await h.locator('[data-media-kinds] button', { hasText: new RegExp(`^${then}`) }).first().click().catch(() => {})
       await wait(800)
@@ -77,7 +77,7 @@ try {
     done()
   }
   const all = await v('media:list')
-  const shelfOf = (one) => (one.kind === 'gif' || one.kind === 'video' ? 'picture' : one.kind)
+  const shelfOf = (one) => (one.kind === 'gif' || one.kind === 'video' ? 'picture' : one.kind === 'document' ? 'pdf' : one.kind)
   const by = {}
   for (const one of all) if (!one.deck) by[shelfOf(one)] = (by[shelfOf(one)] ?? 0) + 1
   const unlinked = all.filter((one) => !one.deck && !one.uses.length && one.how === 'attachment').length
@@ -101,7 +101,7 @@ try {
   const hands = await noHand('[data-media-grid]')
   check('All: the hand over everything a click does something to', hands.length === 0, hands.join(' | '))
 
-  for (const [label, shelf] of [['Books', 'pdf'], ['Pictures', 'picture'], ['Audio', 'audio'], ['Documents', 'document']]) {
+  for (const [label, shelf] of [['Reading', 'pdf'], ['Pictures', 'picture'], ['Audio', 'audio']]) {
     if (!by[shelf]) continue
     await chip(label)
     await wait(900)

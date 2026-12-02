@@ -40,7 +40,7 @@ const wav = () => {
   for (let i = 0; i < 800; i++) b[44 + i] = 128 + (i % 40)
   return [...b]
 }
-// And a video and a Word file, so Pictures holds a film and Documents shows too (a film's first box is enough to be known as one).
+// And a video and a Word file, so Pictures holds a film and Reading holds a document beside its books (a film's first box is enough to be known as one).
 const film = [...Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(64)])]
 const word = [...Buffer.from('PK\u0003\u0004 a Word file')]
 await c.h.evaluate(([p, w, f, d]) => window.api.haligtree('media:add', [{ name: 'Walden.pdf', bytes: new Uint8Array(p) }, { name: 'Voice.wav', bytes: new Uint8Array(w) }, { name: 'Lecture.mp4', bytes: new Uint8Array(f) }, { name: 'Essay.docx', bytes: new Uint8Array(d) }]), [pdfBytes('Walden'), wav(), film, word])
@@ -58,17 +58,17 @@ const PLACES = [
     pick: (one) => `[data-chips="feed"] [data-chip="${one}"]`,
     read: () => c.h.evaluate(() => document.querySelector('[data-chips="feed"] [aria-selected="true"]')?.getAttribute('data-chip') ?? '')
   },
-  // Files' tabs (All, Books, Pictures, Audio, Documents), by their chips, every pair of neighbours.
-  ...[['All', 'Books'], ['Books', 'Pictures'], ['Pictures', 'Audio'], ['Audio', 'Documents'], ['Documents', 'All']].map(([a, b]) => ({
+  // Files' tabs (All, Reading, Pictures, Audio: books and documents are one shelf since 2 Dec), by their chips, every pair of neighbours.
+  ...[['All', 'Reading'], ['Reading', 'Pictures'], ['Pictures', 'Audio'], ['Audio', 'All']].map(([a, b]) => ({
     name: `Files ${a} to ${b} (tabs)`, view: 'media', a, b,
     pick: (one) => `[data-media-kinds] button:has-text("${one}")`,
     read: readKind
   })),
   // And by the piles on All, which open their kind as its tab does: from All, a pile is one step, and Back is All again.
-  ...['pdf', 'picture', 'audio', 'document'].map((pile) => ({
+  ...['pdf', 'picture', 'audio'].map((pile) => ({
     name: `Files All to ${pile} (pile)`, view: 'media', a: 'All', b: pile,
     act: async (one) => c.h.locator(one === 'All' ? '[data-media-kinds] button:has-text("All")' : `[data-pile="${one}"]`).first().click(),
-    read: async () => ({ Books: 'pdf', Pictures: 'picture', Audio: 'audio', Documents: 'document', All: 'All' })[await readKind()] ?? ''
+    read: async () => ({ Reading: 'pdf', Pictures: 'picture', Audio: 'audio', All: 'All' })[await readKind()] ?? ''
   })),
   {
     name: 'Stats', view: 'stats', a: 'Your month', b: 'Your year',

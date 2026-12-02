@@ -45,7 +45,7 @@ export const REST = 150
 /** Books few enough that the shelf shows them all at a glance. */
 const FEW = 4
 
-export function PdfLibrary({ query, top, files, onPut, keys, only }: { /** Off while something over the page has the keys. */ keys: boolean; query: string; /** Only these books ("Unlinked"), when given. */ only?: string[]; /** What sits over the shelf (the kinds), scrolling with it. */ top: React.ReactNode; /** Media's own record of each file, for what notes hold it. */ files: Media[]; /** "Put in a note…", for these books. */ onPut: (srcs: string[]) => void }): React.JSX.Element {
+export function PdfLibrary({ query, top, below, files, onPut, keys, only }: { /** What sits under the shelf (Reading's documents). */ below?: React.ReactNode; /** Off while something over the page has the keys. */ keys: boolean; query: string; /** Only these books ("Unlinked"), when given. */ only?: string[]; /** What sits over the shelf (the kinds), scrolling with it. */ top: React.ReactNode; /** Media's own record of each file, for what notes hold it. */ files: Media[]; /** "Put in a note…", for these books. */ onPut: (srcs: string[]) => void }): React.JSX.Element {
   const all = useLive(readLibrary, [] as Book[])
   const books = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -170,6 +170,7 @@ export function PdfLibrary({ query, top, files, onPut, keys, only }: { /** Off w
             ) : (
               <p className="my-4 text-control text-muted-foreground">{query.trim() ? <>No book has {quoted(query.trim(), 80)} in its title or author.</> : only ? <>{all.length === 1 ? "The one book here is in a note." : `All ${num(all.length)} books are in a note.`}</> : <>No books here yet. Every PDF you keep sits on this shelf: drop one on this page, or press “Add”.</>}</p>
             )}
+            {below}
           </div>
         </div>
         <BackToTop target={scroller} />
