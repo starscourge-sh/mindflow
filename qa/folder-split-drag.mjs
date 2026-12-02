@@ -47,7 +47,9 @@ try {
   await h.evaluate(() => localStorage.setItem('view:article', JSON.stringify({ sort: 'newest', group: 'none', filter: {}, density: 'list' })))
   const groups = await v('groups', 'article')
   const inFolders = new Set(groups.flatMap((one) => one.members))
-  const loose = (await v('items', 'article')).filter((one) => !inFolders.has(one.id) && !one.archivedAt)
+  // Kept in a Folders folder too (folder_id): such a page shows only inside its folder, never in Writing's own list.
+  const filed = await v('folders:of', 'nuggets')
+  const loose = (await v('items', 'article')).filter((one) => !inFolders.has(one.id) && !filed[one.id] && !one.archivedAt)
   // A group of two loose notes, as a drop on a note's middle makes one.
   const section = 'probe-group'
   const second = await v('article:new')

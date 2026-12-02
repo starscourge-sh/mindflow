@@ -70,10 +70,10 @@ try {
   check('let go, it is in the Bin', gone === 'discarded', gone)
   check('let go, no second pane opened', (await h.locator('[data-split-area] [data-pane]').count()) === 1)
 
-  // 3. A power user picks three with ⌘-click and carries them onto a Writing folder in the sidebar: all three go.
-  const folder = (await v('groups', 'article')).find((one) => !one.parent)
-  const target = folder && h.locator(`[data-folder-drop="${folder.id}"]`).first()
-  if (!folder || !(await target.count())) check('a Writing folder shows in the sidebar', false, folder?.name)
+  // 3. A power user picks three with ⌘-click and carries them onto a folder in the sidebar: all three go.
+  // Whichever folder the sidebar shows first: a Writing folder (data-folder-drop) or one of Folders (data-keep-drop).
+  const target = h.locator('[data-side-row][data-folder-drop], [data-side-row][data-keep-drop]:not([data-keep-drop="none"])').first()
+  if (!(await target.count())) check('a folder shows in the sidebar', false)
   else {
     const three = (await h.locator(`${M} [data-row][data-type="capture"]`).all()).slice(0, 3)
     const ids = await Promise.all(three.map((one) => one.getAttribute('data-id')))
@@ -90,7 +90,7 @@ try {
     for (let i = 1; i <= 16; i++) {
       await h.mouse.move(start.x + 120 + (end.x + 40 - start.x - 120) * i / 16, start.y + start.height / 2 + (end.y + end.height / 2 - start.y - start.height / 2) * i / 16)
       await wait(50)
-      card.push(await h.evaluate(() => ({ said: document.querySelector('[data-split-card]')?.textContent ?? '', seen: [...document.querySelectorAll('[data-split-zone]')].filter((one) => Number(getComputedStyle(one).opacity) > 0.05).length, hot: !!document.querySelector('[data-folder-drop][data-queue-hot]') })))
+      card.push(await h.evaluate(() => ({ said: document.querySelector('[data-split-card]')?.textContent ?? '', seen: [...document.querySelectorAll('[data-split-zone]')].filter((one) => Number(getComputedStyle(one).opacity) > 0.05).length, hot: !!document.querySelector('[data-folder-drop][data-queue-hot], [data-keep-drop][data-queue-hot]') })))
     }
     check('the carried card says how many go', card.some((one) => /3 notes/.test(one.said)), card.map((one) => one.said).join(' | '))
     check('over the folder, it lights and no split card shows', card.at(-1).hot && card.at(-1).seen === 0, JSON.stringify(card.at(-1)))
