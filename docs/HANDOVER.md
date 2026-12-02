@@ -55,6 +55,7 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - The owner runs `npm run dev` from this folder and reports bugs with screenshots. Fix on `main`, commit each fix on its own with a plain message saying what the user now sees and why.
 
 ## Known failures (not caused by the newest work)
+- 2 Dec: `node --test test/menu-icons.test.ts` cannot run on main at all: menu-icon-rules.ts imports `Cabinet` from `@/components/ui/icons`, which pulls in every .tsx icon drawing through the `@/` alias that plain Node cannot follow (since 0097f2e67). The test needs the Cabinet rule to take its icon without importing the drawings (for example a name the test can stub), or the test run through the app's own resolver. Until then the bare-dot icon check guards nothing.
 
 - 29 Nov: `qa/back-nav.mjs` 3 of 37 ("Home scrolled, a card opened", "Everything: a task open, then a section", "Today's page: a row of the day's brief"): Back lands on the right page each time, the restored scroll differs. Seen in every run today; not traced whether older than today.
 - 29 Nov: `qa/every-screen.mjs` 9: the calendar's day heads touch (0px apart) at every size. Not touched today.
