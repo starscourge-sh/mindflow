@@ -184,7 +184,8 @@ try {
   check('one click adds it as one chip, with youtube.com folded into it', JSON.stringify(await list()) === '["link.com","@social"]', JSON.stringify(await list()))
   check('the chip says it is on, and 8', ((await h.$eval('[data-site-chip="@social"]', (one) => one.textContent).catch(() => '')) || '').includes('Blocking: Social media(8)'))
   await h.click('[data-site-open]')
-  await h.waitForTimeout(500)
+  // Its sites come in as the chip opens: waited for, not a fixed half second, which a busy Mac missed (3 Dec, load over 20).
+  await h.waitForSelector('[data-site-member]', { timeout: 8000 }).catch(() => {})
   const members = await h.$$eval('[data-site-member]', (all) => all.map((one) => one.dataset.siteMember))
   check('it opens to its eight sites', members.length === 8 && members.includes('threads.net'), members.join(' '))
   await h.click('[data-site-member="reddit.com"]')
