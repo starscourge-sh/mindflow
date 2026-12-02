@@ -140,7 +140,7 @@ import { pageTravel } from '@/lib/page-travel'
 import { Branches } from '@/components/haligtree/branches'
 import { Term, WordNotes } from '@/components/haligtree/term'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
-import { copyLinkItem, openFromGrip, RowMenu, Swatch } from '@/components/haligtree/row-menu'
+import { copy, copyLinkItem, openFromGrip, RowMenu, Swatch } from '@/components/haligtree/row-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { onRemoveKey, pinFromSide, sideMenu, useFullMenu } from '@/components/haligtree/side-menu'
 import { touch as touchOpen } from '@/lib/open-today'
@@ -2878,9 +2878,12 @@ export function Home(): React.JSX.Element {
           <SortableList items={sideTags} keyOf={(one) => one.tag} onMove={narrow ? undefined : dropOrder('tagOrder', tags.map((one) => one.tag), (id) => `#${id}`)}>{(items) => items.map(({ tag, count, color }) => (
             <SortableRow key={tag} id={tag} grip={false} glide={`side-tag-${tag}`}>
             <RowMenu items={() => [
+              // A tag's one menu, as its row on the Tags page has it (tags-view.tsx), then the sidebar's own order lines.
               { label: 'Open', run: () => setView({ id: 'tags', focus: tag }) },
+              { label: 'Exam date…', hint: 'Set or cleared on its page', run: () => setView({ id: 'tags', focus: tag }) },
               { label: 'Rename or merge…', run: () => void renameTag(tag, (now) => view.id === 'tags' && view.focus === tag && setView({ id: 'tags', focus: now })) },
               sideTagLine(tag, settings?.sideTags, tags.map((one) => one.tag)),
+              { label: `Copy #${tag}`, run: () => copy(`#${tag}`, `Copied #${tag}`) },
               'separator',
               ...orderItems({ setting: 'tagOrder', usual: tags.map((one) => one.tag), id: tag, among: items.map((one) => one.tag), what: 'Your tags', name: `#${tag}` }, tagSaved.length > 0)
             ]}>

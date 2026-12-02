@@ -194,7 +194,9 @@ const menuFor = (card: Card, { open, read, menu, task, note }: Actions, list: Ca
   const asNote = card.type !== 'task' ? note?.(card) : null
   if (asNote) {
     const [first, ...rest] = asNote
-    const own: RowItem[] = [first, readable(card) && { label: 'Read it, full screen', run: () => read(list, at) }, ...queueItems(card.id), ...rest]
+    // Home's own way to read (this card and the ones after it, full screen) stands for the note's "Read": two lines
+    // that both read it were one action in two homes.
+    const own: RowItem[] = [first, readable(card) && { label: 'Read it, full screen', run: () => read(list, at) }, ...queueItems(card.id), ...rest.filter((item) => !(readable(card) && item && item !== 'separator' && 'label' in item && item.label === 'Read'))]
     return menu ? menu(card, own) : own
   }
   // A note or a gem can be pinned and linked to from here, as from its own list.

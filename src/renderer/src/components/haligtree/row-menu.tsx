@@ -104,8 +104,13 @@ export function nest(items: RowItem[]): RowItem[] {
 }
 
 /** A menu with its nested lines laid out flat again, for a menu that cannot open one beside it. */
-export const flat = (items: RowItem[]): MenuItem[] =>
-  fits(items).flatMap((item): MenuItem[] => (item && item !== 'separator' && 'island' in item ? flat(item.rows) : item && item !== 'separator' && 'items' in item ? flat(item.items) : item && item !== 'separator' && ('heading' in item || 'swatches' in item || 'panel' in item) ? [] : [item as MenuItem]))
+export const flat = (items: RowItem[]): MenuItem[] => {
+  const all = fits(items).flatMap((item): MenuItem[] => (item && item !== 'separator' && 'island' in item ? flat(item.rows) : item && item !== 'separator' && 'items' in item ? flat(item.items) : item && item !== 'separator' && ('heading' in item || 'swatches' in item || 'panel' in item) ? [] : [item as MenuItem]))
+  // One action, one line: a submenu laid out flat can hold a line its menu has already (Home's ⋯ on a gem showed
+  // "Add to queue", "Read next" and "Copy title" twice each), so each says itself once, where it first comes.
+  const said = new Set<string>()
+  return all.filter((item) => typeof item !== 'object' || !item?.label || (!said.has(item.label) && !!said.add(item.label)))
+}
 
 /** One colour to pick, as every row of them draws it (a menu's swatches, a book's nine in Settings): a small round of it, ticked and ringed when it is the one in use (the owner, 27 Nov: round across the app). */
 export const Swatch = ({ color, on }: { color: string; on: boolean }): React.JSX.Element => (
