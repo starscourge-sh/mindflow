@@ -926,7 +926,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   // A selfie: the camera opens in the pill, and what is kept waits here like a screenshot.
   const selfieKept = (url: string): void => {
     setSelfie(false)
-    setAttached({ url, name: `Selfie ${clockTime(new Date().toISOString())}`, picture: true })
+    setAttached({ url, name: `Picture ${clockTime(new Date().toISOString())}`, picture: true })
     setDenied(false)
     chime('pin')
     field.current?.focus()
@@ -1265,7 +1265,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
                 className="block h-5 w-full bg-transparent text-[13px] outline-none"
               />
             </span>
-            <Tip label="Take a selfie"><button type="button" data-take-selfie aria-label="Take a selfie" aria-pressed={selfie} onClick={() => (chime(selfie ? 'fold' : 'tap'), setDenied(false), setSelfie(!selfie))} className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-3.5 ${selfie ? 'bg-accent text-foreground' : 'text-muted-foreground'}`}>
+            <Tip label="Snap what you are holding"><button type="button" data-take-selfie aria-label="Snap what you are holding" aria-pressed={selfie} onClick={() => (chime(selfie ? 'fold' : 'tap'), setDenied(false), setSelfie(!selfie))} className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-3.5 ${selfie ? 'bg-accent text-foreground' : 'text-muted-foreground'}`}>
               <Camera />
             </button></Tip>
             <Tip label="Screenshot"><button type="button" aria-label="Add a screenshot" onClick={() => void shoot()} className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-3.5">

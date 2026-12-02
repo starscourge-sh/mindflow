@@ -162,7 +162,7 @@ export function Selfie({ onKeep, onClose, primary, plain }: {
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[10px] border bg-[color-mix(in_oklab,var(--foreground)_6%,var(--background))]">
             {/* Mirrored, as a selfie camera shows you. */}
             <video ref={video} muted playsInline aria-label="Camera preview" className={`absolute inset-0 size-full -scale-x-100 object-cover ${stage === 'shot' ? 'invisible' : ''}`} />
-            {stage === 'shot' && shotUrl && <img data-selfie-shot src={shotUrl} alt="Your selfie" className="absolute inset-0 size-full object-cover" />}
+            {stage === 'shot' && shotUrl && <img data-selfie-shot src={shotUrl} alt="Your picture" className="absolute inset-0 size-full object-cover" />}
             {stage === 'asking' && <span className="absolute inset-0 flex items-center justify-center text-[12px] text-muted-foreground">Turning the camera on…</span>}
             {stage === 'counting' && count > 0 && (
               <motion.span
@@ -189,7 +189,7 @@ export function Selfie({ onKeep, onClose, primary, plain }: {
               </>
             ) : (
               <button type="button" data-selfie-take disabled={stage === 'asking'} onClick={() => (stage === 'counting' ? setCount(0) : begin())} className={`${primary} disabled:opacity-50`}>
-                {stage === 'counting' ? 'Take it now' : 'Take a selfie'} <Kbd className="ml-1.5 border-white/30 bg-transparent text-current">↵</Kbd>
+                {stage === 'counting' ? 'Take it now' : 'Take the picture'} <Kbd className="ml-1.5 border-white/30 bg-transparent text-current">↵</Kbd>
               </button>
             )}
             <button type="button" data-selfie-cancel onClick={close} className={`${plain} ml-auto`}>Cancel</button>
