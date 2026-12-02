@@ -3769,11 +3769,32 @@ html:not([data-light]) {
    current month are the ones that should have the grainyness"). */
 [data-cal-allday],
 :is(span, div):has(+ [data-cal-allday-lane]),
-[data-month-run] [data-day]:not([data-outside]),
 [data-day-in] {
   /* Grain only, no squared lines (the owner, 27 Nov: "remove the grids of the grainy background"), a step quieter. */
   background-image: var(--cal-grain);
   background-size: 160px;
+}
+/* The Calendar's month runs on as you scroll, and the month named changes as you go: its days' grain fades in and out
+   on a layer of each day's own, never switched on at once (the owner: "the grain on a new month's days is too abrupt"). */
+[data-month-run] [data-day] {
+  isolation: isolate;
+}
+[data-month-run] [data-day]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--cal-grain);
+  background-size: 160px;
+  opacity: 0;
+  transition: opacity 320ms var(--mf-ease);
+}
+[data-month-run] [data-day]:not([data-outside])::before {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-month-run] [data-day]::before { transition-duration: 120ms; }
 }
 /* On that grainy lane every chip wears a faint version of the ring a picked one wears (calendar-view.tsx, RING), so it
    stands off the paper (the user, 18 Nov: "a very feint version of the border highlight on default"); the picked one
