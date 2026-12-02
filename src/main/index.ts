@@ -328,6 +328,9 @@ const boxHeight = (): number =>
   expandedNow ? SIZES.expanded.height : panelShown() ? SIZES.compact.height : Math.round(Math.min(SIZES.compact.height, Math.max(boxOneLine() && !isWelcoming() ? PILL : FIT_MIN, fit)))
 /** For the probes: what main holds of the box's size, to set beside what the page shows (qa/pill-polish.mjs). */
 ;(globalThis as { haligtreeGlass?: () => unknown }).haligtreeGlass = () => [...glassShapes.entries()]
+/** For the probes: the box stepping aside as a click close by makes it (stepAside reads the pointer, which a parked run
+ * cannot place), that way (qa/box-place.mjs). */
+;(globalThis as { haligtreeBoxStepAside?: (dx: number, dy: number) => void }).haligtreeBoxStepAside = (dx, dy) => void (prompt && !prompt.isDestroyed() && throwBox(prompt, dx, dy, 0, true))
 ;(globalThis as { haligtreeBoxSize?: () => Record<string, unknown> }).haligtreeBoxSize = () => ({ fit, expanded: expandedNow, panelOpen, panelShown: panelShown(), height: boxHeight(), card: prompt && !prompt.isDestroyed() ? prompt.getBounds() : null, focused: BrowserWindow.getFocusedWindow()?.webContents.getURL().replace(/^.*\//, '') ?? null })
 
 /** Keys as Settings writes them (⌥⌘S) in Electron's words (Alt+Command+S); null for none, or two in a row. */
@@ -387,7 +390,8 @@ function hideWindow(win: BrowserWindow): void {
   if (win === prompt) throwLand?.()
   // Where the welcome put it is the welcome's, not where you left it.
   if (!(win === prompt && welcomeBoxSpot())) {
-    lastBounds = boundsOf(win)
+    lastBounds = win === prompt ? placedAt(boundsOf(win)) : boundsOf(win)
+    if (win === prompt) (keepPlace(lastBounds), (dodged = null))
     // A screen it was thrown to keeps where it was left there, moved since or not.
     const on = screen.getDisplayMatching(lastBounds).id
     if (thrownSpots().has(on)) keepSpot(on, lastBounds)
@@ -605,6 +609,7 @@ function toggleWindow(): void {
   // while the window was away.
   // Where Settings says, the screen you are on by default.
   const { place, top } = summonedAt(win)
+  dodged = null
   // Its top is where it was put, unless the screen's bottom pushed it up.
   anchor = { y: top, became: place.y }
   const now = boundsOf(win)
@@ -4104,6 +4109,46 @@ function keepSpot(display: number, at: { x: number; y: number }): void {
 }
 
 /**
+ * Where the box stood before it last stepped aside (stepAside: kept open, a click close by), and where the step took
+ * it. A step aside is the box getting out of the way, not you placing it: while it still stands where the step left
+ * it, its place is the one it left.
+ */
+let dodged: { from: { x: number; y: number }; to: { x: number; y: number } } | null = null
+/** The box's place as you left it: where it stood before stepping aside, while it has not been moved since. */
+function placedAt(bounds: Electron.Rectangle): Electron.Rectangle {
+  if (!dodged || bounds.x !== dodged.to.x) return bounds
+  // Grown in the corner, the screen's foot pushed it up from where the step put it (anchored): the same place still.
+  const there = bounds.y === dodged.to.y || (anchor?.y === dodged.to.y && anchor.became === bounds.y)
+  return there ? { ...bounds, ...dodged.from } : bounds
+}
+
+/**
+ * Where the box was last put away, kept across restarts beside the thrown spots: the first open after a start comes
+ * up there, not at the top middle again. Read once; pulled whole onto a screen as any place is (summonedAt).
+ */
+const lastPlaceFile = (): string => join(app.getPath('userData'), 'box-place.json')
+let storedPlace: { x: number; y: number } | null | undefined
+function lastPlace(): { x: number; y: number } | null {
+  if (storedPlace !== undefined) return storedPlace
+  try {
+    const at = JSON.parse(readFileSync(lastPlaceFile(), 'utf8')) as { x?: unknown; y?: unknown }
+    storedPlace = typeof at.x === 'number' && typeof at.y === 'number' && Number.isFinite(at.x) && Number.isFinite(at.y) ? { x: Math.round(at.x), y: Math.round(at.y) } : null
+  } catch {
+    storedPlace = null
+  }
+  return storedPlace
+}
+function keepPlace(at: { x: number; y: number }): void {
+  if (storedPlace && storedPlace.x === at.x && storedPlace.y === at.y) return
+  storedPlace = { x: at.x, y: at.y }
+  try {
+    writeWholeSync(lastPlaceFile(), JSON.stringify(storedPlace))
+  } catch {
+    // Kept for this run only.
+  }
+}
+
+/**
  * Which way the wheel reads on this Mac. With natural scrolling (macOS's own
  * default, so on when the setting was never touched) a page's wheel deltas
  * run against the fingers; with it off they run with them. Chromium's pages
@@ -4128,7 +4173,7 @@ function stopThrow(): void {
   throwing?.()
   throwing = throwLand = null
 }
-function throwBox(win: BrowserWindow, dx: number, dy: number, speed = 0): void {
+function throwBox(win: BrowserWindow, dx: number, dy: number, speed = 0, aside = false): void {
   if (win.isDestroyed() || (!dx && !dy)) return
   if (speed > 0) [dx, dy] = fingersWay(dx, dy)
   if (pending?.win === win) (arriving?.(), settle())
@@ -4147,8 +4192,17 @@ function throwBox(win: BrowserWindow, dx: number, dy: number, speed = 0): void {
   const land = (): void => {
     throwing = null
     throwLand = null
-    lastBounds = { ...from, x: to.x, y: to.y }
     anchor = { y: to.y, became: to.y }
+    // Stepped aside, it went out of the way of a click, not where you put it: its place stays the one it left
+    // (placedAt), and the screen's thrown spot is not changed. The dev log of 30 Nov ("box thrown to 12,630") was such
+    // a step: kept as the place, every later open came up in the screen's lower left corner.
+    if (aside) {
+      dodged = { from: { x: from.x, y: from.y }, to }
+      if (!app.isPackaged) console.log(`[haligtree] box stepped aside to ${to.x},${to.y} on screen ${display.id}`)
+      return
+    }
+    dodged = null
+    lastBounds = { ...from, x: to.x, y: to.y }
     keepSpot(display.id, to)
     if (!app.isPackaged) console.log(`[haligtree] box thrown to ${to.x},${to.y} on screen ${display.id}`)
   }
@@ -4210,8 +4264,9 @@ function stepAside(win: BrowserWindow, may: () => boolean): void {
       return { dx, dy, far: Math.hypot(to.x + b.width / 2 - at.x, to.y + b.height / 2 - at.y) }
     })
     const best = ways.reduce((a, w) => (w.far > a.far ? w : a))
-    // The box keeps where it was thrown for its next opening (throwBox); any other window simply goes there.
-    if (win === prompt) return throwBox(win, best.dx, best.dy)
+    // The box goes as a throw does, but keeps the place it left for its next opening (throwBox, placedAt); any other
+    // window simply goes there.
+    if (win === prompt) return throwBox(win, best.dx, best.dy, 0, true)
     const stop = glideTo(win, throwSpot(b, area, best.dx, best.dy), () => asides.delete(win))
     if (stop) asides.set(win, stop)
   })
@@ -4224,7 +4279,10 @@ function summonedAt(win: BrowserWindow): { place: Electron.Rectangle; top: numbe
   const width = boxWidth()
   // Still up (kept open, behind another app's window): where it is now, carried since or not. Where it was last put
   // away pulled it back there as it came forward.
-  const kept = (win.isVisible() ? null : lastBounds) ?? boundsOf(win)
+  // Stepped aside since (kept open, a click close by): back where it was placed. Never put away since a start: where
+  // the last run put it away (box-place.json).
+  const stored = lastBounds || win.isVisible() ? null : lastPlace()
+  const kept = placedAt((win.isVisible() ? null : lastBounds) ?? (stored ? { ...boundsOf(win), ...stored } : boundsOf(win)))
   const left = { ...kept, y: anchor && anchor.became === kept.y ? anchor.y : kept.y, width, height }
   const { place, screen: which } = boxPlacement()
   const was = screen.getDisplayMatching(left).workArea
