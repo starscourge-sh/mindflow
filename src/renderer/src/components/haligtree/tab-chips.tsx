@@ -8,6 +8,10 @@ import { DROP_LIT } from './sortable'
 import { Rolling, Tip } from './ui'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 
+/** The boxed look's track and its raised pill: the app's one segmented control, also drawn small where a menu holds a two-way choice (home.tsx, the sidebar's side). */
+export const SEG_TRACK = 'rounded-lg border border-foreground/10 bg-accent/40 p-0.5'
+export const SEG_LIT = 'rounded-md border border-foreground/15 bg-background shadow-sm'
+
 /** One tab: its words, and, where a tab is a list, how many are in it. */
 export type TabChip<T extends string> = { value: T; label: string; count?: number; tip?: string }
 
@@ -36,14 +40,14 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
   // boxed bar with a raised pill.
   const boxed = useLive(haligtree.settings, null as Settings | null)?.tabLook === 'boxed'
   return (
-    <span role="tablist" data-chips={name} data-tab-look={float ? 'float' : boxed ? 'boxed' : 'plain'} className={cn('flex w-fit shrink-0 items-center text-control', float ? 'isolate h-7 gap-0.5' : boxed ? 'h-8 rounded-lg border border-foreground/10 bg-accent/40 p-0.5' : 'h-8 gap-0.5', className)}>
+    <span role="tablist" data-chips={name} data-tab-look={float ? 'float' : boxed ? 'boxed' : 'plain'} className={cn('flex w-fit shrink-0 items-center text-control', float ? 'isolate h-7 gap-0.5' : boxed ? cn('h-8', SEG_TRACK) : 'h-8 gap-0.5', className)}>
       {tabs.map((one) => (
         <Tip key={one.value} label={one.tip ?? ''}>
           <button type="button" role="tab" data-chip={one.value} {...(data ? { [`data-${data}`]: one.value } : {})} aria-selected={value === one.value}
             aria-label={!one.count ? one.label : `${one.label} ${num(one.count)}`} data-row-drop={drops?.[one.value]}
             onClick={() => void (quiet ? onChange(one.value) : value !== one.value && (chime('tap'), onChange(one.value)))}
             className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', !float && boxed ? 'rounded-md' : 'rounded-full', ' transition-[color,transform] duration-[120ms] ease-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? 'text-foreground' : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
-            {value === one.value && <motion.span layoutId={`${name}-tab`} className={cn('absolute inset-0 -z-10', float ? 'rounded-full border border-foreground/15 bg-background shadow-sm' : boxed ? 'rounded-md border border-foreground/15 bg-background shadow-sm' : 'rounded-full bg-accent')} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+            {value === one.value && <motion.span layoutId={`${name}-tab`} className={cn('absolute inset-0 -z-10', float ? 'rounded-full border border-foreground/15 bg-background shadow-sm' : boxed ? SEG_LIT : 'rounded-full bg-accent')} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
             {one.label}
             {!!one.count && <span data-chip-count className="ml-1.5 text-muted-foreground tabular-nums"><Rolling text={num(one.count)} /></span>}
           </button>

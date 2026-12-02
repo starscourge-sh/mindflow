@@ -411,6 +411,8 @@ const RULES: [RegExp, LucideIcon][] = [
   [/camera/i, Camera],
   [/sound/i, Volume2],
   [/mute|silen/i, VolumeX],
+  // Which side the sidebar sits on: a swap, never the sidebar's own drawing, which its two segments already show.
+  [/^sidebar side$/i, ArrowLeftRight],
   [/sidebar|side panel|^panel/i, PanelLeft],
   [/outline|properties|source/i, PanelRight],
   [/fill the screen|expand|bigger/i, Maximize2],

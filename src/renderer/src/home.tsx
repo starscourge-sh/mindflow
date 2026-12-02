@@ -21,10 +21,12 @@ import { warmBin } from '@/lib/fly-home'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { wearFinish } from './components/haligtree/review-toolbar'
 import { liftOnto } from './components/haligtree/blur-edge'
-import { BookOpen, ChevronsDownUp, ChevronsUpDown, Compass, File as BlankPage, FileText, PanelsTopLeft, Plus, Settings as SettingsLine } from 'lucide-react'
+import { BookOpen, ChevronsDownUp, ChevronsUpDown, Compass, File as BlankPage, FileText, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine } from 'lucide-react'
 import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { MenuGlyph } from '@/components/ui/menu-icon'
+import { SEG_LIT, SEG_TRACK } from '@/components/haligtree/tab-chips'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, EASING, byKeys, byPointer, keyedMotion, motionNow, shift, spring } from './lib/motion'
 import { Highlight, Unfold, useChosen, useFluidHover, Weighted } from './components/haligtree/glide'
@@ -3206,21 +3208,29 @@ export function Home(): React.JSX.Element {
               <DropdownMenuSeparator />
               {/* Customize leads (the user's ask, 928); Settings closes the menu, its ⌘, still beside it. */}
               <DropdownMenuItem data-peek="customize" onSelect={() => setTimeout(() => setCustomizing(true), 0)}>Customize sidebar…</DropdownMenuItem>
-              {/* Which side the sidebar sits on: the same setting as Settings' “Sidebar side”, the pair inline as the
-                  colour swatches above are (never a submenu of one row), the side on show lit. Picking the other shuts
-                  the menu and the sidebar glides across (the row's own effect, `sideRow`). */}
-              <div role="group" aria-label="Sidebar side" data-side-pair className="flex items-center gap-1 py-0.5 pr-1 pl-2">
-                <span className="flex-1 text-control text-foreground">Sidebar on the</span>
-                {(['left', 'right'] as const).map((side) => {
-                  const on = (side === 'right') === right
-                  return (
-                    <DropdownMenuItem key={side} role="menuitemradio" aria-checked={on} data-side-pick={side}
-                      onSelect={(event) => (on ? event.preventDefault() : (chime('slide'), void haligtree.setSettings({ sidebarSide: side })))}
-                      className={`min-h-0 rounded-md px-2 py-1 text-control ${on ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground focus:text-foreground'}`}>
-                      {side === 'left' ? 'Left' : 'Right'}
-                    </DropdownMenuItem>
-                  )
-                })}
+              {/* Which side the sidebar sits on: the same setting as Settings' “Sidebar side”, one row as a Mac menu holds
+                  a two-way choice (never a submenu of one row): its icon and name at the rows' own left edge and height, and
+                  at the right a small segmented control of the two sides, drawn as the app's boxed tabs are (tab-chips.tsx
+                  SEG_TRACK, SEG_LIT), each a picture of the window that Settings' own tiles draw large. Picking the other
+                  shuts the menu and the sidebar glides across (the row's own effect, `sideRow`). */}
+              <div role="group" aria-label="Sidebar side" data-side-pair className="flex min-h-7 items-center gap-2 pr-1 pl-2">
+                <MenuGlyph label="Sidebar side" small />
+                <span className="flex-1 text-control text-foreground">Sidebar</span>
+                <span className={`flex items-center gap-0.5 ${SEG_TRACK}`}>
+                  {(['left', 'right'] as const).map((side) => {
+                    const on = (side === 'right') === right
+                    const Icon = side === 'left' ? PanelLeft : PanelRight
+                    return (
+                      <Tip key={side} label={side === 'left' ? 'Sidebar on the left' : 'Sidebar on the right'}>
+                        <DropdownMenuItem role="menuitemradio" aria-checked={on} data-side-pick={side}
+                          onSelect={(event) => (on ? event.preventDefault() : (chime('slide'), void haligtree.setSettings({ sidebarSide: side })))}
+                          className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
+                          <Icon className="size-3.5" />
+                        </DropdownMenuItem>
+                      </Tip>
+                    )
+                  })}
+                </span>
               </div>
               {/* Every way to bring notes in, under one line. */}
               <DropdownMenuSub>
