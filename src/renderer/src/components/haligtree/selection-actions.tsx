@@ -139,7 +139,10 @@ async function keepQuote(editor: Editor, origin: Origin, { text, from, to }: { t
   const said = saidBy(text)
   const words = said.said ? text.slice(0, said.from).trim() : text
   const who = said.said ? said.who : origin.attribution ?? ''
-  const id = await window.api.captures.create({ kind: 'quote', body: words.replace(/^[“"']|[”"']$/g, ''), ...(who ? { attribution: who } : {}), ...(said.where ? { medium: said.where } : {}), ...(origin.from ? { origin: origin.from } : {}) })
+  const kept = words.replace(/^[“"']|[”"']$/g, '').trim()
+  // Named by its own words, as a quote from quick capture is; who said it kept as given (main's create no longer lets
+  // the note's own source overwrite it).
+  const id = await window.api.captures.create({ kind: 'quote', title: kept, body: kept, ...(who ? { attribution: who } : {}), ...(said.where ? { medium: said.where } : {}), ...(origin.from ? { origin: origin.from } : {}) })
   chime('promote')
   const unmark = markKept({ editor, from, to }, 'capture', id)
   toast(who ? `Kept as a quote by ${who}` : 'Kept as a quote; add who said it on its page', () => (unmark?.(), void haligtree.unlift('capture', id)),

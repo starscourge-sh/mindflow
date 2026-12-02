@@ -617,7 +617,9 @@ export function registerCaptures(): void {
     if (patch.from?.app)
       db.prepare('update captures set source = ?, window_title = ?, page_url = ?, picked_text = ? where id = ?').run(patch.from.app, patch.from.page || patch.from.title || null, /^https?:\/\//i.test(patch.from.url) ? patch.from.url : null, patch.from.picked?.trim().slice(0, 4000) || null, id)
     if (patch.origin)
-      db.prepare(`update captures set origin_id = ?, attribution = coalesce(
+      // Who said it, when the words themselves name someone (a quote kept from a note's line, "- Steve Jobs"), wins over
+      // the note's own source: that is inherited only when nothing was given.
+      db.prepare(`update captures set origin_id = ?, attribution = coalesce(attribution,
         (select attribution from captures where id = ?), (select attribution from nuggets where id = ?)) where id = ?`).run(patch.origin, patch.origin, patch.origin, id)
     if (patch.markdown !== undefined || patch.body !== undefined) void writeMarkdown(number, patch.markdown ?? markdown(patch.body))
     if (patch.body !== undefined) syncLineCards(`capture:${id}`, patch.body, (db.prepare('select private from captures where id = ?').get(id) as { private: number }).private)
