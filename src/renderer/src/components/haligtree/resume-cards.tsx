@@ -5,7 +5,7 @@ import { chime } from '@/lib/sound'
 import { heroOpen } from '@/lib/hero'
 import { articlesOnTheGo } from '@/lib/note-place'
 import { openArticle } from '@/components/pdf/pdf-reader'
-import { num, plural } from '../../../../main/dates'
+import { num, plural, whenInLine } from '../../../../main/dates'
 import { kindOf } from '@/components/capture-kinds/capture-kind-picker'
 import { GrainFill, onPaper, useNoteCover } from './grain'
 import { SECTIONS } from './places'
@@ -157,9 +157,15 @@ const lastAtStart: LastPlace | null = (() => {
   }
 })()
 
+/** What the last place was, in a word: "Book", "Note", "Page". */
+const KIND_OF: Record<string, string> = { pdf: 'Book', web: 'Article', inbox: 'Note', capture: 'Note', nuggets: 'Gem', nugget: 'Gem', articles: 'Page', writing: 'Page', tasks: 'Task', questions: 'Question', journal: 'Journal', day: 'Journal' }
+
 /**
- * Home's top line after a long absence: the one thing you were last in, said
- * plainly ("You were reading The Law Book, p. 12"), one click back there.
+ * After a long absence, the first line of Home's "Start here": the one thing you were last in, one click back there,
+ * said as the other lines are ("Pick up where you left off", then its name clipped to one line, its kind and when, or
+ * its page). It was a sentence of its own above Start here, in the big display face with the title in bold ("You were
+ * in why do the 3d rendered buttons..."): the owner, 28 Nov, "offputting and confusing", a person's own words set as the
+ * app's sentence. The name is never part of a sentence now.
  */
 export function WelcomeBack({ onOpen, onView }: { onOpen: (type: string, id: string) => void; onView: (id: string, focus?: string) => void }): React.JSX.Element | null {
   const last = lastAtStart
@@ -176,15 +182,13 @@ export function WelcomeBack({ onOpen, onView }: { onOpen: (type: string, id: str
     if (reading) onOpen(last.view.id, last.view.focus!)
     else onView(last.view.id, last.view.focus)
   }
+  const kind = KIND_OF[last.view.id] ?? SECTIONS.find((one) => one.id === last.view.id)?.label ?? 'Note'
+  const where = page ? `p. ${num(page)}` : whenInLine(new Date(last.at).toISOString(), false)
   return (
-    // On the same edges as every card on Home under it (px-3, px-6 wide): it stood 9px narrower each side than "Good morning" (23 Nov).
-    <div data-welcome-back className="page-column relative w-full px-3 pt-4">
-      <button type="button" onClick={go} className="group w-full cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-foreground/[0.045]">
-        <span className="font-heading text-[1.25rem] leading-snug text-foreground">
-          You were {reading ? 'reading' : 'in'} <span className="font-semibold">{last.title}</span>{page ? `, p. ${num(page)}` : ''}.
-        </span>
-        <span className="ml-2 text-control text-muted-foreground group-hover:text-foreground">Pick up where you left off →</span>
-      </button>
-    </div>
+    <button type="button" data-welcome-back onClick={go} className="group/line flex w-full min-w-0 cursor-pointer items-baseline gap-2 text-left text-control text-muted-foreground outline-none">
+      <span className="shrink-0 font-medium text-foreground underline-offset-4 group-hover/line:underline group-hover/line:decoration-foreground/30">Pick up where you left off</span>
+      <span data-welcome-back-title className="min-w-0 truncate">{last.title.replace(/\s+/g, ' ').trim() || 'Untitled'}</span>
+      <span className="shrink-0">· {kind} · {where}</span>
+    </button>
   )
 }

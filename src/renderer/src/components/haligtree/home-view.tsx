@@ -1005,11 +1005,9 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[20rem] transition-[background-color] duration-500 ease-(--mf-ease)"
         style={{ backgroundColor: band ?? 'transparent', maskImage: 'linear-gradient(to bottom, black 0%, black 20%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, black 0%, black 20%, transparent 100%)' }} />
       {opened && <BookOpened opened={opened} />}
-      {/* Back after a long absence: the one thing you were last in, one click back. */}
-      <WelcomeBack onOpen={onOpen} onView={onView} />
       {/* The morning brief: today's painting, the date and time in its margins, and the day's one thing to do. */}
       {/* A digest out takes Start here's card for the day (wrap-story.tsx useDigestCall). */}
-      {!empty && <HomeBrief onView={onView} inbox={inboxOpen} digest={digest} more={<><InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} /><TodaysFeedLine onView={onView} /></>} />}
+      {!empty && <HomeBrief onView={onView} inbox={inboxOpen} digest={digest} more={<><WelcomeBack onOpen={onOpen} onView={onView} /><InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} /><TodaysFeedLine onView={onView} /></>} />}
       {/* Your goals, quiet, above everything else, once asked for: the nearest few or the ones chosen (Settings, “Goals on Home”; a goal's “Show on Home”). */}
       <GoalStrip onOpen={(type, id) => (type === 'view' ? onView(id) : onOpen(type, id))} className="page-column relative w-full px-3 pt-3" />
       {/* Now: the one card that fits the moment on top, the rest behind "2
