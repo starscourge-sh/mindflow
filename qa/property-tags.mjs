@@ -1,5 +1,7 @@
 // A tag added from Properties stays on the note and out of its words.
 // The Tags row ends in "+" until that is clicked.
+// Typing in it offers the book's own tags (item 185): a person on keys types three letters, ↓ and Return, and the
+// book's tag goes on, spelled as the book has it.
 import { sandbox } from './sandbox-lib.mjs'
 
 const SHOTS = process.env.QA_SHOTS
@@ -51,6 +53,24 @@ try {
   const fieldsAfter = await v('notes:fields', 'nuggets', id)
   check(after.includes('#seed'), 'taking the Properties tag off leaves the words', after)
   check(!fieldsAfter?._tags?.includes('propertyonly'), 'the tag is gone from Properties', fieldsAfter?._tags ?? null)
+
+  // The book's tags offered as one is typed: three letters, ↓, Return.
+  const book = (await v('tags')).filter((one) => one.tag !== 'seed' && one.tag.length > 3).sort((a, b) => b.count - a.count)[0]
+  check(!!book, 'the example book has a tag to offer', null)
+  if (book) {
+    await h.click('[data-tag-add]')
+    await h.waitForSelector('[data-tag-input]')
+    await h.keyboard.type(book.tag.slice(0, 3), { delay: 40 })
+    const offered = await h.waitForSelector(`[data-tag-option="${book.tag}"]`, { timeout: 4000 }).then(() => true, () => false)
+    const rows = await h.evaluate(() => [...document.querySelectorAll('[data-tag-option]')].map((one) => one.textContent))
+    check(offered, `typing "${book.tag.slice(0, 3)}" offers #${book.tag} with its count`, rows)
+    if (SHOTS) await c.both(`${SHOTS}/property-tags-offered`)
+    const first = await h.evaluate(() => document.querySelector('[data-tag-option]')?.getAttribute('data-tag-option'))
+    await h.keyboard.press('ArrowDown')
+    await h.keyboard.press('Enter')
+    const on = await h.waitForSelector(`[data-tag-chip="${first}"]`, { timeout: 8000 }).then(() => true, () => false)
+    check(on, '↓ and Return put the first one offered on the note', first)
+  }
 } catch (error) {
   fails.push('threw: ' + error.message.split('\n')[0])
   console.log('threw', error.message.split('\n').slice(0, 4).join(' '))
