@@ -70,9 +70,12 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
   const offers: Offer[] = []
   if (typed) {
     const word = typed.toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '')
-    // Part of a name, no dot yet: the known sites it starts first, so “you” is youtube.com, never you.com.
+    // Part of a name, no dot yet: the known sites it starts first, so “you” is youtube.com, never you.com. A site the
+    // app calls by a name of its own that starts so comes before any address that does: “twi” means Twitter
+    // (x.com), the likelier, before twitch.tv.
+    const rank = (site: string): number => (siteSaid(site) !== site && siteSaid(site).toLowerCase().startsWith(word) ? 0 : site.startsWith(word) ? 1 : 2)
     const known = /^[a-z0-9-]+$/.test(word)
-      ? SUGGESTED.filter((site) => [...site.split('.'), siteSaid(site).toLowerCase()].some((part) => part.startsWith(word))).sort((a, b) => Number(!a.startsWith(word)) - Number(!b.startsWith(word))).slice(0, 4)
+      ? SUGGESTED.filter((site) => [...site.split('.'), siteSaid(site).toLowerCase()].some((part) => part.startsWith(word))).sort((a, b) => rank(a) - rank(b)).slice(0, 4)
       : []
     for (const site of known) offers.push({ id: `site:${site}`, label: siteSaid(site), entry: site, site, note: blocked.includes(site) ? 'Blocked already' : undefined })
     if (host && !known.some((site) => siteSaid(site) === siteSaid(host))) offers.push({ id: `site:${host}`, label: `Block website: ${siteSaid(host)}`, entry: host, site: host, typed: true, note: blocked.includes(host) ? 'Blocked already' : undefined })
