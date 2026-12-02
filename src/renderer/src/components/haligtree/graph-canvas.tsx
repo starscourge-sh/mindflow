@@ -17,6 +17,7 @@ import { emojiIcons } from '@/lib/icon-style'
 import { wornStyle, type Style } from '@/lib/theme'
 import { hueTint, MAP_LOOK, type MapLook } from '@/lib/map-look'
 import { plural } from '../../../../main/dates'
+import { startLayout } from './map-layout-start'
 
 /** `px`, `py`: where it is drawn this frame, a breath away from where it sits. `rings`: one per band of links. */
 type Dot = MapNode & SimulationNodeDatum & { r: number; r0: number; rings: number; px: number; py: number; private?: boolean }
@@ -1289,7 +1290,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     let answered: (() => void) | null = null
     let lastAnswer = 0, washedAt = 0
     function layOff(heat: number, wait: number): void {
-      layout ??= new Worker(new URL('./map-layout.worker.ts', import.meta.url), { type: 'module' })
+      layout ??= startLayout()
       const t = tuned.current
       const flat = new Float64Array(dots.length * 5)
       const index = new Map(dots.map((dot, n) => [dot, n]))

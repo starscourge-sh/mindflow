@@ -134,7 +134,12 @@ export default defineConfig({
       minify: 'esbuild',
       sourcemap: 'hidden',
       cssCodeSplit: false,
-      rollupOptions: { input: Object.fromEntries(PAGES.map((page) => [page, resolve(`src/renderer/${page}.html`)])) }
+      rollupOptions: {
+        input: Object.fromEntries(PAGES.map((page) => [page, resolve(`src/renderer/${page}.html`)])),
+        // The line that starts the Map's layout worker in a chunk of its own (map-layout-start.ts says why): in the
+        // main page's chunk, Vite mapped all of it again to write the worker's address, and the build ran out of memory.
+        output: { manualChunks: (id: string) => (id.endsWith('/map-layout-start.ts') ? 'map-layout-start' : undefined) }
+      }
     }
   }
 })
