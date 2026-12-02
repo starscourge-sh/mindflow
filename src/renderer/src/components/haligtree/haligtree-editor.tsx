@@ -301,7 +301,6 @@ import { ListDropdownMenu } from "@/components/tiptap-ui/list-dropdown-menu"
 import { BlockquoteButton } from "@/components/tiptap-ui/blockquote-button"
 import { LinkToBookmarkButton } from "@/components/bookmark/link-to-bookmark-button"
 import { SelectionMenu } from "@/components/selection/selection-menu"
-import { DefineWord } from "@/components/haligtree/word-net"
 import { CodeBlockButton } from "@/components/tiptap-ui/code-block-button"
 import {
   ColorHighlightPopover,
@@ -315,7 +314,7 @@ import { TableMenu } from "@/components/table/table-menu"
 import { TableControls } from "@/components/table/table-controls"
 import { BlockMenu, type BlockTarget } from "@/components/turn-into/block-menu"
 import { SpellingMenu, misspeltSoon, passedOn, rightClickOnWords, type Misspelling } from "@/components/turn-into/spelling"
-import { clickedAt, lookUpIn, type Clicked } from "@/components/turn-into/clicked"
+import { clickedAt, lookUpIn, noteOfEditor, type Clicked } from "@/components/turn-into/clicked"
 import { BookOpenText, Plus } from "lucide-react"
 import { FLOAT } from "@/lib/float"
 import { cn } from "@/lib/cn"
@@ -1870,6 +1869,11 @@ function Surface({
   useEffect(() => {
     if (editor) tell(editor)
   }, [editor]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Which Inbox note this is, for a Look up made in it (its "Use as its meaning", the Lookup's way back).
+  useEffect(() => {
+    const id = typeof documentId === "string" && documentId.startsWith("capture-") ? documentId.slice(8) : null
+    if (editor && id) noteOfEditor.set(editor, id)
+  }, [editor, documentId])
   // The page on show: the caret at the first letter of its writing, under its name (or of its words, when its title
   // is kept apart). Without scrolling, so a kept place or Back's put back stays where it is.
   useFocusWhenShown(() => {
@@ -2306,7 +2310,6 @@ function Surface({
             {editor && <LinkButtons editor={editor} />}
             {editor && <MarkMenu editor={editor} />}
             <LinkToBookmarkButton editor={editor} />
-            {editor && <DefineWord editor={editor} />}
           </ToolbarGroup>
     </>
   )

@@ -1,39 +1,20 @@
 import { useEffect, useState } from 'react'
-import type { Editor } from '@tiptap/react'
-import { Button } from '@/components/ui/button'
 import { haligtree } from '@/lib/haligtree'
 import { notes } from '@/lib/notes'
 import { chime } from '@/lib/sound'
-import { toast } from './ui'
+import { FLOAT } from '@/lib/float'
+import { cn } from '@/lib/cn'
+import { Orb } from './orb'
+import { Island, POP_ISLANDS, toast } from './ui'
 
 type Sense = { pos: string; gloss: string; synonyms: string[]; broader: string[]; narrower: string[] }
 type Entry = { word: string; senses: Sense[] }
 
-/** On the selection bar when the picked words are one word. */
-export function DefineWord({ editor }: { editor: Editor }): React.JSX.Element | null {
-  const [word, setWord] = useState('')
-  useEffect(() => {
-    const read = (): void => {
-      const { from, to, empty } = editor.state.selection
-      const text = empty ? '' : editor.state.doc.textBetween(from, to, ' ').trim()
-      setWord(/^[A-Za-z][A-Za-z'-]{2,40}$/.test(text) ? text : '')
-    }
-    read()
-    editor.on('selectionUpdate', read)
-    return () => { editor.off('selectionUpdate', read) }
-  }, [editor])
-  if (!word) return null
-  return (
-    <button type="button" data-define-word className="cursor-pointer rounded px-1.5 text-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => window.dispatchEvent(new CustomEvent('haligtree:define', { detail: word }))}>
-      Define
-    </button>
-  )
-}
-
 /**
- * A word from WordNet, on this Mac. The question is visible, the answer under
- * it, and "Save" keeps it as a Word in the book. Princeton's notice stays with
- * the entry: the database may be used, and that line has to travel with it.
+ * ⌘K's "Define …": a word or a phrase from WordNet, on this Mac. Words picked in a note go to the one Look up card
+ * instead (pdf/look-up.tsx), under the words, which offers the meaning into the note; this is for a word asked with
+ * nothing picked. Each sense in an island of its own, "Keep as a term" under it; Esc puts it away. Princeton's notice
+ * stays with the entry: the database may be used, and that line has to travel with it.
  */
 export function WordNetSheet(): React.JSX.Element | null {
   const [word, setWord] = useState<string | null>(null)
@@ -51,48 +32,52 @@ export function WordNetSheet(): React.JSX.Element | null {
   }, [])
   useEffect(() => {
     if (!word) return
-    const onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape') setWord(null) }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setWord(null)
+    }
+    const away = (event: PointerEvent): void => void (!(event.target as Element | null)?.closest?.('[data-wordnet]') && setWord(null))
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('pointerdown', away, true)
+    return () => (window.removeEventListener('keydown', onKey, true), window.removeEventListener('pointerdown', away, true))
   }, [word])
   if (!word) return null
+  // The term's words are only its name; the meaning is its "Meaning or answer", never written into the words too.
   const save = (sense: Sense): void => {
     const gloss = sense.gloss
     void window.api.captures.create({
       kind: 'word',
       title: word,
-      body: { type: 'doc', content: [
-        { type: 'paragraph', content: [{ type: 'text', text: word }] },
-        { type: 'paragraph', content: [{ type: 'text', text: gloss }] }
-      ] }
+      body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: word }] }] }
     }).then(async (id) => {
       await notes.setField('captures', id, 'definition', gloss)
       chime('noted')
-      toast(`Saved “${word}”`)
+      toast(`Kept “${word}” as a term`)
       setWord(null)
     })
   }
   return (
-    <div data-wordnet className="fixed bottom-8 left-1/2 z-[70] w-[min(36rem,calc(100%-2rem))] -translate-x-1/2 rounded-lg border border-border bg-popover p-4 text-control shadow-(--mf-panel-shadow)">
-      <h2 className="text-title">Define {word}</h2>
-      {entry === undefined ? <p className="mt-2 text-muted-foreground">Looking it up…</p> : !entry?.senses.length ? <p className="mt-2">WordNet has no entry for “{word}”.</p> : (
-        <ul className="mt-2 flex max-h-72 flex-col gap-3 overflow-auto">
+    <div data-wordnet role="dialog" aria-label={`Define ${word}`}
+      className={cn(FLOAT, POP_ISLANDS, 'fixed top-16 left-1/2 z-[70] w-[min(26rem,calc(100%-2rem))] -translate-x-1/2 p-3 text-control')}>
+      <h2 className="px-1 text-title">{word}</h2>
+      {entry === undefined ? <p className="mt-2 px-1"><Orb label="Opening WordNet…" /></p> : !entry?.senses.length ? <p className="mt-2 px-1 text-muted-foreground">WordNet has no entry for “{word}”.</p> : (
+        <div className="mt-2 flex max-h-[min(28rem,60vh)] flex-col overflow-auto">
           {entry.senses.map((sense, at) => (
-            <li key={`${sense.pos}-${at}`} data-sense={sense.pos}>
-              <p className="text-meta text-muted-foreground">{sense.pos}</p>
-              <p>{sense.gloss}</p>
-              {sense.synonyms.length > 0 && <p className="text-meta text-muted-foreground">Same sense: {sense.synonyms.join(', ')}</p>}
-              {sense.broader.length > 0 && <p className="text-meta text-muted-foreground">Broader: {sense.broader.join(', ')}</p>}
-              {sense.narrower.length > 0 && <p className="text-meta text-muted-foreground">Narrower: {sense.narrower.join(', ')}</p>}
-              <Button type="button" size="sm" variant="ghost" className="mt-1" data-save-word onClick={() => save(sense)}>Save this sense</Button>
-            </li>
+            <Island key={`${sense.pos}-${at}`} title={sense.pos} compact>
+              <div data-sense={sense.pos} className="flex flex-col gap-1 px-3 py-2">
+                <p>{sense.gloss}</p>
+                {sense.synonyms.length > 0 && <p className="text-meta text-muted-foreground">Same sense: {sense.synonyms.join(', ')}</p>}
+                {sense.broader.length > 0 && <p className="text-meta text-muted-foreground">Broader: {sense.broader.join(', ')}</p>}
+                {sense.narrower.length > 0 && <p className="text-meta text-muted-foreground">Narrower: {sense.narrower.join(', ')}</p>}
+                <button type="button" data-save-word className="-ml-1.5 mt-0.5 w-fit cursor-pointer rounded-md px-1.5 py-0.5 font-medium transition-colors hover:bg-accent" onClick={() => save(sense)}>Keep as a term</button>
+              </div>
+            </Island>
           ))}
-        </ul>
+        </div>
       )}
-      <p className="mt-3 text-meta text-muted-foreground">WordNet. Copyright 2006 Princeton University.</p>
-      <div className="mt-2 flex justify-end">
-        <Button type="button" variant="ghost" size="sm" data-wordnet-close onClick={() => setWord(null)}>Close</Button>
-      </div>
+      <p className="mt-2 px-1 text-meta text-muted-foreground">WordNet. Copyright 2006 Princeton University.</p>
     </div>
   )
 }

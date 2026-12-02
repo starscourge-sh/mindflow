@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { openReader } from "@/lib/reader-here"
 import { BookOpen, Gem } from "lucide-react"
 import { openArticle } from "./pdf-reader"
-import { call } from "@/lib/haligtree"
+import { call, haligtree } from "@/lib/haligtree"
+import { toast } from "@/components/haligtree/ui"
 import { notes } from "@/lib/notes"
 import { said } from "@/lib/host"
 import { FLOAT } from "@/lib/float"
@@ -11,6 +12,9 @@ import { Orb } from "@/components/haligtree/orb"
 import { canSplit, openAside } from "@/lib/split"
 import type { Answer } from "../../../../main/define"
 import { quoted } from '../../../../main/clip'
+
+/** Two to four words, as a phrase is picked: what WordNet is asked for (one word goes to the dictionary). */
+export const PHRASE = /^\p{L}[\p{L}'-]*(?:\s+\p{L}[\p{L}'-]*){1,3}$/u
 
 /** The word already in your library: its Lookup (since when), else a gem by that name. */
 type Known = { type: "capture" | "nugget"; id: string; title: string; since: string } | null
@@ -32,23 +36,40 @@ export type LookedUpIn = { where: string; link: string; sentence?: string; /** F
  * names under a hairline. One "Keep" keeps both together as a Lookup, said
  * where it was looked up; then "Why keep this?" asks one line, in place.
  */
-export function LookUpCard({ words, at, from, range, onClose }: { words: string; at: { x: number; y: number }; from: LookedUpIn; /** Where the words sit on the page; else the words picked as the card opens. */ range?: Spot; onClose: () => void }): React.JSX.Element {
+export function LookUpCard({ words, at, from, range, put, onClose }: { words: string; at: { x: number; y: number }; from: LookedUpIn; /** Where the words sit on the page; else the words picked as the card opens. */ range?: Spot; /** In a note: the meaning put under the line, set apart as the app's words; gives back its undo. */ put?: (text: string) => () => void; onClose: () => void }): React.JSX.Element {
   const one = /^\p{L}[\p{L}'-]{1,40}$/u.test(words)
-  const [meaning, setMeaning] = useState<Answer | "looking">(one ? "looking" : null)
+  // A phrase WordNet holds ("dry run", "rule of thumb", "ad hoc"): its meaning from there, as a word's is from the dictionary.
+  const phrase = !one && PHRASE.test(words)
+  const [meaning, setMeaning] = useState<Answer | "looking">(one || phrase ? "looking" : null)
   const [wiki, setWiki] = useState<Wiki | "looking">("looking")
   // Kept: the Lookup made, and whether its "why" is still being asked.
   const [kept, setKept] = useState<{ id: string; asking: boolean } | null>(null)
   const [why, setWhy] = useState("")
+  // Looked up inside a Term that has no meaning yet: this one can be its meaning (owner 28 Nov, "how do i include it in the note?").
+  const [term, setTerm] = useState<{ id: string; title: string } | null>(null)
+  const [used, setUsed] = useState(false)
   const card = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => setWidth(card.current?.offsetWidth ?? 0), [])
   useLooked(range)
   useEffect(() => {
     let live = true
+    const origin = from.origin
+    if (origin) void Promise.all([window.api.captures.get(origin), notes.fields("captures", origin)]).then(([note, fields]) => {
+      if (live && note?.kind === "word" && !String(fields?.definition ?? "").trim()) setTerm({ id: origin, title: note.title || words })
+    }, () => undefined)
+    return () => void (live = false)
+  }, [from.origin, words])
+  useEffect(() => {
+    let live = true
+    if (phrase) void haligtree.defineWord(words).then((entry) => {
+      const sense = entry?.senses[0]
+      if (live) setMeaning(sense ? { found: { word: entry!.word, phonetic: "", audio: "", part: sense.pos, definition: sense.gloss, example: "" } } : null)
+    }, () => live && setMeaning({ failed: true }))
     if (one) void call<Answer>("define", words).then((answer) => live && setMeaning(answer), () => live && setMeaning({ failed: true }))
     void call<Wiki>("wiki", words).then((answer) => live && setWiki(answer), () => live && setWiki({ failed: true }))
     return () => void (live = false)
-  }, [words, one])
+  }, [words, one, phrase])
   useEffect(() => {
     // Esc puts the card away before the page under it hears the key (a note would take it as its own);
     // in "Why keep this?" it only ends the asking, as the field says.
@@ -85,8 +106,9 @@ export function LookUpCard({ words, at, from, range, onClose }: { words: string;
     const had = await window.api.captures.get(id)
     const body = (had?.body ?? { type: "doc", content: [] }) as { type: string; content?: unknown[] }
     const text = (value: string, link?: string): Record<string, unknown> => ({ type: "text", text: value, ...(link ? { marks: [{ type: "link", attrs: { href: link } }] } : {}) })
+    // The day and the place are the app's words, set apart as its quiet caption (saidFrom); the sentence is what was read.
     const place = [
-      { type: "paragraph", content: [text(`Met again ${dayOf(new Date().toISOString())}`), ...(from.where ? [text(" in "), text(from.where, from.link || undefined)] : [])] },
+      { type: "paragraph", attrs: { saidFrom: true }, content: [text(`Met again ${dayOf(new Date().toISOString())}`), ...(from.where ? [text(" in "), text(from.where, from.link || undefined)] : [])] },
       ...(from.sentence ? [{ type: "blockquote", content: [{ type: "paragraph", content: [text(from.sentence)] }] }] : []),
     ]
     await window.api.captures.save(id, { body: { ...body, content: [...(body.content ?? []), ...place] } })
@@ -105,14 +127,17 @@ export function LookUpCard({ words, at, from, range, onClose }: { words: string;
     }
     const word = found ? words : page!.title
     const text = (value: string, link?: string): Record<string, unknown> => ({ type: "text", text: value, ...(link ? { marks: [{ type: "link", attrs: { href: link } }] } : {}) })
+    // The words hold only what was read: the name and the sentence it was found in (owner 28 Nov, "we need to
+    // gracefully handle these cases"). Where it came from is its source and page (properties, the margin's card and
+    // "More from this source"); the meaning is its "Meaning or answer", said once. Wikipedia's words, when they are
+    // not the meaning, and its licence, go as the app's quiet caption, set apart from the person's words.
+    const credit = page ? [text("From "), text("Wikipedia", page.url), text(", CC BY-SA")] : []
     const body = {
       type: "doc",
       content: [
         { type: "paragraph", content: [text(word)] },
         ...(from.sentence ? [{ type: "blockquote", content: [{ type: "paragraph", content: [text(from.sentence)] }] }] : []),
-        ...(found && page ? [{ type: "paragraph", content: [text(page.extract)] }] : []),
-        ...(from.where ? [{ type: "paragraph", content: [text("Looked up in "), text(from.where, from.link || undefined)] }] : []),
-        ...(page ? [{ type: "paragraph", content: [text("From "), text("Wikipedia", page.url), text(", CC BY-SA")] }] : []),
+        ...(page ? [{ type: "paragraph", attrs: { saidFrom: true }, content: found ? [text(`${page.extract} `), ...credit] : [text("Its meaning: "), ...credit] }] : []),
       ],
     }
     // From a PDF the book is its source and the page its place, never one source per page.
@@ -124,6 +149,26 @@ export function LookUpCard({ words, at, from, range, onClose }: { words: string;
     said(`Kept in Lookups: ${quoted(word, 80)}`, true, { type: "capture", id, title: word }, { cue: "saved" })
   }
   const done = (): void => setKept((now) => now && { ...now, asking: false })
+
+  // The meaning as one line: the dictionary's (or WordNet's, for a phrase), else Wikipedia's summary.
+  const meaningText = found ? found.definition : page ? page.extract : ""
+  const useAsMeaning = (): void => {
+    if (!term) return
+    const id = term.id
+    void notes.setField("captures", id, "definition", meaningText).then(() => {
+      setUsed(true)
+      toast(`${quoted(term.title, 60)} has its meaning`, () => void notes.setField("captures", id, "definition", null))
+      onClose()
+    })
+  }
+  const putInNote = (): void => {
+    if (!put) return
+    const from = found ? (found.source === "web" ? "a dictionary" : phrase ? "WordNet" : "the Mac's dictionary") : "Wikipedia"
+    const undo = put(`${found || !page ? words : page.title}${found?.part ? ` (${found.part})` : ""}: ${meaningText} From ${from}.`)
+    setUsed(true)
+    toast("The meaning is under the line", undo)
+    onClose()
+  }
 
   const left = Math.max(8, at.x - width / 2)
   return (
@@ -150,7 +195,7 @@ export function LookUpCard({ words, at, from, range, onClose }: { words: string;
           {known.type === "capture" ? `In your Lookups since ${dayOf(known.since)}` : "Kept as a gem"}
         </button>
       )}
-      {one &&
+      {(one || phrase) &&
         (meaning === "looking" ? (
           <p className="look-up-waiting"><Orb label="Opening the dictionary…" /></p>
         ) : found ? (
@@ -208,9 +253,19 @@ export function LookUpCard({ words, at, from, range, onClose }: { words: string;
             />
           </span>
         ) : (
-          <button type="button" className="look-up-keep" data-look-keep disabled={!!kept || meaning === "looking" || wiki === "looking"} onClick={() => void keep()}>
-            {kept ? (lookup && lookup.id === kept.id ? "Place added" : "Kept in Lookups") : lookup ? "Add this place" : known ? "Keep again" : !found && !page ? "Keep to answer later" : "Keep"}
-          </button>
+          <span className="look-up-actions">
+            {/* Into the note you are on: a Term with no meaning takes it as its meaning; any other note gets it under the line, as the app's words. */}
+            {meaningText && term && !used ? (
+              <button type="button" className="look-up-keep" data-look-use onClick={useAsMeaning}>Use as its meaning</button>
+            ) : meaningText && put && !used && !term ? (
+              <button type="button" className="look-up-keep" data-look-put onClick={putInNote}>Add to the note</button>
+            ) : null}
+            {!(term && !kept) && (
+              <button type="button" className="look-up-keep" data-look-keep disabled={!!kept || meaning === "looking" || wiki === "looking"} onClick={() => void keep()}>
+                {kept ? (lookup && lookup.id === kept.id ? "Place added" : "Kept in Lookups") : lookup ? "Add this place" : known ? "Keep again" : !found && !page ? "Keep to answer later" : "Keep as a term"}
+              </button>
+            )}
+          </span>
         )}
         {/* The whole article, read here in the reader as ⌘K's Wikipedia answers are (⌥-click: to the side). */}
         {page && (
@@ -281,7 +336,7 @@ function useLooked(range?: Spot): void {
 /** Where looked-up words sit: a range, or (in a note's editor, which may draw the line again) a way to find it each time. */
 export type Spot = Range | (() => Range | null) | null
 
-type LookUpAsk = { words: string; x: number; y: number; from: LookedUpIn; range?: Spot }
+type LookUpAsk = { words: string; x: number; y: number; from: LookedUpIn; range?: Spot; put?: (text: string) => () => void }
 
 /** Look the words up in the one Look Up card, from a note, Review or anywhere words can be picked. */
 export const lookUp = (ask: LookUpAsk): void => void window.dispatchEvent(new CustomEvent<LookUpAsk>("haligtree:look-up", { detail: ask }))
@@ -305,7 +360,7 @@ export function LookUpHost(): React.JSX.Element | null {
   if (!ask) return null
   return (
     <div className="look-up-layer" data-look-up-host>
-      <LookUpCard key={`${ask.words}|${ask.x}|${ask.y}`} words={ask.words} at={{ x: Math.min(ask.x, innerWidth - 180), y: Math.max(8, Math.min(ask.y, innerHeight - 470)) }} from={ask.from} range={ask.range} onClose={() => setAsk(null)} />
+      <LookUpCard key={`${ask.words}|${ask.x}|${ask.y}`} words={ask.words} at={{ x: Math.min(ask.x, innerWidth - 180), y: Math.max(8, Math.min(ask.y, innerHeight - 470)) }} from={ask.from} range={ask.range} put={ask.put} onClose={() => setAsk(null)} />
     </div>
   )
 }

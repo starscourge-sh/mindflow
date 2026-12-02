@@ -24,7 +24,7 @@ try {
     text: document.querySelector('[data-wordnet]')?.innerText ?? '',
     notice: (document.querySelector('[data-wordnet]')?.innerText ?? '').includes('Princeton University')
   }))
-  check(sheet.title === 'Define ephemeral' && /short/i.test(sheet.text) && sheet.notice, 'the sheet shows the meaning and Princeton’s notice', sheet.title + ' / ' + sheet.text.slice(0, 180))
+  check(sheet.title === 'ephemeral' && /short/i.test(sheet.text) && sheet.notice, 'the sheet shows the meaning and Princeton’s notice', sheet.title + ' / ' + sheet.text.slice(0, 180))
   if (SHOTS) await c.both(`${SHOTS}/wordnet`)
   await h.click('[data-save-word]')
   await h.waitForTimeout(600)
@@ -37,7 +37,7 @@ try {
     const full = await window.api.captures.get(one.id)
     return { label: one.label, title: one.title, body: JSON.stringify(full?.body ?? ''), definition: String(fields.definition ?? '') }
   })
-  check(!!saved && /ephemeral/i.test(`${saved.label} ${saved.title} ${saved.body}`) && /short/i.test(saved.definition), 'Save this sense keeps the word and its meaning', saved)
+  check(!!saved && /ephemeral/i.test(`${saved.label} ${saved.title} ${saved.body}`) && /short/i.test(saved.definition) && !/short/i.test(saved.body), '“Keep as a term” keeps the word, its meaning in “Meaning or answer” and not in its words', saved)
 } catch (error) {
   fails.push('threw: ' + error.message.split('\n')[0])
   console.log('threw', error.message.split('\n').slice(0, 8).join(' '))

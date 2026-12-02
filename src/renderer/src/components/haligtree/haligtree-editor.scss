@@ -3519,6 +3519,14 @@ $media-brand: var(--tt-brand-color-500, currentColor);
     font-size: 0.8125em;
     color: var(--muted-foreground);
   }
+
+  // The same caption standing on its own line (a meaning put under a line by Look up, a Lookup's "Met again", a
+  // Wikipedia credit): the app's words in muted ink, a size down, never read as the person's own (item 193).
+  > p[data-said-from],
+  li > p[data-said-from] {
+    font-size: 0.875em;
+    color: var(--muted-foreground);
+  }
 }
 
 // The one accent that lives outside the document, on cards rather than in text.

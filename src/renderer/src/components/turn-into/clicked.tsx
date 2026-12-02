@@ -18,7 +18,11 @@ import { editPage } from "@/extensions/citation"
 import { openSource } from "@/lib/sources"
 
 /** Picked words looked up in the one Look Up card, under them, with the line they sit in kept beside the Lookup. */
+/** The Inbox note an editor shows, by its editor (haligtree-editor.tsx sets it from its documentId): what a Look up in it points back to. */
+export const noteOfEditor = new WeakMap<Editor, string>()
+
 export function lookUpIn(editor: Editor, from: number, to: number, words: string, origin?: string | null): void {
+  origin = origin ?? noteOfEditor.get(editor) ?? null
   const end = editor.view.coordsAtPos(to)
   const start = editor.view.coordsAtPos(from)
   const sentence = editor.state.doc.resolve(from).parent.textContent.trim()
@@ -36,7 +40,26 @@ export function lookUpIn(editor: Editor, from: number, to: number, words: string
       return null
     }
   }
-  lookUp({ range,  words: words.replace(/\s+/g, " ").trim(), x: (start.left + end.right) / 2, y: end.bottom, from: { where: "", link: "", sentence: sentence && sentence !== words ? sentence : undefined, origin } })
+  // "Add to the note": the meaning under the line the words are on, as the app's quiet caption (saidFrom), never
+  // mixed into the person's own words. Its undo takes that line out again, wherever later edits moved it.
+  const put = (text: string): (() => void) => {
+    if (editor.isDestroyed || !editor.isEditable) return () => undefined
+    const $to = editor.state.doc.resolve(Math.min(to, editor.state.doc.content.size))
+    const at = $to.after($to.depth)
+    editor.chain().insertContentAt(at, { type: "paragraph", attrs: { saidFrom: true }, content: [{ type: "text", text }] }).run()
+    return () => {
+      if (editor.isDestroyed) return
+      let found: { pos: number; size: number } | null = null
+      editor.state.doc.descendants((node, pos) => {
+        if (found) return false
+        if (node.type.name === "paragraph" && node.attrs.saidFrom && node.textContent === text) found = { pos, size: node.nodeSize }
+        return !found
+      })
+      const line = found as { pos: number; size: number } | null
+      if (line) editor.chain().deleteRange({ from: line.pos, to: line.pos + line.size }).run()
+    }
+  }
+  lookUp({ range, put, words: words.replace(/\s+/g, " ").trim(), x: (start.left + end.right) / 2, y: end.bottom, from: { where: "", link: "", sentence: sentence && sentence !== words ? sentence : undefined, origin } })
 }
 import { canSplit, openAside, openNewTab } from "@/lib/split"
 import { openApart, openSmall, smallHolds } from "@/lib/apart"

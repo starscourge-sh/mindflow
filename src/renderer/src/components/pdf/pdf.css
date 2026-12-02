@@ -1996,6 +1996,18 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   margin-top: 0.125rem;
 }
 
+/* "Use as its meaning" or "Add to the note", then "Keep as a term": one row of quiet buttons. */
+.look-up-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: -0.5rem;
+}
+
+.look-up-actions .look-up-keep {
+  margin-left: 0;
+}
+
 .look-up-keep {
   margin-left: -0.5rem;
   padding: 0.2rem 0.5rem;

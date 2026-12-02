@@ -8,6 +8,8 @@ import { makeTask } from '@/lib/tasks'
 import { lineTasksSaid, linesIn, makeLineTasks } from '@/lib/line-tasks'
 import { makeLineCaptures } from '@/lib/line-captures'
 import { lookUpIn } from '@/components/turn-into/clicked'
+import { PHRASE } from '@/components/pdf/look-up'
+import { haligtree } from '@/lib/haligtree'
 import { host, keepAsIs, once, reword, type Origin } from './reword'
 import { markKept } from '@/extensions/kept'
 import { Bookmark, Camera, Gem, Inbox, ListTodo } from '@/components/ui/icons'
@@ -227,6 +229,15 @@ function LinesButton({ editor, origin, button }: { editor: Editor; origin: Origi
     return () => void editor.off('selectionUpdate', read)
   })
   const { lines, from, to, words } = picked
+  // A phrase of two to four words is offered only when WordNet holds it ("dry run", "rule of thumb"), read as it is
+  // picked; one it does not hold keeps the bar as it was, never a card with nothing in it (owner 28 Nov, "i cant 'define'?").
+  const [phrase, setPhrase] = useState<string | null>(null)
+  useEffect(() => {
+    if (lines > 1 || !PHRASE.test(words)) return
+    let live = true
+    void haligtree.defineWord(words).then((entry) => live && setPhrase(entry?.senses.length ? words : null), () => undefined)
+    return () => void (live = false)
+  }, [words, lines])
   if (lines > 1)
     return (
       <Tooltip delay={200}>
@@ -240,7 +251,7 @@ function LinesButton({ editor, origin, button }: { editor: Editor; origin: Origi
       </Tooltip>
     )
   // A single word, or a question: what is looked up. Other words keep the bar as it was.
-  if (!words || words.length > 200 || !(/^\p{L}[\p{L}'-]{1,40}$/u.test(words) || /\?$/.test(words))) return null
+  if (!words || words.length > 200 || !(/^\p{L}[\p{L}'-]{1,40}$/u.test(words) || /\?$/.test(words) || phrase === words)) return null
   return (
     <Tooltip delay={200}>
       <TooltipTrigger asChild>
