@@ -3,11 +3,13 @@ import { createRoot } from 'react-dom/client'
 
 import { Button } from '@/components/ui/button'
 import { refuse, toast } from '@/components/haligtree/ui'
+import { Orb } from '@/components/haligtree/orb'
 import { FLOAT } from '@/lib/float'
 import { chime } from '@/lib/sound'
 import { UNATTRIBUTED } from '@/lib/sources'
 import { APP_NAME } from '../../../main/name'
 import { pictureName } from './picture-name'
+import { notePage, wholeNote } from './note-picture'
 import { linesIn } from '../../../main/blocks'
 import { dayjs } from '../../../main/dates'
 
@@ -20,6 +22,8 @@ import { dayjs } from '../../../main/dates'
  */
 
 export type CardQuote = { words: string; who?: string | null; from?: string | null; /** The note's name, for the spread's left page. */ title?: string | null; /** A stored picture in it (haligtree://assets/...), for the spread. */ picture?: string | null
+  /** The note's page in this window ("capture-…" or "item-…"), when it is open: the sheet then offers the whole note as it reads, its drawings and graphs too. */
+  document?: string
   /** A digest's span, drawn as a postage stamp instead of a quote (work list 244): its one big figure and what it counts. */
   stamp?: { figure: string; label: string; span: string; period: 'week' | 'month' | 'year' } }
 
@@ -29,6 +33,8 @@ const SIZES = {
   story: { label: 'Story', width: 1080, height: 1920, type: 96 }
 } as const
 type Size = keyof typeof SIZES
+/** A shape of card, or the whole note as it reads on its page. */
+type Shape = Size | 'note'
 
 /** A stored picture anywhere in a note's body: the first one is the spread's. */
 const PICTURE = /haligtree:\/\/assets\/[a-f0-9]{64}\.(?:png|jpe?g|gif|webp|avif|bmp)/
@@ -767,12 +773,12 @@ export const wordsIn = (body: unknown, title: string): string => {
   return (paragraphs.join('\n') || title).slice(0, 900)
 }
 
-/** A note's, quote's or gem's menu line for its picture, in the same Export group as "Copy as picture". */
-export const cardItem = (note: { body: () => Promise<unknown>; title: string; attribution?: string | null; medium?: string | null }): { label: string; hint: string; run: () => void } => ({
+/** A note's, quote's or gem's one picture line, in its Export group: the sheet copies or saves a card, or the whole note as it reads. */
+export const cardItem = (note: { body: () => Promise<unknown>; title: string; attribution?: string | null; medium?: string | null; document?: string }): { label: string; hint: string; run: () => void } => ({
   label: 'Share as picture…',
-  hint: 'As a book open on a desk, in its picture’s colours, or a card to post',
+  hint: 'A card to post, or the whole note as it reads, to copy or save',
   // Its words and first picture as kept now, read as the line is picked: a list row carries only its title.
-  run: () => void note.body().catch(() => null).then((body) => shareAsCard({ words: wordsIn(body, note.title), who: note.attribution, from: note.medium, title: note.title, picture: pictureIn(body) }))
+  run: () => void note.body().catch(() => null).then((body) => shareAsCard({ words: wordsIn(body, note.title), who: note.attribution, from: note.medium, title: note.title, picture: pictureIn(body), document: note.document }))
 })
 
 const pngOf = async(canvas: HTMLCanvasElement): Promise<Uint8Array> => {
@@ -793,7 +799,20 @@ export function shareAsCard(quote: CardQuote): void {
 
 function CardSheet({ quote, onClose }: { quote: CardQuote; onClose: () => void }): React.JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [size, setSize] = useState<Size>('spread')
+  const [size, setSize] = useState<Shape>('spread')
+  // The whole note, drawn once it is asked for, as its page reads (note-picture.ts); offered only while its page is open.
+  const [page] = useState(() => (quote.document ? notePage(quote.document) : null))
+  const [whole, setWhole] = useState<{ png: Uint8Array; width: number; height: number } | 'drawing' | 'failed' | null>(null)
+  useEffect(() => {
+    if (size !== 'note' || whole || !page) return
+    setWhole('drawing')
+    void wholeNote(page).then(async (png) => {
+      if (!png) return setWhole('failed')
+      const drawn = await createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }))
+      setWhole({ png, width: drawn.width, height: drawn.height })
+      drawn.close()
+    }, () => setWhole('failed'))
+  }, [size, whole, page])
   // The note's picture and the colours read from it, once; until it is in (or with none), the plain desk.
   const [art, setArt] = useState<{ picture: ImageBitmap | null; colours: Colours } | null>(quote.picture ? null : { picture: null, colours: PLAIN })
   useEffect(() => {
@@ -803,6 +822,16 @@ function CardSheet({ quote, onClose }: { quote: CardQuote; onClose: () => void }
     return () => void (live = false)
   }, [quote.picture])
   useEffect(() => {
+    if (size === 'note') {
+      if (typeof whole !== 'object' || !whole || !canvas.current) return
+      const into = canvas.current
+      void createImageBitmap(new Blob([whole.png as BlobPart], { type: 'image/png' })).then((drawn) => {
+        ;[into.width, into.height] = [drawn.width, drawn.height]
+        into.getContext('2d')?.drawImage(drawn, 0, 0)
+        drawn.close()
+      })
+      return
+    }
     // The spread waits for its picture, so it is never drawn plain and then again in its colours.
     if (!art && size === 'spread') return
     const draw = (): void => void (canvas.current && drawCard(canvas.current, quote, size, art ?? undefined))
@@ -811,7 +840,7 @@ function CardSheet({ quote, onClose }: { quote: CardQuote; onClose: () => void }
     const watch = new MutationObserver(draw)
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-style', 'data-light'] })
     return () => watch.disconnect()
-  }, [quote, size, art])
+  }, [quote, size, art, whole])
   useEffect(() => {
     const keys = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
@@ -824,19 +853,23 @@ function CardSheet({ quote, onClose }: { quote: CardQuote; onClose: () => void }
     return () => window.removeEventListener('keydown', keys, true)
   }, [onClose])
   const named = quote.title?.trim() || (quote.who && quote.who !== UNATTRIBUTED ? quote.who : quote.words)
-  const name = pictureName(named.slice(0, 50), size === 'spread' ? 'Spread' : 'Card')
-  const ready = !!art || size !== 'spread'
+  const name = pictureName(named.slice(0, 50), size === 'spread' ? 'Spread' : size === 'note' ? 'Note' : 'Card')
+  const drawn = size === 'note' && typeof whole === 'object' && whole ? whole : null
+  const ready = size === 'note' ? !!drawn : !!art || size !== 'spread'
+  // The whole note goes out as it was drawn, never drawn again from the preview.
+  const png = (): Promise<Uint8Array> => (drawn ? Promise.resolve(drawn.png) : pngOf(canvas.current!))
   const copy = async (): Promise<void> => {
     if (!canvas.current || !ready) return
-    if (!(await window.api.copyPicture(await pngOf(canvas.current)))) return refuse('Could not put the picture on the clipboard', 'error')
+    if (!(await window.api.copyPicture(await png()))) return refuse('Could not put the picture on the clipboard', 'error')
     chime('shutter')
-    toast('Copied as a picture')
+    toast(size === 'note' ? 'Copied the note as a picture' : 'Copied as a picture')
     onClose()
   }
   const save = async (): Promise<void> => {
     if (!canvas.current || !ready) return
-    if (await window.api.savePicture(name, await pngOf(canvas.current))) (chime('shutter'), toast('Saved as a picture'), onClose())
+    if (await window.api.savePicture(name, await png())) (chime('shutter'), toast('Saved as a picture'), onClose())
   }
+  const shapes: Shape[] = [...(Object.keys(SIZES) as Size[]), ...(page ? ['note' as const] : [])]
   return (
     <div data-share-card className="fixed inset-0 z-[1000] grid place-items-center bg-black/40 animate-in fade-in-0 duration-150" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div role="dialog" aria-label="Share as picture" className={`flex max-h-[calc(100vh-48px)] w-[520px] max-w-[calc(100vw-24px)] flex-col gap-4 rounded-xl p-5 ${FLOAT} animate-in zoom-in-95 duration-200`}>
@@ -844,14 +877,20 @@ function CardSheet({ quote, onClose }: { quote: CardQuote; onClose: () => void }
         <div className="grid min-h-0 place-items-center">
           {/* No border round the picture: its own edge is the shape (no outlines). */}
           {/* A spread fades in once its picture is read and drawn: never drawn plain first, then again in its colours. */}
-          <canvas ref={canvas} data-card-canvas data-card-ready={ready ? '' : undefined} className={`max-h-[56vh] max-w-full rounded-lg object-contain transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`} style={{ aspectRatio: `${SIZES[size].width} / ${SIZES[size].height}` }} />
+          <canvas ref={canvas} data-card-canvas data-card-ready={ready ? '' : undefined} className={`[grid-area:1/1] max-h-[56vh] max-w-full rounded-lg object-contain transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`}
+            style={{ aspectRatio: size === 'note' ? (drawn ? `${drawn.width} / ${drawn.height}` : '4 / 3') : `${SIZES[size].width} / ${SIZES[size].height}` }} />
+          {size === 'note' && !drawn && (
+            <span data-card-whole={whole === 'failed' ? 'failed' : 'drawing'} className="[grid-area:1/1] flex flex-col items-center gap-2 text-control text-muted-foreground">
+              {whole === 'failed' ? 'The note could not be drawn. Pick another shape, or try again.' : <Orb label="Drawing the whole note…" />}
+            </span>
+          )}
         </div>
         <div role="radiogroup" aria-label="Picture shape" className="flex gap-1 self-start rounded-lg bg-accent/60 p-1">
-          {(Object.keys(SIZES) as Size[]).map((one) => (
+          {shapes.map((one) => (
             <button key={one} type="button" role="radio" aria-checked={size === one} data-card-size={one}
               onClick={() => size !== one && (chime('tap'), setSize(one))}
               className={`cursor-pointer rounded-md px-3 py-1 text-control transition-colors active:scale-[0.97] ${size === one ? 'bg-background text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
-              {SIZES[one].label}
+              {one === 'note' ? 'Whole note' : SIZES[one].label}
             </button>
           ))}
         </div>

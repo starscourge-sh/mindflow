@@ -109,7 +109,6 @@ import { openItems, useHere } from '@/lib/split'
 import { queueMenu } from '@/lib/reading-queue'
 import { Apart } from '@/lib/apart'
 import { loud } from '@/lib/loud'
-import { pictureItems } from '@/lib/note-picture'
 import { cardItem } from '@/lib/share-card'
 import { ArchiveRestore, BookOpen, Brain, Download, Eye, EyeOff, FileText, Gem, History, Layers, Pencil, Bookmark as Pin, Quote, Repeat as RefreshCw, TriangleAlert, X } from '@/components/ui/icons'
 
@@ -1030,13 +1029,15 @@ const itemMenu = (item: Item): (MenuItem | { label: string; items: RowItem[] })[
   item.tier === 'nugget' && { label: 'Change kind…', run: () => void changeKind('nuggets', item.id, item.kind) },
   { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('nuggets', [item.id], !item.archivedAt) },
   // Taking it elsewhere, together, so the menu stays short.
+  // In three groups (owner, 27 Nov, "there are issues here"): copying it, its one picture line (the sheet copies or
+  // saves, a card or the whole note as it reads), then its files.
   { label: 'Export', items: [
-    { label: 'Save attachments…', hint: 'Its pictures and files, to a folder', run: () => void saveAttachments([{ table: 'nuggets', id: item.id }]) },
-    { label: 'Publish as a website…', hint: 'With the notes it links to, as web pages', run: () => void publishSite(item.id) },
     { label: 'Copy title', run: () => copy(item.title) },
-    ...pictureItems(`item-${item.id}`, item.title),
-    // A gem or a page as a picture to post: a book open on a desk, in its picture's colours, or a card.
-    cardItem({ ...item, body: () => haligtree.item(item.id).then((one) => one?.body) })
+    'separator',
+    cardItem({ ...item, body: () => haligtree.item(item.id).then((one) => one?.body), document: `item-${item.id}` }),
+    'separator',
+    { label: 'Save attachments…', hint: 'Its pictures and files, to a folder', run: () => void saveAttachments([{ table: 'nuggets', id: item.id }]) },
+    { label: 'Publish as a website…', hint: 'With the notes it links to, as web pages', run: () => void publishSite(item.id) }
   ] }
 ]
 

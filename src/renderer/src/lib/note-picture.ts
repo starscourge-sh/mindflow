@@ -2,8 +2,11 @@ import { dayjs, num } from '../../../main/dates'
 import type { Editor } from '@tiptap/core'
 import { step } from './sound'
 import { refuse, toast } from '@/components/haligtree/ui'
-import { drawOffscreen, inItsPlace } from './offscreen-picture'
+import { canvasesAsPictures, drawOffscreen, inItsPlace } from './offscreen-picture'
 import { pictureName } from './picture-name'
+import { currentTheme, isLight } from './theme'
+import type { ExcalidrawElement, NonDeleted } from '@excalidraw/excalidraw/element/types'
+import type { DiagramScene } from '@/extensions/excalidraw'
 
 /**
  * A note, or a few of its blocks, drawn as a picture: for a code block, a
@@ -34,7 +37,7 @@ export function pickedBlocks(editor: Editor): HTMLElement[] {
 }
 
 /** The page of a note open in this window ("capture-…" or "item-…"), if it is. */
-const notePage = (document: string): HTMLElement | null =>
+export const notePage = (document: string): HTMLElement | null =>
   globalThis.document.querySelector<HTMLElement>(`[data-document="${CSS.escape(document)}"] .tiptap.ProseMirror`)
 
 /** The first colour painted behind the page: the note's own background. */
@@ -71,6 +74,50 @@ function cleanClone(block: HTMLElement): HTMLElement {
   return clone
 }
 
+/**
+ * What a clone cannot carry, put back as pictures (owner, 28 Nov: drawings came out blank). A canvas is copied empty,
+ * so each one's drawing goes in as an image of it (a graph, a PDF page) and a video as the frame it stands at
+ * (offscreen-picture.ts); a drawing open to draw in is drawn as its block draws it when only looked at
+ * (excalidraw-view.tsx: Excalidraw's own picture of its shapes, without its toolbars); and a player's frame (a YouTube
+ * film) is left out, its still picture under it.
+ */
+async function stillsOf(page: HTMLElement, block: HTMLElement, clone: HTMLElement): Promise<void> {
+  canvasesAsPictures(block, clone)
+  for (const frame of clone.querySelectorAll('iframe')) frame.remove()
+  // A drawing being drawn in: its shapes as the block's own picture, in place of the canvas and its bars.
+  // The block itself may be the drawing.
+  const drawings = (root: HTMLElement): HTMLElement[] => [root, ...root.querySelectorAll<HTMLElement>('.tiptap-excalidraw')].filter((one) => one.matches('.tiptap-excalidraw'))
+  const originals = drawings(block)
+  const copies = drawings(clone)
+  if (!copies.some((one) => one.querySelector('.tiptap-excalidraw-canvas'))) return
+  const editor = (page as HTMLElement & { editor?: Editor }).editor
+  if (!editor) return
+  const scenes: (DiagramScene | null)[] = []
+  editor.state.doc.descendants((node) => void (node.type.name === 'excalidraw' && scenes.push(node.attrs.scene as DiagramScene | null)))
+  const all = [...page.querySelectorAll<HTMLElement>('.tiptap-excalidraw')]
+  const { exportToSvg } = await import('@excalidraw/excalidraw')
+  for (const [at, copy] of copies.entries()) {
+    const canvas = copy.querySelector<HTMLElement>('.tiptap-excalidraw-canvas')
+    if (!canvas) continue
+    const scene = scenes[all.indexOf(originals[at])]
+    if (!scene?.elements?.length) {
+      canvas.remove()
+      continue
+    }
+    const svg = await exportToSvg({
+      elements: scene.elements as NonDeleted<ExcalidrawElement>[],
+      files: scene.files ?? null,
+      appState: { exportBackground: false, exportWithDarkMode: !isLight(currentTheme()) }
+    })
+    svg.removeAttribute('width')
+    svg.removeAttribute('height')
+    const picture = document.createElement('div')
+    picture.className = 'tiptap-excalidraw-preview'
+    picture.append(svg)
+    canvas.replaceWith(picture)
+  }
+}
+
 /** The blocks as a PNG; `blocks` are the page's own children, never moved or changed. */
 async function drawBlocks(page: HTMLElement, blocks: HTMLElement[]): Promise<Uint8Array> {
   const pageStyle = getComputedStyle(page)
@@ -84,7 +131,11 @@ async function drawBlocks(page: HTMLElement, blocks: HTMLElement[]): Promise<Uin
   inner.style.cssText = `display:flow-root;width:${column}px;max-width:none;min-height:0;margin:0;padding:0;outline:none`
   // The focus band dims every block but the one being written in.
   inner.removeAttribute('data-focus-band')
-  for (const block of blocks) inner.append(cleanClone(block))
+  for (const block of blocks) {
+    const clone = cleanClone(block)
+    await stillsOf(page, block, clone)
+    inner.append(clone)
+  }
 
   const frame = document.createElement('div')
   frame.setAttribute('aria-hidden', 'true')
@@ -115,15 +166,20 @@ async function drawBlocks(page: HTMLElement, blocks: HTMLElement[]): Promise<Uin
   }
 }
 
+/** The whole note: its blocks, without what the editor lays among them (the Properties block) or the empty line it keeps at the end. */
+function wholeBlocks(page: HTMLElement): HTMLElement[] {
+  const picked = ([...page.children] as HTMLElement[]).filter((one) => !one.classList.contains('ProseMirror-widget'))
+  // Nor the empty lines at either end: an empty first line showed its "Write, or type / for commands…" in the picture.
+  const empty = (one: HTMLElement): boolean => !one.textContent!.trim() && !one.querySelector('img, video, iframe, canvas, svg, hr')
+  while (picked.length && empty(picked.at(-1)!)) picked.pop()
+  while (picked.length && empty(picked[0])) picked.shift()
+  return picked
+}
+
 /** Copy the picture, or save it to a file, and say so. */
 export async function sharePicture(page: HTMLElement | null, blocks: HTMLElement[] | null, { save, name = 'Note' }: { save?: boolean; name?: string } = {}): Promise<void> {
   if (!page) return refuse('Open the note to make a picture of it')
-  // The whole note: its blocks, without what the editor lays among them (the Properties block) or the empty line it keeps at the end.
-  const picked = blocks ?? ([...page.children] as HTMLElement[]).filter((one) => !one.classList.contains('ProseMirror-widget'))
-  // Nor the empty lines at either end: an empty first line showed its "Write, or type / for commands…" in the picture.
-  const empty = (one: HTMLElement): boolean => !one.textContent!.trim() && !one.querySelector('img, video, iframe, canvas, svg, hr')
-  while (!blocks && picked.length && empty(picked.at(-1)!)) picked.pop()
-  while (!blocks && picked.length && empty(picked[0])) picked.shift()
+  const picked = blocks ?? wholeBlocks(page)
   if (!picked.length) return refuse('Nothing to make a picture of')
   try {
     const png = await drawBlocks(page, picked)
@@ -139,8 +195,11 @@ export async function sharePicture(page: HTMLElement | null, blocks: HTMLElement
   }
 }
 
-/** A note's menu lines for its picture: the whole note, copied or saved. */
-export const pictureItems = (document: string, name: string): { label: string; hint: string; can: () => boolean; run: () => void }[] => [
-  { label: 'Copy as picture', hint: 'The whole note as a picture, ready to paste', can: () => !!notePage(document), run: () => void sharePicture(notePage(document), null) },
-  { label: 'Save as picture…', hint: 'The whole note as a PNG file', can: () => !!notePage(document), run: () => void sharePicture(notePage(document), null, { save: true, name }) }
-]
+/**
+ * The whole note as a PNG, as "Share as picture…" shows it under “Whole note” (share-card.tsx): the one picture of a
+ * note, copied or saved from that sheet (owner, 27 Nov: three picture lines in Export for one act).
+ */
+export async function wholeNote(page: HTMLElement): Promise<Uint8Array | null> {
+  const picked = wholeBlocks(page)
+  return picked.length ? drawBlocks(page, picked) : null
+}

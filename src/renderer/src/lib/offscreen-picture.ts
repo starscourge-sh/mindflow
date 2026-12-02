@@ -59,6 +59,36 @@ export async function drawOffscreen(html: string, width: number, height: number)
   return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())
 }
 
+/**
+ * Canvases are copied empty: what each holds is drawn into the copy as a picture, at its size on the page; and a video
+ * as the frame it stands at. Shared by every picture of a piece of the page (a note's too, note-picture.ts).
+ */
+export function canvasesAsPictures(element: HTMLElement, copy: HTMLElement): void {
+  const still = (from: CanvasImageSource & { clientWidth: number; clientHeight: number }, one: HTMLElement, width: number, height: number): void => {
+    let ink: HTMLCanvasElement | null = from instanceof HTMLCanvasElement ? from : null
+    if (!ink) {
+      ink = document.createElement('canvas')
+      ;[ink.width, ink.height] = [width, height]
+      ink.getContext('2d')?.drawImage(from, 0, 0)
+    }
+    const image = document.createElement('img')
+    try {
+      image.src = ink.toDataURL()
+    } catch {
+      return // A canvas holding another site's picture cannot be read: it is left out.
+    }
+    image.style.cssText = one.style.cssText
+    image.className = one.className
+    image.width = from.clientWidth
+    image.height = from.clientHeight
+    one.replaceWith(image)
+  }
+  const canvases = element.querySelectorAll('canvas')
+  copy.querySelectorAll('canvas').forEach((one, n) => canvases[n]?.width && still(canvases[n], one, 0, 0))
+  const videos = element.querySelectorAll('video')
+  copy.querySelectorAll('video').forEach((one, n) => videos[n]?.videoWidth && still(videos[n], one, videos[n].videoWidth, videos[n].videoHeight))
+}
+
 /** An element on the page, drawn off screen as it is now, at its own size: a copy of it in its place, square, nothing round it; `leaveOut` names its own controls, left out of the picture. */
 export async function pictureOfElement(element: HTMLElement, leaveOut?: string): Promise<Uint8Array> {
   const copy = element.cloneNode(true) as HTMLElement
@@ -69,20 +99,6 @@ export async function pictureOfElement(element: HTMLElement, leaveOut?: string):
   copy.style.margin = '0'
   copy.style.width = `${element.offsetWidth}px`
   copy.style.height = `${element.offsetHeight}px`
-  // Canvases are copied empty: what they hold is drawn in as a picture.
-  const from = element.querySelectorAll('canvas')
-  copy.querySelectorAll('canvas').forEach((one, n) => {
-    const image = document.createElement('img')
-    try {
-      image.src = from[n].toDataURL()
-    } catch {
-      return // A canvas holding another site's picture cannot be read: it is left out.
-    }
-    image.style.cssText = one.style.cssText
-    image.className = one.className
-    image.width = from[n].clientWidth
-    image.height = from[n].clientHeight
-    one.replaceWith(image)
-  })
+  canvasesAsPictures(element, copy)
   return drawOffscreen(inItsPlace(element, copy).outerHTML, element.offsetWidth, element.offsetHeight)
 }

@@ -29,7 +29,6 @@ import { addToQuestion, keepAsking } from './haligtree/questions-view'
 import { age, dayjs, dayKey, daysSince, num, whenInLine } from '../../../main/dates'
 import { EyeOff, Bookmark as Pin } from '@/components/ui/icons'
 import type { IslandState } from './haligtree/islands'
-import { pictureItems } from '@/lib/note-picture'
 import { cardItem } from '@/lib/share-card'
 import { headword } from '@/lib/headword'
 
@@ -300,13 +299,15 @@ export const captureMenu = (capture: CaptureMeta, onPick?: (id: string) => void)
     ] },
     { island: 'Share', rows: [
       copyLinkItem(capture.id, capture.label),
+      // In three groups (owner, 27 Nov, "there are issues here"): copying it, its one picture line (the sheet copies or
+      // saves, a card or the whole note as it reads), then its files.
       { label: 'Export', items: [
         { label: 'Copy text', run: () => copy(capture.label) },
+        'separator',
+        cardItem({ body: () => window.api.captures.get(capture.id).then((one) => one?.body), title: capture.label, attribution: capture.attribution, medium: capture.medium, document: `capture-${capture.id}` }),
+        'separator',
         { label: 'Save attachments…', hint: 'Its pictures and files, to a folder', run: () => void saveAttachments([{ table: 'captures', id: capture.id }]) },
-        { label: 'Publish as a website…', hint: 'With the notes it links to, as web pages', run: () => void publishSite(capture.id) },
-        ...pictureItems(`capture-${capture.id}`, capture.label),
-        // Any capture can go out as a picture: a book open on a desk, in its picture's colours, or a card.
-        cardItem({ body: () => window.api.captures.get(capture.id).then((one) => one?.body), title: capture.label, attribution: capture.attribution, medium: capture.medium })
+        { label: 'Publish as a website…', hint: 'With the notes it links to, as web pages', run: () => void publishSite(capture.id) }
       ] },
       // Another book is rare: last before the Bin, never among everyday lines.
       live && moveToBookItem([{ table: 'captures', id: capture.id }], [{ type: 'capture', id: capture.id, status: capture.status }])
