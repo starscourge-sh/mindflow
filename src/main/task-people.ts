@@ -4,8 +4,8 @@ import { personKey } from './names.ts'
  * The people and sources a task's name points at, read the way its date is read (task-words.ts readTask): plain
  * matching on its own words, offline, no guessing from any word. A person or a source the book already knows
  * (People and Sources, sources.ts) is linked: "meeting with shaun" names Shaun. A name it does not know is only
- * offered, and only after a clear cue: "with", "call", "email", "ask", "@", or a capitalised word in the middle of
- * the line (never its first word). A source is never made from a task: only one the book already has is matched.
+ * offered, and only after a clear cue: "with", "call", "email", "ask", "@", or a full name of two capitalised words in
+ * the middle of the line ("Rory Smith"; never the first word, never one capital alone). A source is never made from a task: only one the book already has is matched.
  *
  * Shared by the task field (task-input.tsx), quick capture (lib/box-tokens.ts) and the main process, which links
  * what it finds as the task is made or renamed (haligtree.ts addTask): one reading, so what is lit is what is linked.
@@ -90,11 +90,13 @@ export function namesInTask(text: string, known: Known[], skip: { from: number; 
     const marked = text[word.from - 1] === '@'
     // The first word of the line or of a sentence is capitalised for the sentence, not for a name.
     const opens = index === 0 || /[.!?:]\s*$/.test(text.slice(words[index - 1].to, word.from))
-    const named = marked || cuedAt(index) || (capital(word.text) && !opens)
-    if (!named) continue
     // "Rory Smith": the capitalised words that follow are the same name.
     let end = index
-    while (end + 1 < words.length && capital(words[end + 1].text) && !NEVER.has(words[end + 1].text.toLowerCase()) && /^\s+$/.test(text.slice(words[end].to, words[end + 1].from)) && !skipped(words[end + 1].from, words[end + 1].to)) end++
+    if (capital(word.text)) while (end + 1 < words.length && capital(words[end + 1].text) && !NEVER.has(words[end + 1].text.toLowerCase()) && /^\s+$/.test(text.slice(words[end].to, words[end + 1].from)) && !skipped(words[end + 1].from, words[end + 1].to)) end++
+    // With no cue, a capital alone is no name ("update Figma file", "read the Bible"): only a full name of two or more
+    // capitalised words mid-line ("lunch, Rory Smith") is offered. Never a list of words to guess against.
+    const named = marked || cuedAt(index) || (capital(word.text) && !opens && end > index)
+    if (!named) continue
     const name = words.slice(index, end + 1).map((one) => title(one.text)).join(' ')
     const [from, to] = [marked ? word.from - 1 : word.from, word.from + word.text.length + (end > index ? words[end].to - word.to : 0)]
     if (off.has(personKey(name)) || known.some((one) => personKey(one.name) === personKey(name))) {

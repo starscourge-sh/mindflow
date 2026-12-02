@@ -2530,6 +2530,8 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
   const task = useLive(async () => (await haligtree.task(first.id)) ?? first, first, [first.id])
   const title = useRef<PlainHandle>(null)
   const tagField = useRef<HTMLInputElement>(null)
+  // The title's words as they are typed, for the names in them (TaskPeople under it).
+  const [typing, setTyping] = useState<{ title: string; text: string } | null>(null)
   // The name as typed, and its #tags apart: saved back together, so a tag still files and routes the task.
   const named = splitTags(task.title)
   const saveName = (text: string, tags: string[]): Promise<unknown> =>
@@ -2602,8 +2604,11 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           key={task.title}
           value={named.text}
           placeholder=""
+          onChange={(text) => setTyping({ title: task.title, text })}
           onSave={(name) => void rename(name)}
         />
+        {/* The people and sources it names, as the add bar shows them (lib/task-people.tsx): linked ones, and "+ Rory". */}
+        <div className="page-narrow mx-auto mb-2 w-full px-12 empty:hidden"><TaskPeople taskId={task.id} typed={typing?.title === task.title ? typing.text : named.text} /></div>
         {/* Its linked page under the name, as the chip the add bar showed (task-site.tsx); taken off, its line folds away. */}
         <AnimatePresence initial={false}>
           {task.link && (

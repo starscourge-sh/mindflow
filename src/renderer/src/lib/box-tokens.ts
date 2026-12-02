@@ -291,7 +291,7 @@ function listLines(doc: ProseMirrorNode, blocks: Block[]): { block: Block; start
 const EMPTY: BoxPlan ={ tokens: [], kind: 'note', clue: null, miss: null, timer: null, url: null, task: false, taskPlain: [], plainTags: [], signature: null, signatureKept: false, card: null }
 
 /** What the box will do with these words, given what was kept plain. */
-function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now = new Date()): BoxPlan {
+function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now = new Date(), /** Where the caret is: a name still being typed is not offered yet. */ caret = -1): BoxPlan {
   if (ctx.off) return { ...EMPTY, kind: ctx.kind }
   const blocks = blocksOf(doc)
   // The first line with words in it, as the stored note's name is read.
@@ -484,6 +484,8 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
       // "with Shaun": a person or a source the book knows is linked as the task is made; one it does not know is offered.
       if (ctx.names) for (const one of namesInTask(line.text, ctx.names, [...plain, ...read.spans], ctx.namesOff)) {
         const kind: TokenKind = one.known ? 'person' : 'person-new'
+        // "+ Ro", "+ Ror": a name the caret is still in is not offered until it is written, as the task field does.
+        if (!one.known && at(one.to) === caret) continue
         tokens.push({ ...token(kind, at(one.from), at(one.to), one.known ? `With ${one.name}` : `Add ${one.name} to People?`), named: { name: one.name, field: one.field } })
       }
     }
@@ -605,8 +607,8 @@ type BoxTokensOptions = {
 
 /** Light the box's command words, and let each be kept as plain text. */
 export function boxTokensPlugin({ context, onPlan, onKept, onHover }: BoxTokensOptions): Plugin<State> {
-  const make = (doc: ProseMirrorNode, kept: Kept[], edits: number, seq: number): State => {
-    const plan = planBox(doc, context(), kept)
+  const make = (doc: ProseMirrorNode, kept: Kept[], edits: number, seq: number, caret = -1): State => {
+    const plan = planBox(doc, context(), kept, new Date(), caret)
     return { kept, plan, deco: paint(doc, plan), edits, seq }
   }
   const hit = (view: EditorView, target: EventTarget | null): BoxToken | null => {
@@ -619,10 +621,12 @@ export function boxTokensPlugin({ context, onPlan, onKept, onHover }: BoxTokensO
   return new Plugin<State>({
     key,
     state: {
-      init: (_, state) => make(state.doc, context().off ? [] : keptFor(state.doc), 0, 0),
+      init: (_, state) => make(state.doc, context().off ? [] : keptFor(state.doc), 0, 0, state.selection.empty ? state.selection.from : -1),
       apply: (tr: Transaction, was: State, _old: EditorState, state: EditorState): State => {
         const meta = tr.getMeta(key) as Meta | undefined
-        if (!tr.docChanged && !meta) return was
+        // The caret moved off a name being typed: read again, so its "+ Rory" comes (only while one is held back or shown).
+        const named = tr.selectionSet && !!context().names && /\b(with|call|email|ask|phone|text|meet|tell)\b|@/i.test(state.doc.textContent)
+        if (!tr.docChanged && !meta && !named) return was
         let kept = was.kept
         let { edits, seq } = was
         if (tr.docChanged) {
@@ -639,7 +643,7 @@ export function boxTokensPlugin({ context, onPlan, onKept, onHover }: BoxTokensO
           seq = Math.max(seq, meta.keep.seq)
         }
         if (meta?.rearm !== undefined) kept = kept.filter((one) => one.seq !== meta.rearm)
-        return make(state.doc, kept, edits, seq)
+        return make(state.doc, kept, edits, seq, state.selection.empty ? state.selection.from : -1)
       }
     },
     view: (view) => {

@@ -70,16 +70,18 @@ export async function addPerson(name: string): Promise<void> {
 }
 
 /** The people and sources a task is linked to, on its own page: each a chip, its x lets the link go, with Undo. */
-export function TaskPeople({ taskId }: { taskId: string }): React.JSX.Element | null {
+export function TaskPeople({ taskId, typed }: { taskId: string; /** Under the task page's own title: its words as typed, so a name the book does not know is offered there too ("+ Rory"). */ typed?: string }): React.JSX.Element | null {
   const linked = useLive(() => call<Known[]>('task:people', taskId), [] as Known[], [taskId], undefined, `task-people:${taskId}`)
-  if (!linked.length) return null
+  const words = typed ?? ''
+  // A name still being typed at the end of the title is not offered until it is written, as in the task field.
+  const offered = useTaskNames(words, []).filter((one) => !one.known && !(one.to === words.length && !/\s$/.test(words)))
+  if (!linked.length && !offered.length) return null
   const set = (one: Known, on: boolean): Promise<unknown> => call('task:people:set', taskId, one.field, one.name, on)
-  return (
-    <PanelRow label="With" data-task-people>
-      <NameChips names={linked.map((one) => ({ from: 0, to: 0, name: one.name, field: one.field, known: true }))}
-        onKeep={(one) => void set(one, false).then(() => toast(`No longer linked to ${one.name}`, () => void set(one, true)))} />
-    </PanelRow>
+  const chips = (
+    <NameChips names={[...linked.map((one) => ({ from: 0, to: 0, name: one.name, field: one.field, known: true })), ...offered]}
+      onKeep={(one) => void set(one, false).then(() => toast(`No longer linked to ${one.name}`, () => void set(one, true)))} />
   )
+  return typed === undefined ? <PanelRow label="With" data-task-people>{chips}</PanelRow> : <div data-task-people className="flex flex-wrap items-center gap-1">{chips}</div>
 }
 
 /** A task's chips for the names it holds: a known one with its face and x, an unknown one offered faintly. */
