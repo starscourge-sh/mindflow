@@ -9,7 +9,7 @@ import { Avatar } from './avatar'
 import { tagTint } from './tag-icon'
 import { RollText } from './wrap-art'
 import { useTilt } from './tilt'
-import { useFaceDetail, useFaceFocus } from '@/lib/face-focus'
+import { useFaceDetail, useFaceFocus, useFramed } from '@/lib/face-focus'
 
 /**
  * The digest as a series of printed things (work list 244, Studio/research/digest-244-plan.md, from the owner's board in
@@ -286,7 +286,7 @@ export function Detail({ src, title, focus: asked = '50% 32%', zoom: near = 2.1,
   const zoom = faces ? faces.zoom : faces === null ? Math.min(near, 1.35) : near
   return (
     <div data-series-detail data-faces={faces ? 'framed' : faces === null ? 'none' : undefined} className={`relative overflow-hidden ${className}`}>
-      <img src={src} alt={title} draggable={false} decoding="async" className="block size-full object-cover" style={{ transform: `scale(${zoom})`, transformOrigin: focus, objectPosition: focus }} />
+      <img src={src} alt={title} draggable={false} decoding="async" className="block size-full object-cover transition-opacity duration-300" style={{ transform: `scale(${zoom})`, transformOrigin: focus, objectPosition: focus, opacity: faces === undefined ? 0 : 1 }} />
       {brackets && <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-between px-[6%]" style={{ color: brackets, fontFamily: TYPE.display, fontSize: '3.2em', lineHeight: 1, opacity: 0.9 }}><span>(</span><span>)</span></span>}
     </div>
   )
@@ -621,9 +621,10 @@ export function Reel({ pictures, title, issue, when, at }: { pictures: { src: st
 /** One window of the reel: square, cropped round its faces, with the faint shine of film in it. */
 function ReelWindow({ src, title }: { src: string; title: string }): React.JSX.Element {
   const at = useFaceFocus(src, 1)
+  const framed = useFramed(src)
   return (
     <span className="absolute -top-[5.5cqw] -left-[5.5cqw] block size-[11cqw] overflow-hidden rounded-[1.4cqw]" style={{ boxShadow: 'inset 0 0 0 0.5cqw #2a2219, 0 0 0 0.4cqw rgb(255 255 255 / 0.5)' }}>
-      <img data-series-print data-faces={at ? 'framed' : undefined} src={src} alt={title} draggable={false} decoding="async" className="block size-full object-cover" style={{ objectPosition: at }} />
+      <img data-series-print data-faces={at ? 'framed' : undefined} src={src} alt={title} draggable={false} decoding="async" className="block size-full object-cover transition-opacity duration-300" style={{ objectPosition: at, opacity: framed ? 1 : 0 }} />
       <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgb(255 255 255 / 0.28), transparent 45%)' }} />
     </span>
   )

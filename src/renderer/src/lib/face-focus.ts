@@ -38,6 +38,21 @@ function framedOf(src: string): Promise<Framed | null> {
   return one
 }
 
+/**
+ * Whether `src`'s framing is known yet: a crop waits unseen until then and fades in already right, so it never jumps to
+ * its faces after showing (the digest asks for its framings as it opens and no longer waits on them to lay its pages).
+ */
+export function useFramed(src: string | undefined): boolean {
+  const [done, setDone] = useState(() => !src || known.has(src))
+  useEffect(() => {
+    if (!src || known.has(src)) return void setDone(true)
+    let live = true
+    void framedOf(src).then(() => live && setDone(true))
+    return () => void (live = false)
+  }, [src])
+  return done
+}
+
 /** Every picture's framing asked at once; resolves when all are known (a picture that cannot be framed counts as known). */
 export const framePictures = (srcs: string[]): Promise<void> => Promise.all(srcs.map(framedOf)).then(() => undefined)
 

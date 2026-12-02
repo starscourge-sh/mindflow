@@ -16,7 +16,7 @@ import { usePicturesFrom } from './recap-view'
 import { DateStamp, DropCap, Drawing, Gull, Hand, Roll, RollText, WrapRest, type DrawingKind } from './wrap-art'
 import { WrapBackdrop } from './wrap-backdrop'
 import { Float } from './memory-postcard'
-import { framePictures, useFaceFocus } from '@/lib/face-focus'
+import { framePictures, useFaceFocus, useFramed } from '@/lib/face-focus'
 import { ReaderCard } from './reader-card'
 import { Orb } from './orb'
 import { barLeft, finale, WrapMusic } from './wrap-music'
@@ -387,8 +387,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   useEffect(() => {
     if (!all) return
     let live = true
-    // Each picture's faces are found before the pages are laid down, so every crop is right in its first frame.
-    void picturesOf(all).then((found) => framePictures(found.slice(0, 8).map((one) => one.stored ?? one.src)).then(() => found)).then((found) => live && setPictures(found), () => live && setPictures([]))
+    // Each picture's faces are asked for as the pages are gathered, never waited on: a slow Mac's Vision held the pages
+    // back past the arrival (the 2 Dec runs). A crop stays unseen until its framing is known and fades in right
+    // (useFramed), so it never jumps to its faces after showing.
+    void picturesOf(all).then((found) => (void framePictures(found.slice(0, 8).map((one) => one.stored ?? one.src)), found)).then((found) => live && setPictures(found), () => live && setPictures([]))
     return () => void (live = false)
   }, [all])
   const facts = useMemo<Facts | null>(() => (read && pictures ? { ...read, pictures, thin: !enough(read), ...worst } : null), [read, pictures, worst])
@@ -816,7 +818,9 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="min-w-[3.6em] text-center text-[13px] tabular-nums" style={{ color: ink.quiet }}>{num(at + 1)} / {num(kinds.length)}</span>
             <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[18px]`}>›</button>
             {held.key && at !== last && <span data-wrap-held className="text-[12px] whitespace-nowrap" style={{ color: ink.quiet, fontFamily: TYPE.label }}>Held · P to play</span>}
-            <Thread at={at} of={kinds.length} play={play} ink={ink.ink} rest={restAt} />
+            {/* The gull reads its wait once, as it mounts: laid down again the moment the arrival ends (full, short or
+                skipped), so it flies a beat after the page is up, never after the arrival's whole planned length. */}
+            <Thread key={arrived ? 'up' : 'arriving'} at={at} of={kinds.length} play={play} ink={ink.ink} rest={arrived ? 0.3 : restAt} />
             <WrapMusic page={kind} at={at} of={kinds.length} cue={openingNow ? { opening: true, start: prelude ? Math.max(0, gap + 0.5) : Math.max(0, OPEN.land - shift), resolve: Math.max(0.1, accentAt) } : { opening: false, start: 0.06, resolve: TURN.resolve }} />
             <span data-wrap-keep className="flex shrink-0 gap-2">
               {/* Soft fills, never a ring round a pill (no outlines). */}
@@ -1636,11 +1640,12 @@ function SpanBook({ period, seed }: { period: Period; seed: number | undefined }
  */
 function BriefBanner({ src, title, lead, edges, at }: { src: string; title: string; lead: string; edges: [string, string]; at?: number }): React.JSX.Element {
   const focus = useFaceFocus(src, 1.6)
+  const framed = useFramed(src)
   const warm = '#f3d27a'
   const edge = { fontFamily: TYPE.serif, fontStyle: 'italic', fontSize: '0.72em', letterSpacing: '0.12em', color: warm, writingMode: 'vertical-rl' } as const
   return (
     <figure data-wrap-banner className="relative m-0 aspect-[16/9] w-full overflow-hidden [container-type:inline-size] rounded-[6px] shadow-[0_14px_30px_-16px_rgb(0_0_0/0.6)]">
-      <img src={src} alt={title} draggable={false} decoding="async" className="absolute inset-0 size-full object-cover" style={{ objectPosition: focus }} />
+      <img src={src} alt={title} draggable={false} decoding="async" className="absolute inset-0 size-full object-cover transition-opacity duration-300" style={{ objectPosition: focus, opacity: framed ? 1 : 0 }} />
       <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgb(10 8 6 / 0.12) 0%, rgb(10 8 6 / 0.05) 40%, rgb(10 8 6 / 0.72) 100%)' }} />
       <span aria-hidden className="absolute top-[6%] left-[2.5%]" style={{ ...edge, transform: 'rotate(180deg)' }}>{edges[0]}</span>
       <span aria-hidden className="absolute top-[6%] right-[2.5%]" style={edge}>{edges[1]}</span>
