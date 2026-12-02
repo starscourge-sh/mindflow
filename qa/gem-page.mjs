@@ -49,7 +49,7 @@ const footGap = () => h.evaluate(() => {
   const why = pane?.querySelector('[data-kept-why]')?.getBoundingClientRect()
   // On a fail, what holds the room: the editor's own box and how it is told to size, and every box between.
   const s = editor && getComputedStyle(editor)
-  const pm = editor && { cls: editor.className, bottom: Math.round(editor.getBoundingClientRect().bottom), flex: s.flex, minHeight: s.minHeight, padBottom: s.paddingBottom }
+  const pm = editor && { cls: editor.className, bottom: Math.round(editor.getBoundingClientRect().bottom), flex: s.flex, minHeight: s.minHeight, padBottom: s.paddingBottom, spacer: getComputedStyle(editor, '::after').height }
   const between = last && why ? [...(pane?.querySelectorAll('.haligtree-editor-content *') ?? [])].map((one) => [one, one.getBoundingClientRect()]).filter(([, r]) => r.height > 24 && r.top >= last.bottom - 1 && r.bottom <= why.top + 1).slice(0, 6).map(([one, r]) => `${one.tagName.toLowerCase()}.${String(one.className).split(' ').slice(0, 2).join('.')} ${Math.round(r.top)}-${Math.round(r.bottom)}`) : []
   return last && why ? { last: Math.round(last.bottom), why: Math.round(why.top), gap: Math.round(why.top - last.bottom), pm, between } : null
 })

@@ -4805,8 +4805,11 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
 /* Every note gives at least five lines of room to write under its title: on a one or two line note the page below
    looked writable and a press there found no note (the owner, 27 Nov). The room is the editor's own (a spacer after its
    last line, as tall as the lines it is short of five), so a press in it lands in the note and lib/press-under.ts begins
-   a fresh line there. The title is the first block; four body blocks or more need none. */
-.note-pane .haligtree-editor-wrapper:not(.is-line, .is-plain) .tiptap.ProseMirror.haligtree-editor:not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))))::after {
+   a fresh line there. The title is the first block; four body blocks or more need none.
+   Not on a gem's page (.mf-canvas, extensions/body-hint.ts): its hint line is where its words go, and the spacer left
+   about 150px of empty page under a one-line quote, before "Why I kept this" (the owner, 2 Dec: "a gem page should
+   read as one card"). */
+.note-pane .haligtree-editor-wrapper:not(.is-line, .is-plain) .tiptap.ProseMirror.haligtree-editor:not(.mf-canvas):not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))))::after {
   content: '';
   display: block;
   height: calc(1.75em * var(--mf-short-by, 0));
