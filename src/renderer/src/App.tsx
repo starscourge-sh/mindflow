@@ -2409,7 +2409,7 @@ export default function App(): React.JSX.Element {
       )}
       {/* Toasts sit above the box's footer here, clear of Create. */}
       {/* Toasts over the note, above its footer: clear of Create and of the panel. */}
-      <div ref={toasts} className={toastLane ? 'contents' : `contents [--toast-bottom:max(6.5rem,var(--float-clear,0px))] ${panel ? `[--toast-right:${PANEL_WIDTH}px]` : ''}`} style={toastLane}><Toaster /></div>
+      <div ref={toasts} className={toastLane ? 'contents' : `contents [--toast-bottom:6.5rem] ${panel ? `[--toast-right:${PANEL_WIDTH}px]` : ''}`} style={toastLane}><Toaster /></div>
       <PickDays />
       <Celebrations place="box" />
       <NotePreview />
@@ -3455,7 +3455,7 @@ function InboxDisplay({ captures, onOpen }: { captures: CaptureMeta[]; onOpen: (
  */
 const panelReads = {
   due: () => window.api.haligtree<number>('review:counts'),
-  open: () => haligtree.tasks().then((tasks) => tasks.filter((task) => task.status === 'open' && !task.light).length),
+  open: () => haligtree.tasks().then((tasks) => tasks.filter((task) => task.status === 'open').length),
   kept: () => Promise.all([haligtree.items('nugget'), haligtree.items('article'), haligtree.items('question')]).then((all) => all.flat().filter((one) => !one.archivedAt && !one.closedAt).length)
 }
 const warmPanel = (): void => [panelReads.due, panelReads.open, panelReads.kept, haligtree.pins].forEach((read) => warmLive<unknown>(read))

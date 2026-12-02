@@ -464,7 +464,8 @@ await part("Today's list", async () => {
   }
   await c.look('light'); await wait(200)
   // Onto the Later tab: someday; onto the Upcoming tab: tomorrow.
-  const tab = async (label) => { const r = await h.locator(`[data-page] header button[aria-label="${label}"]`).first().boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }
+  // The tabs float at the list's foot since 1 Dec (tab-chips.tsx FloatingSwitch), no longer in its header.
+  const tab = async (label) => { const r = await h.locator(`[data-float-switch] [role="tab"][aria-label^="${label}"]`).first().boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }
   await carry(lineIds.read, await tab('Later'))
   // Someday is Maybe (main: a task planned for someday is held), so it leaves the open tasks and is read from the held.
   const read = (await v('tasks:held')).find((one) => one.id === lineIds.read)
@@ -822,11 +823,13 @@ await part('One look: Tasks', async () => {
   await h.evaluate((ids) => localStorage.setItem(`three:${new Date().toLocaleDateString('en-CA')}`, JSON.stringify(ids)), threeOf)
   await h.evaluate(() => localStorage.setItem('view:tasks:today', JSON.stringify({ sort: 'manual', group: 'when' })))
   await h.reload(); await wait(1500); await c.go('today'); await wait(1200)
-  // A task with its steps open is a tall row: in the hand it is its one row, and the room is that row's.
-  await h.locator(`[data-steps-fold="${t.bake}"]`).click(); await wait(500)
+  // A task with its subtasks open (item 286: its steps are light subtasks, rows of their own under it, opened from its
+  // count): in the hand it is its one row, its subtasks carried along, and the room is that row's.
+  await h.locator(`[data-task-row][data-id="${t.bake}"] [data-kids-fold]`).first().click(); await wait(500)
   const plain = (await sortRow(t.mend)).h
   const tall = (await sortRow(t.bake)).h
-  check('Tasks: a task with its steps open is taller than a plain one (the case the pictures showed)', tall > plain + 30, `${tall} against ${plain}`)
+  const kidRows = await h.locator(`[data-task-row][data-subtask-of="${t.bake}"]`).count()
+  check('Tasks: a task with its subtasks open shows them as rows under it (the case the pictures showed)', kidRows === 3, `${kidRows} subtask rows`)
   const today = (await order()).filter((id) => [t.wash, t.bake, t.mend, t.weed].includes(id))
   const next = today[today.indexOf(t.bake) + 1] ?? today[today.indexOf(t.bake) - 1]
   const down = today.indexOf(next) > today.indexOf(t.bake)

@@ -82,11 +82,14 @@ try {
     return rows.slice(at + 1).find((one) => !one.hasAttribute('data-subtask-of') && !one.querySelector('[data-three]'))?.getAttribute('data-id') ?? null
   }, last.id)
   const next = nextId ? await h.locator(`[data-task-row][data-id="${nextId}"]`).first().boundingBox() : null
+  // Aimed at that row's tick, where its ink starts: the row's own padding left of it is the room the split's places
+  // keep in a narrow list (split-drop.tsx inkOf), and with the task's page open beside it the list is narrow.
+  const tickAt = nextId ? await h.locator(`[data-task-row][data-id="${nextId}"] [data-task-tick]`).first().boundingBox() : null
   if (from && next) {
     await h.mouse.move(from.x + 10, from.y + from.height / 2); await h.mouse.down()
     await h.mouse.move(from.x + 10, from.y + from.height / 2 + 8, { steps: 3 }); await h.waitForTimeout(150)
     // Left of the subtasks' line (the row's own left edge), at the top of the next top task.
-    await h.mouse.move(next.x + 6, next.y + next.height * 0.2, { steps: 16 }); await h.waitForTimeout(500)
+    await h.mouse.move((tickAt?.x ?? next.x + 20) + 4, next.y + next.height * 0.2, { steps: 16 }); await h.waitForTimeout(500)
     const card = await h.evaluate(() => document.querySelector('[data-carried-card]')?.textContent ?? '')
     await shot('5-carrying')
     await h.mouse.up(); await h.waitForTimeout(1200)

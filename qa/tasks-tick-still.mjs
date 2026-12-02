@@ -147,7 +147,8 @@ try {
   const mine = after.filter((one) => one.id === made.open)
   check('the open task draws once, under Tomorrow', mine.length === 1 && mine[0].heading === 'Tomorrow', JSON.stringify(mine))
   const row = h.locator(`[data-task-row][data-id="${made.open}"]`).first()
-  check('its steps show only as its 0/2 chip, never as rows of their own', (await row.locator('[data-steps-fold]').innerText()).includes('0/2') && !(await row.locator('[data-steps-of]').count()))
+  // Its steps are light subtasks (item 286): tucked under its count "0/2", no rows of their own until it is clicked.
+  check('its subtasks show only as its 0/2 count, never as rows of their own', (await row.locator('[data-kids-fold]').innerText()).includes('0/2') && !(await h.locator(`[data-task-row][data-subtask-of="${made.open}"]`).count()))
   const book = (await v('tasks')).filter((one) => one.id === made.open)
   check('the book holds it once', book.length === 1)
   if (shots) await h.screenshot({ path: `${shots}/tick-after.png` })

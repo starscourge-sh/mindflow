@@ -26,7 +26,8 @@ try {
   await h.locator('aside [data-side-row]', { hasText: /^Tasks/ }).first().click(); await h.waitForTimeout(1200)
   await h.getByRole('tab', { name: 'All' }).first().click(); await h.waitForTimeout(1200)
   // The part each row stands in, by the heading above it.
-  const partsNow = () => h.evaluate(() => [...document.querySelectorAll('[data-task-row]')].map((row) => ({ id: row.dataset.id, part: [...document.querySelectorAll('[data-row-part]')].filter((one) => one.getBoundingClientRect().top < row.getBoundingClientRect().top).at(-1)?.dataset.rowPart ?? null })))
+  // Top-level tasks only: a task's subtasks (light ones since item 286) stand under it as rows of their own.
+  const partsNow = () => h.evaluate(() => [...document.querySelectorAll('[data-task-row]:not([data-subtask-of])')].map((row) => ({ id: row.dataset.id, part: [...document.querySelectorAll('[data-row-part]')].filter((one) => one.getBoundingClientRect().top < row.getBoundingClientRect().top).at(-1)?.dataset.rowPart ?? null })))
   // As after a fresh start: most put on hold, so "Today" and "On hold" stand in one screen, as on the user's.
   const before = await partsNow()
   const today = before.filter((r) => r.part === 'Today').map((r) => r.id)

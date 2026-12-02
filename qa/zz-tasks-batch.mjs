@@ -137,7 +137,8 @@ try {
   await h.locator('[data-project-look="board"]').click(); await wait(1000)
   for (const name of ['No section', 'Done']) {
     const lane = h.locator('[data-project-board] [data-lane]').filter({ has: h.locator('[data-lane-name]', { hasText: new RegExp(`^${name}$`) }) }).first()
-    await lane.locator('button').first().click(); await wait(500)
+    // Its heading's chevron folds it (the first button in a lane may be a card's, not enabled while it saves).
+    await lane.locator('header button').first().click(); await wait(500)
   }
   await shot('314-board-folded')
   const folded = await h.evaluate(() => [...document.querySelectorAll('[data-project-board] [data-lane][data-folded]')].map((one) => {

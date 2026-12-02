@@ -77,9 +77,6 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       // Where it would run into "New" (a narrow pane, a long switch like Goals'), it stands just above New instead.
       if (fresh && fresh.width && fresh.left < r.right && left + wide / 2 > fresh.left - 12) bottom = window.innerHeight - fresh.top + 10
       setAt({ left, bottom })
-      // Notices stand clear above it: standing over "New" it reached the notice lane, and covered a notice's Undo.
-      const tall = document.querySelector<HTMLElement>('[data-float-switch]')?.offsetHeight || 38
-      document.documentElement.style.setProperty('--float-clear', `${Math.round(bottom + tall + 8)}px`)
       // Its width is known only once it is drawn: placed again then, so a long switch is measured, not taken as nothing.
       if (!wide) requestAnimationFrame(place)
     }
@@ -93,7 +90,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
     return () => {
       seen.disconnect()
       window.removeEventListener('resize', place)
-      if (!document.querySelector('[data-float-switch]')) (document.documentElement.removeAttribute('data-float-room'), document.documentElement.style.removeProperty('--float-clear'))
+      if (!document.querySelector('[data-float-switch]')) document.documentElement.removeAttribute('data-float-room')
     }
   }, [])
   return (
