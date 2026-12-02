@@ -12,8 +12,11 @@ import {
   Plus,
   RotateCw,
   Search,
-  X
+  X,
+  Headphones
 } from 'lucide-react'
+import { ReadPlayer, readFromHere, webSource } from './read-player'
+import { stopReadOn, useReadOn } from '@/lib/read-on'
 import { PdfOutline, PdfRail, type OutlineRow } from './pdf-rail'
 import { PageLabel } from './pdf-labels'
 import { freeSiteOf } from '@/lib/free-sites'
@@ -816,6 +819,14 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     window.open(to, '_blank', 'noopener')
   }
 
+  // Read to me: the article aloud from the first paragraph on screen, on and on (read-player.tsx); pressed again, it stops.
+  const aloud = useReadOn().playing
+  const readAloud = (): void => {
+    if (aloud) return stopReadOn()
+    if (!root.current) return
+    const source = webSource(root.current, href)
+    readFromHere(source, Math.max(0, source.blocks.findIndex((one) => one.getBoundingClientRect().bottom > 80)))
+  }
   return (
     <div ref={root} className="pdf-reader web-reader">
       <style>{MARK_COLORS.map((one) => (one.id === "later" ? `${HIGHLIGHT}(${markName(names, one.id)}) { text-decoration: underline dashed var(--tt-brand-color-500, #c08a2e) 2px; text-underline-offset: 3px }` : tint(markName(names, one.id), 28, one.css))).join('') + tint(`${names}-found`, 22, '#8b5cf6') + tint(`${names}-found-now`, 45, '#8b5cf6') + tint(`${names}-flash`, 55)}</style>
@@ -872,6 +883,10 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
           </Button>
           <Button data-style="ghost" data-copy-link aria-label="Copy link" title="Copy the page's link  ⇧⌘C" onClick={() => copyLink()}>
             <LinkIcon className="tiptap-button-icon" />
+          </Button>
+          <Button data-style="ghost" aria-label="Read to me" data-read-to-me disabled={!article} data-active-state={aloud ? 'on' : 'off'}
+            title={aloud ? 'Stop reading  Esc' : "Read to me: the article aloud from where you are, in your Mac's voice"} onClick={readAloud}>
+            <Headphones className="tiptap-button-icon" />
           </Button>
           <Button
             data-style="ghost"
@@ -1158,6 +1173,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
       )}
       </div>
       </div>
+      <ReadPlayer />
     </div>
   )
 }

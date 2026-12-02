@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { app, ipcMain } from 'electron'
+import { app, ipcMain, shell } from 'electron'
 import helper from '../../resources/transcribe?asset&asarUnpack'
 import { assetsDir } from './pictures'
 
@@ -120,4 +120,6 @@ export function registerTranscribe(): void {
       (seconds) => !event.sender.isDestroyed() && event.sender.send('transcribe:heard', where, seconds))
   })
   ipcMain.handle('haligtree:transcribe-stop', (_event, src: unknown) => stopTranscribing(String(src ?? '')))
+  // Where the Mac's Premium voices are downloaded (free): System Settings, Accessibility, Spoken Content's System voice.
+  ipcMain.handle('haligtree:voices:get', () => void shell.openExternal('x-apple.systempreferences:com.apple.preference.universalaccess?SpeakableItems'))
 }

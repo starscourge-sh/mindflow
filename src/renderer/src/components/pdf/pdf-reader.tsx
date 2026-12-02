@@ -4,7 +4,9 @@ import { markOpened } from '@/lib/media-opened'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useToolKeys } from "@/lib/tool-keys"
 import type { PDFDocumentProxy } from "pdfjs-dist"
-import { Presentation, Sparkles } from "lucide-react"
+import { Headphones, Presentation, Sparkles } from "lucide-react"
+import { ReadPlayer, pdfSource, readFromHere } from "./read-player"
+import { stopReadOn, useReadOn } from "@/lib/read-on"
 import { Laser } from "./laser"
 import { BookOpen, Check, ChevronDown, ChevronUp, Copy, Gem, Minus, PanelLeft, PanelRight, Plus, Scissors, Search, SquareStack, X, ZoomIn } from "lucide-react"
 import { Button } from "@/components/tiptap-ui-primitive/button"
@@ -1222,6 +1224,13 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
   const zoomWords = zoom === 1 ? "Fit" : `${Math.round(zoom * 100)}%`
   // The bar's tools as a menu's rows (icon, words, keys), grouped as the bar is, for a pane too narrow for the bar:
   // the note's "…" menu is the reference (note-extras.tsx). Zoom is one row, − its size + inline, as the bar has it.
+  // Read to me: the book aloud from the page you are on, on and on (read-player.tsx); pressed again, it stops.
+  const reading = useReadOn().playing
+  const readAloud = (): void => {
+    const root = body.current?.closest<HTMLElement>(".pdf-reader")
+    if (reading) return stopReadOn()
+    if (root && doc) readFromHere(pdfSource(root, src, doc.numPages), page - 1)
+  }
   const moreMenu = (
     <>
       <DropdownMenuItem data-tool="Sidebar" onSelect={toggleRail}><PanelLeft />Pages and outline{railShown && <MenuCheck />}</DropdownMenuItem>
@@ -1237,6 +1246,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
       {ai && <DropdownMenuItem data-tool="Five cards from this chapter" data-mac-needs="ai" onSelect={chapterCards}><Sparkles />{outline.length ? "Five cards from this chapter" : "Five cards from these pages"}{chaptering && <MenuCheck />}</DropdownMenuItem>}
       <DropdownMenuItem data-tool="Keep a figure" onSelect={() => (setSnipping(!snipping), setSnip(null), setSnipped(null))}><Scissors />Keep a figure{snipping && <MenuCheck />}</DropdownMenuItem>
       <DropdownMenuItem data-tool="Laser pointer" onSelect={toggleLaser}><Presentation />Laser pointer{laser && <MenuCheck />}<DropdownMenuShortcut>L</DropdownMenuShortcut></DropdownMenuItem>
+      <DropdownMenuItem data-tool="Read to me" disabled={!doc} onSelect={readAloud}><Headphones />{reading ? "Stop reading" : "Read to me"}{reading && <MenuCheck />}</DropdownMenuItem>
       <DropdownMenuItem data-tool="Find" onSelect={() => (finding ? closeFind() : (setFinding(true), requestAnimationFrame(() => findField.current?.focus())))}><Search />Find<DropdownMenuShortcut>⌘F</DropdownMenuShortcut></DropdownMenuItem>
       <DropdownMenuSeparator />
       {/* Not a line that closes the menu: each press steps the size, the menu staying open to step again. */}
@@ -1296,6 +1306,9 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
           <Button data-style="ghost" aria-label="Laser pointer" title="Laser pointer, for showing the pages on a shared screen  L" data-laser-toggle data-active-state={laser ? "on" : "off"} onClick={toggleLaser}>
             <Presentation className="tiptap-button-icon" />
           </Button>
+          <Button data-style="ghost" aria-label="Read to me" data-read-to-me disabled={!doc} title={reading ? "Stop reading  Esc" : "Read to me: the book aloud from this page, on and on, in your Mac's voice"} data-active-state={reading ? "on" : "off"} onClick={readAloud}>
+            <Headphones className="tiptap-button-icon" />
+          </Button>
           <Button data-style="ghost" aria-label="Find" title={finding ? undefined : "Find  ⌘F"} data-active-state={finding ? "on" : "off"} onClick={() => (finding ? closeFind() : (setFinding(true), requestAnimationFrame(() => findField.current?.focus())))}>
             <Search className="tiptap-button-icon" />
           </Button>
@@ -1322,6 +1335,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
         </FitActions>
       </div>
       <ScanLine src={src} doc={doc} onRead={readAgain} />
+      <ReadPlayer />
       <div ref={chip} className="pdf-zoom-chip" aria-hidden />
       <PageLabel.Provider value={label}>
       <div ref={body} className="pdf-reader-body" data-rail-squeeze={squeeze}>

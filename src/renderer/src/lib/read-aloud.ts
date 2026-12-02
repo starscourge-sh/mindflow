@@ -19,7 +19,7 @@ export const LANGUAGES = [
 const SAMPLE: Record<string, string> = { es: 'Hola, ¿qué tal?', fr: 'Bonjour, ça va ?', de: 'Hallo, wie geht es dir?', it: 'Ciao, come stai?', pt: 'Olá, tudo bem?', ja: 'こんにちは', zh: '你好', ko: '안녕하세요', ru: 'Привет, как дела?', en: 'Hello, how are you?' }
 
 /** The best of the Mac's voices for a language: an enhanced or premium one if it is installed. */
-function voiceFor(language: string): SpeechSynthesisVoice | undefined {
+export function voiceFor(language: string): SpeechSynthesisVoice | undefined {
   const all = speechSynthesis.getVoices().filter((one) => one.lang.toLowerCase().startsWith(language))
   return all.find((one) => /premium|enhanced/i.test(one.name)) ?? all.find((one) => one.localService) ?? all[0]
 }
@@ -76,7 +76,7 @@ export function stopReading(): void {
 }
 
 /** The words of `within`, a text node at a time, so a word said can be lit where it is. */
-function textOf(within: HTMLElement): { text: string; at: { node: Text; from: number }[] } {
+export function textOf(within: HTMLElement): { text: string; at: { node: Text; from: number }[] } {
   const walker = document.createTreeWalker(within, NodeFilter.SHOW_TEXT, { acceptNode: (node) => (node.parentElement?.closest('[contenteditable="false"], .tiptap-token-hint') && !node.parentElement.closest('p, h1, h2, h3, li') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) })
   const at: { node: Text; from: number }[] = []
   let text = ''
@@ -91,6 +91,8 @@ function textOf(within: HTMLElement): { text: string; at: { node: Text; from: nu
 
 export async function readToMe(asked: string | HTMLElement | Promise<string | null>, place?: Element | null): Promise<boolean> {
   stopReading()
+  // A book being read on and on (read-on.ts) stops for this.
+  window.dispatchEvent(new Event('haligtree:read-start'))
   // Until it starts (a picture's words still being read, then the language found, in main), Esc or reading something
   // else already stops it: no word is said.
   let called = false
