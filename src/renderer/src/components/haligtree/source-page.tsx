@@ -358,7 +358,9 @@ type Contact = { id: string; name: string; org: string; email: string; photo: st
 type Linked = Omit<Contact, 'photo'>
 /** What the Mac said when asked for Contacts, in plain words: each its own cause, checked. */
 const CONTACT_WHY = {
-  denied: 'Your Mac does not let Haligtree read Contacts. Turn it on in Privacy & Security, Contacts.',
+  denied: 'Contacts is off for Haligtree. Turn it on in Privacy & Security, Contacts.',
+  // Checked: this copy is signed ad hoc, so the switch that is on may be an earlier build's (main/contacts.ts).
+  unsigned: 'macOS refuses Contacts to this build of Haligtree. Builds are not signed by a developer yet, so a switch turned on for an earlier build may not count for this one: in Privacy & Security, Contacts, remove Haligtree with “−”, then press “Link a contact” again.',
   restricted: 'This Mac’s owner lets no app read Contacts, so there is none to link.'
 } as const
 
@@ -391,10 +393,13 @@ function ContactLine({ name }: { name: string }): React.JSX.Element {
     chime('tap')
     setAsking(true)
     setWhy(null)
-    const said = await call<{ status: 'on' | 'unasked' | 'denied' | 'restricted'; contacts?: Contact[] }>('contacts:find', name).catch(() => ({ status: 'denied' as const, contacts: [] }))
+    const said = await call<{ status: 'on' | 'unasked' | 'denied' | 'restricted' | 'failed'; why?: string; unsigned?: boolean; contacts?: Contact[] }>('contacts:find', name)
+      .catch((error: Error) => ({ status: 'failed' as const, why: error.message, unsigned: false, contacts: [] }))
     setAsking(false)
     setDenied(said.status === 'denied')
-    if (said.status === 'denied' || said.status === 'restricted') return setWhy(CONTACT_WHY[said.status])
+    if (said.status === 'failed') return setWhy(`Haligtree could not ask Contacts: ${said.why ?? 'it gave no reason'}. Try once more.`)
+    if (said.status === 'denied') return setWhy(said.unsigned ? CONTACT_WHY.unsigned : CONTACT_WHY.denied)
+    if (said.status === 'restricted') return setWhy(CONTACT_WHY.restricted)
     if (said.status !== 'on') return setWhy('Your Mac did not answer whether Haligtree may read Contacts. Try once more.')
     if (!said.contacts?.length) return setWhy(`No contact is named ${quoted(name, 60)} in your Contacts.`)
     if (said.contacts.length === 1) return void link(said.contacts[0])

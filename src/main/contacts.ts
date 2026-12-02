@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { ipcMain, shell } from 'electron'
+import { dirname } from 'node:path'
+import { app, ipcMain, shell } from 'electron'
 import { database } from './captures'
 
 /**
@@ -15,7 +16,19 @@ import { database } from './captures'
 
 export type Contact = { id: string; name: string; org: string; email: string; photo: string }
 type Status = 'on' | 'unasked' | 'denied' | 'restricted'
-type Answer = { status: Status; contacts?: Contact[] }
+/**
+ * `failed`: Contacts could not be asked at all (the helper that asks it failed or never answered), with what it said;
+ * never said as a refusal. `unsigned` on a refusal: this copy of Haligtree is signed ad hoc (no developer's name), so
+ * macOS may hold the switch in Privacy & Security for an earlier build and refuse this one (the owner, 28 Nov: Contacts
+ * refused though its switch was on).
+ */
+type Answer = { status: Status | 'failed'; why?: string; unsigned?: boolean; contacts?: Contact[] }
+
+/** Whether this copy of Haligtree is signed ad hoc, as its signature says (`codesign`); asked once a run. */
+let adHoc: Promise<boolean> | null = null
+const unsignedApp = (): Promise<boolean> =>
+  (adHoc ??= new Promise((done) =>
+    execFile('codesign', ['-dv', dirname(dirname(dirname(app.getPath('exe'))))], (_error, _out, err) => done(/Signature=adhoc/i.test(String(err))))))
 
 const SCRIPT = `
 ObjC.import('Contacts')
@@ -62,11 +75,15 @@ function ask(op: 'status' | 'find', name = ''): Promise<Answer> {
   if (process.env.HALIGTREE_QA_CONTACTS) return Promise.resolve(standIn(op, name, process.env.HALIGTREE_QA_CONTACTS))
   if (process.platform !== 'darwin') return Promise.resolve({ status: 'restricted' })
   return new Promise((done) =>
-    execFile('osascript', ['-l', 'JavaScript', '-e', SCRIPT, op, name], { timeout: op === 'find' ? 130_000 : 20_000, maxBuffer: 8 * 1024 * 1024 }, (error, out) => {
+    execFile('osascript', ['-l', 'JavaScript', '-e', SCRIPT, op, name], { timeout: op === 'find' ? 130_000 : 20_000, maxBuffer: 8 * 1024 * 1024 }, (error, out, err) => {
+      // Each cause as it is: the helper failing or not answering is no refusal (it was said as "does not let" every time).
+      if (error) return done({ status: 'failed', why: error.killed ? 'it did not answer in time' : String(err).trim().split('\n').pop()?.replace(/^.*?execution error:\s*/, '').slice(0, 160) || `it stopped (${error.code ?? 'no code'})` })
       try {
-        done(error ? { status: 'denied' } : (JSON.parse(String(out).trim()) as Answer))
+        const said = JSON.parse(String(out).trim()) as Answer
+        if (said.status !== 'denied') return done(said)
+        void unsignedApp().then((unsigned) => done({ ...said, unsigned }))
       } catch {
-        done({ status: 'denied' })
+        done({ status: 'failed', why: 'its answer could not be read' })
       }
     }))
 }
