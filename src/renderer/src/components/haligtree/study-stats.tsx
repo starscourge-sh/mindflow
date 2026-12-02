@@ -296,8 +296,7 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
         {numbers.map(([value, label]) => (
           <p key={label} data-year-number={label} className="grid min-w-0 content-start">
             <span className="mf-big-number text-xl leading-tight text-foreground">{value}</span>
-            {/* On the metal card (a mid grey in some themes) the quiet ink fell to 3.8:1; the page's ink at 80% reads in every theme. */}
-            <span className="text-sm text-foreground/80">{label}</span>
+            <span className="text-sm text-muted-foreground">{label}</span>
           </p>
         ))}
       </div></div>

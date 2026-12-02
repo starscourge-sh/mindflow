@@ -4454,7 +4454,10 @@ textarea[data-talking]::selection {
 [data-finish-sample='satin'] .mf-metal { border-color: color-mix(in oklab, var(--foreground) 11%, transparent); }
 [data-finish-sample='satin'] .mf-pile-card { border-color: color-mix(in oklab, var(--foreground) 18%, transparent); box-shadow: inset 0 1px 1px color-mix(in oklab, white 40%, transparent), 0 2px 6px -2px color-mix(in oklab, black 30%, transparent); }
 [data-finish-sample='satin'] [data-finish-face] { border-color: color-mix(in oklab, var(--foreground) 11%, transparent); }
+/* On the metal card (a mid grey in some dark themes, Everforest and Tokyo Night) the quiet ink fell to 3.8:1; inside
+   it the quiet ink is the page's ink at 90% (80% still read 4.2:1), 4.5:1 or more in every theme. */
 .mf-metal {
+  --muted-foreground: color-mix(in oklab, var(--foreground) 90%, transparent);
   background: var(--mf-metal-bg);
   border: 1px solid color-mix(in oklab, var(--foreground) 11%, transparent);
   box-shadow: var(--mf-metal-shadow);

@@ -338,7 +338,9 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
           // no box, it looks broken").
           const style: React.CSSProperties | undefined = calendar
             ? {
-                background: reviews ? `color-mix(in oklab, var(--tt-color-text-purple) ${Math.round(6 + (reviews / most) * 16)}%, transparent)` : undefined,
+                // Mixed into the day's own paper, not into nothing: see-through, the grid's dark lines showed through and a
+                // reviewed day went near black under its words in Brutal.
+                background: reviews ? `color-mix(in oklab, var(--tt-color-text-purple) ${Math.round(6 + (reviews / most) * 16)}%, var(--background))` : undefined,
                 // An outline, not a shadow: Brutal turns a drawn shadow into its hard one.
                 outline: own.length ? `1.5px solid ${inkOf(own[0])}` : undefined,
                 outlineOffset: own.length ? '-1.5px' : undefined
@@ -371,7 +373,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                     ? <span data-day-number aria-current={now ? 'date' : undefined} className={dayNumberLook(now, false, false)}>{fact.date}</span>
                     : <span className={`text-xs tabular-nums ${now ? 'font-semibold text-[var(--tt-brand-color-400)]' : gone ? 'text-(--mf-muted-strong)' : 'text-foreground'}`}>{fact.date}</span>}
                   {!calendar && !!kept.get(day) && <span className="ml-auto shrink-0 text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">{num(kept.get(day)!)}<span className="hidden @min-[4.75rem]:inline"> kept</span></span>}
-                  {due > 0 && <span data-due-count className="ml-auto shrink-0 text-[0.6875rem] text-foreground/80 tabular-nums">{num(due)}<span className="hidden @min-[4.75rem]:inline"> due</span></span>}
+                  {due > 0 && <span data-due-count className="ml-auto shrink-0 text-[0.6875rem] text-foreground tabular-nums">{num(due)}<span className="hidden @min-[4.75rem]:inline"> due</span></span>}
                 </span>
                 {calendar ? (
                   <>
