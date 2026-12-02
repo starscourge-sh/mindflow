@@ -148,6 +148,7 @@ import { DatePicker } from './components/haligtree/date-picker'
 import { useFitBox } from './lib/fit-box'
 import { caretTakesEscape, menuShowing, layerOpen, menuOpen } from '@/lib/menu-keys'
 import { clip, quoted } from '../../main/clip'
+import { siteSaid } from '../../main/site-hosts'
 import { soundTitle } from './components/haligtree/sound-player'
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, EyeOff, Tag as Hashtag, X } from '@/components/ui/icons'
 import { kMeansLink } from './extensions/link-tidy'
@@ -311,9 +312,12 @@ const leftoverName = (doc: JSONContent): string => {
   return /\.(mp3|m4a|weba|wav|ogg|aac|flac)$/i.test(found.name ?? '') ? soundTitle(found.name, found.duration ?? null) : quoted(found.name ?? 'a file', 28)
 }
 
-/** youtube.com is YouTube; anything else, its name with a capital. */
-const SITES: Record<string, string> = { youtube: 'YouTube', youtu: 'YouTube', github: 'GitHub', linkedin: 'LinkedIn', x: 'X', twitter: 'X' }
+/** youtube.com is YouTube, x.com is Twitter (site-hosts.ts `siteSaid`); anything else, its name with a capital. */
+const SITES: Record<string, string> = { youtube: 'YouTube', youtu: 'YouTube', github: 'GitHub', linkedin: 'LinkedIn' }
 const siteName = (host: string): string => {
+  // A site with a name of its own in site-hosts.ts (x.com is Twitter) is said by it: a said name has no dot.
+  const said = siteSaid(host)
+  if (!said.includes('.')) return said
   // The name before the domain's ending: en.wikipedia.org is Wikipedia.
   const parts = host.split('.')
   const name = (['co', 'com', 'org', 'ac', 'gov'].includes(parts.at(-2) ?? '') ? parts.at(-3) : parts.at(-2)) ?? parts[0]

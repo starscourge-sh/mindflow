@@ -10,11 +10,12 @@ import { canSplit } from '@/lib/split'
 import { RowMenu, type RowItem } from './row-menu'
 import { Tip, refuse, toast } from './ui'
 import { linkShown } from '../../../../main/task-links'
+import { siteSaid } from '../../../../main/site-hosts'
 
 type Linked = { link?: string | null; linkIcon?: string | null; linkTitle?: string | null; title?: string }
 
 /** A linked page's name on its chip: its own title once asked, else the site's name; never the raw address. */
-export const siteName = (href: string): string => URL.parse(href)?.hostname.replace(/^www\./, '') || href
+export const siteName = (href: string): string => siteSaid(URL.parse(href)?.hostname ?? '') || href
 const same = (a: string): string => a.toLowerCase().replace(/\s+/g, ' ').trim()
 /** Where the task is named by the page's own title, the chip says the site instead: "Harry Potter" never twice in a row. */
 export const pageName = (task: Linked): string => {

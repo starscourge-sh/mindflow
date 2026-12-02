@@ -17,7 +17,7 @@ import type { Task } from '@/lib/haligtree'
 import { N, Section } from './stats-view'
 import { TONES } from './mono-card'
 import { quoted } from '../../../../main/clip'
-import { SiteIcon, bySite, sentAwaySince, timesSaid, type SentAway } from './site-block-field'
+import { SiteIcon, bySite, sentAwaySince, siteSaid, timesSaid, type SentAway } from './site-block-field'
 
 /**
  * How focus sessions went, in two places: on a task's panel (how many, how
@@ -359,7 +359,7 @@ function SitesKeptOff(): React.JSX.Element | null {
           <span className="text-sm text-foreground">{weeks ? 'Each week, the last eight' : 'Each month, the last six'}</span>
           <Chips options={[{ id: 'weeks', label: 'Weeks' }, { id: 'months', label: 'Months' }]} on={(id) => id === span} pick={(id) => (chime('tap'), setSpan(id as 'weeks' | 'months'))} className="" />
         </div>
-        <Bars className="h-16" values={totals} tips={totals.map((n, i) => `${label(i)} · ${n ? sums[i].map((one) => `${one.site} ${timesSaid(one.count)}`).join(', ') : 'none sent away'}`)} highlight={count - 1} peak={num} every />
+        <Bars className="h-16" values={totals} tips={totals.map((n, i) => `${label(i)} · ${n ? sums[i].map((one) => `${siteSaid(one.site)} ${timesSaid(one.count)}`).join(', ') : 'none sent away'}`)} highlight={count - 1} peak={num} every />
         <div className="mt-1.5 flex justify-between text-xs tabular-nums">
           <span>{weeks ? `Week of ${dated(periods[0])}` : periods[0].format('MMMM')}</span>
           <span>{`This ${unit}`}</span>
@@ -370,7 +370,7 @@ function SitesKeptOff(): React.JSX.Element | null {
           {now.slice(0, 5).map((one) => (
             <div key={one.site} data-site-row={one.site} className="flex items-center gap-3 text-sm">
               <SiteIcon site={one.site} size={16} />
-              <span className="w-40 min-w-0 truncate text-foreground">{one.site}</span>
+              <span className="w-40 min-w-0 truncate text-foreground">{siteSaid(one.site)}</span>
               <span className="h-1.5 flex-1"><span data-mark className="block h-full min-w-1.5 rounded-none" style={{ width: `${(one.count / most) * 100}%`, background: INK }} /></span>
               <span className="min-w-16 shrink-0 text-right font-semibold text-foreground tabular-nums">{timesSaid(one.count)}</span>
             </div>
@@ -379,7 +379,7 @@ function SitesKeptOff(): React.JSX.Element | null {
       )}
       <p data-sites-said className="text-foreground">
         {now.length
-          ? <>{weeks ? 'This week' : 'This month'} it kept you off {now.slice(0, 3).map((one, i, all) => <span key={one.site}><strong className="font-semibold">{one.site}</strong> {timesSaid(one.count)}{i < all.length - 2 ? ', ' : i === all.length - 2 ? ' and ' : ''}</span>)}{now.length > 3 ? `, and ${plural(now.length - 3, 'more site', 'more sites')}` : ''}.</>
+          ? <>{weeks ? 'This week' : 'This month'} it kept you off {now.slice(0, 3).map((one, i, all) => <span key={one.site}><strong className="font-semibold">{siteSaid(one.site)}</strong> {timesSaid(one.count)}{i < all.length - 2 ? ', ' : i === all.length - 2 ? ' and ' : ''}</span>)}{now.length > 3 ? `, and ${plural(now.length - 3, 'more site', 'more sites')}` : ''}.</>
           : <>Nothing was sent away {name}.</>}
         {' '}{before ? <>The {unit} before, <N>{plural(before, 'time', 'times')}</N>.</> : `None the ${unit} before.`}
       </p>

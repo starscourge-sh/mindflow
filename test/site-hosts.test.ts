@@ -3,7 +3,7 @@
 // in a browser is matched to it, subdomains and all, but never a lookalike.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blockedSite, hostOf, sitesIn, withSite } from '../src/main/site-hosts.ts'
+import { blockedSite, hostOf, siteSaid, sitesIn, withSite } from '../src/main/site-hosts.ts'
 
 test('a typed site becomes its host', () => {
   assert.equal(hostOf('https://www.YouTube.com/watch?v=1'), 'youtube.com')
@@ -51,4 +51,9 @@ test('adding a site keeps the list tidy', () => {
   assert.deepEqual(withSite(['@social'], 'x.com'), ['@social'])
   assert.deepEqual(withSite(['@social', '-x.com'], 'x.com'), ['@social'])
   assert.deepEqual(withSite([], 'cnn.com'), ['cnn.com'])
+})
+
+test('x.com is said as Twitter wherever a site is named, and a lookalike is not', () => {
+  for (const one of ['x.com', 'www.x.com', 'mobile.x.com', 'twitter.com', 'X (formerly Twitter)']) assert.equal(siteSaid(one), 'Twitter', one)
+  for (const [one, said] of [['netflix.com', 'netflix.com'], ['www.youtube.com', 'youtube.com'], ['box.com', 'box.com'], ['x.company.com', 'x.company.com']]) assert.equal(siteSaid(one), said, one)
 })

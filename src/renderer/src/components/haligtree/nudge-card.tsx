@@ -29,6 +29,7 @@ import { OFFER_LENGTH, answerOffer, offerLead, offerSaid, practices, startPracti
 import CheckIcon from '@/components/ui/checked-icon'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
+import { siteSaid } from '../../../../main/site-hosts'
 
 /** How long a card waits unanswered before it slides away (the task or review is still asked once more later). */
 const LINGER = 2 * 60_000
@@ -312,7 +313,7 @@ function Blocked({ nudge, wait, act }: { nudge: Extract<Nudge, { kind: 'blocked'
     setMissed(said.missed)
     setTimeout(() => act(() => Promise.resolve(), 'fold'), said.missed ? 6000 : 2400)
   })
-  const words = allowed ? `${quoted(nudge.site, 80)} is allowed until ${clock(allowed)}, then blocked again` : `${quoted(nudge.site, 80)} is blocked until ${nudge.until ? clock(nudge.until) : 'this session ends'}`
+  const words = allowed ? `${quoted(siteSaid(nudge.site), 80)} is allowed until ${clock(allowed)}, then blocked again` : `${quoted(siteSaid(nudge.site), 80)} is blocked until ${nudge.until ? clock(nudge.until) : 'this session ends'}`
   return (
     <div {...wait} className={`${SHEET} px-3.5 pt-3 pb-3`}>
       <div className="flex items-start gap-2.5">

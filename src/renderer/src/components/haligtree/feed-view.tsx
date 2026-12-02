@@ -663,7 +663,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     // A private one (shown by "Private too") is never made a picture or shared: those lines are not offered for it.
     !post.private && 'separator',
     !post.private && { id: 'save-image', label: 'Save as image…', hint: 'A picture of this post, in the current theme, shown before it is saved', icon: <ImageDown className="size-4" />, run: () => void saveImage() },
-    !post.private && { id: 'share-x', label: 'Share to X', hint: 'Its words in X, its picture copied to paste in', icon: <Share className="size-4" />, run: () => void shareX() },
+    !post.private && { id: 'share-x', label: 'Share to Twitter', hint: 'Its words in Twitter, its picture copied to paste in', icon: <Share className="size-4" />, run: () => void shareX() },
     // Housekeeping last: the note, gem, question or writing behind it to the Bin, the post gone at once and back with Undo. A day is not a thing to bin.
     note && 'separator',
     note && binItem
@@ -681,7 +681,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     const data = await drawCard(card, self.current)
     await call('feed:share-x', xText(card), data)
     chime('send')
-    toast('Text in X; the picture is copied, paste it in')
+    toast('Text in Twitter; the picture is copied, paste it in')
   }
   const title = post.type === 'day' ? dayjs(post.id).format(dayjs(post.id).year() === dayjs().year() ? 'dddd D MMMM' : 'dddd D MMMM YYYY') : splitTags(post.title).text || post.title
   // A restack's link to the old note is said by the card under it, not twice.

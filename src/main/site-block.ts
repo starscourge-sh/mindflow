@@ -9,7 +9,7 @@ import { changed, database } from './captures'
 import type { Nudge } from './nudge'
 import { blockPrefs, pickedOn } from './haligtree'
 import { dueAt } from './session-log'
-import { blockedSite, hostOf } from './site-hosts'
+import { blockedSite, hostOf, siteSaid } from './site-hosts'
 import { onHandOff, realRoot } from './sandbox'
 import { seenTitle, type SeenWindow } from './front-window'
 import { saidOnPage } from './page-said'
@@ -381,7 +381,7 @@ const escape = (text: string): string => text.replace(/[&<>"']/g, (one) => `&#${
  * goes on to the page asked for, once. Leaving, it says so, so Haligtree knows
  * the tab is no longer on it. Light or dark as the Mac is.
  */
-const blockPage = (site: string, until: string | null, look: Colours | null): string => `<!doctype html><html><head><meta charset="utf-8"><title>${escape(site)} is blocked</title>
+const blockPage = (site: string, until: string | null, look: Colours | null): string => `<!doctype html><html><head><meta charset="utf-8"><title>${escape(siteSaid(site))} is blocked</title>
 <meta name="color-scheme" content="light dark"><style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;user-select:none;-webkit-user-select:none;cursor:default;font:16px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;background:#f6f5f2;color:#1d1c1a}
 @media (prefers-color-scheme:dark){body{background:#1b1a19;color:#ecebe8}p{color:#a9a7a2}}
@@ -390,7 +390,7 @@ ${look ? `body{background:${look.bg};color:${look.fg}}p{color:${look.muted}}
 .shine{background-image:linear-gradient(100deg,${look.primary} 0%,${look.primary} 38%,color-mix(in oklab,${look.primary} 45%,white) 47%,color-mix(in oklab,${look.primary} 65%,${look.purple}) 53%,${look.primary} 62%,${look.primary} 100%);background-size:300% 100%;background-position:30% 0;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:sheen 7s cubic-bezier(.65,0,.35,1) .6s infinite}
 @keyframes sheen{0%{background-position:100% 0}30%,100%{background-position:0% 0}}
 @media (prefers-reduced-motion:reduce){.shine{animation:none}}` : ''}
-</style></head><body><main><h1><span class="shine">“${escape(site)}”</span> is blocked${until ? ' until <span id="until" class="shine"></span>' : ' while you focus'}</h1>
+</style></head><body><main><h1><span class="shine">“${escape(siteSaid(site))}”</span> is blocked${until ? ' until <span id="until" class="shine"></span>' : ' while you focus'}</h1>
 <p>Haligtree is keeping it closed for this focus round.</p>
 <p>This tab goes on to the page you asked for once the round ends, and a refresh then takes you there too.</p></main>${catImage() ? `<img id="cat" src="${catImage()}" alt="" draggable="false">` : ''}${catMeow() ? `<audio id="meow" src="${catMeow()}" preload="auto"></audio>` : ''}
 <script>

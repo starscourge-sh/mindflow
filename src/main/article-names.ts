@@ -1,3 +1,5 @@
+import { siteSaid } from './site-hosts'
+
 /**
  * An article's title and its site's name, as the reader keeps them: the title without the site's name it often
  * trails ("Roman Empire - Wikipedia", "The Essay | Probe Times"), and that name as the site where the page states
@@ -26,7 +28,7 @@ export function articleNames(page: { titles: string[]; siteName: string; publish
       .trim()
   }
   const says = (title: string): boolean => !!title && !GENERIC.has(plain(title)) && ![...own, plain(site), plain(host)].includes(plain(title))
-  return { title: titles.map(cut).find(says) ?? host, site }
+  return { title: titles.map(cut).find(says) ?? host, site: siteSaid(site) }
 }
 
 /** What a front page calls itself in place of a name ("Home page" and "Homepage" read alike once plain). */

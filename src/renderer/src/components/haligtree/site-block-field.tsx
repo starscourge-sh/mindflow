@@ -5,7 +5,9 @@ import { ChevronDown, Link as LinkIcon, X } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
 import { still } from '@/lib/motion'
 import { call, useLive, haligtree, type Settings } from '@/lib/haligtree'
-import { ALWAYS_BLOCKED, COLLECTIONS, SUGGESTED, collectionOf, hostOf, sitesIn, withSite } from '../../../../main/site-hosts'
+import { ALWAYS_BLOCKED, COLLECTIONS, SUGGESTED, collectionOf, hostOf, siteSaid, sitesIn, withSite } from '../../../../main/site-hosts'
+/** One name for a site wherever one is shown (x.com is Twitter), kept in site-hosts.ts, which main reads too. */
+export { siteSaid }
 import { Tip, toast, untoast } from './ui'
 import { RowMenu, copy, type RowItem } from './row-menu'
 import { num } from '../../../../main/dates'
@@ -70,14 +72,14 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
     const word = typed.toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '')
     // Part of a name, no dot yet: the known sites it starts first, so “you” is youtube.com, never you.com.
     const known = /^[a-z0-9-]+$/.test(word)
-      ? SUGGESTED.filter((site) => site.split('.').some((part) => part.startsWith(word))).sort((a, b) => Number(!a.startsWith(word)) - Number(!b.startsWith(word))).slice(0, 4)
+      ? SUGGESTED.filter((site) => [...site.split('.'), siteSaid(site).toLowerCase()].some((part) => part.startsWith(word))).sort((a, b) => Number(!a.startsWith(word)) - Number(!b.startsWith(word))).slice(0, 4)
       : []
-    for (const site of known) offers.push({ id: `site:${site}`, label: site, entry: site, site, note: blocked.includes(site) ? 'Blocked already' : undefined })
-    if (host && !known.includes(host)) offers.push({ id: `site:${host}`, label: `Block website: ${host}`, entry: host, site: host, typed: true, note: blocked.includes(host) ? 'Blocked already' : undefined })
+    for (const site of known) offers.push({ id: `site:${site}`, label: siteSaid(site), entry: site, site, note: blocked.includes(site) ? 'Blocked already' : undefined })
+    if (host && !known.some((site) => siteSaid(site) === siteSaid(host))) offers.push({ id: `site:${host}`, label: `Block website: ${siteSaid(host)}`, entry: host, site: host, typed: true, note: blocked.includes(host) ? 'Blocked already' : undefined })
     for (const [name, one] of Object.entries(COLLECTIONS))
       if (!list.includes(`@${name}`) && one.name.toLowerCase().includes(word)) offers.push({ id: `@${name}`, label: `Block ${one.name}`, entry: `@${name}`, collection: name })
     for (const site of SUGGESTED)
-      if (offers.length < 6 && site !== host && !known.includes(site) && site.includes(word) && !blocked.includes(site)) offers.push({ id: `site:${site}`, label: site, entry: site, site })
+      if (offers.length < 6 && site !== host && !known.includes(site) && (site.includes(word) || siteSaid(site).toLowerCase().includes(word)) && !blocked.includes(site)) offers.push({ id: `site:${site}`, label: siteSaid(site), entry: site, site })
   } else
     for (const [name, one] of Object.entries(COLLECTIONS))
       if (!list.includes(`@${name}`)) offers.push({ id: `@${name}`, label: `Block ${one.name}`, entry: `@${name}`, collection: name })
@@ -106,7 +108,7 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
     void save(next)
     setPicked([])
     if (opened && gone.includes(opened)) setOpened(null)
-    const nameOf = (entry: string): string => `${quoted(collectionOf(entry) ? COLLECTIONS[collectionOf(entry)!].name : entry, 80)}`
+    const nameOf = (entry: string): string => `${quoted(collectionOf(entry) ? COLLECTIONS[collectionOf(entry)!].name : siteSaid(entry), 80)}`
     toast(gone.length === 1 ? `${nameOf(gone[0])} is no longer blocked` : `${num(gone.length)} are no longer blocked`, () => {
       taken.current = taken.current.filter((one) => one !== before)
       void save(before)
@@ -124,7 +126,7 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
     const name = collectionOf(entry)
     return name
       ? [{ label: opened === entry ? 'Hide its sites' : 'Show its sites', run: () => setOpened(opened === entry ? null : entry) }, 'separator', stopLine(entry, `Stop blocking ${quoted(COLLECTIONS[name].name, 80)}`)]
-      : [{ label: 'Copy site', run: () => copy(entry, `Copied ${quoted(entry, 80)}`) }, 'separator', stopLine(entry, `Stop blocking ${quoted(entry, 80)}`)]
+      : [{ label: 'Copy site', run: () => copy(entry, `Copied ${quoted(entry, 80)}`) }, 'separator', stopLine(entry, `Stop blocking ${quoted(siteSaid(entry), 80)}`)]
   }
   // Right-click on one of several picked: the line takes them all off.
   const stopLine = (entry: string, one: string): RowItem =>
@@ -202,7 +204,7 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
       {settings.alwaysBlock && (
         <p data-site-always className={`flex min-w-0 items-center gap-1.5 text-control text-foreground ${compact ? 'border-b border-border/60 px-2.5 py-2' : 'mb-2'}`}>
           {!compact && <span className="flex shrink-0 gap-0.5">{ALWAYS_BLOCKED.map((site) => <span key={site}><SiteIcon site={site} size={14} /></span>)}</span>}
-          <span className="min-w-0 truncate"><span className="font-medium">{compact ? 'Always:' : 'Always blocking:'}</span> YouTube, X and LinkedIn</span>
+          <span className="min-w-0 truncate"><span className="font-medium">{compact ? 'Always:' : 'Always blocking:'}</span> YouTube, Twitter and LinkedIn</span>
         </p>
       )}
       <div
@@ -241,10 +243,10 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
                 ) : (
                   <>
                     <SiteIcon site={entry} size={14} />
-                    <span className="min-w-0 truncate">{entry}</span>
+                    <span className="min-w-0 truncate">{siteSaid(entry)}</span>
                   </>
                 )}
-                <Tip label={`Stop blocking ${quoted(name ? COLLECTIONS[name].name : entry, 80)}`}>
+                <Tip label={`Stop blocking ${quoted(name ? COLLECTIONS[name].name : siteSaid(entry), 80)}`}>
                   <button type="button" data-site-remove onClick={() => remove(entry)} className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
                     <X className="size-3.5" />
                   </button>
@@ -336,12 +338,12 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
                 {COLLECTIONS[opening].sites.map((site) => {
                   const out = list.includes(`-${site}`)
                   return (
-                    <Tip key={site} label={out ? `Block ${quoted(site, 80)} again` : `Let ${quoted(site, 80)} through`}>
+                    <Tip key={site} label={out ? `Block ${quoted(siteSaid(site), 80)} again` : `Let ${quoted(siteSaid(site), 80)} through`}>
                       {/* Let through: dimmed, and the word says so; never struck out, which reads as “off”. */}
                       <button type="button" data-site-member={site} data-allowed={out || undefined} aria-pressed={!out} onClick={() => flip(site)}
                         className="flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-control text-foreground transition-colors hover:bg-accent">
                         <span className={`shrink-0 ${out ? 'opacity-40 grayscale' : ''}`}><SiteIcon site={site} size={14} /></span>
-                        <span className={`min-w-0 flex-1 truncate ${out ? 'text-muted-foreground' : ''}`}>{site}</span>
+                        <span className={`min-w-0 flex-1 truncate ${out ? 'text-muted-foreground' : ''}`}>{siteSaid(site)}</span>
                         {out && <span className="shrink-0 font-medium">allowed</span>}
                       </button>
                     </Tip>
@@ -386,7 +388,7 @@ export function bySite(rows: SentAway[], from: string, to: string): { site: stri
 /** How often, said as a person says it: once, twice, 3 times. */
 export const timesSaid = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${num(n)} times`)
 
-/** How often a session sent each site away, said in a line: “Kept you off x.com 3 times and youtube.com once”. */
+/** How often a session sent each site away, said in a line: “Kept you off Twitter 3 times and youtube.com once”. */
 export function blockedSaid(sites: { site: string; count: number }[]): string {
-  return `Kept you off ${new Intl.ListFormat('en', { type: 'conjunction' }).format(sites.map((one) => `${one.site} ${timesSaid(one.count)}`))}`
+  return `Kept you off ${new Intl.ListFormat('en', { type: 'conjunction' }).format(sites.map((one) => `${siteSaid(one.site)} ${timesSaid(one.count)}`))}`
 }

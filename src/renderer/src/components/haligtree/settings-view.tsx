@@ -2859,7 +2859,7 @@ function SiteBlockGroup({ settings, set }: { settings: Settings; set: (patch: Pa
         keywords="website blocker block sites social media distraction focus session browser safari chrome arc firefox youtube x twitter instagram reddit tiktok">
         <Switch checked={on} onCheckedChange={(siteBlock) => set({ siteBlock })} />
       </Setting>
-      <Setting under title="Block the big three" note="YouTube, X and LinkedIn, blocked in every session whatever the list below says."
+      <Setting under title="Block the big three" note="YouTube, Twitter and LinkedIn, blocked in every session whatever the list below says."
         more="For the three that pull hardest. Off, they are blocked only if they are in the list below."
         off={!on && <Needs what="Block websites in focus sessions" turnOn={() => set({ siteBlock: true })} />}
         keywords="always block youtube x twitter linkedin worst sites every session default">

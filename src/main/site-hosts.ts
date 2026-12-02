@@ -21,7 +21,7 @@ export const withAlways = (list: readonly string[]): string[] => ALWAYS_BLOCKED.
 /** Sites offered as you type, after the one you typed: the usual ones people block. */
 export const SUGGESTED: readonly string[] = [
   ...COLLECTIONS.social.sites,
-  'twitter.com', 'pinterest.com', 'snapchat.com', 'tumblr.com', 'bsky.app', 'mastodon.social', 'discord.com', 'web.whatsapp.com', 'messenger.com',
+  'pinterest.com', 'snapchat.com', 'tumblr.com', 'bsky.app', 'mastodon.social', 'discord.com', 'web.whatsapp.com', 'messenger.com',
   'netflix.com', 'twitch.tv', 'primevideo.com', 'disneyplus.com', 'hulu.com', 'spotify.com',
   'news.ycombinator.com', 'cnn.com', 'bbc.com', 'nytimes.com', 'theguardian.com', 'espn.com',
   'amazon.com', 'ebay.com', 'aliexpress.com', 'temu.com', 'etsy.com', 'imgur.com', '9gag.com', 'quora.com', 'medium.com'
@@ -55,6 +55,16 @@ export function hostOf(text: string): string | null {
   if (labels.length < 2 || labels.some((one) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(one))) return null
   if (!/^(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/.test(labels.at(-1)!)) return null
   return host
+}
+
+/**
+ * A site as a person says it, the one name for it wherever the app shows one (the blocked list, Stats, the digest,
+ * the notice under the pill, the page a blocked tab lands on, a link's site): no "www.", and x.com as Twitter (the
+ * owner, 27 Nov: "something about x.com feels nsfw"). The entry kept in the list stays "x.com".
+ */
+export const siteSaid = (site: string): string => {
+  const bare = site.trim().replace(/^www\d*\./i, '')
+  return /^(?:[a-z0-9-]+\.)*(?:x|twitter)\.com$|^x(?: \(formerly twitter\))?$/i.test(bare) ? 'Twitter' : bare
 }
 
 /** A collection's entry ("@social"), or null for a site. */

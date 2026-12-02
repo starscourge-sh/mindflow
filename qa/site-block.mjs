@@ -78,7 +78,7 @@ try {
     const all = await h.$$eval('[data-site-offer]', (list) => list.map((one) => one.dataset.siteOffer))
     return { lit, first: all[0], all }
   }
-  for (const [word, site] of [['you', 'youtube.com'], ['insta', 'instagram.com'], ['face', 'facebook.com'], ['red', 'reddit.com'], ['tik', 'tiktok.com'], ['thr', 'threads.net'], ['link', 'linkedin.com'], ['x', 'x.com'], ['twi', 'twitter.com'], ['net', 'netflix.com'], ['spot', 'spotify.com'], ['amaz', 'amazon.com'], ['whats', 'web.whatsapp.com']]) {
+  for (const [word, site] of [['you', 'youtube.com'], ['insta', 'instagram.com'], ['face', 'facebook.com'], ['red', 'reddit.com'], ['tik', 'tiktok.com'], ['thr', 'threads.net'], ['link', 'linkedin.com'], ['x', 'x.com'], ['twi', 'x.com'], ['twitter', 'x.com'], ['net', 'netflix.com'], ['spot', 'spotify.com'], ['amaz', 'amazon.com'], ['whats', 'web.whatsapp.com']]) {
     const got = await firstFor(word)
     check(`typing “${word}” lights ${site} first`, got.first === site && got.lit === site, `lit ${got.lit}: ${got.all.join(' | ')}`)
   }
@@ -223,7 +223,7 @@ try {
   card?.on('pageerror', (error) => c.errors.push('NUDGE ' + error.message))
   await card?.waitForTimeout(700)
   const said = await card?.$eval('[data-nudge="blocked"]', (one) => one.textContent).catch(() => '')
-  check('Haligtree says “x.com” is blocked until the round ends', /“x\.com” is blocked until \d{1,2}:\d{2}/.test(said ?? ''), said)
+  check('Haligtree says “Twitter” is blocked until the round ends (x.com said as Twitter)', /“Twitter” is blocked until \d{1,2}:\d{2}/.test(said ?? ''), said)
   check('with “Allow 5 min”', (said ?? '').includes('Allow 5 min'))
   check('and a soft sound', (await card.evaluate(() => [...(window.haligtreeHeard ?? [])])).includes('cue:nope'))
   for (const one of ['paper', 'dark']) {
@@ -335,7 +335,7 @@ try {
   await c.go('day')
   await h.waitForTimeout(1200)
   const tally = await h.$eval(`[data-day-session="${session}"] [data-session-blocked]`, (one) => one.textContent).catch(() => '')
-  check('the day’s page says which sites the session kept you off', tally.includes('Kept you off') && tally.includes('x.com'), tally)
+  check('the day’s page says which sites the session kept you off', tally.includes('Kept you off') && tally.includes('Twitter') && !tally.includes('x.com'), tally)
 
   // --- The session sheet.
   await c.send('task', task)

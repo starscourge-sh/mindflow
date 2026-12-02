@@ -607,7 +607,7 @@ const DEFAULTS = {
   siteBlock: true,
   // The sites blocked: "x.com", a collection ("@social"), or one taken out of it ("-reddit.com").
   blockSites: [] as string[],
-  // YouTube, X and LinkedIn blocked in every session whatever the list says
+  // YouTube, Twitter (x.com) and LinkedIn blocked in every session whatever the list says
   // (site-hosts.ts, ALWAYS_BLOCKED). Off to start, on in the developer's own book.
   alwaysBlock: ownData(),
   // A span's wrap arrives on Home once it ends (the week on Sunday, a month in its first week, a year in January's first
