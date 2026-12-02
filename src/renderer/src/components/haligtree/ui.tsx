@@ -2883,6 +2883,9 @@ function Tipped({ label, offset, side, handed: { ref: outer, ...handed } = {}, c
     // Words already on show need no tip, unless they are cut off: then the tip gives them whole.
     const cut = (el: Element | null): boolean => !!el && [el, ...el.querySelectorAll('*')].some((one) => one.scrollWidth > one.clientWidth + 1 || one.scrollHeight > one.clientHeight + 2)
     if (seen && said === seen && !cut(trigger.current)) return (place.onShow?.(false), setOpen(false))
+    // Nor a name shown in full inside a row that says more (a name beside its count), as title-tips.tsx does.
+    const holder = [...(trigger.current?.querySelectorAll('*') ?? [])].find((one) => one.textContent?.replace(/\s+/g, ' ').trim().toLowerCase() === said)
+    if (holder && !cut(holder)) return (place.onShow?.(false), setOpen(false))
     // Two spaces part a name from its keys, so what is left after them is only keys.
     setShown(seen && said.startsWith(`${seen}  `) ? label.slice(seen.length) : label)
     setOpen(true)

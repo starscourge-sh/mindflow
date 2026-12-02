@@ -61,6 +61,10 @@ export function TitleTips(): React.JSX.Element | null {
       // Words showing in full get no tip that only says them again; cut short, they do.
       const shown = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ? target.value : target.textContent
       if (text === shown?.trim() && !cutShort(target)) return
+      // Nor a name shown in full inside a row that says more (a folder's "wisdom" beside its count): the owner, 30 Nov,
+      // "remove all instances of such: such things are only really necessary when the main name is cutoff".
+      const holder = [...target.querySelectorAll('*')].find((one) => one.textContent?.trim() === text)
+      if (holder && !cutShort(holder)) return
       on = target
       timer = window.setTimeout(() => {
         if (on !== target || !target.isConnected) return
