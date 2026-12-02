@@ -57,11 +57,20 @@ try {
   check('writing three words there brings the writer\'s line', (await line()) === '1', await line())
   // A power user reaches for ⌘K mid-sentence: what is laid over the page hides the line (html[data-cover-up], set by
   // lib/menu-showing.ts, not a page-wide :has()), and it comes back when the dialog goes.
-  const shown = () => h.evaluate(() => { const one = document.querySelector('[data-writer-line]'); return one ? getComputedStyle(one).display : 'none' })
+  // Says what hid it when it is hidden: the line gone, marked covered (and by what), or the root's marks.
+  const shown = () => h.evaluate(() => {
+    const one = document.querySelector('[data-writer-line]')
+    if (!one) return 'gone'
+    const display = getComputedStyle(one).display
+    if (display !== 'none') return display
+    const root = document.documentElement
+    const by = [...document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="dialog"][data-state="open"], [data-going]')].map((el) => `${el.tagName.toLowerCase()}[${['role', 'aria-modal', 'data-state', 'aria-label', 'data-going'].map((name) => el.hasAttribute(name) && `${name}=${el.getAttribute(name)}`).filter(Boolean).join(',')}]`)
+    return `none: covered=${one.hasAttribute('data-covered')} cover-up=${root.hasAttribute('data-cover-up')} welcoming=${root.hasAttribute('data-welcoming')} by ${by.join(' ') || 'nothing'}`
+  })
   await h.keyboard.press('Meta+k'); await wait(500)
-  check('⌘K over the day page hides the writer\'s line', (await shown()) === 'none', await shown())
+  check('⌘K over the day page hides the writer\'s line', String(await shown()).startsWith('none'), await shown())
   await h.keyboard.press('Escape'); await wait(600)
-  check('and Esc brings it back', (await shown()) !== 'none', await shown())
+  check('and Esc brings it back', !/^(none|gone)/.test(await shown()), await shown())
   check('and the line clicked does not move', Math.abs(after - target.y) < 3, `${target.y} -> ${after}`)
   check('no page errors', !c.errors?.some((one) => /PAGEERROR/.test(one)), (c.errors ?? []).slice(0, 2).join(' | '))
 } catch (error) {

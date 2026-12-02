@@ -193,9 +193,12 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
       if (at?.closest?.('[data-writer-line], [data-day-keep]') || ofTheWriting(at) || (at && dom.contains(at))) return
       back()
     }
-    // Esc brings it all back at once, and is taken: it is not the page's Esc too.
+    // Esc brings it all back at once, and is taken: it is not the page's Esc too. Not while something is laid over the
+    // page (⌘K, a sheet, a dialog): that Esc is theirs, and taken here first it left ⌘K open over the day (a power user
+    // writing, ⌘K, Esc: nothing closed). The next Esc, with the page bare again, brings the page back.
     const onEsc = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || !root.hasAttribute('data-day-writing') || document.querySelector('[data-room]')) return
+      if ((event.target as Element | null)?.closest?.('[role="dialog"]') || document.querySelector('[role="dialog"][aria-modal="true"]')) return
       event.preventDefault()
       event.stopPropagation()
       back()
