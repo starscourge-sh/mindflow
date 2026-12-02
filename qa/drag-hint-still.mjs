@@ -16,7 +16,7 @@ const places = (carried) => h.evaluate((carried) => {
   let list = row.parentElement
   while (list && list.querySelectorAll('[data-sortable-id]').length < 2) list = list.parentElement
   const out = {}
-  // The line "Write out my day" opened sits at the list's foot (since 25 Nov Today's three and the rest are one list,
+  // The line a click under the list opens sits at the list's foot (since 25 Nov Today's three and the rest are one list,
   // with nothing under it): it is sampled wherever it is, for it is what dropped as a drag started.
   for (const one of page.querySelectorAll('[data-sortable-id], h2, h3, form, p, button, [data-write-field]')) {
     const line = one.matches('[data-write-field]')
@@ -30,9 +30,8 @@ try {
   await v('settings:set', { sounds: false, hintRate: 0 })
   for (const words of ['Ring the plumber today', 'Post the parcel today', 'Buy stamps today']) await v('task:add', words)
   await go('today'); await wait(800)
-  // "Write out my day" lives in the bar's ⋯ (23 Nov).
-  await h.locator('[data-page] header [aria-label="More"]').last().click(); await h.waitForTimeout(400)
-  await h.getByRole('menuitem', { name: /Write out my day/ }).first().click(); await h.waitForTimeout(1200)
+  // A click under Today's list starts a line at its end ("Write out my day" is gone, item 297).
+  await h.locator('[data-write-here]').first().click(); await h.waitForTimeout(1200)
   const rows = h.locator('[data-page] [data-sortable-id]')
   check('Today written out has lines to drag', (await rows.count()) >= 2, String(await rows.count()))
   const carried = await rows.first().getAttribute('data-sortable-id')

@@ -1,5 +1,5 @@
-// A power user writes out their day on the keys, straight into Today's list (tasks-view.tsx writeKeys): "Write out my
-// day" from ⌘K, three lines each ended with ↵, ⇥ makes a step of the task above, and ⌥↑ moves the line being written up
+// A power user writes out their day on the keys, straight into Today's list (tasks-view.tsx writeKeys): a click
+// under the list, three lines each ended with ↵, ⇥ makes a step of the task above, and ⌥↑ moves the line being written up
 // a place among the day's tasks, so the task ↵ then makes lands there, not at the end.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/write-day-keys.mjs
 import { checks } from './harness.mjs'
@@ -16,16 +16,16 @@ const at = (list, words) => list.findIndex((one) => one.includes(words))
 try {
   await v('settings:set', { sounds: false, hintRate: 0 })
   await go('today'); await wait(1200)
-  await h.keyboard.press('Meta+k'); await wait(300)
-  await h.keyboard.type('Write out my day', { delay: 20 }); await wait(600)
-  await h.keyboard.press('Enter'); await wait(1000)
+  // A click under Today's list starts a line at its end ("Write out my day" is gone, item 297).
+  await h.locator('[data-write-here]').first().click(); await wait(1000)
   for (const words of ['Kappa one', 'Kappa two']) { await h.keyboard.type(words, { delay: 15 }); await h.keyboard.press('Enter'); await wait(700) }
   // A step of "Kappa two", then out a level again with an empty ↵.
   await h.keyboard.press('Tab'); await wait(300)
   await h.keyboard.type('Kappa step', { delay: 15 }); await h.keyboard.press('Enter'); await wait(600)
   await h.keyboard.press('Enter'); await wait(500)
   const two = (await v('tasks')).find((one) => one.title === 'Kappa two')
-  check('⇥ made "Kappa step" a step of the task above', !!two?.subtasks?.some((one) => one.text === 'Kappa step'), JSON.stringify(two?.subtasks ?? null))
+  const step = (await v('tasks')).find((one) => one.title === 'Kappa step')
+  check('⇥ made "Kappa step" a subtask of the task above', !!two && step?.stepOf === two.id, JSON.stringify(step ?? null))
   // The next line, moved up twice before it is made: it lands above "Kappa one".
   await h.keyboard.type('Kappa three', { delay: 15 }); await wait(200)
   await h.keyboard.press('Alt+ArrowUp'); await wait(400)

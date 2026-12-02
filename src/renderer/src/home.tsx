@@ -156,7 +156,6 @@ import { PdfReader, fromPdfFocus, pdfFocus, pdfName } from '@/components/pdf/pdf
 import { WebReader, articleName } from '@/components/pdf/web-reader'
 import { BinView } from '@/components/haligtree/bin-view'
 import { CloseDaySheet, openCloseDay } from '@/components/haligtree/close-day'
-import { writeOutDay } from '@/components/haligtree/day-list'
 import { SortSheet } from '@/components/haligtree/sort-out'
 import { openInboxSort } from '@/lib/sort-out'
 import { ReadSheet } from '@/components/haligtree/read-through'
@@ -1933,11 +1932,10 @@ export function Home(): React.JSX.Element {
     }
     // "Pick a date…" from another window: the task, its calendar open.
     else if (type === 'task-date') (askDate(id), setView({ id: 'today', focus: id }))
-    // A page to sort, sent from the box or a note's window; Today written out, from anywhere.
+    // A page to sort, sent from the box or a note's window.
     else if (type === 'sort') window.dispatchEvent(new CustomEvent('haligtree:sort-out', { detail: JSON.parse(id) }))
     // Read for one note, its links in place, asked for in another window.
     else if (type === 'read') window.dispatchEvent(new CustomEvent('haligtree:read', { detail: id }))
-    else if (type === 'write') (setView({ id: 'today' }), writeOutDay())
     // A PDF at a page, from a link followed in the box or a note's window: the reader, at that page.
     else if (type === 'pdf' && heading) window.dispatchEvent(new CustomEvent('haligtree:pdf', { detail: { ...fromPdfFocus(id), page: Number(heading) || undefined } }))
     // A capture's version history, asked for in the box: opened, then once
@@ -2330,7 +2328,6 @@ export function Home(): React.JSX.Element {
             ...(picked.ids.length > 1 ? [{ label: 'Make one task', hint: `From the ${num(picked.ids.length)} selected captures`, first: true, cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:one-task')) }] : []),
             { label: 'Stick Today on the desktop', hint: 'Today’s tasks on a sticky note, over every window', cue: null, run: () => stickOnDesktop('today', 'today') },
             { label: 'Stick all goals', hint: 'On the desktop, each goal in its own colour, with a legend', words: 'desktop sticky stickies one', cue: null, run: () => stickOnDesktop('goals', 'all') },
-            { label: 'Write out my day', hint: 'A new line at the end of Today’s list', first: true, cue: null, run: () => (setView({ id: 'today' }), writeOutDay()) },
             { label: 'Tidy captures', hint: 'A few minutes tagging your latest captures', run: () => openPass('tidy') },
             { label: 'Decide what to keep', hint: 'Once a week, look over what waited', run: () => openPass('decide') },
             { label: 'Import Obsidian or Notion…', hint: 'A vault or a Notion export', words: 'markdown vault bring in', cue: null, run: () => void window.api.importFrom('vault') },

@@ -3,20 +3,7 @@ import { yourOrder, placed } from '@/lib/tasks'
 import { dayKey, startOfDay } from '../../../../main/dates'
 import { Tip } from './ui'
 
-/**
- * Write out your day: Today's list itself is written in (tasks-view.tsx, the
- * written line). What is left here is shared with the other places Today shows:
- * the ask to start writing, and the day's three.
- */
-
-/** Asked from ⌘K, a hint or the Powers page: Today's list with the caret on a new line at its end. Kept until Today is there to take it. */
-let pending = false
-export function writeOutDay(): void {
-  pending = true
-  window.dispatchEvent(new CustomEvent('haligtree:write-day'))
-}
-/** Today takes the ask once it is drawn: true when one was waiting. */
-export const takeWriteDay = (): boolean => (pending ? ((pending = false), true) : false)
+/** What Today shares with the other places it shows: the day's three. */
 
 /**
  * Today's three, kept for the day: the first three in Today's order the first time the day is looked at, and the same

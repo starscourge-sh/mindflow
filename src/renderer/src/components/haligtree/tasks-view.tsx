@@ -41,7 +41,7 @@ import { TagRow } from './pass'
 import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
 import { Display, arrange, useView, type Facet } from './display'
 import { startGoal } from './goals-view'
-import { ThreeMark, keptThree, saveThree, takeWriteDay } from './day-list'
+import { ThreeMark, keptThree, saveThree } from './day-list'
 import { DayLine, type LineHandle } from './day-line'
 import { type AtLink } from './at-notes'
 import { MatrixView } from './matrix-view'
@@ -972,7 +972,6 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const [view, setView] = useView(`tasks:${mode}`, { sort: 'manual', group: mode === 'later' ? 'tag' : 'when' })
   const focusTools = useFocusTools()
   // Today's list is written in where it stands: a new line under a task (or at the end), or a step of one.
-  // "Write out my day", from the bar, ⌘K, a hint or the Powers page, puts the caret on a new line at the end.
   // The line being written: an editor line, as the "For tomorrow" box's, so @ picks a note there too (day-line.tsx).
   // Known by its place, so the caret goes only to the line where the writing now stands: a line on its way out (a step
   // fading under its task after an empty ↵) still holds the caret for a moment, and taking that one for the new line left
@@ -982,13 +981,6 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Moved by a key (↵ after a task is made, ⇥, ⇧⇥): the line leaving its old place is not leaving the writing.
   const moving = useRef(false)
   const startWriting = (after: string | null): void => (chime('tap'), setWriting({ after, text: '' }))
-  useEffect(() => {
-    if (mode !== 'today') return
-    const take = (): void => void (takeWriteDay() && (view.group === 'matrix' && setView({ ...view, group: 'when' }), startWriting(null)))
-    take()
-    window.addEventListener('haligtree:write-day', take)
-    return () => window.removeEventListener('haligtree:write-day', take)
-  })
   // The written page is gone: a Today last left on it opens as the list.
   useEffect(() => void (view.group === 'page' && setView({ ...view, group: 'when' })), [view.group]) // eslint-disable-line react-hooks/exhaustive-deps
   // The caret goes to the line wherever it now stands, as soon as it is drawn.
@@ -1819,8 +1811,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   )
 
   // The one row of the bar (tasks-bar.mjs): the tabs on the left, the only choice always on show; then
-  // the count; then, on Today alone, "Write out my day", which puts the caret on a new line at the end of
-  // Today's list; then Display and ⋯ for the rest, at the right end, where they stay on every tab.
+  // the count; then Display and ⋯ for the rest, at the right end, where they stay on every tab.
   // Nothing in it comes or goes after a click, so nothing moves under the pointer.
   // Their pill on the list's box edge and their words on its ink edge, as every row of tabs (qa/list-edges.mjs).
   // Today's rows, dragged onto a tab, go there.
@@ -1851,10 +1842,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               { label: 'Your order', hint: 'In the order you set with ⌥J and ⌥K, not by date', on: view.sort === 'manual', set: (on) => setView({ ...view, sort: on ? 'manual' : 'due' }) }
             ] },
             // Things to do, apart from the ways to see the list above: never one more tick among them. "Write out my day"
-            // lives here, not on the bar: beside the bar's own controls it overflowed Today's bar alone, which then folded
-            // Sort and the rest into ⋯, so the search jumped sideways between tabs (the user, 23 Nov).
+            // is gone (the owner, 1 Dec, item 297): the add box writes a task a line, and a click under Today starts one.
             { items: [
-              ...(mode === 'today' ? [{ label: 'Write out my day', hint: 'A new line at the end of the list, to write a task a line', typing: true, run: () => (matrixed && setView({ ...view, group: 'when' }), startWriting(null)) }] : []),
               ...(focusTools ? [{ label: 'I have 15 min', hint: 'What fits in the time you have, to start one', run: () => openFits() }] : []),
               { label: 'Stick Today on the desktop', run: () => stickOnDesktop('today', 'today') },
               { label: 'Fresh start: every open task into Maybe', run: freshStart }
@@ -2079,8 +2068,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           <VirtualList
             items={inOrder(order)}
             keyOf={(row) => ('writer' in row ? 'writer' : 'slot' in row ? `slot-${row.slot}` : 'id' in row ? row.id : `heading-${row.key}`)}
-            // While a line is written in the list, the list keeps it in view: "Write out my day" put it at the end of a
-            // long Today, below the rows drawn, so choosing it looked like nothing happened (the user, 25 Nov).
+            // While a line is written in the list, the list keeps it in view: one started at the end of a long Today
+            // stood below the rows drawn, so starting it looked like nothing happened (the user, 25 Nov).
             cursor={writing && !writing.step ? rows.findIndex((row) => 'writer' in row) : shown[cursor] ? rows.indexOf(shown[cursor]) : undefined}
             className="list-edge mb-6"
           >
