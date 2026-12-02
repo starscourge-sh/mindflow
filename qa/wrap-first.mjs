@@ -117,7 +117,10 @@ try {
     if (now.kind === 'lines') {
       const said = await h.evaluate(() => [...[...document.querySelectorAll('[data-wrap-sheet]')].at(-1).querySelectorAll('[data-wrap-hand]')].map((one) => one.getAttribute('aria-label') ?? one.textContent))
       const kept = new Set(gems.map((one) => (one.title ?? '').replace(/\s+/g, ' ').trim()))
-      const known = said.filter((line) => [...kept].some((title) => title && (line.startsWith(title.slice(0, 40)) || title.startsWith(line.slice(0, 40)))))
+      // A kept line is a gem's own words: the name lists give it, or its own words as stored (a line kept from a note is
+      // listed under a name made for it, so its words are read from the gem itself).
+      const bodies = await h.evaluate((ids) => Promise.all(ids.map((id) => window.api.haligtree('item', id).then((one) => `${one?.own ?? ''} ${typeof one?.body === 'string' ? one.body : JSON.stringify(one?.body ?? '')}`.replace(/\s+/g, ' '), () => ''))), gems.map((one) => one.id))
+      const known = said.filter((line) => [...kept].some((title) => title && (line.startsWith(title.slice(0, 40)) || title.startsWith(line.slice(0, 40)))) || bodies.some((body) => body.includes(line.slice(0, 40))))
       check('every line copied out is a gem the book holds', said.length > 0 && known.length === said.length, JSON.stringify(said))
     }
     // Gems as the one count says them (main/counts.ts, Stats' own figure), not wrap:book's `kept`.

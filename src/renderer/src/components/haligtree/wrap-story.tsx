@@ -1319,6 +1319,9 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
         </>,
         drawing: f.period === 'year' ? ink('horizon', WASH.ochre, 'w-[70%]') : undefined,
         b: insights && read ? <div data-wrap-journal-insight className="my-auto space-y-[1.3em]">
+          {/* The horizon over the insights: its water flows and its sun glows (the owner, 26 Nov: "the water is not flowing
+              neither is the sun glowing"), a living drawing on the journal page as it is on the year's. */}
+          <div data-wrap-journal-horizon className="w-[62%]">{ink('horizon', WASH.ochre, 'w-full')}</div>
           {read.feelings.slice(0, 2).map((one) => (
             <div key={one.word}>
               <Label>“{one.word}”, {times(one.n)}</Label>
@@ -1380,7 +1383,10 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
       // there are, the larger they are written, so the page is full either way.
       const size = lines.length <= 2 ? 2.3 : lines.length <= 4 ? 1.8 : 1.45
       return sheet({
-        ratio: '1fr',
+        // The sprig beside your lines, swaying in its wind and answering a click (the owner, 26 Nov: "swaying gently with the
+        // wind with 'click' interaction"): the page's living drawing, kept.
+        ratio: '1.35fr 0.65fr',
+        drawing: ink('sprig', WASH.sap, 'w-[70%]'),
         a: <>
           <Heading title="What went well" note={`From your weekly notes ${spanWord(f)}, in your words.`} wash={WASH.sap} />
           {/* How it landed, in a thin-ruled strip of figures (the owner's Dia references, 2026-11-25T1057-68, -69, -76):
