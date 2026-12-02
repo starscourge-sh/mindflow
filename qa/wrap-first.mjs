@@ -65,6 +65,7 @@ try {
   const recap = await v('recap', 'month', from)
   const book = await v('wrap:book', `${month.key}-01`, `${month.key}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`)
   const gems = await v('items', 'nugget')
+  const counted = await v('counts', { from, to: new Date(y, m, 0, 23, 59, 59, 999).toISOString() })
 
   // Found in ⌘K, as a newcomer looks for it.
   await open()
@@ -118,7 +119,8 @@ try {
       const known = said.filter((line) => [...kept].some((title) => title && (line.startsWith(title.slice(0, 40)) || title.startsWith(line.slice(0, 40)))))
       check('every line copied out is a gem the book holds', said.length > 0 && known.length === said.length, JSON.stringify(said))
     }
-    if (now.kind === 'figures') check(`the figures say ${recap.captures} things caught and ${book.kept} gems kept`, page.words.toLowerCase().includes(`${recap.captures.toLocaleString('en')} things caught`) && page.words.toLowerCase().includes(`${book.kept.toLocaleString('en')} gems kept`), page.words.slice(0, 300))
+    // Gems as the one count says them (main/counts.ts, Stats' own figure), not wrap:book's `kept`.
+    if (now.kind === 'figures') check(`the figures say ${recap.captures} things caught and ${counted.gems} gems kept`, page.words.toLowerCase().includes(`${recap.captures.toLocaleString('en')} things caught`) && page.words.toLowerCase().includes(`${counted.gems.toLocaleString('en')} gems kept`), page.words.slice(0, 300))
     if (now.kind === 'journal') check(`the journal says ${book.journal.days} days`, page.words.includes(`on ${book.journal.days} days`), page.words.slice(0, 200))
     check(`${now.kind}: "Copy as picture" and "Save as picture…" are there`, await h.locator('[data-wrap-copy]').isVisible() && await h.locator('[data-wrap-save]').isVisible())
   }

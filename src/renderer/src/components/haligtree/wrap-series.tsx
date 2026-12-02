@@ -67,7 +67,7 @@ const perforated = (w: number, h: number, teeth: number): string => {
 const LIFT: CSSProperties = { filter: 'drop-shadow(0 1px 1px rgb(30 20 10 / 0.22)) drop-shadow(0 10px 16px rgb(30 20 10 / 0.22))' }
 
 /** The postmark: two rings and wavy cancel lines, pressed over a corner and running off it (Prey '26, the J-stamp). */
-export function Postmark({ at, className = '', style, label }: { at?: number; className?: string; style?: CSSProperties; label?: string }): React.JSX.Element {
+export function Postmark({ at, className = '', style, label, waves = true }: { at?: number; className?: string; style?: CSSProperties; label?: string; /** The cancel lines beside the rings; off where they would run over words. */ waves?: boolean }): React.JSX.Element {
   useCue(at, stampSound)
   return (
     <motion.svg aria-hidden data-series-postmark viewBox="0 0 120 60" className={`pointer-events-none absolute overflow-visible ${className}`} style={style}
@@ -76,7 +76,7 @@ export function Postmark({ at, className = '', style, label }: { at?: number; cl
       <g fill="none" stroke={PRINT.ink} strokeWidth="1.6">
         <circle cx="30" cy="30" r="24" />
         <circle cx="30" cy="30" r="18" />
-        {[0, 1, 2, 3].map((n) => <path key={n} d={`M58 ${17 + n * 9} q 7.5 -4 15 0 t 15 0 t 15 0 t 15 0`} />)}
+        {waves && [0, 1, 2, 3].map((n) => <path key={n} d={`M58 ${17 + n * 9} q 7.5 -4 15 0 t 15 0 t 15 0 t 15 0`} />)}
       </g>
       {label && <text x="30" y="33" textAnchor="middle" fontSize="7" fontWeight="700" letterSpacing="0.8" fill={PRINT.ink} style={{ fontFamily: TYPE.label }}>{label}</text>}
     </motion.svg>
@@ -117,7 +117,9 @@ export function SeriesStamp({ period, from, words, blank = false, at, mark = tru
         <p className={`m-0 ${blank ? 'mt-auto' : 'mt-[5cqw]'}`} style={caps('7.5cqw')}>{period === 'week' ? `Week No. ${issue}` : period === 'month' ? `No. ${issue}` : 'The year'}</p>
         <p className="m-0 mt-[1.6cqw] opacity-80" style={caps('5.4cqw', { fontWeight: 600 })}>{words}</p>
       </div>
-      {mark && <Postmark at={at === undefined ? undefined : at + 0.3} label={dayjs(from).format('D MMM').toUpperCase()} className="right-[-34%] bottom-[-4%] w-[96%]" />}
+      {/* Pressed over the field's sun, right of the numeral, its cancel lines running off the right edge: across the
+          picture and the edge, never over a word. */}
+      {mark && <Postmark at={at === undefined ? undefined : at + 0.3} label={dayjs(from).format('D MMM').toUpperCase()} className="top-[24%] right-[-58%] w-[86%]" />}
     </motion.div>
   )
 }
@@ -184,7 +186,9 @@ export function SeriesTicket({ from, to, picture, at, className = '' }: { from: 
           <span className="tabular-nums" style={caps('2.6cqw')}>N-{String(issue).padStart(3, '0')}</span>
         </div>
       </div>
-      <Postmark at={at === undefined ? undefined : at + 0.3} label={dayjs(to).format('MMM').toUpperCase()} className="right-[-6%] bottom-[-14%] w-[38%]" />
+      {/* Rings only, pressed across the ticket's foot edge over the hairline between its days: never over the stub's
+          serial, its barcode or a word. */}
+      <Postmark at={at === undefined ? undefined : at + 0.3} waves={false} label={dayjs(to).format('MMM').toUpperCase()} className="bottom-[-18%] left-[26%] w-[36%]" />
     </motion.div>
   )
 }
@@ -197,11 +201,12 @@ export function SeriesTicket({ from, to, picture, at, className = '' }: { from: 
 export function SeriesCassette({ from, at, className = '' }: { from: string; at?: number; className?: string }): React.JSX.Element {
   const cloth = clothInk('year')
   const year = dayjs(from).format('YYYY')
+  const cy = 49
   const reel = (cx: number): React.JSX.Element => (
-    <motion.g style={{ originX: `${cx}px`, originY: '58px', transformBox: 'view-box' } as CSSProperties} initial={false} animate={{ rotate: at === undefined ? 0 : 360 }} transition={{ duration: 1.1, ease: EASE, delay: (at ?? 0) + 0.35 }}>
-      <circle cx={cx} cy="58" r="9" fill={PRINT.paper} />
-      <circle cx={cx} cy="58" r="3.4" fill={cloth} />
-      {[0, 60, 120, 180, 240, 300].map((a) => <rect key={a} x={cx - 0.8} y="49.6" width="1.6" height="3.4" fill={cloth} transform={`rotate(${a} ${cx} 58)`} />)}
+    <motion.g style={{ originX: `${cx}px`, originY: `${cy}px`, transformBox: 'view-box' } as CSSProperties} initial={false} animate={{ rotate: at === undefined ? 0 : 360 }} transition={{ duration: 1.1, ease: EASE, delay: (at ?? 0) + 0.35 }}>
+      <circle cx={cx} cy={cy} r="8" fill={PRINT.paper} />
+      <circle cx={cx} cy={cy} r="3" fill={cloth} />
+      {[0, 60, 120, 180, 240, 300].map((a) => <rect key={a} x={cx - 0.8} y={cy - 7.6} width="1.6" height="3" fill={cloth} transform={`rotate(${a} ${cx} ${cy})`} />)}
     </motion.g>
   )
   return (
@@ -213,13 +218,14 @@ export function SeriesCassette({ from, at, className = '' }: { from: string; at?
         {[22, 28, 34].map((y) => <path key={y} d={`M18 ${y} H142`} stroke={PRINT.quiet} strokeWidth="0.3" opacity="0.55" />)}
         <text x="18" y="20" fontSize="9" fill={PRINT.ink} style={{ fontFamily: TYPE.hand }}>my {year}, kept</text>
         <rect x="12" y="66" width="136" height="9" fill={cloth} opacity="0.92" />
-        <text x="18" y="72.6" fontSize="5" fontWeight="700" letterSpacing="0.9" fill={PRINT.paper} style={{ fontFamily: TYPE.label }}>SIDE A · JAN TO JUN</text>
-        <text x="142" y="72.6" fontSize="5" fontWeight="700" letterSpacing="0.9" textAnchor="end" fill={PRINT.paper} style={{ fontFamily: TYPE.label }}>SIDE B · JUL TO DEC</text>
-        <rect x="42" y="45" width="76" height="26" rx="12" fill={PRINT.ink} opacity="0.9" />
+        <text x="18" y="72.4" fontSize="4.2" fontWeight="700" letterSpacing="0.6" fill={PRINT.paper} style={{ fontFamily: TYPE.label }}>A · JAN TO JUN</text>
+        <text x="142" y="72.4" fontSize="4.2" fontWeight="700" letterSpacing="0.6" textAnchor="end" fill={PRINT.paper} style={{ fontFamily: TYPE.label }}>B · JUL TO DEC</text>
+        {/* The reels' window sits on the label above its band, clear of every word on it. */}
+        <rect x="44" y="39" width="72" height="20" rx="10" fill={PRINT.ink} opacity="0.9" />
         {reel(58)}
         {reel(102)}
         <path d="M44 100 L52 82 H108 L116 100 Z" fill={PRINT.ink} opacity="0.28" />
-        <text x="146" y="46" textAnchor="end" fontSize="16" fill={cloth} style={{ fontFamily: TYPE.display }}>{year}</text>
+        <text x="142" y="33" textAnchor="end" fontSize="14" fill={cloth} style={{ fontFamily: TYPE.display }}>{year}</text>
       </svg>
     </motion.div>
   )
@@ -253,7 +259,7 @@ export function MonthSheet({ from, days }: { from: string; /** Days written on, 
 }
 
 /** A ticket stub for a kept line (Rijksmuseum's three, the Louvre strip): cloth edge on the left, torn on the right. */
-export function Stub({ children, source, period, i, at, big = false }: { children: ReactNode; source: ReactNode; period: Period; i: number; at?: number; big?: boolean }): React.JSX.Element {
+export function Stub({ children, source, period, i, at, big = false, line }: { children: ReactNode; source: ReactNode; period: Period; i: number; at?: number; big?: boolean; /** The whole line kept, for screen readers and checks, when the stub shows it cut. */ line: string }): React.JSX.Element {
   // One paper slide for the run of stubs, as the first comes in.
   useCue(i === 0 ? at : undefined, () => paperSound('slide'))
   // The torn right edge: a jagged run of points, the same for each stub's place every time.
@@ -264,7 +270,7 @@ export function Stub({ children, source, period, i, at, big = false }: { childre
       <div className="flex" style={{ background: PRINT.paper, color: PRINT.ink, clipPath: `polygon(0 0, ${torn}, 0 100%)` }}>
         <span className="w-[0.45em] shrink-0" style={{ background: clothInk(period) }} />
         <div className="min-w-0 flex-1 py-[0.8em] pr-[2.2em] pl-[1em]">
-          <p className={`m-0 text-pretty ${big ? 'text-[1.45em] leading-[1.22]' : 'text-[1.08em] leading-[1.28]'}`} style={{ fontFamily: TYPE.hand }}>{children}</p>
+          <p data-wrap-hand aria-label={line} className={`m-0 text-pretty ${big ? 'text-[1.45em] leading-[1.22]' : 'text-[1.08em] leading-[1.28]'}`} style={{ fontFamily: TYPE.hand }}>{children}</p>
           <div className="mt-[0.5em] flex items-center gap-[0.8em]">
             <span className="min-w-0 truncate" style={caps('0.62em', { color: PRINT.quiet })}>{source}</span>
             <Barcode seed={`stub${i}`} className="ml-auto h-[0.9em] w-[3.2em] shrink-0 opacity-70" />
@@ -550,7 +556,8 @@ export function StampSheet({ figures, period, at }: { figures: { label: string; 
               <span className="mt-auto" style={caps('7.4cqw', { letterSpacing: '0.08em' })}>{one.label}</span>
               {one.note && <span className="mt-[1.5cqw] truncate" style={caps('5.6cqw', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.7 })}>{one.note}</span>}
             </div>
-            {i === last && <Postmark at={at === undefined ? undefined : at + i * 0.05 + 0.3} className="right-[-30%] bottom-[-12%] w-[80%]" />}
+            {/* Across the last stamp's top right corner and off it: never over its figure or its words. */}
+            {i === last && <Postmark at={at === undefined ? undefined : at + i * 0.05 + 0.3} waves={false} className="top-[-26%] right-[-62%] w-[80%]" />}
           </motion.div>
         )
       })}

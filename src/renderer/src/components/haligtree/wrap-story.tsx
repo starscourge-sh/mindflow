@@ -850,14 +850,15 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
       const picture = f.pictures[0]
       // The span's own printed thing, large, laid on the page (Kokuro 1995, LUCK N-198, the Stone Temple Pilots tape).
       const object = f.period === 'week'
-        ? <SeriesStamp period="week" from={f.from} words={small} at={accent} className="w-[min(58%,14em)]" />
+        ? <SeriesStamp period="week" from={f.from} words={small} at={accent} className="w-[min(64%,21em)]" />
         : f.period === 'month'
-          ? <SeriesTicket from={f.from} to={f.to} picture={picture ? { src: picture.stored ?? picture.src, title: picture.title } : undefined} at={accent} className="w-[94%]" />
-          : <SeriesCassette from={f.from} at={accent} className="w-[88%]" />
+          ? <SeriesTicket from={f.from} to={f.to} picture={picture ? { src: picture.stored ?? picture.src, title: picture.title } : undefined} at={accent} className="w-full" />
+          : <SeriesCassette from={f.from} at={accent} className="w-full" />
       // The year's twelve month tickets, each with its days written (nothing in a month: no figure on its ticket).
       const months = Array.from({ length: 12 }, (_, i) => b.wroteOn.filter((day) => dayjs(day).month() === i).length)
       return sheet({
-        ratio: '1.15fr 1fr',
+        // The object is the page's hero: the left column takes the larger share (the lead, 2 Dec: "much larger, filling the left half").
+        ratio: f.period === 'year' ? '1.35fr 1fr' : '1.6fr 1fr',
         a: <>
           <Label>{bookName}, a digest · {f.period === 'year' ? `${f.name} in full` : `No. ${issueOf(f.period, f.from)}`}</Label>
           <div data-wrap-object className="flex min-h-0 flex-1 items-center py-[1em]">{object}</div>
@@ -896,7 +897,7 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
         </>,
         b: <div data-wrap-stubs className="my-auto space-y-[0.9em]">
           {stubs.map((one, i) => (
-            <Stub key={one.id} period={f.period} i={i} at={accent} big={i === 0 && one.text.length < 170}
+            <Stub key={one.id} period={f.period} i={i} at={accent} big={i === 0 && one.text.length < 170} line={one.text}
               source={<>{one.who ? cut(one.who, 30) : ''}{one.who && one.from ? ', ' : ''}{one.from ? cut(one.from, 38) : ''}</>}>
               {cut(one.text, i === 0 ? 280 : 150)}
             </Stub>

@@ -49,7 +49,7 @@ export function Roll({ n, play, at: when = 0.3, takes }: { n: number; play: bool
  */
 export function DropCap({ letter }: { letter: string }): React.JSX.Element {
   return (
-    <span aria-hidden data-wrap-dropcap className="relative isolate float-left mt-[0.06em] mr-[0.1em] -ml-[0.04em] text-[4.6em] leading-[0.82] font-bold"
+    <span aria-hidden data-wrap-dropcap className="relative isolate float-left mt-[0.06em] mr-[0.01em] -ml-[0.04em] text-[4.6em] leading-[0.82] font-bold"
       style={{ fontFamily: TYPE.serif, color: RED, fontVariationSettings: "'SOFT' 0, 'WONK' 1, 'opsz' 144", textShadow: `0.015em 0.02em 0 color-mix(in srgb, ${RED} 35%, var(--wp-page, ${PAPER.page}))` }}>
       <svg aria-hidden viewBox="0 0 60 60" className="pointer-events-none absolute top-[0.18em] -left-[0.12em] -z-10 size-[0.72em] overflow-visible" fill="none" style={{ stroke: RED }} strokeWidth="1" strokeLinecap="round" opacity="0.32">
         <path d="M6 54 C 4 36, 14 24, 30 22 C 44 20, 52 10, 48 4" />
