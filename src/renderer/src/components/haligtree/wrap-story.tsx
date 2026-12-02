@@ -838,8 +838,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           the window leaves room beside the card. */}
       {facts && !facts.thin && rise && kinds.length > 1 && ([-1, 1] as const).map((dir) => {
         const off = dir < 0 ? at === 0 : finishing
+        // The big arrows are for the pointer; the foot's ‹ › ("Previous page", "Next page") and "Finish" stay the named
+        // controls for keys and screen readers, so each control is said once, never twice.
         return (
-          <motion.button key={dir} type="button" data-wrap-side={dir < 0 ? 'back' : at === last ? 'finish' : 'next'} aria-label={dir < 0 ? 'Previous page' : at === last ? 'Finish' : 'Next page'}
+          <motion.button key={dir} type="button" data-wrap-side={dir < 0 ? 'back' : at === last ? 'finish' : 'next'} aria-hidden tabIndex={-1}
             disabled={off} onClick={() => (dir < 0 ? go(at - 1) : at === last ? finish() : go(at + 1))}
             className="absolute top-1/2 z-[2] grid size-12 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-white transition-[background-color,opacity] duration-200 hover:bg-white/25 active:scale-[0.96] disabled:cursor-default disabled:opacity-0 max-[1150px]:hidden"
             style={{ [dir < 0 ? 'left' : 'right']: 'calc(50vw - min(520px, 46vw) - 66px)', background: 'rgb(255 255 255 / 0.14)', backdropFilter: 'blur(12px) saturate(1.3)', WebkitBackdropFilter: 'blur(12px) saturate(1.3)', boxShadow: '0 6px 24px -8px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.18)' }}
