@@ -30,34 +30,6 @@ const clean = (said: string): string => said.replace(/\s+/g, ' ').trim().replace
 /** A note that tells you to do something, not one that holds a view: it starts with what to do. */
 const INSTRUCTION = /^(please\s+)?(look into|make sure|remember to|don'?t forget|delete|remove|add|send|check|fix|set( up)?|prep(are)?|call|email|buy|book|ask|update|install|create|move|clean|finish|start|try|read|watch|schedule|follow up|reply|pay|submit|turn (on|off))\b/i
 
-/** Reframe: the view the note holds, quoted from it, and the other side of it. */
-export type Reframe = { view: string; other: string }
-/**
- * Kept only when it names what it turns around: `view` is in the note word for word (four words at least); `other` is
- * at most 20 words, shares a word that means something with the view or the note, and is no question that only says
- * the view again. Anything else: null, and the card is dropped.
- */
-export const checkReframe = (view: string, other: string, note: string): Reframe | null => {
-  const v = clean(view)
-  const o = clean(other)
-  if (wordsOf(v).length < 4 || !quotedIn(v, note)) return null
-  // A to-do is no view to turn around ("Delete unused resources today" → "Keep unused resources today", the user, 22 Nov),
-  // nor a bug, a line about the app, a link or a transcript's line ("pdf export looks like dogshit", 27 Nov: worth.ts).
-  // A question is no view either ("why is it that the 'Note' kind cant get attribution?", 27 Nov).
-  if (INSTRUCTION.test(v) || lineNotWorth(v) || /\?$/.test(v)) return null
-  const count = wordsOf(o).length
-  if (count < 3 || count > 20) return null
-  const said = meaningful(o)
-  if (!shares(said, meaningful(`${v} ${note}`))) return null
-  // Only the view said again: its words, or the view whole inside it.
-  if (quotedIn(v, o)) return null
-  const fromView = meaningful(v)
-  // The view said again in other words, question or not: half or more of what it says is the view's own words, so it
-  // says nothing new ("pdf export looks like dogshit" turned "The pdf export is a mess, it does not look right").
-  if ([...said].filter((word) => fromView.has(word)).length >= Math.max(1, said.size * 0.5)) return null
-  return { view: v, other: o }
-}
-
 /** Stretch: a line of the note, quoted, and the question it raises and leaves open (or what follows from it, unsaid). */
 export type Stretch = { line: string; open: string }
 /**
@@ -149,7 +121,7 @@ export const isDecision = (kind: string | null | undefined, fields: Record<strin
   kind === 'decision' || (!!fields && (!!field(fields, ...CALL) || !!field(fields, ...REOPEN) || fields.state === 'Decided'))
 
 /** What an insight may be made from: every passage but a decision (a Feed post, `resurface`, may still be one). */
-export const forInsights = <T extends { decision?: boolean }>(pool: T[], level: 'resurface' | 'connect' | 'reframe' | 'stretch' | 'surprise'): T[] => (level === 'resurface' ? pool : pool.filter((one) => !one.decision))
+export const forInsights = <T extends { decision?: boolean }>(pool: T[], level: 'resurface' | 'connect' | 'stretch' | 'surprise'): T[] => (level === 'resurface' ? pool : pool.filter((one) => !one.decision))
 
 /** The calendar day of a moment, where the person is: "2026-11-24". */
 export const localDay = (at: string | Date): string => {

@@ -61,7 +61,7 @@ import { quoted } from '../../../../main/clip'
 const readFeed = (): Promise<Feed> => call<Feed>('feed')
 const NO_FEED = unread<Feed>({ day: '', posts: [], safe: false })
 const readGoal = (): Promise<{ notes: number; quotes: number } | null> => call('feed:goal')
-/** Today's insights from your notes (insights.ts): with Apple Intelligence, Connect and Reframe. What comes back as itself is the posts. */
+/** Today's insights from your notes (insights.ts): with Apple Intelligence, Connect, Stretch and Surprise me. What comes back as itself is the posts. */
 const readInsights = (): Promise<Insights> => call<Insights>('feed:insights')
 const NO_INSIGHTS = unread<Insights>({ day: '', cards: [], done: true, ai: false })
 /** An insight as a post, so the cursor, search and the day's count take it as any other. */
@@ -977,7 +977,6 @@ const pairSaid = (why: NonNullable<FeedPost['pair']>['why']): React.ReactNode =>
 /** Each insight's quiet label, and what its tip says it is. */
 const INSIGHT: Record<Insight['level'], { label: string; tip: string }> = {
   connect: { label: 'Connect', tip: 'Two different notes not linked yet: what both come back to, and why they may belong together' },
-  reframe: { label: 'Reframe', tip: 'A view one of your notes holds, quoted, and seen the other way' },
   stretch: { label: 'Stretch', tip: 'A line of one of your notes, quoted, and the question it raises and leaves open' },
   surprise: { label: 'Surprise me', tip: 'Two of your things drawn at random from far apart, sharing no tag or link: what they turn out to share' }
 }
@@ -985,7 +984,7 @@ const INSIGHT: Record<Insight['level'], { label: string; tip: string }> = {
 const MADE_BY = 'Made by Hal AI from your notes'
 
 /**
- * An insight drawn from your own notes (insights.ts): Connect and Reframe, written on this Mac by Apple Intelligence,
+ * An insight drawn from your own notes (insights.ts): Connect, Stretch and Surprise me, written on this Mac by Apple Intelligence,
  * so they sit in the quiet panel "Works cited" uses, in muted ink and labelled as made: never as if you wrote them. Every one names the notes it came from, each one opening.
  * Keep makes it a gem, its notes linked under it; dismiss takes it away and brings its kind a little less often.
  */
@@ -1021,9 +1020,9 @@ function InsightPost({ card, onOpen, mark }: { card: Insight; onOpen: (type: str
             <p data-insight-made className="text-meta font-medium text-muted-foreground">{MADE_BY}</p>
             {/* What it is about first, quoted from the note (checked in code to be there), then what the model made of it. */}
             <p data-insight-quote className="text-body leading-relaxed text-foreground">
-              {card.level === 'reframe' || card.level === 'stretch' ? 'Your note says: ' : 'Both come back to '}<span className="font-medium">“{card.quote}”</span>
+              {card.level === 'stretch' ? 'Your note says: ' : 'Both come back to '}<span className="font-medium">“{card.quote}”</span>
             </p>
-            <p data-insight-words className="text-body leading-relaxed text-(--mf-muted-strong)">{card.level === 'reframe' ? 'Seen the other way: ' : card.level === 'stretch' ? 'It leaves open: ' : ''}{card.words}</p>
+            <p data-insight-words className="text-body leading-relaxed text-(--mf-muted-strong)">{card.level === 'stretch' ? 'It leaves open: ' : ''}{card.words}</p>
           </div>
           {/* The notes it came from, right under the card's words: each one line, its icon and its name, a link as the
               line above it is words (never a box: the tall grain boxes were OfferNote's old data-note-foot, 27 Nov). */}

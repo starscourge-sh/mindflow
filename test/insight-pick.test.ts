@@ -13,7 +13,7 @@ for (const one of book) for (const to of one.links) book.find((other) => other.i
 
 test('100 seeded picks follow the shares: about 40% newest, 25% oldest, 20% middle, 15% linked', () => {
   const lanes: Record<Lane, number> = { newest: 0, oldest: 0, middle: 0, linked: 0 }
-  for (let turn = 0; turn < 100; turn++) lanes[pickPassages(book, 'reframe', '2026-11-20', turn, new Set(), NOW)!.lane]++
+  for (let turn = 0; turn < 100; turn++) lanes[pickPassages(book, 'stretch', '2026-11-20', turn, new Set(), NOW)!.lane]++
   assert.ok(lanes.newest >= 28 && lanes.newest <= 52, `newest ${lanes.newest}`)
   assert.ok(lanes.oldest >= 15 && lanes.oldest <= 35, `oldest ${lanes.oldest}`)
   assert.ok(lanes.middle >= 10 && lanes.middle <= 30, `middle ${lanes.middle}`)
@@ -51,8 +51,8 @@ test("The Feed's post (resurface) is one passage; a liked note comes sooner than
 })
 
 test('a dismissed level comes less often', () => {
-  const count = (mix: Record<string, number>): number => Array.from({ length: 300 }, (_, turn) => levelOf('2026-11-20', turn, mix)).filter((one) => one === 'reframe').length
-  assert.ok(count({ connect: 1, reframe: 0.85 ** 4 }) < count({ connect: 1, reframe: 1 }))
+  const count = (mix: Record<string, number>): number => Array.from({ length: 300 }, (_, turn) => levelOf('2026-11-20', turn, mix)).filter((one) => one === 'stretch').length
+  assert.ok(count({ connect: 1, stretch: 0.85 ** 4 }) < count({ connect: 1, stretch: 1 }))
 })
 
 test('a name or a number the notes never said is caught', () => {

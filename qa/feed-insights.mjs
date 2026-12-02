@@ -1,5 +1,5 @@
 // The Feed's one way of bringing things back, as a person meets it. With Apple Intelligence (stand-in,
-// HALIGTREE_QA_CAPS=ai) the Feed opened makes three insights (Connect, Reframe, Stretch or Surprise), each set apart and labelled as made and
+// HALIGTREE_QA_CAPS=ai) the Feed opened makes three insights (Connect, Stretch or Surprise), each set apart and labelled as made and
 // naming the notes it came from; a source opens its note; Keep makes a gem linked to its notes; Dismiss takes the card
 // away and lowers its kind's share; the day stops at nine; and no note is in the Feed twice that day, as a post, in a
 // pair or in an insight. The same book without Apple Intelligence: no insight cards, the Feed full from its posts alone.
@@ -8,7 +8,7 @@
 // Run on a copy of the seeded sandbox: QA_ARGS=--sandbox QA_DATA=<copy> HALIGTREE_QA_AWAY=1 node qa/feed-insights.mjs
 // A person who decided something and set a date to check back: on the day, the Feed's first post is "Check back" with
 // the call, the question (bold) and what would reopen it, in their own words with no AI; "Still holds" moves the date
-// on and Undo puts it back. And every Reframe card quotes its note ("Your note says"), the quote really in that note;
+// on and Undo puts it back. And every Stretch card quotes its note ("Your note says"), the quote really in that note;
 // the stand-in's vague line ("What if the silence broke...") is dropped, never shown.
 // Last, an everyday reader hearts three old notes and answers one: over four weeks they come back more than old notes
 // left alone, never inside their rest.
@@ -44,7 +44,7 @@ try {
   const levels = await cards.evaluateAll((all) => all.map((one) => one.dataset.insight))
   // The insight kinds (insight-pick.ts LEVELS: Stretch since 27 Nov, Surprise since); a note coming back as itself
   // (the old Resurface card) is a post, never an insight card.
-  check('only insight kinds (Connect, Reframe, Stretch, Surprise): what comes back as itself is a post', levels.every((one) => ['connect', 'reframe', 'stretch', 'surprise'].includes(one)), levels.join(', '))
+  check('only insight kinds (Connect, Stretch, Surprise): what comes back as itself is a post, and Reframe, cut on 27 Nov, never', levels.every((one) => ['connect', 'stretch', 'surprise'].includes(one)), levels.join(', '))
   check('each names the notes it came from', (await cards.evaluateAll((all) => all.every((one) => one.querySelector('[data-insight-source]')))), levels.join(', '))
   check('every card sits in its panel, labelled as made', (await cards.locator('[data-insight-panel] [data-insight-made]').count()) === (await cards.count()))
   const ids = await shownIds(h, v)
@@ -96,20 +96,16 @@ try {
   check('still no note twice once the day’s insights are all made', new Set(later).size === later.length, `${later.length} shown, ${new Set(later).size} different`)
   check('the end says "That\'s all for today"', (await h.locator('[data-feed-end]').innerText()).includes("That's all for today"))
 
-  // Reframe names what it turns around: "Your note says" a quote that is in its source, then the other side.
-  const reframes = full.cards.filter((one) => one.level === 'reframe')
+  // A Stretch names the line it comes from: "Your note says" a quote that is in its source, then "It leaves open".
+  const stretches = full.cards.filter((one) => one.level === 'stretch')
   const bodyOf = async (one) => (await sql(s, `select coalesce(title, '') || ' ' || coalesce(body, '') as said from ${one.type === 'capture' ? 'captures' : 'nuggets'} where id = ?`, one.id))[0]?.said ?? ''
-  for (const one of reframes) {
+  for (const one of stretches) {
     const said = (await bodyOf(one.sources[0])).toLowerCase()
     const words = one.quote.toLowerCase().match(/\p{L}+/gu) ?? []
-    check('a Reframe quotes its note: every word of "Your note says" is in it', words.length >= 4 && words.every((word) => said.includes(word)), `${one.quote} / ${one.sources[0].title}`)
+    check('a Stretch quotes its note: every word of "Your note says" is in it', words.length >= 4 && words.every((word) => said.includes(word)), `${one.quote} / ${one.sources[0].title}`)
   }
-  const shownReframe = h.locator('[data-feed-post="insight"][data-insight="reframe"]').first()
-  if (await shownReframe.count()) {
-    check('a Reframe card reads "Your note says" first, then "Seen the other way"', /^Your note says: “.+”/.test((await shownReframe.locator('[data-insight-quote]').innerText()).trim()) && /^Seen the other way: /.test((await shownReframe.locator('[data-insight-words]').innerText()).trim()))
-  }
-  const tried = await sql(s, "select state, words from feed_insights where level = 'reframe' and sources != '[]' and day = ?", full.day)
-  check('the vague other side is dropped, never shown', !full.cards.some((one) => /silence broke/i.test(one.words)) && (tried.length < 2 || tried.some((one) => one.state === 'failed')), `${tried.length} Reframes tried, ${tried.filter((one) => one.state === 'failed').length} dropped`)
+  const tried = await sql(s, "select state, words from feed_insights where level = 'stretch' and sources != '[]' and day = ?", full.day)
+  check('the vague question is dropped, never shown', !full.cards.some((one) => /silence broke/i.test(one.words)) && (tried.length < 2 || tried.some((one) => one.state === 'failed')), `${tried.length} Stretches tried, ${tried.filter((one) => one.state === 'failed').length} dropped`)
 
   // A decision whose check-back date is today: its own post, first, in its own words.
   const [party] = await sql(s, "select id from captures where kind = 'checkback' and fields like '%It happens at my party%' limit 1")

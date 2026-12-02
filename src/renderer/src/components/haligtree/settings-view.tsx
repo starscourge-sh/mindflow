@@ -3061,7 +3061,7 @@ function StudyAiSetting({ on, set }: { on: boolean; set: (on: boolean) => void }
     <div data-mac-needs="ai">
       <Setting title="Hal AI" note="Hal AI runs on Apple Intelligence, on this Mac: typed answers checked by meaning, a hint when stuck (H), cards from a chapter, a name for a group or a recording, and insights in the Feed from your own notes, each quoting the words it is about."
         more="Five cards from a chapter, in the reader. A recording is named after its event, or by what was said in its first minutes, its day and time kept after a dot. Nothing is sent anywhere. It only ever suggests: the grade is yours, a hint is never the answer, no card is made until you keep it, and a name is yours to type over, with Undo on its notice. An insight in the Feed is made only from your own notes, names the ones it came from, and becomes a gem only when you keep it."
-        keywords="hal ai apple intelligence meaning hint cards chapter typed answer check group name recording meeting name foundation model insights feed connect reframe"
+        keywords="hal ai apple intelligence meaning hint cards chapter typed answer check group name recording meeting name foundation model insights feed connect stretch surprise"
         below={on && <RecordingNames on />}>
         <Switch aria-label="Hal AI" checked={on} onCheckedChange={set} />
       </Setting>

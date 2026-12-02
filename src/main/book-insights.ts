@@ -165,7 +165,7 @@ export function bookInsights(db: DatabaseSync) {
     for (const one of out) one.links = [...new Set([...one.links, ...(back.get(one.id) ?? [])])]
     return out
   }
-  // A decision is never Connected or Reframed: its call is the person's own, and comes back as itself, as a "Check back"
+  // A decision is never in a Connect or a Stretch: its call is the person's own, and comes back as itself, as a "Check back"
   // post on its date (feed.ts) with the words it was decided in.
   // A Connect is only asked of two notes that share a phrase that says something (two or three words, never one) (a fact the app finds, insight-checks.ts
   // `sharedPhrase`): up to eight pairs are drawn for the turn, each the same every time, before the turn is given up.

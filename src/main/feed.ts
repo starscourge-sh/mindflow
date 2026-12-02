@@ -72,7 +72,7 @@ export type FeedPost = {
   quiz?: { prompt: string; answer: string; intervals: Record<number, string>; graded: { grade: number; due: string } | null }
   /** "Two subjects, one thread": two notes with no tag in common, and what they share (feed-pair.ts). */
   pair?: { notes: { type: FeedPost['type']; id: string; kind: string; title: string; text: string; who: string | null; tags: string[] }[]; why: { kind: 'word'; word: string } | { kind: 'source'; source: string } | { kind: 'hour' } }
-  /** An insight drawn from your notes (insights.ts): Resurface, Connect or Reframe, with the notes it came from. */
+  /** An insight drawn from your notes (insights.ts): Connect, Stretch or Surprise me, with the notes it came from. */
   insight?: Insight
   /** Brought in by an importer: shown "From the archives". */
   archive?: boolean | number

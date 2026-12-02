@@ -1,30 +1,21 @@
 // Run with: node --test test/insight-checks.test.ts
-// The Feed's insights only reword what the app has checked: a Reframe quotes its note, a vague line is dropped, a
-// decision never goes to Connect or Reframe, and a decision comes back as its own "Check back" post near its date.
+// The Feed's insights only reword what the app has checked: a Stretch quotes its note, a vague line is dropped, a
+// decision never goes to Connect or Stretch, and a decision comes back as its own "Check back" post near its date.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkBackOf, checkConnect, checkReframe, checkStretch, forInsights, holdNext, isDecision } from '../src/main/insight-checks.ts'
+import { checkBackOf, checkConnect, checkStretch, forInsights, holdNext, isDecision } from '../src/main/insight-checks.ts'
 import { pickPassages, type Passage } from '../src/main/insight-pick.ts'
 
 const walking = 'Walking without headphones\nI notice more when I walk without headphones. The street talks back: birds, a bus, two people arguing about bread.'
 const party = { 'The call': 'Say nothing. The cake was still a surprise.', 'Reopen only if': 'It happens at my party.', ask: 'Does saying nothing still hold?', back: '2026-11-24T12:00:00.000Z' }
 
-test('a Reframe is kept only when its view is in the note, word for word, and its other side is about the same things', () => {
-  const kept = checkReframe('“I notice more when I walk without headphones.”', 'With headphones on, the walk is yours alone, and the street can wait.', walking)
-  assert.deepEqual(kept, { view: 'I notice more when I walk without headphones.', other: 'With headphones on, the walk is yours alone, and the street can wait.' })
-  // A view the model made up, or one too short to say anything, is no quote of the note.
-  assert.equal(checkReframe('Silence makes the city louder', 'With headphones on, the walk is yours alone.', walking), null)
-  assert.equal(checkReframe('walk without', 'With headphones on, the walk is yours alone.', walking), null)
-})
-
-test('a vague other side, sharing no word that means something with the note, is dropped', () => {
-  const vague = 'What if the silence broke not with a word but with a sound that made the hidden thing visible'
-  assert.equal(checkReframe('I notice more when I walk without headphones', vague, walking), null)
-  // Too long, or a question that only says the view again, is dropped too.
-  assert.equal(checkReframe('I notice more when I walk without headphones', 'With headphones on the walk is yours and the street can wait while you think about everything else you carry each day', walking), null)
-  assert.equal(checkReframe('I notice more when I walk without headphones', 'Do you notice more when you walk without headphones?', walking), null)
-  // A turn that only says the view again in other words says nothing new: dropped (the owner's Feed, 25 Nov).
-  assert.equal(checkReframe('pdf export looks like dogshit', 'The pdf export is a mess, it does not look right', 'pdf export looks like dogshit'), null)
+test('a vague question, sharing no word that means something with the note, is dropped', () => {
+  const vague = 'What if the silence broke not with a word but with a sound that made the hidden thing visible?'
+  assert.equal(checkStretch('I notice more when I walk without headphones', vague, walking), null)
+  // A line the model made up is no quote of the note; a question that only says the line again is dropped too.
+  assert.equal(checkStretch('Silence makes the city louder', 'What would the street sound like with headphones on?', walking), null)
+  assert.equal(checkStretch('I notice more when I walk without headphones', 'Do you notice more when you walk without headphones?', walking), null)
+  assert.ok(checkStretch('I notice more when I walk without headphones', 'Which of the street sounds would you miss first with headphones on?', walking))
   // Connect: the words both notes say must be in both, and why must touch each.
   const bread = 'Sourdough on Sundays\nThe starter needs feeding every morning, like a pet that smells of bread.'
   // One word both say is no idea (the owner, 2 Dec: "Both notes say: “walk”"); a phrase both say, with a why naming each, is.
@@ -38,12 +29,12 @@ test('a vague other side, sharing no word that means something with the note, is
   assert.equal(checkConnect('saved', 'Both notes were saved from the same chat.', [chat, chat2]), null)
 })
 
-test('a decision note never goes to Reframe or Connect, though it may still be a Feed post', () => {
+test('a decision note never goes to Stretch or Connect, though it may still be a Feed post', () => {
   assert.ok(isDecision('checkback', party))
   assert.ok(isDecision('decision', {}))
   assert.equal(isDecision('checkback', { ask: 'Did it work?', back: party.back }), false)
   const decision: Passage & { decision?: boolean } = { type: 'capture', id: 'party', title: 'Not saying who spoilt the surprise party', text: "Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mouth shut.", made: '2026-11-09T19:40:00.000Z', tags: [], links: [], decision: true }
-  assert.equal(pickPassages(forInsights([decision], 'reframe'), 'reframe', '2026-11-21', 0, new Set()), null)
+  assert.equal(pickPassages(forInsights([decision], 'stretch'), 'stretch', '2026-11-21', 0, new Set()), null)
   assert.equal(pickPassages(forInsights([decision], 'connect'), 'connect', '2026-11-21', 0, new Set()), null)
   assert.equal(forInsights([decision], 'resurface').length, 1)
 })

@@ -11,12 +11,11 @@ import { dictating } from './dictation'
 import { cut } from './clip'
 import { LEVELS, REST_DAYS, levelOf, newFacts, type CardLevel, type Passage } from './insight-pick'
 import { shownSince } from './book-feed'
-import { checkConnect, checkReframe, checkStretch, sharedPhrase } from './insight-checks'
+import { checkConnect, checkStretch, sharedPhrase } from './insight-checks'
 
 /**
  * Insights in the Feed, drawn from the person's own book: Connect (two notes not linked, the words both say, and one
- * sentence on why they belong together), Reframe (a view a note holds, quoted from it, and the other side of it),
- * Stretch (a line of a note, quoted, and the question it raises and leaves open) and Surprise me (two of your things
+ * sentence on why they belong together), Stretch (a line of a note, quoted, and the question it raises and leaves open) and Surprise me (two of your things
  * drawn at random from far apart, sharing no tag or link, and what they turn out to share),
  * written on this Mac by Apple Intelligence (guided generation, understand.ts `shaped`) from the passages alone. Each
  * names what it is about, and is checked in code before it is kept (insight-checks.ts): a quote not in its note, or a
@@ -29,7 +28,7 @@ import { checkConnect, checkReframe, checkStretch, sharedPhrase } from './insigh
  * while the person types, dictates or records. Kept in the book (feed_insights), so a day's cards stay put.
  */
 export type InsightSource = { type: Passage['type']; id: string; title: string; href?: string }
-/** `quote` is what it is about, word for word from the notes: the view a Reframe turns around, the words both notes of a Connect say. `words` is the other side, or why they belong. */
+/** `quote` is what it is about, word for word from the notes: the line a Stretch comes from, the words both notes of a Connect say. `words` is the question it leaves open, or why they belong. */
 export type Insight = { id: string; level: CardLevel; quote: string; words: string; sources: InsightSource[]; made: string; state: 'kept' | null; gemId: string | null }
 export type Insights = { day: string; cards: Insight[]; done: boolean; ai: boolean }
 
@@ -48,17 +47,17 @@ const FLOOR = 0.3
 
 /**
  * The stand-ins' answers under HALIGTREE_QA_CAPS=ai (a probe on a Mac without the model): a Connect names a word both
- * notes really say (none, and it is dropped); a Reframe quotes the note's own first words, and every second one says the
- * vague line a person once saw ("What if the silence broke..."), which shares no word with its note and is dropped.
+ * notes really say (none, and it is dropped); a Stretch quotes the note's own first words, and every second one asks the
+ * vague question a person once saw ("What if the silence broke..."), which shares no word with its note and is dropped.
  */
-let qaReframes = 0
+let qaStretches = 0
 const QA_THREAD = (passages: Passage[]): string => sharedPhrase(`${passages[0]?.title} ${passages[0]?.text}`, `${passages[1]?.title} ${passages[1]?.text}`) ?? ''
-const QA_REFRAME = (one: Passage): { view: string; other: string } => {
-  const view = one.text.split(/\s+/).filter(Boolean).slice(0, 6).join(' ')
-  const key = [...view.toLowerCase().matchAll(/\p{L}{5,}/gu)].map((word) => word[0]).sort((a, b) => b.length - a.length)[0] ?? 'this'
-  return qaReframes++ % 2
-    ? { view, other: 'What if the silence broke not with a word but with a sound that made the hidden thing visible' }
-    : { view, other: `Seen from the other side, the ${key} is what you would let go of first` }
+const QA_STRETCH = (one: Passage): { line: string; open: string } => {
+  const line = one.text.split(/\s+/).filter(Boolean).slice(0, 6).join(' ')
+  const key = [...line.toLowerCase().matchAll(/\p{L}{5,}/gu)].map((word) => word[0]).sort((a, b) => b.length - a.length)[0] ?? 'this'
+  return qaStretches++ % 2
+    ? { line, open: 'What if the silence broke not with a word but with a sound that made the hidden thing visible?' }
+    : { line, open: `What would change if the ${key} turned out not to matter at all here?` }
 }
 
 let typedAt = 0
@@ -73,18 +72,15 @@ export function registerInsights(aiOn: () => boolean): void {
   // What a card is about, quoted from its notes (since 21 Nov); a card made before has none and is not shown.
   try { db.exec('alter table feed_insights add column quote text') } catch { /* Already there. */ }
   type Row = { id: string; day: string; turn: number; level: CardLevel; quote: string | null; words: string; sources: string; made_at: string; state: string | null; gem_id: string | null }
-  // Only Connect and Reframe: a Resurface card from before the Feed's posts took its place is not shown.
+  // Only today's kinds: a Resurface card from before the Feed's posts took its place, or a Reframe from before it was cut, is not shown.
   const rowsOf = (day: string): Row[] => (db.prepare('select * from feed_insights where day = ? order by turn').all(day) as Row[]).filter((row) => LEVELS.includes(row.level))
   const weightOf = (level: CardLevel): number => (db.prepare('select weight from feed_insight_mix where level = ?').get(level) as { weight: number } | undefined)?.weight ?? 1
   const ai = async (): Promise<boolean> => meets(await caps(), 'ai') && aiOn()
-  // A Reframe kept before its check grew stricter is checked again as it is shown: one that only says the view again
-  // goes, whenever it was made (the user, 25 Nov: "pdf export looks like dogshit" still showed after the fix).
   // Every kind is read again by today's checks as it is shown: a turn on a to-do, a bug or a plain word ("create") goes too
   // (the owner, 27 Nov, worth.ts).
   const stillSays = (row: Row): boolean => {
     if (!row.quote) return true
     const both = `${row.quote} ${row.words}`
-    if (row.level === 'reframe') return !!checkReframe(row.quote, row.words, row.quote)
     if (row.level === 'stretch') return !!checkStretch(row.quote, row.words, row.quote)
     return !!checkConnect(row.quote, row.words, [both, both])
   }
@@ -107,7 +103,7 @@ export function registerInsights(aiOn: () => boolean): void {
   /** The book's own punctuation: a dash the model sets between two thoughts becomes a colon (no em dashes in the app). */
   const tidy = (said: string): string => said.replace(/\s+/g, ' ').replace(/\s*[—–]\s*/, ': ').replace(/\s*[—–]\s*/g, ', ').trim().replace(/^["“](.*)["”]$/, '$1').replace(/^\p{Ll}/u, (letter) => letter.toUpperCase())
   /**
-   * Connect and Reframe, asked of Apple Intelligence: what it is about, quoted, and the line on it. Null when it said
+   * Connect, Stretch and Surprise me, asked of Apple Intelligence: what it is about, quoted, and the line on it. Null when it said
    * nothing that passes the checks in code (insight-checks.ts), and the card is dropped.
    */
   const write = async (level: CardLevel, passages: Passage[]): Promise<{ quote: string; words: string } | null> => {
@@ -143,30 +139,10 @@ export function registerInsights(aiOn: () => boolean): void {
           { name: 'open', type: 'string', description: 'The question the note leaves open, or the less obvious thing that follows from it, in at most 24 words' },
           ADDS
         ] },
-        () => {
-          const view = QA_REFRAME(passages[0]).view
-          const key = [...view.toLowerCase().matchAll(/\p{L}{5,}/gu)].map((word) => word[0]).sort((a, b) => b.length - a.length)[0] ?? 'this'
-          return { worth: 'yes', line: view, open: `What would change if the ${key} turned out not to matter at all here?`, adds: 'yes' }
-        })
+        () => ({ worth: 'yes', ...QA_STRETCH(passages[0]), adds: 'yes' }))
       if ('error' in answer || answer.worth === 'no' || answer.adds === 'no') return null
       const checked = checkStretch(answer.line, tidy(answer.open), note)
       kept = checked && { quote: checked.line, words: checked.open }
-    } else {
-      // The view is the first note's (the others are only what it links to, for context).
-      const note = `${passages[0].title}\n${passages[0].text}`
-      const answer = await shaped<{ worth: string; view: string; other: string; adds: string }>(
-        `You take one view a person holds in their own notebook and show them the other side of it. First quote the view, word for word from Note 1, as it is written there. Then say the other side: the same matter seen from the opposite position, plainly and concretely, about the same things the note names. Never summarise it, never praise it, never ask a question that only repeats it. ${rules}`,
-        given,
-        { type: 'object', properties: [
-          WORTH,
-          { name: 'view', type: 'string', description: 'The view the note holds: a phrase of 4 to 20 words copied word for word from Note 1' },
-          { name: 'other', type: 'string', description: 'The other side of that view, about the same things, in at most 20 words' },
-          ADDS
-        ] },
-        () => ({ worth: 'yes', ...QA_REFRAME(passages[0]), adds: 'yes' }))
-      if ('error' in answer || answer.worth === 'no' || answer.adds === 'no') return null
-      const checked = checkReframe(answer.view, tidy(answer.other), note)
-      kept = checked && { quote: checked.view, words: checked.other }
     }
     if (!kept) return null
     // Too short to be what was asked for, or saying something the notes never did: not shown.
@@ -236,12 +212,12 @@ export function registerInsights(aiOn: () => boolean): void {
       : { type: 'noteLink', attrs: { id: one.type === 'capture' ? one.id : one.type === 'day' ? `day:${one.id}` : `nugget:${one.id}`, label: one.title } }
     const from: Node[] = sources.flatMap((one, at) => [...(at ? [{ type: 'text', text: ', ' }] : [{ type: 'text', text: 'From ' }]), linkOf(one)])
     // Both lines, as the card said them: what it is about, quoted, then the other side (or why the two belong).
-    const [lead, rest] = row.level === 'reframe' ? ['Your note says: ', 'Seen the other way: '] : row.level === 'stretch' ? ['Your note says: ', 'It leaves open: '] : ['Both come back to ', '']
+    const [lead, rest] = row.level === 'stretch' ? ['Your note says: ', 'It leaves open: '] : ['Both come back to ', '']
     const line = (text: string): Node => ({ type: 'paragraph', content: [{ type: 'text', text }] })
     const doc: Node = { type: 'doc', content: [...(row.quote ? [line(`${lead}“${row.quote}”`)] : []), line(`${rest}${row.words}`), { type: 'paragraph', attrs: { saidFrom: true }, content: from }] }
     const gem = randomUUID()
     const at = new Date().toISOString()
-    db.prepare("insert into nuggets (id, kind, title, body, created_at, updated_at) values (?, 'note', ?, ?, ?, ?)").run(gem, cut(row.level === 'reframe' && row.quote ? `“${row.quote}”, seen the other way` : row.words, 160), JSON.stringify(doc), at, at)
+    db.prepare("insert into nuggets (id, kind, title, body, created_at, updated_at) values (?, 'note', ?, ?, ?, ?)").run(gem, cut(row.words, 160), JSON.stringify(doc), at, at)
     db.prepare("update feed_insights set state = 'kept', gem_id = ? where id = ?").run(gem, row.id)
     changed({ kind: 'item', id: gem })
     return gem

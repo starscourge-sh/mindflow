@@ -1,7 +1,7 @@
 /**
  * The Feed's one way of bringing things back: what comes up, picked by rule, stable for a day and different the next.
  * The day's posts (book-feed.ts, one passage each, `resurface`) and the insights Apple Intelligence writes (insights.ts,
- * Connect and Reframe) are both picked here. No Electron and no database in it, so a unit test runs it as it is
+ * Connect, Stretch and Surprise me) are both picked here. No Electron and no database in it, so a unit test runs it as it is
  * (test/insight-pick.test.ts).
  *
  * The person's idea, made the rule: from every note, gem, page, question, capture, Journal day and highlight, by
@@ -16,10 +16,13 @@
  * is not resting. One the person faded ("Less of this") never counts as mattered and drops sharply.
  */
 
-export type Level = 'resurface' | 'connect' | 'reframe' | 'stretch' | 'surprise'
+export type Level = 'resurface' | 'connect' | 'stretch' | 'surprise'
 /** The insight cards, written by Apple Intelligence: Resurface is the Feed's own posts. */
 export type CardLevel = Exclude<Level, 'resurface'>
-export const LEVELS: CardLevel[] = ['connect', 'reframe', 'stretch', 'surprise']
+// Reframe ("a view seen the other way") was cut on 27 Nov 2026 (the owner: "so tacky, nothing about it feels natural,
+// worth while or intelligent"; then "Cut Reframe."): a definition reworded is no insight. Its stored cards are not
+// LEVELS, so they are never shown again.
+export const LEVELS: CardLevel[] = ['connect', 'stretch', 'surprise']
 export type Lane = 'newest' | 'oldest' | 'middle' | 'linked'
 export const SHARES: Record<Lane, number> = { newest: 0.4, oldest: 0.25, middle: 0.2, linked: 0.15 }
 /** The share of the day's posts that goes to what mattered most; the four shares above split the rest. */
@@ -183,10 +186,6 @@ export function pickPassages(pool: Passage[], level: Level, day: string, turn: n
     const two = pickOne(far)
     if (!two) return null
     passages = [one, two]
-  } else if (level === 'reframe' && lane === 'linked') {
-    // The idea with what it links to (or shares a tag with), for its context: up to three passages in all.
-    const near = others.filter((one) => linkedTo(first, one) || one.tags.some((tag) => first.tags.includes(tag)))
-    while (passages.length < 3 && near.length) passages.push(near.splice(Math.floor(rng() * near.length), 1)[0])
   } else if (level === 'connect') {
     // Two notes not linked: from the linked lane, one sharing a tag but no link; otherwise one from another lane.
     const unlinked = others.filter((one) => !linkedTo(first, one))

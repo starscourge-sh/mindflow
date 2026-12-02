@@ -1,6 +1,6 @@
 /**
  * The one "worth showing" check every suggestion the app makes from a person's notes passes first: the Feed's posts
- * and "From the archives" (book-insights.ts, the pool), the insights Hal AI writes (Connect, Reframe, Stretch,
+ * and "From the archives" (book-insights.ts, the pool), the insights Hal AI writes (Connect, Stretch,
  * Surprise me), and a folder's "Could be gems" (gem-worth.ts `whyNot`). The owner, 27 Nov: "i have on multiple
  * occasions complained about how weak and sometimes down right pointless your gems are": a meeting's transcript of song
  * lyrics as "From the archives", a Reframe of "pdf export looks like dogshit", a link with a title.

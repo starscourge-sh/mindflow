@@ -5,7 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { notWorth } from '../src/main/worth.ts'
-import { checkConnect, checkReframe } from '../src/main/insight-checks.ts'
+import { checkConnect, checkStretch } from '../src/main/insight-checks.ts'
 import { whyNot } from '../src/main/gem-worth.ts'
 
 test('a reader opening the Feed: the transcript, the bug, the bare link and the to-do no longer come back; their thoughts and quotes do', () => {
@@ -24,14 +24,13 @@ test('a reader opening the Feed: the transcript, the bug, the bare link and the 
   ] as const) assert.equal(notWorth(text, ask), null, text)
 })
 
-test('Hal AI\'s turns: a Reframe of a bug or a reworded view, and a Connect on a plain word, are never shown', () => {
+test('Hal AI\'s turns: a Stretch of a bug, and a Connect on a plain word, are never shown', () => {
   const note = 'pdf export looks like dogshit'
-  assert.equal(checkReframe(note, 'The pdf export is a mess, it does not look right', note), null)
-  assert.equal(checkReframe(note, 'A plain export can still carry every word you meant to keep', note), null, 'a bug is no view, whatever the turn')
+  assert.equal(checkStretch(note, 'What would a plain export need to carry every word you meant to keep?', note), null, 'a bug is no view, whatever the question')
   const both = 'create something new and keep it alive'
   assert.equal(checkConnect('create', 'Both talk about creating something new and managing how it stays alive', [both, both]), null)
   const view = 'Memory is a reconstruction, not a recording of what happened.'
-  assert.ok(checkReframe(view, 'Rebuilding a memory each time lets it grow wiser with you', view), 'a real view, really turned, stays')
+  assert.ok(checkStretch(view, 'If memory is rebuilt each time, which of your memories has changed the most?', view), 'a real view, really stretched, stays')
 })
 
 test('Could be gems: a transcript\'s line, a link and a line about the app are no gems', () => {
