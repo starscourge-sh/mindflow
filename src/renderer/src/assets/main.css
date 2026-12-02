@@ -4983,6 +4983,7 @@ aside[data-side-on='window'][data-book-tint] {
 }
 
 /* The rubber band past a list's end (lib/rubber-band.ts): its contents slide while the push lasts, then spring back. */
-[data-band='y'] > *, [data-band='back-y'] > * { translate: 0 var(--mf-band, 0px); }
-[data-band='x'] > *, [data-band='back-x'] > * { translate: var(--mf-band, 0px) 0; }
-[data-band^='back'] > * { transition: translate 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+/* Important: a part that sets its own place in its style (Home's evening card) slid apart from its neighbours. */
+[data-band='y'] > *, [data-band='back-y'] > * { translate: 0 var(--mf-band, 0px) !important; }
+[data-band='x'] > *, [data-band='back-x'] > * { translate: var(--mf-band, 0px) 0 !important; }
+[data-band^='back'] > * { transition: translate 300ms cubic-bezier(0.22, 1, 0.36, 1); }

@@ -7,9 +7,10 @@ import { still } from './motion'
  * slides its contents a little, harder the further it goes, and lets go with a spring once the push stops.
  * Off with the app's Motion switch and with Reduce motion; a notched mouse wheel never stretches, as on the Mac.
  */
-const MOST = 72 // px: the furthest a list stretches
+const MOST = 44 // px: the furthest a list stretches
 const PULL = 0.35 // how much of the push shows, before the stretch stiffens
-const LET_GO = 90 // ms with no push before it springs back
+const LET_GO = 60 // ms with no push before it springs back
+const QUIET = 140 // ms of no wheel at all that ends one gesture, so its glide can't stretch the list again
 
 const stretch = (push: number): number => Math.sign(push) * MOST * (1 - Math.exp((-Math.abs(push) * PULL) / MOST))
 
@@ -34,6 +35,10 @@ export function rubberBand(): () => void {
   let push = 0
   let way = 0 // which way it stretches: the sign of the push that started it
   let timer = 0
+  let last = 0 // the size of the last push, to tell a finger still pushing from the glide after it lifts
+  let fading = 0 // pushes in a row each smaller than the one before: the glide, the finger is off
+  let spent = false // this gesture has had its stretch; the rest of its glide scrolls nothing
+  let quiet = 0
   const show = (px: number): void => {
     held?.style.setProperty('--mf-band', `${px}px`)
   }
@@ -44,7 +49,7 @@ export function rubberBand(): () => void {
     show(0)
     held = null
     push = 0
-    window.setTimeout(() => el.getAttribute('data-band')?.startsWith('back') && el.removeAttribute('data-band'), 420)
+    window.setTimeout(() => el.getAttribute('data-band')?.startsWith('back') && el.removeAttribute('data-band'), 300)
   }
   const wheel = (event: WheelEvent): void => {
     if (event.ctrlKey || event.defaultPrevented || still()) return
@@ -55,6 +60,9 @@ export function rubberBand(): () => void {
     const along: 'x' | 'y' = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
     const delta = along === 'x' ? dx : dy
     if (!delta) return
+    window.clearTimeout(quiet)
+    quiet = window.setTimeout(() => (spent = false), QUIET)
+    if (spent) return
     if (held && (along !== axis || !held.isConnected)) release()
     if (!held) {
       const el = scrollerAt(event.target as Element, along, delta)
@@ -62,12 +70,19 @@ export function rubberBand(): () => void {
       held = el
       axis = along
       push = 0
+      last = Math.abs(delta)
+      fading = 0
       way = -Math.sign(delta)
       el.setAttribute('data-band', along)
     }
     push -= delta
     // Pushed back past where it started: the list scrolls again, as itself.
     if (push * way <= 0) return release()
+    // The macOS glide after the finger lifts sends ever smaller pushes: three in a row and it lets go at once, as the
+    // Mac's own lists do, instead of hanging stretched until the glide runs out (the owner, 2 Dec: "hangs for too long").
+    fading = Math.abs(delta) < last ? fading + 1 : 0
+    last = Math.abs(delta)
+    if (fading >= 3) return (spent = true), release()
     show(stretch(push))
     window.clearTimeout(timer)
     timer = window.setTimeout(release, LET_GO)
