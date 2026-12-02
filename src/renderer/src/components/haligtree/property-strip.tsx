@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { PAGE_LOOK_KEYS } from '@/lib/page-look-keys'
 import { useReading } from '@/lib/reads-in'
 import { AlignLeft, Calendar, Check, ChevronRight, Clock, Hash, Link2, List, Plus, SquareCheck, Star, Tags, Text, X, type LucideIcon } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
@@ -37,7 +38,7 @@ const typeOf = (field: Field): Prop['type'] =>
   field.type === 'rating' ? 'rating' : field.type === 'long' ? 'long' : field.type === 'choice' ? 'choice' : field.type === 'date' ? 'date' : field.type === 'link' ? 'link' : 'text'
 
 /** Keys the app keeps for itself, never shown: when a thing was decided or answered, a deck card's own Anki fields. */
-const KEPT = new Set(['_kept', '_scrapbook', 'decidedAt', 'heldAt', 'answeredAt', '_anki', '_meaningRead', TAGS_KEY])
+const KEPT = new Set(['_kept', '_scrapbook', ...PAGE_LOOK_KEYS, 'decidedAt', 'heldAt', 'answeredAt', '_anki', '_meaningRead', TAGS_KEY])
 
 /**
  * A value, said: "3 Nov", "Yes", "★★★★". Whole on the page, where the row cuts it by the room it has (28 Nov: cut at

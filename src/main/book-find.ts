@@ -25,7 +25,7 @@ import { frecency, readPicks } from './picks'
 /** Every property name in use on a note or page: what `name:value` in a search can filter on. */
 const propertyNames = (db: DatabaseSync): string[] =>
   (db.prepare(`select distinct key from (select j.key from captures, json_each(captures.fields) j where json_valid(captures.fields)
-    union select j.key from nuggets, json_each(nuggets.fields) j where json_valid(nuggets.fields)) where key not in ('_kept', '_meaningRead')`).all() as { key: string }[]).map((row) => row.key)
+    union select j.key from nuggets, json_each(nuggets.fields) j where json_valid(nuggets.fields)) where key not in ('_kept', '_meaningRead', '_scrapbook', '_form', '_margin', '_furniture', '_palette', '_entry', 'phonetic', 'part')`).all() as { key: string }[]).map((row) => row.key)
 /** A note's properties, read for a filter. */
 const fieldsOf = (db: DatabaseSync, type: string, id: string): Record<string, unknown> => {
   try {
