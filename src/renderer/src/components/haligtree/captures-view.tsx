@@ -25,7 +25,7 @@ import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
 import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, selectionWays, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
 import { tagTint } from './tag-icon'
-import { AGES, COLUMNS_OR_LIST, Display, columnsOrList, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
+import { AGES, CHIP_QUIET, COLUMNS_OR_LIST, Display, columnsOrList, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { useIslands, useShowOpen, type IslandState } from './islands'
 import { GraphChip, InboxGraph, useGraphShown } from './inbox-graph'
 import { DatePicker } from './date-picker'
@@ -207,9 +207,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const lookups = lookupsPage
   const examples = unloaded(all) || kept.length || (all.length && !archived && !lookups) || (everything && (unloaded(tasks) || tasks.length)) ? [] : archived ? exampleArchived() : lookups ? exampleLookups() : [...exampleInbox(), ...exampleDiscarded()].filter(keep)
   // Its own Display is kept under the name it had as All captures, so how you set it stays.
-  const { groups: every, display, chips, density, view, setView, move, moveBy, island, ownUnread, reorders } = useCaptureDisplay(everything ? 'captures:All captures' : lookups ? LOOKED_UP : `captures:${title}`, kept, undefined, archived,
-    // Open, Done or Both, on the Task chip itself: a choice about tasks, worn by them.
-    everything ? <TaskStateMenu state={taskState} onState={(next) => (setTaskState(next), setChosen([]))} /> : undefined, nested)
+  const { groups: every, display, chips, density, view, setView, move, moveBy, island, ownUnread, reorders } = useCaptureDisplay(everything ? 'captures:All captures' : lookups ? LOOKED_UP : `captures:${title}`, kept, undefined, archived, nested, title !== 'Inbox')
+  // Open, Done or Both: which tasks show, a pill of its own now the kind chips are gone.
+  const taskChoice = everything ? <TaskStateMenu state={taskState} onState={(next) => (setTaskState(next), setChosen([]))} /> : null
   // A note made into a task lives on as the task: hidden for it, unless asked
   // for by the chip, or by choosing Resolved under Status in Display.
   const madeInto = (one: Row): boolean => everything && !one.task && one.status === 'resolved' && !!sources.became.get(one.id)?.length
@@ -219,7 +219,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const madeAny = everything && kept.some(madeInto)
   // Tasks alone (the filter, or nothing else to show) are grouped as Today and Upcoming group them.
   const listed = sorted.flatMap(([, list]) => list) as Row[]
-  const kinds = view.filter.kind ?? []
+  // The Inbox has no kind chips (its folds already sort it by kind), so no kind is ever picked there.
+  const kinds = title === 'Inbox' ? [] : view.filter.kind ?? []
   const arranged: [string, Row[]][] = everything && listed.length > 0 && listed.some((one) => one.task) && listed.every((one) => one.task || one.kind === 'todo') && view.sort !== 'manual' ? taskGroups(listed) : sorted
   const now = useTaskNow()
   // The time on the tasks among these and the session running on one (task-time.tsx).
@@ -705,6 +706,11 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           <div data-everything-filter className="list-words flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2.5 pb-2">
             {/* The kinds on their own line (wrapping when they must), which tasks show on the Task chip itself: nothing cut in half. */}
             <div className="list-out w-full empty:hidden">{chips}</div>
+            {taskChoice && (
+              <span data-task-choice className={`flex h-6 shrink-0 items-center rounded-full border pl-2.5 text-xs transition-[border-color,color] duration-80 ${CHIP_QUIET}`}>
+                <TASK_KIND.icon className="mr-1.5 size-3.5" style={{ color: TASK_KIND.tint }} />Tasks{taskChoice}
+              </span>
+            )}
             {/* Under them, what it does to the captures among them, as a box to tick: never one more kind. */}
             {madeAny && !(kinds.length === 1 && kinds[0] === 'task') && <MadeChip on={showMade} hidden={madeHidden} onChange={(on) => (setMadeShown(on), setChosen([]))} />}
             <SnoozedChip />
@@ -1226,7 +1232,7 @@ const touched = (one: CaptureMeta): string => {
  * sets them: the same in the main window and the prompt. `name` keeps each
  * list's choice apart.
  */
-export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: View['filter'], archived = false, taskChoice?: React.ReactNode, nested = false): {
+export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: View['filter'], archived = false, nested = false, byKind = true): {
   groups: [string, CaptureMeta[]][]
   display: React.JSX.Element
   /** The filters set, as chips over the list, and the kinds a click away. */
@@ -1279,13 +1285,12 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   // Everything holds tasks too: each facet speaks for its own sort of row, and lets the other through.
   const isTask = (one: CaptureMeta): boolean => one.kind === 'task'
   const statuses = [...new Set(kept.filter((one) => !isTask(one)).map((one) => one.status))]
-  // With a choice of which tasks show, the Task chip stays even when none is on show: it is where you choose others.
   // A list no task ever reaches (the Inbox: a task leaves it for Tasks) has no Task chip, whatever was picked before.
   // The other chips are built from what the status picked lets through: the Inbox keeps the captures that left it
   // (for its Status chip), and a chip built from those (Task, a tag only they carry) always showed "0 shown".
   const picked = view.filter.status?.filter((one) => statuses.includes(one)) ?? []
   const reach = picked.length ? kept.filter((one) => isTask(one) || picked.includes(one.status)) : kept
-  const withTasks = !!taskChoice || reach.some(isTask) || reach.some((one) => one.kind === 'todo')
+  const withTasks = reach.some(isTask) || reach.some((one) => one.kind === 'todo')
   const progress = [...new Set(reach.flatMap((one) => [fieldOf(one.fields, 'status') ?? fieldOf(one.fields, 'state')].filter((v): v is string => !!v)))].sort()
   const stars = [...new Set(reach.map((one) => Number(fieldOf(one.fields, 'rating'))).filter((n) => n >= 1 && n <= 5))].sort((a, b) => b - a)
   const facets: Facet<CaptureMeta>[] = [
@@ -1296,7 +1301,9 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
     ...(statuses.length > 1 || filter?.status ? [{ key: 'status', label: 'Status', options: ['open', 'promoted', 'resolved', 'discarded'].filter((one) => statuses.includes(one) || filter?.status?.includes(one)).map((id) => ({ id, label: statusSaid(id), icon: STATUS_ICON[id as keyof typeof STATUS_ICON] })), test: (one: CaptureMeta, status: string) => isTask(one) || one.status === status }] : []),
     // Tasks and the tasks caught in quick capture are one chip, "Task": two chips of one name would be a riddle.
     // In the one order, Note first (kindRank): with tasks among them, the tasks' chip stands where Task does.
-    { key: 'kind', label: 'Kind', options: CAPTURE_TYPES.flatMap((type) => (withTasks && type.id === 'todo' ? [TASK_KIND] : reach.some((one) => one.kind === type.id) ? [{ id: type.id, label: type.label, icon: type.icon, tint: type.tint }] : [])) as Choice[], test: (one, kind) => one.kind === kind || (withTasks && kind === 'task' && one.kind === 'todo') },
+    // The Inbox's folds already part it by kind (1 Dec: "what exactly do the toggle filter options do of substance"):
+    // no Kind chips there and no Kind filter, so nothing hides a fold's rows behind the folds' backs.
+    ...(byKind ? [{ key: 'kind', label: 'Kind', options: CAPTURE_TYPES.flatMap((type) => (withTasks && type.id === 'todo' ? [TASK_KIND] : reach.some((one) => one.kind === type.id) ? [{ id: type.id, label: type.label, icon: type.icon, tint: type.tint }] : [])) as Choice[], test: (one: CaptureMeta, kind: string) => one.kind === kind || (withTasks && kind === 'task' && one.kind === 'todo') }] : []),
     // A Word is a lookup: asked until its answer is written. Offered once there is one.
     ...(reach.some((one) => one.lookup) ? [{ key: 'lookup', label: 'Meaning', options: [{ id: 'asked', label: 'No meaning yet' }, { id: 'answered', label: 'Written' }], test: (one: CaptureMeta, state: string) => one.lookup === state }] : []),
     { key: 'when', label: 'Captured', options: AGES, test: (one, when) => inAge(one.capturedAt, when) },
@@ -1358,12 +1365,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
       sections={density === 'list' || density === 'compact' ? islandsOn : undefined}
     />
   )
-  // Which tasks show rides on the Task chip. While tasks are not among what shows (another kind picked
-  // without Task) it stays in its place, greyed, so the chips after it never shift under the pointer.
-  const kinds = view.filter.kind ?? []
-  const tasksOut = kinds.length > 0 && !kinds.includes('task')
-  const addons = taskChoice ? { task: <span data-task-choice-off={tasksOut || undefined} inert={tasksOut || undefined} className={`flex transition-opacity duration-80 ${tasksOut ? 'opacity-40' : ''}`}>{taskChoice}</span> } : undefined
-  const chips = <FilterChips view={view} onChange={setView} facets={facets} defaults={filter ?? {}} addons={addons} wrap />
+  const chips = <FilterChips view={view} onChange={setView} facets={facets} defaults={filter ?? {}} quick={byKind ? 'kind' : ''} wrap />
   // Rows only: tiles keep their plain headings.
   const island = useIslands(name, islandsOn(view) && (density === 'list' || density === 'compact'))
   return { groups, display, chips, density, view, setView, move, moveBy, island, ownUnread: unloaded(own.order), reorders: view.sort === 'manual' || view.sort === first }

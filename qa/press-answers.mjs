@@ -266,12 +266,12 @@ try {
   await key('⌘K: type another', 'KeyN', ['any'])
   await key('⌘K: Esc closes', 'Escape', ['gone', '[role="dialog"]'])
 
-  // A switch and a chip (the Inbox's), each put back.
+  // A switch and a chip (the Inbox's Graph: its kind chips went on 1 Dec, item 315), each put back.
   await click('to Inbox', side('Inbox'), ['page'])
   table.pop()
   await calm()
   for (const name of ['Switch: on', 'Switch: back']) await click(name, '[data-page] [role="switch"]', ['flip', '[data-page] [role="switch"]', 'aria-checked', 0])
-  for (const name of ['Chip: on', 'Chip: back']) await click(name, '[data-page] button[aria-pressed]', ['flip', '[data-page] button[aria-pressed]', 'aria-pressed', 0])
+  for (const name of ['Chip: on', 'Chip: back']) await click(name, '[data-page] [data-chip-row-action] button[aria-pressed]', ['flip', '[data-page] [data-chip-row-action] button[aria-pressed]', 'aria-pressed', 0])
 
   // A group folded and opened: the sidebar's, and one in a list.
   for (const name of ['Fold: Writing’s folders in the sidebar', 'Fold: open them again']) await click(name, '[data-folders-fold="article"]', ['flip', '[data-folders-fold="article"]', 'aria-expanded', 0])
