@@ -10,7 +10,7 @@ import { scrollerOf } from '@/lib/note-place'
 import { VirtualList } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { SoundPlayer, soundTitle } from './sound-player'
-import { Sleeve, Vinyl } from './files-records'
+import { Tape, TapeFace } from './files-records'
 import { BookOpen, Play } from 'lucide-react'
 import { call } from '@/lib/haligtree'
 import { dayMonth, daysFromToday, num, plural } from '../../../../main/dates'
@@ -121,8 +121,8 @@ export function Cover({ one, className = '', tiny = false }: { one: Media; class
   const thumb = made === '' ? one.src : made
   const image = one.kind === 'pdf' ? book?.image : thumb
   return (
-    <span data-cover={one.kind} className={`block overflow-hidden bg-accent ${one.private ? 'private-text' : ''} ${className}`}>
-      {one.kind === 'audio' ? <Sleeve one={one} className="size-full" /> : file ? <FileFace one={one} face={face} tiny={tiny} /> : image ? <img src={image} alt="" draggable={false} decoding="async" className={`size-full ${one.kind === 'pdf' ? 'bg-[var(--pdf-paper,#fff)] object-contain' : 'object-cover'}`} /> : null}
+    <span data-cover={one.kind} className={`${one.kind === 'audio' ? 'flex items-center px-[8%] ' : 'block '}overflow-hidden bg-accent ${one.private ? 'private-text' : ''} ${className}`}>
+      {one.kind === 'audio' ? <TapeFace one={one} /> : file ? <FileFace one={one} face={face} tiny={tiny} /> : image ? <img src={image} alt="" draggable={false} decoding="async" className={`size-full ${one.kind === 'pdf' ? 'bg-[var(--pdf-paper,#fff)] object-contain' : 'object-cover'}`} /> : null}
     </span>
   )
 }
@@ -171,7 +171,7 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
         <span aria-hidden className="files-stack-floor" />
         {shelf.id === 'audio' ? (
           top.map((one, at) => (
-            <Vinyl key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
+            <Tape key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
               style={{ '--crate-y': `${-(top.length - 1 - at) * 7}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '20%', zIndex: at } as React.CSSProperties} />
           ))
         ) : shelf.id === 'picture' ? (
@@ -276,7 +276,7 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
                     <RecentPrint one={one} />
                   ) : one.kind === 'audio' ? (
                     // Its sleeve, the clear record peeking out at its side.
-                    <span data-recent-face="audio" className="files-recent-record"><Vinyl one={one} size="large" /></span>
+                    <span data-recent-face="audio" className="files-recent-record"><Tape one={one} size="large" /></span>
                   ) : (
                     <span data-recent-face={one.kind} className="files-recent-face">
                       <Cover one={one} className="size-full" />
@@ -585,7 +585,7 @@ const AudioPiece = memo(function AudioPiece({ one, here, picked, island, ways }:
       <div data-media="audio" data-src={one.src} data-id={one.src} data-cursor={here || undefined} data-picked={picked || undefined} role="button" tabIndex={-1}
         onClick={onClick}
         className={`files-audio-row grid min-h-[60px] cursor-pointer items-center gap-x-4 rounded-md px-3 py-3 transition-[background-color] duration-150 ${picked ? 'bg-[color-mix(in_srgb,var(--tt-brand-color-400)_14%,transparent)]' : here ? 'bg-accent/50' : 'hover:bg-accent/50'}`}>
-        <Vinyl one={one} playing={playing} size="small" className="files-audio-record" />
+        <Tape one={one} playing={playing} size="small" className="files-audio-record" />
         <span className="flex min-w-0 flex-col">
           <span dir="auto" data-media-name className={`truncate text-body font-medium text-foreground ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>
           {one.uses.length ? (

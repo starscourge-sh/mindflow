@@ -234,9 +234,9 @@
 .files-audio-row {
   grid-template-columns: 52px minmax(0, 1fr) clamp(200px, 55%, 360px) 64px;
 }
-/* Its record in its sleeve at the row's start, the record's peek inside the column (files-records.css). */
+/* Its tape at the row's start, inside the column (files-records.css). */
 .files-audio-record {
-  width: 36px;
+  width: 48px;
 }
 /* A day's island is drawn in pieces, one per row (the list draws only the rows in view): its hair of light along the
    top on the first piece alone, and its lift under the last, so it reads as one tray. */
@@ -386,11 +386,10 @@
 .files-recent-print img {
   border-radius: 1px;
 }
-/* A recording: its sleeve with the clear record peeking out at its side, the two together centred on the stage. */
+/* A recording: its tape, lying centred on the stage. */
 .files-recent-record {
   display: block;
-  width: calc(var(--s) * 74%);
-  translate: -64% 0 !important;
+  width: calc(var(--s) * 100%);
 }
 .files-recent-face[data-recent-face='video'] {
   width: calc(var(--s) * 100%);

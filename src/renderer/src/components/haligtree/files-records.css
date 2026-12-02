@@ -1,207 +1,40 @@
-/* A recording as a record in its sleeve (files-records.tsx): the sleeve square, cream card with the paper's grain and
-   a hairline edge, printed with a fine ink whorl grown from its name, its name set small at the top; the record behind
-   it clear vinyl, grey and see-through with fine grooves and a cream label, peeking out at its right side. In a dark
-   room the card stays cream, a little dimmed, as Wrapped's pages are. Transform and opacity alone move. */
-.files-record {
-  --rec-paper: #f3ecdb;
-  --rec-ink: #2b2622;
+/* A recording as a cassette tape (files-records.tsx, drawn by cassette.tsx): landscape, its shell's own corners and a
+   soft lift under it, as a tape lies on a desk. In a dark room the paper label stays cream, a little dimmed, as the
+   digest's pages are. Transform and opacity alone move. */
+.files-tape {
   position: relative;
   display: block;
-  aspect-ratio: 1;
+  aspect-ratio: 160 / 100;
+  filter: drop-shadow(0 1px 1px rgb(40 30 20 / 0.18)) drop-shadow(0 6px 10px rgb(40 30 20 / 0.16));
 }
-.dark .files-record {
-  filter: brightness(0.88);
-}
-.files-record-sleeve {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  overflow: hidden;
-  border-radius: 1px;
-  background: var(--mf-wrap-fiber) 0 0 / 160px 160px, var(--rec-paper);
-  box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.28), 0 1px 2px rgb(40 30 20 / 0.12), 0 6px 14px -8px rgb(40 30 20 / 0.35);
-}
-/* The card's fold along the open side where the record comes out: a breath of shade, no shine. */
-.files-record-sleeve::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(to left, rgb(60 45 30 / 0.1), transparent 5%);
-}
-/* The whorl: one fine pen line in ink, the same weight at every size, so a row's small sleeve still reads as lines. */
-.files-record-whorl {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.files-record-whorl path {
-  fill: none;
-  stroke: var(--rec-ink);
-  stroke-width: 0.4px;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.files-record[data-size='small'] .files-record-whorl path {
-  stroke-width: 0.3px;
-}
-/* Its name set small at the top right straight on the card, as a back cover's line of type: lower case, a
-   typewriter's letters, in a quiet grey. */
-.files-record-title {
-  position: absolute;
-  top: 6%;
-  right: 9%;
-  max-width: 68%;
-  overflow: hidden;
-  color: rgb(43 38 34 / 0.62);
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-  font-size: 7.5px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  line-height: 1.2;
-  text-transform: lowercase;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.dark .files-tape {
+  filter: brightness(0.88) drop-shadow(0 1px 1px rgb(0 0 0 / 0.4)) drop-shadow(0 6px 10px rgb(0 0 0 / 0.3));
 }
 
-/* The record: as tall as the sleeve, a little in from its edges, out at the side; pointed at, further out. */
-.files-record-disc {
-  position: absolute;
-  top: 4%;
-  left: 4%;
-  width: 92%;
-  height: 92%;
-  transform: translateX(32%);
-  transition: transform 320ms var(--mf-ease);
-}
-.files-record[data-size='small'] .files-record-disc {
-  transform: translateX(34%);
-}
-@media (hover: hover) and (pointer: fine) {
-  .files-record:hover .files-record-disc,
-  .files-audio-row:hover .files-record-disc,
-  .files-pile:hover .files-record[data-front] .files-record-disc {
-    transform: translateX(50%);
-  }
-}
-.files-record[data-playing] .files-record-disc {
-  transform: translateX(50%);
-}
-/* Clear vinyl: grey and see-through, the page showing through it, fine grooves catching the light, a darker band
-   of pressed vinyl round the label and a bright hair at its rim. */
-.files-record-spin {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background:
-    radial-gradient(circle, transparent 0 19%, rgb(58 56 52 / 0.7) 19.5% 33%, transparent 33.5%),
-    repeating-radial-gradient(circle, rgb(255 255 255 / 0.22) 0 0.6px, transparent 0.6px 1.8px, rgb(30 28 26 / 0.16) 1.8px 2.4px, transparent 2.4px 3px),
-    radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.28), transparent 50%),
-    rgb(112 110 104 / 0.62);
-  box-shadow: inset 0 0 0 0.5px rgb(40 38 34 / 0.5), inset 0 0 0 2px rgb(255 255 255 / 0.22), 0 1px 4px rgb(40 30 20 / 0.25);
-}
-.dark .files-record-spin {
-  background:
-    radial-gradient(circle, transparent 0 19%, rgb(40 39 37 / 0.75) 19.5% 33%, transparent 33.5%),
-    repeating-radial-gradient(circle, rgb(255 255 255 / 0.14) 0 0.6px, transparent 0.6px 1.8px, rgb(0 0 0 / 0.16) 1.8px 2.4px, transparent 2.4px 3px),
-    radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.2), transparent 50%),
-    rgb(150 148 142 / 0.5);
-}
-/* Playing, it turns slowly, as a record does. */
-.files-record[data-playing] .files-record-spin {
-  animation: files-record-turn 3.6s linear infinite;
-}
-@keyframes files-record-turn {
-  to { transform: rotate(360deg); }
-}
-/* The paper label at its centre, the sleeve's own card, with its hole. */
-.files-record-label {
-  position: relative;
-  display: flex;
-  width: 38%;
-  height: 38%;
-  box-shadow: 0 0 0 0.5px rgb(60 45 30 / 0.2);
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  overflow: hidden;
-  padding: 0 6%;
-  border-radius: 999px;
-  background: #efe8d6;
-  color: var(--rec-ink);
-  text-align: center;
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-}
-.files-record-label::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 7%;
-  height: 7%;
-  min-width: 3px;
-  min-height: 3px;
-  border-radius: 999px;
-  background: #2a2622;
-  transform: translate(-50%, -50%);
-}
-.files-record-label-name,
-.files-record-label-line {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 5.5px;
-  line-height: 1.15;
-  text-transform: lowercase;
-}
-.files-record-label-name {
-  font-weight: 600;
-  transform: translateY(-3px);
-}
-.files-record-label-line {
-  transform: translateY(3px);
-  opacity: 0.7;
-}
-
-/* The records on "All": paper sleeves standing one behind the other, each further back a little higher, each leaning
-   a hair its own way, as records flipped through never stand quite straight (files-shelves.tsx, Pile). */
+/* The tapes on "All": lying one on another, each further back a little higher, each turned a hair its own way, as
+   tapes in a pile never lie quite straight (files-shelves.tsx, Pile). The front one lifts when the pile is pointed at. */
 .files-crate-sleeve {
   position: absolute;
   left: 50%;
-  width: 54%;
+  width: 78%;
   transform-origin: 50% 100%;
-  transform: translate(calc(-66% + var(--crate-x)), var(--crate-y)) rotate(var(--crate-r));
+  transform: translate(calc(-50% + var(--crate-x)), var(--crate-y)) rotate(var(--crate-r));
   transition: transform 260ms var(--mf-ease);
 }
 @media (hover: hover) and (pointer: fine) {
   .files-pile:hover .files-crate-sleeve {
-    transform: translate(calc(-66% + var(--crate-x)), calc(var(--crate-y) - 5%)) rotate(calc(var(--crate-r) * 1.4));
+    transform: translate(calc(-50% + var(--crate-x)), calc(var(--crate-y) - 5%)) rotate(calc(var(--crate-r) * 1.4));
   }
 }
-/* A recording's face elsewhere (Recent, a table): the sleeve alone, filling its frame. */
-.files-record-bare {
-  aspect-ratio: auto;
-  height: 100%;
-}
-.files-record-bare .files-record-sleeve {
-  border-radius: 0;
-  box-shadow: none;
+/* A recording's face elsewhere (a table, a frost): the tape alone, centred in its frame. */
+.files-tape-face {
+  width: 100%;
+  margin-block: auto;
+  filter: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .files-record-disc,
   .files-crate-sleeve {
     transition: none;
   }
-  .files-record[data-playing] .files-record-spin {
-    animation: none;
-  }
-}
-:root[data-motion='off'] .files-record[data-playing] .files-record-spin {
-  animation: none;
 }
