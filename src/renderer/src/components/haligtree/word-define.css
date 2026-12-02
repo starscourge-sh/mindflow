@@ -1,4 +1,4 @@
 @keyframes mf-define-in { from { opacity: 0; } }
 /* The meaning arriving: a fade where it stands, nothing travels. */
 .mf-define-arrive { animation: mf-define-in 220ms var(--mf-ease) both; }
-:root[data-motion='off'] .mf-define-arrive { animation: none; }
+:root[data-motion='off'] .mf-define-arrive { animation: none; transition: none; }

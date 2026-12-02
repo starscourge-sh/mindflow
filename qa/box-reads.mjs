@@ -13,6 +13,9 @@
 //    makes it a note, whatever the model says ("A task, Hal AI's guess, today, with Claude" was every word wrong): no
 //    day, no person, no "+ Any" chips; the ">" list offers the folder and the line says "Keep in" it, never "no project
 //    matches"; Cmd+Enter keeps it in that folder.
+// 5. A word with its meaning offered under it (the owner, 29 Nov, item 218: "all i did was hit enter to new line"):
+//    Return starts a line under the word, and the meaning moves down below that line; its hint is never drawn over
+//    the meaning's first line.
 // Real keys only. QA_SHOTS films each, every 50ms.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-q2/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/box-reads.mjs
 import { mkdirSync } from 'fs'
@@ -125,6 +128,24 @@ try {
   const filed = Object.keys(of).filter((id) => of[id] === folder)
   check('⌘↵ keeps it in agentic-work', filed.length === 1, JSON.stringify(filed))
   check('and no task was made of it', !(await v('tasks')).some((one) => /build pipeline/.test(one.title)))
+
+  // 5. "assimilate", its meaning offered, then Return: the meaning hangs under the new line, not over it.
+  await fresh()
+  await page.keyboard.type('assimilate', { delay: 30 })
+  const found = await page.waitForSelector('[data-define="ghost"]', { timeout: 6000 }).then(() => true, () => false)
+  check('a word alone has its meaning offered under it', found, 'the Mac dictionary gave no meaning')
+  if (found) {
+    await page.keyboard.press('Enter')
+    await film('meaning-return', 8)
+    await wait(400)
+    const laid = await page.evaluate(() => {
+      const lines = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor > *')]
+      const meaning = document.querySelector('[data-define="ghost"]')?.getBoundingClientRect()
+      const last = lines.at(-1)?.getBoundingClientRect()
+      return { lines: lines.length, top: Math.round(meaning?.top ?? 0), lastBottom: Math.round(last?.bottom ?? 0) }
+    })
+    check('Return starts a line, and the meaning sits under it, not over it', laid.lines === 2 && laid.top >= laid.lastBottom, JSON.stringify(laid))
+  }
 } finally {
   await c.close()
 }

@@ -213,7 +213,9 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
       const said = definition?.word.trim().toLowerCase()
       const last = [...prose.children].filter((line) => line.textContent?.trim() || line.matches('.react-renderer')).at(-1)
       if (!last || last.matches('.react-renderer') || !said || !last.textContent?.toLowerCase().includes(said)) return void (el.style.visibility = 'hidden')
-      const word = last.getBoundingClientRect()
+      // Empty lines started under the word (↵ to add to the meaning) push it down with them: it hangs under the last
+      // line of all, so a new line's "Write a thought…" is never drawn over its first line (the owner, 29 Nov, item 218).
+      const word = { left: last.getBoundingClientRect().left, bottom: [...prose.children].at(-1)!.getBoundingClientRect().bottom }
       const box = surface.getBoundingClientRect()
       el.style.top = `${Math.round(word.bottom - box.top + surface.scrollTop + 4)}px`
       el.style.paddingLeft = `${Math.round(word.left - box.left)}px`
@@ -247,7 +249,8 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
   // Inside the writing's own surface, lined up with its words. Hidden until
   // placed, so it is never seen anywhere but under the word.
   // Clicks pass through its empty width to whatever lies under it; its own words and buttons still take them.
-  const LINE = 'absolute inset-x-0 pr-[4.75rem] pointer-events-none [&>*]:pointer-events-auto'
+  // A line started under the word moves it down a line: it glides there, never jumps.
+  const LINE = 'absolute inset-x-0 pr-[4.75rem] pointer-events-none [&>*]:pointer-events-auto transition-[top] duration-150 ease-out motion-reduce:transition-none'
   const hold = { visibility: 'hidden' } as const
   if (definition.state === 'looking') {
     return (
