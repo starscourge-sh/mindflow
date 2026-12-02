@@ -533,7 +533,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const binHas = binWins
       let toX = px - grab.x
       let toY = py - grab.y
-      for (const zone of shown) {
+      // Over the sidebar (left of the pages, while it shows): its places have it, and the split's cards neither take it nor
+      // pull the card toward them, so a row filed into a folder or the Bin never passes an "Open on the left" (the owner,
+      // 28 Nov and 2 Dec: "caught in a tug of war between the bin and the left pane drop").
+      const inSidebar = !tab && !!down?.sideLeft && px < (area()?.left ?? 0)
+      if (inSidebar) for (const side of ['left', 'right'] as const) (lean[side].set(0), grow[side].set(1))
+      for (const zone of inSidebar ? [] : shown) {
         const far = distance(zone, px, py)
         const pull = Math.max(0, 1 - far / REACH)
         const middle = { x: zone.left + zone.width / 2, y: Math.max(zone.top + 40, Math.min(zone.top + zone.height - 40, py)) }
@@ -558,10 +563,6 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const under = queueAt(px, py)
         if (under && !under.dataset.tabRow && down && takes(under, down.source.carried, down.source.node)) (target = null), (toX = px - grab.x), (toY = py - grab.y)
       }
-      // Over the sidebar (left of the pages, while it shows): its places have it, and the split's cards step out of the
-      // way, so a row filed into a folder never passes an "Open on the left" (the owner, 28 Nov).
-      const inSidebar = !tab && !!down?.sideLeft && px < (area()?.left ?? 0)
-      if (inSidebar) target = null
       const found = target ? null : queueAt(px, py)
       // A place that would not take it stays unlit: lit, it promises what letting go there would not do.
       // Several picked take no row of tabs (a tab opens one thing).
@@ -658,6 +659,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let binStep = 0
     const NEAR = 200
     const BIN_WINS = 150
+    const BIN_HOLD = 50
     let binWins = false
     const pullToBin = (px: number, py: number): void => {
       const bin = document.querySelector<HTMLElement>('[data-bin-drop]')
@@ -667,14 +669,19 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Over one of the split's cards the card is what is meant: no pull toward the Bin there (a beam ran from the card
       // all the way to the Bin, the owner, 30 Nov: "wtf").
       // On or right round a card (its own box and a margin, not its tall reach, which runs down past the Bin's level).
-      const onCard = shown.some((zone) => px >= zone.left - 40 && px <= zone.left + zone.width + 40 && py >= zone.top - 24 && py <= zone.top + zone.height + 24)
+      const sidebar = !!down?.sideLeft && px < (area()?.left ?? 0)
+      const onCard = !sidebar && shown.some((zone) => px >= zone.left - 40 && px <= zone.left + zone.width + 40 && py >= zone.top - 24 && py <= zone.top + zone.height + 24)
       // Close in (BIN_WINS), the Bin has it whatever lies round it; further out a card has it. One owner at a time, so the
       // two never take turns lighting as the hand crosses from a card to the Bin (the owner, 30 Nov: "the two are fighting").
-      binWins = !!mid && Math.hypot(px - mid.x, py - mid.y) < BIN_WINS
+      // Held with a margin both ways, so a hand resting near the line never flips the two back and forth: the Bin keeps it
+      // until the hand is well away (BIN_WINS + BIN_HOLD), and a card that has it keeps it until the hand is well in.
+      // Over the sidebar the cards are out of play, so the Bin takes it at its usual reach.
+      const far = mid ? Math.hypot(px - mid.x, py - mid.y) : Infinity
+      binWins = far < (binWins ? BIN_WINS + BIN_HOLD : over && !sidebar ? BIN_WINS - BIN_HOLD : BIN_WINS)
       // While the Bin has the hand, the split's cards step back out of the way: one place on offer at a time.
       if (binWins) document.documentElement.dataset.binOwns = ''
       else delete document.documentElement.dataset.binOwns
-      const inReach = shown.some((zone) => px >= zone.reach.left && px <= zone.reach.right && py >= zone.reach.top && py <= zone.reach.bottom)
+      const inReach = !sidebar && shown.some((zone) => px >= zone.reach.left && px <= zone.reach.right && py >= zone.reach.top && py <= zone.reach.bottom)
       const t = mid && (binWins || (!onCard && !inReach)) ? Math.max(0, Math.min(1, 1 - (Math.hypot(px - mid.x, py - mid.y) - 14) / NEAR)) : 0
       binT.set(t)
       if (bin) (t > 0 ? (bin.style.setProperty('--bin-t', t.toFixed(3)), (bin.dataset.binNear = '')) : (bin.style.removeProperty('--bin-t'), delete bin.dataset.binNear))
@@ -770,12 +777,16 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // Out past the list's own column to either side (Pages' rows sit in a narrow column): the list is left, the places come up.
         const out = !down.source.edgeOnly && (px < down.column.left - OUTSIDE || px > down.column.right + OUTSIDE)
         // Several picked go only to a place that takes them all (a folder, Writing, the Queue, the Bin, a project).
-        const edge = down.source.many ? elsewhere && !side?.dataset.tabRow : elsewhere || atEdge || out || otherPane
+        // Over the sidebar the carry is the split's and stays so (its places are there, the cards faded): handed back to
+        // the list each time the hand left a place, it came up again on the next, and the row's own ghost jumped about the
+        // list between (the owner, 2 Dec).
+        const overSide = !!box && !!down.sideLeft && px < box.left
+        const edge = down.source.many ? (elsewhere && !side?.dataset.tabRow) || overSide : elsewhere || atEdge || out || otherPane || overSide
         // Back in over its column, away from the edge: they go, and the list's drag carries on.
         // Over a card that is up, it stays up: the full card reaches further in than the edge's band, and pointing at its
         // inner half put both away.
         const overCard = active && shown.some((zone) => px >= zone.reach.left && px <= zone.reach.right && event.clientY >= zone.top && event.clientY <= zone.top + zone.height)
-        const back = !elsewhere && !out && !otherPane && !overCard && (inList || inRows || onPlace || !box || (!nearEdge && px > box.left && px < box.right) || px < box.left || px > box.right)
+        const back = !elsewhere && !overSide && !out && !otherPane && !overCard && (inList || inRows || onPlace || !box || (!nearEdge && px > box.left && px < box.right) || px < box.left || px > box.right)
         if (active && back) return hide()
         if (!active && !edge) return
       }
