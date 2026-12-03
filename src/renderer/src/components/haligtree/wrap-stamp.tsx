@@ -97,7 +97,7 @@ export function WrapStamp({ id, title, figure, width, live = true, className = '
           <p className="absolute m-0 font-bold" style={{ fontFamily: TYPE.label, fontSize: u * 6, color: ink.mark, ...(layout === 2 ? { right: '7%', top: '5%' } : { right: '7%', bottom: '19%' }) }}>{year}</p>
           <div className="absolute inset-x-[7%] bottom-[4%]" style={{ fontFamily: TYPE.label }}>
             <p className="m-0 truncate font-extrabold tracking-[0.04em]" style={{ fontSize: u * 6.4 }}>{nameOf(id)}</p>
-            <p className="m-0 line-clamp-2 font-semibold tracking-[0.06em] uppercase opacity-80" style={{ fontSize: u * 3.4, lineHeight: 1.25 }}>{words || title}</p>
+            <p className="m-0 line-clamp-2 font-semibold tracking-[0.06em] uppercase" style={{ fontSize: u * 3.4, lineHeight: 1.25 }}>{words || title}</p>
           </div>
           {/* Where the ink thinned: the paper showing through in specks. */}
           <div aria-hidden className="absolute inset-0" style={{ background: `${NOISE} 0 0 / ${Math.round(90 * Math.max(0.5, u))}px`, mixBlendMode: 'screen', opacity: dark ? 0.12 : 0.38 }} />

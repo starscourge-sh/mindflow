@@ -323,9 +323,9 @@ function StandIn({ stands }: { stands: Stands }): React.JSX.Element {
   return (
     <span ref={self} aria-hidden data-stand-in={stands.id} className="pointer-events-none absolute inset-0 z-10 flex items-start gap-3 py-2">
       <span className={cn(ROOM, 'inset-y-0')} />
-      <span className="relative flex min-w-0 items-start gap-3 opacity-50">
-        {stands.tick && <span className="mt-0.5 size-[18px] shrink-0 rounded-full border-[1.5px] border-muted-foreground/60" />}
-        <span className="private-text truncate text-foreground">{stands.title}</span>
+      <span className="relative flex min-w-0 items-start gap-3">
+        {stands.tick && <span className="mt-0.5 size-[18px] shrink-0 rounded-full border-[1.5px] border-muted-foreground/30" />}
+        <span className="private-text truncate text-muted-foreground">{stands.title}</span>
       </span>
     </span>
   )

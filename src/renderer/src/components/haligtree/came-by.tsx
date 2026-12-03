@@ -77,11 +77,11 @@ export function CameBy({ id }: { id: string }): React.JSX.Element | null {
     <motion.nav data-came-by aria-label="How I got here" initial={{ opacity: 0, transform: 'translateY(-3px)' }} animate={{ opacity: 1, transform: 'translateY(0px)' }} transition={{ duration: 0.2, ease: EASE }}
       className="flex min-w-0 items-center gap-1 px-3 mb-3.5 text-meta text-muted-foreground @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)]">
       <Tip label="The notes you came through: each one goes back to it">
-        <span className="flex shrink-0 items-center gap-1 pr-0.5 text-muted-foreground/70"><CornerUpLeft aria-hidden className="size-3.5" /><span>How I got here</span></span>
+        <span className="flex shrink-0 items-center gap-1 pr-0.5"><CornerUpLeft aria-hidden className="size-3.5" /><span>How I got here</span></span>
       </Tip>
       {steps.map((one, index) => (
         <span key={`${one.at}-${one.id}`} className={`flex items-center gap-1 min-w-[4.5rem] shrink`}>
-          {index > 0 && <span aria-hidden className="shrink-0 text-muted-foreground/60">›</span>}
+          {index > 0 && <span aria-hidden className="shrink-0">›</span>}
           <button type="button" data-came-step={one.at} onClick={() => (chime('page'), came.to(one.at))}
             className={`min-w-0 cursor-pointer truncate rounded-md px-1 py-0.5 transition-colors hover:bg-accent hover:text-foreground max-w-[14rem]`}>
             {named.get(one.id!) ?? '…'}

@@ -141,7 +141,7 @@ export function StampLedger(): React.JSX.Element | null {
       <ul className="m-0 list-none border-t border-border/70 p-0">
         {rows.map((one) => (
           <li key={one.said} data-stamp={one.said} data-earned={one.done || undefined} className="flex items-center gap-3 border-b border-border/70 py-1.5">
-            <span className={`grid size-[26px] shrink-0 place-items-center rounded-full font-mono text-[0.5625rem] font-medium tracking-tight ${one.done ? 'border border-foreground/60 text-foreground' : 'border border-dashed border-foreground/25 text-muted-foreground/60'}`}>{one.label}</span>
+            <span className={`grid size-[26px] shrink-0 place-items-center rounded-full font-mono text-[0.5625rem] font-medium tracking-tight ${one.done ? 'border border-foreground/60 text-foreground' : 'border border-dashed border-foreground/25 text-muted-foreground'}`}>{one.label}</span>
             <span className={`min-w-0 flex-1 text-control ${one.done ? 'text-foreground' : 'text-muted-foreground'}`}>{one.said}</span>
             <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{one.done ? 'Earned' : one.far ?? 'Not yet'}</span>
           </li>

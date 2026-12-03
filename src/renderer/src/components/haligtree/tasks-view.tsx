@@ -2256,7 +2256,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         {ghostOn(task.id) && (
                           // The task coming in, on the title's own line (past the circle's 18px column and its 12px gap), faded.
                           <span aria-hidden data-three-ghost={ghost?.id} className="pointer-events-none absolute inset-0 list-ink py-2">
-                            <span className="private-text ml-[30px] block truncate text-foreground opacity-50">{ghostTitle}</span>
+                            <span className="private-text ml-[30px] block truncate text-muted-foreground">{ghostTitle}</span>
                           </span>
                         )}
                         <span aria-hidden data-nest-preview className="pointer-events-none absolute shrink-0 right-2 bottom-0 left-[36px] hidden h-0.5 rounded-full bg-(--tt-brand-color-400) before:absolute before:-top-[3px] before:-left-2 before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background in-data-[nest-hot]:block" />
@@ -3552,7 +3552,7 @@ function ThreeSlot({ n, choices, onPick, ghost }: { n: number; choices: Task[]; 
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-muted-foreground">
         <span className="flex max-w-full items-center gap-2">{ghost
-          ? <span data-three-ghost="" className="private-text truncate text-foreground opacity-50">{ghost}</span>
+          ? <span data-three-ghost="" className="private-text truncate text-muted-foreground">{ghost}</span>
           : <span className="truncate">Drop a task here</span>}</span>
         <span className={`flex w-full items-center gap-x-3 text-control ${ghost ? 'invisible' : ''}`}>
           {choices.length > 0 ? (

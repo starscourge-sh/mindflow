@@ -171,9 +171,10 @@ export function WhatsNewPage({ focus, onView }: { focus?: string; onView: (id: s
                     <li key={one}>
                       <button type="button" data-month={one} aria-current={on ? 'true' : undefined} disabled={!first}
                         onClick={() => first && (chime('page'), setMonth(one), at(first.id)?.scrollIntoView({ block: 'start', behavior: glideWay() }))}
-                        className={`group/month flex h-8 w-full items-center gap-3 text-left text-control transition-colors duration-200 ${first ? 'cursor-pointer' : 'cursor-default'} ${on ? 'text-foreground' : has.has(one) ? 'text-muted-foreground hover:text-foreground' : 'text-muted-foreground/45'}`}>
+                        className={`group/month flex h-8 w-full items-center gap-3 text-left text-control transition-colors duration-200 ${first ? 'cursor-pointer' : 'cursor-default'} ${on ? 'text-foreground' : has.has(one) ? 'text-muted-foreground hover:text-foreground' : 'text-muted-foreground'}`}>
+                        {/* A month with nothing new is told by its fainter dot and no hover, never by fading its name. */}
                         {/* The marker: a dot for each month, a short upright bar for the one in view, growing as it moves. */}
-                        <span aria-hidden className={`w-[5px] shrink-0 rounded-full transition-[height,background-color] duration-300 ease-(--mf-ease) ${on ? 'h-4 bg-foreground' : 'h-[5px] bg-foreground/20 group-hover/month:bg-foreground/40'}`} />
+                        <span aria-hidden className={`w-[5px] shrink-0 rounded-full transition-[height,background-color] duration-300 ease-(--mf-ease) ${on ? 'h-4 bg-foreground' : has.has(one) ? 'h-[5px] bg-foreground/20 group-hover/month:bg-foreground/40' : 'h-[5px] bg-foreground/10'}`} />
                         {dayjs(`${one}-01`).format('MMMM')}
                       </button>
                     </li>

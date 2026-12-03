@@ -255,7 +255,7 @@ export function SeriesStamp({ period, from, words, blank = false, at, mark = tru
           {issue}<span aria-hidden className="ml-[0.04em] inline-block size-[0.14em] rounded-full align-baseline" style={{ background: PRINT.paper }} />
         </p>}
         <p className={`m-0 ${blank ? 'mt-auto' : 'mt-[5cqw]'}`} style={caps('7.5cqw')}>{period === 'week' ? `Week No. ${issue}` : period === 'month' ? `No. ${issue}` : 'The year'}</p>
-        <p className="m-0 mt-[1.6cqw] opacity-80" style={caps('5.4cqw', { fontWeight: 600 })}>{words}</p>
+        <p className="m-0 mt-[1.6cqw]" style={caps('5.4cqw', { fontWeight: 600 })}>{words}</p>
       </div>
       {/* Pressed over the field's sun, right of the numeral, its cancel lines running off the right edge: across the
           picture and the edge, never over a word. */}
