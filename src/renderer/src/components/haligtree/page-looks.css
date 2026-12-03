@@ -28,27 +28,32 @@
 
 /* --- Source in the margin (item 249). Only on a page wide enough for a margin column; narrower, nothing moves. */
 [data-margin-source] { display: none; }
-@container note (min-width: 46rem) {
+/* The page from its left edge: the page's own gutter, the margin column (the source in a hand), the rule, then the
+   words' usual gutter again, where the line numbers and each block's "+ ⋮⋮" handle stand, so neither ever lies over
+   the source (3 Dec: “Gaston [+⋮⋮] Vere”, the numbers 2 to 5 beside it). `--mf-margin-gap` is that last gutter;
+   MarginSource (page-looks.tsx) reads both widths to place the source. */
+@container note (min-width: 50rem) {
   [data-look-margin] .haligtree-editor-content { position: relative; }
   [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor {
-    --mf-margin-col: 9rem;
-    padding-left: calc(4.75rem + var(--mf-margin-col));
-    /* The margin rule: one fine printed line down the page, the column's edge. */
+    --mf-margin-col: 8rem;
+    --mf-margin-gap: 4.75rem;
+    padding-left: calc(4.75rem + var(--mf-margin-col) + var(--mf-margin-gap));
+    /* The margin rule: one fine printed line down the page, the column's edge, from under the title. */
     background-image: linear-gradient(color-mix(in oklab, var(--foreground) 16%, transparent), color-mix(in oklab, var(--foreground) 16%, transparent));
     background-size: 1px calc(100% - var(--mf-rule-top, 0px));
     background-repeat: no-repeat;
-    background-position: calc(4.75rem + var(--mf-margin-col) - 1.25rem) var(--mf-rule-top, 0px);
+    background-position: calc(4.75rem + var(--mf-margin-col) + 0.75rem) var(--mf-rule-top, 0px);
   }
-  /* The title spans the page above the margin, as a form's head does, covering the rule behind it. */
+  /* The title spans the page above the margin, as a form's head does. */
   [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > :first-child:is(p, h1, h2, h3) {
-    margin-left: calc(-1 * var(--mf-margin-col));
+    margin-left: calc(-1 * (var(--mf-margin-col) + var(--mf-margin-gap)));
   }
   [data-margin-source] {
     display: flex;
     flex-direction: column;
     gap: 0.125rem;
     position: absolute;
-    width: calc(9rem - 2rem);
+    width: calc(8rem - 0.25rem);
     font-family: var(--mf-hand);
     font-size: 1.15rem;
     line-height: 1.15;
@@ -162,6 +167,9 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
    page, so the note is never scrolled sideways (139px, then 190px past the edge, 3 Dec). With the margin look on, the
    left gutter holds the margin column, so the picture crosses it. Before they are known: the column's width. */
 .tiptap.ProseMirror.haligtree-editor img[data-bleed]:not([data-sticker]) {
+  /* Over the line numbers' layer (a sibling drawn after the words): its own number never sits on its corner. */
+  position: relative;
+  z-index: 1;
   box-sizing: border-box !important;
   width: var(--mf-bleed-width, 100%) !important;
   max-width: none !important;

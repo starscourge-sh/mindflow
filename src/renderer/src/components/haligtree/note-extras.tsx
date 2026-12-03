@@ -772,7 +772,8 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     <>
     <CameBy id={String(versions.id)} />
     <ScrapbookMark on={scrapbook} />
-    <PageLooksMark looks={looks} />
+    {/* The margin column only where there is a source to stand in it (the line is offered only then, too). */}
+    <PageLooksMark looks={{ ...looks, margin: looks.margin && sourced }} />
     <Gutters />
     <MarginSource on={looks.margin && sourced} who={source?.who} where={source?.where} year={source?.year} />
     <Furniture on={looks.furniture} place={`${versions.table === 'nuggets' ? 'item' : 'capture'}-${versions.id}`} />

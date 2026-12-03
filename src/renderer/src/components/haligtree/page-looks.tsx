@@ -202,6 +202,8 @@ export function Gutters(): React.JSX.Element {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
       box.style.setProperty('--mf-bleed-width', `${Math.max(0, words.clientWidth - 2 * rem)}px`)
       box.style.setProperty('--mf-bleed-left', `${Math.min(0, rem - parseFloat(style.paddingLeft))}px`)
+      // Where the margin rule starts: under the title, past the Properties strip (page-looks.css).
+      box.style.setProperty('--mf-rule-top', `${bodyStart(words)?.offsetTop ?? 0}px`)
     }
     const watch = new ResizeObserver(measure)
     watch.observe(words)
@@ -235,7 +237,9 @@ export function MarginSource({ on, who, where, year }: { on: boolean; who?: stri
     if (!words || !box) return setAt(null)
     const measure = (): void => {
       const style = getComputedStyle(words)
-      const column = parseFloat(style.getPropertyValue('--mf-margin-col')) * parseFloat(getComputedStyle(document.documentElement).fontSize) || 0
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      // The margin column and the words' gutter after it, both in rem (page-looks.css): the source starts where they do.
+      const column = ((parseFloat(style.getPropertyValue('--mf-margin-col')) || 0) + (parseFloat(style.getPropertyValue('--mf-margin-gap')) || 0)) * rem
       const first = bodyStart(words)
       const top = words.offsetTop + (first?.offsetTop ?? 0)
       setAt({ left: words.offsetLeft + parseFloat(style.paddingLeft) - column, top })
