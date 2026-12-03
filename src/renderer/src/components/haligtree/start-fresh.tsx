@@ -46,7 +46,7 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
     </ul>
   )
   return (
-    <Setting title="Start fresh" anchor="start-fresh" note="Archive almost everything at once and bring back only what you choose, from the Archive page. **Nothing of yours is deleted**; test material from PDFs and every stat is."
+    <Setting title="Archive almost everything" anchor="start-fresh" note="All at once, then bring back only what you choose from the Archive page. **Nothing of yours is deleted**; test material from PDFs and every stat is."
       more="Every folder, page, gem and deck is archived where it is, and open tasks go into Maybe in “From before”. The Inbox stays as it is. A whole copy of the book is made first."
       keywords="start fresh over clean slate reset archive put away bring back own obsidian test pdf stats"
       below={open && (

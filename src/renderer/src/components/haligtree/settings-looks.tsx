@@ -153,7 +153,9 @@ export function FolderStrips({ folders, scenes: read, scanning, onSave }: { fold
   return (
     <ReadsIn reading={!read} className="mt-2 flex flex-col gap-1.5">
       {folders.map((folder) => {
-        const own = scenes.filter((one) => one.root === folder)
+        // Main reads any copy of Haligtree's paintings from this book's own pack (scenery.ts, isPack), so its pictures come
+        // back under that folder's path: a setting naming an older copy (a test seed, a moved sandbox) showed 0 beside them.
+        const own = scenes.filter((one) => one.root === folder || (isBuiltInScenery(folder) && !!one.root && isBuiltInScenery(one.root)))
         return (
           <div key={folder} data-scenery-folder className="flex flex-col gap-2 rounded-lg border p-2 pl-2.5 text-control">
             <span className="flex items-center gap-2">

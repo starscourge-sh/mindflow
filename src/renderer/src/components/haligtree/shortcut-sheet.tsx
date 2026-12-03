@@ -130,7 +130,9 @@ export function KeysEditor({ search = '' }: { search?: string }): React.JSX.Elem
 
   const query = search || (finding ? '' : words)
   const all = findShortcuts(query, keyFor).filter((one) => !one.ai || meets(capsNow(), 'ai'))
+  // Every filter says how many it holds, "All" and the ones at 0 too: a count on "Fixed" alone read as the odd one out.
   const counts = {
+    all: SHORTCUTS.filter((one) => !one.ai || meets(capsNow(), 'ai')).length,
     changed: SHORTCUTS.filter((one) => one.keys in changes).length,
     conflicts: SHORTCUTS.filter((one) => toneOf(one)).length,
     fixed: SHORTCUTS.filter((one) => fixed(one.keys)).length
@@ -189,9 +191,7 @@ export function KeysEditor({ search = '' }: { search?: string }): React.JSX.Elem
                   className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 whitespace-nowrap transition-colors ${only === id ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                 >
                   {label}
-                  {id !== 'all' && counts[id] > 0 && (
-                    <span className="tabular-nums" style={id === 'conflicts' ? { color: TONE.orange } : undefined}>{counts[id]}</span>
-                  )}
+                  <span className="tabular-nums" style={id === 'conflicts' && counts[id] > 0 ? { color: TONE.orange } : undefined}>{counts[id]}</span>
                 </button>
               ))}
             </div>
@@ -220,7 +220,7 @@ export function KeysEditor({ search = '' }: { search?: string }): React.JSX.Elem
                 {whereSaid(one) && <span className="hidden text-meta text-muted-foreground @min-[30rem]:inline">{whereSaid(one)}</span>}
                 {fixed(one.keys) ? (
                   <Tip label="Fixed: this key does its job by being the key">
-                    <span className="flex items-center"><Keys keys={one.keys} /><span className="flex w-10 justify-end pr-1"><Lock className="size-3 text-muted-foreground" /></span></span>
+                    <span className="flex items-center gap-1"><Keys keys={one.keys} /><span className="flex w-10 justify-end pr-1"><Lock className="size-3 text-muted-foreground" /></span></span>
                   </Tip>
                 ) : recording === one ? (
                   <span className="mr-10 rounded-md border border-ring px-2 py-0.5 text-meta text-foreground">{half ? `${half} then…` : 'Press keys…'}</span>

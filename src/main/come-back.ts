@@ -82,10 +82,14 @@ export function backPerWeek(dials: Record<BackKind, BackDial>, counts: Record<Ba
   return out
 }
 
-/** "about 3 a week", "about 1 a month", "none yet": how a number from backPerWeek reads. */
+/**
+ * "about 3 a week", "about 1 a month", "none yet": how a number from backPerWeek reads. Both kinds of nothing say
+ * "none" and why, so they read as one wording: none kept yet, or none while its switch is off (a bare "none" stood
+ * beside "none yet" in Settings as if they were two ideas).
+ */
 export function backSaid(perWeek: number, have: number): string {
   if (!have) return 'none yet'
-  if (perWeek <= 0) return 'none'
+  if (perWeek <= 0) return 'none while off'
   if (perWeek < 0.75) {
     const month = Math.max(1, Math.round((perWeek * 30) / 7))
     return `about ${month} a month`

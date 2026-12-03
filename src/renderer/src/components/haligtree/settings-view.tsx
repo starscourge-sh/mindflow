@@ -58,7 +58,7 @@ import { tryCelebration } from './celebrate'
 import { drawingFor, GrainFill, PAINTED } from './grain'
 import { PageContents } from './page-contents'
 import { SectionSearch, SectionTabs } from './section-tabs'
-import { ReaderCard, ShelfCover, sinceSaid, type Facts } from './reader-card'
+import { ReaderCard, ShelfCover, StampLedger, sinceSaid, type Facts } from './reader-card'
 import { DeckFace } from './deck-shelf'
 import { StartFresh } from './start-fresh'
 import { BarCustomize } from './bar-choice'
@@ -274,11 +274,13 @@ export function Setting({ title, aka, children, note, more, below, beside, keywo
           {/* Dia's way: the lead-in in bold says it, the rest is there for whoever wants it. */}
           <p className="mf-prose mt-0.5 max-w-md text-meta leading-snug text-muted-foreground [&_strong]:font-medium [&_strong]:text-(--mf-muted-strong)"><Lead text={note} show={(words) => <Marked text={words} query={shown} />} /></p>
           {off && <p data-setting-off className="mt-1 text-meta text-muted-foreground">{off}</p>}
+          {/* With something large beside the words (the reader card), what goes under them stays in their column, filling it, not under the book. */}
+          {beside && below}
         </div>
         {beside && <div className="mx-auto shrink-0">{beside}</div>}
         {children && <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 text-control"><SettingName.Provider value={title}>{children}</SettingName.Provider></div>}
       </div>
-      {below}
+      {!beside && below}
     </div>
   )
 }
@@ -673,7 +675,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
   // Asked for the reader card or a book, or for what Home shows of your goals: its section, with no search hiding
   // it, and for the goals the row brought into view.
   useEffect(() => {
-    const row = asked === 'reader-card' || asked?.startsWith('book') ? ['Your book', ''] : asked === 'goals-home' ? ['What comes back to you', 'Goals on Home'] : asked === 'come-back' ? ['What comes back to you', 'Gems'] : asked === 'start-fresh' ? ['Your book', 'Start fresh'] : asked === 'selection-bar' ? ['Appearance', 'Buttons'] : null
+    const row = asked === 'reader-card' || asked?.startsWith('book') ? ['Your book', ''] : asked === 'goals-home' ? ['What comes back to you', 'Goals on Home'] : asked === 'come-back' ? ['What comes back to you', 'Gems'] : asked === 'start-fresh' ? ['Your book', 'Archive almost everything'] : asked === 'selection-bar' ? ['Appearance', 'Buttons'] : null
     if (!row) return
     setQuery('')
     setSection(row[0])
@@ -914,15 +916,18 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           {(['article', 'nugget'] as const).map((list) => {
             const name = list === 'article' ? 'Writing' : 'Gems'
+            // "Gems's" was wrong, and two titles cut to the same "Show groups in the sid..." in the contents list: the
+            // list's own name leads, with its possessive right.
+            const owner = list === 'article' ? 'Writing’s' : 'Gems’'
             const on = settings.sidebarFolders?.[list] !== false
             return (
-              <Setting key={list} title={`Show groups in the sidebar: ${name}`} note={`${name}'s groups as folders under its sidebar row, each with its count; a click opens the group alone.`} keywords="folders groups tree sidebar nest notion apple notes">
+              <Setting key={list} title={`${owner} groups in the sidebar`} note={`${owner} groups as folders under its sidebar row, each with its count; a click opens the group alone.`} keywords="folders groups tree sidebar nest notion apple notes">
                 {/* Its sample: the row, and a folder under it that comes and goes with the switch. */}
                 <span data-folders-sample={list} className="inline-flex flex-col rounded-md border border-border bg-background px-2.5 py-1 text-control text-foreground">
                   <span>{name}</span>
                   <span className={`ml-1 overflow-hidden border-l border-foreground/20 pl-2 transition-[opacity,max-height] duration-200 ${on ? 'max-h-6 text-(--mf-muted-strong)' : 'max-h-0 opacity-0'}`}>📁 Money</span>
                 </span>
-                <Switch checked={on} onCheckedChange={(shown) => set({ sidebarFolders: { ...(settings.sidebarFolders ?? { article: true, nugget: true }), [list]: shown } })} aria-label={`Show groups in the sidebar: ${name}`} />
+                <Switch checked={on} onCheckedChange={(shown) => set({ sidebarFolders: { ...(settings.sidebarFolders ?? { article: true, nugget: true }), [list]: shown } })} aria-label={`${owner} groups in the sidebar`} />
               </Setting>
             )
           })}
@@ -1478,12 +1483,14 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         {/* The card is the face of the book, so it leads. The shelf (this book, then the others) sits under it. */}
         <Group section="Your book" title="Your card" bare>
           <Setting title="Reader card" note="Your book on a card: a title drawn for you, the day it began, and a stamp for each milestone." more="“Randomize” draws another title, colours and shape; the card is kept until you do. Stamps come at 100 and 1,000 notes, a first link, a first gem reviewed, 30 days of Journal and a year in." keywords="reader card member profile name title stamps milestones share picture image randomize arc shape coolshapes"
+            below={<StampLedger />}
             beside={<ReaderCard seed={settings.readerSeed} point={asked === 'reader-card' ? nonce : undefined} />} />
         </Group>
         <Group section="Your book" title="Books" bare>
           <BookRows asked={asked} nonce={nonce} />
         </Group>
-        <Group section="Your book" title="Start fresh">
+        {/* The part named, the row saying what it does, the button its one word: "Start fresh" was all three. */}
+        <Group section="Your book" title="A clean slate">
           <StartFresh point={asked === 'start-fresh' ? nonce : undefined} />
         </Group>
         <Group section="Help" title="Getting started">

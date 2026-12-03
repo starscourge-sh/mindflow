@@ -117,6 +117,40 @@ function stampsOf(facts: Facts): { label: ReactNode; said: string }[] {
 }
 
 
+/**
+ * Every stamp the card can wear, as a ledger beside the book in Settings: each round stamp drawn as on the label, inked
+ * once earned and only a dashed ring before, with what earns it and how far along the book is ("62 of 100"). The same
+ * facts and order as the label's (stampsOf), so the two never disagree. It fills the half of the row beside the book
+ * that was bare, with what is true of this book.
+ */
+export function StampLedger(): React.JSX.Element | null {
+  const facts = useLive(() => call<Facts>('reader:card'), null as Facts | null)
+  if (!facts) return null
+  const days = facts.since ? Math.floor((Date.now() - new Date(facts.since).getTime()) / 86400000) : 0
+  const rows: { label: ReactNode; said: string; done: boolean; far?: string }[] = [
+    { label: '100', said: 'A hundred notes', done: facts.notes >= 100, far: `${facts.notes.toLocaleString('en-GB')} of 100` },
+    { label: <Link2 className="size-3.5" strokeWidth={1.75} />, said: 'A note linked to another', done: facts.linked },
+    { label: <Gem className="size-3.5" strokeWidth={1.75} />, said: 'A first gem reviewed', done: facts.reviewed },
+    { label: '30', said: 'Thirty days of Journal', done: facts.journal >= 30, far: `${facts.journal} of 30` },
+    { label: '1k', said: 'A thousand notes', done: facts.notes >= 1000, far: `${facts.notes.toLocaleString('en-GB')} of 1,000` },
+    { label: '1y', said: 'A year since the book began', done: days >= 365, far: facts.since ? `${days} of 365 days` : undefined }
+  ]
+  return (
+    <div data-stamp-ledger className="mt-4 max-w-sm">
+      <p className="mb-1.5 font-mono text-[0.625rem] font-medium tracking-[0.14em] text-muted-foreground uppercase">Stamps · {rows.filter((one) => one.done).length} of {rows.length}</p>
+      <ul className="m-0 list-none border-t border-border/70 p-0">
+        {rows.map((one) => (
+          <li key={one.said} data-stamp={one.said} data-earned={one.done || undefined} className="flex items-center gap-3 border-b border-border/70 py-1.5">
+            <span className={`grid size-[26px] shrink-0 place-items-center rounded-full font-mono text-[0.5625rem] font-medium tracking-tight ${one.done ? 'border border-foreground/60 text-foreground' : 'border border-dashed border-foreground/25 text-muted-foreground/60'}`}>{one.label}</span>
+            <span className={`min-w-0 flex-1 text-control ${one.done ? 'text-foreground' : 'text-muted-foreground'}`}>{one.said}</span>
+            <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{one.done ? 'Earned' : one.far ?? 'Not yet'}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** Room round the book in its picture, for its shadow on the table and a corner turned toward you. */
 const ROOM = 40
 
