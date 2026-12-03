@@ -2315,7 +2315,11 @@ export function useSmooth(box: HTMLElement | null): void {
     // A box inside the page that can still scroll the way the wheel goes (a
     // sample excerpt, a GIF grid, a list in a panel) takes the wheel itself;
     // the page only moves once that box is at its end.
-    const lenis = new Lenis({ wrapper, content: wrapper.firstElementChild as HTMLElement, lerp: 0.14, smoothWheel: true, allowNestedScroll: true,
+    // naiveDimensions: its end is read from the box each time, never from sizes it noted. Noted sizes are taken again
+    // only when the box or its first child changes size, so room added at the foot by anything else (the spacer for
+    // "New", [data-new-room]::after, put on the box itself on its first scroll) left its end short: the first push
+    // past a page's foot then scrolled the page back up by what it missed, about 94px (qa/overscroll-together.mjs).
+    const lenis = new Lenis({ wrapper, content: wrapper.firstElementChild as HTMLElement, lerp: 0.14, smoothWheel: true, allowNestedScroll: true, naiveDimensions: true,
       // Nothing past the fold (useScrollOnlyWhenNeeded): the wheel leaves it be.
       virtualScroll: () => wrapper.style.overflowY !== 'hidden' })
     // Anything that moves this box itself goes through Lenis, or the two fight.
