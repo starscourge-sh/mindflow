@@ -310,7 +310,8 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
                 <header className="mb-1 shrink-0 px-1">
                   <h2 className="flex items-baseline gap-2 text-heading font-semibold" style={{ color: `var(--tt-color-text-${quad.tint})` }}>
                     <span>{quad.title}</span>
-                    <span className="text-xs font-normal text-muted-foreground tabular-nums"><Rolling text={`${boxes[q].length} ${boxes[q].length === 1 ? 'task' : 'tasks'}`} by="word" /></span>
+                    {/* An empty box says so in its body ("Nothing here"): "Plan 0 tasks" over it said it twice. */}
+                    {boxes[q].length > 0 && <span className="text-xs font-normal text-muted-foreground tabular-nums"><Rolling text={`${boxes[q].length} ${boxes[q].length === 1 ? 'task' : 'tasks'}`} by="word" /></span>}
                     {/* The key only while a task is picked, and said in words: a bare 1 to 4 read as a count. */}
                     {chosen && q !== at.q && <span className="ml-auto flex items-center gap-1.5 text-xs font-normal text-muted-foreground">Send it here <Pressed keys={String(q + 1)} /></span>}
                   </h2>
