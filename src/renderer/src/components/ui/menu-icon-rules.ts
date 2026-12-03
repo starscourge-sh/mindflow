@@ -96,7 +96,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^go again\b/i, RotateCcw],
   [/^define\b|^what .+ means by\b/i, BookA],
   [/^what can .+ do\?$/i, Lightbulb],
-  [/^i have \d+ minutes?$|^~\d/i, Hourglass],
+  // A length on its own ("15 min", "1 h 30 min", "2 h"): how long a task takes, picked from its menu (the owner, 3 Dec).
+  [/^i have \d+ minutes?$|^~\d|^\d+ (min|h)( \d+ min)?$/i, Hourglass],
   [/^keep “/i, Plus],
   [/^keep (it|[0-9,]+) in words$|^fill in (its meaning|[0-9,]+ meanings)$|^make it a term$/i, BookA],
   [/^study (it|[0-9,]+) as cards?$/i, GraduationCap],
