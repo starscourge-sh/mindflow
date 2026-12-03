@@ -155,6 +155,10 @@ export function datesIn(text: string, at = new Date()): DateFound[] {
     // "oct 30" is the 30th of October, never October 2030.
     const monthDay = /^([a-z]+)\.?\s+(\d{2})$/i.exec(found.text)
     if (monthDay && found.start.isCertain('year')) date = dateReader().parseDate(`${monthDay[2]} ${monthDay[1]}`, at, { forwardDate: true }) ?? date
+    // "3 Dec" said on the 3rd of December is today, not next year's: read as noon, it was earlier than an afternoon's
+    // now, and looking forward sent it a year on ("!milestone Exam on 3 Dec" marked 2027 on 3 Dec 2026).
+    if (!found.start.isCertain('year') && found.start.isCertain('month') && found.start.isCertain('day') && dayjs(date).subtract(1, 'year').isSame(at, 'day'))
+      date = dayjs(date).subtract(1, 'year').toDate()
     const slip = edits.find((one) => one.slip && one.from < to && one.to > from)
     const said = text.slice(from, to)
     let guess: string | undefined
