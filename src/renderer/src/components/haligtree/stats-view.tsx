@@ -86,7 +86,8 @@ export function Section({ title, big, icon, children }: { title: string; big?: {
               {index === 0 && big && (
                 <p className="flex items-baseline gap-2 pt-1">
                   <span className="mf-big-number text-[2.25rem] leading-none text-foreground"><Rolling text={big.value} /></span>
-                  <span className="text-sm">{big.label}</span>
+                  {/* The unit in the body's size and full ink: in small grey it read as a footnote to its own number. */}
+                  <span className="text-body text-foreground">{big.label}</span>
                 </p>
               )}
               {row}
@@ -231,11 +232,9 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
 
         {weekLead && (
           <Section title="This week" big={{ value: weekLead.n, label: `${weekLead.n === 1 ? weekLead.one : weekLead.many} since Monday` }}>
-            {((week.captures > 0 && change !== null) || (week.tasksDone > 0 && weekLead.one !== 'task closed')) && <p>
-              {/* The figure above is said once: under it, only how it compares and what else the week held. */}
-              {week.captures > 0 && change !== null && <>{change === 0 ? 'The same as by this day last week' : <>{change > 0 ? 'Up' : 'Down'} <N>{`${Math.abs(change)}%`}</N> on the same days last week</>}. </>}
-              {week.tasksDone > 0 && weekLead.one !== 'task closed' && <>You closed <N>{plural(week.tasksDone, 'task', 'tasks')}</N>.</>}
-            </p>}
+            {/* The figure above is said once: under it, figures first, each a row of its own (a sentence buried them). */}
+            {week.captures > 0 && change !== null && <Fact label="Against the same days last week" value={change === 0 ? 'The same' : `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)}%`} />}
+            {week.tasksDone > 0 && weekLead.one !== 'task closed' && <Fact label="Tasks closed" value={num(week.tasksDone)} />}
           </Section>
         )}
 
@@ -271,9 +270,8 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
         </> : part === 'month' ? <>
         {month.reviews > 0 && (
           <Section title="Remembering, this month" big={{ value: percent(month.recalled, month.reviews), label: 'remembered' }}>
-            <p>
-              You remembered <N>{percent(month.recalled, month.reviews)}</N> of <N>{plural(month.reviews, 'review', 'reviews')}</N> on <N>{plural(month.reviewDays, 'day', 'days')}</N>, and you aim to remember <N>{Math.round(stats.retention * 100)}%</N>.
-            </p>
+            <Fact label="Cards reviewed" value={num(month.reviews)} note={`On ${plural(month.reviewDays, 'day', 'days')}`} />
+            <Fact label="What you aim to remember" value={`${Math.round(stats.retention * 100)}%`} />
           </Section>
         )}
 
@@ -284,9 +282,10 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
           <Section title="The month, in the work">
             {tags.length > 0 && <p>What you captured gathered around {sentence(tags.map(([tag]) => <N key={tag}>#{tag}</N>))}.</p>}
             {focusTools && stats.estimates.n > 0 && stats.estimates.estimated ? (
-              <p>
-                The <N>{plural(stats.estimates.n, 'task', 'tasks')}</N> you estimated and worked on in sessions {stats.estimates.n === 1 ? 'was' : 'were'} estimated at <N>{spent(stats.estimates.estimated)}</N> and took <N>{spent(stats.estimates.spent ?? 0)}</N>.
-              </p>
+              <Fact label="Estimated" value={spent(stats.estimates.estimated)} note={`For the ${plural(stats.estimates.n, 'task', 'tasks')} you estimated and worked on in sessions`} />
+            ) : null}
+            {focusTools && stats.estimates.n > 0 && stats.estimates.estimated ? (
+              <Fact label="Took" value={spent(stats.estimates.spent ?? 0)} />
             ) : null}
           </Section>
         )}
@@ -390,9 +389,8 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
                 </p>
               </div>
             )}
-            <p>
-              Of the <N>{yearTotal}</N> captures you made in {dayjs().year()}{by.open ? <>, <N>{by.open}</N> still wait in your Inbox</> : ', none waits in your Inbox'}. Letting one go counts as much as saving it as a gem; the split says what you tend to capture.
-            </p>
+            {/* The whole the split adds up to, as a figure; the parts are counted in the key above. */}
+            <Fact label={`Captures made in ${dayjs().year()}`} value={num(yearTotal)} note="Letting one go counts as much as saving it as a gem; the split says what you tend to capture." />
           </Section>
         )}
 

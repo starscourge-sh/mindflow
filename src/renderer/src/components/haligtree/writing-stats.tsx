@@ -3,7 +3,7 @@ import { useReading } from '@/lib/reads-in'
 import { DaysHeatmap } from './days-heatmap'
 import { DotRule } from './time-dots'
 import { inkShade } from './mono-card'
-import { Later, N, Section } from './stats-view'
+import { Fact, Later, Section } from './stats-view'
 import { num, plural } from '../../../../main/dates'
 
 type Written = {
@@ -36,11 +36,10 @@ export function WritingSection({ onOpen }: { onOpen?: (type: string, id: string)
   const amount = Object.fromEntries(words.days.map((one) => [one.day, one.words]))
   return (
     <Section title="Writing" big={{ value: num(words.today), label: words.today === 1 ? 'word written today' : 'words written today' }}>
-      <p data-words-week>
-        This week you wrote <N>{plural(words.week, 'word', 'words')}</N>
-        {change === null ? (words.week ? ', with nothing on the same days last week to set it against.' : '.') : change === 0 ? ', the same as by this day last week.' : <>, {change > 0 ? 'up' : 'down'} <N>{`${Math.abs(change)}%`}</N> on the same days last week.</>}{' '}
-        In all, <N>{plural(words.total, 'word', 'words')}</N> on <N>{plural(words.daysWritten, 'day', 'days')}</N>.
-      </p>
+      {/* Figures first, each a row of its own: the week against last week, then all of it (a sentence buried them). */}
+      <div data-words-week><Fact label="This week" value={plural(words.week, 'word', 'words')}
+        note={change === null ? (words.week ? 'Nothing on the same days last week to set it against' : undefined) : change === 0 ? 'The same as by this day last week' : `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)}% on the same days last week`} /></div>
+      <Fact label="In all" value={plural(words.total, 'word', 'words')} note={`On ${plural(words.daysWritten, 'day', 'days')}`} />
       {words.notes.length > 0 && (
         <ul data-words-notes className="flex flex-col gap-1">
           {words.notes.map((one) => (
@@ -58,7 +57,7 @@ export function WritingSection({ onOpen }: { onOpen?: (type: string, id: string)
       <DotRule className="flex flex-wrap items-center gap-x-1.5">Each square is a day, the bolder the more words you wrote
         <span aria-hidden className="inline-flex items-center gap-[3px]">{[0, 1, 2, 3, 4].map((step) => <span key={step} className="size-2.5 rounded-[2px]" style={{ background: inkShade(step) }} />)}</span>
       </DotRule>
-      <div data-words-year className="flex justify-end overflow-hidden"><DaysHeatmap amount={amount} weeks={52} className="min-w-0" /></div>
+      <div data-words-year className="overflow-hidden"><DaysHeatmap amount={amount} weeks={52} className="min-w-0" /></div>
       <p className="text-control">Counted as you write: words you add to a note, a gem, a page or a day's page. Words taken out never count against you.</p>
     </Section>
   )

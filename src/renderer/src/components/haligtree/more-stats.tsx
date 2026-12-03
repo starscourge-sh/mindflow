@@ -2,7 +2,7 @@ import { useLive } from '@/lib/haligtree'
 import { useReading } from '@/lib/reads-in'
 import { chime } from '@/lib/sound'
 import { taskName } from '@/lib/tasks'
-import { N, Section } from './stats-view'
+import { Fact, N, Section } from './stats-view'
 import { num, plural } from '../../../../main/dates'
 
 type TaskStats = { done: number; dated: number; onTime: number; late: number; waitedDays: number | null; moved: { id: string; title: string; reschedules: number; rollovers: number }[] }
@@ -60,12 +60,13 @@ export function UnsortedSection(): React.JSX.Element | null {
     // What got sorted leads; what waits is said once, plainly, with no age on it: an unread count shown as a debt is
     // what the audience page warns of ("a special anxiety reserved for unread lists of unread things", 2 Dec).
     <Section title="Sorting the Inbox" big={stats.sorted ? { value: num(stats.sorted), label: stats.sorted === 1 ? 'capture dealt with this month' : 'captures dealt with this month' } : undefined}>
-      <p data-unsorted>
+      {/* Figures first: how fast they left as one quiet line, what waits as a figure of its own. */}
+      {(stats.sorted >= 4 || (stats.sorted === 1 && stats.waitedDays !== null)) && <p data-unsorted>
         {/* "Half" only of four or more ("half of 3 within 134 days" read as nonsense); one is said as itself. */}
-        {stats.sorted >= 4 ? <>Half of them left the Inbox {(stats.waitedDays ?? 0) < 1 ? <>the day they were caught</> : <>within <N>{daysSaid(stats.waitedDays ?? 0)}</N> of being caught</>}.{' '}</>
-          : stats.sorted === 1 && stats.waitedDays !== null ? <>It left the Inbox {stats.waitedDays < 1 ? 'the day it was caught' : <><N>{daysSaid(stats.waitedDays)}</N> after it was caught</>}.{' '}</> : null}
-        {stats.waiting ? <><N>{num(stats.waiting)}</N> {stats.waiting === 1 ? 'is' : 'are'} in the Inbox for when you want them.</> : null}
-      </p>
+        {stats.sorted >= 4 ? <>Half of them left the Inbox {(stats.waitedDays ?? 0) < 1 ? <>the day they were caught</> : <>within <N>{daysSaid(stats.waitedDays ?? 0)}</N> of being caught</>}.</>
+          : <>It left the Inbox {(stats.waitedDays ?? 0) < 1 ? 'the day it was caught' : <><N>{daysSaid(stats.waitedDays ?? 0)}</N> after it was caught</>}.</>}
+      </p>}
+      {stats.waiting > 0 && <Fact label="In the Inbox for when you want them" value={num(stats.waiting)} />}
       <p className="text-meta text-(--mf-muted-strong)">Dealt with: made a gem, a page, a task or a question, resolved, or moved to the Bin. Archived ones are not counted as waiting.</p>
     </Section>
   )
