@@ -115,8 +115,11 @@ const TEASE = { step: 0.95, promise: 0.35, rise: 0.7 } as const
  * Plays itself (work list 147), as Spotify Wrapped does: each page held long enough to read it at 200 words a minute
  * plus a beat, never under `least` or over `most`. The music plays on under the turns. The last page waits for “Finish”.
  */
-// Half as long as it was (the owner, 3 Dec: "the pages stay for too long, decrease the time by 50%").
-const AUTO = { wpm: 400, beat: 1.25, least: 3, most: 6 } as const
+// From reading, not halving (the owner, 3 Dec: first "too long", then "flashing", "can you not figure out how long most
+// people would need to read"): adults read about 250 words a minute; a page holds its words at that pace plus a one
+// second beat to take in its picture, never under 4 s (a page of a few words still needs finding) or over 9 s (the page
+// then waits on you; ‹ › and the keys turn sooner or hold).
+const AUTO = { wpm: 250, beat: 1, least: 4, most: 9 } as const
 /**
  * “Finish”, the end as a moment (131): the score's last hit lands, the card holds a beat on the page as it is (no
  * postmark over it: the owner, 3 Dec, "tacky stamp"), then goes down as it came (the close, CLOSE) at `hold`.
@@ -136,7 +139,10 @@ const TURN = { fade: 0.22, drift: 5, accent: 0.25, rest: 0.25, resolve: 0.45 } a
  * (the owner, 3 Dec: "all taking its time and leading you to the first/next stat dump"; Wrapped's lead-in line before
  * each reveal). Never going back, never on a quick run of turns, never with Reduce motion.
  */
-const INTER = 1.4
+// Long enough to read, never a flash (the owner, 3 Dec: "the lead ins are basically flashing in and out"): a page name
+// is two to five words; a reader takes about a second to find the line and a quarter second a word, so the name is
+// fully up by 0.9 s and held to 2.3 s, then the page comes up under it over half a second.
+const INTER = 2.8
 /** How long an accent takes. */
 const ACCENT = 0.6
 /** Seconds after the figures page's accent until the first figure comes in (no envelope first: the owner, 3 Dec). */
@@ -829,9 +835,9 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 transition={{ duration: TURN.fade, ease: EASE }}>
                 {/* The lead-in: the page's name alone on the paper, then the page fades up under it as it goes. */}
                 {inter > 0 && <motion.div aria-hidden data-wrap-lead-in className="pointer-events-none absolute inset-0 z-[5] grid place-items-center" style={{ background: ink.page }}
-                  initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.45, ease: MOVE, delay: inter - 0.3 }}>
+                  initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.5, ease: MOVE, delay: inter - 0.5 }}>
                   <motion.p className="m-0 text-center" style={{ ...ROLE.big, color: ink.ink, fontSize: 'clamp(30px, 4.4cqi, 58px)', lineHeight: 1.1 }}
-                    initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.6, ease: ENTER, delay: 0.15 }}>
+                    initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.7, ease: ENTER, delay: 0.2 }}>
                     {LABEL[kind]}
                   </motion.p>
                 </motion.div>}
