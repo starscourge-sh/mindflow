@@ -1,12 +1,13 @@
 import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus"
 import { NodeSelection } from "@tiptap/pm/state"
 import { EditorContext, useEditorState, type Editor } from "@tiptap/react"
-import { useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { AlignCenter, AlignLeft, AlignRight, Brush, Captions, Contrast, Scissors } from "lucide-react"
 import { AliveIcon } from "@/components/ui/alive-icon"
 import TrashIcon from "@/components/ui/trash-icon"
 import { crumpleAway } from "@/lib/fly-home"
 import { chime } from "@/lib/sound"
+import { motionNow } from "@/lib/motion"
 import { toast } from "@/components/haligtree/ui"
 import { isKept, leftNoteSaid, refreshKept, seeUnlinked } from "@/lib/media-files"
 import DownloadIcon from "@/components/ui/download-icon"
@@ -88,6 +89,53 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
 
   const [painting, setPainting] = useState(false)
   const [cutting, setCutting] = useState(false)
+  const bar = useRef<HTMLDivElement>(null)
+  // Placed once when a picture is picked, then held where it is on screen while its options are chosen: placed afresh
+  // after each change, the bar jumped (69px up at S) as the picture under it changed shape, though the picture and the
+  // page stayed still (the owner, 3 Dec: "snaps you down with a jolt"). It moves only when the picture itself moves on
+  // screen (scrolled, or words above it changed), and then glides there. One object for good: a new one each render
+  // had the menu reconfigure on every keystroke.
+  const options = useMemo(() => {
+    let held: { pos: number; pic: number; top: string; left: string; above: boolean } | null = null
+    return {
+      placement: "top" as const,
+      flip: { fallbackPlacements: ["bottom" as const], padding: 12 },
+      shift: { padding: 12 },
+      offset: 14,
+      onHide: () => void (held = null),
+      onUpdate: () => {
+        const el = bar.current
+        if (!el || !editor || editor.isDestroyed) return
+        const pos = editor.state.selection.from
+        const dom = editor.view.nodeDOM(pos)
+        if (!(dom instanceof HTMLElement)) return
+        const pic = dom.getBoundingClientRect().top
+        const { top, left } = el.style
+        // Held only above the picture: one set beneath it (no room above) follows its foot, or a picture made larger
+        // would grow under the bar.
+        if (held?.above && held.pos === pos && Math.abs(pic - held.pic) <= 2) {
+          // The same picture where it was: the bar kept on the spot it had, whatever the picture's new shape asked for.
+          // Put back before the frame is drawn, so the new place is never seen.
+          el.style.top = held.top
+          el.style.left = held.left
+          return
+        }
+        el.style.transition = "none"
+        const above = el.getBoundingClientRect().bottom <= pic + 1
+        // The same picture moved (scrolled, or words above it changed): the bar glides after it, never a jump. Drawn at
+        // its old place first with no transition, so the change from there is the one that glides. A new picture: there.
+        if (held?.pos === pos && motionNow() === "all" && (held.top !== top || held.left !== left)) {
+          el.style.top = held.top
+          el.style.left = held.left
+          void el.offsetTop
+          el.style.transition = "top 220ms cubic-bezier(0.2, 0, 0, 1), left 220ms cubic-bezier(0.2, 0, 0, 1)"
+          el.style.top = top
+          el.style.left = left
+        } else el.style.transition = ""
+        held = { pos, pic, top, left, above }
+      },
+    }
+  }, [editor])
   if (!editor || !attrs) return null
 
   const set = (next: Record<string, string>): boolean =>
@@ -110,12 +158,8 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       // Clear above the picture, 12px from its ring (2px), so the picture and its ring stay whole: laid inside its top,
       // the bar (wider than a small picture) cut the picture and its ring (the user, 25 Nov: "does this make sense").
       // With no room above (the picture at the top of the pane), it goes as clear beneath it.
-      options={{
-        placement: "top",
-        flip: { fallbackPlacements: ["bottom"], padding: 12 },
-        shift: { padding: 12 },
-        offset: 14,
-      }}
+      options={options}
+      ref={bar}
     >
       <EditorContext.Provider value={{ editor }}>
         <Toolbar variant="floating">
