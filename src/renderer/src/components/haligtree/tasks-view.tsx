@@ -2202,7 +2202,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                 ) : row.heading ? (
                   // A row carried over this part's rows from another part: its heading lights, and the card says what letting go does.
                   <h2 data-row-part={row.heading} {...loud(row.heading === 'Overdue' && mode === 'today' ? 'late' : undefined, `list-ink mt-6 mb-1 flex items-center gap-1 ${row.heading === THREE ? 'border-b border-transparent' : 'border-b'} pb-1.5 text-meta font-medium ${DROP_LIT} data-[drop-hot]:rounded-md data-[drop-hot]:border-transparent`)}>
-                    <span className="min-w-0 truncate">{row.heading} <span className="font-normal text-muted-foreground"><Rolling text={row.count} /></span></span>
+                    {/* Today's three draws its three slots, filled or empty, so a count beside its name only said "Today's three 3". */}
+                    <span className="min-w-0 truncate">{row.heading}{row.heading !== THREE && <> <span className="font-normal text-muted-foreground"><Rolling text={row.count} /></span></>}</span>
                     {/* Every late one moved at once, with one Undo. Beside the name, not floated in a cut-off heading: its hover
                         fill was clipped at its edges (the user, 24 Nov). */}
                     {row.heading === 'Overdue' && mode === 'today' && <LateMenu tasks={base} className="-my-1.5 ml-auto shrink-0" />}
