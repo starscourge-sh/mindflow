@@ -711,14 +711,15 @@ export function installTicks(): () => void {
  * as a capture goes through the shredder, a card folding over. Read once and
  * kept; played through the same switch and volume as every other sound.
  */
+/** A bundled recording's bytes: a file small enough is built into the page as a data: address, which the page's rules
+ * will not fetch, so it is read straight from its letters; any other is fetched. Wrapped's score reads its files this way too. */
+export const recordingBytes = (url: string): Promise<ArrayBuffer> =>
+  url.startsWith('data:') ? Promise.resolve(Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (char) => char.charCodeAt(0)).buffer) : fetch(url).then((r) => r.arrayBuffer())
 const recordings = new Map<string, Promise<AudioBuffer | null>>()
 function load(context: BaseAudioContext, url: string): Promise<AudioBuffer | null> {
   if (url === MADE) return Promise.resolve(clockBuffer(context))
   let buffer = recordings.get(url)
-  // A file small enough is built into the page as a data: address, which the
-  // page's rules will not fetch: read straight from its letters instead.
-  const bytes = (): Promise<ArrayBuffer> =>
-    url.startsWith('data:') ? Promise.resolve(Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (char) => char.charCodeAt(0)).buffer) : fetch(url).then((r) => r.arrayBuffer())
+  const bytes = (): Promise<ArrayBuffer> => recordingBytes(url)
   if (!buffer) recordings.set(url, (buffer = bytes().then((data) => context.decodeAudioData(data)).catch(() => null)))
   return buffer
 }

@@ -1,6 +1,6 @@
 import { createElement, useEffect, useRef, useState } from 'react'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
-import { chime } from '@/lib/sound'
+import { chime, recordingBytes } from '@/lib/sound'
 import { Volume2, VolumeX } from '@/components/ui/icons'
 import { Tip } from './ui'
 import clockUrl from '@/assets/sounds/clock-watch-second.m4a'
@@ -35,7 +35,7 @@ const FILES: Record<string, string> = {
 }
 let kit: Promise<Kit> | null = null
 const kitOf = (context: BaseAudioContext): Promise<Kit> => (kit ??= Promise.all(Object.entries(FILES).map(async ([name, url]) =>
-  [name, await context.decodeAudioData(await (await fetch(url)).arrayBuffer())] as const)).then(Object.fromEntries))
+  [name, await context.decodeAudioData(await recordingBytes(url))] as const)).then(Object.fromEntries))
 
 type Rig = { context: AudioContext; score: ReturnType<typeof scoreOf>; timer: number; sleep: number }
 let rig: Rig | null = null
