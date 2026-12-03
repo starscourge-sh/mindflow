@@ -337,7 +337,9 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     const shadesOf = (token: string): Shades => {
       let found = shades.get(token)
       if (!found) shades.set(token, (found = {
-        base: resolve(token),
+        // On a dark page a dot is lifted toward white: a plain note's grey is mixed with the page itself (NOTE_TINT), and on
+        // near-black it all but vanished (the owner's book, 3 Dec: 3px dots, dim grey on black).
+        base: resolve(dark ? `color-mix(in oklab, ${token} 70%, white)` : token),
         light: resolve(`color-mix(in oklab, ${token} 78%, white)`),
         rim: resolve(`color-mix(in oklab, ${token} 84%, black)`),
         ring: resolve(`color-mix(in oklab, ${token} ${dark ? 70 : 64}%, black)`)
