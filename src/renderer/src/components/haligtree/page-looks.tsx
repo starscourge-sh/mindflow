@@ -143,30 +143,29 @@ export function FormHead({ begun }: { begun: string }): React.JSX.Element {
 }
 
 /**
- * The note's words' own box (the editor's content, which scrolls with them), for a look that draws beside the words.
- * The header is drawn before the editor (a note opened with a look already on found no editor yet, and drew nothing:
- * Book furniture on the lead's run, 2 Dec), and the editor is made again when the note is read afresh: so the pane is
- * watched for the editor arriving or being replaced, and the box is taken from it then.
+ * The note's words (the editor's own element), for a look that draws beside them, in their box (the editor's content,
+ * which scrolls with them). The header is drawn before the editor; the editor lays its words into its box in an effect
+ * of its own; and it can make its words afresh inside the same box when the note is read again. So the pane is watched,
+ * and the words are taken again whenever the ones held have left the page: a look that held a box, or words no longer
+ * on the page, measured nothing (Book furniture: 0 pages and no tabs, three runs, 2 and 3 Dec).
  */
-function useWordsBox(on: boolean, mark: React.RefObject<HTMLSpanElement | null>): HTMLElement | null {
-  const [box, setBox] = useState<HTMLElement | null>(null)
+function useWords(on: boolean, mark: React.RefObject<HTMLSpanElement | null>): { words: HTMLElement; box: HTMLElement } | null {
+  const [found, setFound] = useState<{ words: HTMLElement; box: HTMLElement } | null>(null)
   useLayoutEffect(() => {
     const pane = on ? mark.current?.closest<HTMLElement>('[data-open]') : null
-    if (!pane) return setBox(null)
-    let found: HTMLElement | null = null
-    // Only a box holding the words counts: the editor lays its words into its box in an effect of its own, after the
-    // box is on the page, and a box taken the moment it arrived was still empty (Book furniture measured nothing, 3 Dec).
+    if (!pane) return setFound(null)
+    let held: HTMLElement | null = null
     const look = (): void => {
-      if (found?.isConnected && found.querySelector(':scope > .tiptap.ProseMirror')) return
-      found = pane.querySelector<HTMLElement>('.haligtree-editor-content > .tiptap.ProseMirror')?.parentElement ?? null
-      setBox(found)
+      if (held?.isConnected) return
+      held = pane.querySelector<HTMLElement>('.haligtree-editor-content > .tiptap.ProseMirror')
+      setFound(held?.parentElement ? { words: held, box: held.parentElement } : null)
     }
     look()
     const watch = new MutationObserver(look)
     watch.observe(pane, { childList: true, subtree: true })
     return () => watch.disconnect()
   }, [on, mark])
-  return box
+  return found
 }
 
 /** The first block of the body: after the title (the first line, words or a heading), past the Properties strip and
@@ -184,13 +183,14 @@ export function bodyStart(words: HTMLElement): HTMLElement | undefined {
  */
 export function MarginSource({ on, who, where, year }: { on: boolean; who?: string | null; where?: string | null; year?: string | null }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
-  const box = useWordsBox(on, mark)
+  const held = useWords(on, mark)
+  const box = held?.box ?? null
   // Level with the words it belongs to: the first line after the title, in the margin column's own left edge (the
   // words' column is centred on a wide page, so both are read from it as it is, when its size changes).
   const [at, setAt] = useState<{ left: number; top: number } | null>(null)
   useEffect(() => {
-    const words = box?.querySelector<HTMLElement>('.tiptap.ProseMirror')
-    if (!words) return setAt(null)
+    const words = held?.words
+    if (!words || !box) return setAt(null)
     const measure = (): void => {
       const style = getComputedStyle(words)
       const column = parseFloat(style.getPropertyValue('--mf-margin-col')) * parseFloat(getComputedStyle(document.documentElement).fontSize) || 0
@@ -198,12 +198,12 @@ export function MarginSource({ on, who, where, year }: { on: boolean; who?: stri
       const top = words.offsetTop + (first?.offsetTop ?? 0)
       setAt({ left: words.offsetLeft + parseFloat(style.paddingLeft) - column, top })
       // The margin rule starts there, under the title, never through it.
-      box!.style.setProperty('--mf-rule-top', `${first?.offsetTop ?? 0}px`)
+      box.style.setProperty('--mf-rule-top', `${first?.offsetTop ?? 0}px`)
     }
     const watch = new ResizeObserver(measure)
     watch.observe(words)
     return () => watch.disconnect()
-  }, [box])
+  }, [held]) // eslint-disable-line react-hooks/exhaustive-deps
   const first = [who, year].filter(Boolean).join(', ')
   return (
     <>
@@ -243,18 +243,29 @@ function wordsOf(head: HTMLElement): string {
 
 export function Furniture({ on, place }: { on: boolean; /** The note's kept place's name (its documentId). */ place: string }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
-  const box = useWordsBox(on, mark)
+  const held = useWords(on, mark)
+  const box = held?.box ?? null
   const [laid, setLaid] = useState<{ pages: number; page: number; edge: number; tabs: { top: number; label: string; at: number }[] }>({ pages: 0, page: 0, edge: 0, tabs: [] })
   // Read once as the note opens: where you stopped last time, before this visit moves it.
   const [ribbon] = useState(() => {
     const kept = placeOf(place)
     return kept && !kept.done && kept.top > 400 ? kept.top : null
   })
+  // What the look is doing, on the pane for a probe to read: off, waiting (no words on the page yet), short (under a
+  // page and a half and fewer than two sections: nothing true to draw), drawn.
+  useLayoutEffect(() => {
+    const pane = mark.current?.closest<HTMLElement>('[data-open]')
+    if (!pane) return
+    pane.dataset.furnitureState = !on ? 'off' : !held ? 'waiting' : laid.pages || laid.tabs.length ? 'drawn' : 'short'
+    return () => void delete pane.dataset.furnitureState
+  }, [on, held, laid])
   useEffect(() => {
-    const words = box?.querySelector<HTMLElement>('.tiptap.ProseMirror')
+    const words = held?.words
     if (!box || !words) return
     const measure = (): void => {
-      const page = Math.round(words.clientWidth * PAGE_RATIO)
+      // A page is the words' own measure at a notebook's proportion, its gutters left out.
+      const style = getComputedStyle(words)
+      const page = Math.round((words.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) * PAGE_RATIO)
       const tall = words.getBoundingClientRect().height
       const top = box.getBoundingClientRect().top
       const heads = [...words.querySelectorAll<HTMLElement>(':scope > h1, :scope > h2')].filter((head, at) => !(at === 0 && head === words.firstElementChild))
@@ -272,9 +283,9 @@ export function Furniture({ on, place }: { on: boolean; /** The note's kept plac
     const watch = new ResizeObserver(measure)
     watch.observe(words)
     return () => watch.disconnect()
-  }, [box])
+  }, [held]) // eslint-disable-line react-hooks/exhaustive-deps
   const open = (at: number): void => {
-    const words = box?.querySelector<HTMLElement>('.tiptap.ProseMirror')
+    const words = held?.words
     const heads = words ? [...words.querySelectorAll<HTMLElement>(':scope > h1, :scope > h2')].filter((head, n) => !(n === 0 && head === words.firstElementChild)) : []
     chime('tap')
     heads[at]?.scrollIntoView({ behavior: document.documentElement.dataset.motion === 'off' ? 'auto' : 'smooth', block: 'start' })

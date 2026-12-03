@@ -71,12 +71,19 @@ try {
   const body = { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'A long walk through Frankenstein' }] }] }
   for (const part of ['Letters', 'The creature', 'The ice']) {
     body.content.push({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: part }] })
-    for (let n = 0; n < 14; n++) body.content.push(para(`${part}, line ${n + 1}: Nothing is so painful to the human mind as a great and sudden change. Beware; for I am fearless, and therefore powerful.`))
+    for (let n = 0; n < 24; n++) body.content.push(para(`${part}, line ${n + 1}: Nothing is so painful to the human mind as a great and sudden change. Beware; for I am fearless, and therefore powerful.`))
   }
   await h.evaluate(([one, doc]) => window.api.captures.save(one, { body: doc }), [id, body])
   await field(id, '_furniture', true)
   await c.send('capture', id)
   await wait(1800)
+  // What the look saw, said before the check: its state on the pane, the words' height and page, and the sections.
+  const seen = await h.evaluate(() => {
+    const pane = document.querySelector('[data-open].note-pane')
+    const words = pane?.querySelector('.haligtree-editor-content > .tiptap.ProseMirror')
+    return { state: pane?.dataset.furnitureState ?? '(none)', open: pane?.getAttribute('data-open'), tall: Math.round(words?.getBoundingClientRect().height ?? 0), width: words?.clientWidth ?? 0, sections: words?.querySelectorAll(':scope > h2').length ?? 0, editors: pane?.querySelectorAll('.tiptap.ProseMirror').length ?? 0 }
+  })
+  console.log(`furniture on ${id}: ${JSON.stringify(seen)}`)
   const furniture = await h.evaluate(() => ({ pages: document.querySelectorAll('[data-open].note-pane [data-page-number]').length, tabs: [...document.querySelectorAll('[data-open].note-pane [data-fore-tab]')].map((tab) => tab.textContent) }))
   check('a long note numbers its pages and prints a tab per section', furniture.pages >= 1 && furniture.tabs.length === 3, JSON.stringify(furniture))
   await h.locator('[data-fore-tab]', { hasText: 'The ice' }).first().click()
