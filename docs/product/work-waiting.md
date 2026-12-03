@@ -172,7 +172,7 @@ Look, app-wide
 
 Other
 - 101. The popover freeze (floating-ui walking scroll parents) | **partly**, landed 2 Dec (brought onto main from the 27 Nov branch: 67355b2cf, probe lines in qa/day-page-cap.mjs e37eb0a56; ⌘K and the app's own sheets hide the day's writer's line again, 50cb2f0e3; a name's card moves with its name, c840ec6a7): page-wide :has() rules and editor tips' scroll listening removed; the freeze never reproduced
-- 102. Your own handbook, after the rule clean-up | **queued**
+- **[done: ~/Documents/forge/playbook/handbook, four chapters (build, test, check, improve) on git, checked 3 Dec]** 102. Your own handbook, after the rule clean-up | **queued**
 - 103. Backup: a full iCloud, pictures in backups and exports, proven | **done** 27 Nov, merged: a restored book keeps its pictures (backup-trust 24/24, export-trust 15/15, byte for byte); errors say the real reason
 - 104. The Mac's powers: "Who said it", context on capture | **done** 27 Nov, merged: a quote typed over a web page offers that page's named author ("Use it ⇥"); box-who 13/13. Where you captured from was already kept
 - 105. Meetings: same person, live line highlight, mic switch | **done** 27 Nov, merged (c390ae60a): "Same person as", the microphone picker; Sources person menu "Copy link" and "Move to the Bin"; meeting-record 36/36, meeting-sound-from 15/15, source-person-menu 7/7
