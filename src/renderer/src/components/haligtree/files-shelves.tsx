@@ -261,7 +261,9 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
           // every one, with "Image" said again under that.
           const own = one.name ? bare(one.name) : ''
           const title = picture ? own || note || when(one) : nameOf(one)
-          const meta = picture ? (own || note ? when(one) : 'In no note') : `${kindWord(one)} · ${when(one)}`
+          // A tape, a book cover and a frame with its play mark already say what they are: the kind word only repeated
+          // it, and cut the date short ("Recording · Added ..."). A document's face may be only its kind's icon, so it keeps it.
+          const meta = picture ? (own || note ? when(one) : 'In no note') : one.kind === 'document' ? `${kindWord(one)} · ${when(one)}` : when(one)
           // A little larger or smaller each, the same for the same file, so the line reads as things set down by hand.
           const scale = 0.84 + (hashText(one.src) % 17) / 100
           return (
