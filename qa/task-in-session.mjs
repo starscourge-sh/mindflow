@@ -489,9 +489,11 @@ try {
     const many = await hoverTip(`${row(B)} [data-task-spent]`)
     check('7 thirty sessions: “Across 30 focus sessions”', many.length === 1 && /^Across 30 focus sessions/.test(many[0]), JSON.stringify(many))
     // Before the first whole minute, nothing; then “1 min so far”. The row with a step under it keeps its tree.
-    if (await h.locator(`${row(C)} [data-steps-fold]`).count()) await h.locator(`${row(C)} [data-steps-fold]`).click()
+    // Its steps are light subtasks now (item 286), drawn as rows hung under it on the tree line (data-twig-of), opened by
+    // its "0/2" fold: the probe read a list inside the row (data-steps-of) that only stands while a step is being written.
+    if (await h.locator(`${row(C)} [data-kids-fold][aria-expanded="false"]`).count()) await h.locator(`${row(C)} [data-kids-fold]`).click()
     await wait(400)
-    const tree = await h.evaluate((sel) => { const list = document.querySelector(`${sel} [data-steps-of]`); return list ? JSON.stringify([...list.querySelectorAll('[role="listitem"]')].map((li) => { const r = li.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top - list.closest('[data-task-row]').getBoundingClientRect().top)] })) : null }, row(C))
+    const tree = await h.evaluate((sel) => { const task = document.querySelector(sel); const steps = task ? [...document.querySelectorAll(`[data-task-row][data-twig-of="${task.getAttribute('data-id')}"]`)] : []; return steps.length ? JSON.stringify(steps.map((one) => { const r = one.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top - task.getBoundingClientRect().top)] })) : null }, row(C))
     const cBefore = await boxes(C)
     await ran(C, 20_000, 'run', 25 * MIN)
     await nudge()
@@ -499,7 +501,7 @@ try {
     await forward(45_000)
     await nudge()
     const minute = await spent(C)
-    const treeAfter = await h.evaluate((sel) => { const list = document.querySelector(`${sel} [data-steps-of]`); return list ? JSON.stringify([...list.querySelectorAll('[role="listitem"]')].map((li) => { const r = li.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top - list.closest('[data-task-row]').getBoundingClientRect().top)] })) : null }, row(C))
+    const treeAfter = await h.evaluate((sel) => { const task = document.querySelector(sel); const steps = task ? [...document.querySelectorAll(`[data-task-row][data-twig-of="${task.getAttribute('data-id')}"]`)] : []; return steps.length ? JSON.stringify(steps.map((one) => { const r = one.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top - task.getBoundingClientRect().top)] })) : null }, row(C))
     check('5 nothing before the first whole minute (0:20), then “1 min so far” (1:05)', early === null && minute === '1 min so far' && !!(await box(dot(C))), `${early} then ${minute}`)
     check('a task with a step open under it: the dot and the time come, its steps stay where they hung', !!tree && tree === treeAfter && (await boxes(C)) === cBefore && !!(await box(dot(C))) && minute !== null, `${tree} -> ${treeAfter}`)
     if (SHOTS) await shot('step-running-light', await around(C, 60))
