@@ -306,7 +306,8 @@ export function QueueView(): React.JSX.Element {
                   // How far through: the ones read since the oldest still waiting was added, out of those and the ones waiting.
                   <span data-queue-progress className="flex items-center gap-2 font-normal">
                     <span className="text-foreground tabular-nums"><span className="font-semibold"><Rolling text={done} /> of <Rolling text={total} /></span> read</span>
-                    <ProgressBar value={total ? done / total : 0} label={`${num(done)} of ${num(total)} read`} thick={3} className="w-24" />
+                    {/* In the line look, its read part in full ink: at the Goals page's quiet 35% a hairline 2 of 7 along read as no progress at all (3 Dec critique). */}
+                    <ProgressBar value={total ? done / total : 0} label={`${num(done)} of ${num(total)} read`} thick={3} ink="color-mix(in oklab, var(--foreground) 80%, transparent)" className="w-24" />
                   </span>
                 }>
                 <div ref={nextBox}>
@@ -316,11 +317,13 @@ export function QueueView(): React.JSX.Element {
                   ))}
                 </SortableList>
                 </div>
+                {/* Its section's own short action; that the notes stay is the tip's, not a sentence under both sections (3 Dec critique). */}
+                <Tip label={`${queue.length === 1 ? 'Takes it' : `Takes all ${num(queue.length)}`} out of Up next. The notes stay where they are.`}>
                 <button type="button" data-queue-clear-next onClick={clearNext}
-                  className="mt-0.5 flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-control font-medium text-(--mf-muted-strong) transition-colors hover:bg-accent/50 hover:text-foreground">
+                  className="mt-0.5 flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-left text-control text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground">
                   <Trash2 aria-hidden className="size-3.5" /> {clearNextSaid}
-                  <span className="font-normal text-muted-foreground">the notes stay where they are</span>
                 </button>
+                </Tip>
               </IslandBox>
             )}
             {read.length > 0 && (
@@ -380,15 +383,16 @@ export function QueueView(): React.JSX.Element {
                   })}
                 </AnimatePresence>
                 </div>
+                <Tip label={`${read.length === 1 ? 'Takes it' : `Takes all ${num(read.length)}`} out of Read. The notes stay where they are.`}>
                 <button type="button" data-queue-clear onClick={() => {
                   // Cleared with a count, and one undo puts every one back, dated as it was.
                   const was = read
                   void readingQueue.forget().then(() => (chime('away'), toast(`Cleared ${num(was.length)} from Read`, () =>
                     void Promise.all(was.map((row) => readingQueue.restore({ id: row.id, item_type: row.type, item_id: row.itemId, position: 0, added_at: row.addedAt, done_at: row.doneAt }))))))
-                }} className="mt-0.5 flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-control font-medium text-(--mf-muted-strong) transition-colors hover:bg-accent/50 hover:text-foreground">
+                }} className="mt-0.5 flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-left text-control text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground">
                   <Trash2 aria-hidden className="size-3.5" /> {read.length === 1 ? 'Clear Read' : `Clear all ${num(read.length)} from Read`}
-                  <span className="font-normal text-muted-foreground">the notes stay where they are</span>
                 </button>
+                </Tip>
               </IslandBox>
               </div>
             )}
