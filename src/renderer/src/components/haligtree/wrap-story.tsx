@@ -36,7 +36,7 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
-import { HabitDots, Held, HourDots, LuggageTag, MonoCard, PrintStack, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, Stub, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
+import { HabitDots, Held, HourDots, LuggageTag, MonoCard, PrintStack, Receipt, Reel, Sealed, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, Stub, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -1318,7 +1318,11 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             ))}
           </ol>}
         </>,
-        b: <div data-wrap-prints className="my-auto"><PrintStack pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} at={accent} /></div>
+        b: <div data-wrap-prints className="my-auto">{n >= 7
+          ? <Reel pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} at={accent}
+            title={f.period === 'week' ? `Week ${issueOf('week', f.from)}` : f.period === 'month' ? dayjs(f.from).format('MMMM') : f.name}
+            issue={`Disc ${f.period === 'year' ? 1 : issueOf(f.period, f.from)}`} when={[f.period === 'year' ? 'The year' : dayjs(f.from).format('MMM'), dayjs(f.from).format('YYYY')]} />
+          : <PrintStack pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} at={accent} />}</div>
       })
     }
     case 'journal': {
@@ -1449,7 +1453,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           </div>}
         </>,
         // A wall calendar with the days you wrote torn open, a line of yours under each it has (the torn calendar).
-        b: f.period === 'year' ? <Almanac f={f} wash={WASH.sienna} /> : <TornCalendar from={f.from} to={f.to} period={f.period} written={new Set(b.wroteOn)} lines={journalLines(f)} />
+        b: f.period === 'year' ? <Almanac f={f} wash={WASH.sienna} /> : <TornCalendar from={f.from} to={f.to} period={f.period} written={new Set(b.wroteOn)} lines={journalLines(f)} perDay={b.perDay} at={accent}
+          pictures={new Map(f.pictures.filter((one) => one.at).map((one) => [dayKey(one.at), one.src] as [string, string]).reverse())} />
       })
     }
     case 'hours': {
@@ -1649,7 +1654,10 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         a: <>
           <Heading title={`The ${f.period} in figures`} wash={WASH.sienna} />
           {/* A sheet of stamps, one a figure (GK.DSN's nine): laid one after another, the last postmarked. */}
-          <StampSheet period={f.period} from={f.from} at={accent} figures={rows.slice(0, 6).map(([label, value, note, said]) => ({ label, value, note, long: said.length }))} />
+          {/* Sealed, then dealt out (R115, Spotify's sealed pack): the figures wait in an envelope with its clue typed on the tag. */}
+          <Sealed clue={`${plural(Math.min(6, rows.length), 'figure')} from ${f.period === 'week' ? 'your week' : f.name}. Sealed until now.`} at={accent}>
+            <StampSheet period={f.period} from={f.from} at={accent === undefined ? undefined : accent + 1.9} figures={rows.slice(0, 6).map(([label, value, note, said]) => ({ label, value, note, long: said.length }))} />
+          </Sealed>
         </>,
         // The right half closes the span on your book, Settings' own (reader-card.tsx), bound in the span's cloth, with
         // the line of the span and the last word under it.

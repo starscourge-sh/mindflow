@@ -31,6 +31,8 @@ export type WrapBook = {
   streak: { n: number; from: string; to: string }
   /** Days with anything written. */
   wroteOn: string[]
+  /** How many things were written on each of those days, so each day on the calendar is drawn as full as it was. */
+  perDay: Record<string, number>
   /** The hour things were written most (0 to 23) and how many came in it; null with fewer than eight. */
   hour: { hour: number; n: number } | null
   /** Writing pages begun in it, and books set to Finished in it. */
@@ -288,6 +290,7 @@ export function wrapBook(from: string, to: string): WrapBook {
     usedLine,
     streak: runOf(wroteOn),
     wroteOn,
+    perDay: written.reduce<Record<string, number>>((all, one) => { const day = dayKey(one.at); if (day >= from && day <= to) all[day] = (all[day] ?? 0) + 1; return all }, {}),
     hour: total >= 8 && order[0].n > order[1].n ? order[0] : null,
     pages: gems.filter((one) => one.tier === 'article').length,
     finished: finished.slice(0, 6),

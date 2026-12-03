@@ -467,13 +467,15 @@ export function Shelf({ books, period, at }: { books: { title: string; by?: stri
   // itself shaded round as cloth over board is, its head and tail bands catching the light.
   return (
     <div data-series-shelf className="my-auto">
-      <div className="flex h-[19em] items-end gap-[0.3em] overflow-hidden px-[0.4em]">
+      <div className="flex h-[19em] items-end gap-[0.3em] overflow-hidden px-[0.4em] [perspective:900px]">
         {books.slice(0, 5).map((one, i) => i === 0 && books.length > 1 ? (
           // The work you kept most from stands turned face out on the shelf, its cover readable at a glance, as the
           // owner's board shows a favourite among spines ("ui references" videoframe_4567.png, "FAVORITE BOOKS").
           <motion.div key={one.title} data-series-face className="relative flex h-[88%] w-[9.5em] shrink-0 flex-col justify-between rounded-r-[3px] p-[0.9em]"
             style={{ background: `linear-gradient(90deg, rgb(0 0 0 / 0.35) 0, rgb(255 255 255 / 0.12) 4%, transparent 9%), color-mix(in srgb, ${clothInk(period)} 88%, ${PRINT.ink})`, color: PRINT.paper, boxShadow: '4px 6px 10px -4px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.08)' }}
-            initial={at === undefined ? false : { y: '102%' }} animate={{ y: '0%' }} transition={{ duration: 0.42, ease: EASE, delay: at ?? 0 }}>
+            initial={at === undefined ? false : { y: '0%', rotateY: -78, opacity: 0.9 }} animate={{ y: '0%', rotateY: 0, opacity: 1 }}
+            transition={{ duration: 0.7, ease: EASE, delay: (at ?? 0) + 0.05 * books.length + 0.3 }}
+            onAnimationStart={() => at !== undefined && !still() && window.setTimeout(() => paperSound('slide'), ((at ?? 0) + 0.05 * books.length + 0.3) * 1000)}>
             <span aria-hidden className="h-px w-full" style={{ background: 'linear-gradient(90deg, #b8913a, #f0d488, #b8913a)' }} />
             <span className="text-balance" style={{ fontFamily: TYPE.display, fontSize: '1.45em', lineHeight: 1.05 }}>{one.title.length > 48 ? `${one.title.slice(0, 47).replace(/\s+\S*$/, '')}…` : one.title}</span>
             {one.by && <span style={caps('0.62em', { color: 'rgb(247 241 227 / 0.8)' })}>{one.by.length > 28 ? `${one.by.slice(0, 27)}…` : one.by}</span>}
@@ -551,7 +553,6 @@ export function Reel({ pictures, title, issue, when, at }: { pictures: { src: st
     else round()
     return () => (click?.stop(), drift?.stop())
   }, [lever, turn])
-  const named = [...new Set(pictures.map((one) => one.title.replace(/\.[a-z0-9]+$/i, '').trim()).filter(Boolean))].slice(0, 3)
   return (
     <div data-series-reel className="relative mx-auto aspect-square w-[min(100%,24em)] [container-type:inline-size]">
       <motion.button type="button" aria-label={`${title}: ${plural(scenes.length, 'picture')}. Click to turn on one.`} onClick={() => setLever((was) => was + 1)}
@@ -578,7 +579,6 @@ export function Reel({ pictures, title, issue, when, at }: { pictures: { src: st
           <span style={{ fontFamily: TYPE.hand, fontSize: '7.5cqw', lineHeight: 1, color: '#b5362b' }}>{title}</span>
           <span className="mt-[1cqw]" style={caps('2.6cqw')}>{issue}</span>
           <span className="mt-[9cqw] flex w-full justify-between px-[4cqw]" style={{ fontFamily: TYPE.display, fontSize: '4.2cqw' }}><span>{when[0]}</span><span>{when[1]}</span></span>
-          {named.length > 0 && <span className="mt-[2cqw] line-clamp-2 max-w-[80%] text-[2.6cqw] leading-[1.25]" style={{ fontFamily: TYPE.label, fontWeight: 600 }}>Includes {named.join(', ')}</span>}
         </span>
       </motion.button>
     </div>
@@ -602,13 +602,15 @@ function ReelWindow({ src, title }: { src: string; title: string }): React.JSX.E
  * each day you wrote on a piece of paper lifted off the page, a line of yours under it where there is one. A week shows
  * its own seven days. The pieces lift slightly as the page shows.
  */
-export function TornCalendar({ from, to, period, written, lines, at }: { from: string; to: string; period: Period; written: Set<string>; lines?: Map<string, string>; at?: number }): React.JSX.Element {
+export function TornCalendar({ from, to, period, written, lines, at, perDay = {}, pictures = new Map() }: { from: string; to: string; period: Period; written: Set<string>; lines?: Map<string, string>; at?: number; /** Things written each day. */ perDay?: Record<string, number>; /** A picture you kept on a day, by its day. */ pictures?: Map<string, string> }): React.JSX.Element {
   const cloth = clothInk(period)
   const start = period === 'week' ? dayjs(from) : dayjs(from).startOf('month')
   const cells: (string | null)[] = period === 'week' ? [] : Array.from({ length: (start.day() + 6) % 7 }, () => null)
   const end = period === 'week' ? dayjs(to) : start.endOf('month')
   for (let d = start; !d.isAfter(end, 'day'); d = d.add(1, 'day')) cells.push(d.format('YYYY-MM-DD'))
   const said = [...(lines ?? [])].filter(([day]) => written.has(day)).slice(0, 2)
+  const most = Math.max(1, ...Object.values(perDay))
+  const today = dayjs().format('YYYY-MM-DD')
   return (
     <div data-series-calendar className="my-auto">
       <div className="grid grid-cols-7 gap-[0.3em]">
@@ -616,15 +618,39 @@ export function TornCalendar({ from, to, period, written, lines, at }: { from: s
         {cells.map((day, i) => {
           if (!day) return <span key={i} />
           const on = written.has(day)
+          const n = perDay[day] ?? 0
+          const picture = pictures.get(day)
           const tilt = ((i * 37) % 7) - 3
+          // Each day drawn as it was (the owner, 3 Dec: "for tackiness sometimes the solution is extreme detail and
+          // realism"): a day you kept a picture on is that picture, tipped in with its date written over it; a written
+          // day is a torn leaf whose ink marks count what you wrote (a tally, five to a gate); a day with nothing is the
+          // bare printed date, faint; a day still to come is fainter still.
           return (
-            <span key={day} data-day={day} data-torn={on ? '' : undefined} className="relative grid aspect-square place-items-center text-[0.82em] tabular-nums" style={{ color: 'var(--wp-quiet)' }}>
+            <span key={day} data-day={day} data-torn={on ? '' : undefined} data-day-n={n || undefined} className="relative grid aspect-square place-items-center text-[0.82em] tabular-nums" style={{ color: 'var(--wp-quiet)', opacity: day > today ? 0.35 : 1 }}>
               {on ? (
                 <motion.span className="absolute inset-[4%] grid place-items-center" style={LIFT}
                   initial={at === undefined ? false : { y: 0, rotate: 0 }} animate={{ y: at === undefined ? -1.5 : -2, rotate: tilt }} transition={{ duration: 0.35, ease: EASE, delay: (at ?? 0) + (i % 7) * 0.02 }}>
-                  <span className="grid size-full place-items-center" style={{ background: PRINT.paper, color: cloth, clipPath: 'polygon(0 6%, 18% 0, 40% 5%, 62% 0, 84% 4%, 100% 0, 97% 30%, 100% 58%, 96% 82%, 100% 100%, 70% 96%, 44% 100%, 20% 95%, 0 100%, 4% 70%, 0 40%)', fontFamily: TYPE.display, fontSize: '1.25em' }}>{dayjs(day).date()}</span>
+                  {picture ? (
+                    <span className="relative block size-full overflow-hidden" style={{ background: PRINT.paper, padding: '7%' }}>
+                      <img src={picture} alt="" draggable={false} decoding="async" className="block size-full object-cover" />
+                      <span className="absolute top-[8%] left-[10%]" style={{ fontFamily: TYPE.display, fontSize: '1.05em', color: '#fff', textShadow: '0 1px 3px rgb(0 0 0 / 0.6)' }}>{dayjs(day).date()}</span>
+                    </span>
+                  ) : (
+                    <span className="relative flex size-full flex-col items-center justify-center" style={{ background: `linear-gradient(170deg, #fbf7ec, ${PRINT.paper} 60%, #ece3cf)`, color: cloth, clipPath: 'polygon(0 6%, 18% 0, 40% 5%, 62% 0, 84% 4%, 100% 0, 97% 30%, 100% 58%, 96% 82%, 100% 100%, 70% 96%, 44% 100%, 20% 95%, 0 100%, 4% 70%, 0 40%)' }}>
+                      <span style={{ fontFamily: TYPE.display, fontSize: '1.2em', lineHeight: 1 }}>{dayjs(day).date()}</span>
+                      {n > 0 && <svg aria-label={`${n} written`} viewBox="0 0 40 10" className="mt-[8%] h-[0.55em] w-[70%]" style={{ opacity: 0.35 + 0.65 * (n / most) }}>
+                        {Array.from({ length: Math.min(10, n) }, (_, k) => {
+                          const gate = Math.floor(k / 5)
+                          const x = gate * 20 + (k % 5) * 3.6 + 1
+                          return k % 5 === 4
+                            ? <path key={k} d={`M${gate * 20} 8 L${gate * 20 + 16} 2`} stroke={PRINT.ink} strokeWidth="1" strokeLinecap="round" />
+                            : <path key={k} d={`M${x} 1.5 L${x + 0.4} 8.5`} stroke={PRINT.ink} strokeWidth="1" strokeLinecap="round" />
+                        })}
+                      </svg>}
+                    </span>
+                  )}
                 </motion.span>
-              ) : dayjs(day).date()}
+              ) : <span style={{ opacity: 0.55 }}>{dayjs(day).date()}</span>}
             </span>
           )
         })}
@@ -637,6 +663,47 @@ export function TornCalendar({ from, to, period, written, lines, at }: { from: s
           </p>
         ))}
       </div>}
+    </div>
+  )
+}
+
+/**
+ * A sealed envelope over what it holds (the owner's board, R115 "Blind date with a book": wrapped in kraft, a typed tag,
+ * a wax seal; Spotify's "Your top five are sealed inside"): kraft paper with a flap and a red wax seal, the clue typed
+ * on its tag. It holds for a beat, then the seal breaks, the flap lifts and the envelope slides away, and what was
+ * inside is dealt out; a click opens it at once. Motion off: there is no envelope, the contents are simply there.
+ */
+export function Sealed({ clue, at, children }: { clue: string; at?: number; children: ReactNode }): React.JSX.Element {
+  const [open, setOpen] = useState(at === undefined || still())
+  useEffect(() => {
+    if (open || at === undefined) return
+    const t = window.setTimeout(() => setOpen(true), (at + 1.6) * 1000)
+    return () => clearTimeout(t)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => void (open && at !== undefined && !still() && paperSound('fold')), [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div data-series-sealed={open ? 'open' : 'sealed'} className="relative">
+      {/* Laid out under the envelope from the first frame, so nothing below moves when it opens. */}
+      <div style={{ visibility: open ? 'visible' : 'hidden' }}>{children}</div>
+      {!still() && at !== undefined && (
+        <motion.button type="button" aria-label={`Open: ${clue}`} onClick={() => setOpen(true)} disabled={open}
+          className="absolute inset-[-2%] cursor-pointer [perspective:900px]" style={{ pointerEvents: open ? 'none' : 'auto' }}
+          initial={{ opacity: 0, y: 14 }} animate={open ? { opacity: 0, y: 40, rotate: 3 } : { opacity: 1, y: 0 }}
+          transition={open ? { duration: 0.5, ease: EASE, delay: 0.25 } : { duration: 0.4, ease: EASE, delay: at }}>
+          <span className="absolute inset-0 block" style={{ ...LIFT, background: 'linear-gradient(160deg, #cfae7c, #b98f57 55%, #a67c46)', borderRadius: 3 }}>
+            <span aria-hidden className="absolute inset-0 opacity-60 mix-blend-multiply" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '120px' }} />
+            {/* The back's folds, then the flap that lifts open. */}
+            <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(32deg, transparent 49.6%, rgb(70 45 20 / 0.25) 50%, transparent 50.6%), linear-gradient(-32deg, transparent 49.6%, rgb(70 45 20 / 0.25) 50%, transparent 50.6%)' }} />
+            <motion.span aria-hidden className="absolute inset-x-0 top-0 block h-[56%] origin-top" style={{ background: 'linear-gradient(180deg, #c9a571, #b48a52)', clipPath: 'polygon(0 0, 100% 0, 50% 100%)', filter: 'drop-shadow(0 3px 3px rgb(60 35 15 / 0.35))' }}
+              animate={{ rotateX: open ? 170 : 0 }} transition={{ duration: 0.45, ease: EASE }} />
+            {/* The wax seal, breaking as it opens. */}
+            <motion.span aria-hidden className="absolute top-[56%] left-1/2 grid size-[13%] -translate-1/2 place-items-center rounded-full" style={{ aspectRatio: '1', minWidth: '2.6em', background: 'radial-gradient(circle at 38% 32%, #c0473a, #8e2419 60%, #6d170f)', boxShadow: 'inset 0 0 0 0.25em rgb(0 0 0 / 0.18), 0 2px 4px rgb(60 20 10 / 0.4)', color: 'rgb(255 220 200 / 0.75)', fontFamily: TYPE.display, fontSize: '1.2em' }}
+              animate={open ? { scale: 0.6, opacity: 0 } : { scale: 1, opacity: 1 }} transition={{ duration: 0.25 }}>H</motion.span>
+            {/* The typed tag with its clue. */}
+            <span className="absolute right-[6%] bottom-[8%] max-w-[46%] rotate-[-3deg] px-[0.8em] py-[0.5em] text-left" style={{ background: '#efe4cc', color: PRINT.ink, fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace', fontSize: '0.8em', lineHeight: 1.35, boxShadow: '0 2px 4px rgb(60 35 15 / 0.3)' }}>{clue}</span>
+          </span>
+        </motion.button>
+      )}
     </div>
   )
 }
@@ -857,12 +924,13 @@ export function StampSheet({ figures, period, at, from }: { figures: { label: st
   const cloth = clothInk(period)
   return (
     <div data-series-figures className="grid grid-cols-2 gap-[0.8em]">
-      {figures.map((one, i) => {
+      {figures.flatMap((one, i) => {
         const solid = i === 0
         const ink = solid ? PRINT.paper : PRINT.ink
         const line = solid ? 'rgb(247 241 227 / 0.4)' : `color-mix(in srgb, ${cloth} 55%, transparent)`
-        return (
-          <motion.div key={one.label} data-series-figure={one.label} className="relative aspect-[2/1] [container-type:inline-size]" style={LIFT}
+        return [
+          <StampThud key={one.label} at={at === undefined ? undefined : at + i * 0.07} />,
+          <motion.div key={one.label + ':stamp'} data-series-figure={one.label} className="relative aspect-[2/1] [container-type:inline-size]" style={LIFT}
             initial={at === undefined ? false : { opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.24, ease: EASE, delay: (at ?? 0) + i * 0.07 }}>
             <svg aria-hidden viewBox="0 0 200 100" preserveAspectRatio="none" className="absolute inset-0 size-full">
               <path d={perforated(200, 100, 20)} fill={solid ? cloth : PRINT.paper} />
@@ -884,8 +952,14 @@ export function StampSheet({ figures, period, at, from }: { figures: { label: st
             </div>
             {i === figures.length - 1 && <Postmark at={at === undefined ? undefined : at + i * 0.07 + 0.3} className="-right-[8%] -bottom-[14%] w-[48%]" waves={false} />}
           </motion.div>
-        )
+        ]
       })}
     </div>
   )
+}
+
+/** A stamp's own thud as it is set down: a soft paper tap, so a sheet of six is heard landing one by one. */
+function StampThud({ at }: { at?: number }): null {
+  useCue(at, () => paperSound('tap'))
+  return null
 }
