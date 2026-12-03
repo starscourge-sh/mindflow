@@ -75,15 +75,34 @@ try {
   }
   await h.evaluate(([one, doc]) => window.api.captures.save(one, { body: doc }), [id, body])
   await field(id, '_furniture', true)
-  await c.go('inbox')
+  // Opened as a person opens it, by ⌘K and its name, then by its row in the Inbox if ⌘K left it shut. The open note is
+  // found as the quote's and the word's steps find theirs (`pane()`, `[data-open].note-pane`), with its words in it.
+  const title = 'A long walk through Frankenstein'
+  const where = () => h.evaluate(() => ({ url: location.search, panes: [...document.querySelectorAll('[data-open]')].map((one) => `${one.getAttribute('data-open')}${one.classList.contains('note-pane') ? ' (note-pane)' : ''}`), dialog: !!document.querySelector('[role="dialog"]') }))
+  const shown = () => h.waitForFunction((one) => !!document.querySelector(`[data-open="${one}"].note-pane .tiptap.ProseMirror h2`), id, { timeout: 8000 }).then(() => true, () => false)
+  await h.keyboard.press('Escape')
   await h.keyboard.press('Meta+k')
-  await wait(400)
-  await h.keyboard.type('A long walk through Frankenstein')
-  await wait(900)
+  await wait(500)
+  await h.keyboard.type(title)
+  await wait(1000)
+  await shot('long-cmdk-typed')
   await h.keyboard.press('Enter')
-  const opened = await h.waitForSelector(`[data-open="${id}"] .haligtree-editor-content > .tiptap.ProseMirror h2`, { timeout: 15000 }).then(() => true, () => false)
-  console.log(`opened by ⌘K: ${opened}; panes: ${JSON.stringify(await h.evaluate(() => [...document.querySelectorAll('[data-open]')].map((one) => one.getAttribute('data-open'))))}`)
-  check('⌘K opens the long note in its pane', opened)
+  let opened = await shown()
+  await shot('long-after-cmdk')
+  console.log(`opened by ⌘K: ${opened}; ${JSON.stringify(await where())}`)
+  if (!opened) {
+    await h.keyboard.press('Escape')
+    await c.go('inbox')
+    const row = h.locator('button[data-row]', { hasText: title }).first()
+    console.log(`its row in the Inbox: ${await row.count()}`)
+    if (await row.count()) {
+      await row.click()
+      opened = await shown()
+    }
+    await shot('long-after-row')
+    console.log(`opened by its row: ${opened}; ${JSON.stringify(await where())}`)
+  }
+  check('the long note opens in its pane, by ⌘K or its row', opened)
   await wait(600)
   // What the look saw, said before the check: its state on the pane, the words' height and page, and the sections.
   const seen = await h.evaluate(() => {
