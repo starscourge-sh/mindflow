@@ -188,6 +188,9 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // The left panel never takes room from the days: it slides out over them, from the left edge or its button
   // (SlideSide; the user, 25 Nov: "glossed and hover over, not to the side").
   const [side, setSideRaw] = useState(false)
+  // Opened by its button it stays out until the button or Esc puts it away (the owner, 3 Dec: "if the sidebar is opened
+  // via the button, most people would expect it to stay open"); opened by the edge it is a peek that leaves with the pointer.
+  const sidePinned = useRef(false)
   // Captures as small marks at the minute they were caught, in Day and Week: on unless turned off.
   const [marked, setMarkedRaw] = useState(() => stored('vigil.calendar.captures', 'on', ['on', 'off'] as const) === 'on')
   const setMarked = (on: boolean): void => (chime('tap'), store('vigil.calendar.captures', on ? 'on' : 'off'), setMarkedRaw(on))
@@ -777,7 +780,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const drawnTask = openNow ? openedTask : lastOpened.current.task
   const calendarName = (one: Shown): string => one.calendarId.startsWith('mac:') ? one.calendarId.replace(/^mac:/, '') : layers.calendars.find((cal) => cal.id === one.calendarId)?.name ?? 'Calendar'
   // The left panel's switch: out over the days, or back.
-  const leftPanel = (): void => setSide(!side)
+  const leftPanel = (): void => ((sidePinned.current = !side), setSide(!side))
   // Brought out by keys (↵ or Space on its button): the panel takes the keys once it is out (SlideSide).
   const sideByKeys = useRef(false)
   const lateMenu = <LateMenu tasks={tasks} pill className="shrink-0" onTask={(task) => (setAnchor(dayjs(task.dueAt).startOf('day')), openTask(task.id))} />
@@ -832,7 +835,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       <header className={`@container/head flex min-h-16 shrink-0 items-center py-2 ${tight ? 'gap-1.5 px-3' : 'gap-2 px-4'}`}>
         {!tight && <Tip label={side ? 'Put the left panel away (Esc)' : 'The small month, your calendars and unscheduled tasks, over the days (or point at the left edge)'}>
           <Button variant="outline" size="icon-sm" data-cal-left-toggle aria-label={side ? 'Put the left panel away' : 'Show the left panel'} aria-pressed={side} className="size-8 shrink-0 aria-pressed:bg-accent"
-            onClick={(event) => ((sideByKeys.current = !side && event.detail === 0), setSide(!side))}><PanelLeft /></Button>
+            onClick={(event) => ((sideByKeys.current = !side && event.detail === 0), (sidePinned.current = !side), setSide(!side))}><PanelLeft /></Button>
         </Tip>}
         {/* Day · Week · Month, then ← → Today: the Journal's own group (periods-view.tsx PeriodSteps), the one tab bar and
             the one way of stepping, so going between the two pages nothing changes its look; first on the bar, where every page keeps its tabs (the user, 23 Nov). */}
@@ -916,7 +919,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
             <TimeWent events={shownEvents} week={anchor.startOf('week')} name={calendarName} />
             </div>
           </>)
-          return <SlideSide width={leftRem} grip={leftGrip} over={daysBox} out={side} onOut={setSideRaw} takeKeys={sideByKeys}>{inner}</SlideSide>
+          return <SlideSide width={leftRem} grip={leftGrip} over={daysBox} out={side} onOut={(on) => (on || (sidePinned.current = false), setSideRaw(on))} takeKeys={sideByKeys} pinned={sidePinned}>{inner}</SlideSide>
         })()}
         <div ref={pane} className="relative min-h-0 min-w-0 flex-1">
           {/* One level in front; beside it, unseen, the one a pinch is heading for or the one just left. Each keeps its
@@ -1078,7 +1081,7 @@ type BlockProps = {
  * while it holds the keys, while a menu it opened is up, and a quarter second after the pointer leaves, so a pointer
  * that slips off its edge does not snap it shut. Esc, or a press anywhere else, puts it away.
  */
-function SlideSide({ width, grip, over, out, onOut, takeKeys, children }: { width: number; grip: React.ReactNode; over: React.RefObject<HTMLElement | null>; out: boolean; onOut: (out: boolean) => void; takeKeys?: React.RefObject<boolean>; children: React.ReactNode }): React.JSX.Element {
+function SlideSide({ width, grip, over, out, onOut, takeKeys, pinned, children }: { width: number; grip: React.ReactNode; over: React.RefObject<HTMLElement | null>; out: boolean; onOut: (out: boolean) => void; takeKeys?: React.RefObject<boolean>; /** Out by its button: the pointer leaving or a press elsewhere never puts it away. */ pinned?: React.RefObject<boolean>; children: React.ReactNode }): React.JSX.Element {
   const shut = useRef<number | null>(null)
   const panel = useRef<HTMLElement>(null)
   const frame = useRef<HTMLDivElement>(null)
@@ -1087,6 +1090,7 @@ function SlideSide({ width, grip, over, out, onOut, takeKeys, children }: { widt
     onOut(true)
   }
   const hide = (): void => {
+    if (pinned?.current) return
     if (shut.current !== null) window.clearTimeout(shut.current)
     shut.current = window.setTimeout(() => {
       shut.current = null
@@ -1139,7 +1143,7 @@ function SlideSide({ width, grip, over, out, onOut, takeKeys, children }: { widt
       away()
     }
     const press = (event: PointerEvent): void => {
-      if ((event.target as Element | null)?.closest('[data-cal-side], [data-cal-left-toggle], [data-radix-popper-content-wrapper]')) return
+      if (pinned?.current || (event.target as Element | null)?.closest('[data-cal-side], [data-cal-left-toggle], [data-radix-popper-content-wrapper]')) return
       away()
     }
     window.addEventListener('keydown', key, true)
