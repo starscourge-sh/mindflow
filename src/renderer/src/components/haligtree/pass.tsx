@@ -365,19 +365,31 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
           <Term>{tidy ? 'Tidy' : 'Decide'}</Term>
         </span>
         <span className="flex-1" />
-        {items && !finished && items.length > 0 && (
-          // Each count says what it counts: today's few picked from what waited, this week's untidied, or what was set aside.
-          <span data-pass-progress className="text-body font-medium text-foreground tabular-nums">{num(at + 1)} <span className="text-muted-foreground">of {num(items.length)}{tidy ? (ids ? ' picked for today' : ' from this week') : ' to decide'}</span></span>
-        )}
         <Tip label="Close  Esc">
           <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose} className="[-webkit-app-region:no-drag]"><X className="size-3.5" /></Button>
         </Tip>
       </header>
       {/* What this pass asks, on a line of its own over the card: a whole sentence that wraps, never cut. */}
+      {/* The ask and the count together, on the card's own edges right over it, with how far along as a line under them:
+          the ask sat at the window's top in small type, the count in the far corner, and one small card floated alone in
+          a window of blank paper between them (3 Dec pass). */}
       {!(items && (finished || !items.length)) && (
-        <p data-pass-lead className="mx-auto w-full max-w-[40rem] shrink-0 px-8 pt-1 text-body text-pretty text-foreground">
-          <Typed key={mode} text={lead} step={28} delay={300} within={900} />
-        </p>
+        <div data-pass-head className="mx-auto w-full max-w-[44rem] shrink-0 px-8 pt-[max(1.5rem,calc(18vh-52px))]">
+          <div className="flex items-end gap-6">
+            <p data-pass-lead className="min-w-0 flex-1 text-[1.0625rem] leading-snug text-pretty text-foreground">
+              <Typed key={mode} text={lead} step={28} delay={300} within={900} />
+            </p>
+            {items && items.length > 0 && (
+              // Each count says what it counts: today's few picked from what waited, this week's untidied, or what was set aside.
+              <span data-pass-progress className="shrink-0 text-body font-semibold text-foreground tabular-nums">{num(at + 1)} <span className="font-normal text-muted-foreground">of {num(items.length)}{tidy ? (ids ? ' picked for today' : ' from this week') : ' to decide'}</span></span>
+            )}
+          </div>
+          {items && items.length > 0 && (
+            <div aria-hidden className="mt-3 h-[3px] overflow-hidden rounded-full bg-foreground/[0.08]">
+              <div className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-(--mf-ease)" style={{ transform: `scaleX(${(at + 1) / items.length})`, background: `var(--tt-color-text-${tidy ? 'green' : 'purple'})` }} />
+            </div>
+          )}
+        </div>
       )}
 
       {/* Each capture taken with its key (K, A, D...) gives way to the next at
@@ -409,7 +421,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
             </div>
           ) : item && (
             // The one in front of you as a card, drawn as the app's sheets are (Sort this out), centred in the room.
-            <div data-pass-card className="m-auto w-full max-w-[40rem] rounded-xl border bg-background px-6 pt-5 pb-4 shadow-(--mf-panel-shadow)">
+            <div data-pass-card className="mx-auto mb-auto w-full max-w-[40rem] rounded-xl border bg-background px-6 pt-5 pb-4 shadow-(--mf-panel-shadow)">
               <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span>{moment(item.capturedAt, 'dddd')}</span>
                 <KindChip kind={kind} onChange={() => setKind(item.id, kind)} />
