@@ -156,14 +156,16 @@ export function PageHint({ page: shown }: { page: string }): React.JSX.Element |
   // Said once: a page's line shown on a visit is put away for good when you leave that page, Got it or not. It came
   // back on every visit until dismissed, page by page, the same banner taking the foot of each list (3 Dec pass).
   // Marked on the change of page, never in an effect's cleanup (StrictMode runs those at once, in the dev app).
-  const shownOn = useRef<string | null>(null)
+  // Seen means on screen long enough to read (2 s): a page passed through on the way somewhere (⌘[, a reload landing on
+  // it before a click away) keeps its line for the next real visit.
+  const shownOn = useRef<{ page: string; at: number } | null>(null)
   useEffect(() => {
     const was = shownOn.current
-    shownOn.current = waiting ? page : null
+    if (was?.page !== page || !waiting) shownOn.current = waiting ? { page, at: Date.now() } : null
     const now = latest.current
-    if (!was || was === page || !now || now.hintsSeen.includes(was)) return
-    setGone((all) => [...all, was])
-    void onboarding.set({ hintsSeen: [...now.hintsSeen, was] })
+    if (!was || was.page === page || Date.now() - was.at < 2000 || !now || now.hintsSeen.includes(was.page)) return
+    setGone((all) => [...all, was.page])
+    void onboarding.set({ hintsSeen: [...now.hintsSeen, was.page] })
   }, [page, waiting])
   const allOff = (): void => (chime('fold'), void onboarding.set({ pageHints: false }).then(() => toast('No more tips. “What pages are for” in Settings brings them back', () => void onboarding.set({ pageHints: true }))))
   if (arrival && !welcomeUp) {

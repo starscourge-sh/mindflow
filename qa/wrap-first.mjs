@@ -124,6 +124,13 @@ try {
       check('every line copied out is a gem the book holds', said.length > 0 && known.length === said.length, JSON.stringify(said))
     }
     // Gems as the one count says them (main/counts.ts, Stats' own figure), not wrap:book's `kept`.
+    // The stamps wait sealed in their envelope a moment (a click opens it at once): read once they are out.
+    if (now.kind === 'figures') {
+      await h.locator('[data-series-sealed="sealed"]').last().click().catch(() => {})
+      for (let n = 0; n < 30 && (await h.locator('[data-series-sealed="sealed"]').count()); n++) await h.waitForTimeout(100)
+      await h.waitForTimeout(1500)
+      Object.assign(page, await showing())
+    }
     if (now.kind === 'figures') check(`the figures say ${recap.captures} things caught and ${counted.gems} gems kept`, page.words.toLowerCase().includes(`${recap.captures.toLocaleString('en')} things caught`) && page.words.toLowerCase().includes(`${counted.gems.toLocaleString('en')} gems kept`), page.words.slice(0, 300))
     if (now.kind === 'journal') check(`the journal says ${book.journal.days} days`, page.words.includes(`on ${book.journal.days} days`), page.words.slice(0, 200))
     check(`${now.kind}: "Copy as picture" and "Save as picture…" are there`, await h.locator('[data-wrap-copy]').isVisible() && await h.locator('[data-wrap-save]').isVisible())

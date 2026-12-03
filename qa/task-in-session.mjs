@@ -321,7 +321,8 @@ try {
   const noonBefore = new Date(nowMs() - 86_400_000)
   noonBefore.setHours(12, 0, 0, 0)
   const Y = (await v('task:add', 't1 gone by plan')).id
-  await v('task:save', Y, { due: noonBefore.toISOString(), allDay: 1 })
+  // At noon, not all day: the hour-by-hour log leaves all-day plans to Today's tasks (3 Dec), and this one is read there.
+  await v('task:save', Y, { due: noonBefore.toISOString(), allDay: 0 })
   const Z = (await v('task:add', 't1 so the day has a session', undefined, true)).id
   await ran(Z, MIN + 5_000)
   await go('today')
@@ -757,7 +758,7 @@ try {
     // Another day, gone by: a task planned for it and still open, in that day's log.
     await c.send('day', dayKeyOf(nowMs() - 86_400_000))
     await wait(1500)
-    // A busy day shows its latest lines, the rest under “Show all”: an all-day task goes first, so it may be there.
+    // A busy day shows its latest lines, the rest under “Show all”: one at noon may be among the earlier ones.
     if (await h.evaluate(() => ![...document.querySelectorAll('li[data-log-row]')].some((one) => one.textContent.includes('t1 gone by plan')))) await pressChip('button[data-log-more]')
     await h.evaluate(() => [...document.querySelectorAll('li[data-log-row]')].find((one) => one.textContent.includes('t1 gone by plan'))?.setAttribute('data-t1', 'gone-by'))
     const gone = 'li[data-t1="gone-by"]'
