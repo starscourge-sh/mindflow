@@ -1227,8 +1227,11 @@ function lightKids(parent: string, steps: unknown): string[] {
     const text = typeof one?.text === 'string' ? one.text.trim() : ''
     return text ? [{ text, done: !!one.done }] : []
   })
-  const owner = db.prepare('select project_id as project, created_at as at from tasks where id = ?').get(parent) as { project: string | null; at: string } | undefined
+  const owner = db.prepare('select project_id as project, created_at as at, status, completed_at as closed from tasks where id = ?').get(parent) as { project: string | null; at: string; status: string; closed: string | null } | undefined
   if (!list.length || !owner) return []
+  // Under a task already done or dropped, an unticked step closes with it: the one-time move (2 Dec) gave each such step
+  // its own open row, and quick capture listed 65 of them as fresh work under tasks finished long before.
+  const shut = owner.status === 'done' || owner.status === 'dropped' ? owner.status : null
   // In the steps' order, after any subtasks already there: their order is their sort order.
   const last = (db.prepare('select max(sort_order) as n from tasks where step_of = ?').get(parent) as { n: number | null }).n ?? 0
   const add = db.prepare(`insert into tasks (id, number, title, status, completed_at, created_at, project_id, step_of, sort_order, all_day)
@@ -1236,7 +1239,8 @@ function lightKids(parent: string, steps: unknown): string[] {
   const at = now()
   return list.map((one, n) => {
     const id = randomUUID()
-    add.run(id, fittedTitle(one.text) ?? one.text, one.done ? 'done' : 'open', one.done ? at : null, at, owner.project, parent, last + n + 1)
+    const status = one.done ? 'done' : shut ?? 'open'
+    add.run(id, fittedTitle(one.text) ?? one.text, status, status === 'done' ? (one.done ? at : owner.closed ?? at) : null, at, owner.project, parent, last + n + 1)
     return id
   })
 }
