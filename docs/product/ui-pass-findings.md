@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # The final UI pass: findings (items 324 and 325)
 
 Each line: page, book (sb = sandbox, own = the owner's book copy), light/dark, what is wrong, the picture, severity, and fixed (commit) or not (why). The owner's book is private: findings there are told by page and place only.
@@ -51,10 +50,6 @@ Pictures read: every frame of the 12 pages in `pass/sb/` and in `pass/own/`, lig
 - Journal day, sb and own, light, top: no "Versions" row; the clock beside the arrows in the bar, and pressing it shows the stepper above the writing.
 - Week, Month and Year pages, sb and own, light and dark, top: the painting card with the name over it; Year with its own painting. Also with Scenery off in Settings: the old titles in place.
 - Journal day, own and sb, foot: a caught and settled note under "Resolved" only.
-=======
-# Final UI pass: findings (items 324 and 325)
-
-Each line: page, book (sb = sandbox, own = the owner's book copy), light/dark, what is wrong, the picture, severity, and fixed (commit) or not (why). The owner's book is private: findings name only the page and the place.
 
 ## Library and remembering
 
@@ -71,26 +66,6 @@ Fixed
 - Files, both: Recent tiles read "Recording · Added ..." and "Video · Opened 29 ..." cut short; the tape, cover and play mark already say the kind. `media-1top-light.png` (sb), `media-1top-dark.png` (own). Text cut off. Fixed 1ef075db4 (files-shelves.tsx; a document keeps its kind word, its face may be only an icon).
 - Review, own, light: "50% of days studied" over a year's grid with one filled square: the share counts from the first review, not the year. `review-1top-light.png` (own). Numbers. Fixed 797f411eb ("of days since you began").
 
-<<<<<<< HEAD
-Not fixed
-- Feed, both: the same floating-switch-as-lead pattern (feed-view.tsx `tabs`), but Feed has no count, so nothing visible is wrong on its line except the hairline before "9 quotes, 5 gems…" which is Feed's own. Left. `feed-1top-light.png`.
-- Goals and Stats pass their floating switch as `lead` too (goals-view.tsx:776, stats-view.tsx:216): if either also shows a count, it has the same stray hairline. Outside my area; named for their helper.
-- Feed, sb: three header grammars in one stream ("You your decision, in your own words · check back on 5 Dec", "You Question · 14 Nov", "A quote you kept, back after 3 days" above "You Quote · 28 Nov"). `feed-1top-light.png`, `feed-1top-dark.png` (own). Inconsistent. Not fixed: needs one decided post header; a design choice for the owner.
-- Review, sb, both: "39 days in a row now · 2 rest days in hand" wraps to three lines while the other three numbers take two. `review-1top-light.png`. Small. Not fixed.
-- Review, both: the year grid stops about 320px short of its card's right edge (it fits whole weeks only). `review-1top-light.png`. Small. Not fixed.
-- Review, sb, Paper: each deck tile has a tall empty middle between its counts and its foot. `review-3foot-light.png`. Tacky. Not fixed: needs a look decision (cover, sample card) against the 3D book bar.
-- Review, own: one deck "Empty: click to make a card" while "How much of each book has cards" says 2 of 25 pages have cards and the year has 1 review: those cards sit in no deck. True, but reads as a contradiction. Not fixed.
-- Queue, sb: "5 to read" (top line), "Up next 5" and "2 of 7 read" say the same count three ways on one screen. `queue-1top-light.png`. Duplication. Not fixed: which one goes is a call for the owner.
-- Queue, sb: Read rows are one line with the date on the right; Up next rows are two lines with "Note · added yesterday" under. Same object, two row shapes. Inconsistent. Not fixed.
-- Looked up, own: Wikipedia meanings repeat the headword ("Byzantine Empire  The Byzantine Empire, also known as…"); some headwords lowercase ("digest", "skeuomorphism") beside capitalised ones. `lookups-1top-dark.png`. Small. Not fixed (the person's own words and the source's text).
-- Sources, sb: one work split into many sources ("Hamlet, Act 5, Scene 2", "Act 2, Scene 2", "Act 1, Scene 5", four "Pride and Prejudice, chapter N"). `sources-3foot-dark.png`. Duplication. Not fixed: grouping a work's parts is a data change.
-- Sources, own: "Recently cited" puts 35 people with "No notes yet" first. `sources-1top-light.png` (own). Not fixed: true to the data; worth a look whether empty people should sort last.
-- Sources, both: "New person", "New source" and "Add a work" side by side; a newcomer cannot tell a source from a work. Not fixed: naming decision.
-- Map, own, dark: dots about 3px and dim grey on near black, spread thin over the whole pane. `map-1top-dark.png`. Small. Not fixed.
-- Tags, both: the search box and the Most used / Lately / A to Z switch sit in the page body, where every other list keeps search and sort in the top line. `tags-1top-light.png`. Inconsistent. Not fixed: moving them changes tags-view's layout; worth doing in the next round.
-- Writing, sb: the sidebar says Gems 122, Writing's Gems tab says 115; sidebar Writing 23 against "11 pages, 7 folders". `articles-1top-light.png`. Numbers. Not checked to the bottom in time: needs the two queries compared.
->>>>>>> ce462fc69 (UI pass findings for Library and remembering: what each picture showed, what was fixed, and what still needs a decision)
-=======
 Fixed in the second round (the lead: decide, do not park; the whole ui references board read, 164 pictures, as contact sheets)
 - Goals, both: the same stray hairline as Questions, its floating switch passed as the line's lead. Fixed b1d9e0434 (goals-view.tsx). Stats passes its switch the same way but shows no count, so its line has no hairline: left as is.
 - Feed, both: three header styles in one stream. Decided: one header line for every post, who, what it is, when, then why it is here ("You Quote · 28 Nov · back after 3 days", "You Decision · check back on 5 Dec", "You Someday goal · on your life list since 25 Oct"). Why: the post line already said who and what, so a second sentence over it in another grammar only repeated it. App-made cards (Review due, pairs, insights) keep their label over the card: app-made looks app-made. Fixed 8ec690c7c (feed-view.tsx; qa/feed-insights.mjs updated for the new words).
@@ -108,4 +83,3 @@ Fixed in the second round (the lead: decide, do not park; the whole ui reference
 Still not fixed
 - Review, own: one deck "Empty: click to make a card" while "How much of each book has cards" says 2 of 25 pages have cards: those cards sit in no deck. True to the data; worth a line on Review saying how many cards are in no deck.
 - Sources, own: "Recently cited" puts people with "No notes yet" first. True to the data.
->>>>>>> a0ef1c4 (UI pass findings, Library and remembering: the second round's decisions and fixes, and what is still open)
