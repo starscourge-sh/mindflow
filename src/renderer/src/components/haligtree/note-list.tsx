@@ -771,8 +771,13 @@ function CompactRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.E
 }
 
 function ListRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.Element {
+  // Every row leads with its picture or its kind's square: a word without one stood out of the title column, on the
+  // list's own edge, in a list where every other row had its square (3 Dec pass, Inbox).
+  const lead = entry.bare ? (entry.mark ? <span className="flex h-5 shrink-0 items-center self-start pt-px" style={{ marginTop: '0.375rem' }}>{entry.mark}</span> : null) : entry.lead ? <span aria-hidden className="size-9 shrink-0" /> : <Lead entry={entry} />
   if (wordRow(entry))
     return (
+      <>
+      {lead}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-2">
           <PaneMark id={entry.id} />
@@ -782,10 +787,11 @@ function ListRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.Elem
         <Meaning head={entry.head} className="truncate" />
         <Under entry={entry} />
       </span>
+      </>
     )
   return (
     <>
-      {entry.bare ? (entry.mark ? <span className="flex h-5 shrink-0 items-center self-start pt-px" style={{ marginTop: '0.375rem' }}>{entry.mark}</span> : null) : entry.lead ? <span aria-hidden className="size-9 shrink-0" /> : <Lead entry={entry} />}
+      {lead}
       <span className={`flex min-w-0 flex-1 flex-col ${entry.mark ? 'gap-1 py-1.5' : 'gap-0.5'}`}>
         <span className="flex items-center gap-2">
           <PaneMark id={entry.id} />
