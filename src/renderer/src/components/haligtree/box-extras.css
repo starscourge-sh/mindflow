@@ -47,7 +47,7 @@
 .mf-avatar[data-avatar='initials']:not([data-small]),
 .dark:not([data-light]) .mf-avatar[data-avatar='initials']:not([data-small]) {
   background:
-    linear-gradient(color-mix(in oklab, var(--background) 62%, transparent), color-mix(in oklab, var(--background) 62%, transparent)),
+    linear-gradient(color-mix(in oklab, var(--background) 48%, transparent), color-mix(in oklab, var(--background) 48%, transparent)),
     url('../../assets/faces/torsos.webp') var(--mf-avatar-at, 30% 30%) / 190% auto no-repeat,
     var(--background);
   background-blend-mode: normal, luminosity, normal;
