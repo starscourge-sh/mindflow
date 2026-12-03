@@ -165,10 +165,12 @@ function useWords(on: boolean, mark: React.RefObject<HTMLSpanElement | null>): {
     // note's own words are the one on show, the tallest of those (3 Dec: two editors, the first a short one, so a
     // 5,405px note read as "short").
     const shown = (one: HTMLElement): boolean => one.getClientRects().length > 0 && !one.closest('[hidden], [inert]')
+    // Chosen again whenever the pane changes, never kept from the first look: the note's editor can still be empty
+    // and smaller than a header's one-line editor when the look first runs (3 Dec: it held a 22px editor for good).
     const look = (): void => {
-      if (held?.isConnected && shown(held)) return
-      const all = [...pane.querySelectorAll<HTMLElement>(WORDS)].filter(shown)
-      held = all.sort((a, b) => b.scrollHeight - a.scrollHeight)[0] ?? null
+      const best = [...pane.querySelectorAll<HTMLElement>(WORDS)].filter(shown).sort((a, b) => b.scrollHeight - a.scrollHeight)[0] ?? null
+      if (best === held) return
+      held = best
       setFound(held?.parentElement ? { words: held, box: held.parentElement } : null)
     }
     look()
@@ -307,6 +309,8 @@ export function Furniture({ on, place }: { on: boolean; /** The note's kept plac
       // page's contents rail and its scroller's edge sit, and a tab there was under them and could not be clicked.
       const rect = words.getBoundingClientRect()
       const edge = Math.round(rect.right - parseFloat(getComputedStyle(words).paddingRight) - box.getBoundingClientRect().left + 16)
+      // What it measured, on the pane for a probe to read when it draws nothing (data-furniture-measure).
+      words.closest<HTMLElement>('[data-open]')?.setAttribute('data-furniture-measure', JSON.stringify({ page, tall: Math.round(tall), heads: heads.length, held: Math.round(words.getBoundingClientRect().height) }))
       setLaid({
         page,
         edge,
