@@ -216,10 +216,23 @@ const PAGE_RATIO = 1.41
  * level with it, opening it on a click; and, in a note you have read into before, the ribbon laid where you stopped.
  * Measured when the words' box changes size (a ResizeObserver), never on each render.
  */
+/**
+ * A heading's own words, as written: the editor lays its own marks inside a heading (its level, "H2", its fold), which
+ * are not editable and are not the heading's words, so they are left out (the tab read "H2The ice", 3 Dec).
+ */
+function wordsOf(head: HTMLElement): string {
+  const walk = document.createTreeWalker(head, NodeFilter.SHOW_TEXT, {
+    acceptNode: (text) => (text.parentElement?.closest('[contenteditable="false"], .ProseMirror-widget') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)
+  })
+  let words = ''
+  for (let text = walk.nextNode(); text; text = walk.nextNode()) words += text.textContent ?? ''
+  return words.replace(/\s+/g, ' ').trim()
+}
+
 export function Furniture({ on, place }: { on: boolean; /** The note's kept place's name (its documentId). */ place: string }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
   const box = useWordsBox(on, mark)
-  const [laid, setLaid] = useState<{ pages: number; page: number; tabs: { top: number; label: string; at: number }[] }>({ pages: 0, page: 0, tabs: [] })
+  const [laid, setLaid] = useState<{ pages: number; page: number; edge: number; tabs: { top: number; label: string; at: number }[] }>({ pages: 0, page: 0, edge: 0, tabs: [] })
   // Read once as the note opens: where you stopped last time, before this visit moves it.
   const [ribbon] = useState(() => {
     const kept = placeOf(place)
@@ -233,10 +246,15 @@ export function Furniture({ on, place }: { on: boolean; /** The note's kept plac
       const tall = words.getBoundingClientRect().height
       const top = box.getBoundingClientRect().top
       const heads = [...words.querySelectorAll<HTMLElement>(':scope > h1, :scope > h2')].filter((head, at) => !(at === 0 && head === words.firstElementChild))
+      // The fore-edge is the words' own right edge, just past their last letters: the pane's far right is where the
+      // page's contents rail and its scroller's edge sit, and a tab there was under them and could not be clicked.
+      const rect = words.getBoundingClientRect()
+      const edge = Math.round(rect.right - parseFloat(getComputedStyle(words).paddingRight) - box.getBoundingClientRect().left + 16)
       setLaid({
         page,
+        edge,
         pages: page > 0 && tall > page * 1.5 ? Math.floor(tall / page) : 0,
-        tabs: heads.length >= 2 ? heads.slice(0, 12).map((head, at) => ({ top: Math.round(head.getBoundingClientRect().top - top), label: (head.textContent ?? '').trim().slice(0, 18), at })) : []
+        tabs: heads.length >= 2 ? heads.slice(0, 12).map((head, at) => ({ top: Math.round(head.getBoundingClientRect().top - top), label: wordsOf(head).slice(0, 18), at })) : []
       })
     }
     const watch = new ResizeObserver(measure)
@@ -258,7 +276,7 @@ export function Furniture({ on, place }: { on: boolean; /** The note's kept plac
             <span key={n} data-page-number style={{ top: `${(n + 1) * laid.page}px` }}>{n + 1}</span>
           ))}
           {laid.tabs.map((tab) => (
-            <button key={tab.at} type="button" data-fore-tab aria-label={`Go to ${tab.label}`} style={{ top: `${tab.top}px` }} onClick={() => open(tab.at)}>{tab.label}</button>
+            <button key={tab.at} type="button" data-fore-tab aria-label={`Go to ${tab.label}`} style={{ top: `${tab.top}px`, left: `${laid.edge}px` }} onClick={() => open(tab.at)}>{tab.label}</button>
           ))}
           {ribbon !== null && <span data-ribbon-mark title="Where you stopped" style={{ top: `${ribbon}px` }} />}
         </div>,

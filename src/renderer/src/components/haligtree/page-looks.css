@@ -75,7 +75,9 @@
 
 /* --- Book furniture (item 256). */
 [data-look-furniture] .haligtree-editor-content { position: relative; }
-[data-furniture] { position: absolute; inset: 0; pointer-events: none; }
+/* Over the words and everything the editor lays beside them, so a tab always takes its click; the layer itself lets
+   every other click through. */
+[data-furniture] { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 [data-furniture] [data-page-number] {
   position: absolute;
   right: 1.75rem;
@@ -88,7 +90,6 @@
    a shade from the paper. Clickable, so the hand shows. */
 [data-furniture] [data-fore-tab] {
   position: absolute;
-  right: 0;
   writing-mode: vertical-rl;
   max-height: 7rem;
   overflow: hidden;
