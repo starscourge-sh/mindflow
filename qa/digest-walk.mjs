@@ -165,13 +165,13 @@ try {
   await speaker.click()
   await wait(400)
   check('and on again', (await api('settings')).wrapMusic === true && (await api('settings')).sounds === false)
+  const track = await speaker.getAttribute('data-wrap-track')
   await h.keyboard.press('Escape')
   await wait(500)
 
-  // The score, silently: written into memory, never played; and the live music never made under test.
-  const score = await h.evaluate(() => window.haligtreeWrapScore?.())
-  check('the score is wired: the organ holds its chord, the clock ticks the arrival, the figure plays from page two, and it makes sound in memory',
-    !!score && score.opening.organ >= 1 && score.opening.clock >= 5 && score.figureBars >= 1 && score.peak > 0.001 && score.peak < 1, JSON.stringify(score))
+  // Which piece this digest plays is read off its speaker (lib/digest-track.ts, test/digest-track.test.ts); under
+  // test it is named but never fetched or played.
+  check('the digest names its piece of music', /^[a-z-]+$/.test(track ?? ''), String(track))
   const live = await h.evaluate(() => window.haligtreeWrapMusic?.())
   check('under test the live music is never made', live?.made === false, JSON.stringify(live))
   check('no errors in the window', !c.errors.length, c.errors.slice(0, 3).join(' | '))

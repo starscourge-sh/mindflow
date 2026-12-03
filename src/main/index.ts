@@ -5615,7 +5615,8 @@ function appMenu(): void {
     // macOS's About panel shows the app's icon, and Electron does not pass `iconPath` on to it on a Mac (only on Windows
     // and Linux): a run from source would show Electron's atom (the user, 13 Nov: "why isnt this using my logo?"). Put
     // Haligtree's own on just before it opens. A built app's bundle already carries it (build/icon.icns).
-    about: () => (wearIcon(), app.showAboutPanel()),
+    // The credit the digest's music asks for (assets/score/LICENCES.txt: CC BY 4.0), shown under the version.
+    about: () => (wearIcon(), app.setAboutPanelOptions({ credits: '“A Singular Perversion” by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 (creativecommons.org/licenses/by/4.0).' }), app.showAboutPanel()),
     name: APP_NAME,
     captureKey: chordFor('⌘.'),
     capture: () => void (prompt?.isFocused() || toggleWindow()),

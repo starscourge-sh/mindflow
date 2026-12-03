@@ -1,29 +1,36 @@
-The recordings behind Wrapped's score (work list 160, wrap-score.ts).
+The music under the digest (wrap-music.ts; which digest plays which piece: lib/digest-track.ts).
 
-Source: VSCO 2 Community Edition by Versilian Studios (https://github.com/sgossner/VSCO-2-CE), released under
-CC0 1.0 Universal (a public domain dedication; the repository's LICENSE file): free for any use, sold or not,
-with no credit required. The organ was sampled by Simon Dalzell of Ivy Audio; Keys/Organ/Info.txt says Versilian
-may give it away and encourages credit to both, so both are credited here.
+Each file was cut from the owner's download (3 Dec 2026): silence trimmed from both ends, bright pieces low-passed
+(Figaro and Rondo alla Turca at 4.5 kHz, the Bach concerto and When Johnny Comes Marching Home at 7 kHz), anything
+over 3 minutes cut to its first 3 minutes with a 4 s fade, every file brought to -20 LUFS integrated (Moonlight
+Sonata through a soft limiter to keep its peaks), saved as Opus 48 kbps stereo with no tags. The app plays them
+10 dB lower, about -30 LUFS.
 
-Each file below is cut from the named original: its start trimmed to the attack, made mono at 48 kHz, brought to
-one peak, and saved as Opus 96k. Held notes (organ, cello) have a loop baked in: the last 0.9 s before
-the loop's end is crossfaded with what leads up to 1.2 s, so the app loops from 1.2 s to the end without a seam.
-The number in a held file's name is the MIDI note it sounds (read from the recording; the library's own names
-for the strings are an octave low). Only the low organ pipes and the cellos are kept: the score is backdrop music.
+The compositions are all public domain (Mozart, Rossini, Bach, Beethoven, Grieg, the American Civil War song) except
+the three modern ones below. What matters for a sold app is the licence of each recording.
 
-organ-30.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_07.wav
-organ-36.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_13.wav
-organ-42.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_19.wav
-organ-48.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_25.wav
-organ-54.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_31.wav
-organ-60.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_37.wav
-cello-36.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/susvib/susvib_C1_v1_1.wav
-cello-43.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/susvib/susvib_G1_v1_1.wav
-cello-50.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/susvib/susvib_D2_v1_1.wav
-cello-57.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/susvib/susvib_A2_v1_1.wav
-timpani.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Percussion/Timpani/Timpani1_Hit_v3_rr1_Sum.wav
-drum.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Percussion/BDrumNewhit_v7_rr1_Sum.wav
-cymbal-swell.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Percussion/susCymb1-cresc-Long_v1.wav
-gong.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Percussion/gongHit_p.wav
+Pixabay Content License (pixabay.com/service/license-summary): free for commercial use, no credit required; the
+music may not be sold or redistributed on its own, which shipping it inside an app does not do.
+  domine-jesu.ogg        Mozart, Requiem K. 626, IVa Domine Jesu (Süssmayr), piano; by Gregor Quendel, Pixabay 364873
+  confutatis.ogg         Mozart, Requiem K. 626, IIIe Confutatis, arranged for piano; by Gregor Quendel, Pixabay 364875
+  rex-tremendae.ogg      Mozart, Requiem K. 626, IIIc Rex tremendae, piano; by Gregor Quendel, Pixabay 364877
+  figaro.ogg             Rossini, The Barber of Seville, Figaro's aria, strings arrangement; by Gregor Quendel, Pixabay 365036
+  bach-a-minor.ogg       Bach, Violin Concerto in A minor BWV 1041, I. Allegro; by Gregor Quendel, Pixabay 190655
+  rondo-alla-turca.ogg   Mozart, Rondo alla Turca; by abydos_music, Pixabay 350775
+  cinematic-journey.ogg  "Cinematic Dramatic Cinematic Journey"; by Sutton, Pixabay 529854
 
-The clock is not from here: it is the app's own clock-watch-second.m4a (assets/sounds/SOURCES.txt).
+Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0): commercial use allowed with a credit.
+  darkness.ogg           "A Singular Perversion" by Kevin MacLeod (incompetech.com). "Darkness" in the file name looks
+                         like the YouTube Audio Library's mood label. Credited in the About panel and in Settings ›
+                         Sound under “Music in your digest”.
+
+Not known. These files carry no licence tag; their only tag is "encoder=Google" at 320 kbps, which is how the
+YouTube Audio Library's downloads come, and their names follow its "Artist - Title" form. If they are from there, the
+YouTube Audio Library licence covers use in YouTube videos only, not shipping inside a sold app, so each needs its
+licence confirmed (or the recording replaced by a public domain or commercially licensed one) before the app is sold.
+  fur-elise.ogg          Beethoven, Für Elise; performer not named ("by Beethoven")
+  moonlight.ogg          Beethoven, Moonlight Sonata; performer not named ("by Beethoven")
+  fifth-symphony.ogg     Beethoven, Symphony No. 5; performer not named ("by Beethoven")
+  morning-mood.ogg       Grieg, Peer Gynt, Morning Mood; performer not named ("by Grieg")
+  esthers-waltz.ogg      Esther Abrami, No. 9 Esther's Waltz (a modern composition and recording)
+  johnny.ogg             Cooper Cannell, When Johnny Comes Marching Home (song public domain, recording not)

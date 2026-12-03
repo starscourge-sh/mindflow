@@ -1107,7 +1107,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             }} />
           </Setting>
           {/* Its own switch, never under Sounds: the app's sounds off still leaves the digest's music. */}
-          <Setting title="Music in your digest" note="Low organ and cellos under the pages of your digest; turn it on to hear a little." more="The speaker at the foot of the digest is the same switch. “Sounds” and “Volume” above leave it alone." keywords="music digest wrapped score organ cello soundtrack background song speaker">
+          <Setting title="Music in your digest" note="A quiet piece of music under the pages of your digest, a different one each time; turn it on to hear a little." more="The speaker at the foot of the digest is the same switch. “Sounds” and “Volume” above leave it alone. “A Singular Perversion” by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0." keywords="music digest wrapped score piano strings classical soundtrack background song speaker credits">
             <Switch aria-label="Music in your digest" checked={settings.wrapMusic !== false} onCheckedChange={(wrapMusic) => (musicSample(wrapMusic), set({ wrapMusic }))} />
           </Setting>
           <Setting title="Haptic taps" note="A trackpad tap as a number steps, a slider clicks into place or a page comes into view." more="A light tap, on a Force Touch trackpad." keywords="haptic haptics force touch trackpad tap vibration feel feedback">

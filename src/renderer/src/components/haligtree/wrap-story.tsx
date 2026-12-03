@@ -19,7 +19,7 @@ import { Float } from './memory-postcard'
 import { framePictures, useFaceFocus, useFramed } from '@/lib/face-focus'
 import { ReaderCard } from './reader-card'
 import { Orb } from './orb'
-import { barLeft, finale, WrapMusic } from './wrap-music'
+import { finale, WrapMusic } from './wrap-music'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { refuse, Tip, toast } from './ui'
 import { Copy, Download, X } from 'lucide-react'
@@ -67,7 +67,7 @@ import { FilmStrip, Pattern, PatternFigure, Struck, HabitDots, Held, HourDots, M
  *                                                from the first frame (never resized)
  *   +0.30       the page                         the paper page and the foot come up inside  as the card is settling: one motion
  *                                                it: 8 px rise (0.35 ENTER), an even fade (0.4 MOVE)
- *   +0.60       one accent                       the date stamp thumps on (the title page)    the music resolves on it
+ *   +0.60       one accent                       the date stamp thumps on (the title page)    the light breathes with it
  *   +1.20       rest                             the page's living drawing and the gull's     idle life, after the page has arrived
  *                                                own flight (it keeps flying, page to page)
  *   a turn      the page                         crossfades, old out and new in, 0.22, with   the slider stays put; nothing
@@ -86,8 +86,8 @@ const OPEN = { room: 0.4, lead: 0.2, wait: 0.6, page: 0.3, land: 0.2, accent: 0.
 /**
  * The arrival (work list 131, third point: "a real arrive, a buildup, like onboarding"): once the card has landed, it
  * lingers on its moving light alone, and the span's name builds over it a word at a time (a first-run moment, so
- * 120 ms steps), the music's opening question rising under it; then the page comes up over the words and the stamp
- * thumps on as the music lands. Seconds the page waits for it. Reduce motion: none.
+ * 120 ms steps), the digest's music fading in under it; then the page comes up over the words and the stamp
+ * thumps on. Seconds the page waits for it. Reduce motion: none.
  */
 const PRELUDE = 2.2
 /**
@@ -103,7 +103,7 @@ const PRELUDE = 2.2
  *   shrinkFrom 11300, To 12800    6.3-7.2      the whole scene, words and all, draws in to the card's place
  *   titleOutFrom 15200, To 16200  8.4-9.0      the words go back into the light
  *   sweepFrom 16000               8.9          the page comes up over them (`page`), the stamp thumps on with the music
- * The music builds under all of it: the organ swelling from the start and a clock quickening to the stamp.
+ * The digest's music fades in under all of it (wrap-music.ts).
  */
 const ARRIVAL = { cover: [0.45, 1.9], light: [1.4, 2.4], hand: [2.8, 4.0], mark: [5.0, 6.0], name: [5.4, 6.3], shrink: [6.3, 7.2], titleOut: [8.4, 9.0], page: 8.9 } as const
 /** A digest opened again: the short arrival, the name over the card's light, then the page. */
@@ -114,8 +114,7 @@ const arrivedBefore = (id: string): boolean => { try { return (JSON.parse(localS
 const markArrived = (id: string): void => { try { localStorage.setItem(ARRIVED, JSON.stringify([...(JSON.parse(localStorage.getItem(ARRIVED) ?? '[]') as string[]).filter((one) => one !== id), id].slice(-40))) } catch { /* not kept: the full arrival plays again */ } }
 /**
  * Plays itself (work list 147), as Spotify Wrapped does: each page held long enough to read it at 200 words a minute
- * plus a beat, never under `least` or over `most`, and the turn put off to the score's next bar line, so the music's
- * change lands with the page. The last page waits for “Finish”.
+ * plus a beat, never under `least` or over `most`. The music plays on under the turns. The last page waits for “Finish”.
  */
 const AUTO = { wpm: 200, beat: 2.5, least: 6, most: 12 } as const
 /**
@@ -566,8 +565,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     return () => clearTimeout(lit)
   }, [shownKind]) // eslint-disable-line react-hooks/exhaustive-deps
   const close = onClose
-  // It plays itself (AUTO, work list 147): how long this page holds, read from the words on it once it is laid down,
-  // then put off to the score's next bar line. Held while the pointer is pressed on the page or rests on the foot's
+  // It plays itself (AUTO, work list 147): how long this page holds, read from the words on it once it is laid down.
+  // Held while the pointer is pressed on the page or rests on the foot's
   // controls, or by P; ← → and the side arrows still step and start the clock again. Reduce motion: no turning by itself.
   const auto = !still()
   const [held, setHeld] = useState({ press: false, foot: false, key: false })
@@ -581,7 +580,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     const measure = setTimeout(() => {
       const words = (card.current?.querySelector('[data-wrap-page-area]')?.textContent ?? '').split(/\s+/).filter(Boolean).length
       const read = Math.min(AUTO.most, Math.max(AUTO.least, (words / AUTO.wpm) * 60 + AUTO.beat))
-      setClock({ at, total: read + barLeft(read) })
+      setClock({ at, total: read })
     // The opening page's rest is counted from the start of the arrival; this effect runs once it has ended, so a beat is enough.
     }, (openingNow ? 1 : restAt) * 1000)
     return () => clearTimeout(measure)
@@ -823,7 +822,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             {hint && <span data-wrap-close-hint className="text-[12px] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Esc or click outside to close</span>}
             {held.key && at !== last && <span data-wrap-held className="text-[12px] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Held · P to play</span>}
             <span className="contents [&>button]:size-7 [&>button:hover]:text-inherit [&>button:hover]:opacity-70">
-              <WrapMusic page={kind} at={at} of={kinds.length} cue={openingNow ? { opening: true, start: prelude ? Math.max(0, gap + 0.5) : Math.max(0, OPEN.land - shift), resolve: Math.max(0.1, accentAt) } : { opening: false, start: 0.06, resolve: TURN.resolve }} />
+              <WrapMusic span={id} at={at} cue={{ resolve: openingNow ? Math.max(0.1, accentAt) : TURN.resolve }} />
             </span>
             <span data-wrap-keep className="flex shrink-0 items-center gap-3">
               {/* The page kept as a picture: two small marks with their tips. */}
