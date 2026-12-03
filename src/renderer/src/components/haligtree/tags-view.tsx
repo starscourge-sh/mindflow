@@ -1,12 +1,12 @@
 import { chime, step } from '@/lib/sound'
 import { useHas } from '@/lib/needs'
-import { sideTagLine, toggleSideTag } from '@/lib/side-tags'
+import { toggleSideTag } from '@/lib/side-tags'
 import { SCRUB, ScrubField } from '../pdf/scrub-field'
 import { TagColourPick } from './tag-colour-pick'
 import { ReadsIn } from '@/lib/reads-in'
 import { useLayoutEffect, useMemo, useState } from 'react'
 import { Count, toast, VirtualList, quietly } from './ui'
-import { RowMenu, copy } from './row-menu'
+import { RowMenu } from './row-menu'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 
@@ -35,7 +35,8 @@ import { DatePicker } from './date-picker'
 import { INPUT_FRAME, TagEntry } from './hash-field'
 import { Readiness } from './review-view'
 import { openApart } from '@/lib/apart'
-import { TagStream, prefetchTag, renameTag, useLiveFor } from './tag-read'
+import { TagStream, prefetchTag, renameTag, tagLines, useLiveFor } from './tag-read'
+import { useMadeDecks } from './decks'
 import { tagTint } from './tag-icon'
 import { BookOpen, EyeOff, Star, SquareCheck } from 'lucide-react'
 import { ago, dayMonth, num } from '../../../../main/dates'
@@ -92,6 +93,7 @@ function DoesChip({ tag, color, action }: { tag: string; color?: string | null; 
 export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string) => void; focus?: string }): React.JSX.Element {
   const real = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>)
   const sideSaved = useLive(haligtree.settings, null)?.sideTags
+  const decks = useMadeDecks()
   // No tags yet: a few made-up ones show what the list holds, dimmed and out of reach.
   const example = !unloaded(real) && !real.length
   const examples = useMemo(exampleTags, [])
@@ -190,14 +192,11 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
               {line.map(({ tag, count, color, examAt, action, recent, last }, at) => {
                 const index = row * across + at
                 return (
-              <RowMenu key={tag} items={[
-                { label: 'Open', keys: '↵', run: () => setChosen(tag) },
+              <RowMenu key={tag} items={() => tagLines(tag, {
+                open: () => setChosen(tag), onNow: (now) => chosen === tag && setChosen(now), saved: sideSaved, all: real.map((one) => one.tag), color: color ?? null, decks,
                 // The date itself is picked in the open tag's bar.
-                examAt ? { label: 'Clear the exam date', run: () => examOn(tag, null, examAt) } : { label: 'Set an exam date…', run: () => setChosen(tag) },
-                { label: 'Rename or merge…', run: () => void renameTag(tag, (now) => chosen === tag && setChosen(now)) },
-                sideTagLine(tag, sideSaved, real.map((one) => one.tag)),
-                { label: `Copy #${tag}`, run: () => copy(`#${tag}`, `Copied #${tag}`) }
-              ]}>
+                exam: examAt ? { label: 'Clear the exam date', run: () => examOn(tag, null, examAt) } : { label: 'Set an exam date…', run: () => setChosen(tag) }
+              })}>
               <button
                 type="button"
                 data-row

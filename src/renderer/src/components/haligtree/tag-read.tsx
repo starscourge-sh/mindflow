@@ -85,6 +85,43 @@ export async function renameTag(tag: string, onNow?: (tag: string) => void, type
   onNow?.(done)
 }
 
+/**
+ * A tag's right-click menu, the same on its row on the Tags page and in the sidebar (item 183), in islands by what the
+ * person is doing: keeping it in order (rename, star, its colour), then putting it to work (everything carrying it into
+ * one folder, item 169; an exam date; a deck of its cards), then its copy. `exam`: the line its list offers for the
+ * date, picked on its page. `decks`: the decks already made, so one is never offered twice.
+ */
+export const tagLines = (tag: string, { open, onNow, saved, all, color, exam, decks }: {
+  open: () => void
+  onNow?: (tag: string) => void
+  saved: string[] | null | undefined
+  all: string[]
+  color?: string | null
+  exam: MenuItem
+  decks?: string[]
+}): RowItem[] => [
+  { label: 'Open', keys: '↵', run: open },
+  { island: 'Keep', rows: [
+    { label: 'Rename or merge…', run: () => void renameTag(tag, onNow) },
+    sideTagLine(tag, saved, all),
+    color !== undefined && { swatches: COLOURS.map((one) => ({ color: `var(--tt-color-text-${one})`, label: one[0].toUpperCase() + one.slice(1), on: color === one, run: () => pickTagColour(tag, color, one) })), name: `Colour of #${tag}` }
+  ] },
+  { island: 'Work from it', rows: [
+    // Everything carrying it into one folder, named after it: out of the Inbox, tasks staying in Tasks (lib/folders.ts).
+    { label: 'Keep all in a folder…', hint: 'Everything carrying it moves in', run: () => void gatherTag(tag, null) },
+    exam,
+    decks && !decks.includes(tag) && { label: 'Make a deck of its cards', run: () => void madeDeck(tag) }
+  ] },
+  'separator',
+  { label: `Copy #${tag}`, run: () => copy(`#${tag}`, `Copied #${tag}`) }
+]
+
+/** A tag's colour, picked in its menu: the one it wears picked again takes it off. Undoable. */
+const pickTagColour = (tag: string, color: string | null, one: string): void => {
+  const next = color === one ? null : one
+  void haligtree.setTag(tag, { color: next }).then(() => (chime('settled'), toast(next ? `#${tag} is ${next} now` : `#${tag} has no colour now`, () => void haligtree.setTag(tag, { color }).then(() => chime('undo')))))
+}
+
 /** A day as you would say it: "Friday 4 September", with the year once it is not this one. */
 const named = (day: string): string => dayName(noon(day))
 
@@ -741,10 +778,7 @@ function TagMenu({ tag, color, onTag, onShuffle, homeHidden }: {
   const side = sideTagLine(tag, useLive(haligtree.settings, null)?.sideTags, all)
   const decks = useLive(haligtree.madeDecks, [] as string[])
   const more = useRef<HTMLButtonElement>(null)
-  const colourTo = (one: string): void => {
-    const next = color === one ? null : one
-    void haligtree.setTag(tag, { color: next }).then(() => (chime('settled'), toast(next ? `#${tag} is ${next} now` : `#${tag} has no colour now`, () => void haligtree.setTag(tag, { color }).then(() => chime('undo')))))
-  }
+  const colourTo = (one: string): void => pickTagColour(tag, color, one)
   return (
     <DropdownMenu modal={false}>
       <Tip label="More for this tag">
@@ -758,8 +792,6 @@ function TagMenu({ tag, color, onTag, onShuffle, homeHidden }: {
         {onShuffle && <DropdownMenuItem onSelect={onShuffle}>Read in a random order</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => void renameTag(tag, onTag)}>Rename or merge…</DropdownMenuItem>
         <DropdownMenuItem data-tag-side onSelect={side.run}>{side.label}</DropdownMenuItem>
-        {/* Everything carrying it into one folder, named after it (“app ideas”): out of the Inbox, tasks staying in Tasks. */}
-        <DropdownMenuItem data-tag-gather onSelect={() => void gatherTag(tag, null, more.current)}>Keep all in a folder…</DropdownMenuItem>
         {/* Its colour in the menu itself under a small heading, as a book's is (row-menu.tsx lines): a submenu of it was a
             second step for nothing (the user, 21 Nov: "why did color have to be a submenu"). Picking the one worn takes it off. */}
         <DropdownMenuSeparator />
@@ -773,6 +805,9 @@ function TagMenu({ tag, color, onTag, onShuffle, homeHidden }: {
           ))}
         </div>
         <DropdownMenuSeparator />
+        {/* Putting it to work, in the order its row's menu has (`tagLines`): everything carrying it into one folder, named
+            after it (“app ideas”), out of the Inbox, tasks staying in Tasks; a deck; its row on Home. */}
+        <DropdownMenuItem data-tag-gather onSelect={() => void gatherTag(tag, null, more.current)}>Keep all in a folder…</DropdownMenuItem>
         {!decks.includes(tag) && <DropdownMenuItem data-tag-deck onSelect={() => void madeDeck(tag)}>Make a deck of its cards</DropdownMenuItem>}
         {/* The way back for a row taken off Home, and the same choice made from here. */}
         {homeHidden

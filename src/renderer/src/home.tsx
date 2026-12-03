@@ -80,7 +80,7 @@ import { FolderPicker } from './components/haligtree/folder-picker'
 import { hoverNote } from './components/haligtree/note-preview'
 import { groups, isFolder, useGroups } from '@/lib/groups'
 import { SourcePageView, SourcesView } from './components/haligtree/source-page'
-import { prefetchTag, renameTag } from './components/haligtree/tag-read'
+import { prefetchTag, tagLines } from './components/haligtree/tag-read'
 import { TasksView, askDate, askSessions } from './components/haligtree/tasks-view'
 import { CalendarView } from './components/haligtree/calendar-view'
 import { MatrixView } from './components/haligtree/matrix-view'
@@ -134,14 +134,14 @@ import { headingIn } from '@/lib/capture-links'
 import { openApart } from '@/lib/apart'
 import { MediaView } from '@/components/haligtree/media-view'
 import { sideOrder, sectionMoves, useSectionDrag } from '@/lib/side-sections'
-import { sideTagLine, sideTagsOf } from '@/lib/side-tags'
+import { sideTagsOf } from '@/lib/side-tags'
 import { FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
 import { BlockList, SortableList, SortableRow } from '@/components/haligtree/sortable'
 import { pageTravel } from '@/lib/page-travel'
 import { Branches } from '@/components/haligtree/branches'
 import { Term, WordNotes } from '@/components/haligtree/term'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
-import { copy, copyLinkItem, openFromGrip, RowMenu, Swatch } from '@/components/haligtree/row-menu'
+import { copyLinkItem, openFromGrip, RowMenu, Swatch } from '@/components/haligtree/row-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { onRemoveKey, pinFromSide, sideMenu, useFullMenu } from '@/components/haligtree/side-menu'
 import { touch as touchOpen } from '@/lib/open-today'
@@ -2190,26 +2190,29 @@ export function Home(): React.JSX.Element {
     const paneAt = now.panes.indexOf(pane)
     const moveTo = (to: PaneState): void => moveCarried(key, tabKey, (one) => moveTab(one, key, tabKey, to.key, to.tabs.length), 'settled')
     const note = noteIn(tabStep(tab))
+    // The note's own full menu (Deal with it, Keep, Open, Share, the Bin), the same as its row's wherever it shows, less
+    // opening it: it is open, in this tab (item 183: the tab offered a short menu of its own, with other names).
     const lines: RowItem[] = !note ? [] : note.type === 'task'
       ? [copyLinkItem(`task:${note.id}`, note.name.title)]
-      : sideMenu(note.type, note.id, note.name.title, { onOpen: open, pinned: pins.some((one) => one.id === note.id), kind: known.get(note.id)?.capture?.kind, status: known.get(note.id)?.capture?.status })
+      : (fullMenu(note.type, note.id, () => open(note.type, note.id)) ?? sideMenu(note.type, note.id, note.name.title, { onOpen: open, pinned: pins.some((one) => one.id === note.id), kind: known.get(note.id)?.capture?.kind, status: known.get(note.id)?.capture?.status }))
         .filter((one) => !one || one === 'separator' || !('label' in one) || !/^open( in a new tab)?$/i.test(one.label))
     const loose = (index: number): boolean => !pane.tabs[index].pinned
+    // In islands, as a note's menu is: the tab itself, then where it stands in the split, then the note in it.
     return [
-      { label: 'Close', keys: '⌃W', run: () => closeTabIn(key, tabKey) },
-      pane.tabs.some((one, index) => one !== tab && loose(index)) && { label: 'Close others', hint: pane.tabs.some((one) => one.pinned && one !== tab) ? 'Pinned tabs stay' : undefined, run: () => closeMany(key, tabKey, (one) => one.key === tabKey) },
-      pane.tabs.some((_, index) => index > at && loose(index)) && { label: 'Close to the right', run: () => closeMany(key, tabKey, (_, index) => index <= at) },
-      'separator',
-      tab.pinned
-        ? { label: 'Unpin tab', hint: 'Back among the others, with its name and ✕', run: () => pinTabIn(key, tabKey, false) }
-        : { label: 'Pin tab', hint: 'Small, at the left, kept through restarts', run: () => pinTabIn(key, tabKey, true) },
-      'separator',
-      paneAt > 0 && { label: 'Move to the split on the left', run: () => moveTo(now.panes[paneAt - 1]) },
-      paneAt < now.panes.length - 1 && { label: 'Move to the split on the right', run: () => moveTo(now.panes[paneAt + 1]) },
-      pane.tabs.length > 1 && { label: 'Move to a new split', run: () => moveCarried(key, tabKey, (one) => tabToNewPane(one, key, tabKey, paneAt + 1), 'slide') },
-      now.panes.length > 1 && 'separator',
-      now.panes.length > 1 && pinLine(),
-      'separator',
+      { island: 'Tab', rows: [
+        { label: 'Close', keys: '⌃W', run: () => closeTabIn(key, tabKey) },
+        pane.tabs.some((one, index) => one !== tab && loose(index)) && { label: 'Close others', hint: pane.tabs.some((one) => one.pinned && one !== tab) ? 'Pinned tabs stay' : undefined, run: () => closeMany(key, tabKey, (one) => one.key === tabKey) },
+        pane.tabs.some((_, index) => index > at && loose(index)) && { label: 'Close to the right', run: () => closeMany(key, tabKey, (_, index) => index <= at) },
+        tab.pinned
+          ? { label: 'Unpin tab', hint: 'Back among the others, with its name and ✕', run: () => pinTabIn(key, tabKey, false) }
+          : { label: 'Pin tab', hint: 'Small, at the left, kept through restarts', run: () => pinTabIn(key, tabKey, true) }
+      ] },
+      { island: 'Split', rows: [
+        paneAt > 0 && { label: 'Move to the split on the left', run: () => moveTo(now.panes[paneAt - 1]) },
+        paneAt < now.panes.length - 1 && { label: 'Move to the split on the right', run: () => moveTo(now.panes[paneAt + 1]) },
+        pane.tabs.length > 1 && { label: 'Move to a new split', run: () => moveCarried(key, tabKey, (one) => tabToNewPane(one, key, tabKey, paneAt + 1), 'slide') },
+        now.panes.length > 1 && pinLine()
+      ] },
       ...lines
     ]
   }
@@ -2884,11 +2887,11 @@ export function Home(): React.JSX.Element {
             <SortableRow key={tag} id={tag} grip={false} glide={`side-tag-${tag}`}>
             <RowMenu items={() => [
               // A tag's one menu, as its row on the Tags page has it (tags-view.tsx), then the sidebar's own order lines.
-              { label: 'Open', run: () => setView({ id: 'tags', focus: tag }) },
-              { label: 'Exam date…', hint: 'Set or cleared on its page', run: () => setView({ id: 'tags', focus: tag }) },
-              { label: 'Rename or merge…', run: () => void renameTag(tag, (now) => view.id === 'tags' && view.focus === tag && setView({ id: 'tags', focus: now })) },
-              sideTagLine(tag, settings?.sideTags, tags.map((one) => one.tag)),
-              { label: `Copy #${tag}`, run: () => copy(`#${tag}`, `Copied #${tag}`) },
+              ...tagLines(tag, {
+                open: () => setView({ id: 'tags', focus: tag }), onNow: (now) => view.id === 'tags' && view.focus === tag && setView({ id: 'tags', focus: now }),
+                saved: settings?.sideTags, all: tags.map((one) => one.tag), color: color ?? null, decks: madeDecks,
+                exam: { label: 'Exam date…', hint: 'Set or cleared on its page', run: () => setView({ id: 'tags', focus: tag }) }
+              }),
               'separator',
               ...orderItems({ setting: 'tagOrder', usual: tags.map((one) => one.tag), id: tag, among: items.map((one) => one.tag), what: 'Your tags', name: `#${tag}` }, tagSaved.length > 0)
             ]}>

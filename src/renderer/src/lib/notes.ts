@@ -330,6 +330,11 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       // Its row in the list beside it (lib/show-in-list.ts), as the note's ⋯ menu and ⌥⌘L have it.
       { label: 'Show in list', hint: 'Its row in the list, found and lit', keys: '⌥⌘L', cue: null, run: () => void window.dispatchEvent(new Event('haligtree:show-in-list')) },
       { label: 'Change kind…', cue: null, run: () => void changeKind(note.table, note.id, note.kind) },
+      // “Turn it into”'s two kinds by name, as the note's menus have them (item 183, 194): a capture in the Inbox only.
+      ...(note.type === 'capture' && (note.status ?? 'open') === 'open' ? ([
+        note.kind !== 'quote' && { label: 'Make it a quote', hint: 'Someone’s words, kept exact', cue: null, run: () => void changeKind('captures', note.id, note.kind, 'quote') },
+        note.kind !== 'word' && { label: 'Make it a term', hint: 'A word to learn, with its meaning', cue: null, run: () => void changeKind('captures', note.id, note.kind, 'word') }
+      ] as (Action | false)[]).filter((one): one is Action => !!one) : []),
       { label: note.archived ? 'Unarchive this note' : 'Archive this note', hint: note.archived ? 'Back in sight' : 'Kept, out of sight', cue: null, run: () => void archive(note.table, [note.id], !note.archived) },
       // A capture's Bin is among its ways out, above.
       ...(ways.some((way) => way.label === 'Move to the Bin') ? [] : [{ label: 'Move to the Bin', hint: 'This note', cue: null, run: () => void moveToBin([{ type: note.type, id: note.id }]) }]),
@@ -341,7 +346,7 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       ...read,
       { label: 'Version history', hint: 'Of this note', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:versions', { detail: note.id })) },
       { label: detailsShown(frontPane()) ? "Hide this note's details" : "Show this note's details", cue: null, run: () => showDetails(!detailsShown(frontPane()), frontPane()) },
-      { label: 'Save attachments', hint: "This note's pictures and files", cue: null, run: () => void saveAttachments([{ table: note.table, id: note.id }]) },
+      { label: 'Save attachments…', hint: "This note's pictures and files, to a folder", cue: null, run: () => void saveAttachments([{ table: note.table, id: note.id }]) },
       ...(note.table === 'captures' || note.table === 'nuggets' ? [{ label: 'Publish as a website…', hint: 'This note and the notes it links to, as web pages', cue: null, run: () => void publishSite(note.id) }] : []),
     ] as Action[]).map((one) => ({ ...one, own: true })),
     width,
