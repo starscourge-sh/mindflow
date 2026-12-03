@@ -2734,7 +2734,7 @@ export default function App(): React.JSX.Element {
             {/* The full box only: grown from the one-line pill, a head arriving would push the words down as they grow. */}
             {!oneLine && !SMALL && !editing && !lesson && (
               <p data-box-dateline aria-hidden className="pointer-events-none m-0 flex items-baseline gap-2 px-[4.75rem] pt-1 text-meta whitespace-nowrap text-(--mf-muted-strong)">
-                <span className="font-medium text-foreground/80">{dayjs().format('dddd')}</span>
+                <span className="font-medium text-(--mf-muted-strong)">{dayjs().format('dddd')}</span>
                 <span>{dayjs().format('D MMMM')}</span>
               </p>
             )}
