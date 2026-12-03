@@ -2275,7 +2275,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                                 // Its subtasks fold open and shut on the tree line under it: the count is the fold, its chevron turning.
                                 // ⌥-click folds or unfolds every task's subtasks at once, as Finder's ⌥-click on a disclosure does.
                                 // Its marks go on its card when it is carried (sortable.tsx marksOf), drawn folded.
-                                <span role="button" tabIndex={-1} data-kids-fold={task.id} data-carry-mark="" aria-expanded={kidsShown.has(task.id)} aria-label={kidsShown.has(task.id) ? 'Fold its subtasks (⌥-click: every task’s)' : 'Show its subtasks (⌥-click: every task’s)'}
+                                <span role="button" tabIndex={-1} data-kids-fold={task.id} data-carry-mark="" data-own-alt="" aria-expanded={kidsShown.has(task.id)} aria-label={kidsShown.has(task.id) ? 'Fold its subtasks (⌥-click: every task’s)' : 'Show its subtasks (⌥-click: every task’s)'}
                                   onClick={(event) => (event.stopPropagation(), chime(kidsShown.has(task.id) ? 'fold' : 'slide'), foldKids(event.altKey ? [...withKids] : [task.id], !kidsShown.has(task.id)))}
                                   className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 tabular-nums hover:bg-accent hover:text-foreground">
                                   <ListChecks className="size-3" /><Rolling text={`${num(kids.done)}/${num(kids.all)}`} />

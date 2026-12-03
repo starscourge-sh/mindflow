@@ -849,8 +849,10 @@ await part('One look: Tasks', async () => {
   // press takes the tab, not the row.
   const grip = async (id) => { const r = await sortRow(id); return { x: r.x + 70, y: r.y + 14 } }
   const edge = async (id, low) => { const r = await sortRow(id); return { x: r.x + 70, y: r.y + r.h * (low ? 0.86 : 0.14) } }
-  // Folded in the hand, the rows under it come up by what it folded away: the row aimed at is that much higher by then.
-  const aimed = async () => { const to = await edge(next, down); return down ? { x: to.x, y: to.y - (tall - plain) } : to }
+  // Folded in the hand, the rows under it come up by what it folded away, its subtasks too (they fold into it as it
+  // lifts, 3 Dec): the row aimed at is that much higher by then.
+  const kidsTall = await h.evaluate((id) => [...document.querySelectorAll(`[data-pane] [data-task-row][data-subtask-of="${CSS.escape(id)}"]`)].reduce((sum, one) => sum + (one.closest('[data-index]') ?? one).getBoundingClientRect().height, 0), t.bake)
+  const aimed = async () => { const to = await edge(next, down); return down ? { x: to.x, y: to.y - (tall - plain) - kidsTall } : to }
   // In view before each carry: with a task's subtasks rows of their own (item 286) the list runs past the window, and an
   // aim below it was a pointer off the page (the card stayed where it was, y 1034 in a shorter window).
   const inView = async (id) => { await h.evaluate((one) => document.querySelector(`[data-pane] [data-sortable-id="${CSS.escape(one)}"]`)?.scrollIntoView({ block: 'center' }), id); await wait(400) }

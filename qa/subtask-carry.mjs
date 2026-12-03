@@ -46,12 +46,16 @@ const sample = (ids) => h.evaluate((ids) => {
   window.__sampler = setInterval(() => (window.__samples.push(read()), window.__samples.length >= 120 && clearInterval(window.__sampler)), 50)
 }, ids)
 const samples = () => h.evaluate(() => (clearInterval(window.__sampler), window.__samples))
-// A glide, not a jump: of the whole way a row went, no one 50 ms step covers more than three quarters.
+// A glide, not a jump: of the whole way a row went, no one step between samples at most 80 ms apart covers more than
+// three quarters. Samples further apart (the page's thread held up, as at load 22) prove nothing either way: counted
+// and said (`gaps`), so a run on a loaded Mac is read for what it is and run again.
 const glided = (list, key) => {
-  const ys = list.map((one) => one[key]).filter((y) => y !== null)
-  const way = Math.abs(ys.at(-1) - ys[0])
-  const step = Math.max(0, ...ys.slice(1).map((y, n) => Math.abs(y - ys[n])))
-  return { ok: way < 8 || step <= way * 0.75, way, step }
+  const at = list.filter((one) => one[key] !== null)
+  const way = at.length ? Math.abs(at.at(-1)[key] - at[0][key]) : 0
+  const steps = at.slice(1).map((one, n) => ({ dy: Math.abs(one[key] - at[n][key]), dt: one.t - at[n].t }))
+  const step = Math.max(0, ...steps.filter((one) => one.dt <= 80).map((one) => one.dy))
+  const gaps = steps.filter((one) => one.dt > 80 && one.dy > 8).map((one) => `${one.dy}px in ${one.dt}ms`)
+  return { ok: way < 8 || step <= way * 0.75, way, step, gaps }
 }
 const order = () => h.evaluate(() => [...document.querySelectorAll('[data-task-row]')].map((one) => ({ id: one.dataset.id, of: one.dataset.subtaskOf ?? null, tall: Math.round((one.closest('[data-index]') ?? one).getBoundingClientRect().height) })))
 const kidsUnder = (list, parent) => {
@@ -67,15 +71,15 @@ const rect = (id) => h.evaluate((id) => {
 
 try {
   await v('settings:set', { sounds: false, hintRate: 0 })
-  // Two plain tasks for today, then the task with seven subtasks: new tasks go to the top, so Today reads the parent,
-  // its subtasks, then "update llm models", then "book the venue".
-  const b = await v('task:add', 'book the venue', undefined, true)
-  const a = await v('task:add', 'update llm models', undefined, true)
+  // The task with seven subtasks, then two plain tasks for today: tasks added this way go to the end of Today, so it
+  // reads the task, its subtasks, then "update llm models", then "book the venue" (checked below).
   const parent = await v('task:add', 'solo founder playbook prep', undefined, true)
   for (let n = 1; n <= 7; n++) {
     const kid = await v('task:add', `playbook part ${n}`, undefined, true)
     await v('task:save', kid.id, { stepOf: parent.id })
   }
+  const a = await v('task:add', 'update llm models', undefined, true)
+  const b = await v('task:add', 'book the venue', undefined, true)
   await h.locator('aside [data-side-row]', { hasText: /^Tasks/ }).first().click(); await h.waitForTimeout(1200)
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(1200)
   // The task a third of the way down the window, its two rows under it in view, as a person sees it.

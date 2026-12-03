@@ -1198,6 +1198,8 @@ export function Home(): React.JSX.Element {
   useEffect(() => {
     const onClick = (event: MouseEvent): void => {
       if (event.button !== 0 || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+      // A control in the row with a ⌥-click of its own (a task's subtask count: every task's subtasks at once) keeps it.
+      if (event.target instanceof Element && event.target.closest('[data-own-alt]')) return
       const row = event.target instanceof Element ? event.target.closest('[data-pane] [data-row][data-id]') : null
       const key = row?.closest('[data-pane]')?.getAttribute('data-pane')
       const pane = splitRef.current.panes.find((one) => one.key === key)

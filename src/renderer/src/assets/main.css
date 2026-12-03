@@ -3257,9 +3257,11 @@ html[data-dragging] :is([data-line-tools], [data-add-below]) { visibility: hidde
 [data-sortable-id][data-held] .mf-held-folds:not(.mf-held-glide) { display: none; }
 /* A task's question under it folds in the hand with a quick glide, the rows under it following, and opens again as it
    is let go (tasks-view.tsx): put away at once, the list jumped up by its height at every lift. Its one child clips. */
-.mf-held-glide { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 160ms var(--mf-ease), opacity 160ms var(--mf-ease); }
+.mf-held-glide { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 160ms var(--mf-ease), opacity 160ms var(--mf-ease), margin-top 160ms var(--mf-ease); }
 .mf-held-glide > * { min-height: 0; overflow: hidden; }
-[data-sortable-id][data-held] .mf-held-glide { grid-template-rows: 0fr; opacity: 0; }
+/* Folded, it takes back the gap above it too (TaskLine's column, gap-1): shut at no height, the row in the hand stood
+   4px taller than a plain row, and so did its room (one-drag, 3 Dec). */
+[data-sortable-id][data-held] .mf-held-glide { grid-template-rows: 0fr; opacity: 0; margin-top: -0.25rem; }
 [data-held-measure] .mf-held-glide { transition: none; }
 :root[data-motion='off'] .mf-held-glide { transition: none; }
 @media (prefers-reduced-motion: reduce) { .mf-held-glide { transition: none; } }

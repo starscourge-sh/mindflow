@@ -10,7 +10,7 @@ import { CarriedCard, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shape
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
 import { refuse } from './ui'
-import { FOLD_MS } from '@/lib/row-folds'
+import { FOLD_MS, placeOf } from '@/lib/row-folds'
 import '@/lib/carry-cursor'
 
 /**
@@ -351,10 +351,10 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
   // scroll me to the very bottom?").
   const none = useSensors()
   const { shown, keys: every, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
-  // The rows carried along that fold into the one in hand (a task's subtasks): their places shut while it is carried
-  // (gliding, so the list's foot follows them up and back without a jump), and the list is aimed at as if they were
-  // not there.
-  const [tucked, setTucked] = useState<{ ids: string[] }>({ ids: [] })
+  // The rows carried along that fold into the one in hand (a task's subtasks), and how tall they stood: their places
+  // shut while it is carried, the list keeping that height at its foot (KeptHeight), and it is aimed at as if they
+  // were not there.
+  const [tucked, setTucked] = useState<{ ids: string[]; tall: number }>({ ids: [], tall: 0 })
   const keys = useMemo(() => (tucked.ids.length ? every.filter((one) => !tucked.ids.includes(one)) : every), [every, tucked])
   const [shot, setShot] = useState<Lift | null>(null)
   const carrying = useRef<Lift | null>(null)
@@ -533,7 +533,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     carrying.current = null
     setShot(null)
     setAlongIds([])
-    setTucked({ ids: [] })
+    setTucked({ ids: [], tall: 0 })
     undwell()
     targets.dim()
     point(null)
@@ -553,7 +553,13 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     setShot(lift)
     const others = lift ? (along?.(lift.id) ?? []).filter((one) => every.includes(one)) : []
     setAlongIds(others)
-    setTucked({ ids: lift && folds?.(lift.id) ? others : [] })
+    // Read now, before they shut: how tall they stood, room the list keeps at its foot while they are folded.
+    const tuck = lift && folds?.(lift.id) ? others : []
+    const tall = tuck.reduce((sum, one) => {
+      const row = (lift?.within ?? document).querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(one)}"]`)
+      return sum + (row ? placeOf(row).getBoundingClientRect().height : 0)
+    }, 0)
+    setTucked({ ids: tuck, tall })
     setSpan(lift?.folded ?? 0)
   }
   // A tree reads its level from how far right the pointer is (moveSays' `x`): going sideways alone moves nothing dnd-kit
@@ -634,7 +640,8 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
           <Shaped aim={aim} keys={keys} hand={shot?.id ?? null} stays={!!shot && !!anchored?.includes(shot.id)} many={shot ? [shot.id, ...alongIds.filter((one) => !tucked.ids.includes(one))] : []} tuck={tucked.ids} span={span} inset={0} row={span} snap={snap} blocks={[]} footRoom={false} within={shot?.within} grab={grab}>
             {drawn}
             {/* Folded in the hand, the list keeps the height it had: one scrolled to its end does not jump. */}
-            {folded > 0.5 && <div aria-hidden data-kept-height="" style={{ height: folded }} />}
+            {/* So do its subtasks folded into it: the list stays as tall as it was, on the folds' own glide. */}
+            <KeptHeight height={shot ? Math.max(0, folded) + tucked.tall : 0} />
           </Shaped>
         </Order.Provider></On.Provider></Sorting.Provider></Axis.Provider>
       </SortableContext>
@@ -645,6 +652,29 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
       {land && <Landing key={land.shot.id + land.box.top} land={land} done={() => setLand(null)} />}
     </DndContext>
   )
+}
+
+/**
+ * Room kept at a list's foot while what is carried has folded into it (its question, its subtasks), so the list stays
+ * as tall as it was. Shorter than its window, the page scrolled under the hand at the lift: a task with seven subtasks,
+ * lifted near the end of a short Today, sent the list 304px down in one step and the hand was over "Overdue" (3 Dec).
+ * It grows and shrinks on the folds' own glide and curve (lib/row-folds.ts), so the list's height never changes.
+ */
+function KeptHeight({ height }: { height: number }): React.JSX.Element | null {
+  const el = useRef<HTMLDivElement>(null)
+  const was = useRef(0)
+  // Drawn only while it holds room or is giving it back: an empty box at every list's foot was one more child in it.
+  const [on, setOn] = useState(height > 0.5)
+  if (height > 0.5 && !on) setOn(true)
+  useLayoutEffect(() => {
+    const from = was.current
+    was.current = height
+    if (!el.current || still() || Math.abs(from - height) < 0.5) return void (height <= 0.5 && setOn(false))
+    const glide = el.current.animate([{ height: `${from}px` }, { height: `${height}px` }], { duration: FOLD_MS, easing: EASING })
+    if (height <= 0.5) glide.onfinish = () => setOn(false)
+    return () => glide.cancel()
+  }, [height, on])
+  return on ? <div ref={el} aria-hidden data-kept-height="" style={{ height }} /> : null
 }
 
 /** A row of tabs, carried side to side: they slide along to make room, the carried one's place kept quiet where it will land. */
