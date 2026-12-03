@@ -101,10 +101,10 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
   const kinds = tabs.length > 1 ? (
     <div data-list-tabs data-folder-kinds="" className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
       {/* At Writing's top level the tabs hold only what is in no folder (folders.ts, 'unfiled'), while the sidebar's
-          "Gems 122" counts them all: "Gems 115" beside it read as a wrong number (3 Dec). Each says so, in plain words
-          ("Unfiled", never the app's own "Loose"), and its count is the line's ("11 pages, 7 folders"), said once, not
-          twice on one row (3 Dec critique). */}
-      <TabChips name="folder-kinds" tabs={tabs.map((one) => ({ value: one.id, label: top && one.n !== undefined ? `Unfiled ${one.label.toLowerCase()}` : one.label, count: top ? undefined : one.n, ...(top && one.n !== undefined ? { tip: `${num(one.n)} in no folder; the sidebar counts those inside folders too` } : {}) }))} value={on} onChange={(next) => onTab(next)} />
+          "Gems 122" counts them all: "Gems 115" beside it read as a wrong number (3 Dec). So the tab carries no count:
+          it is the plain "Pages" or "Gems" (the owner, 3 Dec, of "Unfiled pages": "wtf is this?"), the count is the
+          line's ("11 pages, 7 folders"), and its tip says it holds what is in no folder. */}
+      <TabChips name="folder-kinds" tabs={tabs.map((one) => ({ value: one.id, label: one.label, count: top ? undefined : one.n, ...(top && one.n !== undefined ? { tip: `${num(one.n)} in no folder; the sidebar counts those inside folders too` } : {}) }))} value={on} onChange={(next) => onTab(next)} />
     </div>
   ) : undefined
   // Asked for, never offered as chips: quiet icons in the head's actions, seen while the head is pointed at (the user,

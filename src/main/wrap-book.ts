@@ -6,6 +6,8 @@ import { plain } from './haligtree'
 import { LEARN_TAG } from './name'
 import { ownLines } from './gem-worth'
 
+/** What a site gave a line from, said as a kind, never its address: "a video", "a thread", "a web page". */
+const kindOfSite = (words: string): string => (/youtu/i.test(words) ? 'From a video' : /reddit|forum|news\.ycombinator/i.test(words) ? 'From a thread' : /podcast|spotify/i.test(words) ? 'From a podcast' : 'From a web page')
 /** A web address standing for a work or a voice (youtube.com, docs.aws.amazon.com, claude.ai). */
 const SITE = /\b[a-z0-9-]+\.(?:com|org|net|io|co|dev|app|tv|me|ai)\b|^[\w.-]+\.[a-z]{2,}$/i
 
@@ -46,7 +48,7 @@ export type WrapBook = {
   quotes: number
   hands: number
   /** Lines you kept: quotes, best first (one with a thought of yours, then the shortest that still says something). */
-  lines: { id: string; /** The note it was kept from. */ note: string | null; text: string; who: string | null; from: string | null; thought: string | null }[]
+  lines: { id: string; /** The note it was kept from. */ note: string | null; text: string; who: string | null; from: string | null; thought: string | null; /** Kept from a website: never the span's closing line. */ site?: boolean }[]
   /** Thoughts you wrote beside a gem's passage in it (private ones counted, never shown). */
   margins: number
   /** One thought of yours, written beside the passage that sparked it. */
@@ -238,7 +240,7 @@ export function wrapBook(from: string, to: string): WrapBook {
   // person or a work comes first; one a site gave stands only when there are too few others, and names no one.
   const fromSite = (one: { who: string | null; from: string | null }): boolean => (!!one.who && SITE.test(one.who)) || (!!one.from && SITE.test(one.from))
   const lines = [...quotes].sort((a, b) => Number(fromSite(a)) - Number(fromSite(b)) || Number(!!b.thought) - Number(!!a.thought) || Number(!!b.who) - Number(!!a.who) || fit(a.text.length) - fit(b.text.length)).slice(0, 8)
-    .map((one) => (fromSite(one) ? { ...one, who: null, from: null } : one))
+    .map((one) => (fromSite(one) ? { ...one, who: null, from: kindOfSite(`${one.who ?? ''} ${one.from ?? ''}`), site: true } : one))
 
   const sparked = glosses.filter((one) => !one.private && mine(one.body).trim())
     .map((one) => ({ text: mine(one.body).trim(), passage: (mine(plain(parse(one.passage))) || one.title || '').replace(/\s+/g, ' ').trim(), who: one.attribution?.trim() || null, from: workOf(one.medium), at: one.at }))

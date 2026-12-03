@@ -1683,7 +1683,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // A whole sentence or nothing, never one cut mid-word (work list 303).
       // Never a line from a website (the 3 Dec run closed the month on a joke from youtube.com), nor the Lines page's own first.
       const site = /\b[a-z0-9-]+\.(?:com|org|net|io|co|dev|app|tv|me|ai)\b|^[\w.-]+\.[a-z]{2,}$/i
-      const first = b.lines.find((one, i) => !(one.from && site.test(one.from)) && !(one.who && site.test(one.who)) && !(i === 0 && shown.has('lines'))) ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
+      const first = b.lines.find((one, i) => !one.site && !(one.from && site.test(one.from)) && !(one.who && site.test(one.who)) && !(i === 0 && shown.has('lines'))) ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
       const whole = first ? wholeSentence(first.text, 150) : null
       const line = first && whole ? { ...first, text: whole } : null
       return sheet({
