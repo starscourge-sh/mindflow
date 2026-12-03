@@ -161,9 +161,14 @@ function useWords(on: boolean, mark: React.RefObject<HTMLSpanElement | null>): {
     // The editor's own words, never the first screen's drawn copy of them (first-screen.tsx, `data-first-screen`),
     // which wears the same classes and can stay in the pane beside the editor: held, it measured the copy's one
     // screen and called a 5,405px note "short" (3 Dec).
+    // The pane can hold more than one editor (a note kept alive behind the open one, a small one in its header): the
+    // note's own words are the one on show, the tallest of those (3 Dec: two editors, the first a short one, so a
+    // 5,405px note read as "short").
+    const shown = (one: HTMLElement): boolean => one.getClientRects().length > 0 && !one.closest('[hidden], [inert]')
     const look = (): void => {
-      if (held?.isConnected) return
-      held = pane.querySelector<HTMLElement>(WORDS)
+      if (held?.isConnected && shown(held)) return
+      const all = [...pane.querySelectorAll<HTMLElement>(WORDS)].filter(shown)
+      held = all.sort((a, b) => b.scrollHeight - a.scrollHeight)[0] ?? null
       setFound(held?.parentElement ? { words: held, box: held.parentElement } : null)
     }
     look()
