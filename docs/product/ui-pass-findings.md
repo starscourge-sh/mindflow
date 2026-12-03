@@ -1,6 +1,5 @@
 # The final UI pass: findings (items 324 and 325)
 
-<<<<<<< HEAD
 Each line: page, book (sb = sandbox, own = the owner's book copy), light/dark, what is wrong, the picture, severity, and fixed (commit) or not (why). The owner's book is private: findings there are told by page and place only.
 
 ## Journal, Calendar, Tasks
@@ -84,8 +83,6 @@ Fixed in the second round (the lead: decide, do not park; the whole ui reference
 Still not fixed
 - Review, own: one deck "Empty: click to make a card" while "How much of each book has cards" says 2 of 25 pages have cards: those cards sit in no deck. True to the data; worth a line on Review saying how many cards are in no deck.
 - Sources, own: "Recently cited" puts people with "No notes yet" first. True to the data.
-=======
-Each finding: page, book (sb = sandbox, own = the owner's book copy), light/dark, what is wrong, the picture, severity, and fixed (commit) or not (why). Pictures are in the lead's scratchpad `pass/sb/` and `pass/own/`.
 
 ## Home, Inbox, capture, ⌘K
 
@@ -103,17 +100,6 @@ Read: home, inbox, captures, whatsnew, tidy, decide, cmdk (top, middle, foot; li
 10. Inbox, sb, light: "Previous 7 days 19" reads as one phrase: name and count in the same grey and weight. inbox-1top-light.png. Small. Fixed (kept-groups.tsx, shared by every list grouped by date or kind): the name a step stronger. Commit "A list's group name stands apart from its count".
 11. What's new, sb, light: "without touching the note itself; ; puts the caret there" reads as a typo. whatsnew-3foot-light.png. Small. Fixed: "...the note itself. The ; key puts the caret there." Commit "What's new says which key, not a stray semicolon".
 12. Home, Start here, own: "Pick up where you left off  AI Engineering  · Book": 8px before the dot where every other line has a word space. home-1top-light.png. Small. Fixed. Commit "Pick up where you left off spaces its dots as the lines under it".
-<<<<<<< HEAD
-13. Inbox, both books: the "Graph" chip stands alone on a line of its own at the far right, under the notices. inbox-1top-light.png. Inconsistent. Not fixed: it is the chip row's view action (the owner, 22 Nov: kept at the row's far end); it is alone only because no kind chips show here. Moving it into the toolbar beside "Sort" is a decision for the owner.
-14. Inbox, both books: "2 old captures to tidy" beside "81 older captures, from before 26 November" and Tidy's "1 of 19": three different counts with "old" in two of them. inbox-1top-light.png, tidy-1top-light.png. Inconsistent words. Not fixed: they count different things (untagged and old, outside the Inbox's days, this week's to tidy); renaming the tidy line needs the owner's word.
-15. Home, Start here, both books: the stamp on the left, the lines on the right, about 400px of empty card between them. home-1top-light.png. Tacky. Not fixed: it is the brief's set layout (home-brief.tsx); changing it is a design call beyond a pass.
-16. Home, "Who and what you took from lately", sb: "Person · 1 quote · 1 othe..." cut. home-2mid-light.png. Small. Not fixed (time).
-17. Home, Continue reading, own: "p. 29 · 53 of 535" beside "p. 247 of 423": the second number (the PDF's own page) is unexplained. home-2mid-light.png. Small. Not fixed: it is the printed page against the file's, said on purpose (pdf-library.tsx pageParts); a word for it needs the owner.
-18. Tidy, sb: the tag shows twice, as a chip on top and in the body's last line. tidy-1top-light.png, decide-1top-light.png. Duplication. Not fixed: the body's last line is the note's own words since tags moved out of names (a note's words are never hidden).
-19. What's new, both books: the newest entry is 10 October; nothing since. whatsnew-1top-light.png. Stale. Not fixed: needs the writing of new entries, not a UI change.
-20. Decide and Inbox, both books: "Go through..." and "A year old, and not tidied yet" in violet while the rest of the page's accent is brown. inbox-1top-light.png, decide-1top-light.png. Inconsistent. Not fixed: violet is the reading pass's own mark across the app; the owner has not asked to change it.
->>>>>>> 04d66da6a (UI pass findings for Home, Inbox, capture and the command menu: what was seen, what was fixed and what waits for the owner)
-=======
 13. Inbox, both books: the "Graph" chip stands alone on a line of its own at the far right, under the notices. inbox-1top-light.png. Inconsistent. Fixed (round 2, decided): Graph is a view of the list, so it moved into the Inbox's toolbar beside "Sort" and the panes, one control in one place, never alone on a line. The kind chips keep their row. GraphChip is deleted; probes ghost-link and ghost-link-book click `[data-graph-toggle]`.
 14. Inbox, Home and Tidy, both books: "2 old captures to tidy" beside "81 older captures, from before 26 November" and Tidy's "1 of 19": three counts, "old" in two of them. inbox-1top-light.png, tidy-1top-light.png. Inconsistent words. Fixed (round 2, decided): one word, one rule each. "Older" only for what is past the Inbox's days (Home's "7 older wait", the Inbox's foot, and now "older captures were put away today"). Today's few brought back (rot) say "2 captures picked for today's tidy", and Home's section is "Picked for today's tidy". Tidy's count says what it counts: "1 of 2 picked for today" or "1 of 19 from this week"; Deciding's "1 of 12 to decide" (qa/decide-pass.mjs expects it). Settings' "Old captures" section is the Settings helper's to rename.
 15. Home, Start here, both books: about 400px of empty card between the sticker and the lines. home-1top-light.png. Tacky. Fixed (round 2, decided: close it up, since nothing true needed the room): the heading and sticker take only their own width and the day's lines the rest (home-brief.tsx, `auto` first column, 48px gap).
@@ -138,4 +124,3 @@ Read: home, inbox, captures, whatsnew, tidy, decide, cmdk (top, middle, foot; li
 31. ⌘K empty and typed, both books: the active row is a clear fill now (the owner's "barely see" is answered), the preview card is large for a two-line preview ("The Hab", "A project in Tasks, 4 open"). cmdk-2typed-light.png. Small. Left: the preview's size is fixed so it never jumps between rows.
 
 Retake for both rounds: the sidebar foot on any page (both books, light and dark); a tab on view `captures` and the What's new tab; the Inbox with words, light (sb top and middle, own top) and its toolbar with Graph; the owner's Inbox foot beside Home's "Start here"; Home's "Start here" (both books, wide); "Your newest page" (sb); Continue reading (own, light and dark); "Who and what you took from lately" (sb); Tidy opened from "Tidy them" and from the Inbox, and Decide (sb); the Inbox narrow beside a capture (dark); What's new top (both books) and the Journal Day page; the box's Tasks and Review tabs (both books); ⌘K typed "the".
->>>>>>> d15b929 (UI pass findings, round two: quick capture's box and the command menu read, every open item decided, and the pictures to retake)
