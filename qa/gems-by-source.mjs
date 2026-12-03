@@ -48,7 +48,7 @@ try {
 
   // Offered in Display where gems have sources, and picked there as a person picks it.
   await open({ group: 'kind', density: 'list', sort: 'newest' })
-  await h.click('[data-display]')
+  await h.locator('header [data-list-more] [data-fit-more]').first().click(); await h.getByRole('menuitem', { name: /^Display…/ }).click()
   await waitFor(() => h.evaluate(() => !!document.querySelector('[role=dialog]')))
   await h.evaluate(() => {
     const label = [...document.querySelectorAll('[role=dialog] *')].find((one) => one.childElementCount === 0 && one.textContent === 'Grouping')

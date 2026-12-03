@@ -6,7 +6,7 @@ import { SimilarNotes } from './similar-notes'
 import { SameBook, pdfIn } from '@/components/pdf/same-book'
 import { propertySorts } from '@/lib/property-sorts'
 import { ReadsIn } from '@/lib/reads-in'
-import { Fragment, startTransition, useEffect, useRef, useState } from 'react'
+import { cloneElement, Fragment, startTransition, useEffect, useRef, useState } from 'react'
 import { menuIcon } from '@/components/ui/menu-icon'
 import { useGroups } from '@/lib/groups'
 import { SECTIONS } from './places'
@@ -69,7 +69,7 @@ import { Button } from '@/components/ui/button'
 import BookIcon from '@/components/ui/book-icon'
 import TrashIcon from '@/components/ui/trash-icon'
 import { Aliases, KindFields, LocalGraph, NoteHeader, PlaceChip, TopicName, WritingSpent } from './note-extras'
-import { ListSearch, NoteRail, PaneButtons, Peek, matches } from './note-list'
+import { ListSearch, NoteRail, PaneButtons, matches } from './note-list'
 import { archive, changeKind, notes, notes as noteFields, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { TAGS_KEY, tagsKept } from '../../../../main/property-tags'
 import { askBook, moveToBookItem } from '@/lib/books'
@@ -249,7 +249,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // A task open in Everything, in the pane Upcoming opens it in.
   const [task, setTask] = useState<TaskFull | null>(null)
   const spread = pane === 'wide' && !open && !task
-  const narrowed = spread && query.trim() ? arranged.map(([name, list]) => [name, list.filter((one) => matches(one.label, query, one.fields))] as [string, Row[]]).filter(([, list]) => list.length) : arranged
+  const narrowed = query.trim() ? arranged.map(([name, list]) => [name, list.filter((one) => matches(one.label, query, one.fields))] as [string, Row[]]).filter(([, list]) => list.length) : arranged
   // The older ones fold and show more on their own: an older note open in another tab, shown past "Show more" among
   // them, opened the recent ones' island of the same kind as well ("Show 1 more" was "Show fewer" back on that tab).
   const olderIsland = useIslands(`captures:${title}:older`, islandsOn(view) && (density === 'list' || density === 'compact'))
@@ -303,7 +303,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const pickRow = (id: string): void => (pageTurn(false, id), pick(id))
   const setPane = (next: typeof pane): void => {
     if (next === 'wide') {
-      setPeek(open?.id ?? shown[Math.max(0, cursor)]?.id ?? null)
+      setPeek(open?.id ?? null)
       asked()
       setComing(null)
       setOpen(null)
@@ -370,9 +370,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     onExtend: (from, to) => picking.extend(shown[from]?.id, shown[to].id),
     // Spread out, Escape empties the search, and that is all: it never puts
     // the note away or changes the layout. ⌘[ is the way back.
-    onEscape: () => spread && query && setQuery('')
+    onEscape: () => query && setQuery('')
   })
-  useEffect(() => void (spread && shown[cursor] && setPeek(shown[cursor].id)), [cursor, spread]) // eslint-disable-line react-hooks/exhaustive-deps
   // A search cleared: the keyboard back on the one looked at, and it in view, wherever it is in the whole list.
   useEffect(() => void (!query && spread && peek && setCursor(shown.findIndex((one) => one.id === peek))), [query]) // eslint-disable-line react-hooks/exhaustive-deps
   // An exit undone: the capture open again, and the cursor on its row once the list has it back.
@@ -405,7 +404,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   })
   // ; on the row under the cursor, with nothing open: a thought written under it.
   const glossAfter = useRowGloss(shown[cursor]?.id, !open && !task && !shown[cursor]?.task)
-  const peeked = spread ? all.find((one) => one.id === peek) : undefined
   // Reading through what is shown, one at a time with nothing else on screen.
   const [readFrom, setReadFrom] = useState<number | null>(null)
   // Notes only: a task is not read through.
@@ -667,7 +665,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             <label data-sorted-too className="-ml-2 flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-control whitespace-nowrap text-foreground/85 hover:bg-accent/60">
               <Switch checked={everything} onCheckedChange={(on) => (setChosen([]), setSortedToo(on))} aria-label={DEALT_TOO} />
               {/* Its words only while the list has the page's width: beside a note (or one looked at, spread out) the switch alone. */}
-              {!open && !task && !(spread && peek) ? DEALT_TOO : <span className="sr-only">{DEALT_TOO}</span>}
+              {!open && !task ? DEALT_TOO : <span className="sr-only">{DEALT_TOO}</span>}
             </label>
           </Tip>
         ) : chosen.length ? undefined : given_lead ?? (archived && !kept.length && !unloaded(all) ? (
@@ -677,7 +675,21 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         // The Inbox is a place to set things down, never a queue with a number on it.
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
         count={chosen.length || (title === 'Inbox' ? undefined : counted)}
-        search={spread && !chosen.length && <ListSearch value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${title}`} />}
+        search={!chosen.length && <ListSearch fold="always" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${title}`} />}
+        // One toolbar in every state (qa/list-toolbar-steady.mjs): the tools always behind the one ⋯, never moved onto the line or off it.
+        tools={chosen.length ? undefined : (
+          <>
+            {cloneElement(display, { middle: title === 'Inbox'
+              ? <GoThrough compact canRead={shown.length > 0} onRead={() => setReadFrom(readStart())} />
+              : <Act label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" icon={BookOpen} group="go" onSelect={() => setReadFrom(readStart())} disabled={!readable.length} /> })}
+            {/* The Graph is a view of the Inbox, so it sits with the views. */}
+            {title === 'Inbox' && kept.length > 0 && (
+              <Act label={graphOn ? 'Back to the list' : 'Graph'} tip={graphOn ? 'Back to the list' : 'What you have been capturing, as a map: every capture a dot, gathered round the tags they share'}
+                icon={Waypoints} group="graph" data-graph-toggle={graphOn ? 'on' : 'off'}
+                onSelect={() => (chime(graphOn ? 'fold' : 'open'), setGraphed(!graphOn))} />
+            )}
+          </>
+        )}
         // Questions' Looked up list says what it counts ("8 looked up"), never "8 items".
         unit={chosen.length ? ['selected', 'selected'] : lookupsPage ? ['looked up', 'looked up'] : undefined}
         actions={
@@ -726,24 +738,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               <Act group="select" icon={X} words={false} label="Clear the selection" keys="Esc" onSelect={() => (chime('off'), setChosen([]))} />
             </span>
           ) : (
-            <span className="flex items-center gap-2">
-              {title === 'Inbox' ? (
-                <GoThrough compact={!!open} canRead={shown.length > 0} onRead={() => setReadFrom(readStart())} />
-              ) : (
-                <Act label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" icon={BookOpen} group="go" words={!open && !task} onSelect={() => setReadFrom(readStart())} disabled={!readable.length}>
-                  <AliveIcon icon={BookIcon} size={14} />{!open && !task && ' Read through'}
-                </Act>
-              )}
-              {/* The Graph is a view of the Inbox, so it sits with the views (Sort, the panes), as one control in one place:
-                  in the kinds' chip row it stood alone on a line of its own whenever no kinds showed (3 Dec pass). */}
-              {title === 'Inbox' && kept.length > 0 && (
-                <Act label={graphOn ? 'Back to the list' : 'Graph'} tip={graphOn ? 'Back to the list' : 'What you have been capturing, as a map: every capture a dot, gathered round the tags they share'}
-                  icon={Waypoints} group="view" words={!open} variant={graphOn ? 'secondary' : 'ghost'} data-graph-toggle={graphOn ? 'on' : 'off'}
-                  onSelect={() => (chime(graphOn ? 'fold' : 'open'), setGraphed(!graphOn))} />
-              )}
-              {display}
-              <PaneButtons pane={spread ? 'wide' : 'list'} onPane={setPane} fold={(!!open && !boardShown) || !!task} />
-            </span>
+            // Only beside a note, or spread with one set aside: a list on its own has nothing to spread.
+            <PaneButtons pane={spread ? 'wide' : 'list'} onPane={setPane} open={(!!open && !boardShown) || !!task} back={spread && !!peek} />
           )
         }
       >
@@ -776,7 +772,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           <div className="flex min-h-0 flex-1 flex-col px-4 pb-4"><InboxGraph captures={narrowed.flatMap(([, list]) => list)} onOpen={onOpen ?? (() => undefined)} /></div>
         ) : (islands ? groups.length : shown.length) ? (!listShown ? null :
           <CaptureList groups={groups} islands={islands} density={density} selected={spread ? peek ?? undefined : coming ?? open?.id ?? task?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
-            onPick={spread ? (id) => (taskOf(id) ? pickRow(id) : (setPeek(id), setCursor(shown.findIndex((one) => one.id === id)))) : pickRow} onOpen={spread ? pickRow : undefined}
+            onPick={pickRow}
             picking={picking} entryOf={entryOf}
             // Right-clicked among several picked, the menu speaks for all of them.
             menu={(capture, usual) => chosen.includes(capture.id) && chosen.length > 1 ? [
@@ -827,14 +823,14 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           <Example tryIt={archived ? 'right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.' : lookups ? 'press ⌘. and pick Word, or look a word up as you type it. It waits here, asked, until you write what it means.' : `press ⌘. in any app, write a thought, and send it with ⌘↵. It waits here until you come back to it. ${LIFECYCLE}`}>
             <CaptureList groups={[['', examples]]} density={density} cursor={-1} onPick={() => undefined} columns={lookups && density === 'compact'} className="list-edge my-2" />
           </Example>
-        ) : everything && (unloaded(tasks) || !shown.length) && !(spread && query.trim()) ? (unloaded(tasks) ? null : (() => {
+        ) : everything && (unloaded(tasks) || !shown.length) && !query.trim() ? (unloaded(tasks) ? null : (() => {
           // Each filter's own empty page: what it would hold, and how to get some.
           const other = Object.entries(view.filter).some(([key, list]) => key !== 'kind' && list?.length)
           const said = emptyFor(kinds, taskState, other, madeHidden)
           return <Rest seed="inbox"><Empty title={said.title}>{said.body}</Empty></Rest>
         })()) : kept.length ? (
           <Empty title="Nothing matches">
-            {spread && query.trim() ? 'No title here has those words. Escape clears the search.' : "The filters hide everything here. Clear them with the × above, or press F to change them."}
+            {query.trim() ? 'No title here has those words. Escape clears the search.' : "The filters hide everything here. Clear them with the × above, or press F to change them."}
           </Empty>
         ) : archived ? (
           <Empty title="Nothing archived">
@@ -884,11 +880,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       )}
       {task && <ShowInListContext.Provider value={showOpen}><TaskDetail key={task.id} task={task} onClose={() => setTask(null)} onOpen={onOpen}
         top={<Stepper at={whole.findIndex((one) => one.id === task.id)} total={whole.length} onStep={stepTo} />} /></ShowInListContext.Provider>}
-      {peeked && (
-        <Peek entry={captureEntry(peeked, pick)} table="captures" onOpen={() => pick(peeked.id)}>
-          <CaptureProps capture={peeked} onOpen={onOpen} className="border-t pt-3 @[40rem]/page:w-full @[40rem]/page:border-t @[40rem]/page:border-l-0" />
-        </Peek>
-      )}
       {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.label} /> : open && rereading === open.id ? <NoteComing id={open.id} title={meta?.label} /> : open && meta ? (
         // Opened in a window of its own, its place says so (lib/apart.tsx),
         // and only that window's editor saves it; back, it is read afresh.
@@ -1422,12 +1413,10 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
     letter: (one) => letterOf(word(one)),
     book: (one) => (one.kind === 'word' && one.medium) || 'Not from a book'
   })
-  // Spread over the page, the list keeps a size of its own: a grid, unless you chose another.
-  const wide = view.pane === 'wide'
   // Looked up, a list of Questions, is one-line rows in newspaper columns or the List, as Questions' other lists are.
   const columned = name === LOOKED_UP
   // A few words are rows down the page, as Questions' few are (items-view's FEW_FOR_COLUMNS): columns are for a long list.
-  const density = columned ? (groups.reduce((sum, [, list]) => sum + list.length, 0) < 12 ? 'list' : columnsOrList(view)) : (wide ? view.wideDensity ?? 'grid' : view.density) ?? (tiles ? 'small' : 'list')
+  const density = columned ? (groups.reduce((sum, [, list]) => sum + list.length, 0) < 12 ? 'list' : columnsOrList(view)) : view.density ?? (tiles ? 'small' : 'list')
   const display = (
     <Display
       view={view}
@@ -1438,7 +1427,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
       sorts={[{ id: 'newest', label: 'Newest', reverse: { id: 'first', label: 'Oldest' } }, { id: 'changed', label: 'Recently changed', reverse: { id: 'untouched', label: 'Longest unchanged' } }, { id: 'name', label: 'A to Z' }, ...(kindsHere > 1 ? [{ id: 'kind', label: 'Kind' }] : []), ...(rated ? [{ id: 'rating', label: 'Rating' }] : []), ...byProp.choices, { id: 'manual', label: 'Custom order' }]}
       groups={[...(kindsHere > 1 ? [{ id: 'kind', label: 'Kind' }] : []), { id: 'none', label: 'None' }, { id: 'date', label: 'Date' }, ...(wordsOnly ? [{ id: 'letter', label: 'First letter' }] : []), ...(books ? [{ id: 'book', label: 'Book looked up in' }] : []), ...(sources > 1 ? [{ id: 'source', label: 'Came from' }] : []), ...(showArchived ? [{ id: 'folder', label: 'Folder' }] : [])]}
       density={density}
-      onDensity={(next) => setView({ ...view, [wide && !columned ? 'wideDensity' : 'density']: next })}
+      onDensity={(next) => setView({ ...view, density: next })}
       {...(columned ? COLUMNS_OR_LIST : {})}
       // Rows only: tiles keep their plain headings, so a grid is offered no "Sections as".
       sections={density === 'list' || density === 'compact' ? islandsOn : undefined}

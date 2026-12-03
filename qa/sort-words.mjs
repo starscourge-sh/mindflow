@@ -17,8 +17,9 @@ try {
   // Brought in from somewhere, beside ones typed here: the grouping by how each came in is offered.
   await sql("update captures set source = 'Obsidian' where id = ?", words[0].id)
   await go('inbox')
-  const sort = await h.waitForSelector('button:has-text("Sort:")', { timeout: 8000 })
-  await sort.click()
+  // Display waits behind the list toolbar's ⋯ (qa/list-toolbar-steady.mjs): opened from there, beside the ⋯.
+  await h.locator('header [data-list-more] [data-fit-more]').first().click({ timeout: 8000 })
+  await h.getByRole('menuitem', { name: /^Display…/ }).click()
   await h.waitForTimeout(600)
   const menu = await h.evaluate(() => document.body.innerText)
   for (const gone of ['By Definition', 'By Example', 'By Location']) check(`no "${gone}" in Sort by`, !menu.includes(gone))

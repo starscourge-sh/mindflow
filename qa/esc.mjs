@@ -34,7 +34,7 @@ const state = () => h.evaluate(() => {
     note: words.slice(0, 28),
     tab: tabs.join('|'),
     title: title.slice(0, 60),
-    spread: !!document.querySelector('button[aria-label="Back beside the note"]')
+    spread: !!document.querySelector('button[aria-label="Show the note"]')
   }
 })
 const letters = (text) => [...new Set(text.replace(/\s/g, ''))].sort().join('')
@@ -122,8 +122,10 @@ try {
   // --- Lists: Escape lets go of what is passing, and only that -----------------------------
   await run('Inbox: several selected, Escape lets them go', async () => { await side('Inbox'); await blur(); await press('j'); await press('x'); await press('j'); await press('x') },
     { before: () => is(() => /selected/.test(document.querySelector('[class*="@container/page"]')?.textContent ?? '')), check: () => is(() => !/\d+\s*selected/.test(document.querySelector('[class*="@container/page"]')?.textContent ?? '')) })
+  // The list is spread only from beside a note (“Show the list wide”); its search is the toolbar's magnifier.
   await run('Inbox spread: Escape empties the search, then stays spread', async () => {
-    await side('Inbox'); await click('button[aria-label="Spread the list over the page"]')
+    await side('Inbox'); await row(0); await click('button[aria-label="Show the list wide"]')
+    await h.locator('[class*="@container/page"] label[data-list-search="icon"]').first().click(); await wait(300)
     await h.locator('[class*="@container/page"] input[placeholder^="Search in"]').first().fill('the'); await wait(400); await blur()
   }, { presses: 2, loose: true, check: () => is(() => !document.querySelector('[class*="@container/page"] input[placeholder^="Search in"]')?.value) })
 

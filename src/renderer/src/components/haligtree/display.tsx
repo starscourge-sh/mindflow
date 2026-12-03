@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AlignJustify, ArrowUpDown, Columns2, Grid3x3, SlidersHorizontal, X } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Count, FoldItem, MenuRows, MoreBelow, Island, PANEL_FIELD, PanelRow, POP_ISLANDS, Rolling, Tip, typing } from './ui'
@@ -546,7 +546,9 @@ const GROUP_WORD: Record<string, string> = { date: 'date', kind: 'kind', letter:
 /** Open the Display of the page in front, from a menu line where it has no button of its own. */
 export const openDisplay = (): void => void window.dispatchEvent(new CustomEvent(DISPLAY_ASKED))
 
-export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, sections, count, hidden = false, sortNote, items, onOpen, room, addAt, ticked = false }: {
+export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, sections, count, hidden = false, sortNote, items, onOpen, room, addAt, ticked = false, middle }: {
+  /** Rows for the line's ⋯ between View as and Display… (a list's Read through). */
+  middle?: React.ReactNode
   /** No button of its own: opened by F, or from a page's ⋯ (openDisplay), as a sheet from the right. */
   hidden?: boolean
   /** Told as it opens and shuts: the one-line pill grows into the box to hold the sheet. */
@@ -609,12 +611,19 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   const sheetNow = useRef(sheet)
   sheetNow.current = sheet
   const button = useRef<HTMLButtonElement>(null)
+  const more = useRef<Element | null>(null)
+  const [anchored, setAnchored] = useState(false)
   const sheetBox = useRef<HTMLDivElement>(null)
   // Each opening starts as a popover and measures again: the window may have changed size.
   const show = (next: boolean): void => {
     // Its button out of sight (folded into ⋯ beside an open task), a popover
     // had nothing to sit by and opened in the window's corner: the sheet then.
-    if (next) setSheet(!button.current?.getClientRects().length || !button.current.offsetParent)
+    if (next) {
+      // Behind a list toolbar's ⋯: a popover from the ⋯ itself, as it would from its own button.
+      more.current = button.current?.closest('[data-list-more]')?.querySelector('[data-fit-more]') ?? null
+      setAnchored(!!more.current)
+      setSheet(!more.current && (!button.current?.getClientRects().length || !button.current.offsetParent))
+    }
     setOpen(next)
     onOpen?.(next)
   }
@@ -627,7 +636,8 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
       // Already taken by what had the keys (a rot card's F tidies it).
       if (typing() || event.defaultPrevented) return
       // Only where its button is on show: quick capture's hidden list opened a Display over the words on a stray F (24 Nov).
-      if (!openNow.current && !button.current?.getClientRects().length) return
+      // Behind a list toolbar's ⋯ it is never on show: there, while the toolbar is.
+      if (!openNow.current && !button.current?.getClientRects().length && !(button.current?.closest('[data-list-more]') && button.current.closest('header')?.getClientRects().length)) return
       event.preventDefault()
       show(!openNow.current)
     }
@@ -796,6 +806,11 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         )}
+      </MenuRows>
+    )}
+    {!hidden && middle}
+    {!hidden && (
+      <MenuRows group="view">
         <FoldItem icon={SlidersHorizontal} label={filtered ? `Display… (${plural(filtered, 'filter')} on)` : 'Display…'} keys="F" onSelect={() => show(true)} />
       </MenuRows>
     )}
@@ -806,6 +821,7 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
       {!compact && room && room.map((one) => (
         <span key={one} aria-hidden className="invisible flex h-7 items-center gap-1.5 px-2 text-control whitespace-nowrap [grid-area:1/1]">Sort: {one}<span className="size-3.5" /></span>
       ))}
+      {anchored && <PopoverAnchor virtualRef={more} />}
       <Tip label="Display  F">
       <PopoverTrigger asChild>
         <button ref={button} type="button" data-display className={`flex h-7 items-center gap-1.5 rounded-md px-2 text-control whitespace-nowrap transition-colors duration-150 [grid-area:1/1] hover:bg-accent hover:text-foreground motion-reduce:transition-none ${open ? 'bg-accent text-foreground' : ''} ${active ? 'text-foreground' : ''}`}>

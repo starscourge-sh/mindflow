@@ -429,10 +429,15 @@ step('long', async () => {
 
 step('passes', async () => {
   await go('all'); await wait(1000)
-  const read = h.locator('button[aria-label="Read through"]').first()
+  // Read through waits behind the list toolbar's ⋯ (under "Go through" in the Inbox when there is something to tidy).
+  await h.locator('header [data-list-more] [data-fit-more]').first().click(); await wait(400)
+  const read = h.getByRole('menuitem', { name: /^(Read through|Go through)/ }).first()
   check('the list has "Read through"', await read.count())
   if (await read.count()) {
-    await read.click(); await wait(1500)
+    await read.click(); await wait(400)
+    const inner = h.getByRole('menuitem', { name: /^Read through/ })
+    if (await inner.count()) await inner.first().click()
+    await wait(1500)
     await shoot('read-through')
     const shown = await h.locator('[data-read-through], [role="dialog"]').count()
     check('"Read through" opens', shown)

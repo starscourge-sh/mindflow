@@ -1041,9 +1041,12 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
   const [zotero, setZotero] = useState(false)
   return (
     // Waits for both its reads: drawn before, "No sources yet" showed for a beat, and the quotes with no source came in above the list.
-    <Page title="Sources" search={!unloaded(list) && list.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find by name" className="w-40" />} waiting={unloaded(list) || unloaded(missing)} count={live.length || list.length} unit={live.length ? ['selected', 'selected'] : ['person or work', 'people and works']} actions={<>
+    <Page title="Sources" search={!unloaded(list) && list.length > 0 && <ListSearch fold="always" value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find by name" />} waiting={unloaded(list) || unloaded(missing)} count={live.length || list.length} unit={live.length ? ['selected', 'selected'] : ['person or work', 'people and works']}
+      // The list toolbar every list page has: Sort and View as behind the one ⋯, “New” on the line.
+      tools={
       <Display view={view} onChange={setView} facets={[]} count={list.length} density={asGrid ? 'grid' : 'list'} onDensity={(density) => setView({ ...view, density })} densities={['list', 'grid']}
-        sorts={[{ id: 'recents', label: 'Recently cited' }, { id: 'added', label: 'Recently added' }, { id: 'name', label: 'A to Z' }, { id: 'most', label: 'Most notes' }]} />
+        sorts={[{ id: 'recents', label: 'Recently cited' }, { id: 'added', label: 'Recently added' }, { id: 'name', label: 'A to Z' }, { id: 'most', label: 'Most notes' }]} />}
+      main={<>
       {/* One "New" for everything Sources holds, its rows saying plainly what each makes: "New person", "New source" and
           "Add a work" side by side left a newcomer guessing how a source differs from a work (3 Dec). A source is any
           person, book, film or place your notes name; a work is one with its full details, looked up. */}

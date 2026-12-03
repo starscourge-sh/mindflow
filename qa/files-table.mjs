@@ -140,7 +140,8 @@ const frameTimes = (ms, by) => h.evaluate(async ([ms, by]) => {
 const store = await electron.evaluate(({ app }) => process.mainModule.require('path').join(app.getPath('userData'), 'assets'))
 const write = (name, bytes) => electron.evaluate((_, [dir, name, bytes]) => { const fs = process.mainModule.require('fs'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(process.mainModule.require('path').join(dir, name), Buffer.from(bytes)) }, [store, name, bytes])
 const copyAs = (from, names) => electron.evaluate((_, [dir, from, names]) => { const fs = process.mainModule.require('fs'); const p = process.mainModule.require('path'); for (const n of names) if (!fs.existsSync(p.join(dir, n))) fs.copyFileSync(p.join(dir, from), p.join(dir, n)) }, [store, from, names])
-const display = async () => { await h.locator('[data-files-display] [data-display]').click(); await wait(400) }
+// Display waits behind the list toolbar's ⋯, and opens beside it.
+const display = async () => { await h.locator('header [data-list-more] [data-fit-more]').first().click(); await h.getByRole('menuitem', { name: /^Display…/ }).click(); await wait(400) }
 const viewAs = async (label) => { await display(); await h.locator('[data-slot="popover-content"] button', { hasText: new RegExp(`^${label}$`) }).click(); await wait(500); await h.keyboard.press('Escape'); await wait(300) }
 const tab = async (label) => { await h.locator('[data-media-kinds] button', { hasText: new RegExp(`^${label}$`) }).first().click(); await wait(700) }
 const rowsDrawn = () => h.$$eval('[data-files-row]', (all) => all.length)

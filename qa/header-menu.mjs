@@ -1,7 +1,7 @@
 // In a narrow window every page's header line folds its actions behind one ⋯,
 // and that ⋯ opens a real menu: rows with words (and an icon each), never the
 // old panel of bare buttons. Pressing a row does what the button does
-// (Writing's "New page" makes a page). Then the "more below" pill: on the
+// (a list's main action, Writing's "New page", stays on the line and makes a page). Then the "more below" pill: on the
 // Settings page it shows while there is more under the fold, scrolls a
 // screenful when pressed, and is gone at the end.
 //   QA_DATA=<copy of the seeded sandbox> QA_ARGS=--sandbox QA_ENTRY=out-x/main/index.js HALIGTREE_QA_AWAY=1 [SHOT=<dir>] node qa/header-menu.mjs
@@ -58,13 +58,12 @@ try {
   // Counted as the app counts them: the editors open in the window (a new page opens at once beside the list).
   const editors = () => h.evaluate(() => document.querySelectorAll('.tiptap.ProseMirror').length)
   const before = await editors()
-  if (await fold()) {
-    await h.locator('[data-fit-menu] [role="menuitem"]', { hasText: 'New page' }).first().click()
-    await wait(1200)
-    const after = await editors()
-    check('Writing: "New page" from the ⋯ menu makes a page and opens it', after > before, `editors open ${before} → ${after}`)
-    await h.keyboard.press('Escape'); await wait(300)
-  }
+  // The page's main action stays on the line in every width and state (qa/list-toolbar-steady.mjs), never in the ⋯.
+  await h.locator('header [data-list-toolbar] [data-new-writing]').first().click()
+  await wait(1200)
+  const after = await editors()
+  check('Writing: "New page" on the line makes a page and opens it, even at 560px', after > before, `editors open ${before} → ${after}`)
+  await h.keyboard.press('Escape'); await wait(300)
   // Sort as a submenu, naming the order and listing the others.
   await go('inbox')
   await wait(600)

@@ -50,7 +50,8 @@ const until = async (test, ms = 9000) => {
 const film = async (name) => { if (shots) for (let i = 0; i < 16; i++) { await h.screenshot({ path: `${shots}/${name}-f${String(i).padStart(2, '0')}.png` }); await wait(50) } }
 const graphOn = async () => {
   await send('view', 'inbox'); await wait(1500)
-  if (!(await h.$('[data-inbox-graph]'))) await h.click('[data-graph-toggle]')
+  // The Graph is one of the Inbox's views, behind its toolbar's ⋯.
+  if (!(await h.$('[data-inbox-graph]'))) { await h.click('header [data-list-more] [data-fit-more]'); await h.getByRole('menuitem', { name: 'Graph', exact: true }).click() }
   await h.waitForSelector('[data-inbox-graph]', { timeout: 10000 })
 }
 const openPage = async (title, label) => {

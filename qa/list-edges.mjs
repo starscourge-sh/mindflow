@@ -72,7 +72,8 @@ const measure = (w, scope) => w.evaluate((scope) => {
   const header = root.querySelector(':scope > section > header, section > header')
   // A bar that leads with tabs (Tasks): the first tab's pill on the box edge, its word on the ink edge; else the count.
   // (its tabs are measured with every row of tabs, below)
-  if (header && !header.querySelector('[data-list-tabs]')) { const count = [...header.querySelectorAll('span')].find((one) => /\d/.test(one.textContent) && seen(one.getBoundingClientRect())); if (count) add('header words', ink(count)) }
+  // A list toolbar's count stands with its tools on the right (qa/list-toolbar-steady.mjs), never on the left edge.
+  if (header && !header.querySelector('[data-list-tabs]')) { const count = [...header.querySelectorAll('span')].find((one) => /\d/.test(one.textContent) && seen(one.getBoundingClientRect()) && !one.closest('[data-list-toolbar]')); if (count) add('header words', ink(count)) }
   for (const tabs of all('[data-task-lists], [data-list-tabs]')) { const first = tabs.querySelector('button'); if (first) { add('tab pill', x(first.getBoundingClientRect().left)); add('tab words', ink(first)) } }
   for (const form of all('form')) {
     if (!form.querySelector('input, [contenteditable]')) continue

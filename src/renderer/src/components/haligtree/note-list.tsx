@@ -1134,7 +1134,7 @@ export function ListSearch({
    * Where the bar is short of room (its line under 46rem: a small window, or a list kept narrow beside an open item), the field folds to its magnifier, as Finder's and Mail's do:
    * a click or ⌘F opens it, gliding wider, and it stays open while it holds words. Never squeezed to "Fi".
    */
-  fold?: boolean
+  fold?: boolean | 'always'
 }): React.JSX.Element {
   const box = useRef<HTMLLabelElement>(null)
   useEffect(() => {
@@ -1158,10 +1158,15 @@ export function ListSearch({
   // a list beside an open item is short of room too. Read by the style itself, so a field is drawn folded from its first
   // frame: measured once it was laid out, it came in open and then glided shut (qa/no-flash.mjs "open:task", 41px).
   return (
-    <label ref={box} data-list-search={fold ? 'fold' : ''} data-typed={value ? '' : undefined}
-      className={`flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-out @max-[696px]/line:w-7 @max-[696px]/line:px-[0.4375rem] @max-[696px]/line:focus-within:w-40 @max-[696px]/line:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
-      <SearchIcon className="size-3.5 shrink-0" />
+    // 'always': a list's toolbar, where the search is its magnifier until clicked (or ⌘F). The magnifier stays at the
+    // field's right end, so it never slides out from under the pointer as the field opens to its left.
+    <label ref={box} data-list-search={fold === 'always' ? 'icon' : fold ? 'fold' : ''} data-typed={value ? '' : undefined}
+      className={fold === 'always'
+        ? 'flex h-7 w-7 max-w-full flex-row-reverse cursor-pointer items-center gap-1.5 rounded-md px-[0.4375rem] text-control text-muted-foreground transition-[width,background-color] duration-200 ease-out hover:bg-accent/60 hover:text-foreground focus-within:w-48 focus-within:bg-accent focus-within:text-foreground data-[typed]:w-48 data-[typed]:bg-accent/60 motion-reduce:transition-none'
+        : `flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-out @max-[696px]/line:w-7 @max-[696px]/line:px-[0.4375rem] @max-[696px]/line:focus-within:w-40 @max-[696px]/line:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
+      <SearchIcon aria-hidden className="size-3.5 shrink-0" />
       <input
+        aria-label={placeholder}
         value={value}
         placeholder={placeholder}
         spellCheck={false}
@@ -1274,19 +1279,24 @@ export function Peek({
 }
 
 /**
- * The list's own width, at the end of its header: spread it over the page,
- * fold it to a rail of pictures (only beside an open note, which takes the
- * room), or bring it back beside the note.
+ * The list's own width, beside a note: spread it over the page (the note set
+ * aside until you ask for it back), or fold it to a rail of pictures. A list
+ * on its own fills the page already, so it has neither. Spread, the one way
+ * back is “Show the note”, while there is a note to show.
  */
 export function PaneButtons({
   pane,
   onPane,
-  fold
+  open,
+  back
 }: {
   pane: Pane
   onPane: (pane: Pane) => void
-  fold: boolean
-}): React.JSX.Element {
+  /** A note is open beside the list. */
+  open: boolean
+  /** Spread, a note set aside to come back to. */
+  back: boolean
+}): React.JSX.Element | null {
   const to = (next: Pane, cue: 'slide' | 'fold'): void => {
     chime(cue)
     // The keys go back to the list, not this button, which then moves away.
@@ -1294,11 +1304,12 @@ export function PaneButtons({
     onPane(next)
   }
   if (pane === 'wide')
-    return <Act group="pane" words={false} icon={Minimize2} label="Back beside the note" onSelect={() => to('list', 'fold')} />
+    return back ? <Act group="pane" words={false} icon={Minimize2} label="Show the note" data-pane-toggle="note" onSelect={() => to('list', 'fold')} /> : null
+  if (!open) return null
   return (
     <>
-      {fold && <Act group="pane" words={false} icon={PanelLeftClose} label="Fold the list to pictures" onSelect={() => to('rail', 'fold')} />}
-      <Act group="pane" words={false} icon={Maximize2} label="Spread the list over the page" onSelect={() => to('wide', 'slide')} />
+      <Act group="pane" words={false} icon={PanelLeftClose} label="Fold the list to pictures" onSelect={() => to('rail', 'fold')} />
+      <Act group="pane" words={false} icon={Maximize2} label="Show the list wide" data-pane-toggle="wide" onSelect={() => to('wide', 'slide')} />
     </>
   )
 }

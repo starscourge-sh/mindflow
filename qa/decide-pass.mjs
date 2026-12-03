@@ -1,4 +1,4 @@
-// An everyday person on deciding day: opens Decide from the Inbox's "Go through…" button, keeps the first one as a
+// An everyday person on deciding day: opens Decide from the Inbox toolbar's ⋯, under "Go through", keeps the first one as a
 // gem with its key (P), archives the next (A), and walks on to the end. The bar sits clear of the traffic lights,
 // the line saying what to do is whole, the item is a card with "1 of N", and each way shows its key.
 //   qa/run-one.sh out-gate decide-pass [QA_SHOTS=dir]
@@ -17,7 +17,9 @@ const progress = () => h.evaluate(() => document.querySelector('[data-pass-progr
 
 try {
   await c.go('inbox')
-  await h.getByRole('button', { name: 'Go through…' }).first().click()
+  await h.locator('header [data-list-more] [data-fit-more]').first().click()
+  await h.waitForTimeout(400)
+  await h.getByRole('menuitem', { name: /^Go through/ }).first().click()
   await h.waitForTimeout(400)
   const way = h.getByRole('menuitem', { name: /Decide what to keep/ })
   check('the Inbox offers Decide', await way.count() > 0)

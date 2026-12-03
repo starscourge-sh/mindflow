@@ -259,12 +259,12 @@ export function FoldItem({ label, keys, icon: Icon, onSelect, disabled, on }: { 
  * its own rows in its place, the rest staying on the line, before everything folds.
  * Measured on the line itself, so it follows the pane, not the window.
  */
-export function FitActions({ children, menu, keep, room, spare }: { children: ReactNode; /** The menu's rows, where the actions do not give their own (MenuRows): a reader's bar. Never the bar's bare icons in a column. */ menu?: ReactNode; /** Never folded behind ⋯: a list's search, a box to type in, not a menu line. */ keep?: ReactNode; /** What sets the line's width (the list narrowed beside a note): measured again, at once, when it changes. */ room?: unknown; /** The least used actions, on the line first, and their rows for ⋯ when they are the first to give way (a reader's “Read to me”). */ spare?: { actions: ReactNode; rows: ReactNode } }): React.JSX.Element {
+export function FitActions({ children, menu, keep, room, spare, always = false }: { children: ReactNode; /** Always behind its ⋯, whatever the room: a list's tools, which never move onto the line or off it. */ always?: boolean; /** The menu's rows, where the actions do not give their own (MenuRows): a reader's bar. Never the bar's bare icons in a column. */ menu?: ReactNode; /** Never folded behind ⋯: a list's search, a box to type in, not a menu line. */ keep?: ReactNode; /** What sets the line's width (the list narrowed beside a note): measured again, at once, when it changes. */ room?: unknown; /** The least used actions, on the line first, and their rows for ⋯ when they are the first to give way (a reader's “Read to me”). */ spare?: { actions: ReactNode; rows: ReactNode } }): React.JSX.Element {
   const line = useRef<HTMLDivElement>(null)
   // How much has given way: 0 nothing, then the spare actions (when there are any), then all of them.
   const most = spare ? 2 : 1
   const [level, setLevel] = useState(0)
-  const folded = level === most
+  const folded = always || level === most
   // The width the line took at each level, the last time it was drawn at that level.
   const need = useRef<number[]>([])
   const [open, setOpen] = useState(false)
@@ -286,7 +286,7 @@ export function FitActions({ children, menu, keep, room, spare }: { children: Re
   // draw: each measure in the middle of a draw lays out the whole window.
   useLayoutEffect(() => {
     const box = line.current
-    if (!box || !seen) return
+    if (!box || !seen || always) return
     const fit = (): void => {
       if (level < most) need.current[level] = box.scrollWidth
       if (level < most && box.scrollWidth > box.clientWidth + 1) setLevel(level + 1)
@@ -304,14 +304,14 @@ export function FitActions({ children, menu, keep, room, spare }: { children: Re
     // and find field 26 to 38px right (qa/no-flash.mjs open:task). The page is laid out to be painted anyway.
     if (seen) fit()
     return () => watch.disconnect()
-  }, [level, most, room, seen])
+  }, [level, most, room, seen, always])
   useEffect(() => setOpen(false), [level])
   // In the order the actions stand on the line, a line between groups.
   const rows = open && !menu ? [...folds.current.values()].filter((one) => one.at.isConnected).sort((a, b) => (a.at.compareDocumentPosition(b.at) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)) : []
   return (
     // Overflowing to the right, never the left, so the line can measure what does not fit.
     // Never narrower than the ⋯ itself: a crowded line gives up its count before its menu.
-    <div ref={line} className="flex min-w-7 flex-1 items-center overflow-hidden">
+    <div ref={line} data-list-more={always ? '' : undefined} className={cn('flex min-w-7 items-center', always ? 'shrink-0' : 'flex-1 overflow-hidden')}>
       {/* Folded, the line gives up its count's last letters before any of the ⋯: cut by the line's edge, it was one dot. */}
       <div className={cn('ml-auto flex items-center gap-2', folded ? 'min-w-0' : 'shrink-0')}>
       {keep && (folded ? <span className="flex min-w-0 items-center gap-1 overflow-hidden">{keep}</span> : keep)}
@@ -364,7 +364,7 @@ export function FitActions({ children, menu, keep, room, spare }: { children: Re
 }
 
 /** A view's frame: title, a muted count, actions on the right, then the body. */
-export function Page({ title, lead, count, unit = ['item', 'items'], more, actions, search, children, aside = false, wide = false, fit = false, beside, waiting = false, apart = false, dock = false }: {
+export function Page({ title, lead, count, unit = ['item', 'items'], more, actions, search, main, tools, children, aside = false, wide = false, fit = false, beside, waiting = false, apart = false, dock = false }: {
   title: ReactNode
   /** The body takes the whole width and height under the line, for a panel docked at the page's right edge (Media's PDFs): the line keeps its column, and the body's parts scroll inside themselves. */
   dock?: boolean
@@ -398,6 +398,14 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
   actions?: ReactNode
   /** The list's search, before the actions: it stays on the line when they fold behind ⋯. */
   search?: ReactNode
+  /** The page's main action ("New page"), on the line after the search. */
+  main?: ReactNode
+  /**
+   * A list's tools (Sort, View as, Read through, Display), always behind one ⋯ at the line's end. Given, the line
+   * keeps one shape in every state: `actions` first, then the count, the search, `main` and the ⋯, from the right
+   * edge in, so nothing moves into or out of the menu and nothing on the right moves (qa/list-toolbar-steady.mjs).
+   */
+  tools?: ReactNode
   children: ReactNode
 }): React.JSX.Element {
   // A list never takes more than the drag allows (60%), so a width kept from a wider window cannot squeeze the page.
@@ -423,6 +431,9 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
       const search = header?.querySelector<HTMLElement>('label[data-list-search="fold"]')
       // Counted folded (its magnifier, 28px) whatever it is now: counted open, it kept the list wide enough never to fold.
       const more = search ? 28 + 40 : 0
+      // A list's toolbar: the whole right-hand group, its count held at its widest.
+      const group = header?.querySelector<HTMLElement>('[data-list-toolbar]')
+      if (group) return setLeadNeed(node.offsetWidth + group.scrollWidth - (count?.scrollWidth ?? 0) + said + 16)
       setLeadNeed(node.offsetWidth + (said ? said + 30 : 0) + more)
     }
     const watch = new ResizeObserver(measure)
@@ -430,16 +441,18 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
     measure()
     return () => watch.disconnect()
   }, [aside, !!lead, count]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A list's toolbar (`tools` or `main` given): one shape in every state.
+  const bar = tools !== undefined || main !== undefined
   const countSaid = count ? <span data-list-count={count} data-count-apart={lead ? '' : undefined}
     // Beside tabs, set apart by a hairline and a smaller size, so it never reads as one more tab.
-    className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
+    className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', bar ? 'text-xs' : lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
   return provide(
     <section data-chrome={aside || undefined} data-apart={apart ? 'list' : undefined} className={cn('relative flex min-w-0 flex-1 flex-col', aside && 'hidden flex-none @[56rem]/page:flex')}
       style={{ ...(aside ? { width: listWidth, maxWidth: `${LIST_MOST * 100}%`, minWidth: Math.max(LIST_LEAST, leadNeed ? leadNeed + 48 : 0) } : {}), ...style }}>
       {aside && grip}
       {/* The window's toolbar already names the section, so this line only
           carries what it shows (lead), the count and the actions, and goes when it has none. */}
-      {(count !== undefined || actions || lead || search) && (
+      {(count !== undefined || actions || lead || search || bar) && (
         // Clipped to its own column, so it never draws over the page beside it; beside an open item the list keeps the room its tabs and count need (leadNeed).
         <header data-chrome={aside || undefined} className={`page-column @container/line flex h-10 min-w-0 shrink-0 items-center gap-2 overflow-hidden border-b px-5 text-muted-foreground`}>
           {typeof title === 'string' && title.startsWith('#') ? <span className="font-medium text-foreground">{title}</span> : null}
@@ -449,9 +462,20 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
               never read as one more tab; without, it opens the line. Said plainly when it counts what is picked. */}
           {/* Count alone opens the line, on the list's ink edge where the header's words already start (qa/list-edges.mjs; a 3px
               pull left over from the boxed tab track put it 11px out, 26 Nov). */}
+          {bar ? (
+            // A list's toolbar: one shape in every state, set from the right edge in.
+            <div data-list-toolbar className="ml-auto flex shrink-0 items-center gap-2">
+              {actions}
+              {countSaid}
+              {search}
+              {main}
+              {tools !== undefined && <FitActions always>{tools}</FitActions>}
+            </div>
+          ) : <>
           {count && !lead ? <span>{countSaid}</span> : null}
           {/* The count is on the same line: measured again the moment it comes or changes, not a frame later by the observer. */}
           <FitActions keep={lead && count ? <>{countSaid}{search}</> : search} room={`${aside ? listWidth : 'page'} ${count ?? ''} ${count === 1 ? unit[0] : unit[1]}`}>{actions}</FitActions>
+          </>}
         </header>
       )}
       <SmoothScroll wide={wide || dock} fit={fit || dock} beside={beside}>{children}</SmoothScroll>

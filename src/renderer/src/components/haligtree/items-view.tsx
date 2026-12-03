@@ -26,7 +26,7 @@ import { bookOf, pdfIn } from '@/lib/pdf-in'
 import { SourceFoot } from './source-page'
 import { SimilarNotes } from './similar-notes'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { cloneElement, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { Archive, ArrowLeft, ArrowUpRight, Calendar, Check, ChevronRight, FilePlus, FolderInput, Group, Inbox, Library, ListChecks, ListPlus, ListStart, ListTodo, Plus, Shuffle, SquareDashed, Trash2 } from 'lucide-react'
 
@@ -73,7 +73,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { Act, FoldItem, MenuRows, Tip } from '@/components/haligtree/ui'
 import { Does, GHOST } from './ghost'
 import { Button } from '@/components/ui/button'
-import BookIcon from '@/components/ui/book-icon'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import AlarmClockPlusIcon from '@/components/ui/alarm-clock-plus-icon'
 import { Aliases, KindFields, LocalGraph, NoteHeader, PlaceChip, WritingSpent } from './note-extras'
@@ -85,7 +84,7 @@ import { writerMenu } from './writer-tools'
 import { Proofread } from './proofread'
 import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
-import { ListSearch, NoteList, NoteRail, PaneButtons, Peek, matches, type Entry } from './note-list'
+import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
 import { archive, changeKind, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { moveToBookItem } from '@/lib/books'
@@ -360,7 +359,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   useEffect(() => setListOut(false), [boarded])
   // Not grouped, or grouped by kind with only one kind: a plain list, with no sections.
   const plain = arranged.length <= 1 && !arranged[0]?.[0]
-  const groups = spread && query.trim() ? arranged.map(([name, list]) => [name, list.filter((one) => matches(one.title, query, one.fields))] as [string, Item[]]).filter(([, list]) => list.length) : arranged
+  const groups = query.trim() ? arranged.map(([name, list]) => [name, list.filter((one) => matches(one.title, query, one.fields))] as [string, Item[]]).filter(([, list]) => list.length) : arranged
   // x, ⌘-click and ⇧-click pick rows: several gems make one article, and any rows make a group.
   const [chosen, setChosen] = useState<string[]>([])
   // Groups show as groups in every sort and every grouping, as Finder's folders do. Grouped by kind or date, they come
@@ -372,7 +371,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   // notes, in every order; a folder's notes show only once it is opened. Groups are the one way a note shows twice.
   // Questions is a view by kind, not a place: every question is a plain row there, and a folder (Writing's or Gems')
   // shows only in the section that owns it. A question in one says so on its row (`inFolder`, qa/questions-no-folders.mjs).
-  const folding = useFolding(tier, all, ownOrder, order, !questionsOnly && (density === 'list' || density === 'compact') && !(spread && query.trim()) ? everyShown : null,
+  const folding = useFolding(tier, all, ownOrder, order, !questionsOnly && (density === 'list' || density === 'compact') && !query.trim() ? everyShown : null,
     view.sort === 'manual' && plain, () => setChosen([]), chosen, mine, heads, opened?.id, undefined, heads ? (id) => heads.get(id) : undefined, !!inFolder && inFolder.id !== 'unfiled')
   // Under headings (by kind, by date) the list's own rule says which heading a row stands under: carried over another
   // heading's rows it is refused in words, as Tasks' rows are (carry.tsx's useTargets), never offered a place it would not keep.
@@ -383,7 +382,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   } : undefined
   // As tiles, each group is one folder card; opened, the grid shows only its notes, under a chip back.
   const noteGroups = questionsOnly ? NO_GROUPS : filed
-  const tiled = (density === 'grid' || density === 'small') && !(spread && query.trim())
+  const tiled = (density === 'grid' || density === 'small') && !query.trim()
   const [inGroup, setInGroup] = useState<string | null>(null)
   const folder = tiled && inGroup ? noteGroups.find((one) => one.id === inGroup) : undefined
   const flat = groups.flatMap(([, list]) => list)
@@ -460,7 +459,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   }
   const setPane = (next: typeof pane): void => {
     if (next === 'wide') {
-      setPeek(open?.id ?? items[Math.max(0, cursor)]?.id ?? null)
+      setPeek(open?.id ?? null)
       asked()
       setComing(null)
       setOpen(null)
@@ -480,7 +479,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     onExtend: (from, to) => picking.extend(items[from]?.id, items[to].id),
     // Escape empties the search, and that is all: it never puts the note away,
     // changes the layout or leaves a group's folder. ⌘[ or the back button is the way back.
-    onEscape: () => void ((spread || folder) && query && setQuery(''))
+    onEscape: () => void (query && setQuery(''))
   })
   // A search cleared: the keyboard back on the one looked at, and it in view, wherever it is in the whole list.
   useEffect(() => void (!query && spread && peek && setCursor(items.findIndex((one) => one.id === peek))), [query]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -497,7 +496,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [folder])
-  useEffect(() => void (spread && items[cursor] && setPeek(items[cursor].id)), [cursor, spread]) // eslint-disable-line react-hooks/exhaustive-deps
   // The open folder's path, as Finder's path bar shows it: the list itself, then each folder down to this one.
   const path: NoteGroup[] = []
   for (let at = opened; at && !path.includes(at); at = shelf.find((one) => one.id === at!.parent)) path.unshift(at)
@@ -538,7 +536,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     if (folding.rows) folding.reveal(id)
     else if (folder && !folder.members.includes(id)) setInGroup(null)
   })
-  const peeked = spread ? all.find((one) => one.id === peek) : undefined
   // ⌥↑ and ⌥↓ (or ⌥K and ⌥J) move the row under the cursor in your own order.
   // Split, only the pane in front answers keys.
   const here = useHere()
@@ -824,7 +821,25 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         lead={givenLead}
         // Every note on show, a folded group's too.
         count={chosen.length || groups.reduce((sum, [, list]) => sum + list.length, 0)}
-        search={spread && !chosen.length && <ListSearch value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${inFolder?.name ?? (tier === 'nugget' ? 'Gems' : 'Writing')}`} />}
+        search={!chosen.length && <ListSearch fold="always" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${inFolder?.name ?? (tier === 'nugget' ? 'Gems' : questionsOnly ? 'Questions' : 'Writing')}`} />}
+        // One toolbar in every state (qa/list-toolbar-steady.mjs): the page's main action on the line, and its tools
+        // (Sort, View as, Read through, Display) always behind the one ⋯, never moved onto the line or off it.
+        main={writing && !chosen.length ? (
+          // One button, as wide for either word, so nothing beside it moves when the chip changes.
+          <Button variant="ghost" size="default" data-new-writing={questionsOnly ? 'question' : 'article'} onClick={newWriting}>
+            <Plus className="size-3.5" />
+            <span className="grid [&>*]:col-start-1 [&>*]:row-start-1">
+              <span className={questionsOnly ? 'invisible' : undefined}>New page</span>
+              <span className={questionsOnly ? undefined : 'invisible'} aria-hidden={!questionsOnly}>New question</span>
+            </span>
+          </Button>
+        ) : undefined}
+        tools={chosen.length ? undefined : (
+          <>
+            {cloneElement(display, { middle: <Act group="go" icon={BookOpen} label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" onSelect={() => setReadFrom(startAt(items, open?.id, cursor))} disabled={!items.length} /> })}
+            {tier === 'nugget' && <Act group="pair" icon={Shuffle} label="Pair two at random" tip="Two of your gems side by side, to find what connects them" disabled={items.length < 2} onSelect={() => void haligtree.random().then(setPair)} />}
+          </>
+        )}
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
         // In a folder holding folders, they are said too: "2 pages" over a list led by a folder of 3 read as a miscount (25 Nov).
         unit={chosen.length ? ['selected', 'selected'] : (tier === 'nugget' ? ['gem', 'gems'] : questionsOnly ? (onAsk && ask === 'words' ? ['word', 'words'] : ['question', 'questions']) : ['page', 'pages']).map((word) => (inFolder?.folders ? `${word}, ${plural(inFolder.folders, 'folder')}` : word)) as [string, string]}
@@ -850,37 +865,16 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
               <Act group="select" icon={X} words={false} label="Clear the selection" keys="Esc" onSelect={() => (chime('off'), setChosen([]))} />
             </span>
           ) : (
-            <span className="flex items-center gap-2 text-xs">
-              {tier === 'nugget' && items.length > 1 && !spread && !open && (
-                // Only buttons on the bar: the X key hint read as one more control among them (3 Dec critique). X still
-                // selects; ⌘/ lists it with every other key. The button says what it gives you.
-                <Act icon={Shuffle} label="Pair two at random" tip="Two of your gems side by side, to find what connects them" onSelect={() => void haligtree.random().then(setPair)}>Pair two at random</Act>
-              )}
+            <>
               {/* Imported notes left to sort, every group's: the pass through all of them. */}
-              {tier === 'article' && unsorted.length > 0 && !open && (
+              {tier === 'article' && unsorted.length > 0 && (
                 <Act variant="outline" icon={Inbox} label={`${num(unsorted.length)} to sort`} tip="Go through every imported note not yet sorted: keep, tag, move or bin each" data-sort-all={unsorted.length} onSelect={() => setSorting(unsorted)}>
                   <span aria-hidden className="size-1.5 rounded-full shrink-0 bg-[var(--tt-color-text-orange)]" /><span><Rolling text={unsorted.length} /> to sort</span>
                 </Act>
               )}
-              {/* One button, as wide for either word, so nothing beside it moves when the chip changes. */}
-              {writing && (
-                <>
-                <MenuRows><FoldItem icon={Plus} label={questionsOnly ? 'New question' : 'New page'} onSelect={newWriting} /></MenuRows>
-                <Button variant="ghost" size="default" data-new-writing={questionsOnly ? 'question' : 'article'} onClick={newWriting}>
-                  <Plus className="size-3.5" />
-                  <span className="grid [&>*]:col-start-1 [&>*]:row-start-1">
-                    <span className={questionsOnly ? 'invisible' : undefined}>New page</span>
-                    <span className={questionsOnly ? undefined : 'invisible'} aria-hidden={!questionsOnly}>New question</span>
-                  </span>
-                </Button>
-                </>
-              )}
-              <Act group="go" icon={BookOpen} label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" words={!open} onSelect={() => setReadFrom(startAt(items, open?.id, cursor))} disabled={!items.length}>
-                <AliveIcon icon={BookIcon} size={14} />{!open && ' Read through'}
-              </Act>
-              {display}
-              <PaneButtons pane={spread ? 'wide' : 'list'} onPane={setPane} fold={!!open} />
-            </span>
+              {/* Only beside a note, or spread with one set aside: a list on its own has nothing to spread. */}
+              <PaneButtons pane={spread ? 'wide' : 'list'} onPane={setPane} open={!!open} back={spread && !!peek} />
+            </>
           )
         }
       >
@@ -960,7 +954,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           <RowMenu list items={listMenu}>
           <div data-list-space="" className="min-h-full pb-24">
           <NoteList groups={entries} density={density} table="nuggets" selected={spread ? peek ?? undefined : coming ?? open?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
-            onPick={spread ? (id) => (isGroup(id) ? pick(id) : (setPeek(id), setCursor(items.findIndex((one) => one.id === id)))) : pickRow} onOpen={spread ? pickRow : undefined}
+            onPick={pickRow}
             picking={picking} onMove={view.sort === 'manual' ? onMove : undefined} after={glossAfter} columns={questionsOnly && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'}
             folds={folding.rows ? { ...folding.folds(menuFor, entryOf), onNewNote: pick, onSort: setSorting, onSorted: markSorted, onOpenFolder: onFolder ?? undefined, parts: underHeads,
               // Already in your own order, under headings: a row moves among the rows under its own.
@@ -988,7 +982,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         )}
       </Page>
       )}
-      {peeked && <Peek entry={itemEntry(peeked)} table="nuggets" onOpen={() => pick(peeked.id)} />}
       {sorting && (
         <ReadThrough items={sorting.map((id) => ({ type: typeOf(id), id }))} sorting onClose={() => setSorting(null)} />
       )}
@@ -1972,8 +1965,6 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
     // A person is already said on the row; a book or site is not.
     return from?.field === 'medium' ? from.name : undefined
   }
-  // Spread over the page, the list keeps a size of its own: a grid, unless you chose another.
-  const wide = view.pane === 'wide'
   // Questions are one-line rows in newspaper columns, or the List with each row's picture boxed at its left, and no
   // grid (the user, 20 Nov: "Remove the grid views", then the List back); every other list starts on rows, and a
   // choice made in Display is kept.
@@ -1982,7 +1973,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   // its clues and when it comes back under it. Two questions side by side over an empty page, a line each, read as a grid
   // for two items with no sense of where each stood (3 Dec critique).
   const shownCount = groups.reduce((sum, [, list]) => sum + list.length, 0)
-  const density = columned ? (shownCount < FEW_FOR_COLUMNS ? 'list' : columnsOrList(view)) : (wide ? view.wideDensity ?? 'grid' : view.density) ?? 'list'
+  const density = columned ? (shownCount < FEW_FOR_COLUMNS ? 'list' : columnsOrList(view)) : view.density ?? 'list'
   // By kind only where there is more than one kind; by next review only where something is due for one (pieces of writing never are).
   // Named once: Display's "Sort" and the list's own right-click "Sort" offer the same orders.
   // Recently changed turns round to Longest unchanged on its own row's arrow; Custom order says, while chosen, where folders go.
@@ -1999,7 +1990,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
       // Grouping cuts the loose notes into sections (by kind or date) under the folders: a group is never a folder (qa/list-grouping.mjs).
       groups={[...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), { id: 'none', label: 'None' }, { id: 'date', label: 'Date' }, ...(sourced ? [{ id: 'source', label: 'Source' }] : []), ...(all.length && all.every((one) => one.kind === 'word') ? [{ id: 'letter', label: 'First letter' }] : [])]}
       density={density}
-      onDensity={(next) => setView({ ...view, [wide && !columned ? 'wideDensity' : 'density']: next })}
+      onDensity={(next) => setView({ ...view, density: next })}
       {...(columned ? COLUMNS_OR_LIST : {})}
       // Only where a row says its folder: on a folder's own page, in a book with no folders, in a grid of tiles, or a list that draws no cue, it hid nothing.
       folders={folderCue && (density === 'list' || density === 'compact') && every.some((one) => !!folderOf[one.id])}

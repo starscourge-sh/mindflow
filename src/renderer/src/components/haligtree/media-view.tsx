@@ -26,7 +26,7 @@ import { GRACE, scrubbedPage } from '@/components/pdf/pdf-peek'
 import { canSplit, openAside } from '@/lib/split'
 import { chime } from '@/lib/sound'
 import { pictureLines } from '@/lib/picture-actions'
-import { Empty, FoldItem, MenuRows, Kbd, Page, refuse, toast, typing, useListKeys, VirtualList } from './ui'
+import { Empty, Kbd, Page, refuse, toast, typing, useListKeys, VirtualList } from './ui'
 import { readLibrary, type Book } from '@/components/pdf/book-head'
 import { heroOpen } from '@/lib/hero'
 import { DENSE, AudioDays, BOOK, BOOK_GAP, FileFace, kindWord, letGoWhen, useFileFace, PICTURE, PICTURE_GAP, Pile, PictureMonths, pictureFilterOf, pictureSpans, RECENT_CARD, RECENT_GAP, RecentGrid, SHELVES, shelfOf, stepLine, UnlinkedDays, unlinkedOrder, unlinkedSpans, useTileWays, type PictureFilter, type Shelf, type TileWays } from './files-shelves'
@@ -447,26 +447,22 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
         void addDropped([...event.dataTransfer.files], onShow)
       }}>
     <Page title="Files" dock={library} waiting={unloaded(all)} count={unloaded(all) || !all.length ? undefined : chosen.length || shown.length} unit={chosen.length ? ['selected', 'selected'] : unitOf ?? (shelf ? [shelf.one, shelf.many] : ['file', 'files'])}
-      search={all.length > 0 && <div className="flex min-w-0 items-center gap-3"><ListSearch value={query} placeholder="Find by note, name or words" onChange={setQuery} onDone={() => shown[0] && open(shown[0])} /></div>}
+      search={all.length > 0 && <ListSearch fold="always" value={query} placeholder="Find by note, name or words" onChange={setQuery} onDone={() => shown[0] && open(shown[0])} />}
       beside={() => carrying && (
         <div data-media-drop className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-xl border border-[color-mix(in_srgb,var(--tt-brand-color-500)_55%,transparent)] bg-[color-mix(in_srgb,var(--tt-brand-color-500)_8%,transparent)]">
           <span className="rounded-lg bg-popover px-3 py-2 text-heading font-semibold text-foreground shadow-(--mf-panel-shadow) ring-1 ring-foreground/10">Drop to add to Files</span>
         </div>
       )}
-      // Only "Add" on the line, picked or not, so nothing on it moves: what acts on the picked is in their right-click and keys.
-      actions={
-        <span className="flex items-center gap-1">
-          {/* Display, as Review's cards have it: View as (this tab's own view or Table), and in Table its orders and filters. */}
-          {all.length > 0 && (
-            <span data-files-display className="contents">
-              <Display view={view} onChange={setView} facets={table ? facets : []} items={table ? found : undefined} count={table ? found.length : undefined} sorts={table ? FILE_SORTS : []}
-                density={table ? 'compact' : ownView} onDensity={(density) => setView({ ...view, density })} densities={[ownView, 'compact']} names={{ [ownView]: OWN_VIEW[kind], compact: 'Table' }} />
-            </span>
-          )}
-          <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-media-add aria-pressed={adding} onClick={() => (chime(adding ? 'fold' : 'open'), setAdding(!adding))}><Plus className="size-3.5" />Add</Button>
-          <MenuRows group="new"><FoldItem icon={Plus} label="Add files" on={adding} onSelect={() => (chime(adding ? 'fold' : 'open'), setAdding(!adding))} /></MenuRows>
+      // The list toolbar every list page has: “Add” on the line, picked or not, so nothing on it moves; View as (this
+      // tab's own view or Table), and in Table its orders and filters, behind the one ⋯ (what acts on the picked is in
+      // their right-click and keys).
+      main={<Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-media-add aria-pressed={adding} onClick={() => (chime(adding ? 'fold' : 'open'), setAdding(!adding))}><Plus className="size-3.5" />Add</Button>}
+      tools={all.length > 0 ? (
+        <span data-files-display className="contents">
+          <Display view={view} onChange={setView} facets={table ? facets : []} items={table ? found : undefined} count={table ? found.length : undefined} sorts={table ? FILE_SORTS : []}
+            density={table ? 'compact' : ownView} onDensity={(density) => setView({ ...view, density })} densities={[ownView, 'compact']} names={{ [ownView]: OWN_VIEW[kind], compact: 'Table' }} />
         </span>
-      }>
+      ) : undefined}>
       {library ? (
         // PDFs as a library: a shelf of covers, each book once, the picked one's panel docked at the page's edge.
         // The box goes in the shelf's own column, over the kinds as on every other tab: put over the library, it was a

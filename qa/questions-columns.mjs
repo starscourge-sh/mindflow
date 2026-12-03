@@ -41,7 +41,7 @@ try {
   }
   await c.size(1440, 900); await go('questions'); await wait(700)
   // No grid: Display's "View as" offers Columns and List, and List draws each row with its picture boxed at its left.
-  await h.locator('[data-display]').first().click(); await wait(500)
+  await h.locator('header [data-list-more] [data-fit-more]').first().click(); await h.getByRole('menuitem', { name: /^Display…/ }).click(); await wait(500)
   const views = await h.evaluate(() => [...document.querySelectorAll('[data-slot="popover-content"] button[aria-pressed]')].map((one) => `${one.innerText.trim()}${one.getAttribute('aria-pressed') === 'true' ? '*' : ''}`))
   check('Display offers View as: Columns (chosen) and List, no grid', JSON.stringify(views) === '["Columns*","List"]', JSON.stringify(views))
   await h.locator('[data-slot="popover-content"] button[aria-pressed]', { hasText: 'List' }).click(); await wait(500)
@@ -50,7 +50,7 @@ try {
   const boxed = await h.evaluate(() => [...document.querySelectorAll('[role="main"] [data-row]')].slice(0, 3).map((row) => { const box = row.querySelector('[data-row-icon], .size-9, .size-10, .size-8'); return box ? Math.round(box.getBoundingClientRect().width) : 0 }))
   check(`List: one column of rows, each with its picture boxed at the left (${columnsOf(listed.rows).length} column)`, columnsOf(listed.rows).length === 1 && boxed.every((one) => one >= 28), JSON.stringify({ columns: columnsOf(listed.rows), boxed }))
   if (shots) await c.both(`${shots}/questions-list-1440`)
-  await h.locator('[data-display]').first().click(); await wait(500)
+  await h.locator('header [data-list-more] [data-fit-more]').first().click(); await h.getByRole('menuitem', { name: /^Display…/ }).click(); await wait(500)
   await h.locator('[data-slot="popover-content"] button[aria-pressed]', { hasText: 'Columns' }).click(); await wait(500)
   await h.keyboard.press('Escape'); await wait(400)
   // ↓ walks down the first column, then on to the top of the next.
@@ -78,7 +78,7 @@ try {
     await go('questions'); await wait(500)
     await h.locator('[data-question-filter] button').nth(at).click(); await wait(900)
     const seen = await read()
-    await h.locator('[data-display]').first().click(); await wait(400)
+    await h.locator('header [data-list-more] [data-fit-more]').first().click(); await h.getByRole('menuitem', { name: /^Display…/ }).click(); await wait(400)
     const said = await h.evaluate(() => document.querySelector('[data-slot="popover-content"]')?.innerText ?? '')
     await h.keyboard.press('Escape'); await wait(200)
     check(`${name}: no tiles, two columns at most, "View as" Columns or List (${seen.rows.length} rows in ${columnsOf(seen.rows).length} columns)`, seen.tiles === 0 && columnsOf(seen.rows).length <= (seen.rows.length < 12 ? 1 : 2) && /Columns/.test(said) && !/Small grid|\bGrid\b/.test(said) && (seen.rows.length < 12 || seen.rows.every((one) => one.h < 40)), JSON.stringify({ tiles: seen.tiles, heights: [...new Set(seen.rows.map((one) => one.h))], said: said.replace(/\s+/g, ' ').slice(0, 120) }))

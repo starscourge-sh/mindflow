@@ -114,6 +114,7 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 
 ## Decided recently (keep to these)
 
+- **One list toolbar (owner, 3 Dec):** every list page (Writing, a folder, Gems, Questions, Inbox, Sources, Files) draws one toolbar whose shape never changes: tabs on the left; on the right the count, a magnifier that opens the search in place, the page's main action (“New page”), and one ⋯ that always holds Sort, View as, Read through and Display. Nothing moves into or out of the ⋯. The spread button shows only beside an open note (“Show the list wide”, then “Show the note”); spreading never changes the view or opens a preview panel. `Page`'s `main` and `tools` props draw it (ui.tsx); qa/list-toolbar-steady.mjs walks it.
 - **Dead looks are deleted, not switched off (owner, 3 Dec):** the welcome's paper background and its autumn leaves stayed in the code behind a switch after the owner chose the gradient, and an agent then spoke of them as if they were live. When a look is dropped, delete its files, its switch and its probe checks, and prove it with grep.
 
 - **UI references (owner, 29 Nov):** every UI build, the digest first and all later UI, starts from `~/Documents/haligtree/Studio/ui references/`, the owner's own board: look through it whole, name in the plan which references the work follows, and show the result beside them. "This is a must and how we maintain the right ideas and goals from a UI perspective."
