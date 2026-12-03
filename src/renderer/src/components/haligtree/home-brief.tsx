@@ -89,7 +89,9 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
       {/* The day's one thing, with its sticker: the page's one accent. */}
       {/* While a digest has the card, nothing here hides it: it stays until it is opened, so neither offer is made. */}
       <MenuUnless off={!!digest} items={() => [{ label: 'Hide until tomorrow', run: hideToday }, { label: 'Don’t show “Start here”', hint: 'Turn it on again in Settings', run: never }]}>
-      <div data-brief-call className="group/card relative grid gap-x-8 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      {/* Wide, the heading and its sticker take only their own width and the day's lines the rest: two fifths for them
+          left about 400px of bare card between the sticker and the words (3 Dec pass). */}
+      <div data-brief-call className="group/card relative grid gap-x-12 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[auto_minmax(0,1fr)]">
         {/* Narrow (a split), the sticker sits top right: kept clear of the × that shows there on pointing (the owner, 29 Nov). */}
         <div className="flex items-start justify-between gap-4 pr-9 @[44rem]/page:flex-col @[44rem]/page:pr-0">
           <SectionHead title="Start here" />
