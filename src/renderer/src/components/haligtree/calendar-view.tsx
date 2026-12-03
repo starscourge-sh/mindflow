@@ -10,7 +10,7 @@ import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
 import { detent, slotTicker } from '@/lib/proximity'
 import { EASING, byKeys, glideWay, still } from '@/lib/motion'
-import { PRIORITY_TINT, taskName } from '@/lib/tasks'
+import { PRIORITY_TINT, standsIn, taskName } from '@/lib/tasks'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { moveToBin } from '@/lib/to-bin'
 import { useHere } from '@/lib/split'
@@ -736,7 +736,10 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // One hover light that glides down the Unscheduled list, as on Today.
   const looseBox = useRef<HTMLUListElement>(null)
   const looseHover = useFluidHover(looseBox, { items: '[data-cal-loose]' })
-  const unscheduled = tasks.filter((task) => task.status === 'open' && !task.dueAt && !task.deadline)
+  // As Tasks lists them (lib/tasks.ts standsIn): a light subtask only under its task, none under a task done or dropped;
+  // Maybe's held ones stay in sight here, as above.
+  const stands = standsIn(tasks, { held: true })
+  const unscheduled = tasks.filter((task) => task.status === 'open' && stands(task) && !task.dueAt && !task.deadline)
   // A long Unscheduled list shows its first few, and the rest a click away: twenty cut-short titles are tiring to read.
   // Eight, then a hundred more a press: a backlog of 1,500 never draws at once.
   const [looseCount, setLooseCount] = useState(LOOSE_FEW)

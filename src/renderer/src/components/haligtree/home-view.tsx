@@ -14,7 +14,7 @@ import { issues, type Repeat } from '@/lib/issues'
 import { smallPicture, thumbsRead, useThumb } from '@/lib/notes'
 import { useDecoded } from '@/lib/decoded'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
-import { backSaid, placed, taskName } from '@/lib/tasks'
+import { backSaid, placed, standsIn, taskName } from '@/lib/tasks'
 import { dayKey, dayjs, num, plural, startOfDay } from '../../../../main/dates'
 import { OLDER_CAPTURES } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
@@ -880,7 +880,9 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
 
   // Most pressing first, as the Tasks page has it, then by day.
   // Each task's day worked out once, not once per comparison: thousands of open tasks sorted on every draw.
-  const nextUp = keep('task') ? tasks.filter((task) => task.status === 'open').map((task) => ({ task, at: placed(task) ?? Infinity }))
+  // As Tasks lists them (lib/tasks.ts standsIn): a light subtask only under its task, none under a task done or dropped.
+  const stands = standsIn(tasks)
+  const nextUp = keep('task') ? tasks.filter((task) => task.status === 'open' && stands(task)).map((task) => ({ task, at: placed(task) ?? Infinity }))
     .sort((a, b) => byPriority(a.task, b.task) || a.at - b.at).slice(0, chip === 'tasks' ? 12 : 5).map((one) => one.task) : []
   // Show all goes where the list's tasks are: Today when any is due by today, else Upcoming (later days and no date).
 
