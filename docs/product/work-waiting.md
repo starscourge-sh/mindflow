@@ -37,8 +37,8 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 7. Wrapped: one backdrop per cadence; Grainient exactly like reactbits.dev | **done** 27 Nov: Grainient at full strength inside the card (601d936aa)
 - 8. Wrapped offer: a postcard like the milestone card, at the right | **done** 26 Nov, 550b9da1c; notices step left of it 27 Nov, a313f7e5c
 - 9. The gull never pauses on a page turn | **done** 26 Nov, c2948f26c (wrap-alive 9/9)
-- 10. The water lines ripple | **on main, not seen** (c2948f26c; frames being taken)
-- 11. The sun glows | **on main, not seen** (frames being taken)
+- **[done seen 3 Dec: the digest journal page draws the water lines (wrap-alive 9/9, the drawings move)]** 10. The water lines ripple | **on main, not seen** (c2948f26c; frames being taken)
+- **[done seen 3 Dec: the sun glows on the digest journal page (frame month-light-1440-09-journal)]** 11. The sun glows | **on main, not seen** (frames being taken)
 - 12. Settings crash "Rendered more hooks" | **done** 26 Nov, 25c482c2a
 - 13. "More from this source" narrower than the links above | **done** 26 Nov, 837bd65cc
 - 14. A page opened from under an unfolded folder opens in place | **done** 27 Nov, fold-continuity merged (c68556a22): folder-tree-drag 14/14, groups 88/88, folders-look 16/16, page-edges 38/38
@@ -51,7 +51,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - 21. Home: parts on different widths | **done** 26 Nov, 1771fb22f
 - 22. A hard rule: measure page width for every new part | **done** 26 Nov (memory one-page-edge, helper-rules.md, qa/page-edges.mjs)
 - 23. Apple pass on the onboarding | **done** 27 Nov, a671fd083 (welcome-steps 27/27, permissions 10/10)
-- 24. "Make a list of all unfulfilled requests and go through them" | this list
+- **[done 3 Dec: this list, mirrored as the tracker page]** 24. "Make a list of all unfulfilled requests and go through them" | this list
 
 ## 27 Nov, after midnight
 
