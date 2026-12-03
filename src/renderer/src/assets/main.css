@@ -4555,6 +4555,19 @@ textarea[data-talking]::selection {
 }
 .mf-pile:focus-visible > .mf-pile-top { outline: 2px solid var(--ring); outline-offset: 2px; }
 .mf-pile-top { z-index: 20; transition: transform 160ms var(--mf-ease), border-color 160ms var(--mf-ease); }
+/* A deck's top card ruled as an index card (deck-shelf.tsx DeckTile): a red head rule, then faint blue lines the
+   question sits on, ink a little worn. Lines in the page's own blue and red, held down so they never outshout the words;
+   on a dark page the card is a dark card, its rules lighter and fainter. The words' line height is the rule's pitch. */
+.mf-deck-face {
+  --rule: color-mix(in oklab, var(--tt-color-text-blue) 22%, transparent);
+  --head: color-mix(in oklab, var(--tt-color-text-red) 45%, transparent);
+  padding-top: 0.35rem;
+  background:
+    linear-gradient(var(--head), var(--head)) top / 100% 1px no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 calc(1.6rem - 1px), var(--rule) calc(1.6rem - 1px) 1.6rem) 0 0.35rem / 100% calc(100% - 0.35rem) no-repeat;
+  -webkit-box-decoration-break: clone;
+}
+:root.dark .mf-deck-face { --rule: color-mix(in oklab, var(--tt-color-text-blue) 16%, transparent); --head: color-mix(in oklab, var(--tt-color-text-red) 32%, transparent); }
 .mf-pile-card {
   pointer-events: none;
   background: var(--mf-metal-bg);

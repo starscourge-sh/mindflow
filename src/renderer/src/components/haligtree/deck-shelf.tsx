@@ -249,7 +249,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
     const topics = shelf.topics.length > 1 ? treeOf([...shelf.topics].sort((a, b) => a.deck.localeCompare(b.deck)), (topic) => topic.deck.split('::').length).length : 0
     const allHeld = shelf.held > 0 && shelf.held === shelf.cards
     return (
-      <DeckTile key={shelf.name} id={shelf.name} name={shelf.name} title={shelf.name} due={shelf.due} fresh={shelf.fresh} all={shelf.cards} held={shelf.held} cover={shelf.cover} shapes={shapes}
+      <DeckTile key={shelf.name} id={shelf.name} name={shelf.name} title={shelf.name} due={shelf.due} fresh={shelf.fresh} all={shelf.cards} held={shelf.held} cover={shelf.cover} shapes={shapes} sample={shelf.sample}
         kids={topics} open={kidsOpen.has(shelf.name)} onKids={() => openKids(shelf.name)} items={(at) => sharedItems(shelf, at)}
         onClick={() => (allHeld ? startDeck(shelf.name, shelf.name, true) : (chime('riffle'), onStudy(deckTag(shelf.name))))} />
     )
@@ -265,7 +265,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
     void call('decks:order', order).then(() => (chime('settled'), quietly(() => void call('decks:order', was))))
   }
   const tile = (deck: OwnDeck): React.JSX.Element => (
-    <DeckTile key={deck.tag} id={deck.tag} own drag={deck.depth === 0 ? { over: false, lifted: dragging === deck.tag, start: () => setDragging(deck.tag), enter: () => dragging && deck.tag !== dragging && setOver(deck.tag), end: () => (setDragging(null), setOver(null)), drop } : undefined} name={deckName(deck)} title={deckTitle(deck.tag, own.map((one) => one.tag))} due={deck.due} fresh={deck.fresh} all={deck.cards} held={0} cover={null} shapes={shapes}
+    <DeckTile key={deck.tag} id={deck.tag} own drag={deck.depth === 0 ? { over: false, lifted: dragging === deck.tag, start: () => setDragging(deck.tag), enter: () => dragging && deck.tag !== dragging && setOver(deck.tag), end: () => (setDragging(null), setOver(null)), drop } : undefined} name={deckName(deck)} title={deckTitle(deck.tag, own.map((one) => one.tag))} due={deck.due} fresh={deck.fresh} all={deck.cards} held={0} cover={null} shapes={shapes} sample={deck.sample}
       kids={own.filter((one) => one.tag.startsWith(`${deck.tag}-`) && one.depth === deck.depth + 1).length} open={kidsOpen.has(deck.tag)} onKids={() => openKids(deck.tag)} items={(at) => ownItems(deck, at)}
       renaming={renaming === deck.tag} onNamed={named}
       onClick={() => (deck.cards ? (chime('riffle'), onStudy(deck.tag)) : (chime('open'), onPaste(deck.tag, true)))} />
@@ -345,7 +345,8 @@ function NamingTile({ inside, onDone }: { inside?: string; onDone: (words: strin
  * "+N sub-decks" when it has them. The whole tile studies it; everything else
  * is in its ⋯ menu and on right-click.
  */
-function DeckTile({ id, own = false, drag, name, title, due, fresh, all, held, cover, shapes, kids, open, onKids, items, onClick, renaming = false, onNamed }: {
+function DeckTile({ id, own = false, drag, name, title, due, fresh, all, held, cover, shapes, kids, open, onKids, items, onClick, renaming = false, onNamed, sample = '' }: {
+  /** Its first card's question, written on the top card's ruled face. */ sample?: string
   id: string; own?: boolean; /** A top deck of your own drags to a new place among the others. */ drag?: { over: boolean; lifted: boolean; start: () => void; enter: () => void; end: () => void; drop: () => void }; name: string; title: string; due: number; fresh: number; all: number; held: number; cover: string | null; shapes: boolean
   kids: number; open: boolean; onKids: () => void; /** Its one menu, from ⋯ and from a right click; given the pocket, so its settings open beside it. */ items: (at: () => HTMLElement | null) => RowItem[]; onClick: () => void
   /** Its name being changed where it stands. */ renaming?: boolean; onNamed?: (words: string | null) => void
@@ -381,6 +382,12 @@ function DeckTile({ id, own = false, drag, name, title, due, fresh, all, held, c
             ...(held > 0 ? [{ key: 'held', said: `${num(held)} held` }] : [])
           ]} /> : <span data-deck-empty>Empty: click to make a card</span>}
         </span>
+        {/* The top card's face, as an index card's: a red rule under its head, blue lines, and the deck's first question
+            written on them, so the tile's middle holds a real card, never an empty field (3 Dec; the owner's board: journal
+            pages and printed cards, the 3D book's detail). Its words are the person's own: kept private where they are. */}
+        {all > 0 && sample && !renaming && (
+          <span aria-hidden data-deck-sample className="mf-deck-face private-text my-1 line-clamp-3 min-h-[1.95rem] flex-1 font-serif text-[0.9375rem] leading-[1.6rem] text-foreground/75 italic">{sample.replace(/\{\{c\d+::.*?\}\}/g, '[…]').replace(/[*_`#>]+/g, '')}</span>
+        )}
         {/* No big number: the counts under the name already say it. At the foot, how many in all, and a dot when some are due. */}
         {/* The foot is one line, never wrapped or hyphenated: "3 cards · +1 inside", the second part giving way first. */}
         <span data-deck-foot className="mt-auto flex min-w-0 items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
