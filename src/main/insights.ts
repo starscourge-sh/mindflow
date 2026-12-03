@@ -120,7 +120,7 @@ export function registerInsights(aiOn: () => boolean): void {
         `You read two notes from one person's own notebook, written at different times about different things, and find the one real thread between them: a shared idea, a tension, a pattern or a question they both circle. ${rules}`,
         given,
         { type: 'object', properties: [
-          { name: 'belong', type: 'string', choices: ['yes', 'no'], description: 'yes when the two notes truly share an idea worth thinking about; no when any link would be forced, or either note is a to-do, a bug, an app feature idea, a transcript or a list of links' },
+          { name: 'belong', type: 'string', choices: ['yes', 'no'], description: 'yes when the two notes truly share an idea worth thinking about; no when any link would be forced, or either note is a task list, a bug, an app feature idea, a transcript or a list of links' },
           { name: 'thread', type: 'string', description: 'A short phrase, two to five words, that appears word for word in both notes and names the idea they share; never a single word' },
           { name: 'why', type: 'string', description: 'One plain sentence, under 30 words, saying what the two notes share, naming something from each' }
         ] },
