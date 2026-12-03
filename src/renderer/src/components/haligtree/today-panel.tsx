@@ -8,7 +8,7 @@ import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Task } from '@/lib/haligtree'
 import { exampleTasks } from '@/lib/examples'
 import { Example } from './example'
-import { BUCKETS, bucket, makeListTasks, makeTask, placed, taskName } from '@/lib/tasks'
+import { BUCKETS, bucket, makeListTasks, makeTask, nestSubtasks, noDate, onTab, placed, standsIn, taskName } from '@/lib/tasks'
 import { readLines, tasksOf } from '../../../../main/day-lines'
 import { Count, Empty, Kbd, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Orb } from './orb'
@@ -25,12 +25,12 @@ import { num, startOfDay } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { readAhead } from '@/lib/early-read'
 import { PICKED_ROW, useTaskPick } from './task-pick'
-import { Check } from '@/components/ui/icons'
-import { ChevronDown } from 'lucide-react'
+import { Check, ListTodo as ListChecks } from '@/components/ui/icons'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Branches } from './branches'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ThreeMark, dayThree } from './day-list'
 
-const endOfToday = (): number => startOfDay(1)
 const startOfToday = (): number => startOfDay()
 /** Placed on a day already gone. */
 const isLate = (task: Task): boolean => (placed(task) ?? Infinity) < startOfToday()
@@ -56,11 +56,14 @@ const EMPTY: Record<Scope, { title: string; text: string }> = {
   new: { title: 'Nothing new', text: 'A task taken in the last two days waits here, newest first, whatever day it is for: open it to add to it or put it right.' }
 }
 // A task shows on the day it is scheduled, or the day it is due by if that is sooner.
-const SCOPES: Record<Scope, { label: string; test: (task: Task) => boolean }> = {
-  today: { label: 'Today', test: (task) => !task.waitingOn && (placed(task) ?? Infinity) < endOfToday() },
-  upcoming: { label: 'Upcoming', test: (task) => !task.waitingOn && !task.recurrence && (placed(task) ?? -Infinity) >= endOfToday() },
+// Today, Upcoming and No date hold what Tasks' Today, Upcoming and All's "No date" hold, by the same rules (lib/tasks.ts
+// onTab), waiting ones too, so each chip's number is the one that page shows (the owner, 3 Dec: "why do i see more tasks
+// only from the quick capture?"). `tip`: what its number counts.
+const SCOPES: Record<Scope, { label: string; test: (task: Task) => boolean; tip?: string }> = {
+  today: { label: 'Today', test: (task) => onTab('today', task), tip: 'Late or set for today, as Tasks’ Today counts them' },
+  upcoming: { label: 'Upcoming', test: (task) => onTab('upcoming', task), tip: 'Set for a day to come, as Tasks’ Upcoming counts them' },
   // Next to Upcoming, in sight: a list made from the box is mostly here.
-  backlog: { label: 'No date', test: (task) => !task.waitingOn && placed(task) === null && !bucket(task) },
+  backlog: { label: 'No date', test: (task) => onTab('alltasks', task) && noDate(task), tip: 'No day and on no later list, as “No date” in Tasks’ All counts them' },
   routines: { label: 'Routines', test: (task) => !!task.recurrence },
   month: { label: BUCKETS.month, test: (task) => !task.waitingOn && bucket(task) === 'month' },
   year: { label: BUCKETS.year, test: (task) => !task.waitingOn && bucket(task) === 'year' },
@@ -121,10 +124,26 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   // Those keep their order whatever is picked, so Display offers them no order to pick.
   const dayOrdered = ['today', 'upcoming', 'routines', 'new'].includes(scope)
   const [[, narrowed]] = arrange(tasks, view, facets, dayOrdered ? {} : TASK_SORTS)
-  const listed = narrowed.filter((task) => task.status === 'open' && SCOPES[scope].test(task))
+  // As Tasks lists them (lib/tasks.ts standsIn): a light subtask only under its task, none under a task done or dropped.
+  const stands = useMemo(() => standsIn(real), [real])
+  const listed = narrowed.filter((task) => task.status === 'open' && (example || stands(task)) && SCOPES[scope].test(task))
   // New is newest first always: the one just taken on top, as in the Inbox. The glance puts what is late on top, then
   // today's, each in the list's own order: at a glance, what is late is what to see first.
-  const due = scope === 'new' ? [...listed].sort(TASK_SORTS.newest) : glance ? [...listed.filter(isLate), ...listed.filter((task) => !isLate(task))] : listed
+  const ordered = scope === 'new' ? [...listed].sort(TASK_SORTS.newest) : glance ? [...listed.filter(isLate), ...listed.filter((task) => !isLate(task))] : listed
+  // Subtasks under their task on the tree line, folding at its count, as on Tasks (lib/tasks.ts nestSubtasks): left
+  // alone, full ones hang open and light ones stay tucked under the count.
+  const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const { parts: [due], nested, parents } = nestSubtasks([ordered], real, (task, mine) => kidFolds.get(task.id) ?? mine.some((one) => !one.light))
+  // Each task's subtasks counted once a draw, light and full, done and all (none in the Bin), for the count that is their fold.
+  const kidCounts = useMemo(() => {
+    const out = new Map<string, { done: number; all: number }>()
+    for (const one of real) if (one.stepOf && one.status !== 'dropped') {
+      const at = out.get(one.stepOf) ?? { done: 0, all: 0 }
+      out.set(one.stepOf, { done: at.done + (one.status === 'done' ? 1 : 0), all: at.all + 1 })
+    }
+    return out
+  }, [real])
+  const foldKids = (id: string): void => (chime(parents.has(id) ? 'fold' : 'slide'), setKidFolds((all) => new Map(all).set(id, !parents.has(id))))
 
   const add = useRef<HTMLInputElement>(null)
   const [cursor] = useListKeys(example ? 0 : due.length, { onOpen: (index) => onOpen(due[index].id), opened: due.findIndex((task) => task.id === open), onExtend: (from, to) => several.extend(due[from]?.id, due[to].id) })
@@ -167,13 +186,14 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   // its own task or marks change, so opening one redraws two rows, not all of
   // them (a long No date list took a fifth of a second to draw over on a click).
   const act = useRef<RowActs>(null as unknown as RowActs)
-  act.current = { onOpen, tick, move, frog, now, several, gloss: setGlossing, endGloss: () => setGlossing(null) }
+  act.current = { onOpen, tick, move, frog, now, several, gloss: setGlossing, endGloss: () => setGlossing(null), foldKids }
   // Today's three, numbered as on Today's page: a column for the numbers only when one of them is here.
   const three = scope === 'today' && !example ? dayThree(real) : []
   const ranked = due.some((task) => three.includes(task.id))
 
   // How many open tasks a list holds, counted from yours only, as the Display narrows them: an example never adds to a number.
-  const count = (id: Scope): number => narrowed.filter((task) => real.includes(task) && task.status === 'open' && SCOPES[id].test(task)).length
+  // Subtasks drawn under their task count as Tasks counts them: a full one is a task to do, a light one is not.
+  const count = (id: Scope): number => narrowed.filter((task) => real.includes(task) && task.status === 'open' && stands(task) && SCOPES[id].test(task)).length
 
   // Drawn once the tasks are read: before, the list chips showed "Upcoming", then "Upcoming 9", and moved along.
   // The glance has room of its own to fill meanwhile: the app's one loader, only once the wait can be seen.
@@ -187,7 +207,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
         // The three lists used most as chips, the rest under "More": every chip
         // whole in the panel, never a list cut off behind the view button.
         // New goes without a number: what it holds is said by its rows, newest first, and four counts did not fit the box's panel.
-        options={NEAR.map((id) => ({ id, label: count(id) && id !== 'new' ? `${SCOPES[id].label} ${num(count(id))}` : SCOPES[id].label }))}
+        options={NEAR.map((id) => ({ id, label: count(id) && id !== 'new' ? `${SCOPES[id].label} ${num(count(id))}` : SCOPES[id].label, tip: id !== 'new' && count(id) ? `${num(count(id))} to go: ${SCOPES[id].tip ?? ''}`.replace(/: $/, '') : undefined }))}
         on={(id) => id === scope}
         pick={(id) => setScope(id as Scope)}
         sideways
@@ -255,16 +275,18 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
         const long = due.length > DRAWN_WHOLE
         const row = (task: Task, index: number): React.JSX.Element => (
           <TaskRow key={task.id} task={task} act={act} scope={scope} rank={ranked ? three.indexOf(task.id) + 1 : undefined}
+            twig={nested.has(task.id) ? task.stepOf ?? undefined : undefined} trunk={parents.has(task.id)} kidsDone={task.stepOf ? 0 : kidCounts.get(task.id)?.done ?? 0} kidsAll={task.stepOf ? 0 : kidCounts.get(task.id)?.all ?? 0}
             open={task.id === open} cursor={index === cursor} picked={several.chosen.includes(task.id)} picking={several.chosen.length}
             ticking={ticking(task.id)} glossing={glossing === task.id} frog={frog} focus={now.focus} long={long} time={time} />
         )
-        return long ? (
+        // A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches), as on Tasks.
+        return <Branches kids>{long ? (
           <PresenceContext.Provider value={null}>
             <VirtualList items={due} keyOf={(task) => task.id} cursor={cursor} estimate={44} rowClass="pb-1">{row}</VirtualList>
           </PresenceContext.Provider>
         ) : (
           <AnimatePresence initial={false}>{due.map(row)}</AnimatePresence>
-        )
+        )}</Branches>
       })()}
       </Example>
       {!due.length && !unloaded(tasks) && (glance ? (
@@ -289,6 +311,8 @@ type RowActs = {
   several: ReturnType<typeof useTaskPick>
   gloss: (id: string) => void
   endGloss: () => void
+  /** A task's subtasks folded open or shut, at its count. */
+  foldKids: (id: string) => void
 }
 
 /**
@@ -296,8 +320,15 @@ type RowActs = {
  * marks (open, cursor, picked, ticking), how many are picked (its menu), the
  * frog or a focus session (its menu too).
  */
-const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, picking, ticking, glossing, long, time }: {
+const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, picking, ticking, glossing, long, time, twig, trunk, kidsDone = 0, kidsAll = 0 }: {
   task: Task
+  /** Drawn under its task, on the tree line: that task's id. */
+  twig?: string
+  /** Its subtasks hang under it now. */
+  trunk?: boolean
+  /** Its subtasks, light and full, done and all: the count that is their fold, as on Tasks. */
+  kidsDone?: number
+  kidsAll?: number
   /** The time on the list's tasks and the session running on one: the same thing until a read or the minute changes it. */
   time: TaskTime
   /** In a long list drawn only where it shows: no gliding to a new place, which measured every row on each change. */
@@ -326,7 +357,9 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, p
       // Done by a key, it simply goes; by a click it slides off the way a tick sends it.
       variants={{ gone: () => (byKeys() ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, transform: shift('translateX(16px)'), transition: { duration: 0.16, ease: EASE } }) }}
       exit="gone"
-      className={`group group/item relative flex flex-wrap items-start gap-2 rounded-md px-2 py-1.5 pr-8 hover:bg-accent/50 ${picked ? PICKED_ROW : open ? "bg-accent" : cursor ? "bg-accent/50" : ""} ${ticking ? 'mf-tick-leave' : ''}`}
+      data-twig-of={twig}
+      data-twig-id={trunk ? task.id : undefined}
+      className={`group group/item relative flex flex-wrap items-start gap-2 rounded-md px-2 py-1.5 pr-8 hover:bg-accent/50 ${twig ? 'ml-6' : ''} ${picked ? PICKED_ROW : open ? "bg-accent" : cursor ? "bg-accent/50" : ""} ${ticking ? 'mf-tick-leave' : ''}`}
     >
       {/* A focus session running on it: the dot stands in the number's column while it runs, as in Tasks, and nothing in the row moves. */}
       {rank !== undefined && <span data-rank-column className="mt-px flex w-2.5 shrink-0 justify-center">{time.running?.taskId === task.id ? <SessionDot id={task.id} time={time} className="relative flex h-[1.125rem] items-center" /> : rank > 0 && <ThreeMark n={rank} />}</span>}
@@ -334,6 +367,7 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, p
       <button
         type="button"
         data-task-tick
+        data-twig-anchor=""
         data-priority={task.priority || undefined}
         aria-label={tickSaid(taskName(task.title).text, task.priority)}
         onClick={() => act.current.tick(task)}
@@ -367,6 +401,17 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, p
           {/* Its linked page, as the chip the add bar showed (task-site.tsx). */}
           <TaskLink task={task} />
           <TaskSpent task={task} time={time} />
+          {kidsAll > 0 && (
+            // Its subtasks fold open and shut on the tree line under it: the count is the fold, its chevron turning, as on Tasks.
+            <Tip label={`${num(kidsDone)} of ${num(kidsAll)} subtasks done. ${trunk ? 'Fold them' : 'Show them'}`}>
+              <span role="button" tabIndex={-1} data-kids-fold={task.id} aria-expanded={!!trunk} aria-label={trunk ? 'Fold its subtasks' : 'Show its subtasks'}
+                onClick={(event) => (event.stopPropagation(), act.current.foldKids(task.id))}
+                className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 tabular-nums hover:bg-accent hover:text-foreground">
+                <ListChecks className="size-3" />{num(kidsDone)}/{num(kidsAll)}
+                <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${trunk ? 'rotate-90' : ''}`} />
+              </span>
+            </Tip>
+          )}
         </p>
       </button>
       </RowMenu>

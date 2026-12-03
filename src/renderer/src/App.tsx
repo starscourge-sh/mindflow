@@ -71,7 +71,7 @@ import { noteActions, useOpenNote } from './lib/notes'
 import { askTaskLinks, haligtree, type Item, type PinnedQuestion, type Settings } from './lib/haligtree'
 import { wearFinish } from './components/haligtree/review-toolbar'
 import { markFromBox } from './lib/milestones'
-import { makeListTasks, makeTask, makeTasks, oneTask, picked, taskName } from './lib/tasks'
+import { makeListTasks, makeTask, makeTasks, onTab, oneTask, picked, standsIn, taskName } from './lib/tasks'
 import { boxKind, boxList } from './lib/line-tasks'
 import { openSort } from './lib/sort-out'
 import { tasksSaid } from '../../main/day-lines'
@@ -87,7 +87,7 @@ import { saidBySuggestion } from './lib/source-rows'
 import { placeRenderer, saidByRenderer } from './components/note-link/note-link-menu'
 import { placeSuggestion } from './lib/place-rows'
 import { useKnownNames, useNamesOff } from './lib/task-people'
-import { boxTokensPlugin, boxGuess, withoutWord, keepPlain, keptMessage, planNow, rearm, replan, type BoxContext, type BoxPlan, type BoxToken } from './lib/box-tokens'
+import { FOLDER_MARK, boxTokensPlugin, boxGuess, withoutWord, keepPlain, keptMessage, planNow, rearm, replan, type BoxContext, type BoxPlan, type BoxToken } from './lib/box-tokens'
 import { chime, soundOn } from './lib/sound'
 import { liftFrom } from './lib/fly-home'
 import { lengthSaid } from './lib/timer'
@@ -2068,7 +2068,14 @@ export default function App(): React.JSX.Element {
     const action = !page && (sorted === 'todo' || !!plan?.task)
     if (list && !list.mixed) {
       beam('success')
-      void makeListTasks(list.list, { onUndo: () => bringBack(sent), away: !more, plain: plan?.listPlain })
+      // ">agentic-work" names where the list goes, never a task: a line of nothing but such marks is no task of its own
+      // (the owner, 3 Dec: a task named ">agentic-work" in their list), and the place matched files every task the list
+      // makes, its mark taken off each line, as one task's is.
+      const placeOnly = (text: string): boolean => !text.replace(FOLDER_MARK, '').trim()
+      const keptLines = list.list.flatMap((line, at) => (placeOnly(line.text) ? [] : [{ line: folder ? { ...line, text: withoutWord(line.text, folder.text).trim() } : line, plain: plan?.listPlain?.[at] }]))
+      if (!keptLines.length) return refuse(`Nothing to make: ${quoted(list.list[0]?.text.trim() ?? '>', 40)} names a ${folder ? 'project' : 'place'}, not a task. Write the task before it`)
+      void makeListTasks(keptLines.map((one) => one.line), { onUndo: () => bringBack(sent), away: !more, plain: plan?.listPlain && keptLines.map((one) => one.plain ?? { text: '', plain: [] }) })
+        .then((made) => (folder ? moveToProject(made.filter((one) => !one.existed).map((one) => one.id), folder, { away: !more }) : undefined))
       fresh()
       if (!more) putAway()
       return
@@ -3483,7 +3490,12 @@ function InboxDisplay({ captures, onOpen }: { captures: CaptureMeta[]; onOpen: (
  */
 const panelReads = {
   due: () => window.api.haligtree<number>('review:counts'),
-  open: () => haligtree.tasks().then((tasks) => tasks.filter((task) => task.status === 'open').length),
+  // The Tasks tab says what Tasks' All says is to go, by its rules (lib/tasks.ts): Maybe left out, a light subtask
+  // counted only as part of its task, none under a task done or dropped (the owner, 3 Dec: 134 here beside All's 45).
+  open: () => haligtree.tasks().then((tasks) => {
+    const stands = standsIn(tasks)
+    return tasks.filter((task) => task.status === 'open' && stands(task) && onTab('alltasks', task)).length
+  }),
   kept: () => Promise.all([haligtree.items('nugget'), haligtree.items('article'), haligtree.items('question')]).then((all) => all.flat().filter((one) => !one.archivedAt && !one.closedAt).length)
 }
 const warmPanel = (): void => [panelReads.due, panelReads.open, panelReads.kept, haligtree.pins].forEach((read) => warmLive<unknown>(read))
@@ -3687,7 +3699,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
             })
           ]}>
           <span className="flex min-w-0 flex-1">
-          <Tip label={`${one.id === 'today' && counts.today ? `${num(counts.today)} open ${counts.today === 1 ? 'task' : 'tasks'}, dated or not  ` : counts[one.id] && brief(counts[one.id]!) !== num(counts[one.id]!) ? `${num(counts[one.id]!)}  ` : ''}⌃${TABS.indexOf(one.id) + 1}`}>
+          <Tip label={`${one.id === 'today' && counts.today ? `${num(counts.today)} to go, as Tasks’ All counts them: Maybe left out, subtasks counted under their task  ` : counts[one.id] && brief(counts[one.id]!) !== num(counts[one.id]!) ? `${num(counts[one.id]!)}  ` : ''}⌃${TABS.indexOf(one.id) + 1}`}>
           <button
             type="button"
             // Where a promoted capture or a new task flies to.

@@ -31,7 +31,7 @@ import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-lis
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { fromBefore, running, setSpan, spanOf, spanSaid, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem, yourOrder } from '@/lib/tasks'
+import { fromBefore, running, setSpan, spanOf, spanSaid, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem, yourOrder } from '@/lib/tasks'
 import { dateIn, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { short } from '@/lib/clock'
@@ -847,13 +847,8 @@ export function TasksTabs({ mode, onOpen, drops, again = false }: { mode: string
 }
 
 /** Every open task in one list, by when: overdue, today, tomorrow, this week, later, no date. */
-/**
- * The one tab an open task lives in, so each says what it holds: a routine in
- * Routines; with a day today or before (late ones too) in Today; with a day to
- * come in Upcoming; with no day at all (someday, a month, or none named) in Later.
- */
-export const homeOf = (task: Task): 'today' | 'upcoming' | 'later' | 'routines' =>
-  task.recurrence ? 'routines' : dayOf(task) < startOfDay(1) ? 'today' : dayOf(task) < Infinity ? 'upcoming' : 'later'
+/** The one tab an open task lives in (lib/tasks.ts), the rule quick capture's Tasks tab lists by too. */
+export { homeOf }
 
 /** The fold a fresh start's tasks wait in, at the foot of the tab each belongs to. */
 // Maybe: what you have not committed to (once "On hold", and Someday too), at the foot of its tab, counted nowhere (the owner, 30 Nov).
@@ -887,7 +882,7 @@ const byWhen = (list: Task[]): [string, Task[]][] => {
     ['This week', list.filter((task) => dayOf(task) >= startOfDay(2) && dayOf(task) < weekEnd)],
     // A day after this week, or put off to a later list (this month, this year, someday).
     ['Later', after.filter((task) => dayOf(task) < Infinity || !!bucket(task))],
-    ['No date', after.filter((task) => dayOf(task) === Infinity && !bucket(task))]
+    ['No date', after.filter(noDate)]
   ]
 }
 
@@ -1051,10 +1046,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // it away (the minute's look below reads the day again). Counted in "done today", never in "to go".
   const stay = !example && view.ticked === 'stay'
   const doneNow = (task: Task): boolean => task.status === 'done' && !!task.completedAt && dayKey(task.completedAt) === dayKey()
-  const open_ = chosenTasks.filter((task) => (task.status === 'open' || (stay && doneNow(task))) && found(task))
+  // A subtask whose task is done or dropped is that task's past, never a row of its own (lib/tasks.ts standsIn).
+  const stands = standsIn(every)
+  const open_ = chosenTasks.filter((task) => (task.status === 'open' || (stay && doneNow(task))) && found(task) && (example || stands(task) || !!task.light))
   // Someday is put away on purpose: Later holds it, never the All tab's list of what is still to do (the user, 25 Nov).
   // A project's page holds all of its open tasks, someday ones too (its count in the sidebar and head counts them).
-  const live = mode === 'alltasks' ? open_.filter((task) => !!project || bucket(task) !== 'someday') : open_.filter((task) => !task.waitingOn && (homeOf(task) === home || (mode === 'today' && !!task.recurrence && dayOf(task) < startOfDay(1))))
+  // The same rule as quick capture's Tasks tab (lib/tasks.ts onTab), so the two count alike.
+  const live = mode === 'alltasks' ? open_.filter((task) => !!project || onTab('alltasks', task)) : open_.filter((task) => !task.waitingOn && onTab(home as TaskTab, task))
   const waiting = mode === 'alltasks' ? [] : open_.filter((task) => task.waitingOn && homeOf(task) === home)
   // Late lives on Today alone: every other tab says it in one quiet line that leads there, never a red group of its own.
   const lateHere = mode === 'upcoming' || mode === 'later' || mode === 'routines' ? open_.filter((task) => dayOf(task) < startOfDay() && homeOf(task) !== home) : []
@@ -1209,8 +1207,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     groups.push(...kept.filter(([, , key]) => key?.startsWith('tgroup:')), ['', into.get(null)!, 'tsection:'], ...sectionsHere.map((one): [string, Task[], string] => [one.name, into.get(one.id)!, `tsection:${one.id}`]), ...kept.filter(([, , key]) => !key?.startsWith('tgroup:')))
   }
   // A subtask sits right under its task, indented, a full row of its own (as Todoist draws one): wherever both are in one part.
-  const nested = new Map<string, 'mid' | 'last'>()
-  const parents = new Set<string>()
+  let nested = new Map<string, 'mid' | 'last'>()
+  let parents = new Set<string>()
   {
     // Wherever its task stands in this list (a subtask due today under a task in today's three, say), the subtask
     // stands under it: sorted by its own day it was drawn in another part, flat, as if it had no task (25 Nov). Never
@@ -1219,24 +1217,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // task is drawn, done ones too, in their order; folded shut with its task's count, it is out of sight.
     for (const group of groups) group[1] = group[1].filter((task) => !task.light)
     const live = groups.filter((group) => group[2] !== 'held')
-    const ids = new Set(live.flatMap(([, list]) => list.map((task) => task.id)))
-    const top = new Map(live.flatMap(([, list]) => list).map((task) => [task.id, task]))
-    const under = (task: Task): boolean => !!task.stepOf && task.stepOf !== task.id && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf
-    const kids = live.flatMap(([, list]) => list).filter(under)
-    const lights = every.filter((task) => task.light && task.status !== 'dropped' && !task.heldAt && !!task.stepOf && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf)
-      .sort((a, b) => (a.sortOrder ?? 1e12) - (b.sortOrder ?? 1e12) || a.createdAt.localeCompare(b.createdAt))
-    if (kids.length || lights.length)
-      for (const group of live)
-        group[1] = group[1].filter((task) => !under(task)).flatMap((task) => {
-          const mine = [...kids, ...lights].filter((one) => one.stepOf === task.id)
-          if (!mine.length) return [task]
-          // Folded shut it is a plain row: a drop after it is no drop among subtasks it is not showing.
-          if (!(kidFolds.get(task.id) ?? (mine.some((one) => !one.light) || view.group === 'note' || gettingReady(task)))) return [task]
-          kidsShown.add(task.id)
-          parents.add(task.id)
-          mine.forEach((kid, k) => nested.set(kid.id, k === mine.length - 1 ? 'last' : 'mid'))
-          return [task, ...mine]
-        })
+    // The one nesting quick capture's Tasks tab draws by too (lib/tasks.ts). Folded shut a task is a plain row: a drop
+    // after it is no drop among subtasks it is not showing.
+    const laid = nestSubtasks(live.map(([, list]) => list), every, (task, mine) => kidFolds.get(task.id) ?? (mine.some((one) => !one.light) || view.group === 'note' || gettingReady(task)))
+    live.forEach((group, at) => (group[1] = laid.parts[at]))
+    nested = laid.nested
+    parents = laid.parents
+    for (const id of parents) kidsShown.add(id)
   }
   const foldedCount = [...tagCounts].reduce((sum, [tag, n]) => sum + (folds.includes(tag) ? n : 0), 0)
     + taskGroups.reduce((sum, one) => sum + (one.folded ? groupCounts.get(one.id) ?? 0 : 0), 0)
@@ -1261,7 +1248,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     let at = 0
     return rows.map((row) => ('id' in row ? order[at++] ?? row : row))
   }
-  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...[0, 1, 2].slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.length, key: key ?? heading }, ...list] : []))
+  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...[0, 1, 2].slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.filter((task) => !task.light).length, key: key ?? heading }, ...list] : []))
   // The line being written, right under the task it follows (a step is written inside its task's row), or at the end of the day's own tasks.
   if (writing && !writing.step && !example) {
     const above = writing.before ? rows.findIndex((row) => 'id' in row && row.id === writing.before) : -1

@@ -283,6 +283,72 @@ export function placed(task: Pick<Task, 'dueAt' | 'deadline'> & Later): number |
   return days.length ? Math.min(...days) : null
 }
 
+/** The day a task shows on, as a number to compare: never (Infinity) for one with no day. */
+export const dayOn = (task: Pick<Task, 'dueAt' | 'deadline'> & Later): number => placed(task) ?? Infinity
+
+/** Tasks' tabs: each open task lives in one of these four; All holds them all but Maybe. */
+export type TaskTab = 'today' | 'upcoming' | 'later' | 'routines'
+
+/**
+ * The one tab an open task lives in, so each says what it holds: a routine in Routines; with a day today or before
+ * (late ones too) in Today; with a day to come in Upcoming; with no day at all (someday, a month, or none named) in Later.
+ */
+export const homeOf = (task: Task): TaskTab =>
+  task.recurrence ? 'routines' : dayOn(task) < startOfDay(1) ? 'today' : dayOn(task) < Infinity ? 'upcoming' : 'later'
+
+/**
+ * Whether an open task is on a Tasks tab: its home tab (waiting ones too, under its "Waiting on someone"), a routine
+ * due today on Today as well, and on All everything but Maybe, which is put away on purpose. Tasks' tabs and quick
+ * capture's Tasks tab both list and count by it.
+ */
+export const onTab = (tab: TaskTab | 'alltasks', task: Task): boolean =>
+  tab === 'alltasks' ? bucket(task) !== 'someday' : homeOf(task) === tab || (tab === 'today' && !!task.recurrence && !task.waitingOn && dayOn(task) < startOfDay(1))
+
+/** A list's "No date": no day, and on no later list. */
+export const noDate = (task: Task): boolean => dayOn(task) === Infinity && !bucket(task)
+
+/**
+ * Whether a task may stand in a task list as a row and count in its "to go": not held in Maybe, not a light subtask
+ * (drawn only under its task, never counted as a task), and not under a task already done or dropped (the one-time
+ * move of 2 Dec left a finished task's unticked steps open; they are its past, not work to do). `every`: all the
+ * tasks read, done and dropped too, to know each subtask's task.
+ */
+export function standsIn(every: Task[], { held = false }: { /** Maybe's held ones stand too: the Calendar keeps them in sight. */ held?: boolean } = {}): (task: Task) => boolean {
+  const closed = new Set(every.filter((one) => one.status === 'done' || one.status === 'dropped').map((one) => one.id))
+  return (task) => !task.light && (held || !task.heldAt) && !(task.stepOf && closed.has(task.stepOf))
+}
+
+/**
+ * A task list's subtasks drawn right under their task, indented on the tree line (Branches), wherever both stand in
+ * the list's parts: a full subtask leaves its own place for its task's; a light one (from `every`) stands only there.
+ * `open(task, kids)`: whether its subtasks show; shut, the task is a plain row and its count is the fold. The one
+ * nesting Tasks' tabs and quick capture's Tasks tab draw by. Rows that stand under a task are `nested`, last or not.
+ */
+export function nestSubtasks(parts: Task[][], every: Task[], open: (task: Task, kids: Task[]) => boolean): { parts: Task[][]; nested: Map<string, 'mid' | 'last'>; parents: Set<string> } {
+  const nested = new Map<string, 'mid' | 'last'>()
+  const parents = new Set<string>()
+  const all = parts.flatMap((list) => list)
+  const ids = new Set(all.map((task) => task.id))
+  const top = new Map(all.map((task) => [task.id, task]))
+  // One level deep: a subtask of a subtask stays where it is.
+  const under = (task: Task): boolean => !!task.stepOf && task.stepOf !== task.id && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf
+  const kids = all.filter(under)
+  const lights = every.filter((task) => task.light && task.status !== 'dropped' && !task.heldAt && !!task.stepOf && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf)
+    .sort((a, b) => (a.sortOrder ?? 1e12) - (b.sortOrder ?? 1e12) || a.createdAt.localeCompare(b.createdAt))
+  if (!kids.length && !lights.length) return { parts, nested, parents }
+  return {
+    nested,
+    parents,
+    parts: parts.map((list) => list.filter((task) => !under(task)).flatMap((task) => {
+      const mine = [...kids, ...lights].filter((one) => one.stepOf === task.id)
+      if (!mine.length || !open(task, mine)) return [task]
+      parents.add(task.id)
+      mine.forEach((kid, k) => nested.set(kid.id, k === mine.length - 1 ? 'last' : 'mid'))
+      return [task, ...mine]
+    }))
+  }
+}
+
 /** Set for today, whatever deadline has passed: moved to today, it is on today's list. A task that runs over days is set for each of them. */
 export const dueToday = (task: Pick<Task, 'dueAt'> & Later): boolean => {
   const at = task.dueAt ? new Date(task.dueAt).getTime() : NaN
