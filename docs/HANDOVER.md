@@ -63,6 +63,8 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 
 ## Known failures
 
+- `welcome-intro`: "its rows rise into place" fails on main too (3 Dec): after "Open my book" the Inbox row never moves (133.8 to 133.8) while the sidebar does fade in. Not caused by the welcome's leaves or fog removal; not yet looked into.
+
 - 3 Dec, on main too: tasks-search-fold fails 3 (the find field does not open by click or ⌘F, typing does not narrow); tasks-drag fails 7 (the right-edge places light but the card is not dropped to pin; a place covers the list). (not caused by the newest work)
 - 2 Dec, fixed in item 111 (not yet run): `test/menu-icons.test.ts` and `test/sticky-menu-icons.test.ts` load under plain `node --test` again: menu-icon-rules.ts names the cabinet (`CABINET`) and menu-icon.tsx draws it; the tests ask `menuRule` (null for words no rule knows) instead of comparing with lucide's Dot, which the blank fallback had replaced, so the check guards again. A first run may list menu lines that lost their rule while it could not run. 3 Dec (item 183 branch): run, it listed three (“As taken”, “Gallery wall”, “Gallery wall of this folder”); they have drawings now and both files pass, 8 of 8.
 
