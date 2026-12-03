@@ -34,6 +34,7 @@ import { SpanStrip } from './span-strip'
 import { fromBefore, running, setSpan, spanOf, spanSaid, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem, yourOrder } from '@/lib/tasks'
 import { dateIn, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
+import { openRows, shutRows } from '@/lib/row-folds'
 import { short } from '@/lib/clock'
 import { PriorityRing, PriorityWord, TaskInput, keptIn, planFor, setPriority, tickRing, tickSaid, useKept } from './task-input'
 import { TaskPeople } from '@/lib/task-people'
@@ -971,9 +972,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
    * as steps did, unless grouped by note or getting ready for its due-by day.
    */
   const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(new Map())
-  /** The tasks whose subtasks are drawn under them now, read as the list is laid out. */
+  /** The tasks whose subtasks are drawn under them now, and every task here with subtasks, read as the list is laid out. */
   const kidsShown = new Set<string>()
-  const foldKids = (id: string): void => setKidFolds((all) => new Map(all).set(id, !kidsShown.has(id)))
+  const withKids = new Set<string>()
   /** A task's subtasks, light and full, for its count: every one not in the Bin. */
   const kidsCount = (id: string): { done: number; all: number } => {
     const kids = every.filter((one) => one.stepOf === id && one.status !== 'dropped')
@@ -1219,7 +1220,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const live = groups.filter((group) => group[2] !== 'held')
     // The one nesting quick capture's Tasks tab draws by too (lib/tasks.ts). Folded shut a task is a plain row: a drop
     // after it is no drop among subtasks it is not showing.
-    const laid = nestSubtasks(live.map(([, list]) => list), every, (task, mine) => kidFolds.get(task.id) ?? (mine.some((one) => !one.light) || view.group === 'note' || gettingReady(task)))
+    const laid = nestSubtasks(live.map(([, list]) => list), every, (task, mine) => (withKids.add(task.id), kidFolds.get(task.id) ?? (mine.some((one) => !one.light) || view.group === 'note' || gettingReady(task))))
     live.forEach((group, at) => (group[1] = laid.parts[at]))
     nested = laid.nested
     parents = laid.parents
@@ -1357,6 +1358,29 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // One light over the rows, gliding to the nearest, as the sidebar's does: the gap between two tasks never goes dark.
   const rowsBox = useRef<HTMLDivElement>(null)
   const rowsHover = useFluidHover(rowsBox, { items: '[data-task-row]' })
+  /** The rows of these tasks' subtasks as drawn now: each one's own row in the list. */
+  const kidRows = (ids: string[]): HTMLElement[] =>
+    ids.flatMap((id) => [...(rowsBox.current?.querySelectorAll<HTMLElement>(`[data-subtask-of="${CSS.escape(id)}"]`) ?? [])])
+      .map((row) => row.closest<HTMLElement>('[data-index] > *') ?? row)
+  // Subtasks folded open: drawn, then each opens out from nothing, the rows under them gliding down (lib/row-folds.ts).
+  const opening = useRef<string[]>([])
+  useLayoutEffect(() => {
+    if (!opening.current.length) return
+    openRows(kidRows(opening.current))
+    opening.current = []
+  })
+  /**
+   * These tasks' subtasks folded open or shut on the tree line under them, gliding: shutting, their places close first
+   * and the rows under them follow up; opening, they open out of the task. Popped in and out, every row under them
+   * jumped by their height.
+   */
+  const foldKids = (ids: string[], open: boolean): void => {
+    const turning = ids.filter((id) => kidsShown.has(id) !== open)
+    if (!turning.length) return
+    const set = (): void => setKidFolds((all) => new Map([...all, ...turning.map((id): [string, boolean] => [id, open])]))
+    if (open) return (opening.current = turning), set()
+    shutRows(kidRows(turning), set)
+  }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here() || matrixed) return
@@ -1869,7 +1893,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               // Today's tasks in four boxes; from another tab, every task's.
               { label: 'Urgent and important', hint: 'Your tasks in four boxes: urgent by date, important by the flag', on: matrixed, set: (on) => (mode === 'today' ? setView({ ...view, group: on ? 'matrix' : 'when' }) : onOpen?.('view', 'matrix')) },
               // Sort, group and filter is the Display button beside this menu (and F): one home.
-              { label: 'Your order', hint: 'In the order you set with ⌥J and ⌥K, not by date', on: view.sort === 'manual', set: (on) => setView({ ...view, sort: on ? 'manual' : 'due' }) }
+              { label: 'Your order', hint: 'In the order you set with ⌥J and ⌥K, not by date', on: view.sort === 'manual', set: (on) => setView({ ...view, sort: on ? 'manual' : 'due' }) },
+              // Every task's subtasks at once, as ⌥-click on any task's count does; each task keeps its own fold after.
+              ...(withKids.size ? [
+                { label: 'Fold all subtasks', hint: 'Every task here shows only its count; ⌥-click any count does the same', run: () => (chime('fold'), foldKids([...withKids], false)) },
+                { label: 'Unfold all subtasks', hint: 'Every task here shows its subtasks under it; ⌥-click any count does the same', run: () => (chime('slide'), foldKids([...withKids], true)) }
+              ] : [])
             ] },
             // Things to do, apart from the ways to see the list above: never one more tick among them. "Write out my day"
             // is gone (the owner, 1 Dec, item 297): the add box writes a task a line, and a click under Today starts one.
@@ -2242,8 +2271,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                               {later && mode !== 'later' && <Tip label="No day yet: waiting in a later list"><span className="flex items-center gap-1"><Telescope className="size-3" />{BUCKETS[later]}</span></Tip>}
                               {kids.all > 0 && (
                                 // Its subtasks fold open and shut on the tree line under it: the count is the fold, its chevron turning.
-                                <span role="button" tabIndex={-1} data-kids-fold={task.id} aria-expanded={kidsShown.has(task.id)} aria-label={kidsShown.has(task.id) ? 'Fold its subtasks' : 'Show its subtasks'}
-                                  onClick={(event) => (event.stopPropagation(), chime(kidsShown.has(task.id) ? 'fold' : 'slide'), foldKids(task.id))}
+                                // ⌥-click folds or unfolds every task's subtasks at once, as Finder's ⌥-click on a disclosure does.
+                                // Its marks go on its card when it is carried (sortable.tsx marksOf), drawn folded.
+                                <span role="button" tabIndex={-1} data-kids-fold={task.id} data-carry-mark="" aria-expanded={kidsShown.has(task.id)} aria-label={kidsShown.has(task.id) ? 'Fold its subtasks (⌥-click: every task’s)' : 'Show its subtasks (⌥-click: every task’s)'}
+                                  onClick={(event) => (event.stopPropagation(), chime(kidsShown.has(task.id) ? 'fold' : 'slide'), foldKids(event.altKey ? [...withKids] : [task.id], !kidsShown.has(task.id)))}
                                   className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 tabular-nums hover:bg-accent hover:text-foreground">
                                   <ListChecks className="size-3" /><Rolling text={`${num(kids.done)}/${num(kids.all)}`} />
                                   <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${kidsShown.has(task.id) ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
