@@ -100,7 +100,9 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
   const on = (tabs.find((one) => one.id === tab) ?? tabs.find((one) => one.id === noteKind) ?? tabs[0]).id
   const kinds = tabs.length > 1 ? (
     <div data-list-tabs data-folder-kinds="" className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
-      <TabChips name="folder-kinds" tabs={tabs.map((one) => ({ value: one.id, label: one.label, count: one.n }))} value={on} onChange={(next) => onTab(next)} />
+      {/* At Writing's top level the tabs hold only what is in no folder (folders.ts, 'unfiled'), while the sidebar's
+          "Gems 122" counts them all: "Gems 115" beside it read as a wrong number (3 Dec). Each says so. */}
+      <TabChips name="folder-kinds" tabs={tabs.map((one) => ({ value: one.id, label: top && one.n !== undefined ? `Loose ${one.label.toLowerCase()}` : one.label, count: one.n, ...(top && one.n !== undefined ? { tip: 'In no folder; the sidebar counts those inside folders too' } : {}) }))} value={on} onChange={(next) => onTab(next)} />
     </div>
   ) : undefined
   // Asked for, never offered as chips: quiet icons in the head's actions, seen while the head is pointed at (the user,
