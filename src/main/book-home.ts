@@ -118,7 +118,9 @@ export function bookHome(db: DatabaseSync) {
         const flat = (words: string): string => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
         const name = flat(card.title)
         while (lines.length && name.includes(flat(lines[0]))) lines.shift()
-        let rest = lines.join(' ')
+        // A line that ends without a stop (a list's items, a title per line) keeps a quiet mark after it, so a list never
+        // runs together as one sentence ("Jane Austen Frankenstein, Mary Shelley", 3 Dec pass).
+        let rest = lines.map((line, at) => (at < lines.length - 1 && !/[.!?:;,…)"”']$/.test(line) ? `${line} ·` : line)).join(' ')
         if (name && flat(rest).startsWith(name)) rest = rest.slice(card.title.length).trim()
         excerpts.set(card.id, cut(rest.replace(/^[:;,.\s]+/, ''), 220))
       }
