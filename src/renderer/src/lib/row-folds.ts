@@ -1,6 +1,5 @@
 import { flushSync } from 'react-dom'
 import { still } from './motion'
-import { scrollerOf } from './note-place'
 
 /**
  * Rows folding into the row above them and opening out of it again (a task's subtasks under its count), each row's
@@ -26,48 +25,15 @@ const shut: Keyframe = { height: '0px', paddingBottom: '0px', opacity: 0, overfl
 export const shutPlace = (box: HTMLElement, glide = true): Animation =>
   box.animate([open(box), shut], { duration: glide && !still() ? FOLD_MS : 0, easing: FOLD_EASING, fill: 'forwards' })
 
-/**
- * Rows fold shut, then `then` takes them out of the list in the same frame they finish, and `after` runs once they are
- * out (keepOnScreen's put-back). With motion off, at once.
- */
-export function shutRows(rows: HTMLElement[], then: () => void, after?: () => void): void {
-  if (still() || !rows.length) return after ? (flushSync(then), after()) : then()
+/** Rows fold shut, then `then` takes them out of the list in the same frame they finish. With motion off, at once. */
+export function shutRows(rows: HTMLElement[], then: () => void): void {
+  if (still() || !rows.length) return then()
   const runs = rows.map((row) => shutPlace(placeOf(row)))
   void Promise.all(runs.map((one) => one.finished)).then(
-    () => (flushSync(then), runs.forEach((one) => one.cancel()), after?.()),
+    () => (flushSync(then), runs.forEach((one) => one.cancel())),
     // Cut short (the list drawn anew under it): folded all the same.
-    () => (flushSync(then), after?.())
+    () => flushSync(then)
   )
-}
-
-/**
- * The row `find` gives held at the same place on screen while rows above it fold or open (⌥-click folds every task's
- * subtasks, those above the clicked one too): its scroller moved by however far it drifted, at every frame before it is
- * drawn, for as long as the fold takes. Left alone, the rows above closing carried the clicked row up under the
- * pointer, and the last of them taken out of the list moved it again in one step (subtask-carry, 3 Dec: 68 to 128px
- * in one 50 ms step). Rows below it fold with nothing moved. Returns a call that puts it back at once, for a change
- * made in the same frame (the rows taken out as the fold ends); a scroller at its end (the browser's own clamp, the
- * list grown too short) moves no further, and that is left to the browser.
- */
-export function keepOnScreen(find: () => HTMLElement | null, ms = FOLD_MS + 160): () => void {
-  const first = find()
-  const scroller = first ? scrollerOf(first) : null
-  if (!first || !scroller) return () => undefined
-  const top = first.getBoundingClientRect().top
-  const fix = (): void => {
-    const row = find()
-    if (!row?.isConnected || !scroller.isConnected) return
-    const drift = row.getBoundingClientRect().top - top
-    if (Math.abs(drift) >= 0.5) scroller.scrollTop += drift
-  }
-  const until = performance.now() + ms
-  // At most ms of frames, then it stops however things stand.
-  const step = (): void => {
-    fix()
-    if (performance.now() < until) requestAnimationFrame(step)
-  }
-  requestAnimationFrame(step)
-  return fix
 }
 
 /** Rows just drawn (or let go of a shut place) open out from nothing to their own height. */

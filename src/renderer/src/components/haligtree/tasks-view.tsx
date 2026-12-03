@@ -34,7 +34,7 @@ import { SpanStrip } from './span-strip'
 import { fromBefore, running, setSpan, spanOf, spanSaid, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem } from '@/lib/tasks'
 import { dateIn, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
-import { keepOnScreen, openRows, shutRows } from '@/lib/row-folds'
+import { openRows, shutRows } from '@/lib/row-folds'
 import { short } from '@/lib/clock'
 import { PriorityRing, PriorityWord, TaskInput, keptIn, planFor, setPriority, tickRing, tickSaid, useKept } from './task-input'
 import { TaskPeople } from '@/lib/task-people'
@@ -1435,14 +1435,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
    * and the rows under them follow up; opening, they open out of the task. Popped in and out, every row under them
    * jumped by their height.
    */
-  const foldKids = (ids: string[], open: boolean, at?: string): void => {
+  const foldKids = (ids: string[], open: boolean): void => {
     const turning = ids.filter((id) => kidsShown.has(id) !== open)
     if (!turning.length) return
-    // The task whose count was clicked stays where it is on screen while the rest fold round it (lib/row-folds.ts).
-    const keep = at ? keepOnScreen(() => rowsBox.current?.querySelector<HTMLElement>(`[data-task-row][data-id="${CSS.escape(at)}"]`) ?? null) : () => undefined
     const set = (): void => setKidFolds((all) => new Map([...all, ...turning.map((id): [string, boolean] => [id, open])]))
     if (open) return (opening.current = turning), set()
-    shutRows(kidRows(turning), set, keep)
+    shutRows(kidRows(turning), set)
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -2342,7 +2340,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                                 // ⌥-click folds or unfolds every task's subtasks at once, as Finder's ⌥-click on a disclosure does.
                                 // Its marks go on its card when it is carried (sortable.tsx marksOf), drawn folded.
                                 <span role="button" tabIndex={-1} data-kids-fold={task.id} data-carry-mark="" data-own-alt="" aria-expanded={kidsShown.has(task.id)} aria-label={kidsShown.has(task.id) ? 'Fold its subtasks (⌥-click: every task’s)' : 'Show its subtasks (⌥-click: every task’s)'}
-                                  onClick={(event) => (event.stopPropagation(), chime(kidsShown.has(task.id) ? 'fold' : 'slide'), foldKids(event.altKey ? [...withKids] : [task.id], !kidsShown.has(task.id), task.id))}
+                                  onClick={(event) => (event.stopPropagation(), chime(kidsShown.has(task.id) ? 'fold' : 'slide'), foldKids(event.altKey ? [...withKids] : [task.id], !kidsShown.has(task.id)))}
                                   className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 tabular-nums hover:bg-accent hover:text-foreground">
                                   <ListChecks className="size-3" /><Rolling text={`${num(kids.done)}/${num(kids.all)}`} />
                                   <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${kidsShown.has(task.id) ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
