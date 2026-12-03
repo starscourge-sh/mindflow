@@ -98,7 +98,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^what can .+ do\?$/i, Lightbulb],
   [/^i have \d+ minutes?$|^~\d/i, Hourglass],
   [/^keep “/i, Plus],
-  [/^keep (it|[0-9,]+) in words$|^fill in (its meaning|[0-9,]+ meanings)$/i, BookA],
+  [/^keep (it|[0-9,]+) in words$|^fill in (its meaning|[0-9,]+ meanings)$|^make it a term$/i, BookA],
   [/^study (it|[0-9,]+) as cards?$/i, GraduationCap],
   [/^a project…$/i, FolderInput],
   [/^a section$/i, ListStart],

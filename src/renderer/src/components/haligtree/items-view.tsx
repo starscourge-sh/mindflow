@@ -92,7 +92,7 @@ import { moveToBookItem } from '@/lib/books'
 import { useOpened } from '@/lib/nav'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing, NoteWaiting } from './note-coming'
-import { QuestionDetail, questionEntry, questionMenu, startQuestion } from './questions-view'
+import { QuestionDetail, questionEntry, questionRowMenu, startQuestion } from './questions-view'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
 import { dayjs, num, plural } from '../../../../main/dates'
@@ -717,29 +717,14 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
     { label: 'Clear the selection', keys: 'esc', run: () => (chime('off'), setChosen([])) }
   ] : null
-  const menuFor = (item: Item): RowItem[] => manyMenu && chosenSet.has(item.id) ? manyMenu : item.tier === 'question' ? [
-    { label: 'Open', keys: '↵', run: () => pick(item.id) },
-    ...questionMenu(item, inView.has(item.id)),
-    { label: chosenSet.has(item.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => toggle(item.id) },
-    !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-    'separator',
-    binItem(binRefs([item.id]))
-  ] : [
-    { label: 'Open', keys: '↵', run: () => pick(item.id) },
-    'separator',
-    { label: item.pinnedAt ? 'Remove from Favorites' : 'Add to Favorites', run: () => pin('nuggets', item.id, !item.pinnedAt) },
-    ...itemMenu(item),
-    item.unsorted ? { label: 'Mark as sorted', hint: 'Kept where it is', run: () => markSorted([item.id], true) } : null,
-    { label: chosenSet.has(item.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => toggle(item.id) },
-    !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-    'separator',
-    ...folding.menu([item.id]),
-    'separator',
-    copyLinkItem(`${item.tier}:${item.id}`, item.title),
-    { label: 'Copy title', run: () => copy(item.title) },
-    'separator',
-    binItem(binRefs([item.id]))
-  ]
+  const menuFor = (item: Item): RowItem[] => manyMenu && chosenSet.has(item.id) ? manyMenu : item.tier === 'question' ? questionRowMenu(item, inView.has(item.id), {
+    open: () => pick(item.id),
+    onOpen: (type, id) => ((questionsOnly ? type === 'question' : type === tier) ? pick(id) : onOpen?.(type, id)),
+    pick: ['separator', { label: chosenSet.has(item.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => toggle(item.id) }, !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll }]
+  }) : gemMenu(item, () => pick(item.id), {
+    keep: [item.unsorted ? { label: 'Mark as sorted', hint: 'Kept where it is', run: () => markSorted([item.id], true) } : null, ...folding.menu([item.id])],
+    pick: ['separator', { label: chosenSet.has(item.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => toggle(item.id) }, !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll }]
+  })
 
   // Where the open page lives, said over it: its folder in Folders, or the list's own name, with the lines its row's
   // menu has ("Keep in folder…", "Take out of …"), so the move, its notice and its Undo are the one way (lib/folders.ts).
@@ -1016,21 +1001,32 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
 
 /** The open gem, article or question, wherever it is opened: a question is drawn its own way. */
 /** What a gem or an article offers besides opening and pinning: its row menu and its note's dots share it. */
-const itemMenu = (item: Item): (MenuItem | { label: string; items: RowItem[] })[] => [
-  { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
-  { label: 'Stick on the desktop', run: () => stickOnDesktop('nugget', item.id) },
-  { label: 'Open in a new window', keys: '⌥⌘-click', run: () => openApart(item.tier, item.id) },
-  ...(smallHolds(item.tier) ? [{ label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', run: () => openSmall(item.tier, item.id) }] : []),
+/** The ways to open a gem or a page besides a click, for its row's “Open” island and its note's “Open and look”. */
+const itemOpens = (item: Item): (MenuItem | { label: string; items: MenuItem[] })[] => [
   // A Word kept as a gem is one word and its meaning, as in the Inbox: nothing to read through or queue up.
   item.kind !== 'word' && { label: 'Read', hint: 'Read it through, its links open in place', run: () => openRead(`${item.tier}:${item.id}`) },
+  { label: 'Open in a new window', keys: '⌥⌘-click', run: () => openApart(item.tier, item.id) },
+  ...(smallHolds(item.tier) ? [{ label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', run: () => openSmall(item.tier, item.id) }] : []),
   ...openItems(item.tier, item.id),
-  item.kind !== 'word' && queueMenu(item.id),
-  'separator',
+  { label: 'Stick on the desktop', run: () => stickOnDesktop('nugget', item.id) },
+  item.kind !== 'word' && queueMenu(item.id)
+]
+
+/** What a gem or an article offers besides opening and pinning, for its note's dots, which group the lines by name. */
+const itemMenu = (item: Item): (MenuItem | { label: string; items: RowItem[] })[] => [
+  { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
+  ...itemOpens(item),
   item.tier === 'nugget' && { label: 'Change kind…', run: () => void changeKind('nuggets', item.id, item.kind) },
   { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('nuggets', [item.id], !item.archivedAt) },
-  // Taking it elsewhere, together, so the menu stays short.
-  // In three groups (owner, 27 Nov, "there are issues here"): copying it, its one picture line (the sheet copies or
-  // saves, a card or the whole note as it reads), then its files.
+  itemExport(item)
+]
+
+/**
+ * Taking it elsewhere, together, so the menu stays short. In three groups (owner, 27 Nov, "there are issues here"):
+ * copying it, its one picture line (the sheet copies or saves, a card or the whole note as it reads), then its files.
+ * “Copy title” is here only, not beside it too.
+ */
+const itemExport = (item: Item): { label: string; items: RowItem[] } => (
   { label: 'Export', items: [
     { label: 'Copy title', run: () => copy(item.title) },
     'separator',
@@ -1039,22 +1035,33 @@ const itemMenu = (item: Item): (MenuItem | { label: string; items: RowItem[] })[
     { label: 'Save attachments…', hint: 'Its pictures and files, to a folder', run: () => void saveAttachments([{ table: 'nuggets', id: item.id }]) },
     { label: 'Publish as a website…', hint: 'With the notes it links to, as web pages', run: () => void publishSite(item.id) }
   ] }
-]
+)
 
-/** A gem's or a piece of writing's own row menu, for a list that is not its page (a tag page): the same lines its page gives one row. */
-export const gemMenu = (item: Item, open: () => void): RowItem[] => [
-  { label: 'Open', keys: '↵', run: open },
-  'separator',
-  { label: item.pinnedAt ? 'Remove from Favorites' : 'Add to Favorites', run: () => pin('nuggets', item.id, !item.pinnedAt) },
-  { label: 'Keep in folder…', run: () => askFolder([{ type: item.tier === 'question' ? 'question' : item.tier === 'article' ? 'article' : 'nugget', id: item.id }]) },
-  moveToBookItem([{ table: 'nuggets', id: item.id }], [{ type: item.tier === 'question' ? 'question' : item.tier === 'article' ? 'article' : 'nugget', id: item.id }]),
-  ...itemMenu(item),
-  'separator',
-  copyLinkItem(`${item.tier}:${item.id}`, item.title),
-  { label: 'Copy title', run: () => copy(item.title) },
-  'separator',
-  binItem([{ type: item.tier, id: item.id }])
-]
+/**
+ * A gem's or a piece of writing's right-click menu, on its own list and on any other (a tag page, the sidebar), in the
+ * islands a capture's has (capture-list.tsx `captureMenu`, item 183): keeping it in order, opening it, sharing it, the
+ * Bin last. A gem is already dealt with, so it has no “Deal with it”. `keep`: the list's own lines for it (grouping it,
+ * marking it sorted), with keeping it; `pick`: picking it in the list, last.
+ */
+export const gemMenu = (item: Item, open: () => void, { keep = [], pick = [] }: { keep?: RowItem[]; pick?: RowItem[] } = {}): RowItem[] => {
+  const thing = { type: (item.tier === 'question' ? 'question' : item.tier === 'article' ? 'article' : 'nugget') as FolderKind, id: item.id }
+  return [
+    { label: 'Open', keys: '↵', run: open },
+    { island: 'Keep', rows: [
+      { label: item.pinnedAt ? 'Remove from Favorites' : 'Add to Favorites', run: () => pin('nuggets', item.id, !item.pinnedAt) },
+      { label: 'Keep in folder…', keys: '⇧⌘M', run: () => askFolder([thing]) },
+      item.tier === 'nugget' && { label: 'Change kind…', run: () => void changeKind('nuggets', item.id, item.kind) },
+      { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
+      { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('nuggets', [item.id], !item.archivedAt) },
+      ...keep
+    ] },
+    { island: 'Open', rows: itemOpens(item) },
+    { island: 'Share', rows: [copyLinkItem(`${item.tier}:${item.id}`, item.title), itemExport(item), moveToBookItem([{ table: 'nuggets', id: item.id }], [thing])] },
+    ...pick,
+    'separator',
+    binItem([{ type: item.tier, id: item.id }])
+  ]
+}
 
 /** Where a page shown as a board is: told whether it shows, and whether the list beside it is out. */
 type BoardPlace = { onShown: (shown: boolean) => void; list: boolean; onList: (out: boolean) => void }

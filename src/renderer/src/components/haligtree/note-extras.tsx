@@ -687,19 +687,30 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const given = all.filter((item): item is Line | Nest => item !== 'separator')
   const named = (test: (label: string) => boolean): (Line | Nest)[] => given.filter((item) => test(item.label))
   const OPEN_IN = ['Open in a new tab', 'Open to the side', 'Open in a new window', 'Open in a small window', 'Stick on the desktop']
-  const LOOK = /^(Writing room|Leave the writing room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details|Show in |Scrapbook look|Plain look)/
-  const KEEP = /^(Keep in folder…|Move .*book|Add a tag…|Hide until…|Hidden until |Date it…)/
-  const CHANGE = /^(Change kind…|Make it private|Make it not private|Proofread|See the original|Give it a title|Writing tools|Turn it into)/
+  const LOOK = /^(Writing room|Leave the writing room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details|Scrapbook look|Plain look)/
+  // The same islands, in the same order, as a row's right-click menu (capture-list.tsx `captureMenu`, item 183): dealing
+  // with it (a capture's ways out of the Inbox, filing and hiding it among them; a question's answer), keeping it in
+  // order, opening it, its words, sharing it, the Bin. A line has one home in both: “Make it private” and “Change kind…”
+  // are kept in Keep, “Move to a new book…” is taken out under Share.
+  const EXIT = /^(Resolve|Keep in Words|Keep asking|Back to the Inbox|Turn it into|Answered|Stop asking|Open it again)$/
+  // Filing it and hiding it till later are ways out too, where it has ways out (a capture); elsewhere they are keeping.
+  const FILED = /^(Keep in folder…|Hide until…|Hidden until )/
+  const dealt = given.some((item) => EXIT.test(item.label))
+  const KEEP = /^((Show in|Hide from) quick capture|Keep in folder…|Add a tag…|Hide until…|Hidden until |Date it…|Change kind…|Make it private|Make it not private|Archive|Unarchive|Mark as sorted)/
+  const CHANGE = /^(Proofread|See the original|Give it a title|Writing tools)/
   const says = (item: Line | Nest): Line | Nest => ('run' in item && VIEW_SAYS[item.label] ? { ...item, hint: VIEW_SAYS[item.label] } : item)
+  // Where it sits in its list (the owner, 28 Nov: "where is the currently opened note in the list?"), first of its ways in.
+  const finds = named((label) => /^Show in (list|Files)$/.test(label))
   const opens = named((label) => OPEN_IN.includes(label)).sort((a, b) => OPEN_IN.indexOf(a.label) - OPEN_IN.indexOf(b.label)).map(says)
   const lookLines = named((label) => LOOK.test(label) || PAGE_LOOK_LABELS.test(label)).map(says)
   const queue = named((label) => label === 'Reading queue')
-  const keeps = named((label) => KEEP.test(label))
+  const deals = named((label) => EXIT.test(label) || (dealt && FILED.test(label)))
+  const keeps = named((label) => KEEP.test(label) && !deals.some((one) => one.label === label))
   const changes = named((label) => CHANGE.test(label))
   const exported = named((label) => label === 'Export')
-  const archives = named((label) => label === 'Archive' || label === 'Unarchive')
+  const books = named((label) => /^Move .*book/.test(label))
   const binned = given.filter((item) => 'run' in item && item.danger)
-  const placed = new Set([...opens, ...lookLines, ...queue, ...keeps, ...changes, ...exported, ...archives, ...binned].map((item) => item.label))
+  const placed = new Set([...finds, ...deals, ...opens, ...lookLines, ...queue, ...keeps, ...changes, ...exported, ...books, ...binned].map((item) => item.label))
   const rest = given.filter((item) => !placed.has(item.label))
   const [reading, setReading] = useState(false)
   const detailsOut = useDetailsShown()
@@ -820,7 +831,9 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
               </Tip>
               <DropdownMenuContent align="end" className="w-64">
                 {island('This note', false, rest.map((one) => entry(one)))}
+                {island(deals.some((one) => /^(Back to the Inbox|Open it again)$/.test(one.label)) ? 'Where it went' : 'Deal with it', true, deals.map((one) => entry(one)))}
                 {island('Open and look', false, [
+                  ...finds.map((one) => entry(one)),
                   nest('Open in…', opens),
                   nest('Read', [...readLines, ...queue]),
                   nest('Look', lookLines, lookExtra)
@@ -829,7 +842,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                   onPin && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
                   ...keeps.map((one) => entry(one))
                 ])}
-                {island('Change', true, [
+                {island('Edit', true, [
                   ...changes.map((one) => entry(one)),
                   line({ label: 'Version history', run: open }),
                   /* Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too. */
@@ -839,10 +852,10 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                     ? <DropdownMenuItem key="collect" data-collect-here onSelect={stopCollect}>Stop collecting into this note</DropdownMenuItem>
                     : <DropdownMenuItem key="collect" data-collect-here onSelect={() => startCollect(String(versions.id))}>Collect what I copy into this note</DropdownMenuItem>)
                 ])}
-                {/* Taking it out: its link with the rest of its copies, then out of sight. */}
-                {island('Out', false, [
+                {/* Taking it elsewhere: its link with the rest of its copies, then another book, rare, last before the Bin. */}
+                {island('Share', true, [
                   ...(exported.length ? exported.map((one) => ('items' in one ? nest(one.label, [...(copyLine ? [copyLine] : []), ...shown(one.items)]) : entry(one))) : [copyLine && line(copyLine)]),
-                  ...archives.map((one) => entry(one))
+                  ...books.map((one) => entry(one))
                 ])}
                 {island('Bin', false, binned.map((one) => entry(one)))}
               </DropdownMenuContent>

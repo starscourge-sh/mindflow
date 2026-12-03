@@ -32,7 +32,9 @@ import { Mentions } from './mentions'
 import { Aliases, LocalGraph, NoteHeader, WritingSpent } from './note-extras'
 import { NoteSize } from '@/components/count/note-size'
 import { WordCount } from '@/components/count/word-count'
-import { RowMenu, copy, copyLinkItem, type MenuItem } from './row-menu'
+import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
+import { askFolder } from '@/lib/folders'
+import { moveToBookItem } from '@/lib/books'
 import { PICKED_MARK } from './pick-mixed'
 import { usePickLines } from '@/lib/pick-lines'
 import { Island, Prop, Props, Rolling, Tip, Typed, ask, refuse, showTopTitle, toast, quietly } from './ui'
@@ -346,7 +348,71 @@ export const questionEntry = (item: Item, inView = false, menu?: MenuItem[], bac
 /** What Show in quick capture does, said where it is offered. */
 const QUICK_TIP = 'Shows this question in quick capture, so you can add a clue the moment one comes to you.'
 
-/** What a question offers besides opening it: its row menu and its note's dots share it. */
+/** A question's three endings, each with its sound, its notice and its Undo: its page's buttons and its menus share them. */
+const questionEndings = (item: Item, onOpen?: (type: string, id: string) => void): { gotIt: () => void; letGo: () => void; holdAgain: () => void } => {
+  const gotIt = (): void => void haligtree.closeQuestion(item.id, 'answered').then((done) => {
+    if (!done?.article) return
+    const article = done.article
+    chime('answered')
+    // Undone, the article goes and the question is open in its place, not a page on nothing.
+    toast('Answered: a page of writing, started from your clues', () => void haligtree.reopenQuestion(item.id, article).then(() => onOpen?.('question', item.id)))
+    onOpen?.('article', article)
+  })
+  const letGo = (): void => void haligtree.closeQuestion(item.id, 'let go').then(() => {
+    chime('release')
+    toast('Stopped asking: it waits in Questions under “Answered”, still readable', () => void haligtree.reopenQuestion(item.id))
+  })
+  const holdAgain = (): void => {
+    const how = item.closedHow ?? 'let go'
+    void haligtree.reopenQuestion(item.id).then(() => {
+      chime('hold')
+      toast('Open again', () => void haligtree.closeQuestion(item.id, how as 'answered' | 'let go', true, item.closedAt))
+    })
+  }
+  return { gotIt, letGo, holdAgain }
+}
+
+/**
+ * How a question ends, or opens again: “Answered” (its clues become a page of writing, opened), “Stop asking”, or for
+ * one already ended “Open it again”. Its note's dots and its row's right-click menu both offer them, under “Deal with it”.
+ */
+export const questionEnds = (item: Item, onOpen?: (type: string, id: string) => void): MenuItem[] => {
+  const { gotIt, letGo, holdAgain } = questionEndings(item, onOpen)
+  return item.closedAt
+    ? [{ label: 'Open it again', run: holdAgain }]
+    : [{ label: 'Answered', hint: 'Its clues become writing', run: gotIt }, { label: 'Stop asking', hint: 'Kept in Questions, under “Answered”', run: letGo }]
+}
+
+/**
+ * A question's right-click menu, in the islands a capture's has (capture-list.tsx `captureMenu`, item 183): how it
+ * ends, keeping it, opening it, sharing it, the Bin last. `pick`: picking it in the list.
+ */
+export const questionRowMenu = (item: Item, shown: boolean, { open, onOpen, pick = [] }: { open: () => void; onOpen?: (type: string, id: string) => void; pick?: RowItem[] }): RowItem[] => [
+  { label: 'Open', keys: '↵', run: open },
+  { island: item.closedAt ? 'Where it went' : 'Deal with it', rows: questionEnds(item, onOpen) },
+  { island: 'Keep', rows: [
+    !item.closedAt && { label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) },
+    { label: 'Keep in folder…', run: () => askFolder([{ type: 'question', id: item.id }]) },
+    { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
+    { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('nuggets', [item.id], !item.archivedAt) }
+  ] },
+  { island: 'Open', rows: [
+    { label: 'Open in a new window', keys: '⌥⌘-click', run: () => openApart('question', item.id) },
+    { label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', run: () => openSmall('question', item.id) },
+    ...openItems('question', item.id),
+    ...queueItems(item.id)
+  ] },
+  { island: 'Share', rows: [
+    copyLinkItem(`question:${item.id}`, item.title),
+    { label: 'Copy the question', run: () => copy(item.title) },
+    moveToBookItem([{ table: 'nuggets', id: item.id }], [{ type: 'question', id: item.id }])
+  ] },
+  ...pick,
+  'separator',
+  binItem([{ type: 'question', id: item.id }])
+]
+
+/** What a question offers besides opening it and how it ends, for its note's dots, which group the lines by name. */
 export const questionMenu = (item: Item, shown: boolean): MenuItem[] => [
   { label: 'Open in a new window', keys: '⌥⌘-click', run: () => openApart('question', item.id) },
   { label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', run: () => openSmall('question', item.id) },
@@ -378,25 +444,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
   useWhole(item.id, (id) => void readAgain(haligtree.item(id), (fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 }))))
   const inView = useLive(haligtree.pinnedQuestions, [] as Awaited<ReturnType<typeof haligtree.pinnedQuestions>>).some((one) => one.id === item.id)
   const settled = item.closedAt ? `${item.closedHow === 'let go' ? 'Stopped asking' : 'Answered'} ${whenLower(item.closedAt)}` : null
-  const gotIt = (): void => void haligtree.closeQuestion(item.id, 'answered').then((done) => {
-    if (!done?.article) return
-    const article = done.article
-    chime('answered')
-    // Undone, the article goes and the question is open in its place, not a page on nothing.
-    toast('Answered: a page of writing, started from your clues', () => void haligtree.reopenQuestion(item.id, article).then(() => onOpen?.('question', item.id)))
-    onOpen?.('article', article)
-  })
-  const letGo = (): void => void haligtree.closeQuestion(item.id, 'let go').then(() => {
-    chime('release')
-    toast('Stopped asking: it waits in Questions under “Answered”, still readable', () => void haligtree.reopenQuestion(item.id))
-  })
-  const holdAgain = (): void => {
-    const how = item.closedHow ?? 'let go'
-    void haligtree.reopenQuestion(item.id).then(() => {
-      chime('hold')
-      toast('Open again', () => void haligtree.closeQuestion(item.id, how as 'answered' | 'let go', true, item.closedAt))
-    })
-  }
+  const { gotIt, letGo, holdAgain } = questionEndings(item, onOpen)
   // Its clues read one at a time, newest first as they are listed; null while not reading.
   const [reading, setReading] = useState<number | null>(null)
   const clues = [...item.glosses].reverse()
@@ -406,9 +454,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
   const lastClue = clues[0]?.createdAt
   // Its kind said first, as a page's row says what it is: then what it holds so far.
   const meta = ['Question', cluesSaid(clues.length), settled ?? heldFor(item.createdAt), ...(lastClue ? [`last clue ${ago(lastClue)}`] : [])].join(' · ')
-  const ends: MenuItem[] = item.closedAt
-    ? [{ label: 'Open it again', run: holdAgain }]
-    : [{ label: 'Answered', hint: 'Its clues become writing', run: gotIt }, { label: 'Stop asking', hint: 'Kept in Questions, under “Answered”', run: letGo }]
+  const ends = questionEnds(item, onOpen)
   return (
     <div data-open={item.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-6">

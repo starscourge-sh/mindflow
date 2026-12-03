@@ -271,6 +271,10 @@ export const captureMenu = (capture: CaptureMeta, onPick?: (id: string) => void)
           // A goal, with a day or none (Someday, for the life list): named from the capture's words, opened on Goals.
           { label: 'Make it a goal…', hint: 'With a day, or Someday with none', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
           ...by('clue').map((one) => ({ ...one, hint: 'Filed under a question you already have' })),
+          // A quote or a term by name, not three steps through “Change kind…” (the owner, 28 Nov, item 194): it stays in
+          // the Inbox, its details then asking who said it or what it means, as a kind's own lines are offered.
+          capture.kind !== 'quote' && { label: 'Make it a quote', hint: 'Someone’s words, kept exact', run: () => void changeKind('captures', capture.id, capture.kind, 'quote') },
+          capture.kind !== 'word' && { label: 'Make it a term', hint: 'A word to learn, with its meaning', run: () => void changeKind('captures', capture.id, capture.kind, 'word') },
           capture.kind !== 'word' && { label: 'Each quoted passage a gem', hint: 'Linked back to where it came from', run: () => void highlightsToGems([capture.id]) }
         ] },
         // Filing is dealing with it too: out of the Inbox, into a place (Folders' one picker, lib/folders.ts).

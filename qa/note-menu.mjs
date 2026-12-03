@@ -34,7 +34,8 @@ try {
   const top = await names(MENU)
   check('it opens with a dozen or so lines at the top, not 27', top.length >= 8 && top.length <= 15, `${top.length}: ${top.join(', ')}`)
   const groups = await h.evaluate((sel) => [...document.querySelectorAll(`${sel} [data-menu-group]`)].map((one) => one.dataset.menuGroup), MENU)
-  check('its lines sit in labelled islands: Keep and Change among them', groups.includes('Keep') && groups.includes('Change'), groups.join(', '))
+  // The islands a row's right-click menu has, in its order (item 183): Keep, Edit, Share, and no “Deal with it” on a gem.
+  check('its lines sit in labelled islands: Keep, Edit and Share, in that order, and a gem has no “Deal with it”', groups.indexOf('Keep') >= 0 && groups.indexOf('Keep') < groups.indexOf('Edit') && groups.indexOf('Edit') < groups.indexOf('Share') && !groups.includes('Deal with it'), groups.join(', '))
   const last = await h.evaluate((sel) => { const rows = [...document.querySelectorAll(`${sel} [role^="menuitem"]`)].filter((one) => !one.closest('[data-slot="dropdown-menu-sub-content"]')); const end = rows.at(-1); return { text: end?.textContent?.trim(), red: end?.dataset.variant === 'destructive', alone: end?.closest('[data-menu-group]')?.querySelectorAll('[role^="menuitem"]').length } }, MENU)
   check('“Move to the Bin” is the last line, alone and red', /^Move to the Bin/.test(last.text ?? '') && last.red && last.alone === 1, JSON.stringify(last))
 
@@ -54,6 +55,25 @@ try {
   check('every line the long menu had is still in it', !lost.length && [...seen].some((one) => /Favorites$/.test(one)), `missing: ${lost.join(', ')}`)
   check('the footer’s two looks are in it too', seen.has('Footer as a strip') && seen.has('Footer to the bottom'), [...seen].join(', '))
   await h.keyboard.press('Escape'); await wait(200); await h.keyboard.press('Escape'); await wait(300)
+
+  // An everyday user tidying the Inbox opens a note's ⋯: every way to be done with it is in one island, “Deal with it”
+  // (the owner, 28 Nov: "isn't 'turn into' a form of resolving?"), and “Turn it into” names Quote and Term, so a note
+  // becomes a quote in two clicks, not three through “Change kind…”.
+  const lineNames = (group) => h.evaluate(([sel, group]) => [...(document.querySelector(`${sel} [data-menu-group="${group}"]`)?.querySelectorAll('[role^="menuitem"]') ?? [])].map((one) => one.innerText.split('\n')[0].trim()), [MENU, group])
+  const note = (await h.evaluate(() => window.api.captures.list())).find((one) => one.status === 'open' && one.kind === 'note')
+  await c.send('capture', note.id); await wait(1600)
+  await open()
+  const deal = await lineNames('Deal with it')
+  check('a capture’s ⋯ has “Deal with it”: Resolve, Turn it into, Keep in folder…, Hide until…', ['Resolve', 'Turn it into', 'Keep in folder…', 'Hide until…'].every((one) => deal.includes(one)), deal.join(', '))
+  const keep = await lineNames('Keep')
+  check('“Make it private” and “Change kind…” are in Keep, as on its row', keep.includes('Make it private') && keep.includes('Change kind…'), keep.join(', '))
+  await h.locator(`${MENU} [data-slot="dropdown-menu-sub-trigger"]`, { hasText: 'Turn it into' }).first().hover(); await wait(450)
+  const into = await names(`${SUB}[data-state="open"]`)
+  check('“Turn it into” names Quote and Term, and not “Change kind…”', into.includes('Make it a quote') && into.includes('Make it a term') && !into.includes('Change kind…'), into.join(', '))
+  if (shots) await h.screenshot({ path: `${shots}/note-menu-capture.png` })
+  await h.locator(`${SUB}[data-state="open"] [role="menuitem"]`, { hasText: 'Make it a quote' }).first().click(); await wait(800)
+  const after = await h.evaluate((id) => window.api.captures.get(id), note.id)
+  check('picked, the note is a quote, still in the Inbox', after?.kind === 'quote' && after?.status === 'open', JSON.stringify({ kind: after?.kind, status: after?.status }))
 } catch (error) {
   check('the walk ran to its end', false, String(error?.stack ?? error).slice(0, 400))
 } finally {
