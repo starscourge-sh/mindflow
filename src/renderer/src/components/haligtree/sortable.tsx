@@ -10,7 +10,7 @@ import { CarriedCard, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shape
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
 import { refuse } from './ui'
-import { FOLD_MS, placeOf } from '@/lib/row-folds'
+import { FOLD_EASING, FOLD_MS, placeOf } from '@/lib/row-folds'
 import '@/lib/carry-cursor'
 
 /**
@@ -658,7 +658,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
  * Room kept at a list's foot while what is carried has folded into it (its question, its subtasks), so the list stays
  * as tall as it was. Shorter than its window, the page scrolled under the hand at the lift: a task with seven subtasks,
  * lifted near the end of a short Today, sent the list 304px down in one step and the hand was over "Overdue" (3 Dec).
- * It grows and shrinks on the folds' own glide and curve (lib/row-folds.ts), so the list's height never changes.
+ * It grows and shrinks on the folds' own length and curve (lib/row-folds.ts FOLD_EASING), so the list's height never changes.
  */
 function KeptHeight({ height }: { height: number }): React.JSX.Element | null {
   const el = useRef<HTMLDivElement>(null)
@@ -670,7 +670,7 @@ function KeptHeight({ height }: { height: number }): React.JSX.Element | null {
     const from = was.current
     was.current = height
     if (!el.current || still() || Math.abs(from - height) < 0.5) return void (height <= 0.5 && setOn(false))
-    const glide = el.current.animate([{ height: `${from}px` }, { height: `${height}px` }], { duration: FOLD_MS, easing: EASING })
+    const glide = el.current.animate([{ height: `${from}px` }, { height: `${height}px` }], { duration: FOLD_MS, easing: FOLD_EASING })
     if (height <= 0.5) glide.onfinish = () => setOn(false)
     return () => glide.cancel()
   }, [height, on])

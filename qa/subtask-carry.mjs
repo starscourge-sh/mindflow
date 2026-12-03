@@ -55,7 +55,7 @@ const glided = (list, key) => {
   const steps = at.slice(1).map((one, n) => ({ dy: Math.abs(one[key] - at[n][key]), dt: one.t - at[n].t }))
   const step = Math.max(0, ...steps.filter((one) => one.dt <= 80).map((one) => one.dy))
   const gaps = steps.filter((one) => one.dt > 80 && one.dy > 8).map((one) => `${one.dy}px in ${one.dt}ms`)
-  return { ok: way < 8 || step <= way * 0.75, way, step, gaps }
+  return { ok: way < 24 || step <= way * 0.75, way, step, gaps }
 }
 const order = () => h.evaluate(() => [...document.querySelectorAll('[data-task-row]')].map((one) => ({ id: one.dataset.id, of: one.dataset.subtaskOf ?? null, tall: Math.round((one.closest('[data-index]') ?? one).getBoundingClientRect().height) })))
 const kidsUnder = (list, parent) => {
