@@ -149,15 +149,21 @@ export function FormHead({ begun }: { begun: string }): React.JSX.Element {
  * and the words are taken again whenever the ones held have left the page: a look that held a box, or words no longer
  * on the page, measured nothing (Book furniture: 0 pages and no tabs, three runs, 2 and 3 Dec).
  */
+/** A note's own words in its pane: the editor's element in its box, not the first screen's copy. */
+const WORDS = '.haligtree-editor-content > .tiptap.ProseMirror:not([data-first-screen])'
+
 function useWords(on: boolean, mark: React.RefObject<HTMLSpanElement | null>): { words: HTMLElement; box: HTMLElement } | null {
   const [found, setFound] = useState<{ words: HTMLElement; box: HTMLElement } | null>(null)
   useLayoutEffect(() => {
     const pane = on ? mark.current?.closest<HTMLElement>('[data-open]') : null
     if (!pane) return setFound(null)
     let held: HTMLElement | null = null
+    // The editor's own words, never the first screen's drawn copy of them (first-screen.tsx, `data-first-screen`),
+    // which wears the same classes and can stay in the pane beside the editor: held, it measured the copy's one
+    // screen and called a 5,405px note "short" (3 Dec).
     const look = (): void => {
       if (held?.isConnected) return
-      held = pane.querySelector<HTMLElement>('.haligtree-editor-content > .tiptap.ProseMirror')
+      held = pane.querySelector<HTMLElement>(WORDS)
       setFound(held?.parentElement ? { words: held, box: held.parentElement } : null)
     }
     look()

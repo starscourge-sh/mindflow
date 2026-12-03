@@ -107,8 +107,8 @@ try {
   // What the look saw, said before the check: its state on the pane, the words' height and page, and the sections.
   const seen = await h.evaluate(() => {
     const pane = document.querySelector('[data-open].note-pane')
-    const words = pane?.querySelector('.haligtree-editor-content > .tiptap.ProseMirror')
-    return { state: pane?.dataset.furnitureState ?? '(none)', open: pane?.getAttribute('data-open') ?? '(no pane)', tall: Math.round(words?.getBoundingClientRect().height ?? 0), width: words?.clientWidth ?? 0, sections: words?.querySelectorAll(':scope > h2').length ?? 0, editors: pane?.querySelectorAll('.tiptap.ProseMirror').length ?? 0 }
+    const words = pane?.querySelector('.haligtree-editor-content > .tiptap.ProseMirror:not([data-first-screen])')
+    return { copies: pane?.querySelectorAll('[data-first-screen]').length ?? 0, state: pane?.dataset.furnitureState ?? '(none)', open: pane?.getAttribute('data-open') ?? '(no pane)', tall: Math.round(words?.getBoundingClientRect().height ?? 0), width: words?.clientWidth ?? 0, sections: words?.querySelectorAll(':scope > h2').length ?? 0, editors: pane?.querySelectorAll('.tiptap.ProseMirror').length ?? 0 }
   })
   console.log(`furniture on ${id}: ${JSON.stringify(seen)}`)
   const furniture = await h.evaluate(() => ({ pages: document.querySelectorAll('[data-open].note-pane [data-page-number]').length, tabs: [...document.querySelectorAll('[data-open].note-pane [data-fore-tab]')].map((tab) => tab.textContent) }))
