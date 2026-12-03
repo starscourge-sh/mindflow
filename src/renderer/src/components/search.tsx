@@ -150,6 +150,20 @@ const followRoomy = (change: () => void): (() => void) => {
   return () => query.removeEventListener('change', change)
 }
 
+/** Words too small to name an action by themselves. */
+const SMALL_WORDS = new Set(['the', 'a', 'an', 'of', 'to', 'in', 'on', 'and', 'or', 'for', 'is', 'it', 'my', 'at', 'by', 'with'])
+
+/** One row per name, the first kept: before anything is typed, a capture made into a task is two things with one name,
+ * and they stood twice in a row under Recent, both called a task (3 Dec pass). Searched, every match shows. */
+const onePerName = (list: Capture[]): Capture[] => {
+  const named = new Set<string>()
+  return list.filter((one) => {
+    const name = one.label.trim().toLowerCase()
+    if (!name || !named.has(name)) return (named.add(name), true)
+    return false
+  })
+}
+
 /** How many of the notes opened last ⌘K lists under Recent before anything is typed. */
 const RECENT_COUNT = 5
 /** How many of the things picked most and most lately ⌘K lists under Suggested before anything is typed, and how many
@@ -273,7 +287,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // The Inbox's islands: before typing, one of what was opened and kept last; searched, one a kind, in the Inbox's
   // order, each its best matches first (main/captures.ts ranks them), a few showing and "Show N more" under them.
   const toIslands = useIslands('cmdk', true)
-  const { groups: islandGroups, islands } = toIslands(pre ? [] : [['Suggested', suggested], ...(query.trim() ? byKind(rest) : [['Recent', [...recent, ...rest]] as [string, Capture[]]])])
+  const { groups: islandGroups, islands } = toIslands(pre ? [] : [['Suggested', suggested], ...(query.trim() ? byKind(rest) : [['Recent', onePerName([...suggested, ...recent, ...rest]).filter((one) => !suggested.includes(one))] as [string, Capture[]]])])
   // The rows the islands show, in order: what the arrows, Enter and ⇧↵ walk.
   const rowsShown = islandGroups.flatMap(([, list]) => list)
   // Raycast's ⌘K: what you can do comes first, matched by the same words,
@@ -298,6 +312,9 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // word under the list rolled twice a letter.
   const settled = searched ?? ''
   const settledWords = settled.toLowerCase().split(/\s+/).filter((word) => word && !word.startsWith('kind:'))
+  // Actions answer the words that mean something: "the" alone offered three theme switches above every note, as it
+  // starts "Theme" (3 Dec pass). The small words still find notes; they never call up an action on their own.
+  const meant = settledWords.filter((word) => !SMALL_WORDS.has(word))
   const named = (one: Action): number => rank({ title: one.label, group: '', hint: one.hint, keywords: one.words?.split(' ') }, settledWords.join(' ')) ?? 8
   // How much each action is picked, and picked after these words (main/picks.ts).
   const learnedNow = weighed?.learned(settled) ?? {}
@@ -311,7 +328,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     ...(asked ? [{ label: `What ${APP_NAME} means by ${asked.forms[0]}`, hint: asked.line, cue: null, run: () => openWord(asked.id) }] : []),
     ...heard,
     ...[...actions, { label: `${APP_NAME}’s words`, hint: 'What its own names mean', typed: true, cue: null, run: () => openWord(ALL_WORDS) }]
-      .filter((one) => !(heard.length && one.heard) && (!one.typed || settled.trim()) && forgives(settledWords.join(' '), `${one.label} ${one.hint ?? ''} ${one.words ?? ''}`))
+      .filter((one) => !(heard.length && one.heard) && (!one.typed || settled.trim()) && (!settled.trim() || meant.length > 0) && forgives(meant.join(' '), `${one.label} ${one.hint ?? ''} ${one.words ?? ''}`))
       // Then the best answer first, as the / menu ranks (lib/slash-rank.ts): the words as its name before the words only
       // in another's hint ("Add many cards at once" before "New deck", whose hint says "add many at once").
       // Picked after these words before, first; then the best answer; then the one picked most and most lately.
@@ -989,12 +1006,17 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                     // A lit action: only that action, what it does, and (in the bar under it) its key. Nothing else
                     // in the card, so it never reads as the day or the pins.
                     // Laid out as a result's head is (PreviewHead): its icon, its name, then what it does and its key under it.
-                    ? <div key={action.label} data-action-line={plain ? '' : undefined} className="flex flex-col gap-1.5 px-5 pt-5">
-                      {action.mark ? <span className="flex size-6 items-center [&>*]:size-6">{action.mark}</span> : action.icon ? <AliveIcon icon={action.icon} size={24} className="shrink-0 text-muted-foreground" /> : <ActionIcon label={action.label} />}
-                      <div>
-                        <p className="text-lg font-semibold text-pretty text-foreground">{action.label}</p>
-                        {plain?.hint && <p data-action-said className="mt-0.5 text-body text-pretty text-muted-foreground">{plain.hint}</p>}
-                        {plain?.keys && keyFor(plain.keys) && <p data-action-keys className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><span className="flex gap-0.5"><Pressed keys={plain.keys} each /></span> any time</p>}
+                    // Set in the middle of the frame, its mark on a tile, as an app's own sheet for one act: at the top-left
+                    // corner it left the frame a large empty card with one line in it (3 Dec pass). The frame stays one
+                    // size, so nothing jumps as the arrows move.
+                    ? <div key={action.label} data-action-line={plain ? '' : undefined} className="flex min-h-full flex-col items-center justify-center gap-3 px-8 py-8 text-center">
+                      <span aria-hidden className="flex size-14 items-center justify-center rounded-2xl bg-[color-mix(in_oklab,var(--foreground)_6%,transparent)] text-foreground/80 [&>svg]:size-7">
+                        {action.mark ? <span className="flex size-7 items-center [&>*]:size-7">{action.mark}</span> : action.icon ? <AliveIcon icon={action.icon} size={28} className="shrink-0" /> : <ActionIcon label={action.label} />}
+                      </span>
+                      <div className="flex max-w-[22rem] flex-col items-center">
+                        <p className="text-lg font-semibold text-balance text-foreground">{action.label}</p>
+                        {plain?.hint && <p data-action-said className="mt-1 text-body text-balance text-muted-foreground">{plain.hint}</p>}
+                        {plain?.keys && keyFor(plain.keys) && <p data-action-keys className="mt-4 flex items-center gap-2 text-control text-muted-foreground">Press <span className="flex gap-0.5"><Pressed keys={plain.keys} each /></span> any time</p>}
                         {/* A word asked about says what it means here before Enter opens the rest. */}
                         {asked && action === doing[0] && <p className="mt-1 text-body text-muted-foreground">{asked.line}</p>}
                       </div>
@@ -1034,10 +1056,10 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
         <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-1.5 text-xs whitespace-nowrap text-muted-foreground">
           <span className="flex items-center gap-1.5"><span className="flex gap-0.5"><Kbd>↑</Kbd><Kbd>↓</Kbd></span> navigate</span>
           <span className="flex items-center gap-1.5"><Kbd>↵</Kbd> <Rolling text={picking || action?.keep ? 'keep' : choosing || !menus ? 'pick' : action ? 'use' : look?.hit ? 'read' : look?.count !== undefined ? (openSites.includes(look.site.id) ? 'fold' : 'show them') : look ? 'ask' : 'open'} /></span>
-          {!picking && !choosing && rowsShown.length > 0 && current !== rowsShown[0] && <span className="flex items-center gap-1.5 [@media(max-height:520px)]:hidden"><Kbd>⇧↵</Kbd> open the top result</span>}
-          {!picking && !choosing && ((onAside && !action && current) || (canSplit() && look?.hit) || action?.aside) && <span className="flex items-center gap-1.5 [@media(max-height:520px)]:hidden"><Kbd>⌥↵</Kbd> to the side</span>}
+          {/* Three keys and the way out, never a strip of six: ⇧↵ (the top result), ⌥↵ (to the side) and ⌘-click (pick
+              several) still work, and the Keys sheet lists them (lib/shortcuts.ts). The strip read as a legend, and its
+              "⌘-click selects" lost its ⌘ into a stray hyphen (3 Dec pass). */}
           {!picking && !choosing && ((onTab && !action && current) || (canSplit() && look?.hit)) && <span className="flex items-center gap-1.5 [@media(max-height:520px)]:hidden"><Kbd>⌘↵</Kbd> new tab</span>}
-          {!picking && !choosing && results.length > 1 && <span className="flex items-center gap-1.5 [@media(max-height:520px)]:hidden"><Kbd>⌘</Kbd>-click selects</span>}
           <span className="flex items-center gap-1.5"><Kbd>esc</Kbd> <Rolling text={picking || choosing ? 'back' : inPane ? 'close the tab' : 'close'} /></span>
         </div>
         )}

@@ -54,6 +54,8 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Getting around', keys: '⌘', does: 'A link, tag, time or page in a note opens on a plain click; ⌘-click opens it in a new tab, in a note’s own window a window of its own (to edit a link, click beside it, arrow in, or right-click and “Edit link”)', where: 'Both windows' },
   { group: 'Getting around', keys: '⌥', does: '⌥-click a link, row or card: open it to the side, as a new tab in the split to the right', where: 'Main window' },
   { group: 'Getting around', keys: '⌥↵', does: 'In search: open the result to the side', where: 'Main window' },
+  { group: 'Getting around', keys: '⇧↵', does: 'In search: open the top result, wherever the highlight is', where: 'Both windows' },
+  { group: 'Getting around', keys: '⌘', does: 'In search: ⌘-click results to pick several, then act on them together', where: 'Both windows' },
   { group: 'Getting around', keys: '⌘↵', does: 'In search: open the result in a new tab', where: 'Main window' },
   { group: 'Getting around', keys: '⌘T', does: 'A new tab', where: 'Main window' },
   { group: 'Getting around', keys: '⌃Tab', does: 'The next tab of the split in front (⌃⇧Tab the one before)', where: 'Main window' },
