@@ -41,6 +41,7 @@ import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './pass'
 import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
+import { OverDraft } from './over-draft'
 import { Display, arrange, useView, type Facet } from './display'
 import { startGoal } from './goals-view'
 import { ThreeMark, saveThree } from './day-list'
@@ -3013,6 +3014,8 @@ function Sessions({ taskId, title }: { taskId: string; title: string }): React.J
       ) : (
         <StartFocus taskId={taskId} title={title} />
       )}
+      {/* Kept going past time: each overrun not yet counted, dashed, with its two answers. */}
+      {sessions.filter((one) => one.overState === 'draft').map((one) => <OverDraft key={one.id} session={one} className="mx-1 mb-1" />)}
       {/* The ended ones, recaps and all, are in the Log just below. */}
     </Island>
     </div>

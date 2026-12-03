@@ -136,6 +136,7 @@ import { registerContacts } from './contacts'
 import { registerPermissions } from './permissions'
 import { letWebPictures } from './web-pictures'
 import { registerSessionLog, sleptThrough } from './session-log'
+import { registerOverrun } from './overrun'
 import { registerSiteBlock } from './site-block'
 import { cameraAccess, displayOf, noteScreenAtStart, privacySettings, screenAccess, shootArea, shootScreen, tuckedWindow, unseen } from './shots'
 import { registerFocusStats } from './focus-stats'
@@ -5842,6 +5843,8 @@ app.whenReady().then(() => {
   }
   whenIcon(wearIcon)
   registerSessionLog()
+  // Time's up and kept going: the active minutes past the end, counted only while the Mac is in use.
+  registerOverrun()
   // The Mac slept while this book's session was kept running from another book: the sleep rule applies now, as it would have then.
   const slept = readShelf().keptSlept ?? []
   if (slept.some((one) => one.book === here())) {

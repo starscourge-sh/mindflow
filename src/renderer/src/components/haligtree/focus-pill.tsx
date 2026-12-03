@@ -156,6 +156,8 @@ export function FocusPill(): React.JSX.Element | null {
   useEffect(() => void (focus && focus.id === resuming.current && (resuming.current = null, setAsked(null), setPickup(null))), [focus])
   // Then where to pick up next time: the unfinished symphony.
   const [pickup, setPickup] = useState<string | null>(null)
+  // Ended after working past its time: asked once whether those minutes count, before How did it go (main/overrun.ts).
+  const [overAsk, setOverAsk] = useState<{ id: string; ms: number } | null>(null)
   // A session just abandoned: the pill stays a few seconds, saying so, with Undo.
   const [dropped, setDropped] = useState<string | null>(null)
   // A session ended while you were away (asleep, or long idle): said once you are back.
@@ -188,19 +190,25 @@ export function FocusPill(): React.JSX.Element | null {
   useEffect(() => void (focus === null && !elsewhere && !asked && !pickup && !dropped && !away && !folding && window.api.showFocus(false)), [focus, elsewhere, asked, pickup, dropped, away, folding])
 
   // After a session: one surface, morphing from the island it was into each stage in turn.
-  const after = away && !focus ? 'away' : dropped && !focus ? 'abandoned' : asked ? 'ask' : pickup ? 'pickup' : null
+  const after = away && !focus ? 'away' : dropped && !focus ? 'abandoned' : asked ? (overAsk?.id === asked ? 'over' : 'ask') : pickup ? 'pickup' : null
   if (after && notch !== null) {
     return (
-      <After stage={after} id={(after === 'away' ? away!.id : after === 'abandoned' ? dropped : after === 'ask' ? asked : pickup)!} away={away} notch={notch} early={early} bare={askedBare} practice={practiceEnded}
+      <After stage={after} id={(after === 'away' ? away!.id : after === 'abandoned' ? dropped : after === 'ask' || after === 'over' ? asked : pickup)!} away={away} notch={notch} early={early} bare={askedBare} practice={practiceEnded} overMs={overAsk?.ms}
         onBack={() => void (resuming.current = asked)}
         // Left alone after ending early, the band folds away whole: no pick-up line after it.
         onFold={() => (setFolding(true), setAsked(null))}
-        onDone={after === 'away' ? () => setAway(null) : after === 'abandoned' ? () => setDropped(null) : after === 'ask' ? () => (askedBare ? setFolding(true) : setPickup(asked), setAsked(null), setPracticeEnded(undefined)) : () => setPickup(null)} />
+        onDone={after === 'away' ? () => setAway(null) : after === 'abandoned' ? () => setDropped(null) : after === 'over' ? () => setOverAsk(null) : after === 'ask' ? () => (askedBare ? setFolding(true) : setPickup(asked), setAsked(null), setPracticeEnded(undefined)) : () => setPickup(null)} />
     )
   }
   if (focus && notch !== null) {
     // Each run its own pill, so each one drops in; one coming out of the band after a session grows from it instead.
-    return <Pill key={`${slot}:${notch}`} focus={focus} settings={settings} now={now} notch={notch} onEnded={(id, ended, bare, practice) => (setEarly(ended), setAskedBare(bare), setPracticeEnded(practice), setAsked(id))} onAbandoned={setDropped} onAway={(one) => (settings?.focusShows === 'note'
+    return <Pill key={`${slot}:${notch}`} focus={focus} settings={settings} now={now} notch={notch} onEnded={(id, ended, bare, practice) => void haligtree.overOf(id).then((one) => one, () => null).then((one) => {
+      setOverAsk(one?.state === 'draft' ? { id, ms: one.ms } : null)
+      setEarly(ended)
+      setAskedBare(bare)
+      setPracticeEnded(practice)
+      setAsked(id)
+    })} onAbandoned={setDropped} onAway={(one) => (settings?.focusShows === 'note'
       // The time kept in the note: no bubble on screen to say it, so Haligtree's nudge card does.
       ? window.api.nudge({ kind: 'away', id: one.id, goal: one.goal, endedAt: one.endedAt, timer: one.timer, breakOf: one.kind === 'break', idle: one.how === 'idle' })
       : setAway(one))} />
@@ -251,6 +259,10 @@ export const MORE = 10 * 60_000
 const ROLL = 700
 /** Untouched this long, past a session's time (or in one with no length), you are away. */
 const IDLE_OVER = 15 * 60_000
+/** A focus session past its time keeps counting the minutes you work (main/overrun.ts): it closes itself only after this long untouched. */
+const IDLE_OVERRUN = 2 * 3600_000
+/** A session that counts its minutes past the end: a focus session with a length, never a timer, a break or a practice. */
+const overruns = (one: Focus): boolean => !!one.plannedMs && !one.practiceId && one.kind !== 'break' && (one.taskId !== '' || one.kind === 'focus')
 const IDLE_OPEN = 45 * 60_000
 // “Start the next round by itself” waits for you if the Mac has been untouched this long (seconds) as the break ends.
 const AWAY_FROM_BREAK = 120
@@ -740,7 +752,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
     const idle = setInterval(() => void window.api.idleSeconds().then((seconds) => {
       const { focus: one } = latest.current
       const quiet = seconds * 1000
-      if (quiet >= (one.plannedMs ? IDLE_OVER : IDLE_OPEN)) goAway(Date.now() - quiet)
+      if (quiet >= (overruns(one) ? IDLE_OVERRUN : one.plannedMs ? IDLE_OVER : IDLE_OPEN)) goAway(Date.now() - quiet)
     }), 30_000)
     return () => (clearInterval(heart), clearInterval(idle))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -979,9 +991,21 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   const more = entries.length - newest.length
 
   const button = 'flex h-7 shrink-0 items-center whitespace-nowrap gap-1 rounded-full px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--tt-brand-color-400)] [&_svg]:size-3'
-  // Past the end: how it went, and how long ago, once that is a minute or more.
+  // Past the end: how it went, and how long ago, once that is a minute or more. A session you keep working in says
+  // instead how many minutes you have worked past it, counted only while the Mac is in use (main/overrun.ts).
   const overMin = over ? Math.floor(-(left ?? 0) / 60_000) : 0
-  const overSaid = `${onBreak ? `${lengthSaid(focus.plannedMs ?? 0)} break done` : timer ? `${lengthSaid(focus.plannedMs ?? 0)} timer done` : `All ${lengthSaid(focus.plannedMs ?? 0)} done`}${overMin >= 1 ? ` · ${howLong(overMin)} ago` : ''}`
+  const counting = over && overruns(focus)
+  const [overMs, setOverMs] = useState(focus.overMs ?? 0)
+  useEffect(() => {
+    if (!counting) return
+    const read = (): void => void haligtree.overMs(focus.id).then((ms) => setOverMs(Number(ms) || 0), () => {})
+    read()
+    const every = setInterval(read, 20_000)
+    return () => clearInterval(every)
+  }, [counting, focus.id, focus.overMs])
+  const overWorked = counting ? Math.floor(overMs / 60_000) : 0
+  const pastSaid = counting ? (overWorked >= 1 ? ` · +${howLong(overWorked)} over` : '') : overMin >= 1 ? ` · ${howLong(overMin)} ago` : ''
+  const overSaid = `${onBreak ? `${lengthSaid(focus.plannedMs ?? 0)} break done` : timer ? `${lengthSaid(focus.plannedMs ?? 0)} timer done` : `All ${lengthSaid(focus.plannedMs ?? 0)} done`}${pastSaid}`
   // A practice just stops: every minute counts and nothing is a failure, so there is nothing to ask. Its log line is written as it ends.
   const end = (): void => void (practiceTarget
     ? practices.end(focus.id).then((ended) => (glowEnd('done'), onEnded(focus.id, false, true, ended)))
@@ -1062,7 +1086,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
               {over ? <span className="truncate">{onBreak ? "Break's over" : "Time's up"}</span> : onBreak ? <span className="min-w-0 truncate"><BreakLine first={resting && rounds!.phase === 'long' ? 'Long break' : 'Off the clock for a bit'} still={calm || paused} /></span> : goalLine(focus.goal || (timer ? 'Timer' : 'Focus'), '')}
             </span>
             <span className="block truncate text-[12px] leading-4 text-muted-foreground">
-              {over ? (onBreak ? overSaid : `${focus.goal || 'Timer'}${overMin >= 1 ? ` · ${howLong(overMin)} ago` : ''}`) : count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}
+              {over ? (onBreak ? overSaid : <span data-over-counting={counting ? overWorked : undefined}>{`${focus.goal || 'Timer'}${pastSaid}`}</span>) : count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}
             </span>
           </span>
           {span}
@@ -1076,7 +1100,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       <div className="flex items-end justify-between gap-2 pt-0.5 pb-2">
         <span className={`flex items-baseline gap-2 ${over || last ? 'text-[var(--tt-brand-color-400)]' : paused ? 'text-muted-foreground' : ''}`}>
           {over ? <span data-timeup className="text-[20px] leading-[24px] font-semibold">{onBreak ? "Break's over" : "Time's up"}</span> : <DotMatrix text={timeText || '00:00'} className="h-[24px]" />}
-          <span className={`text-[12px] text-muted-foreground ${practiceTarget ? 'whitespace-nowrap' : ''}`}>{count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : over ? overSaid : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}</span>
+          <span data-over-counting={counting ? overWorked : undefined} className={`text-[12px] text-muted-foreground ${practiceTarget ? 'whitespace-nowrap' : ''}`}>{count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : over ? overSaid : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}</span>
         </span>
         {span && <span className="mb-px">{span}</span>}
       </div>
@@ -1311,7 +1335,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       )}
     </div>
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [open, timeText, over, last, paused, timer, focus.id, focus.plannedMs, focus.taskId, focus.goal, entries, words, attached, carried, denied, selfie, halfway, onBreak, lastKept, overSaid, rounds, tucked, stopping, count, focus.startedAt, endMinute, held, moment, naming, name, bare, practiceTarget, guard.asking, guard.idlePaused, guard.five])
+  ), [open, timeText, over, last, paused, timer, focus.id, focus.plannedMs, focus.taskId, focus.goal, entries, words, attached, carried, denied, selfie, halfway, onBreak, lastKept, overSaid, rounds, tucked, stopping, count, focus.startedAt, endMinute, held, moment, naming, name, bare, practiceTarget, guard.asking, guard.idlePaused, guard.five, pastSaid])
 
   return (
     // Under the notch, tips open below what they name and never into the notch's band.
@@ -1501,13 +1525,13 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
  * it dropped in as (into the notch, under one), and only then does its window
  * go. With Motion off or Reduce motion, each change is a short fade.
  */
-function After({ stage, id, notch, onDone, away = null, early = false, bare = false, practice, onBack, onFold }: { stage: 'ask' | 'pickup' | 'abandoned' | 'away' | 'bye'; id: string; notch: number; onDone: () => void; away?: Away | null; /** A practice ended (not undefined): What stuck? asks instead. */ practice?: Ended | null; /** Ended before its time: Keep going is offered. */ early?: boolean; /** The session had no task: its log is the day's. */ bare?: boolean; /** The session is running again: the band gives way to the pill. */ onBack?: () => void; /** Left alone, the whole band folds away. */ onFold?: () => void }): React.JSX.Element {
+function After({ stage, id, notch, onDone, away = null, early = false, bare = false, practice, onBack, onFold, overMs = 0 }: { stage: 'ask' | 'over' | 'pickup' | 'abandoned' | 'away' | 'bye'; id: string; notch: number; onDone: () => void; away?: Away | null; /** Worked past its time: the active minutes, asked about first. */ overMs?: number; /** A practice ended (not undefined): What stuck? asks instead. */ practice?: Ended | null; /** Ended before its time: Keep going is offered. */ early?: boolean; /** The session had no task: its log is the day's. */ bare?: boolean; /** The session is running again: the band gives way to the pill. */ onBack?: () => void; /** Left alone, the whole band folds away. */ onFold?: () => void }): React.JSX.Element {
   const calm = useRef(still()).current
   const tucked = notch > 0
   const top = tucked ? 0 : TOP
   // Under the notch the band hangs from it, as the pill does: the notch's own black above the line.
   // Said after the Mac slept, it takes two lines: when it slept, then what became of the session.
-  const line = stage === 'away' && away?.sleptAt ? SLEPT_BAND : REST
+  const line = (stage === 'away' && away?.sleptAt) || stage === 'over' ? SLEPT_BAND : REST
   const band = tucked ? notch + line : line
   // The island it was, read once: the shape it starts from.
   const from = useRef({ ...lastShape }).current
@@ -1523,7 +1547,7 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
     return () => clearTimeout(gone)
   }, [leaving]) // eslint-disable-line react-hooks/exhaustive-deps
   // A stage that is over: How did it go hands on to Pick up; the others fold away.
-  const next = (): void => (stage === 'ask' ? onDone() : setLeaving(true))
+  const next = (): void => (stage === 'ask' || stage === 'over' ? onDone() : setLeaving(true))
   // The window: grown at once if the band needs more, shrunk only once the spring has settled. Room for a tip the whole
   // time, so it keeps one size as tips come and go under the pointer.
   const room = TIP_ROOM
@@ -1565,7 +1589,7 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
               animate={{ opacity: 1, y: 0, transition: { duration: calm ? 0.15 : 0.22, delay: calm ? 0 : 0.09, ease: [0.23, 1, 0.32, 1] } }}
               exit={{ opacity: 0, y: calm ? 0 : -4, transition: { duration: calm ? 0.1 : 0.14 } }}
             >
-              {stage === 'ask' && practice !== undefined ? <WhatStuck id={id} ended={practice} onDone={next} /> : stage === 'ask' ? <HowDidItGo id={id} onDone={next} early={early} bare={bare} onBack={onBack} onFold={onFold ? () => (chime('fold'), onFold()) : undefined} /> : stage === 'pickup' ? <PickUp id={id} onDone={next} /> : stage === 'abandoned' ? <Abandoned id={id} onDone={next} /> : stage === 'away' && away ? <AwayBand away={away} onDone={next} /> : null}
+              {stage === 'ask' && practice !== undefined ? <WhatStuck id={id} ended={practice} onDone={next} /> : stage === 'over' ? <OverAsk id={id} ms={overMs} onDone={next} /> : stage === 'ask' ? <HowDidItGo id={id} onDone={next} early={early} bare={bare} onBack={onBack} onFold={onFold ? () => (chime('fold'), onFold()) : undefined} /> : stage === 'pickup' ? <PickUp id={id} onDone={next} /> : stage === 'abandoned' ? <Abandoned id={id} onDone={next} /> : stage === 'away' && away ? <AwayBand away={away} onDone={next} /> : null}
             </motion.div>
           )}
         </AnimatePresence>
@@ -1652,6 +1676,51 @@ function HowDidItGo({ id, onDone, early = false, bare = false, onBack, onFold }:
           </button>
         </span>
       )}
+    </span>
+  )
+}
+
+/**
+ * Worked past its time: “You kept going 23 min past time. Count it?”, asked
+ * once as the session closes, on two lines (the question, then its answers).
+ * Answered, it says so with Undo for a few seconds; skipped or left alone, the
+ * minutes wait as a draft in the task's Sessions and Today by the hour.
+ */
+function OverAsk({ id, ms, onDone }: { id: string; ms: number; onDone: () => void }): React.JSX.Element {
+  const minutes = howLong(Math.max(1, Math.round(ms / 60_000)))
+  const [chose, setChose] = useState<'counted' | 'left' | null>(null)
+  // Unanswered for a minute, it is left a draft; answered, it says so for a few seconds.
+  const wait = usePatience(chose ? 4_000 : 60_000, onDone, true, chose)
+  useEffect(() => (chose ? offerUndo(chose === 'counted' ? `${minutes} counted` : 'Left out', () => haligtree.chooseOver(id, 'draft').then(() => setChose(null))) : undefined), [chose]) // eslint-disable-line react-hooks/exhaustive-deps
+  const choose = (state: 'counted' | 'left'): void => void haligtree.chooseOver(id, state).then((was) => (was ? (chime(state === 'counted' ? 'logged' : 'away'), setChose(state)) : (chime('nope'), onDone())))
+  const skip = (): void => (chime('fold'), onDone())
+  useEffect(() => {
+    if (chose) return
+    const onKey = (event: KeyboardEvent): void => void (event.key === 'Escape' && (event.preventDefault(), skip()))
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [chose]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <span data-over-ask={chose ?? ''} role={chose ? 'status' : 'alertdialog'} aria-label={chose ? undefined : 'Count the time past the end?'} {...wait} className="flex min-w-0 flex-1 flex-col gap-2 pl-1.5">
+      <span className="flex items-start gap-2 pt-0.5">
+        <span className="min-w-0 flex-1 leading-[18px]">
+          <span data-over-question className="block truncate font-semibold">{chose === 'counted' ? `${minutes} past time counted` : chose === 'left' ? 'Left out, not counted' : `You kept going ${minutes} past time.`}</span>
+          <span className="block truncate text-[12px] text-muted-foreground">{chose === 'counted' ? 'In your focus time now' : chose ? 'Your focus time is as it was' : 'Count it?'}</span>
+        </span>
+        {!chose && <Tip label="Decide later  Esc"><button type="button" data-over-later aria-label="Decide later" onClick={skip} className={`${ICON_BUTTON} -mt-0.5`}>
+          <X className="size-3.5" />
+        </button></Tip>}
+      </span>
+      <span className="flex items-center justify-end gap-1">
+        {chose ? (
+          <button type="button" data-over-undo onClick={() => (chime('undo'), void takeBack())} className={`${WORD_BUTTON} text-foreground`}>Undo</button>
+        ) : (
+          <>
+            <button type="button" data-over-leave onClick={() => choose('left')} className={WORD_BUTTON}>Leave it out</button>
+            <button type="button" data-over-count autoFocus onClick={() => choose('counted')} className={PRIMARY}>Count {minutes}</button>
+          </>
+        )}
+      </span>
     </span>
   )
 }

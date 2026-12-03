@@ -243,13 +243,15 @@ export const taskSaid = (made: Made | null | undefined, fresh: string): string =
   made?.existed ? 'Already on your list, so this was linked to that task instead of adding it twice' : made?.filed ? `${fresh} in ${made.filed.name}` : fresh
 export type TaskFull = Task & { /** Where to pick up, said as its last session ended. */ pickup?: string | null; notes: unknown; done: { at: string; recap: string | null }[]; linked: { id: string; tier: string; kind: string; title: string }[] }
 
-export type Session = { id: string; startedAt: string; endedAt: string | null; recap: string | null; goal?: string | null; plannedMs?: number | null; pausedMs: number; pausedAt: string | null; /** Abandoned: kept in the log, counted in no total. */ abandonedAt?: string | null; /** One of the task's practice's sessions (1): its log line says it already. */ practice?: number }
+export type Session = { id: string; startedAt: string; endedAt: string | null; recap: string | null; goal?: string | null; plannedMs?: number | null; pausedMs: number; pausedAt: string | null; /** Abandoned: kept in the log, counted in no total. */ abandonedAt?: string | null; /** One of the task's practice's sessions (1): its log line says it already. */ practice?: number } & Overrun
 /** A session ended on a day, with its task and what was logged in it. */
 /** A focus session as a block in time, for the day's timeline and the week: running (no `endedAt`) or ended. */
-export type SpanSession = { id: string; taskId: string; title: string; startedAt: string; endedAt: string | null; plannedMs: number | null; pausedMs: number; pausedAt: string | null }
-export type DaySession = { id: string; taskId: string; title: string; startedAt: string; endedAt: string; pausedMs: number; recap: string | null; abandonedAt?: string | null; /** No task behind it: named in its line. */ bare?: number | boolean; entries: LogEntry[] }
+export type SpanSession = { id: string; taskId: string; title: string; startedAt: string; endedAt: string | null; plannedMs: number | null; pausedMs: number; pausedAt: string | null } & Overrun
+/** Time's up and kept going (main/overrun.ts): the active minutes past the end, where they stopped, and whether they count. */
+export type Overrun = { overMs?: number; overTo?: string | null; overState?: 'draft' | 'counted' | 'left' | null }
+export type DaySession = { id: string; taskId: string; title: string; startedAt: string; endedAt: string; pausedMs: number; /** The minutes past its end, once counted. */ overMs?: number; recap: string | null; abandonedAt?: string | null; /** No task behind it: named in its line. */ bare?: number | boolean; entries: LogEntry[] }
 /** The session running now, as the floating timer shows it. */
-export type Focus = { id: string; taskId: string; goal: string; startedAt: string; plannedMs: number | null; pausedMs: number; pausedAt: string | null; /** Pomodoro rounds, as JSON (lib/timer.ts RoundsAt); null for any other session. */ rounds?: string | null; /** 'break' for a break taken after a session; 'focus' for a bare session, one with no task. */ kind?: string | null; /** Time added with +10 min, already in plannedMs. */ extendedMs?: number; /** A practice (main/practices.ts): which, and its target in minutes. */ practiceId?: string | null; practiceTarget?: number | null }
+export type Focus = { id: string; taskId: string; goal: string; startedAt: string; plannedMs: number | null; pausedMs: number; pausedAt: string | null; /** Pomodoro rounds, as JSON (lib/timer.ts RoundsAt); null for any other session. */ rounds?: string | null; /** 'break' for a break taken after a session; 'focus' for a bare session, one with no task. */ kind?: string | null; /** Time added with +10 min, already in plannedMs. */ extendedMs?: number; /** Past its end: the minutes the Mac was in use since (main/overrun.ts). */ overMs?: number; /** A practice (main/practices.ts): which, and its target in minutes. */ practiceId?: string | null; practiceTarget?: number | null }
 
 /**
  * The time spent on tasks, for a whole list in one read: each task's milliseconds in sessions kept and how many
@@ -643,6 +645,11 @@ export const haligtree = {
   reviewSeen: () => call<boolean>('review:seen'),
   /** More time on the running session or break: from its end, or from now if past it. Gives back the new planned length, or false. */
   extendSession: (id: string, ms: number) => call<number | false>('session:extend', id, ms),
+  /** Past its end: the active minutes so far; and, once it closed, the overrun as it stands. */
+  overMs: (id: string) => call<number>('session:over-ms', id),
+  overOf: (id: string) => call<{ state: Overrun['overState']; ms: number; to: string | null } | null>('session:over-of', id),
+  /** Count it, leave it out, or a draft again (Undo): gives back what it was. */
+  chooseOver: (id: string, state: 'counted' | 'left' | 'draft') => call<'counted' | 'left' | 'draft' | null>('session:over-choose', id, state),
   /** The last session kept, to go again: same task, goal and first planned length. */
   lastSession: () => call<{ taskId: string; goal: string; title: string; plannedMs: number | null } | null>('session:last'),
   /** Go again: the last session kept, started over. */

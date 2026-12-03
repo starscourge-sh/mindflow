@@ -5,7 +5,8 @@ import { chipLabel } from './cite-ids'
 import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
 import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './meeting-doc'
 import { awayDays } from './away'
-import { countSpan, spanBounds, type SpanName } from './counts'
+import { countSpan, sessionMs, spanBounds, type SpanName } from './counts'
+import { overIntoWorked, settleOver } from './overrun'
 import { Notification, app, dialog, ipcMain, net, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { copyFile, cp, mkdir, readdir, rename, rm, writeFile } from 'fs/promises'
@@ -5164,8 +5165,8 @@ export function registerHaligtree(): void {
   handle('sessions', (taskId: string) =>
     // Its practice's sessions too, once ended (a running one belongs to the practice's own pill), marked so the
     // task's log does not repeat the practice's own line: practice minutes count toward the routine they practise.
-    db.prepare(`select id, started_at as startedAt, ended_at as endedAt, recap, goal, planned_ms as plannedMs, paused_ms as pausedMs, paused_at as pausedAt, abandoned_at as abandonedAt, 0 as practice from sessions where task_id = ?
-      union all select s.id, s.started_at, s.ended_at, s.recap, s.goal, s.planned_ms, s.paused_ms, s.paused_at, s.abandoned_at, 1 from sessions s join practices p on p.id = s.practice_id where p.task_id = ? and s.ended_at is not null
+    db.prepare(`select id, started_at as startedAt, ended_at as endedAt, recap, goal, planned_ms as plannedMs, paused_ms as pausedMs, paused_at as pausedAt, abandoned_at as abandonedAt, 0 as practice, over_ms as overMs, over_to as overTo, over_state as overState from sessions where task_id = ?
+      union all select s.id, s.started_at, s.ended_at, s.recap, s.goal, s.planned_ms, s.paused_ms, s.paused_at, s.abandoned_at, 1, s.over_ms, s.over_to, s.over_state from sessions s join practices p on p.id = s.practice_id where p.task_id = ? and s.ended_at is not null
       order by startedAt desc`).all(taskId, taskId)
   )
   // The time spent on every task that has any, in one read for a whole list (never one a row): what a task's own
@@ -5178,7 +5179,7 @@ export function registerHaligtree(): void {
   let spentKept: { at: number; spent: Record<string, [number, number]> } | null = null
   handle('sessions:spent', () => ({
     spent: spentKept?.at === bookStamp() ? spentKept.spent : (spentKept = { at: bookStamp(), spent: Object.fromEntries((db.prepare(`select task_id as id, count(*) as n,
-        sum(max(0, cast(round((julianday(ended_at) - julianday(started_at)) * 86400000) as integer) - coalesce(paused_ms, 0))) as ms
+        sum(${sessionMs()}) as ms
       from sessions where task_id != '' and ended_at is not null and abandoned_at is null group by task_id`).all() as { id: string; n: number; ms: number }[])
       .map((row) => [row.id, [row.ms, row.n]])) }).spent,
     running: db.prepare(`select id, task_id as taskId, started_at as startedAt, planned_ms as plannedMs, paused_ms as pausedMs, paused_at as pausedAt
@@ -5199,6 +5200,10 @@ export function registerHaligtree(): void {
   // counted in no total. Looked for first, so an older database just gains it.
   if (!(db.prepare('pragma table_info(sessions)').all() as { name: string }[]).some((one) => one.name === 'abandoned_at'))
     db.exec('alter table sessions add column abandoned_at text')
+  // Time's up and kept going: the active minutes past the end, kept apart until counted or left out (overrun.ts).
+  column('sessions', 'over_ms integer not null default 0')
+  column('sessions', 'over_to text')
+  column('sessions', 'over_state text')
   // The unfinished symphony: where to pick up, asked as a session ends, shown when its task next opens.
   column('tasks', 'pickup text')
   handle('session:pickup', (sessionId: string, text: string) => {
@@ -5217,7 +5222,7 @@ export function registerHaligtree(): void {
       and (julianday('now') - julianday(started_at)) * 86400000 - paused_ms > planned_ms`).all() as { id: string; task_id: string; kind: string | null; started_at: string; paused_ms: number; planned_ms: number }[]) {
     const timer = row.task_id === '' && row.kind !== 'focus'
     if (timer) db.prepare('delete from sessions where id = ?').run(row.id)
-    else db.prepare('update sessions set ended_at = ? where id = ?').run(new Date(dueAt(row.started_at, row.paused_ms, row.planned_ms) ?? Date.now()).toISOString(), row.id)
+    else db.prepare('update sessions set ended_at = ? where id = ?').run(settleOver(db, row.id, Date.now()) ?? new Date(dueAt(row.started_at, row.paused_ms, row.planned_ms) ?? Date.now()).toISOString(), row.id)
     missed = `Your ${Math.max(1, Math.round(row.planned_ms / 60000))}-minute ${timer ? 'timer' : 'focus session'} ended while ${APP_NAME} was closed`
   }
   handle('focus:missed', () => {
@@ -5228,7 +5233,9 @@ export function registerHaligtree(): void {
   // One at a time: starting another ends the one running, recap and all kept.
   const startOne = (taskId: string, goal?: string | null, plannedMs?: number | null): string => {
     // A timer from the box keeps running underneath: only a focus session ends.
-    db.prepare(`update sessions set ended_at = ? where ended_at is null and ${FOCUSED}`).run(now())
+    // Run past its time, it closes as Done does: at its end, the active minutes after it kept as a draft.
+    for (const one of db.prepare(`select id from sessions where ended_at is null and ${FOCUSED}`).all() as { id: string }[])
+      db.prepare('update sessions set ended_at = ?, paused_ms = paused_ms + coalesce(round((julianday(?) - julianday(paused_at)) * 86400000), 0), paused_at = null where id = ?').run(settleOver(db, one.id, Date.now()) ?? now(), now(), one.id)
     const id = randomUUID()
     const at = now()
     // The five-second rule: it starts held, and the pill lets it go after counting 5 to 1.
@@ -5265,7 +5272,7 @@ export function registerHaligtree(): void {
   // A break after a session: the session ends, kept, and a break timer starts, in one step, so the pill morphs from one to the other.
   handle('break:start', (sessionId: string | null, ms: number) => {
     const at = now()
-    if (sessionId) db.prepare('update sessions set ended_at = ?, paused_ms = paused_ms + coalesce(round((julianday(?) - julianday(paused_at)) * 86400000), 0), paused_at = null where id = ? and ended_at is null').run(at, at, sessionId)
+    if (sessionId) db.prepare('update sessions set ended_at = ?, paused_ms = paused_ms + coalesce(round((julianday(?) - julianday(paused_at)) * 86400000), 0), paused_at = null where id = ? and ended_at is null').run(settleOver(db, sessionId, Date.parse(at)) ?? at, at, sessionId)
     db.prepare(`delete from sessions where ${TIMER} and ended_at is null`).run()
     const id = randomUUID()
     db.prepare("insert into sessions (id, task_id, started_at, goal, planned_ms, kind) values (?, '', ?, 'Break', ?, 'break')").run(id, at, ms)
@@ -5282,7 +5289,9 @@ export function registerHaligtree(): void {
     const started = new Date(row.started_at).getTime()
     const due = dueAt(row.started_at, row.paused_ms, row.planned_ms)
     if (due !== null && Date.now() < due) return null
-    const end = Math.max(started, due === null ? from : Math.max(due, from))
+    // Past its time, it ends at its end: the active minutes after it are a draft to count or leave out.
+    const settled = due === null ? null : settleOver(db, id, Date.now())
+    const end = settled ? Date.parse(settled) : Math.max(started, due === null ? from : Math.max(due, from))
     const timer = row.task_id === '' && row.kind !== 'focus'
     if (timer) db.prepare('delete from sessions where id = ?').run(id)
     else db.prepare('update sessions set ended_at = ? where id = ?').run(new Date(end).toISOString(), id)
@@ -5291,12 +5300,12 @@ export function registerHaligtree(): void {
   // It was not nothing after all (read on paper, thought it through): running again from where it was, if nothing else started.
   handle('session:unaway', (id: string) => {
     if (db.prepare(`select 1 from sessions where ended_at is null and ${FOCUSED}`).get()) return write(false)
-    return write(db.prepare('update sessions set ended_at = null where id = ? and abandoned_at is null').run(id).changes > 0)
+    return write(db.prepare('update sessions set ended_at = null, over_state = null where id = ? and abandoned_at is null').run(id).changes > 0)
   })
   /** The session running now, with its task's name, for the floating timer. */
   handle('focus:now', () =>
     db.prepare(`select s.id, s.task_id as taskId, coalesce(s.goal, t.title, case s.kind when 'focus' then 'Focus' else 'Timer' end) as goal, s.started_at as startedAt, s.planned_ms as plannedMs,
-      s.paused_ms as pausedMs, s.paused_at as pausedAt, s.rounds, s.kind, s.extended_ms as extendedMs,
+      s.paused_ms as pausedMs, s.paused_at as pausedAt, s.rounds, s.kind, s.extended_ms as extendedMs, s.over_ms as overMs,
       s.practice_id as practiceId, (select target_min from practices p where p.id = s.practice_id) as practiceTarget from sessions s left join tasks t on t.id = s.task_id
       where s.ended_at is null and (t.id is not null or s.task_id = '') order by s.started_at desc limit 1`).get() ?? null)
   // A timer from the box ("5m tea"): a session with no task behind it, so the
@@ -5362,7 +5371,7 @@ export function registerHaligtree(): void {
   handle('session:end', (id: string, recap: string, keep: boolean, close = false) => {
     // Ended while paused: the pause up to now does not count either.
     const at = now()
-    db.prepare('update sessions set ended_at = ?, recap = ?, paused_ms = paused_ms + coalesce(round((julianday(?) - julianday(paused_at)) * 86400000), 0), paused_at = null where id = ?').run(at, recap, at, id)
+    db.prepare('update sessions set ended_at = ?, recap = ?, paused_ms = paused_ms + coalesce(round((julianday(?) - julianday(paused_at)) * 86400000), 0), paused_at = null where id = ?').run(settleOver(db, id, Date.parse(at)) ?? at, recap, at, id)
     if (close) finish((db.prepare('select task_id from sessions where id = ?').get(id) as { task_id: string }).task_id, id)
     if (keep && recap.trim())
       db.prepare("insert into nuggets (id, kind, title, body, created_at, updated_at) values (?, 'note', ?, ?, ?, ?)").run(
@@ -5452,7 +5461,7 @@ export function registerHaligtree(): void {
       // a session: a task with no session took no measured time, and summing its estimate said "2 h 30 min took
       // under a minute" (work list 303).
       estimates: one<{ estimated: number | null; spent: number | null; n: number }>(
-        `select count(*) n, sum(estimate) estimated, sum(spent) spent from (select t.estimate, (select sum((julianday(s.ended_at) - julianday(s.started_at)) * 1440 - s.paused_ms / 60000.0)
+        `select count(*) n, sum(estimate) estimated, sum(spent) spent from (select t.estimate, (select sum(${sessionMs('s.')}) / 60000.0
            from sessions s where s.task_id = t.id and s.ended_at is not null and s.abandoned_at is null) spent
          from tasks t where t.estimate is not null and t.status = 'done' and t.completed_at >= ?) where spent >= 1`, month),
       // The doing, this week: what left the Inbox and the thoughts added to notes, since Monday.
@@ -5909,6 +5918,9 @@ export function extendRunning(ms: number, id?: string): number | false {
     ${id ? 'and id = ?' : ''} order by started_at desc limit 1`).get(...(id ? [id] : [])) as { id: string; started_at: string; planned_ms: number; paused_ms: number; paused_at: string | null } | undefined
   if (!row || !(ms > 0)) return false
   const at = Date.now()
+  // Pressed after time is up: the active minutes past the end count at once, the idle ones go in with the pauses.
+  overIntoWorked(db, row.id, at)
+  row.paused_ms = (db.prepare('select paused_ms from sessions where id = ?').get(row.id) as { paused_ms: number }).paused_ms
   const worked = at - new Date(row.started_at).getTime() - row.paused_ms - (row.paused_at ? at - new Date(row.paused_at).getTime() : 0)
   const planned = Math.max(row.planned_ms, worked) + ms
   db.prepare('update sessions set planned_ms = ?, extended_ms = extended_ms + ? where id = ?').run(planned, planned - row.planned_ms, row.id)
