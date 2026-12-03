@@ -24,6 +24,7 @@ import { Copy as CopyIcon } from "@/components/ui/icons"
 import ExpandIcon from "@/components/ui/expand-icon"
 import { AliveIcon } from "@/components/ui/alive-icon"
 import { Tip } from "@/components/haligtree/ui"
+import { Chips, type Choice } from "@/components/haligtree/display"
 import { chime } from "@/lib/sound"
 import { growFrom } from "@/lib/motion"
 
@@ -53,6 +54,11 @@ const LANGUAGES: [value: string, label: string][] = [
 ]
 /** The short names notes are written with (Markdown fences, imports): "js" reads as JavaScript, not as a code. */
 const SHORT: Record<string, string> = { js: "javascript", jsx: "javascript", mjs: "javascript", ts: "typescript", tsx: "typescript", py: "python", sh: "bash", shell: "bash", zsh: "bash", console: "bash", yml: "yaml", md: "markdown", rs: "rust", golang: "go", "c++": "cpp", cs: "csharp", html: "xml", svg: "xml", text: "plaintext", txt: "plaintext" }
+/** JSON's two looks, in the header beside the language: the tree to read, the words to edit. */
+const VIEWS: Choice[] = [
+  { id: "tree", label: "Tree", tip: "Read it as a tree" },
+  { id: "code", label: "Code", tip: "Edit the words" },
+]
 /** A language's name in the picker, by its value or a short name for it; anything else as written. */
 const nameOf = (value: string): string => {
   const key = value.toLowerCase()
@@ -226,7 +232,7 @@ function plainError(message: string): string {
  * The picker is the block's own menu: under the languages, its line numbers
  * and its file name.
  */
-export function CodeControls({ language, code, setLanguage, lineNumbers, setLineNumbers, named, nameFile }: {
+export function CodeControls({ language, code, setLanguage, lineNumbers, setLineNumbers, named, nameFile, view, setView }: {
   language: string
   code: string
   setLanguage: (value: string | null) => void
@@ -234,6 +240,9 @@ export function CodeControls({ language, code, setLanguage, lineNumbers, setLine
   setLineNumbers: (on: boolean) => void
   named: boolean
   nameFile: () => void
+  /** Its words are JSON: shown as a tree or as the words (json-tree.tsx); null when they are not JSON. */
+  view: "tree" | "code" | null
+  setView: (to: "tree" | "code") => void
 }): React.JSX.Element {
   const [copied, setCopied] = useState(false)
   const naming = useRef(false)
@@ -264,6 +273,7 @@ export function CodeControls({ language, code, setLanguage, lineNumbers, setLine
 
   return (
     <>
+      {view && <Chips options={VIEWS} on={(id) => id === view} pick={(id) => setView(id as "tree" | "code")} className="mf-code-view" />}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="ghost" showTooltip={false}>

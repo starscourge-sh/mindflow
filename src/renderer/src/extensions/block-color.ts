@@ -94,6 +94,8 @@ export const BlockColor = Extension.create({
         types: ["codeBlock"],
         attributes: {
           fileName: attribute("fileName", "data-file-name"),
+          // JSON words open as a tree (components/code/json-tree.tsx); "code" keeps this block on its words.
+          jsonView: attribute("jsonView", "data-json-view"),
           lineNumbers: {
             default: false,
             parseHTML: (element: HTMLElement) => element.hasAttribute("data-line-numbers"),

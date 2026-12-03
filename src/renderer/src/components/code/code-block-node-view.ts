@@ -1,10 +1,14 @@
 import { createElement } from "react"
+import { createRoot, type Root } from "react-dom/client"
 import type { NodeViewRendererProps } from "@tiptap/core"
 import type { Node as PMNode } from "@tiptap/pm/model"
 import type { NodeView } from "@tiptap/pm/view"
 import { ReactNodeViewRenderer } from "@tiptap/react"
 
 import { CodeControls, DiagramView } from "@/components/code/code-block-view"
+import { JsonTree } from "@/components/code/json-tree"
+import { jsonOf } from "@/lib/json-of"
+import { EASING, still } from "@/lib/motion"
 import { lazyRoot } from "@/lib/lazy-root"
 import { stopLikeTiptap } from "@/lib/plain-node-view"
 
@@ -79,7 +83,11 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
   contentDOM.style.whiteSpace = "inherit"
   code.append(contentDOM)
   pre.append(gutter, code)
-  wrapper.append(name, controls, pre)
+  // Its words as a tree when they are JSON (json-tree.tsx): drawn beside the code, one of the two shown at a time.
+  const treeHost = document.createElement("div")
+  treeHost.className = "mf-json-host"
+  treeHost.contentEditable = "false"
+  wrapper.append(name, controls, pre, treeHost)
   dom.append(wrapper)
 
   // The colour attributes are carried by hand: a node view builds its own
@@ -94,11 +102,12 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
   }
   paint()
 
-  const setAttrs = (attrs: Record<string, unknown>): void => {
+  const setAttrs = (attrs: Record<string, unknown>, history = true): void => {
     const at = getPos()
     if (typeof at !== "number") return
     editor.chain().command(({ tr }) => {
       tr.setNodeMarkup(at, undefined, { ...node.attrs, ...attrs })
+      if (!history) tr.setMeta("addToHistory", false)
       return true
     }).run()
   }
@@ -147,6 +156,120 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
   }
   numberLines()
 
+  // JSON words open as a tree, the top level open and the rest folded, so a long paste takes a few lines; "Code" in
+  // the header shows the words to edit, remembered on the block (jsonView). Words that stop being JSON lose the
+  // switch and stay words; JSON again, the switch comes back on Code. The caret come into the words some other way
+  // (the arrow keys, a search) shows them while it is there, so nothing is ever typed out of sight.
+  let text = node.textContent
+  let json = jsonOf(text)
+  let editing = false
+  // A note that cannot be changed (a reader, a past version) still switches, for this look only.
+  let ownView: "tree" | "code" | null = null
+  let shown: "tree" | "code" | null = null
+  let root: Root | null = null
+  let drawnFor: object | null = null
+  let wake = 0
+  let drawnWake = 0
+  const view = (): "tree" | "code" | null => {
+    if (!json) return null
+    if (editing) return "code"
+    return ownView ?? (node.attrs.jsonView === "code" ? "code" : "tree")
+  }
+  const leave = (): void => {
+    const at = getPos()
+    if (typeof at === "number") editor.chain().focus().setNodeSelection(at).run()
+  }
+  // The height the block had before a switch to the tree, held until React has laid the tree out (onLaid).
+  let held: number | null = null
+  /** From `from` to the block's height now, gliding; the side coming in fades up. */
+  const glide = (from: number): void => {
+    held = null
+    wrapper.style.height = ""
+    wrapper.style.overflow = ""
+    const to = wrapper.getBoundingClientRect().height
+    if (Math.abs(to - from) < 2) return
+    wrapper.style.overflow = "hidden"
+    const moving = wrapper.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 180, easing: EASING })
+    ;(shown === "tree" ? treeHost : pre).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: EASING })
+    moving.onfinish = moving.oncancel = () => void (wrapper.style.overflow = "")
+  }
+  const onLaid = (): void => {
+    if (held == null) return
+    const from = held
+    held = null
+    glide(from)
+  }
+  /** Draws the tree if it is behind the words or the keys; says whether React has a drawing on its way. */
+  const drawTree = (): boolean => {
+    if (!json || (drawnFor === json && drawnWake === wake)) return false
+    root ??= createRoot(treeHost)
+    drawnFor = json
+    drawnWake = wake
+    root.render(createElement(JsonTree, { value: json, onLeave: leave, wake, onLaid }))
+    return true
+  }
+  /** Tree or words, the block's height gliding from one to the other. */
+  const show = (): void => {
+    const next = view()
+    wrapper.toggleAttribute("data-json", !!json)
+    const from = next !== shown && shown && dom.isConnected && !still() ? wrapper.getBoundingClientRect().height : null
+    const drawing = next === "tree" && drawTree()
+    if (next === shown) return
+    shown = next
+    wrapper.toggleAttribute("data-json-tree", next === "tree")
+    if (from == null) return
+    // A tree React has yet to lay out: the block keeps its height until it has, then glides (never a frame of an
+    // empty panel and then a jump).
+    if (drawing) {
+      held = from
+      wrapper.style.height = `${from}px`
+      wrapper.style.overflow = "hidden"
+    } else glide(from)
+  }
+  const inside = (): boolean => {
+    const at = getPos()
+    if (typeof at !== "number" || !editor.view.hasFocus()) return false
+    const { from, to } = editor.state.selection
+    return from > at && to < at + node.nodeSize
+  }
+  const caret = (): void => {
+    const now = inside()
+    if (now === editing) return
+    editing = now
+    show()
+    drawn.redraw()
+  }
+  const away = (): void => {
+    if (!editing) return
+    editing = false
+    show()
+    drawn.redraw()
+  }
+  // Heard only while the words are JSON: a note of 150 code blocks has no 150 listeners on every caret move.
+  let heard = false
+  const hear = (on: boolean): void => {
+    if (on === heard) return
+    heard = on
+    if (on) editor.on("selectionUpdate", caret).on("focus", caret).on("blur", away)
+    else editor.off("selectionUpdate", caret).off("focus", caret).off("blur", away)
+  }
+  const setView = (to: "tree" | "code"): void => {
+    if (editor.isEditable) setAttrs({ jsonView: to === "code" ? "code" : null }, false)
+    else ownView = to
+    const at = getPos()
+    if (to === "code" && editor.isEditable && typeof at === "number") {
+      // Into the words, at their end, to edit them.
+      editor.chain().focus().setTextSelection(at + 1 + node.content.size).run()
+    } else if (to === "tree") {
+      editing = false
+      // The keys go to the tree's first row.
+      wake++
+    }
+    show()
+    drawn.redraw()
+  }
+  hear(!!json)
+
   const setLanguage = (language: string | null): void => {
     const at = getPos()
     if (typeof at !== "number") return
@@ -163,7 +286,10 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
     setLineNumbers: (on: boolean) => setAttrs({ lineNumbers: on }),
     named: !!fileName(),
     nameFile: startNaming,
+    view: view(),
+    setView,
   }))
+  show()
 
   return {
     dom,
@@ -173,6 +299,13 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
       const changed = next.attrs !== node.attrs || !next.content.eq(node.content)
       node = next
       if (changed) {
+        if (node.textContent !== text) {
+          text = node.textContent
+          json = jsonOf(text)
+          hear(!!json)
+          if (!json) editing = false
+        }
+        show()
         paint()
         numberLines()
         if (!naming) showName()
@@ -181,12 +314,20 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
       return true
     },
     // The controls own their clicks and keys; the code is ProseMirror's.
-    stopEvent: (event) => stopLikeTiptap(event, dom, contentDOM, node),
+    // The tree owns everything inside it too: its rows, its search and its keys.
+    stopEvent: (event) => treeHost.contains(event.target as Node) || stopLikeTiptap(event, dom, contentDOM, node),
     ignoreMutation(mutation) {
       if (mutation.type === "selection") return false
       if (mutation.target === contentDOM && mutation.type === "attributes") return true
       return !contentDOM.contains(mutation.target)
     },
-    destroy: () => drawn.destroy(),
+    destroy: () => {
+      drawn.destroy()
+      hear(false)
+      const gone = root
+      root = null
+      // Not inside ProseMirror's own update, which may be inside a React render (as lazyRoot's).
+      if (gone) setTimeout(() => gone.unmount())
+    },
   }
 }
