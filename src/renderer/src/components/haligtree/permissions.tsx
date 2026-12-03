@@ -7,6 +7,7 @@ import { calendar } from '@/lib/mac-calendar'
 import { haligtree, type Settings } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { Rolling, Tip } from './ui'
+import { num } from '../../../../main/dates'
 
 /**
  * Every macOS permission Haligtree uses, one row each: what it is, why in a line, and "Grant…" or "Granted". The same
@@ -106,7 +107,7 @@ export function PermissionCount({ stands }: { stands: Record<Id, Stand> }): Reac
   return (
     <span data-permit-count={`${given}/${shown.length}`} className="inline-flex h-6 items-center gap-1 rounded-full border border-border bg-background/60 px-2.5 text-meta tabular-nums text-muted-foreground">
       {given === shown.length && <Check aria-hidden className="size-3.5" strokeWidth={2.4} style={{ color: 'var(--tt-color-text-green)' }} />}
-      <Rolling text={`${given} of ${shown.length} granted`} />
+      <Rolling text={`${num(given)} of ${num(shown.length)} granted`} />
     </span>
   )
 }

@@ -26,7 +26,7 @@ import { GroupIcon } from './haligtree/kept-groups'
 import { queueMenu } from '@/lib/reading-queue'
 import { moveToBookItem } from '@/lib/books'
 import { addToQuestion, keepAsking } from './haligtree/questions-view'
-import { age, dayjs, dayKey, daysSince, num, whenInLine } from '../../../main/dates'
+import { age, dayjs, dayKey, daysSince, num, plural, whenInLine } from '../../../main/dates'
 import { EyeOff, Bookmark as Pin } from '@/components/ui/icons'
 import type { IslandState } from './haligtree/islands'
 import { cardItem } from '@/lib/share-card'
@@ -166,7 +166,7 @@ export async function highlightsToGems(ids: string[]): Promise<void> {
     }
   }
   chime('promote')
-  toast(`${num(made.length)} ${made.length === 1 ? 'passage' : 'passages'} kept as gems, each linked to where it came from`, () => void Promise.all(made.map((id) => window.api.haligtree('lifted:undo', 'nugget', id))).then(() => chime('undo')))
+  toast(`${plural(made.length, 'passage')} kept as gems, each linked to where it came from`, () => void Promise.all(made.map((id) => window.api.haligtree('lifted:undo', 'nugget', id))).then(() => chime('undo')))
 }
 
 /**

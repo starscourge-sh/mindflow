@@ -51,8 +51,19 @@ const ALLOWED: [file: string, bit: string, why: string][] = [
   ['src/renderer/src/components/haligtree/settings-view.tsx', '{text.length} of 160', 'a bio is at most 160 letters'],
   ['src/renderer/src/components/haligtree/power-demos.tsx', '{group.tasks.length}', 'a demo with its own few made-up tasks'],
   ['src/renderer/src/components/haligtree/usage-stats.tsx', '<N>{SECTIONS.length}</N>', 'N says a number through num()'],
-  ['src/renderer/src/components/haligtree/stats-view.tsx', '<N>{opened.size}</N>', 'N says a number through num()'],
   ['src/renderer/src/components/turn-into/spelling.tsx', '${here.word.length}', 'a key for what the spellchecker said of a word where it stood'],
+  ['src/renderer/src/components/code/json-tree.tsx', '${here}:${rows.length}', 'a change key'],
+  ['src/renderer/src/components/haligtree/first-screen.tsx', '${text.length}:', 'a key made from a text and its hash'],
+  ['src/renderer/src/components/haligtree/note-window.tsx', ':${trail.length}', 'a React key'],
+  ['src/renderer/src/components/haligtree/permissions.tsx', '${given}/${shown.length}', 'an attribute read by the probes, not shown'],
+  ['src/renderer/src/components/haligtree/span-strip.tsx', 'repeat(${days.length}', 'a CSS grid column count'],
+  ['src/renderer/src/components/haligtree/wrap-story.tsx', 'repeat(${cells.length}', 'a CSS grid column count'],
+  ['src/renderer/src/components/haligtree/wrap-series.tsx', '${total}', "a drawing's viewBox"],
+  ['src/renderer/src/components/haligtree/wrap-stamp.tsx', '${sun.size}%', 'a CSS size'],
+  ['src/renderer/src/components/haligtree/wrap-story.tsx', '${clock.total}s', 'a CSS animation length'],
+  ['src/renderer/src/components/slash/slash-items.tsx', '${count} columns', 'a search word in a keywords list'],
+  ['src/renderer/src/components/ui/particles-rb.tsx', '${s.count}|', 'a cache key'],
+  ['src/renderer/src/lib/docx.ts', 'rLink${links.length}', 'an id inside an exported Word file'],
 ]
 
 /** The template strings in a line of code, comments left out. */

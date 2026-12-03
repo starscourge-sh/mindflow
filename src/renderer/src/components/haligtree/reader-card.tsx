@@ -12,7 +12,7 @@ import { useReading } from '@/lib/reads-in'
 import { useFitText } from '@/lib/fit-text'
 import { chime } from '@/lib/sound'
 import { still } from '@/lib/motion'
-import { dayMonth, dayjs } from '../../../../main/dates'
+import { dayMonth, dayjs, num } from '../../../../main/dates'
 import { Tip, refuse, toast } from './ui'
 import { useTilt } from './tilt'
 import { SHARP, drawOffscreen } from '@/lib/offscreen-picture'
@@ -137,7 +137,7 @@ export function StampLedger(): React.JSX.Element | null {
   ]
   return (
     <div data-stamp-ledger className="mt-4 max-w-sm">
-      <p className="mb-1.5 font-mono text-[0.625rem] font-medium tracking-[0.14em] text-muted-foreground uppercase">Stamps · {rows.filter((one) => one.done).length} of {rows.length}</p>
+      <p className="mb-1.5 font-mono text-[0.625rem] font-medium tracking-[0.14em] text-muted-foreground uppercase">Stamps · {num(rows.filter((one) => one.done).length)} of {num(rows.length)}</p>
       <ul className="m-0 list-none border-t border-border/70 p-0">
         {rows.map((one) => (
           <li key={one.said} data-stamp={one.said} data-earned={one.done || undefined} className="flex items-center gap-3 border-b border-border/70 py-1.5">

@@ -229,7 +229,7 @@ function Sheet({ text, origin, dump = false, onClose }: { text: string; origin: 
         onMouseDown={(event) => event.stopPropagation()}>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b px-5 py-3">
           <h2 className="font-heading text-heading font-semibold text-foreground">{dump ? 'Brain dump' : 'Sort this out'}</h2>
-          <p data-sort-note className="basis-full text-body text-foreground">{dump ? `${num(rows.length)} ${rows.length === 1 ? 'thing' : 'things'}. Fix any words or days; ` : `${num(rows.length)} lines. Change any guess; `}<strong className="font-semibold">{dump ? 'nothing is made until you say so' : 'nothing moves until you say so'}</strong>.</p>
+          <p data-sort-note className="basis-full text-body text-foreground">{dump ? `${plural(rows.length, 'thing')}. Fix any words or days; ` : `${num(rows.length)} lines. Change any guess; `}<strong className="font-semibold">{dump ? 'nothing is made until you say so' : 'nothing moves until you say so'}</strong>.</p>
         </div>
         {/* Each heading the lines sat under, small over an island of its lines, as Display's popover groups its rows. */}
         <div className={`overflow-y-auto px-5 py-4 ${POP_ISLANDS}`}>

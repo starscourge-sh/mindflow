@@ -8,6 +8,7 @@ import { isTranscribing, onTranscribing, transcriptOf } from '@/lib/transcribe'
 import { recordInto } from './voice-note'
 import { Chips } from './display'
 import { Tip, toast } from './ui'
+import { num } from '../../../../main/dates'
 
 /**
  * The voice journal: “Speak” on a Journal day records at the end of the day's page, and its words are made out on this
@@ -71,7 +72,7 @@ export function SpokenThemes({ editor, src, onDone }: { editor: Editor | null; s
         pick={(tag) => setKept((was) => (was.includes(tag) ? was.filter((one) => one !== tag) : [...was, tag]))} />
       <span className="text-muted-foreground">{offer.by === 'ai' ? 'Read by Hal AI, on this Mac' : 'Your own tags, named in it'}</span>
       <span className="ml-auto flex items-center gap-1">
-        <Button size="sm" variant="ghost" data-spoken-themes-add disabled={!kept.length} className="cursor-pointer" onClick={add}>{kept.length === 1 ? 'Add the tag' : `Add ${kept.length} tags`}</Button>
+        <Button size="sm" variant="ghost" data-spoken-themes-add disabled={!kept.length} className="cursor-pointer" onClick={add}>{kept.length === 1 ? 'Add the tag' : `Add ${num(kept.length)} tags`}</Button>
         <Tip label="Not now: no tags added">
           <button type="button" aria-label="Not now" data-spoken-themes-off onClick={() => (chime('fold'), done.current())}
             className="grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"><X className="size-3.5" /></button>

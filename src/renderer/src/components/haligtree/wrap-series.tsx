@@ -3,7 +3,7 @@ import { animate, motion, useMotionTemplate, useMotionValue, useTransform, type 
 import { EASE, still } from '@/lib/motion'
 import { paper as paperSound, stamp as stampSound } from '@/lib/sound'
 import { barsOf, issueOf, SPAN_INK } from '@/lib/share-card'
-import { dayjs, num } from '../../../../main/dates'
+import { dayjs, num, plural } from '../../../../main/dates'
 import { TYPE } from './wrap-look'
 import { Avatar } from './avatar'
 import { tagTint } from './tag-icon'
@@ -171,7 +171,7 @@ export function LuggageTag({ name, count, tint, at }: { name: string; count: str
       <svg aria-hidden viewBox="0 0 100 60" preserveAspectRatio="none" className="absolute top-0 left-1/2 h-[4.2em] w-[3em] -translate-x-1/2 overflow-visible">
         <path d="M50 -40 C 46 10, 56 30, 50 60" fill="none" stroke="#8a6a3f" strokeWidth="2.4" strokeLinecap="round" />
       </svg>
-      <motion.button type="button" aria-label={`#${name}, ${count}`} onClick={() => setPush((was) => (was > 0 ? -9 : 9))}
+      <motion.button type="button" aria-label={`#${name}, ${num(count)}`} onClick={() => setPush((was) => (was > 0 ? -9 : 9))}
         className="relative block w-full cursor-pointer text-left" style={{ rotate: swing, transformOrigin: '50% 0.9em' }}
         initial={at === undefined || still() ? false : { y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 120, damping: 14, delay: at ?? 0 }}>
         <div className="relative aspect-[5/8] w-full" style={{ clipPath: 'polygon(22% 0, 78% 0, 100% 14%, 100% 100%, 0 100%, 0 14%)', background: 'linear-gradient(160deg, #efdcae, #e2c88f 60%, #d6b97c)', filter: 'drop-shadow(0 10px 14px rgb(30 20 10 / 0.3))' }}>
@@ -587,7 +587,7 @@ export function Reel({ pictures, title, issue, when, at }: { pictures: { src: st
   const named = [...new Set(pictures.map((one) => one.title.replace(/\.[a-z0-9]+$/i, '').trim()).filter(Boolean))].slice(0, 3)
   return (
     <div data-series-reel className="relative mx-auto aspect-square w-[min(100%,24em)] [container-type:inline-size]">
-      <motion.button type="button" aria-label={`${title}: ${scenes.length} pictures. Click to turn on one.`} onClick={() => setLever((was) => was + 1)}
+      <motion.button type="button" aria-label={`${title}: ${plural(scenes.length, 'picture')}. Click to turn on one.`} onClick={() => setLever((was) => was + 1)}
         className="absolute inset-0 cursor-pointer rounded-full" style={{ rotate: turn, filter: 'drop-shadow(0 2px 2px rgb(30 20 10 / 0.25)) drop-shadow(0 16px 22px rgb(30 20 10 / 0.3))' }}
         initial={at === undefined || still() ? false : { scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 140, damping: 18, delay: at ?? 0 }}>
         {/* The card disc: cream board, a faint fibre, a little lighter where the light falls. */}

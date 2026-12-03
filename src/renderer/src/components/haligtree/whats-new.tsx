@@ -9,7 +9,7 @@ import { SANDBOX } from '@/lib/sandbox'
 import { Button } from '@/components/ui/button'
 import { Page, Pressed } from './ui'
 import { showMe } from './powers-view'
-import { dated, dayjs } from '../../../../main/dates'
+import { dated, dayjs, plural } from '../../../../main/dates'
 import { APP_NAME } from '../../../../main/name'
 
 /**
@@ -194,7 +194,7 @@ export function WhatsNewPage({ focus, onView }: { focus?: string; onView: (id: s
                 <h2 className="mt-1 text-[clamp(2rem,5cqi,2.75rem)] leading-[1.05] font-medium tracking-[-0.025em] text-balance text-foreground" style={{ fontFamily: 'var(--mf-display)' }}>{release.title}</h2>
                 <div className="mt-4 flex flex-wrap gap-1.5">
                   {release.version && <span data-release-version className="inline-flex h-7 items-center rounded-full border border-foreground/70 px-3 text-control font-medium text-foreground tabular-nums">{APP_NAME} {release.version}</span>}
-                  <span className="inline-flex h-7 items-center rounded-full border px-3 text-control text-muted-foreground tabular-nums">{list.length} {list.length === 1 ? 'change' : 'changes'}</span>
+                  <span className="inline-flex h-7 items-center rounded-full border px-3 text-control text-muted-foreground tabular-nums">{plural(list.length, 'change')}</span>
                 </div>
                 <p className="mt-5 max-w-[34rem] text-[1.0625rem] leading-snug text-pretty text-foreground italic" style={{ fontFamily: 'var(--mf-display)' }}>
                   {leads.join(', ')}{list.length > leads.length ? `, and ${list.length - leads.length} more.` : '.'}

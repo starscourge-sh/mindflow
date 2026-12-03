@@ -1,4 +1,4 @@
-import { dayjs } from '../../../main/dates'
+import { dayjs, num, plural } from '../../../main/dates'
 
 /**
  * A few true, plain sentences about you from your own notes and tasks over a week or a month: when you write most,
@@ -32,7 +32,7 @@ const most = <T>(list: T[], key: (one: T) => string): { key: string; count: numb
   return best
 }
 const pct = (part: number, whole: number): string => `${Math.round((part / whole) * 100)}%`
-const many = (n: number, one: string, more = `${one}s`): string => `${n} ${n === 1 ? one : more}`
+const many = plural
 
 /** `from` and `to` as ISO days (to not included); `now` for what is already past. */
 export function selfLines(notes: Note[], tasks: Done[], from: string, to: string, now = new Date()): SelfLine[] {
@@ -48,12 +48,12 @@ export function selfLines(notes: Note[], tasks: Done[], from: string, to: string
     const part = most(written, (one) => partOf(one.capturedAt).name)!
     const said = PARTS.find((one) => one.name === part.key)!
     // Said only when one part of the day stands out: at least two in five.
-    if (part.count / written.length >= 0.4) lines.push({ id: 'when', line: `You write most in ${part.key}.`, numbers: `${part.count} of your ${written.length} notes (${pct(part.count, written.length)}) were caught between ${said.said}.` })
+    if (part.count / written.length >= 0.4) lines.push({ id: 'when', line: `You write most in ${part.key}.`, numbers: `${num(part.count)} of your ${num(written.length)} notes (${pct(part.count, written.length)}) were caught between ${said.said}.` })
   }
   if (written.length >= 3) {
     const day = most(written, (one) => dayjs(one.capturedAt).format('dddd'))!
     const days = new Set(written.map((one) => dayjs(one.capturedAt).format('YYYY-MM-DD'))).size
-    if (day.count >= 2) lines.push({ id: 'day', line: `${day.key} is your day for writing.`, numbers: `${many(day.count, 'note')} on ${day.key}s, of ${written.length} over ${many(days, 'day')} you wrote on.` })
+    if (day.count >= 2) lines.push({ id: 'day', line: `${day.key} is your day for writing.`, numbers: `${many(day.count, 'note')} on ${day.key}s, of ${num(written.length)} over ${many(days, 'day')} you wrote on.` })
   }
   const dealt = finished.length + carried.length
   if (dealt >= 3) {
@@ -61,12 +61,12 @@ export function selfLines(notes: Note[], tasks: Done[], from: string, to: string
     lines.push({
       id: 'carry',
       line: ahead ? `You finish more than you carry over.` : `You carry over more than you finish.`,
-      numbers: `${many(finished.length, 'task')} done, ${carried.length} dated in it and still open: ${pct(finished.length, dealt)} finished.`
+      numbers: `${many(finished.length, 'task')} done, ${num(carried.length)} dated in it and still open: ${pct(finished.length, dealt)} finished.`
     })
   }
   if (finished.length >= 5) {
     const part = most(finished, (one) => partOf(one.completedAt!).name)!
-    if (part.count / finished.length >= 0.4) lines.push({ id: 'done', line: `You get things done in ${part.key}.`, numbers: `${part.count} of the ${many(finished.length, 'task')} you finished (${pct(part.count, finished.length)}) were ticked off between ${PARTS.find((one) => one.name === part.key)!.said}.` })
+    if (part.count / finished.length >= 0.4) lines.push({ id: 'done', line: `You get things done in ${part.key}.`, numbers: `${num(part.count)} of the ${many(finished.length, 'task')} you finished (${pct(part.count, finished.length)}) were ticked off between ${PARTS.find((one) => one.name === part.key)!.said}.` })
   }
   return lines
 }

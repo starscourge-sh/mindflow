@@ -70,7 +70,7 @@ import { LiveDot, SessionDot, TaskSpent, heldStill, useTaskTime, type TaskTime }
 import { SiteBlockField } from './site-block-field'
 import { RoutineNumbers, TaskFocusNumbers } from './focus-stats'
 import { GlossButton, GlossLine } from './gloss-line'
-import { dated, dayjs, dayKey, num, startOfDay } from '../../../../main/dates'
+import { dated, dayjs, dayKey, num, plural, startOfDay } from '../../../../main/dates'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, EASING, glideWay, shift, still } from '@/lib/motion'
 import { notes, type Day } from '@/lib/notes'
@@ -1469,7 +1469,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       void Promise.all(back.map(({ task, day }) => (day ? haligtree.saveTask(task.id, day.save) : Promise.resolve()))).then(() => {
         chime('unshelve')
         several.forget()
-        toast(`Out of Maybe: ${back.length} tasks`, () => void Promise.all(back.map(({ task, day, at }) => (day ? haligtree.saveTask(task.id, day.was) : Promise.resolve()).then(() => call('task:hold', task.id, at)))).then(() => chime('away')))
+        toast(`Out of Maybe: ${plural(back.length, 'task')}`, () => void Promise.all(back.map(({ task, day, at }) => (day ? haligtree.saveTask(task.id, day.was) : Promise.resolve()).then(() => call('task:hold', task.id, at)))).then(() => chime('away')))
       })
     })
   }

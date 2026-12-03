@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react'
 import { FLOAT } from '@/lib/float'
+import { num } from '../../../../main/dates'
 import { chime } from '@/lib/sound'
 import { RATES, leftAt, pauseReadOn, rateReadOn, readOn, skipReadOn, stopReadOn, useReadOn, type ReadSource } from '@/lib/read-on'
 import { Tip } from '@/components/haligtree/ui'
@@ -74,7 +75,7 @@ export function pdfSource(root: HTMLElement, src: string, pages: number): ReadSo
 /** An article's paragraphs, headings and list lines, in order. */
 export function webSource(root: HTMLElement, href: string): ReadSource & { blocks: HTMLElement[] } {
   const blocks = [...root.querySelectorAll<HTMLElement>('.web-reader-column :is(p, h1, h2, h3, h4, li, blockquote)')].filter((one) => !one.querySelector('p, li') && one.textContent?.trim())
-  return { id: `web:${href}`, count: blocks.length, blocks, label: (n) => `paragraph ${n + 1} of ${blocks.length}`, unit: (n) => Promise.resolve(blocks[n] ?? null) }
+  return { id: `web:${href}`, count: blocks.length, blocks, label: (n) => `paragraph ${num(n + 1)} of ${num(blocks.length)}`, unit: (n) => Promise.resolve(blocks[n] ?? null) }
 }
 
 /**

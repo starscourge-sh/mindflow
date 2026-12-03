@@ -5,7 +5,7 @@ import { Bookmark, CalendarDays, Check, CircleHelp, ListChecks, ListTodo, Mic, U
 
 import { cn } from '@/lib/cn'
 import { chime } from '@/lib/sound'
-import { num } from '../../../../main/dates'
+import { num, plural } from '../../../../main/dates'
 import { makeTask } from '@/lib/tasks'
 import { call, haligtree, useLive } from '@/lib/haligtree'
 import { pointAtLine } from '@/extensions/meeting'
@@ -221,7 +221,7 @@ export function MeetingView({ node, editor, updateAttributes }: NodeViewProps): 
     setNaming(null)
     chime('settled')
     const moved = lines.filter((one) => one.who === from).length
-    toast(`${voiceName(from, a.names)} and ${voiceName(into, a.names)} are one person now: ${num(moved)} ${moved === 1 ? 'line' : 'lines'} moved`, () => updateAttributes(before))
+    toast(`${voiceName(from, a.names)} and ${voiceName(into, a.names)} are one person now: ${plural(moved, 'line')} moved`, () => updateAttributes(before))
   }
 
   const fix = (id: string, words: string): void => {

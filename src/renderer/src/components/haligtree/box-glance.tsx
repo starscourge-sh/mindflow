@@ -9,7 +9,7 @@ import { haligtree, unloaded, useLive, type Due, type Task } from '@/lib/haligtr
 import { keepTyped } from '@/lib/keep-typed'
 import { byKeys } from '@/lib/motion'
 import { chime } from '@/lib/sound'
-import { dayKey, dayjs } from '../../../../main/dates'
+import { dayKey, dayjs, plural } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 import { CaptureList, type CaptureMeta } from '../capture-list'
 import { EventLine, allDayOn, colorFor, macShown, span, type Shown } from './calendar-events'
@@ -449,7 +449,7 @@ function ReviewGlance({ words, acts, onOpen }: { words: string; acts: React.RefO
     <div data-glance-review className="flex flex-col">
       {/* How many, on its own line and in the body's size: the one fact this tab is for. */}
       <p data-glance-due className="px-2 pt-1 pb-1.5 text-body text-foreground">
-        <span className="font-semibold tabular-nums">{due.length ? `${due.length} ${due.length === 1 ? 'card' : 'cards'} due today` : 'No cards due today.'}</span>
+        <span className="font-semibold tabular-nums">{due.length ? `${plural(due.length, 'card')} due today` : 'No cards due today.'}</span>
         {due.length > 0 && <span className="text-muted-foreground"> <Kbd>↵</Kbd> studies them in Review</span>}
       </p>
       {shown.map((one, index) => (

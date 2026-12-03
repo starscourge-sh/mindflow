@@ -23,7 +23,7 @@ import { examples, fillBox, holdKeys, STORY_DAY, tellBox } from '@/lib/welcome-b
 import { pickStory, story } from '@/lib/welcome-stories'
 import type { CaptureMeta } from '@/components/capture-list'
 import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
-import { dayjs } from '../../../../main/dates'
+import { dayjs, num } from '../../../../main/dates'
 import { clock, when } from '@/lib/clock'
 import { readTask } from '../../../../main/task-words'
 import { ThemeDial, turnDial } from './theme-dial'
@@ -1193,7 +1193,7 @@ function YouChapter({ setup, onChange, still, report, paid, onPaid: setPaid, onN
   return (
     // Each question arrives as a page of its own does: its words rise, its answer and the thing beside it come after.
     <Split key={q} fit words={<>
-      <Words tag={`About you · ${at + 1} of ${QUESTIONS.length}`} title={asked.title} still={still} done>{asked.line}</Words>
+      <Words tag={`About you · ${num(at + 1)} of ${num(QUESTIONS.length)}`} title={asked.title} still={still} done>{asked.line}</Words>
       <motion.div data-you-answer={q} className="mt-[clamp(0.75rem,3vh,2rem)] w-[min(30rem,100%)]" initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: ENTER, delay: 0.1 }}>
         {answer}
       </motion.div>

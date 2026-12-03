@@ -4,7 +4,7 @@ import { chime } from '@/lib/sound'
 import { useReading } from '@/lib/reads-in'
 import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { openPass } from './pass'
-import { dayjs, num } from '../../../../main/dates'
+import { dayjs, num, plural } from '../../../../main/dates'
 
 const HIDDEN = 'inbox-lines:hidden'
 const today = (): string => dayjs().format('YYYY-MM-DD')
@@ -83,7 +83,7 @@ export function InboxLines({ held = 0 }: { held?: number }): React.JSX.Element |
   const lines = [
     // "Older" is the Inbox's word for what is past its days ("81 older captures"); these are today's few picked from
     // what has waited, so they say that, never "old" too (3 Dec pass: three counts, "old" in two of them).
-    old > 0 && !hidden.includes('old') && { id: 'old', text: `${num(old)} ${old === 1 ? 'capture' : 'captures'} picked for today's tidy.`, act: 'Tidy them', run: tidy },
+    old > 0 && !hidden.includes('old') && { id: 'old', text: `${plural(old, 'capture')} picked for today's tidy.`, act: 'Tidy them', run: tidy },
     // The daily tidy is the same walk as the old captures' line: said once, by that line, when both would show.
     nudge && !(nudge.kind === 'tidy' && old > 0) && !hidden.includes('nudge') && { id: 'nudge', text: nudge.text, act: nudge.kind === 'tidy' ? 'Tidy now' : nudge.kind === 'goal' ? 'Open it' : 'Review now',
       run: () => (chime('open'), nudge.kind === 'tidy' ? openPass('tidy') : nudge.kind === 'goal' && nudge.id ? window.api.openInHome('goal', nudge.id) : window.api.openInHome('view', nudge.view)) },

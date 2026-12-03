@@ -7,6 +7,7 @@ import { refuse, Tip, toast } from "@/components/haligtree/ui"
 import { ChevronDown, ChevronRight, ChevronUp, Copy, Link } from "@/components/ui/icons"
 import { chime } from "@/lib/sound"
 import { EASE, glideWay, spring, still } from "@/lib/motion"
+import { plural } from "../../../../main/dates"
 
 /**
  * A code block's JSON drawn as a tree you read at a glance (work list 321, the owner's uiarc.dev reference): each
@@ -55,7 +56,7 @@ function entriesOf(value: object): Map<string, Entry> {
 /** What a row holds, in words: "object, 5 keys", "array, 3 items", "string". */
 const kindWords = (entry: Entry): string =>
   entry.kind === "object" ? `object, ${count(entry.kids.length, "key")}` : entry.kind === "array" ? `array, ${count(entry.kids.length, "item")}` : entry.kind
-const count = (n: number, word: string): string => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`
+const count = (n: number, word: string): string => plural(n, word)
 /** A value as it is copied: words as they are, anything else as JSON. */
 const copied = (entry: Entry): string => (entry.kind === "string" ? (entry.value as string) : JSON.stringify(entry.value, null, 2))
 
