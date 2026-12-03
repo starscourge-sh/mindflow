@@ -137,7 +137,7 @@ export function MonthShowMenu({ children }: { /** More lines under the switches:
  * Sideways swipes are never the month's: they are Back and Forward.
  */
 export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid = [], bars = [], onPickDay, dayMenu, onDrawDays, pictures }: {
-  /** A picture a day earned (the Calendar's, calendar-view.tsx `useDayPictures`): drawn behind its date and things. */
+  /** A picture a day earned (the Calendar's, calendar-view.tsx `useDayPictures`): drawn under its date and things, in the room they leave. */
   pictures?: Map<string, DayPicture>
   /** A press on a day's empty part, which dragged across days draws one event over them (the Calendar's). */
   onDrawDays?: (event: React.PointerEvent, day: string) => void
@@ -806,8 +806,10 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
 export type DayPicture = { src: string; more: number; title: string }
 
 /**
- * The day's picture, laid in its lower corner like a print stuck on a planner's page: a white edge, a hair of tilt,
- * behind the date and the day's things, which stay on top and readable; a busy day says "+N" on its corner.
+ * The day's picture, laid in its lower corner like a print stuck on a planner's page: a white edge, a hair of tilt; a
+ * busy day says "+N" inside its corner. It lives in the room the day's date and things leave under them
+ * ([data-day-picture-room]), never on top of words: a day with no room left shows none (main.css hides it there).
+ * Owner, 3 Dec: the picture sat over the date and over "Run the Voight-Kampff test".
  */
 function DaySticker({ one, day }: { one: DayPicture; day: Dayjs }): React.JSX.Element {
   const [small, setSmall] = useState<string | null>(null)
@@ -818,16 +820,18 @@ function DaySticker({ one, day }: { one: DayPicture; day: Dayjs }): React.JSX.El
   }, [one.src])
   const tilt = [-3, 2, -1.5, 3, -2.5, 1.5, -1][day.date() % 7]
   return (
-    <span aria-hidden data-day-picture={one.more || undefined} className="pointer-events-none absolute right-1.5 bottom-1.5 z-0 block h-[58%] max-h-24 min-h-8 aspect-[4/5] rounded-[2px] bg-[#fbf8f1] p-[3px] shadow-[0_1px_2px_rgb(40_30_20/0.25),0_4px_10px_-4px_rgb(40_30_20/0.3)] transition-opacity duration-300"
-      style={{ rotate: `${tilt}deg`, opacity: small ? 1 : 0 }}>
-      {small && <img src={small} alt="" draggable={false} decoding="async" className="size-full rounded-[1px] object-cover" />}
-      {one.more > 0 && <span className="absolute -top-1.5 -right-1.5 rounded-full bg-foreground px-1.5 text-[10px] leading-4 font-semibold text-background tabular-nums">+{num(one.more)}</span>}
+    <span aria-hidden data-day-picture-room className="pointer-events-none flex min-h-0 flex-1 basis-0 items-end justify-end pt-1.5 pr-0.5 pb-0.5">
+      <span data-day-picture={one.more || ''} className="relative block h-full max-h-24 aspect-[4/5] rounded-[2px] bg-[#fbf8f1] p-[3px] shadow-[0_1px_2px_rgb(40_30_20/0.25),0_4px_10px_-4px_rgb(40_30_20/0.3)] transition-opacity duration-300"
+        style={{ rotate: `${tilt}deg`, opacity: small ? 1 : 0 }}>
+        {small && <img src={small} alt="" draggable={false} decoding="async" className="size-full rounded-[1px] object-cover" />}
+        {one.more > 0 && <span className="absolute top-1 right-1 rounded-full bg-foreground px-1.5 text-[10px] leading-4 font-semibold text-background tabular-nums">+{num(one.more)}</span>}
+      </span>
     </span>
   )
 }
 
 function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, onAdd, onPress, onPick, menu, onDay, onLine, onPickLine, lineMenu, onItem, room, reserve = 0, extra: given = [], picture }: {
-  /** The picture the day earned, behind its date and things. */
+  /** The picture the day earned, under its date and things. */
   picture?: DayPicture
   /** A press on the day's empty part, which may become a drag across days. */
   onPress?: (event: React.PointerEvent) => void
@@ -890,8 +894,7 @@ function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, 
       onClick={(event) => empty(event) && (onPick ? onPick() : (chime('tap'), onAdd()))}
       onDoubleClick={onPick ? (event) => empty(event) && onAdd() : undefined}
       data-picture={picture ? '' : undefined}
-      className={`group/day relative flex min-h-0 min-w-0 cursor-pointer flex-col overflow-hidden p-1.5 transition-colors [&>*:not([data-day-picture])]:relative [&>*:not([data-day-picture])]:z-[1] ${onPress ? 'select-none' : ''} ${isOver ? 'bg-accent ring-1 ring-foreground/25 ring-inset' : adding ? 'bg-[color-mix(in_oklab,var(--foreground)_7%,var(--background))]' : rest} ${outside ? '[&_:is([data-plan-more],[data-plan-task])]:[--foreground:var(--muted-foreground)] [&_:is([data-plan-more],[data-plan-task])]:text-foreground [&_:is([data-plan-more],[data-plan-task],[data-mark-flag])_:is(svg,img)]:opacity-50' : ''}`}>
-      {picture && !outside && <DaySticker one={picture} day={day} />}
+      className={`group/day relative flex min-h-0 min-w-0 cursor-pointer flex-col overflow-hidden p-1.5 transition-colors ${onPress ? 'select-none' : ''} ${isOver ? 'bg-accent ring-1 ring-foreground/25 ring-inset' : adding ? 'bg-[color-mix(in_oklab,var(--foreground)_7%,var(--background))]' : rest} ${outside ? '[&_:is([data-plan-more],[data-plan-task])]:[--foreground:var(--muted-foreground)] [&_:is([data-plan-more],[data-plan-task])]:text-foreground [&_:is([data-plan-more],[data-plan-task],[data-mark-flag])_:is(svg,img)]:opacity-50' : ''}`}>
       <div className="flex items-center gap-1.5">
         <button type="button" onClick={() => (chime('open'), onDay(key))} aria-label={`Open ${day.format('dddd D MMMM')}${picture ? `. ${picture.more ? `${num(picture.more + 1)} pictures` : 'A picture'} kept` : ''}${count ? `. Opened ${APP_NAME}${count > 1 ? ` ${num(count)} times` : ''}` : ''}${caught ? `. ${plural(caught, 'capture')}` : caught === 0 ? '. Nothing captured' : ''}`}
           aria-current={key === today ? 'date' : undefined}
@@ -910,7 +913,7 @@ function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, 
       {/* The bars' lanes; a bar's chip keeps its own 2px under the date, as every tinted chip does. */}
       {reserve > 0 && <span aria-hidden className="shrink-0" style={{ height: reserve * LINE() }} />}
       {/* Wide enough, each thing by name; narrow (a small window), a dot for each and the count, never words cut to a letter. */}
-      {wide && <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {wide && <div className={`flex min-h-0 flex-col overflow-hidden ${picture && !outside ? 'shrink' : 'flex-1'}`}>
         {draft}
         {flags.map((one) => <MarkLine key={one.id} one={one} onItem={onItem} onDay={onDay} />)}
         {events}
@@ -928,6 +931,8 @@ function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, 
           {num(total)}
         </button>
       )}
+      {/* Last, in the room the date and the day's things leave: never above the date, never over a word. */}
+      {picture && !outside && <DaySticker one={picture} day={day} />}
     </div>
   )
   return menu ? <RowMenu items={menu}>{cell}</RowMenu> : cell
