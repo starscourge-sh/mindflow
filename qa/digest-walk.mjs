@@ -7,7 +7,7 @@
 // into an OfflineAudioContext (memory, never a speaker), and the live music is never made under test.
 // Frames go to QA_SHOTS (default qa/local.noindex/digest-all). Lay them beside the owner's 2 Dec shots
 // (~/Documents/haligtree/Studio/research/digest-review-2dec/4777-4805.png): pages-<kind>-<look>.png.
-//   qa/run-one.sh out-x zz-digest-all QA_SHOTS=/some/folder
+//   qa/run-one.sh out-x digest-walk QA_SHOTS=/some/folder
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pastArrival, sandbox } from './sandbox-lib.mjs'
