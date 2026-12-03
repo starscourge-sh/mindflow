@@ -16,7 +16,7 @@ import { unloaded, useLive, haligtree, type Item, type PeriodPage } from '@/lib/
 import { KeepOrDrop } from './keep-drop'
 import { LetGo } from './let-go'
 import { openOnes } from './goals-view'
-import { exampleMonth, exampleYear } from '@/lib/examples'
+import { exampleMonth } from '@/lib/examples'
 import { Example } from './example'
 import { useKept } from '@/lib/nav'
 import { DayBanner } from './scenery'
@@ -529,9 +529,9 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
   const last = current ? dayjs().month() + 1 : 12
   const all = Array.from({ length: last }, (_, at) => `${year}-${String(at + 1).padStart(2, '0')}`)
   const named = real.filter((one) => one.season).length
-  // No season named in any month yet: a made-up year shows what the page becomes, dimmed and out of reach.
-  const example = !unloaded(real) && !named && current
-  const months = example ? exampleYear(year, all.length) : real
+  // No season named yet: the real months, each "Not named", and the line above saying how one gets its name. A made-up
+  // year ("The month I read Frankenstein in two nights") stood in a person's own diary as if it were theirs (3 Dec pass).
+  const months = real
   return (
     <Page
       waiting={unloaded(real)}
@@ -544,14 +544,13 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
         <DayBanner day={`${year}-01-01`} seed={`year:${year}`} className="list-out" title={String(year)} line={current ? 'This year' : undefined}
           fallback={<h1 className={`${HEADLINE} text-foreground tabular-nums`}><Rolling text={year} /></h1>} />
         <p className="mt-1 text-meta text-muted-foreground">
-          {!unloaded(months) && <Typed key={`${year}-${named}`} text={named ? `${num(named)} of ${plural(all.length, 'month')} named so far.` : 'No month has a name yet: looking back, give one a name on its month\'s page, and it lines up here as these examples do.'} step={28} />}
+          {!unloaded(months) && <Typed key={`${year}-${named}`} text={named ? `${num(named)} of ${plural(all.length, 'month')} named so far.` : 'No month has a name yet. Looking back, give one a name on its month\'s page and it lines up here.'} step={28} />}
         </p>
         {/* The year as a ruler, the marked days standing tall and named: right-click a day to mark it. */}
         {/* Its boxes (the ruler's card, the example line, a month's lit row) on the page's box edge, pulled out of the
             sheet's word edge (list-out): they sat 8px further in than every other page's boxes. */}
         <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} /></div>
-        <Example on={example} flush className="mt-6 list-out" tryIt={<><strong><button type="button" onClick={() => (chime('season'), onMonth(dayjs().format('YYYY-MM')))} className="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">open this month's page</button> and give it a name, looking back.</strong> Each month you name lines up here.</>}>
-        <ol className={example ? 'flex flex-col' : 'mt-6 flex flex-col list-out'}>
+        <ol className="mt-6 flex flex-col list-out">
           {all.map((month) => {
             const page = months.find((one) => one.month === month)
             // The month you are in, marked quietly: a soft fill, its name in full ink and a dot.
@@ -573,7 +572,6 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
             )
           })}
         </ol>
-        </Example>
         {/* The yearly look back: forty questions, ten at a time, answered on the year's own page. */}
         <YearQuestions key={year} year={year} />
       </div>

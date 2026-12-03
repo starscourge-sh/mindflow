@@ -1676,7 +1676,7 @@ const MonthDemo: Demo = ({ live }) => {
           )
         })}
       </div>
-      <div className="h-4 text-center text-meta text-muted-foreground"><Rolling text={['A page written', 'Reviews done', 'A marked day', 'An exam', 'Cards due'][at]} by="word" /></div>
+      <div className="h-4 text-center text-meta text-muted-foreground"><Rolling text={['A page written', 'Reviews done', 'A marked day', 'An exam', 'Due for review today'][at]} by="word" /></div>
     </div>
   )
 }

@@ -428,8 +428,8 @@ try {
   {
     await gKey('m')
     const legend = (await text('[data-month-legend]'))[0] ?? ''
-    check('calendar', 'G M: the Month page with its key', /A page written.*Reviews done.*A marked day.*An exam.*Cards due/.test(legend), legend)
-    check('calendar', 'days gone show reviews; days ahead the cards due', (await h.locator('[data-grid-day][data-reviews]').count()) > 0 && (await h.locator('[data-grid-day] [data-due-count]').count()) > 0)
+    check('calendar', 'G M: the Month page with its key', /A page written.*Reviews done.*A marked day.*An exam.*Due for review today/.test(legend), legend)
+    check('calendar', 'days gone show reviews; today the cards due', (await h.locator('[data-grid-day][data-reviews]').count()) > 0 && (await h.locator('[data-grid-day] [data-due-count]').count()) > 0)
     check('calendar', 'and pages written', (await h.locator('[data-grid-day] [data-page-dot]').count()) > 0)
     await h.locator(`[data-grid-day="${day(0)}"]`).click()
     await wait(1000)

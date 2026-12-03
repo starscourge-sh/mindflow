@@ -307,7 +307,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
   const marked = useLive(() => (calendar ? haligtree.dayMarks(days[0], days[days.length - 1]) : Promise.resolve({ pages: [] as string[], reviews: {} as Record<string, number> })),
     { pages: [] as string[], reviews: {} as Record<string, number> }, [calendar, days[0], days[days.length - 1]])
   const ahead = days[days.length - 1] >= today ? daysBetween(today, days[days.length - 1]) + 1 : 0
-  const load = useLive(() => (calendar && ahead > 0 ? haligtree.reviewLoad(ahead) : Promise.resolve([] as number[])), [] as number[], [calendar, ahead], ['item'])
+  const load = useLive(() => (calendar && ahead > 0 ? haligtree.reviewLoad(1) : Promise.resolve([] as number[])), [] as number[], [calendar, ahead], ['item'])
   // Its page waits for these (lib/reads-in.tsx): before, each day's "6 kept" and its marks came a beat after the days.
   useReading(unloaded(all) || unloaded(made) || unloaded(marked) || unloaded(load))
   const pages = new Set(marked.pages)
@@ -331,7 +331,9 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
           const exams = here.filter((one) => one.exam)
           const own = here.filter((one) => !one.exam)
           const reviews = calendar ? (marked.reviews[day] ?? 0) : 0
-          const due = calendar && day >= today ? (load[daysBetween(today, day)] ?? 0) : 0
+          // Cards due, said on today only: a forecast in every cell read as a ledger of debts, and "27 due" beside a task's
+          // day left open what was due (3 Dec pass). Today's is the one a person can act on.
+          const due = calendar && day === today ? (load[0] ?? 0) : 0
           const page = calendar && pages.has(day)
           // A calendar day: reviews done tint it, a marked day rings it; elsewhere a mark tints it, as before. Every day
           // has its cell, quiet when empty and today's stronger, so the row reads as one even strip: with a box only on
@@ -342,9 +344,9 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                 // Mixed into the day's own paper, not into nothing: see-through, the grid's dark lines showed through and a
                 // reviewed day went near black under its words in Brutal.
                 background: reviews ? `color-mix(in oklab, var(--tt-color-text-purple) ${Math.round(6 + (reviews / most) * 16)}%, var(--background))` : undefined,
-                // An outline, not a shadow: Brutal turns a drawn shadow into its hard one.
-                outline: own.length ? `1.5px solid ${inkOf(own[0])}` : undefined,
-                outlineOffset: own.length ? '-1.5px' : undefined
+                // A marked day wears its colour as a wash over the reviews', never a rectangle drawn round it (the rule: no
+                // outline round a shaped thing; a red box read as selected, 3 Dec pass). Its name in its ink says which.
+                ...(own.length ? { background: `color-mix(in oklab, ${inkOf(own[0])} 16%, var(--background))` } : {})
               }
             : here.length ? { background: `color-mix(in oklab, ${inkOf(here[0])} ${now ? 16 : 9}%, transparent)` } : undefined
           const said = [
@@ -373,8 +375,16 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                   {calendar
                     ? <span data-day-number aria-current={now ? 'date' : undefined} className={dayNumberLook(now, false, false)}>{fact.date}</span>
                     : <span className={`text-xs tabular-nums ${now ? 'font-semibold text-[var(--tt-brand-color-400)]' : gone ? 'text-(--mf-muted-strong)' : 'text-foreground'}`}>{fact.date}</span>}
-                  {!calendar && !!kept.get(day) && <span className="ml-auto shrink-0 text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">{num(kept.get(day)!)}<span className="hidden @min-[4.75rem]:inline"> caught</span></span>}
-                  {due > 0 && <span data-due-count className="ml-auto shrink-0 text-[0.6875rem] text-foreground tabular-nums">{num(due)}<span className="hidden @min-[4.75rem]:inline"> due</span></span>}
+                  {/* What was caught, as a dot each (a number past seven), small and tight: "6 caught" in tiny grey type in a
+                      row of mostly empty cells read as a table, not a week (3 Dec pass). The words are in its label. */}
+                  {!calendar && !!kept.get(day) && (
+                    <span data-caught-dots aria-hidden className="ml-auto flex shrink-0 items-center gap-[3px] self-center">
+                      {kept.get(day)! > 7
+                        ? <><span className="size-[6px] rounded-full bg-[var(--tt-brand-color-400)]" /><span className="text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">{num(kept.get(day)!)}</span></>
+                        : Array.from({ length: kept.get(day)! }, (_, n) => <span key={n} className="size-[6px] rounded-full bg-[var(--tt-brand-color-400)]" />)}
+                    </span>
+                  )}
+                  {due > 0 && <span data-due-count className="ml-auto shrink-0 text-[0.6875rem] text-foreground tabular-nums">{plural(due, 'card')}</span>}
                 </span>
                 {calendar ? (
                   <>
@@ -403,9 +413,9 @@ function CalendarKey(): React.JSX.Element {
     <div data-month-legend className="list-ink mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.75rem] text-muted-foreground">
       <span className={item}><span aria-hidden className="size-[6px] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />A page written</span>
       <span className={item}><span aria-hidden className="h-3 w-4 rounded-[3px]" style={{ background: 'color-mix(in oklab, var(--tt-color-text-purple) 18%, transparent)' }} />Reviews done</span>
-      <span className={item}><span aria-hidden className="h-3 w-4 rounded-[3px]" style={{ outline: '1.5px solid var(--tt-brand-color-400)', outlineOffset: '-1.5px' }} />A marked day</span>
+      <span className={item}><span aria-hidden className="h-3 w-4 rounded-[3px]" style={{ background: 'color-mix(in oklab, var(--tt-brand-color-400) 22%, transparent)' }} />A marked day</span>
       <span className={item}><FlagTriangleRight aria-hidden className="size-3 text-[var(--tt-brand-color-400)]" fill="currentColor" />An exam</span>
-      <span className={item}><span aria-hidden className="font-medium text-foreground tabular-nums">12</span>Cards due</span>
+      <span className={item}><span aria-hidden className="font-medium text-foreground tabular-nums">12 cards</span>Due for review today</span>
       <span>Click a day to open it</span>
     </div>
   )

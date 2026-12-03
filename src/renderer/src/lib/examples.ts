@@ -210,17 +210,6 @@ export const exampleDay = (day: string): Day => {
   }
 }
 
-/** A year's months as seasons of life, for the months so far. */
-export const exampleYear = (year: string, months: number): ({ month: string } & Record<string, string>)[] => {
-  const seasons = [
-    ['The month I read Frankenstein in two nights', 'Sleep more'], ['Back to the Austen books', 'Finish the essay'], ['Waiting for spring, and for news', ''],
-    ['The Hamlet course', 'One soliloquy a week'], ['Learning to say no', 'Protect mornings'], ['Long evenings, short lists', ''],
-    ['The month of the walking tour', 'Bath, and the letters'], ['Dune, finally', 'Read before the film'], ['Starting over at the desk', 'The first draft'],
-    ['Quiet, and glad of it', ''], ['The book club year ends', 'Choose next year\'s twelve'], ['Looking back', '']
-  ]
-  return seasons.slice(0, months).map(([season, focus], at) => ({ month: `${year}-${String(at + 1).padStart(2, '0')}`, season, ...(focus ? { focus } : {}) }))
-}
-
 /** One card, front and back, the way Review turns it. */
 export const exampleCard = { prompt: 'Red pill or blue pill: which one does Neo take, and what does it cost him?', answer: 'The red. He wakes up in a pod, and the comfortable world he knew is gone for good. Cypher later wants it back: ignorance is bliss.', from: 'The Matrix (1999)' }
 
