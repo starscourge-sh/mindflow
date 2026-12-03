@@ -131,7 +131,9 @@ try {
     if (now.kind === 'figures') {
       await h.locator('[data-series-sealed="sealed"]').last().click().catch(() => {})
       for (let n = 0; n < 30 && (await h.locator('[data-series-sealed="sealed"]').count()); n++) await h.waitForTimeout(100)
-      await h.waitForTimeout(1500)
+      // The stamps arrive one at a time (about 1.25 s apart), each label typing in after it lands: read once all are out.
+      for (let n = 0; n < 40 && !/things caught/i.test((await showing())?.words ?? ''); n++) await h.waitForTimeout(250)
+      await h.waitForTimeout(800)
       Object.assign(page, await showing())
     }
     if (now.kind === 'figures') check(`the figures say ${recap.captures} things caught and ${counted.gems} gems kept`, page.words.toLowerCase().includes(`${recap.captures.toLocaleString('en')} things caught`) && page.words.toLowerCase().includes(`${counted.gems.toLocaleString('en')} gems kept`), page.words.slice(0, 300))

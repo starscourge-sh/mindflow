@@ -3,7 +3,6 @@ import Grainient from '@/components/ui/grainient-rb'
 import Silk from '@/components/ui/silk'
 import NeonGlyphs from '@/components/ui/neon-glyphs-rb'
 import Ferrofluid from '@/components/ui/ferrofluid-rb'
-import Particles from '@/components/ui/particles-rb'
 import Beams from '@/components/ui/beams-rb'
 import Galaxy from '@/components/ui/galaxy-rb'
 import LineWaves from '@/components/ui/line-waves-rb'
@@ -45,13 +44,13 @@ const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] 
 const BROWN: Rgb = [58, 40, 28]
 const CREAM: Rgb = [247, 236, 214]
 
-type Look = 'grain' | 'silk' | 'glyphs' | 'beams' | 'galaxy' | 'particles' | 'ferro' | 'waves'
+type Look = 'grain' | 'silk' | 'glyphs' | 'beams' | 'galaxy' | 'ferro' | 'waves'
 /**
  * The one background each span is lit by. No blinds, hatching or tiles any more (the 3 Dec critique: the week's blinds
  * and the magnet lines' hatching "read as a building site or a window blind", the mosaic's tiles "as a bathroom
  * wall"): the week is dust turning in lamplight (Particles), the month the published Grainient, the year Silk.
  */
-export const LOOK_OF = { week: 'particles', month: 'grain', year: 'silk' } as const satisfies Record<string, Look>
+export const LOOK_OF = { week: 'grain', month: 'grain', year: 'silk' } as const satisfies Record<string, Look>
 /**
  * Each chapter's own light, so it changes only where the story does and a reader can see why (the 3 Dec critique:
  * "the backdrops change per page ... with no reason a reader can see"): four chapters, not eleven lights.
@@ -63,11 +62,11 @@ export const LOOK_OF = { week: 'particles', month: 'grain', year: 'silk' } as co
  * The title page and the last page wear the span's own.
  */
 /** Each chapter's one colour. */
-const CHAPTER_WASH = { glyphs: WASH.indigo, beams: WASH.madder, particles: WASH.ochre, galaxy: WASH.indigo } as const
+const CHAPTER_WASH = { glyphs: WASH.indigo, beams: WASH.madder, silk: WASH.ochre, galaxy: WASH.indigo } as const
 export const KIND_LOOK: Record<string, Look> = {
   lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs',
   reading: 'beams', met: 'beams',
-  journal: 'particles', learned: 'particles', well: 'particles', habits: 'particles', days: 'particles',
+  journal: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk',
   hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy'
 }
 
@@ -131,8 +130,6 @@ export function WrapBackdrop({ period, wash, first, kind, last }: { period: keyo
                     ? <Beams color={bright} speed={0.6} brightness={1.1} glow={0.4} grain={0.3} mouseInteraction={false} intro={false} dpr={1} />
                     : look === 'galaxy'
                           ? <Galaxy starColors={[bright, hexOf(w), hexOf(CREAM)]} starSpeed={0.25} speed={0.6} density={0.9} glowIntensity={0.25} twinkleIntensity={0.25} rotationSpeed={0.04} mouseRepulsion={false} clickWarp={false} intro={false} dpr={1} />
-                          : look === 'particles'
-                            ? <Particles particleColors={[bright, hexOf(w), hexOf(CREAM)]} particleCount={160} speed={0.06} glow={0.4} twinkle={0.25} moveParticlesOnHover={false} clickBurst={false} intro={false} pixelRatio={1} />
                             : look === 'waves'
                               ? <LineWaves color1={bright} color2={hexOf(w)} color3={hexOf(CREAM)} speed={0.18} lineCount={56} glow={0.45} brightness={0.8} enableMouseInteraction={false} clickRipple={false} intro={false} maxDevicePixelRatio={1} />
                               : <Ferrofluid colors={[deep, hexOf(w), bright]} speed={0.3} brightness={0.85} clickPulse={false} intro={false} dpr={1} />}
