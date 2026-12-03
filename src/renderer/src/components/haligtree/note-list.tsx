@@ -810,10 +810,24 @@ function ListRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.Elem
 const End = ({ entry }: { entry: Entry }): React.JSX.Element | null =>
   entry.end ? <span data-row-end className="ml-2 flex min-w-0 max-w-[33%] shrink-0 items-center self-center text-xs text-muted-foreground">{entry.end}</span> : null
 
+/**
+ * A meaning without its own word again at its start: Wikipedia's opening ("The Byzantine Empire, also known as…",
+ * "Heliocentrism is a superseded…") said the headword twice on one row (3 Dec). Only the shown line is trimmed; what
+ * was looked up is kept whole. Left as it is when little would remain.
+ */
+export const meaningShown = (word: string, meaning: string): string => {
+  const plain = word.trim().replace(/[?.!]+$/, '')
+  if (!plain) return meaning
+  const escaped = plain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const lead = new RegExp(`^(?:(?:the|a|an)\\s+)?${escaped}(?:\\s*\\([^)]*\\))?\\s*(?:,|:|\\bis\\b|\\bwas\\b|\\bare\\b|\\bwere\\b|\\brefers to\\b)\\s*`, 'i')
+  const rest = meaning.replace(lead, '')
+  return rest === meaning || rest.length < 12 ? meaning : rest.charAt(0).toUpperCase() + rest.slice(1)
+}
+
 /** A word's meaning, a quiet line in reading size; still asked, that is said in its place. */
 const Meaning = ({ head, className = '' }: { head: NonNullable<Entry['head']>; className?: string }): React.JSX.Element | null =>
   head.meaning ? (
-    <span data-head-meaning className={`private-text text-control text-muted-foreground ${className}`}>{head.meaning}</span>
+    <span data-head-meaning className={`private-text text-control text-muted-foreground ${className}`}>{meaningShown(head.word, head.meaning)}</span>
   ) : head.asked ? (
     <span data-head-meaning="asked" className={`text-control text-muted-foreground italic ${className}`}>{head.word.trim().endsWith('?') ? 'No answer yet' : 'No meaning yet'}</span>
   ) : null
