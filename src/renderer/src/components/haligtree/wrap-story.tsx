@@ -1042,7 +1042,7 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
       {/* The notebook page is the card itself, edge to edge: its own paper, squared or dotted, a red margin rule, the lamp across it. */}
       <div data-wrap-paper className="absolute inset-0 overflow-hidden text-[clamp(12px,1.55cqi,16.5px)]" style={{ background: 'var(--wp-page)' }}>
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ ...field, backgroundPosition: '10px 8px', opacity: 0.8, maskImage: ruled }} />
-        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'calc(var(--wp-grain-opacity) * 0.6)' as unknown as number }} />
+        <div aria-hidden data-wrap-grain-layer className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'calc(var(--wp-grain-opacity) * 0.6)' as unknown as number }} />
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 55% at 22% 12%, rgb(255 248 230 / 0.14), transparent 62%), radial-gradient(ellipse 90% 70% at 50% 115%, rgb(60 40 20 / 0.10), transparent 60%)' }} />
         <div aria-hidden className="absolute inset-y-0 left-[9.5%] w-px" style={{ background: 'color-mix(in srgb, var(--wp-red) 55%, transparent)' }} />
         {/* The section's name down the margin, as a notebook's tab is written. */}

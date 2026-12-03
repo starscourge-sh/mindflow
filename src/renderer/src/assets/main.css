@@ -5119,3 +5119,42 @@ aside[data-side-on='window'][data-book-tint] {
    with less than a small print's height left there, the day shows none rather than a crumb or a picture over words. */
 [data-day-picture-room] { container-type: size; }
 @container (max-height: 2.5rem) { [data-day-picture] { display: none; } }
+
+/* The digest's moving paper (the owner, 1 Dec: "i like the moving paper look, its also very vox like"; asked again 3 Dec):
+   as in a Vox explainer or the owner's Klickpin films, every cut-out piece of paper on the page shudders on its own,
+   a stop-motion step a few times a second (steps, never a glide: a glide reads as floating, a step as paper handled),
+   a fraction of a degree and under a pixel, and the paper's grain shifts with it. Each piece keeps its own beat (its
+   own delay and length), so the page reads as made by hand, never as one thing wobbling. Individual translate and
+   rotate, so they add to whatever transform a piece already wears. None with Reduce motion or Motion off. */
+@keyframes paper-boil {
+  0% { translate: 0 0; rotate: 0deg; }
+  25% { translate: 0.8px -0.6px; rotate: 0.35deg; }
+  50% { translate: -0.6px 0.5px; rotate: -0.3deg; }
+  75% { translate: 0.5px 0.8px; rotate: 0.2deg; }
+  100% { translate: 0 0; rotate: 0deg; }
+}
+@keyframes grain-boil {
+  0% { background-position: 0 0; }
+  33% { background-position: 37px 61px; }
+  66% { background-position: 83px 19px; }
+  100% { background-position: 0 0; }
+}
+.wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
+  [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art], [data-wrap-brief], [data-series-film], [data-series-cassette],
+  [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-series-calendar], [data-wrap-line]) {
+  animation: paper-boil 0.72s steps(1, end) infinite;
+}
+.wrap-card :is([data-series-stamp], [data-series-spine], [data-wrap-line], [data-series-face]):nth-child(2n) { animation-duration: 0.84s; animation-delay: -0.31s; }
+.wrap-card :is([data-series-stamp], [data-series-spine], [data-wrap-line], [data-series-face]):nth-child(3n) { animation-duration: 0.66s; animation-delay: -0.47s; }
+.wrap-card :is([data-wrap-drawing], [data-wrap-lines-art], [data-wrap-brief]) { animation-duration: 0.9s; animation-delay: -0.2s; }
+.wrap-card [data-wrap-grain-layer] { animation: grain-boil 0.5s steps(1, end) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
+    [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art], [data-wrap-brief], [data-series-film], [data-series-cassette],
+    [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-series-calendar], [data-wrap-line]),
+  .wrap-card [data-wrap-grain-layer] { animation: none; }
+}
+:root[data-motion='off'] .wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
+  [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art], [data-wrap-brief], [data-series-film], [data-series-cassette],
+  [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-series-calendar], [data-wrap-line]),
+:root[data-motion='off'] .wrap-card [data-wrap-grain-layer] { animation: none; }

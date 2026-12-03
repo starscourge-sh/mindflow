@@ -116,7 +116,7 @@ export function Receipt({ title, when, rows, total, totalSaid, foot, at }: { tit
     transition: { duration: 0.28, ease: EASE, delay: (at ?? 0) + 0.12 * Math.pow(i, 0.85) }
   })
   return (
-    <div data-series-receipt className="relative mx-auto w-full max-w-[22em] rotate-[1.2deg]" style={{ color: PRINT.ink, filter: 'drop-shadow(0 1px 1px rgb(30 20 10 / 0.2)) drop-shadow(0 12px 18px rgb(30 20 10 / 0.18))' }}>
+    <div data-series-receipt className="relative mx-auto w-full max-w-[22em] [transform:rotate(1.2deg)]" style={{ color: PRINT.ink, filter: 'drop-shadow(0 1px 1px rgb(30 20 10 / 0.2)) drop-shadow(0 12px 18px rgb(30 20 10 / 0.18))' }}>
       <div className="h-[6px]" style={{ background: '#fbf8f1', clipPath: zig(true) }} />
       <div className="px-[1.6em] pt-[1em] pb-[1.2em]" style={{ background: 'linear-gradient(180deg, #fbf8f1, #f6f1e6 70%, #f1ead9)', fontFamily: mono }}>
         <p className="m-0 text-center" style={caps('0.78em', { letterSpacing: '0.32em' })}>{title}</p>
