@@ -16,7 +16,7 @@ import { ownLines } from './gem-worth'
  */
 
 /** Words too common to say anything about a month: never "the word that came most". */
-const STOP = new Set(`the and for are but not you all any can had her was one our out has his how its may new now old see two way who did get let put say she too use that with have this will your from they know want been good much some time very when come here just like long make many more only over such take than them well were what into also each then there their about would these other which could after first never where those being while again under might every because before should thing things think really still going today tomorrow yesterday something nothing anything everything though through without within around another always often once even back away down made said says does done doing came come went goes gone onto upon just maybe perhaps quite rather same seem seems whose whom whether itself myself yourself himself herself ourselves themselves cannot could would should shall must ought last next little less least most much lots enough every both either neither none several few week weeks month months year years days day morning evening night tonight`.split(/\s+/))
+const STOP = new Set(`the and for are but not you all any can had her was one our out has his how its may new now old see two way who did get let put say she too use that with have this will your from they know want been good much some time very when come here just like long make many more only over such take than them well were what into also each then there their about would these other which could after first never where those being while again under might every because before should thing things think really still going today tomorrow yesterday something nothing anything everything though through without within around another always often once even back away down made said says does done doing came come went goes gone onto upon just maybe perhaps quite rather same seem seems whose whom whether itself myself yourself himself herself ourselves themselves cannot could would should shall must ought last next little less least most much lots enough every both either neither none several few week weeks month months year years days day morning evening night tonight one two three four five six seven eight nine ten first second third left right line lines kept keep part parts page pages note notes`.split(/\s+/))
 
 export type WrapBook = {
   /** Words in everything you wrote in the span (notes caught, gems, pages, journal days, your thoughts on gems); quotes of other people's words left out. */
@@ -25,6 +25,8 @@ export type WrapBook = {
   longest: { title: string; words: number } | null
   /** Your own words used most (four letters or more, common words left out), most first: at most twelve. */
   used: { word: string; n: number }[]
+  /** One sentence of yours with the word used most in it, and what it was written in: the word shown where you used it. */
+  usedLine: { text: string; title: string } | null
   /** The longest run of days with anything written, and where it began and ended. */
   streak: { n: number; from: string; to: string }
   /** Days with anything written. */
@@ -52,6 +54,13 @@ export type WrapBook = {
   journal: { days: number; run: { n: number; from: string; to: string }; word: { word: string; n: number } | null; first: { day: string; line: string } | null; last: { day: string; line: string } | null; written: string[]
     /** What the journal says about its writer (work list 131 and the owner's 20, 22 and 27 Nov asks), each read only from the entries and shown with the line it came from; never a diagnosis. */
     insight: JournalInsight }
+  /**
+   * Close the day's two answers in the span ("What went well today?", "What did you learn today?"), each with its
+   * night, oldest first: the person's own lines, quoted as written (journal.ts).
+   */
+  nights: { well: { day: string; text: string }[]; learned: { day: string; text: string }[] }
+  /** The season's habits ticked in the span, most ticked first: each with the days it was ticked (journal.ts habit_days). */
+  habits: { name: string; days: string[] }[]
 }
 
 const parse = (text: string | null): unknown => {
@@ -122,6 +131,8 @@ export type JournalInsight = {
   lean: { lifts: number; weighs: number }
   /** The same span a year before: days written then, and the feeling word that came most then. */
   yearAgo: { days: number; word: string | null } | null
+  /** Each day written, with how many words that lift and that weigh it held: the span's weather, day by day, nothing inferred. */
+  moods: { day: string; lifts: number; weighs: number }[]
 }
 function journalInsight(entries: { day: string; text: string }[], from: string, to: string): JournalInsight {
   const db = database()
@@ -151,12 +162,18 @@ function journalInsight(entries: { day: string; text: string }[], from: string, 
   for (const word of thenWords) thenTally.set(word, (thenTally.get(word) ?? 0) + 1)
   const thenWord = [...thenTally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
   return {
-    weekday: best && entries.length >= 4 && best[1] >= 2 ? { name: dayjs().day(best[0]).format('dddd'), n: best[1] } : null,
+    // A day of the week only when it really stands out: three or more entries, and a third of them or more.
+    weekday: best && entries.length >= 4 && best[1] >= 3 && best[1] * 3 >= entries.length ? { name: dayjs().day(best[0]).format('dddd'), n: best[1] } : null,
     perDay: entries.length ? Math.round(sizes.reduce((n, one) => n + one.words, 0) / entries.length) : 0,
     fullest: fullest && fullest.words ? fullest : null,
     feelings: felt.slice(0, 4),
     lean,
-    yearAgo: before.length ? { days: before.length, word: thenWord } : null
+    yearAgo: before.length ? { days: before.length, word: thenWord } : null,
+    moods: entries.map((one) => {
+      // "good" and "low" mean too many other things to count a day by.
+      const words = (one.text.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => word !== 'good' && word !== 'low')
+      return { day: one.day, lifts: words.filter((word) => LIFTS.includes(word)).length, weighs: words.filter((word) => WEIGHS.includes(word)).length }
+    })
   }
 }
 
@@ -228,14 +245,29 @@ export function wrapBook(from: string, to: string): WrapBook {
 
   const journalDays = days.map((one) => ({ day: one.day, text: mine(plain(parse(one.body))) })).filter((one) => /\p{L}/u.test(one.text))
   const journalWord = counted(journalDays.flatMap((one) => wordsIn(one.text))).find((one) => one.n >= 2) ?? null
+  const used = counted(own.filter((one) => one.open).flatMap((one) => wordsIn(one.text))).filter((one) => one.n >= 2).slice(0, 12)
+  // The sentence the top word sits in, nearest a quotable length (about ninety letters), from something open.
+  const usedLine = used[0] ? own.filter((one) => one.open).flatMap((one) => one.text.split(/(?<=[.!?])\s+|\n+/).map((text) => ({ text: withoutTags(text).trim(), title: one.title })))
+    .filter((one) => one.text.length >= 30 && one.text.length <= 180 && new RegExp(`\\b${used[0].word}\\b`, 'i').test(one.text))
+    .sort((a, b) => Math.abs(a.text.length - 90) - Math.abs(b.text.length - 90))[0] ?? null : null
+  // Close the day's answers and the habits ticked, read only if their tables are there (journal.ts makes them at start).
+  const table = (name: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name)
+  const answers = table('journal') ? db.prepare('select day, question, answer from journal where day >= ? and day <= ? order by day').all(from, to) as { day: string; question: string; answer: string }[] : []
+  const nightly = (question: string): { day: string; text: string }[] => answers.filter((one) => one.question === question && /\p{L}/u.test(one.answer)).map((one) => ({ day: one.day, text: one.answer.trim() }))
+  const ticks = table('habit_days') ? db.prepare('select day, habit from habit_days where day >= ? and day <= ? order by day').all(from, to) as { day: string; habit: string }[] : []
+  const byHabit = new Map<string, string[]>()
+  for (const one of ticks) byHabit.set(one.habit, [...(byHabit.get(one.habit) ?? []), one.day])
   return {
+    nights: { well: nightly('well'), learned: nightly('learned') },
+    habits: [...byHabit].map(([name, list]) => ({ name, days: list })).sort((a, b) => b.days.length - a.days.length || a.name.localeCompare(b.name)).slice(0, 6),
     kept: gems.filter((one) => one.tier === 'nugget').length,
     margins: glosses.length,
     quotes: said.length,
     hands: new Set(said.map((one) => one.who?.toLowerCase()).filter(Boolean)).size,
     words,
     longest: long && long.words ? long : null,
-    used: counted(own.filter((one) => one.open).flatMap((one) => wordsIn(one.text))).filter((one) => one.n >= 2).slice(0, 12),
+    used,
+    usedLine,
     streak: runOf(wroteOn),
     wroteOn,
     hour: total >= 8 && order[0].n > order[1].n ? order[0] : null,

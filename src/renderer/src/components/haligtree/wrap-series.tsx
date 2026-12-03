@@ -734,6 +734,45 @@ export function HourDots({ hours, hour, at }: { hours: number[]; hour: number; a
 }
 
 /**
+ * The season's habits as Mono Charts' dot matrix (the hours card the owner kept, "ok"): one row a habit, one dot a day
+ * of the span, white where it was ticked at the day's close; a year is one dot a week, brighter the more of its days
+ * were ticked. Each row ends with its count, so the dots and the figure always say the same thing.
+ */
+export function HabitDots({ habits, from, to, of, at }: { habits: { name: string; days: string[] }[]; from: string; to: string; /** Days of the span so far, which each count is out of. */ of: number; at?: number }): React.JSX.Element {
+  const span = Math.max(1, dayjs(to).diff(dayjs(from), 'day') + 1)
+  const weeks = span > 62
+  const cells = weeks ? Math.ceil(span / 7) : span
+  return (
+    <div data-series-habits className="space-y-[0.8em]">
+      {habits.map((habit, row) => {
+        const ticked = new Set(habit.days)
+        const fill = Array.from({ length: cells }, (_, i) => {
+          if (!weeks) return ticked.has(dayjs(from).add(i, 'day').format('YYYY-MM-DD')) ? 1 : 0
+          let n = 0
+          for (let d = 0; d < 7; d++) n += ticked.has(dayjs(from).add(i * 7 + d, 'day').format('YYYY-MM-DD')) ? 1 : 0
+          return n / 7
+        })
+        return (
+          <div key={habit.name}>
+            <div className="mb-[0.35em] flex items-baseline justify-between gap-[1em]" style={{ fontFamily: TYPE.label }}>
+              <span className="min-w-0 truncate text-[0.85em]" style={{ color: MONO.ink }}>{habit.name}</span>
+              <span className="shrink-0 tabular-nums" style={{ color: MONO.grey, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.68em' }}>{num(habit.days.length)} of {num(of)} days</span>
+            </div>
+            <div className="grid gap-[0.16em]" style={{ gridTemplateColumns: `repeat(${Math.min(cells, 31)}, minmax(0, 1fr))` }}>
+              {fill.map((n, i) => (
+                <motion.span key={i} className="aspect-square w-full max-w-[0.5em] rounded-full" style={{ background: n ? (weeks ? `color-mix(in srgb, ${MONO.ink} ${Math.round(35 + 65 * n)}%, ${MONO.dim})` : MONO.ink) : MONO.dim }}
+                  initial={n && at !== undefined && !still() ? { opacity: 0.25 } : false} animate={{ opacity: 1 }}
+                  transition={{ duration: 0.25, ease: EASE, delay: (at ?? 0) + row * 0.12 + i * 0.012 }} />
+              ))}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
  * "The words you reach for" as a poster and a graph in one (work list 131, first point; the owner, 2 Dec, on the old
  * page: "straight dog shit"; the big-word posters 2026-12-01T1859-46 "TOMORROW" and -33): the word you wrote most set
  * huge in the display face, fitted to the column's width, in the page's ink; under it the next words, each a hairline

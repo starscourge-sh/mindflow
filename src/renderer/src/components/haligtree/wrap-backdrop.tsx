@@ -57,7 +57,7 @@ export const KIND_LOOK: Record<string, Look> = {
   themes: 'magnet', tag: 'magnet', words: 'magnet',
   pictures: 'mosaic',
   days: 'galaxy', hours: 'galaxy',
-  journal: 'particles', well: 'waves',
+  journal: 'particles', learned: 'particles', well: 'waves', habits: 'waves',
   focus: 'ferro', sites: 'ferro', plan: 'ferro'
 }
 

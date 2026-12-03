@@ -36,7 +36,7 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
-import { Detail, Held, HourDots, LuggageTag, MonoCard, Receipt, Reel, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, Stub, Timeline, TornCalendar, TreeCollage } from './wrap-series'
+import { Detail, HabitDots, Held, HourDots, LuggageTag, MonoCard, Receipt, Reel, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, Stub, Timeline, TornCalendar, TreeCollage } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -137,7 +137,7 @@ const ACCENT = 0.6
  * object set down and postmarked, stubs slid in, spines risen, the timeline drawn, tags hung, the film slid a frame,
  * the torn days lifted, the closing stamps laid; a count rolling up. The rest have none.
  */
-const ACCENT_OF: Partial<Record<Kind, 'stamp' | 'roll' | 'set'>> = { tag: 'set', well: 'set', intro: 'stamp', lines: 'set', reading: 'set', met: 'set', themes: 'set', pictures: 'set', journal: 'set', days: 'roll', figures: 'roll', words: 'set', hours: 'roll', focus: 'roll', sites: 'roll', plan: 'roll' }
+const ACCENT_OF: Partial<Record<Kind, 'stamp' | 'roll' | 'set'>> = { tag: 'set', well: 'set', intro: 'stamp', lines: 'set', reading: 'set', met: 'set', themes: 'set', pictures: 'set', journal: 'set', learned: 'set', habits: 'roll', days: 'roll', figures: 'roll', words: 'set', hours: 'roll', focus: 'roll', sites: 'roll', plan: 'roll' }
 
 /**
  * The type system. Four roles, each one face (wrap-look.ts TYPE), each stepped by rank in size and never in a second
@@ -193,7 +193,9 @@ type Facts = {
   minutes: number; sessions: number; focusTasks: { name: string; minutes: number }[]
   planned: number; did: number; planRows: { name: string; planned: number; did: number }[]
   gems: number
+  /** What went well and what it taught you, from the week pages in the span (their summary and wins; their "What I learned"). */
   well: string[]
+  learned: string[]
   sites: { site: string; count: number }[]
   reads: Reads
   /** Your own photos and art from the span, none of words (heroesOf). */
@@ -238,7 +240,9 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
   const most = [...minutes].filter(([id, n]) => named.has(id) && n >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => ({ name: named.get(id)!, minutes: Math.round(n) }))
   const plan = plannedVsDid(tasks, minutes, from, to)
   // What went well, in your words: each week's summary from Close the week, and its page's wins.
-  const well = pages.flatMap((page) => [page.fields.summary, page.fields.wins]).flatMap((text) => (text ?? '').split('\n')).map((line) => line.replace(/^[-*•]\s*/, '').trim()).filter(Boolean)
+  const linesOf = (texts: (string | undefined)[]): string[] => texts.flatMap((text) => (text ?? '').split('\n')).map((line) => line.replace(/^[-*•]\s*/, '').trim()).filter(Boolean)
+  const well = linesOf(pages.flatMap((page) => [page.fields.summary, page.fields.wins]))
+  const learned = linesOf(pages.map((page) => page.fields.learned))
   const inSpan = read.rows.filter((one) => one.lastAt <= until)
   const end = dayKey() < to ? dayKey() : to
   return {
@@ -252,6 +256,7 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
     line: wholeSentence(recap.study?.line ?? null, 200),
     tag: recap.tags[0] ?? null,
     well: [...new Set(well)],
+    learned: [...new Set(learned)],
     sites: bySite(sent, since, until),
     reads: { total: inSpan.length, finished: inSpan.filter((one) => one.finished).length, left: inSpan.filter((one) => !one.finished).map((one) => ({ title: one.title, minutes: one.minutes, needs: one.needs })) },
     days: Math.max(1, dayjs(end).diff(dayjs(from), 'day') + 1)
@@ -310,24 +315,24 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
   return found
 }
 
-type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'days' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'figures'
+type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'figures'
 /** Each page's name: for the counter, the running head and screen readers. */
 /** The word down each page's margin, as a notebook's section tab. */
 const TAB: Record<Kind, string> = {
   quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
-  journal: 'Journal', days: 'Days', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', figures: 'Figures'
+  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', figures: 'Figures'
 }
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
-  themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', days: 'The days you wrote',
+  themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote',
   hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', figures: 'In figures'
 }
 /** At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. */
 const MOST = 12
 /** The order pages are read in. */
-const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'days', 'hours', 'well', 'focus', 'sites', 'plan', 'figures']
+const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'well', 'learned', 'habits', 'days', 'hours', 'focus', 'sites', 'plan', 'figures']
 /** Which pages are kept when there are too many: what you kept and wrote first, focus and plans last. */
-const WORTH: Kind[] = ['lines', 'own', 'thought', 'journal', 'reading', 'met', 'themes', 'tag', 'days', 'words', 'pictures', 'well', 'hours', 'focus', 'sites', 'plan']
+const WORTH: Kind[] = ['lines', 'own', 'thought', 'journal', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'days', 'words', 'pictures', 'well', 'hours', 'focus', 'sites', 'plan']
 
 const kindsOf = (f: Facts): Kind[] => {
   if (f.thin) return ['quiet']
@@ -344,9 +349,13 @@ const kindsOf = (f: Facts): Kind[] => {
     words: b.used.length >= 3,
     pictures: f.pictures.length > 0,
     journal: b.journal.days > 0,
+    // Close the day's answers and the week pages' own lines (the owner, 27 Nov: "a bunch of stuff available in the
+    // journal pages ... that we could possibly pull insights from"): a page each only with something in it.
+    learned: b.nights.learned.length + f.learned.length > 0,
+    habits: b.habits.length > 0,
     days: b.wroteOn.length >= 2,
     hours: f.hour !== null,
-    well: f.well.length > 0,
+    well: f.well.length + b.nights.well.length > 0,
     focus: f.minutes >= 1,
     sites: f.sites.length > 0,
     plan: f.planRows.length > 0
@@ -762,7 +771,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           <WrapRest.Provider value={restAt}>
           {facts && kind && rise && !play && (
             <div key={`at${at}`} className="absolute inset-0" style={{ background: ink.page }}>
-              <PageOf kind={kind} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} />
+              <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} />
             </div>
           )}
           {play && <AnimatePresence key={turn.run} initial={false} custom={turn.dir} onExitComplete={() => void (fading.current = false)}>
@@ -771,7 +780,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 initial={{ opacity: 0, x: turn.dir * TURN.drift }} animate={{ opacity: 1, x: 0 }} custom={turn.dir}
                 variants={{ gone: (dir: number) => ({ opacity: 0, x: -dir * TURN.drift }) }} exit="gone"
                 transition={{ duration: TURN.fade, ease: EASE }}>
-                <PageOf kind={kind} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} accent={accentKind ? accentAt : undefined} />
+                <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} accent={accentKind ? accentAt : undefined} />
               </motion.div>
             )}
           </AnimatePresence>}
@@ -884,7 +893,7 @@ const CLOSE_HINT = 'haligtree:wrap-close-hint'
 /** Each page's one wash, as its drawing wears it: the light behind the card takes it as the page turns. */
 const WASH_OF: Record<Kind, string> = {
   quiet: WASH.ochre, intro: WASH.ochre, lines: WASH.indigo, thought: WASH.ochre, own: WASH.indigo, reading: WASH.madder, met: WASH.rose, themes: WASH.sap, tag: WASH.sap, words: WASH.sap,
-  pictures: WASH.rose, journal: WASH.ochre, days: WASH.sienna, hours: WASH.indigo, well: WASH.sap, focus: WASH.sienna, sites: WASH.madder,
+  pictures: WASH.rose, journal: WASH.ochre, learned: WASH.indigo, habits: WASH.sap, days: WASH.sienna, hours: WASH.indigo, well: WASH.sap, focus: WASH.sienna, sites: WASH.madder,
   plan: WASH.sienna, figures: WASH.sienna
 }
 
@@ -1045,7 +1054,7 @@ function Thread({ at, of, play, ink: color, rest }: { at: number; of: number; pl
 const ink = (kind: DrawingKind, wash: string, className: string): React.JSX.Element => <Drawing kind={kind} wash={wash} play={false} ink="currentColor" className={className} live />
 
 /** One page of the story. */
-function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Facts; lead: string | null; bookName: string; /** The reader card's drawing (Settings › Your book), for the book on the last page. */ seed: number | undefined; /** When this page's one accent plays (ACCENT_OF), in seconds after it shows; none, and it is simply there. */ accent?: number }): React.JSX.Element {
+function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind: Kind; /** Every page of this digest, in order: the title page lists what is coming. */ contents?: Kind[]; f: Facts; lead: string | null; bookName: string; /** The reader card's drawing (Settings › Your book), for the book on the last page. */ seed: number | undefined; /** When this page's one accent plays (ACCENT_OF), in seconds after it shows; none, and it is simply there. */ accent?: number }): React.JSX.Element {
   const b = f.book
   // The title page says the span in its own words below; a running head over it would only say it again.
   const head = kind === 'intro' ? '' : f.period === 'week' ? `Week of ${dayjs(f.from).format('D MMMM')}` : f.period === 'year' ? f.name : dayjs(f.from).format('MMMM YYYY')
@@ -1131,17 +1140,28 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
         </>,
         b: <div className="my-auto">
           {f.period === 'year' && <div className="mb-[1.4em]"><Label className="mb-[0.6em]">The twelve months, by days you wrote on</Label><MonthSheet from={f.from} days={months} /></div>}
-          {/* The strongest figure that is not zero leads; the rest step down under it, smaller and quieter. */}
-          <ul data-wrap-held className="m-0 list-none p-0">
-            {held.slice(0, f.period === 'year' ? 2 : 4).map(([n, said], i) => (
-              <li key={said} data-wrap-held-lead={i === 0 ? '' : undefined} className={`flex items-baseline gap-[0.45em] ${i === 0 ? 'mb-[0.7em]' : 'mt-[0.3em]'}`} style={i ? { color: 'var(--wp-quiet)' } : undefined}>
-                {i === 0
-                  // Counted up as the object is set down: the figures are the stamp's news (131, second point).
-                  ? <><span className="tabular-nums" style={ROLE.headLead}><Roll n={n} play={accent !== undefined} at={accent ?? 0} takes={ACCENT * 1.4} /></span><span style={ROLE.lead}>{said}</span></>
-                  : <><span className="min-w-[1.5em] tabular-nums" style={ROLE.figure}><Roll n={n} play={accent !== undefined} at={(accent ?? 0) + 0.12 * i} takes={ACCENT * 1.4} /></span><span style={ROLE.body}>{said}</span></>}
-              </li>
-            ))}
-          </ul>
+          {/* What is in this issue, as a book's contents page: each page's name and its number, and no figure yet (item
+              132's roast: the title page spent every figure the last page then said again, so nothing was left to turn
+              the page for; "do you not know what suspense is?"). The figures come one page at a time and all together
+              at the end. With nothing but this page and the last, the one figure that leads stands in its place. */}
+          {contents.length > 2 ? (
+            <div data-wrap-contents>
+              <Label className="mb-[0.6em]">In this issue</Label>
+              <ol className={`m-0 list-none border-t p-0 ${contents.length > 9 && f.period === 'year' ? 'columns-2 gap-[1.6em]' : ''}`} style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
+                {contents.map((one, i) => one === 'intro' ? null : (
+                  <motion.li key={one} className="flex break-inside-avoid items-baseline gap-[0.7em] border-b py-[0.32em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}
+                    initial={accent === undefined || still() ? false : { opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, ease: EASE, delay: (accent ?? 0) + 0.06 * i }}>
+                    <span className="w-[1.4em] shrink-0 tabular-nums" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{i + 1}</span>
+                    <span className="min-w-0 flex-1 truncate" style={{ ...ROLE.body, fontFamily: TYPE.display }}>{LABEL[one]}</span>
+                  </motion.li>
+                ))}
+              </ol>
+            </div>
+          ) : held[0] && (
+            <p data-wrap-held-lead className="m-0 flex items-baseline gap-[0.45em]">
+              <span className="tabular-nums" style={ROLE.headLead}><Roll n={held[0][0]} play={accent !== undefined} at={accent ?? 0} takes={ACCENT * 1.4} /></span><span style={ROLE.lead}>{held[0][1]}</span>
+            </p>
+          )}
           {/* Fades in where it stands when it comes after the page (the model's answer); nothing above it moves. */}
           {lead && <motion.p data-wrap-lead initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: EASE }} className="m-0 mt-[1.6em] text-pretty" style={ROLE.lead}>{lead}</motion.p>}
           {/* The line above is about things caught (its "haul"), while the cover on Home may lead with what was kept:
@@ -1276,7 +1296,13 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
         ratio: '0.85fr 1.15fr',
         a: <>
           <Heading title="The words you reach for" note={<>Each bar, how often you wrote the word: “{b.used[0].word}” most, {times(b.used[0].n)}{b.used[1] ? <>; “{b.used[1].word}”, {times(b.used[1].n)}</> : null}. Common words like “the” and “with” left out.</>} wash={WASH.sap} />
-          {b.longest && <div className="mt-[1em]">
+          {/* The word where you used it: one sentence of yours with it in, so the count reads as your own writing, not a
+              tally (the roast, item 132: "three", "left" and "line" counted as your words). */}
+          {b.usedLine && <figure data-wrap-word-line className="m-0 mt-[1em]">
+            <Hand text={b.usedLine.text} className="text-[1.45em] leading-[1.25] text-pretty" />
+            {b.usedLine.title && <figcaption className="mt-[0.3em]" style={ROLE.small}>From {quoted(b.usedLine.title, 60)}</figcaption>}
+          </figure>}
+          {b.longest && <div className="mt-[1.2em]">
             <Label>The longest thing you wrote</Label>
             <p className="m-0 mt-[0.35em] text-pretty" style={ROLE.lead}>{quoted(b.longest.title, 80)}</p>
             <p className="m-0 mt-[0.15em]" style={ROLE.small}>{plural(b.longest.words, 'word')}</p>
@@ -1317,14 +1343,17 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
             <DropCap letter="Y" />
             ou wrote in your journal on {plural(j.days, 'day')} {spanWord(f)}.{j.run.n >= 2 ? ` The longest run was ${num(j.run.n)} days in a row, ${dayFull(j.run.from)} to ${dayFull(j.run.to)}.` : ''}{read?.weekday ? ` ${read.weekday.name}s were your day: ${num(read.weekday.n)} of them.` : ''}{read?.perDay ? ` About ${plural(read.perDay, 'word')} an entry${read.fullest && read.fullest.words > read.perDay * 1.6 ? `, most on ${dayFull(read.fullest.day)} (${num(read.fullest.words)})` : ''}.` : ''}
           </div>
-          {f.period === 'year' ? <JournalDays f={f} wash={WASH.ochre} /> : <div className="mt-[1em] text-[0.82em]"><TornCalendar from={f.from} to={f.to} period={f.period} written={new Set(j.written)} at={accent} /></div>}
+          {/* The span's weather, day by day: the days page has the torn calendar of every day written, so the journal's
+              own is the days its words leaned light or heavy (moods over time, the owner's 20 Nov ask), never a second
+              torn calendar one page from the first. */}
+          {f.period === 'year' ? <JournalDays f={f} wash={WASH.ochre} /> : <MoodDays f={f} wash={WASH.ochre} at={accent} />}
         </>,
         drawing: f.period === 'year' ? ink('horizon', WASH.ochre, 'w-[70%]') : undefined,
         b: insights && read ? <div data-wrap-journal-insight className="my-auto space-y-[1.3em]">
           {/* The horizon over the insights: its water flows and its sun glows (the owner, 26 Nov: "the water is not flowing
               neither is the sun glowing"), a living drawing on the journal page as it is on the year's. */}
           <div data-wrap-journal-horizon className="w-[62%]">{ink('horizon', WASH.ochre, 'w-full')}</div>
-          {read.feelings.slice(0, 2).map((one) => (
+          {read.feelings.slice(0, read.yearAgo ? 2 : 3).map((one) => (
             <div key={one.word}>
               <Label>“{one.word}”, {times(one.n)}</Label>
               <Hand text={cut(one.line, 120)} className="mt-[0.3em] text-[1.55em] leading-[1.22] text-pretty" />
@@ -1333,7 +1362,9 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
           ))}
           {(lifts.length > 0 || weighs.length > 0) && <p className="m-0 text-pretty" style={ROLE.lead}>
             {read.lean.lifts > read.lean.weighs * 1.5 ? 'It leaned light: ' : read.lean.weighs > read.lean.lifts * 1.5 ? 'It leaned heavy: ' : 'It held about even: '}
-            {num(read.lean.lifts)} {read.lean.lifts === 1 ? 'word' : 'words'} like {lifts.slice(0, 2).map((one) => `“${one.word}”`).join(' and ') || '“glad”'}, against {num(read.lean.weighs)} like {weighs.slice(0, 2).map((one) => `“${one.word}”`).join(' and ') || '“tired”'}.
+            {/* Never a figure of nothing (work list 311: "against 0 like “tired”"): a side with none is said in words. */}
+            {read.lean.lifts ? <>{num(read.lean.lifts)} {read.lean.lifts === 1 ? 'word' : 'words'} like {lifts.slice(0, 2).map((one) => `“${one.word}”`).join(' and ')}</> : 'nothing like “glad”'}
+            {read.lean.weighs ? <>, against {num(read.lean.weighs)} like {weighs.slice(0, 2).map((one) => `“${one.word}”`).join(' and ')}</> : <>, and nothing like “tired” or “anxious”</>}.
           </p>}
           {read.yearAgo && <p className="m-0 text-pretty" style={ROLE.body}><span style={ROLE.label}>This time last year </span><br />{plural(read.yearAgo.days, 'day')} written{read.yearAgo.word ? <>, and the feeling that came most was “{read.yearAgo.word}”</> : null}.</p>}
         </div> : <div className="my-auto space-y-[1.8em]">
@@ -1348,16 +1379,74 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
         </div>
       })
     }
-    case 'days':
+    case 'learned': {
+      // What the span taught you, in your own words (the owner, 27 Nov: "a bunch of stuff available in the journal pages
+      // ... that we could possibly pull insights from"): Close the day's "What did you learn today?" and the week pages'
+      // "What I learned", each with its night. The fullest one copied out large; the rest on a ruled leaf, oldest first.
+      const all = [...b.nights.learned.map((one) => ({ text: one.text, said: dayFull(one.day) })), ...f.learned.map((text) => ({ text, said: 'Week page' }))]
+      const top = [...all].filter((one) => one.text.length <= 220).sort((x, y) => y.text.length - x.text.length)[0] ?? all[0]
+      const rest = spreadOut(all.filter((one) => one !== top), 5)
+      const nights = b.nights.learned.length
+      return sheet({
+        grid: 'quad',
+        ratio: rest.length ? '1fr 1fr' : undefined,
+        a: <>
+          <Heading title="What it taught you" note={nights
+            ? `You answered “What did you learn today?” on ${plural(nights, 'night')} ${spanWord(f)}${f.learned.length ? `, and kept ${plural(f.learned.length, 'line')} under “What I learned” on your week pages` : ''}. In your words:`
+            : `From “What I learned” on your week pages ${spanWord(f)}, in your words:`} />
+          <figure data-wrap-learned-top className="relative m-0 my-auto">
+            <Label>{top.said}</Label>
+            <Hand text={cut(top.text, 220)} className={`mt-[0.4em] ${top.text.length > 120 ? 'text-[1.5em]' : 'text-[1.95em]'} leading-[1.25] text-pretty`} />
+          </figure>
+        </>,
+        drawing: rest.length ? undefined : ink('quill', WASH.indigo, 'w-[40%]'),
+        b: rest.length ? <Ruled at={accent} lines={rest} /> : undefined
+      })
+    }
+    case 'habits': {
+      // The season's habits as ticked at the day's close (Settings › Habits this season), never a score: how many days
+      // each was ticked, its longest run with its dates, and the dots of every day so each figure can be checked.
+      const [top] = b.habits
+      const runs = b.habits.map((one) => ({ ...one, run: longestRun(one.days) }))
+      return sheet({
+        a: <>
+          <Heading lead title={<>“{cut(top.name, 40)}”, on {num(top.days.length)} of {plural(f.days, 'day')}</>}
+            note="Ticked at the day's close. Not a streak to keep: just how it went." />
+          <ul data-wrap-habit-runs className="m-0 my-auto list-none space-y-[0.9em] p-0">
+            {runs.slice(0, 4).map((one) => (
+              <li key={one.name}>
+                <Label>{cut(one.name, 40)}</Label>
+                <p className="m-0 mt-[0.2em] text-pretty" style={ROLE.body}>
+                  {plural(one.days.length, 'day')}{one.run.n >= 2 ? <>; the longest run {num(one.run.n)} days, {dayFull(one.run.from)} to {dayFull(one.run.to)}</> : <>, first on {dayFull(one.days[0])}</>}.
+                </p>
+              </li>
+            ))}
+          </ul>
+        </>,
+        b: <div data-wrap-habits className="my-auto">
+          <MonoCard at={accent} hero={num(top.days.length)} unit={`days “${cut(top.name, 28)}” was ticked`}
+            chips={[plural(b.habits.length, 'habit'), `${plural(f.days, 'day')} so far`.replace(' so far', f.days < dayjs(f.to).diff(dayjs(f.from), 'day') + 1 ? ' so far' : '')]}>
+            <HabitDots habits={b.habits.slice(0, 5)} from={f.from} to={f.to} of={f.days} at={accent} />
+          </MonoCard>
+        </div>
+      })
+    }
+    case 'days': {
+      // Every day of the span written on says so once: "30 days of 30" and "a run of 30 days, 1 to 30 November" were the
+      // same fact twice on one page (the roast, item 132).
+      const every = b.wroteOn.length >= f.days
+      const ofSpan = f.period === 'year' ? 'of the year so far' : f.days < dayjs(f.to).diff(dayjs(f.from), 'day') + 1 ? 'so far' : `${f.period === 'week' ? 'in the week' : `in ${f.name}`}`
       return sheet({
         ratio: '0.9fr 1.1fr',
         a: <>
-          <Heading title={b.wroteOn.length * 2 > f.days ? 'You wrote on most days' : 'The days you wrote'} wash={WASH.sienna} />
+          <Heading title={every ? 'You wrote every day' : b.wroteOn.length * 2 > f.days ? 'You wrote on most days' : 'The days you wrote'} wash={WASH.sienna} />
           <div>
             <p className="m-0"><span className="block tabular-nums" style={ROLE.big}><Roll n={b.wroteOn.length} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} /></span>
-            <span className="mt-[0.4em] block text-pretty" style={ROLE.small}>days you wrote something on, a note, a gem, a page or the journal, of the {plural(f.days, 'day')} {f.period === 'year' ? 'of the year so far' : f.days < dayjs(f.to).diff(dayjs(f.from), 'day') + 1 ? 'so far' : `${f.period === 'week' ? 'in the week' : `in ${f.name}`}`}.</span></p>
+            <span className="mt-[0.4em] block text-pretty" style={ROLE.small}>{every
+              ? `days of ${num(f.days)} ${ofSpan}, without a gap: a note, a gem, a page or the journal, every day.`
+              : `days you wrote something on, a note, a gem, a page or the journal, of the ${plural(f.days, 'day')} ${ofSpan}.`}</span></p>
           </div>
-          {b.streak.n >= 2 && <div className="mt-[1.2em]">
+          {b.streak.n >= 2 && !every && <div className="mt-[1.2em]">
             <Label>Your longest run</Label>
             <p className="m-0 mt-[0.3em]" style={ROLE.lead}>{num(b.streak.n)} days in a row, {dayFull(b.streak.from)} to {dayFull(b.streak.to)}.</p>
             <Note className="mt-[0.2em]">Not a streak to keep: just how it went.</Note>
@@ -1366,6 +1455,7 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
         // A wall calendar with the days you wrote torn open, a line of yours under each it has (the torn calendar).
         b: f.period === 'year' ? <Almanac f={f} wash={WASH.sienna} /> : <TornCalendar from={f.from} to={f.to} period={f.period} written={new Set(b.wroteOn)} lines={journalLines(f)} />
       })
+    }
     case 'hours': {
       const hour = f.hour ?? 0
       return sheet({
@@ -1379,18 +1469,21 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
       })
     }
     case 'well': {
-      const lines = f.well.slice(0, 6)
       // Your lines are the page (the owner, 2 Dec: one small line and a sprig read as "a first draft"): set large in your
       // hand across the whole sheet, each on its own rule, numbered in the margin as a list in a notebook is; the fewer
-      // there are, the larger they are written, so the page is full either way.
-      const size = lines.length <= 2 ? 2.3 : lines.length <= 4 ? 1.8 : 1.45
+      // there are, the larger they are written, so the page is full either way. From the week pages (summary and wins)
+      // and from Close the day's "What went well today?", each night's answer with its day (it was never read before).
+      const nights = b.nights.well.length
+      const lines = spreadOut([...f.well.map((text) => ({ text })), ...b.nights.well.map((one) => ({ text: one.text, said: dayjs(one.day).format('D MMM') }))], 6)
+      const from = nights && f.well.length ? `From your week pages and ${plural(nights, 'night')} of “What went well today?” ${spanWord(f)}, in your words.`
+        : nights ? `Your answers to “What went well today?” on ${plural(nights, 'night')} ${spanWord(f)}, in your words.` : `From your week pages ${spanWord(f)}, in your words.`
       return sheet({
         // The sprig beside your lines, swaying in its wind and answering a click (the owner, 26 Nov: "swaying gently with the
         // wind with 'click' interaction"): the page's living drawing, kept.
         ratio: '1.35fr 0.65fr',
         drawing: ink('sprig', WASH.sap, 'w-[70%]'),
         a: <>
-          <Heading title="What went well" note={`From your weekly notes ${spanWord(f)}, in your words.`} wash={WASH.sap} />
+          <Heading title="What went well" note={from} wash={WASH.sap} />
           {/* How it landed, in a thin-ruled strip of figures (the owner's Dia references, 2026-11-25T1057-68, -69, -76):
               each a bold number and what it counts; only the ones that are not zero (work list 311). */}
           {(() => {
@@ -1411,15 +1504,7 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
               </div>
             ) : null
           })()}
-          <ol data-wrap-ruled className="m-0 my-auto list-none p-0" style={{ fontFamily: TYPE.hand, fontSize: `${size}em`, lineHeight: '1.75em', backgroundImage: 'linear-gradient(to bottom, transparent calc(1.75em - 1px), color-mix(in srgb, var(--wp-ink) 22%, transparent) calc(1.75em - 1px))', backgroundSize: '100% 1.75em' }}>
-            {lines.map((line, i) => (
-              <motion.li key={line} className="relative text-pretty" initial={accent === undefined ? false : { opacity: 0, clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }}
-                transition={{ duration: 0.7, ease: [0.45, 0, 0.55, 1], delay: (accent ?? 0) + 0.5 * Math.pow(i, 0.8) }}>
-                <span aria-hidden className="absolute right-full mr-[0.5em] text-[0.6em]" style={{ fontFamily: TYPE.display, color: 'var(--wp-red)' }}>{i + 1}</span>
-                {quoted(line, 140).replace(/^“|”$/g, '')}
-              </motion.li>
-            ))}
-          </ol>
+          <Ruled at={accent} lines={lines} />
         </>
       })
     }
@@ -1559,10 +1644,11 @@ function PageOf({ kind, f, lead, bookName, seed, accent }: { kind: Kind; f: Fact
     case 'figures': {
       const rows: [string, ReactNode, string?][] = [
         // A figure with nothing in it is left out, never a row of 0 (work list 311); the counts are Stats' own (counts.ts).
-        ...(b.words ? [['Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} />, 'your own, quotes left out'] as [string, ReactNode, string]] : []),
-        ...(b.wroteOn.length ? [['Days you wrote on', num(b.wroteOn.length), `of ${plural(f.days, 'day')}`] as [string, ReactNode, string]] : []),
-        ...(b.streak.n >= 2 ? [['Longest run of days', `${num(b.streak.n)} days`, `${dayFull(b.streak.from)} to ${dayFull(b.streak.to)}`] as [string, ReactNode, string]] : []),
-        ...(b.hour ? [['Busiest hour', hourSaid(b.hour.hour), `${plural(b.hour.n, 'thing')} written then`] as [string, ReactNode, string]] : []),
+        ...(b.words ? [['Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} />, 'quotes left out'] as [string, ReactNode, string]] : []),
+        ...(b.wroteOn.length ? [['Days you wrote on', num(b.wroteOn.length), b.wroteOn.length >= f.days ? 'every day, no gap' : `of ${plural(f.days, 'day')}`] as [string, ReactNode, string]] : []),
+        // The run only when it is not every day written (then it says the line above again).
+        ...(b.streak.n >= 2 && b.streak.n < b.wroteOn.length ? [['Longest run of days', `${num(b.streak.n)} days`, `${dayjs(b.streak.from).format('D MMM')} to ${dayjs(b.streak.to).format('D MMM')}`] as [string, ReactNode, string]] : []),
+        ...(b.hour ? [['Busiest hour', hourSaid(b.hour.hour), `${num(b.hour.n)} written then`] as [string, ReactNode, string]] : []),
         ...(f.captures ? [['Things caught', num(f.captures)] as [string, ReactNode]] : []),
         ...(f.gems ? [['Gems kept', num(f.gems)] as [string, ReactNode]] : []),
         ...(f.counts.reviews ? [['Cards reviewed', num(f.counts.reviews), `on ${plural(f.counts.reviewDays, 'day')}`] as [string, ReactNode, string]] : []),
@@ -1723,6 +1809,85 @@ function Almanac({ f, wash }: { f: Facts; wash: string }): React.JSX.Element {
       <div className="mt-[1em] space-y-[0.15em] text-[0.8em] leading-[1.45]" style={{ color: 'var(--wp-quiet)' }}>
         <p className="m-0"><span aria-hidden className="mr-[0.5em] inline-block size-[0.8em] rounded-full align-[-0.1em]" style={{ background: `color-mix(in srgb, ${wash} 45%, transparent)`, boxShadow: `inset 0 0 0 1px ${wash}` }} />A day you wrote something on.</p>
         {b.streak.n >= 2 && <p className="m-0"><span aria-hidden className="mr-[0.5em] inline-block h-[1.5px] w-[0.8em] align-middle" style={{ background: 'var(--wp-red)' }} />Your longest run, {num(b.streak.n)} days.</p>}
+      </div>
+    </div>
+  )
+}
+
+/** At most `most` of a list, spread evenly from its first to its last, in order: a month of answers read across, never only its first week. */
+const spreadOut = <T,>(list: T[], most: number): T[] => (list.length <= most ? list : Array.from({ length: most }, (_, i) => list[Math.round((i * (list.length - 1)) / (most - 1))]))
+
+/** The longest run of days in a row in `days` (day keys, oldest first), and where it began and ended. */
+const longestRun = (days: string[]): { n: number; from: string; to: string } => {
+  let best = { n: 0, from: '', to: '' }
+  let n = 0
+  let from = ''
+  days.forEach((day, i) => {
+    n = i && dayjs(day).diff(dayjs(days[i - 1]), 'day') === 1 ? n + 1 : 1
+    if (n === 1) from = day
+    if (n > best.n) best = { n, from, to: day }
+  })
+  return best
+}
+
+/**
+ * Lines of yours on a ruled leaf, numbered in the margin as a list in a notebook is, each written on as the page lands;
+ * the fewer there are, the larger they are written, so the page is full either way. A line with a day says it after
+ * the words, small, in type, so each can be found again.
+ */
+function Ruled({ lines, at }: { lines: { text: string; said?: string }[]; at?: number }): React.JSX.Element {
+  const size = lines.length <= 2 ? 2.3 : lines.length <= 4 ? 1.8 : 1.45
+  return (
+    <ol data-wrap-ruled className="m-0 my-auto list-none p-0" style={{ fontFamily: TYPE.hand, fontSize: `${size}em`, lineHeight: '1.75em', backgroundImage: 'linear-gradient(to bottom, transparent calc(1.75em - 1px), color-mix(in srgb, var(--wp-ink) 22%, transparent) calc(1.75em - 1px))', backgroundSize: '100% 1.75em' }}>
+      {lines.map((line, i) => (
+        <motion.li key={`${line.text}${i}`} className="relative text-pretty" initial={at === undefined ? false : { opacity: 0, clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }}
+          transition={{ duration: 0.7, ease: [0.45, 0, 0.55, 1], delay: (at ?? 0) + 0.5 * Math.pow(i, 0.8) }}>
+          <span aria-hidden className="absolute right-full mr-[0.5em] text-[0.6em]" style={{ fontFamily: TYPE.display, color: 'var(--wp-red)' }}>{i + 1}</span>
+          {quoted(line.text, 140).replace(/^“|”$/g, '')}
+          {line.said && <span className="ml-[0.6em] whitespace-nowrap align-[0.15em]" style={{ ...ROLE.label, fontSize: `${0.62 / size * 1.45}em`, color: 'var(--wp-quiet)' }}>{line.said}</span>}
+        </motion.li>
+      ))}
+    </ol>
+  )
+}
+
+/**
+ * The journal's weather, day by day (moods over time): each day of the span a small dot, filled in the wash on a day
+ * whose words lifted ("glad", "calm"), in the quiet ink on one whose words weighed ("tired", "anxious"), split on a
+ * day that held both, ringed on a day written with neither, and only a point on a day not written. Plain words
+ * found in the entries, counted; nothing guessed. A key under it says each mark.
+ */
+function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): React.JSX.Element {
+  const moods = new Map(f.book.journal.insight.moods.map((one) => [one.day, one]))
+  const first = dayjs(f.from)
+  const days = Array.from({ length: dayjs(f.to).diff(first, 'day') + 1 }, (_, i) => dayKey(first.add(i, 'day')))
+  const lead = (first.day() + 6) % 7
+  const heavy = 'color-mix(in srgb, var(--wp-ink) 62%, transparent)'
+  const markOf = (day: string): CSSProperties => {
+    const one = moods.get(day)
+    if (!one) return { background: 'color-mix(in srgb, var(--wp-rule) 70%, transparent)', transform: 'scale(0.35)' }
+    if (one.lifts && one.weighs) return { background: `linear-gradient(135deg, ${wash} 50%, ${heavy} 50%)` }
+    if (one.lifts) return { background: wash }
+    if (one.weighs) return { background: heavy }
+    return { boxShadow: `inset 0 0 0 1.5px ${wash}` }
+  }
+  const has = { lifts: [...moods.values()].some((one) => one.lifts), weighs: [...moods.values()].some((one) => one.weighs) }
+  return (
+    <div data-wrap-moods className="mt-[1.2em]">
+      <Label className="mb-[0.6em]">Day by day</Label>
+      <div className="grid w-[min(100%,18em)] grid-cols-7 gap-[0.35em]">
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="text-center text-[0.6em]" style={{ color: 'var(--wp-quiet)' }}>{one}</span>)}
+        {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
+        {days.map((day, i) => (
+          <motion.span key={day} title={dayFull(day)} data-mood-day={day} className="aspect-square rounded-full" style={markOf(day)}
+            initial={at === undefined || still() ? false : { opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.3, ease: EASE, delay: (at ?? 0) + 0.02 * i }} />
+        ))}
+      </div>
+      <div className="mt-[0.8em] flex flex-wrap gap-x-[1.1em] gap-y-[0.2em] text-[0.74em]" style={{ color: 'var(--wp-quiet)' }}>
+        {has.lifts && <span><span aria-hidden className="mr-[0.4em] inline-block size-[0.75em] rounded-full align-[-0.08em]" style={{ background: wash }} />words like “glad”</span>}
+        {has.weighs && <span><span aria-hidden className="mr-[0.4em] inline-block size-[0.75em] rounded-full align-[-0.08em]" style={{ background: heavy }} />words like “tired”</span>}
+        <span><span aria-hidden className="mr-[0.4em] inline-block size-[0.75em] rounded-full align-[-0.08em]" style={{ boxShadow: `inset 0 0 0 1.5px ${wash}` }} />written, neither</span>
       </div>
     </div>
   )
