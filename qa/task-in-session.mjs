@@ -333,6 +333,10 @@ try {
   if (PART.includes('dot')) await part('the dot', async () => {
     await see(three)
     const number = await box(numberSel)
+    // The day's number hangs in the margin left of the circle, level with the name (UI pass, 3 Dec), never under the circle.
+    const tick3 = await box(`${row(three)} [data-task-tick]`)
+    const name3 = await box(`${row(three)} [data-title]`)
+    check('0 one of the day\'s three: its number left of its circle, level with its name', !!number && !!tick3 && !!name3 && number.r <= tick3.x && tick3.x - number.r < 20 && Math.abs((number.y + number.h / 2) - (name3.y + name3.h / 2)) < 3, JSON.stringify({ number, tick3, name3 }))
     const before = { three: await boxes(three) }
     await see(F)
     before.F = await boxes(F)
@@ -342,7 +346,7 @@ try {
     const dotA = await box(dot(F))
     const inner = await box(`${dot(F)} .mf-listening`)
     const tick = await box(`${row(F)} [data-task-tick]`)
-    check('1 the row of the task in a session has a dot under its tick, where the day\'s numbers stand', started && !!inner && !!number && Math.abs((inner.x + inner.w / 2) - (tick.x + tick.w / 2)) < 1 && inner.y >= tick.b && (await h.evaluate(() => document.querySelectorAll('[data-session-dot]').length)) === 1, JSON.stringify({ inner, tick }))
+    check('1 the row of the task in a session has a dot under its tick', started && !!inner && !!number && Math.abs((inner.x + inner.w / 2) - (tick.x + tick.w / 2)) < 1 && inner.y >= tick.b && (await h.evaluate(() => document.querySelectorAll('[data-session-dot]').length)) === 1, JSON.stringify({ inner, tick }))
     check('1 nothing in the row moved by a pixel as it came (row, tick, name, small line and each thing in it)', !!dotA && !!before.F && (await boxes(F)) === before.F, `${before.F} -> ${await boxes(F)}`)
     // The welcome's own piece beside it, to compare: the same class the welcome's key recorder draws.
     await h.evaluate(() => { const one = document.createElement('span'); one.className = 'mf-listening'; one.id = 't1-welcome-dot'; one.style.cssText = 'position:fixed;left:8px;bottom:8px'; document.body.append(one) })
@@ -410,7 +414,8 @@ try {
     await h.emulateMedia({ reducedMotion: 'no-preference' })
     check('2 Motion off, or Reduce motion: a still dot', off.length > 5 && off.every((one) => one === 1) && reduced.every((one) => one === 1), JSON.stringify({ off: [...new Set(off)], reduced: [...new Set(reduced)] }))
 
-    // Switched to another task: one of the day's three. The dot stands where its number was.
+    // Switched to another task: one of the day's three. Its number stays in the margin, level with its name; the dot comes
+    // under its circle, as on any row (UI pass, 3 Dec: the number moved out from under the circle).
     await see(three)
     const numberNow = await box(numberSel)
     const switched = await menu(three, 'Start a focus session')
@@ -420,7 +425,9 @@ try {
     await see(F)
     check('switched to another task: gone from the first row at once, and on the new one alone', switched && !(await box(dot(F))) && !!onThree && dots === 1 && (await boxes(F)) === before.F, `${dots} dots`)
     await see(three)
-    check('1 on one of the day\'s three the dot stands where its number was, and nothing in that row moved', !!onThree && !(await box(numberSel)) && Math.abs((onThree.x + onThree.w / 2) - (numberNow.x + numberNow.w / 2)) < 1 && Math.abs(onThree.y + onThree.h / 2 - (numberNow.y + numberNow.h / 2)) < 2.5 && (await boxes(three)) === before.three, JSON.stringify({ onThree, numberNow }))
+    const threeTick = await box(`${row(three)} [data-task-tick]`)
+    const numberRunning = await box(numberSel)
+    check('1 on one of the day\'s three the dot comes under its circle, its number stays where it was, and nothing in that row moved', !!onThree && !!threeTick && !!numberRunning && Math.abs((onThree.x + onThree.w / 2) - (threeTick.x + threeTick.w / 2)) < 1 && onThree.y >= threeTick.b && Math.abs(numberRunning.x - numberNow.x) < 0.5 && Math.abs(numberRunning.y - numberNow.y) < 0.5 && (await boxes(three)) === before.three, JSON.stringify({ onThree, threeTick, numberNow, numberRunning }))
     if (SHOTS) await shot('three-running-light', await around(three))
     // Ended from the row's menu: every frame until it is gone, so "at once" is seen.
     await h.evaluate((sel) => {
@@ -431,13 +438,13 @@ try {
     const ended = await menu(three, 'The session', 'End session early')
     await wait(500)
     const frames = await h.evaluate(() => { cancelAnimationFrame(window.__t1go); return window.__t1 })
-    const neither = frames.filter(([dotOn, numberOn]) => !dotOn && !numberOn).length
-    const both = frames.filter(([dotOn, numberOn]) => dotOn && numberOn).length
+    const numberGone = frames.filter(([, numberOn]) => !numberOn).length
     await see(three)
     const back = await box(numberSel)
     const backTick = await box(`${row(three)} [data-task-tick]`)
-    const backAt = back && backTick && (back.x + back.w / 2) - (backTick.x + backTick.w / 2)
-    check('ended from the row\'s menu: the dot goes and the number is back in one frame, where it stood', ended && !(await box(dot(three))) && !!back && Math.abs(backAt) < 1 && neither === 0 && both === 0 && frames.some(([dotOn]) => dotOn) && (await boxes(three)) === before.three, `${frames.length} frames, ${neither} with neither, ${both} with both`)
+    // The number hangs in the margin left of the circle, level with the name, through the whole session and its end.
+    const backAt = back && backTick && backTick.x - (back.x + back.w)
+    check('ended from the row\'s menu: the dot goes, and the number never left its place in the margin', ended && !(await box(dot(three))) && !!back && backAt > 0 && backAt < 20 && Math.abs(back.x - numberNow.x) < 0.5 && numberGone === 0 && frames.some(([dotOn]) => dotOn) && (await boxes(three)) === before.three, `${frames.length} frames, ${numberGone} without the number`)
     // Abandoned from the pill's own window, and called off: gone each time.
     await see(F)
     await menu(F, 'Start a focus session')

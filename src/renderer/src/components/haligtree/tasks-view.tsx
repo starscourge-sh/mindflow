@@ -2431,9 +2431,11 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
   const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || done || name.tags.length > 0 || (!project && task.projectId))
   return (
     <>
-      {/* The circle's own column: one of the day's three wears its number under it, on every width and with a task open
-          beside the list, so it never moves into the title or leaves the row (the user, 23 Nov). */}
-      <span className="flex shrink-0 flex-col items-center gap-1">
+      {/* The circle's own column. One of the day's three wears its number in the margin left of it, level with the name,
+          a hanging numeral in the page's gutter, clear of the three's band: under the circle it sat on the small line and read
+          as part of the date (UI pass, 3 Dec). Out of the flow, so it never moves into the title or the row (23 Nov). */}
+      <span className="relative flex shrink-0 flex-col items-center gap-1">
+        {rank > 0 && <ThreeMark n={rank} done={done} className="absolute top-0 right-full mr-[calc(var(--list-ink)-var(--list-edge)+0.5rem)] flex h-[22px] items-center leading-none" />}
         <Tip label={done ? 'Not done after all' : running(task) && dayKey() < (task.spanEnd ?? '') ? (touched ? 'Touched today: press again to take it back' : 'Touched it today: a dot on its day. Done is for its last day') : tickSaid('Complete', task.priority)}>
           <button type="button" onClick={onTick} data-task-tick data-touched={touched || undefined} data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(name.text, done ? 0 : task.priority)}
             // The tick shows only over the circle, never the row.
@@ -2443,10 +2445,9 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
             <span aria-hidden className={`absolute size-1.5 rounded-full bg-(--tt-color-text-green) transition-[opacity,scale] duration-200 ${touched && !going ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} />
           </button>
         </Tip>
-        {/* A focus session running on it: its dot stands in the same place instead, and nothing in the row moves (task-time.tsx). */}
-        {time.running?.taskId === task.id
-          ? <SessionDot id={task.id} time={time} className="relative flex h-4 items-center" />
-          : rank > 0 && <ThreeMark n={rank} done={done} className="leading-4" />}
+        {/* A focus session running on it: its dot under the circle, and nothing in the row moves (task-time.tsx). One of the
+            three keeps that line's room either way, so a row with no small line is as tall as the slot it fills. */}
+        {time.running?.taskId === task.id ? <SessionDot id={task.id} time={time} className="relative flex h-4 items-center" /> : rank > 0 && <span aria-hidden className="h-4" />}
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <button type="button" data-row data-id={task.id} data-picked={picked || undefined} onClick={onRow} className="-my-2 flex w-full min-w-0 cursor-pointer flex-col items-start gap-1 py-2 text-left">
@@ -3544,9 +3545,10 @@ function ThreeSlot({ n, choices, onPick, ghost }: { n: number; choices: Task[]; 
   // is an outline, which takes no room.
   return (
     <div data-three-slot={n} data-row-drop={`three:${n}`} className={`relative flex items-start gap-3 rounded-md list-ink py-2 outline-1 -outline-offset-1 outline-dashed outline-muted-foreground/30 ${DROP_LIT}`}>
-      <span className="flex shrink-0 flex-col items-center gap-1">
+      <span className="relative flex shrink-0 flex-col items-center gap-1">
+        <ThreeMark n={n + 1} className="absolute top-0 right-full mr-[calc(var(--list-ink)-var(--list-edge)+0.5rem)] flex h-[22px] items-center leading-none opacity-60" />
         <span aria-hidden className="mt-0.5 size-[18px] rounded-full border-[1.5px] border-dashed border-muted-foreground/50" />
-        <ThreeMark n={n + 1} className="leading-4 opacity-60" />
+        <span aria-hidden className="h-4" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-muted-foreground">
         <span className="flex max-w-full items-center gap-2">{ghost
