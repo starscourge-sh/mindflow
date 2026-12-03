@@ -36,10 +36,12 @@ export const strokeAt = (clientX: number, left: number, count: number, step = ST
  * so a marked stroke can reach up to its name), `attrs` tags each for probes and tips. `step` spreads a whole span
  * (the Journal's year) across its card, as the year's hairlines always were; never less than `STEP`.
  */
-export function Strokes({ count, ink, tall, attrs, height = TALL, step = STEP, shift = 0, view, className = '', ...rest }: {
+export function Strokes({ count, ink, tall, attrs, height = TALL, step = STEP, shift = 0, view, under, className = '', ...rest }: {
   count: number; ink: (at: number) => string; tall?: (at: number) => boolean | number; attrs?: (at: number) => Record<string, string | number | undefined>; height?: number; step?: number
   /** A row spread wider than its card (the Journal's year, pinched): `view` px of it are drawn, starting `shift` px in. */
-  shift?: number; view?: number; className?: string
+  shift?: number; view?: number
+  /** Drawn behind the strokes, in the same drawing (the Journal's year draws its months here). */
+  under?: ReactNode; className?: string
 } & Omit<React.SVGProps<SVGSVGElement>, 'height' | 'width'>): React.JSX.Element {
   const width = view ?? Math.max(0, count * step - GAP)
   // Only the strokes in sight: a year spread to thousands of px is never drawn whole.
@@ -47,6 +49,7 @@ export function Strokes({ count, ink, tall, attrs, height = TALL, step = STEP, s
   const last = Math.min(count, Math.ceil((shift + width + 2) / step) + 1)
   return (
     <svg data-strokes width={width} height={height} className={`block shrink-0 overflow-visible ${className}`} {...rest}>
+      {under}
       {Array.from({ length: Math.max(0, last - first) }, (_, i) => {
         const at = first + i
         const up = tall?.(at) ?? false
