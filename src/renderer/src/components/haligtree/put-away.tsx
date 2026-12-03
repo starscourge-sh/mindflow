@@ -26,7 +26,7 @@ export function PutAwayLine({ onSee }: { onSee: () => void }): React.JSX.Element
   return (
     <OwnLine seenKey="put-away:seen" at={run.at} onUndo={undo} onSee={onSee} mark="data-put-away"
       lead={run.still === 1 ? '1 older capture was put away today,' : `${num(run.still)} older captures were put away today,`}
-      rest={`untouched for ${run.days === 1 ? 'a day' : `${run.days} days`}. ${run.still === 1 ? 'It rests' : 'They rest'} in “${OLDER_CAPTURES}”, in Archived.`} />
+      rest={`untouched for ${run.days === 1 ? 'a day' : `${run.days} days`}. ${run.still === 1 ? 'It is' : 'They are'} in “${OLDER_CAPTURES}”, in Archived.`} />
   )
 }
 

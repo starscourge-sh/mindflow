@@ -246,6 +246,9 @@ export function Lead({
   // Not ready in time (never made in this window, and slow to make): a still square in the picture's own tone, which
   // the picture replaces in one frame. Never its kind's icon first, then the picture.
   const coming = picture === null
+  // No picture of its own: its kind's icon on its kind's tint, never one of the app's paintings. At a row's size a
+  // painting read as a blur under a faded glyph, the same on nearly every row, saying nothing of the capture (3 Dec
+  // pass); the kind's colour and mark tell a note from a term at a glance. Larger tiles and cards keep the paintings.
   return (
     <span
       data-row-mark=""
@@ -758,7 +761,7 @@ function CompactRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.E
         <PaneMark id={entry.id} />
         <span className="private-text flex min-w-0 flex-auto items-baseline gap-2 truncate">
           <span data-head-word className="shrink-0 font-heading text-heading font-semibold">{entry.head.word}</span>
-          <Meaning head={entry.head} className="min-w-0 truncate" />
+          <Meaning head={entry.head} row className="min-w-0 truncate" />
         </span>
         <Tail entry={entry} lit={lit} />
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"><Age entry={entry} /></span>
@@ -794,7 +797,7 @@ function ListRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.Elem
           <span data-head-word className={`private-text min-w-0 flex-1 truncate font-heading text-heading font-semibold ${entry.done ? DONE_WORDS : ''}`}>{entry.head.word}</span>
           <Tail entry={entry} lit={lit} />
         </span>
-        <Meaning head={entry.head} className="truncate" />
+        <Meaning head={entry.head} row className="truncate" />
         <Under entry={entry} />
       </span>
       </>
@@ -840,14 +843,14 @@ export const meaningShown = (word: string, meaning: string): string => {
   return rest === meaning || rest.length < 12 ? meaning : rest.charAt(0).toUpperCase() + rest.slice(1)
 }
 
-/**
- * A word's meaning, a quiet line in reading size. One still asked has no line: "No meaning yet" in italic on row after
- * row was an empty state said over and over (3 Dec critique); the word alone says it is waiting, and Display's
- * "Meaning" filter gathers them.
- */
-const Meaning = ({ head, className = '' }: { head: NonNullable<Entry['head']>; className?: string }): React.JSX.Element | null =>
+/** A word's meaning, a quiet line in reading size; still asked, that is said in its place on a word's card. In a list's
+ * rows it is left unsaid: "No meaning yet" in italic under row after row was one empty state repeated (3 Dec pass);
+ * the list's own Meaning filter (captures-view.tsx) finds them. */
+const Meaning = ({ head, className = '', row = false }: { head: NonNullable<Entry['head']>; className?: string; row?: boolean }): React.JSX.Element | null =>
   head.meaning ? (
     <span data-head-meaning className={`private-text text-control text-muted-foreground ${className}`}>{meaningShown(head.word, head.meaning)}</span>
+  ) : head.asked && !row ? (
+    <span data-head-meaning="asked" className={`text-control text-muted-foreground italic ${className}`}>{head.word.trim().endsWith('?') ? 'No answer yet' : 'No meaning yet'}</span>
   ) : null
 
 /**

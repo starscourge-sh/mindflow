@@ -4,7 +4,9 @@ import { chime } from '@/lib/sound'
 import { useReading } from '@/lib/reads-in'
 import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { openPass } from './pass'
-import { dayjs, num, plural } from '../../../../main/dates'
+import { Island } from './ui'
+import { Button } from '@/components/ui/button'
+import { dayjs, num } from '../../../../main/dates'
 
 const HIDDEN = 'inbox-lines:hidden'
 const today = (): string => dayjs().format('YYYY-MM-DD')
@@ -80,33 +82,39 @@ export function InboxLines({ held = 0 }: { held?: number }): React.JSX.Element |
     chime('open')
     void window.api.captures.rot().then((cards) => openPass('tidy', cards.length ? cards.map((one) => one.id) : undefined))
   }
+  type Line = { id: string; lead: string; text: string; act: string; run: () => void }
+  // Most pressing first: deciding day happens once a week, today's tidy once a day, then the day's nudge, then a full
+  // Inbox. Each a bold lead-in and its few muted words, its action on the right, in one quiet panel set apart from the
+  // list: they stacked as three or four sentences in one weight over the captures, a wall with none ahead (3 Dec pass).
+  const nudgeLead = nudge?.kind === 'tidy' ? 'Today’s tidy' : nudge?.kind === 'goal' ? 'A goal gone quiet' : 'Falling behind'
   const lines = [
+    deciding && !hidden.includes('decide') && { id: 'decide', lead: 'Deciding day', text: 'What you set aside waits for a keep or the Bin.', act: 'Decide now', run: () => (chime('open'), openPass('decide')) },
     // "Older" is the Inbox's word for what is past its days ("81 older captures"); these are today's few picked from
     // what has waited, so they say that, never "old" too (3 Dec pass: three counts, "old" in two of them).
-    old > 0 && !hidden.includes('old') && { id: 'old', text: `${plural(old, 'capture')} picked for today's tidy.`, act: 'Tidy them', run: tidy },
+    old > 0 && !hidden.includes('old') && { id: 'old', lead: 'Today’s tidy', text: `${num(old)} ${old === 1 ? 'capture' : 'captures'} picked from what has waited.`, act: 'Tidy them', run: tidy },
     // The daily tidy is the same walk as the old captures' line: said once, by that line, when both would show.
-    nudge && !(nudge.kind === 'tidy' && old > 0) && !hidden.includes('nudge') && { id: 'nudge', text: nudge.text, act: nudge.kind === 'tidy' ? 'Tidy now' : nudge.kind === 'goal' ? 'Open it' : 'Review now',
+    nudge && !(nudge.kind === 'tidy' && old > 0) && !hidden.includes('nudge') && { id: 'nudge', lead: nudgeLead, text: nudge.text, act: nudge.kind === 'tidy' ? 'Tidy now' : nudge.kind === 'goal' ? 'Open it' : 'Review now',
       run: () => (chime('open'), nudge.kind === 'tidy' ? openPass('tidy') : nudge.kind === 'goal' && nudge.id ? window.api.openInHome('goal', nudge.id) : window.api.openInHome('view', nudge.view)) },
     // A full Inbox: Tidy offered once a day, at most, and gone for the day once put away.
-    held > FULL && !(old > 0) && !(nudge && nudge.kind === 'tidy') && waiting.tidy > 0 && !hidden.includes('full') && { id: 'full', text: `${num(held)} captures in your Inbox.`, act: 'Tidy them', run: () => (chime('open'), openPass('tidy')) },
-    deciding && !hidden.includes('decide') && { id: 'decide', text: 'Deciding day: what you set aside waits for a keep or the Bin.', act: 'Decide now', run: () => (chime('open'), openPass('decide')) }
-  ].filter((one): one is { id: string; text: string; act: string; run: () => void } => !!one)
+    held > FULL && !(old > 0) && !(nudge && nudge.kind === 'tidy') && waiting.tidy > 0 && !hidden.includes('full') && { id: 'full', lead: 'A full Inbox', text: `${num(held)} captures wait in it.`, act: 'Tidy them', run: () => (chime('open'), openPass('tidy')) }
+  ].filter((one): one is Line => !!one)
   if (!lines.length) return null
-  const link = 'mf-hit relative font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60'
   return (
-    <div data-inbox-lines className="mx-5 mt-2 flex flex-col">
-      {lines.map((line) => (
-        <p key={line.id} data-inbox-line={line.id} className="group/line flex min-h-8 items-center gap-2 py-1 text-body text-(--mf-muted-strong)">
-          <span className="min-w-0">
-            {line.text}{' '}
-            <button type="button" className={link} onClick={line.run}>{line.act}</button>
-          </span>
-          <button type="button" aria-label="Not today" title="Not today" onClick={() => hide(line.id)}
-            className="mf-hit relative rounded-md p-1 text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/line:opacity-100 focus-visible:opacity-100 hover:bg-foreground/[0.05] hover:text-foreground">
-            <X className="size-3.5" />
-          </button>
-        </p>
-      ))}
+    <div data-inbox-lines className="mx-5 mt-2">
+      <Island>
+        {lines.map((line) => (
+          <div key={line.id} data-inbox-line={line.id} className="group/line flex min-h-11 items-center gap-3 px-4 py-2">
+            <p className="min-w-0 flex-1 text-body text-(--mf-muted-strong)">
+              <span className="mr-2 font-semibold text-foreground">{line.lead}</span>{line.text}
+            </p>
+            <button type="button" aria-label="Not today" title="Not today" onClick={() => hide(line.id)}
+              className="mf-hit relative shrink-0 cursor-pointer rounded-md p-1 text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/line:opacity-100 focus-visible:opacity-100 hover:bg-foreground/[0.05] hover:text-foreground">
+              <X className="size-3.5" />
+            </button>
+            <Button size="sm" variant="secondary" className="shrink-0" onClick={line.run}>{line.act}</Button>
+          </div>
+        ))}
+      </Island>
     </div>
   )
 }
