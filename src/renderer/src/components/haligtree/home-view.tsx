@@ -1100,7 +1100,9 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           <ContinueReading extra={resume} heading={() => <Heading chip="Reading" title="Continue reading" onAll={() => (showMediaKind('pdf'), onView('media'))} />} />
 
           {(nextUp.length > 0 || questions.length > 0) && (
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2">
+            // Side by side only when both are there: one list alone took half the band, two small rows beside a wide
+            // empty half (3 Dec pass).
+            <div className={`grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 ${tidy.length > 0 && again.length > 0 ? '@[44rem]/page:grid-cols-2' : ''}`}>
               {nextUp.length > 0 && (
                 <List title="Next up" onAll={() => onView(nextUp.some((task) => (placed(task) ?? Infinity) < startOfDay(1)) ? 'today' : 'upcoming')}>
                   {nextUp.map((task) => <TaskRow key={task.id} task={task} actions={actions} time={taskTime} />)}
@@ -1131,7 +1133,9 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           <SourcesRow onAll={() => onView('sources')} />
 
           {(tidy.length > 0 || again.length > 0) && (
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2">
+            // Side by side only when both are there: one list alone took half the band, two small rows beside a wide
+            // empty half (3 Dec pass).
+            <div className={`grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 ${tidy.length > 0 && again.length > 0 ? '@[44rem]/page:grid-cols-2' : ''}`}>
               {tidy.length > 0 && (
                 <List chip="Tidy" title="Picked for today's tidy" onAll={() => onView('inbox')}>
                   {tidy.map((card) => (
