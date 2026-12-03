@@ -896,20 +896,23 @@ const exampleEntry = (field: SourceField, name: string, count: number, quotes: n
 /** The faces shown before “Show all”: six rows of five at the desktop width, so hundreds of people never make a wall. */
 const FACES_SHOWN = 30
 
-function FaceGrid({ people, title = 'People' }: { people: SourceSummary[]; title?: 'People' | 'Characters' }): React.JSX.Element {
+const NAMED_ONLY = 'Named, nothing kept yet'
+function FaceGrid({ people, title = 'People' }: { people: SourceSummary[]; title?: 'People' | 'Characters' | typeof NAMED_ONLY }): React.JSX.Element {
   const [all, setAll] = useState(false)
+  // Named with nothing from them yet: smaller faces, so the people your notes do quote stay the page's main matter.
+  const quiet = title === NAMED_ONLY
   return (
-    <section data-people-grid={title === 'People' ? '' : undefined} data-characters-grid={title === 'Characters' ? '' : undefined} className="mx-3 my-2">
+    <section data-people-grid={title === 'People' ? '' : undefined} data-characters-grid={title === 'Characters' ? '' : undefined} data-named-only={quiet ? '' : undefined} className={cn('mx-3 my-2', quiet && 'mt-6')}>
       <h3 className="mb-2 flex items-center gap-2 px-2 text-heading font-semibold">{title} <Count n={people.length} className="text-control font-normal text-muted-foreground" /></h3>
-      <div className="grid gap-x-2 gap-y-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(10rem, 1fr))' }}>
+      <div className="grid gap-x-2 gap-y-4" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${quiet ? 7 : 10}rem, 1fr))` }}>
         {people.slice(0, all ? undefined : FACES_SHOWN).map((one) => (
           <PersonMenu key={one.name} name={one.name} work={one.work ?? ''}>
             <button type="button" data-face={one.name} onClick={(event) => (chime('page'), heroOpen(event, () => openSource('attribution', one.name)))}
               className="group flex min-w-0 flex-col items-center gap-2 rounded-xl p-3 text-center transition-colors duration-100 hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
-              <Avatar name={one.name} size={128} className="transition-transform duration-200 ease-(--mf-ease) motion-safe:group-hover:scale-[1.03]" />
-              <span {...hoverNote('person', one.name)} className="w-full truncate text-body font-semibold text-foreground">{one.name}</span>
-              {/* A character says the work they are in; a person, how much is from them. */}
-              <span className="-mt-1.5 w-full truncate text-control text-(--mf-muted-strong)">{one.work ? `in ${one.work}` : tally(one)}</span>
+              <Avatar name={one.name} size={quiet ? 64 : 128} className="transition-transform duration-200 ease-(--mf-ease) motion-safe:group-hover:scale-[1.03]" />
+              <span {...hoverNote('person', one.name)} className={cn('w-full truncate text-body', quiet ? 'text-(--mf-muted-strong)' : 'font-semibold text-foreground')}>{one.name}</span>
+              {/* A character says the work they are in; a person, how much is from them (the group's name says it for the quiet ones). */}
+              {!quiet && <span className="-mt-1.5 w-full truncate text-control text-(--mf-muted-strong)">{one.work ? `in ${one.work}` : tally(one)}</span>}
             </button>
           </PersonMenu>
         ))}
@@ -954,7 +957,9 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
     name: (a, b) => a.name.localeCompare(b.name),
     most: (a, b) => b.count - a.count || a.name.localeCompare(b.name)
   }
-  const sorted = [...list].sort(ORDER[view.sort] ?? ORDER.recents)
+  // Whatever the order, the ones with something kept come first: under "Recently cited" ten people just named, with
+  // "No notes yet" each, took the first two rows (3 Dec). Those are drawn apart, below, in a quieter group of their own.
+  const sorted = [...list].sort(ORDER[view.sort] ?? ORDER.recents).sort((a, b) => Number(b.count > 0) - Number(a.count > 0))
   // "Unattributed" is a state, not a person: never a face among the people, but one quiet line, "Source unknown", with its count.
   const unknown = sorted.find((one) => one.field === 'attribution' && one.name === UNATTRIBUTED)
   // Characters (someone in a work) are kept apart from real People, in their own section.
@@ -984,6 +989,8 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
     ]
   }))
   const people = entries('attribution')
+  // The people with something kept, by id: the rest are listed last, in their own group.
+  const named = new Set(summaries('attribution').filter((one) => one.count > 0).map((one) => `attribution:${one.name}`))
   const characters = entries('attribution', true)
   const places = entries('medium')
   // A work cited part by part ("Hamlet, Act 5, Scene 2", "Pride and Prejudice, chapter 34") is shown under the work, each
@@ -1123,12 +1130,14 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
           )
         ) : asGrid ? (
           <>
-            {people.length > 0 && <FaceGrid people={summaries('attribution')} />}
+            {summaries('attribution').some((one) => one.count > 0) && <FaceGrid people={summaries('attribution').filter((one) => one.count > 0)} />}
             {characters.length > 0 && <FaceGrid title="Characters" people={summaries('attribution', true)} />}
             {places.length > 0 && <NoteList groups={placeGroups} density="list" table="nuggets" cursor={-1} chosen={live} picking={picking} twoUp onPick={(id) => (chime('page'), openSource('medium', id.slice(id.indexOf(':') + 1)))} className="mx-3 my-2" />}
+            {/* Last, as in the list: the people named with nothing kept from them yet. */}
+            {summaries('attribution').some((one) => !one.count) && <FaceGrid title={NAMED_ONLY} people={summaries('attribution').filter((one) => !one.count)} />}
           </>
         ) : (
-          <NoteList groups={[...(people.length ? [['People', people] as [string, Entry[]]] : []), ...(characters.length ? [['Characters', characters] as [string, Entry[]]] : []), ...placeGroups]}
+          <NoteList groups={[...(people.some((one) => named.has(one.id)) ? [['People', people.filter((one) => named.has(one.id))] as [string, Entry[]]] : []), ...(characters.length ? [['Characters', characters] as [string, Entry[]]] : []), ...placeGroups, ...(people.some((one) => !named.has(one.id)) ? [[NAMED_ONLY, people.filter((one) => !named.has(one.id))] as [string, Entry[]]] : [])]}
             density="list" table="nuggets" cursor={-1} chosen={live} picking={picking} twoUp onPick={(id) => { const at = id.indexOf(':'); chime('page'); openSource(id.slice(0, at) as SourceField, id.slice(at + 1)) }} className="mx-3 my-2" />
         )}
       </div>
