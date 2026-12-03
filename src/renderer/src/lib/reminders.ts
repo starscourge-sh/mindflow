@@ -46,8 +46,8 @@ export const remindersInUse = (): boolean => linked.size > 0
  */
 export async function inReminders(id: string, words: string): Promise<boolean> {
   const read = readTask(words)
-  const said = await window.api.haligtree<{ status: string }>('reminders:add', id, splitTags(read.title).text || read.title, read.due, read.allDay)
-  if (said.status !== 'on') return (denied(), false)
+  const said = await window.api.haligtree<Said>('reminders:add', id, splitTags(read.title).text || read.title, read.due, read.allDay)
+  if (said.status !== 'on') return (notIn(said), false)
   linked.add(id)
   return true
 }
