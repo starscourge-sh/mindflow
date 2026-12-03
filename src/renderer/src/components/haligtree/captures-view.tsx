@@ -605,10 +605,11 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // The open capture as the list last saw it, so its status follows an exit.
   // Until the list is read, the note's own read stands in: sent here for one note, it never waits for the list.
   const listedOpen = all.find((capture) => capture.id === open?.id)
-  // One hidden until a later day (a letter to future you, "@1y") is out of the list: read on its own, live,
-  // so it still opens from the Calendar or a link, and its details show the day it comes back.
+  // One out of the list is read on its own, live: hidden until a later day (a letter to future you, "@1y"), so it
+  // still opens from the Calendar or a link and its details show the day it comes back; or made a moment ago (quick
+  // capture, another window), so it opens from ⌘K or a notice before the list has heard of it.
   const hiddenOpen = useLive(() => (open && !listedOpen && !unloaded(all) ? window.api.captures.get(open.id) : Promise.resolve(null)), null as Capture | null, [open?.id, !listedOpen && !unloaded(all)])
-  const meta = listedOpen ?? (unloaded(all) ? open ?? undefined : hiddenOpen?.id === open?.id && hiddenOpen?.snoozedUntil ? hiddenOpen : undefined)
+  const meta = listedOpen ?? (unloaded(all) ? open ?? undefined : hiddenOpen?.id === open?.id ? hiddenOpen : undefined)
   // Sent here for one note: the list comes in whole beside it once drawn (Page's `apart`).
   const sent = !!focus && (coming ?? open?.id) === focus
   // Your own order too: drawn before it is read, a list in Custom order showed newest first for a frame.
@@ -633,7 +634,12 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   useEffect(() => {
     const before = was.current
     was.current = { id: open?.id, status, belongs }
-    const left = !!open && before.id === open.id && !!before.belongs && !belongs && !unloaded(all)
+    // Another note already asked for (⌘K, a link, a notice's “Open”, Back): the pane is on its way there. The step that
+    // asks may also switch "Show dealt with too" off, so the note still open seems to leave the list in the same
+    // moment, and moving on from it here undid the open just asked for: a fresh note from ⌘K, with a dealt-with note
+    // open in Everything, landed on the Inbox with nothing open (3 Dec).
+    if (focus && focus !== open?.id) return
+    const left =!!open && before.id === open.id && !!before.belongs && !belongs && !unloaded(all)
     if (!open || before.id !== open.id || (!left && (before.status !== 'open' || !status || status === 'open'))) return
     const next = openAt >= 0 ? shown[openAt + 1] ?? shown[openAt - 1]
       : sat.current?.id === open.id ? shown[sat.current.at] ?? shown[sat.current.at - 1] : undefined
