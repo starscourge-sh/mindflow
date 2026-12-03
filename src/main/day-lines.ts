@@ -231,6 +231,91 @@ export function splitDump(text: string): string[] {
     .filter((one) => /[\p{L}\p{N}]{2}/u.test(one))
 }
 
+/**
+ * A dump written as it runs through your head, in sentences (the owner, 3 Dec: a page of worries came out as 72 "tasks",
+ * one a comma): only what is said to be done is kept, each as a plain thing to do. "I need to call Mom back" is "Call
+ * Mom back"; "I never replied to Priya's email" is "Reply to Priya's email"; "the review is due Friday" stays with its
+ * day; "the kitchen tap is dripping" is "Fix the kitchen tap"; "I'm supposed to be drinking more water, getting a
+ * haircut" is one task each. Worry, asides and reasons ("because she's the one who has the numbers") are left out.
+ */
+const PAST: Record<string, string> = { 'replied to': 'Reply to', replied: 'Reply to', sent: 'Send', opened: 'Open', told: 'Tell', called: 'Call', booked: 'Book', paid: 'Pay', done: 'Do', finished: 'Finish', started: 'Start', answered: 'Answer', emailed: 'Email', written: 'Write', fixed: 'Fix', bought: 'Buy', checked: 'Check', cancelled: 'Cancel', canceled: 'Cancel' }
+/** "getting" "get", "booking" "book", "drinking" "drink", "making" "make". */
+const base = (ing: string): string => {
+  const stem = ing.replace(/ing$/i, '')
+  if (/([b-df-hj-np-tv-z])\1$/i.test(stem) && !/(ll|ss|ff|zz)$/i.test(stem)) return stem.slice(0, -1)
+  if (/(?:mak|tak|giv|hav|writ|driv|us|bak|mov|leav|com|clos|chang|rid)$/i.test(stem)) return `${stem}e`
+  return stem
+}
+const cap = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1)
+/** Where a thing to do ends and the reason or the aside begins. */
+const REASON = /\s*(?:,|;|:|\s-\s)?\s*\b(?:because|but|since|though|which is|so that|so i|and at this point|before i|if i|or i|like it'?s)\b.*$|[,;:].*$/i
+
+function thingsSaid(said: string): string[] {
+  const found: string[] = []
+  // Curly apostrophes read as straight ones (“haven’t” as “haven't”); the words kept are written back as they were.
+  const sentence = said.replace(/[’‘]/g, "'")
+  const clauses = sentence.split(/\s*;\s*|,\s*(?=(?:but|and|so|or|plus)\s+(?:i|we|tonight|also|still)\b)|\s+(?:but|and)\s+(?=i\s+(?:also|still|never|haven|need|have|should|want))/i)
+  for (const clause of clauses) {
+    const lead = clause.replace(/^(?:(?:oh|and|but|so|also|plus|okay|still|then|work-?wise)\b[\s,]*)+/i, '')
+    let m: RegExpExecArray | null
+    // "I'm supposed to be drinking more water, getting a haircut ..., and starting that book": one task each.
+    if ((m = /\bsupposed to be\s+([a-z]+ing\b.*)$/i.exec(lead))) {
+      for (const item of m[1].split(/,\s*(?:and\s+)?|\s+and\s+(?=[a-z]+ing\b)/i)) {
+        const one = /^([a-z]+ing)\b\s*(.*)$/i.exec(item.trim().replace(/^(?:finally|also|actually|really|maybe|still)\s+/i, ''))
+        if (one) found.push(cap(`${base(one[1])} ${one[2]}`.replace(REASON, '').trim()))
+      }
+      continue
+    }
+    if ((m = /\b(?:i|we)\s+(?:also\s+|still\s+|really\s+|just\s+)*(?:need|have|want|ought|got|gotta)\s+to\s+(?:also\s+)?(.+)$/i.exec(lead)) ||
+      (m = /\b(?:i|we)\s+(?:also\s+|still\s+|really\s+)*(?:should|must)\s+(?:also\s+|really\s+|probably\s+)*(.+)$/i.exec(lead)) ||
+      (m = /\bremember to\s+(.+)$/i.exec(lead))) {
+      found.push(cap(m[1].replace(REASON, '').trim()))
+      continue
+    }
+    if ((m = /\b(?:never|haven'?t|have not|hasn'?t|didn'?t)\s+(?:even\s+|yet\s+|actually\s+)*(replied to|replied|sent|opened|told|called|booked|paid|done|finished|started|answered|emailed|written|fixed|bought|checked|cancell?ed|canceled)\b\s*(.*)$/i.exec(lead))) {
+      found.push(`${PAST[m[1].toLowerCase()] ?? cap(m[1])} ${m[2].replace(REASON, '')}`.trim())
+      continue
+    }
+    if ((m = /^(?:the\s+|my\s+|our\s+)?(.+?)\s+(?:is|are)\s+(due\s+.+)$/i.exec(lead))) {
+      found.push(cap(`${/^the\b/i.test(lead) ? 'the ' : ''}${m[1]} ${m[2].replace(REASON, '').replace(/\s+and\s+.*$/i, '')}`.trim()))
+      continue
+    }
+    if ((m = /^(?:the\s+|my\s+|our\s+)?(.+?)\s+expires?\s+(.+)$/i.exec(lead))) {
+      found.push(`Renew the ${m[1]} by ${m[2].replace(/^(?:at|on|by)\s+/i, '').replace(REASON, '')}`.trim())
+      continue
+    }
+    if ((m = /\b(?:that|the)\s+([\w\s-]+?)\s+(?:that\s+)?auto-?renews\s+(on\s+the\s+\d+\w*|on\s+\S+)/i.exec(lead))) {
+      found.push(`Decide on the ${m[1].trim()} before it renews ${m[2]}`)
+      continue
+    }
+    if ((m = /^(?:the\s+|my\s+|our\s+)?([a-z][\w\s-]{2,40}?)\s+(?:has been|have been|is|are|keeps?|kept)\s+(?:\w+\s+)?(out|broken|dripping|leaking|not working|blocked|flat|dead)\b/i.exec(lead))) {
+      found.push(`${m[2] === 'out' || m[2] === 'dead' ? 'Replace' : 'Fix'} the ${m[1].trim()}`)
+    }
+  }
+  return found.map((one) => one.replace(/'/g, '’').replace(/[.,;!?\s]+$/, '')).filter((one) => one.split(/\s+/).length >= 2 && !/^(?:do it|it|that|this|have|be)\b/i.test(one))
+}
+
+/** True for a dump written in sentences, not said as a list: long lines of prose, a few words to a comma or more. */
+export const isProse = (text: string): boolean => {
+  const sentences = text.split(/(?<=[.!?])\s+|\n+/).filter((one) => one.trim())
+  const words = text.split(/\s+/).filter(Boolean).length
+  return words >= 60 && words / Math.max(1, sentences.length) >= 9
+}
+
+/** What a prose dump says needs doing, once each: a thing said twice, in two words, is kept the first time. */
+export function thingsToDo(text: string): string[] {
+  const kept: string[] = []
+  const words = (one: string): Set<string> => new Set(one.toLowerCase().match(/[\p{L}\p{N}']{3,}/gu) ?? [])
+  for (const sentence of text.replace(/\r\n?/g, '\n').split(/(?<=[.!?…])\s+(?=["“'‘(]?[A-Z])|\n+/)) {
+    for (const one of thingsSaid(sentence.trim())) {
+      const these = words(one)
+      const same = kept.some((was) => { const those = words(was); const both = [...these].filter((w) => those.has(w)).length; return both / Math.max(1, Math.min(these.size, those.size)) >= 0.7 })
+      if (!same) kept.push(one)
+    }
+  }
+  return kept
+}
+
 /** A brain dump as the sheet shows it: each piece a task to fix, change or leave out before any is made. */
 export const dumpOut = (text: string): Sorted[] =>
-  splitDump(text).map((words, n) => ({ id: `d${n}`, kind: 'task', text: words.charAt(0).toUpperCase() + words.slice(1), steps: [], done: false, under: null, tag: null, suggest: null }))
+  (isProse(text) ? thingsToDo(text) : splitDump(text)).map((words, n) => ({ id: `d${n}`, kind: 'task', text: words.charAt(0).toUpperCase() + words.slice(1), steps: [], done: false, under: null, tag: null, suggest: null }))

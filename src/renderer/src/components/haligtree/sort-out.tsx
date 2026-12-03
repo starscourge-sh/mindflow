@@ -248,7 +248,7 @@ function Sheet({ text, origin, dump = false, onClose }: { text: string; origin: 
                               event.stopPropagation()
                               cycle(row, event.key === 'ArrowDown' ? 1 : -1)
                             }}
-                            className={`${PANEL_FIELD} w-[5.5rem] shrink-0 cursor-pointer font-semibold transition-colors hover:bg-accent/50 data-[state=open]:border-ring`} style={{ color: TINT[row.kind] }}>
+                            className={`${PANEL_FIELD.replace("w-full ", "")} w-[5.5rem] shrink-0 cursor-pointer font-semibold transition-colors hover:bg-accent/50 data-[state=open]:border-ring`} style={{ color: TINT[row.kind] }}>
                             {KINDS.find((kind) => kind.id === row.kind)!.label}
                             <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                           </button>

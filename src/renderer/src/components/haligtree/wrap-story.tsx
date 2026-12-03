@@ -758,12 +758,6 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                   <motion.span key={i} className="relative isolate inline-block" style={{ marginRight: i < all.length - 1 ? '0.24em' : 0 }}
                     initial={{ opacity: 0, y: 14, filter: 'blur(8px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
                     transition={{ duration: 0.7, ease: ENTER, delay: gap + tl.name[0] + 0.16 * Math.pow(i, 0.85) }}>
-                    {/* The span's own word gets a marker swiped behind it once the line has risen, rough-edged, left to
-                        right, as the owner's Vox-style references mark the word that matters ("ui references" board,
-                        the Klickpin "Timeless bridal shower (3)" film; "i like the moving paper look, its also very vox like"). */}
-                    {i === all.length - 2 && tl.hand && <motion.span aria-hidden className="absolute inset-x-[-0.08em] top-[0.12em] bottom-[0.02em] -z-10 origin-left"
-                      style={{ background: '#c9472f', clipPath: 'polygon(1% 12%, 22% 4%, 48% 9%, 73% 2%, 99% 10%, 97% 88%, 70% 97%, 44% 90%, 18% 98%, 2% 86%)' }}
-                      initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.55, ease: [0.42, 0, 0.58, 1], delay: gap + tl.name[1] + 0.25 }} />}
                     {one}
                   </motion.span>
                 ))}

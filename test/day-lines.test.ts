@@ -112,3 +112,15 @@ test('a brain dump said in one breath splits into one task a thing', () => {
     ['call mum and dad friday', 'pay rent by 1 Dec, 2026', 'book the dentist', 'buy milk', 'email Sam at 3:30'])
   assert.deepEqual(splitDump('- water plants\n- [ ] renew passport next week then pick up parcel\n\nok'), ['water plants', 'renew passport next week', 'pick up parcel'])
 })
+
+// Someone writes a page of what is on their mind, in sentences, worries and all (the owner's own test, 3 Dec): only the
+// things to do come out, one each, never a task a comma.
+test('a brain dump written in sentences keeps only the things to do', async () => {
+  const { dumpOut } = await import('../src/main/day-lines.ts')
+  const { readFileSync } = await import('node:fs')
+  const said = dumpOut(readFileSync('test/fixtures/brain-dump-prose.txt', 'utf8')).map((one) => one.text)
+  assert.ok(said.length >= 15 && said.length <= 25, `${said.length} things`)
+  for (const one of ['Reply to Priya’s email from last Tuesday', 'Call Mom back', 'Cancel the gym membership', 'Fix the kitchen tap', 'Send the invoice', 'Get a haircut before the work party', 'Marcus’s performance review due Friday'])
+    assert.ok(said.includes(one), `missing: ${one}`)
+  assert.ok(!said.some((one) => /\b(?:because|classic|ugh|deep breath)\b/i.test(one)), `no reasons or asides: ${said.filter((one) => /\b(?:because|classic|ugh|deep breath)\b/i.test(one))}`)
+})

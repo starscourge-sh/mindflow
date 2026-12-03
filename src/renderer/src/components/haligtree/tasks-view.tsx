@@ -2492,10 +2492,11 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
   return (
     <>
       {/* The circle's own column. One of the day's three wears its number in the margin left of it, level with the name,
-          a hanging numeral in the page's gutter, clear of the three's band: under the circle it sat on the small line and read
-          as part of the date (UI pass, 3 Dec). Out of the flow, so it never moves into the title or the row (23 Nov). */}
+          a numeral just left of it, inside the three's band: under the circle it sat on the small line and read as part of
+          the date (UI pass, 3 Dec), and out in the page's gutter it was cut off in a narrow pane (the owner, 3 Dec: "cutoff
+          numbers"). Out of the flow, so it never moves into the title or the row (23 Nov). */}
       <span className="relative flex shrink-0 flex-col items-center gap-1">
-        {rank > 0 && <ThreeMark n={rank} done={done} className="absolute top-0 right-full mr-[calc(var(--list-ink)-var(--list-edge)+0.5rem)] flex h-[22px] items-center leading-none" />}
+        {rank > 0 && <ThreeMark n={rank} done={done} className="absolute top-0 right-full mr-[0.4rem] flex h-[22px] items-center leading-none" />}
         <Tip label={done ? 'Not done after all' : running(task) && dayKey() < (task.spanEnd ?? '') ? (touched ? 'Touched today: press again to take it back' : 'Touched it today: a dot on its day. Done is for its last day') : tickSaid('Complete', task.priority)}>
           <button type="button" onClick={onTick} data-task-tick data-touched={touched || undefined} data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(name.text, done ? 0 : task.priority)}
             // The tick shows only over the circle, never the row.
@@ -3608,7 +3609,7 @@ function ThreeSlot({ n, choices, onPick, ghost }: { n: number; choices: Task[]; 
   return (
     <div data-three-slot={n} data-row-drop={`three:${n}`} className={`relative flex items-start gap-3 rounded-md list-ink py-2 outline-1 -outline-offset-1 outline-dashed outline-muted-foreground/30 ${DROP_LIT}`}>
       <span className="relative flex shrink-0 flex-col items-center gap-1">
-        <ThreeMark n={n + 1} className="absolute top-0 right-full mr-[calc(var(--list-ink)-var(--list-edge)+0.5rem)] flex h-[22px] items-center leading-none opacity-60" />
+        <ThreeMark n={n + 1} className="absolute top-0 right-full mr-[0.4rem] flex h-[22px] items-center leading-none opacity-60" />
         <span aria-hidden className="mt-0.5 size-[18px] rounded-full border-[1.5px] border-dashed border-muted-foreground/50" />
         <span aria-hidden className="h-4" />
       </span>
