@@ -804,7 +804,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
               parts: { of: partOf, take: takes, drop: toDay }, places: { said: (place, id) => tabMove(id, place)?.label ?? null, drop: (id, place) => tabMove(id, place)?.run() },
               } : undefined} />
           {/* What carrying a goal does, said once at the list's foot in the app's quiet line, never over the goals. */}
-          <div className="list-edge"><OnceHint name={`goals-drag-${show}`} said={dragSaid} when={listed.length > 1} plain /></div>
+          <div className="list-edge"><OnceHint name={`goals-drag-${show}`} said={dragSaid} after="goals" when={listed.length > 1} plain /></div>
           </>}
           </div>
         ) : unloaded(all) ? null : !all.length ? (
