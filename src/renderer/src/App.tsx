@@ -388,8 +388,10 @@ const PANEL_WIDTH = 440
  */
 const HEADER_SHAPE = 'h-[28px] rounded-full border border-foreground/15 bg-[color-mix(in_oklab,var(--background)_max(60%,var(--mf-window-tint,20%)),transparent)]'
 
-const Header = ({ panel, drawn, onPanel, onNew, onBrowse, onAutoSize, menu, nav, title, aside }: {
+const Header = ({ panel, drawn, onPanel, onNew, onBrowse, onAutoSize, onExpanded, menu, nav, title, aside }: {
   panel: boolean
+  /** ⌃⇧F's expander turned on or off: main then sets the box's height itself (useFitBox's `fixed`). */
+  onExpanded?: (expanded: boolean) => void
   /** The panel is on screen, or still gliding away. */
   drawn: boolean
   /** None in "One line to start", which has no side panel: no button that would do nothing. */
@@ -408,6 +410,7 @@ const Header = ({ panel, drawn, onPanel, onNew, onBrowse, onAutoSize, menu, nav,
   aside?: React.ReactNode
 }): React.JSX.Element => {
   const [expanded, setExpanded] = useState(false)
+  React.useLayoutEffect(() => onExpanded?.(expanded), [expanded]) // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (): void => {
     setExpanded((was) => {
       // Growing sounds like it, and so does coming back down.
@@ -1470,7 +1473,9 @@ export default function App(): React.JSX.Element {
   foldPill.current = () => (glance !== 'write' ? (pickGlance('write', 'fold'), true) : oneLine && opened && !wraps && !plan?.tokens.length ? (chime('fold'), setOpened(false), true) : false)
   // The window as tall as the writing, from short to full (or one line, as the pill): see fit-box. A page read in quick
   // capture takes its full height; a small window's page is its note, as tall as its words.
-  const box = useFitBox(column, (Boolean(reading) && !SMALL) || sheetUp, pill, appSettings !== null && panelSaid)
+  // Main sizes the box itself with its side panel open, or ⌃⇧F's expander on: the page never holds the card at a height of its own then.
+  const [expandedBox, setExpandedBox] = useState(false)
+  const box = useFitBox(column, (Boolean(reading) && !SMALL) || sheetUp, pill, appSettings !== null && panelSaid, panel || expandedBox)
   // While it waits, the meaning is still "looking" under the word (the orb, if the wait was long enough to show it),
   // and its place under the writing is kept: made afresh, it came a render after the box was measured, short.
   useEffect(() => {
@@ -2575,7 +2580,7 @@ export default function App(): React.JSX.Element {
       </AnimatePresence>
       <FocusNote />
       <FocusScenery />
-      <Header panel={panel} drawn={panelDrawn} onPanel={SMALL ? undefined : () => setPanel(!panelWanted.current)} onBrowse={SMALL ? () => (chime('tap'), setSearching('notes')) : undefined} onAutoSize={SMALL && small && !small.auto ? () => (chime('on'), setSmallSwitch({ auto: true })) : undefined} nav={trail.stack.length > 1 && (
+      <Header panel={panel} drawn={panelDrawn} onExpanded={setExpandedBox} onPanel={SMALL ? undefined : () => setPanel(!panelWanted.current)} onBrowse={SMALL ? () => (chime('tap'), setSearching('notes')) : undefined} onAutoSize={SMALL && small && !small.auto ? () => (chime('on'), setSmallSwitch({ auto: true })) : undefined} nav={trail.stack.length > 1 && (
         // Back and forward, joined in one pill as Safari and Raycast do it.
         <span className="mf-segs ml-3 self-center rounded-full shrink-0 border border-foreground/15 [&_svg]:size-3">
           {([['Back  ⌘[', -1, ChevronLeft], ['Forward  ⌘]', 1, ChevronRight]] as const).map(([label, by, Icon]) => (
@@ -3757,7 +3762,8 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
         {/* Each list's top bar lands here, above the scrolling, never over rows. */}
         <div ref={holdSlot} className="shrink-0" />
         <StripSlot.Provider value={stripSlot}>
-        <div ref={holdScroller} className="min-h-0 flex-1 overflow-y-auto pr-1">
+        {/* mf-more: faded at its foot while there are rows below (and at its top once scrolled), as every list is: never a row cut flat at the box's edge. */}
+        <div ref={holdScroller} className="mf-more min-h-0 flex-1 overflow-y-auto pr-1">
           {/* One child, which is what the easing moves. */}
           <div className="flex min-h-full flex-col">
             {tab === 'inbox' ? (

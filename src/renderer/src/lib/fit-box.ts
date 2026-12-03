@@ -140,7 +140,7 @@ function measure(column: HTMLElement | null): number | null {
  * not scrolled into view (the growing shows it), so the writing never jumps
  * up and settles back down.
  */
-export function useFitBox(column: RefObject<HTMLElement | null>, full: boolean, pill = false, ready = true): { held: { current: boolean }; refit: () => void; guard: (editor: Editor) => void; aim: (asPill: boolean) => void; prepare: () => Promise<boolean>; cancel: () => void } {
+export function useFitBox(column: RefObject<HTMLElement | null>, full: boolean, pill = false, ready = true, fixed = false): { held: { current: boolean }; refit: () => void; guard: (editor: Editor) => void; aim: (asPill: boolean) => void; prepare: () => Promise<boolean>; cancel: () => void } {
   // Nothing is asked of the window until the page knows its own shape (the settings read): main shows the box at its
   // first fit, and a fit sent before "One line to start" was known showed the whole box for a frame, then the pill.
   const readyNow = useRef(ready)
@@ -152,6 +152,14 @@ export function useFitBox(column: RefObject<HTMLElement | null>, full: boolean, 
   fullNow.current = full
   const pillNow = useRef(pill)
   pillNow.current = pill
+  /**
+   * Main sets the card's height itself (the side panel open, ⌃⇧F's expander: main/index.ts boxHeight), whatever the
+   * writing asks for. A card held at a height of the page's own there was never let go (the window never came to that
+   * height, so `caught` never matched): the box with its panel stood at the writing's 280px, its list cut off mid-row
+   * at the card's foot, after ⌘\'s move had drawn it at its full height (the user, 3 Dec: "the weird prompt size").
+   */
+  const fixedNow = useRef(fixed)
+  fixedNow.current = fixed
 
   /** Room asked for below the card while a pop-up is open; and whether the screen had none, so the card grew instead. */
   const below = useRef(0)
@@ -186,7 +194,8 @@ export function useFitBox(column: RefObject<HTMLElement | null>, full: boolean, 
     sent.current = height
     // Held while a pop-up hangs into the room below, or while the window catches up with a grow: the card still grows
     // or shrinks with the writing.
-    if (document.documentElement.hasAttribute('data-card-held')) pin(height)
+    if (fixedNow.current) (unpin(), (grown.current = false))
+    else if (document.documentElement.hasAttribute('data-card-held')) pin(height)
     // Growing (a new line in the pill), into room the window already keeps under the card (main's hintRoom keeps the
     // grown box's under the pill): drawn at its new height in this frame, held there until the window has grown round
     // it. Waiting on main's resize (a message and a setBounds, 40 to 60ms), the second line showed cut off at the
@@ -220,7 +229,8 @@ export function useFitBox(column: RefObject<HTMLElement | null>, full: boolean, 
     // Room round the card (main's overhang): a pop-up in a short box gets room below the card's foot, the window
     // growing down while the card stays put; only where the screen has no room there does the card grow, as before.
     if (ROOM && !held.current && !document.hidden) {
-      const ask = popped && !grewForPop.current && card() < FULL - 1 ? Math.max(0, FULL - card() - MENU_ROOM) : 0
+      // A card main sizes itself needs no room asked under it, nor holding while it comes (fixed, above).
+      const ask = popped && !fixedNow.current && !grewForPop.current && card() < FULL - 1 ? Math.max(0, FULL - card() - MENU_ROOM) : 0
       if (!popped) grewForPop.current = false
       if (ask !== below.current) {
         below.current = ask
@@ -326,6 +336,13 @@ export function useFitBox(column: RefObject<HTMLElement | null>, full: boolean, 
     }
   }, [column, refit, room])
 
+  // Its height made main's (the panel, the expander): let go of any height the page held the card at, in the frame the
+  // change is laid out, so ⌘\'s move measures the card at the size main gives it (lib/box-morph.ts).
+  useLayoutEffect(() => {
+    if (!fixed) return
+    grown.current = false
+    unpin()
+  }, [fixed])
   // A task read here, or back to the note: at once.
   useEffect(() => refit(true), [full, refit])
   // The pill grown or folded back: in the one glide, never in steps.

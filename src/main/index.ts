@@ -818,7 +818,8 @@ const panelX = (card: Electron.Rectangle, width: number): number => (boxPlacemen
  */
 function roomForPanel(win: BrowserWindow, place: Electron.Rectangle, room: Room): Room {
   if (panelShown() || isWelcoming() || win !== prompt) return room
-  const box = boxOnScreen({ x: panelX(place, WITH_PANEL), y: anchor?.became === place.y ? anchor.y : place.y, width: WITH_PANEL, height: SIZES.expanded.height })
+  const tallest = Math.min(SIZES.expanded.height, screen.getDisplayMatching(place).workArea.height - BOX_ABOVE - 8)
+  const box = boxOnScreen({ x: panelX(place, WITH_PANEL), y: anchor?.became === place.y ? anchor.y : place.y, width: WITH_PANEL, height: tallest })
   return {
     left: Math.max(room.left, place.x - box.x + BOX_ROOM.left),
     // Above a box the screen's foot pushes up (the expander's, on a laptop), a hint above keeps its room too.
@@ -3016,6 +3017,9 @@ let anchor: { y: number; became: number } | null = null
 function anchored(win: BrowserWindow, x: number, width: number, height: number): Electron.Rectangle {
   const bounds = boundsOf(win)
   if (!anchor || anchor.became !== bounds.y) anchor = { y: bounds.y, became: bounds.y }
+  // Never taller than its screen holds under its controls' row: ⌃⇧F's 816 on a 1280 by 800 screen ran the card's foot
+  // off the bottom, cut flat.
+  if (win === prompt) height = Math.min(height, screen.getDisplayMatching({ ...bounds, height }).workArea.height - BOX_ABOVE - 8)
   const next = onScreen({ x, y: anchor.y, width, height }, win === prompt ? BOX_ABOVE : 0)
   anchor.became = next.y
   return next
@@ -4323,6 +4327,10 @@ function createWindow(): void {
     // simply Safari's again. An ordinary window would have to bring Haligtree
     // forward, and with it every Haligtree window, the main one included.
     type: 'panel',
+    // Its frame is the card and the clear room round it, which may run past the screen's foot (the room a hint or a menu
+    // hangs into); main keeps the card itself on the screen. Without this macOS shrank a frame taller than the screen to
+    // fit it, and the card inside, laid out from the frame, came out shorter than main had made it.
+    enableLargerThanScreen: true,
     // No window buttons at all: AeroSpace leaves a window with no close button
     // alone ("not even a real window") when its app is a menu bar app at the
     // moment it first sees it, which the box is while summoned from another app
