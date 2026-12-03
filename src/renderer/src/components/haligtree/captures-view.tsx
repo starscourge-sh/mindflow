@@ -678,7 +678,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
         count={chosen.length || (title === 'Inbox' ? undefined : counted)}
         search={spread && !chosen.length && <ListSearch value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${title}`} />}
-        unit={chosen.length ? ['selected', 'selected'] : undefined}
+        // Questions' Looked up list says what it counts ("8 looked up"), never "8 items".
+        unit={chosen.length ? ['selected', 'selected'] : lookupsPage ? ['looked up', 'looked up'] : undefined}
         actions={
           chosen.length ? (
             <span className="flex items-center gap-1">

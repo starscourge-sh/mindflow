@@ -98,7 +98,8 @@ export function QuestionsSaid({ on }: { on: Asked }): React.JSX.Element | null {
 
 /** The filters of Questions, at the line's left, in the same place on each. */
 export function QuestionTabs({ on, pick }: { on: Asked; pick: (one: Asked) => void }): React.JSX.Element {
-  return <div data-question-filter={on} className="flex shrink-0"><FloatingSwitch><TabChips name="questions" float tabs={ASKED.map((one) => ({ value: one.id, label: one.label }))} value={on} onChange={pick} /></FloatingSwitch></div>
+  // No box of its own: its tabs float at the pane's foot, so where it is placed takes no room.
+  return <div data-question-filter={on} className="contents"><FloatingSwitch><TabChips name="questions" float tabs={ASKED.map((one) => ({ value: one.id, label: one.label }))} value={on} onChange={pick} /></FloatingSwitch></div>
 }
 
 /**

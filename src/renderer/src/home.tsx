@@ -541,8 +541,12 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <BinView onOpen={go} focus={view.focus} />
       ) : view.id === 'lookups' || (view.id === 'questions' && view.folder === 'looked') ? (
         // Lookups are questions answered at once: Questions' Looked up list. An old link to Lookups lands here too.
-        <CapturesView title="Questions" lookups keep={keep.lookups} focus={view.focus} onOpen={go}
-          lead={<div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}><QuestionTabs on="looked" pick={(one) => does.setView({ id: 'questions', folder: one }, key)} /></div>} said={<QuestionsSaid on="looked" />} />
+        // Its tabs float at the pane's foot, so they are no lead: as one they left the top line's left empty, the count
+        // pushed right behind a hairline (3 Dec). The count opens the line, as on Questions' other lists.
+        <>
+          <CapturesView title="Questions" lookups keep={keep.lookups} focus={view.focus} onOpen={go} said={<QuestionsSaid on="looked" />} />
+          <QuestionTabs on="looked" pick={(one) => does.setView({ id: 'questions', folder: one }, key)} />
+        </>
       ) : view.id === 'archived' ? (
         <ArchiveView onOpen={go} focus={view.focus} />
       ) : view.id === 'inbox' ? (
