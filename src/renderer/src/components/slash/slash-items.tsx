@@ -113,10 +113,10 @@ export const slashMedia = async (editor: Editor, query: string): Promise<SlashIt
  * What `/` offers. The hints are the markdown shortcuts that already work, so
  * the menu doubles as a way to learn them.
  */
-export const slashItems: SlashItem[] = [
+const everyItem: SlashItem[] = [
   {
     title: 'Text',
-    group: 'Basic blocks',
+    group: 'Text',
     keywords: ['paragraph', 'plain'],
     turnInto: true,
     icon: <TextIcon />,
@@ -136,7 +136,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Heading 1',
-    group: 'Basic blocks',
+    group: 'Text',
     keywords: ['h1', 'heading one', 'title'],
     turnInto: true,
     hint: '#',
@@ -145,7 +145,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Heading 2',
-    group: 'Basic blocks',
+    group: 'Text',
     keywords: ['h2', 'heading two', 'title'],
     turnInto: true,
     hint: '##',
@@ -154,7 +154,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Heading 3',
-    group: 'Basic blocks',
+    group: 'Text',
     keywords: ['h3', 'heading three', 'title'],
     turnInto: true,
     hint: '###',
@@ -163,7 +163,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Bulleted list',
-    group: 'Basic blocks',
+    group: 'Lists',
     keywords: ['bullets', 'unordered', 'ul', 'list'],
     turnInto: true,
     hint: '-',
@@ -172,7 +172,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Numbered list',
-    group: 'Basic blocks',
+    group: 'Lists',
     keywords: ['ordered', 'ol', 'list', '1.'],
     turnInto: true,
     hint: '1.',
@@ -181,7 +181,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Checklist',
-    group: 'Basic blocks',
+    group: 'Lists',
     keywords: ['todo', 'to-do', 'task', 'check', 'checkbox', 'checklist'],
     turnInto: true,
     hint: '[]',
@@ -190,7 +190,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Quote',
-    group: 'Basic blocks',
+    group: 'Text',
     keywords: ['blockquote', 'citation'],
     turnInto: true,
     hint: '>',
@@ -207,7 +207,7 @@ export const slashItems: SlashItem[] = [
   // A heading too, so a title can be set right. Picking the one already set puts the line back on the left.
   ...([['Align left', 'left', AlignLeftIcon], ['Align centre', 'center', AlignCenterIcon], ['Align right', 'right', AlignRightIcon], ['Justify', 'justify', AlignJustifyIcon]] as const).map(([title, align, Icon]): SlashItem => ({
     title,
-    group: 'Basic blocks',
+    group: 'Layout',
     keywords: ['align', 'alignment', align, align === 'center' ? 'centre' : align === 'justify' ? 'justified' : `${align} align`],
     icon: <Icon />,
     when: (editor) => editor.isActive('paragraph') || editor.isActive('heading'),
@@ -215,7 +215,7 @@ export const slashItems: SlashItem[] = [
   })),
   {
     title: 'Code',
-    group: 'Basic blocks',
+    group: 'Text',
     keywords: ['code block', 'snippet', 'pre'],
     turnInto: true,
     hint: '```',
@@ -225,7 +225,7 @@ export const slashItems: SlashItem[] = [
   // A formula from the selection, or a new one past the caret's word: the same as ⌥⌘0 and ⌥⌘9.
   {
     title: 'Math',
-    group: 'Basic blocks',
+    group: 'Sources and maths',
     keywords: ['equation', 'formula', 'latex', 'tex', 'math block'],
     icon: <SigmaIcon />,
     // An empty formula has nothing to show and nowhere to type, so its LaTeX is asked for first, in the same field
@@ -254,7 +254,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Inline math',
-    group: 'Basic blocks',
+    group: 'Sources and maths',
     keywords: ['math', 'equation', 'formula', 'latex', 'tex'],
     icon: <SigmaIcon />,
     run: (editor) => editor.chain().focus().toggleInlineMath().run()
@@ -262,7 +262,7 @@ export const slashItems: SlashItem[] = [
   // A raised number here, its note at the foot of the page, the caret in the note; Esc comes back.
   {
     title: 'Footnote',
-    group: 'Basic blocks',
+    group: 'Sources and maths',
     keywords: ['footnote', 'reference', 'citation', 'endnote', 'source'],
     hint: '[^1]',
     icon: <FootnoteIcon />,
@@ -278,7 +278,7 @@ export const slashItems: SlashItem[] = [
   // A citation chip here, "(Shelley 1831, p. 82)", from a DOI, an ISBN or a work you have; its work listed at the foot.
   {
     title: 'Cite a source',
-    group: 'Basic blocks',
+    group: 'Sources and maths',
     keywords: ['cite', 'citation', 'reference', 'doi', 'isbn', 'bibliography', 'works cited', 'source', 'book', 'article'],
     icon: <CiteIcon />,
     when: (editor) => !!editor.schema.nodes.citation,
@@ -286,7 +286,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Divider',
-    group: 'Basic blocks',
+    group: 'Layout',
     keywords: ['hr', 'rule', 'line', 'separator'],
     hint: '---',
     icon: <DividerIcon />,
@@ -294,7 +294,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Ribbon divider',
-    group: 'Basic blocks',
+    group: 'Layout',
     keywords: ['hr', 'rule', 'divider', 'separator', 'ribbon', 'strip', 'gradient', 'band'],
     hint: '===',
     icon: <RibbonIcon />,
@@ -302,7 +302,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Toggle',
-    group: 'Basic blocks',
+    group: 'Lists',
     keywords: ['collapse', 'fold', 'details', 'expand'],
     turnInto: true,
     icon: <ToggleIcon />,
@@ -316,7 +316,7 @@ export const slashItems: SlashItem[] = [
   // A section set in two or three columns, one flow, as a newsletter (owner 29 Nov). Picked lines, or the caret's.
   ...([['Text in two columns', 2], ['Text in three columns', 3]] as const).map(([title, count]): SlashItem => ({
     title,
-    group: 'Basic blocks',
+    group: 'Layout',
     keywords: ['columns', 'newsletter', 'flow', 'multi column', `${count} columns`, 'magazine'],
     icon: count === 2 ? <Columns2 /> : <Columns3 />,
     when: (editor) => editor.can().setTextColumns(count),
@@ -324,7 +324,7 @@ export const slashItems: SlashItem[] = [
   })),
   {
     title: 'Callout',
-    group: 'Basic blocks',
+    group: 'Text',
     keywords: ['note', 'info', 'tip', 'warning', 'aside'],
     turnInto: true,
     hint: 'aside',
@@ -342,7 +342,7 @@ export const slashItems: SlashItem[] = [
   // "Cards in a row": three, each column a quiet card of its own (Obsidian's cards in a row).
   ...([2, 3, 'cards'] as const).map((count) => ({
     title: count === 'cards' ? 'Cards in a row' : `${count === 2 ? 'Two' : 'Three'} columns`,
-    group: 'Basic blocks',
+    group: 'Layout',
     hint: count === 'cards' ? 'side by side, each a card' : 'side by side',
     keywords: ['columns', 'layout', 'side by side', ...(count === 'cards' ? ['cards', 'panels', 'board'] : [])],
     icon: count === 2 ? <Columns2 /> : count === 3 ? <Columns3 /> : <GalleryHorizontal />,
@@ -358,7 +358,7 @@ export const slashItems: SlashItem[] = [
   })),
   {
     title: 'Table of contents',
-    group: 'Basic blocks',
+    group: 'Layout',
     hint: '[TOC]',
     keywords: ['toc', 'contents', 'outline', 'headings'],
     icon: <ContentsIcon />,
@@ -368,7 +368,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Table',
-    group: 'Media',
+    group: 'Tables and charts',
     keywords: ['grid', 'rows', 'columns'],
     icon: <TableIcon />,
     // A table inside a table's cell is one nobody can work with.
@@ -380,7 +380,7 @@ export const slashItems: SlashItem[] = [
   // under its words. The caret waits at the end of the words to change them.
   {
     title: 'Diagram',
-    group: 'Media',
+    group: 'Tables and charts',
     hint: 'drawn from text',
     keywords: ['mermaid', 'flowchart', 'chart', 'graph', 'sequence', 'mindmap', 'timeline'],
     icon: <DiagramIcon />,
@@ -398,7 +398,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Image',
-    group: 'Media',
+    group: 'Pictures and files',
     keywords: ['img', 'picture', 'photo'],
     icon: <ImagePlusIcon />,
     // An empty block, not a prompt for a URL: the picture is usually a file on
@@ -408,7 +408,7 @@ export const slashItems: SlashItem[] = [
   // Ornaments drawn for the app, each a sticker with a die-cut edge (extensions/ornaments.ts), and a caption banner.
   ...ORNAMENTS.map((one) => ({
     title: `Ornament: ${one.name}`,
-    group: 'Media',
+    group: 'Pictures and files',
     keywords: ['ornament', 'sticker', 'decoration', one.name.toLowerCase()],
     hint: 'a sticker',
     icon: <img src={one.src} alt="" className="size-5" />,
@@ -417,7 +417,7 @@ export const slashItems: SlashItem[] = [
   })),
   {
     title: 'Caption banner',
-    group: 'Basic blocks',
+    group: 'Layout',
     keywords: ['banner', 'caption', 'display', 'hand', 'title', 'sticker'],
     hint: 'in a bold hand',
     icon: <TextIcon />,
@@ -426,7 +426,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'File',
-    group: 'Media',
+    group: 'Pictures and files',
     keywords: ['attachment', 'upload'],
     hint: 'attach',
     icon: <Paperclip />,
@@ -434,7 +434,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Voice note',
-    group: 'Media',
+    group: 'Voice',
     keywords: ['record', 'voice', 'audio', 'microphone', 'mic', 'sound', 'voice note', 'voice memo', 'transcribe', 'transcript'],
     hint: 'just you',
     icon: <MicIcon />,
@@ -442,7 +442,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Call or lecture',
-    group: 'Media',
+    group: 'Voice',
     keywords: ['meeting', 'record a meeting', 'class', 'youtube', 'webinar', 'podcast', 'call', 'teams', 'zoom', 'meet', 'standup', 'lecture', 'seminar', 'interview', 'minutes', 'transcript', 'who said what'],
     hint: 'you and this Mac’s sound',
     icon: <Users />,
@@ -450,7 +450,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Dictate',
-    group: 'Media',
+    group: 'Voice',
     keywords: ['talk', 'type', 'speak', 'speech', 'voice', 'dictation', 'microphone', 'mic', 'transcribe', 'speech to text', 'voice to text', 'voice typing'],
     hint: 'type by talking',
     icon: <Speech />,
@@ -458,7 +458,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'PDF',
-    group: 'Media',
+    group: 'Pictures and files',
     keywords: ['document', 'book', 'paper', 'reader'],
     hint: 'its pages in the note',
     icon: <FileText />,
@@ -466,7 +466,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Drawing',
-    group: 'Media',
+    group: 'Pictures and files',
     // Both come up for "diagram": the hint says which is drawn by hand.
     hint: 'sketch by hand',
     keywords: ['diagram', 'sketch', 'whiteboard', 'excalidraw'],
@@ -478,7 +478,7 @@ export const slashItems: SlashItem[] = [
   // Formulas plotted as on Desmos, its first line open for typing.
   {
     title: 'Graph',
-    group: 'Media',
+    group: 'Tables and charts',
     hint: 'plot y = f(x)',
     keywords: ['plot', 'function', 'desmos', 'curve', 'equation', 'graphing', 'calculator', 'axes'],
     icon: <ChartSpline />,
@@ -490,7 +490,7 @@ export const slashItems: SlashItem[] = [
   // A link first: what "/note" most often means is pointing at another note.
   {
     title: 'Link to a note',
-    group: 'Media',
+    group: 'Other notes',
     hint: '[[name]]',
     keywords: ['link', 'note', 'page', 'mention', 'wikilink', 'backlink'],
     icon: <LinkIcon />,
@@ -498,7 +498,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Embed a note',
-    group: 'Media',
+    group: 'Other notes',
     hint: 'its words, live',
     keywords: ['embed', 'transclude', 'transclusion', 'note', 'page', 'show', 'include', 'quote'],
     icon: <EmbedIcon />,
@@ -508,7 +508,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'Bookmark',
-    group: 'Media',
+    group: 'Pictures and files',
     hint: 'link card',
     keywords: ['link', 'bookmark', 'card', 'url', 'embed'],
     icon: <BookmarkIcon />,
@@ -519,7 +519,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: 'YouTube',
-    group: 'Media',
+    group: 'Pictures and files',
     hint: 'video player',
     keywords: ['video', 'embed', 'youtube'],
     icon: <VideoIcon />,
@@ -571,3 +571,11 @@ export const slashItems: SlashItem[] = [
     }
   }))
 ]
+
+/**
+ * The groups `/` shows them in, by what the person is doing, writing first (the owner, 28 Nov, item 183: "Media" held
+ * Table, Diagram, Graph and "Link to a note" beside Image, File and Voice note, and "Table of contents" sat in a "Basic
+ * blocks" of twenty-six lines). A group's lines stay in the order they are written above.
+ */
+const GROUPS = ['Text', 'Lists', 'Layout', 'Sources and maths', 'Tables and charts', 'Pictures and files', 'Voice', 'Other notes', 'Table', 'Export']
+export const slashItems: SlashItem[] = [...everyItem].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
