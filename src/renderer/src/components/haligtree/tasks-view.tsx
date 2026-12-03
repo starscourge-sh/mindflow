@@ -901,8 +901,9 @@ export function TasksTabs({ mode, onOpen, drops, again = false }: { mode: string
   // Every tab floats at the pane's foot, one press from anywhere down a long list, as Dia's switch does (the owner, 1 Dec).
   // Projects too: alone in the bar's top-left while the rest floated at the foot, it made two navigations for one page (3 Dec).
   return (
-    // Their pill on the list's box edge and their words on its ink edge, as every row of tabs (qa/list-edges.mjs).
-    <div data-list-tabs className="flex" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
+    // Nothing of it in the bar: put in the page's content, as Goals' switch is, so the bar's count stands on the left as
+    // on every page with no tabs up there.
+    <div data-list-tabs className="contents">
       <FloatingSwitch>
         <TabChips name="tasks-when" float tabs={TASK_TABS.map((one) => ({ value: one.id as string, label: one.label }))} value={mode} quiet={again} onChange={go} drops={drops} />
       </FloatingSwitch>
@@ -1974,7 +1975,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       {/* Sent here for one task: the page waits for it too, so it opens on the task beside the list, not on the list alone first;
           the task never waits for the list, which comes in whole beside it once drawn. */}
       <Page aside={!!open || !!coming} waiting={(reading && !example) || (!!focus && !matrixed && (coming ?? open?.id) !== focus) || !listShown} apart={sent}
- title={mode} lead={several.bar ? undefined : givenLead ?? lead} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-40" fold />}</>} count={example ? undefined : several.chosen.length || shown.filter((task) => !task.heldAt && !task.light && task.status === 'open').length + foldedCount} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
+ title={mode} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-40" fold />}</>} count={example ? undefined : several.chosen.length || shown.filter((task) => !task.heldAt && !task.light && task.status === 'open').length + foldedCount} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
+        {!several.bar && (givenLead ?? lead)}
         {/* A folder's head, where it sits on its Pages and Notes (list-words, 16px down), so switching tabs moves nothing. */}
         {said && <div data-kind-chips="" className="list-words pt-4 pb-2">{said}</div>}
 

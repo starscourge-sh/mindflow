@@ -338,7 +338,8 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const folderName = useFolders().find((one) => one.id === folder)?.name
   return (
     <>
-      <Page title="project" lead={lead} count={count} unit={['open', 'open']} search={actions} aside={!!opened} fit>
+      <Page title="project" count={count} unit={['open', 'open']} search={actions} aside={!!opened} fit>
+        {lead}
         <div data-kind-chips="" className="list-words shrink-0 pt-4 pb-2">{said}</div>
         <div ref={root} tabIndex={-1} data-project-board={id} data-own-keys data-no-split className="mt-3 flex min-h-[18rem] min-w-0 flex-1 flex-col outline-none"
           onPointerDown={(event) => event.button === 0 && !(event.target as HTMLElement).closest('input, textarea, [contenteditable="true"]') && requestAnimationFrame(() => !root.current?.contains(document.activeElement) && !document.activeElement?.closest('[role="menu"]') && root.current?.focus({ preventScroll: true }))}>

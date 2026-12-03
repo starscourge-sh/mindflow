@@ -248,13 +248,14 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
 
   return (
     <>
-      <Page aside={!!open} wide={!today} fit="columns" title={today ? 'today' : 'matrix'} lead={several.chosen.length ? undefined : today?.lead} count={example ? undefined : several.chosen.length || live.length} unit={several.chosen.length ? ['selected', 'selected'] : today ? ['task today', 'tasks today'] : ['task', 'tasks']} actions={several.bar ?? today?.actions ??
+      <Page aside={!!open} wide={!today} fit="columns" title={today ? 'today' : 'matrix'} count={example ? undefined : several.chosen.length || live.length} unit={several.chosen.length ? ['selected', 'selected'] : today ? ['task today', 'tasks today'] : ['task', 'tasks']} actions={several.bar ?? today?.actions ??
         // The one fact the boxes rest on, said plainly; the keys are its tip (and in the Keys list), never a cheat sheet
         // of keycaps across the bar in place of controls (3 Dec). A picked task's box heads say "Send it here 1" in place.
         <Tip label={<span className="flex items-center gap-1">{vim ? <><Pressed keys="H" /><Pressed keys="J" /><Pressed keys="K" /><Pressed keys="L" /></> : <><Pressed keys="←" /><Pressed keys="↓" /><Pressed keys="↑" /><Pressed keys="→" /></>} move · <Pressed keys="⌥↑" /><Pressed keys="⌥↓" /> order · <Pressed keys="1" /> to <Pressed keys="4" /> send to a box</span>}>
           <span data-matrix-rule className="hidden text-control whitespace-nowrap text-muted-foreground @[52rem]/page:inline">Urgent: late, or within two days</span>
         </Tip>
       }>
+        {!several.chosen.length && today?.lead}
         <DndContext accessibility={dragWords}
           sensors={sensors}
           collisionDetection={cardsFirst}
@@ -375,7 +376,7 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
 const MATRIX_FEW = 40
 
 /** Today's tasks only, what the Today page passes in: their ids, what is done today, and its own header. */
-type TodayScope = { ids: string[]; done: number; actions: ReactNode; /** The Tasks row's tabs, on the left of the bar. */ lead?: ReactNode; onAll: () => void }
+type TodayScope = { ids: string[]; done: number; actions: ReactNode; /** The Tasks switch, at the pane's foot. */ lead?: ReactNode; onAll: () => void }
 
 /**
  * The two rows of boxes, each its share of the window by the fuller of its two boxes: equal rows drew "Do now" and
