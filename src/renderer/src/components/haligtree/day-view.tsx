@@ -46,6 +46,7 @@ import { PeriodSteps, type Scale } from './periods-view'
 import { MORE_STEP, ShowMore } from './show-more'
 import { dayKey, dayName, noon } from '../../../../main/dates'
 import { AliveIcon } from '@/components/ui/alive-icon'
+import ClockIcon from '@/components/ui/clock-icon'
 import CheckedIcon from '@/components/ui/checked-icon'
 import { useHere } from '@/lib/split'
 import { Brain, CheckCircle2, Gem, Inbox, ListTodo } from '@/components/ui/icons'
@@ -175,8 +176,11 @@ export function DayView({ onOpen, start, onScale, onView }: {
         {/* Only once this day's words are in: a page that opened on the day
             before's would save them here. */}
         {data?.day === day && (
-          <div className="mt-2 flex justify-end">
-            <Versions table="day" id={`day:${day}`} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })}
+          // Opened from the clock beside the day's arrows in the bar (the page's history beside its date): here only its
+          // stepper shows while you look back. Its button alone on a row of its own, over an empty band, read as left
+          // behind (UI pass, 3 Dec).
+          <div className="mt-2 flex justify-end empty:hidden">
+            <Versions table="day" id={`day:${day}`} trigger={() => null} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })}
               onRestored={() => void notes.day(day).then((fresh) => setRestored((was) => ({ day, body: fresh.body, rev: (was?.rev ?? 0) + 1 })))} />
           </div>
         )}
@@ -229,7 +233,14 @@ export function DayView({ onOpen, start, onScale, onView }: {
       waiting={!data || unloaded(tasks) || unloaded(pins)}
       title="Journal"
       // Day · Week · Month · Year, ← →, Today: in the same spot on all four pages (PeriodSteps); the day's own actions on the right.
-      lead={<PeriodSteps scale="day" onScale={onScale} atNow={day === today} go={(by) => go(by === 0 ? today : shift(day, by))} />}
+      lead={
+        <span className="flex items-center gap-1">
+          <PeriodSteps scale="day" onScale={onScale} atNow={day === today} go={(by) => go(by === 0 ? today : shift(day, by))} />
+          <Tip label="Earlier versions of this day's page">
+            <Button data-day-versions variant="ghost" size="icon-sm" aria-label="Versions" disabled={data?.day !== day} onClick={() => window.dispatchEvent(new CustomEvent('haligtree:versions', { detail: `day:${day}` }))}><AliveIcon icon={ClockIcon} size={14} /></Button>
+          </Tip>
+        </span>
+      }
       actions={
         <span data-period-actions className="flex items-center gap-1">
           {/* Always here and one width, greyed on a day still to come, so the bar never moves between days. */}
