@@ -259,7 +259,9 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
     [plural(studied?.streak.current ?? 0, 'day', 'days'), studied?.streak.banked ? `in a row now · ${plural(studied.streak.banked, 'rest day', 'rest days')} in hand` : 'in a row now'],
     [plural(studied?.streak.longest ?? 0, 'day', 'days'), 'longest run'],
     [plural(studied?.average ?? 0, 'card', 'cards'), 'a day when studying'],
-    [`${share}%`, 'of days studied']
+    // Counted from the first review (at most a year), so it says so: "50% of days studied" over a year's grid with one
+    // square filled read as a wrong number (3 Dec, a book whose first review was yesterday).
+    [`${share}%`, 'of days since you began']
   ]
   // Five steps of ink, as GitHub's and Anki's heatmaps have: none, then four by share of the busiest day.
   const INK = INK_STEPS
