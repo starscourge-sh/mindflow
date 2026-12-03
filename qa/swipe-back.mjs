@@ -278,5 +278,24 @@ const inTasks = await title()
 await swipe(14); await lift(); await pause(1200)
 check('a task opened from the Journal: one swipe Back is the Journal', inTasks !== journal && (await title()) === journal, `${journal} -> ${inTasks} -> ${await title()}`)
 
+// The owner (3 Dec): "why does back just jump me back to journal". From the Journal to the Calendar, zoomed Day, Week,
+// Month: each swipe Back is the zoom before, never the Journal at once. (The swipe goes to the nearest step with
+// another name; every zoom was named "Calendar", so one swipe passed them all.)
+{
+  await go('calendar'); await pause(1500)
+  const zoom = () => h.evaluate(() => document.querySelector('[data-cal-view][aria-selected="true"]')?.getAttribute('data-cal-view') ?? '?')
+  for (const one of ['day', 'week', 'month']) (await h.locator(`[data-cal-view="${one}"]`).first().click(), await pause(900))
+  const at = await h.evaluate(() => { const r = document.querySelector('[data-cal-view]').parentElement.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
+  const swipeBack = async () => {
+    await phase('began')
+    for (let n = 0; n < 14; n++) (await wheel(at.x, at.y, 12 * R), await pause(16))
+    await lift(); await pause(1200)
+  }
+  const seen = [await zoom()]
+  await swipeBack(); seen.push(await zoom())
+  await swipeBack(); seen.push(await zoom())
+  check('Calendar Day, Week, Month: each swipe Back is the zoom before', seen.join(' ') === 'month week day', seen.join(' -> '))
+}
+
 await c.close()
 process.exit(results.every(Boolean) ? 0 : 1)

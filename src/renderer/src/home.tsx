@@ -51,7 +51,7 @@ import { HomeView } from './components/haligtree/home-view'
 import { PracticeAsked } from './components/haligtree/practice-now'
 import { LAST_PLACE } from './components/haligtree/resume-cards'
 import { ItemsView } from './components/haligtree/items-view'
-import { QuestionTabs, QuestionsSaid, startQuestion, type Asked } from './components/haligtree/questions-view'
+import { ASKED, QuestionTabs, QuestionsSaid, startQuestion, type Asked } from './components/haligtree/questions-view'
 import { GoalsView, startGoal } from './components/haligtree/goals-view'
 import { QueueReader, QueueView } from './components/haligtree/queue-view'
 import { useQueue } from './lib/reading-queue'
@@ -243,8 +243,21 @@ const keyed = (label: string, keys: string): React.JSX.Element => <span classNam
 /** Whether the window is under 760px wide, followed as it is resized. */
 /** The place inside a page a step is on (each page's useStepped), in the words its tabs show; null for a page without places. */
 const placeName = (view: View): string | null => {
+  // Tasks' tabs and Questions' lists are pages of their own: each named, so a swipe back walks them one by one rather
+  // than passing every one called "Tasks" (owner, 3 Dec: "why does back just jump me back to journal").
+  if (TASK_PAGES.includes(view.id)) return ({ today: 'Today', tomorrow: 'Tomorrow', upcoming: 'Upcoming', later: 'Later', routines: 'Routines', alltasks: 'All', projects: 'Projects' } as Record<string, string>)[view.id] ?? null
+  if (view.id === 'lookups') return 'Looked up'
+  if (view.id === 'questions') return ASKED.find((one) => one.id === (view.folder ?? 'open'))?.label ?? null
   const tab = view.tab
   if (!tab) return null
+  // The Calendar's Day, Week and Month, and the days each shows: each zoom and each move a place of its own.
+  if (view.id === 'calendar') {
+    const [mode, day] = tab.split(':')
+    const word = ({ day: 'Day', week: 'Week', month: 'Month' } as Record<string, string>)[mode]
+    if (!word) return null
+    return day ? `${word}, ${dated(noon(day), mode === 'month' ? 'MMMM YYYY' : 'D MMMM')}` : word
+  }
+  if (view.id === 'goals') return ({ someday: 'Someday', iced: 'On ice', settled: 'Ended' } as Record<string, string>)[tab] ?? null
   if (view.id === 'review') return reviewPlaceName(tab)
   if (view.id === 'feed') return ({ notes: 'Notes', reading: 'Reading', liked: 'Liked' } as Record<string, string>)[tab] ?? null
   if (view.id === 'stats') return ({ now: 'At a glance', month: 'Your month', year: 'Your year' } as Record<string, string>)[tab] ?? null

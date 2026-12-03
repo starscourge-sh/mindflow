@@ -195,6 +195,34 @@ try {
   await run('Month page: an earlier month, then a section', async () => { await go('monthpage'); await nth('section[aria-label="Earlier months"] button', 0) }, () => side('Inbox'))
   await run('Year: a month opened', async () => { await go('yearpage') }, () => click('[class*="@container/page"] button[aria-current="date"]'))
 
+  // Zooming out is a step each time, and Back walks the zooms in order (the owner, 3 Dec, "recurring issue AGAIN???
+  // why does zooming through day,week,month not update history, why does back just jump me back to journal").
+  // A planner on keys zooms the Calendar out twice and walks back with ⌘[; a Journal writer does it with the Back
+  // button. Each Back lands on the zoom before, never the page before the Calendar or the Journal; ⌘] comes forward.
+  const zoomWalk = async (name, start, picks, back) => {
+    if (only.length && !only.some((one) => name.includes(one))) return
+    try {
+      await go('home'); await go(start)
+      const seen = []
+      for (const pick of picks) (await pick(), await wait(), seen.push(await state()))
+      const landed = []
+      for (let n = seen.length - 2; n >= 0; n--) (await back(), landed.push({ want: seen[n], got: await state() }))
+      for (let n = 1; n < seen.length; n++) await keys('Meta+BracketRight')
+      const forward = await state()
+      const ok = new Set(seen.map((one) => letters(one.tab))).size === seen.length && landed.every((one) => same(one.want, one.got)) && same(seen.at(-1), forward)
+      results.push({ name, ok })
+      console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}\n      zoomed   ${seen.map(show).join(' → ')}\n      back     ${landed.map((one) => show(one.got)).join(' → ')}\n      ⌘] ⌘]    ${show(forward)}`)
+    } catch (error) {
+      results.push({ name, ok: false })
+      console.log(`FAIL  ${name}  (${String(error.message ?? error).slice(0, 200)})`)
+    }
+  }
+  const calendarTo = (one) => () => click(`[data-cal-view="${one}"]`)
+  await zoomWalk('Calendar zoom: Day, Week, Month, then ⌘[ twice is Day', 'calendar', [calendarTo('day'), calendarTo('week'), calendarTo('month')], () => keys('Meta+BracketLeft'))
+  const journalTo = (one) => () => click(`[data-float-switch] [data-chips="journal-scale"] [data-chip="${one}"]`)
+  await zoomWalk('Journal zoom: Day, Week, Year, then the Back button twice is Day', 'day', [async () => {}, journalTo('week'), journalTo('year')],
+    async () => { await h.evaluate(() => document.querySelector('[data-pane] button[aria-label="Back"]')?.click()); await wait() })
+
   // ⌘K's "Your month’s digest" is a story over the page, not a step: Esc puts it away and the page is as it was.
   {
     await side('Inbox'); await row(0)
