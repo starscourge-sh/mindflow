@@ -80,7 +80,8 @@ export const SectionHead = ({ head, first, day = false }: { head: [string, numbe
   ) :
   // A heading is its part's name to a carried row (`data-row-part`): lit while letting go would move the row to it, as Tasks' are.
   <div data-group-head={head[0]} data-group-count={head[1]} data-row-part={head[0]} className={day ? `mx-2 mb-1 border-b pb-1.5 text-meta font-medium text-foreground ${DROP_LIT} data-[drop-hot]:rounded-md data-[drop-hot]:border-transparent data-[drop-hot]:ring-offset-4 data-[drop-hot]:ring-offset-accent ${first ? 'mt-1' : 'mt-6'}` : `px-2 pb-1 text-xs text-muted-foreground ${first ? 'pt-1' : 'pt-4'}`}>
-    {head[0]} <span className={`tabular-nums ${day ? 'font-normal text-muted-foreground' : ''}`}><Rolling text={head[1]} /></span>
+    {/* The name a step stronger than its count, so "Previous 7 days 19" never reads as one phrase (3 Dec pass). */}
+    <span className={day ? undefined : 'font-medium text-(--mf-muted-strong)'}>{head[0]}</span> <span className={`tabular-nums ${day ? 'font-normal text-muted-foreground' : ''}`}><Rolling text={head[1]} /></span>
   </div>
   )
 }
