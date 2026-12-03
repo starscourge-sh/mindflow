@@ -389,11 +389,6 @@ export function bySite(rows: SentAway[], from: string, to: string): { site: stri
 }
 
 /** How often, said as a person says it: once, twice, 3 times. */
-/** A site as a person says it: no "www.", and x.com as Twitter (the owner, 27 Nov: "something about x.com feels nsfw"). */
-export const siteSaid = (site: string): string => {
-  const bare = site.replace(/^www\./i, '')
-  return /^(x|twitter)\.com$/i.test(bare) ? 'Twitter' : bare
-}
 export const timesSaid =(n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${num(n)} times`)
 
 /** How often a session sent each site away, said in a line: “Kept you off Twitter 3 times and youtube.com once”. */
