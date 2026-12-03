@@ -1038,6 +1038,10 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   // A practice has no end to show: it never stops you. Its bar says how it stands.
   // A timer under a minute, or one that starts and ends in the same minute ("21:04 → 21:04"), says nothing with it: left out.
   const sameMinute = (focus.plannedMs !== null && focus.plannedMs < 60_000) || (endMinute !== null && Math.floor(Date.parse(focus.startedAt) / 60_000) * 60_000 === endMinute)
+  // An answer is due on the pill (Go again, or +10 min near or past the end): at rest it is a chip, and the track,
+  // open or not, steps out for it, so nothing pops in and out as the pill opens.
+  const chipDue = count === null && ((over && held) || (over && focus.kind === 'break' && !!lastKept) || ((last || over) && focus.plannedMs !== null))
+  const chipShown = !open && chipDue
   const span = !over && count === null && !focus.practiceTarget && !sameMinute ? <SpanPill from={Date.parse(focus.startedAt)} to={endMinute} /> : null
   const panel = useMemo(() => (
     <div
@@ -1434,7 +1438,9 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
                 which run only while their window is (main.css). Paused, or time up
                 in place, it stands; reaching the end of its line, it jumps for joy.
                 Paused, it steps out: "Paused" needs the room, and the goal keeps its words. */}
-            {bubble !== 'circle' && !paused && (
+            {/* A chip on the pill (+10 min, Go again) takes the track's room: the track gives way, never the goal,
+                which was cut to its first letter beside both (3 Dec, "r…"). The ring still shows how far along it is. */}
+            {bubble !== 'circle' && !paused && !chipDue && (
               <span className={`shrink-0 ${(over && !along) ? 'mf-bubble-still' : alive ? 'mf-bubble-run' : ''} ${over && along && alive ? 'mf-bubble-cheer' : ''}`}>
                 <ProgressBar as="dino" value={along ? (over ? 1 : share!) : 0} label="The session so far" duration={0} className={along ? 'w-[64px]' : 'w-[44px]'} />
               </span>
@@ -1444,7 +1450,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
                 to the goal, so a goal cut short at rest reads whole once open. */}
             {/* Nearly up, or up: the answer most wanted sits right on the pill, no need to open it.
                 A break over offers to go again; a session or a timer, ten more minutes. */}
-            {!open && count === null && (over && held ? (
+            {chipShown && (over && held ? (
               <Tip label="Start the next round"><button type="button" data-rounds-on-chip onClick={roundOn} className={CHIP_PRIMARY}>Go again</button></Tip>
             ) : over && focus.kind === 'break' && lastKept ? (
               <Tip label={`Start ${quoted(lastKept.goal, 80)} again`}><button type="button" data-again-chip onClick={again} className={CHIP_PRIMARY}>Go again</button></Tip>
