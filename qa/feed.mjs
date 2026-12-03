@@ -40,7 +40,8 @@ try {
   const author = await quote.locator('[data-feed-author]').innerText().catch(() => '')
   const account = await quote.locator('[data-feed-account]').innerText().catch(() => '')
   check('a quote card shows its author as the account', !!author && author === account, `${account} / ${author}`)
-  check('a gem with no source is "You"', await h.locator('[data-feed-post="nugget"]:not([data-feed-kind="quote"]) [data-feed-account]').first().innerText().catch(() => '') === 'You')
+  // Your own post carries no name: its avatar says it is yours, and it leads with what it is ("Gem · 28 Nov").
+  check('a gem with no source names no one', await h.locator('[data-feed-post="nugget"]:not([data-feed-kind="quote"])').count() > 0 && await h.locator('[data-feed-post="nugget"]:not([data-feed-kind="quote"]) [data-feed-account]').count() === 0)
   // The day's picks are by shares of new and old, so a day may hold no picture: when one comes, it shows.
   if (await h.locator('[data-feed-picture]').count()) {
     const picture = h.locator('[data-feed-picture] img').first()

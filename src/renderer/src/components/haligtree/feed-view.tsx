@@ -741,8 +741,10 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
           <p className="flex min-w-0 items-baseline gap-1.5 text-control">
             {quote && post.who ? (
               <button type="button" {...hoverNote('person', post.who)} data-feed-account data-feed-source onClick={openWho} className="truncate rounded-sm font-semibold text-foreground hover:underline">{account}</button>
-            ) : <span data-feed-account className="truncate font-semibold text-foreground">{account}</span>}
-            <span className="shrink-0 text-muted-foreground">{kindWord(post)}</span>
+            ) : account !== 'You' ? <span data-feed-account className="truncate font-semibold text-foreground">{account}</span> : null}
+            {/* Your own post leads with what it is ("Quote · 28 Nov"): its avatar already says it is yours, and "You Quote"
+                read as clumsy English (3 Dec). Someone else's keeps their name first. */}
+            <span className={account === 'You' ? 'shrink-0 font-semibold text-foreground' : 'shrink-0 text-muted-foreground'}>{kindWord(post)}</span>
             {post.private && <Tip label="Private: shown here because “Private too” is on, never shared or made a picture"><Lock data-feed-private aria-label="Private" className="size-3.5 shrink-0 self-center text-muted-foreground" /></Tip>}
             <span aria-hidden className="shrink-0 text-muted-foreground">·</span>
             {onThread ? (
@@ -941,12 +943,11 @@ function LinkCard({ card }: { card: NonNullable<FeedPost['linkCard']> }): React.
   )
 }
 
-/** A post's account line: you, what it is, and its date. */
+/** A post's account line: what it is and its date (yours, so no name: the avatar says so). */
 function PostHead({ post, said }: { post: FeedPost; said?: string }): React.JSX.Element {
   return (
     <p className="flex min-w-0 items-baseline gap-1.5 text-control">
-      <span data-feed-account className="truncate font-semibold text-foreground">You</span>
-      <span className="shrink-0 text-muted-foreground">{kindWord(post)}</span>
+      <span className="shrink-0 font-semibold text-foreground">{kindWord(post)}</span>
       {post.made && (
         <>
           <span aria-hidden className="shrink-0 text-muted-foreground">·</span>
@@ -1108,8 +1109,7 @@ function CheckBackPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: 
         <div className="flex w-9 shrink-0 flex-col items-center"><Avatar name="You" size={36} className="mt-0.5 shrink-0" /></div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="flex min-w-0 items-baseline gap-1.5 text-control">
-            <span data-feed-account className="shrink-0 font-semibold text-foreground">You</span>
-            <span className="shrink-0 text-muted-foreground">Decision</span>
+            <span data-feed-kind-lead className="shrink-0 font-semibold text-foreground">Decision</span>
             <span aria-hidden className="shrink-0 text-muted-foreground">·</span>
             <span data-feed-context className="truncate text-muted-foreground">check back {when}</span>
           </p>
@@ -1184,8 +1184,7 @@ function SomedayPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: st
         <div className="flex w-9 shrink-0 flex-col items-center"><Avatar name="You" size={36} className="mt-0.5 shrink-0" /></div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="flex min-w-0 items-baseline gap-1.5 text-control">
-            <span data-feed-account className="shrink-0 font-semibold text-foreground">You</span>
-            <span className="shrink-0 text-muted-foreground">Someday goal</span>
+            <span data-feed-kind-lead className="shrink-0 font-semibold text-foreground">Someday goal</span>
             <span aria-hidden className="shrink-0 text-muted-foreground">·</span>
             <span data-feed-context className="truncate text-muted-foreground">on your life list since {dayMonth(asked.made)}</span>
           </p>
@@ -1513,8 +1512,8 @@ function Quoted({ note, onOpen }: { note: NonNullable<FeedPost['restack']> | Res
     <>
       <span className="flex items-center gap-1.5 text-control">
         <Avatar name={account} size={18} className="shrink-0" />
-        <span className="truncate font-semibold text-foreground">{account}</span>
-        <span className="shrink-0 text-muted-foreground">{kindWord(note)}</span>
+        {account !== 'You' && <span className="truncate font-semibold text-foreground">{account}</span>}
+        <span className={account === 'You' ? 'shrink-0 font-semibold text-foreground' : 'shrink-0 text-muted-foreground'}>{kindWord(note)}</span>
       </span>
       {quote ? (
         <span className="line-clamp-4 font-serif text-body leading-relaxed text-foreground">{body}</span>

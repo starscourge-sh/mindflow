@@ -123,7 +123,7 @@ try {
     && (await back.locator('[data-checkback-ask]').innerText()).includes("You said you'd ask: Does saying nothing still hold?")
     && (await back.locator('[data-checkback-ask]').evaluate((one) => Number(getComputedStyle(one).fontWeight) >= 600))
     && (await back.locator('[data-checkback-reopen]').innerText()).includes('Reopen only if: It happens at my party.'))
-  check('labelled as the person\'s own words, not as made by Apple Intelligence', (await back.locator('[data-insight-made]').count()) === 0 && (await back.locator('[data-feed-account]').innerText()).trim() === 'You' && /check back/.test(await back.locator('[data-feed-context]').innerText()))
+  check('labelled as the person\'s own words, not as made by Apple Intelligence', (await back.locator('[data-insight-made]').count()) === 0 && (await back.locator('[data-feed-kind-lead]').innerText()).trim() === 'Decision' && /check back/.test(await back.locator('[data-feed-context]').innerText()))
   const again = await shownIds(h, v)
   check('the decision is in the Feed once, never among the rest', again.filter((one) => one === party.id).length === 1, `${again.filter((one) => one === party.id).length} times`)
   await back.locator('[data-checkback-hold]').click()
