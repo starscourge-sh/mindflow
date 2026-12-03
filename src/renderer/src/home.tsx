@@ -21,7 +21,7 @@ import { warmBin } from '@/lib/fly-home'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { wearFinish } from './components/haligtree/review-toolbar'
 import { liftOnto } from './components/haligtree/blur-edge'
-import { BookOpen, ChevronsDownUp, ChevronsUpDown, Compass, File as BlankPage, FileText, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine } from 'lucide-react'
+import { BookOpen, ChevronsDownUp, ChevronsUpDown, Compass, File as BlankPage, FileText, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Sparkles } from 'lucide-react'
 import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -2006,6 +2006,9 @@ export function Home(): React.JSX.Element {
     if (view.id === 'pdf') return { icon: pdfDrawing(view.focus ?? ''), kind: 'PDF' }
     if (view.id === 'web') return { icon: BookOpen, kind: 'Web page' }
     if (view.id === 'settings') return { icon: placeDrawing(SETTINGS_PLACE) }
+    // Its own marks, as the sidebar's foot draws "What Haligtree can do": the window icon said nothing (3 Dec pass).
+    if (view.id === 'powers') return { icon: Compass }
+    if (view.id === 'whatsnew') return { icon: Sparkles }
     if (view.id === 'folders' && view.folder && view.folder !== 'all' && view.folder !== 'unfiled') return { icon: FolderOpen }
     // A project's tab wears the project's own mark, as the sidebar and its page do (work list 279), not Tasks' tick.
     if (view.id === 'project') return { icon: projectIcon(everyProject.find((one) => one.id === view.folder) ?? { icon: null, color: null }) }
@@ -2049,7 +2052,9 @@ export function Home(): React.JSX.Element {
     return task ? { type: 'task', id: task.id, name: { title: taskName(task.title).text || 'New note', icon: TASK_KIND.icon, tint: TASK_KIND.tint, kind: 'Task' } } : null
   }
   // A place in the app (Settings, Gems) is named by itself, with no kind: "Page" is a piece of writing.
-  const paneName = (view: View): PaneName => noteIn(view)?.name ?? { title: labelOf(view) || APP_NAME, ...pageLook(view) }
+  // A page the app does not know draws Home (the switch above), so its tab says Home, with Home's house: it said
+  // "Haligtree" with a window icon over Home's own content (3 Dec pass, an old "captures" link).
+  const paneName = (view: View): PaneName => noteIn(view)?.name ?? (labelOf(view) || kind(view) ? { title: labelOf(view) || APP_NAME, ...pageLook(view) } : { title: 'Home', ...pageLook({ id: 'home' }) })
   // A step named for what was on show there, for swipe back's list: the note open in it, else the place and its folder ("Writing › YouTube").
   const writingFolders = useGroups('article')
   const gemFolders = useGroups('nugget')
@@ -2636,7 +2641,9 @@ export function Home(): React.JSX.Element {
             move changes no size to measure (2 Dec, a ↓ at the foot of the note on the left). */}
         <MoreBelow target={sideList} />
         <div ref={sideList} {...sideHover.handlers}
-          className={`mf-fade-end ${narrow ? 'mf-fade-tall snap-y snap-mandatory scroll-pt-1 [&_[data-side-row]]:snap-start' : ''} relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1 pb-3`}>
+          // The taller fade at every width: the ↓ pill sits 12 to 40px off the foot, and over the short 2rem fade the
+          // row under it stayed in full ink, cut in two by the pill ("Readi↓ng", 3 Dec pass).
+          className={`mf-fade-end mf-fade-tall ${narrow ? 'snap-y snap-mandatory scroll-pt-1 [&_[data-side-row]]:snap-start' : ''} relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1 pb-3`}>
         {/* Rows' previews: once one is up, the next swaps in at once, even after a short pause between rows. */}
         <TooltipProvider delayDuration={600} skipDelayDuration={900}>
         {/* In the narrow rail every row is an icon alone, lit as a circle as the icon buttons are, at every width. */}
