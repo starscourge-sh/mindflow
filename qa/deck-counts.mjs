@@ -1,6 +1,6 @@
 // Deck counts said plainly: a deck's never-studied cards read "not studied yet" (never "new", which Anki users
 // read as today's new cards); where you start studying, "N new today" is the number of new cards the session
-// really serves, under a shared limit of 5 and one deck's own limit of 2, and the Journal's review line says the
+// really serves, under a shared limit of 5 and one deck's own limit of 2, and Home's review line says the
 // same; the first deck with a card due explains "due" once, and Got it puts that away for good.
 //   QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox SHOTS=/abs/dir node qa/deck-counts.mjs
 import { join } from 'path'
@@ -113,16 +113,17 @@ try {
   const beta = served.filter((one) => one.tags.includes('beta'))
   check('3. "N new today" is the number of new cards the session served', served.length === start && start === allowed, `said ${start}, served ${served.length}, queue ${allowed}`)
   check('3. the deck with its own limit of 2 gave at most 2', beta.length <= 2, beta.length)
-  // The Journal's line for today's review says the same number, before anything was studied: checked on a fresh day's numbers.
+  // Home's line for today's review says the same number, before anything was studied: checked on a fresh day's numbers.
+  // (The Journal's day no longer says the review again: Home's "Start here" is its one place, 3 Dec.)
   await call('settings:set', { newPerDay: 7 })
   const now = await call('review:new-today')
   const total = await call('review:counts')
-  await c.go('day')
+  await c.go('home')
   await waitFor(() => h.evaluate(() => /Go through today’s review/.test(document.body.textContent ?? '')), 6000)
-  const brief = await h.evaluate(() => [...document.querySelectorAll('li')].find((one) => /Go through today’s review/.test(one.textContent ?? ''))?.textContent ?? '')
+  const brief = await h.evaluate(() => [...document.querySelectorAll('section, div')].reverse().find((one) => /Go through today’s review/.test(one.textContent ?? '') && /due/.test(one.textContent ?? ''))?.textContent ?? '')
   const word = now === 0 ? 'no new ones' : now === total ? (total === 1 ? 'a new one' : 'all of them new') : `${WORDS[now] ?? 'several'} of them new`
-  check('3. the Journal\'s review line says how many are new', total === 0 || brief.includes(word), `${now} of ${total}: ${brief.slice(0, 160)}`)
-  await shoot('journal-review-line')
+  check('3. Home\'s review line says how many are new', total === 0 || brief.includes(word), `${now} of ${total}: ${brief.slice(0, 160)}`)
+  await shoot('home-review-line')
   // The siblings beside them, in the same light and dark: Review's All cards and Home.
   await c.go('review', ':cards')
   await h.waitForTimeout(900)

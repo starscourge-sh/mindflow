@@ -9,7 +9,7 @@ import { SANDBOX } from '@/lib/sandbox'
 import { Button } from '@/components/ui/button'
 import { Page, Pressed } from './ui'
 import { showMe } from './powers-view'
-import { dated, dayjs, plural } from '../../../../main/dates'
+import { dated, dayjs, num, plural } from '../../../../main/dates'
 import { APP_NAME } from '../../../../main/name'
 
 /**
@@ -105,7 +105,9 @@ export function WhatsNewCard({ onView }: { onView: (id: string, focus?: string) 
   // Reached by a key it is simply there, read once: a click on it never plays the entrance after.
   const keyed = useByKeys(true)
   if (!state || SANDBOX || !state.welcomed) return null
-  const list = unseenNews(seen).slice(0, 3)
+  // The newest one alone, the rest a click away: three notes in a full panel were heavy for every morning (3 Dec pass).
+  const unseen = unseenNews(seen)
+  const list = unseen.slice(0, 1)
   if (!list.length) return null
   const away = (): void => {
     chime('fold')
@@ -117,7 +119,7 @@ export function WhatsNewCard({ onView }: { onView: (id: string, focus?: string) 
       <div className="mb-3 flex items-center gap-2">
         <h2 className="font-heading text-heading font-semibold text-foreground">What's new in {APP_NAME}</h2>
         <span className="flex-1" />
-        <Button size="sm" variant="ghost" className="h-7 px-2 text-control" onClick={() => (chime('page'), markSeen(), setSeen(NEWS[0].id), onView('whatsnew'))}>See everything</Button>
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-control" onClick={() => (chime('page'), markSeen(), setSeen(NEWS[0].id), onView('whatsnew'))}>{unseen.length > 1 ? `See ${num(unseen.length - 1)} more` : 'See everything'}</Button>
         <button type="button" aria-label="Put this away" onClick={away} className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground">
           <X className="size-3.5" />
         </button>

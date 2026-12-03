@@ -33,7 +33,7 @@ import { DayEvents } from './calendar-events'
 import { countdown, nextOf, useMilestones } from '@/lib/milestones'
 import { ago, dayjs, dayKey, num } from '../../../../main/dates'
 import { clock, useMinute } from '@/lib/clock'
-import { ArrowRight, Brain } from '@/components/ui/icons'
+import { ArrowRight } from '@/components/ui/icons'
 
 /**
  * The top of today's page, read like a morning paper: the day's picture with
@@ -103,8 +103,6 @@ export function DayBrief({ day, onOpen, onListed, between }: {
   const waiting = useLive(haligtree.passWaiting, { tidy: 0, decide: 0 })
   const due = useLive(haligtree.dueCount, null as number | null)
   const reviews = due ?? 0
-  // Of them, the new ones: counted from today's queue, as Review's own line counts them.
-  const fresh = useLive(haligtree.newToday, null as number | null, [], ['item'])
   const questions = useLive(() => haligtree.items('question'), [] as Item[], [], ['item'])
   // Decisions on their look-again day, experiments past their run-until.
   const back = useLive(returning, [] as Returning[], [], ['capture', 'item'])
@@ -130,7 +128,7 @@ export function DayBrief({ day, onOpen, onListed, between }: {
   // clue and the review line came in one by one and pushed the tasks down. The weather too, as it ends the centred date
   // line and moved it; asked of the internet, it is waited for a quarter of a second at most.
   // The picture too: the words sit centred over it, or plain with none, so whether there is one is known first.
-  useReading((!looking && (scene === undefined || (!scene && !coversRead))) || (sky === undefined && !skyWaited) || !settings || unloaded(tasks) || unloaded(waiting) || due === null || fresh === null || unloaded(questions) || unloaded(back) || unloaded(repeats) || unloaded(marks) || unloaded(mac) || unloaded(sessions))
+  useReading((!looking && (scene === undefined || (!scene && !coversRead))) || (sky === undefined && !skyWaited) || !settings || unloaded(tasks) || unloaded(waiting) || due === null || unloaded(questions) || unloaded(back) || unloaded(repeats) || unloaded(marks) || unloaded(mac) || unloaded(sessions))
   // On Today by the one rule the sidebar and the Today sticky count by: late ones in, "Waiting on" out.
   const open = tasks.filter(onToday)
   const late = open.filter((task) => (dueDay(task) ?? '') < today)
@@ -230,14 +228,9 @@ export function DayBrief({ day, onOpen, onListed, between }: {
       const Mark = kind?.icon ?? ArrowRight
       return { key: one.id, mark: <Mark className="size-4" style={{ color: kind?.tint }} />, title: one.title, text: backLine(one), run: () => onOpen?.(one.type, one.id), extra: <KindBack one={one} onOpen={onOpen} flush /> }
     }),
-    ...(prompt ? [prompt] : []),
-    ...(reviews > 0 ? [{
-      key: 'review',
-      mark: <Brain className="size-4" />,
-      title: 'Go through today’s review',
-      text: `${cap(say(reviews))} ${reviews === 1 ? 'card' : 'cards'} today, ${fresh ? (fresh === reviews ? (reviews === 1 ? 'a new one' : 'all of them new') : `${say(fresh)} of them new`) : 'no new ones'}. A few minutes helps you remember them.`,
-      run: () => window.api.openInHome('view', 'review', ':today')
-    }] : [])
+    ...(prompt ? [prompt] : [])
+    // Today's review is Home's call to make, with its count of new cards (home-brief.tsx): the Day said it again in a
+    // second look (3 Dec pass), so it is said once, on Home.
   ]
   // One sentence, calm and short: what lands when, then what else is waiting.
   const parts: string[] = []

@@ -30,13 +30,16 @@ const SAID: Record<What, { verb: string; icon: typeof Inbox }> = {
 
 type LogRow = DayEntry & { what: What }
 
-/** Every entry of a day in time order; one with no time (an all-day task) goes first. */
+/** Every entry of a day in time order; one with no time (an all-day task, when asked for) goes first. */
 function dayLog(day: Day, only?: What[]): LogRow[] {
   const all: LogRow[] = (['captured', 'resolved', 'studied', 'done', 'dated'] as What[])
     .filter((what) => !only || only.includes(what))
     .flatMap((what) => ((day[what] ?? []) as DayEntry[]).map((entry) => ({ ...entry, what })))
     // A task done that day already shows as done: not again as planned.
     .filter((row, _, rows) => row.what !== 'dated' || !rows.some((other) => other.what === 'done' && other.id === row.id))
+    // A task dated for the day with no hour is a plan, not something that happened at a time: the day's own task list
+    // holds it. Six "All day · Planned" lines ran ahead of what really happened (3 Dec pass). Asked for by name, kept.
+    .filter((row) => !(row.what === 'dated' && row.allDay && !only?.includes('dated')))
   const time = (row: LogRow): number => (row.at && !(row.what === 'dated' && row.allDay) ? Date.parse(row.at) : -Infinity)
   return all.sort((a, b) => time(a) - time(b))
 }

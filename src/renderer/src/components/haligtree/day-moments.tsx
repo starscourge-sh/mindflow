@@ -1,11 +1,9 @@
 import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { TimeGone } from './time-gone'
 import { NowSlot } from './now-slot'
-import { QueuePanel } from './queue-view'
 import { StillWondering } from './questions-view'
 import { GettingStarted } from './getting-started'
 import { PowersLine } from './powers-view'
-import { WhatsNewCard } from './whats-new'
 import { CloseDayOffer } from './close-day'
 
 /**
@@ -22,13 +20,13 @@ export function DayMoments({ onOpen, onView }: { onOpen?: (type: string, id: str
   const view = onView ?? ((): void => undefined)
   return (
     <div data-day-moments className="flex flex-col">
+      {/* Home's own cards (what to read next, what is new in the app) stay on Home: the day showed them again in a second
+          look (3 Dec pass). */}
       <NowSlot>
-        <div data-now={5} className="pt-2 empty:hidden"><QueuePanel onView={(id) => view(id)} /></div>
         <div data-now={4.5} className="pt-2 empty:hidden"><StillWondering onOpen={open} /></div>
         <div className="pt-4 empty:hidden"><GettingStarted onOpen={open} onView={view} /></div>
         <div data-now={6} className="pt-3 empty:hidden"><PowersLine onView={view} /></div>
         <div data-now={1} className="pt-3 empty:hidden"><CloseDayOffer /></div>
-        <div data-now={4} className="pt-3 empty:hidden"><WhatsNewCard onView={view} /></div>
       </NowSlot>
       {settings?.homeTimeGone === true && <div className="mt-6"><TimeGone heading={<h2 className="text-body font-semibold">Time gone</h2>} /></div>}
     </div>

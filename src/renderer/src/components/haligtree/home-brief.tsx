@@ -54,15 +54,18 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
   const morning = !!settings && sortDue(settings.morningSort)
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const due = useLive(haligtree.dueCount, null as number | null, [], ['item'])
+  // Of them, the new ones: counted from today's queue, as Review's own line counts them (said here only: the Journal's
+  // day said the review again in a look of its own, 3 Dec pass).
+  const fresh = useLive(haligtree.newToday, null as number | null, [], ['item'])
   // Drawn once what it speaks of is read, so its words never change a moment after they show.
-  useReading(unloaded(tasks) || due === null)
+  useReading(unloaded(tasks) || due === null || fresh === null)
   const open = tasks.filter(onToday)
   // The one named first is first on Today: Tasks › Today's own order (lib/tasks.ts todayInOrder), not the order read in.
   const first = todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify }).tasks.find((task) => task.status === 'open')
   const reviews = due ?? 0
   const [away, setAway] = useState(() => { try { return localStorage.getItem(AWAY) === dayKey(new Date()) } catch { return false } })
   const call: Call = reviews
-    ? { title: 'Go through today’s review', text: `${cap(say(reviews))} ${reviews === 1 ? 'card is' : 'cards are'} due. A few minutes now and they stay with you longer.`, go: 'Start the review', run: () => onView('review', ':today') }
+    ? { title: 'Go through today’s review', text: `${cap(say(reviews))} ${reviews === 1 ? 'card is' : 'cards are'} due, ${fresh ? (fresh === reviews ? (reviews === 1 ? 'a new one' : 'all of them new') : `${say(fresh)} of them new`) : 'no new ones'}. A few minutes now and they stay with you longer.`, go: 'Start the review', run: () => onView('review', ':today') }
     : inbox
       ? morning
         ? { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note waits' : 'notes wait'} in the Inbox. Sort them in about ten minutes, then get on with the day.`, go: 'Sort them now', run: () => openInboxSort() }
