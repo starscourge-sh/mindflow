@@ -1126,7 +1126,16 @@ const EmbedsDemo: Demo = ({ live }) => {
             <motion.div key="raw" exit={{ opacity: 0 }} className="mt-1">{at === 0 ? <span className="text-muted-foreground">Pasting from Obsidian, ⌘V</span> : <Said text={EMBED} />}</motion.div>
           ) : (
             <motion.div key="card" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={spring.slow} className="mt-1.5 rounded-md border border-[color-mix(in_srgb,var(--tt-color-text-green)_22%,transparent)] bg-[color-mix(in_srgb,var(--tt-color-text-green)_6%,transparent)] px-2.5 py-1.5">
-              <div className="h-12 rounded-sm bg-[color-mix(in_srgb,var(--tt-color-text-green)_18%,transparent)]" />
+              {/* The picture that came in with it, drawn as one: a street map with the river, the walk dotted along it
+                  and its end pinned; a flat green bar read as a picture that failed to load. */}
+              <svg viewBox="0 0 240 48" preserveAspectRatio="xMidYMid slice" className="block h-12 w-full rounded-sm" aria-hidden>
+                <rect width="240" height="48" style={{ fill: 'color-mix(in srgb, var(--tt-color-text-green) 10%, var(--background))' }} />
+                <path d="M0 34 C40 26 70 44 110 36 S180 22 240 30 L240 40 C180 32 150 50 110 46 S40 36 0 44 Z" style={{ fill: 'color-mix(in srgb, var(--tt-color-text-blue) 22%, transparent)' }} />
+                <path d="M20 0 L34 48 M78 0 L70 48 M130 0 L142 48 M188 0 L176 48 M0 12 L240 8 M0 24 L240 20" fill="none" strokeWidth="1" style={{ stroke: 'color-mix(in srgb, var(--foreground) 16%, transparent)' }} />
+                <path d="M26 22 C50 16 64 30 90 24 S140 12 168 16 S196 26 206 18" fill="none" strokeWidth="1.6" strokeDasharray="3 3" strokeLinecap="round" style={{ stroke: 'var(--tt-color-text-red)' }} />
+                <circle cx="26" cy="22" r="2.4" style={{ fill: 'var(--tt-color-text-red)' }} />
+                <path d="M206 18 c0 -6 -8 -6 -8 0 c0 4 4 8 4 8 s4 -4 4 -8 z" transform="translate(4 -8)" style={{ fill: 'var(--tt-color-text-red)' }} />
+              </svg>
               <div className="mt-1 text-meta text-muted-foreground">route-map.png</div>
             </motion.div>
           )}
