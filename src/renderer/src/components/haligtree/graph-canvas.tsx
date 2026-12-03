@@ -917,7 +917,9 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
           // A name already shown keeps it until its dot is 15% under the size that brought it: resting near the
           // threshold, it never comes and goes.
           const big = dot.r * view.k >= tuned.current.names * (calm && sayings.get(dot)?.want ? 0.85 : 1)
-          if (inFrame(dot, sayings.get(dot)?.want ? 30 / view.k : 0) && (dot.rings || dot.type === 'tag' || big) && got(dot) > 0) list.push(dot)
+          // A cluster's middle (four links or more) is named whatever its size, as a ringed hub is: on a book's whole map
+          // two clusters of five sat unnamed among two named sites, nothing on them to read (3 Dec critique).
+          if (inFrame(dot, sayings.get(dot)?.want ? 30 / view.k : 0) && (dot.rings || dot.type === 'tag' || dot.links >= 4 || big) && got(dot) > 0) list.push(dot)
         }
         // The tags first, each its cluster's name: they claim their room before any other name and its line does
         // (at 50 captures, the lines out to busier captures' names hemmed #health in on every side, and it had none).
