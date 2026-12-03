@@ -241,7 +241,7 @@ export function Lead({
   className?: string
 }): React.JSX.Element {
   const [picture, broken, tone] = usePicture(entry.id, false)
-  if (entry.face) return <span data-row-mark="" className={cn(ROW_TILE, 'overflow-visible', className)}>{entry.face}</span>
+  if (entry.face && picture === undefined) return <span data-row-mark="" className={cn(ROW_TILE, 'overflow-visible', className)}>{entry.face}</span>
   // Not ready in time (never made in this window, and slow to make): a still square in the picture's own tone, which
   // the picture replaces in one frame. Never its kind's icon first, then the picture.
   const coming = picture === null

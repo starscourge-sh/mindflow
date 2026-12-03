@@ -175,6 +175,9 @@ const rowOf = (item: Item): Entry => {
     // A plain gem wears the gem's own sign, as Gems' row in the sidebar and Recent draw it: the note sign read as a page.
     icon: article ? FileText : kind.id === 'note' ? Gem : kind.icon,
     tint: article ? undefined : kind.tint,
+    // Someone's words wear their face, as the Feed and Sources show them: the row's own mark, never a cover picked at
+    // random (3 Dec critique, "no gem is told apart by its picture"). A picture of its own still comes first (Lead).
+    ...(!article && item.attribution?.trim() ? { face: <Avatar name={item.attribution.trim()} size={36} /> } : {}),
     age: age(item.createdAt),
     // Nothing to say (no card, not pushed, no source): no line, so the row never ends "4d ·" on a dot with nothing after it.
     sub: article ? item.attribution ?? undefined : !line && !due && !(recall && item.dueAt) && item.mode !== 'pushed' ? undefined : (
