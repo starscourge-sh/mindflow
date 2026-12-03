@@ -36,13 +36,12 @@ try {
   await wait(1200)
   check('the Day page puts the caret in its writing, on purpose', (await caret()) === 'the day', String(await caret()))
   // Over to the Week by its tab, as a person does: the caret leaves with the Day.
-  // Day, Week, Month and Year float at the pane's foot (periods-view.tsx, FloatingSwitch), drawn outside the page's bar.
-  await h.locator('[data-float-switch] button', { hasText: /^Week$/ }).first().click()
+  await h.locator('[data-period-steps] button', { hasText: /^Week$/ }).first().click()
   let text = ''
   for (let t = 0; t < 6000 && !text; t += 300) (await wait(300), (text = await h.evaluate(() => document.querySelector('[data-ai-week-text]')?.textContent ?? '')))
   check('the Week page writes its paragraph on its own as it opens, no button', /A week of \d+ note/.test(text) && !(await h.$('[data-ai-week-ask]')), text.slice(0, 120))
   for (const [scale, view] of [['Week', 'weekpage'], ['Month', 'monthpage'], ['Year', 'yearpage']]) {
-    if (scale !== 'Week') (await h.locator('[data-float-switch] button', { hasText: new RegExp(`^${scale}$`) }).first().click(), await wait(1400))
+    if (scale !== 'Week') (await h.locator('[data-period-steps] button', { hasText: new RegExp(`^${scale}$`) }).first().click(), await wait(1400))
     check(`${scale}: opened, no field holds the caret and no Vim mode word shows`, (await caret()) === null && !(await modeWords()).length, `${await caret()} ${await modeWords()}`)
     // A step back and forward with the keys, then a scroll down the page: still nothing takes the caret.
     await h.keyboard.press('ArrowLeft'); await wait(700); await h.keyboard.press('ArrowRight'); await wait(900)
