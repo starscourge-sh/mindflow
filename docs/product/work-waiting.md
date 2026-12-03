@@ -148,7 +148,7 @@ Stickies and floating windows (H4 working)
 - 83. Recording starts when a call starts: Ask / By itself / Off | **done** 27 Nov, merged: "When a call starts": Ask, By itself or Off; call-starts 8/8, meeting-record 36/36
 - 84. The small note window follows across workspaces | **needs your call**: on 16 Nov you asked it to follow you across workspaces, which it does now; keep that?
 - 85. Quick capture glance tabs for Calendar and Review | **done** 27 Nov, merged (calendar branch; calendar-keys 9/9, box-glance 150/150)
-- 86. box-morph waits forever, frames before first paint, 8 ms polling, cards lost on a locked Mac | **branch** worktree-agent-aedfc4bd7df518136: blank first frames hidden, drag poll replaced by move events, the lost corner card fixed; in test
+- **[done: its branch is wholly in main, checked 3 Dec]** 86. box-morph waits forever, frames before first paint, 8 ms polling, cards lost on a locked Mac | **branch** worktree-agent-aedfc4bd7df518136: blank first frames hidden, drag poll replaced by move events, the lost corner card fixed; in test
 
 Settings
 - 87. Settings skills pass | **done** 27 Nov, merged: 4 Settings faults fixed
