@@ -247,7 +247,7 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
 }
 
 /** One folder's lines in a menu, the same in the sidebar and on the All folders page. */
-export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, onRename: () => void, cals: Calendar[] = calendarsNow()): RowItem[] {
+export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, onRename: () => void, cals: Calendar[] = calendarsNow(), onIcon?: () => void): RowItem[] {
   const level = pathOf(all, folder.id).length
   const tied = cals.filter((one) => one.folder === folder.id)
   // A calendar's event notes kept here, and its events on this folder's page: the calendar's own menu ties it too.
@@ -262,31 +262,37 @@ export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, on
       chime('tap')
       void folders.set(folder.id, { color: next }).then(() => quietly(() => void folders.set(folder.id, { color: was })))
     } })) },
-    'separator',
-    // As Notion's: its name and place, then opening it, then the foot. Every folder shows under Writing in the sidebar.
-    copyLinkItem(`folder:${folder.id}`, folder.name),
-    { label: 'Rename…', run: onRename },
-    // Into another folder, found in the one folder picker (folder-picker.tsx), as things are kept in one.
-    { label: 'Move to…', run: () => askFolderFor(folder) },
-    // The project that works from this folder, as the folder's own page offers it (lib/projects.ts folderProjectItem).
-    { label: 'Make a project for this folder', hint: 'Or open the one already working from it', run: () => void projects.list().then((all) => folderProjectItem(folder, all, (id) => window.api.openInHome('project', id)).run()) },
-    // A page in Writing with the folder's gems and highlights beside it; the folder stays a folder.
-    { label: 'Write from this folder', run: () => void writeFrom(folder) },
-    // Everything carrying a tag picked here moves in, as the tag page's "Keep all in a folder…" does (lib/folders.ts).
-    gatherItem(folder),
-    level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id) },
-    folder.parent ? { label: 'Move to the top of Writing', run: () => void folders.nest(folder.id, null).then(() => (chime('gather'), toast(`Moved “${folder.name}” to the top of Writing`, () => void folders.nest(folder.id, folder.parent).then(() => chime('undo'))))) } : null,
-    // With all it holds, out of sight everywhere but the Archive page, where it is brought back (lib/archive.ts).
-    { label: 'Archive folder', hint: 'With all it holds, only in Archive', run: () => void archiveFolders([folder.id], folder.name) },
+    // Then in islands by what the person is doing (item 183), as a note's menu has them: opening it, arranging it,
+    // working from it; deleting it last, alone.
+    { island: 'Open', rows: [
+      { label: 'Open', run: onOpen },
+      ...openItems('folder', `folders:${folder.id}`),
+      copyLinkItem(`folder:${folder.id}`, folder.name)
+    ] },
+    { island: 'Arrange', rows: [
+      { label: 'Rename…', run: onRename },
+      onIcon && { label: 'Change icon…', run: onIcon },
+      // Into another folder, found in the one folder picker (folder-picker.tsx), as things are kept in one.
+      { label: 'Move to…', run: () => askFolderFor(folder) },
+      folder.parent ? { label: 'Move to the top of Writing', run: () => void folders.nest(folder.id, null).then(() => (chime('gather'), toast(`Moved “${folder.name}” to the top of Writing`, () => void folders.nest(folder.id, folder.parent).then(() => chime('undo'))))) } : null,
+      level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id) },
+      // With all it holds, out of sight everywhere but the Archive page, where it is brought back (lib/archive.ts).
+      { label: 'Archive folder', hint: 'With all it holds, only in Archive', run: () => void archiveFolders([folder.id], folder.name) }
+    ] },
+    { island: 'Work from it', rows: [
+      // A page in Writing with the folder's gems and highlights beside it; the folder stays a folder.
+      { label: 'Write from this folder', run: () => void writeFrom(folder) },
+      // The project that works from this folder, as the folder's own page offers it (lib/projects.ts folderProjectItem).
+      { label: 'Make a project for this folder', hint: 'Or open the one already working from it', run: () => void projects.list().then((all) => folderProjectItem(folder, all, (id) => window.api.openInHome('project', id)).run()) },
+      // Everything carrying a tag picked here moves in, as the tag page's "Keep all in a folder…" does (lib/folders.ts).
+      gatherItem(folder),
+      // A calendar whose event notes are kept here, its events on this folder's page (the calendar's own menu ties it too).
+      cals.length > 0 && { label: tied.length ? `Notes of ${tied.map((one) => one.name).join(', ')}` : 'Keep a calendar’s notes here', icon: <CalendarDays />, items: cals.map((cal) => ({
+        label: cal.name, icon: <span aria-hidden className="size-2.5 rounded-full" style={{ background: calendarInk(cal) }} />, trail: cal.folder === folder.id ? <Check className="ml-auto size-3.5" /> : undefined,
+        run: () => cal.folder === folder.id ? tie(cal, null, `Notes for ${cal.name}'s events stay in the Inbox`) : tie(cal, folder.id, `A note for an event on ${cal.name} now goes to ${folder.name}, and ${folder.name} shows its events`)
+      })) }
+    ] },
     { label: 'Delete folder, keep what’s in it', hint: 'It moves up a level', danger: true, run: () => void folders.remove(folder.id).then((was) => was && (chime('separate'), toast(`Deleted ${folder.name}: what it held stays`, () => void folders.restore(was)))) },
-    // A calendar whose event notes are kept here, its events on this folder's page (the calendar's own menu ties it too).
-    cals.length > 0 && { label: tied.length ? `Notes of ${tied.map((one) => one.name).join(', ')}` : 'Keep a calendar’s notes here', icon: <CalendarDays />, items: cals.map((cal) => ({
-      label: cal.name, icon: <span aria-hidden className="size-2.5 rounded-full" style={{ background: calendarInk(cal) }} />, trail: cal.folder === folder.id ? <Check className="ml-auto size-3.5" /> : undefined,
-      run: () => cal.folder === folder.id ? tie(cal, null, `Notes for ${cal.name}'s events stay in the Inbox`) : tie(cal, folder.id, `A note for an event on ${cal.name} now goes to ${folder.name}, and ${folder.name} shows its events`)
-    })) },
-    'separator',
-    { label: 'Open', run: onOpen },
-    ...openItems('folder', `folders:${folder.id}`),
     folder.edited ? { heading: age(folder.edited) === 'now' ? 'Edited just now' : `Edited ${age(folder.edited)} ago` } : null
   ]
 }
@@ -386,7 +392,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
     chime('tap')
     void store.set(folder.id, { icon }).then(() => toast(`Changed ${folder.name}’s icon`, () => void store.set(folder.id, { icon: was })))
   }
-  const menu = (): RowItem[] => { if (kind) return kind.menu(() => setPicking(true)); const all_ = folderMenu(folder, all, onOpen, onRename); const at = all_.findIndex((one) => !!one && typeof one === 'object' && 'label' in one && one.label === 'Rename…'); return [...all_.slice(0, at + 1), { label: 'Change icon…', run: () => setPicking(true) }, ...all_.slice(at + 1)] }
+  const menu = (): RowItem[] => (kind ? kind.menu(() => setPicking(true)) : folderMenu(folder, all, onOpen, onRename, undefined, () => setPicking(true)))
   const adds = kind ? !!kind.add : true
   // The room the buttons at the right take while they show (each 20px, 2px apart, off the row's edge, and 4px clear):
   // the name ends short of them then, never under them ("Words worth know…" under its chevron, "…" and "+", 25 Nov).

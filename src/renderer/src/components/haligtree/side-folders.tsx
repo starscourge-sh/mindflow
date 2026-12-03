@@ -380,15 +380,19 @@ function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen
       chime('tap')
       void groups.set(group.id, { color: group.color === color ? null : color }).then(() => quietly(() => void groups.set(group.id, { color: was })))
     } })) },
-    'separator',
-    { label: 'Open', run: () => onOpen(group.id) },
-    // Beside the page in front, as a page's row offers it (⌥-click on the row does it too).
-    ...openItems('folder', `${list}:${group.id}`),
-    { label: 'Rename…', run: onRename },
-    { label: 'Change icon…', run: () => setPicking(true) },
-    onNewPage && { label: 'New page inside', run: () => onNewPage(group.id) },
-    depth < DEPTH - 1 && { label: 'New folder inside', run: () => newFolder(list, group.id) },
-    group.parent ? { label: 'Move to the top', run: () => onNest(group.id, null) } : null,
+    // In the islands a folder in Writing has (side-folder-section.tsx `folderMenu`, item 183): opening it, arranging it.
+    { island: 'Open', rows: [
+      { label: 'Open', run: () => onOpen(group.id) },
+      // Beside the page in front, as a page's row offers it (⌥-click on the row does it too).
+      ...openItems('folder', `${list}:${group.id}`)
+    ] },
+    { island: 'Arrange', rows: [
+      { label: 'Rename…', run: onRename },
+      { label: 'Change icon…', run: () => setPicking(true) },
+      group.parent ? { label: 'Move to the top', run: () => onNest(group.id, null) } : null,
+      onNewPage && { label: 'New page inside', run: () => onNewPage(group.id) },
+      depth < DEPTH - 1 && { label: 'New folder inside', run: () => newFolder(list, group.id) }
+    ] },
     'separator',
     // Its notes go to the Bin with it, as a deleted folder's do in Finder; keeping them is the second choice.
     group.members.length > 0 && { label: 'Delete folder', hint: 'Its notes go to the Bin too', danger: true, run: () => void binGroup(group.id) },

@@ -236,29 +236,31 @@ export function projectMenu(project: Project, all: Project[], { onOpen, onRename
     // Its colour first, as a folder's menu and Arc's group menu have it.
     { swatches: GROUP_COLORS.map((color) => ({ color: tintOf(color)!, label: color[0].toUpperCase() + color.slice(1), on: project.color === color, run: () =>
       set({ color: project.color === color ? null : color }, { color: project.color ?? null }, project.color === color ? 'No colour' : `${color[0].toUpperCase() + color.slice(1)}`, 'tap') })) },
-    'separator',
-    // A favorite, in the words Folders' menu uses for the same star (side-folder-section.tsx `folderMenu`).
-    { label: project.starred ? 'Remove from the sidebar' : 'Show in the sidebar', hint: project.starred ? 'Unstar it' : 'Star it',
-      run: () => set({ starred: !project.starred }, { starred: !!project.starred }, project.starred ? `Took ${project.name} off the sidebar` : `Starred ${project.name}`, project.starred ? 'off' : 'on') },
-    'separator',
-    { label: 'Open', keys: '↵', run: onOpen },
-    ...openItems('project', project.id),
-    copyLinkItem(`project:${project.id}`, project.name),
-    'separator',
-    { label: 'Rename…', keys: 'F2', run: onRename },
-    { label: 'Change icon…', run: onIcon },
-    'separator',
-    // A tag it gathers (work list 278): every open task in no project carrying it files itself here, now and later.
-    project.gathers
-      ? { label: `Stop gathering #${project.gathers}`, hint: 'Its tasks stay', run: () => stopGathering(project) }
-      : { label: 'Gathers a tag…', hint: 'Tasks with it file themselves here', run: () => void ask(`Tasks with this tag file themselves in ${project.name}. Which tag?`, 'health', { field: 'tag', action: 'Gather' }).then((tag) => void (tag && gatherTag(project, tag))) },
-    level < PROJECT_DEPTH && { label: 'New sub-project', run: () => void newProjectHere(project.id) },
-    { label: 'Move to…', run: () => askProjectFor(project) },
-    // Two projects that are one: its tasks, groups, sections and sub-projects into the one picked, with Undo.
-    all.some((one) => one.id !== project.id && !one.archived) && { label: 'Merge into…', hint: 'Its tasks go with it', run: () => askMergeFor(project) },
-    !!parent && { label: `Move out of ${parent.name}`, run: () => void projects.nest(project.id, parent.parent).then((done) => done === true && (chime('gather'), toast(`Moved ${project.name} out of ${parent.name}`, () => void projects.nest(project.id, parent.id)))) },
-    { label: project.archived ? 'Bring back from the archive' : 'Archive project', hint: project.archived ? undefined : 'Kept with its tasks, out of sight',
-      run: () => set({ archived: !project.archived }, { archived: !!project.archived }, project.archived ? `Brought back ${project.name}` : `Archived ${project.name}: kept, out of sight`, 'tuck') },
+    // In the islands a folder's menu has (side-folder-section.tsx `folderMenu`, item 183): opening it, arranging it;
+    // deleting it last, alone.
+    { island: 'Open', rows: [
+      { label: 'Open', keys: '↵', run: onOpen },
+      ...openItems('project', project.id),
+      copyLinkItem(`project:${project.id}`, project.name)
+    ] },
+    { island: 'Arrange', rows: [
+      { label: 'Rename…', keys: 'F2', run: onRename },
+      { label: 'Change icon…', run: onIcon },
+      // A favorite, in the words Folders' menu uses for the same star (side-folder-section.tsx `folderMenu`).
+      { label: project.starred ? 'Remove from the sidebar' : 'Show in the sidebar', hint: project.starred ? 'Unstar it' : 'Star it',
+        run: () => set({ starred: !project.starred }, { starred: !!project.starred }, project.starred ? `Took ${project.name} off the sidebar` : `Starred ${project.name}`, project.starred ? 'off' : 'on') },
+      { label: 'Move to…', run: () => askProjectFor(project) },
+      !!parent && { label: `Move out of ${parent.name}`, run: () => void projects.nest(project.id, parent.parent).then((done) => done === true && (chime('gather'), toast(`Moved ${project.name} out of ${parent.name}`, () => void projects.nest(project.id, parent.id)))) },
+      level < PROJECT_DEPTH && { label: 'New sub-project', run: () => void newProjectHere(project.id) },
+      // Two projects that are one: its tasks, groups, sections and sub-projects into the one picked, with Undo.
+      all.some((one) => one.id !== project.id && !one.archived) && { label: 'Merge into…', hint: 'Its tasks go with it', run: () => askMergeFor(project) },
+      { label: project.archived ? 'Bring back from the archive' : 'Archive project', hint: project.archived ? undefined : 'Kept with its tasks, out of sight',
+        run: () => set({ archived: !project.archived }, { archived: !!project.archived }, project.archived ? `Brought back ${project.name}` : `Archived ${project.name}: kept, out of sight`, 'tuck') },
+      // A tag it gathers (work list 278): every open task in no project carrying it files itself here, now and later.
+      project.gathers
+        ? { label: `Stop gathering #${project.gathers}`, hint: 'Its tasks stay', run: () => stopGathering(project) }
+        : { label: 'Gathers a tag…', hint: 'Tasks with it file themselves here', run: () => void ask(`Tasks with this tag file themselves in ${project.name}. Which tag?`, 'health', { field: 'tag', action: 'Gather' }).then((tag) => void (tag && gatherTag(project, tag))) }
+    ] },
     { label: 'Delete project, keep its tasks', hint: parent ? `They move to ${parent.name}` : 'They stay in Tasks', danger: true,
       run: () => void projects.remove(project.id).then((was) => was && (chime('separate'), toast(`Deleted ${project.name}: its tasks stay`, () => void projects.restore(was)))) }
   ]
