@@ -14,7 +14,7 @@ import { APP_NAME } from '../../../../main/name'
 /**
  * One quiet line the first time you reach a page, set in under the window's
  * title rather than floating over it: what the page is for, in a sentence.
- * Got it puts it away for good; Settings › Help can bring them all back.
+ * Shown once: leaving the page, or Got it, puts it away for good; “No more tips” puts every one away. Settings can bring them all back.
  * Not while the welcome is up, and not in safe mode.
  *
  * Someone who used Haligtree before the welcome existed sees, once, in the same
@@ -153,6 +153,19 @@ export function PageHint({ page: shown }: { page: string }): React.JSX.Element |
     setGone((was) => [...was, page])
     void onboarding.set({ hintsSeen: [...state.hintsSeen, page] })
   }, [exampleUp, waiting, page]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Said once: a page's line shown on a visit is put away for good when you leave that page, Got it or not. It came
+  // back on every visit until dismissed, page by page, the same banner taking the foot of each list (3 Dec pass).
+  // Marked on the change of page, never in an effect's cleanup (StrictMode runs those at once, in the dev app).
+  const shownOn = useRef<string | null>(null)
+  useEffect(() => {
+    const was = shownOn.current
+    shownOn.current = waiting ? page : null
+    const now = latest.current
+    if (!was || was === page || !now || now.hintsSeen.includes(was)) return
+    setGone((all) => [...all, was])
+    void onboarding.set({ hintsSeen: [...now.hintsSeen, was] })
+  }, [page, waiting])
+  const allOff = (): void => (chime('fold'), void onboarding.set({ pageHints: false }).then(() => toast('No more tips. “What pages are for” in Settings brings them back', () => void onboarding.set({ pageHints: true }))))
   if (arrival && !welcomeUp) {
     return (
       <Line name="sandbox-arrival" onDone={() => (chime('tap'), setArrival(null))} done="Got it">
@@ -204,7 +217,7 @@ export function PageHint({ page: shown }: { page: string }): React.JSX.Element |
   return (
     <AnimatePresence key={page} initial={false}>
       {!seen && (
-        <Line key={page} name={page} onDone={done} done="Got it" learned={got === page}>
+        <Line key={page} name={page} onDone={done} done="Got it" learned={got === page} onOff={allOff}>
           {got === page ? <strong>You’ve got it.</strong> : <>
           <strong>{lead}</strong> <Typed text={rest} delay={0} within={220} />
           {/* Home's line: the five-stop tour, again. */}
@@ -269,7 +282,9 @@ export function OnceHint({ name, when, plain = false, said, after, seenOnShow = 
   )
 }
 
-function Line({ name, children, onDone, done, learned = false, plain = false }: { name: string; children: React.ReactNode; onDone: () => void; done: string; /** Just done for the first time: the line says so, with no button. */ learned?: boolean; plain?: boolean }): React.JSX.Element {
+function Line({ name, children, onDone, done, learned = false, plain = false, onOff }: { name: string; children: React.ReactNode; onDone: () => void; done: string; /** Just done for the first time: the line says so, with no button. */ learned?: boolean; plain?: boolean
+  /** Every page's line put away at once (Settings › Help brings them back): one word, not one Got it per page. */
+  onOff?: () => void }): React.JSX.Element {
   // A beat after the page, every time: there with the first paint it read as
   // part of the furniture, and was skipped. Its room is kept from the start, so
   // nothing moves when it comes; with Motion off it is simply there.
@@ -290,8 +305,11 @@ function Line({ name, children, onDone, done, learned = false, plain = false }: 
       className={`flex shrink-0 items-start gap-3 overflow-hidden border border-foreground/[0.07] bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] py-1.5 pr-1.5 text-control text-muted-foreground ${plain ? 'rounded-md pl-[calc(var(--list-ink)-var(--list-edge)-1px)]' : 'rounded-xl pl-3'}`}>
       <Lightbulb aria-hidden className={`${plain ? 'mt-[0.3rem]' : 'mt-[0.4rem]'} size-3.5 shrink-0 text-primary`} strokeWidth={2} />
       <p className={`min-w-0 flex-1 py-px [@media(max-height:720px)]:line-clamp-2 ${plain ? 'text-control leading-6 [&_strong]:font-medium [&_strong]:text-foreground' : 'mf-prose text-[0.875rem]'}`}>{children}</p>
+      {!learned && onOff && (
+        <button type="button" data-hints-off onClick={onOff} className="flex h-7 shrink-0 cursor-pointer items-center rounded-lg px-2 text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground">No more tips</button>
+      )}
       {learned ? <span aria-hidden className="h-7" /> : (
-      <button type="button" onClick={onDone} className="flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 font-medium text-foreground/85 transition-colors hover:bg-foreground/[0.07] hover:text-foreground">
+      <button type="button" onClick={onDone} className="flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 font-medium text-foreground/85 transition-colors hover:bg-foreground/[0.07] hover:text-foreground">
         {done}
         <X aria-hidden className="size-3.5 text-muted-foreground" />
       </button>
