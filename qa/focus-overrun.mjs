@@ -49,6 +49,8 @@ try {
   const task = (await v('task:add', 'Write up the bee survey', undefined, true)).id
   // A one-minute session, so its end comes at once.
   const id = await v('session:start', task, '', MIN)
+  // The pill comes up as the app's own start brings it (tasks-view.tsx startOn).
+  await h.evaluate(() => window.api.showFocus(true))
   const pill = await windowOf('view=focus')
   await wait(2500)
   // Time runs out, and the person works on for 23 minutes of the next 25 (two were away from the Mac).
