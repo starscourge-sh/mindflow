@@ -1382,6 +1382,12 @@ const restMakes = async (name, aId, bId) => {
   await shot(`look-${name.replace(/\W+/g, '-')}-rest`)
   await putBack(`${name}, a rest`, was)
 }
+// The page's own first tip comes first; its list's drag line waits until that is put away (one tip at a time), so a
+// person reading Goals the first time presses its "Got it" before the list says what dragging does.
+const pageTipRead = async (page) => {
+  const got = h.locator(`[data-hint-line="${page}"] button`).first()
+  if (await got.count()) { await got.click(); await wait(500) }
+}
 // What carrying does in a list, said once in the app's quiet line at the list's foot (Goals', Writing's, Gems').
 const hintSaid = () => h.evaluate(() => document.querySelector('[data-hint-line$="-drag"], [data-hint-line^="goals-drag"], [data-hint-line="own-order"]')?.textContent ?? '')
 /** Goals' drag line sits at the list's foot, under its last row, never over the goals. */
@@ -1461,6 +1467,7 @@ if (!BOOK) await part('One look, kept in order: Goals', async () => {
   const cards = await h.evaluate(() => [...document.querySelectorAll('[data-need-card]')].map((one) => one.getAttribute('data-need-card')))
   check('Goals: the nearest goal and the one never logged stand as cards over the list', cards.join() === [g.Ash, g.Birch].join(), cards.map((id) => Object.keys(g).find((name) => g[name] === id)).join())
   check('Goals: its rows stand by day: the two that share a day, the one alone, the two more than a year off', rows.length === 5 && rows.slice(0, 2).join() === shared.join() && rows[2] === g.Alder && rows.slice(3).join() === far.join(), rows.map((id) => Object.keys(g).find((name) => g[name] === id)).join())
+  await pageTipRead('goals')
   for (let i = 0; i < 20 && !/a group/.test(await hintSaid()); i++) await wait(100)
   check('Goals: a quiet line at the list\'s foot says what dragging a goal does there', /order it among the goals of its day/.test(await hintSaid()) && (await hintUnder()), (await hintSaid()) || '(no line)')
   // Among the goals of its day: the room, its one line, “Move here”.

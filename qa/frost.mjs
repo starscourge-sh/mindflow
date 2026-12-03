@@ -92,8 +92,10 @@ const SURFACES = [
   }],
   ['Display as a popover', '[data-slot="popover-content"]', async () => { await visible('[data-display]').click() }],
   ['Display as a sheet', '[data-slot="sheet-content"]', async () => {
+    // With its button out of sight, Display is asked for from the page's ⋯ menu (F answers only where the button shows,
+    // 24 Nov); with nothing to sit by it opens as a sheet.
     await h.evaluate(() => document.querySelectorAll('[data-display]').forEach((one) => (one.style.display = 'none')))
-    await h.keyboard.press('f')
+    await h.evaluate(() => window.dispatchEvent(new Event('haligtree:display')))
   }],
   ['the editor\'s right-click menu', '.tiptap-block-menu', async () => {
     await inNote()

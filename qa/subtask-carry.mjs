@@ -165,6 +165,9 @@ try {
   const t3 = await v('task:add', 'plan the week ahead', undefined, true)
   const c = await v('task:add', 'cover the images distribution', undefined, true)
   const d = await v('task:add', 'marinate on the sync suggestions', undefined, true)
+  // The carried task first in Today, just under the three, so both are in view at any window height (a person drags
+  // what they can see; the window may open shorter than asked on a small screen).
+  await v('task:save', c.id, { sortOrder: -1e6 })
   await h.evaluate((ids) => localStorage.setItem(`three:${new Date().toLocaleDateString('en-CA')}`, JSON.stringify(ids)), [t1.id, t2.id, t3.id])
   // Drawn again with the three as set: off to Upcoming and back.
   await h.getByRole('tab', { name: 'Upcoming' }).first().click(); await h.waitForTimeout(700)
@@ -202,6 +205,7 @@ try {
 
   // 6 The same from the menu: right-click a Today task, "Add a subtask" is there, and "Make it a subtask of…" opens a
   // picker of open tasks; a few words find "download the drive files", ↵ makes it its subtask.
+  await h.evaluate((id) => document.querySelector(`[data-task-row][data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' }), d.id); await h.waitForTimeout(500)
   const other = await rect(d.id)
   await h.mouse.click(other.x, other.y, { button: 'right' }); await h.waitForTimeout(400)
   const lines = await h.getByRole('menuitem').allTextContents()
