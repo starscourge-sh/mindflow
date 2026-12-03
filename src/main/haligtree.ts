@@ -1565,6 +1565,15 @@ export function registerHaligtree(): void {
     for (const id of retireKinds(db)) checkMarkdown(id)
     db.exec('pragma user_version = 5')
   }
+  // The subtasks the one-time move of 2 Dec (item 286) left open under tasks already finished or dropped (65 in the
+  // owner's book: quick capture listed them as fresh work): each closes as its task did, once (the owner's OK, 3 Dec).
+  if (version < 6) {
+    db.exec(`update tasks set status = (select p.status from tasks p where p.id = tasks.step_of),
+        completed_at = (select case when p.status = 'done' then coalesce(p.completed_at, tasks.created_at) end from tasks p where p.id = tasks.step_of)
+      where status = 'open' and step_of is not null and due_at is null and priority = 0 and recurrence is null
+        and (select p.status from tasks p where p.id = tasks.step_of) in ('done', 'dropped');
+      pragma user_version = 6`)
+  }
   // Properties on any note (properties.ts): fields a change of kind hid come
   // back, decisions and experiments are Check backs, and a goal is made from
   // Goals only. Each reads only rows of the old shape, so every start is safe.
