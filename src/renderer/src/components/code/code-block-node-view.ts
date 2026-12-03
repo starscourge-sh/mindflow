@@ -271,7 +271,7 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
       editor.chain().focus().setTextSelection(at + 1 + node.content.size).run()
     } else if (to === "tree") {
       editing = false
-      // The keys go to the tree's first row.
+      // The keys go back to the tree: to the row chosen before, else its first.
       wake++
     }
     show()
