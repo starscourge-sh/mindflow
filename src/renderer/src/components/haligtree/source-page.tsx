@@ -2,12 +2,12 @@ import { PlainField, type PlainHandle } from './presets'
 import { Orb } from './orb'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { hoverNote } from './note-preview'
-import { ArrowUpRight, BookMarked, BookOpen, CalendarDays, ChevronRight, FileText, Library, Link2, PenLine, Plus, Quote, User } from 'lucide-react'
+import { ArrowUpRight, BookMarked, BookOpen, CalendarDays, ChevronDown, ChevronRight, FileText, Library, Link2, PenLine, Plus, Quote, User, UserRound } from 'lucide-react'
 import { Camera, Fit } from '@/components/ui/icons'
 import { openLook } from '@/components/image/image-look'
 
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { kindOf } from '@/components/capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
 import { heroOpen } from '@/lib/hero'
@@ -17,7 +17,7 @@ import { Avatar } from './avatar'
 import { ListSearch, NoteList, type Entry } from './note-list'
 import { Example } from './example'
 import { Display, useView } from './display'
-import { Count, Empty, FoldItem, Grows, MenuRows, Page, Tip, ask, askSure, openTag, quietly, sayNow, toast, typing } from './ui'
+import { Count, Empty, FoldItem, Grows, ISLAND, MenuRows, Page, Tip, ask, askSure, openTag, quietly, sayNow, toast, typing } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { IslandBox, useIslands } from './islands'
 import { withoutTags } from '../../../../main/tag-words'
@@ -986,6 +986,23 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
   const people = entries('attribution')
   const characters = entries('attribution', true)
   const places = entries('medium')
+  // A work cited part by part ("Hamlet, Act 5, Scene 2", "Pride and Prejudice, chapter 34") is shown under the work, each
+  // part by what tells it apart: a page of its own per scene read as twelve different sources (3 Dec). Only the view is
+  // grouped; each part keeps its own page and name. A work with one part cited stays a plain row among the rest.
+  const placeGroups: [string, Entry[]][] = (() => {
+    const partOf = (title: string): { work: string; part: string } | null => {
+      const found = /^(.+?),\s+((?:act|book|chapter|scene|part|canto|volume|letter|section)\b.*)$/i.exec(title)
+      return found ? { work: found[1].trim(), part: found[2].charAt(0).toUpperCase() + found[2].slice(1) } : null
+    }
+    const byWork = new Map<string, Entry[]>()
+    for (const one of places) {
+      const part = partOf(String(one.title))
+      if (part) byWork.set(part.work, [...(byWork.get(part.work) ?? []), { ...one, title: part.part }])
+    }
+    const grouped = new Set([...byWork].filter(([, parts]) => parts.length > 1).map(([work]) => work))
+    const loose = places.filter((one) => !grouped.has(partOf(String(one.title))?.work ?? ''))
+    return [...(loose.length ? [['Sources', loose] as [string, Entry[]]] : []), ...[...grouped].map((work) => [work, byWork.get(work)!] as [string, Entry[]])]
+  })()
   // ⌘A picks every page, Esc lets go, ⌫ removes the empty ones (a page with notes stays: its notes still name it).
   const [chosen, setChosen] = useState<string[]>([])
   const shown = [...people, ...characters, ...places].map((one) => one.id)
@@ -1019,23 +1036,35 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
     <Page title="Sources" search={!unloaded(list) && list.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find by name" className="w-40" />} waiting={unloaded(list) || unloaded(missing)} count={live.length || list.length} unit={live.length ? ['selected', 'selected'] : ['person or work', 'people and works']} actions={<>
       <Display view={view} onChange={setView} facets={[]} count={list.length} density={asGrid ? 'grid' : 'list'} onDensity={(density) => setView({ ...view, density })} densities={['list', 'grid']}
         sorts={[{ id: 'recents', label: 'Recently cited' }, { id: 'added', label: 'Recently added' }, { id: 'name', label: 'A to Z' }, { id: 'most', label: 'Most notes' }]} />
-      <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-new-source="attribution" onClick={() => void make('attribution')}><Plus className="size-3.5" />New person</Button>
-      <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-new-source="medium" onClick={() => void make('medium')}><Plus className="size-3.5" />New source</Button>
-      {/* Every way a work comes in, behind one button: a DOI or ISBN looked up, or your Zotero library. Two buttons
-          were too wide for the page's line, which then folded every action behind ⋯ at any window width. */}
+      {/* One "New" for everything Sources holds, its rows saying plainly what each makes: "New person", "New source" and
+          "Add a work" side by side left a newcomer guessing how a source differs from a work (3 Dec). A source is any
+          person, book, film or place your notes name; a work is one with its full details, looked up. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-add-work aria-busy={looking || zotero || undefined}><span className="-ml-1 grid size-5 place-items-center">{looking || zotero ? <Orb /> : <BookMarked className="size-3.5" />}</span>Add a work</Button>
+          <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-add-work aria-busy={looking || zotero || undefined}><span className="-ml-1 grid size-5 place-items-center">{looking || zotero ? <Orb /> : <Plus className="size-3.5" />}</span>New<ChevronDown className="size-3.5 text-muted-foreground" /></Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuItem data-add-work-doi onSelect={() => void addWork(setLooking)}><BookMarked className="size-3.5 text-muted-foreground" />From its DOI or ISBN…</DropdownMenuItem>
-          <DropdownMenuItem data-from-zotero onSelect={() => void fromZotero(setZotero)}><Library className="size-3.5 text-muted-foreground" />From Zotero</DropdownMenuItem>
-          <DropdownMenuItem data-from-bibtex onSelect={() => void fromZotero(setZotero, 'file')}><FileText className="size-3.5 text-muted-foreground" />From a Better BibTeX file…</DropdownMenuItem>
+        <DropdownMenuContent align="end" className="w-72">
+          {([
+            ['By name', [
+              <DropdownMenuItem key="person" data-new-source="attribution" onSelect={() => void make('attribution')}><UserRound className="size-3.5 text-muted-foreground" /><span className="grid"><span>A person</span><span className="text-meta text-muted-foreground">Someone your quotes are by</span></span></DropdownMenuItem>,
+              <DropdownMenuItem key="medium" data-new-source="medium" onSelect={() => void make('medium')}><BookOpen className="size-3.5 text-muted-foreground" /><span className="grid"><span>A book, film or place</span><span className="text-meta text-muted-foreground">Just its name, to cite it</span></span></DropdownMenuItem>
+            ]],
+            ['A work, with its details', [
+              <DropdownMenuItem key="doi" data-add-work-doi onSelect={() => void addWork(setLooking)}><BookMarked className="size-3.5 text-muted-foreground" />From its DOI or ISBN…</DropdownMenuItem>,
+              <DropdownMenuItem key="zotero" data-from-zotero onSelect={() => void fromZotero(setZotero)}><Library className="size-3.5 text-muted-foreground" />From Zotero</DropdownMenuItem>,
+              <DropdownMenuItem key="bibtex" data-from-bibtex onSelect={() => void fromZotero(setZotero, 'file')}><FileText className="size-3.5 text-muted-foreground" />From a Better BibTeX file…</DropdownMenuItem>
+            ]]
+          ] as const).map(([name, rows]) => (
+            <div key={name} role="group" aria-label={name} className="mt-1.5 first:mt-0">
+              <DropdownMenuLabel className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">{name}</DropdownMenuLabel>
+              <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>{rows}</div>
+            </div>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
       <MenuRows group="new">
         <FoldItem icon={Plus} label="New person" onSelect={() => void make('attribution')} />
-        <FoldItem icon={Plus} label="New source" onSelect={() => void make('medium')} />
+        <FoldItem icon={Plus} label="New book, film or place" onSelect={() => void make('medium')} />
         <FoldItem icon={BookMarked} label="Add a work from its DOI or ISBN" disabled={looking} onSelect={() => void addWork(setLooking)} />
         <FoldItem icon={Library} label="From Zotero" disabled={zotero} onSelect={() => void fromZotero(setZotero)} />
       </MenuRows>
@@ -1096,10 +1125,10 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
           <>
             {people.length > 0 && <FaceGrid people={summaries('attribution')} />}
             {characters.length > 0 && <FaceGrid title="Characters" people={summaries('attribution', true)} />}
-            {places.length > 0 && <NoteList groups={[['Sources', places]]} density="list" table="nuggets" cursor={-1} chosen={live} picking={picking} twoUp onPick={(id) => (chime('page'), openSource('medium', id.slice(id.indexOf(':') + 1)))} className="mx-3 my-2" />}
+            {places.length > 0 && <NoteList groups={placeGroups} density="list" table="nuggets" cursor={-1} chosen={live} picking={picking} twoUp onPick={(id) => (chime('page'), openSource('medium', id.slice(id.indexOf(':') + 1)))} className="mx-3 my-2" />}
           </>
         ) : (
-          <NoteList groups={[...(people.length ? [['People', people] as [string, Entry[]]] : []), ...(characters.length ? [['Characters', characters] as [string, Entry[]]] : []), ...(places.length ? [['Sources', places] as [string, Entry[]]] : [])]}
+          <NoteList groups={[...(people.length ? [['People', people] as [string, Entry[]]] : []), ...(characters.length ? [['Characters', characters] as [string, Entry[]]] : []), ...placeGroups]}
             density="list" table="nuggets" cursor={-1} chosen={live} picking={picking} twoUp onPick={(id) => { const at = id.indexOf(':'); chime('page'); openSource(id.slice(0, at) as SourceField, id.slice(at + 1)) }} className="mx-3 my-2" />
         )}
       </div>
