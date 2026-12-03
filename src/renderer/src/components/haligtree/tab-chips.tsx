@@ -63,7 +63,9 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
             className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', !float && boxed ? 'rounded-md' : 'rounded-full', ' transition-[color,transform] duration-[120ms] ease-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? (float ? 'text-background' : 'text-foreground') : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
             {value === one.value && <motion.span layoutId={`${name}-tab`} className={cn('absolute inset-0 -z-10', float ? 'rounded-full bg-foreground shadow-sm' : boxed ? SEG_LIT : 'rounded-full bg-accent')} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
             {one.label}
-            {!!one.count && <span data-chip-count className="ml-1.5 text-muted-foreground tabular-nums"><Rolling text={num(one.count)} /></span>}
+            {/* On the floating bar's dark chosen pill the count takes the pill's own ink, softened: in the grey it had, "Goals 6"
+                read "Goals" with the 6 lost in the pill (UI pass, 3 Dec). */}
+            {!!one.count && <span data-chip-count className={cn('ml-1.5 tabular-nums', float && value === one.value ? 'text-background/70' : 'text-muted-foreground')}><Rolling text={num(one.count)} /></span>}
           </button>
         </Tip>
       ))}
