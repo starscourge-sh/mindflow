@@ -207,9 +207,7 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
         )}
         {/* The glass tray in front: the things' feet seen through its frost, a light along its top edge, four screws. */}
         <span aria-hidden data-files-glass className="files-glass">
-          <span className="files-glass-frost">
-            {top.map((one) => <Cover key={one.src} one={one} className="files-glass-ghost" tiny />)}
-          </span>
+          <span className="files-glass-frost" />
           {['top-2 left-2', 'top-2 right-2', 'bottom-2 left-2', 'bottom-2 right-2'].map((at) => <span key={at} className={`files-glass-screw absolute ${at}`} />)}
         </span>
       </span>
@@ -260,10 +258,11 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
           // A picture goes by its own name if it came with one, else by its note, else by when; never "Picture" under
           // every one, with "Image" said again under that.
           const own = one.name ? bare(one.name) : ''
-          const title = picture ? own || note || when(one) : nameOf(one)
+          // With neither, it is an untitled picture: its date as its name read as a caption missing (3 Dec critique).
+          const title = picture ? own || note || 'Untitled picture' : nameOf(one)
           // A tape, a book cover and a frame with its play mark already say what they are: the kind word only repeated
           // it, and cut the date short ("Recording · Added ..."). A document's face may be only its kind's icon, so it keeps it.
-          const meta = picture ? (own || note ? when(one) : 'In no note') : one.kind === 'document' ? `${kindWord(one)} · ${when(one)}` : when(one)
+          const meta = picture ? (own || note ? when(one) : `${when(one)} · in no note`) : one.kind === 'document' ? `${kindWord(one)} · ${when(one)}` : when(one)
           // A little larger or smaller each, the same for the same file, so the line reads as things set down by hand.
           const scale = 0.84 + (hashText(one.src) % 17) / 100
           return (
