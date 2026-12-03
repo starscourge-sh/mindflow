@@ -162,7 +162,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
   const example = !!data && data.day === day && day === today && !data.exists && !data.captured.length && !data.resolved.length && !data.studied.length && !data.done.length && sessions?.length === 0
   const held = example ? exampleDay(day) : data
   const sections: [string, typeof Inbox, DayEntry[]][] = held
-    ? [['Captured', Inbox, held.captured], ['Resolved', CheckCircle2, held.resolved], ['Studied', Brain, held.studied],
+    // One caught and settled the same day stands once, under "Resolved": it stood under both, struck through in one (UI pass, 3 Dec).
+    ? [['Captured', Inbox, held.captured.filter((entry) => !held.resolved.some((one) => one.id === entry.id && one.type === entry.type))], ['Resolved', CheckCircle2, held.resolved], ['Studied', Brain, held.studied],
       ['Done', ListTodo, day === today ? held.done.filter((entry) => !(entry.type === 'task' && listed.includes(entry.id))) : held.done]]
     : []
   // A day's long lists open at their first 50 rows, "Show more" bringing the next lot: a day of 5,000 notes drew every
