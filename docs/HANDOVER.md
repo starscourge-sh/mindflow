@@ -9,6 +9,23 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## State on 3 Dec 2026 (afternoon)
+
+- On main, not built into a .dmg yet:
+  - The UI critique fixes (work list 332): four helpers' rounds on Home, Journal, Tasks, quick capture, Library, Review, Stats, Settings and the rest.
+  - The digest pass: four chapter lights, the themes countdown ending on the tag drawn as a perforated stamp, "What you saw" as a film strip, the shelf whose top work turns to face you, Lines as film stills with your own note as a handwritten aside, the sealed envelope of figures, and per-day calendar tiles.
+  - The digest's score played on real CC0 instruments (VSCO 2: organ, strings, timpani; src/renderer/src/assets/score/LICENCES.txt). Nobody has heard it yet; a rendered preview was in the lead's scratchpad.
+  - Today in one order everywhere (328); the focus pill's notice never cut off (329); subtasks by drag onto one of today's three and from every task menu (330); the unit suite green (331).
+  - The swipe Back no longer closes an open task first when the task came with its own step: from the Journal one swipe is the Journal (owner 3 Dec). Each pane gets its own lit pill on the floating switch. "Start fresh" also forgets ⌘K's picks. Reader panel text at the side-panel size. Length rows wear the hourglass.
+  - One-time step 6 (haligtree.ts, `user_version` 6): the 65 subtasks the 2 Dec move left open under finished or dropped tasks close as their task did, on the next start (owner's OK, 3 Dec).
+- Not done, said plainly:
+  - Digest frames on the owner's book copy: the look script did not open the digest there; the sandbox month and year pages stalled on "waiting for fonts" in screenshots.
+  - The Year page's ruler of 365 hairlines; cut all-day chips in Calendar; quick capture's foot blinking for a frame and its empty writing side.
+  - Digest references R149, R151, R153 and R155 are not built.
+  - ⌥-click "fold every task's subtasks" jumps (68 to 128px in one 50 ms step); also on main before today.
+  - A ticked task leaving Today's three in the owner's book: not reproduced in the sandbox (qa/three-tick.mjs passes).
+- The repo's git settings point `core.hookspath` at Cursor's agent hooks, which add "Co-authored-by: Starscourge" to plain commits. Commit with `git commit-tree` (AGENTS.md) until that is unset. The owner said yes (3 Dec) to rewriting the 908 pushed commits that carry it; that needs a force push and is not done yet.
+
 ## State on 2 Dec 2026
 
 - In a helper's branch (worktree-agent-ab023648645b39345), notes and the editor: items 135, 180, 182, 186, 191, 192, 196, 198, 202, 245, 246, 259, 260 built, 184/193/194 in part. New: extensions/hand.ts (hands on words), extensions/text-columns.ts (text in columns), an image's `mono` attribute, `saidFrom` paragraphs as the one app-made caption anywhere in a note, one Look up (the bar's Define is gone). Probe for the lead: qa/notes-editor-2dec.mjs; qa/wordnet.mjs updated. Not built or looked at by eye yet.
@@ -62,6 +79,8 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - The owner runs `npm run dev` from this folder and reports bugs with screenshots. Fix on `main`, commit each fix on its own with a plain message saying what the user now sees and why.
 
 ## Known failures
+
+- 3 Dec, on main as well as the merged branch: mac-ai (the shorter-name offer), powers-claims-c (milestones on the year), questions-columns (a click times out), insights G (the keep row moves), hero-open (exits early), list-edges (Gems and Bin in dark at 1400: words 13px off the marks' edge), wrap-first (the title page's "things caught"), task-in-session 4 (the "Later" row's dot), journal-pages (a click times out), one-drag "Archived, mixed", subtask-carry's ⌥-click fold glide.
 
 - `welcome-intro`: "its rows rise into place" fails on main too (3 Dec): after "Open my book" the Inbox row never moves (133.8 to 133.8) while the sidebar does fade in. Not caused by the welcome's leaves or fog removal; not yet looked into.
 
