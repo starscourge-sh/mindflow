@@ -87,7 +87,7 @@ try {
   await page.waitForSelector('[data-box-tab-id="today"]', { state: 'visible' })
   await page.click('[data-box-tab-id="today"]')
   await page.waitForTimeout(900)
-  check('the box’s Tasks tab counts what All counts', (await tabCount()) === all, `box ${await tabCount()}, All ${all}`)
+  check('the box’s Tasks tab counts what Tasks’ Today counts', (await tabCount()) === today, `box ${await tabCount()}, Today ${today}`)
   check('its Today chip counts what Today counts', (await chip('Today')) === today, `box ${await chip('Today')}, Today ${today}`)
   check('its Upcoming chip counts what Upcoming counts', (await chip('Upcoming')) === upcoming, `box ${await chip('Upcoming')}, Upcoming ${upcoming}`)
   check('its No date chip counts what All’s “No date” counts', (await chip('No date')) === allNoDate, `box ${await chip('No date')}, All’s No date ${allNoDate}`)

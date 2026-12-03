@@ -3494,7 +3494,7 @@ const panelReads = {
   // counted only as part of its task, none under a task done or dropped (the owner, 3 Dec: 134 here beside All's 45).
   open: () => haligtree.tasks().then((tasks) => {
     const stands = standsIn(tasks)
-    return tasks.filter((task) => task.status === 'open' && stands(task) && onTab('alltasks', task)).length
+    return tasks.filter((task) => task.status === 'open' && stands(task) && onTab('today', task)).length
   }),
   kept: () => Promise.all([haligtree.items('nugget'), haligtree.items('article'), haligtree.items('question')]).then((all) => all.flat().filter((one) => !one.archivedAt && !one.closedAt).length)
 }
@@ -3699,7 +3699,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
             })
           ]}>
           <span className="flex min-w-0 flex-1">
-          <Tip label={`${one.id === 'today' && counts.today ? `${num(counts.today)} to go, as Tasks’ All counts them: Maybe left out, subtasks counted under their task  ` : counts[one.id] && brief(counts[one.id]!) !== num(counts[one.id]!) ? `${num(counts[one.id]!)}  ` : ''}⌃${TABS.indexOf(one.id) + 1}`}>
+          <Tip label={`${one.id === 'today' && counts.today ? `${num(counts.today)} to go today, as Tasks’ Today counts them: late or set for today, subtasks counted under their task  ` : counts[one.id] && brief(counts[one.id]!) !== num(counts[one.id]!) ? `${num(counts[one.id]!)}  ` : ''}⌃${TABS.indexOf(one.id) + 1}`}>
           <button
             type="button"
             // Where a promoted capture or a new task flies to.
