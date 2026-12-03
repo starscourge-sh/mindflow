@@ -30,11 +30,12 @@ import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { age, ago, num, plural } from '../../../../main/dates'
 
-/** What a person's notes are, each counted once: "1 quote", "2 quotes · 1 other note". The quotes are among the notes, so "1 note · 1 quote" read as two. */
+/** What a person's notes are, each counted once: "1 quote", "2 quotes · 1 note", the words Home's Sources row uses (one word
+ *  for a note, never "other note" on one card and "note" on the next). */
 const tally = (one: { count: number; quotes: number }): string => {
   if (!one.count) return 'No notes yet'
   const rest = one.count - one.quotes
-  return [one.quotes ? plural(one.quotes, 'quote') : '', rest ? plural(rest, one.quotes ? 'other note' : 'note') : ''].filter(Boolean).join(' · ')
+  return [one.quotes ? plural(one.quotes, 'quote') : '', rest ? plural(rest, 'note') : ''].filter(Boolean).join(' · ')
 }
 import { avatarOf, isMe, setAvatar, pickAvatar, useAvatar, useMe } from '@/lib/people'
 import { PersonMenu, markMe, turnCharacter } from './avatar'

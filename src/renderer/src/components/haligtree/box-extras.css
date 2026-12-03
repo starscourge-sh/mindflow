@@ -40,6 +40,23 @@
   color: oklch(0.96 0.03 var(--mf-avatar-hue));
   text-shadow: 0 0 calc(var(--s) * 0.12) oklch(0.22 0.05 var(--mf-avatar-hue));
 }
+/* A face big enough to be looked at (a person's card, Sources, Home): printed as their photos are, in the theme's ink on
+   its paper. The engraving in the paper's own tone, the initials a printer's capitals in ink, so a page of portraits and
+   initials reads as one engraved set (3 Dec critique: flat coloured discs among engraved portraits). Small ones (an
+   @mention, a row) keep the name's tint, which is what tells them apart at that size. */
+.mf-avatar[data-avatar='initials']:not([data-small]),
+.dark:not([data-light]) .mf-avatar[data-avatar='initials']:not([data-small]) {
+  background:
+    linear-gradient(color-mix(in oklab, var(--background) 62%, transparent), color-mix(in oklab, var(--background) 62%, transparent)),
+    url('../../assets/faces/torsos.webp') var(--mf-avatar-at, 30% 30%) / 190% auto no-repeat,
+    var(--background);
+  background-blend-mode: normal, luminosity, normal;
+  color: var(--foreground);
+  font-family: 'Fraunces Variable', Georgia, serif;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 calc(var(--s) * 0.05) var(--background), 0 0 calc(var(--s) * 0.12) var(--background);
+}
 .mf-avatar::after {
   content: '';
   position: absolute;
