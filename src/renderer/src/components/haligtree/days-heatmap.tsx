@@ -36,16 +36,17 @@ export function DaysHeatmap({ opened = [], amount, unit = ['word', 'words'], wee
   // Weeks from the first marked day to this one, so the chart is the time there is something for.
   const lived = first ? dayjs().startOf('day').diff(dayjs(first), 'week') + 1 : 0
   const span = Math.min(weeks, Math.max(12, lived))
-  // A cell is 10px at the least and the gap 3px, in px as the months' columns under it are (in rem, a larger text size
-  // made each cell wider than the room was measured for). As many whole weeks as fit, the newest last.
-  const shown = room > 0 ? Math.max(8, Math.min(span, Math.floor((room + 3) / 13))) : span
-  const cell = room > 0 ? Math.max(10, Math.min(22, Math.floor((room + 3) / shown) - 3)) : 10
+  // A compact dot chart (the app's rule: 7 to 9px marks, 2 to 3px apart, a small radius): a cell is 9px and the gap 3px,
+  // in px as the months' columns under it are. It never stretches to fill the line; spread-out squares read as filler
+  // (the owner, 3 Dec, on Stats › Writing's 22px squares). As many whole weeks as fit, the newest last.
+  const cell = 9
+  const shown = room > 0 ? Math.max(8, Math.min(span, Math.floor((room + 3) / (cell + 3)))) : span
   const length = shown * 7
   const days = Array.from({ length }, (_, index) => dayjs().subtract(length - 1 - index, 'day').format('YYYY-MM-DD'))
   // Four steps, each a quarter of the busiest day, so one long day never washes the rest out to nothing.
   const most = amount ? Math.max(1, ...Object.values(amount)) : 1
   const step = (n: number): number => (n <= 0 ? 0 : Math.min(4, Math.ceil((n / most) * 4)))
-  const radius = Math.max(2, Math.round(cell / 6))
+  const radius = 2
   const grid = (
     <div data-days-heatmap className="grid w-fit grid-flow-col gap-[3px]" style={{ gridTemplateRows: `repeat(7, ${cell}px)`, gridAutoColumns: `${cell}px` }}>
       {days.map((day) => {

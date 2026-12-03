@@ -2482,6 +2482,10 @@ input[type='number']::-webkit-outer-spin-button {
    island, so it rests on the page instead of being drawn on it. */
 .mf-island {
   box-shadow: inset 0 1px 1px color-mix(in oklab, white 5%, transparent);
+  /* The page's paper grain, the Calendar's own at the same scale (dark specks on a light page, light on a dark one):
+     a flat smooth fill on the grained page looked pasted on (the owner, 3 Dec, on Stats and Files › Audio: "texture"). */
+  background-image: var(--cal-grain);
+  background-size: 160px;
 }
 :root:is(.light, .paper) .mf-island {
   box-shadow:
