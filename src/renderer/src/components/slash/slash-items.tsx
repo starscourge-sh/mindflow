@@ -398,7 +398,7 @@ const everyItem: SlashItem[] = [
   },
   {
     title: 'Image',
-    group: 'Pictures and files',
+    group: 'Pictures and media',
     keywords: ['img', 'picture', 'photo'],
     icon: <ImagePlusIcon />,
     // An empty block, not a prompt for a URL: the picture is usually a file on
@@ -408,7 +408,7 @@ const everyItem: SlashItem[] = [
   // Ornaments drawn for the app, each a sticker with a die-cut edge (extensions/ornaments.ts), and a caption banner.
   ...ORNAMENTS.map((one) => ({
     title: `Ornament: ${one.name}`,
-    group: 'Pictures and files',
+    group: 'Pictures and media',
     keywords: ['ornament', 'sticker', 'decoration', one.name.toLowerCase()],
     hint: 'a sticker',
     icon: <img src={one.src} alt="" className="size-5" />,
@@ -426,7 +426,7 @@ const everyItem: SlashItem[] = [
   },
   {
     title: 'File',
-    group: 'Pictures and files',
+    group: 'Pictures and media',
     keywords: ['attachment', 'upload'],
     hint: 'attach',
     icon: <Paperclip />,
@@ -458,7 +458,7 @@ const everyItem: SlashItem[] = [
   },
   {
     title: 'PDF',
-    group: 'Pictures and files',
+    group: 'Pictures and media',
     keywords: ['document', 'book', 'paper', 'reader'],
     hint: 'its pages in the note',
     icon: <FileText />,
@@ -466,7 +466,7 @@ const everyItem: SlashItem[] = [
   },
   {
     title: 'Drawing',
-    group: 'Pictures and files',
+    group: 'Pictures and media',
     // Both come up for "diagram": the hint says which is drawn by hand.
     hint: 'sketch by hand',
     keywords: ['diagram', 'sketch', 'whiteboard', 'excalidraw'],
@@ -508,7 +508,7 @@ const everyItem: SlashItem[] = [
   },
   {
     title: 'Bookmark',
-    group: 'Pictures and files',
+    group: 'Pictures and media',
     hint: 'link card',
     keywords: ['link', 'bookmark', 'card', 'url', 'embed'],
     icon: <BookmarkIcon />,
@@ -519,7 +519,7 @@ const everyItem: SlashItem[] = [
   },
   {
     title: 'YouTube',
-    group: 'Pictures and files',
+    group: 'Pictures and media',
     hint: 'video player',
     keywords: ['video', 'embed', 'youtube'],
     icon: <VideoIcon />,
@@ -577,5 +577,5 @@ const everyItem: SlashItem[] = [
  * Table, Diagram, Graph and "Link to a note" beside Image, File and Voice note, and "Table of contents" sat in a "Basic
  * blocks" of twenty-six lines). A group's lines stay in the order they are written above.
  */
-const GROUPS = ['Text', 'Lists', 'Layout', 'Sources and maths', 'Tables and charts', 'Pictures and files', 'Voice', 'Other notes', 'Table', 'Export']
+const GROUPS = ['Text', 'Lists', 'Layout', 'Sources and maths', 'Tables and charts', 'Pictures and media', 'Voice', 'Other notes', 'Table', 'Export']
 export const slashItems: SlashItem[] = [...everyItem].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
