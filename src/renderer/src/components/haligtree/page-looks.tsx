@@ -174,9 +174,11 @@ function useWords(on: boolean, mark: React.RefObject<HTMLSpanElement | null>): {
       setFound(held?.parentElement ? { words: held, box: held.parentElement } : null)
     }
     look()
-    const watch = new MutationObserver(look)
+    // At most once a frame, and only for nodes coming or going (not each letter typed): a burst of changes is one look.
+    let frame = 0
+    const watch = new MutationObserver(() => { if (!frame) frame = requestAnimationFrame(() => ((frame = 0), look())) })
     watch.observe(pane, { childList: true, subtree: true })
-    return () => watch.disconnect()
+    return () => (watch.disconnect(), cancelAnimationFrame(frame))
   }, [on, mark])
   return found
 }
