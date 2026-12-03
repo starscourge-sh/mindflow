@@ -4097,8 +4097,9 @@ html[data-pill-open] #root { position: fixed; top: var(--pill-top, 0px); height:
   background-color: var(--background);
 }
 /* A fine printed rule under a note's title (Settings › Paper › “Rule under the title”), as a ruled notebook's head. */
-:root[data-paper-rule] .note-pane .tiptap.ProseMirror.haligtree-editor > h1:first-child,
-:root[data-paper-rule] [data-day-write] .tiptap.ProseMirror.haligtree-editor > h1:first-child {
+/* The title is the note's first line, a paragraph or a heading (extensions/property-lines.ts says the same). */
+:root[data-paper-rule] .note-pane .tiptap.ProseMirror.haligtree-editor > :first-child:is(p, h1, h2, h3):not(.is-empty),
+:root[data-paper-rule] [data-day-write] .tiptap.ProseMirror.haligtree-editor > :first-child:is(p, h1, h2, h3):not(.is-empty) {
   padding-bottom: 0.4rem;
   border-bottom: 1px solid color-mix(in oklab, var(--foreground) 18%, transparent);
 }

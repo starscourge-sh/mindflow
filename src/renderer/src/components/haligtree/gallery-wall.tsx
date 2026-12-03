@@ -46,7 +46,7 @@ export function GalleryWall(): React.JSX.Element | null {
       setHung(null)
       void Promise.all([call<Picture[]>('media:list'), detail.folder ? folders.items(detail.folder.id) : Promise.resolve(null)]).then(([all, inside]) => {
         const ids = inside ? new Set(inside.map((one) => one.id)) : null
-        setHung((all ?? []).filter((one) => one.kind === 'image' && !one.gone && !one.deck && (!ids || one.uses.some((use) => ids.has(use.id)))).slice(0, MOST).map((one) => one.src))
+        setHung((all ?? []).filter((one) => (one.kind === 'picture' || one.kind === 'gif') && !one.gone && !one.deck && (!ids || one.uses.some((use) => ids.has(use.id)))).slice(0, MOST).map((one) => one.src))
       }, () => setHung([]))
     }
     window.addEventListener('haligtree:gallery', onAsk)

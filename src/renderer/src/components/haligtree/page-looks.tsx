@@ -184,7 +184,7 @@ export function MarginSource({ on, who, where, year }: { on: boolean; who?: stri
     const measure = (): void => {
       const style = getComputedStyle(words)
       const column = parseFloat(style.getPropertyValue('--mf-margin-col')) * parseFloat(getComputedStyle(document.documentElement).fontSize) || 0
-      const titled = words.firstElementChild?.tagName === 'H1'
+      const titled = /^(P|H1|H2|H3)$/.test(words.firstElementChild?.tagName ?? '')
       const first = (titled ? words.children[1] : words.firstElementChild) as HTMLElement | undefined
       setAt({ left: words.offsetLeft + parseFloat(style.paddingLeft) - column, top: words.offsetTop + (first?.offsetTop ?? 0) })
     }
