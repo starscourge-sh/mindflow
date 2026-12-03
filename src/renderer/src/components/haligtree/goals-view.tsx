@@ -533,11 +533,14 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
         )}
         <span className="flex flex-col gap-1.5">
           <GoalBar left={left} way={way} />
+          {/* The row's line, in the row's order and words (its day, then its last log), then what only the card adds: the
+              cards and the list under them said the same goal two ways (3 Dec). */}
           <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-            <span>{percent(way)} of the time gone</span>
+            <span data-goal-day className="tabular-nums">{dayFull(item.goalAt!)}</span>
             <span aria-hidden className="text-muted-foreground/60">·</span>
-            <span data-need-logs>{item.clues ? `${plural(item.clues, 'log')} in ${plural(span, 'day')}` : 'no logs yet'}</span>
-            {item.lastLog && <><span aria-hidden className="text-muted-foreground/60">·</span><span>last log {ago(item.lastLog)}</span></>}
+            <span data-need-logs>{item.lastLog ? `last log ${ago(item.lastLog)}` : 'No log yet'}{item.clues ? `, ${plural(item.clues, 'log')} in ${plural(span, 'day')}` : ''}</span>
+            <span aria-hidden className="text-muted-foreground/60">·</span>
+            <span>{percent(way)} of the time gone</span>
           </span>
         </span>
         {left >= 0 && (
@@ -546,7 +549,6 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
             <Button variant="outline" size="sm" data-need-log className="h-7 cursor-pointer px-3" {...HELD} onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}>
               <Plus className="size-3.5" />Log progress
             </Button>
-            <span className="ml-auto text-xs text-muted-foreground tabular-nums">{dayFull(item.goalAt!)}</span>
           </span>
         )}
       </div>
@@ -794,14 +796,17 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
             <section data-need-you aria-label="Needs you now" className="@container/needs list-edge mt-3 mb-1">
               {/* Two cards a row only when this list itself is wide enough: in the list column beside an open goal, one a row
                   (the owner, 27 Nov: the page's width put two in a narrow column, a letter a line). */}
-              <h3 className="px-[calc(var(--list-ink)-var(--list-edge))] pb-2 text-xs text-muted-foreground">Needs you now</h3>
+              {/* In the ink and the body's size, as Stats' heads are: in small grey it read as a caption to the two goals the
+                  page is for (3 Dec). The list under the cards takes the same head. */}
+              <h3 className={GOALS_HEAD}>Needs you now</h3>
               <div className="grid gap-3 @[34rem]/needs:grid-cols-2">
                 {needs.map((one, at) => <NeedCard key={one.id} item={one} today={today} quiet={at > 0} open={(coming ?? open?.id) === one.id} onPick={pick} onLog={logOn} menu={menuFor(one)} />)}
               </div>
             </section>
           )}
           {listed.length > 0 && <>
-          <NoteList groups={[['', entries]]} density="list" table="nuggets" selected={coming ?? open?.id} cursor={cursor} onCursor={setCursor} onPick={pick} chosen={several.chosen} picking={several.picking} className={`list-edge ${needs.length ? 'mt-5 mb-2' : 'my-2'}`}
+          {needs.length > 0 && <h3 data-goals-rest className={`list-edge mt-6 ${GOALS_HEAD}`}>Further off</h3>}
+          <NoteList groups={[['', entries]]} density="list" table="nuggets" selected={coming ?? open?.id} cursor={cursor} onCursor={setCursor} onPick={pick} chosen={several.chosen} picking={several.picking} className={`list-edge ${needs.length ? 'mt-0 mb-2' : 'my-2'}`}
             folds={folding.rows ? { ...islandFolds(folding.folds(menuFor, entryOf)), picked: several.chosen, days: false, onNewNote: pick,
               parts: { of: partOf, take: takes, drop: toDay }, places: { said: (place, id) => tabMove(id, place)?.label ?? null, drop: (id, place) => tabMove(id, place)?.run() },
               } : undefined} />
@@ -1657,6 +1662,8 @@ const daysSaid = (n: number): string => (n === 0 ? 'Today' : plural(n, 'day'))
 const daysTyped = (typed: string): number | null => (/^\s*[\d,]+\s*(days?)?\s*$/i.test(typed) ? Number(typed.replace(/\D/g, '')) : null)
 /** One width for every row's days ("9,999 days"), so they stand in one column. */
 const DAYS_WIDTH = '10ch'
+/** The heads over Goals' two parts, "Needs you now" and "Further off": a row of their own in the ink, on the list's ink edge. */
+const GOALS_HEAD = 'px-[calc(var(--list-ink)-var(--list-edge))] pb-2 text-control font-semibold text-foreground'
 
 /**
  * The days a goal's day is being dragged to, before anything is saved, by goal: the days at the row's right and the
