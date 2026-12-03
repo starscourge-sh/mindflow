@@ -1,5 +1,6 @@
 # The final UI pass: findings (items 324 and 325)
 
+<<<<<<< HEAD
 Each line: page, book (sb = sandbox, own = the owner's book copy), light/dark, what is wrong, the picture, severity, and fixed (commit) or not (why). The owner's book is private: findings there are told by page and place only.
 
 ## Journal, Calendar, Tasks
@@ -124,3 +125,51 @@ Read: home, inbox, captures, whatsnew, tidy, decide, cmdk (top, middle, foot; li
 31. ⌘K empty and typed, both books: the active row is a clear fill now (the owner's "barely see" is answered), the preview card is large for a two-line preview ("The Hab", "A project in Tasks, 4 open"). cmdk-2typed-light.png. Small. Left: the preview's size is fixed so it never jumps between rows.
 
 Retake for both rounds: the sidebar foot on any page (both books, light and dark); a tab on view `captures` and the What's new tab; the Inbox with words, light (sb top and middle, own top) and its toolbar with Graph; the owner's Inbox foot beside Home's "Start here"; Home's "Start here" (both books, wide); "Your newest page" (sb); Continue reading (own, light and dark); "Who and what you took from lately" (sb); Tidy opened from "Tidy them" and from the Inbox, and Decide (sb); the Inbox narrow beside a capture (dark); What's new top (both books) and the Journal Day page; the box's Tasks and Review tabs (both books); ⌘K typed "the".
+=======
+Each line: page, book, look, what is wrong, the picture, severity, and fixed (commit) or not (why). Pictures are in the
+session scratchpad's `pass/sb/` (sandbox), `pass/own/` (a copy of the owner's book) and `dj/` (the digest).
+
+## Stats, Settings, the rest
+
+### Stats ("At a glance")
+- Both books, both looks. "How you find things" draws a full-width row for every way in, most at 0 and 0%: in the sandbox ten rows of zeros under one of 26. `sb/stats-3foot-light.png`, `own/stats-3foot-dark.png`. Tacky. **Fixed** 020b77962: a bar only for what was used; the rest named in one line ("Not used yet: ..."). Same for "Pages you open most" ("Not opened: ...").
+- Both books. Way names cut mid-word: "⌘K commands, like “Go to Inb…”", "A sticky, a note window or the ...". `sb/stats-3foot-light.png`. Text. **Fixed** 020b77962: shorter names, wider name column.
+- Owner's book. Today: "2 things noted down" then "You noted down 2 things." `own/stats-1top-dark.png`. Duplication. **Fixed** 020b77962: the sentence says only what else happened ("You also ..."), else nothing.
+- Both books. This week: "8 things noted down since Monday" then "You noted down 8 things since Monday, up 33%". `sb/stats-1top-light.png`. Duplication. **Fixed** 020b77962: "Up 33% on the same days last week. You closed 7 tasks."
+- Both books. Days you opened it: "75 of the last 84 days" in the heading and again as the sentence's start. `sb/stats-2mid-light.png`, `own/stats-2mid-dark.png`. Duplication. **Fixed** 020b77962.
+- Both books. The year of writing cuts its first month's name to "ar" at the left edge. `sb/stats-1top-light.png`, `own/stats-1top-dark.png`. Text. **Fixed** 020b77962: the cause was cells sized in rem while the room and the month columns were reckoned in px, so the grid ran wider than measured; cells are now 10px (days-heatmap.tsx, shared with Home's twelve weeks).
+- Dark. The writing key says "the darker the more words you wrote", but in dark the most is the lightest. `own/stats-1top-dark.png`. Truth. **Fixed** 020b77962: "the bolder the more", Review's own words for its year.
+- Owner's book. "Pages you open most: 1,823" beside "things found again: 1,880": two different measures (pages; pages and notes), each says so in its sentence. Checked, not a bug. Round 1,000 and 200 checked against main/usage.ts: no cap.
+- Month and year tabs: not in the pictures (only "At a glance" was taken). Not checked by eye.
+
+### What Haligtree can do (powers)
+- Both looks. The how-to on a card cut at two lines: "...or of bullets with bullets under them, then..."; 19 of the cards' how-tos were longer than two lines. `sb/powers-2mid-light.png`. Text. **Fixed** 5e49f6602: room for three lines under the sheet (canvas 17 to 18rem), the three longest said shorter.
+- Dark. The embeds card's picture is a flat dark-green bar over "route-map.png": reads as a picture that failed to load. `sb/powers-3foot-dark.png`. Tacky. **Fixed** 5e49f6602: a drawn street map, river, dotted walk and pin.
+- Big empty paper on some demo sheets (Properties, the Stoics line) in still frames: the demos animate, the frames catch a step. Not fixed: needs frames through the animation to judge.
+- Card title "Obsidian embeds come with it" names an app in UI copy. Not changed: the feature is that app's own syntax; owner's call.
+
+### Archive
+- Sandbox, light. Empty Archive is a blank page under one header line, "Nothing archived yet"; the Bin, empty, shows faded examples. `sb/archived-1top-light.png`. First-draft / inconsistent. **Fixed** 9f2ed9c8c: three faded example rows (Archive's own EntryRow) with "Try it".
+- Owner's book, dark. An archived empty folder says "0 things archived". `own/archived-1top-dark.png`. Small. **Fixed** 9f2ed9c8c: "An empty folder".
+- Counts add up: 0 + 663 + 40 + 121 + 22 = 846, the header's figure.
+
+### Bin
+- Both books. Rows say their kind as a grey word ("Note", "Task") while the chips above and Archive's rows show the kind's icon. `sb/discarded-1top-light.png`, `own/discarded-1top-dark.png`. Inconsistent. **Not fixed**: the Bin is drawn by the shared table row (TABLE_ROW, its lift-away on Restore); moving it to Archive's EntryRow is its own change.
+- Counts add up: "Restore all 197" equals "197 things".
+
+### Settings
+- Both books. The `settings-*` pictures show the Decide sheet, not Settings (a Decide session was open when they were taken). `sb/settings-1top-light.png`, `own/settings-1top-dark.png`. **Not checked**: no picture of Settings; retake.
+
+### The digest (Wrapped), month, sandbox
+- Notes, both looks. The arrival frame is only the backdrop, no page yet. `dj/notes-01-intro-dark.png`. Taken mid-arrival. Not a finding until retaken at rest.
+- Journal. Title page "In this issue" is empty under its rule. `dj/journal-01-intro-light.png`. The contents write in one by one after the ticket lands; the frame was taken before. Retake at rest to judge.
+- Journal. "You wrote in your journal on 8 days" (journal page) while "What went well" says "22 nights of “What went well today?”". `dj/journal-08-journal-light.png`, `dj/journal-09-well-light.png`. Numbers. **Fixed** 21815861f: a night's answers at Close the day count as a day in the journal (main/wrap-book.ts).
+- Notes, dark. "The tag you kept reaching for: #history, on 3 notes, more than any other" beside "#physics 8 notes, #greek-myth 7 notes". `dj/notes-08-tag-dark.png`. Broken. **Fixed** 21815861f: the tag page takes the themes page's own count.
+- Journal. "Who you met": "Quoted most, 3 times: Giorgio Vasari" and 9 people, while "Lines" says 7 lines in 5 voices and "Where your lines came from" gives Lives of the Painters 1. The people count reads every capture with a name on it, the lines only kept quotes. `dj/journal-06-met-light.png`. Numbers. **Fixed** 21815861f: the page says what it counts ("named on what you caught, notes as well as lines"; "Named most, on 3 things").
+- Journal. Figures: "Busiest hour 9 pm, 46 written then" beside "44 things caught". The hour counts notes and gems. `dj/journal-12-figures-light.png`. Numbers. **Fixed** 21815861f: "46 notes and gems".
+- Journal. What went well's strip: "Days written on" wraps to two lines, and reads as the journal's days. `dj/journal-09-well-light.png`. Text. **Fixed** 21815861f: "days of writing".
+- Journal. Day by day key names the filled and ringed dots but not the grey ones (days not written). `dj/journal-08-journal-light.png`. Small. Not fixed (time).
+- Journal. Title page spends a figure: "You snagged more than last month. Things caught: 44, against 15 the month before." The owner: "do you not know what suspense is?" `dj/journal-01-intro-light.png`. Tacky. **Not fixed**: the figure line is work list 210's, kept on purpose so Home's cover and the title page never seem to disagree; holding it back needs the owner's word.
+- Journal. Learned, What went well: near-identical lines ("Walked to the river before work, night 29.") are the probe's seeded data, not the app's. Not a finding.
+- Foot: "Esc or click outside to close" in place of "HALIGTREE" until the pages are first closed, which moves the pager about 150 px between openings. `dj/notes-11-days-light.png` against `dj/journal-11-habits-light.png`. Small. Not fixed: it never moves within one opening.
+>>>>>>> 59976e6dc (UI pass findings for Stats, What Haligtree can do, Archive, the Bin, Settings and the digest: each with its picture, fixed in which commit or why not)
