@@ -4,6 +4,7 @@ import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { Scenery } from './scenery'
 import { GrainFill, useCover } from './grain'
 import { dayjs } from '../../../../main/dates'
+import { CancelMark } from './ink'
 
 /**
  * A memory as a postcard from your past self, when Postcards is on: a white
@@ -16,31 +17,16 @@ import { dayjs } from '../../../../main/dates'
 export const usePostcard = (memory: boolean): boolean => !!useLive(haligtree.settings, null as Settings | null)?.postcards && memory
 
 /**
- * A postmark: two rings, HALIGTREE and the year around the edge, the day in the
- * middle, and wavy cancel lines trailing to the left. Drawn in the text's own
- * ink, faint, so it reads as stamped rather than printed.
+ * A postmark struck by hand (ink.tsx CancelMark): HALIGTREE round the top of its ring and the day round its foot,
+ * wavy cancel lines trailing to the left, the ink uneven and sunk into the card. Drawn in the text's own ink, faint,
+ * so it reads as stamped rather than printed.
  */
 export function Postmark({ at, className = '', color }: { at: string; className?: string; /** Another ink than the app's text (Wrapped's page). */ color?: string }): React.JSX.Element {
   const day = dayjs(at)
-  const id = `mf-postmark-${day.format('YYYYMMDD')}`
   return (
-    <svg viewBox="0 0 168 64" aria-label={`Caught ${day.format('D MMMM YYYY')}`} role="img" className={`pointer-events-none ${color ? '' : 'text-foreground'} ${className}`} style={color ? { color } : undefined}>
-      <g fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" opacity="0.5">
-        {[14, 22, 30, 38, 46].map((y) => (
-          <path key={y} d={`M2 ${y} q 9 -4 18 0 t 18 0 t 18 0 t 18 0 t 18 0 t 18 0`} />
-        ))}
-      </g>
-      <g transform="translate(134 32) rotate(-9)">
-        <circle r="29" fill="none" stroke="currentColor" strokeWidth="1.3" opacity="0.6" />
-        <circle r="20.5" fill="none" stroke="currentColor" strokeWidth="0.9" opacity="0.45" />
-        <defs>
-          <path id={id} d="M -24.6 0 A 24.6 24.6 0 1 1 24.6 0 A 24.6 24.6 0 1 1 -24.6 0" />
-        </defs>
-        <text fill="currentColor" opacity="0.6" fontSize="6.4" letterSpacing="1.6" className="font-mono">
-          <textPath href={`#${id}`} startOffset="2%">HALIGTREE · {day.format('YYYY')} · HALIGTREE · {day.format('YYYY')} ·</textPath>
-        </text>
-        <text y="-2.5" textAnchor="middle" fill="currentColor" opacity="0.72" fontSize="8.5" letterSpacing="0.8" className="font-mono">{day.format('MMM').toUpperCase()}</text>
-        <text y="9" textAnchor="middle" fill="currentColor" opacity="0.72" fontSize="11" className="font-mono">{day.format('D')}</text>
+    <svg viewBox="0 0 168 64" aria-label={`Caught ${day.format('D MMMM YYYY')}`} role="img" className={`pointer-events-none overflow-visible ${color ? '' : 'text-foreground'} ${className}`} style={color ? { color } : undefined}>
+      <g opacity="0.62">
+        <CancelMark cx={134} cy={32} r={29} place="HALIGTREE" date={day.format('D MMM YYYY').toUpperCase()} waves="left" ink="currentColor" seed={Number(day.format('DDD')) % 40} tilt={-9} />
       </g>
     </svg>
   )

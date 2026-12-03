@@ -7,6 +7,7 @@ import { dayjs, num, plural } from '../../../../main/dates'
 import { TYPE } from './wrap-look'
 import { Avatar } from './avatar'
 import { RollText } from './wrap-art'
+import { CancelMark, PRESS } from './ink'
 import { paintingCredit } from './scenery'
 import { useTilt } from './tilt'
 import { useFaceDetail, useFaceFocus, useFramed } from '@/lib/face-focus'
@@ -174,19 +175,19 @@ const splitName = (name: string): string[] => {
   return [name.slice(0, at + (name[at] === '-' ? 1 : 0)), name.slice(at + 1)]
 }
 
-/** The postmark: two rings and wavy cancel lines, pressed over a corner and running off it (Prey '26, the J-stamp). */
-export function Postmark({ at, className = '', style, label, waves = true, ink = PRINT.ink }: { at?: number; className?: string; style?: CSSProperties; label?: string; /** The cancel lines beside the rings; off where they would run over words. */ waves?: boolean; /** The cancel's ink: black on paper, or the page's red where part of it lies on the page itself. */ ink?: string }): React.JSX.Element {
+/**
+ * The postmark, struck by hand over a corner (Prey '26, Side Step '26, the J-stamp, Kyoto 84c): a cancel in real ink
+ * (ink.tsx CancelMark), the place round the top of its ring and the date round its foot, a few degrees off square, its
+ * cancel lines running off to one side. The ink sits into the paper: multiplied over the stamp and the picture on a
+ * light page, laid plain on a dark one, where multiplying would sink it to nothing.
+ */
+export function Postmark({ at, className = '', style, label, waves = null, ink = PRINT.ink, seed = 3, tilt = -9 }: { at?: number; className?: string; style?: CSSProperties; /** The date, set round the ring's foot. */ label?: string; /** Which way the cancel lines run off; none where they would run over words. */ waves?: 'left' | 'right' | null; /** The cancel's ink: black on paper, or the page's red where part of it lies on the page itself. */ ink?: string; seed?: number; tilt?: number }): React.JSX.Element {
   useCue(at, stampSound)
   return (
-    <motion.svg aria-hidden data-series-postmark viewBox="0 0 120 60" className={`pointer-events-none absolute overflow-visible ${className}`} style={style}
-      initial={at === undefined || still() ? false : { opacity: 0, scale: 1.25 }} animate={{ opacity: ink === PRINT.ink ? 0.62 : 0.9, scale: 1 }}
+    <motion.svg aria-hidden data-series-postmark viewBox="0 0 120 60" className={`pointer-events-none absolute overflow-visible ${className}`} style={{ mixBlendMode: 'var(--wp-blend, multiply)' as CSSProperties['mixBlendMode'], ...style }}
+      initial={at === undefined || still() ? false : { opacity: 0, scale: 1.25 }} animate={{ opacity: ink === PRINT.ink ? 0.78 : 0.92, scale: 1 }}
       transition={{ duration: 0.12, ease: 'easeOut', delay: at ?? 0 }}>
-      <g fill="none" strokeWidth="1.6" style={{ stroke: ink }}>
-        <circle cx="30" cy="30" r="24" />
-        <circle cx="30" cy="30" r="18" />
-        {waves && [0, 1, 2, 3].map((n) => <path key={n} d={`M58 ${17 + n * 9} q 7.5 -4 15 0 t 15 0 t 15 0 t 15 0`} />)}
-      </g>
-      {label && <text x="30" y="33" textAnchor="middle" fontSize="7" fontWeight="700" letterSpacing="0.8" style={{ fontFamily: TYPE.label, fill: ink }}>{label}</text>}
+      <CancelMark cx={30} cy={30} r={24} place="HALIGTREE" date={label} waves={waves} ink={ink} seed={seed} tilt={tilt} />
     </motion.svg>
   )
 }
@@ -261,7 +262,7 @@ function CoilStamp({ name, count, unit, picture, at, className, postDay }: { nam
           </div>
         </div>
         {/* The cancel over the picture's top corner, rings only (no lines over the value or the name). */}
-        <Postmark at={at === undefined ? undefined : at + 0.75} ink="var(--wp-red)" label={postDay} waves={false} className="top-[-11.7%] left-[-15%] w-full" />
+        <Postmark at={at === undefined ? undefined : at + 0.75} ink="var(--wp-red)" label={postDay} waves="left" seed={hashOf(name) % 50} className="top-[-11.7%] left-[-15%] w-full" />
       </motion.div>
       {painting?.credit && <figcaption className="mt-[0.9em] text-center" style={caps('0.56em', { color: 'var(--wp-quiet)', letterSpacing: '0.08em', fontWeight: 600 })}>After {painting.credit}</figcaption>}
     </figure>
@@ -314,7 +315,7 @@ export function SeriesStamp({ period, from, words, blank = false, at, mark = tru
       {/* Pressed over the field's sun, right of the numeral, its cancel lines running off the right edge: across the
           picture and the edge, never over a word. */}
       {/* Pressed on the stamp's own top right corner, rings only: the cancel lines that ran off into the page read as a stray. */}
-      {mark && <Postmark at={at === undefined ? undefined : at + 0.3} waves={false} label={dayjs(from).format('D MMM').toUpperCase()} className="top-[2%] right-[-10%] w-[44%] opacity-90" />}
+      {mark && <Postmark at={at === undefined ? undefined : at + 0.3} tilt={12} seed={7} label={dayjs(from).format('D MMM').toUpperCase()} className="top-[2%] right-[-10%] w-[44%] opacity-90" />}
     </motion.div>
   )
 }
@@ -395,70 +396,134 @@ export function SeriesTicket({ from, to, picture, at, className = '' }: { from: 
 }
 
 /**
- * The year's cassette (Stone Temple Pilots, Mix Tape, studio1.04): the shell in the cloth with its screws, a kraft
- * label with ruled lines and the year written on it by hand, side A and side B as the year's two halves, the reels in
- * their window. Its one motion: set down, then the reels turn once.
+ * The year's cassette, drawn as a real one lying on the desk, top down (the owner, 3 Dec, of the flat one: "still
+ * tacky, you can do better than this"; after the board's studio1.04, Mix Tape, the red Side 01 and the pink HD.8):
+ * a moulded shell in the year's cloth with its fine ribbing round the rim, a bevel catching the light, five steel
+ * screws, the raised foot with its head openings and the tape showing through; a paper label, a little worn, with a
+ * printed band in the cloth, the side letter in its box, "my 2026, kept" written on it by hand in pen, a typed line
+ * for its two sides and a red dot sticker; the smoked window over the wound tape and the white toothed hubs, which
+ * turn as a tape plays. Its one motion: set down, then the hubs turn.
  */
 export function SeriesCassette({ from, at, className = '' }: { from: string; at?: number; className?: string }): React.JSX.Element {
+  const id = useId().replace(/[^a-z0-9]/gi, '')
   const cloth = clothInk('year')
   const year = dayjs(from).format('YYYY')
-  const cy = 49
-  // How far through the year the tape has run: the left spool full at New Year, the right one by December (the
-  // photoreal tapes' wound spools, 2026-11-29T2036-24, -30).
+  const cy = 45
+  // How far through the year the tape has run: the left spool full at New Year, the right one by December.
   const run = Math.min(1, Math.max(0, dayjs().diff(dayjs(from).startOf('year'), 'day') / 365))
-  const reel = (cx: number, wound: number): React.JSX.Element => (
+  const hub = (cx: number, wound: number): React.JSX.Element => (
     <g>
       {/* The tape wound on this spool, brown and glossy, as wide as what has run onto it. */}
-      <circle cx={cx} cy={cy} r={8 + wound * 8} fill="#3b2a1e" />
-      <circle cx={cx} cy={cy} r={8 + wound * 8} fill="url(#tape-sheen)" />
+      <circle cx={cx} cy={cy} r={7.2 + wound * 9} fill="#2e2018" />
+      <circle cx={cx} cy={cy} r={7.2 + wound * 9} fill={`url(#${id}tape)`} />
       {/* The hub turns: once as the cassette is set down, then slowly on, as a tape plays (Motion off: still). */}
       <motion.g style={{ originX: `${cx}px`, originY: `${cy}px`, transformBox: 'view-box' } as CSSProperties} initial={false}
         animate={still() ? { rotate: 0 } : { rotate: [0, 360] }} transition={still() ? { duration: 0 } : { duration: 9, ease: 'linear', repeat: Infinity, delay: (at ?? 0) + 0.35 }}>
-        <circle cx={cx} cy={cy} r="7" fill={PRINT.paper} />
-        <circle cx={cx} cy={cy} r="3" fill={cloth} />
-        {[0, 60, 120, 180, 240, 300].map((a) => <rect key={a} x={cx - 0.8} y={cy - 6.6} width="1.6" height="3" fill={cloth} transform={`rotate(${a} ${cx} ${cy})`} />)}
+        <circle cx={cx} cy={cy} r="6.4" fill="#ece8df" />
+        <circle cx={cx} cy={cy} r="6.4" fill={`url(#${id}hubShade)`} />
+        <circle cx={cx} cy={cy} r="3.3" fill="#17130f" />
+        {[0, 60, 120, 180, 240, 300].map((a) => <rect key={a} x={cx - 0.65} y={cy - 3.4} width="1.3" height="1.7" fill="#ece8df" transform={`rotate(${a} ${cx} ${cy})`} />)}
       </motion.g>
     </g>
   )
+  const screw = (x: number, y: number): React.JSX.Element => (
+    <g key={`${x}-${y}`}>
+      <circle cx={x} cy={y} r="2.7" fill="#000" opacity="0.35" />
+      <circle cx={x} cy={y} r="2.2" fill={`url(#${id}steel)`} />
+      <path d={`M${x - 1.4} ${y + 0.4} L${x + 1.4} ${y - 0.4}`} stroke="#3a3836" strokeWidth="0.55" strokeLinecap="round" />
+    </g>
+  )
+  const shell = `color-mix(in srgb, ${cloth} 78%, #0b0710)`
   return (
-    <motion.div data-series-cassette className={`relative ${className}`} style={LIFT} {...setDown(at)}>
-      {/* A tape as the owner's photoreal references are (2026-11-29T2036-24, -27, -30): a ribbed plastic shell in the
-          cloth with screws, light raking across it and an edge catching it, the reels' window showing the wound tape
-          and the hubs turning, a typed label with its two sides and fine print. */}
-      <svg role="img" aria-label={`The ${year} cassette: side A, January to June; side B, July to December`} viewBox="0 0 160 100" className="block w-full">
+    <motion.div data-series-cassette className={`relative ${className}`} style={{ ...LIFT, rotate: '-2.5deg' }} {...setDown(at)}>
+      <svg role="img" aria-label={`The ${year} cassette: side A, January to June; side B, July to December`} viewBox="0 0 160 102" className="block w-full overflow-visible"
+        style={{ filter: 'drop-shadow(0 1.5px 1.5px rgb(0 0 0 / 0.35)) drop-shadow(0 12px 16px rgb(0 0 0 / 0.3))' }}>
         <defs>
-          <linearGradient id="shell-light" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#fff" stopOpacity="0.28" />
-            <stop offset="0.45" stopColor="#fff" stopOpacity="0.04" />
-            <stop offset="1" stopColor="#000" stopOpacity="0.3" />
+          <linearGradient id={`${id}light`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#fff" stopOpacity="0.2" />
+            <stop offset="0.4" stopColor="#fff" stopOpacity="0.03" />
+            <stop offset="1" stopColor="#000" stopOpacity="0.32" />
           </linearGradient>
-          <pattern id="shell-ribs" width="1.6" height="100" patternUnits="userSpaceOnUse"><rect width="0.5" height="100" fill="#000" opacity="0.12" /></pattern>
-          <radialGradient id="tape-sheen" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stopColor="#c8925c" stopOpacity="0.55" /><stop offset="0.6" stopColor="#c8925c" stopOpacity="0.08" /><stop offset="1" stopColor="#000" stopOpacity="0.25" /></radialGradient>
-          <clipPath id="reel-window"><rect x="40" y="37" width="80" height="24" rx="12" /></clipPath>
-          <linearGradient id="window-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.22" /><stop offset="0.5" stopColor="#fff" stopOpacity="0" /></linearGradient>
+          {/* The moulded rim's fine ribbing, as on the red Side 01. */}
+          <pattern id={`${id}ribs`} width="1.3" height="4" patternUnits="userSpaceOnUse"><rect width="0.55" height="4" fill="#000" opacity="0.22" /><rect x="0.55" width="0.3" height="4" fill="#fff" opacity="0.07" /></pattern>
+          {/* Plastic and paper are never one flat colour: a fine mottle over each. */}
+          <filter id={`${id}grain`} x="0" y="0" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="5" />
+            <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.1" />
+            <feComposite in2="SourceGraphic" operator="in" />
+          </filter>
+          <filter id={`${id}fibre`} x="0" y="0" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9 1.8" numOctaves="3" seed="12" />
+            <feColorMatrix values="0 0 0 0 0.45  0 0 0 0 0.37  0 0 0 0 0.25  0 0 0 -1.4 0.95" />
+            <feComposite in2="SourceGraphic" operator="in" />
+          </filter>
+          {/* The label's age: darker toward its edges, a scuff where a thumb has rubbed it. */}
+          <radialGradient id={`${id}age`} cx="50%" cy="45%" r="70%"><stop offset="0.6" stopColor="#c9b48a" stopOpacity="0" /><stop offset="1" stopColor="#b59a6a" stopOpacity="0.55" /></radialGradient>
+          <radialGradient id={`${id}steel`} cx="0.35" cy="0.3" r="0.8"><stop offset="0" stopColor="#f4f4f2" /><stop offset="0.55" stopColor="#a9a7a3" /><stop offset="1" stopColor="#5d5b58" /></radialGradient>
+          <radialGradient id={`${id}hubShade`} cx="0.4" cy="0.35" r="0.7"><stop offset="0.5" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity="0.3" /></radialGradient>
+          <radialGradient id={`${id}tape`} cx="0.35" cy="0.3" r="0.8"><stop offset="0" stopColor="#b9875a" stopOpacity="0.5" /><stop offset="0.55" stopColor="#b9875a" stopOpacity="0.08" /><stop offset="1" stopColor="#000" stopOpacity="0.3" /></radialGradient>
+          <linearGradient id={`${id}glass`} x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.26" /><stop offset="0.35" stopColor="#fff" stopOpacity="0.04" /><stop offset="0.36" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity="0.06" /></linearGradient>
+          <clipPath id={`${id}window`}><rect x="45" y="35" width="70" height="20" rx="4" /></clipPath>
+          {/* The label with the window cut out of it. */}
+          <mask id={`${id}cut`}><rect x="0" y="0" width="160" height="102" fill="#fff" /><rect x="43.5" y="33.5" width="73" height="23" rx="5" fill="#000" /></mask>
         </defs>
-        <rect x="0" y="0" width="160" height="100" rx="6" fill={cloth} />
-        <rect x="0" y="0" width="160" height="100" rx="6" fill="url(#shell-ribs)" />
-        <rect x="0" y="0" width="160" height="100" rx="6" fill="url(#shell-light)" />
-        <rect x="0.4" y="0.4" width="159.2" height="99.2" rx="5.8" fill="none" stroke="#fff" strokeOpacity="0.25" strokeWidth="0.8" />
-        {[[7, 7], [153, 7], [7, 93], [153, 93], [80, 93]].map(([x, y]) => <g key={`${x}${y}`}><circle cx={x} cy={y} r="2.2" fill="#d8d2c8" /><circle cx={x} cy={y} r="2.2" fill="url(#shell-light)" /><path d={`M${x - 1.3} ${y} H${x + 1.3} M${x} ${y - 1.3} V${y + 1.3}`} stroke={PRINT.ink} strokeWidth="0.45" opacity="0.6" /></g>)}
-        <rect x="12" y="11" width="136" height="64" rx="3" fill={PRINT.paper} />
-        {[22, 28, 34].map((y) => <path key={y} d={`M18 ${y} H142`} stroke={PRINT.quiet} strokeWidth="0.3" opacity="0.55" />)}
-        <text x="18" y="20" fontSize="9" fill={PRINT.ink} style={{ fontFamily: TYPE.hand }}>my {year}, kept</text>
-        <text x="18" y="33" fontSize="3" fill={PRINT.quiet} style={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>SIDE A: January to June · SIDE B: July to December</text>
-        <rect x="12" y="66" width="136" height="9" fill={cloth} opacity="0.92" />
-        <text x="18" y="72.4" fontSize="4.2" fontWeight="700" letterSpacing="0.6" fill={PRINT.paper} style={{ fontFamily: TYPE.label }}>A · JAN TO JUN</text>
-        <text x="142" y="72.4" fontSize="4.2" fontWeight="700" letterSpacing="0.6" textAnchor="end" fill={PRINT.paper} style={{ fontFamily: TYPE.label }}>B · JUL TO DEC</text>
-        {/* The reels' window sits on the label above its band, clear of every word on it; glass over it. */}
-        <rect x="40" y="37" width="80" height="24" rx="12" fill="#14110e" />
-        <g clipPath="url(#reel-window)">
-          {reel(58, 1 - run)}
-          {reel(102, run)}
+        {/* The shell: moulded plastic in the cloth, ribbed round its rim, a bevel catching the light along its top and left. */}
+        <rect x="0" y="0" width="160" height="102" rx="5" style={{ fill: shell }} />
+        <rect x="0" y="0" width="160" height="102" rx="5" fill={`url(#${id}ribs)`} />
+        <rect x="0" y="0" width="160" height="102" rx="5" fill="#000" filter={`url(#${id}grain)`} opacity="0.35" />
+        <rect x="0" y="0" width="160" height="102" rx="5" fill={`url(#${id}light)`} />
+        <rect x="0.5" y="0.5" width="159" height="101" rx="4.6" fill="none" stroke="#fff" strokeOpacity="0.22" strokeWidth="0.7" />
+        <rect x="0.2" y="0.2" width="159.6" height="101.6" rx="4.8" fill="none" stroke="#000" strokeOpacity="0.5" strokeWidth="0.4" />
+        {/* The recess the label sits in. */}
+        <rect x="8" y="4.5" width="144" height="68" rx="3" fill="#000" opacity="0.28" />
+        <rect x="8" y="4.5" width="144" height="68" rx="3" fill="none" stroke="#fff" strokeOpacity="0.12" strokeWidth="0.5" transform="translate(0.4 0.5)" />
+        {/* What shows through the window: the smoked inside, the tape across between the spools, the hubs. */}
+        <rect x="45" y="35" width="70" height="20" rx="4" fill="#120e0c" />
+        <g clipPath={`url(#${id}window)`}>
+          <rect x="45" y="35" width="70" height="20" fill={shell} opacity="0.35" />
+          {hub(62, 1 - run)}
+          {hub(98, run)}
+          {[52, 58, 64, 70, 76, 82, 88, 94, 100, 106].map((x) => <path key={x} d={`M${x} 35.6 V37.4`} stroke="#fff" strokeOpacity="0.45" strokeWidth="0.35" />)}
         </g>
-        <rect x="40" y="37" width="80" height="24" rx="12" fill="url(#window-glass)" stroke="#000" strokeOpacity="0.5" strokeWidth="0.6" />
-        <path d="M44 100 L52 82 H108 L116 100 Z" fill={PRINT.ink} opacity="0.3" />
-        <text x="142" y="33" textAnchor="end" fontSize="14" fill={cloth} style={{ fontFamily: TYPE.display }}>{year}</text>
-        <text x="148" y="80.5" textAnchor="end" fontSize="2.6" fill="#fff" opacity="0.55" style={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>365 DAYS · TYPE II · HIGH BIAS</text>
+        <rect x="45" y="35" width="70" height="20" rx="4" fill={`url(#${id}glass)`} stroke="#000" strokeOpacity="0.6" strokeWidth="0.5" />
+        {/* The label: paper, a little worn, its band printed in the cloth. */}
+        <g mask={`url(#${id}cut)`}>
+          <rect x="10" y="6.5" width="140" height="64" rx="2" fill={PRINT.paper} />
+          <rect x="10" y="6.5" width="140" height="64" rx="2" fill="#000" filter={`url(#${id}fibre)`} opacity="0.5" />
+          <rect x="10" y="6.5" width="140" height="64" rx="2" fill={`url(#${id}age)`} />
+          <rect x="10" y="59.5" width="140" height="11" style={{ fill: cloth }} opacity="0.94" />
+          <rect x="10" y="59.5" width="140" height="11" fill="#000" filter={`url(#${id}fibre)`} opacity="0.35" />
+          {[18, 25.5].map((y) => <path key={y} d={`M27 ${y} H142`} stroke={PRINT.quiet} strokeWidth="0.3" opacity="0.6" />)}
+        </g>
+        {/* The side letter in its printed box, as on the Stone Temple Pilots tape and the HD.8's "A". */}
+        <rect x="14" y="10" width="9" height="10" fill="none" stroke={PRINT.ink} strokeWidth="0.6" />
+        <text x="18.5" y="18.2" textAnchor="middle" fontSize="8" fontWeight="700" fill={PRINT.ink} style={{ fontFamily: TYPE.label }}>A</text>
+        {/* Written by hand, in pen, a little off the line. */}
+        <text x="29" y="17" fontSize="9" fill="#1f2a4a" transform="rotate(-1.2 29 17)" style={{ fontFamily: TYPE.hand }}>my {year}, kept</text>
+        <text x="29" y="24.6" fontSize="2.9" letterSpacing="0.2" fill={PRINT.ink} opacity="0.8" style={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>SIDE A: JANUARY TO JUNE   SIDE B: JULY TO DECEMBER</text>
+        {/* The red dot sticker, as on the Mix Tape, a touch off round where it was pressed down. */}
+        <ellipse cx="143" cy="13.5" rx="3.6" ry="3.45" fill="#c8402e" />
+        <ellipse cx="142.2" cy="12.6" rx="1.6" ry="1" fill="#fff" opacity="0.22" />
+        {/* Either side of the window: the length and the year, typed. */}
+        <text x="16" y="44" fontSize="2.6" letterSpacing="0.3" fill={PRINT.quiet} style={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>C-365</text>
+        <text x="16" y="48" fontSize="2.6" letterSpacing="0.3" fill={PRINT.quiet} style={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>TYPE I</text>
+        <text x="144" y="49" textAnchor="end" fontSize="11" style={{ fontFamily: TYPE.display, fill: cloth }}>{year}</text>
+        <text x="16" y="66.6" fontSize="3.4" fontWeight="700" letterSpacing="0.7" fill={PRINT.paper} style={{ fontFamily: TYPE.label }}>HALIGTREE</text>
+        <text x="144" y="66.6" textAnchor="end" fontSize="3" letterSpacing="0.5" fill={PRINT.paper} opacity="0.85" style={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>365 DAYS · NORMAL POSITION</text>
+        {/* The raised foot, with its head openings and the tape showing at the middle one. */}
+        <path d="M30 102 L36.5 77 H123.5 L130 102 Z" style={{ fill: shell }} />
+        <path d="M30 102 L36.5 77 H123.5 L130 102 Z" fill="#fff" opacity="0.06" />
+        <path d="M36.5 77 H123.5" stroke="#fff" strokeOpacity="0.2" strokeWidth="0.6" />
+        <path d="M30 102 L36.5 77" stroke="#000" strokeOpacity="0.35" strokeWidth="0.5" />
+        <circle cx="43" cy="94" r="2.6" fill="#0d0a08" />
+        <circle cx="117" cy="94" r="2.6" fill="#0d0a08" />
+        <rect x="55" y="90.5" width="4.4" height="4.4" fill="#0d0a08" />
+        <rect x="100.6" y="90.5" width="4.4" height="4.4" fill="#0d0a08" />
+        <rect x="71" y="89" width="18" height="8" rx="0.8" fill="#0d0a08" />
+        <rect x="72.2" y="93.6" width="15.6" height="2" fill="#4a3324" />
+        {/* Wear: a few fine scuffs in the plastic. */}
+        <path d="M134 80 l9 -3 M140 86 l6 -1.5 M18 84 l5 2" stroke="#fff" strokeOpacity="0.12" strokeWidth="0.35" strokeLinecap="round" />
+        {[[4.5, 4.5], [155.5, 4.5], [4.5, 97.5], [155.5, 97.5], [80, 82]].map(([x, y]) => screw(x, y))}
       </svg>
     </motion.div>
   )
@@ -901,7 +966,7 @@ export function WordBars({ words, at }: { words: { word: string; n: number }[]; 
   return (
     <div data-series-word-bars className="[container-type:inline-size]">
       {/* The hero set loose enough that its descenders sit inside its own box, and the count a clear line under them: the gap is most of the count's own line (the owner, 3 Dec: "i told you these things are too close"). */}
-      {top && <motion.p data-series-word className="m-0 leading-[1.18] tracking-[-0.02em]" style={{ fontFamily: TYPE.display, fontSize: `${size}cqw`, color: 'var(--wp-ink)' }}
+      {top && <motion.p data-series-word className="m-0 leading-[1.18] tracking-[-0.02em]" style={{ fontFamily: TYPE.display, fontSize: `${size}cqw`, color: 'var(--wp-ink)', ...PRESS }}
         initial={at === undefined || still() ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: at ?? 0 }}>
         {top.word}
       </motion.p>}

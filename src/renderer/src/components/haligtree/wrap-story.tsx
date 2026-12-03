@@ -35,6 +35,7 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
+import { PRESS, PressInk } from './ink'
 import { FilmStrip, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
 /**
@@ -149,10 +150,11 @@ const ACCENT_OF: Partial<Record<Kind, 'stamp' | 'roll' | 'set'>> = { tag: 'set',
  * - hand (La Belle Aurore): the person's own words and the lines they copied out; never anything the app says.
  */
 const ROLE = {
-  hero: { fontFamily: TYPE.display, fontSize: '4.4em', lineHeight: 0.92, fontWeight: 400 },
-  big: { fontFamily: TYPE.display, fontSize: '3.8em', lineHeight: 0.95, fontWeight: 400 },
-  headLead: { fontFamily: TYPE.display, fontSize: '2.7em', lineHeight: 1.02, fontWeight: 400, letterSpacing: '-0.005em' },
-  head: { fontFamily: TYPE.display, fontSize: '2.2em', lineHeight: 1.05, fontWeight: 400, letterSpacing: '-0.005em' },
+  // The key type is printed, not shown: letterpress ink through the paper's grain (ink.tsx PRESS), on every page's title and hero.
+  hero: { fontFamily: TYPE.display, fontSize: '4.4em', lineHeight: 0.92, fontWeight: 400, ...PRESS },
+  big: { fontFamily: TYPE.display, fontSize: '3.8em', lineHeight: 0.95, fontWeight: 400, ...PRESS },
+  headLead: { fontFamily: TYPE.display, fontSize: '2.7em', lineHeight: 1.02, fontWeight: 400, letterSpacing: '-0.005em', ...PRESS },
+  head: { fontFamily: TYPE.display, fontSize: '2.2em', lineHeight: 1.05, fontWeight: 400, letterSpacing: '-0.005em', ...PRESS },
   figure: { fontFamily: TYPE.display, fontSize: '1.5em', lineHeight: 1, fontWeight: 400 },
   lead: { fontFamily: TYPE.serif, fontSize: '1.2em', lineHeight: 1.4, fontWeight: 400 },
   body: { fontFamily: TYPE.serif, fontSize: '1em', lineHeight: 1.45, fontWeight: 400 },
@@ -693,6 +695,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
       // Closed by a click that began and ended on the dim, never by a drag let go over it. While the arrival plays, a
       // click there skips it instead, a click on the light as well (the slider's own onClick).
       onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && (arriving.current ? go(at) : close())}>
+      <PressInk />
       {/* The dim, the room's other half: a layer of its own, so the slider's fade is never multiplied by it. */}
       <motion.div aria-hidden data-wrap-dim className="pointer-events-none absolute inset-0" style={{ background: STAGE.dim }}
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: OPEN.room, ease: ENTER }} />

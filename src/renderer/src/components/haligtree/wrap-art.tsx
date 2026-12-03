@@ -3,6 +3,7 @@ import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { num } from '../../../../main/dates'
 import { awakeFrames, still, useStill } from '@/lib/motion'
 import { PAPER, TYPE } from './wrap-look'
+import { PRESS } from './ink'
 
 /**
  * The drawn and set pieces of Wrapped's pages: ink drawings with one watercolour wash (drawn here, never borrowed art),
@@ -750,7 +751,7 @@ const ART: Record<DrawingKind, Art> = {
 export function DateStamp({ label, color, className = '', thump }: { label: string; color: string; className?: string; /** Seconds in before it fades in. */ thump?: number }): React.JSX.Element {
   return (
     <motion.span aria-hidden data-wrap-date className={`inline-block pt-[0.3em] text-[0.72em] font-semibold tracking-[0.16em] uppercase tabular-nums ${className}`}
-      style={{ color: `color-mix(in srgb, ${color} 70%, var(--wp-quiet))`, fontFamily: TYPE.label }}
+      style={{ color: `color-mix(in srgb, ${color} 70%, var(--wp-quiet))`, fontFamily: TYPE.label, ...PRESS }}
       initial={thump === undefined ? false : { opacity: 0 }} animate={{ opacity: 1 }}
       transition={{ duration: 0.5, ease: 'easeOut', delay: thump ?? 0 }}>{label}</motion.span>
   )
