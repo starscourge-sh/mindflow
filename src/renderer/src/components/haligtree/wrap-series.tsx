@@ -123,7 +123,7 @@ export function Receipt({ title, when, rows, total, totalSaid, foot, at }: { tit
         <ul className="m-0 list-none space-y-[0.5em] p-0 text-[0.86em]">
           {shown.map((one, i) => (
             <motion.li key={one.name + i} data-series-receipt-row className="flex items-baseline gap-[0.5em]" {...print(i)}>
-              <span className="min-w-0 truncate">{one.name}</span>
+              <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{one.name}</span>
               <span aria-hidden className="min-w-[1em] flex-1 translate-y-[-0.2em] border-b border-dotted" style={{ borderColor: 'rgb(34 29 26 / 0.4)' }} />
               <span className="shrink-0 tabular-nums">{one.said}</span>
             </motion.li>
@@ -182,9 +182,9 @@ export function LuggageTag({ name, count, tint, at }: { name: string; count: str
           {/* The tag's printed face, after the card the owner liked (2026-12-01T1702-03.jpg): a dark field in the tag's
               own colour, one big cut-paper shape in its light tone cropped by the tag's edge, a second shape faint
               behind it as a repeating motif, grain over all, and the name small in a bold serif at its foot. */}
-          <div className="absolute inset-x-[7%] top-[22%] bottom-[16%] overflow-hidden rounded-[3px]" style={{ background: `color-mix(in oklab, ${tint} 32%, #22262c)` }}>
-            <span aria-hidden className="absolute -top-[18%] -right-[30%] size-[85%] opacity-45 [&_svg]:size-full" style={{ color: `color-mix(in oklab, ${tint} 60%, #22262c)` }} dangerouslySetInnerHTML={{ __html: TAG_ART[(hashOf(name) + 3) % TAG_ART.length] }} />
-            <span aria-hidden className="absolute -bottom-[14%] -left-[22%] size-[105%] [&_svg]:size-full" style={{ color: `color-mix(in oklab, ${tint} 55%, #f4efe4)` }} dangerouslySetInnerHTML={{ __html: TAG_ART[hashOf(name) % TAG_ART.length] }} />
+          <div className="absolute inset-x-[7%] top-[22%] bottom-[16%] overflow-hidden rounded-[3px]" style={{ background: `color-mix(in oklab, ${tint} 26%, #2a241e)` }}>
+            <span aria-hidden className="absolute -top-[18%] -right-[30%] size-[85%] opacity-45 [&_svg]:size-full" style={{ color: `color-mix(in oklab, ${tint} 45%, #2a241e)` }} dangerouslySetInnerHTML={{ __html: TAG_ART[(hashOf(name) + 3) % TAG_ART.length] }} />
+            <span aria-hidden className="absolute -bottom-[14%] -left-[22%] size-[105%] [&_svg]:size-full" style={{ color: `color-mix(in oklab, ${tint} 38%, #efe4cc)` }} dangerouslySetInnerHTML={{ __html: TAG_ART[hashOf(name) % TAG_ART.length] }} />
             <span aria-hidden className="absolute inset-0 opacity-50 mix-blend-overlay" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '120px' }} />
             <span className="absolute bottom-[6%] left-[8%] right-[8%] [overflow-wrap:anywhere]" style={{ fontFamily: TYPE.serif, fontWeight: 700, fontSize: name.length > 14 ? '1.05em' : '1.35em', lineHeight: 1.05, color: `color-mix(in oklab, ${tint} 25%, #f4efe4)` }}>#{name}</span>
           </div>
@@ -447,12 +447,11 @@ export function Stub({ children, source, period, i, at, big = false, line }: { c
     <motion.div data-series-stub style={LIFT}
       initial={at === undefined ? false : { opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.32, ease: EASE, delay: (at ?? 0) + i * 0.06 }}>
       <div className="flex" style={{ background: PRINT.paper, color: PRINT.ink, clipPath: `polygon(0 0, ${torn}, 0 100%)` }}>
-        <span className="w-[0.45em] shrink-0" style={{ background: clothInk(period) }} />
-        <div className="min-w-0 flex-1 py-[0.8em] pr-[2.2em] pl-[1em]">
+        <div className="min-w-0 flex-1 py-[0.8em] pr-[2.2em] pl-[1.2em]" style={{ borderLeft: `1px dashed color-mix(in srgb, ${clothInk(period)} 45%, transparent)` }}>
           <p data-wrap-hand aria-label={line} className={`m-0 text-pretty ${big ? 'text-[1.45em] leading-[1.22]' : 'text-[1.08em] leading-[1.28]'}`} style={{ fontFamily: TYPE.hand }}>{children}</p>
           <div className="mt-[0.5em] flex items-center gap-[0.8em]">
             <span className="min-w-0 truncate" style={caps('0.62em', { color: PRINT.quiet })}>{source}</span>
-            <Barcode seed={`stub${i}`} className="ml-auto h-[0.9em] w-[3.2em] shrink-0 opacity-70" />
+            <span className="ml-auto shrink-0 tabular-nums" style={caps('0.6em', { color: clothInk(period), letterSpacing: '0.2em' })}>No. {String(i + 2).padStart(2, '0')}</span>
           </div>
         </div>
       </div>
@@ -470,7 +469,7 @@ export function Shelf({ books, period, at }: { books: { title: string; by?: stri
   return (
     <div data-series-shelf className="my-auto">
       <div className="flex h-[19em] items-end gap-[0.3em] overflow-hidden px-[0.4em]">
-        {books.map((one, i) => i === 0 && books.length > 1 ? (
+        {books.slice(0, 5).map((one, i) => i === 0 && books.length > 1 ? (
           // The work you kept most from stands turned face out on the shelf, its cover readable at a glance, as the
           // owner's board shows a favourite among spines ("ui references" videoframe_4567.png, "FAVORITE BOOKS").
           <motion.div key={one.title} data-series-face className="relative flex h-[88%] w-[9.5em] shrink-0 flex-col justify-between rounded-r-[3px] p-[0.9em]"
@@ -479,16 +478,17 @@ export function Shelf({ books, period, at }: { books: { title: string; by?: stri
             <span aria-hidden className="h-px w-full" style={{ background: 'linear-gradient(90deg, #b8913a, #f0d488, #b8913a)' }} />
             <span className="text-balance" style={{ fontFamily: TYPE.display, fontSize: '1.45em', lineHeight: 1.05 }}>{one.title.length > 48 ? `${one.title.slice(0, 47).replace(/\s+\S*$/, '')}…` : one.title}</span>
             {one.by && <span style={caps('0.62em', { color: 'rgb(247 241 227 / 0.8)' })}>{one.by.length > 28 ? `${one.by.slice(0, 27)}…` : one.by}</span>}
-            <span className="flex items-baseline justify-between"><span style={caps('0.6em')}>Kept from most</span><span className="tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '1.6em', lineHeight: 1 }}>{num(one.n)}</span></span>
+            <span className="flex items-baseline gap-[0.4em]"><span className="tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '1.6em', lineHeight: 1 }}>{num(one.n)}</span><span style={caps('0.6em')}>{one.n === 1 ? 'line kept' : 'lines kept'}</span></span>
           </motion.div>
         ) : (
-          <motion.div key={one.title} data-series-spine className="relative flex min-w-[3em] max-w-[4.8em] flex-1 flex-col items-center justify-between rounded-t-[3px] py-[0.55em]"
+          <motion.div key={one.title} data-series-spine className="relative flex min-w-0 max-w-[4.8em] flex-1 flex-col items-center justify-between rounded-t-[3px] py-[0.55em]"
             style={{ height: `${52 + 48 * (one.n / most)}%`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.10) 28%, rgb(255 255 255 / 0.04) 55%, rgb(0 0 0 / 0.30)), color-mix(in srgb, ${clothInk(period)} ${100 - tones[i % tones.length]}%, ${PRINT.ink})`, color: PRINT.paper, boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 0.18), 2px 0 3px -1px rgb(0 0 0 / 0.35)' }}
             initial={at === undefined ? false : { y: '102%' }} animate={{ y: '0%' }} transition={{ duration: 0.42, ease: EASE, delay: (at ?? 0) + 0.05 * Math.pow(i, 0.85) }}>
             <span aria-hidden className="h-[0.2em] w-[78%] rounded-full" style={{ background: 'linear-gradient(90deg, #b8913a, #f0d488, #b8913a)', opacity: 0.85 }} />
             <span className="my-[0.5em] flex min-h-0 w-[78%] flex-1 items-center justify-center overflow-hidden rounded-[2px] px-[0.15em] py-[0.6em]" style={{ background: PRINT.paper, color: PRINT.ink, boxShadow: 'inset 0 0 0 1px rgb(34 29 26 / 0.15)' }}>
-              <span className="max-h-full overflow-hidden text-[1.02em] leading-[1.1] font-semibold" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)', fontFamily: TYPE.label }}>
-                {one.title.length > 30 ? `${one.title.slice(0, 29).replace(/\s+\S*$/, '')}…` : one.title}
+              <span className="max-h-full overflow-hidden text-[1.02em] leading-[1.1] font-semibold whitespace-nowrap" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)', fontFamily: TYPE.label }}>
+                {/* Cut at a word, never mid-word ("The Picture of Dorian Grav"). */}
+                {one.title.length > 24 ? `${one.title.slice(0, 24).replace(/\s+\S*$/, '')}…` : one.title}
               </span>
             </span>
             <span className="tabular-nums" style={caps('0.78em', { letterSpacing: '0.02em' })}>{num(one.n)}</span>
@@ -507,14 +507,14 @@ export function Timeline({ rows, at }: { rows: { name: string; first?: string; n
   const draw = 0.4
   return (
     <div data-series-timeline className="relative my-auto pl-[0.2em]">
-      <motion.span aria-hidden className="absolute top-[0.9em] bottom-[0.9em] left-[1.3em] w-px origin-top" style={{ background: 'var(--wp-ink)', opacity: 0.45 }}
+      <motion.span aria-hidden className="absolute top-[0.9em] bottom-[0.9em] left-[1.7em] w-px origin-top" style={{ background: 'var(--wp-ink)', opacity: 0.45 }}
         initial={at === undefined ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: draw, ease: 'linear', delay: at ?? 0 }} />
       <ol className="relative m-0 list-none space-y-[0.95em] p-0">
         {rows.map((one, i) => (
           <motion.li key={one.name} data-series-met={one.name} className="flex items-center gap-[0.9em]"
             initial={at === undefined ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: (at ?? 0) + draw * (rows.length > 1 ? i / (rows.length - 1) : 0) }}>
-            <span className="grid size-[2.6em] shrink-0 place-items-center overflow-hidden rounded-full" style={{ background: 'var(--wp-page)' }}>
-              {one.face ? <Avatar name={one.name} size={36} /> : <span aria-hidden className="size-[0.7em] rounded-full" style={{ background: 'var(--wp-ink)' }} />}
+            <span className="grid size-[3.4em] shrink-0 place-items-center overflow-hidden rounded-full" style={{ background: 'var(--wp-page)' }}>
+              {one.face ? <Avatar name={one.name} size={52} /> : <span aria-hidden className="size-[0.7em] rounded-full" style={{ background: 'var(--wp-ink)' }} />}
             </span>
             <span className="min-w-0">
               {one.first && <span className="block tabular-nums" style={caps('0.62em', { color: 'var(--wp-quiet)' })}>{dayjs(one.first).format('D MMM')}</span>}
@@ -524,40 +524,6 @@ export function Timeline({ rows, at }: { rows: { name: string; first?: string; n
           </motion.li>
         ))}
       </ol>
-    </div>
-  )
-}
-
-/** Where things hang on the drawn tree, lowest first: the most used tag hangs lowest and largest. */
-const HOOKS: [number, number][] = [[24, 52], [74, 50], [38, 40], [62, 37], [13, 33], [87, 31], [50, 25], [28, 18], [72, 16], [50, 9]]
-/** A bare tree with your tags hung on its branches (the three tree collages): each hangs in, swinging once to rest. */
-export function TreeCollage({ themes, at }: { themes: { name: string; n: number }[]; at?: number }): React.JSX.Element {
-  const shown = themes.slice(0, HOOKS.length)
-  const most = Math.max(1, ...shown.map((one) => one.n))
-  return (
-    <div data-series-tree className="relative my-auto aspect-[1/0.92] w-full">
-      <svg aria-hidden viewBox="0 0 100 92" className="absolute inset-0 size-full" fill="none" stroke="var(--wp-ink)" strokeLinecap="round" opacity="0.8">
-        <path d="M49 92 C 50 80, 47 70, 50 58 C 51 50, 49 42, 50 30" strokeWidth="2.6" />
-        <path d="M50 62 C 40 58, 30 56, 22 51 M50 60 C 60 56, 68 54, 76 49 M50 48 C 44 44, 40 42, 36 39 M50 46 C 56 42, 60 40, 64 36 M36 39 C 26 36, 18 35, 11 32 M64 36 C 74 34, 82 32, 89 30 M50 30 C 50 26, 50 24, 50 8 M50 26 C 42 22, 34 20, 27 17 M50 24 C 58 20, 66 18, 73 15" strokeWidth="1.1" />
-        <path d="M22 51 l-4 -3 M76 49 l4 -3 M11 32 l-3 -2 M89 30 l3 -2 M27 17 l-3 -3 M73 15 l3 -3 M50 8 l-2 -4 M50 8 l2 -4" strokeWidth="0.6" />
-      </svg>
-      {shown.map((one, i) => {
-        const [x, y] = HOOKS[i]
-        const size = 2.6 + 2.2 * (one.n / most)
-        const tint = tagTint(one.name)
-        return (
-          <motion.div key={one.name} data-series-hung={one.name} className="absolute flex -translate-x-1/2 flex-col items-center" style={{ left: `${x}%`, top: `${y}%`, transformOrigin: '50% 0', zIndex: 100 - Math.round(y) }}
-            initial={at === undefined ? false : { opacity: 0, rotate: 2 }} animate={{ opacity: 1, rotate: at === undefined ? 0 : [2, -1.3, 0.6, 0] }}
-            transition={{ opacity: { duration: 0.2, delay: (at ?? 0) + i * 0.05 }, rotate: { duration: 0.9, ease: 'easeOut', delay: (at ?? 0) + i * 0.05 } }}>
-            <span aria-hidden className="h-[0.9em] w-px" style={{ background: 'var(--wp-ink)', opacity: 0.5 }} />
-            <span className="relative grid place-items-end overflow-hidden rounded-[2px] p-[0.25em]" style={{ width: `${size}em`, height: `${size * 0.8}em`, background: tint, boxShadow: '0 2px 5px rgb(30 20 10 / 0.25)' }}>
-              <span aria-hidden className="absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '120px', mixBlendMode: 'multiply', opacity: 0.5 }} />
-              <span className="relative tabular-nums" style={caps('0.62em', { color: PRINT.paper, letterSpacing: '0.04em' })}>{num(one.n)}</span>
-            </span>
-            <span className="mt-[0.2em] max-w-[7em] truncate rounded-[2px] px-[0.25em] text-[0.78em]" style={{ fontFamily: TYPE.display, background: "color-mix(in srgb, var(--wp-page) 85%, transparent)" }}>{one.name}</span>
-          </motion.div>
-        )
-      })}
     </div>
   )
 }
@@ -677,12 +643,12 @@ export function TornCalendar({ from, to, period, written, lines, at }: { from: s
 }
 
 /**
- * A figure card in the manner of Mono Charts: one hero number top left, what it is under it, two small chips in mono
- * type, then one chart; white and greys on near black, the same in light and dark. With `at` (work list 131, second
- * point) the page's one accent is the card's: the hero counts up and its chart grows with it, together, the marks
- * landing in a wave whose steps shorten as it goes (a wave, not a queue: the choreograph skill).
+ * A figure printed on the page itself (the owner, 3 Dec, of the black Mono card on the paper: "this graph design does
+ * not look like its foreign here to you?"): Mono Charts' order kept (one hero number, what it counts, two facts in
+ * small capitals, then one chart), but set in the page's own inks, as a printed almanac sets a table: the hero in the
+ * display face, the facts under a hairline, the chart's marks in ink on the paper. Light and dark follow the page.
  */
-const MONO = { card: '#131313', ink: '#f2f2f2', grey: '#8d8d8d', dim: '#2b2b2b', chip: '#232323' } as const
+const MONO = { ink: 'var(--wp-ink)', lit: 'var(--wp-red)', grey: 'color-mix(in srgb, var(--wp-ink) 55%, transparent)', dim: 'color-mix(in srgb, var(--wp-ink) 13%, transparent)' } as const
 /** The `i`th mark's growing in, from its foot or its left edge, `at` seconds after the page shows; none without `at`. */
 const grow = (at: number | undefined, i: number, axis: 'x' | 'y'): { initial: false | TargetAndTransition; animate: TargetAndTransition; transition: Transition; style: CSSProperties } => ({
   initial: at === undefined || still() ? false : axis === 'y' ? { scaleY: 0 } : { scaleX: 0 },
@@ -692,44 +658,40 @@ const grow = (at: number | undefined, i: number, axis: 'x' | 'y'): { initial: fa
 })
 export function MonoCard({ hero, unit, chips, at, children }: { hero: ReactNode; unit: string; chips: string[]; /** The page's accent: the hero counts up. */ at?: number; children: ReactNode }): React.JSX.Element {
   return (
-    <div data-series-mono className="my-auto rounded-[8px] p-[1.3em]" style={{ background: MONO.card, color: MONO.ink }}>
-      <div className="flex items-start justify-between gap-[1em]">
-        <div className="min-w-0">
-          <p data-series-hero className="m-0 tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '2.5em', fontWeight: 600, lineHeight: 1, letterSpacing: '-0.02em' }}>{typeof hero === 'string' ? <RollText text={hero} at={at} /> : hero}</p>
-          <p className="m-0 mt-[0.35em] text-[0.85em]" style={{ color: MONO.grey, fontFamily: TYPE.label }}>{unit}</p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-[0.35em]">
-          {chips.map((one) => <span key={one} className="rounded-full px-[0.7em] py-[0.2em] whitespace-nowrap" style={{ background: MONO.chip, color: MONO.grey, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.68em' }}>{one}</span>)}
-        </div>
-      </div>
+    <div data-series-mono className="my-auto" style={{ color: MONO.ink }}>
+      <p data-series-hero className="m-0 tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '4.2em', lineHeight: 0.95, letterSpacing: '-0.01em' }}>{typeof hero === 'string' ? <RollText text={hero} at={at} /> : hero}</p>
+      <p className="m-0 mt-[0.3em]" style={{ fontFamily: TYPE.serif, fontStyle: 'italic', fontSize: '1.05em', color: MONO.grey }}>{unit}</p>
+      <p className="m-0 mt-[0.9em] border-t pt-[0.5em]" style={{ ...caps('0.66em', { color: MONO.grey, letterSpacing: '0.16em' }), borderColor: MONO.dim }}>{chips.join('  ·  ')}</p>
       <div className="mt-[1.2em]">{children}</div>
     </div>
   )
 }
 
-/** Mono Charts' dot matrix: the day's 24 hours, a column each, filled by how much came in; the busiest hour in white. */
+/** The day's 24 hours as an almanac's dot table, printed in the page's ink: a column each, filled by how much came in; the busiest hour in red. */
 export function HourDots({ hours, hour, at }: { hours: number[]; hour: number; at?: number }): React.JSX.Element {
   const most = Math.max(1, ...hours)
   const rows = 6
   return (
     <div data-series-dots>
-      <div className="grid gap-x-[0.16em]" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}>
+      <div className="grid gap-x-[0.2em]" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}>
         {hours.map((n, h) => {
           const lit = n ? Math.max(1, Math.round((n / most) * rows)) : 0
           return (
-            <span key={h} className="flex flex-col-reverse items-center gap-[0.16em]">
+            <span key={h} className="flex flex-col-reverse items-center gap-[0.2em]">
               {/* The lit dots fill up their column from the foot as the hour figure counts: midnight first, the day across. */}
               {Array.from({ length: rows }, (_, r) => (
-                <motion.span key={r} className="size-[0.42em] rounded-full" style={{ background: r < lit ? (h === hour ? MONO.ink : MONO.grey) : MONO.dim }}
-                  initial={r < lit && at !== undefined && !still() ? { background: MONO.dim } : false} animate={{ background: r < lit ? (h === hour ? MONO.ink : MONO.grey) : MONO.dim }}
-                  transition={{ duration: 0.25, ease: EASE, delay: (at ?? 0) + h * 0.025 + r * 0.04 }} />
+                <span key={r} className="relative size-[0.5em] rounded-full" style={{ background: MONO.dim }}>
+                  {r < lit && <motion.span className="absolute inset-0 rounded-full" style={{ background: h === hour ? MONO.lit : MONO.ink }}
+                    initial={at !== undefined && !still() ? { opacity: 0 } : false} animate={{ opacity: 1 }}
+                    transition={{ duration: 0.25, ease: EASE, delay: (at ?? 0) + h * 0.025 + r * 0.04 }} />}
+                </span>
               ))}
             </span>
           )
         })}
       </div>
-      <div className="mt-[0.5em] flex justify-between" style={{ color: MONO.grey, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.62em' }}>
-        <span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span><span>11 pm</span>
+      <div className="mt-[0.6em] flex justify-between border-t pt-[0.4em]" style={{ ...caps('0.6em', { color: MONO.grey, letterSpacing: '0.1em' }), borderColor: MONO.dim }}>
+        <span>Midnight</span><span>6 am</span><span>Noon</span><span>6 pm</span><span>11 pm</span>
       </div>
     </div>
   )
@@ -757,12 +719,12 @@ export function HabitDots({ habits, from, to, of, at }: { habits: { name: string
         return (
           <div key={habit.name}>
             <div className="mb-[0.35em] flex items-baseline justify-between gap-[1em]" style={{ fontFamily: TYPE.label }}>
-              <span className="min-w-0 truncate text-[0.85em]" style={{ color: MONO.ink }}>{habit.name}</span>
-              <span className="shrink-0 tabular-nums" style={{ color: MONO.grey, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.68em' }}>{num(habit.days.length)} of {num(of)} days</span>
+              <span className="min-w-0 truncate text-[0.95em]" style={{ color: MONO.ink, fontFamily: TYPE.serif }}>{habit.name}</span>
+              <span className="shrink-0 tabular-nums" style={caps('0.62em', { color: MONO.grey })}>{num(habit.days.length)} of {num(of)} days</span>
             </div>
             <div className="grid gap-[0.16em]" style={{ gridTemplateColumns: `repeat(${Math.min(cells, 31)}, minmax(0, 1fr))` }}>
               {fill.map((n, i) => (
-                <motion.span key={i} className="aspect-square w-full max-w-[0.5em] rounded-full" style={{ background: n ? (weeks ? `color-mix(in srgb, ${MONO.ink} ${Math.round(35 + 65 * n)}%, ${MONO.dim})` : MONO.ink) : MONO.dim }}
+                <motion.span key={i} className="aspect-square w-full max-w-[0.55em] rounded-full" style={{ background: n ? (weeks ? `color-mix(in srgb, var(--wp-ink) ${Math.round(30 + 70 * n)}%, transparent)` : MONO.ink) : MONO.dim }}
                   initial={n && at !== undefined && !still() ? { opacity: 0.25 } : false} animate={{ opacity: 1 }}
                   transition={{ duration: 0.25, ease: EASE, delay: (at ?? 0) + row * 0.12 + i * 0.012 }} />
               ))}
@@ -810,28 +772,118 @@ export function WordBars({ words, at }: { words: { word: string; n: number }[]; 
 }
 
 /**
- * The closing sheet of stamps (GK.DSN's nine, the Japan 100 trio, "Total orders 6,184"): one stamp a figure that is not
- * zero, its number big and its word small; the first breaks the set in solid cloth. Laid one after another 50 ms
- * apart, the last one postmarked.
+ * Your themes as a countdown (the owner's own Wrapped, 2 Dec: "But one rose above them all. Cue the countdown."; the
+ * "Our fan fave best sellers" and "1959 ... 1946" strips on the ui references board): each tag a strip of printer's
+ * tape in the page's ink, its rank in red and its count at its end, laid down from the fifth up to the second, the
+ * steps slowing as they near the top, so the first is held back for the tag beside them. One ink, never a colour per
+ * tag (the 3 Dec run: "garish tag squares in dark").
  */
-export function StampSheet({ figures, period, at }: { figures: { label: string; value: ReactNode; note?: string }[]; period: Period; at?: number }): React.JSX.Element {
+export function ThemeCountdown({ themes, at }: { themes: { name: string; n: number }[]; at?: number }): React.JSX.Element {
+  // Laid down last to first: the fifth at once, each next one a beat later than the one before.
+  const delayOf = (i: number): number => (at ?? 0) + 0.35 * (themes.length - 1 - i) + 0.08 * Math.pow(themes.length - 1 - i, 1.6)
+  // Each strip pressed down with a soft tap of paper as it lands, so the count is heard as well as seen.
+  useEffect(() => {
+    if (at === undefined || still()) return
+    const taps = themes.map((_, i) => window.setTimeout(() => paperSound('tap'), (delayOf(i) + 0.2) * 1000))
+    return () => taps.forEach(clearTimeout)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <ol data-series-countdown className="m-0 list-none space-y-[0.7em] p-0">
+      {themes.map((one, i) => (
+        <motion.li key={one.name} data-series-rank={i + 2} className="flex items-center gap-[0.8em]"
+          initial={at === undefined || still() ? false : { opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.32, ease: EASE, delay: delayOf(i) }}>
+          <span className="w-[1.4em] shrink-0 text-right tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '2em', lineHeight: 1, color: 'var(--wp-red)' }}>{i + 2}</span>
+          <span className="flex min-w-0 items-baseline gap-[0.8em] px-[0.8em] py-[0.35em]" style={{ ...LIFT, background: 'var(--wp-ink)', color: 'var(--wp-page)', rotate: `${((i * 7) % 3) - 1}deg`,
+            clipPath: 'polygon(0.6% 4%, 99.2% 0, 100% 52%, 99.4% 100%, 0 96%, 0.8% 48%)' }}>
+            <span className="min-w-0 truncate" style={caps('1.05em', { letterSpacing: '0.1em' })}>#{one.name.length > 22 ? `${one.name.slice(0, 21)}…` : one.name}</span>
+            <span className="shrink-0 tabular-nums" style={caps('0.7em', { opacity: 0.75 })}>{num(one.n)} {one.n === 1 ? 'note' : 'notes'}</span>
+          </span>
+        </motion.li>
+      ))}
+    </ol>
+  )
+}
+
+/**
+ * Your pictures as a stack of prints on the page (the "travelling treasures" stack and the stacked photographs on the
+ * owner's board): white-bordered prints laid a little askew, the top one whole and large, cropped round its faces,
+ * the rest fanned under it. A click puts the top print to the bottom of the pile. Motion off: it lies still.
+ */
+export function PrintStack({ pictures, at }: { pictures: { src: string; title: string; id: string }[]; at?: number }): React.JSX.Element {
+  const [first, setFirst] = useState(0)
+  const pile = pictures.slice(0, 5)
+  const order = pile.map((_, i) => pile[(first + i) % pile.length])
+  const TILT = [-2.5, 4, -6, 7, -9]
+  return (
+    <button type="button" data-series-prints aria-label={`${pile.length} of your pictures. Click for the next.`} onClick={() => pile.length > 1 && (paperSound('slide'), setFirst((was) => (was + 1) % pile.length))}
+      className="relative mx-auto block aspect-[4/5] w-[min(86%,22em)] cursor-pointer">
+      {[...order].reverse().map((one, k) => {
+        const i = order.length - 1 - k
+        return (
+          <motion.span key={one.id} className="absolute inset-0 block" style={{ zIndex: 10 - i, ...LIFT }}
+            initial={at === undefined || still() ? false : { opacity: 0, y: 24, rotate: 0 }}
+            animate={{ opacity: 1, y: i * 3, x: i * 4, rotate: TILT[i] ?? 0 }}
+            transition={{ type: 'spring', stiffness: 160, damping: 22, delay: at === undefined ? 0 : at + 0.09 * (order.length - 1 - i) }}>
+            <Print src={one.src} title={one.title} />
+          </motion.span>
+        )
+      })}
+    </button>
+  )
+}
+
+/** One print: a white border, the picture cropped round its faces, a faint sheen of photographic paper. */
+function Print({ src, title }: { src: string; title: string }): React.JSX.Element {
+  const focus = useFaceFocus(src, 0.8)
+  const framed = useFramed(src)
+  return (
+    <span className="block size-full p-[5%] pb-[14%]" style={{ background: 'linear-gradient(170deg, #fdfbf5, #f3eee2)' }}>
+      <span className="relative block size-full overflow-hidden" style={{ background: '#2a241e' }}>
+        <img data-series-print src={src} alt={title} draggable={false} decoding="async" className="block size-full object-cover transition-opacity duration-300" style={{ objectPosition: focus, opacity: framed ? 1 : 0 }} />
+        <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgb(255 255 255 / 0.16), transparent 40%)', boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.12)' }} />
+      </span>
+    </span>
+  )
+}
+
+/**
+ * The closing sheet of stamps, after the Japan 100 trio on the owner's board: each a wide stamp, the left half pure
+ * type (the figure as the hero, what it counts in small capitals, what it is set against under it), the right half an
+ * engraved panel of fine lines with a crest in a ring, so no stamp is a number over an empty middle (the owner, 3 Dec:
+ * "cards that are mostly empty are also tacky"). The figure is sized by its length so it never runs off its stamp
+ * ("1 h 35 min"). The first breaks the set in solid cloth. Laid one after another, the last postmarked.
+ */
+export function StampSheet({ figures, period, at, from }: { figures: { label: string; value: ReactNode; note?: string; long: number }[]; period: Period; at?: number; from: string }): React.JSX.Element {
   const cloth = clothInk(period)
   return (
-    <div data-series-figures className="grid grid-cols-3 gap-[0.9em]">
+    <div data-series-figures className="grid grid-cols-2 gap-[0.8em]">
       {figures.map((one, i) => {
         const solid = i === 0
+        const ink = solid ? PRINT.paper : PRINT.ink
+        const line = solid ? 'rgb(247 241 227 / 0.4)' : `color-mix(in srgb, ${cloth} 55%, transparent)`
         return (
-          <motion.div key={one.label} data-series-figure={one.label} className="relative aspect-[5/4] [container-type:inline-size]" style={LIFT}
-            initial={at === undefined ? false : { opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.24, ease: EASE, delay: (at ?? 0) + i * 0.05 }}>
-            <svg aria-hidden viewBox="0 0 100 80" preserveAspectRatio="none" className="absolute inset-0 size-full">
-              <path d={perforated(100, 80, 11)} fill={solid ? cloth : PRINT.paper} />
-              <rect x="6" y="6" width="88" height="68" fill="none" stroke={solid ? PRINT.paper : cloth} strokeWidth="0.6" opacity="0.7" />
+          <motion.div key={one.label} data-series-figure={one.label} className="relative aspect-[2/1] [container-type:inline-size]" style={LIFT}
+            initial={at === undefined ? false : { opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.24, ease: EASE, delay: (at ?? 0) + i * 0.07 }}>
+            <svg aria-hidden viewBox="0 0 200 100" preserveAspectRatio="none" className="absolute inset-0 size-full">
+              <path d={perforated(200, 100, 20)} fill={solid ? cloth : PRINT.paper} />
             </svg>
-            <div className="absolute inset-[11%_12%] flex flex-col" style={{ color: solid ? PRINT.paper : PRINT.ink }}>
-              <span className="tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '27cqw', lineHeight: 0.9, color: solid ? PRINT.paper : cloth, whiteSpace: 'nowrap' }}>{one.value}</span>
-              <span className="mt-auto" style={caps('7.4cqw', { letterSpacing: '0.08em' })}>{one.label}</span>
-              {one.note && <span className="mt-[1.5cqw] truncate" style={caps('5.6cqw', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.7 })}>{one.note}</span>}
+            <span aria-hidden className="absolute inset-0 opacity-50 mix-blend-multiply" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '110px', clipPath: 'inset(4%)' }} />
+            <div className="absolute inset-[7%_5%_9%_6%] flex">
+              <div className="flex min-w-0 flex-[1.2] flex-col pr-[4cqw]" style={{ color: ink }}>
+                <span className="tabular-nums whitespace-nowrap" style={{ fontFamily: TYPE.display, fontSize: `${Math.min(17, 84 / Math.max(2.5, one.long))}cqw`, lineHeight: 0.9, color: solid ? PRINT.paper : cloth }}>{one.value}</span>
+                <span className="mt-auto" style={caps('4.2cqw', { letterSpacing: '0.08em' })}>{one.label}</span>
+                {one.note && <span className="mt-[1cqw] truncate" style={caps('3.2cqw', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.72 })}>{one.note}</span>}
+              </div>
+              {/* The engraved panel: hairlines across, a crest in a ring over them, the series code in its corner. */}
+              <div className="relative flex-1 overflow-hidden" style={{ backgroundImage: `repeating-linear-gradient(180deg, ${line} 0 0.7px, transparent 0.7px 2.6px)` }}>
+                <span aria-hidden className="absolute top-1/2 left-1/2 grid size-[62%] -translate-1/2 place-items-center rounded-full [&_svg]:size-[78%]"
+                  style={{ background: solid ? cloth : PRINT.paper, boxShadow: `0 0 0 0.8cqw ${solid ? cloth : PRINT.paper}, 0 0 0 1.1cqw ${line}`, color: solid ? PRINT.paper : cloth }}
+                  dangerouslySetInnerHTML={{ __html: TAG_ART[hashOf(one.label) % TAG_ART.length] }} />
+                <span aria-hidden className="absolute right-[3%] bottom-[2%]" style={caps('2.6cqw', { color: ink, opacity: 0.7, letterSpacing: '0.06em' })}>No.{i + 1} {yearMark(from)}</span>
+              </div>
             </div>
+            {i === figures.length - 1 && <Postmark at={at === undefined ? undefined : at + i * 0.07 + 0.3} className="-right-[8%] -bottom-[14%] w-[48%]" waves={false} />}
           </motion.div>
         )
       })}

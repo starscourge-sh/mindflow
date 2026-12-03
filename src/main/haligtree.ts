@@ -3739,7 +3739,7 @@ export function registerHaligtree(): void {
     const add = (src: string | undefined, title: string, id: string | null): void => void (src && !seen.has(src) && out.length < 60 && (seen.add(src), out.push({ src, title, id })))
     for (const row of db.prepare("select id, title, medium, passage, body from nuggets where passage like 'p. %' and body like '%![](%' and binned_at is null order by created_at desc limit 40").all() as { id: string; title: string; medium: string | null; passage: string; body: string }[])
       add(PICTURE.exec(row.body)?.[0], row.medium ? `${row.medium}, ${row.passage}` : row.title, row.id)
-    for (const row of db.prepare(`select ${LABEL} as title, body from captures where status != 'discarded' and archived_at is null and body like '%"type":"image"%' order by coalesce(edited_at, captured_at) desc limit 40`).all() as { title: string; body: string }[])
+    for (const row of db.prepare(`select ${LABEL} as title, body from captures where status != 'discarded' and archived_at is null and body like '%\"type\":\"image\"%' order by coalesce(edited_at, captured_at) desc limit 40`).all() as { title: string; body: string }[])
       for (const match of row.body.matchAll(new RegExp(PICTURE.source, 'gi'))) add(match[0], row.title || 'A note', null)
     return out
   })
@@ -4532,7 +4532,7 @@ export function registerHaligtree(): void {
     // One line you wrote that month, the longest plain sentence of a note of your own (no quote, no web clip, nothing
     // private, and never from a note built round a picture, whose lines describe the picture: the 3 Dec run quoted a
     // painting's caption as the person's own words).
-    const lines = (db.prepare("select body from captures where kind not in ('quote', 'link') and coalesce(body, '') not like '%"type":"image"%' and private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").all(since, until) as { body: string | null }[])
+    const lines = (db.prepare("select body from captures where kind not in ('quote', 'link') and coalesce(body, '') not like '%\"type\":\"image\"%' and private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").all(since, until) as { body: string | null }[])
       .flatMap((row) => plain(JSON.parse(row.body ?? 'null')).split(/(?<=[.!?])\s+|\n+/)).map((one) => one.trim()).filter((one) => one.length >= 24 && one.length <= 160 && !/[#@[\]]/.test(one))
     return {
       seconds: Math.round(kept.ms / 1000), checked: seen.n, recalled: seen.recalled, newCards, days,

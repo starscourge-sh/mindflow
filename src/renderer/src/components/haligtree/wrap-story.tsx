@@ -36,7 +36,7 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
-import { Detail, HabitDots, Held, HourDots, LuggageTag, MonoCard, Receipt, Reel, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, Stub, Timeline, TornCalendar, TreeCollage } from './wrap-series'
+import { HabitDots, Held, HourDots, LuggageTag, MonoCard, PrintStack, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, Stub, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -307,7 +307,7 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
     const asked = pictures.filter((one) => one.stored && one.type !== 'gem' && one.kind !== 'link' && one.kind !== 'web' && !(labels.get(nameIn(one.stored)) ?? []).some((label) => WORDY.has(label))).slice(0, 12)
     // Four at a time (each reading is a program of its own on the Mac), stopping once four fit.
     const found: Picture[] = []
-    // Up to seven: the reel's seven scenes (Reel).
+    // Up to seven: the stack's prints (PrintStack shows five).
     for (let at = 0; at < asked.length && found.length < 7; at += 4) {
       const some = asked.slice(at, at + 4)
       const read = await Promise.all(some.map((one) => window.api.imageText(one.stored!).catch(() => null)))
@@ -347,7 +347,8 @@ const kindsOf = (f: Facts): Kind[] => {
     own: !!f.line,
     // People and sources (work list 310): a page only with two or more to name, never a page of one or none.
     met: f.counts.people.all + f.counts.sources.all >= 2,
-    tag: !!f.tag && f.tag.n >= 2,
+    // The tag you kept reaching for is the themes countdown's number one; a page of its own only without one.
+    tag: !!f.tag && f.tag.n >= 2 && b.themes.length < 2,
     reading: b.sources.length > 0 || b.finished.length > 0 || f.reads.total > 0,
     themes: b.themes.length >= 2,
     words: b.used.length >= 3,
@@ -1172,9 +1173,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         ratio: '1.1fr 0.9fr',
         a: <>
           <Heading title="Lines you will want again" note={`You kept ${plural(b.quotes, 'line')} ${spanWord(f)}${b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}. The one most worth carrying, copied out again:`} wash={WASH.indigo} />
-          <figure data-wrap-top-line className="relative m-0 my-auto">
-            <span aria-hidden className="absolute -top-[0.35em] -left-[0.55em] select-none" style={{ fontFamily: TYPE.display, fontSize: '4.4em', lineHeight: 1, color: 'var(--wp-red)', opacity: 0.85 }}>“</span>
-            <Hand text={cut(top.text, 260)} className={`relative ${top.text.length > 160 ? 'text-[1.6em]' : 'text-[2.1em]'} leading-[1.22] text-pretty`} />
+          <figure data-wrap-top-line className="relative m-0 mt-[0.4em] mb-auto">
+            <span aria-hidden className="absolute -top-[0.3em] left-0 select-none" style={{ fontFamily: TYPE.display, fontSize: '4.4em', lineHeight: 1, color: 'var(--wp-red)', opacity: 0.85 }}>“</span>
+            <Hand text={cut(top.text, 260)} className={`relative pl-[1.3em] ${top.text.length > 160 ? 'text-[1.6em]' : 'text-[2.1em]'} leading-[1.22] text-pretty`} />
             <figcaption className="mt-[0.7em]"><Said who={top.who} from={top.from} /></figcaption>
           </figure>
         </>,
@@ -1196,12 +1197,13 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // book's type with its running head, and your note on a ruled index card laid over its corner in your hand, each
       // tipping in the hand as the 3D book does (Held). A detail of one of your pictures beside them, cropped round its
       // faces; with none, the lamp drawn in ink.
-      const detail = f.pictures[1] ?? f.pictures[0]
+      // The two papers alone, larger: a picture beside them was never the passage's own (the 3 Dec critique: "an
+      // unrelated detail ... cropped with the faces cut away").
       return sheet({
-        ratio: '1.15fr 0.85fr',
+        ratio: '1fr',
         a: <>
           <Heading title="A passage, and what you made of it" wash={WASH.ochre} />
-          <div data-wrap-margin-papers className="relative my-auto pb-[1em]">
+          <div data-wrap-margin-papers className="relative mx-auto my-auto w-full max-w-[44em] pb-[1em]">
             <Held by={5} className="w-[88%] -rotate-[1.6deg]">
               <div data-wrap-leaf className="relative px-[1.6em] pt-[1.2em] pb-[1.6em]" style={{ background: 'linear-gradient(175deg, #fbf6ea, #f2e9d6)', clipPath: 'polygon(0 0, 100% 0, 100% 92%, 96% 95%, 91% 92%, 86% 96%, 80% 93%, 74% 97%, 68% 93%, 61% 96%, 55% 92%, 48% 96%, 41% 93%, 35% 97%, 28% 93%, 21% 96%, 14% 92%, 7% 95%, 0 92%)' }}>
                 <p className="m-0 mb-[0.6em] text-center" style={{ ...ROLE.label, fontSize: '0.6em' }}>{t.from ? cut(t.from, 40) : t.who ?? 'The passage'}</p>
@@ -1218,7 +1220,6 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           </div>
           {b.margins > 1 && <Note>One of {plural(b.margins, 'note')} you wrote beside a passage {spanWord(f)}.</Note>}
         </>,
-        b: detail ? <DetailOf picture={detail} /> : <div className="my-auto">{ink('lamp', WASH.ochre, 'w-[70%]')}</div>
       })
     }
     case 'reading': {
@@ -1261,26 +1262,25 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         b: shelf ? <div data-wrap-sources className="my-auto"><Shelf books={b.sources.slice(0, 7)} period={f.period} at={accent} /></div> : more || undefined
       })
     }
-    case 'themes':
+    case 'themes': {
+      // A countdown (the owner's Wrapped: "But one rose above them all. Cue the countdown."): the fifth to the second laid
+      // down one at a time on the left, then the first swings in on the right as its tag, the page's last move. The old
+      // tree of coloured squares went (the owner, 3 Dec: "that tree, looks tacky").
+      const ranked = [...b.themes].sort((x, y) => y.n - x.n)
+      const [one, ...rest] = ranked
+      const shown = rest.slice(0, 4)
+      const tint = tagTint(one.name)
       return sheet({
-        ratio: '0.8fr 1.2fr',
-        grid: 'quad',
-        // The heading, then the three most carried as a short ruled ledger, so the left half reads, never bare paper.
+        ratio: '1fr 0.8fr',
         a: <>
-          <Heading lead title="What you kept coming back to" note="Your tags hung on the tree, the most used lowest and largest; the figure on each, how many notes and gems carried it." wash={WASH.sap} />
-          <ol data-wrap-themes-top className="m-0 my-auto list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
-            {[...b.themes].sort((x, y) => y.n - x.n).slice(0, 3).map((one, i) => (
-              <li key={one.name} className="flex items-baseline gap-[0.7em] border-b py-[0.5em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 15%, transparent)' }}>
-                <span className="w-[1.2em] tabular-nums" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{i + 1}</span>
-                <span className="min-w-0 flex-1 truncate" style={{ ...ROLE.lead, fontFamily: TYPE.display, fontSize: '1.5em' }}>#{one.name}</span>
-                <span className="tabular-nums" style={ROLE.small}>{plural(one.n, 'note')}</span>
-              </li>
-            ))}
-          </ol>
+          <Heading lead title="What you kept coming back to" note={`Your tags by how many notes and gems carried them ${spanWord(f)}. One rose above the rest.`} wash={WASH.sap} />
+          <div data-wrap-countdown className="my-auto"><ThemeCountdown themes={shown} at={accent} /></div>
         </>,
-        // Collage on a tree (the three tree collages): each tag a small picture in its colour, hung on a branch.
-        b: <div data-wrap-index className="my-auto"><TreeCollage themes={b.themes} at={accent} /></div>
+        b: <div data-wrap-tag-tile className="my-auto">
+          <LuggageTag name={one.name} count={plural(one.n, 'note')} tint={tint} at={accent === undefined ? undefined : accent + 0.35 * shown.length + 0.5} />
+        </div>
       })
+    }
     case 'words':
       return sheet({
         ratio: '0.85fr 1.15fr',
@@ -1303,16 +1303,22 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       })
     case 'pictures': {
       const n = f.pictures.length
+      // What each is, by its own name, never a line of a note (the 3 Dec run: "Includes i dont think you should add…").
+      const named = f.pictures.slice(0, 5).map((one) => ({ ...one, name: one.title.replace(/\.[a-z0-9]+$/i, '').trim() })).filter((one) => one.name.length > 1 && one.name.length <= 60)
       return sheet({
-        ratio: '0.8fr 1.2fr',
-        grid: 'quad',
-        a: <Heading title="What you saw" note={`${n === 1 ? 'A picture' : `${num(n)} of the pictures`} you kept ${spanWord(f)}: photos and paintings, never a screenshot. Click the reel to turn it on.`} wash={WASH.rose} />,
-        // A stereo viewer's reel of them (Reel; the owner's 1 Dec reel films), floating as the welcome's postcard does.
-        b: <div data-wrap-prints className="my-auto"><Float hold={false} clock={{ period: 7.8, phase: 1.1 }}>
-          <Reel pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} at={accent}
-            title={f.period === 'week' ? `Week ${issueOf('week', f.from)}` : f.period === 'month' ? dayjs(f.from).format('MMMM') : f.name}
-            issue={`Disc ${f.period === 'year' ? 1 : issueOf(f.period, f.from)}`} when={[f.period === 'year' ? 'The year' : dayjs(f.from).format('MMM'), dayjs(f.from).format('YYYY')]} />
-        </Float></div>
+        ratio: '0.9fr 1.1fr',
+        a: <>
+          <Heading lead title="What you saw" note={`${n === 1 ? 'A picture' : `${num(n)} of the pictures`} you kept ${spanWord(f)}: photographs and paintings of your own, never a screenshot or a website's picture. Click the pile for the next.`} wash={WASH.rose} />
+          {named.length > 0 && <ol data-wrap-print-names className="m-0 my-auto list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
+            {named.map((one) => (
+              <li key={one.id} className="flex items-baseline gap-[0.8em] border-b py-[0.45em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
+                <span className="w-[4.2em] shrink-0 tabular-nums" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{one.at ? dayjs(one.at).format('D MMM') : ''}</span>
+                <span className="min-w-0 flex-1 truncate italic" style={ROLE.body}>{one.name}</span>
+              </li>
+            ))}
+          </ol>}
+        </>,
+        b: <div data-wrap-prints className="my-auto"><PrintStack pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} at={accent} /></div>
       })
     }
     case 'journal': {
@@ -1448,14 +1454,17 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
     }
     case 'hours': {
       const hour = f.hour ?? 0
+      // One column: the words, then the day's hours printed across the page under them (the 3 Dec critique: a black
+      // card on one half, the other half empty but for a lamp). Each figure said once, in the chart's facts.
       return sheet({
-        a: <Heading title={`Your ideas came in the ${hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : hour >= 17 && hour < 22 ? 'evening' : 'night'}`} wash={WASH.indigo}
-          note={`${num(f.hours[hour])} of the ${plural(f.captures, 'thing')} you caught came in around ${hourSaid(hour)}, more than in any other hour. A good time to keep free for thinking.`} />,
-        drawing: ink('lamp', WASH.indigo, 'w-[34%]'),
-        // Mono Charts' dot matrix: one hero, two chips, 24 small tight dots.
-        b: <div data-wrap-hours className="my-auto">
-          <MonoCard at={accent} hero={hourSaid(hour)} unit="the hour most came in" chips={[`${num(f.hours[hour])} caught then`, `${num(f.captures)} in all`]}><HourDots hours={f.hours} hour={hour} at={accent} /></MonoCard>
-        </div>
+        ratio: '1fr',
+        a: <>
+          <Heading title={`Your ideas came in the ${hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : hour >= 17 && hour < 22 ? 'evening' : 'night'}`} wash={WASH.indigo}
+            note="More of what you caught came in this hour than in any other. A good time to keep free for thinking." />
+          <div data-wrap-hours className="my-auto w-full max-w-[40em]">
+            <MonoCard at={accent} hero={hourSaid(hour)} unit="the hour most came in" chips={[`${plural(f.hours[hour], 'thing')} caught then`, `${num(f.captures)} in all`]}><HourDots hours={f.hours} hour={hour} at={accent} /></MonoCard>
+          </div>
+        </>
       })
     }
     case 'well': {
@@ -1474,44 +1483,29 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         drawing: ink('sprig', WASH.sap, 'w-[70%]'),
         a: <>
           <Heading title="What went well" note={from} wash={WASH.sap} />
-          {/* How it landed, in a thin-ruled strip of figures (the owner's Dia references, 2026-11-25T1057-68, -69, -76):
-              each a bold number and what it counts; only the ones that are not zero (work list 311). */}
-          {(() => {
-            const cells = nonZero([
-              { n: f.counts.tasksDone, one: 'task done', many: 'tasks done' },
-              { n: b.wroteOn.length, one: 'day of writing', many: 'days of writing' },
-              { n: Math.round(f.minutes / 60), one: 'hour of focus', many: 'hours of focus' },
-              { n: f.gems, one: 'gem kept', many: 'gems kept' }
-            ]).slice(0, 4)
-            return cells.length > 1 ? (
-              <div data-wrap-well-strip className="mb-[1em] grid divide-x divide-[color-mix(in_srgb,var(--wp-ink)_18%,transparent)] border-y" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))`, borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
-                {cells.map((one) => (
-                  <div key={one.many} className="px-[0.8em] py-[0.55em]">
-                    <p className="m-0 tabular-nums" style={{ ...ROLE.figure, fontSize: '1.7em' }}><RollText text={num(one.n)} at={accent} /></p>
-                    <p className="m-0 mt-[0.2em]" style={ROLE.label}>{one.n === 1 ? one.one : one.many}</p>
-                  </div>
-                ))}
-              </div>
-            ) : null
-          })()}
           <Ruled at={accent} lines={lines} />
         </>
       })
     }
-    case 'focus':
-      // The hero figure large on the left, counted up, with what it was spent on in words; on the right the week's
-      // focus as a till receipt, one row a task, the total at its foot (the owner, 2 Dec: "are you advertising a
-      // blank page here?").
+    case 'focus': {
+      // The total is said once, at the receipt's foot (the 3 Dec critique: "1 h 35 min" printed twice); the left half
+      // says what most of it went on, in your task's own words, and how much of the whole that was.
+      const [top] = f.focusTasks
+      const share = top && f.minutes ? Math.round((top.minutes / f.minutes) * 100) : 0
       return sheet({
         a: <>
-          <Heading lead title="Where your focus went" wash={WASH.sienna} />
-          <p data-wrap-hero className="m-0 my-auto tabular-nums" style={ROLE.hero}><RollText text={howLong(f.minutes)} at={accent} /></p>
-          <p className="m-0 text-pretty" style={ROLE.lead}>of focus {spanWord(f)}, over {plural(f.sessions, 'session')}{f.focusTasks[0] ? <>, most of it on <i>{cut(f.focusTasks[0].name, 60)}</i></> : null}.</p>
+          <Heading lead title="Where your focus went" note={`${plural(f.sessions, 'focus session')} ${spanWord(f)}. The receipt has each task and the total.`} wash={WASH.sienna} />
+          {top ? <div data-wrap-focus-top className="my-auto">
+            <Label>Most of it went on</Label>
+            <p className="m-0 mt-[0.3em] text-balance" style={ROLE.head}>{cut(top.name, 70)}</p>
+            <p className="m-0 mt-[0.4em]" style={ROLE.lead}>{howLong(top.minutes)}{share >= 5 && share < 100 ? `, ${num(share)}% of your focus` : share >= 100 ? ', all of your focus' : ''}.</p>
+          </div> : <div className="my-auto" />}
         </>,
         b: <div className="my-auto"><Held by={6}><Receipt at={accent} title={`${APP_NAME} · focus`} when={spanSaid(f)} total="Total"
           totalSaid={howLong(f.minutes)} foot={plural(f.sessions, 'session')}
-          rows={f.focusTasks.length ? f.focusTasks.map((one) => ({ name: cut(one.name, 40), said: howLong(one.minutes) })) : [{ name: 'Focus, no task named', said: howLong(f.minutes) }]} /></Held></div>
+          rows={f.focusTasks.length ? f.focusTasks.map((one) => ({ name: cut(one.name, 60), said: howLong(one.minutes) })) : [{ name: 'Focus, no task named', said: howLong(f.minutes) }]} /></Held></div>
       })
+    }
     case 'sites': {
       const [first] = f.sites
       const total = f.sites.reduce((n, one) => n + one.count, 0)
@@ -1519,8 +1513,10 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         // The site on a line of its own, never broken in its middle ("yo / utube.com").
         a: <>
           <Heading lead title={<>Kept you off<br /><span className="[overflow-wrap:anywhere]">{siteSaid(first.site)}</span> {timesSaid(first.count)}</>} wash={WASH.madder} />
-          <p data-wrap-hero className="m-0 my-auto tabular-nums" style={ROLE.hero}><RollText text={num(total)} at={accent} /></p>
-          <p className="m-0 text-pretty" style={ROLE.lead}>{total === 1 ? 'time' : 'times'} a site was sent away while you focused {spanWord(f)}{f.sites.length > 1 ? `, across ${plural(f.sites.length, 'site')}` : ''}.</p>
+          <div className="my-auto">
+            <p data-wrap-hero className="m-0 tabular-nums" style={ROLE.hero}><RollText text={num(total)} at={accent} /></p>
+            <p className="m-0 text-pretty" style={ROLE.lead}>{total === 1 ? 'time' : 'times'} a site was sent away while you focused {spanWord(f)}{f.sites.length > 1 ? `, across ${plural(f.sites.length, 'site')}` : ''}.</p>
+          </div>
         </>,
         b: <div className="my-auto"><Held by={6}><Receipt at={accent} title="Sent away" when={spanSaid(f)} total="Times"
           totalSaid={num(total)} rows={f.sites.map((one) => ({ name: siteSaid(one.site), said: `× ${num(one.count)}` }))} /></Held></div>
@@ -1532,13 +1528,15 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       return sheet({
         a: <>
           <Heading lead title={<>You planned {howLong(f.planned)}{f.did ? <> and did {howLong(f.did)}</> : null}</>} wash={WASH.sienna} />
-          {share && <p data-wrap-hero className="m-0 my-auto tabular-nums" style={ROLE.hero}><RollText text={share} at={accent} /></p>}
-          <p className={`m-0 text-pretty ${share ? '' : 'my-auto'}`} style={ROLE.lead}>{share ? 'of the time you planned, done' : 'planned, none of it done yet'}, on {plural(f.planRows.length, 'task')} with a time and a date {spanWord(f)}.</p>
+          <div className="my-auto">
+            {share && <p data-wrap-hero className="m-0 tabular-nums" style={ROLE.hero}><RollText text={share} at={accent} /></p>}
+            <p className="m-0 text-pretty" style={ROLE.lead}>{share ? 'of the time you planned, done' : 'planned, none of it done yet'}, on {plural(f.planRows.length, 'task')} with a time and a date {spanWord(f)}.</p>
+          </div>
         </>,
         // Each task's done against its planned; nothing done is said in words, never a 0%.
         b: <div className="my-auto"><Held by={6}><Receipt at={accent} title="Planned · done" when={spanSaid(f)} total={f.did ? 'Done' : 'Planned'}
           totalSaid={f.did ? howLong(f.did) : howLong(f.planned)} foot={f.did ? `of ${howLong(f.planned)} planned` : undefined}
-          rows={rows.map((row) => ({ name: cut(row.name, 34), said: row.did ? `${howLong(row.did)} / ${howLong(row.planned)}` : `${howLong(row.planned)}, none` }))} /></Held></div>
+          rows={rows.map((row) => ({ name: cut(row.name, 60), said: row.did ? `${howLong(row.did)} / ${howLong(row.planned)}` : `0 / ${howLong(row.planned)}` }))} /></Held></div>
       })
     }
     case 'own':
@@ -1546,15 +1544,21 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       return sheet({
         a: <>
           <Label>In your own words</Label>
-          <p data-wrap-own className="m-0 mt-[0.7em] text-balance" style={ROLE.headLead}>{f.line}</p>
-          <div className="mt-[1em]"><Note>Written {spanWord(f)}, as you wrote it.</Note></div>
+          <div className="my-auto max-w-[30em]">
+            <Hand text={f.line ?? ''} className="text-[2.4em] leading-[1.2] text-pretty" />
+            <div className="mt-[1em]"><Note>Written {spanWord(f)}, as you wrote it.</Note></div>
+          </div>
         </>,
-        b: (f.pictures[2] ?? f.pictures[0]) ? <DetailOf picture={(f.pictures[2] ?? f.pictures[0])!} /> : <div className="my-auto">{ink('horizon', WASH.indigo, 'w-full')}</div>
+        // Your line alone: a picture beside it was never the line's own (the 3 Dec run set a site's logo, "Claud", there).
+        drawing: ink('quill', WASH.indigo, 'w-[46%]')
       })
     case 'met': {
       // People and sources you met in the span (work list 310), from the one count: new, back again, quoted most.
       // Every count is the length of the list under it; a long list ends "and 3 more", so the two always agree.
-      const { people, sources } = f.counts
+      // A character named with "The" ("The creature") is not a person you met; it stays with its book.
+      const person = (one: { name: string }): boolean => !/^the\s/i.test(one.name)
+      const people = { ...f.counts.people, fresh: f.counts.people.fresh.filter(person), returning: f.counts.people.returning.filter(person), most: f.counts.people.most.filter(person) }
+      const { sources } = f.counts
       const names = (list: { name: string; n: number }[]): string => {
         const shown = list.slice(0, 6).map((one) => cut(one.name, 40))
         return list.length > 6 ? `${shown.join(', ')} and ${num(list.length - 6)} more` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0] ?? ''
@@ -1608,49 +1612,36 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // read as "tacky" (the owner, 2 Dec). Beside it, the other tags you filed under, each with its count as a kraft
       // label strung on a line, so the page is never half blank (the lead, 2 Dec).
       const tint = tagTint(f.tag!.name)
-      const others = b.themes.filter((one) => one.name.toLowerCase() !== f.tag!.name.toLowerCase()).slice(0, 5)
       return sheet({
         ratio: '1fr 0.8fr',
         a: <>
-          <Heading lead title="The tag you kept reaching for" note={`#${f.tag!.name}, on ${plural(f.tag!.n, 'note')} ${spanWord(f)}, more than any other. Click the tag to swing it.`} wash={tint} />
-          {others.length > 0 && <div data-wrap-tag-others className="my-auto">
-            <Label className="mb-[0.7em]">Also on your notes</Label>
-            <ul className="m-0 flex list-none flex-wrap gap-[0.6em] p-0">
-              {others.map((one, i) => (
-                <motion.li key={one.name} className="flex items-center gap-[0.5em] rounded-[3px] py-[0.35em] pr-[0.8em] pl-[0.5em] shadow-[0_2px_4px_-1px_rgb(30_20_10/0.25)]"
-                  style={{ background: 'linear-gradient(160deg, #efdcae, #e2c88f)', color: '#2a1f12', rotate: `${(i % 3) - 1}deg` }}
-                  initial={accent === undefined || still() ? false : { opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE, delay: (accent ?? 0) + 0.3 + 0.08 * Math.pow(i, 0.8) }}>
-                  <span aria-hidden className="size-[0.55em] rounded-full" style={{ background: tagTint(one.name), boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.2)' }} />
-                  <span style={{ fontFamily: TYPE.serif, fontWeight: 600 }}>#{cut(one.name, 24)}</span>
-                  <span className="tabular-nums" style={{ ...ROLE.label, color: '#5b4526' }}>{plural(one.n, 'note')}</span>
-                </motion.li>
-              ))}
-            </ul>
-          </div>}
+          <Heading lead title="The tag you kept reaching for" note={`#${f.tag!.name}, on ${plural(f.tag!.n, 'note')} ${spanWord(f)}, more than any other: the figure below. Click the tag to swing it.`} wash={tint} />
+          <p data-wrap-hero className="m-0 my-auto tabular-nums" style={ROLE.hero}><RollText text={num(f.tag!.n)} at={accent} /></p>
         </>,
         b: <div data-wrap-tag-tile className="my-auto"><LuggageTag name={f.tag!.name} count={plural(f.tag!.n, 'note')} tint={tint} at={accent} /></div>
       })
     }
     case 'figures': {
-      const rows: [string, ReactNode, string?][] = [
-        // A figure with nothing in it is left out, never a row of 0 (work list 311); the counts are Stats' own (counts.ts).
-        ...(b.words ? [['Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} />, 'quotes left out'] as [string, ReactNode, string]] : []),
-        ...(b.wroteOn.length ? [['Days you wrote on', num(b.wroteOn.length), b.wroteOn.length >= f.days ? 'every day, no gap' : `of ${plural(f.days, 'day')}`] as [string, ReactNode, string]] : []),
-        // The run only when it is not every day written (then it says the line above again).
-        ...(b.streak.n >= 2 && b.streak.n < b.wroteOn.length ? [['Longest run of days', `${num(b.streak.n)} days`, `${dayjs(b.streak.from).format('D MMM')} to ${dayjs(b.streak.to).format('D MMM')}`] as [string, ReactNode, string]] : []),
-        ...(b.hour ? [['Busiest hour', hourSaid(b.hour.hour), `${num(b.hour.n)} notes and gems`] as [string, ReactNode, string]] : []),
-        // The title page's "more than last month", shown here with its figure: what it is set against, short enough
-        // for a stamp's note.
-        ...(f.captures ? [['Things caught', num(f.captures), f.before > 0 ? `${num(f.before)} ${f.period === 'month' ? `in ${dayjs(f.from).subtract(1, 'month').format('MMMM')}` : f.period === 'year' ? `in ${dayjs(f.from).year() - 1}` : 'the week before'}` : undefined] as [string, ReactNode, string?]] : []),
-        ...(f.gems ? [['Gems kept', num(f.gems)] as [string, ReactNode]] : []),
-        ...(f.counts.reviews ? [['Cards reviewed', num(f.counts.reviews), `on ${plural(f.counts.reviewDays, 'day')}`] as [string, ReactNode, string]] : []),
-        ...(f.counts.tasksDone ? [['Tasks done', num(f.counts.tasksDone)] as [string, ReactNode]] : []),
-        ...(b.quotes ? [['Lines kept', num(b.quotes), b.hands > 1 ? `in ${num(b.hands)} voices` : undefined] as [string, ReactNode, string?]] : []),
-        ...(b.pages ? [['Pages begun', num(b.pages)] as [string, ReactNode]] : []),
-        ...(f.minutes >= 1 ? [['Focus', howLong(f.minutes), `over ${plural(f.sessions, 'session')}`] as [string, ReactNode, string]] : [])
-      ]
+      // Each figure appears once in the whole digest (the 3 Dec critique: "most figures repeat earlier pages"): a figure
+      // a page already showed is left off this sheet. What is left is said plainly, never "QUOTES LEFT OUT".
+      const shown = new Set(contents)
+      const rows: [string, ReactNode, string | undefined, string][] = []
+      const add = (label: string, value: ReactNode, said: string, note?: string): void => void rows.push([label, value, note, said])
+      if (b.words) add('Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} />, num(b.words), 'in your own notes')
+      if (b.wroteOn.length && !shown.has('days')) add('Days you wrote on', num(b.wroteOn.length), num(b.wroteOn.length), b.wroteOn.length >= f.days ? 'every day, no gap' : `of ${plural(f.days, 'day')}`)
+      if (b.streak.n >= 2 && b.streak.n < b.wroteOn.length && !shown.has('days')) add('Longest run', `${num(b.streak.n)} days`, `${num(b.streak.n)} days`, `${dayjs(b.streak.from).format('D MMM')} to ${dayjs(b.streak.to).format('D MMM')}`)
+      if (b.hour && !shown.has('hours')) add('Busiest hour', hourSaid(b.hour.hour), hourSaid(b.hour.hour), `${num(b.hour.n)} notes and gems`)
+      if (f.captures) add('Things caught', num(f.captures), num(f.captures), f.before > 0 ? `${num(f.before)} ${f.period === 'month' ? `in ${dayjs(f.from).subtract(1, 'month').format('MMMM')}` : f.period === 'year' ? `in ${dayjs(f.from).year() - 1}` : 'the week before'}` : undefined)
+      if (f.gems) add('Gems kept', num(f.gems), num(f.gems))
+      if (f.counts.reviews) add('Cards reviewed', num(f.counts.reviews), num(f.counts.reviews), `on ${plural(f.counts.reviewDays, 'day')}`)
+      if (f.counts.tasksDone) add('Tasks done', num(f.counts.tasksDone), num(f.counts.tasksDone))
+      if (b.quotes && !shown.has('lines')) add('Lines kept', num(b.quotes), num(b.quotes), b.hands > 1 ? `in ${num(b.hands)} voices` : undefined)
+      if (b.pages) add('Pages begun', num(b.pages), num(b.pages))
+      if (f.minutes >= 1 && !shown.has('focus')) add('Focus', howLong(f.minutes), howLong(f.minutes), `over ${plural(f.sessions, 'session')}`)
       // A whole sentence or nothing, never one cut mid-word (work list 303).
-      const first = b.lines[0] ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
+      // Never a line from a website (the 3 Dec run closed the month on a joke from youtube.com), nor the Lines page's own first.
+      const site = /\b[a-z0-9-]+\.(?:com|org|net|io|co|dev|app|tv|me)\b/i
+      const first = b.lines.find((one, i) => !(one.from && site.test(one.from)) && !(one.who && site.test(one.who)) && !(i === 0 && shown.has('lines'))) ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
       const whole = first ? wholeSentence(first.text, 150) : null
       const line = first && whole ? { ...first, text: whole } : null
       return sheet({
@@ -1658,7 +1649,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         a: <>
           <Heading title={`The ${f.period} in figures`} wash={WASH.sienna} />
           {/* A sheet of stamps, one a figure (GK.DSN's nine): laid one after another, the last postmarked. */}
-          <StampSheet period={f.period} at={accent} figures={rows.slice(0, 9).map(([label, value, note]) => ({ label, value, note }))} />
+          <StampSheet period={f.period} from={f.from} at={accent} figures={rows.slice(0, 6).map(([label, value, note, said]) => ({ label, value, note, long: said.length }))} />
         </>,
         // The right half closes the span on your book, Settings' own (reader-card.tsx), bound in the span's cloth, with
         // the line of the span and the last word under it.
@@ -1742,16 +1733,6 @@ function BriefBanner({ src, title, lead, edges, at }: { src: string; title: stri
         <span className="block italic" style={{ fontFamily: TYPE.serif, fontSize: '1.3em', lineHeight: 1 }}>The</span>
         <span className="block" style={{ fontFamily: TYPE.display, fontSize: 'min(3.4em, 10.5cqw)', lineHeight: 0.9, letterSpacing: '-0.01em' }}>{lead} Digest</span>
       </motion.figcaption>
-    </figure>
-  )
-}
-
-/** One of your pictures as a detail, never whole, with what it is a detail of under it (the thought and own pages). */
-function DetailOf({ picture }: { picture: Picture }): React.JSX.Element {
-  return (
-    <figure data-wrap-detail className="m-0 my-auto ml-auto w-[76%]">
-      <Float hold={false} clock={{ period: 6.8, phase: 0.9 }}><Detail src={picture.stored ?? picture.src} title={picture.title} className="aspect-[3/4] w-full rounded-[3px] shadow-[0_10px_24px_-12px_rgb(0_0_0/0.5)]" /></Float>
-      <figcaption className="mt-[0.6em] text-right" style={ROLE.label}>A detail of {cut(picture.title, 40)}</figcaption>
     </figure>
   )
 }
