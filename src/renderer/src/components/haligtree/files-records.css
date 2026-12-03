@@ -33,6 +33,22 @@
   --cs-shell: color-mix(in oklab, var(--cs-tint) 42%, transparent);
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45)) drop-shadow(0 5px 8px rgb(0 0 0 / 0.35));
 }
+/* A row's small tape (48px, Files › Audio's list, a table's face): at that size the clear shell read pale and washed out
+   on the paper (the owner, 3 Dec: "darken"). Deeper shades of the accent, a shell that holds more of its colour and a
+   firmer rim and ink, so it reads clearly in light and dark; the three tones stay three steps of the one accent. */
+.files-tape[data-size='small'] {
+  --cs-tint: color-mix(in oklab, var(--tt-brand-color-500) 82%, #000);
+  --cs-shell: color-mix(in oklab, var(--cs-tint) 70%, transparent);
+  --cs-front: color-mix(in oklab, var(--cs-tint) 34%, transparent);
+  --cs-rim: color-mix(in oklab, var(--cs-tint) 40%, #000);
+  --cs-quiet: color-mix(in oklab, var(--cs-tint) 45%, #3a322b);
+}
+.files-tape[data-size='small'][data-tone='0'] {
+  --cs-tint: var(--tt-brand-color-500);
+}
+.files-tape[data-size='small'][data-tone='2'] {
+  --cs-tint: color-mix(in oklab, var(--tt-brand-color-500) 58%, #000);
+}
 
 /* The tapes on "All": lying one on another, each further back a little higher, each turned a hair its own way, as
    tapes in a pile never lie quite straight (files-shelves.tsx, Pile). The front one lifts when the pile is pointed at. */
