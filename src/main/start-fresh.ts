@@ -57,6 +57,8 @@ const STATS: { table: string; what: [string, string]; where?: string }[] = [
   { table: 'note_opens', what: ['note in “Opened lately”', 'notes in “Opened lately”'] },
   { table: 'usage_counts', what: ['usage count', 'usage counts'] },
   { table: 'folder_use', what: ['folder pick remembered', 'folder picks remembered'] },
+  // ⌘K's remembered picks (picks.ts): what you open most and lately leads ⌘K before typing; a fresh start forgets it too (the owner, 3 Dec).
+  { table: 'picks', what: ['⌘K pick remembered', '⌘K picks remembered'] },
   { table: 'article_reads', what: ['article read, as counted', 'articles read, as counted'] },
   { table: 'media_opened', what: ['file opened, as counted', 'files opened, as counted'] },
   { table: 'media_place', what: ['place kept in a video', 'places kept in videos'] },

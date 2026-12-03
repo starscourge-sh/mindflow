@@ -37,6 +37,8 @@ try {
     highlights: n('select count(*) from pdf_highlights'),
     inbox: n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null")
   }
+  // Something opened from ⌘K before the fresh start, as anyone would have.
+  await v('picks:add', 'view:home', 'ho')
   await c.go('settings'); await h.click('[data-section="Your book"]'); await wait(600)
   await h.click('[data-fresh-open]'); await wait(1200)
   const shown = await h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-fresh-line]')].map((one) => [one.getAttribute('data-fresh-line'), Number(one.getAttribute('data-n'))])))
@@ -75,6 +77,8 @@ try {
   }
   await check('the Inbox kept as it was', n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null") === before.inbox)
   await check('Review has no decks and nothing due', (await v('decks:list')).length === 0 && (await v('review:queue')).length === 0)
+  // ⌘K forgets what was opened before too (the owner, 3 Dec): before typing it leads with nothing from the old book.
+  await check('⌘K remembers no picks from before', n('select count(*) from picks') === 0, String(n('select count(*) from picks')))
   await check('Tasks shows none of the old open tasks', (await v('tasks')).filter((one) => one.status === 'open').length === 0)
   await check('highlights, ribbons, reading progress and review history at zero', n('select count(*) from pdf_highlights') + n('select count(*) from ribbons') + n('select count(*) from pdf_reading') + n('select count(*) from review_log') === 0)
   // Put away, by id (a deck is listed by its name, so its cards are checked by their own ids): none in the Feed or Home.
