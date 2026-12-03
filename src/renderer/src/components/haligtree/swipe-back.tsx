@@ -21,7 +21,7 @@ import { EASE, still } from '@/lib/motion'
  * sideways scroller under the pointer that can still move keeps the swipe.
  */
 export type SwipeName = { title: string; icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint?: string }
-type Trail = { views: unknown[]; at: number }
+type Trail = { views: { focus?: string }[]; at: number }
 type Props = {
   front: () => string
   trailOf: (key: string) => Trail | null
