@@ -106,7 +106,9 @@ export function ownDecks(cards: BrowsedCard[], made: string[]): OwnDeck[] {
     return {
       tag, made: made.includes(tag), active: held.filter((one) => !one.paused).length, label: up ? tag.slice(up.length + 1) : tag, depth: depthOf(tag), cards: held.length,
       fresh: held.filter((one) => one.stage === 'new' && !one.paused).length,
-      due: held.filter((one) => !one.paused && one.dueAt && Date.parse(one.dueAt) <= now).length,
+      // A card not studied yet is counted once, as that, never also as due (its due date is set the moment it is made):
+      // a deck of one new card said "1 due · 1 not studied yet" over "1 card". Shared decks count the same way (decks:list).
+      due: held.filter((one) => !one.paused && one.stage !== 'new' && one.dueAt && Date.parse(one.dueAt) <= now).length,
       sample: held[0]?.prompt.replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim() ?? ''
     }
   })
