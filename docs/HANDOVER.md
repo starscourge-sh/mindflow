@@ -20,7 +20,8 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   - One-time step 6 (haligtree.ts, `user_version` 6): the 65 subtasks the 2 Dec move left open under finished or dropped tasks close as their task did, on the next start (owner's OK, 3 Dec).
 - Not done, said plainly:
   - Digest frames on the owner's book copy: the look script did not open the digest there; the sandbox month and year pages stalled on "waiting for fonts" in screenshots.
-  - The Year page's ruler of 365 hairlines; cut all-day chips in Calendar; quick capture's foot blinking for a frame and its empty writing side.
+  - Quick capture's foot blinking for a frame as it opens and as ⌘\ toggles the panel: not reproduced. Filmed at 50 ms with page.screenshot and logged every frame inside the page (the foot's place, its opacity and every faded part's), on the full box and the pill, first and later opens, after a send, and both ways of ⌘\: the foot never shows for a lone frame (on ⌘\ from the pill it fades in from 260 to 330 ms, as box-morph means it to). What page.screenshot cannot see is main's own drawing (the window shown, the frost put back), so the blink is likely there; it needs a capture of the window itself, which the test rules forbid on the owner's screen.
+  - Done 3 Dec (helper): the Year page draws twelve month bars instead of 365 hairlines; Calendar's all-day rows are as tall as a chip at any text size; an empty quick capture wears the day at its head.
   - Digest references R149, R151, R153 and R155 are not built.
   - ⌥-click "fold every task's subtasks" jumps (68 to 128px in one 50 ms step); also on main before today.
   - A ticked task leaving Today's three in the owner's book: not reproduced in the sandbox (qa/three-tick.mjs passes).
