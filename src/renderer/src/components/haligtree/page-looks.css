@@ -28,21 +28,25 @@
 
 /* --- Source in the margin (item 249). Only on a page wide enough for a margin column; narrower, nothing moves. */
 [data-margin-source] { display: none; }
-/* The page from its left edge: the page's own gutter, the margin column (the source in a hand), the rule, then the
-   words' usual gutter again, where the line numbers and each block's "+ ⋮⋮" handle stand, so neither ever lies over
-   the source (3 Dec: “Gaston [+⋮⋮] Vere”, the numbers 2 to 5 beside it). `--mf-margin-gap` is that last gutter;
-   MarginSource (page-looks.tsx) reads both widths to place the source. */
-@container note (min-width: 50rem) {
+/* The page from its left edge: 1rem, the margin column (the source in a hand), the rule, then a gap
+   where each block's "+ ⋮⋮" handle stands, then the words. The note's line numbers are not drawn: the source takes
+   their place, as a printed page has none (3 Dec: “Gaston [+⋮⋮] Vere”, the numbers 2 to 5 over it).
+   `--mf-margin-gap` is that gap; MarginSource (page-looks.tsx) reads both widths to place the source. 46rem, as
+   `MARGIN_FROM_REM` there says, so the notice never claims a column the page cannot show. */
+@container note (min-width: 46rem) {
+  [data-look-margin] .mf-lines { display: none; }
   [data-look-margin] .haligtree-editor-content { position: relative; }
   [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor {
     --mf-margin-col: 8rem;
+    /* The block handle and its 24px offset need 4.5rem: the gap holds them. The column starts 1rem in from the page's
+       edge, in place of the page's own gutter, so the words lose no width to it beyond the column itself. */
     --mf-margin-gap: 4.75rem;
-    padding-left: calc(4.75rem + var(--mf-margin-col) + var(--mf-margin-gap));
+    padding-left: calc(1rem + var(--mf-margin-col) + var(--mf-margin-gap));
     /* The margin rule: one fine printed line down the page, the column's edge, from under the title. */
     background-image: linear-gradient(color-mix(in oklab, var(--foreground) 16%, transparent), color-mix(in oklab, var(--foreground) 16%, transparent));
     background-size: 1px calc(100% - var(--mf-rule-top, 0px));
     background-repeat: no-repeat;
-    background-position: calc(4.75rem + var(--mf-margin-col) + 0.75rem) var(--mf-rule-top, 0px);
+    background-position: calc(1rem + var(--mf-margin-col)) var(--mf-rule-top, 0px);
   }
   /* The title spans the page above the margin, as a form's head does. */
   [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > :first-child:is(p, h1, h2, h3) {
@@ -53,7 +57,7 @@
     flex-direction: column;
     gap: 0.125rem;
     position: absolute;
-    width: calc(8rem - 0.25rem);
+    width: calc(8rem - 0.75rem);
     font-family: var(--mf-hand);
     font-size: 1.15rem;
     line-height: 1.15;

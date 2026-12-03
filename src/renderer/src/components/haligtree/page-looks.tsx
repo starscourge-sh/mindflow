@@ -56,12 +56,14 @@ function flip(table: NoteTable, id: string, key: keyof typeof FIELD, now: unknow
  * source, the dictionary line only on a word: never a choice that would change nothing.
  */
 export function pageLookLines(table: NoteTable, id: string, looks: PageLooks, has: { source: boolean; word: boolean }): (Line | { label: string; items: Line[] })[] {
-  const line = (key: 'form' | 'margin' | 'furniture' | 'entry', label: string, hint: string, on: string, off: string): Line => ({
-    label, hint, on: looks[key], run: () => flip(table, id, key, looks[key] || null, !looks[key] || null, looks[key] ? off : on)
+  const line = (key: 'form' | 'margin' | 'furniture' | 'entry', label: string, hint: string, on: string | (() => string), off: string): Line => ({
+    label, hint, on: looks[key], run: () => flip(table, id, key, looks[key] || null, !looks[key] || null, looks[key] ? off : typeof on === 'string' ? on : on())
   })
+  // Said only when true: on a page too narrow for the column, the source stays under the words until it is wider.
+  const marginSaid = (): string => (marginFits(id) ? 'Its source sits in the margin now' : 'Source in the margin is on: it shows when the page is wider')
   return [
     line('form', 'Subject and date', 'Its head as a printed form, the day it was begun stamped', 'Subject and date on, for this note only', 'The plain head is back'),
-    ...(has.source ? [line('margin', 'Source in the margin', 'Where it came from beside its words, in a hand', 'Its source sits in the margin now', 'Its source is back under its words')] : []),
+    ...(has.source ? [line('margin', 'Source in the margin', 'Where it came from beside its words, in a hand', marginSaid, 'Its source is back under its words')] : []),
     line('furniture', 'Book furniture', 'Page numbers, tabs for its sections, a ribbon where you stopped', 'Book furniture on, for this note only', 'Book furniture put away'),
     ...(has.word ? [line('entry', 'Dictionary entry', 'The word as a dictionary prints it', 'Set as a dictionary entry', 'The plain word is back')] : []),
     {
@@ -72,6 +74,15 @@ export function pageLookLines(table: NoteTable, id: string, looks: PageLooks, ha
       ]
     }
   ]
+}
+
+/** The width a note's page needs for the margin column (page-looks.css, `@container note (min-width: 46rem)`). */
+const MARGIN_FROM_REM = 46
+/** Whether this note's page, as it stands now, is wide enough for the margin column. */
+function marginFits(id: string): boolean {
+  const page = document.querySelector(`[data-open="${CSS.escape(id)}"].note-pane > :first-child`)
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  return !!page && page.getBoundingClientRect().width >= MARGIN_FROM_REM * rem
 }
 
 /** Every look's own label, for the ⋯ menu to place them under “Look” (note-extras.tsx). */
@@ -238,7 +249,7 @@ export function MarginSource({ on, who, where, year }: { on: boolean; who?: stri
     const measure = (): void => {
       const style = getComputedStyle(words)
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-      // The margin column and the words' gutter after it, both in rem (page-looks.css): the source starts where they do.
+      // The margin column and the gap after it (where the block handle stands), in rem (page-looks.css).
       const column = ((parseFloat(style.getPropertyValue('--mf-margin-col')) || 0) + (parseFloat(style.getPropertyValue('--mf-margin-gap')) || 0)) * rem
       const first = bodyStart(words)
       const top = words.offsetTop + (first?.offsetTop ?? 0)
