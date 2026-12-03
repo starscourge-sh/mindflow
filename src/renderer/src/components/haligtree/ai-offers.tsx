@@ -40,8 +40,11 @@ export function WeekParagraph({ monday, had, onKeep }: { monday: string; had: st
     // Its height glides from the orb's line to the paragraph, so the fields under it slide down, never jump.
     <Grows data-mac-needs="ai" data-ai-week={said ? 'written' : 'writing'} className="mb-6">
       {!said ? <Orb label="Writing your week on this Mac…" /> : (
+        // App-made words look app-made: its label first, then the paragraph in the muted ink and the italic of a margin
+        // note, never the person's own ink; once kept, in the summary, it is theirs and set as theirs (3 Dec pass).
         <div data-ai-week-text className="animate-in fade-in-0 rounded-xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] px-4 py-3 duration-200">
-          <p className="text-body text-foreground text-pretty">{text}</p>
+          <p className="mb-1.5 text-meta font-medium text-muted-foreground">The week, as Hal AI read it</p>
+          <p className="text-body text-(--mf-muted-strong) italic text-pretty">{text}</p>
           <p className="mt-1.5 text-meta text-muted-foreground">{ON_THIS_MAC}</p>
           {!inSummary && (
             <div className="mt-2 flex items-center gap-1.5">

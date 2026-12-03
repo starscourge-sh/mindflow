@@ -39,7 +39,7 @@ try {
   await h.locator('[data-period-steps] button', { hasText: /^Week$/ }).first().click()
   let text = ''
   for (let t = 0; t < 6000 && !text; t += 300) (await wait(300), (text = await h.evaluate(() => document.querySelector('[data-ai-week-text]')?.textContent ?? '')))
-  check('the Week page writes its paragraph on its own as it opens, no button', /This week you kept/.test(text) && !(await h.$('[data-ai-week-ask]')), text.slice(0, 120))
+  check('the Week page writes its paragraph on its own as it opens, no button', /A week of \d+ note/.test(text) && !(await h.$('[data-ai-week-ask]')), text.slice(0, 120))
   for (const [scale, view] of [['Week', 'weekpage'], ['Month', 'monthpage'], ['Year', 'yearpage']]) {
     if (scale !== 'Week') (await h.locator('[data-period-steps] button', { hasText: new RegExp(`^${scale}$`) }).first().click(), await wait(1400))
     check(`${scale}: opened, no field holds the caret and no Vim mode word shows`, (await caret()) === null && !(await modeWords()).length, `${await caret()} ${await modeWords()}`)

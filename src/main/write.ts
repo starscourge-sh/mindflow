@@ -111,11 +111,15 @@ export function registerWrite(): void {
     // Written once a week and kept, apart from the person's own page (never one of its fields, so it is never taken for
     // their words): written again only when the week's notes changed since (the owner, 27 Nov: "do this automatically").
     db.exec('create table if not exists week_paragraphs (monday text primary key, sign text not null, text text not null, at text not null)')
-    const sign = createHash('sha1').update(notes).digest('hex')
+    // The way it is asked is part of what it was written from: asked a new way, each week is written again once.
+    const ask = `You describe what someone's week held, from the notes they kept, in one short paragraph of three to five sentences, as a diary's margin note in the past tense ("A week of ...", "Most of it went to ..."). Say what the notes were about; never tell them what to do, never "you need to" or "you should". ${PLAIN}`
+    const sign = createHash('sha1').update(ask).update(notes).digest('hex')
     const kept = db.prepare('select sign, text from week_paragraphs where monday = ?').get(String(monday)) as { sign: string; text: string } | undefined
     if (kept?.sign === sign) return { text: kept.text }
-    const said = await write(`You sum up someone's week from the notes they kept, in one short paragraph of three to five sentences, speaking to them as "you". ${PLAIN}`, notes,
-      `This week you kept ${plural(rows.length, 'note')}, among them “${rows[0].title.replace(/[.!?]+$/, '')}”. (Written by a stand-in for Hal AI, for a test.)`)
+    // It read as orders in the second person ("you need to read the bible cover to cover", 3 Dec pass): a summary says
+    // what the week held, in the past tense, and leaves the doing to the person.
+    const said = await write(ask, notes,
+      `A week of ${plural(rows.length, 'note')}, among them “${rows[0].title.replace(/[.!?]+$/, '')}”. (Written by a stand-in for Hal AI, for a test.)`)
     if ('text' in said && said.text.trim()) db.prepare(`insert into week_paragraphs (monday, sign, text, at) values (?, ?, ?, ?)
       on conflict (monday) do update set sign = excluded.sign, text = excluded.text, at = excluded.at`).run(String(monday), sign, said.text.trim(), new Date().toISOString())
     return said

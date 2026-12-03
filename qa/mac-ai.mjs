@@ -52,7 +52,7 @@ for (const level of ['every', 'macos15', 'macos26', 'ai']) {
     let text = ''
     for (let t = 0; t < 6000 && ai && !text; t += 300) (await wait(300), (text = await h.evaluate(() => document.querySelector('[data-ai-week-text]')?.textContent ?? '')))
     if (!ai) (await wait(1500), (text = await h.evaluate(() => document.querySelector('[data-ai-week]')?.textContent ?? '')))
-    check(`${level}: the Week page ${ai ? 'writes' : 'does not write'} “Your week, in a paragraph” on its own, with no button`, (ai ? /This week you kept/.test(text) : !text) && !(await h.$('[data-ai-week-ask]')), text.slice(0, 120))
+    check(`${level}: the Week page ${ai ? 'writes' : 'does not write'} “Your week, in a paragraph” on its own, with no button`, (ai ? /A week of \d+ note/.test(text) : !text) && !(await h.$('[data-ai-week-ask]')), text.slice(0, 120))
     if (ai) {
       check('ai: the paragraph is said to be written on this Mac, not kept yet', /Written on this Mac/.test(text), text.slice(0, 160))
       // Opened again, the week unchanged: read back at once, never written again (main/write.ts week_paragraphs).
@@ -67,7 +67,7 @@ for (const level of ['every', 'macos15', 'macos26', 'ai']) {
       await wait(1200)
       const monday = await h.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
       const page = await v('period', `week:${monday}`).catch(() => null)
-      check('ai: “Keep it as the summary” keeps it, to change as you like', /This week you kept/.test(page?.fields?.summary ?? ''), JSON.stringify(page?.fields ?? {}).slice(0, 200))
+      check('ai: “Keep it as the summary” keeps it, to change as you like', /A week of \d+ note/.test(page?.fields?.summary ?? ''), JSON.stringify(page?.fields ?? {}).slice(0, 200))
     }
     // A question's clue.
     const question = await v('question:new', 'What did the Stoics think about judgement?')
