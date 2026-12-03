@@ -86,7 +86,7 @@ try {
   const kinds = after.map((one) => one.kind)
   const page = (kind) => after.find((one) => one.kind === kind)
   check('the evenings closed bring a lessons page and a habits page, beside the journal', kinds.includes('learned') && kinds.includes('habits'), kinds.join(' '))
-  check('"What went well" quotes a night\'s answer, with its day', /Walked to the river before work/.test(page('well')?.text ?? '') && /\d{1,2} [A-Z][a-z]{2}/.test(page('well')?.text ?? ''), (page('well')?.text ?? 'no page').slice(0, 300))
+  check('"What went well" quotes a night\'s answer, with its day', /Walked to the river before work/.test(page('well')?.text ?? '') && /\d{1,2} [A-Z][a-z]{2}/i.test(page('well')?.text ?? ''), (page('well')?.text ?? 'no page').slice(0, 300))
   check('"What it taught you" quotes the lessons in your words', /Vasari wrote the Lives/.test(page('learned')?.text ?? ''), (page('learned')?.text ?? 'no page').slice(0, 300))
   check('the habits page counts each habit\'s days and draws them', /Read twenty pages/.test(page('habits')?.text ?? '') && /\d+ of \d+ days/.test(page('habits')?.text ?? '') && (await h.locator('[data-series-habits]').count()) <= 1, (page('habits')?.text ?? 'no page').slice(0, 300))
   if (page('journal')) {

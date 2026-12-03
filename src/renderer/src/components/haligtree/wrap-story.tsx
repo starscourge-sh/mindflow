@@ -331,8 +331,8 @@ const LABEL: Record<Kind, string> = {
 const MOST = 12
 /** The order pages are read in. */
 const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'well', 'learned', 'habits', 'days', 'hours', 'focus', 'sites', 'plan', 'figures']
-/** Which pages are kept when there are too many: what you kept and wrote first, focus and plans last. */
-const WORTH: Kind[] = ['lines', 'own', 'thought', 'journal', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'days', 'words', 'pictures', 'well', 'hours', 'focus', 'sites', 'plan']
+/** Which pages are kept when there are too many: what you kept and wrote first (your own nightly answers among it), focus and plans last. */
+const WORTH: Kind[] = ['lines', 'own', 'thought', 'journal', 'well', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'days', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
 
 const kindsOf = (f: Facts): Kind[] => {
   if (f.thin) return ['quiet']
