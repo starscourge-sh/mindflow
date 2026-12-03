@@ -209,8 +209,9 @@ try {
       await h.locator('button[aria-label="Your month"]').first().click()
       await h.waitForSelector('[data-group="Sites it kept you off"]', { timeout: 10000 })
       const section = h.locator('[data-group="Sites it kept you off"]')
-      for (const unit of ['weeks', 'months']) {
-        if (unit === 'months') { await section.locator('button', { hasText: 'Months' }).click(); await wait(500) }
+      // On "Your month" the section opens on months (it said "this week" on the month's page); then Weeks.
+      for (const unit of ['months', 'weeks']) {
+        if (unit === 'weeks') { await section.locator('button', { hasText: 'Weeks' }).click(); await wait(500) }
         const [site, count] = expect[unit][0] ?? []
         const total = expect[unit].reduce((n, one) => n + one[1], 0)
         await section.scrollIntoViewIfNeeded()
@@ -230,7 +231,7 @@ try {
       }
       const sideways = await h.evaluate(() => document.querySelector('[data-group="Sites it kept you off"]').scrollWidth > document.querySelector('[data-group="Sites it kept you off"]').clientWidth + 1)
       check(`Stats ${size}: the sites section never scrolls sideways`, !sideways)
-      await section.locator('button', { hasText: 'Weeks' }).click()
+      await section.locator('button', { hasText: 'Months' }).click()
     }
   }
 } finally {

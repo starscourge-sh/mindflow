@@ -336,7 +336,8 @@ export function FocusSections(): React.JSX.Element | null {
  * first sends one away; a period with none says so.
  */
 function SitesKeptOff(): React.JSX.Element | null {
-  const [span, setSpan] = useState<'weeks' | 'months'>('weeks')
+  // Months first: this sits on Stats' "Your month" (it said "this week" there); Weeks is a press away.
+  const [span, setSpan] = useState<'weeks' | 'months'>('months')
   // From the earlier of eight weeks and six months back, so the switch reads nothing more.
   const since = dayjs().startOf('month').subtract(5, 'month').startOf('week').subtract(1, 'week')
   const rows = useLive(() => sentAwaySince(since.toISOString()), null as SentAway[] | null, [since.format('YYYY-MM-DD')])
