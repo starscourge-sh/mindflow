@@ -7,7 +7,7 @@ import { TimeGone } from './time-gone'
 import { Children, Fragment, isValidElement, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
-import { useCaptures } from '@/components/capture-list'
+import { inInboxWindow, useCaptures } from '@/components/capture-list'
 import { textOf } from '@/components/rot-cards'
 import { chime } from '@/lib/sound'
 import { issues, type Repeat } from '@/lib/issues'
@@ -15,10 +15,10 @@ import { smallPicture, thumbsRead, useThumb } from '@/lib/notes'
 import { useDecoded } from '@/lib/decoded'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { backSaid, placed, standsIn, taskName } from '@/lib/tasks'
-import { dayKey, dayjs, num, plural, startOfDay } from '../../../../main/dates'
+import { dayKey, num, plural, startOfDay } from '../../../../main/dates'
 import { OLDER_CAPTURES } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
-import { splitTags, unloaded, unread, useLive, haligtree, whenInLine, type Pin as Pinned, type Settings, type Task } from '@/lib/haligtree'
+import { splitTags, unloaded, unread, useInboxDays, useLive, haligtree, whenInLine, type Pin as Pinned, type Settings, type Task } from '@/lib/haligtree'
 import { useKept } from '@/lib/nav'
 import { MenuButton, useTint } from './collection-header'
 import { GrainFill, onPaper, PAPER_INK, useNoteCover } from './grain'
@@ -547,13 +547,16 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
  */
 function InboxLine({ onOpen, onResting }: { onOpen: () => void; onResting: () => void }): React.JSX.Element {
   const every = useCaptures(true)
-  const week = dayjs().subtract(7, 'day').toISOString()
+  // Split by the Inbox's own rule (Settings' “Inbox shows”, and a note touched or pinned lately counts as recent), so
+  // the two numbers are the ones the Inbox shows: Home said "7 older wait" over an Inbox whose foot said 3 (3 Dec pass).
+  const days = useInboxDays()
   const open = every.filter((one) => one.status === 'open')
-  const fresh = open.filter((one) => !one.archivedAt && one.capturedAt >= week).length
-  const older = open.filter((one) => !one.archivedAt && one.capturedAt < week).length
+  const fresh = open.filter((one) => !one.archivedAt && inInboxWindow(one, days)).length
+  const older = open.filter((one) => !one.archivedAt && !inInboxWindow(one, days)).length
   const resting = open.filter((one) => !!one.archivedAt && one.folder === OLDER_CAPTURES).length
+  const span = !days ? 'waiting' : days === 7 ? 'this week' : days === 1 ? 'today' : `in the last ${num(days)} days`
   const parts = [
-    fresh > 0 && <><strong className="font-semibold tabular-nums">{num(fresh)}</strong> new this week</>,
+    fresh > 0 && <><strong className="font-semibold tabular-nums">{num(fresh)}</strong> {span}</>,
     older > 0 && <>{fresh > 0 ? <span className="tabular-nums">{num(older)}</span> : <strong className="font-semibold tabular-nums">{num(older)}</strong>} {fresh > 0 ? 'older' : older === 1 ? 'older note' : 'older notes'} {older === 1 ? 'waits' : 'wait'}</>,
     resting > 0 && <><span className="tabular-nums">{num(resting)}</span> resting in <button type="button" data-home-resting className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60" onClick={() => (chime('open'), onResting())}>{OLDER_CAPTURES}</button></>
   ].filter(Boolean)
