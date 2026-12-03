@@ -110,8 +110,10 @@ const MUTED_DAY = 'bg-[color-mix(in_oklab,var(--background)_97%,var(--foreground
 const weekOf = (day: Dayjs): number => { const thursday = day.startOf('week').add(3, 'day'); return Math.floor(thursday.diff(thursday.startOf('year'), 'day') / 7) + 1 }
 /** A month's weeks, "Weeks 44 – 49", or "Wk 44–49" narrow. */
 const weeksSaid = (month: Dayjs, narrow: boolean): string => narrow ? `Wk ${weekOf(month.startOf('month'))}–${weekOf(month.endOf('month'))}` : `Weeks ${weekOf(month.startOf('month'))} – ${weekOf(month.endOf('month'))}`
-/** "Oct 12 – 18", or "Sept 28 – Oct 4" across a month's end. */
-const rangeSaid = (a: Dayjs, b: Dayjs): string => a.isSame(b, 'month') ? `${a.format('MMM D')} – ${b.date()}` : `${a.format('MMM D')} – ${b.format('MMM D')}`
+/** "12 – 18 Oct", or "28 Sept – 4 Oct" across a month's end. */
+// Day before month, as every other page says a date (the Journal's "30 Nov – 6 Dec", a task's "Late · 30 Nov"): the
+// Calendar alone said "Nov 30 – Dec 6" (UI pass, 3 Dec).
+const rangeSaid = (a: Dayjs, b: Dayjs): string => a.isSame(b, 'month') ? `${a.date()} – ${b.format('D MMM')}` : `${a.format('D MMM')} – ${b.format('D MMM')}`
 
 const stored = <T extends string>(key: string, fallback: T, allowed: readonly T[]): T => {
   try {
@@ -409,7 +411,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const short = mode !== 'week' || first.month() === last.month() ? anchor.format('MMM YYYY') : title
   // Narrow, the days alone: the week's number is the part to spare.
   const said = (narrow: boolean): string => few ? (narrow ? `${FEW} days` : `${FEW} days · ${rangeSaid(first, last)}`) : mode === 'week' ? (narrow ? rangeSaid(first, last) : `Week ${weekOf(first)} · ${rangeSaid(first, last)}`)
-    : mode === 'day' ? (narrow ? anchor.format('ddd D') : `${anchor.format('dddd, MMM D')} · Week ${weekOf(anchor)}`)
+    : mode === 'day' ? (narrow ? anchor.format('ddd D') : `${anchor.format('dddd D MMM')} · Week ${weekOf(anchor)}`)
     // Narrow, beside the late count, "Weeks 44 – 49" was cut to "Weeks 4…", "Mon, Nov 9" to "Mon, No…" and "3 days · Nov 9 – 11"
     // to "3 days · …": the short forms keep their numbers whole (the month is in the title above, the dates on the days' heads).
     : weeksSaid(anchor, narrow)

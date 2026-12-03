@@ -205,7 +205,9 @@ function NoteFor({ one, onOpen }: { one: Occurrence; onOpen?: (type: string, id:
 }
 
 /** When an event is, said short: "All day", or its start and end. */
-const whenShort = (one: Occurrence): string => (one.allDay ? 'All day' : `${clock(one.start)} to ${clock(one.end)}`)
+// The same words for the same time as the event's block in the Calendar ("09:30 – 10:30"): the Journal's day said
+// "9:30 to 10:30" for the event the Calendar drew a step away (UI pass, 3 Dec).
+const whenShort = (one: Occurrence): string => (one.allDay ? 'All day' : span(one.start, one.end))
 
 /** A day's events, each with its note one tap away: on the Journal's day, under its writing. Nothing when the day has none. */
 export function DayEvents({ day, onOpen, className = '' }: { day: string; onOpen?: (type: string, id: string) => void; className?: string }): React.JSX.Element | null {
@@ -1038,7 +1040,7 @@ export function EventDetail({ eventKey, onKey, onClose, onOpen }: { eventKey: st
               <span className="text-muted-foreground">{lengthSaid(end.diff(start, 'minute'))}</span>
             </p>
           )}
-          {!one.allDay && <p className="pl-6 text-foreground/85">{start.format('ddd, MMM D')}{end.isSame(start, 'day') ? '' : ` – ${end.format('ddd, MMM D')}`}</p>}
+          {!one.allDay && <p className="pl-6 text-foreground/85">{start.format('ddd D MMM')}{end.isSame(start, 'day') ? '' : ` – ${end.format('ddd D MMM')}`}</p>}
           {!one.allDay && <p className="flex items-center gap-2 text-body text-(--mf-muted-strong)"><Globe aria-hidden className="size-4 shrink-0 text-foreground/70" />{zoneShort(Intl.DateTimeFormat().resolvedOptions().timeZone, start.toDate())} {cityOf(Intl.DateTimeFormat().resolvedOptions().timeZone)}</p>}
           {one.repeatSaid && <p className="flex items-center gap-2 text-body text-foreground/85"><RepeatIcon aria-hidden className="size-4 shrink-0 text-foreground/70" />{one.repeatSaid}</p>}
         </div>
