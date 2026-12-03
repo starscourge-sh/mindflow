@@ -144,19 +144,25 @@ window.addEventListener('pagehide', seen)
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && seen())
 /** Away this long counts as a long absence: back the next morning, or after a weekend. */
 const LONG = 6 * 60 * 60 * 1000
+/**
+ * The one thing you were last in before the absence, read once as the app starts, as `away` is. Read again each time
+ * Home was drawn, it was wherever you had just been in this run: a note opened from Home, then Back, and a "You were
+ * in" line for that note pushed the whole of Home down under the pointer (3 Dec, qa/back-nav.mjs: 600 → 663.5).
+ */
+const lastAtStart: LastPlace | null = (() => {
+  try {
+    return away >= LONG ? (JSON.parse(localStorage.getItem(LAST_PLACE) ?? 'null') as LastPlace | null) : null
+  } catch {
+    return null
+  }
+})()
 
 /**
  * Home's top line after a long absence: the one thing you were last in, said
  * plainly ("You were reading The Law Book, p. 12"), one click back there.
  */
 export function WelcomeBack({ onOpen, onView }: { onOpen: (type: string, id: string) => void; onView: (id: string, focus?: string) => void }): React.JSX.Element | null {
-  const [last] = useState<LastPlace | null>(() => {
-    try {
-      return away >= LONG ? (JSON.parse(localStorage.getItem(LAST_PLACE) ?? 'null') as LastPlace | null) : null
-    } catch {
-      return null
-    }
-  })
+  const last = lastAtStart
   const [page, setPage] = useState<number | null>(null)
   useEffect(() => {
     // The ribbon's page when one is laid (the book opens there), else the page kept as you read.

@@ -188,10 +188,19 @@ export function registerInsights(aiOn: () => boolean): void {
         if (doneOf(rows, withAi)) return
         // Turns count every row of the day, an old Resurface one too, so a turn is never asked twice.
         const turn = (db.prepare('select count(*) as n from feed_insights where day = ?').get(day) as { n: number }).n
-        const level = levelOf(day, turn, Object.fromEntries(LEVELS.map((one) => [one, weightOf(one)])) as Record<CardLevel, number>) ?? 'connect'
+        const mix = Object.fromEntries(LEVELS.map((one) => [one, weightOf(one)])) as Record<CardLevel, number>
+        let level = levelOf(day, turn, mix) ?? 'connect'
         // Resting: what the Feed showed or an insight used in the last 14 days, and today's posts.
         const rested = [...shownSince(db, dayKey(dayjs(day).subtract(REST_DAYS - 1, 'day')))]
-        const picked = await ask('feed:insight', [{ day, turn, level, rested }])
+        let picked = await ask('feed:insight', [{ day, turn, level, rested }])
+        // A Connect finds no two notes saying the same idea in words on about half its turns in a small book (eight
+        // pairs drawn, none sharing a phrase): the turn goes to another kind by the same mix instead of being spent,
+        // so the Feed still opens on three (3 Dec: seven of a day's sixteen turns were Connects that found no pair,
+        // and the day ended on two).
+        if (!picked && level === 'connect') {
+          const other = levelOf(day, turn, { ...mix, connect: 0 })
+          if (other) (level = other, (picked = await ask('feed:insight', [{ day, turn, level, rested }])))
+        }
         const id = randomUUID()
         const keep = (said: { quote: string; words: string } | null, sources: Passage[]): void =>
           void db.prepare('insert into feed_insights (id, day, turn, level, quote, words, sources, made_at, state) values (?, ?, ?, ?, ?, ?, ?, ?, ?)')

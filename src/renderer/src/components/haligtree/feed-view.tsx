@@ -1040,9 +1040,10 @@ function InsightPost({ card, onOpen, mark }: { card: Insight; onOpen: (type: str
                 const look = 'flex min-w-0 max-w-full cursor-pointer rounded-sm text-left text-foreground/85 underline-offset-2 hover:text-foreground hover:underline'
                 return (
                   <li key={one.id} className="flex min-w-0" title={one.title}>
-                    {/* A note, gem or question opens as every note named in an offer does (note-offers.tsx OfferNote): beside
-                        the Feed when there is room for a split, ⌘-click in a new tab, its card saying so. */}
-                    {one.type === 'capture' || one.type === 'nugget' || one.type === 'question'
+                    {/* A note, gem, question or Page opens as every note named in an offer does (note-offers.tsx OfferNote): beside
+                        the Feed when there is room for a split, ⌘-click in a new tab, its card saying so. A Page opened in
+                        place of the Feed (3 Dec: a Stretch on "How Florence learned perspective" took the Feed away). */}
+                    {one.type === 'capture' || one.type === 'nugget' || one.type === 'question' || one.type === 'article'
                       ? <OfferNote link={`${one.type}:${one.id}`} onOpen={onOpen} className={look}>{name}</OfferNote>
                       : <button type="button" onClick={() => openSource(one)} className={look}>{name}</button>}
                   </li>

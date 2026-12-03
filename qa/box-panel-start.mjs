@@ -36,7 +36,7 @@ const restart = async () => {
 }
 
 try {
-  await v('settings:set', { hintRate: 0, rotCount: 0, sounds: false, boxOneLine: false, boxGlance: false })
+  await v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false, boxOneLine: false, boxGlance: false })
   await page.evaluate(() => window.api.showPrompt())
   await wait(1000)
   await page.click(EDITOR)
