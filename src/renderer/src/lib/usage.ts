@@ -23,7 +23,7 @@ export const usage = (days = 30): Promise<Usage> => window.api.haligtree<Usage>(
 
 /** Each way said plainly, for Stats. */
 export const WAY_NAMES: Record<Via, string> = {
-  palette: '⌘K commands, like “Go to Inbox”',
+  palette: '⌘K, like “Go to Inbox”',
   sidebar: 'The sidebar',
   keys: 'Keys, like G then I',
   link: 'A link in a note',
@@ -32,6 +32,6 @@ export const WAY_NAMES: Record<Via, string> = {
   back: 'Back and Forward',
   notification: 'A notification',
   capture: 'Quick capture',
-  window: 'A sticky, a note window or the menu bar',
+  window: 'A sticky, note window or menu bar',
   other: 'Something else on a page'
 }

@@ -29,7 +29,8 @@ export function DaysHeatmap({ opened = [], amount, unit = ['word', 'words'], wee
     measure()
     return () => watch.disconnect()
   }, [labelled])
-  // A cell is 10px and the gap 3px.
+  // A cell is 10px and the gap 3px, in px as the months' columns under it are: in rem, a larger text size made each
+  // cell wider than the room was measured for, and the oldest month's name was cut at the edge ("ar" for "Mar").
   const shown = labelled && room > 0 ? Math.max(8, Math.min(weeks, Math.floor((room + 3) / 13))) : weeks
   const lit = new Set(opened)
   const length = shown * 7
@@ -45,7 +46,7 @@ export function DaysHeatmap({ opened = [], amount, unit = ['word', 'words'], wee
         const label = amount ? `${dayjs(day).format('ddd D MMM')}: ${n ? `${num(n)} ${n === 1 ? unit[0] : unit[1]}` : 'none'}` : `${dayjs(day).format('ddd D MMM')}${on ? ': opened' : ''}`
         return (
           <Tip key={day} label={label}>
-            <div data-on={on || undefined} data-day={day} data-amount={amount ? n : undefined} {...(on ? { 'data-mark': '' } : {})} className="size-2.5 rounded-[2px]"
+            <div data-on={on || undefined} data-day={day} data-amount={amount ? n : undefined} {...(on ? { 'data-mark': '' } : {})} className="size-[10px] rounded-[2px]"
               style={{ background: inkShade(on ? (amount ? step(n) : 4) : 0) }} />
           </Tip>
         )
@@ -68,7 +69,7 @@ export function DaysHeatmap({ opened = [], amount, unit = ['word', 'words'], wee
   return (
     // The weekdays stay in view; in a narrow window it is the oldest weeks that go past the left edge, never the names.
     <div ref={box} data-days-year data-weeks={shown} className={`grid max-w-full grid-cols-[auto_minmax(0,auto)] gap-x-1.5 text-[11px] leading-none text-muted-foreground ${className}`}>
-      <div aria-hidden className="grid grid-rows-7 gap-[3px] self-start">{rows.map((name, at) => <span key={at} className="flex h-2.5 items-center">{name}</span>)}</div>
+      <div aria-hidden className="grid grid-rows-7 gap-[3px] self-start">{rows.map((name, at) => <span key={at} className="flex h-[10px] items-center">{name}</span>)}</div>
       <div className="flex min-w-0 justify-end overflow-hidden">
         <div className="grid shrink-0 gap-y-1">
           {grid}

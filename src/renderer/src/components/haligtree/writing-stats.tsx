@@ -55,7 +55,7 @@ export function WritingSection({ onOpen }: { onOpen?: (type: string, id: string)
       )}
       {/* The newest weeks always in view: in a narrow window the year shows the weeks that fit whole, the oldest left out. */}
       {/* What a square is, in one line, its key drawn as the squares themselves, as Review's year of study says it. */}
-      <DotRule className="flex flex-wrap items-center gap-x-1.5">Each square is a day, the darker the more words you wrote
+      <DotRule className="flex flex-wrap items-center gap-x-1.5">Each square is a day, the bolder the more words you wrote
         <span aria-hidden className="inline-flex items-center gap-[3px]">{[0, 1, 2, 3, 4].map((step) => <span key={step} className="size-2.5 rounded-[2px]" style={{ background: inkShade(step) }} />)}</span>
       </DotRule>
       <div data-words-year className="flex justify-end overflow-hidden"><DaysHeatmap amount={amount} weeks={52} className="min-w-0" /></div>

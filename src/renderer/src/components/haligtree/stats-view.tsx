@@ -174,14 +174,16 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
   const busiest = [...hourCount].sort((a, b) => b.n - a.n)[0]
   const maxHour = Math.max(1, ...year.hours)
   const opened = new Set(stats.days)
-  // Only what happened today, each its own clause: tasks closed count as much as captures caught. Nothing, no card.
-  const todayDone = [
-    today.captures > 0 && <>noted down <N>{plural(today.captures, 'thing', 'things')}</N></>,
-    today.tasksDone > 0 && <>closed <N>{plural(today.tasksDone, 'task', 'tasks')}</N></>,
-    today.reviews > 0 && <>reviewed <N>{plural(today.reviews, 'card', 'cards')}</N></>,
-    today.gems > 0 && <>kept <N>{plural(today.gems, 'gem', 'gems')}</N></>
-  ].filter(Boolean)
-  const todayLead = strongest([{ n: today.captures, one: 'thing noted down', many: 'things noted down' }, { n: today.tasksDone, one: 'task closed', many: 'tasks closed' }, { n: today.reviews, one: 'card reviewed', many: 'cards reviewed' }, { n: today.gems, one: 'gem kept', many: 'gems kept' }])
+  // Only what happened today: the first figure leads, large; the sentence under it says only the rest, each its own
+  // clause (tasks closed count as much as captures caught), never the lead's figure again. Nothing, no card.
+  const todayFigures = [
+    { n: today.captures, one: 'thing noted down', many: 'things noted down', said: <>noted down <N>{plural(today.captures, 'thing', 'things')}</N></> },
+    { n: today.tasksDone, one: 'task closed', many: 'tasks closed', said: <>closed <N>{plural(today.tasksDone, 'task', 'tasks')}</N></> },
+    { n: today.reviews, one: 'card reviewed', many: 'cards reviewed', said: <>reviewed <N>{plural(today.reviews, 'card', 'cards')}</N></> },
+    { n: today.gems, one: 'gem kept', many: 'gems kept', said: <>kept <N>{plural(today.gems, 'gem', 'gems')}</N></> }
+  ]
+  const todayLead = strongest(todayFigures)
+  const todayRest = todayFigures.filter((one) => one.n > 0 && one !== todayLead).map((one) => one.said)
   const weekLead = strongest([{ n: week.captures, one: 'thing noted down', many: 'things noted down' }, { n: week.tasksDone, one: 'task closed', many: 'tasks closed' }, { n: week.reviews, one: 'card reviewed', many: 'cards reviewed' }])
   const doing = nonZero([
     { n: stats.lead.exits, one: 'thing from your Inbox dealt with', many: 'things from your Inbox dealt with', label: 'From your Inbox, dealt with' },
@@ -221,16 +223,17 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
         {part === 'now' ? <>
         {todayLead && (
           <Section title="Today" big={{ value: todayLead.n, label: todayLead.n === 1 ? todayLead.one : todayLead.many }}>
-            <p>You {sentence(todayDone)}.</p>
+            {todayRest.length > 0 && <p>You also {sentence(todayRest)}.</p>}
           </Section>
         )}
 
         {weekLead && (
           <Section title="This week" big={{ value: weekLead.n, label: `${weekLead.n === 1 ? weekLead.one : weekLead.many} since Monday` }}>
-            <p>
-              {week.captures > 0 && <>You noted down <N>{plural(week.captures, 'thing', 'things')}</N> since Monday{change === null ? '' : change === 0 ? ', the same as by this day last week' : <>, {change > 0 ? 'up' : 'down'} <N>{`${Math.abs(change)}%`}</N> on the same days last week</>}. </>}
-              {week.tasksDone > 0 && <>You closed <N>{plural(week.tasksDone, 'task', 'tasks')}</N>.</>}
-            </p>
+            {((week.captures > 0 && change !== null) || (week.tasksDone > 0 && weekLead.one !== 'task closed')) && <p>
+              {/* The figure above is said once: under it, only how it compares and what else the week held. */}
+              {week.captures > 0 && change !== null && <>{change === 0 ? 'The same as by this day last week' : <>{change > 0 ? 'Up' : 'Down'} <N>{`${Math.abs(change)}%`}</N> on the same days last week</>}. </>}
+              {week.tasksDone > 0 && weekLead.one !== 'task closed' && <>You closed <N>{plural(week.tasksDone, 'task', 'tasks')}</N>.</>}
+            </p>}
           </Section>
         )}
 
@@ -256,7 +259,7 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
             {/* Drawn once three days are in; before then the number and the sentence say it all. */}
             {opened.size >= 3 && <div data-chart="opened"><DaysHeatmap opened={opened} /></div>}
             <p>
-              <N>{opened.size}</N> of the last 84 days. This is the one number that notices if the app stops being opened at all, so it is the one to watch.
+              The one number that notices if the app stops being opened at all, so it is the one to watch.
             </p>
           </Section>
         )}
