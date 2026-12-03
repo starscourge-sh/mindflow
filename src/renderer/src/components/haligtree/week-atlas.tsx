@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { useRef, useState } from 'react'
 import { ImagePlus } from 'lucide-react'
 
@@ -45,11 +46,14 @@ export function WeekAtlas({ period, monday, raw, theme }: { period: string; mond
   if (!atlas)
     return (
       <div data-week-atlas-offer className="list-out mt-8">
-        <button type="button" onClick={() => (chime('slide'), save({ subject: theme || undefined, days: [] }))}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-left text-body transition-colors hover:bg-accent">
-          <span className="font-medium text-foreground">Give the week to one subject</span>
-          <span className="text-control text-muted-foreground">a column a day, each with a picture and a name at its head</span>
-        </button>
+        {/* An offer set as one: a quiet panel with its lead-in, what it makes, and its button, on the page's box edge. A
+            lone grey line floated in a wide empty band and read as left over (3 Dec pass). */}
+        <div className="flex w-full items-center gap-4 rounded-xl border border-foreground/[0.07] bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] px-4 py-3">
+          <p className="min-w-0 flex-1 text-body text-(--mf-muted-strong) text-pretty">
+            <span className="mr-2 font-semibold text-foreground">Give the week to one subject</span>A column a day, each with a picture and a name at its head.
+          </p>
+          <Button size="sm" variant="secondary" className="shrink-0" onClick={() => (chime('slide'), save({ subject: theme || undefined, days: [] }))}>Start</Button>
+        </div>
       </div>
     )
 
