@@ -421,7 +421,15 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
             </div>
           ) : item && (
             // The one in front of you as a card, drawn as the app's sheets are (Sort this out), centred in the room.
-            <div data-pass-card className="mx-auto mb-auto w-full max-w-[40rem] rounded-xl border bg-background px-6 pt-5 pb-4 shadow-(--mf-panel-shadow)">
+            // The ones still to come stand under it as the edges of a pile (one edge each for the next two), so the
+            // paper below reads as the rest of the pass, not as an empty window (3 Dec pass). The edges are its own
+            // shadows: nothing moves, and the last one stands alone.
+            <div data-pass-card data-pile={items ? Math.min(2, items.length - at - 1) : 0} className="mx-auto mb-auto w-full max-w-[40rem] rounded-xl border bg-background px-6 pt-5 pb-4"
+              style={{ boxShadow: [
+                ...(items && items.length - at - 1 >= 1 ? ['0 9px 0 -5px var(--background)', '0 9px 0 -4px var(--border)'] : []),
+                ...(items && items.length - at - 1 >= 2 ? ['0 18px 0 -10px var(--background)', '0 18px 0 -9px var(--border)'] : []),
+                'var(--mf-panel-shadow)'
+              ].join(', ') }}>
               <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span>{moment(item.capturedAt, 'dddd')}</span>
                 <KindChip kind={kind} onChange={() => setKind(item.id, kind)} />
