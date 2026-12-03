@@ -78,10 +78,15 @@ export function ForgottenSection(): React.JSX.Element | null {
   useReading(!stats)
   if (!stats || !stats.cards) return null
   return (
-    <Section title="Cards you keep forgetting" big={stats.heldDays !== null && stats.heldDays >= 1 ? { value: daysSaid(stats.heldDays), label: 'or longer, for half your cards' } : undefined}>
-      <p data-held>{(stats.heldDays ?? 0) < 1
-        ? <>Of your <N>{plural(stats.cards, 'card')}</N> reviewed at least once, half are not yet held for a day before the chance of remembering one falls to 9 in 10.</>
-        : <>Of your <N>{plural(stats.cards, 'card')}</N> reviewed at least once, half are held for <N>{daysSaid(stats.heldDays ?? 0)}</N> or longer before the chance of remembering one falls to 9 in 10.</>}</p>
+    <Section title="Cards you keep forgetting" big={stats.heldDays !== null && stats.heldDays >= 1 ? { value: daysSaid(stats.heldDays), label: stats.cards >= 4 ? 'or longer, for half your cards' : stats.cards === 1 ? 'for your one card' : 'about, for your cards' } : undefined}>
+      {/* "Half" only of four or more, as Sorting the Inbox says it: "half" of one card read as nonsense. */}
+      <p data-held>{stats.cards === 1
+        ? (stats.heldDays ?? 0) < 1
+          ? <>Your one card reviewed at least once is not yet held for a day before the chance of remembering it falls to 9 in 10.</>
+          : <>Your one card reviewed at least once is held for <N>{daysSaid(stats.heldDays ?? 0)}</N> before the chance of remembering it falls to 9 in 10.</>
+        : (stats.heldDays ?? 0) < 1
+          ? <>Of your <N>{plural(stats.cards, 'card')}</N> reviewed at least once, {stats.cards >= 4 ? 'half are' : 'they are mostly'} not yet held for a day before the chance of remembering one falls to 9 in 10.</>
+          : <>Of your <N>{plural(stats.cards, 'card')}</N> reviewed at least once, {stats.cards >= 4 ? 'half are' : 'they are about'} held for <N>{daysSaid(stats.heldDays ?? 0)}</N>{stats.cards >= 4 ? ' or longer' : ''} before the chance of remembering one falls to 9 in 10.</>}</p>
       {stats.missed.length ? (
         <ul data-missed className="flex flex-col">
           {stats.missed.map((one) => (

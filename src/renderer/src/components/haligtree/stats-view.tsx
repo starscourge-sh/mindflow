@@ -285,7 +285,7 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
             {tags.length > 0 && <p>What you captured gathered around {sentence(tags.map(([tag]) => <N key={tag}>#{tag}</N>))}.</p>}
             {focusTools && stats.estimates.n > 0 && stats.estimates.estimated ? (
               <p>
-                The <N>{plural(stats.estimates.n, 'task', 'tasks')}</N> you estimated and worked on in sessions were estimated at <N>{spent(stats.estimates.estimated)}</N> and took <N>{spent(stats.estimates.spent ?? 0)}</N>.
+                The <N>{plural(stats.estimates.n, 'task', 'tasks')}</N> you estimated and worked on in sessions {stats.estimates.n === 1 ? 'was' : 'were'} estimated at <N>{spent(stats.estimates.estimated)}</N> and took <N>{spent(stats.estimates.spent ?? 0)}</N>.
               </p>
             ) : null}
           </Section>
