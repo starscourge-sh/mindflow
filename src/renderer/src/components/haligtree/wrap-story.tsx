@@ -1283,18 +1283,18 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         ratio: '1.35fr 1fr',
         a: <>
           {heading}
-          <figure data-wrap-margin-papers className="m-0 mt-[1.4em]">
+          <figure data-wrap-margin-papers className="m-0 my-auto">
             <p className="m-0 mb-[0.7em]" style={ROLE.label}>{t.from ? cut(t.from, 48) : t.who ?? 'The passage'}</p>
-            <blockquote data-wrap-passage className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: '1.45em', lineHeight: 1.4 }}>{quoted(t.passage, 260)}</blockquote>
+            <blockquote data-wrap-passage className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: '1.9em', lineHeight: 1.35 }}>{quoted(t.passage, 260)}</blockquote>
             {t.who && <figcaption className="mt-[0.6em]" style={{ ...ROLE.small, fontStyle: 'italic' }}>{t.who}</figcaption>}
           </figure>
           {b.margins > 1 && <Note>One of {plural(b.margins, 'note')} you wrote beside a passage {spanWord(f)}.</Note>}
         </>,
         b: <>
           <div aria-hidden className="invisible">{heading}</div>
-          <div data-wrap-card-note className="mt-[1.4em]">
+          <div data-wrap-card-note className="my-auto">
             <p className="m-0 mb-[0.5em]" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>Your note, {dayFull(t.at)}</p>
-            <Hand text={t.text} className={`${t.text.length > 160 ? 'text-[1.3em]' : 'text-[1.6em]'} leading-[1.45em] text-pretty`} />
+            <Hand text={t.text} className={`${t.text.length > 160 ? 'text-[1.6em]' : 'text-[2em]'} leading-[1.45em] text-pretty`} />
           </div>
         </>
       })
@@ -1934,7 +1934,7 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
       <Label className="mb-[0.6em]">Day by day</Label>
       {/* The month as a calendar across the column, each day its own square with its date (the owner, 3 Dec, of a grid of
           small dots in an empty column: "waste of space"); what the day held shows in its fill, never in its size. */}
-      <div className="grid w-full max-w-[24em] grid-cols-7 gap-[0.3em]">
+      <div className="grid w-full max-w-[15em] grid-cols-7 gap-[0.25em]">
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="pb-[0.2em] text-center text-[0.62em] leading-none" style={{ color: 'var(--wp-quiet)', fontFamily: TYPE.label, fontWeight: 600 }}>{one}</span>)}
         {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
         {days.map((day, i) => (

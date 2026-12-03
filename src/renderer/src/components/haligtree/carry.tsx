@@ -37,7 +37,7 @@ export const LAND_MS = 180
 export const OUT = EASING
 export const INDENT = 0
 /** The rows' slide, for a panel to keep pace with them. */
-const SLIDE = { duration: 0.22, ease: [0.2, 0.9, 0.3, 1] as [number, number, number, number] }
+const SLIDE = { duration: 0.22, ease: [0.42, 0, 0.58, 1] as [number, number, number, number] }
 
 /**
  * What letting go now would do, and the words for it: read off the layout the
