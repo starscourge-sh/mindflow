@@ -16,6 +16,7 @@ import { Branches } from './branches'
 import { GroupTile } from './kept-groups'
 import { type MenuItem } from './row-menu'
 import { EntryRow, ListSearch, type Entry } from './note-list'
+import { Example } from './example'
 import { FolderRow } from './side-folder-section'
 import { CaptureWindow, ItemWindow } from './note-window'
 import { PICKED_ROW } from './task-pick'
@@ -37,6 +38,12 @@ import { quoted } from '../../../../main/clip'
 /** Each kind's own sign, as its rows show it in Writing, Gems and the folders' trees (side-folder-section.tsx). */
 const ICON: Record<Thing['type'], Entry['icon']> = { page: FileText, gem: Gem, question: HelpCircle, card: Layers, note: StickyNote }
 const OPENS: Record<Thing['type'], string> = { page: 'article', gem: 'nugget', question: 'question', card: 'card', note: 'capture' }
+/** What Archive holds when nothing is archived yet, as an example: a note, a page and a gem, each put away a while ago. */
+const EXAMPLES = (): Entry[] => [
+  { id: 'example:arch-note', type: 'capture', title: 'Notes from last spring’s conference', tags: [], icon: StickyNote, tint: kindOf('note').tint, sub: 'Archived 3 months ago' },
+  { id: 'example:arch-page', type: 'article', title: 'Packing list for the walk to Santiago', tags: [], icon: FileText, sub: 'Archived 5 weeks ago' },
+  { id: 'example:arch-gem', type: 'nugget', title: 'The map is not the territory', tags: [], icon: Gem, tint: kindOf('note').tint, sub: 'Archived 2 weeks ago' }
+]
 /** Past this many, a folder's rows are drawn only near the screen (VirtualList), as Writing's big groups are. */
 const DRAWN = 40
 const LOOSE = 'loose'
@@ -285,7 +292,8 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       group.kind !== 'loose' && { label: group.kind === 'deck' ? 'Bring back the deck' : group.kind === 'rest' ? `Bring back all ${num(group.count)}` : 'Bring back the folder', hint: group.kind === 'deck' ? 'Every card in it, back in Review' : group.kind === 'rest' ? 'Each back in the Inbox' : 'With all it holds, back where it was', run: () => back([group.key]) },
       holds && { label: open ? 'Fold' : 'Unfold', run: () => toggle(group.key) }
     ]
-    const held = `${plural(group.count, 'thing')} archived${group.kind === 'folder' && !group.folder?.archived ? ' · the folder is still in Writing' : ''}`
+    // An archived folder with nothing in it says so, never "0 things archived".
+    const held = `${group.count ? `${plural(group.count, 'thing')} archived` : 'An empty folder'}${group.kind === 'folder' && !group.folder?.archived ? ' · the folder is still in Writing' : ''}`
     const tile = group.kind === 'folder' || group.kind === 'rest'
       ? <GroupTile group={{ icon: group.folder?.icon ?? null, color: group.folder?.color ?? null }} empty={!group.count} />
       : <span data-row-mark="" className={cn(ROW_TILE, 'bg-accent/60 text-muted-foreground')}>{group.kind === 'deck' ? <Layers className="size-[1.125rem]" /> : <FileText className="size-[1.125rem]" />}</span>
@@ -353,7 +361,13 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
         </Tip>
       ) : null}>
       <div data-archive className="w-full pt-8 pb-16">
-        {unloaded(list) || empty ? null : !groups.length ? (
+        {unloaded(list) ? null : empty ? (
+          // Nothing archived yet: as the Bin does, a few made-up ones show what waits here, faded and out of reach,
+          // drawn by the very row the page's own things take (EntryRow), never a bare page under a lone line.
+          <Example tryIt={<>right-click any note and choose “Archive”, or press A while deciding.</>}>
+            <div className="list-edge flex flex-col gap-px">{EXAMPLES().map((entry) => <EntryRow key={entry.id} entry={entry} open={false} onPick={() => undefined} />)}</div>
+          </Example>
+        ) : !groups.length ? (
           <p className="list-words text-body text-foreground">Nothing archived matches “{typed}”.</p>
         ) : (
           // On the box edge (list-edge), so each tile stands on the ink edge where Writing's folder tiles and its heading's words start.
