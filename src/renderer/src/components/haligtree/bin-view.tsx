@@ -53,11 +53,7 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
   const [view, setView] = useView('bin', { sort: 'newest', group: 'none' })
   const facets: Facet<Binned>[] = [
     // Each kind as it is said on its row (Note, Quote, Task, Gem), in the one order kinds keep, with the icon and colour an @ link to it has.
-    { key: 'kind', label: 'Kind', options: [...new Map(binned.map((one) => [kindSaid(one), one])).values()].sort((a, b) => byKind(kindSaid(a), kindSaid(b))).map((one) => {
-      const type = CAPTURE_TYPES.find((type) => type.label === kindSaid(one))
-      const look = type ? null : linkKinds()[LINK_KIND[one.type] ?? one.type]
-      return { id: kindSaid(one), label: kindSaid(one), icon: type?.icon ?? look?.icon, tint: type?.tint ?? (look ? `var(--tt-color-text-${look.color})` : undefined) }
-    }), test: (one, kind) => kindSaid(one) === kind }
+    { key: 'kind', label: 'Kind', options: [...new Map(binned.map((one) => [kindSaid(one), one])).values()].sort((a, b) => byKind(kindSaid(a), kindSaid(b))).map((one) => ({ id: kindSaid(one), label: kindSaid(one), ...kindLook(one) })), test: (one, kind) => kindSaid(one) === kind }
   ]
   // Found by its name as you type, the lists' own search field (note-list.tsx `ListSearch`), as every other list is.
   const [typed, setTyped] = useState('')
@@ -278,6 +274,12 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
 /** A binned thing's kind, in a word: a capture says its own (Note, Quote, Link). */
 const kindSaid = (one: Pick<Binned, 'type' | 'kind'>): string =>
   one.type === 'capture' ? CAPTURE_TYPES.find((type) => type.id === one.kind)?.label ?? 'Note' : KIND_SAID[one.type] ?? one.type
+/** Its kind's icon and colour, as its chip and an @ link to it draw them: the row shows the same, never a bare grey word. */
+const kindLook = (one: Pick<Binned, 'type' | 'kind'>): { icon?: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; tint?: string } => {
+  const type = CAPTURE_TYPES.find((type) => type.label === kindSaid(one))
+  const look = type ? null : linkKinds()[LINK_KIND[one.type] ?? one.type]
+  return { icon: type?.icon ?? look?.icon, tint: type?.tint ?? (look ? `var(--tt-color-text-${look.color})` : undefined) }
+}
 
 /** Its name; with none of its own (no title, or the “Untitled” it began with), its first line, said to be one. */
 const nameOf = (one: Pick<Binned, 'title' | 'line'>): { text: string; line: boolean } => {
@@ -476,7 +478,10 @@ function Rows({ list, onRestore, onForget, cursor = -1, chosen = [], looked = nu
           // The rows below close the gap on their own spring, or at once after a key.
           transition={byKeys() ? { duration: 0 } : spring.moderate}>
           {/* A capture says its own kind (Note, Quote, Link), as it did before it went to the Bin. */}
-          <span data-table-lead className={TABLE_LEAD}>{kindSaid(one)}</span>
+          <span data-table-lead className={`${TABLE_LEAD} flex items-center gap-1.5`}>{(() => {
+            const { icon: Icon, tint } = kindLook(one)
+            return <>{Icon && <Icon className="size-3.5 shrink-0" style={{ color: tint }} />}<span className="truncate">{kindSaid(one)}</span></>
+          })()}</span>
           {/* The name without its #tags, the tags as chips after it, as every main list shows them.
               With no name of its own, its first line, in muted ink. Pointed at, the card an @ link
               shows (note-preview.tsx), except on the one already open beside the list. */}
