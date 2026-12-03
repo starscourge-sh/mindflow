@@ -56,7 +56,7 @@ import { ShowInListContext, useShowInList } from '@/lib/show-in-list'
 import { readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, moveTier } from './gem-or-card'
 import { openLine } from './study'
-import { AskKey, Empty, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, Pressed, askClearWho, Rolling, namedByApp } from './ui'
+import { AskKey, Empty, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
@@ -129,6 +129,8 @@ export const itemEntry = (item: Item, menu?: RowItem[] | (() => RowItem[])): Ent
   let made: RowItem[] | undefined
   return Object.defineProperty({ ...kept.entry }, 'menu', { get: () => (made ??= menu()), enumerable: true })
 }
+/** Under this many questions (or words) on show, Questions lists them as rows, whatever Display says: columns need a long list. */
+const FEW_FOR_COLUMNS = 12
 /** What an empty folder's card is drawn from in a grid: a folder emptied stays, with no note of its own to show. */
 const NO_GROUPS: NoteGroup[] = []
 
@@ -161,8 +163,9 @@ const rowOf = (item: Item): Entry => {
   // One paused says so first: it is dimmed for that reason, and comes back only when you choose. The usual way
   // (now and then) is not said on every row: only what differs from it is.
   const comes = item.suspended ? 'Paused: not coming back until you choose' : recall ? (item.dueAt ? (due ? null : `Back in Review ${backIn(item.dueAt)}`) : null) : item.mode === 'pushed' ? 'Comes back often' : null
-  // With nothing else to say, the hollow dot is named, so it never stands alone.
-  const line = [comes, asks, item.attribution].filter(Boolean).join(' · ') || (recall && !item.dueAt ? 'New card' : '')
+  // A card not reviewed yet with nothing else to say says nothing: "New card" under 46 rows in a row was a status
+  // repeated into noise (3 Dec critique). Review counts the new ones; the row keeps its hollow dot only beside other words.
+  const line = [comes, asks, item.attribution].filter(Boolean).join(' · ')
   return {
     id: item.id,
     type: item.tier,
@@ -174,7 +177,7 @@ const rowOf = (item: Item): Entry => {
     tint: article ? undefined : kind.tint,
     age: age(item.createdAt),
     // Nothing to say (no card, not pushed, no source): no line, so the row never ends "4d ·" on a dot with nothing after it.
-    sub: article ? item.attribution ?? undefined : !recall && item.mode !== 'pushed' && !line ? undefined : (
+    sub: article ? item.attribution ?? undefined : !line && !due && !(recall && item.dueAt) && item.mode !== 'pushed' ? undefined : (
       <span data-gem-meta className="flex min-w-0 items-center gap-1.5">
         {recall && !item.dueAt ? (
           <Tip label="A new card: it joins Review soon">
@@ -846,10 +849,9 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           ) : (
             <span className="flex items-center gap-2 text-xs">
               {tier === 'nugget' && items.length > 1 && !spread && !open && (
-                <>
-                  <span className="hidden whitespace-nowrap @[48rem]/page:inline"><Pressed keys="X" /> to select</span>
-                  <Act icon={Shuffle} label="Two at random" onSelect={() => void haligtree.random().then(setPair)}>Two at random</Act>
-                </>
+                // Only buttons on the bar: the X key hint read as one more control among them (3 Dec critique). X still
+                // selects; ⌘/ lists it with every other key. The button says what it gives you.
+                <Act icon={Shuffle} label="Pair two at random" tip="Two of your gems side by side, to find what connects them" onSelect={() => void haligtree.random().then(setPair)}>Pair two at random</Act>
               )}
               {/* Imported notes left to sort, every group's: the pass through all of them. */}
               {tier === 'article' && unsorted.length > 0 && !open && (
@@ -1973,7 +1975,11 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   // grid (the user, 20 Nov: "Remove the grid views", then the List back); every other list starts on rows, and a
   // choice made in Display is kept.
   const columned = name === 'question' || name === WORDS
-  const density = columned ? columnsOrList(view) : (wide ? view.wideDensity ?? 'grid' : view.density) ?? 'list'
+  // Columns are for a long list: a few questions are laid down the page as the List, each with how long it has been held,
+  // its clues and when it comes back under it. Two questions side by side over an empty page, a line each, read as a grid
+  // for two items with no sense of where each stood (3 Dec critique).
+  const shownCount = groups.reduce((sum, [, list]) => sum + list.length, 0)
+  const density = columned ? (shownCount < FEW_FOR_COLUMNS ? 'list' : columnsOrList(view)) : (wide ? view.wideDensity ?? 'grid' : view.density) ?? 'list'
   // By kind only where there is more than one kind; by next review only where something is due for one (pieces of writing never are).
   // Named once: Display's "Sort" and the list's own right-click "Sort" offer the same orders.
   // Recently changed turns round to Longest unchanged on its own row's arrow; Custom order says, while chosen, where folders go.
