@@ -1052,7 +1052,7 @@ function TopLine({ at, total, fresh: today, exams, onPick, onLearn, onTrim }: { 
   const quiet = 'flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground aria-expanded:bg-foreground/[0.06] aria-expanded:text-foreground'
   return (
     <div data-review-top className="@container px-5 pt-5">
-      <div className="grid grid-cols-1 items-center gap-y-2 @lg:grid-cols-[1fr_auto_1fr]">
+      <div className="grid grid-cols-1 items-center gap-y-2 @lg:grid-cols-[1fr_auto]">
         <span className="order-3 flex min-w-0 flex-wrap items-center gap-1 @lg:order-none">
           {/* The run, readable at a glance: its number in bold, the rest days after it. */}
           {days && days.run >= 2 && <span data-days-in-a-row className="mr-1 text-control text-foreground tabular-nums"><strong className="font-semibold">{num(days.run)} days</strong> in a row{days.banked ? <span className="text-muted-foreground">, {num(days.banked)} rest {days.banked === 1 ? 'day' : 'days'} in hand</span> : ''}</span>}
@@ -1064,7 +1064,6 @@ function TopLine({ at, total, fresh: today, exams, onPick, onLearn, onTrim }: { 
             </Tip>
           ))}
         </span>
-        <Through at={at} total={total} minutes={minutes} fresh={today} />
         <span className="flex flex-wrap items-center justify-start gap-1 @lg:justify-end">
           {minutes > 30 && left > fits && (
             <Tip label={`A long day: the ${num(fits)} most at risk of fading first, about 25 minutes. The rest wait.`}>
@@ -1085,6 +1084,9 @@ function TopLine({ at, total, fresh: today, exams, onPick, onLearn, onTrim }: { 
           </button>
         </span>
       </div>
+      {/* The session's bar on a row of its own, the card's width on the card's left edge (3 Dec: a short grey stub with
+          the time left centred under it, while everything below was set left). */}
+      <div className="mt-3"><Through at={at} total={total} minutes={minutes} fresh={today} /></div>
       <Unfold open={practising}>
         <div className="-mx-5"><FocusChips round={null} onPick={onPick} /></div>
       </Unfold>
@@ -1092,23 +1094,21 @@ function TopLine({ at, total, fresh: today, exams, onPick, onLearn, onTrim }: { 
   )
 }
 
-/** Where you are in today's cards: "1 of 3", with a dot for each card while they fit on one line. */
+/**
+ * Where you are in today's cards, as one finished piece on the card's left edge: a bar the card's width filling in the
+ * theme's ink, and under it, set left, "4 of 12", the new ones today and about how long is left. A dot per card read
+ * as a grey stub beside words centred under it (3 Dec); the bar is the one shape at every length of session.
+ */
 function Through({ at, total, minutes, fresh }: { at: number; total: number; /** About how long the cards left take, at your own pace. */ minutes?: number; /** How many of today's cards are new ones. */ fresh?: number }): React.JSX.Element {
   return (
-    <div data-through className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
-      {total <= 12 ? (
-        <span aria-hidden className="flex items-center gap-1.5">
-          {Array.from({ length: total }, (_, index) => (
-            <span key={index} className={`size-1.5 rounded-full transition-colors duration-300 ${index < at ? 'bg-[var(--tt-brand-color-400)]' : index === at ? 'bg-foreground' : 'bg-border'}`} />
-          ))}
-        </span>
-      ) : (
-        <ProgressBar value={at / total} label={`${num(at)} of ${num(total)} reviewed`} thick={2} duration={300} silent fill="var(--tt-brand-color-400)" className="w-24" />
-      )}
-      <Rolling text={`${num(at + 1)} of ${num(total)}`} by="word" />
-      {/* What today brings that you have not met: its new cards, out of the daily limit (Settings and each deck's own). */}
-      {fresh !== undefined && <span data-new-today={fresh} className="text-(--mf-muted-strong)">{fresh ? `${num(fresh)} new today` : 'no new cards today'}</span>}
-      {minutes !== undefined && <span data-minutes-left className="text-(--mf-muted-strong)">about {num(minutes)} {minutes === 1 ? 'minute' : 'minutes'} left</span>}
+    <div data-through className="flex w-full flex-col gap-1.5 text-xs text-muted-foreground tabular-nums">
+      <ProgressBar value={total ? at / total : 0} label={`${num(at)} of ${num(total)} reviewed`} thick={4} duration={300} silent fill="var(--primary)" className="w-full" />
+      <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+        <span className="font-semibold text-foreground"><Rolling text={`${num(at + 1)} of ${num(total)}`} by="word" /></span>
+        {/* What today brings that you have not met: its new cards, out of the daily limit (Settings and each deck's own). */}
+        {fresh !== undefined && <><span aria-hidden>·</span><span data-new-today={fresh} className="text-(--mf-muted-strong)">{fresh ? `${num(fresh)} new today` : 'no new cards today'}</span></>}
+        {minutes !== undefined && <><span aria-hidden>·</span><span data-minutes-left className="text-(--mf-muted-strong)">about {num(minutes)} {minutes === 1 ? 'minute' : 'minutes'} left</span></>}
+      </span>
     </div>
   )
 }
