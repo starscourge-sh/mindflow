@@ -72,7 +72,8 @@ try {
   const opened = await h.evaluate(() => ({ head: !!document.querySelector('[data-question-head]'), editors: document.querySelectorAll('.ProseMirror').length }))
   check('↵ opens the question under the cursor', opened.head && opened.editors > 0, JSON.stringify(opened))
   if (shots) await c.both(`${shots}/questions-open`)
-  // The other lists of Questions: the same columns, no tiles, no View as.
+  // The other lists of Questions: the same columns, no tiles, no View as; under 12 on show, rows down the page (a few
+  // in columns read as a grid for two items, 3 Dec critique).
   for (const [at, name] of [[1, 'Answered'], [2, 'Looked up'], [3, 'Words']]) {
     await go('questions'); await wait(500)
     await h.locator('[data-question-filter] button').nth(at).click(); await wait(900)
@@ -80,7 +81,7 @@ try {
     await h.locator('[data-display]').first().click(); await wait(400)
     const said = await h.evaluate(() => document.querySelector('[data-slot="popover-content"]')?.innerText ?? '')
     await h.keyboard.press('Escape'); await wait(200)
-    check(`${name}: no tiles, two columns at most, "View as" Columns or List (${seen.rows.length} rows in ${columnsOf(seen.rows).length} columns)`, seen.tiles === 0 && columnsOf(seen.rows).length <= 2 && /Columns/.test(said) && !/Small grid|\bGrid\b/.test(said) && seen.rows.every((one) => one.h < 40), JSON.stringify({ tiles: seen.tiles, heights: [...new Set(seen.rows.map((one) => one.h))], said: said.replace(/\s+/g, ' ').slice(0, 120) }))
+    check(`${name}: no tiles, two columns at most, "View as" Columns or List (${seen.rows.length} rows in ${columnsOf(seen.rows).length} columns)`, seen.tiles === 0 && columnsOf(seen.rows).length <= (seen.rows.length < 12 ? 1 : 2) && /Columns/.test(said) && !/Small grid|\bGrid\b/.test(said) && (seen.rows.length < 12 || seen.rows.every((one) => one.h < 40)), JSON.stringify({ tiles: seen.tiles, heights: [...new Set(seen.rows.map((one) => one.h))], said: said.replace(/\s+/g, ' ').slice(0, 120) }))
     if (shots) await c.both(`${shots}/${name.toLowerCase().replace(' ', '-')}-1440`)
   }
   check('no page errors', !c.errors?.some((one) => /PAGEERROR/.test(one)), (c.errors ?? []).slice(0, 2).join(' | '))
