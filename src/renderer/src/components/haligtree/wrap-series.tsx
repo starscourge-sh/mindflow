@@ -492,7 +492,7 @@ export function MonthSheet({ from, days }: { from: string; /** Days written on, 
 }
 
 /** Plain cloth spines in a few muted inks (R163's rust, greys and charcoal), each with the ink its title is set in. */
-const SPINES = [{ cloth: '#b5532b', ink: '#f6eee2' }, { cloth: '#bcb8b1', ink: '#1f1c19' }, { cloth: '#2b2927', ink: '#efe8dc' }, { cloth: '#d1cdc6', ink: '#1f1c19' }, { cloth: '#7b7369', ink: '#f3ece0' }]
+const SPINES = [{ cloth: '#9c4421', ink: '#f6eee2' }, { cloth: '#bcb8b1', ink: '#1f1c19' }, { cloth: '#2b2927', ink: '#efe8dc' }, { cloth: '#d1cdc6', ink: '#1f1c19' }, { cloth: '#5c564f', ink: '#f3ece0' }]
 /** The book turned to face you: charcoal cloth, cream ink, as R163's. */
 const BOOK = { cloth: '#242220', ink: '#eee7da' }
 const DRAWN: DrawingKind[] = ['books', 'quill', 'lamp', 'hourglass', 'sprig', 'horizon']
