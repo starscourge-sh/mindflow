@@ -179,13 +179,13 @@ try {
 
   // --- a book's strip, in Media's panel (the same strip as the reader's side panel)
   await go('media'); await wait(800)
-  await h.locator('[data-media-kinds] button', { hasText: 'Books' }).first().click().catch(() => {}); await wait(2500)
+  await h.locator('[data-media-kinds]').getByText('Reading', { exact: true }).first().click().catch(() => {}); await wait(2500)
   if (await has('[data-inspector] [data-page-bar]')) {
     const bar = await h.evaluate(() => { const root = document.querySelector('[data-inspector] [data-page-bar]'); const track = root?.querySelector('.book-bar-strip')?.getBoundingClientRect(); const read = root?.querySelectorAll('[data-stroke][data-gone]').length; const all = root?.querySelectorAll('[data-stroke]').length; const here = root?.querySelector('[data-here]')?.getBoundingClientRect(); return { track: track && Math.round(track.width), read, all, here: here && { w: here.width, h: here.height }, rule: root?.querySelector('[data-stroke-rule]')?.textContent ?? '' } })
     check('a book\'s pages are the year\'s strokes, the read ones solid, a stroke where you are, with its line', bar.track > 0 && bar.read > 0 && bar.read < bar.all && bar.here && bar.here.w <= 4 && bar.here.h > bar.here.w * 3 && /stroke/.test(bar.rule), JSON.stringify(bar))
     check('...the point said first: "You are on p. 34 of 120"', /You are on p\. 34 of 120/.test(await h.evaluate(() => document.querySelector('[data-inspector] .book-bar-you')?.textContent ?? '')))
     check('...the stroke where you are says p. 34', await has('[data-inspector] [data-page-bar] [data-here="34"]'))
-    await frame('chart-pdf-pages', '[data-inspector] [data-page-bar]', async () => { await go('media'); await wait(800); await h.locator('[data-media-kinds] button', { hasText: 'Books' }).first().click().catch(() => {}); await wait(2000) })
+    await frame('chart-pdf-pages', '[data-inspector] [data-page-bar]', async () => { await go('media'); await wait(800); await h.locator('[data-media-kinds]').getByText('Reading', { exact: true }).first().click().catch(() => {}); await wait(2000) })
   } else check('a book\'s panel shows its pages', false, 'no page bar in Media')
   // --- the smallest window, 560 x 400: the year's strokes and squares and the tabs still fit, nothing scrolls sideways
   await c.size(560, 400); await wait(600)
@@ -212,7 +212,7 @@ try {
     ['Journal year', async () => { await go('yearpage'); await waitFor(() => has('[data-year-marks] svg')) }, '[data-year-marks]', '[data-year-months] span, [data-year-names] span, [data-year-also] span'],
     ['Review year', async () => { await go('review'); await waitFor(() => has('[data-review-tab="decks"]')); await h.evaluate(() => document.querySelector('[data-review-tab="decks"]').click()); await waitFor(() => has('[data-study-year-map]')) }, '[data-study-year-map]', '[data-year-months] span'],
     ['Goals road', async () => { await send('goal', goalId); await wait(1300); await waitFor(() => has('[data-road-card]'), 5000) }, '[data-road-card]', '[data-road-band] span.absolute'],
-    ['Book pages', async () => { await go('media'); await wait(800); await h.locator('[data-media-kinds] button', { hasText: 'Books' }).first().click().catch(() => {}); await wait(1500) }, '[data-inspector] [data-page-bar]', '.book-bar-ends span, .book-bar-you, [data-stroke-rule]']
+    ['Book pages', async () => { await go('media'); await wait(800); await h.locator('[data-media-kinds]').getByText('Reading', { exact: true }).first().click().catch(() => {}); await wait(1500) }, '[data-inspector] [data-page-bar]', '.book-bar-ends span, .book-bar-you, [data-stroke-rule]']
   ]
   for (const [w, hh] of [[1440, 900], [560, 400]]) {
     await c.size(w, hh); await wait(500)

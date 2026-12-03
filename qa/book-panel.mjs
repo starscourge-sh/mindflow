@@ -29,7 +29,7 @@ try {
   for (let n = 0; n < 8; n++) await h.evaluate(([b, n]) => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: `Reading notes ${n + 1}` }] }, { type: 'attachment', attrs: { src: b.src, name: b.name, size: b.size } }] } }), [book, n])
   await s.v('pdf:read', book.src, 2, 3).catch(() => {})
   await go('media'); await wait(800)
-  await h.locator('[data-media-kinds] button', { hasText: 'Books' }).first().click(); await wait(1500)
+  await h.locator('[data-media-kinds]').getByText('Reading', { exact: true }).first().click(); await wait(1500)
   const shelf = await parts(P)
   check('the shelf panel: every title sits above its island, 4px apart (Display\'s gap), none inside one, none held at the top', shelf.length >= 2 && shelf.every((one) => one.gap !== null && one.gap >= 3 && one.gap <= 6 && !one.inside && !one.sticky), JSON.stringify(shelf))
   // Scrolled through: no title ever lies over a row.

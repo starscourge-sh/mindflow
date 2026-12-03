@@ -49,7 +49,7 @@ try {
   // Left on two pages last time, with both side panels out.
   await h.evaluate((src) => (localStorage.setItem(`pdf-layout:${src}`, 'spread'), localStorage.setItem('pdf-rail', 'pages')), book.src)
   await go('media')
-  await h.locator('[data-page=media] [data-media-kinds] button', { hasText: 'Books' }).first().click()
+  await h.locator('[data-page=media] [data-media-kinds]').getByText('Reading', { exact: true }).first().click()
   await h.waitForTimeout(1200)
   const tile = h.locator(`[data-library] [data-book="${book.src}"]`)
   // A plain click on its cover on the shelf opens it.

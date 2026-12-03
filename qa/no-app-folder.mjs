@@ -80,7 +80,7 @@ try {
   check('Home, a book\'s menu (the screenshot): Continue at its page, Open to the side, no "Show in Finder"', home.some((l) => /^Continue at p\./.test(l)) && !home.some((l) => /Finder/.test(l)), JSON.stringify(home))
 
   await go('media'); await wait(800)
-  await h.locator('[data-page=media] [data-media-kinds] button', { hasText: 'Books' }).first().click(); await wait(2500)
+  await h.locator('[data-page=media] [data-media-kinds]').getByText('Reading', { exact: true }).first().click(); await wait(2500)
   await h.locator('[data-library] [data-book]').first().click({ button: 'right' })
   const shelf = await menuLines()
   check('the shelf\'s book menu: no "Show in Finder"', shelf.length > 0 && !shelf.some((l) => /Finder/.test(l)), JSON.stringify(shelf))
