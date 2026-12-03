@@ -533,22 +533,21 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
         )}
         <span className="flex flex-col gap-1.5">
           <GoalBar left={left} way={way} />
-          {/* The row's line, in the row's order and words (its day, then its last log), then what only the card adds: the
-              cards and the list under them said the same goal two ways (3 Dec). */}
-          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-            <span data-goal-day className="tabular-nums">{dayFull(item.goalAt!)}</span>
+          {/* The row's line, in the row's words and order (its day, then its last log): the cards and the list under them
+              said the same goal two ways (3 Dec). What only the card adds sits by its button at the foot. */}
+          <span className="flex min-w-0 items-center gap-x-1.5 text-xs text-muted-foreground">
+            <span data-goal-day className="shrink-0 tabular-nums">{dayFull(item.goalAt!)}</span>
             <span aria-hidden className="text-muted-foreground/60">·</span>
-            <span data-need-logs>{item.lastLog ? `last log ${ago(item.lastLog)}` : 'No log yet'}{item.clues ? `, ${plural(item.clues, 'log')} in ${plural(span, 'day')}` : ''}</span>
-            <span aria-hidden className="text-muted-foreground/60">·</span>
-            <span>{percent(way)} of the time gone</span>
+            <span data-need-last className="truncate">{item.lastLog ? `last log ${ago(item.lastLog)}` : 'No log yet'}</span>
           </span>
         </span>
         {left >= 0 && (
           // Pinned to the card's foot, so two cards side by side end on one line whatever their names.
-          <span className="mt-auto flex items-center gap-2 pt-1">
+          <span className="mt-auto flex min-w-0 items-center gap-2 pt-1">
             <Button variant="outline" size="sm" data-need-log className="h-7 cursor-pointer px-3" {...HELD} onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}>
               <Plus className="size-3.5" />Log progress
             </Button>
+            <span data-need-logs className="ml-auto truncate text-xs text-muted-foreground tabular-nums">{percent(way)} of the time gone{item.clues ? ` · ${plural(item.clues, 'log')} in ${plural(span, 'day')}` : ''}</span>
           </span>
         )}
       </div>
