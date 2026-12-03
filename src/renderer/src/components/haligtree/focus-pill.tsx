@@ -1378,6 +1378,12 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           <span aria-hidden data-notch-break className="pointer-events-none absolute inset-x-[12%] bottom-0 h-[70%]"
             style={{ background: 'radial-gradient(60% 100% at 50% 100%, color-mix(in oklab, var(--mf-mint-brand-dark) 42%, transparent), transparent 70%)', animation: alive && !paused ? 'mf-notch-breath 7s ease-in-out infinite' : undefined }} />
         )}
+        {/* The glow wears the frame's film grain, held to the glow's own shape: a smooth gradient on black bands into
+            visible steps and reads as flat (the owner, 3 Dec: "missing texture?"). */}
+        {tucked && onBreak && (
+          <span aria-hidden data-notch-grain className="pointer-events-none absolute inset-x-[12%] bottom-0 h-[70%] opacity-60 mix-blend-soft-light"
+            style={{ backgroundImage: 'var(--frame-grain)', backgroundSize: '160px', maskImage: 'radial-gradient(60% 100% at 50% 100%, black, transparent 75%)' }} />
+        )}
 
         {/* The capsule it drops in as: black, the island's own colour, fading to the theme's as it opens. */}
         {!calm && !morph && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black" initial={{ opacity: 1 }} animate={{ opacity: shown ? 1 : 0 }} transition={{ duration: 0.32, delay: shown ? 0 : 0.08 }} />}
