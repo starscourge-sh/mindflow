@@ -773,7 +773,8 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
           the goal never waits for the list, which comes in whole beside it once drawn. */}
       <Page aside={!!open || !!coming} waiting={unloaded(all) || unloaded(own.order) || (!!focus && (coming ?? open?.id) !== focus) || !listShown} apart={sent} title="Goals" search={!unloaded(all) && all.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find a goal" />} count={several.chosen.length || undefined} unit={several.chosen.length ? ['selected', 'selected'] : ['goal', 'goals']}
         // Which goals show, at the line's left before the count, on the list's edges as Tasks' tabs (qa/list-edges.mjs): apart from the buttons that make or gather goals.
-        lead={several.bar ? undefined : <div data-list-tabs className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}><FloatingSwitch><TabChips name="goals" float tabs={TABS.map((one) => ({ value: one.id, label: one.label, count: unloaded(all) ? undefined : listOf(one.id).length }))} value={show} onChange={switchTo} drops={Object.fromEntries(TABS.map((one) => [one.id, one.id]))} /></FloatingSwitch></div>}
+        // The tabs float at the pane's foot (FloatingSwitch), so they are no lead: as one they left the line's left empty and the
+        // count on the right behind a hairline with nothing before it (3 Dec). They are drawn below, taking no room.
         actions={several.bar ??
           <span className="flex items-center gap-2">
             {openOnes(all).length > 1 && <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-all-goals-sticky onClick={showAllGoals} title="Every open goal on one sticky, each in its own colour"><StickyNote className="size-3.5" />Stick all goals</Button>}
@@ -786,6 +787,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
           </span>
         }
       >
+        {!several.bar && <div data-list-tabs className="contents"><FloatingSwitch><TabChips name="goals" float tabs={TABS.map((one) => ({ value: one.id, label: one.label, count: unloaded(all) ? undefined : listOf(one.id).length }))} value={show} onChange={switchTo} drops={Object.fromEntries(TABS.map((one) => [one.id, one.id]))} /></FloatingSwitch></div>}
         {!listShown ? null : items.length ? (
           <div data-goals-column>
           {needs.length > 0 && (
