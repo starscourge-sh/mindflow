@@ -5,11 +5,11 @@ import { splitTags, useLive, haligtree } from '@/lib/haligtree'
 import { quietTint } from '@/lib/map-look'
 import type { MapNode } from '@/lib/notes'
 import { Button } from '@/components/ui/button'
-import { Maximize as Fit, Waypoints, X } from 'lucide-react'
+import { Maximize as Fit, X } from 'lucide-react'
 import { kindOf, kindRank } from '@/components/capture-kinds/capture-kind-picker'
 import type { CaptureMeta } from '../capture-list'
 import { GraphCanvas, type Graph, type GraphNode } from './graph-canvas'
-import { Chip, Chips } from './display'
+import { Chips } from './display'
 import { Empty, Rolling, Tip, openTag } from './ui'
 import { num, plural } from '../../../../main/dates'
 
@@ -222,15 +222,4 @@ export function InboxGraph({ captures, onOpen, compact = false }: { captures: Ca
 export function useGraphShown(key: string): [boolean, (on: boolean) => void] {
   const [on, setOn] = useState(() => kept(`inboxGraph:on:${key}`, '') === 'on')
   return [on, (next) => (setOn(next), keep(`inboxGraph:on:${key}`, next ? 'on' : 'off'))]
-}
-
-/** "Graph", beside the Inbox's kinds: the list as a map of what you have been capturing, and back. */
-export function GraphChip({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }): React.JSX.Element {
-  return (
-    <Tip label={on ? 'Back to the list' : 'What you have been capturing, as a map: every capture a dot, gathered round the tags they share, and a tag graph'}>
-      <span className="flex shrink-0">
-        <Chip on={on} onClick={() => (chime(on ? 'fold' : 'open'), onChange(!on))} mark={<Waypoints aria-hidden className="size-3.5" />}>Graph</Chip>
-      </span>
-    </Tip>
-  )
 }

@@ -80,7 +80,7 @@ const until = async (test, ms = 6000) => {
 const film = async (name, n = 12) => { if (shots) for (let i = 0; i < n; i++) { await h.screenshot({ path: `${shots}/${name}-f${String(i).padStart(2, '0')}.png` }); await wait(50) } }
 const graphOn = async () => {
   await send('view', 'inbox'); await wait(900)
-  if (!(await h.$('[data-inbox-graph]'))) await h.click('[data-kind-chips] button:has-text("Graph")')
+  if (!(await h.$('[data-inbox-graph]'))) await h.click('[data-graph-toggle]')
   await h.waitForSelector('[data-inbox-graph]', { timeout: 8000 })
 }
 const link = (label) => h.locator(`.note-pane a.tiptap-note-link:has-text("${label}")`).first()

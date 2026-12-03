@@ -6,7 +6,7 @@ import { SimilarNotes } from './similar-notes'
 import { SameBook, pdfIn } from '@/components/pdf/same-book'
 import { propertySorts } from '@/lib/property-sorts'
 import { ReadsIn } from '@/lib/reads-in'
-import { Fragment, cloneElement, startTransition, useEffect, useRef, useState } from 'react'
+import { Fragment, startTransition, useEffect, useRef, useState } from 'react'
 import { menuIcon } from '@/components/ui/menu-icon'
 import { useGroups } from '@/lib/groups'
 import { SECTIONS } from './places'
@@ -27,7 +27,7 @@ import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, capt
 import { tagTint } from './tag-icon'
 import { AGES, CHIP_QUIET, COLUMNS_OR_LIST, Display, columnsOrList, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { useIslands, useShowOpen, type IslandState } from './islands'
-import { GraphChip, InboxGraph, useGraphShown } from './inbox-graph'
+import { InboxGraph, useGraphShown } from './inbox-graph'
 import { DatePicker } from './date-picker'
 import { Lineage } from './lineage'
 import { EventSource } from './calendar-events'
@@ -54,7 +54,7 @@ import { ThoughtDock } from './thought-bar'
 import { RemindMe, SourceRow, sourceField } from './items-view'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { bookOf } from '@/lib/pdf-in'
-import { BookOpen, Quote, TextSelect } from 'lucide-react'
+import { BookOpen, Quote, TextSelect, Waypoints } from 'lucide-react'
 import { keepAsking } from './questions-view'
 import { ReadThrough } from './read-through'
 import { enqueue, readQueue } from '@/lib/reading-queue'
@@ -735,6 +735,13 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                   <AliveIcon icon={BookIcon} size={14} />{!open && !task && ' Read through'}
                 </Act>
               )}
+              {/* The Graph is a view of the Inbox, so it sits with the views (Sort, the panes), as one control in one place:
+                  in the kinds' chip row it stood alone on a line of its own whenever no kinds showed (3 Dec pass). */}
+              {title === 'Inbox' && kept.length > 0 && (
+                <Act label={graphOn ? 'Back to the list' : 'Graph'} tip={graphOn ? 'Back to the list' : 'What you have been capturing, as a map: every capture a dot, gathered round the tags they share'}
+                  icon={Waypoints} group="view" words={!open} variant={graphOn ? 'secondary' : 'ghost'} data-graph-toggle={graphOn ? 'on' : 'off'}
+                  onSelect={() => (chime(graphOn ? 'fold' : 'open'), setGraphed(!graphOn))} />
+              )}
               {display}
               <PaneButtons pane={spread ? 'wide' : 'list'} onPane={setPane} fold={(!!open && !boardShown) || !!task} />
             </span>
@@ -763,7 +770,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             <SnoozedChip />
           </div>
         ) : (
-          <div data-kind-chips className="list-words pt-4 pb-2 empty:hidden">{said}{/* The chips are boxes (a border each): on the box edge with the islands under them; the words above on the ink edge. */}<div className="list-out empty:hidden">{title === 'Inbox' && kept.length > 0 ? cloneElement(chips ?? <span />, { extra: <GraphChip on={graphOn} onChange={setGraphed} /> }) : chips}</div></div>
+          <div data-kind-chips className="list-words pt-4 pb-2 empty:hidden">{said}{/* The chips are boxes (a border each): on the box edge with the islands under them; the words above on the ink edge. */}<div className="list-out empty:hidden">{chips}</div></div>
         )}
         {/* Everything waits for its tasks and for which captures became them: drawn before, the made ones show, then hide, and the box above pops in. */}
         {everything && (unloaded(tasks) || !sources.ready) ? null : graphed ? (
