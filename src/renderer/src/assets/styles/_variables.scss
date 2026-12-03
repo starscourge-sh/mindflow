@@ -145,9 +145,9 @@
   --tt-transition-duration-default: 0.2s;
   --tt-transition-duration-long: 0.64s;
   --tt-transition-easing-default: var(--mf-ease); /* the app's one curve */
-  --tt-transition-easing-cubic: cubic-bezier(0.65, 0.05, 0.36, 1);
-  --tt-transition-easing-quart: cubic-bezier(0.77, 0, 0.18, 1);
-  --tt-transition-easing-circ: cubic-bezier(0.79, 0.14, 0.15, 0.86);
+  --tt-transition-easing-cubic: cubic-bezier(0.42, 0, 0.58, 1);
+  --tt-transition-easing-quart: cubic-bezier(0.42, 0, 0.58, 1);
+  --tt-transition-easing-circ: cubic-bezier(0.42, 0, 0.58, 1);
 
   /****************** 
   Contrast variables

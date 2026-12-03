@@ -29,7 +29,7 @@ const CARRY_LOCAL = ['theme', 'custom-themes', 'style', 'vim'] as const
 export type Carry = { local: Record<string, string>; settings: Record<string, unknown>; /** The book you came from: the welcome, played here, shows its name and card, never saving to it. */ book?: { name: string; seed?: number }; /** A welcome asked for, to play on arrival; `at` tells one ask from the next. */ welcome?: { at: number } }
 
 /** The blade's curves. Lit: fast out of the hilt, then settling as the hum does. Put away: quick to answer too (never a slow-starting curve, which held the blade still just as you watch it). */
-export const SABER_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)'
+export const SABER_OUT = 'cubic-bezier(0.42, 0, 0.58, 1)'
 const SABER_IN = EASING
 /** A line or the dinosaur has no recording to keep time with. */
 const QUIET_MS = 700

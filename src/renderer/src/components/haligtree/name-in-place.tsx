@@ -34,7 +34,7 @@ export function NameInPlace({ initial = '', suggested, placeholder, label, onDon
     if (!el || !suggested || touched.current || settled.current || el.value !== initial) return
     el.value = suggested
     el.select()
-    if (!still()) el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' })
+    if (!still()) el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 220, easing: 'ease-in-out' })
   }, [suggested]) // eslint-disable-line react-hooks/exhaustive-deps
   // On a page still unseen as it is drawn, its autoFocus comes to nothing: it takes the focus once the page is on show.
   useFocusWhenShown(() => field.current?.focus(), () => document.activeElement === field.current, !settled.current)

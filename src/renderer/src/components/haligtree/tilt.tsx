@@ -164,7 +164,7 @@ export function useFollowLabel({ wrap = false, most = 12 }: { wrap?: boolean; /*
                 className={className}
                 style={{ x: at.x, y: at.y, rotate: swing }}
                 initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.08 } }}
-                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}>
+                transition={{ duration: 0.16, ease: [0.42, 0, 0.58, 1] }}>
                 {wrap ? <span className={CLAMP}>{text}</span> : text}
               </motion.span>
             )}

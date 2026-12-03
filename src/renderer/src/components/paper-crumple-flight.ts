@@ -89,7 +89,7 @@ export async function sheetOver(box: Box, png: Uint8Array, lay: (fade?: boolean)
   })
   const fly = (to: Landing | null): void => {
     if (!to) {
-      void sheet.canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' }).finished.then(() => (sheet.clear(), then?.()), () => (sheet.clear(), then?.()))
+      void sheet.canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => (sheet.clear(), then?.()), () => (sheet.clear(), then?.()))
       return
     }
     const [cx, cy] = [box.left + box.width / 2, box.top + box.height / 2]

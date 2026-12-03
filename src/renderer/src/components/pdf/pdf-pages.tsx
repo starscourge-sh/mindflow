@@ -780,7 +780,7 @@ export function PdfPages({
     const view = scroller?.current ?? el?.parentElement
     if (!el || !view || !before.scale || !scale || before.zoom !== zoom || Math.abs(before.scale / scale - 1) < 0.002 || still()) return
     const top = view.getBoundingClientRect().top - el.getBoundingClientRect().top
-    el.animate([{ transform: `scale(${before.scale / scale})`, transformOrigin: `50% ${top}px` }, { transform: "scale(1)", transformOrigin: `50% ${top}px` }], { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" })
+    el.animate([{ transform: `scale(${before.scale / scale})`, transformOrigin: `50% ${top}px` }, { transform: "scale(1)", transformOrigin: `50% ${top}px` }], { duration: 240, easing: "cubic-bezier(0.42, 0, 0.58, 1)" })
   }, [scale, zoom, scroller])
 
   // Each page's marks, gathered once: a page whose marks did not change is handed the same list, and is not drawn again.

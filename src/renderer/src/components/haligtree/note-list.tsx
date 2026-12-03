@@ -1159,7 +1159,7 @@ export function ListSearch({
   // frame: measured once it was laid out, it came in open and then glided shut (qa/no-flash.mjs "open:task", 41px).
   return (
     <label ref={box} data-list-search={fold ? 'fold' : ''} data-typed={value ? '' : undefined}
-      className={`flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-out @max-[696px]/line:w-7 @max-[696px]/line:px-[0.4375rem] @max-[696px]/line:focus-within:w-40 @max-[696px]/line:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
+      className={`flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-in-out @max-[696px]/line:w-7 @max-[696px]/line:px-[0.4375rem] @max-[696px]/line:focus-within:w-40 @max-[696px]/line:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
       <SearchIcon className="size-3.5 shrink-0" />
       <input
         value={value}

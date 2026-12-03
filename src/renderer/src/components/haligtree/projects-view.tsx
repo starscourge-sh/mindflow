@@ -368,7 +368,7 @@ export function SectionHeading({ section, all, count }: { section: TaskSection |
             </button>
             <Tip label="More">
               <button type="button" data-task-section-more={section.id} aria-label={`${section.name} menu`} onClick={openFromGrip}
-                className="-my-1 ml-auto flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/section:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
+                className="-my-1 ml-auto flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-in-out group-hover/section:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
                 <MoreHorizontal className="size-4" />
               </button>
             </Tip>

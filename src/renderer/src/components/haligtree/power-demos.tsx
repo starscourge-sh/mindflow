@@ -1375,7 +1375,7 @@ const DaysDemo: Demo = ({ live }) => {
 const Ring = ({ share, tint = 'var(--primary)' }: { share: number; tint?: string }): React.JSX.Element => (
   <svg viewBox="0 0 24 24" className="size-5 shrink-0 -rotate-90">
     <circle cx="12" cy="12" r="9" fill="none" stroke="color-mix(in oklab, var(--foreground) 12%, transparent)" strokeWidth="2.5" />
-    <circle cx="12" cy="12" r="9" fill="none" stroke={tint} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={56.5} strokeDashoffset={56.5 * (1 - share)} style={{ transition: 'stroke-dashoffset 500ms ease-out' }} />
+    <circle cx="12" cy="12" r="9" fill="none" stroke={tint} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={56.5} strokeDashoffset={56.5 * (1 - share)} style={{ transition: 'stroke-dashoffset 500ms ease-in-out' }} />
   </svg>
 )
 /** The pill that floats over your screen during a session. */
@@ -1792,7 +1792,7 @@ const BinDemo: Demo = ({ live }) => {
       <div className="mb-1.5 flex items-center justify-between px-1">
         <span className="font-heading text-control font-semibold text-foreground">Bin <span className="font-sans text-meta font-normal text-muted-foreground tabular-nums"><Rolling text={emptied ? 0 : shown.length} /></span></span>
         <span className="relative overflow-hidden rounded-md border px-2 py-0.5 text-meta text-foreground">
-          <motion.span className="absolute inset-0 origin-left bg-foreground/[0.12]" initial={false} animate={{ transform: at === 3 ? 'scaleX(1)' : 'scaleX(0)' }} transition={{ duration: at === 3 ? 1.3 : 0.2, ease: 'linear' }} />
+          <motion.span className="absolute inset-0 origin-left bg-foreground/[0.12]" initial={false} animate={{ transform: at === 3 ? 'scaleX(1)' : 'scaleX(0)' }} transition={{ duration: at === 3 ? 1.3 : 0.2, ease: 'easeInOut' }} />
           <span className="relative">Hold to empty</span>
         </span>
       </div>

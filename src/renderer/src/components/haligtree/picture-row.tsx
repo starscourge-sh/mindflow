@@ -119,7 +119,7 @@ function StillRow({ items, onOpen, menuFor, counter, label, height, whole = fals
             <button key={at} type="button" role="listitem" onClick={(event) => onOpen(at, event.currentTarget)} data-still-picture={at} data-hero={item.id}
               // A book carries as what it opens, so it can be taken to the side as any card can (the owner, 29 Nov: "why aren't these draggable"); the key is pdf-reader.tsx `pdfFocus`, written out here so the row never loads the reader.
               data-drag-open={item.pdf ? `pdf:${item.pdf.src}|${item.pdf.name}` : undefined}
-              className="group absolute top-0 flex cursor-pointer flex-col gap-1.5 rounded-lg text-left outline-none transition-transform duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
+              className="group absolute top-0 flex cursor-pointer flex-col gap-1.5 rounded-lg text-left outline-none transition-transform duration-150 ease-in-out focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
               style={{ left: at * (cardW + GAP), width: cardW }}>
               <StillPicture src={item.src} height={picH} pdf={item.pdf} />
               <span className="truncate text-control font-medium text-foreground">{item.title || 'New note'}</span>

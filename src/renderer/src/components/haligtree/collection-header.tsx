@@ -181,7 +181,7 @@ export function PlayButton({ label, onClick, icon: Icon = Read }: { label: strin
   )
 }
 
-const QUIET = 'flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,scale] duration-150 ease-out hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.94] data-[state=open]:text-foreground aria-pressed:text-primary aria-pressed:[&_svg]:fill-current [&_svg]:size-5'
+const QUIET = 'flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,scale] duration-150 ease-in-out hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.94] data-[state=open]:text-foreground aria-pressed:text-primary aria-pressed:[&_svg]:fill-current [&_svg]:size-5'
 
 /** ··· as a button: the same lines a right click gives. */
 export function MenuButton({ items, label = 'More', small = false, name, icon, className }: { /** Or made as it opens, so a button on every card of a list makes no menu until one is opened. */ items: MenuItem[] | (() => MenuItem[]); label?: string; small?: boolean; /** Its data-menu, for a probe. */ name?: string; /** In place of the three dots (a post's ×). */ icon?: React.ReactNode; className?: string }): React.JSX.Element {

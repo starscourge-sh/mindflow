@@ -535,7 +535,7 @@ function Bio({ field, name, page }: { field: SourceField; name: string; page: So
   useEffect(() => setText(page?.bio ?? ''), [page?.bio])
   if (!page) return null
   if (asking && !writing) return (
-    <div data-bio-room={late ? 'closed' : 'waiting'} aria-hidden className="grid px-5 transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none"
+    <div data-bio-room={late ? 'closed' : 'waiting'} aria-hidden className="grid px-5 transition-[grid-template-rows,opacity,margin] duration-300 ease-in-out motion-reduce:transition-none"
       style={{ gridTemplateRows: late ? '0fr' : '1fr', opacity: late ? 0 : 1, marginTop: late ? 0 : '1rem' }}>
       <div className="min-h-0 overflow-hidden">
         {/* The app's one way to say "a real wait": the orb and its shimmering words (main.css .mf-shimmer), never grey bars. Its room is the line's usual three lines, so nothing moves when the words come. */}

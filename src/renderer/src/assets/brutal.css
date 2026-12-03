@@ -117,7 +117,7 @@ html:root[data-style='brutal']:not([data-light]) {
 }
 :root[data-style='brutal'] :is(button, a, [role='button']):is([class*=' bg-foreground/'], [class^='bg-foreground/'], [class*=' bg-muted'], [class^='bg-muted'], [class*=' bg-secondary'], [class*=' bg-card'], [class^='bg-card']):not([class*='h-px'], [class*='size-1'], [class*='size-2 '], [class*='rounded-none'], [role='menuitem'], [role='option']) {
   box-shadow: var(--mf-control-shadow) !important;
-  transition: transform 90ms ease, box-shadow 90ms ease, background-color 120ms ease !important;
+  transition: transform 90ms ease-in-out, box-shadow 90ms ease, background-color 120ms ease !important;
 }
 :root[data-style='brutal'] :is(button, a, [role='button']):is([class*=' bg-foreground/'], [class^='bg-foreground/'], [class*=' bg-muted'], [class^='bg-muted'], [class*=' bg-secondary'], [class*=' bg-card'], [class^='bg-card']):not([class*='h-px'], [class*='size-1'], [class*='size-2 '], [class*='rounded-none'], [role='menuitem'], [role='option']):hover {
   background-color: var(--accent);
@@ -147,7 +147,7 @@ html:root[data-style='brutal']:not([data-light]) {
 /* An outlined button (a border and no fill) stands on the small shadow too. */
 :root[data-style='brutal'] :is(button, a)[class~='border']:not([class*='border-transparent'], [class*='border-0'], [class*='border-none'], [role='menuitem']) {
   box-shadow: var(--mf-control-shadow) !important;
-  transition: transform 90ms ease, box-shadow 90ms ease, background-color 120ms ease !important;
+  transition: transform 90ms ease-in-out, box-shadow 90ms ease, background-color 120ms ease !important;
 }
 /* Pressed, any of them sinks into its shadow. */
 :root[data-style='brutal'] :is(button, a, [role='button']):is([class~='border'], [class*=' bg-foreground/'], [class^='bg-foreground/'], [class*=' bg-muted'], [class^='bg-muted'], [class*=' bg-secondary'], [class*=' bg-card'], [class^='bg-card']):not([class*='border-transparent'], [class*='h-px'], [role='menuitem'], [role='option']):active:not(:disabled) {
@@ -168,7 +168,7 @@ html:root[data-style='brutal']:not([data-light]) {
 :root[data-style='brutal'] :is(button, [role='button'], a):is([class*='bg-primary'], [data-variant='default'], [data-variant='outline'], [data-variant='secondary']):not([class*='bg-primary/']) {
   border: var(--mf-line-width) solid var(--mf-line) !important;
   box-shadow: var(--mf-control-shadow) !important;
-  transition: transform 90ms ease, box-shadow 90ms ease, background-color 120ms ease !important;
+  transition: transform 90ms ease-in-out, box-shadow 90ms ease, background-color 120ms ease !important;
 }
 :root[data-style='brutal'] :is(button, [role='button'], a):is([class*='bg-primary'], [data-variant='default'], [data-variant='outline'], [data-variant='secondary']):not([class*='bg-primary/']):active:not(:disabled) {
   transform: translate(var(--mf-press-shift), var(--mf-press-shift)) !important;

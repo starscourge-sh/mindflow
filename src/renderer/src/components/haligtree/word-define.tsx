@@ -267,7 +267,7 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
   // placed, so it is never seen anywhere but under the word.
   // Clicks pass through its empty width to whatever lies under it; its own words and buttons still take them.
   // A line started under the word moves it down a line: it glides there, never jumps.
-  const LINE = 'absolute inset-x-0 pr-[4.75rem] pointer-events-none [&>*]:pointer-events-auto transition-[top] duration-150 ease-out motion-reduce:transition-none'
+  const LINE = 'absolute inset-x-0 pr-[4.75rem] pointer-events-none [&>*]:pointer-events-auto transition-[top] duration-150 ease-in-out motion-reduce:transition-none'
   const hold = { visibility: 'hidden' } as const
   if (definition.state === 'looking') {
     return (

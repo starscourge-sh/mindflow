@@ -30,13 +30,13 @@ import dunesUrl from '@/assets/welcome/dunes.webp'
  */
 
 /**
- * The welcome's one easing set (Emil Kowalski's): a strong ease-out for
+ * The welcome's one easing set (Emil Kowalski's): a strong ease-in-out for
  * anything arriving, an ease-in-out for anything moving while on screen, and
  * springs for things that fly. Entrances start from scale 0.95 and nothing,
  * never from far away; only transform and opacity ever animate.
  */
-export const ENTER = [0.23, 1, 0.32, 1] as const
-export const MOVE = [0.65, 0, 0.35, 1] as const
+export const ENTER = [0.42, 0, 0.58, 1] as const
+export const MOVE = [0.42, 0, 0.58, 1] as const
 const EASE = ENTER
 /**
  * How long a page's own headline and line hold the stage before its demo
@@ -397,7 +397,7 @@ export function PostcardResult({ words, who, where, signed, id = 'reel-item-quot
                 coming only when signed it made the card a line taller, the forgetting curve under it dropping 19px
                 (Remember, 19 Nov film, 69.5s). */}
             <motion.span aria-hidden={!signed || undefined} className="inline-flex shrink-0" initial={false}
-              animate={{ clipPath: signed ? 'inset(-40% -20% -40% -20%)' : 'inset(-40% 100% -40% -20%)' }} transition={{ duration: 0.9, ease: [0.65, 0, 0.35, 1], delay: signed ? inked : 0 }}>
+              animate={{ clipPath: signed ? 'inset(-40% -20% -40% -20%)' : 'inset(-40% 100% -40% -20%)' }} transition={{ duration: 0.9, ease: [0.42, 0, 0.58, 1], delay: signed ? inked : 0 }}>
               <Signed who={who} />
             </motion.span>
             {/* Where it is from comes last, once the name is signed: one thing at a time, the words, the name, the book. */}

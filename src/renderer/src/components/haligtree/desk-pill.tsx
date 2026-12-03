@@ -136,7 +136,7 @@ export function DeskPill(): React.JSX.Element | null {
     // Reduce motion or the app's Motion off: the card fades in or out where it stands, nothing moves.
     const fade = (into: boolean, then: () => void): void => {
       fading?.cancel()
-      const me = root.animate([{ opacity: into ? 0 : 1 }, { opacity: into ? 1 : 0 }], { duration: into ? 160 : 120, easing: 'ease-out', fill: 'forwards' })
+      const me = root.animate([{ opacity: into ? 0 : 1 }, { opacity: into ? 1 : 0 }], { duration: into ? 160 : 120, easing: 'ease-in-out', fill: 'forwards' })
       fading = me
       void me.finished.then(() => fading === me && then(), () => undefined)
     }
@@ -256,7 +256,7 @@ export function DeskPill(): React.JSX.Element | null {
         <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `color-mix(in oklab, ${tone} 42%, transparent)`, boxShadow: `inset ${right ? 1 : -1}px 0 0 color-mix(in oklab, var(--foreground) 28%, transparent)` }} />
         {/* Its name, set sideways, there only while the tab is out: at rest the strip is its colour alone. Its days or count
             are its ring's and its card's (and in its label): set across a tab this narrow they wrapped past its edge. */}
-        <span className="relative flex min-h-0 flex-1 flex-col items-center gap-1.5 transition-opacity duration-150 ease-out motion-reduce:transition-none" style={{ opacity: out ? 1 : 0 }}>
+        <span className="relative flex min-h-0 flex-1 flex-col items-center gap-1.5 transition-opacity duration-150 ease-in-out motion-reduce:transition-none" style={{ opacity: out ? 1 : 0 }}>
           {!more && <PillMark words={words} />}
           <span data-pill-words className="min-h-0 flex-1 truncate text-[10.5px] leading-none font-semibold tracking-[0.04em] uppercase [writing-mode:vertical-rl]">{name}</span>
         </span>

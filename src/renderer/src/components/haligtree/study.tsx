@@ -91,7 +91,7 @@ export function HowItDecides({ id, back }: { id: string; back: { again: string; 
     <details data-how open={open} onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)} className="-mt-2 text-sm text-muted-foreground">
       {/* The app's own fold chevron (archive-view.tsx), never the browser's triangle. */}
       <summary className="inline-flex cursor-pointer list-none items-center gap-1 select-none text-xs hover:text-foreground [&::-webkit-details-marker]:hidden">
-        <ChevronRight aria-hidden className={`size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />How it decides
+        <ChevronRight aria-hidden className={`size-3.5 transition-transform duration-150 ease-in-out motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />How it decides
       </summary>
       {why && (
         <div className="mt-2 flex flex-col gap-1.5 leading-relaxed">

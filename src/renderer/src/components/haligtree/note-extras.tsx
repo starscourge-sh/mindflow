@@ -556,7 +556,7 @@ function WidthGlyph({ width }: { width: PageWidth }): React.JSX.Element {
   return (
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden className="size-4">
       <path d="M1.75 3v10M14.25 3v10" />
-      <g style={{ transform: `scaleX(${SPAN[width]})`, transformOrigin: '8px 8px' }} className="transition-transform duration-200 ease-out motion-reduce:transition-none">
+      <g style={{ transform: `scaleX(${SPAN[width]})`, transformOrigin: '8px 8px' }} className="transition-transform duration-200 ease-in-out motion-reduce:transition-none">
         <path d="M3.75 5h8.5M3.75 8h8.5M3.75 11h8.5" />
       </g>
     </svg>

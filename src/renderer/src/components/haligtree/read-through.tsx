@@ -728,7 +728,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
         setNear(event.clientY < 96)
       }}
       onPointerLeave={() => setNear(false)}
-      className={cn('mf-read fixed inset-0 z-[45] isolate flex flex-col bg-background text-foreground outline-none transition-opacity duration-300 ease-out', leaving && 'pointer-events-none opacity-0')}
+      className={cn('mf-read fixed inset-0 z-[45] isolate flex flex-col bg-background text-foreground outline-none transition-opacity duration-300 ease-in-out', leaving && 'pointer-events-none opacity-0')}
       role="dialog"
       aria-label="Reading"
     >
@@ -790,7 +790,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
             </button>
           </Tip>
         )}
-        <span className={cn('transition-opacity duration-300 ease-out has-focus-visible:opacity-100', near || writing || !told ? 'opacity-100' : 'opacity-0')}>
+        <span className={cn('transition-opacity duration-300 ease-in-out has-focus-visible:opacity-100', near || writing || !told ? 'opacity-100' : 'opacity-0')}>
         <Tip label="Stop reading">
           <button
             type="button"

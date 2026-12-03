@@ -2380,11 +2380,11 @@ export function glideTo(box: HTMLElement, top: number): void {
   const lenis = smooth.get(box)
   gliding.get(box)?.()
   if (still()) {
-    const out = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: 'ease-out' })
+    const out = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: 'ease-in-out' })
     out.onfinish = () => {
       if (lenis) lenis.scrollTo(top, { immediate: true, force: true })
       else box.scrollTop = top
-      box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' })
+      box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-in-out' })
     }
     return
   }
@@ -3254,8 +3254,8 @@ export function SoundToggle({ className = '' }: { className?: string }): React.J
             <svg aria-hidden data-hold-ring={holding || undefined} className="pointer-events-none absolute inset-0 size-full! overflow-visible text-foreground/70">
               <rect x="0.75" y="0.75" rx="6" fill="none" stroke="currentColor" strokeWidth="1.5" pathLength={1} strokeDasharray="1 1"
                 style={calm
-                  ? { width: 'calc(100% - 1.5px)', height: 'calc(100% - 1.5px)', strokeDashoffset: 0, opacity: holding ? 1 : 0, transition: `opacity ${holding ? HOLD_MS : 120}ms ease-out` }
-                  : { width: 'calc(100% - 1.5px)', height: 'calc(100% - 1.5px)', strokeDashoffset: holding ? 0 : 1, opacity: holding ? 1 : 0, transition: holding ? `stroke-dashoffset ${HOLD_MS}ms cubic-bezier(0.4, 0, 0.6, 1), opacity 80ms ease-out` : 'stroke-dashoffset 0ms 140ms, opacity 140ms ease-out' }} />
+                  ? { width: 'calc(100% - 1.5px)', height: 'calc(100% - 1.5px)', strokeDashoffset: 0, opacity: holding ? 1 : 0, transition: `opacity ${holding ? HOLD_MS : 120}ms ease-in-out` }
+                  : { width: 'calc(100% - 1.5px)', height: 'calc(100% - 1.5px)', strokeDashoffset: holding ? 0 : 1, opacity: holding ? 1 : 0, transition: holding ? `stroke-dashoffset ${HOLD_MS}ms cubic-bezier(0.42, 0, 0.58, 1), opacity 80ms ease-in-out` : 'stroke-dashoffset 0ms 140ms, opacity 140ms ease-in-out' }} />
             </svg>
             <Speaker waves={waves} />
           </button>

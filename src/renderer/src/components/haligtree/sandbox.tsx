@@ -38,7 +38,7 @@ const NO_DRAG = { WebkitAppRegion: 'no-drag' } as CSSProperties
 const SAID = "You're in the sandbox: a peek into someone else's book. Try anything; your own notes are safe."
 
 /** Its buttons are the top bar's: the "New" pill's words, neutral fill under the pointer, pressed in on click. */
-const PART = 'flex h-full items-center gap-1.5 rounded-full px-2.5 font-medium text-foreground/90 transition-[background-color,color,transform] duration-150 ease-out hover:bg-accent/60 hover:text-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:bg-accent/60'
+const PART = 'flex h-full items-center gap-1.5 rounded-full px-2.5 font-medium text-foreground/90 transition-[background-color,color,transform] duration-150 ease-in-out hover:bg-accent/60 hover:text-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:bg-accent/60'
 
 /**
  * In the main window's top bar, always, with nothing to dismiss: Sandbox,

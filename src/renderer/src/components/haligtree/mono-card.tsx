@@ -46,9 +46,9 @@ import { line as path, area as fill, curveMonotoneX } from 'd3-shape'
 import { Chips } from './display'
 import { useSeen } from '@/lib/reads-in'
 
-const EASE = [0.16, 1, 0.3, 1] as const
+const EASE = [0.42, 0, 0.58, 1] as const
 /** recharts' "ease" (CSS ease), the curve its bars and lines grow and morph on. */
-const RECHARTS_EASE = [0.25, 0.1, 0.25, 1] as const
+const RECHARTS_EASE = [0.42, 0, 0.58, 1] as const
 const DRAW = 0.28
 const useStillness = (): boolean => !!useReducedMotion() || !!MotionGlobalConfig.skipAnimations
 /**

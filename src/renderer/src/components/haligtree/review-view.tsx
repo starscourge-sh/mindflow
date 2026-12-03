@@ -1188,7 +1188,7 @@ function Grown({ reveal }: { reveal: boolean }): React.JSX.Element | null {
           // Revealed once, as it first lands: the Web Animations API, filled backwards so it waits unseen through its delay.
           if (!el || !reveal || el.dataset.revealed) return
           el.dataset.revealed = ''
-          const rise = el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0px)' }], { duration: 300, delay: 750 + at * 350, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' })
+          const rise = el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0px)' }], { duration: 300, delay: 750 + at * 350, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', fill: 'backwards' })
           if (line.id === 'record') rise.onfinish = () => chime('reveal')
         }}>
           {line.body}

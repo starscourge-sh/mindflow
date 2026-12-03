@@ -105,7 +105,7 @@ function run(host: HTMLDivElement, grow: { from: Rect; title: string; tint?: str
   title.animate([{ opacity: 1, transform: `scale(${1 / sx}, ${1 / sy})` }, { opacity: 0, offset: 0.5 }, { opacity: 0, transform: 'scale(1, 1)' }], { duration: 280, fill: 'forwards' })
   void grown.finished.then(() => {
     // Grown: it gives way to the page under it, and the page's title is lit once.
-    const gone = card.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' })
+    const gone = card.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', fill: 'forwards' })
     flash(pane)
     void gone.finished.then(() => card.remove())
   }).catch(() => card.remove())

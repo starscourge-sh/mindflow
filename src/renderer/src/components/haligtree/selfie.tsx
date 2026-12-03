@@ -171,7 +171,7 @@ export function Selfie({ onKeep, onClose, primary, plain }: {
                 className="absolute inset-0 flex items-center justify-center text-[56px] font-semibold text-white tabular-nums [text-shadow:0_1px_12px_rgb(0_0_0/0.45)]"
                 initial={calm ? false : { opacity: 0, scale: 1.15 }}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 0.25, ease: [0.42, 0, 0.58, 1] }}
               >
                 {count}
               </motion.span>

@@ -57,13 +57,13 @@ export function PracticeBar({ ms, target, paused = false }: { ms: number; target
       <span className="flex items-center gap-1.5">
         <span className="relative h-[6px] flex-1 rounded-[2px]"
           style={{ background: TRACK, boxShadow: met ? `0 0 7px 1px ${GLOW}` : undefined, transition: 'box-shadow 600ms var(--mf-ease, ease)' }}>
-          <span data-practice-gold className="absolute inset-y-0 left-0 rounded-[2px]" style={{ width: `${fill.first * 100}%`, background: GOLD, animation: flash ? 'mf-practice-five 1.2s ease-out 1' : undefined }} key={flash} />
+          <span data-practice-gold className="absolute inset-y-0 left-0 rounded-[2px]" style={{ width: `${fill.first * 100}%`, background: GOLD, animation: flash ? 'mf-practice-five 1.2s ease-in-out 1' : undefined }} key={flash} />
           {fill.bonus > 0 && <span data-practice-calm className="absolute inset-y-0 rounded-r-full" style={{ left: `${fill.first * 100}%`, width: `${fill.bonus * 100}%`, background: CALM }} />}
           {/* The notch at 5 minutes: drawn over the bar, a hair taller than it. */}
           {fill.notch < 1 && <span aria-hidden data-practice-notch-mark className="absolute -inset-y-[2px] w-[2px] -translate-x-1/2 rounded-full bg-foreground/60" style={{ left: `${fill.notch * 100}%` }} />}
         </span>
         {fill.stage !== 'start' && (
-          <span data-practice-tick aria-hidden className="flex shrink-0" style={{ color: GOLD, animation: calm ? undefined : 'mf-practice-tick 260ms var(--mf-ease, ease-out) 1' }}>
+          <span data-practice-tick aria-hidden className="flex shrink-0" style={{ color: GOLD, animation: calm ? undefined : 'mf-practice-tick 260ms var(--mf-ease, ease-in-out) 1' }}>
             <Check strokeWidth={3} className="size-3" />
           </span>
         )}

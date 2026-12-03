@@ -363,7 +363,7 @@ export function SwipeBack({ front, trailOf, nameOf, go }: Props): React.JSX.Elem
             transform: calm ? undefined : `translateX(${shown.way === -1 ? slid : -slid}px) scale(${shown.armed ? 1.06 : 1})`,
             opacity: calm ? Math.min(1, shown.pull / LINE) : 1,
             // Springing back from nowhere to go: a little past where it rests, then home, as Safari's arrow does.
-            transition: shown.back ? `transform ${BACK_MS}ms cubic-bezier(0.34, 1.4, 0.64, 1), opacity ${BACK_MS}ms` : `transform 120ms cubic-bezier(${EASE.join(',')})`
+            transition: shown.back ? `transform ${BACK_MS}ms cubic-bezier(0.42, 0, 0.58, 1), opacity ${BACK_MS}ms` : `transform 120ms cubic-bezier(${EASE.join(',')})`
           }}>
           {/* With nowhere to go the arrow is quieter: there is no page that way. */}
           <Arrow className={`size-6 ${shown.stuck ? 'text-muted-foreground' : ''}`} strokeWidth={shown.armed ? 2.6 : 2} />

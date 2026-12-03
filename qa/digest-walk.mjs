@@ -113,11 +113,11 @@ try {
     if (!now || seen.includes(now.at)) break
     seen.push(now.at)
     await wait(1400)
-    // The journal's "Day by day": every day one small dot (7 to 9 px), its meaning in fill and colour, never in size.
+    // The journal's "Day by day": every day one square of the same size across the column, its meaning in fill, never in size.
     if (now.kind === 'journal') {
       const dots = await h.evaluate(() => [...[...document.querySelectorAll('[data-wrap-sheet]')].at(-1).querySelectorAll('[data-mood-day]')].map((one) => { const box = one.getBoundingClientRect(); return [Math.round(box.width * 10) / 10, Math.round(box.height * 10) / 10] }))
       const sizes = new Set(dots.map(([w, hh]) => `${w}x${hh}`))
-      check('"Day by day": every dot the same small size', !dots.length || (sizes.size === 1 && dots[0][0] >= 7 && dots[0][0] <= 9), JSON.stringify([...sizes]))
+      check('"Day by day": every day the same size, a calendar across its column', !dots.length || (sizes.size === 1 && dots[0][0] >= 18), JSON.stringify([...sizes]))
     }
     await c.both(join(SHOTS, `pages-${String(now.at + 1).padStart(2, '0')}-${now.kind}`))
     await h.keyboard.press('ArrowRight')

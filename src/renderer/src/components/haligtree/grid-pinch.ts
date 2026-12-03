@@ -28,7 +28,7 @@ type Landing = { src: string; rect: DOMRect; seen: Seen }
 
 /** How long each picture takes to glide to its place on the new count, and its curve: it starts from still, as the fingers have stopped, then settles softly. */
 const GLIDE = 260
-const CURVE = 'cubic-bezier(0.2, 0, 0, 1)'
+const CURVE = 'cubic-bezier(0.42, 0, 0.58, 1)'
 
 /** The pictures (by `data-src`) and month headings (by their words) on screen in `el`, where each is drawn. */
 const shownNow = (el: HTMLElement): Seen => {
@@ -181,7 +181,7 @@ export function useGridPinch(box: RefObject<HTMLElement | null>, body: RefObject
       const inSight = (r: DOMRect): boolean => r.bottom > 0 && r.top < innerHeight
       const glide = (one: Element, to: DOMRect, from: DOMRect | undefined, size = true): void => void (from
         ? one.animate([{ transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${size ? from.width / to.width : 1})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: GLIDE, easing: CURVE })
-        : inSight(to) && one.animate([{ opacity: 0 }, { opacity: 1 }], { duration: GLIDE / 2, easing: 'ease-out' }))
+        : inSight(to) && one.animate([{ opacity: 0 }, { opacity: 1 }], { duration: GLIDE / 2, easing: 'ease-in-out' }))
       for (const [one, to, from] of tiles) glide(one, to, from)
       for (const [one, to, from] of heads) glide(one, to, from, false)
     }

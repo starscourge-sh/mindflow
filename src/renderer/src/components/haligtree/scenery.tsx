@@ -306,7 +306,7 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
             initial={fades ? { opacity: 0 } : false}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: settings?.motion ? 0.9 : 0, ease: 'easeOut' }}
+            transition={{ duration: settings?.motion ? 0.9 : 0, ease: 'easeInOut' }}
             onAnimationComplete={() => setWhole(shown.url)}
             className={`absolute inset-0 size-full object-cover ${rounded}`}
             // Most of these are landscapes with the sky above and the subject

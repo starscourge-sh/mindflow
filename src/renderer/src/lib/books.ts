@@ -120,7 +120,7 @@ function washIn(hue: Hue | null): void {
   // Only if this wash is still the last word (a colour changed since has taken its place otherwise).
   const mine = (turning = { hue })
   setTimeout(() => turning === mine && wear(hue), 150)
-  void sweep.finished.then(() => band.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).finished).catch(() => undefined).finally(() => band.remove())
+  void sweep.finished.then(() => band.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-in-out', fill: 'forwards' }).finished).catch(() => undefined).finally(() => band.remove())
 }
 
 /**

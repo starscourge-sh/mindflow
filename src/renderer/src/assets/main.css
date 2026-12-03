@@ -67,7 +67,7 @@
   --mf-rule: color-mix(in oklab, var(--foreground) var(--mf-rule-ink), transparent);
   border-bottom: 1px dashed var(--mf-rule);
   padding-bottom: 0.75rem;
-  transition: --mf-rule-ink 150ms var(--mf-ease, ease-out);
+  transition: --mf-rule-ink 150ms var(--mf-ease, ease-in-out);
   &::placeholder { font-style: italic; }
   &:hover, label:hover > & { --mf-rule-ink: 30%; }
   &:focus, &:focus-visible { --mf-rule-ink: 42%; }
@@ -358,7 +358,7 @@
   --mf-shadow-ink: oklch(0.2 0.02 50);
   /* The one curve the app moves on, the same one its Motion animations use:
      quick to answer, slow to settle, so a change lands rather than stops. */
-  --mf-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --mf-ease: cubic-bezier(0.42, 0, 0.58, 1);
   --mf-panel-shadow:
     0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 16%, transparent),
     0 12px 32px -6px color-mix(in oklab, var(--mf-shadow-ink) 32%, transparent);
@@ -736,7 +736,7 @@ html[data-sticky-window] .group:hover .mf-tape { opacity: 0; }
   height: 4px;
   border-radius: 999px;
   background: color-mix(in oklab, var(--foreground) 45%, transparent);
-  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 120ms ease-out;
+  transition: transform 120ms cubic-bezier(0.42, 0, 0.58, 1), background-color 120ms ease-in-out;
 }
 /* Pointed at, or held while dragging, it grows (32x4 to 48x6, a transform: nothing is laid out again) so it is easy
    to catch and plainly the thing that moves the box (the user only found it by chance). Only with a real pointer;
@@ -870,7 +870,7 @@ html[data-overhang] .app-container::after {
   background: var(--background);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 200ms ease-out;
+  transition: opacity 200ms ease-in-out;
 }
 html[data-overhang][data-blurred='on'] .app-container::after {
   opacity: 0.45;
@@ -1957,7 +1957,7 @@ html[data-growing] :is([role='dialog'], [role='alertdialog'], [role='menu'], [ro
 /* A window that has lost focus dims slightly, and comes back as you return:
    a 200ms fade both ways, opacity only. */
 body {
-  transition: opacity 200ms ease-out;
+  transition: opacity 200ms ease-in-out;
 }
 [data-blurred='on'] body {
   opacity: 0.55;
@@ -1983,7 +1983,7 @@ body {
   background: var(--background);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 200ms ease-out;
+  transition: opacity 200ms ease-in-out;
 }
 [data-dim='veil'][data-blurred='on'] body::after {
   opacity: 0.45;
@@ -2126,7 +2126,7 @@ html[data-card-focus] [data-cursor] {
 .mf-typed {
   display: inline-block;
   opacity: 0;
-  animation: mf-typed 364ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: mf-typed 364ms cubic-bezier(0.42, 0, 0.58, 1) forwards;
 }
 @keyframes mf-typed {
   from { opacity: 0; filter: blur(4px); transform: translateY(2px); }
@@ -2270,7 +2270,7 @@ html[data-card-focus] [data-cursor] {
 .mf-roll-col {
   display: inline-block;
   position: relative;
-  animation: mf-roll-down 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: mf-roll-down 260ms cubic-bezier(0.42, 0, 0.58, 1) backwards;
 }
 .mf-roll-col[data-up] { animation-name: mf-roll-up; }
 .mf-roll-old { position: absolute; left: 0; top: 100%; }
@@ -2278,8 +2278,8 @@ html[data-card-focus] [data-cursor] {
 @keyframes mf-roll-up { from { transform: translateY(100%); } }
 @keyframes mf-roll-down { from { transform: translateY(-100%); } }
 .mf-roll-word { display: inline-block; position: relative; }
-.mf-roll-in { display: inline-block; animation: mf-word-in-down 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
-.mf-roll-out { position: absolute; left: 0; top: 0; pointer-events: none; animation: mf-word-out-down 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.mf-roll-in { display: inline-block; animation: mf-word-in-down 220ms cubic-bezier(0.42, 0, 0.58, 1) backwards; }
+.mf-roll-out { position: absolute; left: 0; top: 0; pointer-events: none; animation: mf-word-out-down 160ms cubic-bezier(0.42, 0, 0.58, 1) forwards; }
 .mf-roll-word[data-up] > .mf-roll-in { animation-name: mf-word-in-up; }
 .mf-roll-word[data-up] > .mf-roll-out { animation-name: mf-word-out-up; }
 @keyframes mf-word-in-up { from { opacity: 0; transform: translateY(0.35em); } }
@@ -2468,7 +2468,7 @@ input[type='number']::-webkit-outer-spin-button {
   pointer-events: none;
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tt-brand-color-400) 60%, transparent), inset 0 0 14px 2px color-mix(in oklab, var(--tt-brand-color-400) 45%, transparent);
   opacity: 0;
-  animation: mf-timeup 1.1s cubic-bezier(0.16, 1, 0.3, 1) 2;
+  animation: mf-timeup 1.1s cubic-bezier(0.42, 0, 0.58, 1) 2;
 }
 @keyframes mf-timeup {
   from { opacity: 1; }
@@ -2691,9 +2691,9 @@ input[type='number']::-webkit-outer-spin-button {
 /* Margin marks (components/haligtree/marks.tsx): a pen's speed, written once.
    Along a path for a ring or an arrow; left to right for a strike, which
    is stretched to its words, so it is uncovered rather than traced. */
-.mf-pen { animation: mf-ink 340ms cubic-bezier(0.33, 0.1, 0.25, 1) both; }
+.mf-pen { animation: mf-ink 340ms cubic-bezier(0.42, 0, 0.58, 1) both; }
 .mf-pen-quick { animation-duration: 160ms; }
-.mf-pen-across { animation: mf-across 300ms cubic-bezier(0.33, 0.1, 0.25, 1) 200ms both; }
+.mf-pen-across { animation: mf-across 300ms cubic-bezier(0.42, 0, 0.58, 1) 200ms both; }
 @keyframes mf-across { from { clip-path: inset(-4px 100% -4px 0); } to { clip-path: inset(-4px 0 -4px 0); } }
 /* Off in Settings: every mark gone, and the plain line each stood in for back. */
 :root[data-marks='off'] .mf-mark { display: none; }
@@ -2977,8 +2977,8 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
 :root[data-welcome-ph] :is([data-lesson='hide'], .tiptap-word-count) { display: none !important; }
 /* The welcome's theme dial changes the page with a quick plain crossfade,
    colours only, the dial itself live on its own layer (welcome.tsx). */
-:root[data-welcoming]::view-transition-old(root) { animation: mf-plain-out 200ms ease-out both; }
-:root[data-welcoming]::view-transition-new(root) { animation: mf-plain-in 200ms ease-out both; }
+:root[data-welcoming]::view-transition-old(root) { animation: mf-plain-out 200ms ease-in-out both; }
+:root[data-welcoming]::view-transition-new(root) { animation: mf-plain-in 200ms ease-in-out both; }
 @keyframes mf-plain-out { to { opacity: 0; } }
 @keyframes mf-plain-in { from { opacity: 0; } }
 /* The app under the welcome is covered whole: it is not drawn or restyled
@@ -3000,7 +3000,7 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
   background-position: 30% 0;
   -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
   -webkit-box-decoration-break: clone; box-decoration-break: clone;
-  animation: mf-sheen 7s cubic-bezier(0.65, 0, 0.35, 1) 0.6s 3 forwards;
+  animation: mf-sheen 7s cubic-bezier(0.42, 0, 0.58, 1) 0.6s 3 forwards;
 }
 :root:not([data-awake]) .mf-sheen { animation-play-state: paused; }
 
@@ -3211,7 +3211,7 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
 .mf-bubble-cheer .pb-dino svg.left-0 { animation: pb-cheer 0.42s 2; }
 @keyframes pb-cheer {
   0% { transform: translateY(0); animation-timing-function: var(--mf-ease); }
-  45% { transform: translateY(-6px); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  45% { transform: translateY(-6px); animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
   100% { transform: translateY(0); }
 }
 
@@ -3280,7 +3280,7 @@ html[data-dragging] :is([data-line-tools], [data-add-below]) { visibility: hidde
 /* A task's question under it folds in the hand with a quick glide, the rows under it following, and opens again as it
    is let go (tasks-view.tsx): put away at once, the list jumped up by its height at every lift. Its one child clips. */
 /* On the folds' own length and even curve (lib/row-folds.ts FOLD_MS, FOLD_EASING), as the list's kept room is. */
-.mf-held-glide { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 240ms cubic-bezier(0.4, 0, 0.2, 1), opacity 240ms cubic-bezier(0.4, 0, 0.2, 1), margin-top 240ms cubic-bezier(0.4, 0, 0.2, 1); }
+.mf-held-glide { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 240ms cubic-bezier(0.42, 0, 0.58, 1), opacity 240ms cubic-bezier(0.42, 0, 0.58, 1), margin-top 240ms cubic-bezier(0.42, 0, 0.58, 1); }
 .mf-held-glide > * { min-height: 0; overflow: hidden; }
 /* Folded, it takes back the gap above it too (TaskLine's column, gap-1): shut at no height, the row in the hand stood
    4px taller than a plain row, and so did its room (one-drag, 3 Dec). */
@@ -3327,7 +3327,7 @@ html[data-resizing], [data-carry-cursor='col-resize'] { cursor: col-resize !impo
   cursor: pointer;
   background-color: var(--token-tint);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--token-ink) 38%, transparent);
-  transition: background-color 150ms ease, box-shadow 150ms ease;
+  transition: background-color 150ms ease-in-out, box-shadow 150ms ease;
 }
 .box-token:hover { filter: saturate(1.25) brightness(0.97); }
 /* One quiet offer under a note (note-offers.tsx): the hint line's own surface (page-hint.tsx: 14px corner, a 3% ink
@@ -3348,7 +3348,7 @@ html[data-resizing], [data-carry-cursor='col-resize'] { cursor: col-resize !impo
 @media (prefers-reduced-motion: reduce) { .mf-grow-in { animation: mf-fade 160ms ease both; } }
 :root[data-motion="off"] .mf-grow-in { animation: none; }
 .mf-note-offer-icon { flex: none; display: grid; color: var(--muted-foreground); }
-.mf-note-offer-button { flex: none; cursor: pointer; border-radius: 0.5rem; padding: 0.375rem 0.75rem; font-size: var(--text-control); line-height: var(--text-control--line-height); font-weight: 500; color: var(--foreground); background: color-mix(in oklab, var(--foreground) 7%, transparent); transition: background-color 150ms ease, transform 100ms ease; }
+.mf-note-offer-button { flex: none; cursor: pointer; border-radius: 0.5rem; padding: 0.375rem 0.75rem; font-size: var(--text-control); line-height: var(--text-control--line-height); font-weight: 500; color: var(--foreground); background: color-mix(in oklab, var(--foreground) 7%, transparent); transition: background-color 150ms ease-in-out, transform 100ms ease; }
 .mf-note-offer-button:hover:not(:disabled) { background: color-mix(in oklab, var(--foreground) 11%, transparent); }
 .mf-note-offer-button:active:not(:disabled), .mf-note-offer-close:active { transform: scale(0.97); }
 /* An offer of several with none ticked: its button says so ("None ticked"), at half strength, and does nothing. */
@@ -3478,10 +3478,10 @@ html:is([data-dragging], [data-split-drag]) :is([data-peek-card], [data-slash-pe
    the rest of the window fades from the old picture to the new under it
    (no blur: a full window blurred costs frames).
    Opacity and transform only, so the compositor draws every frame. */
-:root[data-fold-glide]::view-transition-old(root) { animation: mf-plain-out 180ms ease-out both; }
-:root[data-fold-glide]::view-transition-new(root) { animation: mf-plain-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+:root[data-fold-glide]::view-transition-old(root) { animation: mf-plain-out 180ms ease-in-out both; }
+:root[data-fold-glide]::view-transition-new(root) { animation: mf-plain-in 220ms cubic-bezier(0.42, 0, 0.58, 1) both; }
 /* A folder opened from its row: its rows glide from where they hung under it to their places on its page (fold-glide.ts). */
-:root[data-fold-glide]::view-transition-group(*) { animation-duration: 260ms; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
+:root[data-fold-glide]::view-transition-group(*) { animation-duration: 260ms; animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
 :root[data-hero]::view-transition-group(mf-hero) {
   transform-origin: 0 0;
 }
@@ -3493,9 +3493,9 @@ html:is([data-dragging], [data-split-drag]) :is([data-peek-card], [data-slash-pe
 :root[data-hero]::view-transition-old(mf-side) { animation: none; opacity: 0; }
 :root[data-hero]::view-transition-new(mf-side) { animation: none; }
 :root[data-hero]::view-transition-old(root) { animation: mf-hero-hold 200ms linear both; }
-:root[data-hero]::view-transition-new(root) { animation: mf-plain-in 200ms cubic-bezier(0.32, 0.72, 0, 1) both; mix-blend-mode: normal; }
+:root[data-hero]::view-transition-new(root) { animation: mf-plain-in 200ms cubic-bezier(0.42, 0, 0.58, 1) both; mix-blend-mode: normal; }
 /* Opening, the page alone grows out of the thing, quickly there. */
-:root[data-hero='open']::view-transition-new(mf-hero) { animation: mf-plain-in 120ms ease-out both; }
+:root[data-hero='open']::view-transition-new(mf-hero) { animation: mf-plain-in 120ms ease-in-out both; }
 /* Going back, the page you come back to is there at once under the page shrinking away, which stays itself most
    of the way down while the thing shows through as it lands. */
 :root[data-hero='close']::view-transition-new(root) { animation: mf-hero-hold 220ms linear both; }
@@ -3720,9 +3720,9 @@ html[data-accent-try='own'] [data-tile-accent] { background: var(--sw-accent) !i
 }
 :is([data-cal-block], [data-cal-untimed])[data-landed] { animation: mf-cal-settle 560ms var(--mf-ease); }
 @media (prefers-reduced-motion: reduce) {
-  :is([data-cal-block], [data-cal-untimed])[data-landed] { animation: mf-cal-ring 400ms ease-out; }
+  :is([data-cal-block], [data-cal-untimed])[data-landed] { animation: mf-cal-ring 400ms ease-in-out; }
 }
-:root[data-motion='off'] :is([data-cal-block], [data-cal-untimed])[data-landed] { animation: mf-cal-ring 400ms ease-out; }
+:root[data-motion='off'] :is([data-cal-block], [data-cal-untimed])[data-landed] { animation: mf-cal-ring 400ms ease-in-out; }
 /* A popover's entrance, the same for every one (components/ui/popover.tsx, tooltips, hover cards, the Calendar's event
    card): it fades in and grows a little out of the side its trigger is on, and leaves the same way back, quicker. Only
    opacity and scale move, which the compositor draws on its own: the clip it was revealed by before was repainted on
@@ -3866,7 +3866,7 @@ html:not([data-light]) {
   width: 2px; border-radius: 2px;
   background: var(--tt-cursor-color);
   pointer-events: none; opacity: 0;
-  transition: translate 90ms var(--mf-ease), height 90ms ease-out, opacity 120ms ease-out;
+  transition: translate 90ms var(--mf-ease), height 90ms ease-in-out, opacity 120ms ease-in-out;
 }
 .mf-living-caret[data-shown] { opacity: 1; }
 @keyframes mf-caret-blink { 0%, 45% { opacity: 1; } 60%, 85% { opacity: 0.15; } 100% { opacity: 1; } }
@@ -3909,7 +3909,7 @@ html:not([data-light]) {
 }
 /* The spelling suggestion arrives on a pause, softly. */
 @keyframes mf-spell-in { from { opacity: 0; } }
-.mf-spell-hint { animation: mf-spell-in 180ms ease-out; }
+.mf-spell-hint { animation: mf-spell-in 180ms ease-in-out; }
 /* The page's card loses its edge too: only the words are left. */
 :root[data-day-open] [data-pane-card][data-day-path] { transition: border-color 800ms var(--mf-ease) 250ms; }
 :root[data-day-writing] [data-pane-card][data-day-path] { border-color: transparent; transition: border-color 900ms ease-in-out; }
@@ -4017,7 +4017,7 @@ html:not([data-light]) {
    are on fades back into the page, every kind of block alike: faded with opacity, so a code block, a heading or a
    bold lead line with a colour of its own fades the same as a paragraph. */
 .tiptap.ProseMirror[data-focus-band] > *,
-.tiptap.ProseMirror[data-focus-band] .mf-out-focus { transition: opacity 260ms ease-out; }
+.tiptap.ProseMirror[data-focus-band] .mf-out-focus { transition: opacity 260ms ease-in-out; }
 .tiptap.ProseMirror[data-focus-band] .mf-out-focus { opacity: 0.3; }
 .tiptap.ProseMirror[data-focus-band] .mf-out-marker::marker { color: color-mix(in oklab, currentColor 30%, transparent); }
 .tiptap.ProseMirror[data-focus-band] .mf-out-marker > label { opacity: 0.3; }
@@ -4422,7 +4422,7 @@ html[data-overhang] [data-glance-panel][data-glance-above] {
 }
 :root:not(.light, .paper, [data-light]) .mf-poster { background: color-mix(in oklab, var(--tint, var(--foreground)) 22%, var(--background)); }
 /* It leans toward the pointer and is lit where the pointer is; a known card's sheen slides with it. */
-.mf-lean { --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 50%; --lit: 0; transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform 380ms cubic-bezier(0.22, 1.2, 0.36, 1); }
+.mf-lean { --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 50%; --lit: 0; transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform 380ms cubic-bezier(0.42, 0, 0.58, 1); }
 .mf-lean:hover { transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-3px); }
 .mf-poster-lamp { opacity: var(--lit); background: radial-gradient(14rem circle at var(--mx) var(--my), rgb(255 255 255 / 0.16), transparent 65%); transition: opacity 200ms var(--mf-ease); }
 .mf-poster-sheen { mix-blend-mode: soft-light; background: linear-gradient(115deg, transparent 25%, rgb(255 236 179 / 0.55) calc(var(--mx) - 6%), rgb(186 230 253 / 0.5) var(--mx), rgb(233 213 255 / 0.5) calc(var(--mx) + 6%), transparent 75%); }
@@ -5113,7 +5113,7 @@ aside[data-side-on='window'][data-book-tint] {
   translate: var(--mf-band) 0 !important;
   clip-path: inset(0 max(0px, var(--mf-band)) 0 max(0px, -1 * var(--mf-band))) !important;
 }
-[data-band^='back'] { transition: --mf-band 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+[data-band^='back'] { transition: --mf-band 300ms cubic-bezier(0.42, 0, 0.58, 1); }
 
 /* A Calendar month day's picture (month-plan.tsx DaySticker) takes only the room under the day's date and things;
    with less than a small print's height left there, the day shows none rather than a crumb or a picture over words. */

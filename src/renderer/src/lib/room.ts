@@ -28,7 +28,7 @@ import { scrollerOf } from './note-place'
 
 /** The rows' slide in carry.tsx (SLIDE): its length and curve. Kept the same by test/room-clock.test.ts. */
 export const ROOM_MS = 220
-export const ROOM_EASE = 'cubic-bezier(0.2, 0.9, 0.3, 1)'
+export const ROOM_EASE = 'cubic-bezier(0.42, 0, 0.58, 1)'
 /**
  * How long a room is held with no word from its paper, and how long rows told
  * of are waited for. Nothing here waits on the paper for ever: a flight that

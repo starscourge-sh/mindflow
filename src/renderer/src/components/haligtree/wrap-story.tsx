@@ -36,7 +36,7 @@ import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
 import { PRESS, PressInk } from './ink'
-import { FilmStrip, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
+import { FilmStrip, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -99,7 +99,9 @@ const OPEN = { room: 1.1, lead: 0.5, wait: 0.6, page: 0.3, land: 0.2, accent: 0.
  *   sweepFrom 16000               8.9          the page comes up over them (`page`), the stamp thumps on with the music
  * The digest's music fades in under all of it (wrap-music.ts).
  */
-const ARRIVAL = { cover: [0.45, 1.9], light: [1.4, 2.4], hand: [2.8, 4.0], mark: [5.0, 6.0], name: [5.4, 6.3], shrink: [6.3, 7.2], titleOut: [8.0, 8.4], tease: 8.7, teaseOut: [13.3, 13.8], page: 13.7 } as const
+// Slower, every step given room (the owner, 3 Dec: "intro still too quick, including the writing animation and the
+// animation from full screen to small window, also please using a natural feeling easing there").
+const ARRIVAL = { cover: [0.6, 2.6], light: [2.0, 3.4], hand: [3.6, 5.9], mark: [6.4, 7.4], name: [6.8, 8.0], shrink: [8.2, 10.2], titleOut: [11.0, 11.6], tease: 11.9, teaseOut: [16.6, 17.2], page: 17.0 } as const
 /** A digest opened again: the short arrival, the name over the card's light, then the page. */
 const SHORT = { hand: null, mark: [0.55, 1.2], name: [0.75, 1.5], titleOut: [2.7, 3.1], tease: 3.4, teaseOut: [8.0, 8.5], page: 8.4 } as const
 /**
@@ -113,7 +115,8 @@ const TEASE = { step: 0.95, promise: 0.35, rise: 0.7 } as const
  * Plays itself (work list 147), as Spotify Wrapped does: each page held long enough to read it at 200 words a minute
  * plus a beat, never under `least` or over `most`. The music plays on under the turns. The last page waits for “Finish”.
  */
-const AUTO = { wpm: 200, beat: 2.5, least: 6, most: 12 } as const
+// Half as long as it was (the owner, 3 Dec: "the pages stay for too long, decrease the time by 50%").
+const AUTO = { wpm: 400, beat: 1.25, least: 3, most: 6 } as const
 /**
  * “Finish”, the end as a moment (131): the score's last hit lands, the card holds a beat on the page as it is (no
  * postmark over it: the owner, 3 Dec, "tacky stamp"), then goes down as it came (the close, CLOSE) at `hold`.
@@ -719,7 +722,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         animate={stage === 'room' ? undefined : full ? { opacity: 1, transform: `translate(0px, ${hair}px) scale(1)` } : { opacity: 1, transform: 'translate(0px, 0px) scale(1)' }}
         exit={still() ? { opacity: 0, transition: CLOSE.slider } : { opacity: 0, transform: 'translate(0px, 0px) scale(0.96)', transition: CLOSE.slider }}
         transition={still() ? { duration: 0.25, ease: ENTER } : full && skipped ? { duration: 0.45, ease: ENTER } : full
-          ? { opacity: { delay: ARRIVAL.cover[0], duration: ARRIVAL.cover[1] - ARRIVAL.cover[0], ease: [0.45, 0, 0.55, 1] }, transform: { delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.16, 1, 0.3, 1] } }
+          ? { opacity: { delay: ARRIVAL.cover[0], duration: ARRIVAL.cover[1] - ARRIVAL.cover[0], ease: [0.42, 0, 0.58, 1] }, transform: { delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.42, 0, 0.58, 1] } }
           : { default: from.far ? MORPH : CAM, opacity: { duration: from.far ? 0.2 : 0.3, ease: MOVE } }}
         onAnimationComplete={() => setStage((was) => (was === 'card' ? 'set' : was))}>
         {/* The light comes as the page dissolves into it: dim to full. */}
@@ -741,7 +744,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 // Written on left to right, as the welcome's "A commonplace book kept by …" is.
                 <motion.p className="m-0 mb-5" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(22px, 2.6vw, 34px)', color: 'rgb(255 255 255 / 0.9)' }}
                   initial={{ clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-                  transition={{ delay: gap + tl.hand[0], duration: tl.hand[1] - tl.hand[0], ease: [0.45, 0, 0.55, 1] }}>
+                  transition={{ delay: gap + tl.hand[0], duration: tl.hand[1] - tl.hand[0], ease: [0.42, 0, 0.58, 1] }}>
                   A digest kept by {shelf?.name ?? APP_NAME}
                 </motion.p>
               )}
@@ -760,7 +763,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                         the Klickpin "Timeless bridal shower (3)" film; "i like the moving paper look, its also very vox like"). */}
                     {i === all.length - 2 && tl.hand && <motion.span aria-hidden className="absolute inset-x-[-0.08em] top-[0.12em] bottom-[0.02em] -z-10 origin-left"
                       style={{ background: '#c9472f', clipPath: 'polygon(1% 12%, 22% 4%, 48% 9%, 73% 2%, 99% 10%, 97% 88%, 70% 97%, 44% 90%, 18% 98%, 2% 86%)' }}
-                      initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.55, ease: [0.65, 0, 0.35, 1], delay: gap + tl.name[1] + 0.25 }} />}
+                      initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.55, ease: [0.42, 0, 0.58, 1], delay: gap + tl.name[1] + 0.25 }} />}
                     {one}
                   </motion.span>
                 ))}
@@ -796,7 +799,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 {/* The promise, as Wrapped's "But one rose above them all": what waits at the end, so the pages are a way there. */}
                 <motion.p className="m-0 mt-[1.1em]" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(22px, 2.6vw, 34px)', color: 'rgb(255 255 255 / 0.92)' }}
                   initial={{ clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-                  transition={{ delay: promiseAt, duration: 1.1, ease: [0.45, 0, 0.55, 1] }}>
+                  transition={{ delay: promiseAt, duration: 1.1, ease: [0.42, 0, 0.58, 1] }}>
                   {facts.book.lines.length ? 'But one line rose above the rest. It waits at the end.' : `Here is what ${facts.name} kept.`}
                 </motion.p>
               </div>
@@ -896,7 +899,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             disabled={off} onClick={() => (dir < 0 ? go(at - 1) : at === last ? finish() : go(at + 1))}
             className="absolute top-1/2 z-[2] grid size-12 shrink-0 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-[rgb(52_50_48)] text-white transition-[background-color,opacity] duration-200 hover:bg-[rgb(74_72_70)] active:scale-[0.96] disabled:cursor-default disabled:opacity-0 max-[1150px]:hidden"
             style={{ [dir < 0 ? 'left' : 'right']: 'calc(50vw - min(520px, 46vw) - 66px)', boxShadow: '0 6px 24px -8px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.18)' }}
-            initial={{ opacity: 0 }} animate={up ? { opacity: off ? 0 : 1 } : undefined} transition={pageIn}>
+            // They go first when the digest closes, never left hanging over the window as it clears (the owner, 3 Dec).
+            initial={{ opacity: 0 }} animate={up ? { opacity: off ? 0 : 1 } : undefined} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={pageIn}>
             {dir < 0 ? <ChevronLeft className="size-5" strokeWidth={2} /> : <ChevronRight className="size-5" strokeWidth={2} />}
           </motion.button>
         )
@@ -1149,7 +1153,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const object = f.period === 'week'
         ? <SeriesStamp period="week" from={f.from} words={small} at={accent} picture={inObject ? { src: inObject.stored ?? inObject.src, title: inObject.title } : undefined} className={brief ? "w-full" : "w-[min(64%,21em)]"} />
         : f.period === 'month'
-          ? <SeriesTicket from={f.from} to={f.to} picture={inObject ? { src: inObject.stored ?? inObject.src, title: inObject.title } : undefined} at={accent} className="w-full" />
+          // No ticket: it added nothing (the owner, 3 Dec: "the ticket is adding nothing"); a painting instead.
+          ? <Painting seed={f.from} className="w-full" />
           : <SeriesCassette from={f.from} at={accent} className="w-full" />
       // The year's twelve month tickets, each with its days written (nothing in a month: no figure on its ticket).
       const months = Array.from({ length: 12 }, (_, i) => b.wroteOn.filter((day) => dayjs(day).month() === i).length)
@@ -1175,9 +1180,6 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
                 <div className="min-w-0 flex-1 pt-[0.2em]">
                   <p className="m-0 text-pretty italic" style={ROLE.small}>{cut(picture.title.replace(/\.[a-z0-9]+$/i, ''), 90)}</p>
                   <p className="m-0 mt-[0.3em]" style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.62em', color: 'var(--wp-quiet)' }}>YOUR PICTURE · {dayjs(picture.at ?? f.from).format('D MMM').toUpperCase()}</p>
-                </div>
-                <div data-wrap-object className={`${f.period === 'week' ? 'w-[22%]' : 'w-[40%]'} mt-[1.1em] shrink-0 rotate-[2deg]`}>
-                  <Float hold={false} clock={{ period: 7.4, phase: 2.2 }}><Held>{object}</Held></Float>
                 </div>
               </div>
             </div>
@@ -1239,10 +1241,11 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // beside the words, never over them. The picture is the first line's own (its note's picture, else a painting by
       // the painter quoted, else one the app ships), credited quietly under it.
       const art = stills[0]
+      const heading = <Heading title="Lines you will want again" note={`You kept ${plural(b.quotes, 'line')} ${spanWord(f)}${b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}.`} wash={WASH.indigo} />
       return sheet({
         ratio: '0.85fr 1.15fr',
         a: <>
-          <Heading title="Lines you will want again" note={`You kept ${plural(b.quotes, 'line')} ${spanWord(f)}${b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}.`} wash={WASH.indigo} />
+          {heading}
           <figure data-wrap-lines-art className="m-0 mt-[1.2em] flex min-h-0 flex-1 flex-col">
             <span className="relative block min-h-[8em] flex-1 overflow-hidden rounded-[4px]" style={{ boxShadow: '0 12px 26px -16px rgb(20 12 4 / 0.6)' }}>
               <img src={art.src} alt={art.title} draggable={false} decoding="async" className="absolute inset-0 block size-full object-cover" />
@@ -1250,7 +1253,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             <figcaption className="mt-[0.5em] truncate italic" style={ROLE.small}>{art.credit ?? art.title}</figcaption>
           </figure>
         </>,
-        b: <ol data-wrap-lines className="m-0 my-auto list-none space-y-[1.1em] p-0">
+        // The first line starts level with the painting's top (the owner, 3 Dec: "the misalignment at the top start of
+        // the image and the right content looks amateur"): the heading's own room held, unseen, above the lines.
+        b: <><div aria-hidden className="invisible">{heading}</div><ol data-wrap-lines className="m-0 mt-[1.2em] list-none space-y-[1.1em] p-0">
           {shown.map((one, i) => (
             <li key={one.id} data-wrap-line={i + 1} className={i ? 'border-t pt-[1.1em]' : ''} style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 14%, transparent)' }}>
               <p className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: i === 0 ? '1.45em' : shown.length > 3 ? '1.08em' : '1.2em', lineHeight: 1.35 }}>“{cut(one.text, i === 0 ? 200 : 160)}”</p>
@@ -1258,7 +1263,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               {i === 0 && one.thought && <p data-wrap-line-aside className="m-0 mt-[0.4em] text-pretty" style={{ fontFamily: TYPE.hand, fontSize: '1.2em', lineHeight: 1.15, color: 'var(--wp-red)' }}>{cut(one.thought, 90)}</p>}
             </li>
           ))}
-        </ol>
+        </ol></>
       })
     }
     case 'thought': {
@@ -1270,27 +1275,28 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // faces; with none, the lamp drawn in ink.
       // The two papers alone, larger: a picture beside them was never the passage's own (the 3 Dec critique: "an
       // unrelated detail ... cropped with the faces cut away").
+      // Set as a printed page with a note in its margin, no papers (the owner, 3 Dec, of the torn leaf and the index
+      // card: "tacky looking paper"): the passage large in the book's type on the left, your note beside it in your
+      // hand, level with it, the way you wrote it in the margin.
+      const heading = <Heading title="A passage, and what you made of it" wash={WASH.ochre} />
       return sheet({
-        ratio: '1fr',
+        ratio: '1.35fr 1fr',
         a: <>
-          <Heading title="A passage, and what you made of it" wash={WASH.ochre} />
-          <div data-wrap-margin-papers className="relative mx-auto my-auto w-full max-w-[44em] pb-[1em]">
-            <Held by={5} className="w-[88%] -rotate-[1.6deg]">
-              <div data-wrap-leaf className="relative px-[1.6em] pt-[1.2em] pb-[1.6em]" style={{ background: 'linear-gradient(175deg, #fbf6ea, #f2e9d6)', clipPath: 'polygon(0 0, 100% 0, 100% 92%, 96% 95%, 91% 92%, 86% 96%, 80% 93%, 74% 97%, 68% 93%, 61% 96%, 55% 92%, 48% 96%, 41% 93%, 35% 97%, 28% 93%, 21% 96%, 14% 92%, 7% 95%, 0 92%)' }}>
-                <p className="m-0 mb-[0.6em] text-center" style={{ ...ROLE.label, fontSize: '0.6em' }}>{t.from ? cut(t.from, 40) : t.who ?? 'The passage'}</p>
-                <p data-wrap-passage className="m-0 text-pretty" style={{ ...ROLE.body, lineHeight: 1.5, color: '#2b241d', textAlign: 'justify', hyphens: 'auto' }}>{quoted(t.passage, 240).replace(/^“|”$/g, '')}</p>
-                {t.who && <p className="m-0 mt-[0.5em] text-right" style={{ ...ROLE.small, fontStyle: 'italic' }}>{t.who}</p>}
-              </div>
-            </Held>
-            <Held by={6} className="relative -mt-[0.5em] ml-auto w-[78%] rotate-[2.2deg]">
-              <div data-wrap-card-note className="px-[1.3em] pt-[0.9em] pb-[1em]" style={{ background: '#fffdf6', backgroundImage: 'linear-gradient(#e7a8a0, #e7a8a0), repeating-linear-gradient(180deg, transparent 0 1.55em, rgb(90 120 170 / 0.28) 1.55em calc(1.55em + 1px))', backgroundSize: '100% 1px, 100% 100%', backgroundPosition: '0 1.75em, 0 0.4em', backgroundRepeat: 'no-repeat, repeat' }}>
-                <p className="m-0" style={{ ...ROLE.label, fontSize: '0.6em' }}>Your note, {dayFull(t.at)}</p>
-                <Hand text={t.text} className={`mt-[0.35em] ${t.text.length > 160 ? 'text-[1.3em]' : 'text-[1.6em]'} leading-[1.55em] text-pretty`} />
-              </div>
-            </Held>
-          </div>
+          {heading}
+          <figure data-wrap-margin-papers className="m-0 mt-[1.4em]">
+            <p className="m-0 mb-[0.7em]" style={ROLE.label}>{t.from ? cut(t.from, 48) : t.who ?? 'The passage'}</p>
+            <blockquote data-wrap-passage className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: '1.45em', lineHeight: 1.4 }}>{quoted(t.passage, 260)}</blockquote>
+            {t.who && <figcaption className="mt-[0.6em]" style={{ ...ROLE.small, fontStyle: 'italic' }}>{t.who}</figcaption>}
+          </figure>
           {b.margins > 1 && <Note>One of {plural(b.margins, 'note')} you wrote beside a passage {spanWord(f)}.</Note>}
         </>,
+        b: <>
+          <div aria-hidden className="invisible">{heading}</div>
+          <div data-wrap-card-note className="mt-[1.4em]">
+            <p className="m-0 mb-[0.5em]" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>Your note, {dayFull(t.at)}</p>
+            <Hand text={t.text} className={`${t.text.length > 160 ? 'text-[1.3em]' : 'text-[1.6em]'} leading-[1.45em] text-pretty`} />
+          </div>
+        </>
       })
     }
     case 'reading': {
@@ -1675,7 +1681,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         </>,
         b: <div className="my-auto">
           <Timeline rows={shown} at={accent} />
-          {came.length > shown.length && <Note className="mt-[0.8em] pl-[3.5em]">and {num(came.length - shown.length)} more</Note>}
+          {/* Under the names, on their edge: the avatar column (0.2em + 3.4em) and its gap (0.9em). */}
+          {came.length > shown.length && <div className="mt-[0.8em] pl-[4.5em]"><Note className="m-0">and {num(came.length - shown.length)} more</Note></div>}
         </div>
       })
     }
@@ -1779,7 +1786,7 @@ function SpanBook({ period, seed }: { period: Period; seed: number | undefined }
     <div ref={slot} data-wrap-book={period} data-cloth={CLOTH_OF[period]} className="relative min-h-[8em] w-full flex-1">
       {/* Unseen while it waits, lying back (it read as stuck for a second, then swinging in: the owner, 27 Nov); it fades in
           as it rises, so its coming up is the first thing seen of it. */}
-      <div className="absolute top-1/2 left-1/2 transition-opacity duration-300 ease-out motion-reduce:transition-none" style={{ transform: `translate(-50%, -50%) scale(${fit})`, opacity: arrive === 'go' || still() ? 1 : 0 }}>
+      <div className="absolute top-1/2 left-1/2 transition-opacity duration-300 ease-in-out motion-reduce:transition-none" style={{ transform: `translate(-50%, -50%) scale(${fit})`, opacity: arrive === 'go' || still() ? 1 : 0 }}>
         <ReaderCard seed={seed} bare cloth={CLOTH_OF[period]} arrive={arrive} />
       </div>
     </div>
@@ -1889,7 +1896,7 @@ function Ruled({ lines, at }: { lines: { text: string; said?: string }[]; at?: n
     <ol data-wrap-ruled className="m-0 my-auto list-none p-0" style={{ fontFamily: TYPE.hand, fontSize: `${size}em`, lineHeight: '1.75em', backgroundImage: 'linear-gradient(to bottom, transparent calc(1.75em - 1px), color-mix(in srgb, var(--wp-ink) 22%, transparent) calc(1.75em - 1px))', backgroundSize: '100% 1.75em' }}>
       {lines.map((line, i) => (
         <motion.li key={`${line.text}${i}`} className="relative text-pretty" initial={at === undefined ? false : { opacity: 0, clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }}
-          transition={{ duration: 0.7, ease: [0.45, 0, 0.55, 1], delay: (at ?? 0) + 0.5 * Math.pow(i, 0.8) }}>
+          transition={{ duration: 0.7, ease: [0.42, 0, 0.58, 1], delay: (at ?? 0) + 0.5 * Math.pow(i, 0.8) }}>
           <span aria-hidden className="absolute right-full mr-[0.5em] text-[0.6em]" style={{ fontFamily: TYPE.display, color: 'var(--wp-red)' }}>{i + 1}</span>
           {quoted(line.text, 140).replace(/^“|”$/g, '')}
           {line.said && <span className="ml-[0.6em] whitespace-nowrap align-[0.15em]" style={{ ...ROLE.label, fontSize: `${0.62 / size * 1.45}em`, color: 'var(--wp-quiet)' }}>{line.said}</span>}
@@ -1925,13 +1932,15 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
   return (
     <div data-wrap-moods className="mt-[1.2em]">
       <Label className="mb-[0.6em]">Day by day</Label>
-      <div className="grid w-max grid-cols-[repeat(7,8px)] justify-items-center gap-[3px]">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="pb-[2px] text-center text-[8px] leading-none" style={{ color: 'var(--wp-quiet)', fontFamily: TYPE.label }}>{one}</span>)}
+      {/* The month as a calendar across the column, each day its own square with its date (the owner, 3 Dec, of a grid of
+          small dots in an empty column: "waste of space"); what the day held shows in its fill, never in its size. */}
+      <div className="grid w-full max-w-[24em] grid-cols-7 gap-[0.3em]">
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="pb-[0.2em] text-center text-[0.62em] leading-none" style={{ color: 'var(--wp-quiet)', fontFamily: TYPE.label, fontWeight: 600 }}>{one}</span>)}
         {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
         {days.map((day, i) => (
-          <motion.span key={day} title={dayFull(day)} data-mood-day={day} className="size-[8px] rounded-full" style={markOf(day)}
+          <motion.span key={day} title={dayFull(day)} data-mood-day={day} className="grid aspect-square place-items-center rounded-[3px] text-[0.66em] tabular-nums" style={{ ...markOf(day), fontFamily: TYPE.label, color: moods.has(day) ? 'var(--wp-ink)' : 'var(--wp-quiet)' }}
             initial={at === undefined || still() ? false : { opacity: 0 }} animate={{ opacity: 1 }}
-            transition={{ duration: 0.3, ease: EASE, delay: (at ?? 0) + 0.02 * i }} />
+            transition={{ duration: 0.3, ease: EASE, delay: (at ?? 0) + 0.02 * i }}>{dayjs(day).date()}</motion.span>
         ))}
       </div>
       <div className="mt-[0.8em] flex flex-wrap gap-x-[1.1em] gap-y-[0.2em] text-[0.74em]" style={{ color: 'var(--wp-quiet)' }}>

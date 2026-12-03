@@ -344,7 +344,7 @@
   bottom: 0;
   left: 50%;
   translate: -50% 0;
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease-out, opacity 180ms ease-out;
+  transition: transform 200ms cubic-bezier(0.42, 0, 0.58, 1), box-shadow 200ms ease-in-out, opacity 180ms ease-in-out;
 }
 .pdf-book.files-recent:hover .files-recent-stage > * {
   transform: translateY(-2px);
@@ -379,7 +379,7 @@
 }
 .files-recent-print[data-shaped] {
   opacity: 1;
-  transition: opacity 180ms ease-out, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 180ms ease-in-out, transform 200ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 .files-recent-print img {
   border-radius: 1px;

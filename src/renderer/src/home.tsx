@@ -2607,7 +2607,7 @@ export function Home(): React.JSX.Element {
         )}
       </AnimatePresence>
       {(sidebar || peekMounted) && (
-      // Peeking, it slides out over the page and back by a CSS transition (an ease-out of its own, 200ms);
+      // Peeking, it slides out over the page and back by a CSS transition (an ease-in-out of its own, 200ms);
       // with Motion off or Reduce motion it only fades. Docked, the wrapper is not there at all.
       <div data-sidebar-peek={sidebar ? undefined : peekIn ? 'in' : 'out'}
         className={sidebar ? 'contents' : `absolute inset-y-2 z-50 flex rounded-xl bg-background shadow-(--mf-panel-shadow) transition-[opacity,transform] duration-200 ease-(--mf-ease) motion-reduce:!transform-none [:root[data-motion=off]_&]:!transform-none ${right ? 'right-2' : 'left-2'} ${peekIn ? 'translate-x-0 opacity-100' : `opacity-0 ${right ? 'translate-x-6' : '-translate-x-6'}`}`}
@@ -3447,7 +3447,7 @@ export function Home(): React.JSX.Element {
             {...keyedMotion({ opacity: 0, transform: shift('translateY(10px) scale(0.96)') }, { opacity: 1, transform: shift('translateY(0px) scale(1)') }, { duration: 0.24, ease: EASE },
               { opacity: 0, transform: shift('translateY(10px) scale(0.96)'), transition: { duration: 0.14, ease: EASE } })}
             // Over a note's thought bar at the window's foot it stands above the bar, gliding as the bar grows (blur-edge.tsx useDockRoom).
-            style={{ transformOrigin: 'bottom right', translate: '0 calc(-1 * var(--mf-new-lift, 0px))', transition: 'translate 200ms cubic-bezier(0.23, 1, 0.32, 1)' }}>
+            style={{ transformOrigin: 'bottom right', translate: '0 calc(-1 * var(--mf-new-lift, 0px))', transition: 'translate 200ms cubic-bezier(0.42, 0, 0.58, 1)' }}>
             {/* Its keys said on pointing: a lone "C" boxed beside "New" read as a stray mark, as Journal's "T" did (the user, 23 Nov). */}
             <Tip label={!newPage && !inFolderRef.current
               ? <span className="flex items-center gap-1.5">New capture, in quick capture <Pressed keys="⌘N" /> or <Pressed keys="C" /></span>

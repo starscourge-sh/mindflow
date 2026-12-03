@@ -29,7 +29,7 @@ export const upDown: Modifier = ({ transform }) => ({ ...transform, x: 0 })
 const sideways: Modifier = ({ transform }) => ({ ...transform, y: 0 })
 
 /** Settles with a small overshoot, a spring's shape in one curve. */
-export const SETTLE: DropAnimation = { duration: 280, easing: 'cubic-bezier(0.2, 1.25, 0.4, 1)' }
+export const SETTLE: DropAnimation = { duration: 280, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }
 
 /**
  * The lifted thing, drawn at the page's top level. Inside an ancestor that is
@@ -421,7 +421,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
       const between = to !== null && !!me && (stays ? top > to : to > from ? top > from && top < to : top > to && top < from)
       const shift = between ? `translateY(${stays || to! < from ? height : -height}px)` : ''
       if (!shift && !slid.current.has(el)) continue
-      el.style.transition = 'transform 200ms cubic-bezier(0.2, 0, 0, 1)'
+      el.style.transition = 'transform 200ms cubic-bezier(0.42, 0, 0.58, 1)'
       el.style.transform = shift
       if (shift) slid.current.add(el)
     }

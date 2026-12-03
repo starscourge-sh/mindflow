@@ -28,42 +28,42 @@
      per side, so the side never wipes out the fade). Closing: a quick fade
      only, never the slide-in played again. */
   &[data-state="open"] {
-    animation: fadeIn 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: fadeIn 150ms cubic-bezier(0.42, 0, 0.58, 1);
   }
 
   &[data-state="open"][data-side^="top"] {
     animation:
-      fadeIn 150ms cubic-bezier(0.16, 1, 0.3, 1),
-      slideFromBottom 150ms cubic-bezier(0.16, 1, 0.3, 1);
+      fadeIn 150ms cubic-bezier(0.42, 0, 0.58, 1),
+      slideFromBottom 150ms cubic-bezier(0.42, 0, 0.58, 1);
   }
 
   &[data-state="open"][data-side^="right"] {
     animation:
-      fadeIn 150ms cubic-bezier(0.16, 1, 0.3, 1),
-      slideFromLeft 150ms cubic-bezier(0.16, 1, 0.3, 1);
+      fadeIn 150ms cubic-bezier(0.42, 0, 0.58, 1),
+      slideFromLeft 150ms cubic-bezier(0.42, 0, 0.58, 1);
   }
 
   &[data-state="open"][data-side^="bottom"] {
     animation:
-      fadeIn 150ms cubic-bezier(0.16, 1, 0.3, 1),
-      slideFromTop 150ms cubic-bezier(0.16, 1, 0.3, 1);
+      fadeIn 150ms cubic-bezier(0.42, 0, 0.58, 1),
+      slideFromTop 150ms cubic-bezier(0.42, 0, 0.58, 1);
   }
 
   &[data-state="open"][data-side^="left"] {
     animation:
-      fadeIn 150ms cubic-bezier(0.16, 1, 0.3, 1),
-      slideFromRight 150ms cubic-bezier(0.16, 1, 0.3, 1);
+      fadeIn 150ms cubic-bezier(0.42, 0, 0.58, 1),
+      slideFromRight 150ms cubic-bezier(0.42, 0, 0.58, 1);
   }
 
   &[data-state="closed"] {
-    animation: fadeOut 100ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: fadeOut 100ms cubic-bezier(0.42, 0, 0.58, 1);
   }
 }
 
 /* Reduce motion: it still fades, but nothing slides or grows. */
 @media (prefers-reduced-motion: reduce) {
   .tiptap-popover[data-state="open"] {
-    animation: fadeIn 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: fadeIn 150ms cubic-bezier(0.42, 0, 0.58, 1);
   }
 }
 

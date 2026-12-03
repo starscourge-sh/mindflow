@@ -108,7 +108,7 @@ function QueueLine({ row, at, rows, pick }: { row: QueueRow; at: number; rows: Q
         </button>
         <Tip label="Take it out of the queue: it stays where it is">
           <button type="button" aria-label="Take it out of the queue" onClick={() => void dequeue(row)}
-            className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/q:opacity-100 group-data-[cursor]/q:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
+            className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-in-out group-hover/q:opacity-100 group-data-[cursor]/q:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
             <X className="size-3.5" />
           </button>
         </Tip>
@@ -373,7 +373,7 @@ export function QueueView(): React.JSX.Element {
                         </button>
                         <Tip label="Read it again: back on the queue, next">
                           <button type="button" aria-label="Read it again" onClick={() => void readingQueue.undone(row.id).then(() => (chime('unshelve'), toast('Back on the queue, next', () => void readingQueue.done(row.id, row.doneAt ?? undefined))))}
-                            className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/r:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
+                            className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-in-out group-hover/r:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
                             <RotateCcw className="size-3.5" />
                           </button>
                         </Tip>

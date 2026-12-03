@@ -108,7 +108,7 @@ export function InboxLines({ held = 0 }: { held?: number }): React.JSX.Element |
               <span className="mr-2 font-semibold text-foreground">{line.lead}</span>{line.text}
             </p>
             <button type="button" aria-label="Not today" title="Not today" onClick={() => hide(line.id)}
-              className="mf-hit relative shrink-0 cursor-pointer rounded-md p-1 text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/line:opacity-100 focus-visible:opacity-100 hover:bg-foreground/[0.05] hover:text-foreground">
+              className="mf-hit relative shrink-0 cursor-pointer rounded-md p-1 text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-in-out group-hover/line:opacity-100 focus-visible:opacity-100 hover:bg-foreground/[0.05] hover:text-foreground">
               <X className="size-3.5" />
             </button>
             <Button size="sm" variant="secondary" className="shrink-0" onClick={line.run}>{line.act}</Button>

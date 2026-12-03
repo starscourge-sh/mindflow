@@ -33,7 +33,7 @@ export const OUTDENT = 40
 
 /** How long what was carried takes to glide from where it was let go into its new place. */
 export const LAND_MS = 180
-/** Emil's ease-out, the curve everything here settles on. */
+/** Emil's ease-in-out, the curve everything here settles on. */
 export const OUT = EASING
 export const INDENT = 0
 /** The rows' slide, for a panel to keep pace with them. */
@@ -159,12 +159,12 @@ const settle = (): void => {
       sliding?.stop()
       for (const one of gliders) one.from = one.at
       slide.jump(0)
-      sliding = animate(slide, 1, { duration: SLIDE.duration, ease: 'linear' })
+      sliding = animate(slide, 1, { duration: SLIDE.duration, ease: 'easeInOut' })
     }
     if (dueGive) {
       gave?.stop()
       giving.jump(0)
-      gave = animate(giving, 1, { duration: GIVE_RUN, ease: 'linear' })
+      gave = animate(giving, 1, { duration: GIVE_RUN, ease: 'easeInOut' })
     }
     dueSlide = dueGive = false
   })

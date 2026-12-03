@@ -378,7 +378,7 @@ export function GoalAsker(): React.JSX.Element | null {
           {missing && !ready && <p role="alert" className="px-1 text-control font-medium text-[var(--tt-color-text-orange)]">{missing.text}</p>}
           <span className="flex-1" />
           <Button variant="ghost" size="sm" className="text-(--mf-muted-strong) hover:text-foreground" onClick={() => done(null)}>Cancel<AskKey label="Escape">Esc</AskKey></Button>
-          <motion.span key={missing?.n ?? 0} animate={missing ? { x: [0, -6, 6, -4, 4, 0] } : undefined} transition={{ duration: 0.32, ease: 'easeOut' }}>
+          <motion.span key={missing?.n ?? 0} animate={missing ? { x: [0, -6, 6, -4, 4, 0] } : undefined} transition={{ duration: 0.32, ease: 'easeInOut' }}>
             <Button size="sm" onClick={keep} aria-disabled={!ready} className={cn('hover:bg-primary hover:brightness-110', !ready && 'opacity-60')}>Set the goal<AskKey label="Return">↵</AskKey></Button>
           </motion.span>
         </div>

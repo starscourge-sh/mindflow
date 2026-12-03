@@ -50,5 +50,5 @@ export function readingPage(): (read: boolean) => void {
 /** A card just filled in late, after being offline: it fades up rather than popping. */
 export function fadeFilled(editor: Editor, at: number): void {
   if (still()) return
-  requestAnimationFrame(() => (editor.view.nodeDOM(at) as HTMLElement | null)?.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' }))
+  requestAnimationFrame(() => (editor.view.nodeDOM(at) as HTMLElement | null)?.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 280, easing: 'ease-in-out' }))
 }

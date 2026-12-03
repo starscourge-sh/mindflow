@@ -78,9 +78,9 @@ export function DayTimeline({ events, tasks, sessions = [], now, done, pen, onTi
                   <span className={`${TIME_COLUMN} shrink-0 pt-px text-right text-sm text-muted-foreground tabular-nums`}>{clock(task.dueAt!)}</span>
                   <Tip label={ticked ? 'Not done after all' : tickSaid('Done', task.priority)}>
                     <button type="button" data-task-tick data-priority={task.priority || undefined} role="checkbox" aria-checked={ticked} aria-label={tickSaid(task.title, ticked ? 0 : task.priority)} onClick={() => onTick(task)}
-                      className="mt-[0.1875rem] grid size-[1.125rem] shrink-0 place-items-center rounded-full border-[1.5px] transition-[background-color,border-color,scale] duration-150 ease-out outline-none active:scale-90 focus-visible:ring-2 focus-visible:ring-ring/40"
+                      className="mt-[0.1875rem] grid size-[1.125rem] shrink-0 place-items-center rounded-full border-[1.5px] transition-[background-color,border-color,scale] duration-150 ease-in-out outline-none active:scale-90 focus-visible:ring-2 focus-visible:ring-ring/40"
                       style={ticked ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : { borderColor: 'color-mix(in oklab, var(--muted-foreground) 70%, transparent)', ...tickRing(task.priority) }}>
-                      <Check className={`mf-unmarked size-2.5 text-white transition-[opacity,scale] duration-150 ease-out ${ticked ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} strokeWidth={3} />
+                      <Check className={`mf-unmarked size-2.5 text-white transition-[opacity,scale] duration-150 ease-in-out ${ticked ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} strokeWidth={3} />
                       {ticked && <Tick seed={task.id} draw={pen(task)} className="size-3 text-white" />}
                     </button>
                   </Tip>

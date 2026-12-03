@@ -40,7 +40,7 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
     const index = Math.max(0, Math.min(days.length - 1, Math.floor(((x - box.left) / box.width) * days.length)))
     return days[index]
   }
-  const glide = still() ? '' : 'transition-[left,width] duration-200 ease-out'
+  const glide = still() ? '' : 'transition-[left,width] duration-200 ease-in-out'
   return (
     <section data-span-strip={weeks === 1 ? 'week' : 'weeks'} aria-label={weeks === 1 ? 'This week' : 'The weeks ahead'} className="list-words mt-4 select-none">
       <div ref={strip} className="relative">

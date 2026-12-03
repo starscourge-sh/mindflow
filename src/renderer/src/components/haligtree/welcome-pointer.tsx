@@ -28,7 +28,7 @@ function glide(from: Spot, to: Spot, ms: number, place: (x: number, y: number) =
   const cy = (from.y + to.y) / 2 + ny * bow
   return animate(0, 1, {
     duration: ms / 1000,
-    ease: [0.32, 1.08, 0.46, 1],
+    ease: [0.42, 0, 0.58, 1],
     onUpdate: (p) => {
       const q = 1 - p
       place(q * q * from.x + 2 * q * p * cx + p * p * to.x, q * q * from.y + 2 * q * p * cy + p * p * to.y)
@@ -77,7 +77,7 @@ export function WelcomePointer({ root, phrases, marks, line, move }: { root: Ref
       // Dragged as a hand drags: a slow start, steady across, easing off at the last letter, a hair off level.
       run.current = animate(0, 1, {
         duration: DRAG_MS / 1000,
-        ease: [0.45, 0.05, 0.3, 1],
+        ease: [0.42, 0, 0.58, 1],
         onUpdate: (p) => {
           const x = from.x + (b.x - from.x) * p
           place(x, from.y + (b.y - from.y) * p - Math.sin(p * Math.PI) * 1.5)
@@ -94,7 +94,7 @@ export function WelcomePointer({ root, phrases, marks, line, move }: { root: Ref
   }, [line, move]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => () => run.current?.stop(), [])
   return (
-    <div ref={me} aria-hidden data-pointer="" className="group pointer-events-none absolute top-0 left-0 z-40 opacity-0 transition-opacity duration-700 ease-out will-change-transform"
+    <div ref={me} aria-hidden data-pointer="" className="group pointer-events-none absolute top-0 left-0 z-40 opacity-0 transition-opacity duration-700 ease-in-out will-change-transform"
       style={{ filter: 'drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.35))' }}>
       {/* The arrow: its tip is the spot. */}
       <svg width="20" height="28" viewBox="0 0 20 28" className="absolute -top-[1.5px] -left-[1.5px] transition-opacity duration-100 group-data-[beam=on]:opacity-0">

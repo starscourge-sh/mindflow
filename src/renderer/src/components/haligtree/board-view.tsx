@@ -381,7 +381,7 @@ function glide(board: Element | null, change: () => void, kind = '[data-board-ca
  */
 function throwAway(gone: Element | null | undefined, board: Element | null, change: () => void, kind?: string): void {
   if (!gone || still()) return change()
-  const fade = gone.animate([{ opacity: 1, scale: '1' }, { opacity: 0, scale: '0.96' }], { duration: 140, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' })
+  const fade = gone.animate([{ opacity: 1, scale: '1' }, { opacity: 0, scale: '0.96' }], { duration: 140, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', fill: 'forwards' })
   void fade.finished.then(() => (glide(board, change, kind), fade.cancel()), () => undefined)
 }
 

@@ -24,7 +24,7 @@ function usePlay(on: boolean): { playing: boolean; enter: () => void; done: () =
 /** One part's values while it plays: from where it is, to the setting off, then on, held, then back to the state it is in. */
 const play = <T,>(playing: boolean, rest: T, off: T, on: T): T | (T | null)[] => (playing ? [null, off, off, on, on, rest] : rest)
 const PLAY: Transition = { duration: 2.6, times: [0, 0.12, 0.3, 0.5, 0.86, 1], ease: 'easeInOut' }
-const REST: Transition = { duration: 0.25, ease: 'easeOut' }
+const REST: Transition = { duration: 0.25, ease: 'easeInOut' }
 
 /** The frame every picture sits in: a bit of desktop, so the box reads as a window on it. */
 function Desk({ children, enter, label }: { children: ReactNode; enter: () => void; label: string }): React.JSX.Element {

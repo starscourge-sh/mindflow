@@ -114,7 +114,7 @@
   background: color-mix(in oklab, var(--foreground) 6%, var(--background));
   pointer-events: auto;
   cursor: pointer;
-  transition: color 120ms ease, background-color 120ms ease;
+  transition: color 120ms ease-in-out, background-color 120ms ease;
 }
 [data-furniture] [data-fore-tab]:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 11%, var(--background)); }
 /* The ribbon: a silk band laid across the page where you stopped, its tail hanging past the edge. */
@@ -132,7 +132,7 @@
 
 /* --- Pictures' palette (item 257): every picture in the note drawn toward one palette; the files are untouched. */
 [data-look-palette] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
-  transition: filter 240ms ease;
+  transition: filter 240ms ease-in-out;
 }
 [data-look-palette='sepia'] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
   filter: sepia(0.6) saturate(0.85) contrast(0.97);

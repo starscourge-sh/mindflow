@@ -24,7 +24,7 @@ import { positionalKeys, usePresence, type MotionProps, type TargetAndTransition
  */
 
 /** The one curve the app moves on, the same as `--mf-ease` in CSS. */
-export const EASE = [0.16, 1, 0.3, 1] as const
+export const EASE = [0.42, 0, 0.58, 1] as const
 
 /** The same curve as a CSS easing string, for the Web Animations API and inline styles. */
 export const EASING = `cubic-bezier(${EASE.join(', ')})`
@@ -321,7 +321,7 @@ export function usePop(): { 'data-state': 'open' | 'closed'; 'data-keyed'?: true
  * A sheet summoned over the page (⌘K, “I have 15 minutes”): opened by its key
  * it is simply there (rule 5); opened by a click the scrim fades in over 120ms
  * and the panel rises 6px from a hair smaller. Leaving after a key it is gone
- * at once; after a click it fades out quickly on the app's ease-out curve.
+ * at once; after a click it fades out quickly on the app's ease-in-out curve.
  * `keyed` is read once, as it opens; how it leaves is read as it leaves.
  */
 export function sheetMotion(keyed: boolean, rise = 0.12): { scrim: MotionProps; panel: MotionProps } {

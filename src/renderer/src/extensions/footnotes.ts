@@ -57,7 +57,7 @@ function markAt(doc: PMNode, id: string): number | null {
 function glow(editor: Editor, pos: number): void {
   const el = editor.view.nodeDOM(pos)
   if (el instanceof HTMLElement && !still())
-    el.animate([{ backgroundColor: "color-mix(in oklab, var(--tt-brand-color-400) 22%, transparent)" }, { backgroundColor: "transparent" }], { duration: 900, easing: "ease-out" })
+    el.animate([{ backgroundColor: "color-mix(in oklab, var(--tt-brand-color-400) 22%, transparent)" }, { backgroundColor: "transparent" }], { duration: 900, easing: "ease-in-out" })
 }
 
 /** From a mark to the end of its note's words. */

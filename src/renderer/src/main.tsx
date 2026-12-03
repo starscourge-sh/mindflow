@@ -182,7 +182,7 @@ export function start(page: ReactNode): void {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       {/* What a Motion animation moves on unless it says otherwise: the app's curve (--mf-ease), at a UI pace. */}
-      <MotionConfig reducedMotion="user" transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}>
+      <MotionConfig reducedMotion="user" transition={{ duration: 0.2, ease: [0.42, 0, 0.58, 1] }}>
         <Broken>
           {/* Every window can show a tip: one with none of its own (a sticky, the pill) took a priority mark's tip down with it. */}
           <TooltipProvider delayDuration={600} skipDelayDuration={400}>

@@ -681,7 +681,7 @@ export function FolderMark({ icon, color, className, empty = false }: { icon: st
   const id = `folder-front-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const own = { '--ink': ink } as CSSProperties
   return (
-    <span data-folder-mark="" data-folder-empty={empty ? '' : undefined} aria-hidden className={cn('relative block h-[1.375rem] w-[1.75rem] shrink-0 transition-transform duration-150 ease-out group-active/row:scale-[0.94] motion-reduce:transition-none', className)} style={own}>
+    <span data-folder-mark="" data-folder-empty={empty ? '' : undefined} aria-hidden className={cn('relative block h-[1.375rem] w-[1.75rem] shrink-0 transition-transform duration-150 ease-in-out group-active/row:scale-[0.94] motion-reduce:transition-none', className)} style={own}>
       <svg data-folder-mark="" viewBox="0 0 28 22" className="absolute inset-0 size-full overflow-visible" style={own}>
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">

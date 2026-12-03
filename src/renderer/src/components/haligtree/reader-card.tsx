@@ -405,7 +405,7 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
   // 12°), then settles back into it on a spring with no bounce, once. A held book tipped toward you, then set right.
   useEffect(() => {
     if (arrive !== 'go' || rise.get() <= 0) return
-    const forward = animate(rise, ARRIVE_PAST, { duration: 0.7, ease: [0.22, 1, 0.36, 1] })
+    const forward = animate(rise, ARRIVE_PAST, { duration: 0.7, ease: [0.42, 0, 0.58, 1] })
     let back: ReturnType<typeof animate> | undefined
     void forward.then(() => void (back = animate(rise, 0, { type: 'spring', stiffness: 70, damping: 17, restDelta: 0.001 })))
     return () => (forward.stop(), back?.stop())
@@ -521,7 +521,7 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
         {/* The book (book-box.tsx): its colours set on the whole book, so the spine and the cover wear the same ink, and
             its cloth the one the shelf's book wears (clothOf). */}
         <BookBox size={BOOK} pitch={pitched} turn={turned} lit={lit} scale={tilt.grow} perspective={1000} name={name} cloth={clothOf(cloth ?? shelf?.color)} ribbon
-          style={{ transition: '--mf-card-a 700ms ease-out, --mf-card-b 700ms ease-out, --mf-card-c 700ms ease-out', ...cardInks(hues) }}
+          style={{ transition: '--mf-card-a 700ms ease-in-out, --mf-card-b 700ms ease-in-out, --mf-card-c 700ms ease-in-out', ...cardInks(hues) }}
           cover={{ 'data-reader-card': '', 'data-hues': hues.join(' ') }} label={{ ref: card, className: 'flex flex-col p-4' }}>
           <CardFace seed={seed} name={name} facts={facts} />
           {/* A soft light where the pointer is, as the card tips. */}

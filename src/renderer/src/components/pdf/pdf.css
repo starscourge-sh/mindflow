@@ -505,7 +505,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
 
 /* The mark a gem's link came back to: it glows twice, then settles. */
 .pdf-mark.is-flash {
-  animation: pdf-mark-flash 1.4s cubic-bezier(0.16, 1, 0.3, 1) 2;
+  animation: pdf-mark-flash 1.4s cubic-bezier(0.42, 0, 0.58, 1) 2;
 }
 
 @keyframes pdf-mark-flash {
@@ -548,7 +548,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   height: 1.5rem;
   border-radius: 999px;
   cursor: pointer;
-  transition: background-color 120ms ease-out;
+  transition: background-color 120ms ease-in-out;
 }
 
 .pdf-swatch-button:hover,
@@ -608,7 +608,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   font-weight: 500;
   color: var(--foreground);
   background: color-mix(in oklab, var(--foreground) 7%, transparent);
-  transition: background-color 150ms ease, transform 100ms ease;
+  transition: background-color 150ms ease-in-out, transform 100ms ease;
 }
 .pdf-scan-button:hover { background: color-mix(in oklab, var(--foreground) 11%, transparent); }
 .pdf-scan-button:active, .pdf-scan-close:active { transform: scale(0.97); }
@@ -1225,7 +1225,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 120ms ease-out, color 120ms ease-out;
+  transition: background-color 120ms ease-in-out, color 120ms ease-in-out;
 }
 
 .pdf-rail-tab:hover {
@@ -1316,7 +1316,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   border-radius: 2px;
   background-color: #fff;
   box-shadow: 0 0 0 1px var(--tt-border-color), 0 1px 3px rgb(0 0 0 / 0.08);
-  transition: box-shadow 150ms ease-out;
+  transition: box-shadow 150ms ease-in-out;
 }
 
 .pdf-thumb-sheet canvas {
@@ -1342,7 +1342,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   box-shadow: 0 0 0 2px var(--tt-brand-color-500, #c08a2e), 0 2px 6px rgb(0 0 0 / 0.12);
 }
 /* The ring passes from page to page with the rail's glide: eased off one and onto the next, never popped. */
-.pdf-thumb-sheet { transition: box-shadow 180ms var(--mf-ease, ease-out); }
+.pdf-thumb-sheet { transition: box-shadow 180ms var(--mf-ease, ease-in-out); }
 @media (prefers-reduced-motion: reduce) { .pdf-thumb-sheet { transition: none; } }
 :root[data-motion='off'] .pdf-thumb-sheet { transition: none; }
 
@@ -1368,7 +1368,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   flex: none;
   min-height: 0;
   /* The way in is the frame's: the panel's own animations are its edge fades (.mf-more). */
-  animation: read-details-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: read-details-in 180ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 
 /* A book's panel, the reader's Details and the shelf's alike: docked at the
@@ -1666,7 +1666,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   background: color-mix(in oklab, var(--foreground) 5%, transparent);
   color: var(--read-quiet);
   cursor: text;
-  transition: background-color 120ms ease-out;
+  transition: background-color 120ms ease-in-out;
 }
 
 .read-details-find:hover,
@@ -1790,7 +1790,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   border-radius: 0;
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease-out;
+  transition: background-color 120ms ease-in-out;
 }
 
 .read-details-mark[data-first],
@@ -1888,7 +1888,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   border-radius: var(--mf-float-radius);
   font-size: 0.875rem;
   line-height: 1.5;
-  animation: look-up-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: look-up-in 160ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 
 /* Outside a reader (a note, Review): the same card, over everything, where it was asked. */
@@ -1940,7 +1940,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   /* The app's one hover underline (main.css): there in no colour at rest, faded in. */
   text-decoration: underline 1px transparent;
   text-underline-offset: 0.24em;
-  transition: color 120ms ease-out, text-decoration-color 180ms var(--mf-ease), text-underline-offset 180ms var(--mf-ease);
+  transition: color 120ms ease-in-out, text-decoration-color 180ms var(--mf-ease), text-underline-offset 180ms var(--mf-ease);
 }
 
 .look-up-known:hover,
@@ -2120,7 +2120,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   font-family: var(--font-heading, Fraunces, Georgia, serif);
   font-size: 0.9375rem;
   outline: none;
-  transition: border-color 120ms ease-out;
+  transition: border-color 120ms ease-in-out;
 }
 
 .pdf-why-field::placeholder {
@@ -2223,7 +2223,7 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   border-radius: 0.625rem;
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease-out;
+  transition: background-color 120ms ease-in-out;
 }
 
 .pdf-book:hover {
@@ -2249,7 +2249,7 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   border-radius: 3px;
   background-color: #fff;
   box-shadow: 0 0 0 1px var(--tt-border-color), 0 4px 12px rgb(0 0 0 / 0.1);
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease-out;
+  transition: transform 200ms cubic-bezier(0.42, 0, 0.58, 1), box-shadow 200ms ease-in-out;
 }
 
 .pdf-book:hover .pdf-book-cover {
@@ -2322,7 +2322,7 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 120ms ease-out;
+  transition: background-color 120ms ease-in-out;
 }
 
 .pdf-inspector-open:hover {
@@ -2502,7 +2502,7 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
 
 /* A page drawn after it was pointed at fades in over its blank sheet; one already drawn is simply there. */
 .book-thumb-sheet .is-late {
-  animation: book-thumb-in 140ms ease-out;
+  animation: book-thumb-in 140ms ease-in-out;
 }
 
 @keyframes book-thumb-in {
@@ -2600,7 +2600,7 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   border-radius: 0.625rem;
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease-out;
+  transition: background-color 120ms ease-in-out;
 }
 
 .continue-book:hover {
@@ -2681,7 +2681,7 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   pointer-events: none;
   opacity: 0;
   transform: translate(-50%, -4px) scale(0.96);
-  transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1), transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 200ms cubic-bezier(0.42, 0, 0.58, 1), transform 200ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 
 .pdf-zoom-chip[data-shown] {
@@ -2700,7 +2700,7 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
 
 /* A narrow pane squeezes the rail to its narrowest (pdf-reader.tsx): it glides there, a drag never lags. */
 .pdf-reader-body > .pdf-rail {
-  transition: width 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: width 240ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 
 .pdf-reader-body > .pdf-rail:has(.pdf-rail-edge:active) {
@@ -2806,7 +2806,7 @@ html[data-motion="off"] :is(.pdf-zoom-chip, .pdf-reader-body > .pdf-rail) {
   border-radius: 0.5rem;
   color: var(--mf-muted);
   cursor: pointer;
-  transition: background-color 120ms ease-out, color 120ms ease-out, transform 120ms ease-out;
+  transition: background-color 120ms ease-in-out, color 120ms ease-in-out, transform 120ms ease-in-out;
 }
 .chapter-cards-close:hover { background: color-mix(in oklab, var(--foreground) 6%, transparent); color: var(--foreground); }
 .chapter-cards-wait { display: flex; min-height: 2.5rem; align-items: center; padding-inline: 0.125rem; }
@@ -2937,7 +2937,7 @@ html.dark-pages {
   pointer-events: none;
   background: var(--mf-ribbon);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
-  animation: mf-outline-ribbon-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: mf-outline-ribbon-in 220ms cubic-bezier(0.42, 0, 0.58, 1) both;
 }
 @keyframes mf-outline-ribbon-in {
   from { opacity: 0; transform: translateY(-4px); }
@@ -2979,7 +2979,7 @@ html.dark-pages {
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 180ms var(--mf-ease, ease), background-color 120ms ease-out;
+  transition: opacity 180ms var(--mf-ease, ease), background-color 120ms ease-in-out;
 }
 
 .ribbon-away[data-shown] {

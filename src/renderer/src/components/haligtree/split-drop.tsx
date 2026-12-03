@@ -439,7 +439,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const to = place.getBoundingClientRect()
       const holder = lift.node
       holder.style.transform = `translate(${to.left}px, ${to.top}px)`
-      home = holder.animate([{ transform: `translate(${from.x}px, ${from.y}px)` }, { transform: `translate(${to.left}px, ${to.top}px)` }], { duration: 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
+      home = holder.animate([{ transform: `translate(${from.x}px, ${from.y}px)` }, { transform: `translate(${to.left}px, ${to.top}px)` }], { duration: 220, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' })
       home.onfinish = () => reset()
     }
 

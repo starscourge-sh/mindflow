@@ -50,7 +50,7 @@ const OFFERED = 'saber-offered'
 function touched(bar: HTMLElement, chosen: boolean): void {
   saberTouch()
   const calm = still()
-  if (!calm) bar.querySelector('.pb-core')?.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.7)', offset: 0.25 }, { filter: 'brightness(1)' }], { duration: 700, easing: 'ease-out' })
+  if (!calm) bar.querySelector('.pb-core')?.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.7)', offset: 0.25 }, { filter: 'brightness(1)' }], { duration: 700, easing: 'ease-in-out' })
   if (!SANDBOX || !chosen) return
   try {
     if (localStorage.getItem(OFFERED)) return
@@ -87,8 +87,8 @@ function charged(bar: HTMLElement, silent = false): void {
   const calm = still()
   const core = bar.querySelector('.pb-core')
   if (calm || !core) return
-  core.animate([{ filter: 'brightness(1.12)' }, { filter: 'brightness(1.6)', offset: 0.3 }, { filter: 'brightness(1.12)' }], { duration: 1100, easing: 'ease-out' })
-  core.animate([{ opacity: 1, transform: 'scaleY(1)' }, { opacity: 1, transform: 'scaleY(1.9)', offset: 0.3 }, { opacity: 1, transform: 'scaleY(1)' }], { duration: 1100, easing: 'ease-out', pseudoElement: '::before' })
+  core.animate([{ filter: 'brightness(1.12)' }, { filter: 'brightness(1.6)', offset: 0.3 }, { filter: 'brightness(1.12)' }], { duration: 1100, easing: 'ease-in-out' })
+  core.animate([{ opacity: 1, transform: 'scaleY(1)' }, { opacity: 1, transform: 'scaleY(1.9)', offset: 0.3 }, { opacity: 1, transform: 'scaleY(1)' }], { duration: 1100, easing: 'ease-in-out', pseudoElement: '::before' })
 }
 
 /**
@@ -102,11 +102,11 @@ function filled(bar: HTMLElement, kind: BarStyle, quiet: boolean): void {
   const calm = still()
   if (calm) return
   if (kind === 'dino') {
-    bar.querySelector('.pb-runner')?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)', offset: 0.35, easing: 'cubic-bezier(0.2, 0, 0.4, 1)' }, { transform: 'translateY(0)', offset: 0.7 }, { transform: 'translateY(-2px)', offset: 0.85 }, { transform: 'translateY(0)' }], { duration: 520, easing: 'linear' })
+    bar.querySelector('.pb-runner')?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)', offset: 0.35, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }, { transform: 'translateY(0)', offset: 0.7 }, { transform: 'translateY(-2px)', offset: 0.85 }, { transform: 'translateY(0)' }], { duration: 520, easing: 'linear' })
     return
   }
   // The glow is drawn once on the bar's ::after (main.css); only its opacity moves, on the compositor.
-  bar.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 600, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::after' })
+  bar.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 600, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', pseudoElement: '::after' })
 }
 
 /** The ignition: quick and out, on the sandbox blade's own curve. */

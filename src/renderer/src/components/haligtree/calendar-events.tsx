@@ -450,7 +450,7 @@ export function EventBlock({ one, day, at, length, lane, onOpen, onNote, calenda
       {lift && target && createPortal(
         <div data-cal-ghost className="pointer-events-none absolute inset-x-[3px] z-30 rounded-[6px] outline-2 outline-offset-0 outline-dashed"
           style={{ top: (lift.start / 60) * HOUR + 1, height: Math.max(20, (lift.length / 60) * HOUR - 2), outlineColor: one.color }}>
-          <div className="absolute inset-0 flex translate-x-1.5 -translate-y-1 overflow-hidden rounded-[6px] text-control leading-snug shadow-(--mf-shadow-lift) outline-none transition-[translate,box-shadow] duration-150 ease-out starting:translate-x-0 starting:translate-y-0 starting:shadow-none motion-reduce:transition-none" style={tint(one.color)}>
+          <div className="absolute inset-0 flex translate-x-1.5 -translate-y-1 overflow-hidden rounded-[6px] text-control leading-snug shadow-(--mf-shadow-lift) outline-none transition-[translate,box-shadow] duration-150 ease-in-out starting:translate-x-0 starting:translate-y-0 starting:shadow-none motion-reduce:transition-none" style={tint(one.color)}>
             <BlockWords one={one} day={lift.day} at={lift.start} length={lift.length} short={lift.length < 45} />
           </div>
         </div>, target)}
@@ -678,7 +678,7 @@ function CalendarEdit({ one, onDone }: { one: { id: string; name: string; color:
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Its colour">
         {COLORS.map((color) => (
           <button key={color} type="button" role="radio" aria-checked={one.color === color} aria-label={color} onClick={() => save({ color })}
-            className="flex size-6 items-center justify-center rounded-full shrink-0 ring-offset-2 ring-offset-background transition-[scale] duration-150 ease-out active:scale-[0.95] motion-reduce:transition-none aria-checked:ring-2 aria-checked:ring-foreground/60" style={{ background: inkOf(color) }}>
+            className="flex size-6 items-center justify-center rounded-full shrink-0 ring-offset-2 ring-offset-background transition-[scale] duration-150 ease-in-out active:scale-[0.95] motion-reduce:transition-none aria-checked:ring-2 aria-checked:ring-foreground/60" style={{ background: inkOf(color) }}>
             {one.color === color && <Check className="size-3.5 text-background" />}
           </button>
         ))}

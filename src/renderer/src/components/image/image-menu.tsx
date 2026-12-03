@@ -128,7 +128,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
           el.style.top = held.top
           el.style.left = held.left
           void el.offsetTop
-          el.style.transition = "top 220ms cubic-bezier(0.2, 0, 0, 1), left 220ms cubic-bezier(0.2, 0, 0, 1)"
+          el.style.transition = "top 220ms cubic-bezier(0.42, 0, 0.58, 1), left 220ms cubic-bezier(0.42, 0, 0.58, 1)"
           el.style.top = top
           el.style.left = left
         } else el.style.transition = ""

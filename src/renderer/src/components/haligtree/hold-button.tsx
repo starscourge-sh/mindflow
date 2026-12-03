@@ -73,7 +73,7 @@ export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline'
     const box = el.getBoundingClientRect()
     // Kept inside the window: about 200px wide, centred under the button unless an edge is near; above it near the foot.
     setNote({ x: Math.min(Math.max(box.left + box.width / 2, 108), window.innerWidth - 108), y: box.bottom + 44 > window.innerHeight ? box.top - 38 : box.bottom + 8, at: performance.now() })
-    if (!still()) el.animate([0, -4, 4, -3, 3, -1, 0].map((x) => ({ translate: `${x}px 0` })), { duration: 300, easing: 'ease-out' })
+    if (!still()) el.animate([0, -4, 4, -3, 3, -1, 0].map((x) => ({ translate: `${x}px 0` })), { duration: 300, easing: 'ease-in-out' })
   }
   // As far across as the wash is now, mid-sweep or not.
   const at = (): number => (fill.current ? new DOMMatrixReadOnly(getComputedStyle(fill.current).transform).a : 0)

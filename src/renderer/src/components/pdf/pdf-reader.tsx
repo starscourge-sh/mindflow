@@ -1039,7 +1039,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
     if (Math.abs(one.from - 1) > 0.002 && !still()) {
       const p = pages.getBoundingClientRect()
       pages.style.transformOrigin = `${one.x - p.left}px ${one.y - p.top}px`
-      pages.animate([{ transform: `scale(${one.from})` }, { transform: "scale(1)" }], { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" })
+      pages.animate([{ transform: `scale(${one.from})` }, { transform: "scale(1)" }], { duration: 320, easing: "cubic-bezier(0.42, 0, 0.58, 1)" })
     }
   }, [zoomed])
   const zoomNow = useRef(zoom)

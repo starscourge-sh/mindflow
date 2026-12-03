@@ -454,9 +454,9 @@ function ActionItems({ items, nameOf, onSeek, editable, by, noteId, onChange }: 
           return (
             <li key={item.id} data-meeting-item={item.id} data-done={done || undefined} className="group flex items-start gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-accent/60">
               <button type="button" role="checkbox" aria-checked={done} aria-label={item.text} data-meeting-tick disabled={!editable} onClick={() => void tick(item)}
-                className="relative mt-[0.1875rem] grid size-[1.125rem] shrink-0 cursor-pointer place-items-center rounded-full border-[1.5px] transition-[background-color,border-color,scale] duration-150 ease-out outline-none before:absolute before:-inset-1.5 before:content-[''] active:scale-90 focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="relative mt-[0.1875rem] grid size-[1.125rem] shrink-0 cursor-pointer place-items-center rounded-full border-[1.5px] transition-[background-color,border-color,scale] duration-150 ease-in-out outline-none before:absolute before:-inset-1.5 before:content-[''] active:scale-90 focus-visible:ring-2 focus-visible:ring-ring/40"
                 style={{ borderColor: done ? 'var(--tt-color-text-green)' : 'color-mix(in oklab, var(--muted-foreground) 70%, transparent)', background: done ? 'var(--tt-color-text-green)' : undefined }}>
-                <Check className={cn('size-2.5 text-white transition-[opacity,scale] duration-150 ease-out', done ? 'scale-100 opacity-100' : 'scale-50 opacity-0')} strokeWidth={3} />
+                <Check className={cn('size-2.5 text-white transition-[opacity,scale] duration-150 ease-in-out', done ? 'scale-100 opacity-100' : 'scale-50 opacity-0')} strokeWidth={3} />
               </button>
               <div className="min-w-0 flex-1">
                 {editing === item.id ? (
