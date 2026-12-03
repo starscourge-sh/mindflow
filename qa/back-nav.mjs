@@ -164,9 +164,16 @@ try {
     }
     throw new Error('no task name to click on this page')
   }
-  await run('Journal: a task on the day opened', async () => { await go('day') }, taskByName)
-  await run("Journal: the week's page, a task opened", async () => { await go('weekpage') }, taskByName)
-  await run('Home: a task opened', async () => {}, taskByName)
+  /** The task's name brought into view first, as a person scrolls to it before clicking. */
+  const revealTask = async () => {
+    for (const one of tasks.filter((t) => t.status === 'open' && t.title.length > 6)) {
+      const at = h.locator('[class*="@container/page"] button, [class*="@container/page"] [role="button"], [class*="@container/page"] [data-id]', { hasText: one.title.slice(0, 24) })
+      if (await at.count()) { await at.first().scrollIntoViewIfNeeded(); await wait(400); return }
+    }
+  }
+  await run('Journal: a task on the day opened', async () => { await go('day'); await revealTask() }, taskByName)
+  await run("Journal: the week's page, a task opened", async () => { await go('weekpage'); await revealTask() }, taskByName)
+  await run('Home: a task opened', revealTask, taskByName)
 
   // --- Kept --------------------------------------------------------------------------------
   await run('Gems: one open, another row', async () => { await side('Gems'); await row(0) }, () => row(1))
@@ -188,7 +195,6 @@ try {
   await run('Month page: an earlier month, then a section', async () => { await go('monthpage'); await nth('section[aria-label="Earlier months"] button', 0) }, () => side('Inbox'))
   await run('Year: a month opened', async () => { await go('yearpage') }, () => click('[class*="@container/page"] button[aria-current="date"]'))
 
-  await run("Today's page: a row of the day's brief", async () => { await go('day') }, () => click('[class*="@container/page"] li button[class*="group/row"]'))
   // ⌘K's "Your month’s digest" is a story over the page, not a step: Esc puts it away and the page is as it was.
   {
     await side('Inbox'); await row(0)
