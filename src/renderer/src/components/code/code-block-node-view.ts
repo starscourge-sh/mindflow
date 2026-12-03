@@ -9,7 +9,7 @@ import { CodeControls, DiagramView } from "@/components/code/code-block-view"
 import { JsonTree } from "@/components/code/json-tree"
 import { jsonOf } from "@/lib/json-of"
 import { EASING, still } from "@/lib/motion"
-import { lazyRoot } from "@/lib/lazy-root"
+import { lazyRoot, tipped } from "@/lib/lazy-root"
 import { stopLikeTiptap } from "@/lib/plain-node-view"
 
 const isDiagram = (node: PMNode): boolean => node.attrs.language === "mermaid"
@@ -170,8 +170,9 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
   let drawnFor: object | null = null
   let wake = 0
   let drawnWake = 0
+  let failed = false
   const view = (): "tree" | "code" | null => {
-    if (!json) return null
+    if (!json || failed) return null
     if (editing) return "code"
     return ownView ?? (node.attrs.jsonView === "code" ? "code" : "tree")
   }
@@ -202,16 +203,24 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
   /** Draws the tree if it is behind the words or the keys; says whether React has a drawing on its way. */
   const drawTree = (): boolean => {
     if (!json || (drawnFor === json && drawnWake === wake)) return false
-    root ??= createRoot(treeHost)
+    // A tree that cannot be drawn leaves the block on its words, with no switch: never an empty panel where they were.
+    root ??= createRoot(treeHost, {
+      onUncaughtError: (error) => {
+        console.error("The JSON tree could not be drawn", error)
+        failed = true
+        show()
+        drawn.redraw()
+      },
+    })
     drawnFor = json
     drawnWake = wake
-    root.render(createElement(JsonTree, { value: json, onLeave: leave, wake, onLaid }))
+    root.render(tipped(() => createElement(JsonTree, { value: json!, onLeave: leave, wake, onLaid })))
     return true
   }
   /** Tree or words, the block's height gliding from one to the other. */
   const show = (): void => {
     const next = view()
-    wrapper.toggleAttribute("data-json", !!json)
+    wrapper.toggleAttribute("data-json", next !== null)
     const from = next !== shown && shown && dom.isConnected && !still() ? wrapper.getBoundingClientRect().height : null
     const drawing = next === "tree" && drawTree()
     if (next === shown) return
@@ -303,7 +312,9 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
           text = node.textContent
           json = jsonOf(text)
           hear(!!json)
-          if (!json) editing = false
+          // Read now, not at the selection's own news after this: words pasted into the block are JSON with the
+          // caret still in them, and the tree is not drawn only to give way to the words at once.
+          editing = !!json && inside()
         }
         show()
         paint()

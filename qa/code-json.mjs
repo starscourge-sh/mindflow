@@ -155,6 +155,20 @@ await page.waitForTimeout(200)
 check('Esc leaves the tree for the note, the block picked', await page.$eval(EDITOR, (root) => root.editor.isFocused && root.editor.state.selection.node?.type.name === 'codeBlock'))
 check('the note\'s words never changed', (await words()) === ORDER)
 
+// A paste and then a click elsewhere in the note: the tree draws there too, with its rows, never an empty panel.
+await app.reset()
+await page.keyboard.type('An order from the shop:', { delay: 20 })
+await page.keyboard.press('Enter')
+await page.keyboard.type('```json ', { delay: 30 })
+await page.waitForSelector(BLOCK)
+await paste(page, ORDER)
+await page.waitForTimeout(200)
+await page.locator(`${EDITOR} p`, { hasText: 'An order from the shop' }).click()
+await page.waitForTimeout(400)
+now = await state()
+await shot('light-8-paste-click-away')
+check('pasted, then a click on the line above: the tree with its six rows', now.tree && !now.preShown && now.rows.length === 6, JSON.stringify(now))
+
 // --- Dark: the same tree, in the dark theme's own colours. ---
 await theme('dark')
 await app.reset()

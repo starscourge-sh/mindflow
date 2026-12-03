@@ -1,6 +1,14 @@
-import type { ReactNode } from "react"
+import { createElement, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { createRoot, type Root } from "react-dom/client"
+import { TooltipProvider } from "@/components/ui/tooltip"
+
+/**
+ * What a root of its own draws, under the tooltips' provider: a root apart from the app's has none of the app's
+ * providers, and the first `Tip` in it threw ("Tooltip must be used within TooltipProvider") and took the whole
+ * drawing down with it (a JSON tree's copy buttons left its code block blank, 3 Dec). The app's own delays.
+ */
+export const tipped = (draw: () => ReactNode): ReactNode => createElement(TooltipProvider, { delayDuration: 600, skipDelayDuration: 400, children: draw() })
 
 /** Sent to a block's `from` element to draw its controls now: it was picked, or the caret came into it (extensions/block-controls.ts). */
 export const WAKE = "mf-wake-controls"
@@ -21,9 +29,9 @@ export function lazyRoot(host: HTMLElement, from: HTMLElement, draw: () => React
     stop()
     const made = createRoot(host)
     root = made
-    if (!now) return made.render(draw())
+    if (!now) return made.render(tipped(draw))
     const held = host.contains(document.activeElement)
-    flushSync(() => made.render(draw()))
+    flushSync(() => made.render(tipped(draw)))
     if (held && !host.contains(document.activeElement)) host.querySelector<HTMLElement>("button, [tabindex]")?.focus()
   }
   const stop = (): void => {
@@ -35,7 +43,7 @@ export function lazyRoot(host: HTMLElement, from: HTMLElement, draw: () => React
   from.addEventListener("focusin", mount)
   from.addEventListener(WAKE, mount)
   return {
-    redraw: () => root?.render(draw()),
+    redraw: () => root?.render(tipped(draw)),
     destroy: () => {
       stop()
       const gone = root
