@@ -140,7 +140,14 @@ session scratchpad's `pass/sb/` (sandbox), `pass/own/` (a copy of the owner's bo
 - Both books. The year of writing cuts its first month's name to "ar" at the left edge. `sb/stats-1top-light.png`, `own/stats-1top-dark.png`. Text. **Fixed** 020b77962: the cause was cells sized in rem while the room and the month columns were reckoned in px, so the grid ran wider than measured; cells are now 10px (days-heatmap.tsx, shared with Home's twelve weeks).
 - Dark. The writing key says "the darker the more words you wrote", but in dark the most is the lightest. `own/stats-1top-dark.png`. Truth. **Fixed** 020b77962: "the bolder the more", Review's own words for its year.
 - Owner's book. "Pages you open most: 1,823" beside "things found again: 1,880": two different measures (pages; pages and notes), each says so in its sentence. Checked, not a bug. Round 1,000 and 200 checked against main/usage.ts: no cap.
-- Month and year tabs: not in the pictures (only "At a glance" was taken). Not checked by eye.
+- Round 2, "Your month", both books. Tasks, on time or late: a large "1 of 1 done on their day" over "This month you did 7 tasks". `sb2/stats-month-0-light.png`, `own2/stats-month-0-dark.png`. Numbers. **Fixed** 02107358d: tasks done lead; the on-time count is in the sentence.
+- Round 2, "Your month", sandbox. Sorting the Inbox: "3 captures dealt with. Half of them left the Inbox within 134 days". `sb2/stats-month-0-light.png`. Numbers. **Fixed** 02107358d: "half" only of four or more (the tasks' "Half were done within" too); one is said as itself.
+- Round 2, "Your month". Focus's big figure was "of focus in the last 7 days" on the month's page, its chart four weeks. `sb2/stats-month-2-light.png`. Inconsistent. **Fixed** 02107358d: the four weeks the chart draws; the sentence gives the week against the week before. qa/focus-stats.mjs and focus-stats-first.mjs updated to the new words.
+- Round 2, "Your month". When you focus names its hours 00, 06, 12, 18, 23 while "When you capture" says midnight, 6 am, noon. `sb2/stats-month-4-light.png`. One thing, one look. **Fixed** 02107358d.
+- Round 2, "Your month". Kept up: "you read 2 in the last 30 days, 2 in all", 2 of nothing. `sb2/stats-month-5-light.png`. Numbers. **Fixed** 02107358d: "2 things".
+- Round 2, "Your year", both books. "139 captures" large, then "139 captures, 105 gems kept..." `sb2/stats-year-0-light.png`, `own2/stats-year-0-dark.png`. Duplication. **Fixed** 02107358d: "Besides those, 105 gems kept, ...".
+- Round 2, "Your month". "Sites it kept you off" leads with "this week" on the month's page. `sb2/stats-month-4-light.png`. Inconsistent. Not fixed: its chart is by weeks and months with its own switch; left for the owner to say which span leads.
+- Round 2. Checked and adding up: How sessions end 92 + 10 + 6 = 108; Where captures go 31 + 3 + 3 + 4 = 41 = 139 less 98 waiting, 29%.
 
 ### What Haligtree can do (powers)
 - Both looks. The how-to on a card cut at two lines: "...or of bullets with bullets under them, then..."; 19 of the cards' how-tos were longer than two lines. `sb/powers-2mid-light.png`. Text. **Fixed** 5e49f6602: room for three lines under the sheet (canvas 17 to 18rem), the three longest said shorter.
@@ -154,11 +161,19 @@ session scratchpad's `pass/sb/` (sandbox), `pass/own/` (a copy of the owner's bo
 - Counts add up: 0 + 663 + 40 + 121 + 22 = 846, the header's figure.
 
 ### Bin
-- Both books. Rows say their kind as a grey word ("Note", "Task") while the chips above and Archive's rows show the kind's icon. `sb/discarded-1top-light.png`, `own/discarded-1top-dark.png`. Inconsistent. **Not fixed**: the Bin is drawn by the shared table row (TABLE_ROW, its lift-away on Restore); moving it to Archive's EntryRow is its own change.
+- Both books. Rows say their kind as a grey word ("Note", "Task") while the chips above and Archive's rows show the kind's icon. `sb/discarded-1top-light.png`, `own/discarded-1top-dark.png`. Inconsistent. **Fixed** c98bc1783 (round 2, the lead's call): each row's kind with its chip's icon and colour, from one function the chips use too; the shared table row is unchanged, its lead column the same width.
 - Counts add up: "Restore all 197" equals "197 things".
 
 ### Settings
-- Both books. The `settings-*` pictures show the Decide sheet, not Settings (a Decide session was open when they were taken). `sb/settings-1top-light.png`, `own/settings-1top-dark.png`. **Not checked**: no picture of Settings; retake.
+- Round 1's `settings-*` pictures showed the Decide sheet; round 2 took every section (`sb2/`, `own2/`). Read: every section's first frame in the sandbox, light; Your book, Stats and others in the owner's book, dark; Appearance through step 10. Not read frame by frame: Appearance 11 to 15 and Keys 1 to 17 (long lists of the same rows).
+- Both books, Appearance and every long section. The contents list down the right runs to the pane's foot, its last rows under the floating "Top" and "New" ("Tilt pictures in no⬆Top"). `sb2/settings-01-6-light.png`, `sb2/settings-01-10-light.png`. Broken. **Fixed** 99d7385e7: the list ends 8rem above the foot and scrolls (page-contents.css, shared with Stats and What Haligtree can do).
+- Sandbox, Scenery. "Haligtree’s paintings · 0 pictures" over six empty grey tiles: grey placeholder bars are against the one-loader rule and read as a failed load. `sb2/settings-07-0-light.png`. Tacky. **Fixed** 99d7385e7: words in their place ("No pictures in it yet..." or "Its pictures are being read."), and a folder of a few shows them at one size, no grey gaps. Why the sandbox's paintings folder held 0 is not known (it may be the test run's away mode); worth a look in the real app.
+- Review. "About 1 minute a day, 9 reviews, over the next month" twice, under "How much to remember" and again under "New cards a day". `sb2/settings-04-0-light.png`. Duplication. **Fixed** 99d7385e7: once, under the first; the second's note says the line above moves with it.
+- Your book. "Start fresh" three times in a row: the group heading, the row's title and its button; the contents list says it twice. `sb2/settings-00-1-light.png`. Duplication. Not fixed: the group holds one row; renaming either needs the owner's word for it.
+- Your book. The left half beside the 3D book is bare under the card's two lines. `sb2/settings-00-0-light.png`. Small. Not fixed.
+- Contents list entries cut ("Steps aside for the poi...", "Keep quick capture ce..."): the list is built to end long names in "..." with the words on hover (haligtree-editor.scss). Not changed.
+- What comes back to you. "none yet" (Highlights) beside "none" (Pages, switched off). `sb2/settings-03-0-light.png`. Small. Not fixed.
+- Keys. Only "Fixed" carries a count (106) of the four filters. `sb2/settings-10-0-light.png`. Small. Not fixed.
 
 ### The digest (Wrapped), month, sandbox
 - Notes, both looks. The arrival frame is only the backdrop, no page yet. `dj/notes-01-intro-dark.png`. Taken mid-arrival. Not a finding until retaken at rest.
@@ -168,8 +183,12 @@ session scratchpad's `pass/sb/` (sandbox), `pass/own/` (a copy of the owner's bo
 - Journal. "Who you met": "Quoted most, 3 times: Giorgio Vasari" and 9 people, while "Lines" says 7 lines in 5 voices and "Where your lines came from" gives Lives of the Painters 1. The people count reads every capture with a name on it, the lines only kept quotes. `dj/journal-06-met-light.png`. Numbers. **Fixed** 21815861f: the page says what it counts ("named on what you caught, notes as well as lines"; "Named most, on 3 things").
 - Journal. Figures: "Busiest hour 9 pm, 46 written then" beside "44 things caught". The hour counts notes and gems. `dj/journal-12-figures-light.png`. Numbers. **Fixed** 21815861f: "46 notes and gems".
 - Journal. What went well's strip: "Days written on" wraps to two lines, and reads as the journal's days. `dj/journal-09-well-light.png`. Text. **Fixed** 21815861f: "days of writing".
-- Journal. Day by day key names the filled and ringed dots but not the grey ones (days not written). `dj/journal-08-journal-light.png`. Small. Not fixed (time).
-- Journal. Title page spends a figure: "You snagged more than last month. Things caught: 44, against 15 the month before." The owner: "do you not know what suspense is?" `dj/journal-01-intro-light.png`. Tacky. **Not fixed**: the figure line is work list 210's, kept on purpose so Home's cover and the title page never seem to disagree; holding it back needs the owner's word.
+- Journal. Day by day key names the filled and ringed dots but not the grey ones (days not written). `dj/journal-08-journal-light.png`. **Fixed** 319ee954c (round 2): the cause was a bug: a day not written was meant to be a small dot, but its size was a style transform that Motion's own scale overwrote, so every unwritten day stood full size. The size is now the animation's end, and the key names "not written".
+- Journal. Title page spends a figure: "You snagged more than last month. Things caught: 44, against 15 the month before." The owner: "do you not know what suspense is?" `dj/journal-01-intro-light.png`. Tacky. **Fixed** 319ee954c (round 2, the lead's call: the owner's words outrank 210's fix): the line under the lead says what it counts and that "the figure waits on the last page"; the figures page's "Things caught" stamp shows it with what it is set against ("15 in October").
 - Journal. Learned, What went well: near-identical lines ("Walked to the river before work, night 29.") are the probe's seeded data, not the app's. Not a finding.
+<<<<<<< HEAD
 - Foot: "Esc or click outside to close" in place of "HALIGTREE" until the pages are first closed, which moves the pager about 150 px between openings. `dj/notes-11-days-light.png` against `dj/journal-11-habits-light.png`. Small. Not fixed: it never moves within one opening.
 >>>>>>> 59976e6dc (UI pass findings for Stats, What Haligtree can do, Archive, the Bin, Settings and the digest: each with its picture, fixed in which commit or why not)
+=======
+- Foot: "Esc or click outside to close" in place of "HALIGTREE" until the pages are first closed, which moves the pager about 150 px between openings. `dj/notes-11-days-light.png` against `dj/journal-11-habits-light.png`. **Fixed** 319ee954c (round 2): the slot keeps one width (11rem) whichever it says.
+>>>>>>> 30aeb3d (UI pass findings, round 2: Settings section by section, Stats' month and year, and the four the lead decided (the digest's held-back haul, Bin kind icons, the day dots' key, the foot that stays put))
