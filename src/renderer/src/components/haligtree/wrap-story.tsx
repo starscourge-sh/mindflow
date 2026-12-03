@@ -825,7 +825,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
               </div>
             )}
             <div data-wrap-controls className="flex min-w-0 flex-1 items-center gap-2" onPointerEnter={() => setHeld((was) => ({ ...was, foot: true }))} onPointerLeave={() => setHeld((was) => ({ ...was, foot: false }))}>
-            <span data-wrap-brand={hint ? undefined : ''} data-wrap-close-hint={hint ? '' : undefined} className={`mr-2 whitespace-nowrap ${hint ? 'text-[12.5px] font-medium' : 'text-[11px] font-semibold tracking-[0.12em] uppercase'}`} style={{ color: hint ? ink.ink : ink.quiet, fontFamily: TYPE.label }}>{hint ? 'Esc or click outside to close' : APP_NAME}</span>
+            {/* One width for the name and the first-time hint alike, so the pager after it never moves between openings. */}
+            <span data-wrap-brand={hint ? undefined : ''} data-wrap-close-hint={hint ? '' : undefined} className={`mr-2 w-44 shrink-0 whitespace-nowrap ${hint ? 'text-[12.5px] font-medium' : 'text-[11px] font-semibold tracking-[0.12em] uppercase'}`} style={{ color: hint ? ink.ink : ink.quiet, fontFamily: TYPE.label }}>{hint ? 'Esc or click outside to close' : APP_NAME}</span>
             <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[18px]`}>‹</button>
             <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="min-w-[3.6em] text-center text-[13px] tabular-nums" style={{ color: ink.quiet }}>{num(at + 1)} / {num(kinds.length)}</span>
             <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[18px]`}>›</button>
@@ -1168,7 +1169,10 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {/* The line above is about things caught (its "haul"), while the cover on Home may lead with what was kept:
               said plainly under it, so the two never seem to disagree (work list 210). */}
           {lead && f.before > 0 && (
-            <p data-wrap-lead-said className="m-0 mt-[0.4em]" style={ROLE.small}>Things caught: {num(f.captures)}, against {num(f.before)} the {f.period} before.</p>
+            // Said what it counts, never the figure itself: the title page holds the answer back and the figures page
+            // shows it, against the span before (the owner: "do you not know what suspense is?"; Spotify's Wrapped
+            // announces, then shows). Still true to work list 210: the line says the lead is about things caught.
+            <p data-wrap-lead-said className="m-0 mt-[0.4em]" style={ROLE.small}>Counted in things caught. The figure waits on the last page.</p>
           )}
         </div>
       })
@@ -1650,7 +1654,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         // The run only when it is not every day written (then it says the line above again).
         ...(b.streak.n >= 2 && b.streak.n < b.wroteOn.length ? [['Longest run of days', `${num(b.streak.n)} days`, `${dayjs(b.streak.from).format('D MMM')} to ${dayjs(b.streak.to).format('D MMM')}`] as [string, ReactNode, string]] : []),
         ...(b.hour ? [['Busiest hour', hourSaid(b.hour.hour), `${num(b.hour.n)} notes and gems`] as [string, ReactNode, string]] : []),
-        ...(f.captures ? [['Things caught', num(f.captures)] as [string, ReactNode]] : []),
+        // The title page's "more than last month", shown here with its figure: what it is set against, short enough
+        // for a stamp's note.
+        ...(f.captures ? [['Things caught', num(f.captures), f.before > 0 ? `${num(f.before)} ${f.period === 'month' ? `in ${dayjs(f.from).subtract(1, 'month').format('MMMM')}` : f.period === 'year' ? `in ${dayjs(f.from).year() - 1}` : 'the week before'}` : undefined] as [string, ReactNode, string?]] : []),
         ...(f.gems ? [['Gems kept', num(f.gems)] as [string, ReactNode]] : []),
         ...(f.counts.reviews ? [['Cards reviewed', num(f.counts.reviews), `on ${plural(f.counts.reviewDays, 'day')}`] as [string, ReactNode, string]] : []),
         ...(f.counts.tasksDone ? [['Tasks done', num(f.counts.tasksDone)] as [string, ReactNode]] : []),
@@ -1866,7 +1872,9 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
   const heavy = 'color-mix(in srgb, var(--wp-ink) 62%, transparent)'
   const markOf = (day: string): CSSProperties => {
     const one = moods.get(day)
-    if (!one) return { background: 'color-mix(in srgb, var(--wp-rule) 70%, transparent)', transform: 'scale(0.35)' }
+    // A day not written: a small quiet dot. Its size is the animation's own end (below): a transform here was overwritten
+    // by Motion's scale, so every unwritten day stood full size, as loud as a written one.
+    if (!one) return { background: 'color-mix(in srgb, var(--wp-rule) 70%, transparent)' }
     if (one.lifts && one.weighs) return { background: `linear-gradient(135deg, ${wash} 50%, ${heavy} 50%)` }
     if (one.lifts) return { background: wash }
     if (one.weighs) return { background: heavy }
@@ -1881,7 +1889,7 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
         {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
         {days.map((day, i) => (
           <motion.span key={day} title={dayFull(day)} data-mood-day={day} className="aspect-square rounded-full" style={markOf(day)}
-            initial={at === undefined || still() ? false : { opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }}
+            initial={at === undefined || still() ? false : { opacity: 0, scale: 0.6 * (moods.has(day) ? 1 : 0.35) }} animate={{ opacity: 1, scale: moods.has(day) ? 1 : 0.35 }}
             transition={{ duration: 0.3, ease: EASE, delay: (at ?? 0) + 0.02 * i }} />
         ))}
       </div>
@@ -1889,6 +1897,8 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
         {has.lifts && <span><span aria-hidden className="mr-[0.4em] inline-block size-[0.75em] rounded-full align-[-0.08em]" style={{ background: wash }} />words like “glad”</span>}
         {has.weighs && <span><span aria-hidden className="mr-[0.4em] inline-block size-[0.75em] rounded-full align-[-0.08em]" style={{ background: heavy }} />words like “tired”</span>}
         <span><span aria-hidden className="mr-[0.4em] inline-block size-[0.75em] rounded-full align-[-0.08em]" style={{ boxShadow: `inset 0 0 0 1.5px ${wash}` }} />written, neither</span>
+        {/* Every mark on the grid is in the key: the small dots too. */}
+        {days.some((day) => !moods.has(day)) && <span><span aria-hidden className="ml-[0.175em] mr-[0.575em] inline-block size-[0.4em] rounded-full align-[0.05em]" style={{ background: 'color-mix(in srgb, var(--wp-rule) 70%, transparent)' }} />not written</span>}
       </div>
     </div>
   )
