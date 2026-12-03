@@ -118,7 +118,8 @@ function lookUp(element: Element): HTMLElement | null {
  * scroller). The pane keeps how far every other box of a page was scrolled and puts each back by that distance,
  * frame by frame, when a step is returned to (components/haligtree/panes.tsx); a note's place is a block, not a
  * distance (the sizes above the screen of a long note are guesses that move), so its scroller is this file's alone.
- * With both at it, Back to a long note landed where the two left it between them.
+ * With both at it, Back to a long note landed where the two left it between them. The Calendar's run of months
+ * (month-plan.tsx) carries it too: it places itself from the month its step names.
  */
 export const PLACED = 'data-note-place'
 export const placedHere = (box: Element): boolean => box.hasAttribute(PLACED)

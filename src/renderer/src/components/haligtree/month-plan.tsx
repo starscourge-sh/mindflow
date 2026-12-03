@@ -35,6 +35,7 @@ import { taskMenu, useTaskNow } from './tasks-view'
 import { calendarInk, useCalendars } from '@/lib/events'
 import { unloaded, useLive, haligtree, type Settings, type Stats, type Task } from '@/lib/haligtree'
 import { dayjs, type Dayjs, dayKey, num, plural } from '../../../../main/dates'
+import { PLACED } from '@/lib/note-place'
 import { APP_NAME } from '../../../../main/name'
 
 /** A day's line (h-5) and the room above the lines: the cell's top padding (6px) and its date (h-6), read in the app's own
@@ -779,8 +780,11 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
     laidFor.weeks.set(index, one)
     return one
   }
+  // The run places itself from the month its step names (`held`, and `kept` within that month), so the pane never
+  // keeps or puts back its scroll (PLACED): put back by distance, or set to its top as a step without it was returned
+  // to, it scrolled to 1900, told the page that month, and Back gained a step (back-nav journey, 3 Dec).
   return (
-    <div ref={body} data-month-scroll data-month-run={dim} data-cal-body data-unfaded className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]">
+    <div ref={body} {...{ [PLACED]: '' }} data-month-scroll data-month-run={dim} data-cal-body data-unfaded className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]">
       {/* The days outside the month named, dimmed as on Home's month. A rule that never changes: rewritten for each month, it made the whole window restyle. */}
       <style>{RUN_RULES}</style>
       <div ref={shield} hidden aria-hidden className="sticky top-0 z-20" style={{ height: row * SCREEN, marginBottom: -row * SCREEN }} />

@@ -66,13 +66,21 @@ const GAP = PANE_GAP
 // The old page held over the new one while it loads (data-page-held) is not counted: it put the new page one place
 // on, and Back scrolled the held page instead, so Home showed at its top and jumped a moment later.
 const kids = (at: Element): Element[] => [...at.children].filter((one) => !one.hasAttribute('data-page-held'))
+// A box among siblings that come and go (the Calendar's Day, Week and Month layers) says its own name (data-place-key),
+// counted by it, never by its place: by place, the Month's scroll was put on the Week drawn first in that slot, and the
+// Month, put back at the Week's scroll, showed January 1900 and pushed a step of its own (back-nav journey, 3 Dec).
 const pathTo = (root: Element, node: Element): string => {
-  const steps: number[] = []
-  for (let at: Element | null = node; at && at !== root; at = at.parentElement) steps.unshift(at.parentElement ? kids(at.parentElement).indexOf(at) : 0)
+  const steps: string[] = []
+  for (let at: Element | null = node; at && at !== root; at = at.parentElement) {
+    const named = at.getAttribute('data-place-key')
+    steps.unshift(named !== null ? `#${named}` : String(at.parentElement ? kids(at.parentElement).indexOf(at) : 0))
+  }
   return steps.join('.')
 }
 const atPath = (root: Element, path: string): Element | null =>
-  path.split('.').reduce<Element | null>((at, index) => (at ? kids(at)[Number(index)] ?? null : null), root)
+  path.split('.').reduce<Element | null>((at, step) => (!at ? null
+    : step.startsWith('#') ? kids(at).find((one) => one.getAttribute('data-place-key') === step.slice(1)) ?? null
+    : kids(at)[Number(step)] ?? null), root)
 
 /**
  * The main window's page, split into panes side by side. Each is a card like
