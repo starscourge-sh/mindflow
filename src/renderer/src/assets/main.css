@@ -5077,6 +5077,8 @@ aside[data-side-on='window'][data-book-tint] {
 
 /* The rubber band past a list's end (lib/rubber-band.ts): its contents slide while the push lasts, then spring back. */
 /* Important: a part that sets its own place in its style (Home's evening card) slid apart from its neighbours. */
-[data-band='y'] > *, [data-band='back-y'] > * { translate: 0 var(--mf-band, 0px) !important; }
-[data-band='x'] > *, [data-band='back-x'] > * { translate: var(--mf-band, 0px) 0 !important; }
-[data-band^='back'] > * { transition: translate 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+/* The parts are marked one by one (data-band-part), never "every child": a wrapper drawn as display: contents has no box
+   to slide, so its own parts are marked in its place, or they stayed put under their sliding neighbours (3 Dec, Home). */
+[data-band-part='y'], [data-band-part='back-y'] { translate: 0 var(--mf-band, 0px) !important; }
+[data-band-part='x'], [data-band-part='back-x'] { translate: var(--mf-band, 0px) 0 !important; }
+[data-band-part^='back'] { transition: translate 300ms cubic-bezier(0.22, 1, 0.36, 1); }
