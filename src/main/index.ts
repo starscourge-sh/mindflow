@@ -124,7 +124,7 @@ import { grab, whenLetGo } from './hand'
 import { hideGuides, readyGuides, showGuides } from './guides'
 import { CARRIED, LEAVE, SNAP, cameOnto, guideLines, lineUp, type Held, type Line, type Lined, type Reach } from './snap-lines'
 import { throwSpot } from './throw-spot'
-import { CORNERS, REST_MS, beside, clearPlace, cornerPlace, overlaps, topPlaces, type Corner } from './step-aside'
+import { CORNERS, REST_MS, beside, besidePill, clearPlace, cornerPlace, overlaps, topPlaces, type Corner } from './step-aside'
 import { cardInView, cardOf, LIFT_MS, onFrames, outCubic, outQuart, outQuint, paceBy, rubber, settle as overshoot, tween, type Inset } from './sticky-place'
 import { registerDefine } from './define'
 import { findVaultNotes, isVault, registerObsidian, vaultChoices, vaultRoots } from './obsidian'
@@ -1200,6 +1200,8 @@ const stepsAside = (): boolean => pillYields() && !(process.env.HALIGTREE_QA_AWA
  * went. At rest the window is as tall as the bubble, the room over it and its shadow's (64 to about 76).
  */
 const PILL_OPEN = 110
+/** The room a tip takes under the pill at rest (TIP_ROOM in focus-pill.tsx): kept on screen wherever the pill is put. */
+const PILL_TIP_ROOM = 34
 /** Where it was before it stepped aside: its place, where it is again at the next session or when sent back. */
 let pillHome: Point | null = null
 /** Put somewhere by hand in this session: it stays there until the session is over, wherever the pointer rests. */
@@ -1313,6 +1315,15 @@ function showFocus(on: boolean): void {
       const now = pill.isDestroyed() ? null : pill.getBounds()
       if (liftedAt && now && (now.x !== liftedAt.x || now.y !== liftedAt.y)) (pillByHand = true, pillHome = null)
       liftedAt = null
+      // Put down part off the screen, or so near its foot that a tip under it would be cut (3 Dec, the bottom right):
+      // it glides in until it is whole with that room under it. Its island, taller, rises on its own as it opens (focus:size).
+      if (!now || focusTucked) return
+      const area = screen.getDisplayMatching(now).workArea
+      const to = {
+        x: Math.max(area.x, Math.min(now.x, area.x + area.width - now.width)),
+        y: Math.max(area.y, Math.min(now.y, area.y + area.height - PILL_REST - PILL_TIP_ROOM))
+      }
+      if (to.x !== now.x || to.y !== now.y) pillGlide(to)
     }
   })
   load(focusPill, '?view=focus')
@@ -1473,6 +1484,23 @@ function offerOver(id: string): void {
   const win = nudgeWins.get('corner')?.win
   if (win && !win.isDestroyed()) win.webContents.send('nudge:drop', id)
 }
+/**
+ * The pill as a site's notice came up beside it (null: no pill up), and whether the notice hangs above it: the card
+ * keeps to both as it grows and shrinks, until its last card has gone.
+ */
+let pillCardFrom: (Electron.Rectangle & { above: boolean }) | null = null
+/** How tall the site's notice is taken to be when choosing under or above the pill: a card and its room, one line more. */
+const PILL_CARD_ROOM = 150
+/**
+ * The site's notice, whole on screen: under the pill, above it near the screen's foot, slid in from a side (step-aside.ts,
+ * besidePill). With no pill up, the top middle of the screen. Above the pill it grows upward, so the cards already up stay put.
+ */
+const pillCardAt = (height: number, area: Electron.Rectangle): Electron.Rectangle => {
+  const pill = pillCardFrom
+  if (!pill) return { x: Math.round(area.x + area.width / 2 - NUDGE_WIDTH / 2), y: area.y + 8, width: NUDGE_WIDTH, height }
+  const { x, y } = besidePill(pill, { width: NUDGE_WIDTH, height }, screen.getDisplayMatching(pill).workArea, PILL_REST, pill.above)
+  return { x, y, width: NUDGE_WIDTH, height }
+}
 function showNudge(nudge: Nudge): boolean {
   if (screenLocked) return false
   if (reading) {
@@ -1508,9 +1536,13 @@ function showNudge(nudge: Nudge): boolean {
   // Which kinds of card it holds, until it is empty again: only what Haligtree offered on its own goes with the desk.
   nudgeKinds.set(win, (nudgeKinds.get(win) ?? new Set<string>()).add(nudge.kind))
   const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-  // A site blocked is said just under the pill, where the eye already goes for the session (top middle with no pill up).
-  const pill = spot === 'pill' && focusPill && !focusPill.isDestroyed() && focusPill.isVisible() ? focusPill.getBounds() : null
-  const under = pill ? { x: Math.round(pill.x + pill.width / 2 - NUDGE_WIDTH / 2), y: pill.y + PILL_REST - 6 } : { x: Math.round(workArea.x + workArea.width / 2 - NUDGE_WIDTH / 2), y: workArea.y + 8 }
+  // A site blocked is said by the pill, where the eye already goes for the session (top middle with no pill up).
+  // Chosen as the card comes up, and kept while it is up: a card never swaps sides of the pill under your eye.
+  if (spot === 'pill' && !win.isVisible()) {
+    const pill = focusPill && !focusPill.isDestroyed() && focusPill.isVisible() ? { ...focusPill.getBounds(), height: PILL_REST } : null
+    pillCardFrom = pill && { ...pill, above: besidePill(pill, { width: NUDGE_WIDTH, height: PILL_CARD_ROOM }, screen.getDisplayMatching(pill).workArea, PILL_REST).above }
+  }
+  if (nudge.kind === 'blocked') nudge = { ...nudge, above: !!pillCardFrom?.above }
   if (spot === 'corner') {
     // Coming up: the first corner that is off Haligtree's own bar and clear of a pointer at rest. Up already: it keeps its corner.
     const tall = win.getBounds().height
@@ -1522,7 +1554,7 @@ function showNudge(nudge: Nudge): boolean {
     cardGliding?.()
     cardGliding = null
     win.setBounds(cardAt(cardCorner, tall, workArea))
-  } else win.setBounds({ ...under, width: NUDGE_WIDTH, height: win.getBounds().height })
+  } else win.setBounds(pillCardAt(win.getBounds().height, workArea))
   if (win.webContents.isLoading()) held.waiting.push(nudge)
   else win.webContents.send('nudge', nudge)
   nudgeSent.add(win)
@@ -6556,7 +6588,7 @@ app.whenReady().then(() => {
     if (!next) nudgeKinds.delete(win)
     if (!next) return void win.hide()
     const bounds = win.getBounds()
-    if (nudgeWins.get('corner')?.win !== win) return void win.setBounds({ ...bounds, height: next })
+    if (nudgeWins.get('corner')?.win !== win) return void win.setBounds(pillCardAt(next, screen.getDisplayMatching(bounds).workArea))
     // The corner's cards keep their corner as they come and go: down from a top corner, up from a bottom one.
     cardGliding?.()
     cardGliding = null

@@ -6,7 +6,7 @@ export type Nudge =
   /** A sticky just hidden from its own button: said once, with a way to bring it back. `id` is its key. */
   | { kind: 'sticky'; id: string; title: string }
   /** A website sent away during a focus round (site-block.ts): until when, null with no length; `id` is the site. `allowMinutes`: how long “Allow” lets it through. */
-  | { kind: 'blocked'; id: string; site: string; until: string | null; allowMinutes: number }
+  | { kind: 'blocked'; id: string; site: string; until: string | null; allowMinutes: number; /** Said above the pill, the screen's foot being too near under it: its window grows upward. Set by the main process. */ above?: boolean }
   /** A practice offered at its time (practices.ts), when the bubble is not shown. */
   | { kind: 'practice'; id: string; offer: import('./practices').Offer }
   /** A save that failed in a window with no notices of its own (the pill, a goal's card, the meeting card): said here. `id` is the words. */

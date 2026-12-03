@@ -92,9 +92,12 @@ export function NudgeCards(): React.JSX.Element {
     if (nudge.kind === 'practice') window.api.practiceCardGone?.(nudge.id)
   }
   const calm = still()
+  // A site's notice hung above the pill (the pill near the screen's foot): its cards sit at the window's foot, the
+  // newest nearest the pill, and the window grows upward, so a card already up never moves.
+  const above = cards.some((card) => card.kind === 'blocked' && card.above)
   return (
-    <div data-clear className="mf-floating h-screen overflow-hidden p-[10px] font-sans text-[13px] text-foreground">
-      <div ref={box} data-clear className="flex flex-col gap-2">
+    <div data-clear data-above={above || undefined} className={`mf-floating flex h-screen flex-col overflow-hidden p-[10px] font-sans text-[13px] text-foreground ${above ? 'justify-end' : ''}`}>
+      <div ref={box} data-clear className={`flex gap-2 ${above ? 'flex-col-reverse' : 'flex-col'}`}>
         <AnimatePresence initial onExitComplete={() => setCards((all) => (all.length ? all : (window.api.nudgeSize(0), all)))}>
           {cards.slice(0, SHOWN).map((nudge) => (
             <motion.div

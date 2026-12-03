@@ -83,3 +83,21 @@ export function clearPlace<Place extends Point>(box: Box, at: Point, places: Pla
 
 /** Whether two boxes overlap. */
 export const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+/**
+ * Where a card that hangs off the focus pill goes (a website blocked): under the pill, or above it when the screen's
+ * foot would cut it (the pill put in a bottom corner, 3 Dec: the card ran off the bottom of the screen), and slid in
+ * from the sides so it is whole on screen. `pill` is the pill's window at rest; its bubble is the band 8 to 50 down.
+ * The card's window is see-through round its cards, 10 at the edge nearest the pill (nudge-card.tsx).
+ */
+export function besidePill(pill: Box, size: { width: number; height: number }, area: Box, rest = 64, side?: boolean): Point & { above: boolean } {
+  const x = Math.round(Math.max(area.x + 6, Math.min(pill.x + pill.width / 2 - size.width / 2, area.x + area.width - size.width - 6)))
+  const below = pill.y + rest - 6
+  const foot = area.y + area.height
+  // The same 18 between the bubble and the card either way.
+  const over = pill.y - size.height
+  // A side already chosen (the card is up) is kept; it is only slid to stay whole.
+  if (side === true) return { x, y: Math.max(area.y, over), above: true }
+  if (side === false || below + size.height <= foot || over < area.y) return { x, y: Math.max(area.y, Math.min(below, foot - size.height)), above: false }
+  return { x, y: over, above: true }
+}

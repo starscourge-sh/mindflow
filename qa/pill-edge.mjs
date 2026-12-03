@@ -5,6 +5,8 @@
 // i move my cursor about, it may have something to do with the tooltip coming up"): read every 50 ms as it opens, the
 // window never steps more than half its rise at once. Open, the pointer goes across every button of it, resting on
 // each until its tip is up: the window's top and height, and the pill's top inside it, stay the same to the pixel.
+// Then an everyday user keeping it in the bottom right (3 Dec): a long task name in its last minute keeps its room
+// beside “+10 min”, and a blocked site's notice opens above the pill, whole on screen.
 //   QA_ARGS=--sandbox QA_DATA=<copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/pill-edge.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -95,6 +97,40 @@ try {
   await wait(2500)
   const shut = await placed()
   check('shut, it is back where it was put', shut.box.y === home.y && shut.box.x === home.x, JSON.stringify({ shut: shut.box, home }))
+
+  // An everyday user who keeps the pill in the bottom right (3 Dec, "cuttoff bottom right"): a task with a long name in
+  // its last minute, and a blocked site's notice. The name is never cut to a letter beside “+10 min” ("r…"), and the
+  // notice opens above the pill, whole on screen, instead of running off the screen's foot.
+  await v('settings:set', { focusTools: true, siteBlock: true, blockSites: ['x.com'], quietStart: '03:00', quietEnd: '03:01' })
+  const long = 'Read the chapter on spaced repetition and write the summary'
+  const made = await v('task:add', long)
+  await v('session:start', made?.id ?? made, long, 50_000)
+  await wait(2500)
+  for (let i = 0; i < 40 && (await placed()).box.height > 110; i++) await wait(250)
+  const rest = await pill.evaluate(() => {
+    const goal = document.querySelector('[data-session-goal]')
+    return { name: Math.round(goal?.getBoundingClientRect().width ?? 0), chip: !!document.querySelector('[data-more-chip]'), track: !!document.querySelector('[aria-label="The session so far"]') }
+  })
+  check('in its last minute the pill offers “+10 min”', rest.chip, JSON.stringify(rest))
+  check('beside it the long task name keeps real room (never one letter and “…”)', rest.name >= 80, JSON.stringify(rest))
+  check('the track gives way to the chip, not the name', !rest.track, JSON.stringify(rest))
+  await electron.evaluate((_, f) => void (globalThis.siteBlockFake = f), { app: 'com.google.Chrome', url: 'https://www.x.com/home' })
+  await wait(2600)
+  const notice = await windowOf('view=nudge&at=pill')
+  await notice.waitForTimeout(900)
+  const sides = await electron.evaluate(({ BrowserWindow, screen }) => {
+    const win = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('at=pill'))
+    const pillWin = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=focus'))
+    return { win: win.getBounds(), pill: pillWin.getBounds(), area: screen.getDisplayMatching(pillWin.getBounds()).workArea }
+  })
+  const inside = await notice.$eval('[data-nudge="blocked"]', (one) => { const r = one.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right } }).catch(() => null)
+  await electron.evaluate(() => void (globalThis.siteBlockFake = null))
+  const card = inside && { top: sides.win.y + inside.top, bottom: sides.win.y + inside.bottom, left: sides.win.x + inside.left, right: sides.win.x + inside.right }
+  const { area } = sides
+  check('the blocked notice came up', !!card, JSON.stringify(sides))
+  check('the notice is whole on screen, foot and sides', card && card.top >= area.y && card.bottom <= area.y + area.height && card.left >= area.x && card.right <= area.x + area.width, JSON.stringify({ card, area }))
+  // The bubble is the band 8 to 50 down its window.
+  check('it opens above the pill, clear of it', card && card.bottom <= sides.pill.y + 8, JSON.stringify({ card, pill: sides.pill }))
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('the probe ran to its end', false, error.message)
