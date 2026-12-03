@@ -641,7 +641,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const keep = async (save: boolean): Promise<void> => {
     if (!card.current || !facts || keeping) return
     setKeeping(true)
-    const png = await pictureOfElement(card.current, '[data-wrap-controls]').catch(() => null)
+    const png = await pictureOfElement(card.current, '[data-wrap-controls]', { pad: Math.round(card.current.offsetWidth * 0.07), ground: '#17130f', radius: 18 }).catch(() => null)
     setKeeping(false)
     if (!png) return refuse('Could not make the picture', 'error')
     const name = pictureName(`${APP_NAME} Digest`, spanSaid(facts), LABEL[kind])
