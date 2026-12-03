@@ -91,7 +91,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
   if (!editor || !attrs) return null
 
   const set = (next: Record<string, string>): boolean =>
-    editor.chain().focus().updateAttributes("image", next).run()
+    editor.chain().focus(null, { scrollIntoView: false }).updateAttributes("image", next).run()
   // A picture given no size of its own follows Settings' “Pictures in notes”: the size it shows at is lit, and says so.
   const following = attrs.width || attrs.held ? null : ({ full: "100%", medium: "60%", small: "35%" } as Record<string, string>)[attrs.pictureSize] ?? "100%"
 
@@ -275,7 +275,7 @@ export function monoAt(editor: Editor, at: number): void {
   const node = editor.state.doc.nodeAt(at)
   if (node?.type.name !== "image") return
   const mono = !node.attrs.mono
-  editor.chain().focus().setNodeSelection(at).updateAttributes("image", { mono }).run()
+  editor.chain().focus(null, { scrollIntoView: false }).setNodeSelection(at).updateAttributes("image", { mono }).run()
   chime(mono ? "on" : "off")
   toast(mono ? "In black and white" : "Back in colour", () => (editor.chain().focus().undo().run(), chime("undo")))
 }
@@ -290,7 +290,7 @@ export async function paintAt(editor: Editor, at: number, tear: Tear | null): Pr
   const node = editor.state.doc.nodeAt(at)
   if (node?.type.name !== "image") return
   const set = (next: Record<string, unknown>): void => {
-    editor.chain().focus().setNodeSelection(at).updateAttributes("image", next).run()
+    editor.chain().focus(null, { scrollIntoView: false }).setNodeSelection(at).updateAttributes("image", next).run()
   }
   if (tear === null) return void (set({ paintedOn: false }), chime("off"))
   const src = String(node.attrs.src ?? "")

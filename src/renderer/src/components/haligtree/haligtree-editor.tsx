@@ -4,7 +4,7 @@ import { Ornaments } from "@/extensions/ornaments"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { afterPaint } from "@/lib/haligtree"
 import { createPortal } from "react-dom"
-import { type Attributes, type Extensions, type JSONContent } from "@tiptap/core"
+import { getAttributesFromExtensions, getRenderedAttributes, type Attributes, type Extensions, type JSONContent } from "@tiptap/core"
 import { Fragment, Slice } from "@tiptap/pm/model"
 import { NodeSelection, Selection as PMSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
 import { pressUnderLastLine } from "@/lib/press-under"
@@ -1612,24 +1612,78 @@ function Surface({
         // The same <img> the markup gives, with its place kept and its colours
         // shown until it loads (holdPlace). The first screenful is read at
         // once; the rest as they come near the screen.
-        addNodeView: () => ({ node, HTMLAttributes, getPos }) => {
+        addNodeView: () => ({ node: first, HTMLAttributes, getPos, editor: owner }) => {
           const img = document.createElement("img")
-          for (const [key, value] of Object.entries(HTMLAttributes)) if (value != null && key !== "src") img.setAttribute(key, String(value))
+          // The markup's attributes on the <img>, but its file (set apart below) and its style taken one property at a
+          // time, so the shape holdPlace keeps there is never wiped by a change of width.
+          const said = { attrs: new Set<string>(), style: new Set<string>() }
+          const dress = (attrs: Record<string, unknown>): void => {
+            const now = { attrs: new Set<string>(), style: new Set<string>() }
+            for (const [key, value] of Object.entries(attrs)) {
+              if (value == null || key === "src") continue
+              if (key !== "style") {
+                img.setAttribute(key, String(value))
+                now.attrs.add(key)
+                continue
+              }
+              for (const one of String(value).split(";")) {
+                const colon = one.indexOf(":")
+                if (colon < 1) continue
+                img.style.setProperty(one.slice(0, colon).trim(), one.slice(colon + 1).trim())
+                now.style.add(one.slice(0, colon).trim())
+              }
+            }
+            for (const key of said.attrs) if (!now.attrs.has(key)) img.removeAttribute(key)
+            for (const key of said.style) if (!now.style.has(key)) img.style.removeProperty(key)
+            Object.assign(said, now)
+          }
+          dress(HTMLAttributes)
           const at = getPos() ?? Infinity
           img.loading = at < 3000 ? "eager" : "lazy"
           img.decoding = "async"
           // Which way it leans on a scrapbook page or as a sticker (main.css, page-looks.css): read from its own file,
           // so it keeps its lean wherever it moves. Asked as the even block (":nth-child(even)"), a line put in above
           // had every block of the note restyled, and every picture under it swapped its lean.
-          if ([...String(node.attrs.src ?? "")].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 2) img.setAttribute("data-lean", "")
-          // One found gone before is its small box from the first frame, never first the size its file once had.
-          const shown = node.attrs.cutoutOn && node.attrs.cutout ? String(node.attrs.cutout) : node.attrs.paintedOn && node.attrs.painted ? String(node.attrs.painted) : node.attrs.src
+          const lean = (one: typeof first): void => void img.toggleAttribute("data-lean", [...String(one.attrs.src ?? "")].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 2 === 1)
+          // The file shown: its cut-out or its painted copy when one is on, else its own.
+          const shownOf = (one: typeof first): string => (one.attrs.cutoutOn && one.attrs.cutout ? String(one.attrs.cutout) : one.attrs.paintedOn && one.attrs.painted ? String(one.attrs.painted) : String(one.attrs.src ?? ""))
           // A cut-out set to one side lets the words flow round its own shape, as the list steps round the statue's wing.
-          if (node.attrs.cutoutOn && node.attrs.cutout && (node.attrs.align === "left" || node.attrs.align === "right")) img.style.shapeOutside = `url("${String(node.attrs.cutout)}")`
-          if (shown && heldMissing(img, String(shown))) return { dom: img, update: (next) => next.sameMarkup(node) }
+          const shape = (one: typeof first): void => void (img.style.shapeOutside = one.attrs.cutoutOn && one.attrs.cutout && (one.attrs.align === "left" || one.attrs.align === "right") ? `url("${String(one.attrs.cutout)}")` : "")
+          lean(first)
+          shape(first)
+          // One found gone before is its small box from the first frame, never first the size its file once had.
+          const shown = shownOf(first)
+          if (shown && heldMissing(img, shown)) return { dom: img, update: (next) => next.sameMarkup(first) }
           if (shown) img.setAttribute("src", shown)
           holdPlace(img, at < 1200)
-          return { dom: img, update: (next) => next.sameMarkup(node) }
+          // A change of look (black and white, a size, a side, a label, its painted copy or cut-out) is made on this same
+          // <img>, never a new one: a new one had no height until its file was read again, the words under it rose into
+          // its place and the page jolted (owner, 3 Dec: "updating the image options snaps you down with a jolt").
+          const attributes = getAttributesFromExtensions(owner.extensionManager.extensions)
+          let node = first
+          const update = (next: typeof first): boolean => {
+            if (next.type !== node.type) return false
+            const was = shownOf(node)
+            const to = shownOf(next)
+            node = next
+            dress(getRenderedAttributes(next, attributes))
+            lean(next)
+            shape(next)
+            if (to === was) return true
+            // Another file in the same place: its box held at the size it is now until the new one is read, then the
+            // new one's own shape.
+            const box = img.getBoundingClientRect()
+            if (box.width && box.height) img.style.setProperty("aspect-ratio", `auto ${box.width} / ${box.height}`)
+            delete img.dataset.held
+            img.addEventListener("load", () => {
+              if (img.getAttribute("src") === to && img.naturalWidth && img.dataset.held === undefined) img.style.setProperty("aspect-ratio", `auto ${img.naturalWidth} / ${img.naturalHeight}`)
+            }, { once: true })
+            if (to) img.setAttribute("src", to)
+            else img.removeAttribute("src")
+            holdPlace(img, true)
+            return true
+          }
+          return { dom: img, update }
         },
       }),
       Typography,
