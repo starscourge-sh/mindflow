@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { AnimatePresence, motion, useIsPresent } from 'motion/react'
+import { AnimatePresence, LayoutGroup, motion, useIsPresent } from 'motion/react'
 
 import '@/assets/split.css'
 import { byKeys, EASE, growFrom, still } from '@/lib/motion'
@@ -439,9 +439,14 @@ function PaneFrame({ pane, apis, split, front, hidden, least, groups, actions, s
             // --background on the card: a variable changed there restyled everything in the pane, a long article's 5,000 elements, 300 to 600ms a press.
             ? 'border-foreground/12 bg-background shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_5%,transparent),0_6px_18px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_12%,transparent)] [:root:not([data-light])_&]:after:opacity-[0.06]'
             : 'border-foreground/6 opacity-[0.94] [:root:not([data-light])_&]:opacity-[0.85] [&_header]:text-muted-foreground'}`}`}>
-          <PaneContext.Provider value={pane.key}>
-            <PaneWidthContext.Provider value={split ? width : null}>{pane.node}</PaneWidthContext.Provider>
-          </PaneContext.Provider>
+          {/* Each pane its own group for shared moves: a switch's lit pill (tab-chips.tsx, one layoutId by the switch's
+              name) is one per pane, so two panes on Tasks each show where they are, where the one pill sat in one pane and
+              left the other's “Today” white on nothing, hopping across as either was touched (the owner, 3 Dec). */}
+          <LayoutGroup id={pane.key}>
+            <PaneContext.Provider value={pane.key}>
+              <PaneWidthContext.Provider value={split ? width : null}>{pane.node}</PaneWidthContext.Provider>
+            </PaneContext.Provider>
+          </LayoutGroup>
           <PaneFoot />
         </div>
       </motion.div>
