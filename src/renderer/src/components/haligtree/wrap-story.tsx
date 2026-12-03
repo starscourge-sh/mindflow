@@ -95,7 +95,9 @@ const PRELUDE = 2.2
  * The full arrival, the first time a digest is opened: the onboarding's own staging (welcome-scene.tsx SCENE), its
  * moments kept in the same order and the same proportions at 0.6 of its pace (seconds from the card setting off):
  *   welcome (ms)                  digest (s)   what
- *   coverFrom 900, coverTo 3300   0.45-1.9     after the room has dimmed (softenFrom 400), the light rolls up over the whole window from its foot (the fog)
+ *   coverFrom 900, coverTo 3300   0.45-1.9     the page you were on dissolves in place into the light, one crossfade, nothing travelling
+ *                                              (the owner, 3 Dec: "the slide up is tacky, what feels more premium is the current page
+ *                                              disolving into that brown"); its grain and gradient are already where they stay
  *   lightFrom 3300, lightTo 5000  1.4-2.4      the light comes: dim to full
  *   handFrom 5600, handTo 7600    2.8-4.0      a line in the book's hand is written on: "A digest kept by …"
  *   markFrom 9600, nameFrom 10400 5.0, 5.4     the issue rises, then the name a word at a time
@@ -688,7 +690,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     <div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Digest'} data-wrap-story={id} data-wrap-card={rise ? (kind ?? 'loading') : 'loading'} data-wrap-at={at} data-wrap-stage={stage}
       className="fixed inset-0 z-50 cursor-pointer overflow-hidden [-webkit-app-region:no-drag]"
       // Closed by a click that began and ended on the dim, never by a drag let go over it. While the arrival plays, a
-      // click there skips it instead: its light is clipped as it rolls in, so a click meant for it falls to the dim.
+      // click there skips it instead, a click on the light as well (the slider's own onClick).
       onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && (arriving.current ? go(at) : close())}>
       {/* The dim, the room's other half: a layer of its own, so the slider's fade is never multiplied by it. */}
       <motion.div aria-hidden data-wrap-dim className="pointer-events-none absolute inset-0" style={{ background: STAGE.dim }}
@@ -698,16 +700,17 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           scale), so its light is never resized or drawn again. A click outside it falls to the dim. */}
       <motion.div data-wrap-slider data-stage={stage} data-wrap-arrival={full ? 'full' : 'short'} className="wrap-slider cursor-default" onClick={() => void (arriving.current && go(at))}
         // A whole transform string, so the browser runs it off the page's thread: drawing the page never stalls it.
-        // The full arrival (the onboarding's, ARRIVAL): the card starts as the whole window, its light rolling up from
-        // the foot as the welcome's fog does, and draws in to its place once the name has risen.
-        initial={still() ? { opacity: 0 } : full ? { opacity: 0, transform: `translate(0px, 0px) scale(${cover})`, clipPath: 'inset(100% 0% 0% 0%)' } : { opacity: 0, transform: `translate(${from.x}px, ${from.y}px) scale(${from.scale})` }}
-        animate={stage === 'room' ? undefined : full ? { opacity: 1, transform: `translate(0px, ${hair}px) scale(1)`, clipPath: `inset(0% 0% 0% ${hair}%)` } : { opacity: 1, transform: 'translate(0px, 0px) scale(1)' }}
+        // The full arrival (the onboarding's, ARRIVAL): the card starts as the whole window, the page under it dissolving
+        // into its light (opacity only, the light already whole and in place), and draws in to its place once the name has
+        // risen: the same transform throughout, so the hand-off into the shrink has no jump.
+        initial={still() ? { opacity: 0 } : full ? { opacity: 0, transform: `translate(0px, 0px) scale(${cover})` } : { opacity: 0, transform: `translate(${from.x}px, ${from.y}px) scale(${from.scale})` }}
+        animate={stage === 'room' ? undefined : full ? { opacity: 1, transform: `translate(0px, ${hair}px) scale(1)` } : { opacity: 1, transform: 'translate(0px, 0px) scale(1)' }}
         exit={still() ? { opacity: 0, transition: CLOSE.slider } : { opacity: 0, transform: 'translate(0px, 0px) scale(0.96)', transition: CLOSE.slider }}
         transition={still() ? { duration: 0.25, ease: ENTER } : full && skipped ? { duration: 0.45, ease: ENTER } : full
-          ? { opacity: { delay: ARRIVAL.cover[0], duration: 0.15 }, clipPath: { delay: ARRIVAL.cover[0], duration: ARRIVAL.cover[1] - ARRIVAL.cover[0], ease: [0.65, 0, 0.35, 1] }, transform: { delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.16, 1, 0.3, 1] } }
+          ? { opacity: { delay: ARRIVAL.cover[0], duration: ARRIVAL.cover[1] - ARRIVAL.cover[0], ease: [0.45, 0, 0.55, 1] }, transform: { delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.16, 1, 0.3, 1] } }
           : { default: from.far ? MORPH : CAM, opacity: { duration: from.far ? 0.2 : 0.3, ease: MOVE } }}
         onAnimationComplete={() => setStage((was) => (was === 'card' ? 'set' : was))}>
-        {/* The light comes, as the welcome's does once its fog has rolled in: dim to full. */}
+        {/* The light comes as the page dissolves into it: dim to full. */}
         <motion.div className="absolute inset-0" initial={full && !still() ? { filter: 'brightness(0.32)' } : false} animate={stage === 'room' ? undefined : { filter: `brightness(${1 - hair})` }}
           transition={skipped ? { duration: 0.3 } : { delay: ARRIVAL.light[0], duration: ARRIVAL.light[1] - ARRIVAL.light[0], ease: 'easeInOut' }}>
           <WrapBackdrop period={spanOf(id).period} wash={WASH_OF[litKind]} first={litKind === 'intro'} kind={litKind} last={kinds.length > 1 && kinds[last] === litKind} />
