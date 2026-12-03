@@ -109,10 +109,34 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
             <div className="mt-1 text-control leading-relaxed text-pretty text-muted-foreground">{digest.text}</div>
           </div>
         ) : (
-          <button type="button" onClick={() => (chime('open'), call.run())} className="group/call min-w-0 cursor-pointer self-start text-left outline-none @[44rem]/page:mt-[1.875rem]">
-            <span className="block text-[0.9375rem] font-semibold text-foreground underline-offset-4 group-hover/call:underline group-hover/call:decoration-foreground/30 group-focus-visible/call:underline">{call.title}</span>
-            <span className="mt-1 block text-control leading-relaxed text-pretty text-muted-foreground">{call.text}</span>
-          </button>
+          // The call, and beside it the top of Today, as Dia's brief sets its "Top to-dos" beside its push (Studio ui
+          // references R159): the card's right half held nothing beside one sentence (3 Dec pass). Only when the call is
+          // not Today itself, so nothing is said twice; each row opens its task on Today.
+          <div className="grid min-w-0 gap-x-10 gap-y-4 self-start @[44rem]/page:mt-[1.875rem] @[60rem]/page:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]">
+            <button type="button" onClick={() => (chime('open'), call.run())} className="group/call min-w-0 cursor-pointer self-start text-left outline-none">
+              <span className="block text-[0.9375rem] font-semibold text-foreground underline-offset-4 group-hover/call:underline group-hover/call:decoration-foreground/30 group-focus-visible/call:underline">{call.title}</span>
+              <span className="mt-1 block text-control leading-relaxed text-pretty text-muted-foreground">{call.text}</span>
+            </button>
+            {call.go !== 'Open Today' && open.length > 0 && (
+              <div data-brief-today className="min-w-0">
+                <button type="button" onClick={() => (chime('open'), onView('today'))} className="mb-1 flex w-full cursor-pointer items-baseline gap-2 text-left text-control outline-none">
+                  <span className="font-heading text-[0.9375rem] text-foreground italic">Top of Today</span>
+                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">{open.length > 3 ? `3 of ${num(open.length)}` : num(open.length)}</span>
+                </button>
+                <ul className="flex flex-col">
+                  {open.slice(0, 3).map((task) => (
+                    <li key={task.id}>
+                      <button type="button" data-brief-task={task.id} onClick={() => (chime('open'), onView('today', task.id))}
+                        className="-mx-1.5 flex w-[calc(100%+0.75rem)] cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left text-control text-foreground transition-colors hover:bg-foreground/[0.05]">
+                        <span aria-hidden className="size-3 shrink-0 rounded-full border-[1.5px] border-muted-foreground/60" />
+                        <span className="min-w-0 truncate">{task.title || 'A task with no name'}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         )}
         {!digest && <Tip label="Hide until tomorrow"><button type="button" data-brief-away aria-label="Hide until tomorrow" onClick={hideToday} className="absolute top-3 right-3 grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/card:opacity-100 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100"><X className="size-3.5" /></button></Tip>}
         {(more || digest) && (
