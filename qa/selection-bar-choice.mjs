@@ -124,12 +124,12 @@ try {
   const bar = await h.evaluate(() => {
     const shownOnes = [...document.querySelectorAll('[data-selection-bar] button')].filter((one) => one.getClientRects().length)
     const left = (one) => one.getBoundingClientRect().left
-    const gem = shownOnes.find((one) => one.matches('[aria-label="Gem"]')), bold = shownOnes.find((one) => one.matches('[aria-label="Bold"]'))
+    const gem = shownOnes.find((one) => one.matches('[aria-label="Keep as"]')), bold = shownOnes.find((one) => one.matches('[aria-label="Bold"]'))
     const sync = shownOnes.some((one) => one.matches('[data-pull-out]'))
     const words = [...document.querySelectorAll('[data-selection-bar] .tiptap-button-text')].filter((one) => one.getClientRects().length).map((one) => one.textContent.trim())
     return { gemFirst: !!gem && !!bold && left(gem) < left(bold), sync, words }
   })
-  check('the real bar: Gem stands first', bar.gemFirst, JSON.stringify(bar))
+  check('the real bar: “Keep as…” stands first', bar.words[0] === 'Keep as…', JSON.stringify(bar))
   check('the real bar: Sync is gone from it', !bar.sync)
   check('the real bar: its buttons carry their words ("Move out" among them)', bar.words.includes('Move out'), JSON.stringify(bar.words))
   if (shots) await h.screenshot({ path: `${shots}/real-bar-ordered.png` })

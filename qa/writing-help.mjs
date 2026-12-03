@@ -163,7 +163,9 @@ for (const level of (process.env.LEVELS ?? 'macos26,ai').split(',')) {
       await c.look('light')
       // Its sibling, the reword card (the bar's “Capture”), comes and goes the same way, and is gone once it has gone.
       await pick('Teh lecture'); await wait(600)
-      await h.click('[data-selection-bar] button[aria-label="Capture"]'); await wait(400)
+      // Capture lives in the bar's one "Keep as…" now (the owner, 28 Nov: one menu, the kinds named inside).
+      await h.click('[data-selection-bar] button[aria-label="Keep as"]'); await wait(300)
+      await h.click('[data-keep-as="capture"]'); await wait(400)
       const sibling = await h.evaluate(() => { const one = document.querySelector('[data-reword]'); return one && { state: one.getAttribute('data-state'), side: one.getAttribute('data-side'), keyed: one.hasAttribute('data-keyed'), pop: one.classList.contains('mf-pop') } })
       if (shot) await c.both(`${shot}/reword-sibling`)
       await h.click('[data-reword] button:has-text("Cancel")'); await wait(500)
