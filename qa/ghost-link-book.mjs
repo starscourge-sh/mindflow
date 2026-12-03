@@ -51,7 +51,7 @@ const film = async (name) => { if (shots) for (let i = 0; i < 16; i++) { await h
 const graphOn = async () => {
   await send('view', 'inbox'); await wait(1500)
   // The Graph is one of the Inbox's views, behind its toolbar's ⋯.
-  if (!(await h.$('[data-inbox-graph]'))) { await h.click('header [data-list-more] [data-fit-more]'); await h.getByRole('menuitem', { name: 'Graph', exact: true }).click() }
+  if (!(await h.$('[data-inbox-graph]'))) { await h.click('header [data-list-more] [data-fit-more]:visible'); await h.getByRole('menuitem', { name: 'Graph', exact: true }).click() }
   await h.waitForSelector('[data-inbox-graph]', { timeout: 10000 })
 }
 const openPage = async (title, label) => {

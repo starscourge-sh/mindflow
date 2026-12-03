@@ -81,7 +81,7 @@ const film = async (name, n = 12) => { if (shots) for (let i = 0; i < n; i++) { 
 const graphOn = async () => {
   await send('view', 'inbox'); await wait(900)
   // The Graph is one of the Inbox's views, behind its toolbar's ⋯.
-  if (!(await h.$('[data-inbox-graph]'))) { await h.click('header [data-list-more] [data-fit-more]'); await h.getByRole('menuitem', { name: 'Graph', exact: true }).click() }
+  if (!(await h.$('[data-inbox-graph]'))) { await h.click('header [data-list-more] [data-fit-more]:visible'); await h.getByRole('menuitem', { name: 'Graph', exact: true }).click() }
   await h.waitForSelector('[data-inbox-graph]', { timeout: 8000 })
 }
 const link = (label) => h.locator(`.note-pane a.tiptap-note-link:has-text("${label}")`).first()

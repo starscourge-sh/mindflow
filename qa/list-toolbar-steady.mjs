@@ -3,7 +3,7 @@
 // page, widen the list over the page, sort it from the ⋯, go to Questions and come back. In every state the toolbar
 // has one shape: the page's tabs on the left; on the right the count, the magnifier, “New page” and one ⋯ holding
 // Sort, View as, Read through and Display. Nothing moves into or out of the ⋯, and the right-hand group stands at
-// the same x in every state where the list has the page's width (and the same spacing, from the ⋯ in, beside a note).
+// the same x in every state where the list has the page's width (beside a note the line is short: no count, “New page” its icon).
 //   qa/run-one.sh out-gate list-toolbar-steady [QA_SHOTS=/abs/dir]
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -18,7 +18,9 @@ const wait = (ms = 600) => h.waitForTimeout(ms)
 const bar = () => h.evaluate(() => {
   const tool = [...document.querySelectorAll('[data-list-toolbar]')].find((one) => one.checkVisibility())
   if (!tool) return null
-  const at = (el) => (el && el.checkVisibility() ? Math.round(el.getBoundingClientRect().left) : null)
+  // Read whole, rounded only once a distance is taken: rounded first, a pane starting at a half pixel read 1px of drift.
+  const exact = (el) => (el && el.checkVisibility() ? el.getBoundingClientRect().left : null)
+  const at = (el) => (exact(el) === null ? null : Math.round(exact(el)))
   const parts = {
     count: tool.querySelector('[data-list-count]'),
     search: tool.querySelector('label[data-list-search]'),
@@ -27,9 +29,13 @@ const bar = () => h.evaluate(() => {
   }
   const x = Object.fromEntries(Object.entries(parts).map(([name, el]) => [name, at(el)]))
   // Beside a note the list is its own narrower pane: there the group is measured from its ⋯, which keeps the pane's right edge.
-  const fromEdge = Object.fromEntries(Object.entries(x).map(([name, left]) => [name, left === null || x.more === null ? null : x.more - left]))
+  const fromEdge = Object.fromEntries(Object.entries(parts).map(([name, el]) => [name, exact(el) === null || exact(parts.more) === null ? null : Math.round(exact(parts.more) - exact(el))]))
   const toggle = [...tool.querySelectorAll('[data-pane-toggle]')].map((one) => one.getAttribute('aria-label'))
-  return { x, fromEdge, toggle, note: !!document.querySelector('.note-pane[data-open], [data-reading-pane]') }
+  // The ⋯ whole inside the list's own pane, never cut off by its edge.
+  const pane = tool.closest('section')?.getBoundingClientRect()
+  const more = parts.more?.getBoundingClientRect()
+  const moreInside = !!pane && !!more && more.width > 0 && more.right <= pane.right + 0.5
+  return { x, fromEdge, toggle, moreInside, note: !!document.querySelector('.note-pane[data-open], [data-reading-pane]') }
 })
 /** The ⋯ menu's rows, as read: the same rows in every state. */
 const rows = async () => {
@@ -60,7 +66,7 @@ try {
   await h.keyboard.press('Escape'); await wait(400)
   check('Escape folds it back to the magnifier', same(alone.x, (await bar())?.x))
 
-  // 3. A page opened beside the list: the spread button comes, the rest keep their spacing from the ⋯ in.
+  // 3. A page opened beside the list: the spread button comes, the line is drawn short, and the ⋯ stays at its edge.
   const page = await h.evaluate(() => {
     const row = [...document.querySelectorAll('[data-list-space] [data-row][data-id]')].filter((one) => one.checkVisibility()).pop()
     row?.click()
@@ -70,7 +76,8 @@ try {
   const beside = await bar()
   check('a page opens beside the list', !!page && beside?.note, JSON.stringify({ page, beside }))
   check('beside a note: “Show the list wide” is offered', beside?.toggle.includes('Show the list wide'), JSON.stringify(beside?.toggle))
-  check('beside a note: the right-hand group keeps its spacing, from the ⋯ in', same(alone.fromEdge, beside?.fromEdge, ['count', 'search', 'main']), `${JSON.stringify(alone.fromEdge)} → ${JSON.stringify(beside?.fromEdge)}`)
+  // Beside a note the line is short: the count steps out and “New page” is its icon, so the note keeps its room.
+  check('beside a note: the count steps out, “New page” is its icon, and the ⋯ stays whole inside the list', beside?.x.count === null && beside?.x.main !== null && beside?.x.search !== null && beside?.moreInside, `${JSON.stringify(alone.fromEdge)} → ${JSON.stringify(beside?.fromEdge)}`)
   check('beside a note: the ⋯ holds the same rows', JSON.stringify(names(await rows())) === JSON.stringify(names(menuAlone)))
   if (shots) await both(`${shots}/2-beside`)
 

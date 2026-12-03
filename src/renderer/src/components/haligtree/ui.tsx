@@ -433,7 +433,10 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
       const more = search ? 28 + 40 : 0
       // A list's toolbar: the whole right-hand group, its count held at its widest.
       const group = header?.querySelector<HTMLElement>('[data-list-toolbar]')
-      if (group) return setLeadNeed(node.offsetWidth + group.scrollWidth - (count?.scrollWidth ?? 0) + said + 16)
+      // A list's toolbar beside a note is drawn short (Page's `short` rule: no count, the main action its icon), so the list
+      // keeps about the width it had before and the note its room: each control counted at an icon's width, never as it
+      // is drawn now (measured while the line is still wide, it held the list wide, 3 Dec: a title took three lines).
+      if (group) return setLeadNeed(node.offsetWidth + [...group.children].filter((one) => !one.matches('[data-list-count]')).reduce((sum, one) => sum + Math.min((one as HTMLElement).offsetWidth || 28, 28) + 8, 0) + 16)
       setLeadNeed(node.offsetWidth + (said ? said + 30 : 0) + more)
     }
     const watch = new ResizeObserver(measure)
@@ -445,7 +448,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
   const bar = tools !== undefined || main !== undefined
   const countSaid = count ? <span data-list-count={count} data-count-apart={lead ? '' : undefined}
     // Beside tabs, set apart by a hairline and a smaller size, so it never reads as one more tab.
-    className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', bar ? 'text-xs' : lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
+    className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', bar ? 'text-xs @max-[36rem]/line:hidden' : lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
   return provide(
     <section data-chrome={aside || undefined} data-apart={apart ? 'list' : undefined} className={cn('relative flex min-w-0 flex-1 flex-col', aside && 'hidden flex-none @[56rem]/page:flex')}
       style={{ ...(aside ? { width: listWidth, maxWidth: `${LIST_MOST * 100}%`, minWidth: Math.max(LIST_LEAST, leadNeed ? leadNeed + 48 : 0) } : {}), ...style }}>

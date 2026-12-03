@@ -159,7 +159,7 @@ try {
     await h.keyboard.press('Escape'); await wait(400)
     check('Pictures: Esc lets the picked ones go', !/selected/.test(await countSaid()), await countSaid())
     // Search with nothing found: said in plain words, the count gone.
-    await h.locator('input[placeholder="Find by note, name or words"]').fill('zzqqxx nothing like it')
+    await h.locator('header label[data-list-search]:visible').first().click(); await h.locator('input[placeholder="Find by note, name or words"]').fill('zzqqxx nothing like it')
     await wait(800)
     const nothing = await h.evaluate(() => document.querySelector('[data-media-nothing]')?.textContent.trim() ?? '')
     check('Pictures: a search that finds nothing says so', /Nothing here has “zzqqxx nothing like it”/.test(nothing), nothing)

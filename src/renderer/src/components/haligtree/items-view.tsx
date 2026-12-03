@@ -828,7 +828,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           // One button, as wide for either word, so nothing beside it moves when the chip changes.
           <Button variant="ghost" size="default" data-new-writing={questionsOnly ? 'question' : 'article'} onClick={newWriting}>
             <Plus className="size-3.5" />
-            <span className="grid [&>*]:col-start-1 [&>*]:row-start-1">
+            {/* Words where the line has room; beside a note (a line under 36rem) the icon, its name in the tip and to a screen reader. */}
+            <span className="grid @max-[36rem]/line:sr-only [&>*]:col-start-1 [&>*]:row-start-1">
               <span className={questionsOnly ? 'invisible' : undefined}>New page</span>
               <span className={questionsOnly ? undefined : 'invisible'} aria-hidden={!questionsOnly}>New question</span>
             </span>

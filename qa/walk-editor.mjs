@@ -430,7 +430,7 @@ step('long', async () => {
 step('passes', async () => {
   await go('all'); await wait(1000)
   // Read through waits behind the list toolbar's ⋯ (under "Go through" in the Inbox when there is something to tidy).
-  await h.locator('header [data-list-more] [data-fit-more]').first().click(); await wait(400)
+  await h.locator('header [data-list-more] [data-fit-more]:visible').first().click(); await wait(400)
   const read = h.getByRole('menuitem', { name: /^(Read through|Go through)/ }).first()
   check('the list has "Read through"', await read.count())
   if (await read.count()) {

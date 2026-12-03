@@ -17,7 +17,7 @@ const progress = () => h.evaluate(() => document.querySelector('[data-pass-progr
 
 try {
   await c.go('inbox')
-  await h.locator('header [data-list-more] [data-fit-more]').first().click()
+  await h.locator('header [data-list-more] [data-fit-more]:visible').first().click()
   await h.waitForTimeout(400)
   await h.getByRole('menuitem', { name: /^Go through/ }).first().click()
   await h.waitForTimeout(400)

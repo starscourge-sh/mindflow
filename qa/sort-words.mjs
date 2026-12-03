@@ -18,7 +18,7 @@ try {
   await sql("update captures set source = 'Obsidian' where id = ?", words[0].id)
   await go('inbox')
   // Display waits behind the list toolbar's ⋯ (qa/list-toolbar-steady.mjs): opened from there, beside the ⋯.
-  await h.locator('header [data-list-more] [data-fit-more]').first().click({ timeout: 8000 })
+  await h.locator('header [data-list-more] [data-fit-more]:visible').first().click({ timeout: 8000 })
   await h.getByRole('menuitem', { name: /^Display…/ }).click()
   await h.waitForTimeout(600)
   const menu = await h.evaluate(() => document.body.innerText)
