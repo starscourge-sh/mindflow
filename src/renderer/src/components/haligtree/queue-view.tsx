@@ -283,7 +283,7 @@ export function QueueView(): React.JSX.Element {
             {/* The example's rows reach out to the list's ink edge, as a bare list's do; an island has its own frame, so it
                 keeps the page's margin it has with rows in it (it stood 20px wider than the picture above it). */}
             <div className="px-[var(--list-ink)]">
-              <IslandBox name="Up next" island={{ ...nextFold, total: exampleQueue().length, folded: false }} shown={exampleQueue().length} icon={UP_NEXT}>
+              <IslandBox name="Up next" island={{ ...nextFold, total: exampleQueue().length, folded: false }} shown={exampleQueue().length} icon={UP_NEXT} uncounted>
                 {exampleQueue().map((row, at, rows) => <QueueLine key={row.id} row={row} at={at} rows={rows} pick={{ picked: false, cursor: false, onPickClick: () => true, menu: null, rowItems: [] }} />)}
               </IslandBox>
             </div>
@@ -300,7 +300,8 @@ export function QueueView(): React.JSX.Element {
               </Rest>
             )}
             {queue.length > 0 && (
-              <IslandBox name="Up next" island={nextFold} shown={nextShown.length} icon={UP_NEXT}
+              // Its number is the page's own ("5 to read", on the top line): said once, not again in this head (3 Dec).
+              <IslandBox name="Up next" island={nextFold} shown={nextShown.length} icon={UP_NEXT} uncounted
                 extra={
                   // How far through: the ones read since the oldest still waiting was added, out of those and the ones waiting.
                   <span data-queue-progress className="flex items-center gap-2 font-normal">
@@ -358,11 +359,15 @@ export function QueueView(): React.JSX.Element {
                         {/* Under Up next's numbers, a quiet tick: read, where the rows above say their place in line. Left
                             empty, the column read as something missing (the user, 12 Nov). */}
                         <span aria-hidden data-read-tick="" className="flex w-5 shrink-0 justify-end text-muted-foreground/70"><Check className="size-3.5" /></span>
-                        <button type="button" onClick={() => window.api.openInHome(row.type, row.itemId)} className="-my-0.5 flex min-w-0 flex-1 items-center gap-2.5 py-0.5 text-left text-body text-muted-foreground hover:text-foreground">
+                        {/* The same row as Up next's, its name over what it is and when: read, where Up next says added (3 Dec:
+                            one line with the date far right read as a different thing). */}
+                        <button type="button" onClick={() => window.api.openInHome(row.type, row.itemId)} className="group/n flex min-w-0 flex-1 items-center gap-2.5 text-left">
                           {kind ? <kind.icon className="size-4 shrink-0 opacity-60" style={{ color: kind.tint }} /> : <ListStart className="size-4 shrink-0 text-muted-foreground" />}
-                          <span className="private-text min-w-0 flex-1 truncate">{taskName(row.title).text}</span>
+                          <span className="min-w-0 flex-1">
+                            <span dir="auto" className="private-text block min-w-0 truncate text-body text-muted-foreground group-hover/n:text-foreground">{taskName(row.title).text}</span>
+                            <span className="block truncate text-xs text-muted-foreground tabular-nums">{saidOf(row)} · read {dayMonth(row.doneAt!)}</span>
+                          </span>
                         </button>
-                        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{dayMonth(row.doneAt!)}</span>
                         <Tip label="Read it again: back on the queue, next">
                           <button type="button" aria-label="Read it again" onClick={() => void readingQueue.undone(row.id).then(() => (chime('unshelve'), toast('Back on the queue, next', () => void readingQueue.done(row.id, row.doneAt ?? undefined))))}
                             className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/r:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
