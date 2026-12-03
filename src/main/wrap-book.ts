@@ -243,16 +243,20 @@ export function wrapBook(from: string, to: string): WrapBook {
     union all select title, attribution from nuggets where binned_at is null and archived_at is null and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(updated_at, created_at) >= ? and coalesce(updated_at, created_at) <= ?`).all(since, until, since, until) as { title: string | null; by: string | null }[])
     .map((one) => ({ title: withoutTags(one.title ?? '').trim(), by: one.by?.trim() || null })).filter((one) => one.title)
 
-  const journalDays = days.map((one) => ({ day: one.day, text: mine(plain(parse(one.body))) })).filter((one) => /\p{L}/u.test(one.text))
+  // Close the day's answers and the habits ticked, read only if their tables are there (journal.ts makes them at start).
+  const table = (name: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name)
+  const answers = table('journal') ? db.prepare('select day, question, answer from journal where day >= ? and day <= ? order by day').all(from, to) as { day: string; question: string; answer: string }[] : []
+  // A day in the journal is its page or its answers to Close the day: a night that answered "What went well today?" was
+  // written in the journal, so "You wrote in your journal on 8 days" never sits two pages from "22 nights of" it.
+  const byDay = new Map(days.map((one) => [one.day, mine(plain(parse(one.body)))]))
+  for (const one of answers) if (/\p{L}/u.test(one.answer)) byDay.set(one.day, `${byDay.get(one.day) ?? ''}\n${one.answer.trim()}`.trim())
+  const journalDays = [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([day, text]) => ({ day, text })).filter((one) => /\p{L}/u.test(one.text))
   const journalWord = counted(journalDays.flatMap((one) => wordsIn(one.text))).find((one) => one.n >= 2) ?? null
   const used = counted(own.filter((one) => one.open).flatMap((one) => wordsIn(one.text))).filter((one) => one.n >= 2).slice(0, 12)
   // The sentence the top word sits in, nearest a quotable length (about ninety letters), from something open.
   const usedLine = used[0] ? own.filter((one) => one.open).flatMap((one) => one.text.split(/(?<=[.!?])\s+|\n+/).map((text) => ({ text: withoutTags(text).trim(), title: one.title })))
     .filter((one) => one.text.length >= 30 && one.text.length <= 180 && new RegExp(`\\b${used[0].word}\\b`, 'i').test(one.text))
     .sort((a, b) => Math.abs(a.text.length - 90) - Math.abs(b.text.length - 90))[0] ?? null : null
-  // Close the day's answers and the habits ticked, read only if their tables are there (journal.ts makes them at start).
-  const table = (name: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name)
-  const answers = table('journal') ? db.prepare('select day, question, answer from journal where day >= ? and day <= ? order by day').all(from, to) as { day: string; question: string; answer: string }[] : []
   const nightly = (question: string): { day: string; text: string }[] => answers.filter((one) => one.question === question && /\p{L}/u.test(one.answer)).map((one) => ({ day: one.day, text: one.answer.trim() }))
   const ticks = table('habit_days') ? db.prepare('select day, habit from habit_days where day >= ? and day <= ? order by day').all(from, to) as { day: string; habit: string }[] : []
   const byHabit = new Map<string, string[]>()

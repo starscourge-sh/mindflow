@@ -254,7 +254,8 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
     gems: counts.gems,
     counts,
     line: wholeSentence(recap.study?.line ?? null, 200),
-    tag: recap.tags[0] ?? null,
+    // The themes page's own count (notes and gems), so the tag page never names a tag on 3 notes beside #physics on 8.
+    tag: book.themes[0] ?? recap.tags[0] ?? null,
     well: [...new Set(well)],
     learned: [...new Set(learned)],
     sites: bySite(sent, since, until),
@@ -1489,7 +1490,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {(() => {
             const cells = nonZero([
               { n: f.counts.tasksDone, one: 'task done', many: 'tasks done' },
-              { n: b.wroteOn.length, one: 'day written on', many: 'days written on' },
+              { n: b.wroteOn.length, one: 'day of writing', many: 'days of writing' },
               { n: Math.round(f.minutes / 60), one: 'hour of focus', many: 'hours of focus' },
               { n: f.gems, one: 'gem kept', many: 'gems kept' }
             ]).slice(0, 4)
@@ -1582,9 +1583,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // Who came, in the order they first came (the 22.07 portraits, Jeanne's journey): people with their faces; with
       // fewer than two people, the sources join them. The counts say how many, and "and 3 more" past six.
       const came = [
-        ...people.fresh.map((one) => ({ name: one.name, first: one.first, note: `New to your book, quoted ${times(one.n)}`, face: true })),
-        ...people.returning.map((one) => ({ name: one.name, first: one.first, note: `Came back, quoted ${times(one.n)}`, face: true })),
-        ...(people.all < 2 ? [...sources.fresh, ...sources.returning].map((one) => ({ name: one.name, first: one.first, note: `A source, ${plural(one.n, 'line')}`, face: false })) : [])
+        ...people.fresh.map((one) => ({ name: one.name, first: one.first, note: `New to your book, on ${plural(one.n, 'thing')} you caught`, face: true })),
+        ...people.returning.map((one) => ({ name: one.name, first: one.first, note: `Came back, on ${plural(one.n, 'thing')} you caught`, face: true })),
+        ...(people.all < 2 ? [...sources.fresh, ...sources.returning].map((one) => ({ name: one.name, first: one.first, note: `A source, of ${plural(one.n, 'thing')} you caught`, face: false })) : [])
       ].sort((x, y) => (x.first ?? '').localeCompare(y.first ?? ''))
       const shown = came.slice(0, 6)
       const list = (
@@ -1599,9 +1600,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       )
       return sheet({
         a: <>
-          <Heading title="Who you met" note={`The people you quoted ${spanWord(f)}, and where your lines came from.`} />
+          <Heading title="Who you met" note={`The people and works named on what you caught ${spanWord(f)}, notes as well as lines.`} />
           {top && <div data-wrap-met-top>
-            <Label>Quoted most, {times(top.n)}</Label>
+            <Label>Named most, on {plural(top.n, 'thing')}</Label>
             <p className="m-0 mt-[0.3em] text-balance" style={ROLE.head}>{cut(top.name, 40)}</p>
             {line && <p data-wrap-met-line className="m-0 mt-[0.6em] text-pretty italic" style={ROLE.body}>“{line}”{said?.from ? <span className="not-italic" style={{ ...ROLE.small, display: 'block', marginTop: '0.3em' }}>{cut(said.from, 60)}</span> : null}</p>}
           </div>}
@@ -1648,7 +1649,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         ...(b.wroteOn.length ? [['Days you wrote on', num(b.wroteOn.length), b.wroteOn.length >= f.days ? 'every day, no gap' : `of ${plural(f.days, 'day')}`] as [string, ReactNode, string]] : []),
         // The run only when it is not every day written (then it says the line above again).
         ...(b.streak.n >= 2 && b.streak.n < b.wroteOn.length ? [['Longest run of days', `${num(b.streak.n)} days`, `${dayjs(b.streak.from).format('D MMM')} to ${dayjs(b.streak.to).format('D MMM')}`] as [string, ReactNode, string]] : []),
-        ...(b.hour ? [['Busiest hour', hourSaid(b.hour.hour), `${num(b.hour.n)} written then`] as [string, ReactNode, string]] : []),
+        ...(b.hour ? [['Busiest hour', hourSaid(b.hour.hour), `${num(b.hour.n)} notes and gems`] as [string, ReactNode, string]] : []),
         ...(f.captures ? [['Things caught', num(f.captures)] as [string, ReactNode]] : []),
         ...(f.gems ? [['Gems kept', num(f.gems)] as [string, ReactNode]] : []),
         ...(f.counts.reviews ? [['Cards reviewed', num(f.counts.reviews), `on ${plural(f.counts.reviewDays, 'day')}`] as [string, ReactNode, string]] : []),
