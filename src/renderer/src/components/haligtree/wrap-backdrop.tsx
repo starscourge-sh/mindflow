@@ -57,16 +57,17 @@ export const LOOK_OF = { week: 'particles', month: 'grain', year: 'silk' } as co
  * "the backdrops change per page ... with no reason a reader can see"): four chapters, not eleven lights.
  * - What you kept (lines, margins, your words, themes, tag, words, pictures): Neon Glyphs, letters drifting in the dark.
  * - Who and what you read: Beams, a reading lamp.
- * - The journal and the days (journal, learned, well, habits, days): Line Waves, slow lines of light.
+ * - The journal and the days (journal, learned, well, habits, days): Particles, dust turning in lamplight (Line Waves
+ *   read as diagonal hatching at the card's edge on the 3 Dec run).
  * - Your time (hours, focus, sites kept off, plans): Galaxy, a slow night sky.
  * The title page and the last page wear the span's own.
  */
 /** Each chapter's one colour. */
-const CHAPTER_WASH = { glyphs: WASH.indigo, beams: WASH.madder, waves: WASH.sap, galaxy: WASH.indigo } as const
+const CHAPTER_WASH = { glyphs: WASH.indigo, beams: WASH.madder, particles: WASH.ochre, galaxy: WASH.indigo } as const
 export const KIND_LOOK: Record<string, Look> = {
   lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs',
   reading: 'beams', met: 'beams',
-  journal: 'waves', learned: 'waves', well: 'waves', habits: 'waves', days: 'waves',
+  journal: 'particles', learned: 'particles', well: 'particles', habits: 'particles', days: 'particles',
   hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy'
 }
 

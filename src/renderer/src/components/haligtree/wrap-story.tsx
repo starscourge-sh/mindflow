@@ -311,7 +311,9 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
     for (let at = 0; at < asked.length && found.length < 7; at += 4) {
       const some = asked.slice(at, at + 4)
       const read = await Promise.all(some.map((one) => window.api.imageText(one.stored!).catch(() => null)))
-      found.push(...some.filter((_, n) => read[n] !== null && read[n]!.split(/\s+/).filter((word) => /\p{L}|\d/u.test(word)).length <= 6))
+      // No words at all: a logo or a title card is a word or two on a plain ground (the 3 Dec run on the owner's book
+      // showed "Claude" as a picture kept), and a photograph or a painting carries none.
+      found.push(...some.filter((_, n) => read[n] !== null && read[n]!.split(/\s+/).filter((word) => /\p{L}|\d/u.test(word)).length === 0))
     }
     return found.slice(0, 7)
   })()
@@ -1645,7 +1647,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       if (f.minutes >= 1 && !shown.has('focus')) add('Focus', howLong(f.minutes), howLong(f.minutes), `over ${plural(f.sessions, 'session')}`)
       // A whole sentence or nothing, never one cut mid-word (work list 303).
       // Never a line from a website (the 3 Dec run closed the month on a joke from youtube.com), nor the Lines page's own first.
-      const site = /\b[a-z0-9-]+\.(?:com|org|net|io|co|dev|app|tv|me)\b/i
+      const site = /\b[a-z0-9-]+\.(?:com|org|net|io|co|dev|app|tv|me|ai)\b|^[\w.-]+\.[a-z]{2,}$/i
       const first = b.lines.find((one, i) => !(one.from && site.test(one.from)) && !(one.who && site.test(one.who)) && !(i === 0 && shown.has('lines'))) ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
       const whole = first ? wholeSentence(first.text, 150) : null
       const line = first && whole ? { ...first, text: whole } : null
