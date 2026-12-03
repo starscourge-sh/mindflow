@@ -2123,7 +2123,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {/* On every list, a row rested on another's middle becomes its step. */}
           {/* A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches). */}
           <Branches kids>
-          <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} moveSays={sortable ? moveSays : undefined} along={(id) => (heldPicked && several.chosen.includes(id) ? several.chosen.filter((one) => one !== id) : kidsOf(id))} alongSays={(id, n) => (heldPicked && several.chosen.includes(id) ? ` and ${n} more` : ` with ${n === 1 ? '1 subtask' : `${n} subtasks`}`)} onNest={example || several.chosen.length ? undefined : nestRow} nests={nests} nestSays={(title) => `Make it a subtask of “${title}”`} nestRight={SUBTASK_IN}
+          <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} moveSays={sortable ? moveSays : undefined} along={(id) => (heldPicked && several.chosen.includes(id) ? several.chosen.filter((one) => one !== id) : kidsOf(id))} alongSays={(id, n) => (heldPicked && several.chosen.includes(id) ? ` and ${n} more` : ` with ${n === 1 ? '1 subtask' : `${n} subtasks`}`)}
+            // A task's subtasks fold into it as it is lifted: one row in the hand, one row's room, and they open under it where it lands.
+            folds={(id) => !(heldPicked && several.chosen.includes(id))} onNest={example || several.chosen.length ? undefined : nestRow} nests={nests} nestSays={(title) => `Make it a subtask of “${title}”`} nestRight={SUBTASK_IN}
             places={sortable ? { drop: (id, place) => (place.startsWith('three:') ? dropOnSlot(id, Number(place.slice(6))) : dropOnTab(id, place)), stands: (place, id) => (place.startsWith('three:') ? slotGives(id, Number(place.slice(6))) : null), aimed: (place, id) => setGhost(place?.startsWith('three:') && id ? { n: Number(place.slice(6)), id } : null), said: (place, id) => (place.startsWith('three:') ? slotSays(id, Number(place.slice(6))) : place === 'upcoming' || place === 'tomorrow' ? 'Move to tomorrow' : 'Move to Maybe') } : undefined}
             anchored={threeOn ? threeIds : undefined}
             parts={sortable ? { of: (id) => partOf.get(id), take: takenBy, drop: dropInPart } : undefined}>
@@ -2298,8 +2300,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         {/* Folds open and shut as its task is opened or put away, never a jump. */}
                         <AnimatePresence initial={false}>
                           {partOf.get(task.id) !== THREE && (asks(task.id) || (!!task.recurrence && (task.skips ?? 0) >= SKIP_ASK)) && (
-                            <motion.div key="ask" className="mf-held-folds w-full overflow-hidden" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
-                              <TaskAsk task={task} ask={carryAsk} onPick={() => pick(task.id)} className="mt-1" />
+                            <motion.div key="ask" className="mf-held-folds mf-held-glide w-full overflow-hidden" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
+                              {/* One child, which clips as the fold glides shut in the hand (main.css .mf-held-glide). */}
+                              <div><TaskAsk task={task} ask={carryAsk} onPick={() => pick(task.id)} className="mt-1" /></div>
                             </motion.div>
                           )}
                         </AnimatePresence>

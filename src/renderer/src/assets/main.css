@@ -3254,7 +3254,15 @@ html[data-dragging] [data-grip] { visibility: hidden; }
 /* A line's tools and its + stand down while anything is carried, whichever line held the focus. */
 html[data-dragging] :is([data-line-tools], [data-add-below]) { visibility: hidden; }
 /* In the hand a row is its one line, as a group folds in the hand: what hangs under it (a task's steps, its question) is put away until it is let go (carry.tsx marks the row). */
-[data-sortable-id][data-held] .mf-held-folds { display: none; }
+[data-sortable-id][data-held] .mf-held-folds:not(.mf-held-glide) { display: none; }
+/* A task's question under it folds in the hand with a quick glide, the rows under it following, and opens again as it
+   is let go (tasks-view.tsx): put away at once, the list jumped up by its height at every lift. Its one child clips. */
+.mf-held-glide { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 160ms var(--mf-ease), opacity 160ms var(--mf-ease); }
+.mf-held-glide > * { min-height: 0; overflow: hidden; }
+[data-sortable-id][data-held] .mf-held-glide { grid-template-rows: 0fr; opacity: 0; }
+[data-held-measure] .mf-held-glide { transition: none; }
+:root[data-motion='off'] .mf-held-glide { transition: none; }
+@media (prefers-reduced-motion: reduce) { .mf-held-glide { transition: none; } }
 /* The pointer stays down on the row in hand, so :active painted the open-row accent on the first selected while the others only faded. It keeps the picked tint. */
 [data-sortable-id][data-held] [data-row]:active {
   background-color: color-mix(in srgb, var(--tt-brand-color-400) 18%, transparent);

@@ -3,10 +3,10 @@ import { EASING, still } from './motion'
 
 /**
  * Rows folding into the row above them and opening out of it again (a task's subtasks under its count), each row's
- * place closing or opening with a glide so the rows under them follow, never a jump. Quick, and done before a carried
- * row's room opens (sortable.tsx REST_MS), so a carry never reads the rows mid-fold.
+ * place closing or opening with a glide so the rows under them follow, never a jump. Quick; a carry waits for it before
+ * its room first opens (sortable.tsx), so it never reads the rows mid-fold.
  */
-export const FOLD_MS = 100
+export const FOLD_MS = 160
 
 /** The box that holds a row's place: a long list's own box round it (ui.tsx VirtualList), its sliver of room under it too. */
 export const placeOf = (row: HTMLElement): HTMLElement => (row.parentElement?.hasAttribute('data-index') ? row.parentElement : row)

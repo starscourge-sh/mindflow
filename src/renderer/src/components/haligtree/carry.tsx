@@ -9,6 +9,7 @@ import { EASING, spring as springs, still } from '@/lib/motion'
 import { slotTicker } from '@/lib/proximity'
 import { isGroup, type How } from '@/lib/group-layout'
 import { cn } from '@/lib/cn'
+import { shutPlace, openRows, placeOf } from '@/lib/row-folds'
 import { cut } from '../../../../main/clip'
 import { brief } from '../../../../main/dates'
 import '@/lib/carry-cursor'
@@ -88,6 +89,8 @@ export type Carry = {
   span: number
   /** The other rows carried along with the one in hand: they wait, faded, in their places. */
   along: Set<string>
+  /** Those of them that fold into it instead (a task's subtasks): their places close while it is carried, and open under it where it lands. */
+  tucked: Set<string>
   /** The row in hand. */
   hand: string | null
   /** Each group's panel, following its rows as they make room or close over a gap. */
@@ -115,7 +118,7 @@ export type Carry = {
  * draws in a little, never past its last row.
  */
 type Give = { n: number; rows: Set<string>; feet: Map<string, number>; tops: Map<string, number> }
-export const Carrying = createContext<Carry>({ aim: null, height: 0, span: 0, along: new Set(), hand: null, shapes: new Map(), snap: false, ys: new Map(), inset: 0, home: null, give: { n: 0, rows: new Set(), feet: new Map(), tops: new Map() } })
+export const Carrying = createContext<Carry>({ aim: null, height: 0, span: 0, along: new Set(), tucked: new Set(), hand: null, shapes: new Map(), snap: false, ys: new Map(), inset: 0, home: null, give: { n: 0, rows: new Set(), feet: new Map(), tops: new Map() } })
 const same = (a: Aim | null, b: Aim | null): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 /**
@@ -533,12 +536,12 @@ type RowProps = { id: string; children: ReactNode; inner?: CSSProperties; indent
  */
 export function CarryRow({ id, children, inner, indent = 0, grip = true }: RowProps): React.JSX.Element {
   const carry = useContext(Carrying)
-  const { aim, ys, along, snap, give, hand } = carry
+  const { aim, ys, along, tucked, snap, give, hand } = carry
   const mine = aim?.target === id
   const forming = mine && !!aim.make
   return (
     <Carried id={id} inner={inner} indent={indent} grip={grip} y={Math.round(ys.get(id) ?? 0)} snap={snap} kick={give.n} pushed={give.rows.has(id)}
-      how={mine ? aim.how : undefined} step={mine && aim.act === 'step'} forming={forming} faded={along.has(id)}
+      how={mine ? aim.how : undefined} step={mine && aim.act === 'step'} forming={forming} faded={along.has(id)} tucked={tucked.has(id)}
       // The row in hand draws the room where it would land, and a row a group would form on its preview: they alone read the whole carry.
       carry={hand === id || forming ? carry : null}>
       {children}
@@ -546,8 +549,28 @@ export function CarryRow({ id, children, inner, indent = 0, grip = true }: RowPr
   )
 }
 
-const Carried = memo(function Carried({ id, children, inner, indent = 0, grip = true, y, snap, kick, pushed, how, step, forming, faded, carry }: RowProps & {
-  y: number; snap: boolean; kick: number; pushed: boolean; how: How | undefined; step: boolean; forming: boolean; faded: boolean; carry: Carry | null
+/**
+ * A row carried along folded into the one in hand (a task's subtask): its place closes with a quick glide as the carry
+ * starts, the rows under it following, and opens again under the one in hand wherever that lands, or where it was if
+ * put back. Its subtasks hung on, dimmed, where they had been, under whatever task slid up over the place (the owner,
+ * 3 Dec: "very cluncky looking"). A row drawn while already folded (a long list drawing it as it scrolls) is shut at once.
+ */
+function useTuck(row: RefObject<HTMLElement | null>, tucked: boolean): void {
+  const held = useRef<Animation | null>(null)
+  const seen = useRef(false)
+  useLayoutEffect(() => {
+    const el = row.current
+    const first = !seen.current
+    seen.current = true
+    if (!el) return
+    if (tucked && !held.current) held.current = shutPlace(placeOf(el), !first)
+    else if (!tucked && held.current) (held.current.cancel(), (held.current = null), openRows([el]))
+  }, [tucked]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => () => void (held.current?.cancel(), (held.current = null)), [])
+}
+
+const Carried = memo(function Carried({ id, children, inner, indent = 0, grip = true, y, snap, kick, pushed, how, step, forming, faded, tucked, carry }: RowProps & {
+  y: number; snap: boolean; kick: number; pushed: boolean; how: How | undefined; step: boolean; forming: boolean; faded: boolean; tucked: boolean; carry: Carry | null
 }): React.JSX.Element {
   // dnd-kit says where each row goes; the row glides there on the same clock as the groups' panels (PanelParts), so a
   // row and the box around it always move together, even turned back halfway. Its own CSS transition is off.
@@ -558,7 +581,9 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, grip = 
   // What is carried never slides through the other rows: its room is simply there, shown once they have made way.
   // Let go, the list is drawn as the drop left it, so every row is at once in place.
   const glide = useGlide(y, 1, isDragging || snap, kick, [pushed ? GIVE : 0, 0])
-  const ref = useCallback((node: HTMLElement | null): void => void (setNodeRef(node), glide.ref(node)), [setNodeRef, glide.ref]) // eslint-disable-line react-hooks/exhaustive-deps
+  const outer = useRef<HTMLElement | null>(null)
+  const ref = useCallback((node: HTMLElement | null): void => void (setNodeRef(node), glide.ref(node), (outer.current = node)), [setNodeRef, glide.ref]) // eslint-disable-line react-hooks/exhaustive-deps
+  useTuck(outer, tucked)
   // Anything that moves the room draws it anew, so it never shows while the rows are still making way.
   const place = aim ? `${aim.gap}:${aim.snug}:${aim.fit}:${span}` : ''
   const wait = roomWait()
@@ -705,7 +730,7 @@ function slideOf(from: number, gap: number, span: number, rect: (index: number) 
  * bottom its last row, and a group the carried row would land in takes the
  * room in too. So the panel lights exactly the group named, on its own edges.
  */
-export function Shaped({ aim, keys, hand, stays = false, home = null, many, span, inset, row: mid, snap, blocks, footRoom = true, within, grab = null, children }: { aim: Aim | null; keys: string[]; hand: string | null; home?: string | null; many: string[]; span: number; inset: number; row: number; snap: boolean; blocks: { id: string; rows: string[] }[]; /** Its panels have air under their last rows, to draw in over. */ footRoom?: boolean; /** The list's own part of the page, where two lists on it hold the same rows (two panes): rows are read there alone. */ within?: ParentNode | null; /** The row in hand carried as itself, held this far down (Carry's `grab`). */ grab?: number | null; children: ReactNode; /** The row in hand keeps its place (a fixed slot, sortable.tsx `anchored`): room opens where it lands, and every row under that makes way; nothing closes where it was. */ stays?: boolean }): React.JSX.Element {
+export function Shaped({ aim, keys, hand, stays = false, home = null, many, tuck = [], span, inset, row: mid, snap, blocks, footRoom = true, within, grab = null, children }: { aim: Aim | null; keys: string[]; hand: string | null; home?: string | null; many: string[]; /** Of those carried along, the ones that fold into the one in hand (a task's subtasks): out of `keys`, their places shut. */ tuck?: string[]; span: number; inset: number; row: number; snap: boolean; blocks: { id: string; rows: string[] }[]; /** Its panels have air under their last rows, to draw in over. */ footRoom?: boolean; /** The list's own part of the page, where two lists on it hold the same rows (two panes): rows are read there alone. */ within?: ParentNode | null; /** The row in hand carried as itself, held this far down (Carry's `grab`). */ grab?: number | null; children: ReactNode; /** The row in hand keeps its place (a fixed slot, sortable.tsx `anchored`): room opens where it lands, and every row under that makes way; nothing closes where it was. */ stays?: boolean }): React.JSX.Element {
   const { droppableRects } = useDndContext()
   const gap = aim?.gap ?? null
   const shapes = new Map<string, Shape>()
@@ -812,8 +837,9 @@ export function Shaped({ aim, keys, hand, stays = false, home = null, many, span
   }
   const signature = [...shapes].map(([id, one]) => `${id}:${one.top}:${one.bottom}`).join() + [...ys].map(([id, y]) => `${id}=${Math.round(y)}`).join()
   const along = many.filter((one) => one !== hand).join()
+  const tucked = tuck.join()
   // A new value only when something drawn changes: every row reads it.
-  const value = useMemo<Carry>(() => ({ aim, height: mid, span: span + (aim?.fit ?? 0) - (aim?.air ?? 0), along: new Set(along ? along.split(',') : []), hand, shapes, ys, snap, inset: isGroup(hand ?? '') ? inset + (aim?.lift ?? 0) - (aim?.air ?? 0) : 0, home, give: give.current, grab }), [aim, mid, span, inset, along, hand, signature, snap, home, give.current, grab]) // eslint-disable-line react-hooks/exhaustive-deps
+  const value = useMemo<Carry>(() => ({ aim, height: mid, span: span + (aim?.fit ?? 0) - (aim?.air ?? 0), along: new Set(along ? along.split(',') : []), tucked: new Set(tucked ? tucked.split(',') : []), hand, shapes, ys, snap, inset: isGroup(hand ?? '') ? inset + (aim?.lift ?? 0) - (aim?.air ?? 0) : 0, home, give: give.current, grab }), [aim, mid, span, inset, along, tucked, hand, signature, snap, home, give.current, grab]) // eslint-disable-line react-hooks/exhaustive-deps
   return <Carrying.Provider value={value}><InHand.Provider value={hand}>{children}</InHand.Provider></Carrying.Provider>
 }
 /** The row in hand alone, which changes only at the lift and the drop: a long list keeps it drawn (ui.tsx VirtualList). */
@@ -1118,12 +1144,13 @@ export const CARD = 'rounded-lg bg-popover px-3 py-2 text-control text-foregroun
  * what letting go would do) give it a fixed width, so it never resizes as they
  * change, and cross-fade in place.
  */
-export function CarriedCard({ icon, title, strong = false, words, tint, refused = false, attrs, className, settled = false }: { icon?: ReactNode; title: string; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean }): React.JSX.Element {
+export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean }): React.JSX.Element {
   return (
     <motion.div {...attrs} data-carried-card="" className={cn('relative flex max-w-[min(20rem,calc(100vw-9rem))] cursor-grabbing items-center gap-2', refused && 'flex-wrap', words !== undefined ? 'w-[min(20rem,calc(100vw-9rem))]' : 'w-fit', CARD, className)}
       initial={settled ? false : { opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
       {icon}
       <span className={cn('private-text min-w-0 flex-1 truncate', strong && 'font-semibold')}>{title}</span>
+      {marks}
       {words !== undefined && (
         // At most three fifths of the card, ending in an ellipsis: a long group's name ran on past the card's edge (the
         // card's width is fixed) and left the title no room at all.

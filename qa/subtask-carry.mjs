@@ -1,0 +1,154 @@
+// A power user on Tasks' Today (the owner, 3 Dec: "dragging an item that has sub items is very cluncky looking and
+// un-appealing ... collapsing them before a drag"): ⌥-clicks a task's subtask count to fold every task's subtasks at
+// once, ⌥-clicks again to unfold them all, then carries a task with 7 subtasks two rows down.
+// While it is carried its subtasks never show apart from it (folded into it, never hanging dimmed under another task),
+// the card is its row folded ("0/7"), the room is one row tall and there is only ever one band; let go, it lands with
+// its 7 subtasks under it, gliding open. Esc puts it all back. Each glide is sampled every 50 ms in the page: no row
+// covers most of its way in one step.
+// QA_SHOTS=dir keeps a frame about every 50 ms through the folds and the carry (fold-*.png, carry-*.png).
+//   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/subtask-carry.mjs
+import { checks } from './harness.mjs'
+import { sandbox } from './sandbox-lib.mjs'
+process.env.QA_ARGS ??= '--sandbox'
+
+const { check, done } = checks()
+const s = await sandbox({ width: 1300, height: 1200 })
+const { h, v, close } = s
+h.setDefaultTimeout(8000)
+const shots = process.env.QA_SHOTS
+let frame = 0
+const shot = async (name) => { if (shots) await h.screenshot({ path: `${shots}/${name}-${String(frame++).padStart(3, '0')}.png` }); else await h.waitForTimeout(50) }
+
+// In the page, every 50 ms (at most 120 samples, then it stops by itself): where the rows stand and what the carry draws.
+const sample = (ids) => h.evaluate((ids) => {
+  clearInterval(window.__sampler)
+  window.__samples = []
+  const place = (row) => (row.parentElement?.hasAttribute('data-index') ? row.parentElement : row)
+  const rowOf = (id) => document.querySelector(`[data-sortable-id="${CSS.escape(id)}"]`)
+  const seen = (el) => { const r = el.getBoundingClientRect(); return r.height > 2 && Number(getComputedStyle(el).opacity) > 0.05 }
+  const read = () => {
+    const kids = [...document.querySelectorAll(`[data-subtask-of="${CSS.escape(ids.parent)}"]`)].map((one) => one.closest('[data-sortable-id]') ?? one)
+    const card = document.querySelector('.mf-drag-picture [data-carried-card]')
+    const top = (id) => { const r = rowOf(id); return r ? Math.round(r.getBoundingClientRect().top) : null }
+    return {
+      t: Math.round(performance.now()),
+      dragging: document.documentElement.hasAttribute('data-dragging'),
+      kids: kids.length,
+      kidsSeen: kids.filter((one) => seen(place(one))).length,
+      rooms: [...document.querySelectorAll('[data-drop-room]')].filter((one) => one.getBoundingClientRect().height > 2).map((one) => Math.round(one.getBoundingClientRect().height)),
+      own: [...document.querySelectorAll('[data-own-room]')].filter((one) => one.getBoundingClientRect().height > 2).length,
+      cards: document.querySelectorAll('.mf-drag-picture [data-carried-card]').length,
+      words: card?.querySelector('[data-drag-label]')?.textContent ?? '',
+      marks: card?.querySelector('[data-card-marks]')?.textContent ?? '',
+      a: top(ids.a), b: top(ids.b), next: ids.next ? top(ids.next) : null
+    }
+  }
+  window.__sampler = setInterval(() => (window.__samples.push(read()), window.__samples.length >= 120 && clearInterval(window.__sampler)), 50)
+}, ids)
+const samples = () => h.evaluate(() => (clearInterval(window.__sampler), window.__samples))
+// A glide, not a jump: of the whole way a row went, no one 50 ms step covers more than three quarters.
+const glided = (list, key) => {
+  const ys = list.map((one) => one[key]).filter((y) => y !== null)
+  const way = Math.abs(ys.at(-1) - ys[0])
+  const step = Math.max(0, ...ys.slice(1).map((y, n) => Math.abs(y - ys[n])))
+  return { ok: way < 8 || step <= way * 0.75, way, step }
+}
+const order = () => h.evaluate(() => [...document.querySelectorAll('[data-task-row]')].map((one) => ({ id: one.dataset.id, of: one.dataset.subtaskOf ?? null, tall: Math.round((one.closest('[data-index]') ?? one).getBoundingClientRect().height) })))
+const kidsUnder = (list, parent) => {
+  const at = list.findIndex((one) => one.id === parent)
+  return at >= 0 && list.slice(at + 1, at + 8).every((one) => one.of === parent && one.tall > 20) && list[at + 8]?.of !== parent
+}
+const rect = (id) => h.evaluate((id) => {
+  const row = document.querySelector(`[data-task-row][data-id="${CSS.escape(id)}"]`)
+  const r = row.getBoundingClientRect()
+  const words = row.querySelector('[data-title]')?.getBoundingClientRect() ?? r
+  return { top: r.top, bottom: r.bottom, height: r.height, x: Math.round(words.left + 30), y: Math.round(words.top + words.height / 2) }
+}, id)
+
+try {
+  await v('settings:set', { sounds: false, hintRate: 0 })
+  // Two plain tasks for today, then the task with seven subtasks: new tasks go to the top, so Today reads the parent,
+  // its subtasks, then "update llm models", then "book the venue".
+  const b = await v('task:add', 'book the venue', undefined, true)
+  const a = await v('task:add', 'update llm models', undefined, true)
+  const parent = await v('task:add', 'solo founder playbook prep', undefined, true)
+  for (let n = 1; n <= 7; n++) {
+    const kid = await v('task:add', `playbook part ${n}`, undefined, true)
+    await v('task:save', kid.id, { stepOf: parent.id })
+  }
+  await h.locator('aside [data-side-row]', { hasText: /^Tasks/ }).first().click(); await h.waitForTimeout(1200)
+  await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(1200)
+  // The task a third of the way down the window, its two rows under it in view, as a person sees it.
+  await h.evaluate((id) => {
+    const row = document.querySelector(`[data-task-row][data-id="${CSS.escape(id)}"]`)
+    let sc = row?.parentElement
+    while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement
+    if (row && sc) sc.scrollTop += row.getBoundingClientRect().top - (sc.getBoundingClientRect().top + 260)
+  }, parent.id)
+  await h.waitForTimeout(600)
+  const start = await order()
+  check('set up: the task stands with its 7 subtasks open under it, then "update llm models"', kidsUnder(start, parent.id) && start[start.findIndex((one) => one.id === parent.id) + 8]?.id === a.id, JSON.stringify(start.slice(0, 14)))
+
+  // 1 ⌥-click on its count folds every task's subtasks at once, gliding shut.
+  await sample({ parent: parent.id, a: a.id, b: b.id })
+  await h.locator(`[data-kids-fold="${parent.id}"]`).click({ modifiers: ['Alt'] })
+  for (let n = 0; n < 8; n++) await shot('fold')
+  let list = await samples()
+  const shut = await h.evaluate(() => ({ open: [...document.querySelectorAll('[data-kids-fold]')].filter((one) => one.getAttribute('aria-expanded') === 'true').length, subtasks: document.querySelectorAll('[data-subtask-of]').length }))
+  check('⌥-click folds every task\'s subtasks: none open, none drawn', shut.open === 0 && shut.subtasks === 0, JSON.stringify(shut))
+  check('folding, the rows under them glide up (no 50 ms step covers most of the way)', glided(list, 'a').ok, JSON.stringify(glided(list, 'a')))
+
+  // 2 ⌥-click again unfolds them all, gliding open.
+  await sample({ parent: parent.id, a: a.id, b: b.id })
+  await h.locator(`[data-kids-fold="${parent.id}"]`).click({ modifiers: ['Alt'] })
+  for (let n = 0; n < 8; n++) await shot('unfold')
+  list = await samples()
+  const opened = await order()
+  check('⌥-click again unfolds them all: its 7 subtasks back under it', kidsUnder(opened, parent.id) && (await h.evaluate(() => [...document.querySelectorAll('[data-kids-fold]')].every((one) => one.getAttribute('aria-expanded') === 'true'))), JSON.stringify(opened.slice(0, 12)))
+  check('unfolding, the rows under them glide down', glided(list, 'a').ok, JSON.stringify(glided(list, 'a')))
+
+  // 3 Carried two rows down: its subtasks fold into it, the card is its folded row, the room one row tall.
+  const lone = (await rect(a.id)).height
+  const from = await rect(parent.id)
+  // The row after "book the venue", whose top shows where the list under the carry goes.
+  const after = opened[opened.findIndex((one) => one.id === b.id) + 1]?.id ?? null
+  await sample({ parent: parent.id, a: a.id, b: b.id, next: after })
+  await h.mouse.move(from.x, from.y); await h.mouse.down()
+  for (const dy of [3, 6, 9]) (await h.mouse.move(from.x, from.y + dy), await shot('carry'))
+  // The fold has glided shut: "book the venue" stands where it is now, and the hand goes to its lower half.
+  for (let n = 0; n < 5; n++) await shot('carry')
+  const to = await rect(b.id)
+  const end = to.top + to.height * 0.75
+  for (let n = 1; n <= 12; n++) (await h.mouse.move(from.x, from.y + 9 + ((end - from.y - 9) * n) / 12), await shot('carry'))
+  // Rested, the room opens.
+  for (let n = 0; n < 8; n++) await shot('carry')
+  const held = await samples()
+  await sample({ parent: parent.id, a: a.id, b: b.id, next: after })
+  await h.mouse.up()
+  for (let n = 0; n < 10; n++) await shot('carry')
+  const landed = await samples()
+  const carrying = held.filter((one) => one.dragging).slice(4)
+  const rested = carrying.at(-1) ?? {}
+  check('carried, its subtasks never show apart from it (every 50 ms, once the fold has glided shut)', carrying.length > 5 && carrying.every((one) => one.kidsSeen === 0), JSON.stringify(carrying.map((one) => one.kidsSeen)))
+  check('one card in the hand, never two bands: one room or its own place at a time', held.filter((one) => one.dragging).every((one) => one.cards === 1 && one.rooms.length + one.own <= 1), JSON.stringify(held.filter((one) => one.dragging).map((one) => [one.cards, one.rooms, one.own])))
+  const room = rested.rooms?.[0] ?? 0
+  check('the room is one row tall, as any drop\'s', room > 0 && room <= Math.max(from.height, lone) + 4, JSON.stringify({ room, row: Math.round(from.height), lone: Math.round(lone) }))
+  check('the card is its row folded, its count on it, and says what letting go does', /0\/7/.test(rested.marks ?? '') && /Move here with 7 subtasks/.test(rested.words ?? ''), JSON.stringify({ marks: rested.marks, words: rested.words }))
+  check('lifting, the rows under its subtasks glide up', glided(held.filter((one) => one.dragging).slice(0, 8), 'b').ok, JSON.stringify(glided(held.filter((one) => one.dragging).slice(0, 8), 'b')))
+  await h.waitForTimeout(600)
+  const moved = await order()
+  const top = moved.filter((one) => !one.of).map((one) => one.id)
+  check('let go two rows down: it lands after "book the venue", its 7 subtasks open under it', top.indexOf(parent.id) === top.indexOf(b.id) + 1 && top.indexOf(a.id) < top.indexOf(b.id) && kidsUnder(moved, parent.id), JSON.stringify(moved.slice(0, 14)))
+  const saved = (await v('tasks')).filter((one) => one.stepOf === parent.id && one.status === 'open').length
+  check('its subtasks are still its own, all 7', saved === 7, String(saved))
+  check('landing, its subtasks glide open (the row after them never jumps)', glided(landed, 'next').ok, JSON.stringify(glided(landed, 'next')))
+
+  // 4 Esc mid-carry puts everything back: the task where it was, its subtasks open under it.
+  const again = await rect(parent.id)
+  await h.mouse.move(again.x, again.y); await h.mouse.down()
+  await h.mouse.move(again.x, again.y + 8, { steps: 3 }); await h.mouse.move(again.x, again.y - 90, { steps: 8 }); await h.waitForTimeout(400)
+  await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
+  const back = await order()
+  check('Esc puts it back where it was, its subtasks open under it', JSON.stringify(back.map((one) => one.id)) === JSON.stringify(moved.map((one) => one.id)) && kidsUnder(back, parent.id), JSON.stringify(back.slice(0, 14)))
+} catch (error) { check('ran', false, error.stack) } finally { await close() }
+done()

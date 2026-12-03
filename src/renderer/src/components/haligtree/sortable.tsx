@@ -10,6 +10,7 @@ import { CarriedCard, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shape
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
 import { refuse } from './ui'
+import { FOLD_MS } from '@/lib/row-folds'
 import '@/lib/carry-cursor'
 
 /**
@@ -131,22 +132,46 @@ const carriedOf = (id: string, event: Event): Lift | null => {
   // In the hand a row is its one line (carry.tsx marks it, main.css folds what hangs under it): how tall that is, read
   // here at the press, while nothing else on the page has changed, so the lift itself is drawn once and reads nothing.
   let folded = box.height
+  // What folds with a glide (main.css `.mf-held-glide`) is read already folded: its glide held still while it is read.
   if (node.querySelector('.mf-held-folds')) {
+    node.setAttribute('data-held-measure', '')
     node.setAttribute('data-held', '')
     folded = node.getBoundingClientRect().height
     node.removeAttribute('data-held')
+    node.getBoundingClientRect()
+    node.removeAttribute('data-held-measure')
   }
-  return { id, title: titleOf(node), icon: icon?.outerHTML, grab: x - box.left, from: x, top: y - box.top, tall: box.height, folded, within }
+  return { id, title: titleOf(node), icon: icon?.outerHTML, marks: marksOf(node), grab: x - box.left, from: x, top: y - box.top, tall: box.height, folded, within }
 }
-type Lift = { id: string; title: string; icon?: string; grab: number; from: number; /** How far down the row it was taken, how tall the row was then, and how tall it is folded in the hand. */ top: number; tall: number; folded: number; within: HTMLElement | null }
+/**
+ * The row's own small marks (`data-carry-mark`, a task's "0/7" count), for its card: in the hand it is drawn as its
+ * row folded, so a fold's chevron points shut, and nothing of it answers a press.
+ */
+const marksOf = (node: HTMLElement): string | undefined => {
+  const marks = [...node.querySelectorAll<HTMLElement>('[data-carry-mark]')].filter((one) => one.closest('[data-sortable-id]') === node)
+  if (!marks.length) return undefined
+  return marks.map((mark) => {
+    const copy = mark.cloneNode(true) as HTMLElement
+    for (const one of [copy, ...copy.querySelectorAll<Element>('*')]) {
+      for (const name of one.getAttributeNames()) if (/^(data-|aria-|role$|tabindex$)/.test(name)) one.removeAttribute(name)
+      one.classList.remove('rotate-90', 'cursor-pointer', 'hover:bg-accent', 'hover:text-foreground')
+    }
+    return copy.outerHTML
+  }).join('')
+}
+type Lift = { id: string; title: string; icon?: string; /** Its row's own small marks, drawn after its title on the card (marksOf). */ marks?: string; grab: number; from: number; /** How far down the row it was taken, how tall the row was then, and how tall it is folded in the hand. */ top: number; tall: number; folded: number; within: HTMLElement | null }
 
 function Lifted({ shot, axis = 'y', words, refused, at }: { shot: Lift; axis?: 'x' | 'y'; /** What letting go here does. */ words?: string | null; refused?: boolean; at?: number }): React.JSX.Element {
   return (
     <Hand grab={shot.grab} from={axis === 'x' ? null : shot.from} at={at}>
-      <CarriedCard attrs={{ 'data-lifted': '' }} title={shot.title} words={words} refused={refused} icon={shot.icon ? <span aria-hidden className="shrink-0 [&_svg]:block [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: shot.icon }} /> : undefined} />
+      <CarriedCard attrs={{ 'data-lifted': '' }} title={shot.title} marks={<Marks shot={shot} />} words={words} refused={refused} icon={shot.icon ? <span aria-hidden className="shrink-0 [&_svg]:block [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: shot.icon }} /> : undefined} />
     </Hand>
   )
 }
+
+/** The row's marks on its card, in the card's quiet small type. */
+const Marks = ({ shot }: { shot: Lift }): React.JSX.Element | null =>
+  shot.marks ? <span aria-hidden data-card-marks="" className="flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground [&_svg]:size-3" dangerouslySetInnerHTML={{ __html: shot.marks }} /> : null
 
 /** The card let go with a move, and where it was on the page then: it glides from there into the row's new place. */
 type Land = { shot: Lift; words: string | null; box: DOMRect }
@@ -210,7 +235,7 @@ function Landing({ land, done }: { land: Land; done: () => void }): React.JSX.El
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(
     <div ref={card} aria-hidden className="pointer-events-none fixed z-[80]" style={{ left: land.box.left, top: land.box.top, width: land.box.width }}>
-      <CarriedCard settled title={land.shot.title} words={land.words} icon={land.shot.icon ? <span aria-hidden className="shrink-0 [&_svg]:block [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: land.shot.icon }} /> : undefined} />
+      <CarriedCard settled title={land.shot.title} marks={<Marks shot={land.shot} />} words={land.words} icon={land.shot.icon ? <span aria-hidden className="shrink-0 [&_svg]:block [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: land.shot.icon }} /> : undefined} />
     </div>,
     document.body
   )
@@ -241,6 +266,11 @@ type ListProps<T> = {
   along?: (id: string) => string[]
   /** What the card adds for the rows carried along ("with 2 subtasks", "and 3 more"). */
   alongSays?: (id: string, n: number) => string
+  /**
+   * Whether the rows carried along with this one fold into it instead of waiting faded in their places (a task's
+   * subtasks: one thing in the hand, its own row folded, the room one row tall). They open under it again where it lands.
+   */
+  folds?: (id: string) => boolean
   /**
    * What the card says for a move beside a row, where that is more than "Move here" (a tree's row carried to another
    * level: "Move into …", "Move out of …", its line `indent` in at that level), or why it cannot go there, refused
@@ -313,14 +343,19 @@ function useHeld<T>(items: T[], keyOf: (item: T) => string): { shown: T[]; keys:
   }
 }
 
-function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nests, nestSays, nestRight, places, parts, anchored, children }: ListProps<T>): React.JSX.Element {
+function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNest, nests, nestSays, nestRight, places, parts, anchored, children }: ListProps<T>): React.JSX.Element {
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   // Nothing to move or nest (several picked, a sort of its own): the same list, with no hand to lift a row. Drawn bare
   // instead, the list was a different tree and was made again from nothing, and its scroll went with it: a ⌘-click that
   // picked one task threw the page to its top or foot (the owner, 30 Nov: "why does cmd+click select the item BUT then
   // scroll me to the very bottom?").
   const none = useSensors()
-  const { shown, keys, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
+  const { shown, keys: every, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
+  // The rows carried along that fold into the one in hand (a task's subtasks): their places shut while it is carried
+  // (gliding, so the list's foot follows them up and back without a jump), and the list is aimed at as if they were
+  // not there.
+  const [tucked, setTucked] = useState<{ ids: string[] }>({ ids: [] })
+  const keys = useMemo(() => (tucked.ids.length ? every.filter((one) => !tucked.ids.includes(one)) : every), [every, tucked])
   const [shot, setShot] = useState<Lift | null>(null)
   const carrying = useRef<Lift | null>(null)
   // Where the pointer stood when the row was picked up, across: a task is taken in by another only once carried right.
@@ -498,6 +533,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     carrying.current = null
     setShot(null)
     setAlongIds([])
+    setTucked({ ids: [] })
     undwell()
     targets.dim()
     point(null)
@@ -515,7 +551,9 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     liftX.current = pointerAt().x
     within.current = lift?.within ?? null
     setShot(lift)
-    setAlongIds(lift ? (along?.(lift.id) ?? []).filter((one) => keys.includes(one)) : [])
+    const others = lift ? (along?.(lift.id) ?? []).filter((one) => every.includes(one)) : []
+    setAlongIds(others)
+    setTucked({ ids: lift && folds?.(lift.id) ? others : [] })
     setSpan(lift?.folded ?? 0)
   }
   // A tree reads its level from how far right the pointer is (moveSays' `x`): going sideways alone moves nothing dnd-kit
@@ -525,17 +563,21 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     let at = pointerAt()
     let timer = 0
     calm.current = false
+    // What folds into it as it lifts (a task's subtasks, its question) glides shut first: no room opens before that, so
+    // the rows are never read where they stood mid-fold.
+    const shutBy = performance.now() + (tucked.ids.length || shot.tall > shot.folded ? FOLD_MS + 20 : 0)
+    const rest = (): number => window.setTimeout(() => ((calm.current = true), read.current()), Math.max(REST_MS, shutBy - performance.now()))
     const look = (): void => {
       const now = pointerAt()
       if (Math.hypot(now.x - at.x, now.y - at.y) > 4) {
         at = now
         calm.current = false
         window.clearTimeout(timer)
-        timer = window.setTimeout(() => ((calm.current = true), read.current()), REST_MS)
+        timer = rest()
       }
       if (moveSays) read.current()
     }
-    timer = window.setTimeout(() => ((calm.current = true), read.current()), REST_MS)
+    timer = rest()
     window.addEventListener('pointermove', look)
     return () => {
       window.removeEventListener('pointermove', look)
@@ -565,13 +607,13 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     if (lift && box && !still() && !now.refused && ((now.gap !== null && (now.act === 'part' || !now.act)) || now.act === 'place')) setLand({ shot: lift, words: now.label, box })
     const done = targets.drop(id, now)
     if (done) return void (done.said !== undefined && refuse(done.said))
-    if (now.act === 'step') return (setHeld(keys.filter((one) => one !== id)), onNest?.(id, now.target))
+    if (now.act === 'step') return (setHeld(every.filter((one) => one !== id)), onNest?.(id, now.target))
     // Which side of its target it lands on is the aim's own (a line moved above a task, or a row indented in its own
     // place, lands on the side it says, whichever way the hand came). What goes with it (a task's subtasks) is held
     // landing right under it: held where they were, they stood under whatever row came next until the save came back.
     const after = now.how === 'after'
-    const block = [id, ...(along?.(id) ?? []).filter((one) => keys.includes(one) && one !== id)]
-    const rest = keys.filter((one) => !block.includes(one))
+    const block = [id, ...(along?.(id) ?? []).filter((one) => every.includes(one) && one !== id)]
+    const rest = every.filter((one) => !block.includes(one))
     const put = rest.indexOf(now.target) + (after ? 1 : 0)
     setHeld([...rest.slice(0, put), ...block, ...rest.slice(put)])
     onMove?.(id, now.target, after, now.into)
@@ -587,9 +629,9 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, onNest, nes
     // Its screen-reader lines go to the page's foot, never among the rows (a tree of rows counts its children).
     // Where each row slides is worked out once, for them all (Shaped): dnd-kit moves none itself, and reads no row as under the card.
     <DndContext accessibility={dragWords} sensors={onMove || onNest ? sensors : none} collisionDetection={nothing} modifiers={[upDown]} autoScroll={OWN_SCROLL} onDragStart={onDragStart} onDragMove={() => read.current()} onDragEnd={(event) => flushSync(() => onDragEnd(event))} onDragCancel={() => (end(), chime('stay'))}>
-      <SortableContext items={keys} strategy={stayPut}>
-        <Axis.Provider value="y"><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={keys.join('\n')}>
-          <Shaped aim={aim} keys={keys} hand={shot?.id ?? null} stays={!!shot && !!anchored?.includes(shot.id)} many={shot ? [shot.id, ...alongIds] : []} span={span} inset={0} row={span} snap={snap} blocks={[]} footRoom={false} within={shot?.within} grab={grab}>
+      <SortableContext items={every} strategy={stayPut}>
+        <Axis.Provider value="y"><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={every.join('\n')}>
+          <Shaped aim={aim} keys={keys} hand={shot?.id ?? null} stays={!!shot && !!anchored?.includes(shot.id)} many={shot ? [shot.id, ...alongIds.filter((one) => !tucked.ids.includes(one))] : []} tuck={tucked.ids} span={span} inset={0} row={span} snap={snap} blocks={[]} footRoom={false} within={shot?.within} grab={grab}>
             {drawn}
             {/* Folded in the hand, the list keeps the height it had: one scrolled to its end does not jump. */}
             {folded > 0.5 && <div aria-hidden data-kept-height="" style={{ height: folded }} />}
