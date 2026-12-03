@@ -35,9 +35,10 @@ export function OverDraft({ session, className = '' }: { session: { id: string; 
       className={`rounded-md border border-dashed border-[color-mix(in_oklab,var(--tt-brand-color-400)_55%,var(--border))] ${className}`}>
       <Tip label={open ? '' : 'Count it, or leave it out'}>
         <button type="button" aria-expanded={open} onClick={() => (chime(open ? 'fold' : 'tap'), setOpen(!open))}
-          className="flex w-full items-baseline gap-2 px-2.5 py-1.5 text-left text-sm">
-          <span className="min-w-0 flex-1 truncate font-medium text-foreground">Kept going {minutes} past time</span>
-          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{span} · not counted yet</span>
+          className="flex w-full flex-wrap items-baseline gap-x-2 px-2.5 py-1.5 text-left text-sm">
+          {/* Its name never gives way to its times: in a narrow panel the times go to a line of their own. */}
+          <span className="font-medium text-foreground">Kept going {minutes} past time</span>
+          <span className="text-xs text-muted-foreground tabular-nums">{span} · not counted yet</span>
         </button>
       </Tip>
       {open && (
