@@ -10,7 +10,6 @@ import { UNATTRIBUTED } from '@/lib/sources'
 import { APP_NAME } from '../../../main/name'
 import { pictureName } from './picture-name'
 import { notePage, wholeNote } from './note-picture'
-import { splitTags } from './haligtree'
 import { linesIn } from '../../../main/blocks'
 import { dayjs } from '../../../main/dates'
 
