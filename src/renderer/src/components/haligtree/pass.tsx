@@ -475,10 +475,11 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
       {items && !finished && items.length > 0 && (
         <footer data-pass-actions className={`flex shrink-0 flex-wrap items-end justify-center gap-x-4 gap-y-3 px-6 pt-1 pb-5 ${POP_ISLANDS}`}>
           {tidy ? (
-            <span className="flex items-center gap-1">
+            // In an island under its name, as Deciding's ways are: loose words here read as a draft beside them (3 Dec pass).
+            <Ways title="Tidy">
               <Action label="Tag" keycap="T" tip="Add a tag; ⌫ in the empty field takes the last one off" run={() => tagField.current?.focus()} />
               {item && <Action label={back[item.id] ? `Back on ${day}` : `Come back ${day}`} keycap="C" tip={back[item.id] ? 'Set aside: it waits for deciding day. Press again to take the mark off' : `Set it aside until deciding day, ${day}, and let it go until then`} tint="orange" on={!!back[item.id]} run={() => comeBack(item.id)} />}
-            </span>
+            </Ways>
           ) : (
             <>
               <Ways title="Keep">
@@ -498,7 +499,8 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
               </Ways>
             </>
           )}
-          <span className="flex items-center gap-1">
+          {/* On the islands' own line: their buttons sit inside a hairline and 2px of room, so these drop by the same. */}
+          <span className="mb-[3px] flex items-center gap-1">
             <Action label="Next" keycap="↵" keyName="Return" tip={`${tidy ? 'Tidied: on to the next' : 'On to the next'}. Back is ${vim ? 'K' : '⇧↵'}`} run={() => go(at + 1)} />
             <Action label="Done" keycap="Esc" keyName="Escape" tip={tidy ? 'Stop for now: what is left waits for next time' : 'Close'} run={onClose} />
           </span>
