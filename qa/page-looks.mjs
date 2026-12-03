@@ -65,8 +65,8 @@ try {
   await shot('word-entry')
 
   // 3. Book furniture on a long note made of sections.
-  const long = await c.v('capture:new', { kind: 'note', title: 'A long walk through Frankenstein' }).catch(() => null)
-  const id = long ?? (await h.evaluate(() => window.api.captures.create({ kind: 'note', title: 'A long walk through Frankenstein', body: null })))
+  const id = await h.evaluate(() => window.api.captures.create({ kind: 'note', title: 'A long walk through Frankenstein', body: null }))
+  console.log(`the long note: ${JSON.stringify(id)}`)
   const para = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
   const body = { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'A long walk through Frankenstein' }] }] }
   for (const part of ['Letters', 'The creature', 'The ice']) {
@@ -75,13 +75,21 @@ try {
   }
   await h.evaluate(([one, doc]) => window.api.captures.save(one, { body: doc }), [id, body])
   await field(id, '_furniture', true)
-  await c.send('capture', id)
-  await wait(1800)
+  await c.go('inbox')
+  await h.keyboard.press('Meta+k')
+  await wait(400)
+  await h.keyboard.type('A long walk through Frankenstein')
+  await wait(900)
+  await h.keyboard.press('Enter')
+  const opened = await h.waitForSelector(`[data-open="${id}"] .haligtree-editor-content > .tiptap.ProseMirror h2`, { timeout: 15000 }).then(() => true, () => false)
+  console.log(`opened by ⌘K: ${opened}; panes: ${JSON.stringify(await h.evaluate(() => [...document.querySelectorAll('[data-open]')].map((one) => one.getAttribute('data-open'))))}`)
+  check('⌘K opens the long note in its pane', opened)
+  await wait(600)
   // What the look saw, said before the check: its state on the pane, the words' height and page, and the sections.
   const seen = await h.evaluate(() => {
     const pane = document.querySelector('[data-open].note-pane')
     const words = pane?.querySelector('.haligtree-editor-content > .tiptap.ProseMirror')
-    return { state: pane?.dataset.furnitureState ?? '(none)', open: pane?.getAttribute('data-open'), tall: Math.round(words?.getBoundingClientRect().height ?? 0), width: words?.clientWidth ?? 0, sections: words?.querySelectorAll(':scope > h2').length ?? 0, editors: pane?.querySelectorAll('.tiptap.ProseMirror').length ?? 0 }
+    return { state: pane?.dataset.furnitureState ?? '(none)', open: pane?.getAttribute('data-open') ?? '(no pane)', tall: Math.round(words?.getBoundingClientRect().height ?? 0), width: words?.clientWidth ?? 0, sections: words?.querySelectorAll(':scope > h2').length ?? 0, editors: pane?.querySelectorAll('.tiptap.ProseMirror').length ?? 0 }
   })
   console.log(`furniture on ${id}: ${JSON.stringify(seen)}`)
   const furniture = await h.evaluate(() => ({ pages: document.querySelectorAll('[data-open].note-pane [data-page-number]').length, tabs: [...document.querySelectorAll('[data-open].note-pane [data-fore-tab]')].map((tab) => tab.textContent) }))
