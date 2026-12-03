@@ -415,7 +415,7 @@ function CalendarKey(): React.JSX.Element {
       <span className={item}><span aria-hidden className="h-3 w-4 rounded-[3px]" style={{ background: 'color-mix(in oklab, var(--tt-color-text-purple) 18%, transparent)' }} />Reviews done</span>
       <span className={item}><span aria-hidden className="h-3 w-4 rounded-[3px]" style={{ background: 'color-mix(in oklab, var(--tt-brand-color-400) 22%, transparent)' }} />A marked day</span>
       <span className={item}><FlagTriangleRight aria-hidden className="size-3 text-[var(--tt-brand-color-400)]" fill="currentColor" />An exam</span>
-      <span className={item}><span aria-hidden className="font-medium text-foreground tabular-nums">12 cards</span>Due for review today</span>
+      <span className={item}><span aria-hidden className="font-medium text-foreground">N cards</span>Due for review, on today</span>
       <span>Click a day to open it</span>
     </div>
   )
