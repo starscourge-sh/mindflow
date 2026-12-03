@@ -1,5 +1,5 @@
 import type { MapEdge, MapNode, NoteMap } from './notes'
-import { personKey } from '../../../main/names'
+import { personKey } from '../../../main/names.ts'
 
 /**
  * The Map's own settings, behind the gear in its corner (as Obsidian's graph

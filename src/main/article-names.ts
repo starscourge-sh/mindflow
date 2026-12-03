@@ -1,4 +1,4 @@
-import { siteSaid } from './site-hosts'
+import { siteSaid } from './site-hosts.ts'
 
 /**
  * An article's title and its site's name, as the reader keeps them: the title without the site's name it often
