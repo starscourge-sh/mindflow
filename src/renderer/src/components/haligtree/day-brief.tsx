@@ -11,7 +11,7 @@ import { unloaded, useLive, haligtree, type Finished, type Item, type Settings, 
 import { Rolling, Tip, quietly, toast } from './ui'
 import { Rule } from './marks'
 import { stickOnDesktop } from './sticky-note'
-import { AnotherPicture, CoverDrag, CoverMenu, PictureCredit, Scenery, SceneWash, sceneCredit, useDayScene } from './scenery'
+import { AnotherPicture, CoverDrag, CoverMenu, PictureCredit, Scenery, SceneWash, WHITE, pool, sceneCredit, useDayScene } from './scenery'
 import { GrainFill, useCover, useCoversRead } from './grain'
 import { openPass } from './pass'
 import { KindBack, backLine, returning, type Returning } from './kind-back'
@@ -56,16 +56,6 @@ type Row = { key: string; mark: ReactNode; title: string; text: string; run: () 
 
 /** A task ticked here: kept in its place, struck through, with what to put back if it is unticked. */
 type Ticked = { task: Task; was?: Finished; /** Ticked with the pointer: its pen line is written, not just there. */ pen?: boolean }
-
-/** The title over a picture: white, with a soft shadow to lift it off any painting. */
-const WHITE = 'text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.25),0_4px_28px_rgb(0_0_0/0.35)]'
-/** The pool under the report's title, by how light the painting is (0 black, 1 white): full on a light painting,
- * a sixth of that on a night one, whose own dark already carries white words. */
-const pool = (light = 0.5): string => {
-  const k = Math.min(1, Math.max(1 / 6, (light - 0.2) / 0.3))
-  const a = (n: number): string => (n * k).toFixed(3)
-  return `radial-gradient(ellipse 75% 70% at 50% 55%, rgb(0 0 0 / ${a(0.44)}), rgb(0 0 0 / ${a(0.16)}) 70%, rgb(0 0 0 / ${a(0.06)}))`
-}
 
 export function DayBrief({ day, onOpen, onListed, between }: {
   day: string

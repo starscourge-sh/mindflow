@@ -306,9 +306,12 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
       }
     >
       <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16 [--mf-padding:0.5rem_0]">
-        <DayBanner day={monday} seed={`week:${monday}`} className="list-out" />
-        <Masthead parts={[weekSpan(monday), current && 'This week']}
-          headline={fields.theme || fields.summary?.split(/(?<=[.!?])\s|\n/)[0] || weekName(monday)} named={!!(fields.theme || fields.summary)} />
+        {/* The Day's hero: the week's name over its painting, its dates under the name (scenery.tsx DayBanner). */}
+        <DayBanner day={monday} seed={`week:${monday}`} className="list-out"
+          title={fields.theme || fields.summary?.split(/(?<=[.!?])\s|\n/)[0] || weekName(monday)} named={!!(fields.theme || fields.summary)}
+          line={[weekSpan(monday), current && 'This week'].filter(Boolean).join(' · ')}
+          fallback={<Masthead parts={[weekSpan(monday), current && 'This week']}
+            headline={fields.theme || fields.summary?.split(/(?<=[.!?])\s|\n/)[0] || weekName(monday)} named={!!(fields.theme || fields.summary)} />} />
         <p className="mt-2 min-h-lh text-meta text-muted-foreground">
           {/* Only once the page is read: never "Nothing written" on the way to the real line. A written week says
               nothing here: a line restating what the page is for read as text slapped on (21 Nov). The line keeps
@@ -460,9 +463,11 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
       }
     >
       <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16">
-        <DayBanner day={`${month}-01`} seed={`month:${month}`} className="list-out" />
-        <Masthead parts={[!!fields.season && dayjs(`${month}-01`).format('MMMM YYYY'), current && 'This month']}
-          headline={fields.season || monthName(month)} named={!!fields.season} />
+        <DayBanner day={`${month}-01`} seed={`month:${month}`} className="list-out"
+          title={fields.season || monthName(month)} named={!!fields.season}
+          line={[!!fields.season && dayjs(`${month}-01`).format('MMMM YYYY'), current && 'This month'].filter(Boolean).join(' · ')}
+          fallback={<Masthead parts={[!!fields.season && dayjs(`${month}-01`).format('MMMM YYYY'), current && 'This month']}
+            headline={fields.season || monthName(month)} named={!!fields.season} />} />
         {/* Both fields empty: the same two, filled in, to show the kind of thing
             that goes in them. Above the days, so it is seen without scrolling. */}
         {page && !fields.focus && !fields.season && (
@@ -534,7 +539,10 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
       lead={<PeriodSteps scale="year" onScale={onScale} atNow={current} go={go} />}
     >
       <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16">
-        <h1 className={`${HEADLINE} text-foreground tabular-nums`}><Rolling text={year} /></h1>
+        {/* The year's own painting, picked as the Week's and Month's are, from the same public-domain scenery (its seed
+            its own, so not the picture of its first day): it was the one Journal page with none (UI pass, 3 Dec). */}
+        <DayBanner day={`${year}-01-01`} seed={`year:${year}`} className="list-out" title={String(year)} line={current ? 'This year' : undefined}
+          fallback={<h1 className={`${HEADLINE} text-foreground tabular-nums`}><Rolling text={year} /></h1>} />
         <p className="mt-1 text-meta text-muted-foreground">
           {!unloaded(months) && <Typed key={`${year}-${named}`} text={named ? `${num(named)} of ${plural(all.length, 'month')} named so far.` : 'No month has a name yet: looking back, give one a name on its month\'s page, and it lines up here as these examples do.'} step={28} />}
         </p>

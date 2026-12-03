@@ -62,8 +62,8 @@ const NEAR_BLACK = 0.13
 
 /** `dry`: only says which it would be, keeping nothing (a guess made ahead, for a day not yet here or a shuffle not yet asked for). */
 function choose(scenes: Scene[], seed: string, moods: Mood[] | null, wide: boolean, dry = false): Scene | null {
-  // A Day, Week or Month banner is never near black (Moonlit Night on the Dnieper): it read as a dark slab, not a painting.
-  const bright = /^(day|week|month):/.test(seed) ? scenes.filter((one) => one.light >= NEAR_BLACK) : scenes
+  // A Day, Week, Month or Year banner is never near black (Moonlit Night on the Dnieper): it read as a dark slab, not a painting.
+  const bright = /^(day|week|month|year):/.test(seed) ? scenes.filter((one) => one.light >= NEAR_BLACK) : scenes
   // Nor one whose faces a strip would cut through (its framing, lib/picture-for.ts).
   const shaped = wide ? bright.filter((one) => one.width >= one.height * 1.2 && facesFit(one, 3)) : bright
   const tiers = [shaped.filter((one) => !moods || moods.includes(one.mood)), shaped, bright.length ? bright : scenes]
@@ -76,7 +76,7 @@ function choose(scenes: Scene[], seed: string, moods: Mood[] | null, wide: boole
   if (kept) return (dry || picked.set(key, kept.url), kept)
   // A rest moment's picture, and a day's, week's or month's banner, is one no other of them shows, while there are
   // enough to go round: by chance, two empty pages, or the Week's and Month's pages, showed the same one.
-  const taken = /^(rest|day|week|month):/.test(seed) ? new Set([...Object.values(restTaken()), ...picked.values()]) : new Set<string>()
+  const taken = /^(rest|day|week|month|year):/.test(seed) ? new Set([...Object.values(restTaken()), ...picked.values()]) : new Set<string>()
   // The hour's mood first; once its pictures are all in use, one of another mood before a repeat.
   const free = tiers.map((tier) => tier.filter((one) => !taken.has(one.url))).find((one) => one.length) ?? []
   // A day's, week's or month's banner takes the next picture in a fixed shuffled order, one step a day (or week, or
@@ -554,28 +554,57 @@ export function PictureCredit({ children, className = '' }: { children: ReactNod
   return <span data-picture-credit className={`min-w-0 text-meta leading-snug text-pretty text-muted-foreground italic ${className}`}>{children}</span>
 }
 
+/** The title over a picture: white, with a soft shadow to lift it off any painting. */
+export const WHITE = 'text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.25),0_4px_28px_rgb(0_0_0/0.35)]'
+/** The pool under a title over a painting, by how light the painting is (0 black, 1 white): full on a light painting,
+ * a sixth of that on a night one, whose own dark already carries white words. */
+export const pool = (light = 0.5): string => {
+  const k = Math.min(1, Math.max(1 / 6, (light - 0.2) / 0.3))
+  const a = (n: number): string => (n * k).toFixed(3)
+  return `radial-gradient(ellipse 75% 70% at 50% 55%, rgb(0 0 0 / ${a(0.44)}), rgb(0 0 0 / ${a(0.16)}) 70%, rgb(0 0 0 / ${a(0.06)}))`
+}
+
 /**
- * Today's page's banner: a painted strip of the day's scene, one a day and
- * the same all that day.
+ * A Journal page's banner, one a day (or a week's, a month's, a year's) and the same all that time. One hero for every
+ * Journal page, the Day's (UI pass, 3 Dec): the whole painting in a card with its corners, the page's name set over it
+ * in the heading face, white on a soft pool, its dates under the name, the credit under the card. The Week's and
+ * Month's were a strip fading into the page with the name below it, a second design of the same thing beside the
+ * Day's; the Day's won by the owner's board (the Dia "Tuesday Brief" masthead: a painting with the name on it, set as
+ * an object, not a wash). With no picture to show (Scenery off) `fallback` stands in its place.
  */
-export function DayBanner({ day, seed = `day:${day}`, className = '' }: { day: string; /** A week's or a month's own, so it is not the same picture as its first day's. */ seed?: string; className?: string }): React.JSX.Element | null {
+export function DayBanner({ day, seed = `day:${day}`, title, line, named: titled = true, fallback = null, className = '' }: { day: string; /** A week's or a month's own, so it is not the same picture as its first day's. */ seed?: string
+  /** The page's name, set over the painting. */ title?: string
+  /** Its dates under the name, one calm line. */ line?: string
+  /** The name is one you gave it; unnamed it stands in italic, as a placeholder does. */ named?: boolean
+  /** In the picture's place when there is none to show. */ fallback?: React.ReactNode
+  className?: string }): React.JSX.Element | null {
   const { settings, scenes, loading, scanning } = useScenery()
   // Its page waits for it: a banner arriving a beat late pushed the whole page down. Its folders still being looked
   // through, its room is kept, unwaited, and the painting comes in place.
   useReading(!settings || (!!settings.scenery && !!settings.sceneryToday && loading))
-  if (!settings?.scenery || !settings.sceneryToday || (!scenes.length && !scanning)) return null
+  if (!settings?.scenery || !settings.sceneryToday || (!scenes.length && !scanning)) return <>{fallback}</>
   // Named as the day's own picture is: the same scene the banner below picks.
-  const named = sceneCredit(ownScene(settings, scenes, seed) ?? choose(scenes, `${seed}:${settings.sceneryShuffle ?? 0}`, ['day', 'dusk', 'night', 'interior'], true))
-  // The same band as every empty page's: its corners and its fade into the page, never a framed print (Postcards is for memories).
+  const scene = ownScene(settings, scenes, seed) ?? choose(scenes, `${seed}:${settings.sceneryShuffle ?? 0}`, ['day', 'dusk', 'night', 'interior'], true)
+  const named = sceneCredit(scene)
   return (
     <figure className={`mb-5 ${className}`}>
-    {/* In a short window it gives way (a quarter of the height at most), so the page's own words are in the first screen. */}
-    <div className="mf-over-host relative aspect-[4/1] max-h-[24vh] min-h-16 w-full [@media(min-height:640px)]:min-h-28">
+    {/* The Day's height: a fifth of the window, so the page's own words are in the first screen. */}
+    <div className="mf-over-host relative isolate h-[clamp(6rem,20vh,12rem)] overflow-hidden rounded-2xl">
       {/* Not the hour's mood: a day keeps one picture from morning to night. */}
-      <Scenery place="today" seed={seed} mood={['day', 'dusk', 'night', 'interior']} fade className="absolute inset-0" rounded="rounded-xl" soft />
-      <CoverDrag page={seed} rounded="rounded-xl" />
+      <Scenery place="today" seed={seed} mood={['day', 'dusk', 'night', 'interior']} className="absolute inset-0 -z-10" rounded="rounded-2xl" soft />
+      {title && (
+        <>
+          {/* A soft dark pool behind the words, never a band, only once the painting is up (as the Day's). */}
+          <div aria-hidden data-report-pool className="absolute inset-0 -z-10 transition-opacity duration-500 [[data-scene]:not([data-shown])~&]:opacity-0" style={{ backgroundImage: pool(scene?.light) }} />
+          <h1 data-banner-title className={`flex size-full flex-col items-center justify-center px-6 text-center leading-[0.92] ${WHITE}`} style={{ fontFamily: 'var(--font-heading)' }}>
+            <span className={`font-semibold tracking-[-0.02em] text-[clamp(1.5rem,6cqi,3rem)] text-balance ${titled ? '' : 'italic'}`}>{title}</span>
+            {line && <span className="mt-2.5 font-sans text-[clamp(0.8125rem,1.8cqi,0.9375rem)] leading-normal font-normal tracking-[0.01em] tabular-nums">{line}</span>}
+          </h1>
+        </>
+      )}
+      <CoverDrag page={seed} rounded="rounded-2xl" />
       {/* Over the picture's corner, shown on hover, as a folder's cover has them (folder-view.tsx), the owner asking for one way (27 Nov). */}
-      {named && <span className="mf-over absolute right-2 bottom-2 flex rounded-lg bg-popover p-0.5 shadow-sm"><AnotherPicture page={seed} /><CoverMenu page={seed} /></span>}
+      {named && <span className="mf-over absolute right-2 bottom-2 z-10 flex rounded-lg bg-popover p-0.5 shadow-sm"><AnotherPicture page={seed} /><CoverMenu page={seed} /></span>}
     </div>
     {named && <figcaption className="mt-1.5 flex items-center justify-end gap-1"><PictureCredit className="text-right">{named}</PictureCredit></figcaption>}
     </figure>
