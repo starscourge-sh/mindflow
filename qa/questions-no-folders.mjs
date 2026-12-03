@@ -50,11 +50,12 @@ try {
   // Answered: a question in the folder answered shows there flat too, with its line.
   await v('question:close', inside[0], 'answered')
   await go('questions'); await wait(400)
-  await h.locator('[data-question-filter] button').nth(1).click(); await wait(900)
+  // The tabs float at the page's foot (tab-chips.tsx FloatingSwitch), drawn outside the list: picked by name there.
+  await h.locator('[data-float-switch] button', { hasText: /^Answered/ }).first().click(); await wait(900)
   const answered = await look()
   if (shots) await h.screenshot({ path: `${shots}/answered-light.png` })
   check('Answered: no folder row either, the answered one plain with its line', answered.folders.length === 0 && answered.rows.some((one) => one.id === inside[0] && /in Gems › Obsidian/.test(one.text)), JSON.stringify(answered))
-  await h.locator('[data-question-filter] button').nth(0).click(); await wait(900)
+  await h.locator('[data-float-switch] button', { hasText: /^Open/ }).first().click(); await wait(900)
   // The folder line is a plain, quiet label (lead's call, 6 Nov): Gems' folders list only gems, so a link to one opened
   // a folder that looked empty. No hand of its own, not a stop for Tab, and a click on it is a click on the row.
   const mark = h.locator(`[role="main"] [data-row][data-id="${inside[1]}"] [data-row-folder]`)

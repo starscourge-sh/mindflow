@@ -74,9 +74,10 @@ try {
   if (shots) await c.both(`${shots}/questions-open`)
   // The other lists of Questions: the same columns, no tiles, no View as; under 12 on show, rows down the page (a few
   // in columns read as a grid for two items, 3 Dec critique).
-  for (const [at, name] of [[1, 'Answered'], [2, 'Looked up'], [3, 'Words']]) {
+  for (const name of ['Answered', 'Looked up', 'Words']) {
     await go('questions'); await wait(500)
-    await h.locator('[data-question-filter] button').nth(at).click(); await wait(900)
+    // The tabs float at the page's foot (tab-chips.tsx FloatingSwitch), drawn outside the list: picked by name there.
+    await h.locator('[data-float-switch] button', { hasText: new RegExp(`^${name}`) }).first().click(); await wait(900)
     const seen = await read()
     await h.locator('[data-display]').first().click(); await wait(400)
     const said = await h.evaluate(() => document.querySelector('[data-slot="popover-content"]')?.innerText ?? '')
