@@ -703,7 +703,11 @@ export function PaperLabel({ n, name, up = true, at, corner = 'bottom-right', cl
 function FrameLabel({ n, title, up, at }: { n: number; title: string; up: boolean; at?: number }): React.JSX.Element | null {
   const name = nameOf(title)
   if (name.length < 2) return null
-  return <PaperLabel n={n} name={name.length > 40 ? `${name.slice(0, 39).replace(/\s+\S*$/, '')}…` : name} up={up} at={at} />
+  // A label names, it does not tell: the title's head before its colon or question ("Leonardo's Annunciation"), at most
+  // 24 letters cut at a word, so it never wraps over most of the picture (3 Dec frames: four lines over the Annunciation).
+  const head = name.split(/\s*[:?—]\s*/)[0] || name
+  const short = head.length > 24 ? `${head.slice(0, 23).replace(/\s+\S*$/, '')}…` : head
+  return <PaperLabel n={n} name={short} up={up} at={at} />
 }
 
 /** One frame in its gate: corners rounded as a camera's gate leaves them, cropped round its faces, a little falloff. */
