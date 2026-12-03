@@ -93,6 +93,8 @@ export type Entry = {
   bar?: ReactNode
   /** No tile at the row's start in a list: its words and its bar say it all (a goal). */
   bare?: boolean
+  /** The icon's place kept empty: one of a list whose rows would all wear the same placeholder mark, beside rows with a face or picture of their own. */
+  blank?: boolean
   /** In a bare row, a small mark at its start, level with the title's first line (a goal's flag in its colour). The row stands taller for it. */
   mark?: ReactNode
   /** Its place in an island of rows with hairlines between them, as the Month page's "Keep or drop" draws one (a goal). */
@@ -387,8 +389,14 @@ export function NoteList({
   const thumbsRead = useThumbsRead()
   const groups = useMemo(() => {
     const all = given.flatMap(([, list]) => list)
-    const alike = !grid && !folds && !islands && all.length > 1 && thumbsRead && all.every((one) => one.icon === all[0].icon && one.tint === all[0].tint && !one.face && !one.site && !one.folder && !one.lead && !one.bare && !one.head && !hasThumb(one.id))
-    return alike ? given.map(([name, list]) => [name, list.map((one) => ({ ...one, bare: true }))] as [string, Entry[]]) : given
+    const own = (one: Entry): boolean => !!(one.face || one.site || one.folder || one.lead || one.bare || one.head || hasThumb(one.id))
+    const plain = all.filter((one) => !own(one))
+    const alike = !grid && !folds && !islands && plain.length > 1 && thumbsRead && plain.every((one) => one.icon === plain[0].icon && one.tint === plain[0].tint)
+    if (!alike) return given
+    // Nothing of their own anywhere: bare rows on the list's edge. Some with a face or picture (a quote's speaker): those
+    // keep it, and the rest leave its place empty, so the words keep one edge and no placeholder box repeats (Gems, 3 Dec).
+    const none = plain.length === all.length
+    return given.map(([name, list]) => [name, list.map((one) => (own(one) ? one : none ? { ...one, bare: true } : { ...one, blank: true }))] as [string, Entry[]])
   }, [given, grid, thumbsRead, folds, islands])
   const arrived = useArrivals(groups.flatMap(([, list]) => list.map((one) => one.id)))
   const box = useRef<HTMLDivElement>(null)
@@ -786,7 +794,7 @@ function CompactRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.E
 function ListRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.Element {
   // Every row leads with its picture or its kind's square: a word without one stood out of the title column, on the
   // list's own edge, in a list where every other row had its square (3 Dec pass, Inbox).
-  const lead = entry.bare ? (entry.mark ? <span className="flex h-5 shrink-0 items-center self-start pt-px" style={{ marginTop: '0.375rem' }}>{entry.mark}</span> : null) : entry.lead ? <span aria-hidden className="size-9 shrink-0" /> : <Lead entry={entry} />
+  const lead = entry.bare ? (entry.mark ? <span className="flex h-5 shrink-0 items-center self-start pt-px" style={{ marginTop: '0.375rem' }}>{entry.mark}</span> : null) : entry.lead || entry.blank ? <span aria-hidden className="size-9 shrink-0" /> : <Lead entry={entry} />
   if (wordRow(entry))
     return (
       <>

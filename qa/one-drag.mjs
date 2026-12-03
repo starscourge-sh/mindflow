@@ -1385,7 +1385,8 @@ const restMakes = async (name, aId, bId) => {
 // The page's own first tip comes first; its list's drag line waits until that is put away (one tip at a time), so a
 // person reading Goals the first time presses its "Got it" before the list says what dragging does.
 const pageTipRead = async (page) => {
-  const got = h.locator(`[data-hint-line="${page}"] button`).first()
+  // “Got it” by name: the tip's first button may be “No more tips”, which puts every tip away, the drag line too.
+  const got = h.locator(`[data-hint-line="${page}"] button`, { hasText: /Got it/ }).first()
   if (await got.count()) { await got.click(); await wait(500) }
 }
 // What carrying does in a list, said once in the app's quiet line at the list's foot (Goals', Writing's, Gems').
@@ -1630,6 +1631,8 @@ if (!BOOK) await part('One look, kept in order: Writing and Gems', async () => {
   await scene({ loose: true, top: Object.values(ids), groups: {} })
   await h.evaluate(() => localStorage.setItem('view:article', JSON.stringify({ sort: 'name', group: 'none', filter: {}, density: 'list' })))
   await h.reload(); await wait(1500); await c.go('articles'); await wait(1200)
+  await pageTipRead('articles')
+  for (let i = 0; i < 20 && !(await hintSaid()); i++) await wait(100)
   let rows = await standing(ROWS)
   check('Writing, A to Z: a quiet line at the list\'s foot says what dragging a row does there', /puts this list in “Custom order”/.test(await hintSaid()), (await hintSaid()) || '(no line)')
   let was = await paneBoxes()

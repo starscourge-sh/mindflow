@@ -228,7 +228,7 @@ const PEEKS: Record<string, PagePeek> = {
     </>)
   },
   stats: {
-    text: `**Stats: how you've been using ${APP_NAME}, in sentences.** Your month and your year, played back.`,
+    text: `**Stats: how you've been using ${APP_NAME}, in plain figures.** Your month and your year, played back.`,
     art: () => (<>
       <MTitle>Stats</MTitle>
       <div className="flex items-baseline gap-1.5"><span className="text-[22px] leading-none font-semibold tabular-nums">23</span><span className="text-muted-foreground">things captured this week, 4 more than last</span></div>
