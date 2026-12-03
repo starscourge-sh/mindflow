@@ -1453,6 +1453,9 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
 /* The island (with .mf-island's light along its top, in every theme). Its height glides to what it holds (ui.tsx
    Grows), so rows read in late or "Show more" never push what is under them at once. */
 .read-details-island {
+  /* At the app's control size, as every side panel's rows: at the panel's 14px the notes, the empty line and the
+     dates read larger than the book's own lines above them (the owner, 3 Dec: "text can be reduced right?"). */
+  font-size: var(--text-control, 0.8125rem);
   border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
   border-radius: var(--radius-sm);
   background-color: var(--book-island);
