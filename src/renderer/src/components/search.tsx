@@ -897,7 +897,8 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
               const from = act ? (keepFirst ? keepingShown.length : 0) : (keepFirst ? 0 : actingShown.length)
               return (
                 // Every row showing, so no "Show more" under it (whole: false with all shown).
-                <IslandBox key={which} plain name={act ? 'Actions' : 'Nothing called that yet'} island={{ ...(act ? actionsIsland : keepIsland), whole: false }} shown={list.length} uncounted={!act}
+                // "and places": a project, Decks or Liked opens a place, and under "Actions" alone "The Hab" read as a verb (3 Dec pass).
+                <IslandBox key={which} plain name={act ? 'Actions and places' : 'Nothing called that yet'} island={{ ...(act ? actionsIsland : keepIsland), whole: false }} shown={list.length} uncounted={!act}
                   icon={act ? <Command aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <Plus aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
                   {drawn.map((one, step) => actionRow(one, from + step))}
                 </IslandBox>
