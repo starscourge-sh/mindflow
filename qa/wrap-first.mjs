@@ -4,8 +4,8 @@
 // back once with ‹, and closes with Esc.
 // There is no close button and no run of dashes at the head: the first time, the foot says "Esc or click outside to
 // close", the dim round the page shows the hand; opened again, the foot no longer says it.
-// Checked on the way, against the sandbox's own database: the title page names the month and says the month's
-// "things caught"; every line copied out is a gem the book holds; the journal page says its days; the figures say
+// Checked on the way, against the sandbox's own database: the title page names the month and lists what is in the
+// issue, holding its "things caught" back for the last page; every line copied out is a gem the book holds; the journal page says its days; the figures say
 // "Things caught" and "Gems kept" as the book counts them, each a stamp on the closing sheet (its figure, then its word); every page has words, none past the page or under its
 // controls; the counter says where you are; "Copy as picture" and "Save as picture…" are on every page.
 //   qa/run-one.sh out-x wrap-first [QA_SHOTS=/some/folder]
@@ -75,7 +75,10 @@ try {
   check('it opens on the title page, the counter at 1', now?.kind === 'intro' && now.count.startsWith('1 /'), JSON.stringify(now))
   const title = await showing()
   check(`the title page names the month (${month.name})`, (title?.words ?? '').includes(month.name), title?.words.slice(0, 120))
-  check(`the title page says the month's ${recap.captures} things caught`, recap.captures > 0 && (title?.words ?? '').includes(`${recap.captures.toLocaleString('en')} things caught`), title?.words.slice(0, 200))
+  // The title page holds the haul back (the owner, 3 Dec: "do you not know what suspense is?"): it lists what is in the
+  // issue, and the month's figure waits for the last page, checked there.
+  const contents = await h.locator('[data-wrap-contents]').isVisible().catch(() => false)
+  check(`the title page lists what is in the issue and keeps the month's ${recap.captures} things caught for the last page`, recap.captures > 0 && contents && !(title?.words ?? '').includes(`${recap.captures.toLocaleString('en')} things caught`), title?.words.slice(0, 200))
 
   // The first time: no close button and no dashes at the head; the foot says how to close; the dim shows the hand.
   const first = await h.evaluate(() => ({
