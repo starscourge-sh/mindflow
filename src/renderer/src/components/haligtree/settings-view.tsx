@@ -6,6 +6,7 @@ import { eveningAt } from '@/lib/sun'
 import { SidePeek } from './page-peeks'
 import { HabitList } from './habits'
 import { WRAP_SETTING, openWrap } from './wrap-story'
+import { musicSample } from './wrap-music'
 import iconBronze from '@/assets/app-icon/bronze.png'
 import iconGold from '@/assets/app-icon/gold.png'
 import { WorkdaySample } from './week-fit'
@@ -1104,6 +1105,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
               soundOn(sounds)
               set({ sounds })
             }} />
+          </Setting>
+          {/* Its own switch, never under Sounds: the app's sounds off still leaves the digest's music. */}
+          <Setting title="Music in your digest" note="Low organ and cellos under the pages of your digest; turn it on to hear a little." more="The speaker at the foot of the digest is the same switch. “Sounds” and “Volume” above leave it alone." keywords="music digest wrapped score organ cello soundtrack background song speaker">
+            <Switch aria-label="Music in your digest" checked={settings.wrapMusic !== false} onCheckedChange={(wrapMusic) => (musicSample(wrapMusic), set({ wrapMusic }))} />
           </Setting>
           <Setting title="Haptic taps" note="A trackpad tap as a number steps, a slider clicks into place or a page comes into view." more="A light tap, on a Force Touch trackpad." keywords="haptic haptics force touch trackpad tap vibration feel feedback">
             <Switch checked={settings.haptics} onCheckedChange={(haptics) => set({ haptics })} />

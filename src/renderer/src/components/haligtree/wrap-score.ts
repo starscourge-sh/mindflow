@@ -1,32 +1,38 @@
 /**
  * Wrapped's score (work list 160): one piece of music across all the pages, in D at 96 beats a minute, played on
- * recorded instruments released for any use (a pipe organ, string sections, a timpani, a bass drum, a gong and a
+ * recorded instruments released for any use (a pipe organ, a cello section, a timpani, a bass drum, a gong and a
  * suspended cymbal from VSCO 2 Community Edition, CC0; assets/score/LICENCES.txt), on the page turns. Our own notes,
  * in the manner of a space film's organ score, never anyone's tune. It works on any BaseAudioContext, so the same code
  * plays live (wrap-music.ts) and renders offline to be checked by numbers.
  *
- * - The organ holds the page's chord and never stops: on a turn the old chord breathes out as the new one swells in.
- * - A four-note figure on the organ, in steady eighths from the second page on, thickened by an octave above from
- *   the middle of the run and an octave below near its end.
- * - A clock ticks every beat under everything: time passing.
- * - Strings (cellos low, violins high) creep in past the middle and swell in full on the last page.
- * - The build: each page a little louder and brighter; before the last page a cymbal rolls up into a timpani and
- *   bass drum hit. On “Finish” one last low hit with a gong on the beat, then silence (`coda`).
+ * Backdrop music (3 Dec, the owner: "deeper and more of backdrop music"): low and dark, under the pages, never on top.
+ * - The organ holds the page's chord on its low, open pipes and never stops: on a turn the old chord breathes out as
+ *   the new one swells in. Nothing sits above middle C but one soft top note on the last few pages.
+ * - A four-note figure low on the organ, in slow quarter notes from the second page on, an octave below joining
+ *   near the end.
+ * - A clock ticks every beat under everything, low and quiet: time passing.
+ * - The cellos carry the swell: in from a third of the way, in full on the last page.
+ * - The build: each page a little louder; before the last page a cymbal rolls up into a timpani and bass drum hit.
+ *   On “Finish” one last low hit with a gong on the beat, then silence (`coda`).
  * - Every note is a recording, pitched from the nearest of a few root notes, held with a loop cut into the file, in a
- *   room made by convolution.
+ *   warm room made by convolution, and the whole mix through a gentle low-pass (`DARK`).
  */
 
 export type Cue = { opening: boolean; start: number; resolve: number }
-/** The decoded recordings, by file name without its ending (organ-60, violins-69, clock, timpani...). */
+/** The decoded recordings, by file name without its ending (organ-48, cello-43, clock, timpani...). */
 export type Kit = Record<string, AudioBuffer>
 
+/** The whole score's level at full volume: under everything, never noticed first. */
+export const LEVEL = 0.032
+/** The whole mix's low-pass, in Hz: nothing bright, nothing hissing. */
+const DARK = 2400
 const TEMPO = 96
 const STEP = 60 / TEMPO / 4
 export const BAR = STEP * 16
 
 /**
  * Where each held recording loops, in seconds of the file (the end crossfaded into the start when the file was cut,
- * so the jump makes no seam). Organ and violins all loop from 1.2 to 7.5.
+ * so the jump makes no seam). The organ loops from 1.2 to 7.5.
  */
 const LOOP: Record<string, [number, number]> = { 'cello-36': [1.2, 7.3], 'cello-43': [1.2, 6.45], 'cello-50': [1.2, 7.5], 'cello-57': [1.2, 4.65] }
 const loopOf = (name: string): [number, number] => LOOP[name] ?? [1.2, 7.5]
@@ -49,7 +55,7 @@ type Page = { at: number; of: number; lift: number; chord: number[]; since: numb
 type Layer = 'organ' | 'strings' | 'figure' | 'clock'
 const LAYERS: Layer[] = ['organ', 'strings', 'figure', 'clock']
 /** Each layer's own level, so they sit together. */
-const SEAT: Record<Layer, number> = { organ: 0.32, strings: 0.34, figure: 0.2, clock: 0.32 }
+const SEAT: Record<Layer, number> = { organ: 0.36, strings: 0.4, figure: 0.13, clock: 0.12 }
 
 export type Score = {
   context: BaseAudioContext
@@ -70,7 +76,7 @@ export type Score = {
   log: { layer: Layer; bar: number }[] | null
 }
 
-/** A large stone room's tail, four seconds of darkened noise dying away (the convolution's impulse). */
+/** A large warm room's tail, four seconds of dark noise dying away (the convolution's impulse). */
 function roomOf(context: BaseAudioContext): ConvolverNode {
   const length = Math.floor(context.sampleRate * 4)
   const impulse = context.createBuffer(2, length, context.sampleRate)
@@ -80,7 +86,7 @@ function roomOf(context: BaseAudioContext): ConvolverNode {
     const data = impulse.getChannelData(channel)
     let last = 0
     for (let i = 0; i < length; i++) {
-      last = last * 0.8 + rng() * 0.2
+      last = last * 0.94 + rng() * 0.06
       data[i] = last * Math.pow(1 - i / length, 3) * (i < context.sampleRate * 0.02 ? i / (context.sampleRate * 0.02) : 1)
     }
   }
@@ -93,11 +99,15 @@ function roomOf(context: BaseAudioContext): ConvolverNode {
 export function scoreOf(context: BaseAudioContext, out: AudioNode, kit: Kit, log = false): Score {
   const master = context.createGain()
   master.gain.value = 0
-  master.connect(out)
+  const dark = context.createBiquadFilter()
+  dark.type = 'lowpass'
+  dark.frequency.value = DARK
+  dark.Q.value = 0.5
+  master.connect(dark).connect(out)
   const bus = context.createGain()
   bus.connect(master)
   const wet = context.createGain()
-  wet.gain.value = 0.42
+  wet.gain.value = 0.9
   bus.connect(roomOf(context)).connect(wet).connect(master)
   const gains = {} as Record<Layer, GainNode>
   for (const layer of LAYERS) {
@@ -149,7 +159,7 @@ function sample(s: Score, buffer: AudioBuffer, dest: AudioNode, at: number, rate
 }
 
 /** A held chord on `family`'s recordings, swelling in from `at` over about `rise` seconds, through a lowpass at `bright`. */
-function held(s: Score, family: 'organ' | 'cello' | 'violins', notes: [number, number][], at: number, rise: number, bright: number, dest: AudioNode): Voices {
+function held(s: Score, family: 'organ' | 'cello', notes: [number, number][], at: number, rise: number, bright: number, dest: AudioNode): Voices {
   const { context } = s
   const gain = context.createGain()
   gain.gain.setValueAtTime(0, at)
@@ -192,14 +202,14 @@ function pipe(s: Score, midi: number, at: number, vel: number, long: number): vo
   track(s, source, at)
 }
 
-/** The clock: a tick on each beat, the tock a shade lower. */
+/** The clock: a tick on each beat, played low (slowed down), the tock lower still. */
 function tick(s: Score, at: number, vel: number, tock: boolean, dest: AudioNode = s.gains.clock): void {
   const buffer = s.kit.clock
   if (!buffer) return
   const g = s.context.createGain()
   g.gain.value = vel
   g.connect(dest)
-  track(s, sample(s, buffer, g, at, tock ? 0.84 : 1), at)
+  track(s, sample(s, buffer, g, at, tock ? 0.5 : 0.6), at)
 }
 
 /** A struck recording (`timpani`, `drum`, `gong`) at `at`, pitched by `rate`, straight into the room. */
@@ -252,18 +262,17 @@ function writeBar(s: Score, start: number, from: number): void {
   const index = Math.round((start - s.origin) / BAR)
   const d = page.lift * (page.settled ? 0.6 : 1)
   if (s.want.figure > 0.001) {
-    // The four-note figure (our own, never anyone's tune): the chord's root, its fifth, its third an octave up, the
-    // fifth again, in steady eighths, over and over.
+    // The four-note figure (our own, never anyone's tune), low: the chord's root, its fifth, its third, the fifth
+    // again, an octave down, in slow quarter notes, over and over, held almost to the next.
     const [, root, third, fifth] = page.chord
-    const four = [root, fifth, third + 12, fifth]
-    for (let step = 0; step < 16; step += 2) {
+    const four = [root - 12, fifth - 12, third > 62 ? third - 12 : third, fifth - 12]
+    for (let step = 0; step < 16; step += 4) {
       if (step < from) continue
       const at = start + step * STEP
-      const m = four[(step / 2) % 4]
-      const long = STEP * 2 * 0.92
-      pipe(s, m, at, step % 8 === 0 ? 0.9 : 0.66, long)
-      if (d > 0.5) pipe(s, m + 12, at, 0.36, long)
-      if (d > 0.8 && step % 4 === 0) pipe(s, m - 12, at, 0.42, long * 2)
+      const m = four[(step / 4) % 4]
+      const long = STEP * 4 * 0.95
+      pipe(s, m, at, step % 8 === 0 ? 0.7 : 0.5, long)
+      if (d > 0.8 && step % 8 === 0) pipe(s, m - 12, at, 0.4, long * 2)
     }
     s.log?.push({ layer: 'figure', bar: index })
   }
@@ -312,7 +321,7 @@ export function turn(s: Score, at: number, of: number, cue: Cue | null, t: numbe
     organ: 0.55 + 0.45 * lift,
     figure: at === 0 ? 0 : 0.45 + 0.55 * lift,
     clock: 0.5 + 0.35 * lift,
-    strings: last ? 1 : Math.max(0, (lift - 0.4) / 0.6) * 0.6
+    strings: last ? 1 : Math.max(0, (lift - 0.3) / 0.7) * 0.75
   }
   for (const layer of LAYERS) {
     const g = s.gains[layer].gain
@@ -321,21 +330,21 @@ export function turn(s: Score, at: number, of: number, cue: Cue | null, t: numbe
     g.setTargetAtTime(want[layer] * SEAT[layer], want[layer] > s.want[layer] ? (first ? t : reveal) : t, 0.6)
     s.want[layer] = want[layer] * SEAT[layer]
   }
-  // The organ moves to the new chord as slowly as pipes can: the old dies away as the new swells. On the opening it
+  // The organ moves to the new chord as slowly as pipes can, low: the bass with the pedal's octave below, the
+  // chord's tones an octave down (G2 to A3), and one soft top note only near the end: the old dies away as the new swells. On the opening it
   // swells from the very start of the arrival, a long slow breath up to the stamp.
   const [bass, a, b, c] = chord
   const swellFrom = first && cue?.opening ? t + cue.start : first ? t : reveal - 0.4
   const rise = first && cue?.opening ? Math.max(2, reveal - swellFrom) : last ? 3 : 1.8
   letGo(s.organ, first ? t : reveal, first ? 0.1 : 2.4)
-  const voicing: [number, number][] = [[bass, 0.9], [bass + 12, 0.5], [a, 0.6], [b, 0.5], [c, 0.45]]
-  if (lift > 0.6) voicing.push([a + 12, 0.3 * lift])
-  s.organ.push(held(s, 'organ', voicing, swellFrom, rise, 900 + 3600 * lift, s.gains.organ))
-  // The strings, once wanted: cellos on the bass and its fifth, violins on the chord's tones above.
+  const voicing: [number, number][] = [[bass - 12, 0.7], [bass, 0.9], [bass + 7, 0.45], [a - 12, 0.55], [b - 12, 0.5], [c - 12, 0.45]]
+  if (lift > 0.75) voicing.push([a, 0.18 * lift])
+  s.organ.push(held(s, 'organ', voicing, swellFrom, rise, 500 + 900 * lift, s.gains.organ))
+  // The cellos, once wanted, carry the swell: the bass, its fifth and its octave.
   letGo(s.strings, reveal, 2)
   if (want.strings > 0) {
     const low = bass < 43 ? bass + 12 : bass
-    s.strings.push(held(s, 'cello', [[low, 0.8], [low + 7, 0.5]], reveal - 0.3, last ? 4 : 2.5, 2400, s.gains.strings))
-    s.strings.push(held(s, 'violins', [[a + 12, 0.45], [b + 12, 0.4], [c + 12, 0.35]], reveal - 0.3, last ? 5 : 3, 4200, s.gains.strings))
+    s.strings.push(held(s, 'cello', [[low, 0.8], [low + 7, 0.55], [low + 12, 0.4]], reveal - 0.3, last ? 4 : 3, 1600, s.gains.strings))
   }
   // The accent on the reveal.
   if (cue?.opening) {
@@ -345,7 +354,7 @@ export function turn(s: Score, at: number, of: number, cue: Cue | null, t: numbe
     for (let i = 0; i < ticks; i++) tick(s, t + cue.start + span * (1 - (1 - i / ticks) ** 1.6), 0.35 + 0.6 * (i / ticks), i % 2 === 1, s.bus)
     strike(s, 'timpani', reveal, 0.5, Math.pow(2, (38 - 41.6) / 12))
   } else if (cue && last) {
-    swellInto(s, reveal, 0.7)
+    swellInto(s, reveal, 0.5)
     hit(s, reveal, 1)
   } else if (cue && at === of - 2) {
     strike(s, 'timpani', reveal, 0.45, Math.pow(2, (45 - 41.6) / 12))

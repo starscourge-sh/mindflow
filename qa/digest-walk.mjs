@@ -3,7 +3,7 @@
 // window, the line written on, the name rising, the scene drawing in to the card, the page coming up), framed every
 // 50 ms for its first two seconds (40 frames), then every half second to the page; left alone on the title page, one
 // turn by itself (Stories-style), framed every 50 ms round the turn (40 frames); every page in light and dark; the
-// share sheet's three shapes; "Finish" on the last page. Then a silent check that the score is wired: it is written
+// share sheet's three shapes; "Finish" on the last page; the music's own switch, with the app's sounds off. Then a silent check that the score is wired: it is written
 // into an OfflineAudioContext (memory, never a speaker), and the live music is never made under test.
 // Frames go to QA_SHOTS (default qa/local.noindex/digest-all). Lay them beside the owner's 2 Dec shots
 // (~/Documents/haligtree/Studio/research/digest-review-2dec/4777-4805.png): pages-<kind>-<look>.png.
@@ -132,6 +132,19 @@ try {
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
   check('opened again, the short arrival', (await state())?.arrival === 'short')
   await pastArrival(h)
+  // A reader who turned the app's sounds off still has the digest's music: its own switch, the speaker in the foot.
+  // Turned off there, it stays off (the setting), and on again the same way.
+  const api = (channel, patch) => h.evaluate(([c, p]) => window.api.haligtree(c, ...(p ? [p] : [])), [channel, patch])
+  await api('settings:set', { sounds: false })
+  await wait(400)
+  const speaker = h.locator('[data-wrap-music]')
+  check('with the app\'s Sounds off, the digest\'s speaker still works and reads on', await speaker.getAttribute('data-wrap-music') === 'on' && await speaker.isEnabled())
+  await speaker.click()
+  await wait(400)
+  check('its speaker turns the music off, kept as its own setting', await speaker.getAttribute('data-wrap-music') === 'off' && (await api('settings')).wrapMusic === false)
+  await speaker.click()
+  await wait(400)
+  check('and on again', (await api('settings')).wrapMusic === true && (await api('settings')).sounds === false)
   await h.keyboard.press('Escape')
   await wait(500)
 

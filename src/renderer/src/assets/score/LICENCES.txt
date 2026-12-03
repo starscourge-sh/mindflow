@@ -6,10 +6,10 @@ with no credit required. The organ was sampled by Simon Dalzell of Ivy Audio; Ke
 may give it away and encourages credit to both, so both are credited here.
 
 Each file below is cut from the named original: its start trimmed to the attack, made mono at 48 kHz, brought to
-one peak, and saved as Opus 96k. Held notes (organ, cello, violins) have a loop baked in: the last 0.9 s before
+one peak, and saved as Opus 96k. Held notes (organ, cello) have a loop baked in: the last 0.9 s before
 the loop's end is crossfaded with what leads up to 1.2 s, so the app loops from 1.2 s to the end without a seam.
 The number in a held file's name is the MIDI note it sounds (read from the recording; the library's own names
-for the strings are an octave low).
+for the strings are an octave low). Only the low organ pipes and the cellos are kept: the score is backdrop music.
 
 organ-30.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_07.wav
 organ-36.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_13.wav
@@ -17,18 +17,10 @@ organ-42.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/
 organ-48.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_25.wav
 organ-54.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_31.wav
 organ-60.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_37.wav
-organ-66.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_43.wav
-organ-72.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_49.wav
-organ-78.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Keys/Organ/Loud/Rode_Man3Open_55.wav
 cello-36.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/susvib/susvib_C1_v1_1.wav
 cello-43.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/susvib/susvib_G1_v1_1.wav
 cello-50.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/susvib/susvib_D2_v1_1.wav
 cello-57.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/susvib/susvib_A2_v1_1.wav
-violins-55.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Violin%20Section/susVib/VlnEns_susVib_G2_v1.wav
-violins-62.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Violin%20Section/susVib/VlnEns_susVib_D3_v1.wav
-violins-69.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Violin%20Section/susVib/VlnEns_susVib_A3_v1.wav
-violins-76.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Violin%20Section/susVib/VlnEns_susVib_E4_v1.wav
-violins-83.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Violin%20Section/susVib/VlnEns_susVib_B4_v1.wav
 timpani.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Percussion/Timpani/Timpani1_Hit_v3_rr1_Sum.wav
 drum.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Percussion/BDrumNewhit_v7_rr1_Sum.wav
 cymbal-swell.ogg  from  https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Percussion/susCymb1-cresc-Long_v1.wav

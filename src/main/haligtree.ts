@@ -308,6 +308,9 @@ const DEFAULTS = {
   haptics: true,
   // How loud they are, from silent to full.
   volume: 1,
+  // The digest's music, its own switch (the speaker in the digest's foot, and Settings › Sound): the app's Sounds and
+  // Volume leave it alone.
+  wrapMusic: true,
   // A clock ticking while a focus session runs (never in a break), and how
   // loud, under the Volume above. On to start; anyone who turned it off keeps
   // their own saved choice. Off, its last ten seconds are silent too.
