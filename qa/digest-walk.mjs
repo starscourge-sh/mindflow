@@ -65,7 +65,7 @@ try {
   // The onboarding's staging runs about 9 s before the page comes up (by the app's own clock, from the ask); never the
   // loader in its place, never a race.
   const { up } = await record()
-  check('the arrival holds the light and the name for about 9 s before the page comes up', up !== null && up >= 7000 && up <= 15000, String(up))
+  check('the arrival holds the light, the name and the build-up for about 14 s before the page comes up', up !== null && up >= 11000 && up <= 20000, String(up))
   check('the pages wait for the arrival: still the title page when it ends', (await record()).turns.every((one) => one.at === 0 || one.t > up), JSON.stringify(await record()))
   // One turn by itself: the title page's clock starts once the arrival has ended; frames every 50 ms from just before it ends.
   // The foot is the gull's horizon now (the owner, 3 Dec: "i liked the seagul better"): no row of segments, the
@@ -150,7 +150,7 @@ try {
   // Opened again: the short arrival, skipped by one click.
   await open()
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
-  check('opened again, the short arrival', (await state())?.arrival === 'short')
+  check('opened again, the full arrival again (every opening takes its time)', (await state())?.arrival === 'full')
   await pastArrival(h)
   // A reader who turned the app's sounds off still has the digest's music: its own switch, the speaker in the foot.
   // Turned off there, it stays off (the setting), and on again the same way.

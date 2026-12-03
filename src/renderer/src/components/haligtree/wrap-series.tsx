@@ -763,9 +763,9 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
       <div className="grid grid-cols-7">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="pb-[0.5em] pl-[0.4em]" style={caps('0.56em', { color: 'var(--wp-quiet)' })}>{one}</span>)}
       </div>
-      <div className="grid grid-cols-7" style={{ borderTop: `1px solid ${rule}`, borderLeft: `1px solid ${rule}` }}>
+      <div className="grid grid-cols-7" style={{ border: `1px solid ${rule}`, gap: '1px', background: rule }}>
         {cells.map((day, i) => {
-          const edge: CSSProperties = { borderRight: `1px solid ${rule}`, borderBottom: `1px solid ${rule}` }
+          const edge: CSSProperties = { background: 'var(--wp-page)' }
           if (!day) return <span key={i} style={edge} />
           const on = written.has(day)
           const n = perDay[day] ?? 0

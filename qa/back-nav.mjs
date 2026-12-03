@@ -233,8 +233,9 @@ try {
     await h.waitForFunction(() => [...document.querySelectorAll('[role="dialog"][aria-label="Search"] [data-action-label]')].some((one) => /month’s digest/i.test(one.textContent ?? '')), null, { timeout: 8000 })
     await h.evaluate(() => [...document.querySelectorAll('[role="dialog"][aria-label="Search"] [data-action-label]')].find((one) => /month’s digest/i.test(one.textContent ?? '')).closest('button').click()); await wait(1500)
     const story = await h.evaluate(() => !!document.querySelector('[data-wrap-story]'))
-    await h.keyboard.press('Escape'); await wait()
-    const gone = await h.evaluate(() => !document.querySelector('[data-wrap-story]'))
+    // The digest fades out over about a second now (the owner, 3 Dec: "make the fade in and out longer").
+    await h.keyboard.press('Escape')
+    const gone = await h.waitForFunction(() => !document.querySelector('[data-wrap-story]'), null, { timeout: 4000 }).then(() => true, () => false)
     const now = await state()
     const ok = story && gone && same(was, now)
     results.push({ name: '⌘K: your month’s digest', ok })
