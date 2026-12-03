@@ -44,7 +44,7 @@ import { TAG_DOES } from '../capture-kinds/kind-fields'
 import { Blurt } from './study'
 import { PractiseTag } from './learn-mode'
 import { LANGUAGES, preview } from '@/lib/read-aloud'
-import { Chips } from './display'
+import { Chips, Display, useView } from './display'
 import { exampleTags } from '@/lib/examples'
 import { ListSearch } from './note-list'
 import { tagFound } from '../../../../main/tag-words'
@@ -123,7 +123,9 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
   // A long list can be narrowed by typing: inside words and across hyphens.
   const [query, setQuery] = useState('')
   // In the order you come for: the biggest, the ones written into lately, or by name. Kept for next time.
-  const [order, setOrder] = useState<Order>(() => (ORDERS.some((one) => one.id === localStorage.getItem('tags:order')) ? localStorage.getItem('tags:order') as Order : 'count'))
+  // Its order is chosen where every list's is, "Sort:" on the page's top line (Display).
+  const [view, setView] = useView('tags', { sort: 'count', group: 'none' })
+  const order: Order = ORDERS.some((one) => one.id === view.sort) ? view.sort as Order : 'count'
   const found = query ? tags.filter((one) => tagFound(one.tag, query)) : tags
   const topics = order === 'count' ? found : [...found].sort(order === 'name' ? (a, b) => a.tag.localeCompare(b.tag) : (a, b) => (b.last ?? '').localeCompare(a.last ?? '') || b.count - a.count)
   // Two side by side where the page is wide enough, as Sources lays its short rows; one under another beside an open tag or on a phone.
@@ -162,26 +164,20 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
       {/* With a tag open, the list narrows to a column and the tag takes the rest. */}
       {/* Narrow, the tag being read takes the whole page; the list is a step back. */}
       <div className={chosen ? 'hidden w-72 shrink-0 border-r @[56rem]/page:flex' : 'contents'}>
-      <Page title="Tags" count={example ? undefined : tags.length} unit={['tag', 'tags']}>
+      {/* Find and Sort on the top line, where Gems, Sources and every other list keep them; they sat in the page's body here (3 Dec). */}
+      <Page title="Tags" count={example ? undefined : tags.length} unit={['tag', 'tags']}
+        search={!example && tags.length > 12 && (
+          <ListSearch value={query} placeholder="Find a tag" className="w-40"
+            onChange={(to) => (setQuery(to), setCursor(to ? 0 : -1))}
+            onStep={(by) => setCursor(Math.max(0, Math.min(topics.length - 1, cursor + by * across)))}
+            onDone={() => topics[Math.max(0, cursor)] && setChosen(topics[Math.max(0, cursor)].tag)} />
+        )}
+        actions={!example && tags.length > 1 ? <Display view={view} onChange={setView} facets={[]} count={tags.length} sorts={ORDERS.map((one) => ({ id: one.id, label: one.label, hint: 'tip' in one ? one.tip : undefined }))} /> : undefined}>
         {/* The tags that do something, said before you need them: they work from the first time you write one. */}
         {!chosen && (
           <p className="mx-5 mt-8 text-control text-muted-foreground">
             <strong className="text-foreground">Some tags do something.</strong> #bit keeps a note private; #book adds a reading status and a rating; one marked <SquareCheck role="img" aria-label="with a tick" className="inline size-3.5 -translate-y-px" /> makes a task.
           </p>
-        )}
-        {/* What you come to Tags for, on one line: find one, and see them by size, by what is growing, or by name. */}
-        {!example && tags.length > 1 && (
-          <div data-tags-bar className="mx-5 mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-            {tags.length > 12 && (
-              <div data-tags-find className="min-w-0 flex-1 basis-56">
-                <ListSearch value={query} placeholder="Find a tag" className="w-full"
-                  onChange={(to) => (setQuery(to), setCursor(to ? 0 : -1))}
-                  onStep={(by) => setCursor(Math.max(0, Math.min(topics.length - 1, cursor + by * across)))}
-                  onDone={() => topics[Math.max(0, cursor)] && setChosen(topics[Math.max(0, cursor)].tag)} />
-              </div>
-            )}
-            <Chips className="ml-auto shrink-0" options={ORDERS} on={(id) => id === order} pick={(id) => (setOrder(id as Order), localStorage.setItem('tags:order', id))} />
-          </div>
         )}
         {topics.length ? (
           <Example on={example} tryIt={<><strong>write a #word anywhere in a note, a gem or a task.</strong> It shows up here, counted, with a page of its own.</>}>
