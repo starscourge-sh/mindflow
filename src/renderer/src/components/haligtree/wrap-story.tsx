@@ -82,14 +82,7 @@ import { FilmStrip, Pattern, PatternFigure, Struck, HabitDots, Held, HourDots, M
  * (wrap-music.ts). Reduce motion or Motion off: nothing grows or rises; the room, then the card with its page, fade in
  * place; pages are simply replaced, nothing is alive.
  */
-const OPEN = { room: 0.4, lead: 0.2, wait: 0.6, page: 0.3, land: 0.2, accent: 0.6, rest: 1.2 } as const
-/**
- * The arrival (work list 131, third point: "a real arrive, a buildup, like onboarding"): once the card has landed, it
- * lingers on its moving light alone, and the span's name builds over it a word at a time (a first-run moment, so
- * 120 ms steps), the digest's music fading in under it; then the page comes up over the words and the stamp
- * thumps on. Seconds the page waits for it. Reduce motion: none.
- */
-const PRELUDE = 2.2
+const OPEN = { room: 1.1, lead: 0.5, wait: 0.6, page: 0.3, land: 0.2, accent: 0.6, rest: 1.2 } as const
 /**
  * The full arrival, the first time a digest is opened: the onboarding's old staging (a veil first, then the thing), its
  * moments kept in the same order and the same proportions at 0.6 of its pace (seconds from the card setting off):
@@ -105,9 +98,16 @@ const PRELUDE = 2.2
  *   sweepFrom 16000               8.9          the page comes up over them (`page`), the stamp thumps on with the music
  * The digest's music fades in under all of it (wrap-music.ts).
  */
-const ARRIVAL = { cover: [0.45, 1.9], light: [1.4, 2.4], hand: [2.8, 4.0], mark: [5.0, 6.0], name: [5.4, 6.3], shrink: [6.3, 7.2], titleOut: [8.4, 9.0], page: 8.9 } as const
+const ARRIVAL = { cover: [0.45, 1.9], light: [1.4, 2.4], hand: [2.8, 4.0], mark: [5.0, 6.0], name: [5.4, 6.3], shrink: [6.3, 7.2], titleOut: [8.0, 8.4], tease: 8.7, teaseOut: [13.3, 13.8], page: 13.7 } as const
 /** A digest opened again: the short arrival, the name over the card's light, then the page. */
-const SHORT = { hand: null, mark: [0.55, 1.2], name: [0.75, 1.5], titleOut: [OPEN.page + PRELUDE + 0.1, OPEN.page + PRELUDE + 0.55], page: OPEN.page + PRELUDE } as const
+const SHORT = { hand: null, mark: [0.55, 1.2], name: [0.75, 1.5], titleOut: [2.7, 3.1], tease: 3.4, teaseOut: [8.0, 8.5], page: 8.4 } as const
+/**
+ * The tease (the owner, 3 Dec: "add suspense between the digest opening and the first stat screen ... right now you
+ * just slap it on"), Wrapped's "5,010 songs kept you company. But one rose above them all. Cue the countdown.": once
+ * the name has gone, the span's strongest figures come up over the light one at a time, each a beat after the last,
+ * then the promise of what waits at the end, held, and only then the first page. Seconds from `tease`.
+ */
+const TEASE = { step: 0.95, promise: 0.35, rise: 0.7 } as const
 /** The digests whose full arrival has been seen. */
 const ARRIVED = 'haligtree:digest-arrived'
 const arrivedBefore = (id: string): boolean => { try { return (JSON.parse(localStorage.getItem(ARRIVED) ?? '[]') as string[]).includes(id) } catch { return false } }
@@ -124,8 +124,9 @@ const AUTO = { wpm: 200, beat: 2.5, least: 6, most: 12 } as const
 const FINISH = { hold: 1.7 } as const
 /** Closing, the opening in reverse and quicker: the slider (its page in it) goes, and the room a beat behind it. */
 const CLOSE = {
-  slider: { duration: 0.16, ease: ENTER },
-  room: { duration: 0.2, delay: 0.04, ease: ENTER }
+  // Longer both ways (the owner, 3 Dec: "make the fade in and out longer before and after digest").
+  slider: { duration: 0.5, ease: MOVE },
+  room: { duration: 0.9, delay: 0.2, ease: MOVE }
 } as const
 /** The page coming up inside the slider: from 8 px low, never scaled; its fade even (MOVE), so paper over the light never flashes on. */
 const ARRIVE = { duration: 0.35, ease: ENTER, opacity: { duration: 0.4, ease: MOVE } } as const
@@ -763,6 +764,38 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             </div>
           </motion.div>
         )}
+        {facts && rise && prelude > 0 && openingNow && !skipped && (() => {
+          const figures = nonZero([
+            { n: facts.captures, one: 'thing caught', many: 'things caught' },
+            { n: facts.gems, one: 'gem kept', many: 'gems kept' },
+            { n: facts.book.journal.days, one: 'day in your journal', many: 'days in your journal' },
+            { n: facts.counts.reviews, one: 'card reviewed', many: 'cards reviewed' },
+            { n: facts.counts.tasksDone, one: 'task done', many: 'tasks done' }
+          ]).slice(0, 3)
+          const promiseAt = gap + tl.tease + figures.length * TEASE.step + TEASE.promise
+          return (
+            <motion.div aria-hidden data-wrap-tease className="pointer-events-none absolute inset-0 grid place-items-center text-center text-white [text-shadow:0_2px_18px_rgb(0_0_0/0.45)]"
+              initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: tl.teaseOut[1] - tl.teaseOut[0], ease: MOVE, delay: gap + tl.teaseOut[0] }}>
+              <div>
+                {figures.map((one, i) => (
+                  // One figure a beat: the number first, out of a soft blur, its words settling under it.
+                  <motion.p key={one.one} className="m-0 mb-[0.35em] flex items-baseline justify-center gap-[0.35em]" style={{ fontFamily: TYPE.serif, fontSize: 'clamp(20px, 2.4vw, 30px)', color: 'rgb(255 255 255 / 0.9)' }}
+                    initial={{ opacity: 0, y: 14, filter: 'blur(8px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    transition={{ duration: TEASE.rise, ease: ENTER, delay: gap + tl.tease + i * TEASE.step }}>
+                    <span style={{ fontFamily: TYPE.display, fontSize: '1.9em', lineHeight: 1 }}>{num(one.n)}</span>
+                    <span>{one.n === 1 ? one.one : one.many}</span>
+                  </motion.p>
+                ))}
+                {/* The promise, as Wrapped's "But one rose above them all": what waits at the end, so the pages are a way there. */}
+                <motion.p className="m-0 mt-[1.1em]" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(22px, 2.6vw, 34px)', color: 'rgb(255 255 255 / 0.92)' }}
+                  initial={{ clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
+                  transition={{ delay: promiseAt, duration: 1.1, ease: [0.45, 0, 0.55, 1] }}>
+                  {facts.book.lines.length ? 'But one line rose above the rest. It waits at the end.' : `Here is what ${facts.name} kept.`}
+                </motion.p>
+              </div>
+            </motion.div>
+          )
+        })()}
       <AnimatePresence>
         {late && !rise && (!full || overdue) && <motion.div key="orb" className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.45)]"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2, ease: ENTER } }} transition={{ duration: 0.2, ease: ENTER }}><Orb label="Gathering your pages…" /></motion.div>}
