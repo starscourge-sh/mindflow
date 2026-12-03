@@ -37,11 +37,19 @@ const markSeen = (): void => {
 /** The entries since the newest one you saw; none when you are up to date. */
 function unseenNews(seen = seenId()): News[] {
   const at = seen ? NEWS.findIndex((one) => one.id === seen) : -1
-  return at < 0 ? NEWS.slice(0, 6) : NEWS.slice(0, at)
+  // News, not history: only what shipped in the last 30 days asks on Home and the Journal; older stays on the page
+  // (3 Dec pass: the Day page's card offered 12 and 10 October in December).
+  const fresh = dayjs().subtract(30, 'day').format('YYYY-MM-DD')
+  return (at < 0 ? NEWS.slice(0, 6) : NEWS.slice(0, at)).filter((one) => one.day >= fresh)
 }
 
 /** Open the What's new pages: from ⌘K, the Haligtree menu or the card. The main window listens. */
 export const openWhatsNew = (): void => void window.dispatchEvent(new CustomEvent('haligtree:whats-new'))
+
+/** The keys that reach it too, said as such after Show me: "or press G D". Bare keycaps beside the button read as
+ *  two more buttons, "G" and "D" (3 Dec pass). */
+const NewsKeys = ({ keys }: { keys?: string[] }): React.JSX.Element | null =>
+  keys?.length ? <span className="flex items-center gap-1.5 text-xs text-muted-foreground">or press {keys.map((one) => <Pressed key={one} keys={one} />)}</span> : null
 
 /** One entry on the timeline: the day at the left, a dot on the line, the words and Show me. */
 function Entry({ news, first, onShow }: { news: News; first: boolean; onShow: (news: News) => void }): React.JSX.Element {
@@ -57,7 +65,7 @@ function Entry({ news, first, onShow }: { news: News; first: boolean; onShow: (n
         </p>
         <div className="mt-1.5 flex items-center gap-2">
           <Button size="sm" variant="outline" className="h-7 px-2.5 text-control" onClick={() => onShow(news)}>Show me</Button>
-          {news.keys?.map((keys) => <Pressed key={keys} keys={keys} />)}
+          <NewsKeys keys={news.keys} />
         </div>
       </div>
     </li>
@@ -197,7 +205,7 @@ export function WhatsNewPage({ focus, onView }: { focus?: string; onView: (id: s
                       <p className="mt-1.5 text-control leading-relaxed text-pretty text-muted-foreground">{news.text}</p>
                       <div className="mt-3 flex items-center gap-2">
                         <Button size="sm" variant="outline" className="h-7 px-2.5 text-control" onClick={() => void showMe({ name: news.lead.replace(/\.$/, ''), keys: news.keys, show: news.show }, onView)}>Show me</Button>
-                        {news.keys?.map((keys) => <Pressed key={keys} keys={keys} />)}
+                        <NewsKeys keys={news.keys} />
                       </div>
                     </li>
                   ))}

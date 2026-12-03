@@ -10,6 +10,8 @@ import { APP_NAME } from '../../../main/name'
  */
 type Release = { id: string; day: string; title: string; /** The beta it shipped in (0.4.0-beta.N), as package.json said that day; left out when not known, and no chip shows. */ version?: string }
 export const RELEASES: Release[] = [
+  { id: 'remembered', day: '2026-12-02', title: 'Search that remembers, and a calmer Feed' },
+  { id: 'citations', day: '2026-11-27', title: 'Citations, columns and the writing desk' },
   { id: 'planning', day: '2026-10-10', title: 'Planning and sessions' },
   { id: 'map-and-gems', day: '2026-10-10', title: 'The Map, gems and Brutal' },
   { id: 'groups-and-books', day: '2026-10-08', title: 'Groups, books and thoughts on a note' }
@@ -31,6 +33,24 @@ export type News = {
 const ROW = '[data-row]'
 
 export const NEWS: News[] = [
+  // Since 10 October, from the work list's done items and the commits that shipped them, newest first (3 Dec pass:
+  // the page's newest entry was two months old).
+  { id: 'suggested', release: 'remembered', day: '2026-12-02', lead: 'Search remembers.', text: 'Before you type, ⌘K offers what you open most, under “Suggested”, and what you picked after the same words before comes first.', keys: ['⌘K'],
+    show: { view: 'home', text: 'Press ⌘K: “Suggested” is what you reach for most.' } },
+  { id: 'feed-own', release: 'remembered', day: '2026-12-02', lead: 'Only your own book in the Feed.', text: 'The Feed brings back only what is still in your book: nothing you put away or binned returns, and lists of tasks stay out.',
+    show: { view: 'feed', text: 'Your notes, quotes and cards, one at a time.' } },
+  { id: 'feed-stretch', release: 'citations', day: '2026-11-27', lead: 'Stretch and Surprise me.', text: 'With Apple Intelligence, the Feed’s “Stretch” quotes a line of yours and the question it leaves open, and “Surprise me” finds what two far-apart things of yours share.',
+    show: { view: 'feed', text: 'Look for “Stretch” and “Surprise me” among the day’s insights.' } },
+  { id: 'cite', release: 'citations', day: '2026-11-27', lead: 'Citations.', text: 'Type / and choose “Cite a source” to cite a work in APA, MLA or Chicago, as footnotes or endnotes, from your own sources or Zotero, and a page sent to Word keeps them live.',
+    show: { view: 'articles', at: ROW, text: 'Open a page, type / and choose “Cite a source”.' } },
+  { id: 'columns', release: 'citations', day: '2026-11-27', lead: 'Columns.', text: 'Set blocks side by side in a page, two or three across or as cards in a row: pull the gap to resize, and take a column away from its grip.',
+    show: { view: 'articles', at: ROW, text: 'Open a page, type / and choose “Two columns”.' } },
+  { id: 'random', release: 'citations', day: '2026-11-27', lead: 'A random note, and a rating.', text: '⌥⌘J opens a page or gem by chance, to wander from. And rate anything you keep from 1 to 7 in its header; “Everything rated” lists them.', keys: ['⌥⌘J'],
+    show: { view: 'home', text: 'Press ⌘K and type “random”.' } },
+  { id: 'came-by', release: 'citations', day: '2026-11-27', lead: 'How you got here.', text: 'A note reached by following links shows the trail you took to it above its name, each step a link back.',
+    show: { view: 'articles', at: ROW, text: 'Follow a link from one note to another, then look above the name.' } },
+  { id: 'live-text', release: 'citations', day: '2026-11-27', lead: 'Copy words from a video.', text: 'Pause a video and “Live Text” picks out the words in the frame, ready to copy into a note.',
+    show: { view: 'media', text: 'Open a video and pause it: “Live Text” sits at the frame’s top corner.' } },
   { id: 'line-tasks', release: 'planning', day: '2026-10-12', lead: 'Lines into tasks.', text: 'Select several lines in a note and choose “3 tasks”: each line gets a box linked to its task, and ticking either ticks both. A long mixed page pasted in offers “Sort this out”.',
     show: { view: 'inbox', text: 'Open a note, select a few lines, and choose “tasks” in the bar that comes up.' } },
   { id: 'bin', release: 'planning', day: '2026-10-10', lead: 'One Bin for everything.', text: 'Captures, tasks closed without doing and notes you move to the Bin wait in one place, each with “Restore”, until you hold to empty it.', keys: ['G D'],
