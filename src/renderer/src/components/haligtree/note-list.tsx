@@ -1,6 +1,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ComponentType,
@@ -10,7 +11,7 @@ import {
 import { passes, propertyFilters } from '../../../../main/property-words'
 import { Minimize2 } from 'lucide-react'
 
-import { notes, useSmallPicture, useThumb, useThumbsRead, type NoteTable } from '@/lib/notes'
+import { hasThumb, notes, useSmallPicture, useThumb, useThumbsRead, type NoteTable } from '@/lib/notes'
 import { useReading } from '@/lib/reads-in'
 import { tintFor } from '@/lib/pictures'
 import { openApart } from '@/lib/apart'
@@ -323,7 +324,7 @@ export function useArrivals(ids: string[], scope = ''): (id: string) => boolean 
  * keyboard sits inside each tile's padding, so the list's edge never cuts it.
  */
 export function NoteList({
-  groups,
+  groups: given,
   density,
   table,
   cursor,
@@ -377,6 +378,15 @@ export function NoteList({
   className?: string
 }): React.JSX.Element {
   const grid = density === 'small' || density === 'grid'
+  // A list whose every row would wear the same mark (one kind, one colour, and nothing of its own: no picture, face or
+  // site) draws its rows bare, its words on the list's edge: the same glyph in a box down 45 rows was a placeholder
+  // that told no row from the next (3 Dec critique, Gems). Any row with something of its own keeps every row's box.
+  const thumbsRead = useThumbsRead()
+  const groups = useMemo(() => {
+    const all = given.flatMap(([, list]) => list)
+    const alike = !grid && !folds && !islands && all.length > 1 && thumbsRead && all.every((one) => one.icon === all[0].icon && one.tint === all[0].tint && !one.face && !one.site && !one.folder && !one.lead && !one.bare && !one.head && !hasThumb(one.id))
+    return alike ? given.map(([name, list]) => [name, list.map((one) => ({ ...one, bare: true }))] as [string, Entry[]]) : given
+  }, [given, grid, thumbsRead, folds, islands])
   const arrived = useArrivals(groups.flatMap(([, list]) => list.map((one) => one.id)))
   const box = useRef<HTMLDivElement>(null)
   // The one open is brought into view the first time its row is drawn: when

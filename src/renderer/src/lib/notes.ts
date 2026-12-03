@@ -122,6 +122,8 @@ export const warmThumb = (id: string, large = false): void => {
   const src = showThumbs ? thumbs[id] : undefined
   if (src) void smallPicture(src, large).then((url) => void (url && warm(url)), () => undefined)
 }
+/** Whether a note has a picture of its own to show (read once the pictures are read: useThumbsRead). */
+export const hasThumb = (id: string): boolean => showThumbs && !!thumbs[id]
 /** The first picture in a note, or nothing; nothing too when the setting is off. */
 export const useThumb = (id: string): string | undefined =>
   useSyncExternalStore(subscribe, () => (showThumbs ? thumbs[id] : undefined))
