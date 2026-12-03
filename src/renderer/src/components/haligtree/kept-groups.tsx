@@ -623,7 +623,9 @@ const OWN_ORDER = { name: 'own-order', said: "Drag a row to move it, or past its
 export function GroupTile({ group, empty = false, className, ...rest }: { group: { icon: string | null; color: string | null }; empty?: boolean } & React.HTMLAttributes<HTMLSpanElement>): React.JSX.Element {
   return (
     <span {...rest} data-group-tile="" data-row-mark="" className={cn(ROW_TILE, className)} style={tileTint(tintOf(group.color))}>
-      <FolderMark icon={group.icon} color={group.color} empty={empty} className="h-[1.1875rem] w-6" />
+      {/* A folder given its own picture wears it, large, as the sidebar shows it: drawn small inside a grey folder it was
+          lost, and every row read as the same grey folder (3 Dec critique). One with none is a folder in its colour. */}
+      {group.icon ? <GroupIcon icon={group.icon} color={group.color} className="size-5" /> : <FolderMark icon={null} color={group.color} empty={empty} className="h-[1.1875rem] w-6" />}
     </span>
   )
 }

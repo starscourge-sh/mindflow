@@ -24,7 +24,8 @@ const wait = (ms) => h.waitForTimeout(ms)
 const shot = async (name) => shots && c.both(`${shots}/${name}`)
 const rows = () => h.evaluate(() => [...document.querySelectorAll('[data-folder-rows] [data-folder-open]')].map((row) => ({
   id: row.getAttribute('data-folder-open'),
-  picture: !!row.querySelector('[data-group-tile] [data-folder-mark]'),
+  // A folder with no picture of its own is a folder in its colour; one with its own picture wears it, large, as the sidebar does.
+  picture: !!row.querySelector('[data-group-tile] > *'),
   name: row.querySelector('[data-folder-row-name]')?.textContent ?? '',
   held: row.querySelector('[data-folder-held]')?.textContent ?? ''
 })))
@@ -37,7 +38,7 @@ try {
   await c.go('articles')
   await wait(1500)
   const folders = await rows()
-  check('Writing\'s top level draws each top folder as a folder with its icon', folders.length >= 4 && folders.every((one) => one.picture), JSON.stringify(folders))
+  check('Writing\'s top level draws each top folder as its own picture, or a folder in its colour', folders.length >= 4 && folders.every((one) => one.picture), JSON.stringify(folders))
   const counted = folders.filter((one) => one.held && one.held !== 'Empty')
   check('what each holds is said in words, by kind, then its folders (no tasks: they stay in Tasks)', counted.length > 0 && counted.every((one) => /^\d[\d,]* (pages?|notes?|gems?|folders?)( · \d[\d,]* (pages?|notes?|gems?|folders?))*$/.test(one.held)), JSON.stringify(counted.map((one) => one.held)))
   // An empty folder says so, so the column of counts never has a gap that reads as one gone missing ("Trips to write up", 25 Nov).
