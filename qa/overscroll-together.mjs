@@ -51,6 +51,7 @@ const flick = (dy, steps = 24) => h.evaluate(([dy, steps]) => new Promise((done)
   const { box, x, y, lines, rest, names } = window.__band
   const target = document.elementFromPoint(x, y) ?? box
   let sent = 0, worst = { spread: 0 }, most = 0
+  const was = box.scrollTop
   const push = setInterval(() => {
     if (sent++ >= steps) { clearInterval(push); window.dispatchEvent(new CustomEvent('haligtree:swipe-phase', { detail: 'ended' })); return }
     target.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, deltaMode: 0, bubbles: true, cancelable: true }))
@@ -62,7 +63,7 @@ const flick = (dy, steps = 24) => h.evaluate(([dy, steps]) => new Promise((done)
     most = Math.max(most, Math.abs(hi), Math.abs(lo))
     if (hi - lo > worst.spread) worst = { spread: hi - lo, still: names[moved.indexOf(lo)], slid: names[moved.indexOf(hi)], at: Math.round(performance.now() - start) }
     if (performance.now() - start < steps * 16 + 900) requestAnimationFrame(frame)
-    else done({ most: Math.round(most), spread: Math.round(worst.spread * 10) / 10, worst })
+    else done({ most: Math.round(most), spread: Math.round(worst.spread * 10) / 10, worst, drift: Math.round(Math.abs(box.scrollTop - was)) })
   }
   requestAnimationFrame(frame)
 }), [dy, steps])
@@ -87,6 +88,8 @@ const both = async (page, needStretch) => {
     console.log(`note  ${page} ${end}: ${count} lines, stretched ${got.most}px, worst spread ${got.spread}px ${JSON.stringify(got.worst)}`)
     if (needStretch) check(`${page}: flicked past its ${end}, it stretches`, got.most >= 8, `${got.most}px`)
     check(`${page}: past its ${end}, every line moves as one, none over another`, got.spread <= 1.5, `${got.spread}px apart, "${got.worst.still}" against "${got.worst.slid}" at ${got.worst.at} ms`)
+    // Sprung back, the page rests where it was: a stretch that shrank the box's scroll range left it scrolled off its foot.
+    check(`${page}: sprung back past its ${end}, it rests where it was`, got.drift <= 1, `${got.drift}px off`)
     await pause(500)
   }
 }

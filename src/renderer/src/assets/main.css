@@ -5087,13 +5087,22 @@ aside[data-side-on='window'][data-book-tint] {
   }
 }
 
-/* The rubber band past a list's end (lib/rubber-band.ts): its contents slide while the push lasts, then spring back. */
-/* Important: a part that sets its own place in its style (Home's evening card) slid apart from its neighbours. */
-/* The parts are marked one by one (data-band-part), never "every child": a wrapper drawn as display: contents has no box
-   to slide, so its own parts are marked in its place, or they stayed put under their sliding neighbours (3 Dec, Home). */
-[data-band-part='y'], [data-band-part='back-y'] { translate: 0 var(--mf-band, 0px) !important; }
-[data-band-part='x'], [data-band-part='back-x'] { translate: var(--mf-band, 0px) 0 !important; }
-[data-band-part^='back'] { transition: translate 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+/* The rubber band past a list's end (lib/rubber-band.ts): the box slides whole while the push lasts, then springs back.
+   The box itself moves, as one body, never its parts one by one: a part placed from another (a note's line numbers),
+   a sticky one (the Feed's side column) and the box's own scroll range then all stay true (3 Dec). Its edges are
+   clipped back to where they stood, so what it holds slides under its own top or foot, as on a Mac list, never over
+   the bar above it. One number drives the slide and the clip, so the two spring back together. */
+/* Important: a box that sets its own place in its style kept still while the push lasted. */
+@property --mf-band { syntax: '<length>'; inherits: false; initial-value: 0px; }
+[data-band='y'], [data-band='back-y'] {
+  translate: 0 var(--mf-band) !important;
+  clip-path: inset(max(0px, -1 * var(--mf-band)) 0 max(0px, var(--mf-band)) 0) !important;
+}
+[data-band='x'], [data-band='back-x'] {
+  translate: var(--mf-band) 0 !important;
+  clip-path: inset(0 max(0px, var(--mf-band)) 0 max(0px, -1 * var(--mf-band))) !important;
+}
+[data-band^='back'] { transition: --mf-band 300ms cubic-bezier(0.22, 1, 0.36, 1); }
 
 /* A Calendar month day's picture (month-plan.tsx DaySticker) takes only the room under the day's date and things;
    with less than a small print's height left there, the day shows none rather than a crumb or a picture over words. */

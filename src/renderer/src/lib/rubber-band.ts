@@ -29,21 +29,16 @@ function scrollerAt(from: Element | null, axis: 'x' | 'y', delta: number): HTMLE
   return null
 }
 
-/**
- * What slides when a scroller stretches: each part laid out in it. A wrapper drawn as `display: contents` (Home's
- * Now cards, ReadsIn, a list's rows in a group) has no box of its own, so sliding it moved nothing and its parts stayed
- * put while their neighbours slid over them (the owner, 3 Dec, Home: the goals drawn over the next event). Its own
- * parts slide instead, as deep as such wrappers go.
+/*
+ * What slides is the scroller itself, as one body, with its edges clipped back to where they stood (main.css
+ * `[data-band]`). Sliding each part laid out inside it, as before, let three kinds of part come apart from the rest
+ * (the owner, 3 Dec: "why does not everything move with the rubber banding"): a part placed from another one
+ * (a note's line numbers are set beside its words by anchor(), which counted the words' slide on top of their own, so
+ * "1" went twice as far and stood there after the spring back), a part that stays put on the screen as the box
+ * scrolls (the Feed's side column, sticky), and the box's own end moving with what it holds (slid up past its foot,
+ * the content no longer reached the old end, so the box's scroll range shrank under it). Moved whole, nothing inside
+ * moves against anything else and the box's scroll range never changes.
  */
-function partsOf(el: Element, into: HTMLElement[] = []): HTMLElement[] {
-  for (const child of el.children) {
-    if (!(child instanceof HTMLElement)) continue
-    if (getComputedStyle(child).display === 'contents') partsOf(child, into)
-    else into.push(child)
-  }
-  return into
-}
-
 export function rubberBand(): () => void {
   let held: HTMLElement | null = null
   let axis: 'x' | 'y' = 'y'
@@ -54,24 +49,19 @@ export function rubberBand(): () => void {
   let fading = 0 // pushes in a row each smaller than the one before: the glide, the finger is off
   let spent = false // this gesture has had its stretch; the rest of its glide scrolls nothing
   let quiet = 0
-  let parts: HTMLElement[] = []
   const show = (px: number): void => {
     held?.style.setProperty('--mf-band', `${px}px`)
   }
   const release = (): void => {
     const el = held
     if (!el) return
-    const moved = parts
     el.setAttribute('data-band', `back-${axis}`)
-    for (const part of moved) part.setAttribute('data-band-part', `back-${axis}`)
     show(0)
     held = null
-    parts = []
     push = 0
+    // Unmarked once back, so the box keeps no layer of its own and nothing fixed inside it is placed against it.
     window.setTimeout(() => {
-      if (!el.getAttribute('data-band')?.startsWith('back')) return
-      el.removeAttribute('data-band')
-      for (const part of moved) if (part.getAttribute('data-band-part')?.startsWith('back')) part.removeAttribute('data-band-part')
+      if (el.getAttribute('data-band')?.startsWith('back')) el.removeAttribute('data-band')
     }, 300)
   }
   const wheel = (event: WheelEvent): void => {
@@ -97,8 +87,6 @@ export function rubberBand(): () => void {
       fading = 0
       way = -Math.sign(delta)
       el.setAttribute('data-band', along)
-      parts = partsOf(el)
-      for (const part of parts) part.setAttribute('data-band-part', along)
     }
     push -= delta
     // Pushed back past where it started: the list scrolls again, as itself.
