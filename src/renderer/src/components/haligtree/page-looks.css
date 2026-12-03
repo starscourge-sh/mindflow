@@ -157,14 +157,20 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 
 /* --- Across the margin (item 258): one picture a note runs the full width of the page, over the gutters and, with
    “Source in the margin” on, over the margin column and its rule, as the bat sticker crosses the reference's rule. */
-/* Its width comes from the page's own gutters as they are drawn (`--mf-gutter-left`, `--mf-gutter-right`, measured by
-   Gutters in page-looks.tsx onto the words' box), keeping 1rem of each: it never reaches past the page, so the note is
-   never scrolled sideways (a fixed 3.5rem a side ran 139px past a narrower page, 3 Dec). With the margin look on, the
-   left gutter holds the margin column, so the picture crosses it. Before the gutters are known: the column's width. */
+/* Its width and step left come from the page's own gutters as they are drawn (`--mf-bleed-width`, `--mf-bleed-left`,
+   pixels measured by Gutters in page-looks.tsx onto the words' box), keeping 1rem of each: it never reaches past the
+   page, so the note is never scrolled sideways (139px, then 190px past the edge, 3 Dec). With the margin look on, the
+   left gutter holds the margin column, so the picture crosses it. Before they are known: the column's width. */
 .tiptap.ProseMirror.haligtree-editor img[data-bleed]:not([data-sticker]) {
-  width: max(100%, calc(100% + var(--mf-gutter-left, 1rem) + var(--mf-gutter-right, 1rem) - 2rem)) !important;
+  box-sizing: border-box !important;
+  width: var(--mf-bleed-width, 100%) !important;
   max-width: none !important;
-  margin-left: min(0px, calc(1rem - var(--mf-gutter-left, 1rem)));
+  margin-left: var(--mf-bleed-left, 0px) !important;
+  margin-right: 0 !important;
+}
+/* And whatever else is ever wider: the words never scroll sideways for a picture; it is cut at the page's edge. */
+.tiptap.ProseMirror.haligtree-editor:has(img[data-bleed]) {
+  overflow-x: clip;
 }
 
 /* --- Stickers and ornaments (item 251, extensions/ornaments.ts): an ornament cut out with a thin white die-cut edge

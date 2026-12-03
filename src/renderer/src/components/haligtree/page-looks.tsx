@@ -192,10 +192,14 @@ export function Gutters(): React.JSX.Element {
   useEffect(() => {
     if (!held) return
     const { words, box } = held
+    // The picture's own width and its step left, in pixels, from the words as drawn: their whole width (gutters in)
+    // less 1rem a side. Pixels, so no other rule's margin or percentage (a centred picture's auto margins, a frame's
+    // padding) can widen it past the page (3 Dec: the variables never reached it and it ran 190px past the edge).
     const measure = (): void => {
       const style = getComputedStyle(words)
-      box.style.setProperty('--mf-gutter-left', style.paddingLeft)
-      box.style.setProperty('--mf-gutter-right', style.paddingRight)
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      box.style.setProperty('--mf-bleed-width', `${Math.max(0, words.clientWidth - 2 * rem)}px`)
+      box.style.setProperty('--mf-bleed-left', `${Math.min(0, rem - parseFloat(style.paddingLeft))}px`)
     }
     const watch = new ResizeObserver(measure)
     watch.observe(words)
