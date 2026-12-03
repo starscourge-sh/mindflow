@@ -27,14 +27,6 @@ const LINES = `${EDITOR} li > p, ${EDITOR} li > div > p, ${EDITOR} > p, ${EDITOR
  * "N/M passed" and ends the run, failing it when any check failed.
  */
 /**
- * Whether the welcome wears its paper background, the one with leaves
- * (WELCOME_BACKGROUND in welcome.tsx). With the gradient there are none, so the
- * leaf checks have nothing to look at.
- */
-export const welcomeHasLeaves = () =>
-  /WELCOME_BACKGROUND:[^=]*=\s*'paper'/.test(readFileSync(new URL('../src/renderer/src/components/haligtree/welcome.tsx', import.meta.url), 'utf8'))
-
-/**
  * A build can run only where it finds its libraries: one copied or built outside a worktree (15 Nov 2026, a helper's
  * scratch out-base) dies on its first `require`, before the app's own handlers exist, and Electron then shows its raw
  * error box on the screen of whoever is at the Mac. Every dependency the app declares must resolve from the build.

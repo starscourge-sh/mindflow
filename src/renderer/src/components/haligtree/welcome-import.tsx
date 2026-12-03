@@ -34,9 +34,9 @@ const MAPS: Record<Source, { pick: string; what: What; rows: [string, string][];
     note: 'In Notion: “Settings”, then “Export all workspace content”, as Markdown. Unzip it, then choose the folder.'
   },
   Anki: {
-    pick: 'Choose the exported file…', what: 'files',
-    rows: [['Each card', 'A gem'], ['Its front', 'The question “Review” asks'], ['Its back', 'The answer']],
-    note: 'In Anki: File, Export, Notes in Plain Text.'
+    pick: 'Choose the deck…', what: 'files',
+    rows: [['Each deck', 'A deck in “Review”, by its own name'], ['Its front', 'The question “Review” asks'], ['Its back', 'The answer'], ['Its reviews', 'Kept if you choose, so nothing starts over']],
+    note: 'In Anki: File, Export, “Anki Deck Package” (.apkg). A plain text export works too.'
   },
   'Other files': {
     pick: 'Choose files…', what: 'files',

@@ -8,7 +8,7 @@
 //   QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-a/main/index.js HALIGTREE_QA_AWAY=1 node qa/welcome-intro.mjs [shots folder] [light|dark]
 import { mkdirSync, writeFileSync } from 'fs'
 import { join } from 'path'
-import { checks, welcomeHasLeaves } from './harness.mjs'
+import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 
 delete process.env.QA_ARGS
@@ -124,32 +124,6 @@ try {
   // Open my book: the welcome turns over onto Home, never a frame of neither.
   await h.click('footer [data-skip]')
   await h.waitForTimeout(1600)
-  // Wind on the leaf bunch: the pointer coming fast at "Open my book" blows on it; held still, it calms.
-  await h.waitForTimeout(2600)
-  const door = await h.locator('footer button:has-text("Open my book")').boundingBox()
-  const windNow = () => h.evaluate(() => window.haligtreeLure?.wind ?? -1)
-  await h.mouse.move(40, 60)
-  await h.waitForTimeout(500)
-  const calmBefore = await windNow()
-  let gale = 0
-  let galePng = ''
-  for (let i = 1; i <= 12; i++) {
-    await h.mouse.move(40 + (door.x + door.width / 2 - 40) * (i / 12), 60 + (door.y + door.height / 2 - 60) * (i / 12))
-    await h.waitForTimeout(30)
-    gale = Math.max(gale, await windNow())
-  }
-  await h.waitForTimeout(150)
-  if (SHOTS) galePng = await h.evaluate(() => document.querySelector('[data-welcome-leaves]')?.toDataURL('image/png') ?? '')
-  gale = Math.max(gale, await windNow())
-  await h.waitForTimeout(3000)
-  const calmAfter = await windNow()
-  // Leaves only with the paper background: the gradient has none to blow on.
-  if (welcomeHasLeaves()) {
-    check('the leaves are calm with the pointer away', calmBefore >= 0 && calmBefore < 0.05, String(calmBefore))
-    check('the pointer coming fast at Open my book blows on them', gale > 0.3, String(gale))
-    check('held still there, the wind dies down', calmAfter < 0.05, String(calmAfter))
-  }
-  if (SHOTS && galePng) writeFileSync(join(SHOTS, `last-wind-${THEME}.png`), Buffer.from(galePng.split(',')[1], 'base64'))
   // Every frame for 2.8s from the press, in the page: the welcome, Home, and the sidebar with its Inbox row.
   await h.evaluate(() => {
     window.qaFrames = []

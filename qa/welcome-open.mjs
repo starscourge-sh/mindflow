@@ -24,13 +24,11 @@ try {
       scene: root?.getAttribute('data-scene') ?? null,
       fogScene: !!document.querySelector('[data-scene="on"] canvas'),
       grainient: !!document.querySelector('[data-welcome-bg="grainient"]'),
-      paper: !!document.querySelector('[data-welcome-bg="paper"], [data-welcome-leaves]'),
       intro: !!document.querySelector('[data-intro]')
     }
   })
   check('welcome is not a desktop fog scene', early.scene !== 'on' && !early.fogScene, JSON.stringify(early))
   check('grainient background is back', early.grainient, JSON.stringify(early))
-  check('paper leaves are not the open mark', !early.paper, JSON.stringify(early))
   // Skip intro (↵): Why at once — no mist chrome, no spark, no title-card smoke fade; grainient stays.
   await h.keyboard.press('Enter')
   await h.waitForSelector('[data-thesis="line"]', { timeout: 8000 })
@@ -70,14 +68,13 @@ try {
       scene: root?.getAttribute('data-scene') ?? null,
       fogScene: !!document.querySelector('[data-scene="on"] canvas'),
       grainient: !!document.querySelector('[data-welcome-bg="grainient"]'),
-      paper: !!document.querySelector('[data-welcome-leaves]'),
       intro: !!document.querySelector('[data-intro]'),
       spark: !!document.querySelector('[data-intro-spark]'),
       thesis: thesis?.textContent?.slice(0, 40) ?? '',
       ratio: thesis && bg ? Math.round(ratio(color, bg) * 10) / 10 : 0
     }
   })
-  check('Why still has grainient behind it', after.grainient && !after.paper, JSON.stringify(after))
+  check('Why still has grainient behind it', after.grainient, JSON.stringify(after))
   check('still no fog scene after rush', !after.fogScene, JSON.stringify(after))
   check('no mist or spark left on Why', !after.intro && !after.spark, JSON.stringify(after))
   check('thesis reads ≥ 4.5:1 on the page', after.ratio >= 4.5, JSON.stringify(after))

@@ -1,5 +1,4 @@
 import { inSidebar } from './places'
-import { WelcomeLeaves } from './welcome-leaves'
 import { WelcomeTitle } from './welcome-title'
 import { SCENE, WelcomeScene, type ScenePlace } from './welcome-scene'
 import { haligtree, unloaded, useLive, type Item } from '@/lib/haligtree'
@@ -28,11 +27,9 @@ import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
 import { dayjs } from '../../../../main/dates'
 import { clock, when } from '@/lib/clock'
 import { readTask } from '../../../../main/task-words'
-import { NOISE } from './grain'
 import { ThemeDial, turnDial } from './theme-dial'
 import { Kbd, toast } from './ui'
 import { FULL_TURN, glyph, inClay, konami } from './welcome-eggs'
-import { WelcomeBackdrop, type Family } from './welcome-backdrop'
 import { Grainient, INTRO_DELAY, INTRO_SECONDS, SPARK_HOLD, type GrainientHandle } from '@/components/ui/grainient'
 import { Grants, Tiles } from './welcome-steps'
 import { BACK_END, BACK_START, ComeBack, type BackShot } from './welcome-day'
@@ -382,7 +379,7 @@ export function Welcome(): React.JSX.Element | null {
       setVeiled(true)
       setRushed(false)
       setArrival((n) => n + 1)
-      setBloomed(WELCOME_BACKGROUND !== 'grainient')
+      setBloomed(false)
       clearTimeout(veilTimer.current)
       // Nothing but the mist and the chord until the arrival's beat: then the first words. A scene's music and words
       // wait for its clock instead (welcome:scene 'start').
@@ -761,18 +758,11 @@ export function Welcome(): React.JSX.Element | null {
           the dark deep end on the right the user called "mud on the right" (15 Nov). */}
       <div ref={plate} data-plate="" className="absolute inset-0 bg-background"
         style={scened && !swept ? { transform: 'translateX(calc(-100% - 18rem))' } : undefined}>
-        <Backdrop family={at === DIAL ? 'dots' : 'none'} page={at} arrival={arrival} arriving={!scened && mist && veiled && at === WHY && !rushed} desk={!!scened} held={false} rushed={rushed} onBloomed={bloom} />
+        <Backdrop page={at} arrival={arrival} arriving={!scened && mist && veiled && at === WHY && !rushed} desk={!!scened} held={false} rushed={rushed} onBloomed={bloom} />
         {/* Its leading edge feathered into the haze as it comes, never a hard line crossing the window; the feather
             ends past the window's right edge once the page is in, so nothing pops as it goes. */}
         {scened && !swept && <div aria-hidden className="pointer-events-none absolute inset-y-0 left-full w-[18rem] bg-[linear-gradient(90deg,var(--background),transparent)]" />}
       </div>
-      {/* The first screen's autumn leaves, blowing behind the words; Next blows them away, and a
-          few small ones drift on through the rest (not over the dial, which has its own light). On the
-          dial's page and the last, a slow stream of them is drawn in and sinks behind the dial's ring or
-          the recommended way in, quicker and with the wind louder as the pointer nears it. */}
-      {/* Not with the ember gradient: it is the movement there. */}
-      {WELCOME_BACKGROUND === 'paper' && <WelcomeLeaves on={at === WHY && play} open={play} motes={at !== DIAL} middle={0.3} gather={at === LAST && !closing}
-        lure={closing ? null : at === LAST ? '.mf-welcome [data-recommended]' : at === DIAL ? '.mf-welcome [role="slider"][aria-label="Theme"]' : null} />}
       {/* Before the first words: the book's title page. */}
       {/* The book is yours whether it is the first welcome or one played again: its title page always names you. */}
       {mist && veiled && at === WHY && <WelcomeTitle name={state?.name ?? ''} hurry={rushed} ready={bloomed} />}
@@ -2122,33 +2112,13 @@ function BoxKeys(): React.JSX.Element {
  * on the page's own colour.
  */
 /**
- * Which background the welcome wears: "grainient", the flowing gradient in the
- * theme's own colours (React Bits' Grainient, stirred by the pointer), or
- * "paper", the still marks on the theme's own page it had before. One word
- * here to go back.
- */
-/** Grainient is the welcome look the user wants back (24 Nov: paper swap was wrong). Desktop fog scene stays off. */
-const WELCOME_BACKGROUND: 'grainient' | 'paper' = 'grainient'
-
-
-/**
  * `arrival` counts the arrivals played; `arriving` is true while one is on; `onBloomed` once its gradient is whole.
  * `desk`: this arrival came as a scene over the desktop (welcome-scene.tsx), so the page has no spark or
  * bloom of its own; `held` while the page is not seen yet (the mist still over the desktop): its gradient draws nothing.
  * `rushed`: Skip intro (or Esc / Enter in the arrival): grainient is whole at once, no veil fade that reads as smoke clearing.
  */
-export function Backdrop({ family, page, arrival = 0, arriving = false, desk = false, held = false, rushed = false, onBloomed }: { family: Family; page: number; arrival?: number; arriving?: boolean; desk?: boolean; held?: boolean; rushed?: boolean; onBloomed?: () => void }): React.JSX.Element {
-  if (WELCOME_BACKGROUND === 'grainient') return <GrainBackdrop page={page} arrival={arrival} arriving={arriving} desk={desk} held={held} rushed={rushed} onBloomed={onBloomed} />
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-0">
-      {/* No painting: under the words it had to be veiled for reading, which hid it on most themes and showed it on a few.
-          The welcome is paper, its leaves and its mist, alike under every theme. */}
-      <div className="absolute inset-0 opacity-[0.035] mix-blend-overlay" style={{ backgroundImage: NOISE, backgroundSize: '160px' }} />
-      {/* One quiet family of marks a chapter, over the scenery and under the words (welcome-backdrop.tsx). */}
-      <WelcomeBackdrop family={family} />
-      <div className="absolute inset-0 bg-[radial-gradient(120%_80%_at_0%_100%,color-mix(in_oklab,var(--background)_70%,transparent),transparent_70%)]" />
-    </div>
-  )
+export function Backdrop({ page, arrival = 0, arriving = false, desk = false, held = false, rushed = false, onBloomed }: { page: number; arrival?: number; arriving?: boolean; desk?: boolean; held?: boolean; rushed?: boolean; onBloomed?: () => void }): React.JSX.Element {
+  return <GrainBackdrop page={page} arrival={arrival} arriving={arriving} desk={desk} held={held} rushed={rushed} onBloomed={onBloomed} />
 }
 
 /**
