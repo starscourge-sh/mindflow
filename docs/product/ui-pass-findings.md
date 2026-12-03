@@ -1,6 +1,5 @@
 # The final UI pass: findings (items 324 and 325)
 
-<<<<<<< HEAD
 Each line: page, book (sb = sandbox, own = the owner's book copy), light/dark, what is wrong, the picture, severity, and fixed (commit) or not (why). The owner's book is private: findings there are told by page and place only.
 
 ## Journal, Calendar, Tasks
@@ -125,9 +124,6 @@ Read: home, inbox, captures, whatsnew, tidy, decide, cmdk (top, middle, foot; li
 31. ⌘K empty and typed, both books: the active row is a clear fill now (the owner's "barely see" is answered), the preview card is large for a two-line preview ("The Hab", "A project in Tasks, 4 open"). cmdk-2typed-light.png. Small. Left: the preview's size is fixed so it never jumps between rows.
 
 Retake for both rounds: the sidebar foot on any page (both books, light and dark); a tab on view `captures` and the What's new tab; the Inbox with words, light (sb top and middle, own top) and its toolbar with Graph; the owner's Inbox foot beside Home's "Start here"; Home's "Start here" (both books, wide); "Your newest page" (sb); Continue reading (own, light and dark); "Who and what you took from lately" (sb); Tidy opened from "Tidy them" and from the Inbox, and Decide (sb); the Inbox narrow beside a capture (dark); What's new top (both books) and the Journal Day page; the box's Tasks and Review tabs (both books); ⌘K typed "the".
-=======
-Each line: page, book, look, what is wrong, the picture, severity, and fixed (commit) or not (why). Pictures are in the
-session scratchpad's `pass/sb/` (sandbox), `pass/own/` (a copy of the owner's book) and `dj/` (the digest).
 
 ## Stats, Settings, the rest
 
@@ -193,15 +189,7 @@ session scratchpad's `pass/sb/` (sandbox), `pass/own/` (a copy of the owner's bo
 - Journal. Day by day key names the filled and ringed dots but not the grey ones (days not written). `dj/journal-08-journal-light.png`. **Fixed** 319ee954c (round 2): the cause was a bug: a day not written was meant to be a small dot, but its size was a style transform that Motion's own scale overwrote, so every unwritten day stood full size. The size is now the animation's end, and the key names "not written".
 - Journal. Title page spends a figure: "You snagged more than last month. Things caught: 44, against 15 the month before." The owner: "do you not know what suspense is?" `dj/journal-01-intro-light.png`. Tacky. **Fixed** 319ee954c (round 2, the lead's call: the owner's words outrank 210's fix): the line under the lead says what it counts and that "the figure waits on the last page"; the figures page's "Things caught" stamp shows it with what it is set against ("15 in October").
 - Journal. Learned, What went well: near-identical lines ("Walked to the river before work, night 29.") are the probe's seeded data, not the app's. Not a finding.
-<<<<<<< HEAD
-- Foot: "Esc or click outside to close" in place of "HALIGTREE" until the pages are first closed, which moves the pager about 150 px between openings. `dj/notes-11-days-light.png` against `dj/journal-11-habits-light.png`. Small. Not fixed: it never moves within one opening.
->>>>>>> 59976e6dc (UI pass findings for Stats, What Haligtree can do, Archive, the Bin, Settings and the digest: each with its picture, fixed in which commit or why not)
-=======
 - Foot: "Esc or click outside to close" in place of "HALIGTREE" until the pages are first closed, which moves the pager about 150 px between openings. `dj/notes-11-days-light.png` against `dj/journal-11-habits-light.png`. **Fixed** 319ee954c (round 2): the slot keeps one width (11rem) whichever it says.
-<<<<<<< HEAD
->>>>>>> 30aeb3d (UI pass findings, round 2: Settings section by section, Stats' month and year, and the four the lead decided (the digest's held-back haul, Bin kind icons, the day dots' key, the foot that stays put))
-=======
 
 ### The digest's first arrival (round 3, the owner, 3 Dec)
 - "the slide up is tacky, what feels more premium is the current page disolving into that brown, then from there you can do the whole: minimizing shtick you already have". **Fixed**: the light no longer rolls up from the window's foot (a clip-path wipe, wrap-story.tsx); the page you were on dissolves into it as one opacity crossfade (0.45 s to 1.9 s), the light whole and in place from the first frame, then dim to full, the line written, and the same shrink into the card, unchanged, on the same transform (no jump at the hand-off). Reduce motion: the plain fade it was. Swept: no other arrival clips or slides a cover up; the welcome's fog rises as drifting fog banks drawn by its shader (welcome-fog.ts), not a slab sliding up, and is left as it is for the owner to judge beside the new dissolve.
->>>>>>> c0bc0ff (UI pass findings, round 3: Settings' small ones, Keys read row by row, Scenery's 0 pictures traced, and the digest's arrival dissolve)
