@@ -6,8 +6,9 @@ import './files-records.css'
 /**
  * A recording drawn as a cassette tape (owner, 27 Nov: "lets move from the vinyl look to tape"): the app's one
  * cassette (cassette.tsx, the digest's year tape too), its name written by hand on the paper label, the day and its
- * length typed under it, its shell in one of a few colours read from its name, so the same name always wears the same
- * tape. Pointed at in a stack, the front tape lifts; playing, its reels turn.
+ * length typed under it, its clear shell in one of three shades of the book's accent read from its name, so the same
+ * name always wears the same tape, and its supply spool as full as the recording is long. Pointed at in a stack, the
+ * front tape lifts; playing, its reels turn.
  */
 
 /** A number from words, the same for the same words. */
@@ -17,8 +18,8 @@ const hashOf = (text: string): number => {
   return h
 }
 
-/** Shells as tapes come: smoke, clear grey, cream, a red, a blue, a mustard, a green. */
-const SHELLS = ['#3a3532', '#8d8a85', '#d9cfbd', '#a8442f', '#3e5a74', '#b98d2c', '#5d7254'] as const
+/** How full its spool is: a minute a little, an hour all of it, the steps between felt more for short recordings. */
+const fullness = (seconds?: number | null): number => (seconds ? Math.min(1, Math.log1p(seconds / 60) / Math.log1p(60)) : 0.3)
 
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -47,8 +48,8 @@ export function Tape({ one, playing = false, front = false, size = 'large', clas
   const name = tapeName(one)
   const line = [one.at ? DAY.format(new Date(one.at)) : '', one.seconds ? clock(one.seconds) : ''].filter(Boolean).join(' · ')
   return (
-    <span data-tape="" data-playing={playing || undefined} data-front={front || undefined} data-size={size} className={`files-tape ${className}`} style={style}>
-      <Cassette shell={SHELLS[hashOf(name) % SHELLS.length]} title={name} line={line} words={size === 'large'} run={0.35} turning={playing}
+    <span data-tape="" data-tone={hashOf(name) % 3} data-playing={playing || undefined} data-front={front || undefined} data-size={size} className={`files-tape ${className}`} style={style}>
+      <Cassette title={name} line={line} words={size === 'large'} fill={fullness(one.seconds)} turning={playing}
         label={`${name}, a recording${line ? `, ${line}` : ''}`} className={one.private ? 'private-text' : ''} />
     </span>
   )

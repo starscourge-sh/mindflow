@@ -153,15 +153,53 @@ const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
 }
 
 /**
- * One kind as the thing it is, standing in a frosted glass tray: books as their newest covers fanned up out of it; pictures as a loose pile of mounted prints (a film as a frame of film among them); recordings as
- * paper sleeves standing one behind the other; documents as a small sheaf under a clip. Their feet go down into the
- * tray, a pane of frosted glass with a screw at each corner, the frost their own paper and colours blurred and greyed
- * (a filter on copies of them, never a backdrop blur). Under it, the kind and its count. A kind with nothing in it is
+ * One kind as the thing it is, standing in a frosted glass pocket: books as their newest covers fanned up out of it;
+ * pictures as a loose pile of mounted prints (a film as a frame of film among them); recordings as clear cassettes
+ * lying one on another; documents as a small sheaf. Their feet go down into the pocket, a pane of clear glass with a
+ * soft frost, the things seen through it blurred (a filter on a copy of them, never a backdrop blur) and sharp above
+ * its edge (R142). Under it, the kind and its count. A kind with nothing in it is
  * never drawn (media-view.tsx keeps only the kinds that hold something).
  */
 export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]; files: Media[]; onOpen: () => void }): React.JSX.Element {
   const top = stackOf(shelf.id, files)
   const heard = useRef(false)
+  // The things in the pocket, drawn twice: standing behind the glass, and again inside it, blurred, as the glass shows them.
+  const things = shelf.id === 'audio' ? (
+    top.map((one, at) => (
+      <Tape key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
+        style={{ '--crate-y': `${-(top.length - 1 - at) * 7}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '20%', zIndex: at } as React.CSSProperties} />
+    ))
+  ) : shelf.id === 'picture' ? (
+    top.map((one, at) => {
+      const lie = PRINTS[(top.length - 1 - at) % PRINTS.length]
+      const film = one.kind === 'video'
+      return (
+        <span key={one.src} data-print={film ? 'film' : 'still'} className={`files-print ${film ? 'files-print-film w-[52%]' : lie.tall ? 'w-[38%]' : 'w-[50%]'}`} style={{ '--x': `${lie.x}%`, '--y': `${lie.y}%`, '--r': `${lie.r}deg`, zIndex: at } as React.CSSProperties}>
+          <Cover one={one} className={film ? 'aspect-[16/10]' : lie.tall ? 'aspect-[4/5]' : 'aspect-[4/3]'} tiny={film} />
+        </span>
+      )
+    })
+  ) : shelf.id === 'pdf' ? (
+    // Books as they stood before (the owner, 27 Nov: "with the books behind it"): the newest four covers fanned
+    // up out of the glass, each standing on its foot and leaning its own way, leaning further when pointed at.
+    top.map((one, at) => {
+      const fan = FANS[top.length][at]
+      return (
+        <span key={one.src} data-fan-cover className="files-pile-cover absolute bottom-[24%] left-1/2 block w-[42%] overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10"
+          style={{ '--x': `${fan.x}%`, '--r': `${fan.r}deg`, '--y': `${fan.y}%`, zIndex: at } as React.CSSProperties}>
+          <Cover one={one} className="aspect-[3/4]" />
+        </span>
+      )
+    })
+  ) : (
+    <span className="files-sheaf">
+      <span className="files-sheet" style={{ '--r': '-5deg', '--x': '-6%' } as React.CSSProperties} />
+      <span className="files-sheet" style={{ '--r': '3deg', '--x': '5%' } as React.CSSProperties} />
+      <span className="files-sheet files-sheet-front" style={{ '--r': '-1deg', '--x': '0%' } as React.CSSProperties}>
+        {files[0] && <Cover one={files[0]} className="size-full" />}
+      </span>
+    </span>
+  )
   return (
     <button type="button" data-pile={shelf.id} data-count={files.length} onClick={(event) => (chime('open'), heroOpen(event, onOpen))}
       onPointerMove={(event) => { if (!heard.current && realMove(event)) (heard.current = true), chime('fan') }}
@@ -169,46 +207,14 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
       className="files-pile group/pile flex w-[82%] max-w-[280px] min-w-0 cursor-pointer flex-col gap-2.5 justify-self-center text-center outline-none">
       <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/38] w-full">
         <span aria-hidden className="files-stack-floor" />
-        {shelf.id === 'audio' ? (
-          top.map((one, at) => (
-            <Tape key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
-              style={{ '--crate-y': `${-(top.length - 1 - at) * 7}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '20%', zIndex: at } as React.CSSProperties} />
-          ))
-        ) : shelf.id === 'picture' ? (
-          top.map((one, at) => {
-            const lie = PRINTS[(top.length - 1 - at) % PRINTS.length]
-            const film = one.kind === 'video'
-            return (
-              <span key={one.src} data-print={film ? 'film' : 'still'} className={`files-print ${film ? 'files-print-film w-[52%]' : lie.tall ? 'w-[38%]' : 'w-[50%]'}`} style={{ '--x': `${lie.x}%`, '--y': `${lie.y}%`, '--r': `${lie.r}deg`, zIndex: at } as React.CSSProperties}>
-                <Cover one={one} className={film ? 'aspect-[16/10]' : lie.tall ? 'aspect-[4/5]' : 'aspect-[4/3]'} tiny={film} />
-              </span>
-            )
-          })
-        ) : shelf.id === 'pdf' ? (
-          // Books as they stood before (the owner, 27 Nov: "with the books behind it"): the newest four covers fanned
-          // up out of the glass, each standing on its foot and leaning its own way, leaning further when pointed at.
-          top.map((one, at) => {
-            const fan = FANS[top.length][at]
-            return (
-              <span key={one.src} data-fan-cover className="files-pile-cover absolute bottom-[24%] left-1/2 block w-[42%] overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10"
-                style={{ '--x': `${fan.x}%`, '--r': `${fan.r}deg`, '--y': `${fan.y}%`, zIndex: at } as React.CSSProperties}>
-                <Cover one={one} className="aspect-[3/4]" />
-              </span>
-            )
-          })
-        ) : (
-          <span className="files-sheaf">
-            <span className="files-sheet" style={{ '--r': '-5deg', '--x': '-6%' } as React.CSSProperties} />
-            <span className="files-sheet" style={{ '--r': '3deg', '--x': '5%' } as React.CSSProperties} />
-            <span className="files-sheet files-sheet-front" style={{ '--r': '-1deg', '--x': '0%' } as React.CSSProperties}>
-              {files[0] && <Cover one={files[0]} className="size-full" />}
-            </span>
-          </span>
-        )}
-        {/* The glass tray in front: the things' feet seen through its frost, a light along its top edge, four screws. */}
+        {things}
+        {/* The glass pocket in front (R142): clear glass with a soft frost. The things show through it, the part of them
+            behind it drawn again inside it, blurred (a filter on that copy, never a backdrop blur, which breaks inside
+            the page's fades); a milk that thickens toward its foot, a fine grain, the shade of its rim falling on what
+            stands in it, a light along its top edge and a soft shadow under it. No screws, no plate. */}
         <span aria-hidden data-files-glass className="files-glass">
+          <span inert className="files-glass-behind">{things}</span>
           <span className="files-glass-frost" />
-          {['top-2 left-2', 'top-2 right-2', 'bottom-2 left-2', 'bottom-2 right-2'].map((at) => <span key={at} className={`files-glass-screw absolute ${at}`} />)}
         </span>
       </span>
       <span className="flex min-w-0 items-baseline justify-center gap-1.5 px-0.5 text-body">

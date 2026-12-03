@@ -1,14 +1,37 @@
 /* A recording as a cassette tape (files-records.tsx, drawn by cassette.tsx): landscape, its shell's own corners and a
-   soft lift under it, as a tape lies on a desk. In a dark room the paper label stays cream, a little dimmed, as the
-   digest's pages are. Transform and opacity alone move. */
+   hard, short shadow under it, as a tape lies on a desk in a hard light (R162, R164). Its colours are the book's: the
+   shell a clear smoked shade of the accent, lighter, plain or deeper by the tape (data-tone), the label the page's warm
+   paper with the accent's faint warmth, the type the book's ink. In a dark room the label stays paper, a little dimmed.
+   Transform and opacity alone move. */
 .files-tape {
+  --cs-tint: var(--tt-brand-color-400);
+  --cs-shell: color-mix(in oklab, var(--cs-tint) 26%, transparent);
+  --cs-front: color-mix(in oklab, var(--cs-tint) 14%, transparent);
+  --cs-edge: color-mix(in oklab, var(--cs-tint) 50%, #120e0b);
+  --cs-rim: color-mix(in oklab, var(--cs-tint) 55%, #000);
+  --cs-tape: color-mix(in oklab, var(--cs-tint) 16%, #1d1611);
+  --cs-hub: color-mix(in oklab, var(--cs-tint) 8%, #f4f1eb);
+  --cs-label: color-mix(in oklab, var(--tt-brand-color-400) 5%, #f8f3e7);
+  --cs-band: color-mix(in oklab, var(--cs-tint) 75%, var(--cs-label));
+  --cs-ink: #221d1a;
+  --cs-quiet: color-mix(in oklab, var(--cs-tint) 25%, #6f655a);
   position: relative;
   display: block;
-  aspect-ratio: 160 / 100;
-  filter: drop-shadow(0 1px 1px rgb(40 30 20 / 0.18)) drop-shadow(0 6px 10px rgb(40 30 20 / 0.16));
+  aspect-ratio: 160 / 103;
+  filter: drop-shadow(0 1px 1px rgb(40 30 20 / 0.22)) drop-shadow(0 5px 7px rgb(40 30 20 / 0.16));
+}
+.files-tape[data-tone='0'] {
+  --cs-tint: color-mix(in oklab, var(--tt-brand-color-400) 55%, #fff);
+  --cs-shell: color-mix(in oklab, var(--cs-tint) 55%, transparent);
+  --cs-front: color-mix(in oklab, var(--cs-tint) 30%, transparent);
+}
+.files-tape[data-tone='2'] {
+  --cs-tint: color-mix(in oklab, var(--tt-brand-color-400) 55%, #000);
 }
 .dark .files-tape {
-  filter: brightness(0.88) drop-shadow(0 1px 1px rgb(0 0 0 / 0.4)) drop-shadow(0 6px 10px rgb(0 0 0 / 0.3));
+  --cs-label: color-mix(in oklab, var(--tt-brand-color-400) 6%, #e9e2d3);
+  --cs-shell: color-mix(in oklab, var(--cs-tint) 42%, transparent);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45)) drop-shadow(0 5px 8px rgb(0 0 0 / 0.35));
 }
 
 /* The tapes on "All": lying one on another, each further back a little higher, each turned a hair its own way, as
