@@ -95,7 +95,7 @@ const APP_NAME = /APP_NAME = '([^']+)'/.exec(readFileSync(resolve('src/main/name
 const named = (): Plugin => ({ name: 'haligtree-named', transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%APP_NAME%', APP_NAME) } })
 
 // In the order the one page used to import them.
-const PAGES = ['index', 'drawing', 'home', 'note', 'nudge', 'meeting', 'pill', 'sticky', 'look', 'menu', 'scene']
+const PAGES = ['index', 'drawing', 'home', 'note', 'nudge', 'meeting', 'pill', 'sticky', 'look', 'menu']
 
 export default defineConfig({
   // The lazy libraries are left to their stand-ins, each requiring its library itself when first asked

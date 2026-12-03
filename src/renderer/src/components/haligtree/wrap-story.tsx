@@ -55,8 +55,8 @@ import { Detail, HabitDots, Held, HourDots, LuggageTag, MonoCard, Receipt, Reel,
  * page's idle life. Nothing on a page builds itself in; every page is whole the moment it shows. Seconds; the code
  * reads every number from OPEN and TURN below.
  *
- * The opening is the welcome's own way in (welcome-scene.tsx SCENE: the desktop softens under a veil first, then the
- * thing arrives), at a sheet's pace, and on the welcome's springs (welcome-reel.tsx CAM, MORPH) and its ease (ENTER):
+ * The opening is the welcome's old way in (the desktop softens under a veil first, then the thing arrives), at a
+ * sheet's pace, and on the welcome's springs (welcome-reel.tsx CAM, MORPH) and its ease (ENTER):
  *   step        what moves                       how                                         then
  *   0.00        the room                         the window behind frosts and dims: one fade, nothing to read yet, no card: the
  *                                                0.4 ENTER (OPEN.room)                       room changing is the anticipation
@@ -92,7 +92,7 @@ const OPEN = { room: 0.4, lead: 0.2, wait: 0.6, page: 0.3, land: 0.2, accent: 0.
  */
 const PRELUDE = 2.2
 /**
- * The full arrival, the first time a digest is opened: the onboarding's own staging (welcome-scene.tsx SCENE), its
+ * The full arrival, the first time a digest is opened: the onboarding's old staging (a veil first, then the thing), its
  * moments kept in the same order and the same proportions at 0.6 of its pace (seconds from the card setting off):
  *   welcome (ms)                  digest (s)   what
  *   coverFrom 900, coverTo 3300   0.45-1.9     the page you were on dissolves in place into the light, one crossfade, nothing travelling

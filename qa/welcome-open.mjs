@@ -1,5 +1,5 @@
 // Welcome opens with the grainient background the user prefers (restored after
-// F51c wrongly swapped to paper). Desktop fog scene must stay off.
+// F51c wrongly swapped to paper).
 //   qa/run-one.sh out-gate welcome-open QA_SHOTS=/path
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,16 +18,10 @@ try {
   await h.waitForSelector('.mf-welcome', { timeout: 12000 })
   await wait(200)
   if (SHOTS) await h.screenshot({ type: 'jpeg', quality: 88, path: join(SHOTS, 'welcome-open-grainient.jpg') })
-  const early = await h.evaluate(() => {
-    const root = document.querySelector('.mf-welcome')
-    return {
-      scene: root?.getAttribute('data-scene') ?? null,
-      fogScene: !!document.querySelector('[data-scene="on"] canvas'),
-      grainient: !!document.querySelector('[data-welcome-bg="grainient"]'),
-      intro: !!document.querySelector('[data-intro]')
-    }
-  })
-  check('welcome is not a desktop fog scene', early.scene !== 'on' && !early.fogScene, JSON.stringify(early))
+  const early = await h.evaluate(() => ({
+    grainient: !!document.querySelector('[data-welcome-bg="grainient"]'),
+    intro: !!document.querySelector('[data-intro]')
+  }))
   check('grainient background is back', early.grainient, JSON.stringify(early))
   // Skip intro (↵): Why at once — no mist chrome, no spark, no title-card smoke fade; grainient stays.
   await h.keyboard.press('Enter')
@@ -37,14 +31,13 @@ try {
     intro: !!document.querySelector('[data-intro]'),
     spark: !!document.querySelector('[data-intro-spark]'),
     title: !!document.querySelector('[data-title-card]'),
-    fogScene: !!document.querySelector('[data-welcome-scene]'),
     grainient: !!document.querySelector('[data-welcome-bg="grainient"]'),
     thesis: !!document.querySelector('[data-thesis="line"]')
   }))
   check('Skip intro drops mist chrome at once', !rushed.intro, JSON.stringify(rushed))
   check('Skip intro plays no spark', !rushed.spark, JSON.stringify(rushed))
   check('Skip intro shows no title card', !rushed.title, JSON.stringify(rushed))
-  check('Skip intro lands on Why with grainient', rushed.thesis && rushed.grainient && !rushed.fogScene, JSON.stringify(rushed))
+  check('Skip intro lands on Why with grainient', rushed.thesis && rushed.grainient, JSON.stringify(rushed))
   await wait(400)
   if (SHOTS) await h.screenshot({ type: 'jpeg', quality: 88, path: join(SHOTS, 'welcome-open-grainient-why.jpg') })
   const after = await h.evaluate(() => {
@@ -65,8 +58,6 @@ try {
     }
     return {
       page: root?.getAttribute('data-page') ?? null,
-      scene: root?.getAttribute('data-scene') ?? null,
-      fogScene: !!document.querySelector('[data-scene="on"] canvas'),
       grainient: !!document.querySelector('[data-welcome-bg="grainient"]'),
       intro: !!document.querySelector('[data-intro]'),
       spark: !!document.querySelector('[data-intro-spark]'),
@@ -75,7 +66,6 @@ try {
     }
   })
   check('Why still has grainient behind it', after.grainient, JSON.stringify(after))
-  check('still no fog scene after rush', !after.fogScene, JSON.stringify(after))
   check('no mist or spark left on Why', !after.intro && !after.spark, JSON.stringify(after))
   check('thesis reads ≥ 4.5:1 on the page', after.ratio >= 4.5, JSON.stringify(after))
 } finally {

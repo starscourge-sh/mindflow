@@ -78,7 +78,6 @@ export const whereTray = (find: () => Electron.Rectangle | null): void => void (
  *  (the user's freeze logs, 15 Nov 2026: haligtree:onboarding:state, 417.7 ms). Asked as the app starts, so it is
  *  known before the welcome's first look at the state, which waits for it. */
 let firstName: Promise<string> | undefined
-let nameRead = ''
 const nameOf = (): Promise<string> =>
   (firstName ??= new Promise<string>((done) => {
     const [command, args] = process.platform === 'darwin' ? ['id', ['-F']] : process.platform === 'linux' ? ['getent', ['passwd', userInfo().username]] : ['', []]
@@ -89,9 +88,7 @@ const nameOf = (): Promise<string> =>
       const full = error ? '' : process.platform === 'linux' ? (String(out).split(':')[4] ?? '').split(',')[0].trim() : String(out).trim()
       done(/^[\p{L}][\p{L}'-]{0,23}$/u.test(full.split(/\s+/)[0] ?? '') ? full.split(/\s+/)[0] : '')
     })
-  }).then((name) => (nameRead = name)))
-/** The name the welcome signs the book with (its scene, main: welcome:arrive): none in safe mode. */
-export const welcomeName = (): string => (read<boolean>('safeMode', false) ? '' : nameRead)
+  }))
 
 /** What a sticky on the desktop is, from the file the stickies are kept in. */
 function stuckNotes(): boolean {

@@ -1988,9 +1988,6 @@ body {
   opacity: 0.45;
 }
 :root[data-noblur][data-dim='veil'][data-blurred='on'] body::after { opacity: 0; }
-/* The welcome's scene playing on in its window (welcome-scene.tsx) while the scene window over it has the focus: never
-   veiled, so the frame the two windows draw at the handover is the same frame. */
-:root[data-scene-on][data-dim='veil'] body::after { opacity: 0; }
 /* The window that draws stickies' menus is clear around its menu and never dims (windows/menu.tsx). */
 :root[data-menu-window] body { opacity: 1 !important; }
 :root[data-menu-window] body::after { content: none !important; }

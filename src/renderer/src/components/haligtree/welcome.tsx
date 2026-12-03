@@ -1,6 +1,5 @@
 import { inSidebar } from './places'
 import { WelcomeTitle } from './welcome-title'
-import { SCENE, WelcomeScene, type ScenePlace } from './welcome-scene'
 import { haligtree, unloaded, useLive, type Item } from '@/lib/haligtree'
 import { WelcomeStamp } from './welcome-marks'
 import { Condense, DRAG_MS, REACH_MS, WelcomePointer, type Move } from './welcome-pointer'
@@ -259,14 +258,6 @@ export function Welcome(): React.JSX.Element | null {
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   // The Sounds setting, for the arrival's own sound button.
   const [loud, setLoud] = useState(true)
-  // The arrival as a scene over the whole screen (welcome-scene.tsx, main: makeScene): where it plays, its clock once
-  // started, and whether this window is in its place under the fog yet. Until then nothing of the welcome shows here:
-  // played again, the app stays as it was while the fog comes over it.
-  const [scened, setScened] = useState<{ place: ScenePlace; t0: number; covered: boolean } | null>(null)
-  // The page has come in over the scene in this window: the scene is let go.
-  const [swept, setSwept] = useState(false)
-  const plate = useRef<HTMLDivElement>(null)
-  const sweep = useRef<Animation | null>(null)
   // The welcome over: this window grows to the app's own size (main: growAfterWelcome) before the app comes up in it.
   const [grown, setGrown] = useState(false)
   // Grown, and the app under it laid out and drawn once: the paper may go now.
@@ -281,9 +272,6 @@ export function Welcome(): React.JSX.Element | null {
   }
   const rush = (): void => {
     clearTimeout(veilTimer.current)
-    // Arriving as a scene: straight to its end, the page in place over it and the words at once.
-    sweep.current?.cancel()
-    setSwept(true)
     // Skip intro: land on Why whole, no mist fade, no bloom-clearing smoke, grainient already full (user, 24 Nov).
     setVeiled(false)
     setMist(false)
@@ -291,8 +279,6 @@ export function Welcome(): React.JSX.Element | null {
     setRushed(true)
     setArrival((n) => n + 1)
   }
-  const rushNow = useRef(rush)
-  rushNow.current = rush
   // When the box last went away: an Esc a moment after is the same Esc, pressed twice out of habit.
   const awayAt = useRef(0)
   // A second press of Next within 400ms is one press, not two.
@@ -342,11 +328,8 @@ export function Welcome(): React.JSX.Element | null {
   }
 
   const open = (again: boolean): void => {
-    // As a scene over the whole screen where it can be (main: welcome:arrive), its window put in the middle of the
-    // screen under the fog; else plainly, in this window put in the middle at once.
-    // Asked whatever the motion: main puts the welcome's window in the middle either way; with Motion off it never makes a scene.
-    const answer = window.api.welcomeArrive(again, still())
-    const clear = answer.how === 'scene' && !!answer.place
+    // This window put in the middle of the screen at once (main: welcome:arrive), whatever the motion.
+    window.api.welcomeArrive()
     // A story of its own for each run of the welcome (welcome-stories.ts), kept until it opens again, so Back and Next show the same one.
     pickStory()
     void Promise.all([window.api.captures.list(), onboarding.state()]).then(([list, now]) => {
@@ -368,56 +351,25 @@ export function Welcome(): React.JSX.Element | null {
     // Opened again over a page still up: that page's way on (a part still to come) must not carry over to the opening.
     reel.current = { done: true, settle: () => undefined }
     setAt(WHY)
-    setScened(clear && answer.place ? { place: answer.place, t0: 0, covered: false } : null)
-    setSwept(!clear)
     setGrown(false)
-    sweep.current?.cancel()
     if (still()) chime('read')
     else {
-      // The in-window arrival (its mist, spark and title card) only when there is no scene: the scene has its own.
-      setMist(!clear)
+      // The in-window arrival: its mist, spark and title card.
+      setMist(true)
       setVeiled(true)
       setRushed(false)
       setArrival((n) => n + 1)
       setBloomed(false)
       clearTimeout(veilTimer.current)
-      // Nothing but the mist and the chord until the arrival's beat: then the first words. A scene's music and words
-      // wait for its clock instead (welcome:scene 'start').
-      if (!clear) (ambience(), (veilTimer.current = setTimeout(() => setVeiled(false), ARRIVE_MS)))
+      // Nothing but the mist and the chord until the arrival's beat: then the first words.
+      ambience()
+      veilTimer.current = setTimeout(() => setVeiled(false), ARRIVE_MS)
       void haligtree.settings().then((now) => setLoud(now.sounds !== false))
     }
   }
 
-  // The scene's moments, from main: its clock started, this window in its place under the fog, the intro skipped or its
-  // sound switched from the scene's corner buttons, and at the end this window grown to the app's own size.
-  useEffect(() => window.api.onWelcomeScene((event) => {
-    if (event.what === 'start') {
-      setScened((now) => now && { ...now, t0: event.t0 })
-      // The music on the scene's clock (lib/sound.ts): the chord out of nothing, the bell with the name, the words on the beat.
-      const lead = Math.max(0, (event.t0 - Date.now()) / 1000)
-      ambience(SCENE.words, lead)
-      titleChime(lead + SCENE.nameFrom / 1000)
-      clearTimeout(veilTimer.current)
-      veilTimer.current = setTimeout(() => setVeiled(false), Math.max(0, event.t0 + SCENE.words - Date.now()))
-    } else if (event.what === 'covered') setScened((now) => now && { ...now, covered: true })
-    else if (event.what === 'skip') rushNow.current()
-    else if (event.what === 'sound') {
-      setLoud(event.on)
-      soundOn(event.on)
-      if (event.on) ambience(SCENE.words)
-      void haligtree.setSettings({ sounds: event.on })
-    } else if (event.what === 'grown') setGrown(true)
-  }), [])
-  // In its place under the fog, its clock known: the page comes in over the scene from the left on the scene's beat,
-  // and the scene is let go once it has.
-  useEffect(() => {
-    if (!scened?.covered || !scened.t0 || swept || !plate.current) return
-    const delay = Math.max(0, scened.t0 + SCENE.sweepFrom - Date.now())
-    const run = plate.current.animate([{ transform: 'translateX(calc(-100% - 18rem))' }, { transform: 'translateX(0)' }], { duration: SCENE.sweepTo - SCENE.sweepFrom, delay, easing: 'cubic-bezier(0.22, 0.9, 0.24, 1)', fill: 'both' })
-    sweep.current = run
-    run.onfinish = () => setSwept(true)
-    return () => run.cancel()
-  }, [scened?.covered, scened?.t0, swept]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The welcome over, this window grown to the app's own size (main: growAfterWelcome).
+  useEffect(() => window.api.onWelcomeGrown(() => setGrown(true)), [])
   // Grown to the app's own size: the ground goes (the dialog's fade), the first welcome's name is carried to the sidebar,
   // and the welcome is gone once the name has landed.
   useEffect(() => {
@@ -454,8 +406,8 @@ export function Welcome(): React.JSX.Element | null {
 
   // The whole time it runs, the box is in lesson mode and the app keeps quiet under it.
   // Turning over into the book: the app under it is drawn again, to show through the paper as it goes.
-  // Up once it shows (as a scene, once its window is in its place under the fog), down as it is left.
-  const up = at >= 0 && !closing && (!scened || scened.covered)
+  // Up once it shows, down as it is left.
+  const up = at >= 0 && !closing
   // The app under it is not drawn while it is up, nor while its window grows at the end (each step of the grow would
   // lay the app out again): only once the window is at its own size.
   const covering = at >= 0 && (up || (closing && !grown))
@@ -464,7 +416,6 @@ export function Welcome(): React.JSX.Element | null {
     if (up) tellBox(examples(), true)
   }, [up]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => void document.documentElement.toggleAttribute('data-welcoming', covering), [covering])
-  useEffect(() => void document.documentElement.toggleAttribute('data-scene-on', !!scened && !swept), [scened, swept])
 
   // The welcome's sound bed follows the pages: each turn a soft shift in the key, Name it a lift, the last page the chord come home, gone when it ends.
   useEffect(() => {
@@ -736,32 +687,17 @@ export function Welcome(): React.JSX.Element | null {
   return (
     <MotionConfig reducedMotion={quiet ? 'always' : 'never'}>
     <motion.div ref={dialog} tabIndex={-1} role="dialog" aria-modal aria-label={`Welcome to ${APP_NAME}`} inert={opening} onKeyDown={(event) => event.stopPropagation()}
-      data-closing={closing ? '' : undefined} data-story={story().id} data-dial={at === DIAL ? '' : undefined} data-page={lightPage ? 'light' : 'dark'} data-scene={scened ? (swept ? 'swept' : 'on') : undefined}
-      // A click in the window while the scene holds in it: the arrival's end at once, as Esc and Enter.
-      onPointerDown={(event) => void (closing ? closed() : scened && !swept && event.isTrusted && !(event.target as HTMLElement).closest('button') && rush())}
+      data-closing={closing ? '' : undefined} data-story={story().id} data-dial={at === DIAL ? '' : undefined} data-page={lightPage ? 'light' : 'dark'}
+      onPointerDown={() => void (closing && closed())}
       // Leaving: the words go first (the page's parts below); the ground stays while the window grows (main:
       // growAfterWelcome), then goes too, the app there under it at its own size.
       initial={false} animate={{ opacity: closing && (bare || quiet) ? 0 : 1 }} transition={closing ? (quiet ? { duration: 0.4, ease: 'easeOut' } : { duration: 0.55, ease: MOVE }) : { duration: 0 }}
-      // Played again: nothing of the welcome shows until the window is in its place under the scene's fog.
-      style={scened && !scened.covered ? { visibility: 'hidden' } : undefined}
       className="mf-welcome fixed inset-0 z-[70] flex outline-none flex-col overflow-clip bg-background text-foreground [container-type:inline-size]">
-      {/* The scene, as the window it has become (welcome-scene.tsx): the same frame the scene window drew last, moving on
-          under the page, which comes in over it from the left (the sweep) as the first words come, and stays beside it
-          for the whole welcome, cleared to the pale haze, as Dia's onboarding keeps its sky beside its panel. */}
-      {/* Gone once the page has come in over it: the page covers the whole window from then on. */}
-      {scened && scened.t0 > 0 && scened.covered && !swept && (
-        <WelcomeScene t0={scened.t0} place={scened.place} mode="window" name={state?.name ?? ''} />
-      )}
       {/* The window's own page, the gold gradient behind every chapter on every path (20 Nov, the user: "missing its
-          previous background … the gold gradient"). After a scene it comes in from the left over the haze and covers the
-          whole window, as on the plain path; no fog beside it any more. Even across the width (Backdrop's even veil), never
+          previous background … the gold gradient"), covering the whole window. Even across the width (Backdrop's even veil), never
           the dark deep end on the right the user called "mud on the right" (15 Nov). */}
-      <div ref={plate} data-plate="" className="absolute inset-0 bg-background"
-        style={scened && !swept ? { transform: 'translateX(calc(-100% - 18rem))' } : undefined}>
-        <Backdrop page={at} arrival={arrival} arriving={!scened && mist && veiled && at === WHY && !rushed} desk={!!scened} held={false} rushed={rushed} onBloomed={bloom} />
-        {/* Its leading edge feathered into the haze as it comes, never a hard line crossing the window; the feather
-            ends past the window's right edge once the page is in, so nothing pops as it goes. */}
-        {scened && !swept && <div aria-hidden className="pointer-events-none absolute inset-y-0 left-full w-[18rem] bg-[linear-gradient(90deg,var(--background),transparent)]" />}
+      <div data-plate="" className="absolute inset-0 bg-background">
+        <Backdrop page={at} arrival={arrival} arriving={mist && veiled && at === WHY && !rushed} held={false} rushed={rushed} onBloomed={bloom} />
       </div>
       {/* Before the first words: the book's title page. */}
       {/* The book is yours whether it is the first welcome or one played again: its title page always names you. */}
@@ -2107,18 +2043,13 @@ function BoxKeys(): React.JSX.Element {
 }
 
 /**
- * Behind it all: the scenery the empty Inbox uses, dimmed for reading and
- * standing still, under a film of grain. With no scenery, the grain
- * on the page's own colour.
- */
-/**
+ * Behind it all: the gold gradient (GrainBackdrop).
  * `arrival` counts the arrivals played; `arriving` is true while one is on; `onBloomed` once its gradient is whole.
- * `desk`: this arrival came as a scene over the desktop (welcome-scene.tsx), so the page has no spark or
- * bloom of its own; `held` while the page is not seen yet (the mist still over the desktop): its gradient draws nothing.
+ * `held` while the page is not seen yet (the mist still over the desktop): its gradient draws nothing.
  * `rushed`: Skip intro (or Esc / Enter in the arrival): grainient is whole at once, no veil fade that reads as smoke clearing.
  */
-export function Backdrop({ page, arrival = 0, arriving = false, desk = false, held = false, rushed = false, onBloomed }: { page: number; arrival?: number; arriving?: boolean; desk?: boolean; held?: boolean; rushed?: boolean; onBloomed?: () => void }): React.JSX.Element {
-  return <GrainBackdrop page={page} arrival={arrival} arriving={arriving} desk={desk} held={held} rushed={rushed} onBloomed={onBloomed} />
+export function Backdrop({ page, arrival = 0, arriving = false, held = false, rushed = false, onBloomed }: { page: number; arrival?: number; arriving?: boolean; held?: boolean; rushed?: boolean; onBloomed?: () => void }): React.JSX.Element {
+  return <GrainBackdrop page={page} arrival={arrival} arriving={arriving} held={held} rushed={rushed} onBloomed={onBloomed} />
 }
 
 /**
@@ -2251,7 +2182,7 @@ function IntroSpark({ onDone, inMist = false }: { onDone?: () => void; inMist?: 
   )
 }
 
-function GrainBackdrop({ page, arrival, arriving, desk, held, rushed, onBloomed }: { page: number; arrival: number; arriving: boolean; desk: boolean; held: boolean; rushed: boolean; onBloomed?: () => void }): React.JSX.Element {
+function GrainBackdrop({ page, arrival, arriving, held, rushed, onBloomed }: { page: number; arrival: number; arriving: boolean; held: boolean; rushed: boolean; onBloomed?: () => void }): React.JSX.Element {
   const light = useLightTheme()
   const colours = usePalette()
   const grain = useRef<GrainientHandle>(null)
@@ -2268,9 +2199,9 @@ function GrainBackdrop({ page, arrival, arriving, desk, held, rushed, onBloomed 
     <div aria-hidden data-welcome-bg="grainient" className="absolute inset-0">
       {/* A new canvas for each arrival, so each one blooms from the page's colour; skipped, it is whole at once. */}
       {/* Out of the desktop the spark is in the mist (welcome.tsx), and the gradient is whole when the page comes up under it. */}
-      {arriving && !desk && !still() && <IntroSpark key={`spark-${arrival}`} />}
+      {arriving && !still() && <IntroSpark key={`spark-${arrival}`} />}
       {/* Its grain creeps a pixel at a time, as sand slides (grainient.tsx), instead of reshuffling every frame, which read as running. */}
-      <Grainient key={arrival} ref={grain} intro={arriving && !desk} paused={held} onIntroDone={onBloomed} colors={colours} angle={55} speed={1.32} flow={0.8} silk={light ? 0.2 : 0.35} saturation={light ? 0.8 : 1} grainAmount={light ? 0.06 : 0.08} />
+      <Grainient key={arrival} ref={grain} intro={arriving} paused={held} onIntroDone={onBloomed} colors={colours} angle={55} speed={1.32} flow={0.8} silk={light ? 0.2 : 0.35} saturation={light ? 0.8 : 1} grainAmount={light ? 0.06 : 0.08} />
       {/* One even veil of the page's own colour over the whole width: not over the arrival, which fills the whole window as
           Arc's does, then in as the first words come. It used to thin out to nothing on the right, where the gradient's
           deep end showed raw and dark: "mud on the right" (the user, 15 Nov). Now warm and even from edge to edge.

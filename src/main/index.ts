@@ -66,7 +66,7 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, onMenuShut, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { HINT_ROOM, hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, soundsOn, stickyGlass, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, sunPlace } from './haligtree'
+import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, stickyGlass, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { PEEK_OUT_MS, cardComesDown, peeksOut, restNow, type Rest } from './goal-tuck'
 import { cursorInBackground, cursorShown, tap, tapKinds, taps } from './haptic'
@@ -96,8 +96,7 @@ import { macTwelveHour } from './mac-clock'
 import { registerScenery, sceneryDir, startCopies } from './scenery'
 import { celebrationFile, registerCelebrations } from './celebrate'
 import type { Nudge } from './nudge'
-import { firstRun, isWelcoming, keepWindowBeforeWelcome, welcomeName, noteChord, welcomeBoxSpot, windowBeforeWelcome, pretendTaken, registerOnboarding, whenWelcoming, whereTray } from './onboarding'
-import { SCENE_COVERED, SCENE_HANDOVER, SCENE_WORDS } from './arrival'
+import { firstRun, isWelcoming, keepWindowBeforeWelcome, noteChord, welcomeBoxSpot, windowBeforeWelcome, pretendTaken, registerOnboarding, whenWelcoming, whereTray } from './onboarding'
 import { registerUnused } from './unused'
 import { registerSmallerPictures } from './smaller-pictures'
 import { registerMedia } from './media'
@@ -2549,10 +2548,9 @@ function openHome(): void {
       const here = AEROSPACE ? await aerospace('list-workspaces', '--focused') : ''
       const seen = await bringHere(win, here)
       if (win.isDestroyed()) return
-      // A first run's window waits for its welcome (welcome:arrive): shown at once in the middle of the screen when the
-      // welcome plays plainly, or under the scene's fog once that is whole (placeForWelcome). If its page never asks
-      // (it broke), it is shown all the same a moment later.
-      if (firstRun() && !startTimes.shown) setTimeout(() => void (!win.isDestroyed() && !win.isVisible() && !scene && win.show()), 4000)
+      // A first run's window waits for its welcome (welcome:arrive): shown at once in the middle of the screen
+      // (placeForWelcome). If its page never asks (it broke), it is shown all the same a moment later.
+      if (firstRun() && !startTimes.shown) setTimeout(() => void (!win.isDestroyed() && !win.isVisible() && win.show()), 4000)
       else showWhole(win)
       // Started by a run that is waiting to go: it can now, with this window up in its place.
       arrived()
@@ -2698,20 +2696,13 @@ function keepHomePlace(win: BrowserWindow): void {
 }
 
 /**
- * The welcome's arrival (welcome-scene.tsx, after Dia's onboarding): a fog over the whole screen, drawn by a window of
- * its own over everything (the scene window, makeScene), that draws in to the welcome's window in the middle of the
- * screen; the whole welcome then plays in that window, and it grows to the app's own size only when the welcome ends
- * (growAfterWelcome). Where the scene cannot be (arrival.ts plainArrival), the welcome's window is put in the middle at
- * once and the welcome plays in it plainly.
+ * The welcome's window: put in the middle of the screen at once, the welcome playing in it, and grown to the app's own
+ * size only when the welcome ends (growAfterWelcome).
  *
  * Under AeroSpace the welcome's window floats while the welcome plays (AeroSpace tiles a window whose full-screen
  * button works, and leaves one whose button is off where it was put; AxUiElementWindowType.swift), and is given back
- * to its tiling when it grows. The scene window, a panel with no buttons and no title, is never AeroSpace's at all.
+ * to its tiling when it grows.
  */
-let scene: BrowserWindow | null = null
-type ScenePlace = { screen: { width: number; height: number }; window: { x: number; y: number; width: number; height: number } }
-/** The arrival under way: its clock (Date.now() of its start, 0 until the scene window has drawn), where it plays, whose book it signs. */
-let arrival: { t0: number; place: ScenePlace; rect: Electron.Rectangle; name: string; timers: ReturnType<typeof setTimeout>[]; handed: boolean } | null = null
 /** The main window stands in the middle of the screen for the welcome, to grow when it ends. */
 let welcomePlaced = false
 /** Floated for the welcome under AeroSpace (or made so from the start, a first run's): tiled again as it grows. */
@@ -2724,10 +2715,6 @@ let floated = false
 let welcomeTurn = 0
 /** A grow under way: where the window stood before the welcome. */
 let growing: { was: ReturnType<typeof windowBeforeWelcome> } | null = null
-/** What the arrival probes read: the scene's place and clock, and each step as it came (ms of this run). */
-const sceneSteps: { what: string; at: number }[] = []
-const step = (what: string): void => void sceneSteps.push({ what, at: Math.round(performance.now()) })
-;(globalThis as { haligtreeArrival?: () => unknown }).haligtreeArrival = () => ({ scene: !!scene && !scene.isDestroyed(), t0: arrival?.t0 ?? 0, place: arrival?.place ?? null, placed: welcomePlaced, floated, steps: sceneSteps })
 
 /**
  * The welcome's window on a screen: in the middle of its usable part, about Dia's share of it, never smaller than its
@@ -2743,68 +2730,10 @@ function welcomePlace(display: Electron.Display): Electron.Rectangle {
 }
 
 /**
- * Whether the welcome may arrive as a fog scene over the whole screen.
- * Always plain now: fog/smoke open fought the paper welcome (user, 24 Nov).
- * Keep the helper so HALIGTREE_QA_ARRIVAL can still force a scene for probes of the old path.
- */
-function sceneArrives(_win: BrowserWindow, _display: Electron.Display): boolean {
-  return !!process.env.HALIGTREE_QA_ARRIVAL
-}
-
-/** The scene window: over the whole of one screen, its menu bar and Dock too, see-through wherever nothing is drawn. */
-function makeScene(display: Electron.Display): BrowserWindow {
-  const win = new BrowserWindow({
-    type: 'panel',
-    ...display.bounds,
-    frame: false,
-    transparent: true,
-    backgroundColor: '#00000000',
-    hasShadow: false,
-    roundedCorners: false,
-    resizable: false,
-    movable: false,
-    minimizable: false,
-    maximizable: false,
-    // Never a full-screen window of its own (the glow's lesson, makeGlow): it joins the Space you are on.
-    fullscreenable: false,
-    skipTaskbar: true,
-    enableLargerThanScreen: true,
-    show: false,
-    title: '',
-    // Its clock is the screen's: never slowed while another window has the focus.
-    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, backgroundThrottling: false }
-  })
-  // Above the menu bar and the Dock: the fog is the whole screen's.
-  win.setAlwaysOnTop(true, 'screen-saver')
-  win.setBounds(display.bounds)
-  load(win, '?view=scene')
-  return win
-}
-
-/** The scene window has drawn its first, empty frame: the clock starts, for it and for the welcome's window alike. */
-function startScene(): void {
-  if (!scene || scene.isDestroyed() || !arrival || arrival.t0) return
-  const t0 = Date.now() + 50
-  arrival.t0 = t0
-  step('start')
-  scene.webContents.send('scene:start', { t0, place: arrival.place, name: arrival.name, sounds: soundsOn() })
-  home?.webContents.send('welcome:scene', { what: 'start', t0 })
-  scene.show()
-  // Its keys (Esc, Enter) are the arrival's own until the welcome's window takes over.
-  app.focus({ steal: true })
-  scene.focus()
-  const at = (ms: number, then: () => void): void => void arrival?.timers.push(setTimeout(then, Math.max(0, t0 + ms - Date.now())))
-  at(SCENE_COVERED, () => void placeForWelcome(arrival?.rect))
-  // The scene window says when it has drawn in (scene:done); past that by a little, it gives way all the same.
-  at(SCENE_HANDOVER + 1500, handOverScene)
-  at(SCENE_WORDS + 400, endScene)
-}
-
-/**
  * The welcome's window, put in the middle of the screen for the welcome (where it stood is kept, to grow back to), and
- * shown if it was not: under the scene's fog once that is whole, or at once for a plain arrival (`plain`).
+ * shown at once if it was not.
  */
-async function placeForWelcome(rect?: Electron.Rectangle, plain = false): Promise<void> {
+async function placeForWelcome(rect: Electron.Rectangle): Promise<void> {
   const win = home
   if (!win || win.isDestroyed() || win.isFullScreen()) return
   const turn = ++welcomeTurn
@@ -2824,33 +2753,9 @@ async function placeForWelcome(rect?: Electron.Rectangle, plain = false): Promis
       if (win.isDestroyed() || turn !== welcomeTurn) return
     }
     win.setFullScreenable(false)
-    win.setBounds(rect ?? welcomePlace(screen.getDisplayMatching(win.getBounds())))
+    win.setBounds(rect)
   }
-  step('placed')
-  if (!win.isVisible()) plain ? win.show() : win.showInactive()
-  win.webContents.send('welcome:scene', { what: 'covered' })
-}
-
-/** The scene has drawn in to the welcome's window: that window takes the keys, and the scene window keeps only its corner buttons. */
-function handOverScene(): void {
-  if (!arrival || arrival.handed) return
-  arrival.handed = true
-  step('handover')
-  const win = home
-  if (win && !win.isDestroyed()) {
-    if (!win.isVisible()) win.show()
-    app.focus({ steal: true })
-    win.focus()
-  }
-  if (scene && !scene.isDestroyed()) passThrough(scene, true)
-}
-
-/** The arrival over: the scene window goes. */
-function endScene(): void {
-  if (arrival) for (const one of arrival.timers) clearTimeout(one)
-  arrival = null
-  if (scene && !scene.isDestroyed()) (step('ended'), scene.destroy())
-  scene = null
+  if (!win.isVisible()) win.show()
 }
 
 /**
@@ -2864,16 +2769,14 @@ function endScene(): void {
  * screen, so a window off it waited 3 s for an end that never came. Under AeroSpace the tiling places it.
  */
 async function growAfterWelcome(): Promise<void> {
-  endScene()
   const win = home
   if (!win || win.isDestroyed()) return
   // Never put in the middle (full screen, or the plain way on another platform): nothing to grow, the app comes up at once.
-  if (!welcomePlaced || growing) return void (welcomePlaced || win.webContents.send('welcome:scene', { what: 'grown' }))
+  if (!welcomePlaced || growing) return void (welcomePlaced || win.webContents.send('welcome:grown'))
   const turn = ++welcomeTurn
   const was = windowBeforeWelcome()
   keepWindowBeforeWelcome(null)
   const from = win.getBounds()
-  step('grow')
   growing = { was }
   win.setFullScreenable(true)
   if (floated) {
@@ -2888,9 +2791,8 @@ async function growAfterWelcome(): Promise<void> {
   growing = null
   welcomePlaced = false
   if (was?.maximized) win.maximize()
-  step('grown')
   keepHomePlace(win)
-  win.webContents.send('welcome:scene', { what: 'grown' })
+  win.webContents.send('welcome:grown')
 }
 
 /**
@@ -6257,45 +6159,11 @@ app.whenReady().then(() => {
       return false
     })
   })
-  // The welcome about to arrive (answered at once, the page waits on it): as a scene over the whole screen that draws in
-  // to the welcome's window in the middle of it, or plainly, that window put in the middle at once.
-  ipcMain.on('welcome:arrive', (event, _again: unknown, still: unknown) => {
+  // The welcome about to arrive: its window put in the middle of the screen.
+  ipcMain.on('welcome:arrive', (event) => {
     const win = home
-    if (!win || win.isDestroyed() || event.sender !== win.webContents) return void (event.returnValue = { how: 'plain' })
-    const display = screen.getDisplayMatching(win.getBounds())
-    const rect = welcomePlace(display)
-    if (still === true || !sceneArrives(win, display)) {
-      void placeForWelcome(rect, true)
-      return void (event.returnValue = { how: 'plain' })
-    }
-    endScene()
-    sceneSteps.length = 0
-    step('asked')
-    const place: ScenePlace = { screen: { width: display.bounds.width, height: display.bounds.height }, window: { x: rect.x - display.bounds.x, y: rect.y - display.bounds.y, width: rect.width, height: rect.height } }
-    arrival = { t0: 0, place, rect, name: welcomeName(), timers: [], handed: false }
-    scene = makeScene(display)
-    // Its page never drew (it broke): the welcome plays in its window all the same, in the middle of the screen.
-    arrival.timers.push(setTimeout(() => {
-      if (!arrival || arrival.t0) return
-      void placeForWelcome(rect, true).then(() => home?.webContents.send('welcome:scene', { what: 'skip' }))
-      endScene()
-    }, 4000))
-    event.returnValue = { how: 'scene', place }
+    if (win && !win.isDestroyed() && event.sender === win.webContents) void placeForWelcome(welcomePlace(screen.getDisplayMatching(win.getBounds())))
   })
-  ipcMain.on('scene:ready', (event) => void (scene && event.sender === scene.webContents && startScene()))
-  ipcMain.on('scene:done', (event) => void (scene && event.sender === scene.webContents && handOverScene()))
-  // Esc, Enter, a click or "Skip intro" over the scene: the welcome's window in its place with the arrival's end on it, then the scene goes.
-  ipcMain.on('scene:skip', (event) => {
-    if (!scene || event.sender !== scene.webContents || !arrival) return
-    step('skip')
-    const rect = arrival.rect
-    void placeForWelcome(rect).then(() => {
-      home?.webContents.send('welcome:scene', { what: 'skip' })
-      // A frame for the welcome's window to draw its end, then the scene goes from over it.
-      setTimeout(() => (handOverScene(), endScene()), 90)
-    })
-  })
-  ipcMain.on('scene:sound', (event, on: unknown) => void (scene && event.sender === scene.webContents && home?.webContents.send('welcome:scene', { what: 'sound', on: on === true })))
   ipcMain.on('prompt:hide', () => void (prompt?.isVisible() && hideWindow(prompt)))
   // The first-run step and Settings import the way the menu bar does.
   // From the vault picker too: one of the vaults it showed, or null for the folder dialog.

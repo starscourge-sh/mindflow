@@ -303,7 +303,7 @@ Rhythm is a 4px grid and tight: heading margins about 0.9em above and 0.3em belo
 
 ## Elevation & Depth
 
-Depth comes from tone first: a surface is a few percent more ink than the page under it. Shadows are reserved for things that lift off the page, and there is one shadow per role, all cast in a shadow ink rather than grey. Every floating sheet (menu, popover, tooltip, ⌘K, toast, dialog) is opaque and shares one material: the Parchment fill, a 1px ring of ink at 10%, and the panel shadow. The main window has no glass and no blur; only small windows that float over other apps (quick capture, glass stickies) may use native vibrancy, and the welcome arriving out of the desktop, whose window softens the desktop with the Mac's own blur for its first two seconds, under a fog that covers it whole (src/main/arrival.ts).
+Depth comes from tone first: a surface is a few percent more ink than the page under it. Shadows are reserved for things that lift off the page, and there is one shadow per role, all cast in a shadow ink rather than grey. Every floating sheet (menu, popover, tooltip, ⌘K, toast, dialog) is opaque and shares one material: the Parchment fill, a 1px ring of ink at 10%, and the panel shadow. The main window has no glass and no blur; only small windows that float over other apps (quick capture, glass stickies) may use native vibrancy.
 
 ### Shadow Vocabulary
 - **Panel** (`box-shadow: 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 16%, transparent), 0 12px 32px -6px color-mix(in oklab, var(--mf-shadow-ink) 32%, transparent)`; on dark themes `0 1px 2px` at 40% and `0 14px 36px -6px` at 62% in black): every floating sheet. A crisp edge where it nearly touches and a soft spread further out, the way paper lifts.
@@ -432,7 +432,7 @@ The one look for any hover that has content: a 320px Parchment card (14px corner
 
 ### Don't:
 - **Don't** use em dashes anywhere in the interface, nor " - " standing in for one.
-- **Don't** use `backdrop-filter` blur or any see-through layer in the main window, or blur inside anything that fades, masks or filters. (One thing is see-through on purpose, and it is the whole window, never a layer over the app: the welcome arrives out of the desktop, on a first run and each time it is shown again (the main window then made again in its place, your tabs and places carried), the window clear while its fog, and then the window it shapes out of that fog, stand over the desktop, until that window has grown to fill the screen; `src/main/arrival.ts` says when, and when not.)
+- **Don't** use `backdrop-filter` blur or any see-through layer in the main window, or blur inside anything that fades, masks or filters.
 - **Don't** stack two hover surfaces, or put a tooltip on a menu row or over an open menu or dialog; a tip never rewrites what it sits on.
 - **Don't** draw a menu under a hover card, or let a popover over text hide the words around the selection.
 - **Don't** use a second shadow or a heavy multi-layer shadow for floating things, or a second grey for their fill.
