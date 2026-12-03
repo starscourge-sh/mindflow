@@ -68,10 +68,19 @@ try {
   check('the arrival holds the light and the name for about 9 s before the page comes up', up !== null && up >= 7000 && up <= 15000, String(up))
   check('the pages wait for the arrival: still the title page when it ends', (await record()).turns.every((one) => one.at === 0 || one.t > up), JSON.stringify(await record()))
   // One turn by itself: the title page's clock starts once the arrival has ended; frames every 50 ms from just before it ends.
+  // The foot is the gull's horizon now (the owner, 3 Dec: "i liked the seagul better"): no row of segments, the
+  // gull on its line, and the page's clock said on the line itself.
+  const foot0 = await h.evaluate(() => {
+    const thread = document.querySelector('[data-wrap-thread]')
+    const gull = thread?.querySelector('[data-wrap-gull]')
+    const box = gull?.getBoundingClientRect()
+    return { thread: thread?.getAttribute('data-wrap-thread') ?? null, gull: box ? Math.round(box.left) : null, segments: document.querySelectorAll('[data-wrap-progress], [data-wrap-progress-now]').length, slab: getComputedStyle(document.querySelector('[data-wrap-foot]')).backgroundColor }
+  })
+  check('the foot is the gull on its horizon, with no segmented bars and no slab behind it', foot0.thread === `1/${(await state()).count.split('/')[1]?.trim()}` && foot0.gull !== null && !foot0.segments && /rgba\(0, 0, 0, 0\)|transparent/.test(foot0.slab), JSON.stringify(foot0))
   const clock = await h.evaluate(async () => {
     for (let i = 0; i < 60; i++) {
-      const now = document.querySelector('[data-wrap-progress-now="running"]')
-      if (now) return parseFloat(getComputedStyle(now).animationDuration)
+      const now = document.querySelector('[data-wrap-clock="running"]')
+      if (now) return Number(now.getAttribute('data-wrap-clock-s'))
       await new Promise((done) => setTimeout(done, 100))
     }
     return null
@@ -88,6 +97,10 @@ try {
     const after = turns.filter((one) => one.t > up)
     const apart = after.slice(1).every((one, i) => one.t - after[i].t >= 5500)
     check('it turned to the second page by itself, then one page at a time, each when its clock ran out', after[0]?.at === 1 && after[0].t - up >= 6000 && after.every((one, i) => one.at === i + 1) && apart, JSON.stringify({ up, turns }))
+    // The gull flew on along its line with the turn.
+    await wait(1200)
+    const flown = await h.evaluate(() => Math.round(document.querySelector('[data-wrap-thread] [data-wrap-gull]')?.getBoundingClientRect().left ?? -1))
+    check('with the turn, the gull flew on along its horizon', foot0.gull !== null && flown > foot0.gull + 4, JSON.stringify({ before: foot0.gull, after: flown }))
   }
   // Every page, light and dark: held on the foot so nothing turns while it is looked at.
   const foot = await h.locator('[data-wrap-controls]').boundingBox()
@@ -100,6 +113,12 @@ try {
     if (!now || seen.includes(now.at)) break
     seen.push(now.at)
     await wait(1400)
+    // The journal's "Day by day": every day one small dot (7 to 9 px), its meaning in fill and colour, never in size.
+    if (now.kind === 'journal') {
+      const dots = await h.evaluate(() => [...[...document.querySelectorAll('[data-wrap-sheet]')].at(-1).querySelectorAll('[data-mood-day]')].map((one) => { const box = one.getBoundingClientRect(); return [Math.round(box.width * 10) / 10, Math.round(box.height * 10) / 10] }))
+      const sizes = new Set(dots.map(([w, hh]) => `${w}x${hh}`))
+      check('"Day by day": every dot the same small size', !dots.length || (sizes.size === 1 && dots[0][0] >= 7 && dots[0][0] <= 9), JSON.stringify([...sizes]))
+    }
     await c.both(join(SHOTS, `pages-${String(now.at + 1).padStart(2, '0')}-${now.kind}`))
     await h.keyboard.press('ArrowRight')
     await wait(600)
@@ -117,7 +136,7 @@ try {
   await wait(400)
   // Esc on the share sheet closes the sheet, never the digest under it (the 2 Dec run closed both).
   check('Esc on the share sheet closes only the sheet', (await h.locator('[data-share-card]').count()) === 0 && !!(await state()), JSON.stringify(await state()))
-  // Finish on the last page: the "Kept" postmark, then the card goes.
+  // Finish on the last page: a beat on the page as it is (no "Kept" postmark over it), then the card goes.
   await h.keyboard.press('End')
   await wait(1200)
   const finish = h.locator('[data-wrap-finish]')
@@ -125,6 +144,7 @@ try {
   if (await finish.count()) {
     await finish.click()
     for (let i = 0; i < 12; i++) { await shot(`finish-${String(i).padStart(2, '0')}`); await wait(150) }
+    check('"Finish" lays no postmark or envelope over the page', !(await h.locator('[data-wrap-kept], [data-series-sealed], [data-series-figures] [data-series-postmark]').count()))
     await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 }).then(() => check('"Finish" closes it after its moment', true), () => check('"Finish" closes it after its moment', false, 'still open'))
   }
   // Opened again: the short arrival, skipped by one click.

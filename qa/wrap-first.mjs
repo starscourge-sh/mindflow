@@ -127,11 +127,10 @@ try {
       check('every line copied out is a gem the book holds', said.length > 0 && known.length === said.length, JSON.stringify(said))
     }
     // Gems as the one count says them (main/counts.ts, Stats' own figure), not wrap:book's `kept`.
-    // The stamps wait sealed in their envelope a moment (a click opens it at once): read once they are out.
+    // The figures simply arrive, no envelope first (the owner, 3 Dec: "tacky envelope").
     if (now.kind === 'figures') {
-      await h.locator('[data-series-sealed="sealed"]').last().click().catch(() => {})
-      for (let n = 0; n < 30 && (await h.locator('[data-series-sealed="sealed"]').count()); n++) await h.waitForTimeout(100)
-      // The stamps arrive one at a time (about 1.25 s apart), each label typing in after it lands: read once all are out.
+      check('the figures come with no envelope round them and no postmark over them', !(await h.locator('[data-series-sealed]').count()) && !(await h.locator('[data-series-figures] [data-series-postmark]').count()))
+      // The stamps fade up one at a time (about 0.55 s apart), each label typing in after it: read once all are out.
       for (let n = 0; n < 40 && !/things caught/i.test((await showing())?.words ?? ''); n++) await h.waitForTimeout(250)
       await h.waitForTimeout(800)
       Object.assign(page, await showing())

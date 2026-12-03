@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { animate, motion, useMotionTemplate, useMotionValue, useTransform, type TargetAndTransition, type Transition } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
-import { paper as paperSound, stamp as stampSound } from '@/lib/sound'
+import { pageTurn, paper as paperSound, stamp as stampSound } from '@/lib/sound'
 import { barsOf, issueOf, SPAN_INK } from '@/lib/share-card'
 import { dayjs, num, plural } from '../../../../main/dates'
 import { TYPE } from './wrap-look'
@@ -30,7 +30,7 @@ const clothInk = (period: Period): string => SPAN_INK[period]
 /** "'26" */
 const yearMark = (from: string): string => `’${dayjs(from).format('YY')}`
 
-/** A once-only sound at a moment of the page's motion (the thump of a postmark, a strip of paper sliding). */
+/** A once-only sound at a moment of the page's motion (the thump of a postmark, a tag's strip tapped down). */
 function useCue(at: number | undefined, play: () => void): void {
   useEffect(() => {
     if (at === undefined || still()) return
@@ -518,7 +518,8 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
   const [top, ...rest] = books
   const spines = rest.slice(0, 5)
   const turnAt = (at ?? 0) + 0.06 * spines.length + 0.35
-  useCue(at === undefined ? undefined : turnAt, () => paperSound('slide'))
+  // The book turning to face you is heard as the app's soft page, never the paper slide (it reads as a tear).
+  useCue(at === undefined ? undefined : turnAt, () => pageTurn(true))
   const W = 8.2, H = 12.4, D = 1.5
   const book = (
     <motion.div key=":book" data-series-face className="relative shrink-0 [transform-style:preserve-3d]" style={{ width: `${W}em`, height: `${H}em` }}
@@ -558,7 +559,8 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
         <span style={{ fontFamily: TYPE.display, fontSize: '1.15em', letterSpacing: '0.06em', textTransform: 'uppercase', lineHeight: 1, color: 'var(--wp-ink)' }}>The works you drew on</span>
         <span aria-hidden className="h-px w-[3.2em]" style={{ background: 'var(--wp-ink)', opacity: 0.5 }} />
       </div>
-      <div className="flex items-end justify-center gap-[0.75em] [perspective:1200px]">
+      {/* One even gap between every spine and either side of the turned book (its turn keeps its outer corners on its own box). */}
+      <div className="flex items-end justify-center gap-[0.95em] [perspective:1200px]">
         {[...row.slice(0, place), book, ...row.slice(place)]}
       </div>
     </div>
@@ -629,7 +631,6 @@ export function FilmStrip({ pictures, mark, at }: { pictures: { src: string; tit
   const timers = useRef<number[]>([])
   const wind = (k: number): void => {
     stop.current = k
-    paperSound('slide')
     if (still()) y.set(stops[k])
     else animate(y, stops[k], { duration: 0.9, ease: EASE })
   }
@@ -639,7 +640,7 @@ export function FilmStrip({ pictures, mark, at }: { pictures: { src: string; tit
     timers.current = stops.slice(1).map((_, k) => window.setTimeout(() => wind(k + 1), (at + 1.4 + k * 2.4) * 1000))
     return () => timers.current.forEach(clearTimeout)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useCue(at, () => paperSound('slide'))
+  // No sound as it comes or winds on: film is not paper, and the slide read as a tear (the owner, 3 Dec).
   // How far it has wound: a frame's label slides in once the frame has come up (R153), never before.
   const [reach, setReach] = useState(0)
   useEffect(() => y.on('change', (v) => setReach((was) => Math.max(was, v))), [y])
@@ -730,7 +731,7 @@ function FilmFrame({ src, title }: { src: string; title: string }): React.JSX.El
  * with a drawn arrow to its still; no note, no aside. They come in one after another, gliding.
  */
 export function Stills({ stills, at }: { stills: { id: string; src: string; title: string; text: string; who: string | null; credit?: string | null; aside?: string | null }[]; at?: number }): React.JSX.Element {
-  useCue(at, () => paperSound('slide'))
+  // No sound: the stills glide in, nothing is slid or torn (the owner, 3 Dec: "paper rip sound effect makes no sense here").
   const PLACE = ['items-start justify-center pl-[8%] text-left', 'items-center justify-center text-center', 'items-end justify-end pr-[6%] pb-[6%] text-right']
   return (
     // As wide as lets the whole stack stand in the page's height (about 26 lines of type): five stills make a narrow column, as R128's.
@@ -850,47 +851,6 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
 }
 
 /**
- * A sealed envelope over what it holds (the owner's board, R115 "Blind date with a book": wrapped in kraft, a typed tag,
- * a wax seal; Spotify's "Your top five are sealed inside"): kraft paper with a flap and a red wax seal, the clue typed
- * on its tag. It holds for a beat, then the seal breaks, the flap lifts and the envelope slides away, and what was
- * inside is dealt out; a click opens it at once. Motion off: there is no envelope, the contents are simply there.
- */
-export function Sealed({ clue, at, children }: { clue: string; at?: number; children: ReactNode }): React.JSX.Element {
-  const [open, setOpen] = useState(at === undefined || still())
-  useEffect(() => {
-    if (open || at === undefined) return
-    const t = window.setTimeout(() => setOpen(true), (at + 1.6) * 1000)
-    return () => clearTimeout(t)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => void (open && at !== undefined && !still() && paperSound('fold')), [open]) // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <div data-series-sealed={open ? 'open' : 'sealed'} className="relative">
-      {/* Laid out under the envelope from the first frame, so nothing below moves when it opens. */}
-      <div style={{ visibility: open ? 'visible' : 'hidden' }}>{children}</div>
-      {!still() && at !== undefined && (
-        <motion.button type="button" aria-label={`Open: ${clue}`} onClick={() => setOpen(true)} disabled={open}
-          className="absolute inset-[-2%] cursor-pointer [perspective:900px]" style={{ pointerEvents: open ? 'none' : 'auto' }}
-          initial={{ opacity: 0, y: 14 }} animate={open ? { opacity: 0, y: 40, rotate: 3 } : { opacity: 1, y: 0 }}
-          transition={open ? { duration: 0.5, ease: EASE, delay: 0.25 } : { duration: 0.4, ease: EASE, delay: at }}>
-          <span className="absolute inset-0 block" style={{ ...LIFT, background: 'linear-gradient(160deg, #cfae7c, #b98f57 55%, #a67c46)', borderRadius: 3 }}>
-            <span aria-hidden className="absolute inset-0 opacity-60 mix-blend-multiply" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '120px' }} />
-            {/* The back's folds, then the flap that lifts open. */}
-            <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(32deg, transparent 49.6%, rgb(70 45 20 / 0.25) 50%, transparent 50.6%), linear-gradient(-32deg, transparent 49.6%, rgb(70 45 20 / 0.25) 50%, transparent 50.6%)' }} />
-            <motion.span aria-hidden className="absolute inset-x-0 top-0 block h-[56%] origin-top" style={{ background: 'linear-gradient(180deg, #c9a571, #b48a52)', clipPath: 'polygon(0 0, 100% 0, 50% 100%)', filter: 'drop-shadow(0 3px 3px rgb(60 35 15 / 0.35))' }}
-              animate={{ rotateX: open ? 170 : 0 }} transition={{ duration: 0.45, ease: EASE }} />
-            {/* The wax seal, breaking as it opens. */}
-            <motion.span aria-hidden className="absolute top-[56%] left-1/2 grid size-[13%] -translate-1/2 place-items-center rounded-full" style={{ aspectRatio: '1', minWidth: '2.6em', background: 'radial-gradient(circle at 38% 32%, #c0473a, #8e2419 60%, #6d170f)', boxShadow: 'inset 0 0 0 0.25em rgb(0 0 0 / 0.18), 0 2px 4px rgb(60 20 10 / 0.4)', color: 'rgb(255 220 200 / 0.75)', fontFamily: TYPE.display, fontSize: '1.2em' }}
-              animate={open ? { scale: 0.6, opacity: 0 } : { scale: 1, opacity: 1 }} transition={{ duration: 0.25 }}>H</motion.span>
-            {/* The typed tag with its clue. */}
-            <span className="absolute right-[6%] bottom-[8%] max-w-[46%] rotate-[-3deg] px-[0.8em] py-[0.5em] text-left" style={{ background: '#efe4cc', color: PRINT.ink, fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace', fontSize: '0.8em', lineHeight: 1.35, boxShadow: '0 2px 4px rgb(60 35 15 / 0.3)' }}>{clue}</span>
-          </span>
-        </motion.button>
-      )}
-    </div>
-  )
-}
-
-/**
  * A figure printed on the page itself (the owner, 3 Dec, of the black Mono card on the paper: "this graph design does
  * not look like its foreign here to you?"): Mono Charts' order kept (one hero number, what it counts, two facts in
  * small capitals, then one chart), but set in the page's own inks, as a printed almanac sets a table: the hero in the
@@ -998,11 +958,12 @@ export function WordBars({ words, at }: { words: { word: string; n: number }[]; 
   const size = Math.min(34, 150 / Math.max(3, top?.word.length ?? 3))
   return (
     <div data-series-word-bars className="[container-type:inline-size]">
-      {top && <motion.p className="m-0 leading-[0.85] tracking-[-0.02em]" style={{ fontFamily: TYPE.display, fontSize: `${size}cqw`, color: 'var(--wp-ink)' }}
+      {/* Room under the hero for its descenders in its own size, so its count never touches a "p" or "g" (the owner, 3 Dec: "too close"). */}
+      {top && <motion.p className="m-0 leading-[0.85] tracking-[-0.02em]" style={{ fontFamily: TYPE.display, fontSize: `${size}cqw`, color: 'var(--wp-ink)', paddingBottom: '0.2em' }}
         initial={at === undefined || still() ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: at ?? 0 }}>
         {top.word}
       </motion.p>}
-      {top && <p className="m-0 mt-[1.1em] tabular-nums" style={caps('0.7em', { color: 'var(--wp-red)' })}><RollText text={`${num(top.n)} times`} at={at} /></p>}
+      {top && <p data-series-word-count className="m-0 mt-[1.1em] tabular-nums" style={caps('0.7em', { color: 'var(--wp-red)' })}><RollText text={`${num(top.n)} times`} at={at} /></p>}
       <ol className="m-0 mt-[1.2em] list-none space-y-[0.55em] border-t p-0 pt-[0.7em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 30%, transparent)' }}>
         {rest.map((one, i) => (
           <li key={one.word} className="grid items-center gap-x-[0.8em]" style={{ gridTemplateColumns: 'minmax(5em, auto) minmax(0, 1fr) auto' }}>
@@ -1058,13 +1019,13 @@ export function ThemeCountdown({ themes, at }: { themes: { name: string; n: numb
  * type (the figure as the hero, what it counts in small capitals, what it is set against under it), the right half an
  * engraved panel of fine lines with a crest in a ring, so no stamp is a number over an empty middle (the owner, 3 Dec:
  * "cards that are mostly empty are also tacky"). The figure is sized by its length so it never runs off its stamp
- * ("1 h 35 min"). The first breaks the set in solid cloth. The last is postmarked.
+ * ("1 h 35 min"). The first breaks the set in solid cloth. No postmark over them (the owner, 3 Dec: "tacky stamp").
  *
- * They arrive one at a time, never all at once (R151: one real object turning slowly, one fact typing in under it):
- * each stamp turns in depth into its place on the sheet, landing with its tap, and only then what it counts types in
- * under its figure; then the next. Nothing moves once laid, so the sheet comes to rest whole. Motion off: all there.
+ * They arrive one at a time, never all at once: each fades up a few pixels into its place, quietly (no thud: nothing
+ * is pressed down), and what it counts types in under its figure; then the next. Nothing moves once laid, so the
+ * sheet comes to rest whole. Motion off: all there.
  */
-export const STAMP_STEP = 1.25
+export const STAMP_STEP = 0.55
 export function StampSheet({ figures, period, at, from }: { figures: { label: string; value: ReactNode; note?: string; long: number }[]; period: Period; at?: number; from: string }): React.JSX.Element {
   const cloth = clothInk(period)
   const when = (i: number): number | undefined => (at === undefined ? undefined : at + i * STAMP_STEP)
@@ -1076,10 +1037,9 @@ export function StampSheet({ figures, period, at, from }: { figures: { label: st
         const line = solid ? 'rgb(247 241 227 / 0.4)' : `color-mix(in srgb, ${cloth} 55%, transparent)`
         const t = when(i)
         return [
-          <StampThud key={one.label} at={t === undefined ? undefined : t + 0.75} />,
-          <motion.div key={one.label + ':stamp'} data-series-figure={one.label} className="relative aspect-[2/1] [container-type:inline-size]" style={{ ...LIFT, transformPerspective: 700 }}
-            initial={t === undefined || still() ? false : { opacity: 0, rotateY: -62, rotateX: 8, scale: 0.92, y: -6 }} animate={{ opacity: 1, rotateY: 0, rotateX: 0, scale: 1, y: 0 }}
-            transition={{ duration: 0.95, ease: EASE, delay: t ?? 0, opacity: { duration: 0.35, delay: t ?? 0 } }}>
+          <motion.div key={one.label + ':stamp'} data-series-figure={one.label} className="relative aspect-[2/1] [container-type:inline-size]" style={LIFT}
+            initial={t === undefined || still() ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: EASE, delay: t ?? 0 }}>
             <svg aria-hidden viewBox="0 0 200 100" preserveAspectRatio="none" className="absolute inset-0 size-full">
               <path d={perforated(200, 100, 20)} fill={solid ? cloth : PRINT.paper} />
             </svg>
@@ -1087,8 +1047,8 @@ export function StampSheet({ figures, period, at, from }: { figures: { label: st
             <div className="absolute inset-[7%_5%_9%_6%] flex">
               <div className="flex min-w-0 flex-[1.2] flex-col pr-[4cqw]" style={{ color: ink }}>
                 <span className="tabular-nums whitespace-nowrap" style={{ fontFamily: TYPE.display, fontSize: `${Math.min(17, 84 / Math.max(2.5, one.long))}cqw`, lineHeight: 0.9, color: solid ? PRINT.paper : cloth }}>{one.value}</span>
-                <span className="mt-auto" style={caps('4.2cqw', { letterSpacing: '0.08em' })}><Typed text={one.label} at={t === undefined ? undefined : t + 0.85} /></span>
-                {one.note && <span className="mt-[1cqw] truncate" style={caps('3.2cqw', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.72 })}><Typed text={one.note} at={t === undefined ? undefined : t + 0.85 + one.label.length / 34} /></span>}
+                <span className="mt-auto" style={caps('4.2cqw', { letterSpacing: '0.08em' })}><Typed text={one.label} at={t === undefined ? undefined : t + 0.35} /></span>
+                {one.note && <span className="mt-[1cqw] truncate" style={caps('3.2cqw', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.72 })}><Typed text={one.note} at={t === undefined ? undefined : t + 0.35 + one.label.length / 34} /></span>}
               </div>
               {/* The engraved panel: hairlines across, a crest in a ring over them, the series code in its corner. */}
               <div className="relative flex-1 overflow-hidden" style={{ backgroundImage: `repeating-linear-gradient(180deg, ${line} 0 0.7px, transparent 0.7px 2.6px)` }}>
@@ -1098,8 +1058,6 @@ export function StampSheet({ figures, period, at, from }: { figures: { label: st
                 <span aria-hidden className="absolute right-[3%] bottom-[2%]" style={caps('2.6cqw', { color: ink, opacity: 0.7, letterSpacing: '0.06em' })}>No.{i + 1} {yearMark(from)}</span>
               </div>
             </div>
-            {/* In the page's red, as the tag stamp's: black ink off the stamp is lost on the dark page. */}
-            {i === figures.length - 1 && <Postmark at={t === undefined ? undefined : t + 1.9} ink="var(--wp-red)" className="-right-[8%] -bottom-[14%] w-[48%]" waves={false} />}
           </motion.div>
         ]
       })}
@@ -1150,11 +1108,10 @@ export function PatternFigure({ children, at, className = '', size = '7em', labe
 /**
  * A plan struck and rewritten (R155: "pressure" swept with a red highlighter, then "a pause before the next move"
  * written under it): the planned figure is swept red and struck through, then what happened appears on the line
- * below, its room kept from the start so nothing moves. The sweep is heard as a paper slide, the rewrite as a tap.
+ * below, its room kept from the start so nothing moves. The sweep is silent (a paper slide read as a tear), the rewrite a tap.
  */
 export function Struck({ lead, struck, then, at }: { lead: ReactNode; struck: string; then: ReactNode; at?: number }): React.JSX.Element {
   const calm = at === undefined || still()
-  useCue(at === undefined ? undefined : at + 0.35, () => paperSound('slide'))
   useCue(at === undefined ? undefined : at + 1.15, () => paperSound('tap'))
   return (
     <span data-series-struck className="block">
