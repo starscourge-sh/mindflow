@@ -366,7 +366,8 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
         </span>
         <span className="flex-1" />
         {items && !finished && items.length > 0 && (
-          <span data-pass-progress className="text-body font-medium text-foreground tabular-nums">{num(at + 1)} <span className="text-muted-foreground">of {num(items.length)}</span></span>
+          // Each count says what it counts: today's few picked from what waited, this week's untidied, or what was set aside.
+          <span data-pass-progress className="text-body font-medium text-foreground tabular-nums">{num(at + 1)} <span className="text-muted-foreground">of {num(items.length)}{tidy ? (ids ? ' picked for today' : ' from this week') : ' to decide'}</span></span>
         )}
         <Tip label="Close  Esc">
           <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose} className="[-webkit-app-region:no-drag]"><X className="size-3.5" /></Button>

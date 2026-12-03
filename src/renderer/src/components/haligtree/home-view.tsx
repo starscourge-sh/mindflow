@@ -1118,7 +1118,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           {(tidy.length > 0 || again.length > 0) && (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2">
               {tidy.length > 0 && (
-                <List chip="Tidy" title="Old captures to tidy" onAll={() => onView('inbox')}>
+                <List chip="Tidy" title="Picked for today's tidy" onAll={() => onView('inbox')}>
                   {tidy.map((card) => (
                     <ListRow key={card.id} card={card} actions={actions} lead={<KindMark card={card} grain={false} className="mt-px size-5 shrink-0 rounded-[5px] [&_svg]:size-3" />}
                       aside={<span className="mt-0.5 shrink-0 text-xs text-muted-foreground">{whenInLine(card.at)}</span>}>
@@ -1174,7 +1174,8 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
 /** How much of your notes a person or work holds, as the Sources page says it. */
 const tallyOf = (one: SourceSummary): string => {
   const rest = one.count - one.quotes
-  return [one.quotes ? plural(one.quotes, 'quote') : '', rest ? plural(rest, one.quotes ? 'other note' : 'note') : ''].filter(Boolean).join(' · ')
+  // "note" beside "quote", never "other note": under a card's width "Person · 1 quote · 1 othe…" was cut (3 Dec pass).
+  return [one.quotes ? plural(one.quotes, 'quote') : '', rest ? plural(rest, 'note') : ''].filter(Boolean).join(' · ')
 }
 
 /**

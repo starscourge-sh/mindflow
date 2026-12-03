@@ -40,7 +40,7 @@ try {
   check('every way shows its key', look.keys >= 11, String(look.keys))
   const first = await progress()
   const total = Number(first?.match(/of (\d+)/)?.[1] ?? 0)
-  check('the card says where you are, "1 of N"', /^1 of \d+$/.test(first ?? ''), first)
+  check('the card says where you are and what it counts, "1 of N to decide"', /^1 of \d+ to decide$/.test(first ?? ''), first)
   if (shots) await h.screenshot({ path: `${shots}/decide-card.png` })
 
   await h.keyboard.press('p')
