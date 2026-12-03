@@ -188,7 +188,8 @@ export function WelcomeBack({ onOpen, onView }: { onOpen: (type: string, id: str
     <button type="button" data-welcome-back onClick={go} className="group/line flex w-full min-w-0 cursor-pointer items-baseline gap-2 text-left text-control text-muted-foreground outline-none">
       <span className="shrink-0 font-medium text-foreground underline-offset-4 group-hover/line:underline group-hover/line:decoration-foreground/30">Pick up where you left off</span>
       <span data-welcome-back-title className="min-w-0 truncate">{last.title.replace(/\s+/g, ' ').trim() || 'Untitled'}</span>
-      <span className="shrink-0">· {kind} · {where}</span>
+      {/* A word space before its dot, as the Inbox line under it has, not the 8px gap between the lead and the title. */}
+      <span className="-ml-1 shrink-0">· {kind} · {where}</span>
     </button>
   )
 }
