@@ -6,6 +6,9 @@ import { plain } from './haligtree'
 import { LEARN_TAG } from './name'
 import { ownLines } from './gem-worth'
 
+/** A web address standing for a work or a voice (youtube.com, docs.aws.amazon.com, claude.ai). */
+const SITE = /\b[a-z0-9-]+\.(?:com|org|net|io|co|dev|app|tv|me|ai)\b|^[\w.-]+\.[a-z]{2,}$/i
+
 /**
  * Wrapped, read as a book: what a month or a year of your own book held, from the book itself. Lines you kept and
  * where they came from, a thought of yours beside the passage that sparked it, the sources you drew on, the themes you
@@ -231,7 +234,11 @@ export function wrapBook(from: string, to: string): WrapBook {
     })
   const quotes = said.filter((one) => one.text.length >= 12 && one.text.length <= 320)
   const fit = (n: number): number => Math.abs(n - 90)
-  const lines = [...quotes].sort((a, b) => Number(!!b.thought) - Number(!!a.thought) || Number(!!b.who) - Number(!!a.who) || fit(a.text.length) - fit(b.text.length)).slice(0, 8)
+  // A website is never a voice or a work (the owner, 3 Dec: "Who said them: youtube.com, claude.ai"): a line from a
+  // person or a work comes first; one a site gave stands only when there are too few others, and names no one.
+  const fromSite = (one: { who: string | null; from: string | null }): boolean => (!!one.who && SITE.test(one.who)) || (!!one.from && SITE.test(one.from))
+  const lines = [...quotes].sort((a, b) => Number(fromSite(a)) - Number(fromSite(b)) || Number(!!b.thought) - Number(!!a.thought) || Number(!!b.who) - Number(!!a.who) || fit(a.text.length) - fit(b.text.length)).slice(0, 8)
+    .map((one) => (fromSite(one) ? { ...one, who: null, from: null } : one))
 
   const sparked = glosses.filter((one) => !one.private && mine(one.body).trim())
     .map((one) => ({ text: mine(one.body).trim(), passage: (mine(plain(parse(one.passage))) || one.title || '').replace(/\s+/g, ' ').trim(), who: one.attribution?.trim() || null, from: workOf(one.medium), at: one.at }))
@@ -242,6 +249,8 @@ export function wrapBook(from: string, to: string): WrapBook {
   const works = new Map<string, { title: string; by: string | null; n: number }>()
   for (const one of gems.filter((gem) => !gem.private && gem.medium)) {
     const title = workOf(one.medium)!
+    // A website is not a work you read from: never a spine on the shelf.
+    if (SITE.test(title)) continue
     const known = works.get(title.toLowerCase()) ?? { title, by: one.attribution?.trim() || null, n: 0 }
     known.n += 1
     known.by ??= one.attribution?.trim() || null
