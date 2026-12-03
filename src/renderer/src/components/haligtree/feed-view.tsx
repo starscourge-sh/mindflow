@@ -1,6 +1,6 @@
 import { FloatingSwitch } from './tab-chips'
 import { PlainField, type PlainHandle } from './presets'
-import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react'
 import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
 import { hoverNote, hoverThought } from './note-preview'
@@ -27,6 +27,7 @@ import { backOf } from '../../../../main/come-back'
 import { ListSearch, matches } from './note-list'
 import { Switch } from '@/components/ui/switch'
 import { Avatar } from './avatar'
+import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
 import { motion } from 'motion/react'
 import { EASE, motionNow } from '@/lib/motion'
 import { GlossLine, cutWords, keepGloss, openGloss } from './gloss-line'
@@ -101,6 +102,28 @@ const react = (post: FeedPost, reaction: Reaction | null): Promise<Reaction | nu
 
 const KIND_WORD: Record<FeedPost['type'], string> = { nugget: 'Gem', capture: 'Note', article: 'Page', question: 'Question', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Check back', someday: 'Someday goal' }
 export const kindWord = (post: { kind: string; type: FeedPost['type'] }): string => (post.kind === 'quote' ? 'Quote' : KIND_WORD[post.type])
+
+/**
+ * What stands in the avatar's place on a post of your own: what it is, as a mark in the round the Feed's own cards
+ * (review, insight) wear. Your own face on every post repeated one picture down the page (3 Dec critique); a quote
+ * from someone keeps their face, so a face now means someone else's words.
+ */
+export function OwnMark({ icon: Icon, tint }: { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint?: string }): React.JSX.Element {
+  return (
+    <span aria-hidden data-feed-own-mark className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--foreground)_6%,var(--background))] text-(--mf-muted-strong)">
+      <Icon className="size-4" style={tint ? { color: tint } : undefined} />
+    </span>
+  )
+}
+/** A post's own kind, as its mark: the capture's kind, else what the post is. */
+const markOf = (post: FeedPost): { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint?: string } => {
+  const kind = CAPTURE_TYPES.find((one) => one.id === post.kind)
+  if (post.type === 'capture' && kind) return { icon: kind.icon, tint: kind.tint }
+  if (post.type === 'question') return { icon: HelpCircle }
+  if (post.type === 'article') return { icon: FileText }
+  if (post.type === 'day') return { icon: CalendarCheck }
+  return kind ? { icon: kind.icon, tint: kind.tint } : { icon: FileText }
+}
 
 /** A date: "4 Mar", with the year once it is not this year's, or always (`years`) in a thread that spans years. */
 export const written = (at: string, years = false): string => {
@@ -481,7 +504,9 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
       <span className="flex min-w-0 items-center gap-3">
         <ListSearch value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder="Search today's Feed"
           onStep={(by) => { const next = Math.max(0, Math.min(posts.length - 1, cursor + by)); setCursor(next); root.current?.querySelector(`[data-feed-at="${next}"]`)?.scrollIntoView({ block: 'nearest' }) }} />
-        <FeedSaid data-feed-holds>{searching ? `${num(posts.length)} of ${plural(day.length, 'post')}` : holds}</FeedSaid>
+        {/* A count at a glance, as every list's: "25 posts". The split by kind is the tip's, where a sentence of it is wanted. */}
+        {searching ? <FeedSaid data-feed-holds>{`${num(posts.length)} of ${plural(day.length, 'post')}`}</FeedSaid>
+          : <Tip label={holds}><FeedSaid data-feed-holds>{plural(day.length, 'post')}</FeedSaid></Tip>}
       </span>
     ) : undefined}>
       {/* A narrow column of posts with the side column beside it, as a social feed. */}
@@ -734,7 +759,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
         <div className="flex w-9 shrink-0 flex-col items-center">
           {quote && post.who ? (
             <button type="button" aria-label={`Open ${post.who}'s page`} onClick={openWho} className="mt-0.5 shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-ring"><Avatar name={account} size={36} /></button>
-          ) : <Avatar name={account} size={36} className="mt-0.5 shrink-0" />}
+          ) : account === 'You' ? <OwnMark {...markOf(post)} /> : <Avatar name={account} size={36} className="mt-0.5 shrink-0" />}
           {(joined || hang) && <span aria-hidden className="mt-1 w-px flex-1 bg-border" />}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -1106,7 +1131,7 @@ function CheckBackPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: 
       {/* Laid out as every post: the avatar beside one header line (who, what it is, when), then the decision as a
           one-line link, its lines, and the actions (the owner, 2 Dec: an avatar alone, the icon on a line of its own). */}
       <div className="flex gap-3">
-        <div className="flex w-9 shrink-0 flex-col items-center"><Avatar name="You" size={36} className="mt-0.5 shrink-0" /></div>
+        <div className="flex w-9 shrink-0 flex-col items-center"><OwnMark icon={CalendarCheck} /></div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="flex min-w-0 items-baseline gap-1.5 text-control">
             <span data-feed-kind-lead className="shrink-0 font-semibold text-foreground">Decision</span>
@@ -1181,7 +1206,7 @@ function SomedayPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: st
     <li data-feed-post="someday" data-feed-id={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
       <CursorRing on={!!mark?.cursor} />
       <div className="flex gap-3">
-        <div className="flex w-9 shrink-0 flex-col items-center"><Avatar name="You" size={36} className="mt-0.5 shrink-0" /></div>
+        <div className="flex w-9 shrink-0 flex-col items-center"><OwnMark icon={Flag} /></div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="flex min-w-0 items-baseline gap-1.5 text-control">
             <span data-feed-kind-lead className="shrink-0 font-semibold text-foreground">Someday goal</span>
@@ -1234,7 +1259,7 @@ function PairPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: strin
       <CursorRing on={!!mark?.cursor} />
       <p data-feed-context className="pl-12 text-control text-muted-foreground">Two subjects, one thread</p>
       <div className="flex gap-3">
-        <div className="flex w-9 shrink-0 flex-col items-center"><Avatar name="You" size={36} className="mt-0.5 shrink-0" /></div>
+        <div className="flex w-9 shrink-0 flex-col items-center"><OwnMark icon={Link2} /></div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p data-feed-pair-why className="text-body text-foreground/90">
             {pairSaid(why)}
@@ -1274,7 +1299,7 @@ function PollPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
     <li data-feed-post="poll" data-feed-id={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-feed-answer={answer ?? undefined} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
       <CursorRing on={!!mark?.cursor} />
       <div className="flex gap-3">
-        <div className="flex w-9 shrink-0 flex-col items-center"><Avatar name="You" size={36} className="mt-0.5 shrink-0" /></div>
+        <div className="flex w-9 shrink-0 flex-col items-center"><OwnMark icon={HelpCircle} /></div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <PostHead post={post} said="decided" />
           <p data-feed-poll-ask className="text-body hyphens-auto [overflow-wrap:break-word] text-foreground">You chose <strong className="font-semibold">{post.title.replace(/[.\s]+$/, '')}</strong>. Was it right?</p>
@@ -1350,13 +1375,15 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
       <CursorRing on={!!mark?.cursor} />
       {/* Unmistakably a review, never a post of your words: "Review" over it as an insight names its kind, a card's
           mark in the avatar's place, and the card itself, its question on the face, turned over to its answer. */}
-      <p data-feed-context data-feed-review-label className="w-fit pl-12 text-control text-muted-foreground">Review<span aria-hidden> · </span>{graded ? 'graded here' : 'due now'}</p>
       <div className="flex gap-3">
         <div className="flex w-9 shrink-0 flex-col items-center">
-          <span aria-hidden className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--foreground)_6%,var(--background))] text-(--mf-muted-strong)"><SquareStack className="size-4" /></span>
+          <OwnMark icon={SquareStack} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div data-feed-quiz-card className="max-w-[34rem] [perspective:900px]">
+          {/* Headed as every post is, beside its mark ("Review card · due now"), and as wide as a quote's box: a label over
+              the row and a narrower card broke the posts' rhythm mid-stream (3 Dec critique). */}
+          <p data-feed-context data-feed-review-label className="flex min-w-0 items-baseline gap-1.5 text-control text-muted-foreground"><span className="font-semibold text-foreground">Review card</span><span aria-hidden>·</span>{graded ? 'graded here' : 'due now'}</p>
+          <div data-feed-quiz-card className="[perspective:900px]">
             <motion.div key={shown ? 'answer' : 'question'} data-feed-quiz-side={shown ? 'answer' : 'question'}
               initial={motionNow() === 'all' ? { rotateX: -80, opacity: 0 } : motionNow() === 'fade' ? { opacity: 0 } : false}
               animate={{ rotateX: 0, opacity: 1 }} transition={{ duration: 0.26, ease: EASE }}
