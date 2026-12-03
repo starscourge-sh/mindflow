@@ -629,7 +629,8 @@ try {
     check('4 Today grouped by tag and sorted by name: the same row, with its dot and its time', (byTag.headings > 0 || byTag.tagged === 0) && byTag.dot && /min so far$/.test(byTag.time ?? ''), JSON.stringify(byTag))
     await h.evaluate(() => localStorage.removeItem('view:tasks:today'))
     await v('session:cancel', (await running())?.id)
-    const later = (await v('task:add', 't1 put off someday')).id
+    // No day at all is Later's; "someday" is Maybe since 30 Nov, folded at the foot of a tab and counted nowhere.
+    const later = (await v('task:add', 't1 put off for a while')).id
     const routine = (await v('task:add', 't1 routine every day')).id
     for (const [tab, name, id] of [['later', 'Later', later], ['routines', 'Routines', routine]]) {
       await v('session:start', id, '', 25 * MIN)
