@@ -1010,7 +1010,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                     // corner it left the frame a large empty card with one line in it (3 Dec pass). The frame stays one
                     // size, so nothing jumps as the arrows move.
                     ? <div key={action.label} data-action-line={plain ? '' : undefined} className="flex min-h-full flex-col items-center justify-center gap-3 px-8 py-8 text-center">
-                      <span aria-hidden className="flex size-14 items-center justify-center rounded-2xl bg-[color-mix(in_oklab,var(--foreground)_6%,transparent)] text-foreground/80 [&>svg]:size-7">
+                      <span aria-hidden className="flex size-14 items-center justify-center rounded-2xl bg-[color-mix(in_oklab,var(--foreground)_6%,transparent)] text-(--mf-muted-strong) [&>svg]:size-7">
                         {action.mark ? <span className="flex size-7 items-center [&>*]:size-7">{action.mark}</span> : action.icon ? <AliveIcon icon={action.icon} size={28} className="shrink-0" /> : <ActionIcon label={action.label} />}
                       </span>
                       <div className="flex max-w-[22rem] flex-col items-center">

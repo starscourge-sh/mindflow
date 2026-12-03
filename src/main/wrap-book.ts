@@ -108,7 +108,7 @@ const runOf = (days: string[]): { n: number; from: string; to: string } => {
  * The words of the app itself and of keeping notes in it, never what the person thinks about (the 3 Dec critique:
  * "book", "read", "list", "open", "look" and "tasks" came top, the app's own vocabulary).
  */
-const TOOLING = new Set(`book books read reads reading list lists open opened look looks looking task tasks todo todos review reviews card cards gem gems inbox capture captures captured journal digest haligtree app apps link links click clicked button page want wants need needs used using add added adding make makes made file files folder folders save saved tag tags item items write wrote written writing thing stuff idea ideas also`.split(/\s+/))
+const TOOLING = new Set(['book', 'books', 'read', 'reads', 'reading', 'list', 'lists', 'open', 'opened', 'look', 'looks', 'looking', 'task', 'tasks', 'todo', 'todos', 'review', 'reviews', 'card', 'cards', 'gem', 'gems', 'inbox', 'capture', 'captures', 'captured', 'journal', 'digest', 'haligtree', 'app', 'apps', 'link', 'links', 'click', 'clicked', 'button', 'page', 'want', 'wants', 'need', 'needs', 'used', 'using', 'add', 'added', 'adding', 'make', 'makes', 'made', 'file', 'files', 'folder', 'folders', 'save', 'saved', 'tag', 'tags', 'item', 'items', 'write', 'wrote', 'written', 'writing', 'thing', 'stuff', 'idea', 'ideas', 'also'])
 /** One key for the forms of a word ("reading", "reads" and "read"; "books" and "book"), so they are counted together. */
 const stemOf = (word: string): string => word.replace(/(?:ings?|ed|es|s)$/, '') || word
 const counted = (words: string[]): { word: string; n: number }[] => {
