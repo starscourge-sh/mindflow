@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # The final UI pass: findings (items 324 and 325)
 
 Each line: page, book (sb = sandbox, own = the owner's book copy), light/dark, what is wrong, the picture, severity, and fixed (commit) or not (why). The owner's book is private: findings there are told by page and place only.
@@ -50,3 +51,41 @@ Pictures read: every frame of the 12 pages in `pass/sb/` and in `pass/own/`, lig
 - Journal day, sb and own, light, top: no "Versions" row; the clock beside the arrows in the bar, and pressing it shows the stepper above the writing.
 - Week, Month and Year pages, sb and own, light and dark, top: the painting card with the name over it; Year with its own painting. Also with Scenery off in Settings: the old titles in place.
 - Journal day, own and sb, foot: a caught and settled note under "Resolved" only.
+=======
+# Final UI pass: findings (items 324 and 325)
+
+Each line: page, book (sb = sandbox, own = the owner's book copy), light/dark, what is wrong, the picture, severity, and fixed (commit) or not (why). The owner's book is private: findings name only the page and the place.
+
+## Library and remembering
+
+Pages: Review, Queue, Gems, Questions, Looked up, Sources, Writing (articles), Files, Feed, Map, Tags. Pictures read: every `review`, `queue`, `nuggets`, `questions`, `lookups`, `sources`, `articles`, `media`, `feed`, `map`, `tags` frame in both folders, top/middle/foot where taken.
+
+Fixed
+- Review, sb, both: the Film deck said "1 due · 1 not studied yet" over "1 card": a new card was counted both as new and as due (its due date is set when it is made), in your own decks only; shared decks already counted it once. `review-3foot-light.png`. Numbers. Fixed b73da6055 (decks.tsx `ownDecks`).
+- Queue, sb, light: a Gem row and a Page row wore the same page drawing as a Note; the sidebar and Recent draw a gem's books and a page's page. `queue-1top-light.png`. Inconsistent. Fixed eb98dbff2 (lib/reading-queue.ts `kindOf`, used by the Queue page, Home's small queue and the queue panel).
+- Queue, own, dark (empty): the example's "Up next" island stood 20px wider on each side than the painting and the Example line above it. `queue-1top-dark.png`. Layout. Fixed eb98dbff2 (queue-view.tsx).
+- Gems, own, light/dark: every gem with no card and no source ended "4d ·", a dot with nothing after it; sb dark: "1y · · #work", two dots. `nuggets-1top-light.png`, `nuggets-2mid-light.png` (own), `nuggets-3foot-dark.png` (sb). Bug. Fixed 8abae2636 (items-view.tsx `rowOf`: no sub line when there is nothing to say). Writing's Gems tab used the same rows, so it is fixed there too (`articles-2mid-dark.png`, own).
+- Questions, both: the count sat on the right behind a hairline with nothing before it, because the floating Open/Answered/Looked up/Words switch was passed as the line's "lead" while it is drawn at the foot. Gems and Queue open their line with the count. `questions-1top-light.png` (sb), `questions-1top-dark.png` (own). Inconsistent. Fixed 43bca613b (items-view.tsx).
+- Looked up, both: same stray hairline, and the count said "8 items" / "10 items". `lookups-1top-light.png` (sb), `lookups-1top-dark.png` (own). Inconsistent / text. Fixed 0d4b20bfc ("8 looked up", count at the left; home.tsx, captures-view.tsx unit, questions-view.tsx wrapper takes no room).
+- Sources, both: the search box read "Find a person or a so", cut off; the sort said "Recents". `sources-1top-light.png` (both), `sources-3foot-dark.png` (sb). Text cut off. Fixed cfea4e8b6 ("Find by name", "Recently cited").
+- Files, both: Recent tiles read "Recording · Added ..." and "Video · Opened 29 ..." cut short; the tape, cover and play mark already say the kind. `media-1top-light.png` (sb), `media-1top-dark.png` (own). Text cut off. Fixed 1ef075db4 (files-shelves.tsx; a document keeps its kind word, its face may be only an icon).
+- Review, own, light: "50% of days studied" over a year's grid with one filled square: the share counts from the first review, not the year. `review-1top-light.png` (own). Numbers. Fixed 797f411eb ("of days since you began").
+
+Not fixed
+- Feed, both: the same floating-switch-as-lead pattern (feed-view.tsx `tabs`), but Feed has no count, so nothing visible is wrong on its line except the hairline before "9 quotes, 5 gems…" which is Feed's own. Left. `feed-1top-light.png`.
+- Goals and Stats pass their floating switch as `lead` too (goals-view.tsx:776, stats-view.tsx:216): if either also shows a count, it has the same stray hairline. Outside my area; named for their helper.
+- Feed, sb: three header grammars in one stream ("You your decision, in your own words · check back on 5 Dec", "You Question · 14 Nov", "A quote you kept, back after 3 days" above "You Quote · 28 Nov"). `feed-1top-light.png`, `feed-1top-dark.png` (own). Inconsistent. Not fixed: needs one decided post header; a design choice for the owner.
+- Review, sb, both: "39 days in a row now · 2 rest days in hand" wraps to three lines while the other three numbers take two. `review-1top-light.png`. Small. Not fixed.
+- Review, both: the year grid stops about 320px short of its card's right edge (it fits whole weeks only). `review-1top-light.png`. Small. Not fixed.
+- Review, sb, Paper: each deck tile has a tall empty middle between its counts and its foot. `review-3foot-light.png`. Tacky. Not fixed: needs a look decision (cover, sample card) against the 3D book bar.
+- Review, own: one deck "Empty: click to make a card" while "How much of each book has cards" says 2 of 25 pages have cards and the year has 1 review: those cards sit in no deck. True, but reads as a contradiction. Not fixed.
+- Queue, sb: "5 to read" (top line), "Up next 5" and "2 of 7 read" say the same count three ways on one screen. `queue-1top-light.png`. Duplication. Not fixed: which one goes is a call for the owner.
+- Queue, sb: Read rows are one line with the date on the right; Up next rows are two lines with "Note · added yesterday" under. Same object, two row shapes. Inconsistent. Not fixed.
+- Looked up, own: Wikipedia meanings repeat the headword ("Byzantine Empire  The Byzantine Empire, also known as…"); some headwords lowercase ("digest", "skeuomorphism") beside capitalised ones. `lookups-1top-dark.png`. Small. Not fixed (the person's own words and the source's text).
+- Sources, sb: one work split into many sources ("Hamlet, Act 5, Scene 2", "Act 2, Scene 2", "Act 1, Scene 5", four "Pride and Prejudice, chapter N"). `sources-3foot-dark.png`. Duplication. Not fixed: grouping a work's parts is a data change.
+- Sources, own: "Recently cited" puts 35 people with "No notes yet" first. `sources-1top-light.png` (own). Not fixed: true to the data; worth a look whether empty people should sort last.
+- Sources, both: "New person", "New source" and "Add a work" side by side; a newcomer cannot tell a source from a work. Not fixed: naming decision.
+- Map, own, dark: dots about 3px and dim grey on near black, spread thin over the whole pane. `map-1top-dark.png`. Small. Not fixed.
+- Tags, both: the search box and the Most used / Lately / A to Z switch sit in the page body, where every other list keeps search and sort in the top line. `tags-1top-light.png`. Inconsistent. Not fixed: moving them changes tags-view's layout; worth doing in the next round.
+- Writing, sb: the sidebar says Gems 122, Writing's Gems tab says 115; sidebar Writing 23 against "11 pages, 7 folders". `articles-1top-light.png`. Numbers. Not checked to the bottom in time: needs the two queries compared.
+>>>>>>> ce462fc69 (UI pass findings for Library and remembering: what each picture showed, what was fixed, and what still needs a decision)
