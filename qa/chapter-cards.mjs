@@ -141,17 +141,12 @@ for (const level of ['every', 'ai']) {
     await h.keyboard.press('Escape')
     await wait(300)
     check('ai: Esc closes it', (await h.locator('[data-chapter-cards]').count()) === 0)
-    // The page's right-click opens it too.
+    // A page's right-click no longer offers it (78c0e096d, 21 Nov): the chapter's cards live on the sparkles button,
+    // or its row behind “More”, alone. Checked so the line is not quietly brought back.
     await h.click('.pdf-reader .pdf-page[data-page="8"]', { button: 'right', position: { x: 200, y: 400 } })
     await wait(400)
-    const line = h.locator('[role="menuitem"]', { hasText: 'Five cards from this chapter' })
-    check('ai: a page’s right-click has “Five cards from this chapter”', (await line.count()) === 1)
-    if ((await line.count()) === 1) {
-      await line.click()
-      await waitFor(() => h.evaluate(() => !!document.querySelector('[data-chapter-cards]')))
-      check('ai: and it opens the same panel', (await h.locator('[data-chapter-cards]').count()) === 1)
-      await h.keyboard.press('Escape')
-    }
+    check('ai: a page’s right-click does not offer “Five cards from this chapter” (it lives on the bar)', (await h.locator('[role="menuitem"]', { hasText: 'Five cards' }).count()) === 0)
+    await h.keyboard.press('Escape')
   } catch (error) {
     check(`${level}: ran without throwing`, false, String(error?.stack ?? error))
   } finally {
