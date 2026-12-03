@@ -110,36 +110,21 @@ export const written = (at: string, years = false): string => {
 
 /** The line over a post, when there is one: one you restacked, or one from long ago. */
 const contextOf = (post: FeedPost): string | null => {
-  if (post.restack) return 'You said it again'
+  if (post.restack) return 'said again'
   // Kept long ago and linked to nothing: opened, an @ in it links it.
-  if (post.unlinked) return `From the archives: you kept this ${num(post.unlinked)} months ago and never linked it.`
+  if (post.unlinked) return `from the archives, never linked`
   // Brought in by an importer: from your archives, whatever its date says.
-  if (post.archive) return 'From the archives'
+  if (post.archive) return 'from the archives'
   // A thought added lately is hearing from it: only what has been quiet a year is from the archives.
   const last = [post.seen, post.gloss?.at, post.made].filter((one): one is string => !!one).sort().at(-1)!
   const made = dayjs(post.made)
-  if (made.format('MM-DD') === dayjs().format('MM-DD') && made.year() < dayjs().year()) return dayjs().year() - made.year() === 1 ? 'A year ago today' : `${dayjs().year() - made.year()} years ago today`
-  if (dayjs().diff(dayjs(last), 'day') >= 365) return 'From the archives'
+  if (made.format('MM-DD') === dayjs().format('MM-DD') && made.year() < dayjs().year()) return dayjs().year() - made.year() === 1 ? 'a year ago today' : `${dayjs().year() - made.year()} years ago today`
+  if (dayjs().diff(dayjs(last), 'day') >= 365) return 'from the archives'
   // Its first time here says nothing the post's own line ("You Note · 16 Oct") does not: said over nearly every post, the
   // same sentence 13 times down one Feed read as filler (the user, 25 Nov: "whats wrong with this feed?"). Only a line
   // that tells you something stays: back after how long, from the archives, a year ago today.
-  return post.seen ? whyHere(post) : null
-}
-
-/**
- * Why a post is in the Feed at all, in plain words, said over every post that has no other line: what you kept it as,
- * and how long it has been away ("A quote you kept, back after 3 weeks").
- */
-export const whyHere = (post: Pick<FeedPost, 'type' | 'kind' | 'seen' | 'archive'>): string => {
-  const what = post.kind === 'quote' ? 'A quote you kept'
-    : post.type === 'nugget' ? 'A gem you kept'
-    : post.type === 'question' ? 'A question you hold'
-    : post.type === 'day' ? 'A Journal day'
-    : post.type === 'article' ? 'A page of yours'
-    : post.type === 'highlight' ? 'A line you highlighted'
-    : post.archive ? 'A note you brought in'
-    : 'A note you kept'
-  return `${what}, ${post.seen ? `back after ${quietFor(post.seen)}` : 'its first time in your Feed'}`
+  // What it is the header already says ("You Quote"): only how long it was away is added.
+  return post.seen ? `back after ${quietFor(post.seen)}` : null
 }
 
 /** Your own history with it, where it says something: "3 replies over 2 years", "seen 4 times". */
@@ -745,8 +730,6 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     <li ref={self} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-drag-open={preview ? undefined : `${post.type}:${post.id}`} data-drag-title={title} data-look-group data-feed-post={post.type} data-feed-id={post.id} data-feed-archive={post.archive || undefined} data-feed-kind={post.kind} data-feed-react={chosen ?? undefined} data-private={post.private || undefined}
       className={cn('relative isolate flex flex-col gap-1 py-4 first:pt-0', !alone && 'border-b last:border-b-0', alone && joined && 'pb-3')} data-set-aside={chosen === 'less' ? '' : undefined}>
       <CursorRing on={!!mark?.cursor} />
-      {context && <p data-feed-context className="flex items-center gap-1.5 pl-12 text-control text-muted-foreground">{post.restack && <Repeat2 className="size-3.5" />}{context}
-        {post.unlinked && !preview && <button type="button" data-feed-unlinked onClick={onOpen} className="rounded-sm font-medium text-primary underline-offset-2 hover:underline">Open it</button>}</p>}
       <div className="flex gap-3">
         <div className="flex w-9 shrink-0 flex-col items-center">
           {quote && post.who ? (
@@ -768,6 +751,17 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
               </button>
             ) : (
               <time dateTime={post.made} className="shrink-0 text-muted-foreground tabular-nums">{written(post.made)}</time>
+            )}
+            {/* Why it is here, at the end of the one header line every post has ("You Quote · 28 Nov · back after 3 days"):
+                a second line over the post, in another grammar, made three heading styles in one stream (3 Dec). */}
+            {context && (
+              <>
+                <span aria-hidden className="shrink-0 text-muted-foreground">·</span>
+                <span data-feed-context className="flex min-w-0 items-baseline gap-1.5 text-muted-foreground">
+                  {post.restack && <Repeat2 className="size-3.5 shrink-0 self-center" />}<span className="truncate">{context}</span>
+                  {post.unlinked && !preview && <button type="button" data-feed-unlinked onClick={onOpen} className="shrink-0 rounded-sm font-medium text-primary underline-offset-2 hover:underline">Open it</button>}
+                </span>
+              </>
             )}
             {/* Less of this, as X and Substack hide a post: a quiet × at its top right, held in the line's height. */}
             {post.type !== 'day' && !preview && !onUnlike && (
@@ -1115,7 +1109,9 @@ function CheckBackPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: 
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="flex min-w-0 items-baseline gap-1.5 text-control">
             <span data-feed-account className="shrink-0 font-semibold text-foreground">You</span>
-            <span data-feed-context className="truncate text-muted-foreground">your decision, in your own words · check back {when}</span>
+            <span className="shrink-0 text-muted-foreground">Decision</span>
+            <span aria-hidden className="shrink-0 text-muted-foreground">·</span>
+            <span data-feed-context className="truncate text-muted-foreground">check back {when}</span>
           </p>
           <h3 data-checkback-head className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-body font-semibold text-foreground">
             <CalendarCheck className="size-4 shrink-0 text-muted-foreground" />
@@ -1189,7 +1185,9 @@ function SomedayPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: st
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="flex min-w-0 items-baseline gap-1.5 text-control">
             <span data-feed-account className="shrink-0 font-semibold text-foreground">You</span>
-            <span data-feed-context className="truncate text-muted-foreground">a someday goal, on your life list since {dayMonth(asked.made)}</span>
+            <span className="shrink-0 text-muted-foreground">Someday goal</span>
+            <span aria-hidden className="shrink-0 text-muted-foreground">·</span>
+            <span data-feed-context className="truncate text-muted-foreground">on your life list since {dayMonth(asked.made)}</span>
           </p>
           <h3 data-someday-head className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-body font-semibold text-foreground">
             <Flag className="size-4 shrink-0 text-muted-foreground" />

@@ -123,7 +123,7 @@ try {
     && (await back.locator('[data-checkback-ask]').innerText()).includes("You said you'd ask: Does saying nothing still hold?")
     && (await back.locator('[data-checkback-ask]').evaluate((one) => Number(getComputedStyle(one).fontWeight) >= 600))
     && (await back.locator('[data-checkback-reopen]').innerText()).includes('Reopen only if: It happens at my party.'))
-  check('labelled as the person\'s own words, not as made by Apple Intelligence', (await back.locator('[data-insight-made]').count()) === 0 && /own words/.test(await back.locator('[data-feed-context]').innerText()))
+  check('labelled as the person\'s own words, not as made by Apple Intelligence', (await back.locator('[data-insight-made]').count()) === 0 && (await back.locator('[data-feed-account]').innerText()).trim() === 'You' && /check back/.test(await back.locator('[data-feed-context]').innerText()))
   const again = await shownIds(h, v)
   check('the decision is in the Feed once, never among the rest', again.filter((one) => one === party.id).length === 1, `${again.filter((one) => one === party.id).length} times`)
   await back.locator('[data-checkback-hold]').click()
@@ -186,7 +186,7 @@ try {
   check('a full Feed from imported notes and highlights, without AI', (await posts.count()) >= 15, await posts.count())
   const kinds = await posts.evaluateAll((all) => [...new Set(all.map((one) => one.dataset.feedPost))])
   check('only what the book holds: notes brought in and highlights', kinds.every((one) => one === 'capture' || one === 'highlight' || one === 'pair' || one === 'quiz'), kinds.join(', '))
-  check('imported notes say "From the archives"', (await h.locator('[data-feed-archive] [data-feed-context]').first().innerText().catch(() => '')).includes('From the archives'))
+  check('imported notes say "From the archives"', /from the archives/i.test(await h.locator('[data-feed-archive] [data-feed-context]').first().innerText().catch(() => '')))
   const marks = h.locator('[data-feed-post="highlight"]')
   check('highlights come up as posts', (await marks.count()) >= 1, await marks.count())
   if (await marks.count()) {
