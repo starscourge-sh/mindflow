@@ -233,7 +233,6 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
   useReading(!studied)
   const [on, setOn] = useState<string | null>(null)
   const [point, setPoint] = useState<number | null>(null)
-  const cell = SQUARE
   // As many whole weeks as its card has room for, up to a year: on a narrow window the oldest weeks are left out,
   // not cut through at the card's edge with their month names ("Jan" in half).
   const box = useRef<HTMLDivElement>(null)
@@ -247,7 +246,10 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
     return () => watch.disconnect()
   }, [])
   // The weekday names' column (about 28px and its gap) comes off the room first.
-  const weeks = room ? Math.max(8, Math.min(53, Math.floor((room - 8 - 34 + GAP) / (cell + GAP)))) : 53
+  const weeks = room ? Math.max(8, Math.min(53, Math.floor((room - 8 - 34 + GAP) / (SQUARE + GAP)))) : 53
+  // A whole year with room to spare: its squares grow to fill the card's width (up to half again), where the grid
+  // stopped a fifth short of the card's right edge (3 Dec). Narrower, they keep their size and the oldest weeks go.
+  const cell = room && weeks === 53 ? Math.max(SQUARE, Math.min(Math.round(SQUARE * 1.5), Math.floor(((room - 8 - 34 + GAP) / 53 - GAP) * 2) / 2)) : SQUARE
   // Whole weeks, Monday at the top, ending on this week: today sits in the last column.
   const start = dayjs().startOf('day').subtract((dayjs().day() + 6) % 7, 'day').subtract(weeks - 1, 'week')
   const todayKey = dayjs().format('YYYY-MM-DD')
@@ -256,7 +258,7 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
   const share = studied && studied.days.of ? Math.round((studied.days.reviewed / studied.days.of) * 100) : 0
   const numbers: [string, string][] = [
     // Days in a row, as Review's end counts them: a week in a row banks a rest day, so a day off is never a loss.
-    [plural(studied?.streak.current ?? 0, 'day', 'days'), studied?.streak.banked ? `in a row now · ${plural(studied.streak.banked, 'rest day', 'rest days')} in hand` : 'in a row now'],
+    [plural(studied?.streak.current ?? 0, 'day', 'days'), studied?.streak.banked ? `in a row, ${plural(studied.streak.banked, 'rest day', 'rest days')} in hand` : 'in a row now'],
     [plural(studied?.streak.longest ?? 0, 'day', 'days'), 'longest run'],
     [plural(studied?.average ?? 0, 'card', 'cards'), 'a day when studying'],
     // Counted from the first review (at most a year), so it says so: "50% of days studied" over a year's grid with one
