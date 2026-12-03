@@ -139,8 +139,10 @@ export function PowersView({ onView }: { onView: (id: string, focus?: string) =>
               {/* How far through this tab, always: from 0, so there is something to fill. */}
               {here.length > 0 && (
                 <div data-powers-tried className="mt-4 flex max-w-[22rem] flex-col gap-1.5">
+                  {/* Never a score of what is not done yet: at none, how many there are to try; then how many tried. */}
                   <p className="flex items-center gap-2 text-control text-muted-foreground">
-                    <span className="font-semibold text-foreground tabular-nums">{num(tried)} of {num(here.length)}</span> tried
+                    {tried ? <><span className="font-semibold text-foreground tabular-nums">{num(tried)} of {num(here.length)}</span> tried</>
+                      : <><span className="font-semibold text-foreground tabular-nums">{num(here.length)}</span> {here.length === 1 ? 'thing' : 'things'} to try</>}
                   </p>
                   <ProgressBar value={tried / here.length} label={`${tried} of ${num(here.length)} tried`} thick={3} />
                 </div>
@@ -319,10 +321,17 @@ function Card({ power, used, caps, onView, first }: { power: Power; used: boolea
       </div>
       <div className="flex min-w-0 flex-1 flex-col px-3 pt-3 pb-1.5">
         {/* A short bold name, then one plain sentence, smaller and quieter: the macOS pair. */}
-        <h3 className="text-[0.9375rem] leading-snug font-semibold text-foreground">{power.name}</h3>
+        {/* The keys are the thing to learn: beside the name, in full-size caps in the ink, never tiny grey chips at the foot. */}
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="min-w-0 text-[0.9375rem] leading-snug font-semibold text-foreground">{power.name}</h3>
+          {!!power.keys?.length && (
+            <span data-power-keys className="flex shrink-0 items-center gap-1.5">
+              {power.keys.map((keys) => <span key={keys} className="flex gap-0.5"><Pressed keys={keys} each={!keys.includes(' ')} className="h-6 min-w-6 rounded-[5px] px-1.5 text-control text-foreground" /></span>)}
+            </span>
+          )}
+        </div>
         <p className="mt-1 text-control leading-snug text-muted-foreground">{power.line}</p>
         <div className="mt-auto flex min-h-7 items-center gap-1.5 pt-3">
-          {power.keys?.map((keys) => <span key={keys} className="flex gap-0.5"><Pressed keys={keys} each={!keys.includes(' ')} /></span>)}
           {/* Only a Mac it is limited to is named: “Every Mac” on most cards said nothing. */}
           {has && power.needs && power.needs !== 'every' && <span data-which className="ml-1 truncate text-meta text-muted-foreground">{WHICH[power.needs]}</span>}
           {!has ? (
