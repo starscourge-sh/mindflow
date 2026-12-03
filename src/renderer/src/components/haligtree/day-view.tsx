@@ -26,7 +26,7 @@ import { DayBrief } from './day-brief'
 import { DayEvents } from './calendar-events'
 import { LivingCaret, PageCap, WriterLine, dayCaption, useWritingQuiet } from './day-writing'
 import { domOf, useEditorDom } from '@/lib/editor-dom'
-import { RoomFoot, useWritingRoom } from './writing-room'
+import { RoomFirst, RoomFoot, SpeakFoot, useWritingRoom } from './writing-room'
 import { Proofread } from './proofread'
 import { useWritingSound } from './writing-sound'
 import { DayMarks } from './milestones'
@@ -113,7 +113,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
   const caption = useMemo(() => dayCaption(), [day])
   // The rest of the page steps back while you write; the time spent writing today.
   const spent = useWritingQuiet(writer, day)
-  // The writing room: these words over the whole window (⇧⌘↵, Esc leaves).
+  // The quiet room: these words over the whole window (⇧⌘↵, Esc leaves); "Speak" comes into it to speak instead.
   const room = useWritingRoom(writer)
   useWritingSound(writer, day === today || room.on, room.on)
   // Written elsewhere while open (the Feed's "Use this", a Blurt, the other
@@ -149,9 +149,9 @@ export function DayView({ onOpen, start, onScale, onView }: {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
-  // A spoken entry: its recording, while its words are made out and its themes offered (spoken-entry.tsx).
-  const [spoken, setSpoken] = useState<{ day: string; src: string } | null>(null)
-  const speak = (): void => void (writer && speakEntry(writer).then((src) => src && setSpoken({ day, src })))
+  // A spoken entry: its words, while their themes are offered (spoken-entry.tsx).
+  const [spoken, setSpoken] = useState<{ day: string; words: string } | null>(null)
+  const speak = (): void => void (writer && !room.on && speakEntry(writer, () => room.open('speak'), (words) => setSpoken({ day, words })))
   const tick = (): void => {
     const on = !data?.reviewed
     chime(on ? 'done' : 'off')
@@ -192,6 +192,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           // The words on the page itself, no box: today a still caption over them for the hour, a click anywhere under them puts the caret in.
           <div data-day-write data-caret-room {...room.room} spellCheck={settings?.spellJournal === false ? false : undefined} onClick={(event) => void (event.target === event.currentTarget && writer && !writer.isDestroyed && writer.commands.focus('end'))}
             className="relative mt-2 min-h-36 cursor-text [--mf-padding:0.25rem_0]">
+          {room.on && <RoomFirst way={room.way} />}
           {day === today && <p data-day-caption className="mb-1 text-sm text-muted-foreground">{caption}</p>}
           <HaligtreeEditor
             key={`${day}-${restored?.day === day ? restored.rev : 0}`}
@@ -221,10 +222,12 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <PageCap editor={writer} />
           <WriterLine editor={writer} day={day} spent={spent} today={day === today} />
           {day === today && <DayBreath editor={writer} day={day} />}
-          {room.on && <RoomFoot editor={writer} title={day === today ? `Today, ${named(day)}` : named(day)} spent={spent} proof live={false} />}
+          {!ahead && !room.on && <WaysIn editor={writer} write={() => room.open('write')} speak={speak} />}
+          {room.on && room.way === 'speak' && <SpeakFoot />}
+          {room.on && room.way === 'write' && <RoomFoot editor={writer} title={day === today ? `Today, ${named(day)}` : named(day)} spent={spent} proof live={false} />}
           {/* Proofread when asked, for a day worth keeping; never checking as you write. */}
           <Proofread editor={writer} ask />
-          {spoken?.day === day && <SpokenThemes editor={writer} src={spoken.src} onDone={() => setSpoken(null)} />}
+          {spoken?.day === day && <SpokenThemes editor={writer} words={spoken.words} onDone={() => setSpoken(null)} />}
           </div>
         )}
   </>)
@@ -245,11 +248,11 @@ export function DayView({ onOpen, start, onScale, onView }: {
       actions={
         <span data-period-actions className="flex items-center gap-1">
           {/* Always here and one width, greyed on a day still to come, so the bar never moves between days. */}
-          <Tip label={ahead ? 'A day still to come: speak about it once it has been' : 'Say it: recorded here, written out under the recording, with its themes offered as tags. On this Mac'}>
+          <Tip label={ahead ? 'A day still to come: speak about it once it has been' : 'Say it, and your words are written on the page as you speak, in a quiet room of their own. On this Mac'}>
             <Button data-speak-entry variant="ghost" size="sm" disabled={!writer || ahead} onClick={speak}><Mic className="size-3.5" /> Speak</Button>
           </Tip>
-          <Tip label="Only the words, over the whole window  ⇧⌘↵">
-            <Button data-room-open data-day-keep variant="ghost" size="sm" disabled={!writer} onClick={room.toggle}><Maximize2 className="size-3.5" /> Writing room</Button>
+          <Tip label="Write with nothing else on screen: only your words, over the whole window  ⇧⌘↵">
+            <Button data-room-open data-day-keep variant="ghost" size="sm" disabled={!writer} onClick={room.toggle}><Maximize2 className="size-3.5" /> Quiet room</Button>
           </Tip>
           {/* The two small acts as icons with their tips, so the bar reads as three words, not five (3 Dec pass: "Name"
               alone said nothing of what it names). */}
@@ -271,7 +274,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           </Tip>
           <MenuRows>
             <FoldItem icon={Mic} label="Speak" disabled={!writer || ahead} onSelect={speak} />
-            <FoldItem icon={Maximize2} label="Writing room" keys="⇧⌘↵" disabled={!writer} onSelect={room.toggle} />
+            <FoldItem icon={Maximize2} label="Quiet room" keys="⇧⌘↵" disabled={!writer} onSelect={room.toggle} />
             <FoldItem icon={Link2} label="Copy link" onSelect={() => copyLink(`day:${day}`, named(day))} />
             <FoldItem icon={FlagTriangleRight} label="Name this day" onSelect={() => void markDay(day)} />
           </MenuRows>
@@ -396,6 +399,30 @@ function CaretIn({ editor, day }: { editor: Editor | null; day: string }): null 
     return () => cancelAnimationFrame(frame)
   }, [seen, editor, day])
   return null
+}
+
+/**
+ * Under the empty page's question, the two other ways in, as part of the page: the quiet room to write in, or
+ * speaking instead. In the page's own quiet type, where you would write; gone as soon as the page has words.
+ */
+function WaysIn({ editor, write, speak }: { editor: Editor | null; write: () => void; speak: () => void }): React.JSX.Element | null {
+  const [empty, setEmpty] = useState(() => !!editor?.isEmpty)
+  useEffect(() => {
+    if (!editor) return
+    const look = (): void => setEmpty(!editor.isDestroyed && editor.isEmpty)
+    look()
+    editor.on('update', look)
+    return () => void editor.off('update', look)
+  }, [editor])
+  if (!editor || !empty) return null
+  const way = 'cursor-pointer rounded-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline active:scale-[0.97]'
+  return (
+    <p data-ways-in className="mt-3 flex items-center gap-2 text-sm animate-in fade-in-0 duration-300">
+      <button type="button" data-way-write className={way} onMouseDown={(event) => event.preventDefault()} onClick={write}>Write in the quiet room</button>
+      <span aria-hidden className="text-muted-foreground/60">·</span>
+      <button type="button" data-way-speak className={way} onMouseDown={(event) => event.preventDefault()} onClick={speak}>Speak instead</button>
+    </p>
+  )
 }
 
 /** A letter's beat as the question types in, paced as Typed paces a line: a breath after a comma, a longer one after a stop. */

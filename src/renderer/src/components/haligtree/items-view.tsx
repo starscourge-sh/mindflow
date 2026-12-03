@@ -1149,7 +1149,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
     if (box) box.scrollTop = 0
   }, [item.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const board = useBoard('nuggets', item.id, ready, item.fields)
-  // A piece of Writing can be written in the writing room: only its title and words, over the whole window.
+  // A piece of Writing can be written in the quiet room: only its title and words, over the whole window.
   const room = useWritingRoom(item.tier === 'article' ? ready : null)
   useWritingSound(ready, room.on)
   const settings = useLive(haligtree.settings, null as Settings | null)
@@ -1263,7 +1263,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
               'separator' as const
             ] : []),
             ...(item.tier === 'article' && !titled && !titling ? [{ label: 'Give it a title', run: () => setTitling(true) }] : []),
-            ...(item.tier === 'article' && !boardShown ? [{ label: room.on ? 'Leave the writing room' : 'Writing room', keys: '⇧⌘↵', run: room.toggle }, { label: 'Writing tools', items: writerMenu(ready, (text) => toast(text, undefined, 'info')) }, 'separator' as const] : []),
+            ...(item.tier === 'article' && !boardShown ? [{ label: room.on ? 'Leave the quiet room' : 'Quiet room', keys: '⇧⌘↵', run: room.toggle }, { label: 'Writing tools', items: writerMenu(ready, (text) => toast(text, undefined, 'info')) }, 'separator' as const] : []),
             // Proofread when asked, on any page; a piece of Writing has it in its writer's lines above.
             ...(item.tier !== 'article' ? [{ label: 'Proofread', hint: 'Spelling, grammar and style, one at a time', run: askProofread }] : []),
             // Where it lives: the one folder picker, beside this menu's button.

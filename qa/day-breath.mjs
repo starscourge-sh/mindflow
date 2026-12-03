@@ -105,7 +105,7 @@ try {
 
   // 5. Writing: the rest steps back, the caret glides, the count comes back as words and time.
   const caption = await h.evaluate(() => document.querySelector('[data-day-caption]')?.textContent)
-  // Chrome around the words goes; the page header may keep “Writing room” (data-day-keep) so that control
+  // Chrome around the words goes; the page header may keep “Quiet room” (data-day-keep) so that control
   // stays reachable — everything else in that bar must still be gone.
   const fade = () => h.evaluate(() => {
     const op = (el) => { let o = 1; for (let at = el; at; at = at.parentElement) if (getComputedStyle(at).display !== 'contents') o *= Number(getComputedStyle(at).opacity); return Math.round(o * 100) / 100 }
@@ -114,7 +114,7 @@ try {
     const headerGone = !header || [...header.querySelectorAll('button, a')].every((el) => el.closest('[data-day-keep]') || op(el) === 0)
     return [...chrome, headerGone ? 0 : 1]
   })
-  /** Everything drawn in the window that is not the words' own way up, nor the writer's line, nor Writing room: its opacity, and whether a click there lands on it. */
+  /** Everything drawn in the window that is not the words' own way up, nor the writer's line, nor Quiet room: its opacity, and whether a click there lands on it. */
   const others = () => h.evaluate(() => {
     const out = []
     for (let at = document.querySelector('[data-day-write]'); at && at !== document.documentElement; at = at.parentElement)

@@ -75,11 +75,11 @@ const besides = typeof MutationObserver === 'undefined' ? null : new MutationObs
 function markDayPaths(): void {
   const open = document.querySelectorAll('[data-day-write]')
   const way = new Set<Element>()
-  // And the way up from what stays at hand while you write (data-day-keep: "Writing room"): faded with the bar, the
+  // And the way up from what stays at hand while you write (data-day-keep: "Quiet room"): faded with the bar, the
   // first click on it only brought the bar back, and the room seemed to do nothing (the user, 20 Nov 2026).
   const kept = open.length ? [...document.querySelectorAll('[data-day-keep]')] : []
   // Path is the words' way up, plus each keep and its ancestors (so a faded parent does not hide
-  // “Writing room”). Keep's own siblings (Copy link, Name, …) still fade — they used to stay lit
+  // “Quiet room”). Keep's own siblings (Copy link, Name, …) still fade: they used to stay lit
   // because the whole actions row joined the path with the keep (24 Nov walk).
   for (const words of open) for (let up = words.parentElement; up && up !== document.body; up = up.parentElement) way.add(up)
   for (const one of kept) {
@@ -189,7 +189,7 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
     const onPress = (event: PointerEvent): void => {
       if (!root.hasAttribute('data-day-writing')) return
       const at = event.target as Element | null
-      // "Writing room" kept in sight (data-day-keep) takes the writing on into the room, sound and all.
+      // "Quiet room" kept in sight (data-day-keep) takes the writing on into the room, sound and all.
       if (at?.closest?.('[data-writer-line], [data-day-keep]') || ofTheWriting(at) || (at && dom.contains(at))) return
       back()
     }
@@ -368,7 +368,7 @@ export function LivingCaret({ editor }: { editor: Editor | null }): React.JSX.El
 
 /**
  * The day's count, kept in view: one line at the window's foot under the
- * words' own column, set as the writing room's foot is. Words so far and
+ * words' own column, set as the quiet room's foot is. Words so far and
  * minutes spent, the day's word aim as a short meter beside the count if it has
  * one, and on today the time, small. What a writer glances down at, and
  * nothing else. Always there, the same line in the same place whether the rest
@@ -420,7 +420,7 @@ export function WriterLine({ editor, day, spent, today }: { editor: Editor | nul
     const measure = (): void => {
       const box = dom.getBoundingClientRect()
       // Lifted by what sits under the page (a hint), never by the window's own frame round it: with nothing under the
-      // page it sits on the window's foot, exactly where the writing room's foot sits.
+      // page it sits on the window's foot, exactly where the quiet room's foot sits.
       const bottom = page?.getBoundingClientRect().bottom ?? window.innerHeight
       // Always the page's own foot: set to the window's, its band ran past the page's rounded edge onto the frame (16 Nov).
       const foot = Math.max(0, window.innerHeight - bottom)

@@ -24,9 +24,46 @@ import { dictation, stopRecording } from '@/lib/recording'
  * whose card is a short pill the light could not go evenly round.
  */
 type Field = { kind: 'editor'; editor: Editor; at: number } | { kind: 'input'; input: HTMLInputElement | HTMLTextAreaElement; at: number; length: number }
-type Session = { field: Field; how: 'hold' | 'tap'; heard: string; stopping: boolean; endBeam: () => void; off: () => void; /** How loud the voice was, newest last, as the helper says it (an older helper says nothing: the pill rests flat). */ levels: number[]; /** The microphone is on and every word from here is kept: until then the pill says "Getting ready…". */ ready: boolean }
+type Session = { field: Field; how: 'hold' | 'tap'; heard: string; /** Spoken in the quiet room (speak-room.tsx): no pill, no beam, a new paragraph at each long pause, Esc keeps the words. */ room: boolean; /** What the Mac heard as it said it, and when it last grew. */ raw: string; grewAt: number; /** Where in `raw` a long pause fell: a new paragraph there. */ breaks: number[]; /** Told the words once they are in the page (the room's themes). */ done?: (words: string) => void; stopping: boolean; endBeam: () => void; off: () => void; /** How loud the voice was, newest last, as the helper says it (an older helper says nothing: the pill rests flat). */ levels: number[]; /** The microphone is on and every word from here is kept: until then the pill says "Getting ready…". */ ready: boolean }
 
 let session: Session | null = null
+
+/** A pause this long between words starts a new paragraph, in the room. */
+const PARAGRAPH_PAUSE = 2500
+
+/**
+ * Under test (HALIGTREE_QA_AWAY) no microphone and no speech helper are ever started: a probe says the words through
+ * `window.haligtreeDictation.say(text, pauseSeconds?)`, as the helper's own lines would come, and stopping settles them.
+ */
+const stand = (() => {
+  if (typeof window === 'undefined' || !window.api?.testRun) return null
+  let hear: ((line: Record<string, unknown>) => void) | null = null
+  let said = ''
+  ;(window as unknown as { haligtreeDictation: unknown }).haligtreeDictation = {
+    say: (text: string, pause?: number) => void ((said = text), hear?.({ partial: { text }, pause })),
+    level: (level: number) => void hear?.({ level })
+  }
+  return {
+    listen: (to: (line: Record<string, unknown>) => void): (() => void) => {
+      hear = to
+      said = ''
+      queueMicrotask(() => to({ ready: true }))
+      return () => void (hear === to && (hear = null))
+    },
+    stop: (): void => hear?.({ final: { text: said } })
+  }
+})()
+
+/** The words heard, a new paragraph at each long pause, each paragraph ended with a stop. */
+const paragraphed = (raw: string, breaks: number[]): string => {
+  let text = raw
+  for (const at of [...breaks].reverse()) {
+    if (at <= 0 || at >= text.length) continue
+    const head = text.slice(0, at).trimEnd()
+    text = `${head}${/[.?!]$/.test(head) ? '' : '.'}\n${text.slice(at).trimStart()}`
+  }
+  return text
+}
 const listeners = new Set<() => void>()
 // While it listens the page says so (data-talking): an empty line's placeholder steps aside at once, so the words
 // heard never land on top of "Write a thought…" (main.css).
@@ -55,7 +92,8 @@ const widget = (at: number, text: string): Decoration =>
     const span = document.createElement('span')
     span.className = 'mf-talk-faint'
     span.dataset.talk = 'faint'
-    span.textContent = text
+    // Each new paragraph to come starts on a line of its own while the words settle.
+    text.split('\n').forEach((part, i) => (i && span.append(document.createElement('br')), span.append(part)))
     return span
   }, { side: -1, key: text })
 
@@ -142,8 +180,11 @@ function end(how: 'kept' | 'cancelled'): void {
   now.off()
   now.endBeam()
   const { field } = now
+  // Said in the room, the last sentence ends with a stop too.
+  if (now.room && now.heard.trim() && !/[.?!]\s*$/.test(now.heard)) now.heard = `${now.heard.trimEnd()}.`
   if (how === 'cancelled') show(field, '')
   else firm(field, now.heard)
+  if (how === 'kept' && now.heard.trim()) now.done?.(now.heard.trim())
   if (field.kind === 'editor' && !field.editor.isDestroyed) field.editor.unregisterPlugin(KEY)
   if (field.kind === 'input') delete field.input.dataset.talking
   chime('listened')
@@ -155,7 +196,7 @@ function end(how: 'kept' | 'cancelled'): void {
  * (the slash menu's “Dictate”, which may have taken the focus when clicked).
  * `tap`: until the talk key is pressed again, Enter, or a click.
  */
-export async function talkInto(how: 'hold' | 'tap' = 'tap', editor?: Editor): Promise<void> {
+export async function talkInto(how: 'hold' | 'tap' = 'tap', editor?: Editor, room?: { done: (words: string) => void }): Promise<void> {
   // One at a time, counted from the first wait: a second press while the
   // microphone is still being asked for would hang a second listener on the words.
   if (session || starting) return
@@ -163,28 +204,30 @@ export async function talkInto(how: 'hold' | 'tap' = 'tap', editor?: Editor): Pr
   stopRecording(true)
   starting = true
   try {
-    await beginTalk(how, editor)
+    await beginTalk(how, editor, room)
   } finally {
     starting = false
   }
 }
 let starting = false
 
-async function beginTalk(how: 'hold' | 'tap', editor?: Editor): Promise<void> {
+async function beginTalk(how: 'hold' | 'tap', editor?: Editor, room?: { done: (words: string) => void }): Promise<void> {
   const field: Field | null = editor?.isEditable ? { kind: 'editor', editor, at: editor.state.selection.to } : fieldHere()
   if (!field) return
   if (field.kind === 'editor') field.editor.view.focus()
-  if (!(await window.api.haligtree<boolean>('mic:ask'))) {
-    refuseMic(true)
-    return
-  }
-  const started = await window.api.haligtree<{ ok: true } | { error: { code: string; message: string } }>('dictate:start')
-  if ('error' in started) {
-    refuse(started.error.message)
-    return
+  if (!stand) {
+    if (!(await window.api.haligtree<boolean>('mic:ask'))) {
+      refuseMic(true)
+      return
+    }
+    const started = await window.api.haligtree<{ ok: true } | { error: { code: string; message: string } }>('dictate:start')
+    if ('error' in started) {
+      refuse(started.error.message)
+      return
+    }
   }
   const lead = before(field)
-  const off = window.api.onDictation((line) => {
+  const heard = (line: Record<string, unknown>): void => {
     const now = session
     if (!now) return
     if (line.ready) {
@@ -201,7 +244,13 @@ async function beginTalk(how: 'hold' | 'tap', editor?: Editor): Promise<void> {
       // What was already heard stays: only Esc takes words away.
       end(now.heard ? 'kept' : 'cancelled')
     } else if (line.partial || line.final) {
-      now.heard = spoken(String(((line.partial ?? line.final) as { text: string }).text), lead)
+      const raw = String(((line.partial ?? line.final) as { text: string }).text)
+      const at = performance.now()
+      // In the room, words after a long pause start a new paragraph (the stand-in says how long it paused).
+      const pause = typeof line.pause === 'number' ? line.pause * 1000 : at - now.grewAt
+      if (now.room && now.raw && raw.length > now.raw.length && pause >= PARAGRAPH_PAUSE) now.breaks.push(now.raw.length)
+      if (raw !== now.raw) ((now.raw = raw), (now.grewAt = at))
+      now.heard = spoken(now.room ? paragraphed(raw, now.breaks) : raw, lead)
       if (line.final) end('kept')
       else show(now.field, now.heard)
       tell()
@@ -210,10 +259,13 @@ async function beginTalk(how: 'hold' | 'tap', editor?: Editor): Promise<void> {
       if (!now.stopping && now.heard) refuse('Talk to type stopped. What you said so far is kept.')
       end(now.stopping || now.heard ? 'kept' : 'cancelled')
     }
-  })
+  }
   if (field.kind === 'editor') field.editor.registerPlugin(faint(field.at, ''))
   else field.input.dataset.talking = ''
-  session = { field, how, heard: '', stopping: false, endBeam: window.api?.room?.left ? () => undefined : startWorking(), off, levels: [], ready: false }
+  // Set before the first line can come (the stand-in says "ready" at once).
+  session = { field, how, heard: '', room: !!room, raw: '', grewAt: performance.now(), breaks: [], done: room?.done, stopping: false,
+    endBeam: room || window.api?.room?.left ? () => undefined : startWorking(), off: () => undefined, levels: [], ready: false }
+  session.off = stand ? stand.listen(heard) : window.api.onDictation(heard)
   chime('listen')
   tell()
 }
@@ -222,19 +274,26 @@ async function beginTalk(how: 'hold' | 'tap', editor?: Editor): Promise<void> {
 export function talkStop(): void {
   if (!session || session.stopping) return
   session.stopping = true
-  void window.api.haligtree('dictate:stop')
+  if (stand) stand.stop()
+  else void window.api.haligtree('dictate:stop')
 }
 
 /** Esc: nothing more is heard and the faint words go. */
 export function talkCancel(): void {
   if (!session) return
-  void window.api.haligtree('dictate:cancel')
+  if (!stand) void window.api.haligtree('dictate:cancel')
   end('cancelled')
 }
 
 export const talking = (): boolean => session !== null
 /** True while words are being heard in this window: quick capture gives its footer's row to the recorder bar. */
 export const useTalking = (): boolean => useSyncExternalStore(subscribe, talking)
+/** Words being said in the quiet room now (speak-room.tsx). */
+export const useTalkingInRoom = (): boolean => useSyncExternalStore(subscribe, () => !!session?.room)
+/** How loud the voice is now, 0 to 1, eased so a quiet voice still shows: the room's level line reads it each frame. */
+export const talkLevel = (): number => Math.min(1, Math.sqrt(session?.levels.at(-1) ?? 0) * 3)
+/** The words are being heard (the microphone on and every word from here kept). */
+export const useTalkReady = (): boolean => useSyncExternalStore(subscribe, () => !!session?.ready)
 // Told to the recorder (lib/recording.ts): it stops dictation before a voice note starts.
 dictation.stop = () => void (session && talkStop())
 
@@ -251,15 +310,17 @@ export function Talk(): React.JSX.Element | null {
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopImmediatePropagation()
-        talkCancel()
-      } else if (session.how === 'tap' && event.key === 'Enter') {
+        // In the room, Esc ends it and keeps the words, as leaving the room keeps what was written.
+        if (session.room) talkStop()
+        else talkCancel()
+      } else if (session.how === 'tap' && !session.room && event.key === 'Enter') {
         event.preventDefault()
         event.stopImmediatePropagation()
         talkStop()
       }
     }
     // A click anywhere keeps the words, except on the pill, whose own × and ✓ say which.
-    const click = (event: MouseEvent): void => void (session?.how === 'tap' && !(event.target as Element | null)?.closest?.('[data-talk-pill]') && talkStop())
+    const click = (event: MouseEvent): void => void (session?.how === 'tap' && !session.room && !(event.target as Element | null)?.closest?.('[data-talk-pill]') && talkStop())
     window.addEventListener('keydown', down, true)
     window.addEventListener('mousedown', click, true)
     return () => {
@@ -307,7 +368,8 @@ export function Talk(): React.JSX.Element | null {
       window.removeEventListener('blur', away)
     }
   }, [settings])
-  if (!session) return null
+  // In the room, the room's own foot is the sign that it listens.
+  if (!session || session.room) return null
   return createPortal(<TalkPill />, document.body)
 }
 

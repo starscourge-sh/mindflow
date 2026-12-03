@@ -320,7 +320,7 @@ const DEFAULTS = {
   sessionTickVolume: 0.5,
   // Which tick, from the recordings in Settings.
   sessionTickSound: 'wall' as 'made' | 'old' | 'wall' | 'watch' | 'desk' | 'pulse' | 'heartbeat' | 'tense-loop' | 'approaching' | 'braam' | 'ominous' | 'drone' | 'grandfather' | 'mantel',
-  // A soundscape while you write on today's page or in the writing room, off at first.
+  // A soundscape while you write on today's page or in the quiet room, off at first.
   writingSound: 'off' as 'off' | 'shore' | 'rain' | 'hearth',
   // Now and then a light glides across the session bubble, in case it was forgotten.
   sessionGleam: true,
@@ -590,6 +590,8 @@ const DEFAULTS = {
   countIn: true,
   // A voice note turned into words on this Mac as soon as it is kept (main/transcribe.ts). Off to start.
   transcribeAsYouRecord: false,
+  // The Journal's "Speak" keeps its recording after the words, as one quiet line (spoken-entry.tsx). Off to start: the words are what is kept.
+  keepSpokenRecording: false,
   // A transcript's ums, uhs and doubled words taken out by rules (lib/fillers.ts); the words as said stay one Undo away. On to start.
   tidyTranscripts: true,
   // Talk to type: hold a key in any text field and what you say is typed at the caret (main/dictation.ts).

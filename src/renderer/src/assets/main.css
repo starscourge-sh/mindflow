@@ -2133,7 +2133,7 @@ html[data-card-focus] [data-cursor] {
 :root[data-motion='off'] .mf-typed { animation: none; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .mf-typed { animation-name: mf-fade; } }
 @keyframes mf-fade { from { opacity: 0; } to { opacity: 1; } }
-/* "How it reads" over the writing room's foot: it eases in where it will stay, whole, never growing as it opens. */
+/* "How it reads" over the quiet room's foot: it eases in where it will stay, whole, never growing as it opens. */
 .mf-report-in { animation: mf-fade 280ms var(--mf-ease) both; }
 
 /* A page's groups arriving together come in one after another, 20ms apart,
@@ -3935,7 +3935,7 @@ html:not([data-light]) {
    :root:has(...): that had Chromium look through every element of the window each time anything's data-state changed
    (every tip, menu and popover opening), and the 18 and 20 Nov freezes stopped in the first look after a menu opened. */
 :root:is([data-welcoming], [data-cover-up]) [data-writer-line], [data-writer-line][data-covered] { display: none; }
-/* The writing room (writing-room.tsx): the page's own words laid over the
+/* The quiet room (writing-room.tsx): the page's own words laid over the
    whole window, a centred column with room above, a quiet foot at the bottom.
    Everything else about the page (its header, what sits under the words) is
    left behind. */
@@ -3951,7 +3951,12 @@ html:not([data-light]) {
   animation: mf-room-in 260ms var(--mf-ease) both;
 }
 @keyframes mf-room-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { [data-room] { animation: none; } }
+/* Leaving, the room fades back into the page before it goes (writing-room.tsx), never a jump. */
+[data-room][data-room-leaving] { animation: mf-room-out 160ms var(--mf-ease) both; pointer-events: none; }
+@keyframes mf-room-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-room], [data-room][data-room-leaving] { animation: none; } }
+/* Spoken in the room, the words still being settled read as words, a shade lighter than the ones kept. */
+[data-room] .mf-talk-faint { color: var(--foreground); opacity: 0.55; transition: opacity 200ms var(--mf-ease); }
 /* Laid over the whole window even from inside a page that would hold it:
    while the room is open, nothing above it makes its own frame for it. */
 /* Each box it sits in is named data-room-way by writing-room.tsx (never a page-wide :has()). */
@@ -3960,7 +3965,11 @@ html:not([data-light]) {
   filter: none !important; contain: none !important; container-type: normal !important;
   will-change: auto !important; backdrop-filter: none !important;
   isolation: auto !important; z-index: auto !important; opacity: 1 !important;
+  /* A page's foot fade (a mask on what scrolls it) is a frame too: the room was cut to the pane under it, the
+     sidebar and the bar drawn over it and its foot lost below. */
+  mask-image: none !important; clip-path: none !important;
 }
+
 /* Apart, or the minifier folds them into a transform of its own. */
 :root[data-in-room] :where([data-room-way]) { translate: none !important; }
 :root[data-in-room] :is([data-room-way]) { scale: none !important; }
@@ -4032,7 +4041,7 @@ html:not([data-light]) {
 :root[data-icon-colour='off'] { --mf-icon-tint: color-mix(in oklab, var(--foreground) 72%, transparent); }
 :root[data-icon-colour='off'] .mf-emoji-icon { filter: grayscale(1); opacity: 0.85; }
 
-/* Writing mode and the writing room, nothing but the words: no scrollbar on what scrolls them while everything
+/* Writing mode and the quiet room, nothing but the words: no scrollbar on what scrolls them while everything
    else is faded or covered (the wheel and the keys still scroll). Only on those boxes, named: written as `*` under
    the root, going in or out of either worked out every box in the window again (scrollbar-width is not handed
    down), the whole of a long note's page with them. The room is its own scroller; writing mode's is a box on the
@@ -4090,7 +4099,7 @@ html[data-pill-open] #root { position: fixed; top: var(--pill-top, 0px); height:
 #root[data-growing] :is([data-goal-card], [data-goals-sticky], .mf-card) > [data-pill-later],
 #root[data-growing] :is([data-pill-later], [data-grabber]) { opacity: var(--pill-later, 0); }
 
-/* The paper a page is written on (Settings › Paper): a note's, the Journal's day page and the writing room, as a notebook's: dots or squares in a
+/* The paper a page is written on (Settings › Paper): a note's, the Journal's day page and the quiet room, as a notebook's: dots or squares in a
    faint mix of the ink, scrolling with the words. The samples in Settings wear the same paper. */
 :root {
   --mf-paper-ink: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -4733,7 +4742,7 @@ textarea[data-talking]::selection {
   .mf-blur-edge > span:nth-child(4) { backdrop-filter: blur(12px); mask-image: linear-gradient(to top, black 0%, transparent 25%); }
 }
 /* Under a bar at a view's foot (BlurEdge bar, blur-edge.tsx: the note's "Add a thought…", read mode's foot, the
-   writing room's foot, the Journal's writer line): the bar's own height and 3rem over it. The words go out in
+   quiet room's foot, the Journal's writer line): the bar's own height and 3rem over it. The words go out in
    those 3rem above the bar: they dim first, evenly, and soften only once they are more than half gone, so no line
    ever stands as bright letters with a blurred copy round them over an empty band (12 Nov, the user: "that bridge
    between the blur starting and the comment input"; the wash used to reach 82% two thirds of the way down while the

@@ -61,7 +61,7 @@ export function Proofread({ editor, ask = false }: { editor: Editor | null; /** 
   // Which reading is still wanted: Esc while it reads, or a second ask, leaves an earlier one unshown. (Showing it from
   // inside a state updater lost the result, so it stayed "Reading it through…" for good.)
   const asked = useRef(0)
-  // Started from the writing room's tools or the page's menu.
+  // Started from the quiet room's tools or the page's menu.
   useEffect(() => {
     if (!editor) return
     const start = (): void => {
@@ -89,8 +89,8 @@ export function Proofread({ editor, ask = false }: { editor: Editor | null; /** 
     return () => (window.removeEventListener('scroll', place, true), window.removeEventListener('resize', place))
   }, [editor, current])
   // Tab takes the fix, ↓ skips to the next, Esc stops proofreading (still reading it through, too); before anything
-  // else hears them (the writing room's Esc, the editor's Tab). Esc used to skip, so on a long page with hundreds of
-  // findings it could not get you out of Proofread, nor out of the writing room behind it.
+  // else hears them (the quiet room's Esc, the editor's Tab). Esc used to skip, so on a long page with hundreds of
+  // findings it could not get you out of Proofread, nor out of the quiet room behind it.
   useEffect(() => {
     if (!editor || !state) return
     const onKey = (event: KeyboardEvent): void => {

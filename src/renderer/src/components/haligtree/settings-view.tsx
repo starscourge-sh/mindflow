@@ -789,7 +789,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<Choices label="Highlights" options={highlightChoices(!document.documentElement.hasAttribute('data-light'))} on={(id) => id === (settings.highlights ?? 'soft')} pick={(highlights) => set({ highlights: highlights as Settings['highlights'] })} />} />
           <Setting title="Tag look" note="How a #tag is drawn: “Solid”, filled with its colour, or “Dot”, an outline with a dot of its colour." keywords="tag tags chip badge pill dot outline solid filled hashtag"
             below={<Choices label="Tag look" options={tagLookChoices} on={(id) => id === (settings.tagLook ?? 'solid')} pick={(tagLook) => set({ tagLook: tagLook as Settings['tagLook'] })} />} />
-          <Setting title="Paper" note="What your pages are written on, as a notebook's: plain, dots or a grid." more="Notes, the Journal, the week's notes and the writing room." keywords="paper dots dotted grid squared graph notebook page background lines"
+          <Setting title="Paper" note="What your pages are written on, as a notebook's: plain, dots or a grid." more="Notes, the Journal, the week's notes and the quiet room." keywords="paper dots dotted grid squared graph notebook page background lines"
             below={<Choices label="Paper" options={paperChoices} on={(id) => id === (settings.paper ?? 'plain')} pick={(paper) => set({ paper: paper as Settings['paper'] })} />} />
           <Setting under title="Rule under the title" note="A fine printed line under a note's title, as a ruled notebook's head." keywords="paper rule ruled line header head title notebook printed">
             <span aria-hidden data-paper-rule-sample={settings.paperRule ? '' : undefined} className="relative block h-9 w-14 shrink-0 overflow-hidden rounded-md border bg-background"><span className="absolute top-2 left-2 h-1.5 w-7 rounded-full bg-foreground/45" /><span className={`absolute top-[1.15rem] right-2 left-2 h-px bg-foreground/40 transition-opacity duration-200 ${settings.paperRule ? 'opacity-100' : 'opacity-0'}`} /><span className="absolute top-6 left-2 h-1 w-9 rounded-full bg-foreground/15" /></span>
@@ -1117,7 +1117,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />} title="Volume" note="How loud every sound is; let go of the slider to hear it.">
             <SettingSlider disabled={!settings.sounds} min={0} max={1} step={0.05} value={settings.volume} onSave={(volume) => set({ volume })} sample={(volume) => (setVolume(volume), chime('tap'))} />
           </Setting>
-          <Setting off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />} title="While you write" note="A soundscape on today's page and in the writing room; pick one to hear it." more="It comes in slowly once you start writing and goes when you leave or stop for two minutes. Never the same twice. Also under “Sound” at the foot of the page." keywords="soundscape ambience ambient writing sound shore sea surf rain hearth fire crackle chord">
+          <Setting off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />} title="While you write" note="A soundscape on today's page and in the quiet room; pick one to hear it." more="It comes in slowly once you start writing and goes when you leave or stop for two minutes. Never the same twice. Also under “Sound” at the foot of the page." keywords="soundscape ambience ambient writing sound shore sea surf rain hearth fire crackle chord">
             <div inert={!settings.sounds} className={settings.sounds ? '' : 'opacity-50'}>
               <Chips className="shrink-0" options={SCAPES} on={(id) => id === (settings.writingSound ?? 'off')} pick={(id) => (scapeSample(id as Scape), set({ writingSound: id as Scape }))} />
             </div>
@@ -1465,6 +1465,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Tidy transcripts" note="A transcript leaves out the ums, uhs and words said twice; the rest stays exactly as you said it." more="By plain rules on this Mac, no AI. When a recording is first written out, Undo on its notice puts the words back exactly as said." keywords="transcript tidy filler um uh repeated words clean speech voice note"
             below={<TidySample on={settings.tidyTranscripts !== false} />}>
             <Switch checked={settings.tidyTranscripts !== false} onCheckedChange={(tidyTranscripts) => set({ tidyTranscripts })} />
+          </Setting>
+          <Setting title="Keep the recording with the words" note="When you speak on a Journal day, the sound is kept too, as one quiet line after what you said." more="Off, only your words are kept: what you said is written on the page and the sound is let go. On, “Recording · 2:14” follows the words and plays them back when clicked." keywords="speak journal recording audio keep voice sound dictation spoken entry"
+            below={<p data-keep-recording-sample className="mt-2 text-sm text-muted-foreground">{settings.keepSpokenRecording === true ? 'Recording · 2:14' : 'Only the words'}</p>}>
+            <Switch data-keep-spoken-recording checked={settings.keepSpokenRecording === true} onCheckedChange={(keepSpokenRecording) => set({ keepSpokenRecording })} />
           </Setting>
         </Group>
 

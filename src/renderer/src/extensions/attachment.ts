@@ -96,6 +96,13 @@ export const Attachment = Node.create({
         rendered: false,
         parseHTML: () => false,
       },
+      // A spoken entry's recording kept after its words (spoken-entry.tsx): one quiet line, "Recording · 2:14",
+      // never a player in the page.
+      quiet: {
+        default: false,
+        parseHTML: (element) => element.hasAttribute("data-quiet"),
+        renderHTML: ({ quiet }) => (quiet ? { "data-quiet": "" } : {}),
+      },
     }
   },
 

@@ -235,6 +235,32 @@ function Listening({ src, length }: { src: string; length: number | null }): Rea
   )
 }
 
+/**
+ * A spoken entry's recording, kept after its words (Settings, “Keep the recording with the words”): one quiet line,
+ * “Recording · 2:14”, that plays it and stops it. Never a player in the page: the words are the entry.
+ */
+function QuietRecording(props: NodeViewProps): React.JSX.Element {
+  const { src, duration } = props.node.attrs
+  const sound = useRef<HTMLAudioElement>(null)
+  const [playing, setPlaying] = useState(false)
+  const play = (): void => {
+    const one = sound.current
+    if (!one) return
+    chime(one.paused ? "tap" : "off")
+    if (one.paused) void one.play()
+    else one.pause()
+  }
+  return (
+    <NodeViewWrapper data-quiet-recording className={`my-1${isNodeSelected(props) ? " is-selected" : ""}`}>
+      <button type="button" contentEditable={false} onMouseDown={(event) => event.preventDefault()} onClick={play}
+        className="cursor-pointer rounded-sm text-sm text-muted-foreground tabular-nums underline-offset-2 transition-colors hover:text-foreground hover:underline active:scale-[0.97]">
+        {playing ? "Playing" : "Recording"} · {clock(Number(duration) || 0)}
+      </button>
+      <audio ref={sound} src={src} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} hidden />
+    </NodeViewWrapper>
+  )
+}
+
 /** A recording: the one sound player (sound-player.tsx) in a card like a file's, its transcript under it. */
 function AudioBlock(props: NodeViewProps): React.JSX.Element {
   const { src, name } = props.node.attrs
@@ -446,7 +472,7 @@ export function AttachmentView(props: NodeViewProps): React.JSX.Element {
   const { src, name, size } = props.node.attrs
   const selected = isNodeSelected(props)
   if (/\.(mp4|m4v|mov|webm)$/i.test(name)) return <VideoBlock {...props} />
-  if (/\.(mp3|m4a|weba|wav|ogg|aac|flac)$/i.test(name)) return <AudioBlock {...props} />
+  if (/\.(mp3|m4a|weba|wav|ogg|aac|flac)$/i.test(name)) return props.node.attrs.quiet ? <QuietRecording {...props} /> : <AudioBlock {...props} />
   if (/\.pdf$/i.test(name)) return <PdfBlock {...props} />
 
   return (

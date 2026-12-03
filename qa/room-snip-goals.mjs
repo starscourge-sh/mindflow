@@ -1,5 +1,5 @@
 // Three journeys the user hit in the sandbox on 20 Nov 2026, each timed from the press:
-// - journal: Journal › "Writing room" opens within 100 ms of the click, and its soundscape ("While you write") is
+// - journal: Journal › "Quiet room" opens within 100 ms of the click, and its soundscape ("While you write") is
 //   silent the moment Esc leaves (and by the button, and ⇧⌘↵).
 // - snip: in the PDF reader, "Keep a figure" dragged over a page shows Card, Keep and Copy within 100 ms of letting
 //   go; Copy and ⌘C put the picture on the test clipboard (the stand-in, never the Mac's), with "Copied the snip".
@@ -41,7 +41,7 @@ try {
 
   if (PART.includes('journal')) {
     await c.go('day'); await wait(1500)
-    // As the user did: writing on today's page first (the bar fades a few words in), then "Writing room" where it sat.
+    // As the user did: writing on today's page first (the bar fades a few words in), then "Quiet room" where it sat.
     const button = await h.locator('[data-room-open]').boundingBox()
     await h.click('[data-day-write] .ProseMirror')
     await h.keyboard.type('A grey evening, the lamps on early and the street quiet. ', { delay: 15 }); await wait(1500)
@@ -60,7 +60,7 @@ try {
     await armTimer(h, '[data-room]')
     await h.mouse.click(button.x + button.width / 2, button.y + button.height / 2)
     const ms = await took(h)
-    check(`"Writing room" opens within 100 ms of the click (${ms} ms; in the page at ${await h.evaluate(() => window.__inDom)} ms)`, ms >= 0 && ms <= 100, String(ms))
+    check(`"Quiet room" opens within 100 ms of the click (${ms} ms; in the page at ${await h.evaluate(() => window.__inDom)} ms)`, ms >= 0 && ms <= 100, String(ms))
     await wait(400)
     await c.both(`${SHOTS}/room`)
     await h.keyboard.type('Rain on the window. ', { delay: 20 }); await wait(300)

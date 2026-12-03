@@ -293,7 +293,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^decide/i, Scale],
   [/^queue$|^read next/i, ListStart],
   // The views of a note (the top of a note's "…"): each its own drawing.
-  [/writing room/i, PenLine],
+  [/quiet room/i, PenLine],
   [/^read$/i, BookOpen],
   [/^read it to me|^read aloud/i, Volume2],
   [/^stop reading/i, VolumeX],
