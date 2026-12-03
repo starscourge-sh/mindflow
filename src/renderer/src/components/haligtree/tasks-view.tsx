@@ -1373,9 +1373,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const [listFirst] = useState(!focus)
   const listLater = useAfterFirstPaint()
   const listShown = listFirst || listLater
-  const leftToday = mode === 'today' ? real.filter(onToday).length : 0
+  // Counted from the very rows the list draws (`base`: standing, not waiting, on Today), so "to go" is the list's own
+  // length and quick capture's Tasks tab, counting by the same rule, says the same: the page said 27 beside its 28
+  // (3 Dec pass). A light step is drawn under its task, never counted as a task.
+  const leftRows = mode === 'today' ? base.filter((task) => task.status === 'open' && !task.light) : []
+  const leftToday = leftRows.length
   // Of those, the ones from earlier days: named in the count, so "to go" is not a riddle.
-  const lateToday = mode === 'today' ? real.filter((task) => onToday(task) && fromBefore(task)).length : 0
+  const lateToday = leftRows.filter(fromBefore).length
   const daySaid = `${num(dayDone)} done today, ${num(leftToday)} to go${lateToday ? ` (${num(lateToday)} from before)` : ''}`
   // "2 of 5 done", the day's hours and the short-day note: only when asked for in Settings.
   const hints = settings?.dayHints === true
@@ -2507,7 +2511,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
               cuts the name short (work list 274). */}
           <span data-task-title className={`flex max-w-full items-center gap-2 ${compact ? 'flex-wrap gap-y-1' : ''}`}>
             {frog && <FrogChip />}
-            <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'truncate'} ${going ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><AppNamed id={task.id} text={name.text} /></span>
+            <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><AppNamed id={task.id} text={name.text} /></span>
             <TaskLength task={task} />
           </span>
           {/* Its small line folds open and shut (a link or a day taken off), never vanishing at once under the pointer. */}

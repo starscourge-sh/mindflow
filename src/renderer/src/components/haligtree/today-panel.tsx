@@ -56,7 +56,8 @@ const EMPTY: Record<Scope, { title: string; text: string }> = {
 // onTab), waiting ones too, so each chip's number is the one that page shows (the owner, 3 Dec: "why do i see more tasks
 // only from the quick capture?"). `tip`: what its number counts.
 const SCOPES: Record<Scope, { label: string; test: (task: Task) => boolean; tip?: string }> = {
-  today: { label: 'Today', test: (task) => onTab('today', task), tip: 'Late or set for today, as Tasks’ Today counts them' },
+  // Not one waiting on someone: Tasks' Today lists those apart and leaves them out of its "to go" (tasks-view.tsx `live`).
+  today: { label: 'Today', test: (task) => !task.waitingOn && onTab('today', task), tip: 'Late or set for today, as Tasks’ Today counts them' },
   upcoming: { label: 'Upcoming', test: (task) => onTab('upcoming', task), tip: 'Set for a day to come, as Tasks’ Upcoming counts them' },
   // Next to Upcoming, in sight: a list made from the box is mostly here.
   backlog: { label: 'No date', test: (task) => onTab('alltasks', task) && noDate(task), tip: 'No day and on no later list, as “No date” in Tasks’ All counts them' },
