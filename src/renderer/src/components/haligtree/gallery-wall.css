@@ -58,7 +58,7 @@
   margin: 1rem auto 0;
   padding: 0 2rem;
 }
-[data-frame] {
+[data-gallery-frame] {
   display: block;
   width: 100%;
   margin: 0 0 1.75rem;
@@ -67,54 +67,54 @@
   box-shadow: 6px 10px 14px -2px rgb(0 0 0 / 0.55), 2px 3px 4px rgb(0 0 0 / 0.35);
   transition: translate 200ms ease, box-shadow 200ms ease;
 }
-[data-frame]:hover { translate: 0 -2px; box-shadow: 8px 14px 20px -2px rgb(0 0 0 / 0.6), 2px 3px 4px rgb(0 0 0 / 0.35); }
-html[data-motion='off'] [data-frame] { transition: none; }
-[data-frame] [data-mat] { display: block; }
-[data-frame] img { display: block; width: 100%; height: auto; }
+[data-gallery-frame]:hover { translate: 0 -2px; box-shadow: 8px 14px 20px -2px rgb(0 0 0 / 0.6), 2px 3px 4px rgb(0 0 0 / 0.35); }
+html[data-motion='off'] [data-gallery-frame] { transition: none; }
+[data-gallery-frame] [data-mat] { display: block; }
+[data-gallery-frame] img { display: block; width: 100%; height: auto; }
 
 /* Gilt: a broad gold moulding, lit at its top left, a fine inner bead. */
-[data-frame='gilt'] {
+[data-gallery-frame='gilt'] {
   padding: 14px;
   background:
     linear-gradient(135deg, #f3d98b 0%, #b8892f 22%, #f6e3a1 40%, #8a6420 62%, #d9b25a 80%, #6e4d17 100%);
   box-shadow: inset 0 0 0 2px #5c3f10, inset 0 0 0 5px #e9cc7a, inset 0 0 0 7px #7a5718, 6px 10px 14px -2px rgb(0 0 0 / 0.55), 2px 3px 4px rgb(0 0 0 / 0.35);
 }
-[data-frame='gilt'] [data-mat] { padding: 3px; background: #6e4d17; }
+[data-gallery-frame='gilt'] [data-mat] { padding: 3px; background: #6e4d17; }
 /* Carved: gold with a worked, uneven moulding (layered stripes), wider. */
-[data-frame='carved'] {
+[data-gallery-frame='carved'] {
   padding: 18px;
   background:
     repeating-linear-gradient(45deg, rgb(90 60 15 / 0.35) 0 2px, transparent 2px 6px),
     linear-gradient(160deg, #e7c66f, #94701f 35%, #f0d48a 55%, #7d5a1a 80%, #c9a24d);
   box-shadow: inset 0 0 0 3px #4d3409, inset 0 0 0 8px rgb(255 230 160 / 0.25), 6px 10px 14px -2px rgb(0 0 0 / 0.55);
 }
-[data-frame='carved'] [data-mat] { padding: 4px; background: #4d3409; }
+[data-gallery-frame='carved'] [data-mat] { padding: 4px; background: #4d3409; }
 /* Walnut: dark wood with a cream mat. */
-[data-frame='walnut'] {
+[data-gallery-frame='walnut'] {
   padding: 10px;
   background: repeating-linear-gradient(92deg, #3b2416 0 3px, #4a2e1c 3px 7px, #35200f 7px 9px);
   box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.12), 6px 10px 14px -2px rgb(0 0 0 / 0.55);
 }
-[data-frame='walnut'] [data-mat] { padding: clamp(10px, 9%, 26px); background: #efe7d6; box-shadow: inset 1px 1px 3px rgb(0 0 0 / 0.35); }
+[data-gallery-frame='walnut'] [data-mat] { padding: clamp(10px, 9%, 26px); background: #efe7d6; box-shadow: inset 1px 1px 3px rgb(0 0 0 / 0.35); }
 /* Light oak with a white mat. */
-[data-frame='oak'] {
+[data-gallery-frame='oak'] {
   padding: 9px;
   background: repeating-linear-gradient(88deg, #b48a57 0 4px, #c49b66 4px 9px, #a87e4c 9px 11px);
   box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.25), 6px 10px 14px -2px rgb(0 0 0 / 0.55);
 }
-[data-frame='oak'] [data-mat] { padding: clamp(10px, 8%, 22px); background: #f6f2ea; box-shadow: inset 1px 1px 3px rgb(0 0 0 / 0.3); }
+[data-gallery-frame='oak'] [data-mat] { padding: clamp(10px, 8%, 22px); background: #f6f2ea; box-shadow: inset 1px 1px 3px rgb(0 0 0 / 0.3); }
 /* Ebony: a thin black frame. */
-[data-frame='ebony'] { padding: 7px; background: linear-gradient(135deg, #2b2b2b, #0c0c0c); }
-[data-frame='ebony'] [data-mat] { padding: clamp(8px, 7%, 18px); background: #f2ede3; }
+[data-gallery-frame='ebony'] { padding: 7px; background: linear-gradient(135deg, #2b2b2b, #0c0c0c); }
+[data-gallery-frame='ebony'] [data-mat] { padding: clamp(8px, 7%, 18px); background: #f2ede3; }
 /* Round: a gilt ring, the picture cut to a circle. */
-[data-frame='round'] {
+[data-gallery-frame='round'] {
   aspect-ratio: 1;
   border-radius: 50%;
   padding: 12px;
   background: conic-gradient(from 210deg, #f3d98b, #8a6420, #e9cc7a, #6e4d17, #f3d98b);
 }
-[data-frame='round'] [data-mat] { height: 100%; border-radius: 50%; overflow: hidden; box-shadow: inset 0 0 0 2px #5c3f10; }
-[data-frame='round'] img { height: 100%; object-fit: cover; }
+[data-gallery-frame='round'] [data-mat] { height: 100%; border-radius: 50%; overflow: hidden; box-shadow: inset 0 0 0 2px #5c3f10; }
+[data-gallery-frame='round'] img { height: 100%; object-fit: cover; }
 
 /* The wall's name under it, centred, in a typewriter serif. */
 [data-gallery-title] {

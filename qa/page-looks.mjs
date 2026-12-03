@@ -138,7 +138,7 @@ try {
   await wait(400)
   await h.keyboard.press('Enter')
   await wait(2500)
-  const frames = await h.evaluate(() => document.querySelectorAll('[data-gallery-wall] [data-frame]').length)
+  const frames = await h.evaluate(() => document.querySelectorAll('[data-gallery-wall] [data-gallery-frame]').length)
   check('the gallery wall hangs the book\'s pictures in frames', frames > 0, String(frames))
   await shot('gallery-wall')
   await h.keyboard.press('Escape')

@@ -91,7 +91,7 @@ export function GalleryWall(): React.JSX.Element | null {
         <>
           <div data-gallery-frames onMouseDown={(event) => event.target === event.currentTarget && close()}>
             {hung.map((src) => (
-              <button key={src} type="button" data-frame={frameOf(src)} aria-label="Look at this picture" onClick={(event) => void openLook(src, event.currentTarget.querySelector('img'))}>
+              <button key={src} type="button" data-gallery-frame={frameOf(src)} aria-label="Look at this picture" onClick={(event) => void openLook(src, event.currentTarget.querySelector('img'))}>
                 <span data-mat><img src={src} alt="" loading="lazy" decoding="async" draggable={false} /></span>
               </button>
             ))}
