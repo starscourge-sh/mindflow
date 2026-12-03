@@ -43,7 +43,7 @@ export type WrapBook = {
   quotes: number
   hands: number
   /** Lines you kept: quotes, best first (one with a thought of yours, then the shortest that still says something). */
-  lines: { id: string; text: string; who: string | null; from: string | null; thought: string | null }[]
+  lines: { id: string; /** The note it was kept from. */ note: string | null; text: string; who: string | null; from: string | null; thought: string | null }[]
   /** Thoughts you wrote beside a gem's passage in it (private ones counted, never shown). */
   margins: number
   /** One thought of yours, written beside the passage that sparked it. */
@@ -51,7 +51,7 @@ export type WrapBook = {
   /** Where the lines came from, as a reading list: the work, its author, how many lines kept from it. */
   sources: { title: string; by: string | null; n: number }[]
   /** Themes you came back to: tags, with how many notes and gems carried each, most first. */
-  themes: { name: string; n: number }[]
+  themes: { name: string; n: number; /** The notes and gems it is on. */ ids: string[] }[]
   /** The journal: days written, the longest run, the word that came most, its first and last lines. */
   journal: { days: number; run: { n: number; from: string; to: string }; word: { word: string; n: number } | null; first: { day: string; line: string } | null; last: { day: string; line: string } | null; written: string[]
     /** What the journal says about its writer (work list 131 and the owner's 20, 22 and 27 Nov asks), each read only from the entries and shown with the line it came from; never a diagnosis. */
@@ -198,8 +198,8 @@ export function wrapBook(from: string, to: string): WrapBook {
   const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
   const notes = db.prepare(`select id, title, body, kind, private, captured_at as at from captures
     where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; at: string }[]
-  const gems = db.prepare(`select id, tier, title, body, kind, private, attribution, medium, created_at as at from nuggets
-    where tier in ('nugget', 'article') and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`).all(since, until) as { id: string; tier: string; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string }[]
+  const gems = db.prepare(`select id, capture_id as note, tier, title, body, kind, private, attribution, medium, created_at as at from nuggets
+    where tier in ('nugget', 'article') and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`).all(since, until) as { id: string; note: string | null; tier: string; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string }[]
   const glosses = db.prepare(`select g.item_id as item, g.body, g.created_at as at, n.title, n.body as passage, n.attribution, n.medium, n.private from glosses g join nuggets n on n.id = g.item_id
     where g.author = 'user' and n.binned_at is null and n.archived_at is null and g.created_at >= ? and g.created_at <= ? order by g.created_at`).all(since, until) as { item: string; body: string; at: string; title: string | null; passage: string | null; attribution: string | null; medium: string | null; private: number }[]
   const days = db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(from, to) as { day: string; body: string }[]
@@ -227,7 +227,7 @@ export function wrapBook(from: string, to: string): WrapBook {
     .map((one) => {
       const body = plain(parse(one.body))
       const text = tagsIn(`${one.title ?? ''} ${body}`).includes(LEARN_TAG) ? '' : withoutTags(mine(body) || one.title || '').replace(/\s+/g, ' ').trim()
-      return { id: one.id, text, who: one.attribution?.trim() || null, from: workOf(one.medium), thought: thoughtOf.get(one.id) ?? null }
+      return { id: one.id, note: one.note, text, who: one.attribution?.trim() || null, from: workOf(one.medium), thought: thoughtOf.get(one.id) ?? null }
     })
   const quotes = said.filter((one) => one.text.length >= 12 && one.text.length <= 320)
   const fit = (n: number): number => Math.abs(n - 90)
@@ -250,9 +250,14 @@ export function wrapBook(from: string, to: string): WrapBook {
   const sources = [...works.values()].sort((a, b) => b.n - a.n || a.title.localeCompare(b.title)).slice(0, 8)
 
   const tagCounts = new Map<string, number>()
-  for (const one of [...notes, ...gems].filter((item) => !item.private)) for (const tag of tagsIn(`${one.title ?? ''} ${plain(parse(one.body))}`)) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
+  // The notes each tag is on, for a picture of its own (the digest's tag stamp prints one of them).
+  const tagNotes = new Map<string, string[]>()
+  for (const one of [...notes, ...gems].filter((item) => !item.private)) for (const tag of tagsIn(`${one.title ?? ''} ${plain(parse(one.body))}`)) {
+    tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
+    tagNotes.set(tag, [...(tagNotes.get(tag) ?? []), one.id])
+  }
   // The app's own lessons (#learn-haligtree) explain the app: never one of the person's themes.
-  const themes = [...tagCounts].filter(([name, n]) => n >= 2 && name !== LEARN_TAG).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12).map(([name, n]) => ({ name, n }))
+  const themes = [...tagCounts].filter(([name, n]) => n >= 2 && name !== LEARN_TAG).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12).map(([name, n]) => ({ name, n, ids: tagNotes.get(name) ?? [] }))
 
   // Books set to Finished in it: a book's status changed while the span ran (its last edit inside it).
   const finished = (db.prepare(`select title, attribution as by from captures where status != 'discarded' and archived_at is null and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(edited_at, captured_at) >= ? and coalesce(edited_at, captured_at) <= ?

@@ -27,7 +27,6 @@ import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, siteSaid, timesSaid } from './site-block-field'
 import { dayjs, dayKey, hourWords, howLong, num, plural } from '../../../../main/dates'
 import { nonZero, quietLine, said as figureSaid } from '@/lib/nonzero'
-import { tagTint } from './tag-icon'
 import { issueOf, shareAsCard, SPAN_INK } from '@/lib/share-card'
 import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
@@ -36,7 +35,7 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
-import { HabitDots, Held, HourDots, LuggageTag, MonoCard, PrintStack, Receipt, Reel, Sealed, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, Stub, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
+import { FilmStrip, HabitDots, Held, HourDots, MonoCard, paintingFor, Receipt, Sealed, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, Stills, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -209,7 +208,7 @@ type Facts = {
   /** One whole sentence of your own from the span (main's recap: the longest plain one, nothing quoted or private). */
   line: string | null
   /** The tag kept most in the span, for its tile. */
-  tag: { name: string; n: number } | null
+  tag: { name: string; n: number; /** The notes it is on, for a picture of its own. */ ids?: string[] } | null
   /** Too little for a story: one honest page in its stead, saying what there is. */
   thin: boolean
 }
@@ -307,7 +306,7 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
     const asked = pictures.filter((one) => one.stored && one.type !== 'gem' && one.kind !== 'link' && one.kind !== 'web' && !(labels.get(nameIn(one.stored)) ?? []).some((label) => WORDY.has(label))).slice(0, 12)
     // Four at a time (each reading is a program of its own on the Mac), stopping once four fit.
     const found: Picture[] = []
-    // Up to seven: the stack's prints (PrintStack shows five).
+    // Up to seven: the film strip's frames (FilmStrip).
     for (let at = 0; at < asked.length && found.length < 7; at += 4) {
       const some = asked.slice(at, at + 4)
       const read = await Promise.all(some.map((one) => window.api.imageText(one.stored!).catch(() => null)))
@@ -1041,6 +1040,11 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
 
 
 /** A drawing for a page's foot, in the page's own ink. */
+/** A tag's stamp held in the hand: printed with a picture from the tag's own notes when one fits (picturesOf), else a painting the app ships. */
+const tagStamp = (f: Facts, tag: { name: string; n: number; ids?: string[] }, at: number | undefined): React.JSX.Element => {
+  const own = f.pictures.find((one) => tag.ids?.includes(one.id))
+  return <Held by={7} className="mx-auto w-[min(100%,16em)]"><SeriesStamp period={f.period} from={f.from} words="" at={at} tag={{ name: tag.name, count: tag.n, unit: tag.n === 1 ? 'note' : 'notes', picture: own ? { src: own.stored ?? own.src, title: own.title } : null }} /></Held>
+}
 const ink = (kind: DrawingKind, wash: string, className: string): React.JSX.Element => <Drawing kind={kind} wash={wash} play={false} ink="currentColor" className={className} live />
 
 /** One page of the story. */
@@ -1166,30 +1170,21 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       })
     }
     case 'lines': {
-      // The line most worth carrying copied out large by hand on the left, as a commonplace book is kept, with who said
-      // it; the next ones as ticket stubs held on the right, each tipping in the hand (Held). No drawing in an empty
-      // corner (the owner, 2 Dec, on the stub column beside a lone inkwell: "tacky").
-      const [top, ...rest] = [b.lines[0], ...fitted(b.lines.slice(1), 240, 3)]
+      // The lines as film stills (the owner, 3 Dec, pointing the page at R128; the ticket stubs beside a hand-set quote
+      // read as tacky): up to five, each over a real picture, the picture of the note it was kept in when one fits
+      // (picturesOf), else a painting the app ships, one by the painter quoted where there is one. Your own note on the
+      // line most worth carrying is its aside; with none, no aside.
+      const shown = [b.lines[0], ...fitted(b.lines.slice(1), 240, 4)]
+      const stills = shown.map((one, i) => {
+        const own = one.note ? f.pictures.find((picture) => picture.id === one.note) : undefined
+        const painted = own ? null : paintingFor(`line:${one.id}`, one.who)
+        return { id: one.id, src: own ? own.stored ?? own.src : painted!.src, title: own ? own.title : painted!.title, text: one.text, who: one.who, credit: painted ? painted.credit ?? painted.title : null, aside: i === 0 ? one.thought : null }
+      })
       return sheet({
         grid: 'quad',
-        ratio: '1.1fr 0.9fr',
-        a: <>
-          <Heading title="Lines you will want again" note={`You kept ${plural(b.quotes, 'line')} ${spanWord(f)}${b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}. The one most worth carrying, copied out again:`} wash={WASH.indigo} />
-          <figure data-wrap-top-line className="relative m-0 mt-[0.4em] mb-auto">
-            <span aria-hidden className="absolute -top-[0.3em] left-0 select-none" style={{ fontFamily: TYPE.display, fontSize: '4.4em', lineHeight: 1, color: 'var(--wp-red)', opacity: 0.85 }}>“</span>
-            <Hand text={cut(top.text, 260)} className={`relative pl-[1.3em] ${top.text.length > 160 ? 'text-[1.6em]' : 'text-[2.1em]'} leading-[1.22] text-pretty`} />
-            <figcaption className="mt-[0.7em]"><Said who={top.who} from={top.from} /></figcaption>
-          </figure>
-        </>,
-        b: rest.length ? <div data-wrap-stubs className="my-auto space-y-[1em]">
-          {rest.map((one, i) => (
-            <Held key={one.id} by={5}><Stub period={f.period} i={i} at={accent} line={one.text}
-              source={<>{one.who ? cut(one.who, 30) : ''}{one.who && one.from ? ', ' : ''}{one.from ? cut(one.from, 38) : ''}</>}>
-              {cut(one.text, 150)}
-            </Stub></Held>
-          ))}
-        </div> : undefined,
-        drawing: rest.length ? undefined : ink('quill', WASH.indigo, 'w-[40%]')
+        ratio: '0.8fr 1.2fr',
+        a: <Heading title="Lines you will want again" note={`You kept ${plural(b.quotes, 'line')} ${spanWord(f)}${b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}. ${stills.length > 1 ? `The ${num(stills.length)} most worth carrying` : 'The one most worth carrying'}, each over the picture of the note it came from, or a painting.`} wash={WASH.indigo} />,
+        b: <div data-wrap-stills className={`my-auto ${stills[0].aside ? 'pl-[7.8em]' : ''}`}><Stills stills={stills} at={accent} /></div>
       })
     }
     case 'thought': {
@@ -1266,12 +1261,11 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
     }
     case 'themes': {
       // A countdown (the owner's Wrapped: "But one rose above them all. Cue the countdown."): the fifth to the second laid
-      // down one at a time on the left, then the first swings in on the right as its tag, the page's last move. The old
+      // down one at a time on the left, then the first is set down on the right as its stamp, the page's last move. The old
       // tree of coloured squares went (the owner, 3 Dec: "that tree, looks tacky").
       const ranked = [...b.themes].sort((x, y) => y.n - x.n)
       const [one, ...rest] = ranked
       const shown = rest.slice(0, 4)
-      const tint = tagTint(one.name)
       return sheet({
         ratio: '1fr 0.8fr',
         a: <>
@@ -1279,7 +1273,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           <div data-wrap-countdown className="my-auto"><ThemeCountdown themes={shown} at={accent} /></div>
         </>,
         b: <div data-wrap-tag-tile className="my-auto">
-          <LuggageTag name={one.name} count={plural(one.n, 'note')} tint={tint} at={accent === undefined ? undefined : accent + 0.35 * shown.length + 0.5} />
+          {tagStamp(f, one, accent === undefined ? undefined : accent + 0.35 * shown.length + 0.5)}
         </div>
       })
     }
@@ -1310,7 +1304,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       return sheet({
         ratio: '0.9fr 1.1fr',
         a: <>
-          <Heading lead title="What you saw" note={`${n === 1 ? 'A picture' : `${num(n)} of the pictures`} you kept ${spanWord(f)}: photographs and paintings of your own, never a screenshot or a website's picture. Click the pile for the next.`} wash={WASH.rose} />
+          <Heading lead title="What you saw" note={`${n === 1 ? 'A picture' : `${num(n)} of the pictures`} you kept ${spanWord(f)}: photographs and paintings of your own, never a screenshot or a website's picture.${n > 3 ? ' Click the film to wind it on.' : ''}`} wash={WASH.rose} />
           {named.length > 0 && <ol data-wrap-print-names className="m-0 my-auto list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
             {named.map((one) => (
               <li key={one.id} className="flex items-baseline gap-[0.8em] border-b py-[0.45em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
@@ -1320,11 +1314,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             ))}
           </ol>}
         </>,
-        b: <div data-wrap-prints className="my-auto">{n >= 7
-          ? <Reel pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} at={accent}
-            title={f.period === 'week' ? `Week ${issueOf('week', f.from)}` : f.period === 'month' ? dayjs(f.from).format('MMMM') : f.name}
-            issue={`Disc ${f.period === 'year' ? 1 : issueOf(f.period, f.from)}`} when={[f.period === 'year' ? 'The year' : dayjs(f.from).format('MMM'), dayjs(f.from).format('YYYY')]} />
-          : <PrintStack pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} at={accent} />}</div>
+        b: <div data-wrap-prints className="my-auto text-[1.15em]"><FilmStrip pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} mark={dayjs(f.from).format('MMM YY').toUpperCase()} at={accent} /></div>
       })
     }
     case 'journal': {
@@ -1615,17 +1605,15 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       })
     }
     case 'tag': {
-      // The tag as a real shipping tag hung on its string (LuggageTag), in the tag's own colour: the old flat circle
-      // read as "tacky" (the owner, 2 Dec). Beside it, the other tags you filed under, each with its count as a kraft
-      // label strung on a line, so the page is never half blank (the lead, 2 Dec).
-      const tint = tagTint(f.tag!.name)
+      // The tag as a stamp (the owner, 3 Dec, pointing it at R038 and R118: the luggage tag "looks slapped on"), its
+      // count as the stamp's value and its name in the title band (tagStamp).
       return sheet({
         ratio: '1fr 0.8fr',
         a: <>
-          <Heading lead title="The tag you kept reaching for" note={`#${f.tag!.name}, on ${plural(f.tag!.n, 'note')} ${spanWord(f)}, more than any other: the figure below. Click the tag to swing it.`} wash={tint} />
+          <Heading lead title="The tag you kept reaching for" note={`#${f.tag!.name}, on ${plural(f.tag!.n, 'note')} ${spanWord(f)}, more than any other: the figure below.`} wash={WASH.sap} />
           <p data-wrap-hero className="m-0 my-auto tabular-nums" style={ROLE.hero}><RollText text={num(f.tag!.n)} at={accent} /></p>
         </>,
-        b: <div data-wrap-tag-tile className="my-auto"><LuggageTag name={f.tag!.name} count={plural(f.tag!.n, 'note')} tint={tint} at={accent} /></div>
+        b: <div data-wrap-tag-tile className="my-auto">{tagStamp(f, f.tag!, accent)}</div>
       })
     }
     case 'figures': {
