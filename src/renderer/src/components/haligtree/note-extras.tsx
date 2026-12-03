@@ -4,7 +4,7 @@ import { CameBy } from './came-by'
 import { RateIt } from './rate-it'
 import { dateIt } from './dated-this-day'
 import { ScrapbookMark, scrapbookLine, useScrapbook } from './scrapbook'
-import { DictionaryEntry, FormHead, Furniture, MarginSource, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, usePageLooks } from './page-looks'
+import { DictionaryEntry, FormHead, Furniture, Gutters, MarginSource, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, usePageLooks } from './page-looks'
 import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -773,6 +773,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     <CameBy id={String(versions.id)} />
     <ScrapbookMark on={scrapbook} />
     <PageLooksMark looks={looks} />
+    <Gutters />
     <MarginSource on={looks.margin && sourced} who={source?.who} where={source?.where} year={source?.year} />
     <Furniture on={looks.furniture} place={`${versions.table === 'nuggets' ? 'item' : 'capture'}-${versions.id}`} />
     <div data-note-head className={`@container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>

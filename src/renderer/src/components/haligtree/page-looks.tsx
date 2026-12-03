@@ -168,6 +168,29 @@ function useWords(on: boolean, mark: React.RefObject<HTMLSpanElement | null>): {
   return found
 }
 
+/**
+ * The page's two gutters as they are drawn, measured from the words (their padding, which changes with the page's
+ * width, the pane's and the margin look), set on the words' box for a picture run “Across the margin” to reach exactly
+ * to them and never past (page-looks.css). Measured when the words change size, never on each render.
+ */
+export function Gutters(): React.JSX.Element {
+  const mark = useRef<HTMLSpanElement>(null)
+  const held = useWords(true, mark)
+  useEffect(() => {
+    if (!held) return
+    const { words, box } = held
+    const measure = (): void => {
+      const style = getComputedStyle(words)
+      box.style.setProperty('--mf-gutter-left', style.paddingLeft)
+      box.style.setProperty('--mf-gutter-right', style.paddingRight)
+    }
+    const watch = new ResizeObserver(measure)
+    watch.observe(words)
+    return () => watch.disconnect()
+  }, [held])
+  return <span ref={mark} hidden />
+}
+
 /** The first block of the body: after the title (the first line, words or a heading), past the Properties strip and
  * any other widget the editor lays there. */
 export function bodyStart(words: HTMLElement): HTMLElement | undefined {
