@@ -108,10 +108,6 @@ const SHORT = { hand: null, mark: [0.55, 1.2], name: [0.75, 1.5], titleOut: [2.7
  * then the promise of what waits at the end, held, and only then the first page. Seconds from `tease`.
  */
 const TEASE = { step: 0.95, promise: 0.35, rise: 0.7 } as const
-/** The digests whose full arrival has been seen. */
-const ARRIVED = 'haligtree:digest-arrived'
-const arrivedBefore = (id: string): boolean => { try { return (JSON.parse(localStorage.getItem(ARRIVED) ?? '[]') as string[]).includes(id) } catch { return false } }
-const markArrived = (id: string): void => { try { localStorage.setItem(ARRIVED, JSON.stringify([...(JSON.parse(localStorage.getItem(ARRIVED) ?? '[]') as string[]).filter((one) => one !== id), id].slice(-40))) } catch { /* not kept: the full arrival plays again */ } }
 /**
  * Plays itself (work list 147), as Spotify Wrapped does: each page held long enough to read it at 200 words a minute
  * plus a beat, never under `least` or over `most`. The music plays on under the turns. The last page waits for “Finish”.
@@ -498,7 +494,9 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const [late, setLate] = useState(false)
   // The full arrival on a digest's first opening, opened from anywhere but its own postcard (that one grows from the
   // card it was asked from); the short one after.
-  const [full] = useState(() => !still() && !origin && !arrivedBefore(id))
+  // Every opening is the full arrival, the page dissolving into the light before the card draws in (the owner, 3 Dec:
+  // "i want all digests to start the way week used to, full page first then small window, all taking its time").
+  const [full] = useState(() => !still())
   // When the card set off.
   const cardAt = useRef(0)
   // The full arrival over and the pages still not read: only then the loader (a time the person sees: the arrival's length).
@@ -529,8 +527,6 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // Where the slider sets off from: the postcard it was opened from, else the middle of where it rests, a little
   // smaller and lower. Measured once, as it opens; a uniform scale, so its light and its corners keep their shape.
   const [from] = useState(() => launchFrom(origin))
-  // Once played, a digest's later openings get the short arrival.
-  useEffect(() => void (full && markArrived(id)), []) // eslint-disable-line react-hooks/exhaustive-deps
   const tl = full ? ARRIVAL : SHORT
   // The whole window, as a uniform scale of the card's rest box, for the full arrival to start from.
   const [cover] = useState(() => {
