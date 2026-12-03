@@ -28,6 +28,7 @@ import { ListSearch, matches } from './note-list'
 import { Switch } from '@/components/ui/switch'
 import { Avatar } from './avatar'
 import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
+import { Gem } from '@/components/ui/icons'
 import { motion } from 'motion/react'
 import { EASE, motionNow } from '@/lib/motion'
 import { GlossLine, cutWords, keepGloss, openGloss } from './gloss-line'
@@ -101,7 +102,8 @@ const SAMPLE_POSTS: FeedPost[] = ([
 const react = (post: FeedPost, reaction: Reaction | null): Promise<Reaction | null> => call<Reaction | null>('feed:react', `${post.type}:${post.id}`, reaction)
 
 const KIND_WORD: Record<FeedPost['type'], string> = { nugget: 'Gem', capture: 'Note', article: 'Page', question: 'Question', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Check back', someday: 'Someday goal' }
-export const kindWord = (post: { kind: string; type: FeedPost['type'] }): string => (post.kind === 'quote' ? 'Quote' : KIND_WORD[post.type])
+// A capture is called by its kind ("Term", "Link"), as its mark shows it: a term headed "Note" beside a bookmark read as two kinds.
+export const kindWord = (post: { kind: string; type: FeedPost['type'] }): string => (post.kind === 'quote' ? 'Quote' : post.type === 'capture' && post.kind !== 'note' && CAPTURE_TYPES.some((one) => one.id === post.kind) ? CAPTURE_TYPES.find((one) => one.id === post.kind)!.label : KIND_WORD[post.type])
 
 /**
  * What stands in the avatar's place on a post of your own: what it is, as a mark in the round the Feed's own cards
@@ -119,6 +121,7 @@ export function OwnMark({ icon: Icon, tint }: { icon: ComponentType<{ className?
 const markOf = (post: FeedPost): { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint?: string } => {
   const kind = CAPTURE_TYPES.find((one) => one.id === post.kind)
   if (post.type === 'capture' && kind) return { icon: kind.icon, tint: kind.tint }
+  if (post.type === 'nugget' && post.kind !== 'quote') return { icon: Gem }
   if (post.type === 'question') return { icon: HelpCircle }
   if (post.type === 'article') return { icon: FileText }
   if (post.type === 'day') return { icon: CalendarCheck }
