@@ -79,7 +79,9 @@ export function EarlierPages({ scale, current, onPick }: { scale: 'week' | 'mont
         <Highlight light={hover.light} className="rounded-xl bg-accent/45" />
         {past.map((issue, index) => {
           const headline = scale === 'week' ? issue.fields.theme || firstLine(issue.fields.summary) : issue.fields.season || issue.fields.focus
-          const date = scale === 'week' ? `Week ${weekOfYear(issue.start)}` : dayjs(issue.start).format("MMM 'YY")
+          // A month with no page is titled by its name, so its line above says only the year: "Nov '26" over "November"
+          // said the month twice (UI pass, 3 Dec), where a week's line drops its dates for the same reason.
+          const date = scale === 'week' ? `Week ${weekOfYear(issue.start)}` : dayjs(issue.start).format(headline ? "MMM 'YY" : 'YYYY')
           return (
             <motion.li key={issue.key} initial={enter ? { opacity: 0, transform: shift('translateY(8px)') } : false} animate={{ opacity: 1, transform: shift('translateY(0px)') }} transition={{ delay: Math.min(index, 3) * 0.02, duration: 0.18, ease: EASE }}>
                 <button type="button" onClick={() => (chime('season'), onPick(issue.start))}
