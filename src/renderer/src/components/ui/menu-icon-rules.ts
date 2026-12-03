@@ -8,7 +8,7 @@ import {
   Library, Lightbulb, Link, List, ListChecks, ListStart, Lock, LockOpen, LogOut, Map as MapIcon, Maximize2, Merge, MessageCircleQuestion, MessageSquare, Minimize2, Monitor,
   MonitorUp, MoveRight, NotebookText, Palette, Languages, Scissors, Pause, Play, Scale, ScanText, PanelLeft, PanelRight, Pencil, Pin, PinOff, Plus, Quote, Repeat, RotateCcw, Search, Settings, Shapes, Shield,
   ShieldCheck, Smile, Snowflake, Sparkles, SquareCheck, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
-  PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, type LucideIcon
+  PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, Puzzle, Frame, type LucideIcon
 } from 'lucide-react'
 /** The projects' own cabinet, named here and drawn by menu-icon.tsx: its drawing (components/ui/icons.tsx) is not
  * imported, so these rules stay plain words and lucide's icons, read by the tests under plain `node --test`. */
@@ -22,6 +22,10 @@ export const CABINET = 'cabinet'
  */
 const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^painted$/i, Brush],
+  // A picture in its own colours, as it was taken (page-looks.tsx), beside “Painted” and “Black and white”.
+  [/^as taken$/i, Camera],
+  // Pictures hung on a wall (gallery-wall): each in a frame.
+  [/^gallery wall/i, Frame],
   [/^black and white$/i, Contrast],
   // A picture run across the margin column, breaking the page's grid on purpose (page-looks.css).
   [/^across the margin$/i, ArrowLeftRight],
@@ -406,8 +410,12 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // Learning and thinking.
   [/^learn spelling/i, BookPlus],
   [/^spelling$/i, SpellCheck],
-  // "Make them": the offer line's study questions (note-offers.tsx), drawn as the questions are.
-  [/question|clue|^test me|^ask|^make them$/i, MessageCircleQuestion],
+  // One drawing, one meaning (the owner, 28 Nov, item 183: "one question icon on four different lines"): an open
+  // question is the bubble; a clue filed under one is a piece of its answer; study questions are for learning, as
+  // "Study it as cards" is ("Make them": the offer line's study questions, note-offers.tsx).
+  [/clue/i, Puzzle],
+  [/^make study questions|^make them$/i, GraduationCap],
+  [/question|^test me|^ask/i, MessageCircleQuestion],
   [/^study|^review|tested/i, GraduationCap],
   [/thought|^comment/i, MessageSquare],
   [/idea|\bgems?\b/i, Lightbulb],
