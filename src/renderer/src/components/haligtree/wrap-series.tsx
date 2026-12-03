@@ -175,18 +175,18 @@ const splitName = (name: string): string[] => {
 }
 
 /** The postmark: two rings and wavy cancel lines, pressed over a corner and running off it (Prey '26, the J-stamp). */
-export function Postmark({ at, className = '', style, label, waves = true }: { at?: number; className?: string; style?: CSSProperties; label?: string; /** The cancel lines beside the rings; off where they would run over words. */ waves?: boolean }): React.JSX.Element {
+export function Postmark({ at, className = '', style, label, waves = true, ink = PRINT.ink }: { at?: number; className?: string; style?: CSSProperties; label?: string; /** The cancel lines beside the rings; off where they would run over words. */ waves?: boolean; /** The cancel's ink: black on paper, or the page's red where part of it lies on the page itself. */ ink?: string }): React.JSX.Element {
   useCue(at, stampSound)
   return (
     <motion.svg aria-hidden data-series-postmark viewBox="0 0 120 60" className={`pointer-events-none absolute overflow-visible ${className}`} style={style}
-      initial={at === undefined ? false : { opacity: 0, scale: 1.25 }} animate={{ opacity: 0.62, scale: 1 }}
+      initial={at === undefined || still() ? false : { opacity: 0, scale: 1.25 }} animate={{ opacity: ink === PRINT.ink ? 0.62 : 0.9, scale: 1 }}
       transition={{ duration: 0.12, ease: 'easeOut', delay: at ?? 0 }}>
-      <g fill="none" stroke={PRINT.ink} strokeWidth="1.6">
+      <g fill="none" strokeWidth="1.6" style={{ stroke: ink }}>
         <circle cx="30" cy="30" r="24" />
         <circle cx="30" cy="30" r="18" />
         {waves && [0, 1, 2, 3].map((n) => <path key={n} d={`M58 ${17 + n * 9} q 7.5 -4 15 0 t 15 0 t 15 0 t 15 0`} />)}
       </g>
-      {label && <text x="30" y="33" textAnchor="middle" fontSize="7" fontWeight="700" letterSpacing="0.8" fill={PRINT.ink} style={{ fontFamily: TYPE.label }}>{label}</text>}
+      {label && <text x="30" y="33" textAnchor="middle" fontSize="7" fontWeight="700" letterSpacing="0.8" style={{ fontFamily: TYPE.label, fill: ink }}>{label}</text>}
     </motion.svg>
   )
 }
@@ -201,9 +201,11 @@ const caps = (size: string, extra: CSSProperties = {}): CSSProperties => ({ font
  * over it and the light falling off to its corners; the count as the stamp's value in its top corner, set as "12c"
  * is; and GOJIRA's title band at its foot, a cell with the tag's mark and the name in heavy condensed capitals, the
  * keyline printed a hair off register as a real printing's is. One of the person's pictures from the tag's own notes,
- * else one of the paintings the app ships, credited under it. It lands with the stamp's thud, unfranked: a postmark on the dark page read as a stray ring (the 3 Dec frames).
+ * else one of the paintings the app ships, credited under it. It lands with the stamp's thud, then is franked: the
+ * cancel pressed over its top corner in the page's red, which reads on the stamp's cream and on the page round it in
+ * light and in dark alike (black ink off the stamp vanished on the dark page and read as a stray ring, 3 Dec).
  */
-function CoilStamp({ name, count, unit, picture, at, className }: { name: string; count: number; unit: string; picture?: { src: string; title: string } | null; at?: number; className: string }): React.JSX.Element {
+function CoilStamp({ name, count, unit, picture, at, className, postDay }: { name: string; count: number; unit: string; picture?: { src: string; title: string } | null; at?: number; className: string; /** The day in the postmark's rings ("3 DEC"). */ postDay?: string }): React.JSX.Element {
   const id = useId().replace(/[^a-z0-9]/gi, '')
   const painting = picture ? null : paintingFor(`tag:${name}`)
   // The name sized to its band; on two lines once one would set too small.
@@ -258,6 +260,8 @@ function CoilStamp({ name, count, unit, picture, at, className }: { name: string
             </span>
           </div>
         </div>
+        {/* The cancel over the picture's top corner, rings only (no lines over the value or the name). */}
+        <Postmark at={at === undefined ? undefined : at + 0.75} ink="var(--wp-red)" label={postDay} waves={false} className="top-[-11.7%] left-[-15%] w-full" />
       </motion.div>
       {painting?.credit && <figcaption className="mt-[0.9em] text-center" style={caps('0.56em', { color: 'var(--wp-quiet)', letterSpacing: '0.08em', fontWeight: 600 })}>After {painting.credit}</figcaption>}
     </figure>
@@ -270,7 +274,7 @@ function CoilStamp({ name, count, unit, picture, at, className }: { name: string
  * the value corner, the span in small capitals. `blank`: the quiet page's stamp, no numeral. `at`: set down then.
  */
 export function SeriesStamp({ period, from, words, blank = false, at, mark = true, picture, tag, className = '' }: { period: Period; from: string; /** A tag's stamp instead of the span's: a coil stamp with its picture, its count as the value and its name in the title band (CoilStamp). */ tag?: { name: string; count: number; unit: string; picture?: { src: string; title: string } | null }; /** The span, in small capitals at its foot. */ words: string; blank?: boolean; at?: number; /** The postmark, pressed after it lands. */ mark?: boolean; /** One of your pictures, printed in the stamp's field in the cloth's ink, as a stamp's engraving is. */ picture?: { src: string; title: string }; className?: string }): React.JSX.Element {
-  if (tag) return <CoilStamp {...tag} at={at} className={className} />
+  if (tag) return <CoilStamp {...tag} at={at} className={className} postDay={dayjs(from).format('MMM YY').toUpperCase()} />
   const cloth = clothInk(period)
   const issue = issueOf(period, from)
   return (
@@ -588,7 +592,7 @@ export function Timeline({ rows, at }: { rows: { name: string; first?: string; n
 }
 
 /** The film's own colours: R018's orange-brown base, and the cream its edge is printed in. */
-const FILM = { base: '#ad4f1f', edge: 'rgb(255 236 214 / 0.86)', gate: '#17120d' } as const
+const FILM = { base: '#ad4f1f', edge: 'rgb(255 238 218 / 0.96)', gate: '#17120d' } as const
 /** One sprocket hole in a run of them down a rail, as a mask: the base kept, a rounded hole punched through it. */
 const sprocket = (side: 'left' | 'right'): string => {
   const x = side === 'left' ? 2.5 : 8.5
@@ -636,7 +640,12 @@ export function FilmStrip({ pictures, mark, at }: { pictures: { src: string; tit
     return () => timers.current.forEach(clearTimeout)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useCue(at, () => paperSound('slide'))
-  const lane: CSSProperties = { ...caps('0.42em', { letterSpacing: '0.12em', color: FILM.edge }), writingMode: 'vertical-rl', transform: 'rotate(180deg)', position: 'absolute', whiteSpace: 'nowrap' }
+  // How far it has wound: a frame's label slides in once the frame has come up (R153), never before.
+  const [reach, setReach] = useState(0)
+  useEffect(() => y.on('change', (v) => setReach((was) => Math.max(was, v))), [y])
+  // The edge print as film prints it, legible at arm's length (it was 0.42em and read as texture): the frame numbers
+  // and the span in the stock's cream, bold, set in the rail between the holes and the gate.
+  const lane: CSSProperties = { ...caps('0.64em', { letterSpacing: '0.1em', color: FILM.edge, fontWeight: 800 }), writingMode: 'vertical-rl', transform: 'rotate(180deg)', position: 'absolute', whiteSpace: 'nowrap', textShadow: '0 0 0.4em rgb(255 200 150 / 0.25)' }
   return (
     <motion.button type="button" data-series-film={frames.length} aria-label={`${plural(frames.length, 'picture')} on a strip of film.${runs ? ' Click to wind it on.' : ''}`}
       onClick={() => runs && (timers.current.forEach(clearTimeout), wind((stop.current + 1) % stops.length))}
@@ -645,18 +654,56 @@ export function FilmStrip({ pictures, mark, at }: { pictures: { src: string; tit
       initial={at === undefined || still() ? false : { opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: at ?? 0 }}>
       <motion.span className="absolute inset-x-0 top-0 block" style={{ y: top, height: `${film}em`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.22), transparent 13%, rgb(255 255 255 / 0.05) 50%, transparent 87%, rgb(0 0 0 / 0.22)), ${FILM.base}`, ...punched(RAIL, 0.8) }}>
         <span aria-hidden className="absolute inset-0 opacity-40 mix-blend-multiply" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '110px' }} />
-        <span aria-hidden style={{ ...lane, top: '0.5em', right: `${RAIL * 0.6}em` }}>Haligtree 200</span>
-        {frames.map((one, k) => (
-          <span key={one.id} className="contents">
-            <span className="absolute block" style={{ top: `${LEAD + k * pitch}em`, left: `${RAIL}em`, width: `${GATE}em`, height: `${FRAME}em` }}><FilmFrame src={one.src} title={one.title} /></span>
-            <span aria-hidden style={{ ...lane, top: `${LEAD + k * pitch + 0.2}em`, left: `${RAIL * 0.52}em` }}>{k + 1}</span>
-            <span aria-hidden style={{ ...lane, top: `${LEAD + k * pitch + FRAME * 0.55}em`, left: `${RAIL * 0.52}em` }}>▸ {k + 1}A</span>
-            <span aria-hidden style={{ ...lane, top: `${LEAD + k * pitch + FRAME * 0.3}em`, right: `${RAIL * 0.6}em` }}>{mark} · Haligtree</span>
-          </span>
-        ))}
+        <span aria-hidden style={{ ...lane, top: '0.3em', right: `${RAIL * 0.56}em` }}>Haligtree 200</span>
+        {frames.map((one, k) => {
+          const edge = LEAD + k * pitch
+          // Up once most of the frame is in the window.
+          const up = edge + FRAME * 0.7 <= reach + view
+          const first = edge + FRAME * 0.7 <= view
+          return (
+            <span key={one.id} className="contents">
+              <span className="absolute block" style={{ top: `${edge}em`, left: `${RAIL}em`, width: `${GATE}em`, height: `${FRAME}em` }}>
+                <FilmFrame src={one.src} title={one.title} />
+                <FrameLabel n={k + 1} title={one.title} up={up} at={at === undefined ? undefined : first ? at + 0.9 + k * 0.35 : 0.55} />
+              </span>
+              <span aria-hidden style={{ ...lane, top: `${edge + 0.2}em`, left: `${RAIL * 0.5}em` }}>{k + 1}</span>
+              <span aria-hidden style={{ ...lane, top: `${edge + FRAME * 0.58}em`, left: `${RAIL * 0.5}em` }}>▸{k + 1}A</span>
+              <span aria-hidden style={{ ...lane, top: `${edge + FRAME * 0.28}em`, right: `${RAIL * 0.56}em` }}>{mark}</span>
+            </span>
+          )
+        })}
       </motion.span>
     </motion.button>
   )
+}
+
+/** A picture's own name, without its file ending. */
+const nameOf = (title: string): string => title.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_-]+/g, ' ').trim()
+
+/**
+ * A paper label slid in over a picture at an angle to name it (R153: the white tag "34. H/DE" sliding over the
+ * portrait): plain white paper, black heavy type, the picture's number and its own name. It slides in from past the
+ * picture's edge, tipped hard, and settles at a slight angle once `up`; with Reduce motion or Motion off it is simply there.
+ */
+export function PaperLabel({ n, name, up = true, at, corner = 'bottom-right', className = '' }: { n: number; name: string; /** Slid in; false holds it off the picture until its frame comes up. */ up?: boolean; at?: number; corner?: 'bottom-right' | 'top-left' | 'top-right'; className?: string }): React.JSX.Element {
+  const calm = at === undefined || still()
+  const right = corner !== 'top-left'
+  const away = { x: right ? '170%' : '-170%', rotate: right ? -18 : 14, opacity: 0 }
+  const rest = { x: '0%', rotate: right ? -5 : 4, opacity: 1 }
+  const place = corner === 'bottom-right' ? 'right-[5%] bottom-[7%]' : corner === 'top-right' ? 'right-[5%] top-[8%]' : 'left-[5%] top-[8%]'
+  return (
+    <motion.span aria-hidden data-series-label={n} className={`pointer-events-none absolute block max-w-[64%] px-[0.5em] pt-[0.36em] pb-[0.32em] ${place} ${className}`}
+      style={{ background: '#fbfaf6', color: '#141210', boxShadow: '0 0.12em 0.2em rgb(0 0 0 / 0.25), 0 0.5em 1em -0.3em rgb(0 0 0 / 0.45)', transformOrigin: right ? '100% 100%' : '0% 0%' }}
+      initial={calm ? false : away} animate={up || calm ? rest : away} transition={{ duration: 0.6, ease: EASE, delay: up ? at ?? 0 : 0 }}>
+      <span className="block tabular-nums" style={{ fontFamily: HEAVY, fontSize: '0.86em', lineHeight: 1 }}>{n}.</span>
+      <span className="mt-[0.15em] line-clamp-2 block uppercase" style={{ fontFamily: HEAVY, fontSize: '0.62em', lineHeight: 1.08, letterSpacing: '0.03em' }}>{name}</span>
+    </motion.span>
+  )
+}
+function FrameLabel({ n, title, up, at }: { n: number; title: string; up: boolean; at?: number }): React.JSX.Element | null {
+  const name = nameOf(title)
+  if (name.length < 2) return null
+  return <PaperLabel n={n} name={name.length > 40 ? `${name.slice(0, 39).replace(/\s+\S*$/, '')}…` : name} up={up} at={at} />
 }
 
 /** One frame in its gate: corners rounded as a camera's gate leaves them, cropped round its faces, a little falloff. */
@@ -698,7 +745,11 @@ export function Stills({ stills, at }: { stills: { id: string; src: string; titl
                 </p>
                 {one.who && <span className="mt-[0.35em]" style={caps('0.5em', { opacity: 0.88, letterSpacing: '0.1em' })}>{one.who.length > 34 ? `${one.who.slice(0, 33)}…` : one.who}</span>}
               </div>
-              {one.credit && <span className="absolute right-[2.2%] bottom-[4%]" style={{ fontFamily: TYPE.label, fontSize: '0.42em', color: 'rgb(255 255 255 / 0.62)' }}>{one.credit.split(',')[1]?.trim() ?? one.credit}</span>}
+              {/* The picture named on a paper label slid in at an angle (R153), in the corner the line leaves free. */}
+              {(() => {
+                const name = one.credit ? one.credit.split(',')[1]?.trim() || one.credit : nameOf(one.title)
+                return name.length > 1 && <PaperLabel n={i + 1} name={name.length > 34 ? `${name.slice(0, 33).replace(/\s+\S*$/, '')}…` : name} corner={(['bottom-right', 'top-right', 'top-left'] as const)[i % 3]} at={at === undefined ? undefined : at + i * 0.32 + 0.7} className="text-[0.74em]" />
+              })()}
             </div>
           </div>
           {one.aside && (
@@ -1003,20 +1054,28 @@ export function ThemeCountdown({ themes, at }: { themes: { name: string; n: numb
  * type (the figure as the hero, what it counts in small capitals, what it is set against under it), the right half an
  * engraved panel of fine lines with a crest in a ring, so no stamp is a number over an empty middle (the owner, 3 Dec:
  * "cards that are mostly empty are also tacky"). The figure is sized by its length so it never runs off its stamp
- * ("1 h 35 min"). The first breaks the set in solid cloth. Laid one after another, the last postmarked.
+ * ("1 h 35 min"). The first breaks the set in solid cloth. The last is postmarked.
+ *
+ * They arrive one at a time, never all at once (R151: one real object turning slowly, one fact typing in under it):
+ * each stamp turns in depth into its place on the sheet, landing with its tap, and only then what it counts types in
+ * under its figure; then the next. Nothing moves once laid, so the sheet comes to rest whole. Motion off: all there.
  */
+export const STAMP_STEP = 1.25
 export function StampSheet({ figures, period, at, from }: { figures: { label: string; value: ReactNode; note?: string; long: number }[]; period: Period; at?: number; from: string }): React.JSX.Element {
   const cloth = clothInk(period)
+  const when = (i: number): number | undefined => (at === undefined ? undefined : at + i * STAMP_STEP)
   return (
     <div data-series-figures className="grid grid-cols-2 gap-[0.8em]">
       {figures.flatMap((one, i) => {
         const solid = i === 0
         const ink = solid ? PRINT.paper : PRINT.ink
         const line = solid ? 'rgb(247 241 227 / 0.4)' : `color-mix(in srgb, ${cloth} 55%, transparent)`
+        const t = when(i)
         return [
-          <StampThud key={one.label} at={at === undefined ? undefined : at + i * 0.07} />,
-          <motion.div key={one.label + ':stamp'} data-series-figure={one.label} className="relative aspect-[2/1] [container-type:inline-size]" style={LIFT}
-            initial={at === undefined ? false : { opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.24, ease: EASE, delay: (at ?? 0) + i * 0.07 }}>
+          <StampThud key={one.label} at={t === undefined ? undefined : t + 0.75} />,
+          <motion.div key={one.label + ':stamp'} data-series-figure={one.label} className="relative aspect-[2/1] [container-type:inline-size]" style={{ ...LIFT, transformPerspective: 700 }}
+            initial={t === undefined || still() ? false : { opacity: 0, rotateY: -62, rotateX: 8, scale: 0.92, y: -6 }} animate={{ opacity: 1, rotateY: 0, rotateX: 0, scale: 1, y: 0 }}
+            transition={{ duration: 0.95, ease: EASE, delay: t ?? 0, opacity: { duration: 0.35, delay: t ?? 0 } }}>
             <svg aria-hidden viewBox="0 0 200 100" preserveAspectRatio="none" className="absolute inset-0 size-full">
               <path d={perforated(200, 100, 20)} fill={solid ? cloth : PRINT.paper} />
             </svg>
@@ -1024,8 +1083,8 @@ export function StampSheet({ figures, period, at, from }: { figures: { label: st
             <div className="absolute inset-[7%_5%_9%_6%] flex">
               <div className="flex min-w-0 flex-[1.2] flex-col pr-[4cqw]" style={{ color: ink }}>
                 <span className="tabular-nums whitespace-nowrap" style={{ fontFamily: TYPE.display, fontSize: `${Math.min(17, 84 / Math.max(2.5, one.long))}cqw`, lineHeight: 0.9, color: solid ? PRINT.paper : cloth }}>{one.value}</span>
-                <span className="mt-auto" style={caps('4.2cqw', { letterSpacing: '0.08em' })}>{one.label}</span>
-                {one.note && <span className="mt-[1cqw] truncate" style={caps('3.2cqw', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.72 })}>{one.note}</span>}
+                <span className="mt-auto" style={caps('4.2cqw', { letterSpacing: '0.08em' })}><Typed text={one.label} at={t === undefined ? undefined : t + 0.85} /></span>
+                {one.note && <span className="mt-[1cqw] truncate" style={caps('3.2cqw', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.72 })}><Typed text={one.note} at={t === undefined ? undefined : t + 0.85 + one.label.length / 34} /></span>}
               </div>
               {/* The engraved panel: hairlines across, a crest in a ring over them, the series code in its corner. */}
               <div className="relative flex-1 overflow-hidden" style={{ backgroundImage: `repeating-linear-gradient(180deg, ${line} 0 0.7px, transparent 0.7px 2.6px)` }}>
@@ -1035,12 +1094,94 @@ export function StampSheet({ figures, period, at, from }: { figures: { label: st
                 <span aria-hidden className="absolute right-[3%] bottom-[2%]" style={caps('2.6cqw', { color: ink, opacity: 0.7, letterSpacing: '0.06em' })}>No.{i + 1} {yearMark(from)}</span>
               </div>
             </div>
-            {i === figures.length - 1 && <Postmark at={at === undefined ? undefined : at + i * 0.07 + 0.3} className="-right-[8%] -bottom-[14%] w-[48%]" waves={false} />}
+            {/* In the page's red, as the tag stamp's: black ink off the stamp is lost on the dark page. */}
+            {i === figures.length - 1 && <Postmark at={t === undefined ? undefined : t + 1.9} ink="var(--wp-red)" className="-right-[8%] -bottom-[14%] w-[48%]" waves={false} />}
           </motion.div>
         ]
       })}
     </div>
   )
+}
+
+/**
+ * The digest's one pattern (R149, Spotify's Wrapped: one bold op-art pattern and one accent across every page, a huge
+ * numeral laid over it): rings in the page's ink, a band down the middle where they flip, so it reads as printed in
+ * two inks in light and dark alike. Every chapter opener and every figure reveal wears this same one, never another.
+ */
+export function Pattern({ className = '' }: { className?: string }): React.JSX.Element {
+  const id = useId().replace(/[^a-z0-9]/gi, '')
+  const rings = (shift: number): React.JSX.Element[] => Array.from({ length: 22 }, (_, k) => <circle key={k} cx="50" cy="64" r={3 + shift + k * 9} />)
+  return (
+    <svg aria-hidden data-series-pattern viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className={`absolute inset-0 size-full ${className}`}>
+      <defs><clipPath id={`${id}band`}><rect x="41" y="-10" width="18" height="120" /></clipPath></defs>
+      <rect width="100" height="100" style={{ fill: 'var(--wp-page)' }} />
+      <g fill="none" strokeWidth="4.5" style={{ stroke: 'var(--wp-ink)' }}>{rings(0)}</g>
+      <g clipPath={`url(#${id}band)`}>
+        <rect x="41" y="-10" width="18" height="120" style={{ fill: 'var(--wp-page)' }} />
+        <g fill="none" strokeWidth="4.5" style={{ stroke: 'var(--wp-ink)' }}>{rings(4.5)}</g>
+      </g>
+    </svg>
+  )
+}
+
+/**
+ * A figure revealed over the pattern (R149's red "2"): the numeral huge in the one accent, with a rim of the page's
+ * paper so it stands off the rings; the pattern fades up, then the numeral rises into place. Motion off: both there.
+ */
+export function PatternFigure({ children, at, className = '', size = '7em', label }: { children: ReactNode; at?: number; className?: string; size?: string; /** What the figure counts, set small on a paper tab over the pattern. */ label?: string }): React.JSX.Element {
+  const calm = at === undefined || still()
+  return (
+    <div data-series-pattern-figure className={`relative overflow-hidden rounded-[4px] ${className}`}>
+      <motion.div className="absolute inset-0" initial={calm ? false : { opacity: 0 }} animate={{ opacity: 0.92 }} transition={{ duration: 0.5, ease: EASE, delay: at ?? 0 }}><Pattern /></motion.div>
+      <motion.p data-wrap-hero className="relative m-0 grid size-full place-items-center tabular-nums whitespace-nowrap"
+        style={{ fontFamily: HEAVY, fontSize: size, lineHeight: 0.9, letterSpacing: '-0.03em', color: 'var(--wp-red)', WebkitTextStroke: '0.06em var(--wp-page)', paintOrder: 'stroke fill' }}
+        initial={calm ? false : { opacity: 0, y: '18%' }} animate={{ opacity: 1, y: '0%' }} transition={{ duration: 0.6, ease: EASE, delay: (at ?? 0) + 0.25 }}>
+        {children}
+      </motion.p>
+      {label && <span className="absolute bottom-[6%] left-[5%] px-[0.5em] py-[0.25em]" style={{ ...caps('0.62em', { letterSpacing: '0.12em' }), background: 'var(--wp-page)', color: 'var(--wp-ink)' }}>{label}</span>}
+    </div>
+  )
+}
+
+/**
+ * A plan struck and rewritten (R155: "pressure" swept with a red highlighter, then "a pause before the next move"
+ * written under it): the planned figure is swept red and struck through, then what happened appears on the line
+ * below, its room kept from the start so nothing moves. The sweep is heard as a paper slide, the rewrite as a tap.
+ */
+export function Struck({ lead, struck, then, at }: { lead: ReactNode; struck: string; then: ReactNode; at?: number }): React.JSX.Element {
+  const calm = at === undefined || still()
+  useCue(at === undefined ? undefined : at + 0.35, () => paperSound('slide'))
+  useCue(at === undefined ? undefined : at + 1.15, () => paperSound('tap'))
+  return (
+    <span data-series-struck className="block">
+      <span className="block">{lead}<span className="relative inline-block whitespace-nowrap">
+        <motion.span aria-hidden className="absolute -inset-x-[0.12em] top-[0.2em] bottom-[0.02em] origin-left rounded-[0.18em_0.4em_0.22em_0.35em]"
+          style={{ background: 'color-mix(in srgb, var(--wp-red) 62%, transparent)', mixBlendMode: 'var(--wp-blend)' as 'multiply', rotate: '-1.2deg' }}
+          initial={calm ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1], delay: (at ?? 0) + 0.35 }} />
+        <span className="relative">{struck}</span>
+        <motion.span aria-hidden className="absolute inset-x-[-0.06em] top-[56%] h-[0.07em] origin-left rounded-full" style={{ background: 'var(--wp-ink)' }}
+          initial={calm ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.3, ease: EASE, delay: (at ?? 0) + 0.8 }} />
+      </span></span>
+      <motion.span data-series-rewrite className="block" style={{ color: 'var(--wp-red)' }}
+        initial={calm ? false : { opacity: 0, y: '0.25em', filter: 'blur(3px)' }} animate={{ opacity: 1, y: '0em', filter: 'blur(0px)' }} transition={{ duration: 0.5, ease: EASE, delay: (at ?? 0) + 1.15 }}>{then}</motion.span>
+    </span>
+  )
+}
+
+/**
+ * Words typed in one letter after another from `at` (R151's "-153°C" under the planet), at a typewriter's pace; the
+ * whole line holds its room from the start, so nothing beside it moves. Motion off or no `at`: simply there.
+ */
+export function Typed({ text, at, perSecond = 34 }: { text: string; at?: number; perSecond?: number }): React.JSX.Element {
+  const k = useMotionValue(at === undefined || still() ? text.length : 0)
+  const shown = useTransform(k, (v) => text.slice(0, Math.round(v)))
+  const rest = useTransform(k, (v) => text.slice(Math.round(v)))
+  useEffect(() => {
+    if (at === undefined || still()) return void k.set(text.length)
+    const run = animate(k, text.length, { duration: text.length / perSecond, delay: at, ease: 'linear' })
+    return () => run.stop()
+  }, [at, text, perSecond, k])
+  return <span aria-label={text}><motion.span aria-hidden>{shown}</motion.span><motion.span aria-hidden style={{ visibility: 'hidden' }}>{rest}</motion.span></span>
 }
 
 /** A stamp's own thud as it is set down: a soft paper tap, so a sheet of six is heard landing one by one. */
