@@ -150,7 +150,7 @@ export function FormHead({ begun }: { begun: string }): React.JSX.Element {
  * on the page, measured nothing (Book furniture: 0 pages and no tabs, three runs, 2 and 3 Dec).
  */
 /** A note's own words in its pane: the editor's element in its box, not the first screen's copy. */
-const WORDS = '.haligtree-editor-content > .tiptap.ProseMirror:not([data-first-screen])'
+const WORDS = '.tiptap.ProseMirror:not([data-first-screen])'
 
 function useWords(on: boolean, mark: React.RefObject<HTMLSpanElement | null>): { words: HTMLElement; box: HTMLElement } | null {
   const [found, setFound] = useState<{ words: HTMLElement; box: HTMLElement } | null>(null)
