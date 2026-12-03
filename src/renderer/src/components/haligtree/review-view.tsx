@@ -980,7 +980,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
               } else if (event.key === 'Escape') event.currentTarget.blur()
             }}
             rows={3}
-            placeholder="Type the answer first, if you like: ⌘↵ checks it against the card."
+            placeholder="Type the answer first, if you like: ⌘↵ checks it"
             data-typed-lines=""
             // Ruled lines under the card, written on in the card's serif: a page to answer on, not a grey box.
             className="min-h-0 resize-none rounded-none border-0 bg-transparent px-5 py-0 font-serif text-heading leading-[2.25rem] shadow-none placeholder:font-sans placeholder:text-body placeholder:italic placeholder:text-muted-foreground focus-visible:ring-0 dark:bg-transparent md:text-heading"

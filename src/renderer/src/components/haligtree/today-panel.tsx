@@ -257,7 +257,9 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
           value={draft}
           onChange={setDraft}
           kept={kept}
-          placeholder="Add a task, with the date in the words"
+          // Short enough that the lesson TaskInput adds (" · >project to file it") fits whole in the box's side panel;
+          // it was cut to ">project to fi…" there (3 Dec pass).
+          placeholder="New task, date in the words"
         />
       </form>
       </>}
