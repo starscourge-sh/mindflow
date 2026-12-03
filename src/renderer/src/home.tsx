@@ -2645,11 +2645,11 @@ export function Home(): React.JSX.Element {
         {/* More places and folders under the fold: a ↓ pill says so, as Arc's sidebar does. Placed in the sidebar's own box
             (it is `relative`): placed in the window's row, it kept the left side's spot after the sidebar moved right, since a
             move changes no size to measure (2 Dec, a ↓ at the foot of the note on the left). */}
-        <MoreBelow target={sideList} />
+        <MoreBelow target={sideList} foot={4} />
         <div ref={sideList} {...sideHover.handlers}
-          // The taller fade at every width: the ↓ pill sits 12 to 40px off the foot, and over the short 2rem fade the
-          // row under it stayed in full ink, cut in two by the pill ("Readi↓ng", 3 Dec pass).
-          className={`mf-fade-end mf-fade-tall ${narrow ? 'snap-y snap-mandatory scroll-pt-1 [&_[data-side-row]]:snap-start' : ''} relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1 pb-3`}>
+          // The fade that ends clear at the foot: the ↓ pill sits 4 to 32px off the foot, on paper the fade has already
+          // emptied; over a fade that ran to the edge the row under it stayed half inked, cut in two ("Quest↓s", 3 Dec).
+          className={`mf-fade-end mf-fade-clear ${narrow ? 'snap-y snap-mandatory scroll-pt-1 [&_[data-side-row]]:snap-start' : ''} relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1 pb-3`}>
         {/* Rows' previews: once one is up, the next swaps in at once, even after a short pause between rows. */}
         <TooltipProvider delayDuration={600} skipDelayDuration={900}>
         {/* In the narrow rail every row is an icon alone, lit as a circle as the icon buttons are, at every width. */}

@@ -2581,12 +2581,12 @@ const FLOAT_PILL = 'pointer-events-auto flex cursor-pointer items-center gap-1.5
  * focus), the panel goes down a screenful; at the end it goes. Put beside the
  * scrolling box, inside the same positioned panel, its foot at the panel's.
  */
-export function MoreBelow({ target: given }: { /** The box, or a ref to it set by the time the pill mounts beside it. */ target: HTMLElement | null | React.RefObject<HTMLElement | null> }): React.JSX.Element {
+export function MoreBelow({ target: given, foot = 12 }: { /** The box, or a ref to it set by the time the pill mounts beside it. */ target: HTMLElement | null | React.RefObject<HTMLElement | null>; /** Its gap above the box's foot. */ foot?: number }): React.JSX.Element {
   // A ref is read once mounted, when it is set.
   const boxOf = (): HTMLElement | null => (given && 'current' in given ? given.current : given)
   const [below, setBelow] = useState(false)
   // Over the box's own foot and centred on it, wherever it sits in the panel (a footer under it, a column beside it).
-  const [place, setPlace] = useState<React.CSSProperties>({ left: 0, right: 0, bottom: 12 })
+  const [place, setPlace] = useState<React.CSSProperties>({ left: 0, right: 0, bottom: foot })
   useEffect(() => {
     const box = boxOf()
     setBelow(false)
@@ -2596,7 +2596,7 @@ export function MoreBelow({ target: given }: { /** The box, or a ref to it set b
     const check = (): void => setBelow(box.scrollHeight - box.scrollTop - box.clientHeight > 8)
     const sized = new ResizeObserver(() => {
       const frame = box.offsetParent as HTMLElement | null
-      if (frame) setPlace({ left: box.offsetLeft, width: box.offsetWidth, bottom: frame.clientHeight - box.offsetTop - box.offsetHeight + 12 })
+      if (frame) setPlace({ left: box.offsetLeft, width: box.offsetWidth, bottom: frame.clientHeight - box.offsetTop - box.offsetHeight + foot })
       check()
     })
     sized.observe(box)
@@ -2606,7 +2606,7 @@ export function MoreBelow({ target: given }: { /** The box, or a ref to it set b
     added.observe(box, { childList: true })
     box.addEventListener('scroll', check, { passive: true })
     return () => (box.removeEventListener('scroll', check), sized.disconnect(), added.disconnect())
-  }, [given]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [given, foot]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     // data-floating: it floats over the rows it scrolls to, by design, as "New" does (qa/every-screen.mjs leaves such pairs be).
     <div data-more-below={below || undefined} data-floating="" style={place} className="pointer-events-none absolute z-20 flex justify-center">

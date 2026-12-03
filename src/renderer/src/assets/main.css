@@ -2102,6 +2102,13 @@ html[data-card-focus] [data-cursor] {
    over more, and the one half under the edge never reads as cut in two. */
 .mf-fade-end.mf-fade-tall { animation-name: mf-fade-tall; }
 @keyframes mf-fade-tall { from { --mf-fade-end: 3.5rem; } to { --mf-fade-end: 0px; } }
+/* The sidebar's list, where the round ↓ floats at the foot: the fade ends clear a pill's height above the foot, so
+   the pill sits on empty paper, never on a row's name ("Quest↓s", 3 Dec). At the end of the list, no fade, no pill. */
+.mf-fade-end.mf-fade-clear {
+  animation-name: mf-fade-clear;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mf-fade-end)), transparent calc(100% - var(--mf-fade-end) * 0.5));
+}
+@keyframes mf-fade-clear { from { --mf-fade-end: 4.5rem; } to { --mf-fade-end: 0px; } }
 
 /* Typed: each word of a hint sentence arrives in turn, from a soft blur. */
 .mf-typed {
