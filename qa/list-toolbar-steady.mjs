@@ -3,7 +3,7 @@
 // page, widen the list over the page, sort it from the ⋯, go to Questions and come back. In every state the toolbar
 // has one shape: the page's tabs on the left; on the right the count, the magnifier, “New page” and one ⋯ holding
 // Sort, View as, Read through and Display. Nothing moves into or out of the ⋯, and the right-hand group stands at
-// the same x in every state where the list has the page's width (and the same distance from its own edge beside a note).
+// the same x in every state where the list has the page's width (and the same spacing, from the ⋯ in, beside a note).
 //   qa/run-one.sh out-gate list-toolbar-steady [QA_SHOTS=/abs/dir]
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -14,12 +14,10 @@ const c = await sandbox({ width: 1440, height: 900 })
 const { h, go, both, errors } = c
 const wait = (ms = 600) => h.waitForTimeout(ms)
 
-/** The toolbar on show: each control's left edge, from the window and from the toolbar's own right edge. */
+/** The toolbar on show: each control's left edge, from the window and from the ⋯. */
 const bar = () => h.evaluate(() => {
   const tool = [...document.querySelectorAll('[data-list-toolbar]')].find((one) => one.checkVisibility())
   if (!tool) return null
-  const header = tool.closest('header')
-  const edge = header.getBoundingClientRect().right
   const at = (el) => (el && el.checkVisibility() ? Math.round(el.getBoundingClientRect().left) : null)
   const parts = {
     count: tool.querySelector('[data-list-count]'),
@@ -28,7 +26,8 @@ const bar = () => h.evaluate(() => {
     more: tool.querySelector('[data-list-more] [data-fit-more]')
   }
   const x = Object.fromEntries(Object.entries(parts).map(([name, el]) => [name, at(el)]))
-  const fromEdge = Object.fromEntries(Object.entries(x).map(([name, left]) => [name, left === null ? null : Math.round(edge - left)]))
+  // Beside a note the list is its own narrower pane: there the group is measured from its ⋯, which keeps the pane's right edge.
+  const fromEdge = Object.fromEntries(Object.entries(x).map(([name, left]) => [name, left === null || x.more === null ? null : x.more - left]))
   const toggle = [...tool.querySelectorAll('[data-pane-toggle]')].map((one) => one.getAttribute('aria-label'))
   return { x, fromEdge, toggle, note: !!document.querySelector('.note-pane[data-open], [data-reading-pane]') }
 })
@@ -61,7 +60,7 @@ try {
   await h.keyboard.press('Escape'); await wait(400)
   check('Escape folds it back to the magnifier', same(alone.x, (await bar())?.x))
 
-  // 3. A page opened beside the list: the spread button comes, the rest keep their distance from the edge.
+  // 3. A page opened beside the list: the spread button comes, the rest keep their spacing from the ⋯ in.
   const page = await h.evaluate(() => {
     const row = [...document.querySelectorAll('[data-list-space] [data-row][data-id]')].filter((one) => one.checkVisibility()).pop()
     row?.click()
@@ -71,7 +70,7 @@ try {
   const beside = await bar()
   check('a page opens beside the list', !!page && beside?.note, JSON.stringify({ page, beside }))
   check('beside a note: “Show the list wide” is offered', beside?.toggle.includes('Show the list wide'), JSON.stringify(beside?.toggle))
-  check('beside a note: the right-hand group keeps its distance from the edge', same(alone.fromEdge, beside?.fromEdge), `${JSON.stringify(alone.fromEdge)} → ${JSON.stringify(beside?.fromEdge)}`)
+  check('beside a note: the right-hand group keeps its spacing, from the ⋯ in', same(alone.fromEdge, beside?.fromEdge, ['count', 'search', 'main']), `${JSON.stringify(alone.fromEdge)} → ${JSON.stringify(beside?.fromEdge)}`)
   check('beside a note: the ⋯ holds the same rows', JSON.stringify(names(await rows())) === JSON.stringify(names(menuAlone)))
   if (shots) await both(`${shots}/2-beside`)
 
