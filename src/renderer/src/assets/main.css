@@ -1918,7 +1918,7 @@ html[data-width='full'] .note-pane {
 [data-motion='off'] *::after {
   transition-duration: 0s !important;
 }
-[data-motion='off'] :not(.tableWrapper, .mf-fade-end, .mf-tabs-fade, .book-panel-head, .haligtree-editor-content, .private-text, [data-cursor]),
+[data-motion='off'] :not(.tableWrapper, .mf-fade-end, [data-page-scroll], .mf-tabs-fade, .book-panel-head, .haligtree-editor-content, .private-text, [data-cursor]),
 [data-motion='off'] *::before,
 [data-motion='off'] *::after {
   animation-duration: 0s !important;
@@ -1931,7 +1931,7 @@ html[data-width='full'] .note-pane {
   *::after {
     transition-duration: 0s !important;
   }
-  :not(.tableWrapper, .mf-fade-end, .mf-tabs-fade, .book-panel-head, .haligtree-editor-content, .private-text, [data-cursor]),
+  :not(.tableWrapper, .mf-fade-end, [data-page-scroll], .mf-tabs-fade, .book-panel-head, .haligtree-editor-content, .private-text, [data-cursor]),
   *::before,
   *::after {
     animation-duration: 0s !important;
@@ -2109,6 +2109,16 @@ html[data-card-focus] [data-cursor] {
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mf-fade-end)), transparent calc(100% - var(--mf-fade-end) * 0.5));
 }
 @keyframes mf-fade-clear { from { --mf-fade-end: 4.5rem; } to { --mf-fade-end: 0px; } }
+/* A page under a floating switch (Day, Week, Month, Year; tab-chips.tsx FloatingSwitch): while more is below, its
+   foot fades out and is clear under the switch, so a line never runs sharp beneath it (3 Dec pass: a task's words ran
+   under "Day Week Month Year" at the top of the Day). At the end of the page, no fade, and the foot's room
+   ([data-new-room]) keeps the last row clear of it. */
+:root[data-float-room] [data-page-scroll] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mf-fade-end)), transparent calc(100% - var(--mf-fade-end) * 0.55));
+  animation: mf-fade-float steps(1, jump-end) both;
+  animation-timeline: scroll(self);
+}
+@keyframes mf-fade-float { from { --mf-fade-end: 8rem; } to { --mf-fade-end: 0px; } }
 
 /* Typed: each word of a hint sentence arrives in turn, from a soft blur. */
 .mf-typed {
