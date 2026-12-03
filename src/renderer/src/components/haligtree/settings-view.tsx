@@ -2173,7 +2173,9 @@ function ComeBackRows({ settings }: { settings: Settings }): React.JSX.Element {
         const row = BACK_ROWS[kind]
         return (
           <Setting key={kind} anchor={`back:${kind}`} title={row.title} note={row.note} keywords={`${row.keywords} what comes back resurface how often rarely sometimes often dial`}>
-            <span data-back-week={kind} className="w-32 text-right text-control text-muted-foreground tabular-nums">{week && counts ? <Rolling text={backSaid(week[kind], counts[kind])} /> : ''}</span>
+            {/* How often is the one thing that differs from row to row: in the body's size and the ink, never the
+                smallest grey words in a row of eleven alike (3 Dec). "None yet" and "none while off" stay quiet. */}
+            <span data-back-week={kind} className={`w-36 text-right tabular-nums ${dial.on && week && counts && counts[kind] ? 'text-body font-semibold text-foreground' : 'text-control text-muted-foreground'}`}>{week && counts ? <Rolling text={backSaid(week[kind], counts[kind])} /> : ''}</span>
             <div inert={!dial.on} className={dial.on ? '' : 'opacity-50'}>
               <Chips options={LEVELS} on={(id) => id === dial.level} pick={(level) => void setBack(settings, kind, { level: level as BackLevel })} />
             </div>

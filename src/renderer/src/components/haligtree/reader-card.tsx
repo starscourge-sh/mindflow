@@ -272,7 +272,8 @@ function ShapePicture({ shape, rise, grain = true }: { shape: Shape; rise: boole
 }
 
 /** The card's foot line, and the fact under a book's name in Settings › Books: since its oldest note. */
-export const sinceSaid = (since: string | null | undefined): string => (since ? `Kept since ${dayMonth(since, 'always')}` : 'Not begun')
+// A book with nothing in it says so plainly: "Not begun" beside its "Open" read like a placeholder (3 Dec).
+export const sinceSaid = (since: string | null | undefined): string => (since ? `Kept since ${dayMonth(since, 'always')}` : 'Nothing in it yet')
 
 /** A card's three inks (light to deep), set on what wears them: the whole book in Settings, the cover alone on the shelf. */
 export const cardInks = (hues: [string, string, string]): CSSProperties =>

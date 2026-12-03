@@ -528,6 +528,7 @@ export const citeModeChoices = MODES.map((one) => ({
 // --- Small samples beside a switch -----------------------------------------------
 
 /** Three cards arriving one after another, eased in: replayed as the switch changes and when pointed at. Off, they are simply there. */
+const MOTION_CARDS = [{ word: 'Note', tint: 'gray' }, { word: 'Gem', tint: 'pink' }, { word: 'Task', tint: 'green' }]
 export function MotionSample({ on }: { on: boolean }): React.JSX.Element {
   const cards = useRef<HTMLSpanElement>(null)
   const play = (): void => {
@@ -538,8 +539,14 @@ export function MotionSample({ on }: { on: boolean }): React.JSX.Element {
   }
   useEffect(play, [on]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <span ref={cards} data-preview="motion" onPointerEnter={play} className="flex h-9 items-end gap-1 rounded-md border bg-background px-1.5 pb-1.5">
-      {[0, 1, 2].map((one) => <span key={one} className="block h-5 w-6 rounded-[4px] border bg-accent" />)}
+    // Three small cards with real words on them, the kinds a list shows, rising in one after another: three blank grey
+    // squares were a preview of nothing (3 Dec). Off, they are simply there when pointed at.
+    <span ref={cards} data-preview="motion" onPointerEnter={play} className="flex h-9 items-center gap-1 rounded-md border bg-background px-1.5">
+      {MOTION_CARDS.map((one) => (
+        <span key={one.word} className="flex h-6 items-center gap-1 rounded-[4px] border bg-card px-1.5 text-[0.6875rem] leading-none text-foreground shadow-[0_1px_1px_rgb(0_0_0/0.06)]">
+          <span className="size-1.5 shrink-0 rounded-full" style={{ background: `var(--tt-color-text-${one.tint})` }} />{one.word}
+        </span>
+      ))}
     </span>
   )
 }

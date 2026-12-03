@@ -60,7 +60,7 @@ try {
   check('the open book stands turned to its face', open?.w >= 80 && Number(open.face) > 0.9, JSON.stringify(open))
   // Its cover is its reader card (reader-card.tsx ShelfCover), as Settings draws it, the picture at its size.
   const card = await h.evaluate(() => { const one = document.querySelector('[data-book-shelf] [aria-current] [data-shelf-card]'); return one && { name: one.querySelector('[data-reader-name]')?.textContent, title: one.querySelector('[data-reader-title]')?.textContent, since: one.querySelector('[data-reader-since]')?.textContent, shape: Math.round(one.querySelector('[data-reader-shape] > svg:not(.size-0)')?.getBoundingClientRect().width ?? 0) } })
-  check('the open book wears its own reader card: its name, title, day begun and picture', card?.name === books.books.find((one) => one.current)?.name && !!card.title && /Kept since|Not begun/.test(card.since) && card.shape >= 45, JSON.stringify(card))
+  check('the open book wears its own reader card: its name, title, day begun and picture', card?.name === books.books.find((one) => one.current)?.name && !!card.title && /Kept since|Nothing in it yet/.test(card.since) && card.shape >= 45, JSON.stringify(card))
   // One book, one look (the user, 23 Nov: Garden of Loose Ends, no colour of its own, wore grey cloth on the shelf and
   // brown in Settings, and its row said "Made 10 Oct 2026" under a card saying "Kept since 4 May 2026"). The open book's
   // cloth on the shelf is the Settings book's, read as each paints it; and Settings' row for it says its card's own day.
