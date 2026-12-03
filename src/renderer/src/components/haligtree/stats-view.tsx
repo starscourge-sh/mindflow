@@ -175,16 +175,16 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
   const busiest = [...hourCount].sort((a, b) => b.n - a.n)[0]
   const maxHour = Math.max(1, ...year.hours)
   const opened = new Set(stats.days)
-  // Only what happened today: the first figure leads, large; the sentence under it says only the rest, each its own
-  // clause (tasks closed count as much as captures caught), never the lead's figure again. Nothing, no card.
+  // Only what happened today: the first figure leads, large; the rest under it, each a row of its own
+  // (tasks closed count as much as captures caught), never the lead's figure again. Nothing, no card.
   const todayFigures = [
-    { n: today.captures, one: 'thing noted down', many: 'things noted down', said: <>noted down <N>{plural(today.captures, 'thing', 'things')}</N></> },
-    { n: today.tasksDone, one: 'task closed', many: 'tasks closed', said: <>closed <N>{plural(today.tasksDone, 'task', 'tasks')}</N></> },
-    { n: today.reviews, one: 'card reviewed', many: 'cards reviewed', said: <>reviewed <N>{plural(today.reviews, 'card', 'cards')}</N></> },
-    { n: today.gems, one: 'gem kept', many: 'gems kept', said: <>kept <N>{plural(today.gems, 'gem', 'gems')}</N></> }
+    { n: today.captures, one: 'thing noted down', many: 'things noted down', label: 'Noted down' },
+    { n: today.tasksDone, one: 'task closed', many: 'tasks closed', label: 'Tasks closed' },
+    { n: today.reviews, one: 'card reviewed', many: 'cards reviewed', label: 'Reviews' },
+    { n: today.gems, one: 'gem kept', many: 'gems kept', label: 'Gems kept' }
   ]
   const todayLead = strongest(todayFigures)
-  const todayRest = todayFigures.filter((one) => one.n > 0 && one !== todayLead).map((one) => one.said)
+  const todayRest = todayFigures.filter((one) => one.n > 0 && one !== todayLead)
   const weekLead = strongest([{ n: week.captures, one: 'thing noted down', many: 'things noted down' }, { n: week.tasksDone, one: 'task closed', many: 'tasks closed' }, { n: week.reviews, one: 'card reviewed', many: 'cards reviewed' }])
   const doing = nonZero([
     { n: stats.lead.exits, one: 'thing from your Inbox dealt with', many: 'things from your Inbox dealt with', label: 'From your Inbox, dealt with' },
@@ -206,7 +206,7 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
   ])
   const tags = Object.entries(stats.tagsMonth).sort((a, b) => b[1] - a[1]).slice(0, 3)
   const yearLead = strongest([{ n: year.captures, one: 'capture', many: 'captures' }, { n: year.gems, one: 'gem kept', many: 'gems kept' }, { n: year.pages, one: 'page written', many: 'pages written' }])
-  const yearParts = nonZero([{ n: year.captures, one: 'capture', many: 'captures' }, { n: year.gems, one: 'gem kept', many: 'gems kept' }, { n: year.terms, one: 'term kept', many: 'terms kept' }, { n: year.pages, one: 'page written', many: 'pages written' }, { n: year.reviews, one: 'card reviewed', many: 'cards reviewed' }])
+  const yearParts = nonZero([{ n: year.captures, one: 'capture', many: 'captures', label: 'Captures' }, { n: year.gems, one: 'gem kept', many: 'gems kept', label: 'Gems kept' }, { n: year.terms, one: 'term kept', many: 'terms kept', label: 'Terms kept' }, { n: year.pages, one: 'page written', many: 'pages written', label: 'Pages written' }, { n: year.reviews, one: 'card reviewed', many: 'cards reviewed', label: 'Reviews' }])
   const digest = part === 'month' ? { label: WRAP_ROW.month, id: wrapNow('month') } : part === 'year' ? { label: WRAP_ROW.year, id: wrapNow('year') } : { label: WRAP_ROW.week, id: wrapNow('week') }
 
   return (
@@ -226,7 +226,8 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
         {part === 'now' ? <>
         {todayLead && (
           <Section title="Today" big={{ value: todayLead.n, label: todayLead.n === 1 ? todayLead.one : todayLead.many }}>
-            {todayRest.length > 0 && <p>You also {sentence(todayRest)}.</p>}
+            {/* The rest, each a figure of its own, as every card's rows are (a sentence buried them). */}
+            {todayRest.map((one) => <Fact key={one.label} label={one.label} value={num(one.n)} />)}
           </Section>
         )}
 
@@ -270,7 +271,7 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
         </> : part === 'month' ? <>
         {month.reviews > 0 && (
           <Section title="Remembering, this month" big={{ value: percent(month.recalled, month.reviews), label: 'remembered' }}>
-            <Fact label="Cards reviewed" value={num(month.reviews)} note={`On ${plural(month.reviewDays, 'day', 'days')}`} />
+            <Fact label="Reviews" value={num(month.reviews)} note={`On ${plural(month.reviewDays, 'day', 'days')}`} />
             <Fact label="What you aim to remember" value={`${Math.round(stats.retention * 100)}%`} />
           </Section>
         )}
@@ -319,11 +320,10 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
         </> : <>
         {yearLead && (
           <Section title={`${dayjs().year()} so far`} big={{ value: yearLead.n, label: yearLead.n === 1 ? yearLead.one : yearLead.many }}>
-            <p>
-              {/* The lead's figure stands above; the sentence names only the rest ("139 captures" was said twice). */}
-              {yearParts.some((one) => one.one !== yearLead.one) && <>Besides those, {sentence(yearParts.filter((one) => one.one !== yearLead.one).map((one) => <N key={one.one}>{plural(one.n, one.one, one.many)}</N>))}.</>}
-              {stats.busiestMonth && <> Your busiest month was <span className="whitespace-nowrap"><N>{monthName(Number(stats.busiestMonth) - 1)}</N>.</span></>}
-            </p>
+            {/* The lead's figure stands above; the rest each a row of its own, figure on the right ("139 captures" was
+                said twice once, and then the rest were a sentence with their figures buried in it). */}
+            {yearParts.filter((one) => one.one !== yearLead.one).map((one) => <Fact key={one.one} label={one.label} value={num(one.n)} />)}
+            {stats.busiestMonth && <Fact label="Your busiest month" value={monthName(Number(stats.busiestMonth) - 1)} />}
           </Section>
         )}
 

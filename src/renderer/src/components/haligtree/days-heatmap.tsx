@@ -74,7 +74,7 @@ export function DaysHeatmap({ opened = [], amount, unit = ['word', 'words'], wee
   })
   return (
     // The weekdays stay in view; in a narrow window it is the oldest weeks that go, never the names.
-    <div ref={box} data-days-year data-weeks={shown} className={`grid max-w-full grid-cols-[auto_minmax(0,auto)] gap-x-1.5 text-[11px] leading-none text-muted-foreground ${className}`}>
+    <div ref={box} data-days-year data-weeks={shown} className={`grid w-fit max-w-full grid-cols-[auto_minmax(0,auto)] gap-x-1.5 text-[11px] leading-none text-muted-foreground ${className}`}>
       <div aria-hidden className="grid gap-[3px] self-start" style={{ gridTemplateRows: `repeat(7, ${cell}px)` }}>{rows.map((name, at) => <span key={at} className="flex items-center">{name}</span>)}</div>
       <div className="flex min-w-0 overflow-hidden">
         <div className="grid shrink-0 gap-y-1">

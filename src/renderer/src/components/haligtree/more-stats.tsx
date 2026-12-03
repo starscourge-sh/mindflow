@@ -22,14 +22,12 @@ export function TaskTimingSection(): React.JSX.Element | null {
   return (
     // The month's tasks done lead; how many were on time is said in the sentence, never a large "1 of 1" over seven done.
     <Section title="Tasks, on time or late" big={stats.done ? { value: num(stats.done), label: stats.done === 1 ? 'task done this month' : 'tasks done this month' } : undefined}>
-      {stats.dated || (stats.waitedDays !== null && stats.done >= 4) ? (
-        <p data-tasks-timing>
-          {stats.dated ? <>Of the <N>{num(stats.dated)}</N> with a day, <N>{num(stats.onTime)}</N> {stats.onTime === 1 ? 'was' : 'were'} done on it or before{stats.late ? <> and <N>{num(stats.late)}</N> after</> : ''}.</> : null}{' '}
-          {/* One plain claim, never "under a day or less" (work list 303). */}
-          {/* "Half" only of four or more: of three it named one task's wait as if it were a pattern. */}
-          {stats.waitedDays !== null && stats.done >= 4 && (stats.waitedDays < 1 ? <>Half were done the same day they were written down.</> : <>Half were done within <N>{daysSaid(stats.waitedDays)}</N> of being written down.</>)}
-        </p>
-      ) : null}
+      {/* Figures first, as the other cards: on time and late each a row of its own, then one quiet line on how fast. */}
+      {stats.dated > 0 && <Fact label={stats.dated === 1 ? 'Done on its day or before' : 'Done on their day or before'} value={`${num(stats.onTime)} of ${num(stats.dated)}`} note={`Of the ${plural(stats.dated, 'task')} done this month that had a day`} />}
+      {stats.late > 0 && <Fact label="Done after their day" value={num(stats.late)} />}
+      {/* One plain claim, never "under a day or less" (work list 303). "Half" only of four or more: of three it named one
+          task's wait as if it were a pattern. */}
+      {stats.waitedDays !== null && stats.done >= 4 && <p data-tasks-timing>{stats.waitedDays < 1 ? <>Half were done the same day they were written down.</> : <>Half were done within <N>{daysSaid(stats.waitedDays)}</N> of being written down.</>}</p>}
       {stats.moved.length > 0 && (
         <div data-tasks-moved>
           <p className="mb-1 font-semibold text-foreground">Moved most</p>
