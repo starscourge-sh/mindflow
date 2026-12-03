@@ -50,7 +50,11 @@ const WHY = {
   missing: 'The site says there is no page at this link.',
   fault: (status: number) => `The site had a fault and sent no page (error ${status}). Try again later.`,
   slow: (host: string) => `${host} did not send the page within ${PAGE_WAIT} seconds. Try again, or open it in your browser.`,
-  notPage: 'This link is not a web page the reader can open.'
+  notPage: 'This link is not a web page the reader can open.',
+  // A site's "too many requests" (429): it is there and will answer again, after the pause it asked for (3 Dec: Wikipedia
+  // said 429 after a run of searches and the reader told the person to check a link that was fine).
+  resting: (host: string, seconds: number | null) => `${host} asked for a pause after many visits: try again ${seconds && seconds <= 90 ? `in ${seconds} second${seconds === 1 ? '' : 's'}` : 'in a minute'}.`,
+  refused: (host: string, status: number) => `${host} would not send the page (error ${status}). Try again later, or open it in your browser.`
 }
 
 /** A picture being brought, told to the reader that asked: its place's new HTML, or how many are settled of how many. */
@@ -125,7 +129,9 @@ export function registerWebArticles(keep: (src: string, stop: AbortSignal) => Pr
     if (response.status === 402) return { error: WHY.paid }
     if (response.status === 404 || response.status === 410) return { error: WHY.missing }
     if (response.status >= 500) return { error: WHY.fault(response.status) }
-    if (!response.ok) return { error: WHY.gone }
+    const host = URL.parse(href)?.hostname ?? 'The site'
+    if (response.status === 429) return { error: WHY.resting(host, Number(response.headers.get('retry-after')) || null) }
+    if (!response.ok) return { error: WHY.refused(host, response.status) }
     if (!/text\/html|application\/xhtml/i.test(response.headers.get('content-type') ?? '')) return { error: WHY.notPage }
     let page: string
     try {
