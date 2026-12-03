@@ -146,7 +146,7 @@ function StillPicture({ src, height, pdf }: { src: FlexCarouselItem['src']; heig
     // A book's cover pages through under the pointer in its own box (pdf-peek.tsx draws the page over it): nothing moves.
     // A book's cover is square at its corners, as a printed book is (the owner, 27 Nov: "border radius 0"); a picture keeps its rounding.
     <span className={`relative block w-full overflow-hidden ${pdf ? 'rounded-none pdf-face-cover' : 'rounded-[10px]'} bg-accent`} style={{ height }}
-      data-pdf-peek={pdf?.src} data-pdf-peek-name={pdf?.name} data-pdf-peek-scrub={pdf ? '' : undefined}>
+      data-pdf-peek={pdf?.src} data-pdf-peek-name={pdf?.name} data-pdf-peek-scrub={pdf ? '' : undefined} data-book-face={pdf ? '' : undefined}>
       {url && <img src={url} alt="" draggable={false} decoding="async" className="size-full object-cover" />}
     </span>
   )

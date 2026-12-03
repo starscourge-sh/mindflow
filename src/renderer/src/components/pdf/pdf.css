@@ -442,6 +442,31 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
   mix-blend-mode: multiply;
 }
 
+/* A book part way through (Home's Continue reading, picture-row.tsx): a bound book, not a flat print of its cover,
+   to the Settings book's standard (book-box.tsx). The hinge a cover bends at, a little in from the spine: shadow at
+   the spine, a lit ridge, the groove, then the board; a soft light falling across the board; and the block of pages
+   showing at the fore-edge and the foot, leaf on leaf, the book's own shadow under it (3 Dec pass: "flat"). */
+[data-book-face] {
+  --mf-leaf: var(--pdf-paper, #f4ecdb);
+  box-shadow:
+    1px 0 0 0 var(--mf-leaf),
+    2px 1px 0 0 color-mix(in srgb, var(--mf-leaf) 82%, #5a4a32),
+    3px 1px 0 0 var(--mf-leaf),
+    4px 2px 0 0 color-mix(in srgb, var(--mf-leaf) 70%, #5a4a32),
+    0 1px 0 0 color-mix(in srgb, var(--mf-leaf) 88%, #5a4a32),
+    0 12px 18px -8px rgb(0 0 0 / 0.38),
+    6px 4px 14px -6px rgb(0 0 0 / 0.22);
+}
+[data-book-face]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to right, rgb(0 0 0 / 0.30) 0, rgb(0 0 0 / 0.06) 2.2%, rgb(255 255 255 / 0.22) 3.6%, rgb(0 0 0 / 0.16) 5%, rgb(0 0 0 / 0.04) 6.4%, transparent 9%),
+    linear-gradient(115deg, rgb(255 255 255 / 0.14) 0%, transparent 38%, transparent 70%, rgb(0 0 0 / 0.08) 100%);
+}
+
 /* Fit width means a reading width, as a note's column: a wide pane never blows a page up past it. */
 .pdf-reader .pdf-pages {
   max-width: 56rem;
