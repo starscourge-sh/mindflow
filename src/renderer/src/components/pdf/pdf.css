@@ -441,6 +441,13 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
 .paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-cover, .continue-book-cover, .pdf-face-cover, [data-cover='pdf']) img {
   mix-blend-mode: multiply;
 }
+/* A book's cover has square corners, as a real book's do (the owner, 3 Dec: "border radius 0"), wherever one is drawn:
+   Reading's shelf, Files' covers and their fanned pile, a book's head, a PDF in a note, Home's Continue reading. The box
+   that lights behind a picked or pointed-at book keeps the app's card corners. */
+:is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-cover, .continue-book-cover, .pdf-face-cover, [data-cover='pdf'], [data-fan-cover]),
+:is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-cover, .continue-book-cover, .pdf-face-cover, [data-cover='pdf'], [data-fan-cover]) img {
+  border-radius: 0 !important;
+}
 
 /* A book part way through (Home's Continue reading, picture-row.tsx): a bound book, not a flat print of its cover,
    to the Settings book's standard (book-box.tsx). The hinge a cover bends at, a little in from the spine: shadow at
