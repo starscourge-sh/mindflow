@@ -380,13 +380,18 @@ function DeckTile({ id, own = false, drag, name, title, due, fresh, all, held, c
             ...(due || !fresh ? [{ key: 'due', said: `${num(due)} due`, className: due ? 'font-semibold text-foreground' : '', mark: { 'data-count-due': due } }] : []),
             { key: 'fresh', said: `${num(fresh)} not studied yet`, mark: { 'data-count-fresh': fresh } },
             ...(held > 0 ? [{ key: 'held', said: `${num(held)} held` }] : [])
-          ]} /> : <span data-deck-empty>Empty: click to make a card</span>}
+          ]} /> : <span data-deck-empty>Empty</span>}
         </span>
+        {/* An empty deck is still a card on its pile: the same ruled face, its first line an invitation in pencil, so Satin
+            and Paper draw a deck one way, full or empty (3 Dec critique: in Satin an empty deck was a plain dark box). */}
+        {!all && !renaming && (
+          <span data-deck-sample className="mf-deck-face my-1 line-clamp-2 min-h-[1.95rem] flex-1 font-serif text-[0.9375rem] leading-[1.6rem] text-muted-foreground italic">Click to write its first card</span>
+        )}
         {/* The top card's face, as an index card's: a red rule under its head, blue lines, and the deck's first question
             written on them, so the tile's middle holds a real card, never an empty field (3 Dec; the owner's board: journal
             pages and printed cards, the 3D book's detail). Its words are the person's own: kept private where they are. */}
         {all > 0 && sample && !renaming && (
-          <span aria-hidden data-deck-sample className="mf-deck-face private-text my-1 line-clamp-3 min-h-[1.95rem] flex-1 font-serif text-[0.9375rem] leading-[1.6rem] text-(--mf-muted-strong) italic">{sample.replace(/\{\{c\d+::.*?\}\}/g, '[…]').replace(/[*_`#>]+/g, '')}</span>
+          <span aria-hidden data-deck-sample className="mf-deck-face private-text my-1 line-clamp-2 min-h-[1.95rem] flex-1 font-serif text-[0.9375rem] leading-[1.6rem] text-(--mf-muted-strong) italic">{sample.replace(/\{\{c\d+::.*?\}\}/g, '[…]').replace(/[*_`#>]+/g, '')}</span>
         )}
         {/* No big number: the counts under the name already say it. At the foot, how many in all, and a dot when some are due. */}
         {/* The foot is one line, never wrapped or hyphenated: "3 cards · +1 inside", the second part giving way first. */}

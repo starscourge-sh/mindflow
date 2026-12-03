@@ -256,7 +256,15 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
   const days = Array.from({ length: weeks * 7 }, (_, at) => start.add(at, 'day')).map((at) => ({ day: at.format('YYYY-MM-DD'), later: at.isAfter(dayjs(), 'day') }))
   const most = Math.max(1, ...Object.values(studied?.year ?? {}))
   const share = studied && studied.days.of ? Math.round((studied.days.reviewed / studied.days.of) * 100) : 0
-  const numbers: [string, string][] = [
+  // A book reviewed for under two weeks: a run, an average and a share of days are figures of one or two days, and the
+  // year is a field of empty squares (3 Dec critique: "1 day in a row · 1 day longest run · 50%"). It says what there is
+  // instead (days and reviews so far), and the year's squares wait until there are two weeks to draw.
+  const young = !!studied && studied.days.of < 14
+  const reviews = Object.values(studied?.year ?? {}).reduce((sum, n) => sum + n, 0)
+  const numbers: [string, string][] = young ? [
+    [`${num(studied!.days.reviewed)} of ${plural(studied!.days.of, 'day', 'days')}`, 'reviewed since you began'],
+    [plural(reviews, 'review', 'reviews'), 'so far']
+  ] : [
     // Days in a row, as Review's end counts them: a week in a row banks a rest day, so a day off is never a loss.
     [plural(studied?.streak.current ?? 0, 'day', 'days'), studied?.streak.banked ? `in a row, ${plural(studied.streak.banked, 'rest day', 'rest days')} in hand` : 'in a row now'],
     [plural(studied?.streak.longest ?? 0, 'day', 'days'), 'longest run'],
@@ -304,6 +312,9 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
           </p>
         ))}
       </div></div>
+      {young ? (
+        <p data-year-said className="text-sm text-muted-foreground">Your year of review squares starts after two weeks.</p>
+      ) : <>
       {/* What a square is, in one line, its key drawn as the squares themselves. */}
       <DotRule className="flex flex-wrap items-center gap-x-1.5">Each square is a day, the bolder the more cards you reviewed
         <span aria-hidden data-year-key className="inline-flex items-center gap-[3px]">{INK.map((_, step) => <span key={step} className="rounded-[2px]" style={{ width: cell, height: cell, background: shade(step) }} />)}</span>
@@ -320,6 +331,7 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
       <p data-year-said className="flex h-5 items-center gap-3 text-sm text-muted-foreground tabular-nums">
         <span className="min-w-0 truncate">{on ?? `${total} this year`}</span>
       </p>
+      </>}
     </section>
   )
 }
