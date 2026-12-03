@@ -1886,7 +1886,7 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
             {repeats && <RepeatIcon role="img" aria-label="Repeats" className="size-3 shrink-0 opacity-75" />}
           </span>
           {/* An hour's block has room for two lines under its name: its planned and done say more than the time it sits at. */}
-          {!(plan && !short && length < 75) && <span className={`shrink-0 truncate text-meta tabular-nums text-(--mf-muted-strong) ${short ? 'hidden @[120px]:inline' : 'hidden @[4rem]:block'}`}>{short ? time(at) : <><span className={`@[104px]:hidden ${length >= 60 ? 'block leading-tight' : ''}`}>{length >= 60 ? <>{time(at)} –<br />{time(at + length, 'end')}</> : time(at)}</span><span className="hidden @[104px]:inline">{lifted ? <>{time(at)} – {time(at + length, 'end')}</> : timeSpan(atMinute(day, at), atMinute(day, at + length))}</span></>}</span>}
+          {!(plan && !short && length < 75) && <span className={`shrink-0 truncate text-meta tabular-nums text-(--mf-muted-strong) ${short ? 'hidden @[15rem]:inline' : 'hidden @[4rem]:block'}`}>{short ? time(at) : <><span className={`@[104px]:hidden ${length >= 60 ? 'block leading-tight' : ''}`}>{length >= 60 ? <>{time(at)} –<br />{time(at + length, 'end')}</> : time(at)}</span><span className="hidden @[104px]:inline">{lifted ? <>{time(at)} – {time(at + length, 'end')}</> : timeSpan(atMinute(day, at), atMinute(day, at + length))}</span></>}</span>}
           {plan}
         </span>
         {/* Its pointer set on itself: the page's hand over everything inside a button is outside Tailwind's layers, and beat a class. */}

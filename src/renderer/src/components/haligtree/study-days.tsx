@@ -42,7 +42,9 @@ const TINT = { background: `color-mix(in oklab, ${STUDY_INK} 13%, var(--backgrou
 export function ReviewChip({ n, style }: { n: number; style?: React.CSSProperties }): React.JSX.Element {
   return (
     <button type="button" data-study-review aria-label={`Review ${plural(n, 'card')}`} onClick={(event) => (event.stopPropagation(), chime('open'), window.api.openInHome('view', 'review', ':today'))}
-      className={`${CHIP} @container hover:brightness-95 dark:hover:brightness-125`} style={{ ...TINT, ...style }}>
+      // Not an event, so not an event's pill: its words in the study ink on the bare lane, a fill only when pointed at
+      // ("16 cards" wore the same pill as the events beside it, 3 Dec pass).
+      className={`${CHIP} @container font-medium hover:bg-foreground/[0.05]`} style={{ color: STUDY_INK, ...style }}>
       <GraduationCap aria-hidden className="size-3.5 shrink-0" style={{ color: STUDY_INK }} />
       {/* Narrow, the count alone beside the cap: "Review · 24 cards" never cut to "Review · 2…", nor "12,345 cards" to
           "12,345 ca…". The count never shrinks; the word wraps onto a hidden second line when it does not fit whole. */}
