@@ -160,7 +160,8 @@ check('Esc leaves the tree for the note, the block picked', await page.$eval(EDI
 check('the note\'s words never changed', (await words()) === ORDER)
 
 // A paste and then a click elsewhere in the note: the tree draws there too, with its rows, never an empty panel.
-await app.reset()
+// (The box is emptied through the editor: the harness's reset clicks the middle of the box, which is the tree's own rows.)
+await page.$eval(EDITOR, (root) => { root.editor.commands.clearContent(true); root.editor.commands.focus() })
 await page.keyboard.type('An order from the shop:', { delay: 20 })
 await page.keyboard.press('Enter')
 await page.keyboard.type('```json ', { delay: 30 })
@@ -175,7 +176,7 @@ check('pasted, then a click on the line above: the tree with its six rows', now.
 
 // --- Dark: the same tree, in the dark theme's own colours. ---
 await theme('dark')
-await app.reset()
+await page.$eval(EDITOR, (root) => { root.editor.commands.clearContent(true); root.editor.commands.focus() })
 await page.$eval(EDITOR, (root, code) => root.editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'An order from the shop:' }] }, { type: 'codeBlock', attrs: { language: 'json' }, content: [{ type: 'text', text: code }] }, { type: 'paragraph' }] }), ORDER)
 await page.waitForTimeout(400)
 await shot('dark-1-tree')
