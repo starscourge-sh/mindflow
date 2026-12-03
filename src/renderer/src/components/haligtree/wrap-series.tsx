@@ -6,7 +6,6 @@ import { barsOf, issueOf, SPAN_INK } from '@/lib/share-card'
 import { dayjs, num, plural } from '../../../../main/dates'
 import { TYPE } from './wrap-look'
 import { Avatar } from './avatar'
-import { tagTint } from './tag-icon'
 import { RollText } from './wrap-art'
 import { useTilt } from './tilt'
 import { useFaceDetail, useFaceFocus, useFramed } from '@/lib/face-focus'
@@ -186,7 +185,7 @@ export function LuggageTag({ name, count, tint, at }: { name: string; count: str
             <span aria-hidden className="absolute -top-[18%] -right-[30%] size-[85%] opacity-45 [&_svg]:size-full" style={{ color: `color-mix(in oklab, ${tint} 45%, #2a241e)` }} dangerouslySetInnerHTML={{ __html: TAG_ART[(hashOf(name) + 3) % TAG_ART.length] }} />
             <span aria-hidden className="absolute -bottom-[14%] -left-[22%] size-[105%] [&_svg]:size-full" style={{ color: `color-mix(in oklab, ${tint} 38%, #efe4cc)` }} dangerouslySetInnerHTML={{ __html: TAG_ART[hashOf(name) % TAG_ART.length] }} />
             <span aria-hidden className="absolute inset-0 opacity-50 mix-blend-overlay" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '120px' }} />
-            <span className="absolute bottom-[6%] left-[8%] right-[8%] [overflow-wrap:anywhere]" style={{ fontFamily: TYPE.serif, fontWeight: 700, fontSize: name.length > 14 ? '1.05em' : '1.35em', lineHeight: 1.05, color: `color-mix(in oklab, ${tint} 25%, #f4efe4)` }}>#{name}</span>
+            <span className="absolute right-0 bottom-0 left-0 px-[8%] pt-[0.5em] pb-[0.45em] [overflow-wrap:anywhere]" style={{ background: `color-mix(in oklab, ${tint} 22%, #1f1a15)`, fontFamily: TYPE.serif, fontWeight: 700, fontSize: name.length > 14 ? '1.05em' : '1.35em', lineHeight: 1.05, color: `color-mix(in oklab, ${tint} 25%, #f4efe4)` }}>#{name}</span>
           </div>
           <span className="absolute bottom-[4%] left-[8%] inline-block rounded-[3px] border-2 px-[0.5em] py-[0.1em] rotate-[-4deg]" style={{ ...caps('0.72em'), borderColor: '#5b4526', color: '#5b4526' }}>{count}</span>
         </div>
@@ -754,7 +753,7 @@ export function WordBars({ words, at }: { words: { word: string; n: number }[]; 
         initial={at === undefined || still() ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: at ?? 0 }}>
         {top.word}
       </motion.p>}
-      {top && <p className="m-0 mt-[0.5em] tabular-nums" style={caps('0.7em', { color: 'var(--wp-red)' })}><RollText text={`${num(top.n)} times`} at={at} /></p>}
+      {top && <p className="m-0 mt-[1.1em] tabular-nums" style={caps('0.7em', { color: 'var(--wp-red)' })}><RollText text={`${num(top.n)} times`} at={at} /></p>}
       <ol className="m-0 mt-[1.2em] list-none space-y-[0.55em] border-t p-0 pt-[0.7em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 30%, transparent)' }}>
         {rest.map((one, i) => (
           <li key={one.word} className="grid items-center gap-x-[0.8em]" style={{ gridTemplateColumns: 'minmax(5em, auto) minmax(0, 1fr) auto' }}>

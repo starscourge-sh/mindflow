@@ -1312,7 +1312,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {named.length > 0 && <ol data-wrap-print-names className="m-0 my-auto list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
             {named.map((one) => (
               <li key={one.id} className="flex items-baseline gap-[0.8em] border-b py-[0.45em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
-                <span className="w-[4.2em] shrink-0 tabular-nums" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{one.at ? dayjs(one.at).format('D MMM') : ''}</span>
+                <span className="w-[4.8em] shrink-0 tabular-nums whitespace-nowrap" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{one.at ? dayjs(one.at).format('D MMM') : ''}</span>
                 <span className="min-w-0 flex-1 truncate italic" style={ROLE.body}>{one.name}</span>
               </li>
             ))}
