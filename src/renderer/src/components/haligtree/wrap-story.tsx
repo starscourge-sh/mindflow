@@ -128,6 +128,12 @@ const CLOSE = {
 /** The page coming up inside the slider: from 8 px low, never scaled; its fade even (MOVE), so paper over the light never flashes on. */
 const ARRIVE = { duration: 0.35, ease: ENTER, opacity: { duration: 0.4, ease: MOVE } } as const
 const TURN = { fade: 0.22, drift: 5, accent: 0.25, rest: 0.25, resolve: 0.45 } as const
+/**
+ * Between pages, going on: the page goes, the next one's name rises alone on the paper and holds, then the page comes
+ * (the owner, 3 Dec: "all taking its time and leading you to the first/next stat dump"; Wrapped's lead-in line before
+ * each reveal). Never going back, never on a quick run of turns, never with Reduce motion.
+ */
+const INTER = 1.4
 /** How long an accent takes. */
 const ACCENT = 0.6
 /** Seconds after the figures page's accent until the first figure comes in (no envelope first: the owner, 3 Dec). */
@@ -554,8 +560,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const shownKind = kinds[at] as Kind | undefined
   const accentKind = shownKind ? ACCENT_OF[shownKind] : undefined
   // When this page's one accent plays, and when the page comes to rest (its living drawing and the gull may move).
-  const accentAt = openingNow ? OPEN.accent - shift : TURN.accent
-  const restAt = openingNow ? OPEN.rest - shift : accentKind ? TURN.accent + ACCENT : TURN.rest
+  // The lead-in before a page reached going on (INTER): its accent and its rest wait for it.
+  const inter = !openingNow && turn.dir > 0 && !still() ? INTER : 0
+  const accentAt = openingNow ? OPEN.accent - shift : TURN.accent + inter
+  const restAt = openingNow ? OPEN.rest - shift : (accentKind ? TURN.accent + ACCENT : TURN.rest) + inter
   // The light behind the card takes the new page's wash once the page has come to rest.
   const [litKind, setLitKind] = useState<Kind>('intro')
   useEffect(() => {
@@ -822,6 +830,14 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 initial={{ opacity: 0, x: turn.dir * TURN.drift }} animate={{ opacity: 1, x: 0 }} custom={turn.dir}
                 variants={{ gone: (dir: number) => ({ opacity: 0, x: -dir * TURN.drift }) }} exit="gone"
                 transition={{ duration: TURN.fade, ease: EASE }}>
+                {/* The lead-in: the page's name alone on the paper, then the page fades up under it as it goes. */}
+                {inter > 0 && <motion.div aria-hidden data-wrap-lead-in className="pointer-events-none absolute inset-0 z-[5] grid place-items-center" style={{ background: ink.page }}
+                  initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.45, ease: MOVE, delay: inter - 0.3 }}>
+                  <motion.p className="m-0 text-center" style={{ ...ROLE.big, color: ink.ink, fontSize: 'clamp(30px, 4.4cqi, 58px)', lineHeight: 1.1 }}
+                    initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.6, ease: ENTER, delay: 0.15 }}>
+                    {LABEL[kind]}
+                  </motion.p>
+                </motion.div>}
                 <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} accent={accentKind ? accentAt : undefined} />
               </motion.div>
             )}
