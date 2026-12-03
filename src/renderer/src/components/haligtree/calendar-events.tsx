@@ -310,7 +310,7 @@ function eventMenu(one: Shown, { open, onOpen, calendars = [] }: { open: () => v
     { label: one.noted ? 'Open its notes' : 'Write a note about it', icon: <FileText />, run: () => void notesFor(one, onOpen) },
     ...(one.recording ? [{ label: 'Open its recording', icon: <Mic />, run: () => (chime('open'), onOpen?.('capture', one.recording!.id)) }] : []),
     ...(one.video ? [{ label: 'Join the video call', icon: <Video />, run: () => void events.join(one.video!) }] : []),
-    ...(calendars.length > 1 ? [{ label: 'Block on calendar', icon: <CalendarDays />, items: calendars.map((cal) => ({ label: cal.name, icon: <span aria-hidden className="size-2.5 rounded-full" style={{ background: calendarInk(cal) }} />, trail: cal.id === one.calendarId ? <Check className="ml-auto size-3.5" /> : undefined, run: () => cal.id !== one.calendarId && void changeOne(one, { calendarId: cal.id }, `On ${cal.name} now`) })) }] : []),
+    ...(calendars.length > 1 ? [{ label: 'Block on calendar', icon: <CalendarDays />, items: calendars.map((cal) => ({ label: cal.name, icon: <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: calendarInk(cal) }} />, trail: cal.id === one.calendarId ? <Check className="ml-auto size-3.5" /> : undefined, run: () => cal.id !== one.calendarId && void changeOne(one, { calendarId: cal.id }, `On ${cal.name} now`) })) }] : []),
     'separator',
     { label: 'Cut', icon: <Scissors />, keys: '⌘X', run: () => cutEvent(one) },
     { label: 'Copy', icon: <Copy />, keys: '⌘C', run: () => copyEvent(one) },
@@ -551,7 +551,7 @@ export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers
         ...(kept ? ['separator' as const, { label: 'Notes stay in the Inbox', icon: <X />, run: () => tie(one, { folder: null }, `Notes for ${one.name}'s events stay in the Inbox`) }] : [])
       ] : [{ heading: 'Make a folder first, in Writing' }] },
       { label: one.tag ? `Colour of #${one.tag}` : 'Colour from a tag', icon: <Hash />, items: used.length ? [
-        ...used.map((each) => ({ label: `#${each.tag}`, icon: <span aria-hidden className="size-2.5 rounded-full" style={{ background: calendarInk({ color: one.color, tag: each.tag }, tagList) }} />, trail: each.tag === one.tag ? <Check className="ml-auto size-3.5" /> : undefined,
+        ...used.map((each) => ({ label: `#${each.tag}`, icon: <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: calendarInk({ color: one.color, tag: each.tag }, tagList) }} />, trail: each.tag === one.tag ? <Check className="ml-auto size-3.5" /> : undefined,
           run: () => each.tag !== one.tag && tie(one, { tag: each.tag }, `${one.name} wears #${each.tag}'s colour`) })),
         ...(one.tag ? ['separator' as const, { label: 'Its own colour', icon: <X />, run: () => tie(one, { tag: null }, `${one.name} wears its own colour again`) }] : [])
       ] : [{ heading: 'No tags in use yet' }] }

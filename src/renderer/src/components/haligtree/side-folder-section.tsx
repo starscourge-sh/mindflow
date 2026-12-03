@@ -288,7 +288,7 @@ export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, on
       gatherItem(folder),
       // A calendar whose event notes are kept here, its events on this folder's page (the calendar's own menu ties it too).
       cals.length > 0 && { label: tied.length ? `Notes of ${tied.map((one) => one.name).join(', ')}` : 'Keep a calendar’s notes here', icon: <CalendarDays />, items: cals.map((cal) => ({
-        label: cal.name, icon: <span aria-hidden className="size-2.5 rounded-full" style={{ background: calendarInk(cal) }} />, trail: cal.folder === folder.id ? <Check className="ml-auto size-3.5" /> : undefined,
+        label: cal.name, icon: <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: calendarInk(cal) }} />, trail: cal.folder === folder.id ? <Check className="ml-auto size-3.5" /> : undefined,
         run: () => cal.folder === folder.id ? tie(cal, null, `Notes for ${cal.name}'s events stay in the Inbox`) : tie(cal, folder.id, `A note for an event on ${cal.name} now goes to ${folder.name}, and ${folder.name} shows its events`)
       })) }
     ] },

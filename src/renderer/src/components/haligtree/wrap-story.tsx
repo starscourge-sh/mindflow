@@ -859,7 +859,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         return (
           <motion.button key={dir} type="button" data-wrap-side={dir < 0 ? 'back' : at === last ? 'finish' : 'next'} aria-hidden tabIndex={-1}
             disabled={off} onClick={() => (dir < 0 ? go(at - 1) : at === last ? finish() : go(at + 1))}
-            className="absolute top-1/2 z-[2] grid size-12 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-[rgb(52_50_48)] text-white transition-[background-color,opacity] duration-200 hover:bg-[rgb(74_72_70)] active:scale-[0.96] disabled:cursor-default disabled:opacity-0 max-[1150px]:hidden"
+            className="absolute top-1/2 z-[2] grid size-12 shrink-0 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-[rgb(52_50_48)] text-white transition-[background-color,opacity] duration-200 hover:bg-[rgb(74_72_70)] active:scale-[0.96] disabled:cursor-default disabled:opacity-0 max-[1150px]:hidden"
             style={{ [dir < 0 ? 'left' : 'right']: 'calc(50vw - min(520px, 46vw) - 66px)', boxShadow: '0 6px 24px -8px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.18)' }}
             initial={{ opacity: 0 }} animate={up ? { opacity: off ? 0 : 1 } : undefined} transition={pageIn}>
             {dir < 0 ? <ChevronLeft className="size-5" strokeWidth={2} /> : <ChevronRight className="size-5" strokeWidth={2} />}
@@ -2116,7 +2116,7 @@ export function WrapCorner({ hidden = false }: { hidden?: boolean }): React.JSX.
           </button>
           <Tip label="Off this corner; Home keeps it">
             <button type="button" aria-label="Not now" data-wrap-away onClick={() => (chime('fold'), setAway([...awayNow(), ready.id]))}
-              className="absolute -top-2 -right-2 grid size-6 cursor-pointer place-items-center rounded-full border bg-popover text-muted-foreground opacity-0 shadow-sm transition-[opacity,color] group-hover/corner:opacity-100 hover:text-foreground focus-visible:opacity-100">
+              className="absolute -top-2 -right-2 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full border bg-popover text-muted-foreground opacity-0 shadow-sm transition-[opacity,color] group-hover/corner:opacity-100 hover:text-foreground focus-visible:opacity-100">
               <X aria-hidden className="size-3" />
             </button>
           </Tip>

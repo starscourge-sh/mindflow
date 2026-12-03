@@ -97,7 +97,7 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
                     <button type="button" data-span-touch={task.id} aria-pressed={touched.includes(today)} aria-label={`Touched ${name} today`}
                       onClick={() => touchToday(task)}
                       style={{ left: middle(at(today)) }}
-                      className="absolute top-1.5 flex size-4 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full">
+                      className="absolute top-1.5 flex size-4 shrink-0 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full">
                       <span className={`size-[9px] rounded-full border-[1.5px] border-(--tt-color-text-green) transition-colors duration-150 ${touched.includes(today) ? 'bg-(--tt-color-text-green)' : 'bg-background'}`} />
                     </button>
                   </Tip>

@@ -15,7 +15,7 @@ export function ReadPlayer(): React.JSX.Element | null {
   // The reader closed: so is the voice (where it was is kept).
   useEffect(() => () => stopReadOn(), [])
   if (!read.playing) return null
-  const icon = 'grid size-8 cursor-pointer place-items-center rounded-full text-foreground transition-colors hover:bg-foreground/[0.08]'
+  const icon = 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-foreground transition-colors hover:bg-foreground/[0.08]'
   return (
     <div data-read-player className="pointer-events-none absolute inset-x-0 bottom-4 z-30 flex flex-col items-center gap-2 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
       {read.basic && (
