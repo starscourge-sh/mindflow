@@ -71,6 +71,7 @@ Fixed
 - Files, both: Recent tiles read "Recording · Added ..." and "Video · Opened 29 ..." cut short; the tape, cover and play mark already say the kind. `media-1top-light.png` (sb), `media-1top-dark.png` (own). Text cut off. Fixed 1ef075db4 (files-shelves.tsx; a document keeps its kind word, its face may be only an icon).
 - Review, own, light: "50% of days studied" over a year's grid with one filled square: the share counts from the first review, not the year. `review-1top-light.png` (own). Numbers. Fixed 797f411eb ("of days since you began").
 
+<<<<<<< HEAD
 Not fixed
 - Feed, both: the same floating-switch-as-lead pattern (feed-view.tsx `tabs`), but Feed has no count, so nothing visible is wrong on its line except the hairline before "9 quotes, 5 gems…" which is Feed's own. Left. `feed-1top-light.png`.
 - Goals and Stats pass their floating switch as `lead` too (goals-view.tsx:776, stats-view.tsx:216): if either also shows a count, it has the same stray hairline. Outside my area; named for their helper.
@@ -89,3 +90,22 @@ Not fixed
 - Tags, both: the search box and the Most used / Lately / A to Z switch sit in the page body, where every other list keeps search and sort in the top line. `tags-1top-light.png`. Inconsistent. Not fixed: moving them changes tags-view's layout; worth doing in the next round.
 - Writing, sb: the sidebar says Gems 122, Writing's Gems tab says 115; sidebar Writing 23 against "11 pages, 7 folders". `articles-1top-light.png`. Numbers. Not checked to the bottom in time: needs the two queries compared.
 >>>>>>> ce462fc69 (UI pass findings for Library and remembering: what each picture showed, what was fixed, and what still needs a decision)
+=======
+Fixed in the second round (the lead: decide, do not park; the whole ui references board read, 164 pictures, as contact sheets)
+- Goals, both: the same stray hairline as Questions, its floating switch passed as the line's lead. Fixed b1d9e0434 (goals-view.tsx). Stats passes its switch the same way but shows no count, so its line has no hairline: left as is.
+- Feed, both: three header styles in one stream. Decided: one header line for every post, who, what it is, when, then why it is here ("You Quote · 28 Nov · back after 3 days", "You Decision · check back on 5 Dec", "You Someday goal · on your life list since 25 Oct"). Why: the post line already said who and what, so a second sentence over it in another grammar only repeated it. App-made cards (Review due, pairs, insights) keep their label over the card: app-made looks app-made. Fixed 8ec690c7c (feed-view.tsx; qa/feed-insights.mjs updated for the new words).
+- Review, sb: the streak wrapped to three lines. Now "in a row, 2 rest days in hand", two lines at most. Fixed c1c540913.
+- Review, both: the year grid stopped short of its card. A whole year now grows its squares (up to half again, in half pixels) to the card's width; narrower windows keep the old size and drop the oldest weeks. Fixed c1c540913 (study-stats.tsx).
+- Review, sb, Paper: empty deck middles. Decided: the tile is the deck's top card, so its middle is that card's face, ruled as an index card (red head rule, faint blue lines, the deck's first question written on them in serif italic, three lines at most, lines carried on below). Why: true (it is the deck's real first card), and it is the board's printed-card and journal-page detail, not a decoration. Fixed 03a617cc1 (deck-shelf.tsx, main.css `.mf-deck-face`).
+- Queue, sb: the count said three ways. Decided: the top line's "5 to read" is the count; Up next's head drops its number (uncounted); "2 of 7 read" stays, as progress, a different fact. Read rows are now Up next's shape: name over "Gem · read 29 Nov". Fixed 3e6b6ff7b (queue-view.tsx).
+- Looked up, own: meanings repeated the headword. The shown line now drops a leading "The X," / "X is" (Heliocentrism  A superseded astronomical model); what was looked up is stored whole. Fixed 965a849e8 (note-list.tsx `meaningShown`, used by every word row). Lowercase headwords left: they are the person's own words.
+- Sources, both: three "New" buttons. Decided: one "New" menu in two islands, "By name" (A person: someone your quotes are by; A book, film or place: just its name, to cite it) and "A work, with its details" (DOI or ISBN, Zotero, BibTeX). Why: the difference is said in place at the moment of choosing, with no new word to learn. Fixed c4b4ff744 (source-page.tsx; the data-add-work, data-add-work-doi, data-from-zotero marks kept, so qa/citations.mjs still finds them).
+- Sources, sb: a work split into many. The view now puts parts cited two or more times under their work's name as a section ("Hamlet": Act 5, Scene 2 / Act 2, Scene 2 / …; "Frankenstein": Chapter 10 (1831) / …); one part alone stays a plain row. Stored names and pages unchanged. Fixed c4b4ff744.
+- Map, own, dark: dots lifted toward white on a dark page (a plain note's grey was mixed with the black page itself). Fixed 2c5aa9d44 (graph-canvas.tsx; the Inbox graph draws with the same code, so it reads better there too).
+- Tags, both: "Find a tag" and "Sort:" (Most used, Lately, A to Z) now on the top line, the Display sort menu every list uses. Fixed b9a12d2f0 (tags-view.tsx). The order chosen before is not carried over (no migrations in development).
+- Writing vs sidebar, sb: both counts were right. Writing's top-level tabs count only what is in no folder (folders.ts 'unfiled'); the sidebar's Gems 122 counts every gem, and Writing 23 every page. The tabs now say "Loose pages 11" and "Loose gems 115", with a tip. Fixed ee34e54b7 (folder-view.tsx).
+
+Still not fixed
+- Review, own: one deck "Empty: click to make a card" while "How much of each book has cards" says 2 of 25 pages have cards: those cards sit in no deck. True to the data; worth a line on Review saying how many cards are in no deck.
+- Sources, own: "Recently cited" puts people with "No notes yet" first. True to the data.
+>>>>>>> a0ef1c4 (UI pass findings, Library and remembering: the second round's decisions and fixes, and what is still open)
