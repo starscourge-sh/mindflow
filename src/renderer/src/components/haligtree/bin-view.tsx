@@ -52,8 +52,9 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
   // Sorted and filtered as every list is, from Display: newest binned first to start.
   const [view, setView] = useView('bin', { sort: 'newest', group: 'none' })
   const facets: Facet<Binned>[] = [
-    // Each kind as it is said on its row (Note, Quote, Task, Gem), in the one order kinds keep, with the icon and colour an @ link to it has.
-    { key: 'kind', label: 'Kind', options: [...new Map(binned.map((one) => [kindSaid(one), one])).values()].sort((a, b) => byKind(kindSaid(a), kindSaid(b))).map((one) => ({ id: kindSaid(one), label: kindSaid(one), ...kindLook(one) })), test: (one, kind) => kindSaid(one) === kind }
+    // Each kind as it is said on its row (Note, Quote, Task, Gem), in the one order kinds keep, with its icon in the chip's
+    // own ink: ten chips each in its own colour were a rainbow over a list of bin rows (3 Dec). The rows keep the colour.
+    { key: 'kind', label: 'Kind', options: [...new Map(binned.map((one) => [kindSaid(one), one])).values()].sort((a, b) => byKind(kindSaid(a), kindSaid(b))).map((one) => ({ id: kindSaid(one), label: kindSaid(one), icon: kindLook(one).icon })), test: (one, kind) => kindSaid(one) === kind }
   ]
   // Found by its name as you type, the lists' own search field (note-list.tsx `ListSearch`), as every other list is.
   const [typed, setTyped] = useState('')
@@ -470,7 +471,7 @@ function Rows({ list, onRestore, onForget, cursor = -1, chosen = [], looked = nu
         <motion.li key={key} data-row data-id={one.id} data-bin-row={one.type} data-picked={picked || undefined} data-cursor={index === cursor || undefined}
           onClick={onClick ? (event) => !(event.target as Element).closest('button') && onClick(one, event) : undefined}
           data-looked={key === looked || undefined}
-          className={`${TABLE_ROW} overflow-hidden ${long ? 'border-b border-border/60' : ''} ${picked ? PICKED_ROW : index === cursor ? TABLE_CURSOR : ''}`}
+          className={`group/bin ${TABLE_ROW} overflow-hidden ${long ? 'border-b border-border/60' : ''} ${picked ? PICKED_ROW : index === cursor ? TABLE_CURSOR : ''}`}
           layout={long ? false : 'position'}
           // Restored by ↵ it simply goes; by a click it lifts away. The rows below close the gap on `layout`.
           variants={{ gone: () => (byKeys() ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, transform: shift('translateY(-8px)'), transition: { duration: 0.16, ease: EASE } }) }}
@@ -499,7 +500,10 @@ function Rows({ list, onRestore, onForget, cursor = -1, chosen = [], looked = nu
               <Button size="sm" variant="ghost" onClick={() => onKeep?.()}>Keep it</Button>
             </span>
           ) : (
-            <Button size="sm" variant="ghost" onClick={() => onRestore(one)}><ArchiveRestore className="size-3.5" /> Restore</Button>
+            // On the row under the pointer, the keys or the selection only, as the Archive's "Bring back": printed on every
+            // one of 197 rows it was a column of one word. Its room is kept, so the dates never shift as it shows.
+            <Button size="sm" variant="ghost" data-bin-restore onClick={() => onRestore(one)}
+              className={`transition-opacity duration-100 group-hover/bin:opacity-100 focus-visible:opacity-100 ${picked || index === cursor ? 'opacity-100' : 'opacity-0'}`}><ArchiveRestore className="size-3.5" /> Restore</Button>
           )}
         </motion.li>
         </RowMenu>
