@@ -13,7 +13,7 @@ import type { WrapBook } from '../../../../main/wrap-book'
 import { taskName } from '@/lib/tasks'
 import markLeaves from '@/assets/mark-gold-leaves.png'
 import { usePicturesFrom } from './recap-view'
-import { DateStamp, DropCap, Drawing, Gull, Hand, Roll, RollText, WrapRest, type DrawingKind } from './wrap-art'
+import { DateStamp, DropCap, Drawing, Hand, Roll, RollText, WrapRest, type DrawingKind } from './wrap-art'
 import { WrapBackdrop } from './wrap-backdrop'
 import { Float } from './memory-postcard'
 import { framePictures, useFaceFocus, useFramed } from '@/lib/face-focus'
@@ -22,7 +22,7 @@ import { Orb } from './orb'
 import { barLeft, finale, WrapMusic } from './wrap-music'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { refuse, Tip, toast } from './ui'
-import { X } from 'lucide-react'
+import { Copy, Download, X } from 'lucide-react'
 import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, siteSaid, timesSaid } from './site-block-field'
 import { dayjs, dayKey, hourWords, howLong, num, plural } from '../../../../main/dates'
@@ -180,7 +180,7 @@ const spanOf = (id: string): Span => {
 
 /** Articles read in the reader in the span (main/read-time.ts): finished only with their end reached and half their reading time spent. */
 type Reads = { total: number; finished: number; left: { title: string; minutes: number; needs: number }[] }
-type Picture = { src: string; title: string; type: string; id: string; stored?: string; at?: string }
+type Picture = { src: string; title: string; type: string; id: string; stored?: string; at?: string; kind?: string }
 
 /** What the pages are made of: what main read from the book (main/wrap-book.ts), and the span's captures, focus and reading. */
 type Facts = {
@@ -287,7 +287,7 @@ const thinkingHour = (hours: number[]): number | null => {
 }
 
 /** What the Mac's Vision calls a picture of words, a page or a screen (main/picture-sight.ts): never shown as one of yours. */
-const WORDY = new Set(['document', 'screenshot', 'text', 'receipt', 'chart', 'diagram', 'table', 'spreadsheet', 'printed_page', 'handwriting', 'paper', 'letter', 'invoice', 'menu', 'whiteboard', 'blackboard', 'computer', 'monitor', 'screen', 'display', 'website', 'map', 'calendar', 'book', 'magazine', 'poster', 'sign', 'card', 'qr_code', 'barcode'])
+const WORDY = new Set(['document', 'screenshot', 'text', 'receipt', 'chart', 'diagram', 'table', 'spreadsheet', 'printed_page', 'handwriting', 'paper', 'letter', 'invoice', 'menu', 'whiteboard', 'blackboard', 'computer', 'monitor', 'screen', 'display', 'website', 'map', 'calendar', 'book', 'magazine', 'poster', 'sign', 'card', 'qr_code', 'barcode', 'logo', 'icon', 'symbol', 'emblem', 'trademark', 'brand', 'graphics', 'font', 'typography', 'web_page'])
 const nameIn = (src: string): string => src.replace(/^[a-z]+:\/\/assets\//, '').replace(/\?.*$/, '')
 /**
  * Your pictures fit to show: photos and art, never a screenshot of a page of figures (it can be private, and it is no
@@ -303,7 +303,8 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
   const found = (async () => {
     const sight = await call<{ labels: Record<string, string[]> }>('pictures:sight').catch(() => ({ labels: {} as Record<string, string[]> }))
     const labels = new Map(Object.entries(sight.labels).map(([src, said]) => [nameIn(src), said.map((one) => one.toLowerCase())]))
-    const asked = pictures.filter((one) => one.stored && one.type !== 'gem' && !(labels.get(nameIn(one.stored)) ?? []).some((label) => WORDY.has(label))).slice(0, 12)
+    // A link's picture is its website's preview or logo, never a picture you kept (the 3 Dec run: a reel of site logos).
+    const asked = pictures.filter((one) => one.stored && one.type !== 'gem' && one.kind !== 'link' && one.kind !== 'web' && !(labels.get(nameIn(one.stored)) ?? []).some((label) => WORDY.has(label))).slice(0, 12)
     // Four at a time (each reading is a program of its own on the Mac), stopping once four fit.
     const found: Picture[] = []
     // Up to seven: the reel's seven scenes (Reel).
@@ -828,22 +829,23 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
               </div>
             )}
             <div data-wrap-controls className="flex min-w-0 flex-1 items-center gap-2" onPointerEnter={() => setHeld((was) => ({ ...was, foot: true }))} onPointerLeave={() => setHeld((was) => ({ ...was, foot: false }))}>
-            {/* One width for the name and the first-time hint alike, so the pager after it never moves between openings. */}
-            <span data-wrap-brand={hint ? undefined : ''} data-wrap-close-hint={hint ? '' : undefined} className={`mr-2 w-44 shrink-0 whitespace-nowrap ${hint ? 'text-[12.5px] font-medium' : 'text-[11px] font-semibold tracking-[0.12em] uppercase'}`} style={{ color: hint ? ink.ink : ink.quiet, fontFamily: TYPE.label }}>{hint ? 'Esc or click outside to close' : APP_NAME}</span>
+            {/* One quiet row (the owner, 3 Dec, on the foot: "getting busy here, given the addition of the pagination"): the
+                pager, the sound, and keeping the page. No wordmark, no second progress line with a bird: the segments along
+                the tray's top already say where you are. The first time only, how to close, in the pager's place on the right. */}
             <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[18px]`}>‹</button>
             <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="min-w-[3.6em] text-center text-[13px] tabular-nums" style={{ color: ink.quiet }}>{num(at + 1)} / {num(kinds.length)}</span>
             <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[18px]`}>›</button>
+            {hint && <span data-wrap-close-hint className="ml-2 text-[12px] whitespace-nowrap" style={{ color: ink.quiet, fontFamily: TYPE.label }}>Esc or click outside to close</span>}
             {held.key && at !== last && <span data-wrap-held className="text-[12px] whitespace-nowrap" style={{ color: ink.quiet, fontFamily: TYPE.label }}>Held · P to play</span>}
-            {/* The gull reads its wait once, as it mounts: laid down again the moment the arrival ends (full, short or
-                skipped), so it flies a beat after the page is up, never after the arrival's whole planned length. */}
-            <Thread key={arrived ? 'up' : 'arriving'} at={at} of={kinds.length} play={play} ink={ink.ink} rest={arrived ? 0.3 : restAt} />
+            <span className="min-w-0 flex-1" />
             <WrapMusic page={kind} at={at} of={kinds.length} cue={openingNow ? { opening: true, start: prelude ? Math.max(0, gap + 0.5) : Math.max(0, OPEN.land - shift), resolve: Math.max(0.1, accentAt) } : { opening: false, start: 0.06, resolve: TURN.resolve }} />
             <span data-wrap-keep className="flex shrink-0 gap-2">
               {/* Soft fills, never a ring round a pill (no outlines). */}
               {at === last && kinds.length > 1 && <button type="button" data-wrap-finish disabled={finishing} onClick={finish} className={keepButton} style={{ background: ink.ink, color: ink.page }}>Finish</button>}
-              <button type="button" data-wrap-share onClick={share} className={keepButton} style={{ background: `color-mix(in srgb, ${ink.ink} 14%, transparent)` }}>Share…</button>
-              <button type="button" data-wrap-copy disabled={keeping} onClick={() => void keep(false)} className={keepButton} style={{ background: `color-mix(in srgb, ${ink.ink} 8%, transparent)` }}>Copy page</button>
-              <button type="button" data-wrap-save disabled={keeping} onClick={() => void keep(true)} className={keepButton} style={{ background: `color-mix(in srgb, ${ink.ink} 8%, transparent)` }}>Save page…</button>
+              {/* The page kept as a picture: two small marks with their tips, never two more pills. */}
+              <Tip label="Copy this page as a picture"><button type="button" data-wrap-copy aria-label="Copy page" disabled={keeping} onClick={() => void keep(false)} className={button}><Copy className="size-[15px]" strokeWidth={1.8} /></button></Tip>
+              <Tip label="Save this page as a picture"><button type="button" data-wrap-save aria-label="Save page…" disabled={keeping} onClick={() => void keep(true)} className={button}><Download className="size-[15px]" strokeWidth={1.8} /></button></Tip>
+              <button type="button" data-wrap-share onClick={share} className={keepButton} style={{ background: `color-mix(in srgb, ${ink.ink} 10%, transparent)` }}>Share…</button>
             </span>
             </div>
           </motion.div>
@@ -1031,26 +1033,6 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
         </div>
       </div>
     </div>
-  )
-}
-
-
-/**
- * The one thing that goes through every page: a small ink bird on a fine horizon in the page's foot, flying to where
- * this page sits in the run as the page turns, wings beating once as it goes. By key or with Reduce motion it is
- * simply there.
- */
-function Thread({ at, of, play, ink: color, rest }: { at: number; of: number; play: boolean; ink: string; /** When the page has come to rest: the gull waits till then. */ rest: number }): React.JSX.Element {
-  const to = of > 1 ? at / (of - 1) : 0
-  return (
-    <span aria-hidden data-wrap-thread className="relative mx-3 h-6 min-w-0 flex-1">
-      <svg viewBox="0 0 200 6" preserveAspectRatio="none" className="absolute inset-x-0 top-1/2 h-[6px] w-full overflow-visible">
-        <path d="M0 3 C 40 2.2, 90 3.8, 140 2.8 S 190 3.2, 200 3" fill="none" style={{ stroke: color }} strokeWidth="0.9" vectorEffect="non-scaling-stroke" opacity={0.35} />
-      </svg>
-      <motion.span className="absolute top-0 block h-full w-0" initial={false} animate={{ left: `${to * 100}%` }} transition={play ? { type: 'spring', stiffness: 170, damping: 24 } : { duration: 0 }}>
-        <Gull beat={at} play={play} color={color} rest={rest} />
-      </motion.span>
-    </span>
   )
 }
 
