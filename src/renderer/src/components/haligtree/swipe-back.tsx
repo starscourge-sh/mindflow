@@ -135,7 +135,12 @@ export function SwipeBack({ front, trailOf, nameOf, go }: Props): React.JSX.Elem
     const goBy = (key: string, to: number, back = false): void => {
       // Back out one layer at a time, as Esc does: a task (or any item) open beside its list closes first, back to that
       // list, before the page itself is left (the user, 24 Nov: a swipe from an open task went on to the Journal).
-      if (back) {
+      // Only for an item opened with no step of its own (shown on arriving, or picked without one), or with nowhere behind
+      // it: one the step itself holds goes back by the trail as ⌘[ does. Closed by its button it was a new step (Tasks, nothing open), so a
+      // task opened from the Journal swiped back to Tasks, then to the task again, never to the Journal (the owner, 3 Dec).
+      const here = props.current.trailOf(key)
+      const held = here ? here.views[here.at]?.focus : undefined
+      if (back && (!held || to < 0)) {
         const pane = document.querySelector(`[data-pane="${CSS.escape(key)}"]`) ?? document
         const shut = pane.querySelector<HTMLElement>('[data-close-beside]')
         if (shut) return void shut.click()

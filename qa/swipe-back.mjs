@@ -267,5 +267,16 @@ const openBefore = await h.locator('[data-close-beside]').count()
 await swipe(14); await lift(); await pause(900)
 check('a swipe Back closes a task open beside its list', openBefore === 1 && (await h.locator('[data-close-beside]').count()) === 0, `open before ${openBefore}`)
 
+// The owner (3 Dec): on the Journal's day, a task's name clicked opens it in Tasks; one swipe Back is the Journal again,
+// never Tasks with nothing open and then the task once more.
+await h.locator('aside [data-side-row]', { hasText: /^Journal/ }).first().click(); await pause(1500)
+const journal = await title()
+// A task's name in the day's list, clicked as a person would.
+await h.locator('[data-day-ahead] button', { hasText: /\w{4,}/ }).first().click()
+await pause(1500)
+const inTasks = await title()
+await swipe(14); await lift(); await pause(1200)
+check('a task opened from the Journal: one swipe Back is the Journal', inTasks !== journal && (await title()) === journal, `${journal} -> ${inTasks} -> ${await title()}`)
+
 await c.close()
 process.exit(results.every(Boolean) ? 0 : 1)

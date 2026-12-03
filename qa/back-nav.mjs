@@ -153,6 +153,21 @@ try {
   await run("Inbox: the note's Next arrow", async () => { await side('Inbox'); await row(0) }, () => click('.note-pane button[aria-label="Next"]'))
   await run('A kind: one open, another row', async () => { await go('kind:quote'); await row(0) }, () => row(1))
 
+  // A task opened from another page (the owner, 3 Dec: from the Journal's day a task opened in Tasks, and swiping back
+  // went to Tasks with nothing open, then to the task again, never to the Journal). One Back returns where you were.
+  const taskRows = () => tasks.map((one) => `[class*="@container/page"] [data-id="${one.id}"]`).join(', ')
+  // A task's name clicked where the page shows it as a person would (the day's hours, a week's list, a card), not a row id.
+  const taskByName = async () => {
+    for (const one of tasks.filter((t) => t.status === 'open' && t.title.length > 6)) {
+      const at = h.locator('[class*="@container/page"] button, [class*="@container/page"] [role="button"], [class*="@container/page"] [data-id]', { hasText: one.title.slice(0, 24) })
+      if (await at.count()) { await at.first().click(); await wait(); return }
+    }
+    throw new Error('no task name to click on this page')
+  }
+  await run('Journal: a task on the day opened', async () => { await go('day') }, taskByName)
+  await run("Journal: the week's page, a task opened", async () => { await go('weekpage') }, taskByName)
+  await run('Home: a task opened', async () => {}, taskByName)
+
   // --- Kept --------------------------------------------------------------------------------
   await run('Gems: one open, another row', async () => { await side('Gems'); await row(0) }, () => row(1))
   // Questions' switch floats at the pane's foot, drawn outside the page since e81819b61 (tab-chips.tsx FloatingSwitch).
