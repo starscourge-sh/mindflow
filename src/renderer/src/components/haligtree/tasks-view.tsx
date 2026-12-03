@@ -1184,9 +1184,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       groups.push([WAITS_ON_TASK, blocked, 'blocked'])
     }
   }
-  // By tag, a folded tag keeps its heading and count, its tasks out of the list until it is opened again.
+  // By tag, a folded tag keeps its heading and count, its tasks out of the list until it is opened again. Counted and
+  // folded once its subtasks are laid (below): counted before, a light subtask (never a row) and the steps of a task
+  // folded shut were counted too, "No tag yet 17" over five rows beside "5 to go" (UI pass, 3 Dec).
   const tagCounts = new Map<string, number>()
-  if (view.group === 'tag') for (const group of groups) if (group[2] === undefined && group[1].length) (tagCounts.set(group[0], group[1].length), (group[2] = `fold:${group[0]}`), folds.includes(group[0]) && (group[1] = []))
+  if (view.group === 'tag') for (const group of groups) if (group[2] === undefined && group[1].length) group[2] = `fold:${group[0]}`
   // A project's groups head its list, each folding on its own (kept on the group), what is in none by day under them.
   const groupCounts = new Map<string, number>()
   if (project) {
@@ -1226,6 +1228,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     parents = laid.parents
     for (const id of parents) kidsShown.add(id)
   }
+  for (const group of groups) if (group[2]?.startsWith('fold:')) (tagCounts.set(group[0], group[1].length), folds.includes(group[0]) && (group[1] = []))
   const foldedCount = [...tagCounts].reduce((sum, [tag, n]) => sum + (folds.includes(tag) ? n : 0), 0)
     + taskGroups.reduce((sum, one) => sum + (one.folded ? groupCounts.get(one.id) ?? 0 : 0), 0)
   const shown = groups.flatMap(([, list]) => list)
