@@ -64,6 +64,7 @@ const ALLOWED: [file: string, bit: string, why: string][] = [
   ['src/renderer/src/components/slash/slash-items.tsx', '${count} columns', 'a search word in a keywords list'],
   ['src/renderer/src/components/ui/particles-rb.tsx', '${s.count}|', 'a cache key'],
   ['src/renderer/src/lib/docx.ts', 'rLink${links.length}', 'an id inside an exported Word file'],
+  ['src/renderer/src/components/haligtree/wrap-series.tsx', '#${name}, ${count}', 'count is already words, made with num() by its caller'],
 ]
 
 /** The template strings in a line of code, comments left out. */

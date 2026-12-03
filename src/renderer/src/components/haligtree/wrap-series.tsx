@@ -171,7 +171,7 @@ export function LuggageTag({ name, count, tint, at }: { name: string; count: str
       <svg aria-hidden viewBox="0 0 100 60" preserveAspectRatio="none" className="absolute top-0 left-1/2 h-[4.2em] w-[3em] -translate-x-1/2 overflow-visible">
         <path d="M50 -40 C 46 10, 56 30, 50 60" fill="none" stroke="#8a6a3f" strokeWidth="2.4" strokeLinecap="round" />
       </svg>
-      <motion.button type="button" aria-label={`#${name}, ${num(count)}`} onClick={() => setPush((was) => (was > 0 ? -9 : 9))}
+      <motion.button type="button" aria-label={`#${name}, ${count}`} onClick={() => setPush((was) => (was > 0 ? -9 : 9))}
         className="relative block w-full cursor-pointer text-left" style={{ rotate: swing, transformOrigin: '50% 0.9em' }}
         initial={at === undefined || still() ? false : { y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 120, damping: 14, delay: at ?? 0 }}>
         <div className="relative aspect-[5/8] w-full" style={{ clipPath: 'polygon(22% 0, 78% 0, 100% 14%, 100% 100%, 0 100%, 0 14%)', background: 'linear-gradient(160deg, #efdcae, #e2c88f 60%, #d6b97c)', filter: 'drop-shadow(0 10px 14px rgb(30 20 10 / 0.3))' }}>

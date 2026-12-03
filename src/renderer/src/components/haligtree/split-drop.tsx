@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { gatherTag, keepIn, type FolderKind } from '@/lib/folders'
 import { moveToProject } from '@/lib/projects'
 import { createPortal } from 'react-dom'
-import { AnimatePresence, motion, useMotionValue, useSpring, type MotionValue } from 'motion/react'
+import { AnimatePresence, motion, useMotionValue, useSpring, type MotionStyle, type MotionValue } from 'motion/react'
 import { AppWindow, Columns2 } from 'lucide-react'
 
 import { chime, click, nearing } from '@/lib/sound'
@@ -1041,7 +1041,7 @@ function ZoneBox({ zone, hot, lean, grow }: { zone: Zone; hot: boolean; lean?: M
       // it is the place (the owner, 30 Nov); the edge takes the accent then and the words stand still. The glass is the
       // app's one frost (main.css .mf-frost), thinner here so the rows read through it.
       className="mf-zone-glass mf-frost absolute flex flex-col items-center justify-center gap-2.5 rounded-[22px] border text-foreground shadow-[0_24px_60px_-24px_color-mix(in_oklab,var(--mf-shadow-ink)_50%,transparent)]"
-      style={{ '--mf-frost-fill': '52%', '--mf-frost-blur': '22px', '--mf-frost-saturate': '1.5', left: zone.left, top: zone.top, width: zone.width, height: zone.height, x: lean, scale: grow, transformOrigin: zone.side === 'left' ? 'left center' : zone.side === 'right' ? 'right center' : 'center' }}
+      style={{ '--mf-frost-fill': '52%', '--mf-frost-blur': '22px', '--mf-frost-saturate': '1.5', left: zone.left, top: zone.top, width: zone.width, height: zone.height, x: lean, scale: grow, transformOrigin: zone.side === 'left' ? 'left center' : zone.side === 'right' ? 'right center' : 'center' } as unknown as MotionStyle}
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.1 } }}
