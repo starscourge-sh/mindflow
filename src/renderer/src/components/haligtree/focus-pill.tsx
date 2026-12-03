@@ -1385,7 +1385,9 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
         {/* The glow wears the frame's film grain, held to the glow's own shape: a smooth gradient on black bands into
             visible steps and reads as flat (the owner, 3 Dec: "missing texture?"). */}
         {tucked && onBreak && (
-          <span aria-hidden data-notch-grain className="pointer-events-none absolute inset-x-[12%] bottom-0 h-[70%] opacity-60 mix-blend-soft-light"
+          // Laid on plainly, not in soft light: soft light does next to nothing over near-black, so the glow's dark tail,
+          // where the steps show most, kept its bands. Plain specks at this strength dither them away.
+          <span aria-hidden data-notch-grain className="pointer-events-none absolute inset-x-[12%] bottom-0 h-[70%] opacity-[0.45]"
             style={{ backgroundImage: 'var(--frame-grain)', backgroundSize: '160px', maskImage: 'radial-gradient(60% 100% at 50% 100%, black, transparent 75%)' }} />
         )}
 
