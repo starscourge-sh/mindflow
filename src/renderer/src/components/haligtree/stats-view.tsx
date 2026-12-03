@@ -198,6 +198,8 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
     { status: 'term', label: 'kept as terms', tone: TONES[0] * 0.9, n: by.term ?? 0 },
     { status: 'writing', label: 'moved to Writing', tone: TONES[0] * 0.8, n: by.writing ?? 0 },
     { status: 'question', label: 'went into questions', tone: TONES[0] * 0.64, n: by.question ?? 0 },
+    // Put in a folder ('filed'): out of the Inbox and kept, so dealt with. Left out, 38 of 238 went missing from the split.
+    { status: 'filed', label: 'filed in folders', tone: TONES[0] * 0.72, n: by.filed ?? 0 },
     { status: 'resolved', label: 'resolved', tone: TONES[1], n: by.resolved ?? 0 },
     { status: 'discarded', label: 'moved to the Bin', tone: TONES[2], n: by.discarded ?? 0 }
   ])
