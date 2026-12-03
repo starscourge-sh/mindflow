@@ -118,7 +118,7 @@ try {
     check(`${now.kind}: words on the page, none past it or under its controls`, (page?.words.length ?? 0) > 30 && !page.spill.length, JSON.stringify({ words: page?.words.slice(0, 80), spill: page?.spill }))
     check(`${now.kind}: the counter says ${i + 2}`, now.count.startsWith(`${i + 2} /`), now.count)
     if (now.kind === 'lines') {
-      const said = await h.evaluate(() => [...[...document.querySelectorAll('[data-wrap-sheet]')].at(-1).querySelectorAll('[data-wrap-hand]')].map((one) => one.getAttribute('aria-label') ?? one.textContent))
+      const said = await h.evaluate(() => [...[...document.querySelectorAll('[data-wrap-sheet]')].at(-1).querySelectorAll('[data-wrap-line] > p:first-child')].map((one) => (one.textContent ?? '').replace(/^“|”$/g, '').replace(/…$/, '').trim()))
       const kept = new Set(gems.map((one) => (one.title ?? '').replace(/\s+/g, ' ').trim()))
       // A kept line is a gem's own words: the name lists give it, or its own words as stored (a line kept from a note is
       // listed under a name made for it, so its words are read from the gem itself).

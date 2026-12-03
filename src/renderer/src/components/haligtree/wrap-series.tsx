@@ -800,7 +800,7 @@ export function Painting({ seed, className = '' }: { seed: string; className?: s
       <span className="block overflow-hidden rounded-[4px]" style={{ boxShadow: '0 12px 26px -16px rgb(20 12 4 / 0.6)' }}>
         <img src={one.src} alt={one.title} draggable={false} decoding="async" className="block aspect-[4/3] w-full object-cover" />
       </span>
-      <figcaption className="mt-[0.5em] truncate italic" style={{ fontFamily: TYPE.serif, fontSize: '0.8em', color: 'var(--wp-quiet)' }}>{one.credit ?? one.title}</figcaption>
+      <figcaption className="mt-[0.5em] line-clamp-2 italic" style={{ fontFamily: TYPE.serif, fontSize: '0.8em', color: 'var(--wp-quiet)' }}>{one.credit ?? one.title}</figcaption>
     </figure>
   )
 }
