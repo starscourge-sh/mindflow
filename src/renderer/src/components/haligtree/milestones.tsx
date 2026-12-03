@@ -296,7 +296,8 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
     return { date: at.date(), monday: at.day() === 1, name: dayName(at), week: { key: dayKey(monday), no: weekNumber(monday) } }
   }), [days[0], days.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const lead = (noon(days[0]).day() + 6) % 7
-  // What you kept on each day gone by (captures and notes, not tasks), counted in its cell.
+  // What you caught on each day gone by (captures and notes, not tasks), counted in its cell: "caught", the word the
+  // week's "Caught this week" and its earlier weeks' cards use for the same count (UI pass, 3 Dec), never "kept" beside them.
   const last = days[days.length - 1] < today ? days[days.length - 1] : today
   const made = useLive(() => (days[0] > today ? Promise.resolve([] as Recent[]) : haligtree.recent(daysBetween(days[0], last) + 1, noon(last).endOf('day').toISOString())),
     [] as Recent[], [days[0], last], ['capture', 'item'])
@@ -348,7 +349,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
             : here.length ? { background: `color-mix(in oklab, ${inkOf(here[0])} ${now ? 16 : 9}%, transparent)` } : undefined
           const said = [
             here.length && here.map((one) => one.title).join(', '),
-            !calendar && kept.get(day) && `${kept.get(day)} kept`,
+            !calendar && kept.get(day) && `${kept.get(day)} caught`,
             page && 'a page written',
             reviews && `${plural(reviews, 'review')} done`,
             due && `${plural(due, 'card')} due`
@@ -372,7 +373,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                   {calendar
                     ? <span data-day-number aria-current={now ? 'date' : undefined} className={dayNumberLook(now, false, false)}>{fact.date}</span>
                     : <span className={`text-xs tabular-nums ${now ? 'font-semibold text-[var(--tt-brand-color-400)]' : gone ? 'text-(--mf-muted-strong)' : 'text-foreground'}`}>{fact.date}</span>}
-                  {!calendar && !!kept.get(day) && <span className="ml-auto shrink-0 text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">{num(kept.get(day)!)}<span className="hidden @min-[4.75rem]:inline"> kept</span></span>}
+                  {!calendar && !!kept.get(day) && <span className="ml-auto shrink-0 text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">{num(kept.get(day)!)}<span className="hidden @min-[4.75rem]:inline"> caught</span></span>}
                   {due > 0 && <span data-due-count className="ml-auto shrink-0 text-[0.6875rem] text-foreground tabular-nums">{num(due)}<span className="hidden @min-[4.75rem]:inline"> due</span></span>}
                 </span>
                 {calendar ? (
