@@ -27,6 +27,7 @@ import { IslandBox, type IslandState } from './islands'
 import { Act, AppNamed, Count, Tags, Tip, VirtualList, listEnd, showRow, typing } from './ui'
 import type { Density, Pane } from './display'
 import { GrainFill, onPaper, PAPER_INK, useNoteCover } from './grain'
+import { SiteIcon } from './site-block-field'
 import { Tilt } from './tilt'
 import { canSplit, openNewTab, useHere, usePaneMark } from '@/lib/split'
 import { knowRow } from './row-card'
@@ -83,6 +84,8 @@ export type Entry = {
   answer?: ReactNode
   /** Its face in the row's tile in place of a picture or cover: a person's or a source's avatar, as the Feed shows them. */
   face?: ReactNode
+  /** The website it came from (a link): with no picture of its own, its row's tile wears the site's own mark. */
+  site?: string
   /** Small marks after the title: a pin, private. */
   marks?: ReactNode
   /** A bar under the line in a list, for what fills as it goes: a goal's road. */
@@ -224,7 +227,12 @@ const rest = (words: string | undefined, title: string): string =>
     )
     .join('\n')
 
-/** A row's lead: the note's picture, small, or its kind's icon on a quiet square of the same size. */
+/**
+ * A row's lead: what is the note's own, small: its picture, its face (a person), its website's mark (a link), else its
+ * kind's icon on a quiet square of the same size. Never a cover picked for it at random: at a row's size a painting is a
+ * blur with a glyph on it, the same on every row, and it says nothing about the note (3 Dec critique, Gems and Inbox).
+ * Covers stay for cards and tiles, where they are big enough to be a picture.
+ */
 export function Lead({
   entry,
   className = ''
@@ -233,19 +241,16 @@ export function Lead({
   className?: string
 }): React.JSX.Element {
   const [picture, broken, tone] = usePicture(entry.id, false)
-  const grain = useNoteCover(picture === undefined && !entry.face ? entry.id : null)
   if (entry.face) return <span data-row-mark="" className={cn(ROW_TILE, 'overflow-visible', className)}>{entry.face}</span>
   // Not ready in time (never made in this window, and slow to make): a still square in the picture's own tone, which
   // the picture replaces in one frame. Never its kind's icon first, then the picture.
   const coming = picture === null
   return (
     <span
-      // A paper cover: marked so a set-aside row (main.css [data-set-aside]) can dim it with the rest of its marks.
-      data-lead-paper={!picture && grain?.paper ? '' : undefined}
       data-row-mark=""
       data-picture-coming={coming ? '' : undefined}
       className={cn(ROW_TILE, (picture || coming) && 'private-text bg-accent', className)}
-      style={coming ? (tone ? { backgroundColor: tone } : undefined) : picture || grain ? undefined : tileTint(entry.tint)}
+      style={coming ? (tone ? { backgroundColor: tone } : undefined) : picture ? undefined : tileTint(entry.tint)}
     >
       {coming ? null : picture ? (
         // Decoded before the row is drawn (usePicture), so it is whole in the row's first frame: never loaded late or faded in.
@@ -257,13 +262,8 @@ export function Lead({
           onError={broken}
           className="size-full object-cover"
         />
-      ) : grain ? (
-        <>
-          {/* The drawing at its own strength, as every other tile of it draws it: no wash over it, which read as the
-              note greyed out (the owner, 29 Nov). The icon stands clear of its lines by a soft halo of the paper. */}
-          <GrainFill cover={grain} tint={entry.tint} shade="none" />
-          <entry.icon className={`relative size-4 ${grain.paper ? '[filter:drop-shadow(0_0_2px_rgb(240_233_219))_drop-shadow(0_0_1px_rgb(240_233_219))]' : 'text-white/80'}`} style={grain.paper ? onPaper(entry.tint) : undefined} />
-        </>
+      ) : entry.site ? (
+        <SiteIcon site={entry.site} size={20} />
       ) : (
         <entry.icon className="size-4" style={{ color: entry.tint }} />
       )}
@@ -830,12 +830,14 @@ export const meaningShown = (word: string, meaning: string): string => {
   return rest === meaning || rest.length < 12 ? meaning : rest.charAt(0).toUpperCase() + rest.slice(1)
 }
 
-/** A word's meaning, a quiet line in reading size; still asked, that is said in its place. */
+/**
+ * A word's meaning, a quiet line in reading size. One still asked has no line: "No meaning yet" in italic on row after
+ * row was an empty state said over and over (3 Dec critique); the word alone says it is waiting, and Display's
+ * "Meaning" filter gathers them.
+ */
 const Meaning = ({ head, className = '' }: { head: NonNullable<Entry['head']>; className?: string }): React.JSX.Element | null =>
   head.meaning ? (
     <span data-head-meaning className={`private-text text-control text-muted-foreground ${className}`}>{meaningShown(head.word, head.meaning)}</span>
-  ) : head.asked ? (
-    <span data-head-meaning="asked" className={`text-control text-muted-foreground italic ${className}`}>{head.word.trim().endsWith('?') ? 'No answer yet' : 'No meaning yet'}</span>
   ) : null
 
 /**

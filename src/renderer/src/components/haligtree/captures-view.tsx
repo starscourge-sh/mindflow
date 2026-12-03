@@ -47,7 +47,7 @@ import { readAgain, useSameWords } from '@/lib/same-words'
 import { Apart } from '@/lib/apart'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { clip, quoted } from '../../../../main/clip'
-import { Act, ask, MenuRows, Empty, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, Pressed, quietly, guarded, askClearWho } from './ui'
+import { Act, ask, MenuRows, Empty, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, quietly, guarded, askClearWho } from './ui'
 import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
@@ -727,7 +727,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             </span>
           ) : (
             <span className="flex items-center gap-2">
-              {shown.length > 1 && !spread && !open && <span className="hidden text-xs whitespace-nowrap @[48rem]/page:inline"><Pressed keys="X" /> to select</span>}
               {title === 'Inbox' ? (
                 <GoThrough compact={!!open} canRead={shown.length > 0} onRead={() => setReadFrom(readStart())} />
               ) : (
@@ -1427,7 +1426,8 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   const wide = view.pane === 'wide'
   // Looked up, a list of Questions, is one-line rows in newspaper columns or the List, as Questions' other lists are.
   const columned = name === LOOKED_UP
-  const density = columned ? columnsOrList(view) : (wide ? view.wideDensity ?? 'grid' : view.density) ?? (tiles ? 'small' : 'list')
+  // A few words are rows down the page, as Questions' few are (items-view's FEW_FOR_COLUMNS): columns are for a long list.
+  const density = columned ? (groups.reduce((sum, [, list]) => sum + list.length, 0) < 12 ? 'list' : columnsOrList(view)) : (wide ? view.wideDensity ?? 'grid' : view.density) ?? (tiles ? 'small' : 'list')
   const display = (
     <Display
       view={view}

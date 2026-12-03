@@ -160,8 +160,9 @@ export function arrange<T>(
   // Kinds in the one order, Note first (kindRank); dates newest first, whatever the sort inside each.
   if (view.group === 'kind') return [...out].sort(([a], [b]) => byKind(a, b))
   if (view.group === 'date') return [...out].sort(([a], [b]) => ageRank(a) - ageRank(b))
-  // Letters A to Z whatever the sort inside each, # last.
-  if (view.group === 'letter') return [...out].sort(([a], [b]) => byLetter(a, b))
+  // Letters A to Z whatever the sort inside each, # last. Only where a letter gathers a few: with most letters holding
+  // one word, a big "B 1" over each read as more headings than entries (3 Dec critique, Looked up), so the list is one run.
+  if (view.group === 'letter') return out.size * 2 > ordered.length ? [['', ordered]] : [...out].sort(([a], [b]) => byLetter(a, b))
   return [...out]
 }
 
