@@ -35,14 +35,13 @@
     padding-left: calc(4.75rem + var(--mf-margin-col));
     /* The margin rule: one fine printed line down the page, the column's edge. */
     background-image: linear-gradient(color-mix(in oklab, var(--foreground) 16%, transparent), color-mix(in oklab, var(--foreground) 16%, transparent));
-    background-size: 1px 100%;
+    background-size: 1px calc(100% - var(--mf-rule-top, 0px));
     background-repeat: no-repeat;
-    background-position: calc(4.75rem + var(--mf-margin-col) - 1.25rem) 0;
+    background-position: calc(4.75rem + var(--mf-margin-col) - 1.25rem) var(--mf-rule-top, 0px);
   }
   /* The title spans the page above the margin, as a form's head does, covering the rule behind it. */
   [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > :first-child:is(p, h1, h2, h3) {
     margin-left: calc(-1 * var(--mf-margin-col));
-    background: var(--background);
   }
   [data-margin-source] {
     display: flex;

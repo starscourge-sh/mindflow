@@ -154,9 +154,11 @@ function useWordsBox(on: boolean, mark: React.RefObject<HTMLSpanElement | null>)
     const pane = on ? mark.current?.closest<HTMLElement>('[data-open]') : null
     if (!pane) return setBox(null)
     let found: HTMLElement | null = null
+    // Only a box holding the words counts: the editor lays its words into its box in an effect of its own, after the
+    // box is on the page, and a box taken the moment it arrived was still empty (Book furniture measured nothing, 3 Dec).
     const look = (): void => {
-      if (found?.isConnected) return
-      found = pane.querySelector<HTMLElement>('.haligtree-editor-content')
+      if (found?.isConnected && found.querySelector(':scope > .tiptap.ProseMirror')) return
+      found = pane.querySelector<HTMLElement>('.haligtree-editor-content > .tiptap.ProseMirror')?.parentElement ?? null
       setBox(found)
     }
     look()
@@ -165,6 +167,14 @@ function useWordsBox(on: boolean, mark: React.RefObject<HTMLSpanElement | null>)
     return () => watch.disconnect()
   }, [on, mark])
   return box
+}
+
+/** The first block of the body: after the title (the first line, words or a heading), past the Properties strip and
+ * any other widget the editor lays there. */
+export function bodyStart(words: HTMLElement): HTMLElement | undefined {
+  const blocks = [...words.children] as HTMLElement[]
+  const titled = /^(P|H1|H2|H3)$/.test(blocks[0]?.tagName ?? '')
+  return blocks.slice(titled ? 1 : 0).find((one) => !one.matches('.ProseMirror-widget, [contenteditable="false"], .mf-property-holder'))
 }
 
 /**
@@ -184,9 +194,11 @@ export function MarginSource({ on, who, where, year }: { on: boolean; who?: stri
     const measure = (): void => {
       const style = getComputedStyle(words)
       const column = parseFloat(style.getPropertyValue('--mf-margin-col')) * parseFloat(getComputedStyle(document.documentElement).fontSize) || 0
-      const titled = /^(P|H1|H2|H3)$/.test(words.firstElementChild?.tagName ?? '')
-      const first = (titled ? words.children[1] : words.firstElementChild) as HTMLElement | undefined
-      setAt({ left: words.offsetLeft + parseFloat(style.paddingLeft) - column, top: words.offsetTop + (first?.offsetTop ?? 0) })
+      const first = bodyStart(words)
+      const top = words.offsetTop + (first?.offsetTop ?? 0)
+      setAt({ left: words.offsetLeft + parseFloat(style.paddingLeft) - column, top })
+      // The margin rule starts there, under the title, never through it.
+      box!.style.setProperty('--mf-rule-top', `${first?.offsetTop ?? 0}px`)
     }
     const watch = new ResizeObserver(measure)
     watch.observe(words)

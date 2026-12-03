@@ -43,10 +43,12 @@ try {
   await wait(1200)
   const margin = await h.evaluate(() => {
     const aside = document.querySelector('[data-open].note-pane [data-margin-source]')?.getBoundingClientRect()
-    const words = document.querySelector('[data-open].note-pane .tiptap.ProseMirror > :not(h1)')?.getBoundingClientRect()
+    // The body's first line: past the title (which spans the page) and the Properties strip under it.
+    const all = [...(document.querySelector('[data-open].note-pane .tiptap.ProseMirror')?.children ?? [])]
+    const words = all.slice(1).find((one) => !one.matches('.ProseMirror-widget, [contenteditable="false"], .mf-property-holder'))?.getBoundingClientRect()
     return aside && words ? { asideRight: Math.round(aside.right), wordsLeft: Math.round(words.left), asideTop: Math.round(aside.top), wordsTop: Math.round(words.top), text: document.querySelector('[data-margin-source]').textContent } : null
   })
-  check('its source sits in the margin, left of the words and level with them', !!margin && margin.asideRight < margin.wordsLeft && Math.abs(margin.asideTop - margin.wordsTop) < 24, JSON.stringify(margin))
+  check('its source sits in the margin, left of the body and level with its first line', !!margin && margin.asideRight < margin.wordsLeft && Math.abs(margin.asideTop - margin.wordsTop) < 24, JSON.stringify(margin))
   await field(quote.id, '_form', true)
   await field(quote.id, '_palette', 'sepia')
   await wait(1200)
