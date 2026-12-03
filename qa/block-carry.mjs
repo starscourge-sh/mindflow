@@ -408,7 +408,7 @@ if (PART === 'child') {
     await page.waitForTimeout(250)
     const tasks = await tree()
     run = await rest(`${look}-step`, item('Find three sources'), item('Write the essay'))
-    check(`${look}: a task rested on another: that task lights and the card says “Make it a step of …”, the carried task out of sight`, run.last.lit === 1 && run.last.litSeen && run.last.words === 'Make it a step of “Write the essay”' && run.last.carried.length === 1 && run.last.carried[0] === 'hidden' && !run.last.carriedSeen, JSON.stringify(run.last))
+    check(`${look}: a task rested on another: that task lights and the card says “Make it a subtask of …”, the carried task out of sight`, run.last.lit === 1 && run.last.litSeen && run.last.words === 'Make it a subtask of “Write the essay”' && run.last.carried.length === 1 && run.last.carried[0] === 'hidden' && !run.last.carriedSeen, JSON.stringify(run.last))
     check(`${look}: and on its way there, the carried task stays out of sight in every frame`, run.seen.slice(2).every((one) => one.carried.length === 1 && one.carried[0] === 'hidden' && !one.carriedSeen), JSON.stringify(run.seen.map((one) => one.carried)))
     check(`${look}: let go, it is that task's step`, (await tree()) === '[Write the essay [Find three sources]] / After the tasks', await tree())
     await undo()

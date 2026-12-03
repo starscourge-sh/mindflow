@@ -5,7 +5,9 @@
 // the card is its row folded ("0/7"), the room is one row tall and there is only ever one band; let go, it lands with
 // its 7 subtasks under it, gliding open. Esc puts it all back. Each glide is sampled every 50 ms in the page: no row
 // covers most of its way in one step.
-// QA_SHOTS=dir keeps a frame about every 50 ms through the folds and the carry (fold-*.png, carry-*.png).
+// Then (5, 6) an everyday user makes a Today task a subtask of one of today's three by a drag onto its right part, and
+// another by “Make it a subtask of…” in its menu.
+// QA_SHOTS=dir keeps a frame about every 50 ms through the folds and the carries (fold-*.png, carry-*.png, three-*.png).
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/subtask-carry.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -154,5 +156,63 @@ try {
   await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
   const back = await order()
   check('Esc puts it back where it was, its subtasks open under it', JSON.stringify(back.map((one) => one.id)) === JSON.stringify(moved.map((one) => one.id)) && kidsUnder(back, parent.id), JSON.stringify(back.slice(0, 14)))
+
+  // 5 An everyday user (the owner, 3 Dec): carries a Today task onto one of today's three, meaning to make it that
+  // task's subtask. Right of the tree line the card says "Make it a subtask of …"; back over the row's left part it says
+  // "Swap with …"; let go right, it is that task's subtask, drawn under it inside the three, and the three keep it.
+  const t1 = await v('task:add', 'download the drive files', undefined, true)
+  const t2 = await v('task:add', 'check the image domain', undefined, true)
+  const t3 = await v('task:add', 'plan the week ahead', undefined, true)
+  const c = await v('task:add', 'cover the images distribution', undefined, true)
+  const d = await v('task:add', 'marinate on the sync suggestions', undefined, true)
+  await h.evaluate((ids) => localStorage.setItem(`three:${new Date().toLocaleDateString('en-CA')}`, JSON.stringify(ids)), [t1.id, t2.id, t3.id])
+  // Drawn again with the three as set: off to Upcoming and back.
+  await h.getByRole('tab', { name: 'Upcoming' }).first().click(); await h.waitForTimeout(700)
+  await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(1200)
+  const inThree = await h.evaluate((id) => document.querySelector(`[data-task-row][data-id="${CSS.escape(id)}"]`)?.getAttribute('data-row-drop') ?? null, t3.id)
+  check('set up: "plan the week ahead" stands third in today\'s three', inThree === 'three:2', String(inThree))
+  // The carried row scrolled near the three, as a person would have both in view.
+  await h.evaluate((id) => document.querySelector(`[data-task-row][data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' }), t3.id)
+  await h.waitForTimeout(500)
+  const cardWords = () => h.evaluate(() => document.querySelector('.mf-drag-picture [data-carried-card] [data-drag-label]')?.textContent ?? '')
+  const lift = await rect(c.id)
+  const slot = await rect(t3.id)
+  await h.mouse.move(lift.x, lift.y); await h.mouse.down()
+  for (const dy of [3, 6, 9]) (await h.mouse.move(lift.x, lift.y - dy), await shot('three'))
+  // Up to the third of the three, the hand right of where it was picked up (one indent and more), as onto a row's right part.
+  for (let n = 1; n <= 12; n++) (await h.mouse.move(lift.x + (60 * n) / 12, lift.y - 9 + ((slot.y - lift.y + 9) * n) / 12), await shot('three'))
+  for (let n = 0; n < 6; n++) await shot('three')
+  const right = await cardWords()
+  check('over the right part of a three task, the card says "Make it a subtask of “plan the week ahead”"', right === 'Make it a subtask of “plan the week ahead”', right)
+  // Back over the row's left part (where it was picked up, left to right): the slot's swap.
+  for (let n = 1; n <= 6; n++) (await h.mouse.move(lift.x + 60 - (60 * n) / 6, slot.y), await shot('three'))
+  for (let n = 0; n < 4; n++) await shot('three')
+  const left = await cardWords()
+  check('over its left part, the card says "Swap with “plan the week ahead”"', /^Swap with “plan the week ahead/.test(left), left)
+  for (let n = 1; n <= 6; n++) (await h.mouse.move(lift.x + (60 * n) / 6, slot.y), await shot('three'))
+  for (let n = 0; n < 4; n++) await shot('three')
+  await h.mouse.up()
+  for (let n = 0; n < 10; n++) await shot('three')
+  await h.waitForTimeout(500)
+  const nested = (await v('tasks')).find((one) => one.id === c.id)
+  const drawn = await h.evaluate((id) => document.querySelector(`[data-task-row][data-id="${CSS.escape(id)}"]`)?.dataset.subtaskOf ?? null, c.id)
+  const three = JSON.parse(await h.evaluate(() => localStorage.getItem(`three:${new Date().toLocaleDateString('en-CA')}`)))
+  check('let go there, it is that task\'s subtask, drawn under it', nested?.stepOf === t3.id && drawn === t3.id, JSON.stringify({ stepOf: nested?.stepOf, drawn }))
+  check('nothing was swapped: the three are as they were', three.join() === [t1.id, t2.id, t3.id].join(), three.join())
+
+  // 6 The same from the menu: right-click a Today task, "Add a subtask" is there, and "Make it a subtask of…" opens a
+  // picker of open tasks; a few words find "download the drive files", ↵ makes it its subtask.
+  const other = await rect(d.id)
+  await h.mouse.click(other.x, other.y, { button: 'right' }); await h.waitForTimeout(400)
+  const lines = await h.getByRole('menuitem').allTextContents()
+  check('its menu has "Add a subtask" and "Make it a subtask of…", and no "Add a step"', lines.some((one) => one.startsWith('Add a subtask')) && lines.some((one) => one.startsWith('Make it a subtask of…')) && !lines.some((one) => /Add a step/.test(one)), JSON.stringify(lines))
+  await h.getByRole('menuitem', { name: /^Make it a subtask of…/ }).first().click(); await h.waitForTimeout(400)
+  await h.keyboard.type('drive files'); await h.waitForTimeout(300)
+  const first = await h.evaluate(() => document.querySelector('[data-subtask-picker] [data-subtask-parent]')?.getAttribute('data-subtask-parent') ?? null)
+  check('the picker finds "download the drive files" by a few of its words, first', first === t1.id, String(first))
+  await h.keyboard.press('Enter'); await h.waitForTimeout(800)
+  const under = (await v('tasks')).find((one) => one.id === d.id)
+  const pickerGone = await h.locator('[data-subtask-picker]').count()
+  check('↵: it is now a subtask of "download the drive files", the picker gone', under?.stepOf === t1.id && pickerGone === 0, JSON.stringify({ stepOf: under?.stepOf, pickerGone }))
 } catch (error) { check('ran', false, error.stack) } finally { await close() }
 done()

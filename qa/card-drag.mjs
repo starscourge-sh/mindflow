@@ -218,7 +218,7 @@ try {
     // Then rested on the first task's middle: that task lights and the card says so.
     await h.mouse.move(onto.x + Math.min(onto.width * 0.4, 120), onto.y + onto.height / 2, { steps: 10 }); await wait(900)
     const resting = await held()
-    check('rested on another task, that task lights where it shows and the card says “Make it a step of …”, the carried one still out of sight', resting.lit === 1 && resting.litSeen && resting.words === 'Make it a step of “Write the essay”' && resting.hidden[0] === 'hidden' && !resting.carriedSeen, JSON.stringify(resting))
+    check('rested on another task, that task lights where it shows and the card says “Make it a subtask of …”, the carried one still out of sight', resting.lit === 1 && resting.litSeen && resting.words === 'Make it a subtask of “Write the essay”' && resting.hidden[0] === 'hidden' && !resting.carriedSeen, JSON.stringify(resting))
     await h.screenshot({ path: `${shots}/card-drag-task-step.png` })
     await h.mouse.up(); await wait(400)
     check('let go, it is that task\'s step, and nothing stays lit or out of sight', (await held()).lit === 0 && (await held()).hidden.length === 0 && (await h.evaluate(() => document.querySelector('[data-open] .tiptap:not(.is-line):not(.is-plain) li li p')?.textContent)) === 'Book the room', await steps())

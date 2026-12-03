@@ -483,6 +483,69 @@ export const pickDate = (id: string, open: () => void): void => {
   window.api.openInHome('task-date', id)
 }
 
+/**
+ * "Add a subtask" from a menu with no line of its own to write one in (a task's page, the calendar, the sticky): the
+ * task opens, the caret in its subtasks' new row. Waiting here until that row is drawn (taken once), and heard at once
+ * by one drawn already.
+ */
+let subtaskAsked: string | null = null
+const subtaskHeard = new Set<(id: string) => boolean>()
+export const askSubtask = (id: string): void => {
+  subtaskAsked = id
+  for (const hear of subtaskHeard) if (hear(id)) return void (subtaskAsked = null)
+}
+/** A task's subtasks' new row hears "Add a subtask" asked for its task, now or before it was drawn. */
+function useSubtaskAsked(id: string, go: () => void): void {
+  const run = useRef(go)
+  run.current = go
+  useEffect(() => {
+    const hear = (asked: string): boolean => (asked === id ? (run.current(), true) : false)
+    if (subtaskAsked && hear(subtaskAsked)) subtaskAsked = null
+    subtaskHeard.add(hear)
+    return () => void subtaskHeard.delete(hear)
+  }, [id])
+}
+export const addSubtask = (id: string, open: () => void): void => {
+  chime('tuck')
+  if (new URLSearchParams(location.search).get('view') === 'home') return void (askSubtask(id), open())
+  window.api.openInHome('task-subtask', id)
+}
+/** "Make it a subtask of…": the picker of open tasks (subtask-picker.tsx), in the main window; from another, it comes up there. */
+export const askParent = (id: string): void => {
+  if (new URLSearchParams(location.search).get('view') === 'home') return void window.dispatchEvent(new CustomEvent('haligtree:subtask-of', { detail: { id } }))
+  window.api.openInHome('task-parent', id)
+}
+/** Why `task` cannot go under `parent`, or null when it can: one rule for a drag onto a row and for "Make it a subtask of…". */
+export function subtaskRefused(task: Task, parent: Task, tasks: Task[]): string | null {
+  if (tasks.some((one) => one.status === 'open' && one.stepOf === task.id)) return 'A task with subtasks of its own stays at the top'
+  if (parent.stepOf) return 'A subtask holds no subtasks of its own'
+  if (task.recurrence) return 'A repeating task stays a task'
+  return null
+}
+/**
+ * `task` made `parent`'s subtask from the picker, as a drag makes one (the list's nestRow): still a whole task, out of
+ * "Maybe" if it was there, said with Undo. Out of today's three by itself, as a subtask is never one of them.
+ */
+export async function makeSubtaskOf(task: Task, parent: Task): Promise<void> {
+  const heldAt = task.heldAt ? await call<string | null>('task:back', task.id) : null
+  await haligtree.saveTask(task.id, { stepOf: parent.id })
+  chime('tuck')
+  toast(`Now a subtask of ${taskName(parent.title).text}`, () => void haligtree.saveTask(task.id, { stepOf: task.stepOf ?? null }).then(() => heldAt ? call('task:hold', task.id, heldAt) : undefined))
+}
+
+/**
+ * How well a task's name fits what was typed: every word typed somewhere in the name, in any order and any case ("chip
+ * wall", "Chip at th"); a name that starts with the first word, or has a word that does, first. 0: no fit. The blocker
+ * field and "Make it a subtask of…" both find tasks by it.
+ */
+export function taskFit(typed: string, title: string): number {
+  const asked = typed.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!asked.length) return 1
+  const said = title.toLowerCase()
+  if (!asked.every((word) => said.includes(word))) return 0
+  return said.startsWith(asked[0]) ? 3 : said.split(/\W+/).some((part) => part.startsWith(asked[0])) ? 2 : 1
+}
+
 /** What a task's menu needs to know about the day as it is now: the session running, and today's first task. */
 export type TaskNow = { focus: Focus | null; frog: string | null }
 /** Read once per list, so every row's menu offers the running session's own lines and the frog as they are. */
@@ -658,7 +721,7 @@ export const giveLength = (task: Task, minutes: number | null): void => {
 }
 
 export function taskMenu(task: Task, { open, complete = () => void completeTask(task), move = moveTo, frog, now, thought, closed, step, moreMoves = [] }: {
-  /** Where the list writes a step in place under it: in "Do", never a loose line after the islands. */
+  /** Where the list writes a subtask in place under it: in "Do", never a loose line after the islands. Left out, its page does. */
   step?: () => void
   /** The list's own places to move it (a project's sections): inside "Move to…" with the rest. */
   moreMoves?: RowItem[]
@@ -764,11 +827,16 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
   const moves: RowItem[] = [...opening.slice(movesAt), open_ && toNoteItem([task.id]), open_ && toFolderItem([task.id])]
   // A subtask, light or full, out from under its task by right-click as by a drag (item 281): a line of its own, never
   // folded inside "Move to…", where it could not be found.
-  const out: RowItem[] = task.stepOf ? [{ label: 'Make it a task', hint: 'Out from under its task, a task of its own', run: () => makeItATask(task) }] : []
+  // Or under another (the owner, 3 Dec, a drag onto one of today's three only swapping): the picker of open tasks.
+  const out: RowItem[] = task.stepOf
+    ? [{ label: 'Make it a task', hint: 'Out from under its task, a task of its own', run: () => makeItATask(task) }]
+    : open_ && !task.recurrence ? [{ label: 'Make it a subtask of…', hint: 'Under another open task, still a whole task', run: () => askParent(task.id) }] : []
+  // A subtask of its own, written where the list can (Today's line under it), else on its page: a subtask holds none.
+  const sub = open_ && !task.stepOf && { label: 'Add a subtask', hint: 'Something to do as part of it', run: step ?? (() => addSubtask(task.id, opened)) }
   return [
     { island: 'When', rows: [...quick, ...date, ...about] },
     { island: 'Priority', rows: priority },
-    { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish, open_ && !!step && { label: 'Add a step', hint: 'Something to do as part of it', run: step }] },
+    { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish, sub] },
     { island: 'Elsewhere', rows: [...out, ...opening.slice(0, movesAt), { label: 'Move to…', items: [...moves, ...moreMoves] }, { label: 'Share', items: share }] },
     ...leaving
   ]
@@ -1649,10 +1717,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const nests = (id: string, target: string): true | { refused: string } | false => {
     const [task, parent] = [tasks.find((one) => one.id === id), tasks.find((one) => one.id === target)]
     if (!task || !parent || parent.status !== 'open') return false
-    if (tasks.some((one) => one.status === 'open' && one.stepOf === id)) return { refused: 'A task with subtasks of its own stays at the top' }
-    if (parent.stepOf) return { refused: 'A subtask holds no subtasks of its own' }
-    if (task.recurrence) return { refused: 'A repeating task stays a task' }
-    return true
+    const refused = subtaskRefused(task, parent, tasks)
+    return refused ? { refused } : true
   }
   // The part of Today each row stands in (Overdue, Today), by its heading: a date or a state puts a task there, never where it is dropped.
   // A section's part is named by its key, as two sections may share a name.
@@ -1852,7 +1918,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       }}
       attrs={{ 'data-write-field': true }}
       className="w-full [&_.tiptap]:!text-[length:inherit] [&_.tiptap]:!leading-[inherit] [&_p]:!text-[length:inherit] [&_p]:!leading-[inherit]"
-      label={step ? 'A new step' : 'A new task on Today'} placeholder={step ? 'A step, then ↵ for the next' : 'A task, then ↵ for the next: “call Sam 3pm #work !!”, @ for a note'} />
+      label={step ? 'A new subtask' : 'A new task on Today'} placeholder={step ? 'A subtask, then ↵ for the next' : 'A task, then ↵ for the next: “call Sam 3pm #work !!”, @ for a note'} />
   )
 
   // The one row of the bar (tasks-bar.mjs): the tabs on the left, the only choice always on show; then
@@ -2215,9 +2281,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               return (
                       <SortableRow key={task.id} id={task.id}>
                       <RowMenu items={() => several.menu(task) ?? [
-                        // On Today, a step written in place under it; in a project with sections, into another: each in its island.
+                        // On every tab, a subtask written in place under it; in a project with sections, into another: each in its island.
                         ...taskMenu(task, { open: () => pick(task.id), complete: () => complete(task, true), frog: frogOn(settings), now, thought: () => setGlossing(task.id),
-                          step: mode === 'today' ? () => (chime('tuck'), setWriting({ after: task.id, step: task.id, text: '' })) : undefined,
+                          step: example ? undefined : () => (chime('tuck'), setWriting({ after: task.id, step: task.id, text: '' })),
                           moreMoves: sectionsHere.length && task.status === 'open' ? [{ label: 'A section', items: [{ id: '', name: 'No section' }, ...sectionsHere].filter((one) => one.id !== (task.taskSection ?? '')).map((one) => ({ label: one.name, run: () => dropInPart(task.id, `tsection:${one.id}`) })) }] : [] }),
                         ...several.rowItems(task.id)
                       ]}>
@@ -2276,7 +2342,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                                 </span>
                               )}
                           </>}>
-                        {/* A subtask being written into it (Today's "Add a step"), its line gliding open in place: saved, it is a light subtask under it. */}
+                        {/* A subtask being written into it ("Add a subtask"), its line gliding open in place: saved, it is a light subtask under it. */}
                         <AnimatePresence initial={false}>
                         {writing?.step === task.id && (
                           <motion.div key="steps" className="mf-held-folds w-full overflow-hidden" initial={{ height: still() ? 'auto' : 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: still() ? 'auto' : 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
@@ -2676,7 +2742,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           {task.deadline && (
             <div data-get-ready-leads className="grid grid-cols-4 gap-1 p-1">
               {[null, ...READY_LEADS].map((days) => (
-                <Tip key={days ?? 0} label={days ? `On Today ${readySaid(days)} it is due, with its steps` : 'No get-ready day'}>
+                <Tip key={days ?? 0} label={days ? `On Today ${readySaid(days)} it is due, with its subtasks` : 'No get-ready day'}>
                   <Button variant={(task.getReady ?? null) === days ? 'secondary' : 'ghost'} size="sm" className={plan} onClick={() => setReady(task, days)}>
                     {days ? (days % 7 ? `${days} days` : `${days / 7} ${days === 7 ? 'week' : 'weeks'}`) : 'None'}
                   </Button>
@@ -3042,14 +3108,7 @@ function BlockedBy({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
     return false
   }
   const words = typed.trim()
-  // Every word typed somewhere in the name, in any order and any case ("chip wall", "Chip at th");
-  // a name that starts with the first word, or has a word that does, comes first.
-  const asked = words.toLowerCase().split(/\s+/).filter(Boolean)
-  const score = (title: string): number => {
-    const said = title.toLowerCase()
-    if (!asked.every((word) => said.includes(word))) return 0
-    return said.startsWith(asked[0]) ? 3 : said.split(/\W+/).some((part) => part.startsWith(asked[0])) ? 2 : 1
-  }
+  const score = (title: string): number => taskFit(words, title)
   const found = words
     ? all.filter((one) => one.status === 'open' && one.id !== task.id && !loops(one.id))
       .map((one) => ({ one, score: score(taskName(one.title).text) }))
@@ -3151,6 +3210,13 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
   // page (item 286: typing on after ↵ went nowhere).
   const caret = useRef<{ row: number | 'new'; at?: number; ready?: (now: Task[]) => boolean } | null>(null)
   const list = useRef<HTMLDivElement>(null)
+  // "Add a subtask" from a menu: the caret in the new row, at the end, glided into view.
+  useSubtaskAsked(task.id, () => {
+    setAt(null)
+    const field = list.current?.querySelector<HTMLInputElement>('[data-subtask-new]')
+    field?.scrollIntoView({ block: 'nearest', behavior: glideWay() })
+    field?.focus({ preventScroll: true })
+  })
   useLayoutEffect(() => {
     const want = caret.current
     if (!want || (want.ready && !want.ready(kids))) return

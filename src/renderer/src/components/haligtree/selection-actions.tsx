@@ -321,7 +321,7 @@ function TaskButton({ editor, origin, button, words }: { editor: Editor; origin:
             <ListTodo /> <span className="tiptap-button-text first-letter:uppercase">{plan.said}</span>
           </button>
         </TooltipTrigger>
-        <TooltipContent>Make {plan.said}<span className="block text-muted-foreground">Each line a task; an indented line is a step of the line above</span></TooltipContent>
+        <TooltipContent>Make {plan.said}<span className="block text-muted-foreground">Each line a task; an indented line is a subtask of the line above</span></TooltipContent>
       </Tooltip>
     )
   return (

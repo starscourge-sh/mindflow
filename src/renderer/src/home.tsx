@@ -81,7 +81,8 @@ import { hoverNote } from './components/haligtree/note-preview'
 import { groups, isFolder, useGroups } from '@/lib/groups'
 import { SourcePageView, SourcesView } from './components/haligtree/source-page'
 import { prefetchTag, tagLines } from './components/haligtree/tag-read'
-import { TasksView, askDate, askSessions } from './components/haligtree/tasks-view'
+import { SubtaskPicker } from './components/haligtree/subtask-picker'
+import { TasksView, askDate, askParent, askSessions, askSubtask } from './components/haligtree/tasks-view'
 import { CalendarView } from './components/haligtree/calendar-view'
 import { MatrixView } from './components/haligtree/matrix-view'
 import { comingBack } from '@/lib/note-place'
@@ -1969,6 +1970,10 @@ export function Home(): React.JSX.Element {
     }
     // "Pick a date…" from another window: the task, its calendar open.
     else if (type === 'task-date') (askDate(id), setView({ id: 'today', focus: id }))
+    // "Add a subtask" from another window: the task, the caret in its subtasks' new row.
+    else if (type === 'task-subtask') (askSubtask(id), setView({ id: 'today', focus: id }))
+    // "Make it a subtask of…" from another window: the picker of open tasks, over what is open here.
+    else if (type === 'task-parent') askParent(id)
     // A page to sort, sent from the box or a note's window.
     else if (type === 'sort') window.dispatchEvent(new CustomEvent('haligtree:sort-out', { detail: JSON.parse(id) }))
     // Read for one note, its links in place, asked for in another window.
@@ -2276,6 +2281,7 @@ export function Home(): React.JSX.Element {
       <ExportPreview />
       <WordNetSheet />
       <FolderPicker onFolders={() => setView({ id: 'articles' })} onProjects={() => setView({ id: 'projects' })} />
+      <SubtaskPicker />
       <PracticeAsked onHome={split.panes.some((one) => onShow(one).id === 'home')} />
       <PickDays />
       {/* A note opened from a sticky grows out of where the sticky is (main/grow.ts). */}

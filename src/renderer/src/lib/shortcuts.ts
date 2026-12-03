@@ -191,7 +191,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Lists', keys: '⇧G', does: 'Last row; in a PDF, its last page', where: 'Lists' },
   { group: 'Lists', keys: '↵', does: 'Open the row', where: 'Lists' },
   { group: 'Lists', keys: 'O', does: 'On Today: start a new task line under the row (⌘↵ too; ⇧O above it)', where: 'Tasks' },
-  { group: 'Lists', keys: '⇥', does: 'Writing in Today: make the line a step of the task above (⇧⇥ back out, ⌫ on an empty line takes it away, Esc stops)', where: 'Tasks' },
+  { group: 'Lists', keys: '⇥', does: 'Writing in Today: make the line a subtask of the task above (⇧⇥ back out, ⌫ on an empty line takes it away, Esc stops)', where: 'Tasks' },
   { group: 'Lists', keys: '↓', does: 'Next item, with one open', where: 'Lists' },
   { group: 'Lists', keys: 'X', does: 'Select the row, for one action on several: in the Inbox, P, W, R, H and ⌫ then take every selected capture', where: 'Lists' },
   { group: 'Lists', keys: 'F', does: 'Display: filter, sort and group', where: 'Lists' },

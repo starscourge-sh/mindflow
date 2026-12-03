@@ -221,7 +221,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^turn .+ off$/i, ToggleLeft],
   [/^turn face up|^turn over/i, FlipVertical2],
   [/^bring (back|it|them)/i, Undo2],
-  [/^make it a step/i, ListChecks],
+  [/^make it a (step|subtask)/i, ListChecks],
   [/^mark it again|^name this day|^add another name/i, Flag],
   [/^take (the line|it) (out|off)/i, X],
   [/^mark mistakes/i, SpellCheck],

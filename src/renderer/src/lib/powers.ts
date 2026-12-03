@@ -206,7 +206,7 @@ export const POWERS: Power[] = [
     show: { view: 'powers', at: '[data-learn]', text: 'Add the deck here, or from Getting started.' }, used: (s) => s.tags.includes(LEARN_TAG) },
 
   // Tasks and time
-  { id: 'writeday', group: 'Tasks and time', name: 'Write out your day', tryIt: 'On Today, click the space under the list, then write a line and press ↵.', line: 'Write Today’s list a task a line: ↵ for the next, ⇥ for a step, and O on a task starts one under it.', keys: ['O', '↵', '⇥'],
+  { id: 'writeday', group: 'Tasks and time', name: 'Write out your day', tryIt: 'On Today, click the space under the list, then write a line and press ↵.', line: 'Write Today’s list a task a line: ↵ for the next, ⇥ for a subtask, and O on a task starts one under it.', keys: ['O', '↵', '⇥'],
     show: { view: 'today', at: '[data-write-here]', text: 'Click here, then write a line and press ↵.' } },
   { id: 'projectpicker', group: 'Tasks and time', name: 'Put it in a project with >', tryIt: 'Type a task, then > and the start of a project’s name, and pick it from the list.', line: 'Type > in a task and pick a project from the list that drops down, or name a new one.', keys: ['>'],
     show: { view: 'today', at: ROW, text: 'Type a task with > and the start of a project’s name, then pick it.' } },

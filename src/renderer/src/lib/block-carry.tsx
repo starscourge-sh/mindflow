@@ -291,7 +291,7 @@ function intoOf(one: Held, piece: Piece): Extract<Aim, { kind: 'into' }> | null 
   const whole = nameOf(item)
   const name = whole.length > 20 ? `${cut(whole, 19).trimEnd()}…` : whole
   const step = item.type.name === 'taskItem' && one.nodes[0].type.name === 'taskItem'
-  return { kind: 'into', into: piece, words: step ? `Make it a step of “${name}”` : `Move into “${name}”`, key: `into:${piece.pos}`, holds: `into:${piece.pos}` }
+  return { kind: 'into', into: piece, words: step ? `Make it a subtask of “${name}”` : `Move into “${name}”`, key: `into:${piece.pos}`, holds: `into:${piece.pos}` }
 }
 
 /** Lets go on an item: the carried items go in under it, one step for ⌘Z. A list they emptied goes with them. */

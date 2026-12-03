@@ -437,6 +437,22 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     const { y } = pointerAt()
     // Out of the window, nothing is aimed at, and letting go puts it back.
     if (offWindow()) return (undwell(), targets.dim(), point(null))
+    // One of the fixed places' rows (a task in today's three) aimed at right of its tree line, as every tree reads a
+    // subtask (half an indent right of where it was picked up, as Tasks' moveSays reads it): that task's subtask. Its
+    // left part stays the place, a swap. The place alone took it, so nothing in the three could be given a subtask by
+    // a drag (the owner, 3 Dec: "it would still be a weird issue that i cant just drag").
+    const fixed = anchored?.length && onNest && nestRight !== undefined ? rowAt(known, y, lift.within) : null
+    if (fixed && fixed.id !== id && y >= fixed.top && y <= fixed.top + fixed.height && anchored?.includes(fixed.id) && !alongIds.includes(fixed.id)) {
+      // Once going in it holds on until the hand is back nearer the line, so a drift at the edge never flips the card.
+      const held = aimed.current?.act === 'step' && aimed.current.target === fixed.id
+      const may = pointerAt().x - liftX.current >= nestRight! / (held ? 4 : 2) ? (nests ? nests(id, fixed.id) : true) : false
+      if (may) {
+        undwell(), targets.dim(), slideHeads(null, 0)
+        return point(may === true
+          ? { target: fixed.id, how: 'join', into: fixed.id, label: nestSays ? nestSays(titleOf(fixed.node)) : `Make it a subtask of “${titleOf(fixed.node)}”`, gap: null, around: [], act: 'step' }
+          : { target: fixed.id, how: 'join', into: null, label: may.refused, gap: null, around: [], refused: true })
+      }
+    }
     // A place on the page: it lights, and the card says what letting go there does.
     const spot = targets.place(id)
     if (spot) return (undwell(), point(spot))
@@ -482,7 +498,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
       targets.dim()
       slideHeads(null, 0)
       return point(may === true
-        ? { target, how: 'join', into: target, label: nestSays ? nestSays(titleOf(over.node)) : `Make it a step of “${titleOf(over.node)}”`, gap: null, around: [], act: 'step' }
+        ? { target, how: 'join', into: target, label: nestSays ? nestSays(titleOf(over.node)) : `Make it a subtask of “${titleOf(over.node)}”`, gap: null, around: [], act: 'step' }
         : { target, how: 'join', into: null, label: may.refused, gap: null, around: [], refused: true })
     }
     if (!onMove) return (targets.dim(), point(null, true))
