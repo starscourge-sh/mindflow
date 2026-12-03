@@ -848,7 +848,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <ListPictureSample on={settings.thumbnails !== false} />
             <Switch checked={settings.thumbnails !== false} onCheckedChange={(thumbnails) => set({ thumbnails })} />
           </Setting>
-          <Setting title="Covers" note="What a note with no picture of its own wears on its card and row." more="Each is tinted to the note's colour." keywords="covers cover drawings paper sketch gradients tiles thumbnails grid cards placeholder folder grain" below={<CoverChoice settings={settings} set={set} />} />
+          <Setting title="Covers" note="What a note with no picture of its own wears on its card and tile. A row shows its kind, its site or its source instead." more="Each is tinted to the note's colour." keywords="covers cover drawings paper sketch gradients tiles thumbnails grid cards placeholder folder grain" below={<CoverChoice settings={settings} set={set} />} />
           <Setting title="Torn edges" note="Every cover's tile torn round its edge, as if pulled from an old book." more="For whichever covers you choose. Off, the tiles are square." keywords="torn tear edges ragged covers tiles paper rough cut">
             <span data-torn-sample className="relative h-12 w-16"><GrainFill cover={PAINTED[3]} shade="none" deep={3} /></span>
             <Switch aria-label="Torn edges" checked={settings.coverTorn !== false} onCheckedChange={(coverTorn) => set({ coverTorn })} />

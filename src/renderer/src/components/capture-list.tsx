@@ -333,6 +333,8 @@ export const captureEntry = (capture: CaptureMeta, onPick?: (id: string) => void
     tags,
     icon: kind.icon,
     tint: kind.tint,
+    // A link names its website where it was kept from one: its row wears that site's own mark (note-list's Lead).
+    site: capture.kind === 'link' ? [capture.medium, capture.source].find((one) => !!one && /^(https?:\/\/)?[\w-]+(\.[\w-]+)*\.[a-z]{2,}(\/|$)/i.test(one.trim()))?.trim() : undefined,
     age: age(capture.capturedAt),
     // Only one still waiting goes stale: one that took its exit is done.
     // A word with its meaning is not waiting on anything: only one still asked warms with age.

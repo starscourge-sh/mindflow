@@ -29,6 +29,7 @@ import { RowMenu, copyLinkItem, flat as flatMenu, type MenuItem, type RowItem } 
 import { binItem } from '@/lib/to-bin'
 import { tagColour } from './tag-read'
 import { Avatar } from './avatar'
+import { SiteIcon } from './site-block-field'
 import { openSource, sources, type SourceSummary } from '@/lib/sources'
 import { TaskPriority, TaskWhen, taskMenu, useTaskNow, useTickOff } from './tasks-view'
 import { SessionDot, SpentTip, useTaskTime, type TaskTime } from './task-time'
@@ -1209,9 +1210,11 @@ function SourcesRow({ onAll }: { onAll: () => void }): React.JSX.Element | null 
               className="group/src flex w-full flex-col gap-2 rounded-lg p-1.5 text-left outline-none transition-[background-color,scale] duration-200 ease-(--mf-ease) hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.985]">
               {person
                 ? <span className="block aspect-square w-full overflow-hidden rounded-full"><Avatar name={one.name} size={160} className="!size-full" /></span>
-                : (
-                  <span className="relative block aspect-square w-full overflow-hidden rounded-lg shadow-[0_8px_24px_-12px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)] [filter:brightness(0.82)_contrast(1.35)] transition-[filter] duration-200 ease-(--mf-ease) group-hover/src:[filter:none] group-focus-visible/src:[filter:none]"><WordCover seed={`source:${one.name}`} tint={tagColour(one.name, null)} words="" /></span>
-                )}
+                // A website wears its own mark, a work its engraved initials, never a painting picked at random: a site
+                // shown as a sunset said nothing true about it (3 Dec critique).
+                : /\.[a-z]{2,}$/i.test(one.name.trim())
+                  ? <span data-home-site className="grid aspect-square w-full place-items-center rounded-lg bg-foreground/[0.05] ring-1 ring-foreground/10"><SiteIcon site={one.name.trim()} size={56} /></span>
+                  : <span className="block aspect-square w-full overflow-hidden rounded-lg"><Avatar name={one.name} size={160} className="!size-full !rounded-lg" /></span>}
               <span className="flex min-w-0 flex-col gap-0.5 px-1 pb-1">
                 <span className="truncate text-control font-medium text-foreground">{one.name}</span>
                 <span className="truncate text-xs text-muted-foreground">{person ? 'Person' : 'Source'} · {tallyOf(one)}</span>

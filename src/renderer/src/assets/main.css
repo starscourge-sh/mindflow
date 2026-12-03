@@ -3589,7 +3589,7 @@ html[data-accent-try='own'] [data-tile-accent] { background: var(--sw-accent) !i
   --foreground: var(--muted-foreground);
   color: var(--foreground);
 }
-[data-set-aside] :is(svg, img, canvas, [data-lead-paper], [data-word-band]) {
+[data-set-aside] :is(svg, img, canvas, [data-word-band]) {
   opacity: 0.5;
 }
 
