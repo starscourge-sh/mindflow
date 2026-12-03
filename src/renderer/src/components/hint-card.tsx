@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { EASE, shift } from '@/lib/motion'
 
 import { shown } from './rot-cards'
-import { chime, tear } from '@/lib/sound'
+import { chime, binSound } from '@/lib/sound'
 import { haligtree } from '@/lib/haligtree'
 import { Rolling, guarded, quietly, refuse, toast } from './haligtree/ui'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
@@ -219,7 +219,7 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
                   const capture = id === hint.captureId
                   // A capture going to the Bin crumples and flies to the Bin, as it does from every list; by a key it simply goes.
                   const land = capture ? binFlightFrom(document.querySelector<HTMLElement>('[data-hint-card]')) : undefined
-                  capture ? tear() : chime('away')
+                  capture ? binSound() : chime('away')
                   setHint(null)
                   land?.()
                   const was = hint

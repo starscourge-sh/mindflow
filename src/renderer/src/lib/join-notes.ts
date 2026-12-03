@@ -2,7 +2,7 @@ import { haligtree, type NoteSide } from './haligtree'
 import { binned, seeTheBin } from './to-bin'
 import { binFlight } from './fly-home'
 import { expectBack, stays } from './room'
-import { tear } from './sound'
+import { binSound } from './sound'
 import { readMarkdownGently } from '@/components/haligtree/haligtree-editor'
 import { refuse, toast } from '@/components/haligtree/ui'
 import { glideWay, still } from './motion'
@@ -45,7 +45,7 @@ export async function joinNotes(keep: NoteSide, other: NoteSide, said: (added: n
   const { token, added, links, mark, opens } = made
   // The Bin's one sound, and every page with the other open moves off it (false: one did).
   flight?.()
-  tear()
+  binSound()
   const stayed = binned([other.id])
   toast(said(added, links), () => (expectBack([other.id]), void haligtree.unjoinNotes(token).then((back) => {
     if (!back) return refuse('Too long ago to take back here: the note holds both, and the other is in the Bin')

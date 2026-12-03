@@ -13,8 +13,8 @@ import type { WrapBook } from '../../../../main/wrap-book'
 import { taskName } from '@/lib/tasks'
 import markLeaves from '@/assets/mark-gold-leaves.png'
 import { usePicturesFrom } from './recap-view'
-import { DateStamp, DropCap, Drawing, Gull, Hand, Roll, RollText, WrapRest, type DrawingKind } from './wrap-art'
-import { KIND_LOOK, WrapBackdrop } from './wrap-backdrop'
+import { DateStamp, DropCap, Gull, Hand, Roll, RollText, WrapRest } from './wrap-art'
+import { WrapBackdrop } from './wrap-backdrop'
 import { Float } from './memory-postcard'
 import { framePictures, useFaceFocus, useFramed } from '@/lib/face-focus'
 import { ReaderCard } from './reader-card'
@@ -35,7 +35,7 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
-import { FilmStrip, Pattern, PatternFigure, Struck, HabitDots, Held, HourDots, MonoCard, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, Stills, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
+import { FilmStrip, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -1011,27 +1011,8 @@ type SheetProps = {
   grid?: 'quad' | 'dot'
   /** The date stamp is pressed on this many seconds in (the opening only); otherwise it is simply there. */
   thump?: number
-  /** The first page of a chapter: its number, huge over the digest's one pattern down the margin (R149). */
-  opener?: number
-  /** When the opener's pattern and numeral come in; none, they are simply there. */
-  openerAt?: number
 }
-/**
- * A chapter's opening mark (R149): the digest's one pattern filling the foot of the margin and the chapter's number
- * huge over it in the one accent, the same on every chapter's first page, so the chapters read as one set.
- */
-function ChapterMark({ n, at }: { n: number; at?: number }): React.JSX.Element {
-  const calm = at === undefined || still()
-  return (
-    <div aria-hidden data-wrap-chapter={n} className="pointer-events-none absolute bottom-0 left-0 h-[46%] w-[9.5%] overflow-hidden">
-      <motion.div className="absolute inset-0" initial={calm ? false : { opacity: 0 }} animate={{ opacity: 0.9 }} transition={{ duration: 0.5, ease: EASE, delay: at ?? 0 }}><Pattern /></motion.div>
-      <motion.span className="absolute inset-x-0 bottom-[5%] text-center tabular-nums"
-        style={{ fontFamily: "'Archivo Black', 'Helvetica Neue', sans-serif", fontSize: '11.5cqi', lineHeight: 0.85, color: 'var(--wp-red)', WebkitTextStroke: '0.06em var(--wp-page)', paintOrder: 'stroke fill' }}
-        initial={calm ? false : { opacity: 0, y: '30%' }} animate={{ opacity: 1, y: '0%' }} transition={{ duration: 0.6, ease: EASE, delay: (at ?? 0) + 0.25 }}>{n}</motion.span>
-    </div>
-  )
-}
-function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'dot', thump, opener, openerAt }: SheetProps): React.JSX.Element {
+function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'dot', thump }: SheetProps): React.JSX.Element {
   const field = grid === 'quad'
     ? { backgroundImage: 'linear-gradient(color-mix(in srgb, var(--wp-ink) 8%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--wp-ink) 8%, transparent) 1px, transparent 1px)', backgroundSize: '16px 16px' }
     : { backgroundImage: 'radial-gradient(circle, color-mix(in srgb, var(--wp-ink) 16%, transparent) 0.85px, transparent 1px)', backgroundSize: '13px 13px' }
@@ -1044,7 +1025,6 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ ...field, backgroundPosition: '10px 8px', opacity: 0.8, maskImage: ruled }} />
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'calc(var(--wp-grain-opacity) * 0.6)' as unknown as number }} />
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 55% at 22% 12%, rgb(255 248 230 / 0.14), transparent 62%), radial-gradient(ellipse 90% 70% at 50% 115%, rgb(60 40 20 / 0.10), transparent 60%)' }} />
-        {opener !== undefined && <ChapterMark n={opener} at={openerAt} />}
         <div aria-hidden className="absolute inset-y-0 left-[9.5%] w-px" style={{ background: 'color-mix(in srgb, var(--wp-red) 55%, transparent)' }} />
         {/* The section's name down the margin, as a notebook's tab is written. */}
         <p aria-hidden data-wrap-tab className="pointer-events-none absolute top-[10%] left-[3.2%] m-0 whitespace-nowrap" style={{ ...ROLE.tab, color: 'color-mix(in srgb, var(--wp-red) 70%, var(--wp-ink))', writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{tab}</p>
@@ -1059,7 +1039,7 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
               {drawing && b && <div className="mt-auto hidden pt-[1em] @2xl:block">{drawing}</div>}
             </div>
             {/* With nothing for the second column, the page's drawing has it, larger, so no half of the page stands empty. */}
-            {b ? <div className="flex min-h-0 min-w-0 flex-col pt-[1em]">{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&>[data-wrap-drawing]]:!w-[62%]">{drawing}</div>}
+            {b ? <div className="flex min-h-0 min-w-0 flex-col pt-[1em]">{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&>[data-wrap-drawing]]:!w-[86%]">{drawing}</div>}
           </div>
         </div>
       </div>
@@ -1103,7 +1083,8 @@ const tagStamp = (f: Facts, tag: { name: string; n: number; ids?: string[] }, at
   const own = f.pictures.find((one) => tag.ids?.includes(one.id))
   return <Held by={7} className="mx-auto w-[min(100%,16em)]"><SeriesStamp period={f.period} from={f.from} words="" at={at} tag={{ name: tag.name, count: tag.n, unit: tag.n === 1 ? 'note' : 'notes', picture: own ? { src: own.stored ?? own.src, title: own.title } : null }} /></Held>
 }
-const ink = (kind: DrawingKind, wash: string, className: string): React.JSX.Element => <Drawing kind={kind} wash={wash} play={false} ink="currentColor" className={className} live />
+/** A public-domain painting the app ships, in place of a drawing (the owner, 3 Dec: "tacky artwork ... just using the art pieces you already have access to"). */
+const ink = (seed: string, className: string): React.JSX.Element => <Painting seed={seed} className={className} />
 
 /** One page of the story. */
 function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind: Kind; /** Every page of this digest, in order: the title page lists what is coming. */ contents?: Kind[]; f: Facts; lead: string | null; bookName: string; /** The reader card's drawing (Settings › Your book), for the book on the last page. */ seed: number | undefined; /** When this page's one accent plays (ACCENT_OF), in seconds after it shows; none, and it is simply there. */ accent?: number }): React.JSX.Element {
@@ -1113,12 +1094,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
   // The postmark's day: the span's last, or today while it still runs.
   const date = dayKey() < f.to ? dayKey() : f.to
   const tab = kind === 'intro' ? 'Digest' : TAB[kind]
-  // The chapters are the backdrop's own (KIND_LOOK): a page opens one where its light changes from the page before.
-  // Numbered in order through this digest, so the openers read as one set (R149).
-  const chapters = contents.filter((one) => KIND_LOOK[one])
-  const firstOf = chapters.filter((one, i) => i === 0 || KIND_LOOK[chapters[i - 1]] !== KIND_LOOK[one])
-  const opener = firstOf.includes(kind) && firstOf.length > 1 ? firstOf.indexOf(kind) + 1 : undefined
-  const sheet = (props: Omit<SheetProps, 'head' | 'date' | 'tab'>): React.JSX.Element => <Sheet head={head} date={date} tab={tab} opener={opener} openerAt={accent} {...props} />
+  const sheet = (props: Omit<SheetProps, 'head' | 'date' | 'tab'>): React.JSX.Element => <Sheet head={head} date={date} tab={tab} {...props} />
   switch (kind) {
     case 'quiet': {
       const now = dayKey() <= f.to
@@ -1243,29 +1219,31 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         const painted = own ? null : paintingFor(`line:${one.id}`, one.who)
         return { id: one.id, src: own ? own.stored ?? own.src : painted!.src, title: own ? own.title : painted!.title, text: one.text, who: one.who, credit: painted ? painted.credit ?? painted.title : null, aside: i === 0 ? one.thought : null }
       })
+      // The lines themselves fill the page at reading size, beside one painting set large (the owner, 3 Dec, of the
+      // stills, the list of names and the slips stuck over the words: "waste of space"). After R102 and R049: a picture
+      // beside the words, never over them. The picture is the first line's own (its note's picture, else a painting by
+      // the painter quoted, else one the app ships), credited quietly under it.
+      const art = stills[0]
       return sheet({
-        grid: 'quad',
-        ratio: '0.8fr 1.2fr',
+        ratio: '0.85fr 1.15fr',
         a: <>
-          <Heading title="Lines you will want again" note={`You kept ${plural(b.quotes, 'line')} ${spanWord(f)}${b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}. ${stills.length > 1 ? `The ${num(stills.length)} most worth carrying` : 'The one most worth carrying'}, each over the picture of the note it came from, or a painting.`} wash={WASH.indigo} />
-          {/* Who said each, and where it was kept from, numbered as the stills' labels are: the left half carries the
-              lines' credits, never bare paper (the 3 Dec frames, with no aside written). */}
-          <div data-wrap-line-credits className="my-auto">
-            <Label className="mb-[0.6em]">Who said them</Label>
-            <ol className="m-0 list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
-              {shown.map((one, i) => (
-                <li key={one.id} className="flex items-baseline gap-[0.8em] border-b py-[0.45em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
-                  <span className="w-[1.4em] shrink-0 tabular-nums" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{i + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate italic" style={ROLE.body}>{one.who ? cut(one.who, 40) : one.from ? cut(one.from, 40) : 'Kept without a name'}</span>
-                    {one.who && one.from && <span className="block truncate" style={ROLE.small}>{cut(one.from, 56)}</span>}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
+          <Heading title="Lines you will want again" note={`You kept ${plural(b.quotes, 'line')} ${spanWord(f)}${b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}.`} wash={WASH.indigo} />
+          <figure data-wrap-lines-art className="m-0 mt-[1.2em] flex min-h-0 flex-1 flex-col">
+            <span className="relative block min-h-[8em] flex-1 overflow-hidden rounded-[4px]" style={{ boxShadow: '0 12px 26px -16px rgb(20 12 4 / 0.6)' }}>
+              <img src={art.src} alt={art.title} draggable={false} decoding="async" className="absolute inset-0 block size-full object-cover" />
+            </span>
+            <figcaption className="mt-[0.5em] truncate italic" style={ROLE.small}>{art.credit ?? art.title}</figcaption>
+          </figure>
         </>,
-        b: <div data-wrap-stills className={`my-auto ${stills[0].aside ? 'pl-[7.8em]' : ''}`}><Stills stills={stills} at={accent} /></div>
+        b: <ol data-wrap-lines className="m-0 my-auto list-none space-y-[1.1em] p-0">
+          {shown.map((one, i) => (
+            <li key={one.id} data-wrap-line={i + 1} className={i ? 'border-t pt-[1.1em]' : ''} style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 14%, transparent)' }}>
+              <p className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: i === 0 ? '1.45em' : shown.length > 3 ? '1.08em' : '1.2em', lineHeight: 1.35 }}>“{cut(one.text, i === 0 ? 200 : 160)}”</p>
+              <p className="m-0 mt-[0.35em]" style={ROLE.label}>{one.who ? cut(one.who, 40) : 'Kept without a name'}{one.from ? <span className="normal-case tracking-normal italic" style={{ fontFamily: TYPE.serif, fontSize: '1.25em', fontWeight: 400 }}>{`, ${cut(one.from, 56)}`}</span> : null}</p>
+              {i === 0 && one.thought && <p data-wrap-line-aside className="m-0 mt-[0.4em] text-pretty" style={{ fontFamily: TYPE.hand, fontSize: '1.2em', lineHeight: 1.15, color: 'var(--wp-red)' }}>{cut(one.thought, 90)}</p>}
+            </li>
+          ))}
+        </ol>
       })
     }
     case 'thought': {
@@ -1336,7 +1314,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           })()}
           {shelf ? more : null}
         </>,
-        drawing: shelf ? undefined : ink('books', WASH.madder, 'w-[34%]'),
+        drawing: shelf ? undefined : ink(`sources:${f.from}`, 'w-[60%]'),
         b: shelf ? <div data-wrap-sources className="my-auto"><Shelf books={b.sources.slice(0, 7)} period={f.period} at={accent} /></div> : more || undefined
       })
     }
@@ -1421,11 +1399,11 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               torn calendar one page from the first. */}
           {f.period === 'year' ? <JournalDays f={f} wash={WASH.ochre} /> : <MoodDays f={f} wash={WASH.ochre} at={accent} />}
         </>,
-        drawing: f.period === 'year' ? ink('horizon', WASH.ochre, 'w-[70%]') : undefined,
+        drawing: f.period === 'year' ? ink(`journal:${f.from}`, 'w-[80%]') : undefined,
         b: insights && read ? <div data-wrap-journal-insight className="my-auto space-y-[1.3em]">
           {/* The horizon over the insights: its water flows and its sun glows (the owner, 26 Nov: "the water is not flowing
               neither is the sun glowing"), a living drawing on the journal page as it is on the year's. */}
-          <div data-wrap-journal-horizon className="w-[62%]">{ink('horizon', WASH.ochre, 'w-full')}</div>
+          <div data-wrap-journal-horizon className="w-[62%]">{ink(`journal:${f.from}`, 'w-full')}</div>
           {read.feelings.slice(0, read.yearAgo ? 2 : 3).map((one) => (
             <div key={one.word}>
               <Label>“{one.word}”, {times(one.n)}</Label>
@@ -1472,7 +1450,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             <Hand text={cut(top.text, 220)} className={`mt-[0.4em] ${top.text.length > 120 ? 'text-[1.5em]' : 'text-[1.95em]'} leading-[1.25] text-pretty`} />
           </figure>
         </>,
-        drawing: rest.length ? undefined : ink('quill', WASH.indigo, 'w-[40%]'),
+        drawing: rest.length ? undefined : ink(`learned:${f.from}`, 'w-[60%]'),
         b: rest.length ? <Ruled at={accent} lines={rest} /> : undefined
       })
     }
@@ -1558,7 +1536,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         // The sprig beside your lines, swaying in its wind and answering a click (the owner, 26 Nov: "swaying gently with the
         // wind with 'click' interaction"): the page's living drawing, kept.
         ratio: '1.35fr 0.65fr',
-        drawing: ink('sprig', WASH.sap, 'w-[70%]'),
+        drawing: ink(`well:${f.from}`, 'w-full'),
         a: <>
           <Heading title="What went well" note={from} wash={WASH.sap} />
           <Ruled at={accent} lines={lines} />
@@ -1608,7 +1586,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {/* The plan struck and rewritten with what happened (R155): "You planned 6 h 30" swept red, then "you did 55 min". */}
           <Heading lead title={<Struck lead="You planned " struck={howLong(f.planned)} then={f.did ? <>you did {howLong(f.did)}.</> : <>none of it done yet.</>} at={accent} />} wash={WASH.sienna} />
           <div className="my-auto">
-            {share && <PatternFigure at={accent === undefined ? undefined : accent + 1.6} className="mb-[0.6em] aspect-[2.1/1] w-full max-w-[24em]" size={`${Math.min(7, 20 / share.length)}em`}><RollText text={share} at={accent === undefined ? undefined : accent + 1.85} /></PatternFigure>}
+            {share && <p data-wrap-plan-share className="m-0 mb-[0.15em] tabular-nums" style={{ ...ROLE.hero, fontSize: `${Math.min(7, 20 / share.length)}em`, color: 'var(--wp-red)' }}><RollText text={share} at={accent === undefined ? undefined : accent + 1.6} /></p>}
             <p className="m-0 text-pretty" style={ROLE.lead}>{share ? 'of the time you planned, done' : 'planned, none of it done yet'}, on {plural(f.planRows.length, 'task')} with a time and a date {spanWord(f)}.</p>
           </div>
         </>,
@@ -1629,7 +1607,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           </div>
         </>,
         // Your line alone: a picture beside it was never the line's own (the 3 Dec run set a site's logo, "Claud", there).
-        drawing: ink('quill', WASH.indigo, 'w-[46%]')
+        drawing: ink(`own:${f.from}`, 'w-full')
       })
     case 'met': {
       // People and sources you met in the span (work list 310), from the one count: new, back again, quoted most.
@@ -1693,8 +1671,11 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         ratio: '1fr 0.8fr',
         a: <>
           <Heading lead title="The tag you kept reaching for" note={`#${f.tag!.name}, on ${plural(f.tag!.n, 'note')} ${spanWord(f)}, more than any other: the figure below.`} wash={WASH.sap} />
-          {/* The figure revealed over the digest's one pattern (R149). */}
-          <PatternFigure at={accent} className="my-auto aspect-[1.7/1] w-full max-w-[24em]" size={`${Math.min(8, 22 / num(f.tag!.n).length)}em`} label={f.tag!.n === 1 ? 'note' : 'notes'}><RollText text={num(f.tag!.n)} at={accent === undefined ? undefined : accent + 0.25} /></PatternFigure>
+          {/* The count set large in the one accent, plain: no striped panel behind it (the owner, 3 Dec: "too spotify"). */}
+          <div data-wrap-tag-figure className="my-auto">
+            <p className="m-0 tabular-nums" style={{ ...ROLE.hero, fontSize: `${Math.min(8, 22 / num(f.tag!.n).length)}em`, color: 'var(--wp-red)' }}><RollText text={num(f.tag!.n)} at={accent === undefined ? undefined : accent + 0.25} /></p>
+            <p className="m-0 mt-[0.6em]" style={ROLE.label}>{f.tag!.n === 1 ? 'note' : 'notes'}</p>
+          </div>
         </>,
         b: <div data-wrap-tag-tile className="my-auto">{tagStamp(f, f.tag!, accent)}</div>
       })

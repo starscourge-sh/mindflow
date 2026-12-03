@@ -1,10 +1,8 @@
 import { INTRO_DELAY, INTRO_SECONDS, introRise } from '@/components/ui/grainient'
-import tearUrl from '@/assets/sounds/paper-rip.m4a'
 import crumpleUrl from '@/assets/sounds/paper-crumple.m4a'
 import saidUrl from '@/assets/sounds/haligtree-said.mp3'
 import foldUrl from '@/assets/sounds/paper-fold.m4a'
 import pageUrl from '@/assets/sounds/page-turn.m4a'
-import slideUrl from '@/assets/sounds/paper-slide.m4a'
 import tickUrl from '@/assets/sounds/clock-tick.m4a'
 import wallUrl from '@/assets/sounds/clock-wall.m4a'
 import watchUrl from '@/assets/sounds/clock-watch.m4a'
@@ -707,8 +705,8 @@ export function installTicks(): () => void {
 }
 
 /**
- * A recorded sound, for the few moments a drawn one cannot be: paper tearing
- * as a capture goes through the shredder, a card folding over. Read once and
+ * A recorded sound, for the few moments a drawn one cannot be: paper crumpled
+ * on its way to the Bin, a card folding over. Read once and
  * kept; played through the same switch and volume as every other sound.
  */
 /** A bundled recording's bytes: a file small enough is built into the page as a data: address, which the page's rules
@@ -814,18 +812,22 @@ function recording(url: string, level: number, name: string, options: { loop?: b
 // The one sound of anything going to the Bin. The page that opens next in its place (the next note) turns no page on top: one action, one sound.
 /** The welcome's easter egg: the name, said aloud, when the word "Haligtree" on the title card is clicked. */
 export const sayName = (): void => void recording(saidUrl, 0.9, 'said')
-/** Until when a crumple is the sound of the move to the Bin, and the tear stays quiet. */
+/** Until when a crumple is the sound of the move to the Bin, and the Bin's own sound stays quiet. */
 let paperUntil = 0
 /** Paper crumpling on screen just now: what it did is shown, so the window's edge needs no beam as well. */
 export const crumplingNow = (): boolean => performance.now() < paperUntil
-export const tear = (): void => void (performance.now() < paperUntil || ((spokeAt = performance.now() + 700), recording(tearUrl, 0.55, 'tear')))
+/**
+ * The one sound of anything going to the Bin: paper crumpled, as the card on screen crumples on its way there. Never a
+ * rip: nothing on screen is torn (the owner, 3 Dec: "stop using paper tear sound effect for random shit").
+ */
+export const binSound = (): void => void (performance.now() < paperUntil || ((spokeAt = performance.now() + 700), recording(crumpleUrl, 0.5, 'crumple', { rate: 1.25, fadeAt: 0.55 })))
 /**
  * A sheet crumpled into a ball: a recording of real paper (paper-crumple.m4a, 1.9s), a touch quicker for a quick
  * crumple, faded out as the paper on screen is done with. `seconds`: how long the hands work at it.
  */
 export function crumple(seconds = 0.6): void {
-  // Heard instead of the tear: the paper on screen crumples, so it never sounds ripped as well.
-  // As long as the paper is on screen and a moment after, so the notice that follows it beams no more than the tear sounds.
+  // Heard instead of the Bin's sound: the paper on screen crumples, so it is heard once.
+  // As long as the paper is on screen and a moment after, so the notice that follows it beams no more than the Bin's sound plays.
   paperUntil = performance.now() + seconds * 1000 + 1200
   const rate = Math.min(1.3, Math.max(1, 1.9 / (seconds + 0.9)))
   void recording(crumpleUrl, 0.6, 'crumple', { rate, fadeAt: Math.max(0.15, seconds - 0.25) })
@@ -884,16 +886,13 @@ function turn(soft: boolean, id?: string): void {
 }
 
 /**
- * The rest of the paper sounds, all quiet. `slide`: a sheet slid across the
- * desk (into read mode, or the reading queue moving on to the next piece).
- * `fold`: a pane folded away, the card fold quicker and softer.
+ * The rest of the paper sounds, all quiet. `fold`: a pane folded away, the card fold quicker and softer.
  */
-export function paper(kind: 'slide' | 'fold' | 'tap'): void {
+export function paper(kind: 'fold' | 'tap'): void {
   // Counted with the other cues, sounds on or off, so a close can be checked for one sound.
   if (askedCues.push(`paper:${kind}`) > 50) askedCues.shift()
-  if (kind === 'slide') void recording(slideUrl, 0.14, 'paper-slide')
   // `tap`: a sticky set down on the desk, a quick soft slap. The paper slide sped up read as a page tearing.
-  else if (kind === 'tap') click('slap')
+  if (kind === 'tap') click('slap')
   else void recording(foldUrl, 0.3, 'paper-fold', { rate: 1.3 })
 }
 /** An ink stamp pressed on a page, once (the welcome's last page). */

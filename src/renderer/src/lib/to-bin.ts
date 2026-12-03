@@ -1,6 +1,6 @@
 import { createElement, useEffect, useRef, type ReactNode } from 'react'
 import { Trash2 } from 'lucide-react'
-import { chime, tear } from './sound'
+import { chime, binSound } from './sound'
 import { haligtree } from './haligtree'
 import { refuse, toast, whyFailed } from '@/components/haligtree/ui'
 import { num, plural } from '../../../main/dates'
@@ -110,7 +110,7 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
   // Heard by each page with one open beside its list (lib/nav.ts useOpened): off it, onto the next.
   binned(going.map((one) => one.id))
   // The Bin's one sound, from every list and every kind.
-  tear()
+  binSound()
   return count
 }
 

@@ -314,7 +314,7 @@ export function useStickyMotion(card: RefObject<HTMLElement | null>, tilt: numbe
     document.documentElement.style.transition = still() ? '' : '--mf-paper-tint 360ms var(--mf-ease)'
     return window.api.onStickyMotion((what, value) => {
       const el = card.current
-      if (what === 'tint') return (paper('slide'), paintTint(String(value)))
+      if (what === 'tint') return (paper('tap'), paintTint(String(value)))
       if (!el) return
       const lean = GLASS ? 0 : Math.sign(tilt) || 1
       if (what === 'held') {

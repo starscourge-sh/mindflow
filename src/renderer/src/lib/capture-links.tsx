@@ -8,7 +8,7 @@ import { BookOpen, CalendarDays, CircleArrowUp, CircleCheck, CircleDashed, Circl
 
 import { Avatar } from '@/components/haligtree/avatar'
 import { ask, askQuestion, refuse, toast } from '@/components/haligtree/ui'
-import { chime, tear } from '@/lib/sound'
+import { chime, binSound } from '@/lib/sound'
 import { binFlight, leaveRoom, lift, liftNow, type Flight, type Home } from '@/lib/fly-home'
 import { expectBack } from '@/lib/room'
 import { readTags, setLinkKinds, showHeading, type LinkKind, type NoteSuggestion } from '@/extensions/note-link'
@@ -106,8 +106,8 @@ export async function exit(id: string, status: string, onUndo?: () => void): Pro
   // resolved or let go keeps the one it took.
   if (result === 'not-open' || (result as SaveResult | null)?.refused) return (refuse(NOT_OPEN), false)
   // After the work, so a cancelled question or a refusal makes no false promise.
-  // Let go: paper tearing, as it goes through the shredder.
-  if (status === 'discarded') tear()
+  // Let go: the Bin's sound.
+  if (status === 'discarded') binSound()
   else chime(status === 'promoted' ? 'promote' : 'resolve')
   // Kept as a gem: the question review will test it with is one key away.
   // Kept, and it can be taken back like the other exits: the gem goes, the capture is open again.

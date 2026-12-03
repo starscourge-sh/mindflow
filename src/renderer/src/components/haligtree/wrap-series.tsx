@@ -6,7 +6,7 @@ import { barsOf, issueOf, SPAN_INK } from '@/lib/share-card'
 import { dayjs, num, plural } from '../../../../main/dates'
 import { TYPE } from './wrap-look'
 import { Avatar } from './avatar'
-import { Drawing, RollText, type DrawingKind } from './wrap-art'
+import { RollText } from './wrap-art'
 import { paintingCredit } from './scenery'
 import { useTilt } from './tilt'
 import { useFaceDetail, useFaceFocus, useFramed } from '@/lib/face-focus'
@@ -495,7 +495,6 @@ export function MonthSheet({ from, days }: { from: string; /** Days written on, 
 const SPINES = [{ cloth: '#9c4421', ink: '#f6eee2' }, { cloth: '#bcb8b1', ink: '#1f1c19' }, { cloth: '#2b2927', ink: '#efe8dc' }, { cloth: '#d1cdc6', ink: '#1f1c19' }, { cloth: '#5c564f', ink: '#f3ece0' }]
 /** The book turned to face you: charcoal cloth, cream ink, as R163's. */
 const BOOK = { cloth: '#242220', ink: '#eee7da' }
-const DRAWN: DrawingKind[] = ['books', 'quill', 'lamp', 'hourglass', 'sprig', 'horizon']
 /** A title kept whole: cut only past 70 letters, and then at a word. */
 const whole = (title: string): string => (title.length > 70 ? `${title.slice(0, 69).replace(/\s+\S*$/, '')}…` : title)
 
@@ -534,7 +533,7 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
         <span aria-hidden className="absolute inset-0 opacity-30 mix-blend-screen" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '90px' }} />
         <span className="relative text-pretty" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: whole(top.title).length > 34 ? '0.78em' : '0.98em', lineHeight: 1.12 }}>{whole(top.title)}</span>
         {top.by && <span className="relative mt-[0.5em]" style={caps('0.46em', { opacity: 0.8, letterSpacing: '0.1em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
-        <span className="relative my-auto block w-[72%] self-start"><Drawing kind={DRAWN[hashOf(top.title) % DRAWN.length]} play={false} ink={BOOK.ink} className="w-full" /></span>
+        <span className="relative my-auto block aspect-[4/3] w-full overflow-hidden"><img src={paintingFor(top.title, top.by).src} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
         <span data-series-cover-count className="relative flex items-baseline gap-[0.35em]">
           <span className="tabular-nums" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: '0.62em' }}>{num(top.n)}</span>
           <span style={caps('0.42em', { opacity: 0.75, letterSpacing: '0.12em' })}>{top.n === 1 ? 'line kept' : 'lines kept'}</span>
@@ -559,9 +558,10 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
         <span style={{ fontFamily: TYPE.display, fontSize: '1.15em', letterSpacing: '0.06em', textTransform: 'uppercase', lineHeight: 1, color: 'var(--wp-ink)' }}>The works you drew on</span>
         <span aria-hidden className="h-px w-[3.2em]" style={{ background: 'var(--wp-ink)', opacity: 0.5 }} />
       </div>
-      {/* One even gap between every spine and either side of the turned book (its turn keeps its outer corners on its own box). */}
-      <div className="flex items-end justify-center gap-[0.95em] [perspective:1200px]">
-        {[...row.slice(0, place), book, ...row.slice(place)]}
+      {/* Spaced as books stand on a shelf (R163): a finger's gap between spines, and the turned book clear of both
+          neighbours by more than a spine's width, so its turn never brushes them (the owner, 3 Dec: "too close"). */}
+      <div className="flex items-end justify-center gap-[1.15em] [perspective:1200px]">
+        {[...row.slice(0, place), <div key=":turned" data-series-turned className="shrink-0 px-[2.2em]">{book}</div>, ...row.slice(place)]}
       </div>
     </div>
   )
@@ -724,60 +724,20 @@ function FilmFrame({ src, title }: { src: string; title: string }): React.JSX.El
 }
 
 /**
- * The lines you kept as film stills (the owner, 3 Dec, pointing "Lines you will want again" at R128): rounded stills
- * stacked down the page, each a real picture with one kept line set over it as a subtitle, in white italic with a soft
- * shadow and who said it small under it, each still in a dark film frame so it reads on light paper as on dark, the
- * same film as "What you saw". The one line you wrote a note beside carries it as a handwritten aside in the margin,
- * with a drawn arrow to its still; no note, no aside. They come in one after another, gliding.
+ * A public-domain painting the app ships (assets/scenery), set large in place of a line drawing (the owner, 3 Dec, of
+ * the quill and the inkwell: "tacky artwork ... just using the art pieces you already have access to"), its credit
+ * quiet under it. The same seed shows the same painting.
  */
-export function Stills({ stills, at }: { stills: { id: string; src: string; title: string; text: string; who: string | null; credit?: string | null; aside?: string | null }[]; at?: number }): React.JSX.Element {
-  // No sound: the stills glide in, nothing is slid or torn (the owner, 3 Dec: "paper rip sound effect makes no sense here").
-  const PLACE = ['items-start justify-center pl-[8%] text-left', 'items-center justify-center text-center', 'items-end justify-end pr-[6%] pb-[6%] text-right']
+export function Painting({ seed, className = '' }: { seed: string; className?: string }): React.JSX.Element {
+  const one = paintingFor(seed)
   return (
-    // As wide as lets the whole stack stand in the page's height (about 26 lines of type): five stills make a narrow column, as R128's.
-    <ol data-series-stills className="relative m-0 mx-auto list-none space-y-[0.55em] p-0" style={{ width: `min(100%, ${(((26 - 0.55 * (stills.length - 1)) / stills.length) * 2.7).toFixed(1)}em)` }}>
-      {stills.map((one, i) => (
-        <motion.li key={one.id} data-series-still={i + 1} className="relative"
-          initial={at === undefined || still() ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE, delay: (at ?? 0) + i * 0.32 }}>
-          <div className="rounded-[0.9em] p-[0.28em]" style={{ background: FILM.gate, boxShadow: '0 8px 16px -8px rgb(20 12 4 / 0.45)' }}>
-            <div className="relative aspect-[2.55/1] overflow-hidden rounded-[0.7em]" style={{ background: '#2a241e' }}>
-              <StillPicture src={one.src} title={one.title} painted={!!one.credit} />
-              <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.26))' }} />
-              <span aria-hidden className="absolute inset-0 opacity-30 mix-blend-overlay" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '110px' }} />
-              <div className={`absolute inset-0 flex flex-col px-[7%] py-[5%] ${PLACE[i % 3]}`} style={{ color: '#fff', textShadow: '0 1px 2px rgb(0 0 0 / 0.55), 0 0 14px rgb(0 0 0 / 0.5)' }}>
-                <p data-wrap-hand aria-label={one.text} className="m-0 max-w-[82%] text-pretty italic" style={{ fontFamily: TYPE.label, fontWeight: 500, fontSize: one.text.length > 90 ? '0.78em' : one.text.length > 50 ? '0.9em' : '1.02em', lineHeight: 1.25 }}>
-                  {one.text.length > 150 ? `${one.text.slice(0, 149).replace(/\s+\S*$/, '')}…` : one.text}
-                </p>
-                {one.who && <span className="mt-[0.35em]" style={caps('0.5em', { opacity: 0.88, letterSpacing: '0.1em' })}>{one.who.length > 34 ? `${one.who.slice(0, 33)}…` : one.who}</span>}
-              </div>
-              {/* The picture named on a paper label slid in at an angle (R153), in the corner the line leaves free. */}
-              {(() => {
-                const name = one.credit ? one.credit.split(',')[1]?.trim() || one.credit : nameOf(one.title)
-                return name.length > 1 && <PaperLabel n={i + 1} name={name.length > 34 ? `${name.slice(0, 33).replace(/\s+\S*$/, '')}…` : name} corner={(['bottom-right', 'top-right', 'top-left'] as const)[i % 3]} at={at === undefined ? undefined : at + i * 0.32 + 0.7} className="text-[0.74em]" />
-              })()}
-            </div>
-          </div>
-          {one.aside && (
-            <span data-series-aside className="pointer-events-none absolute top-[4%] right-full mr-[0.4em] block w-[7.2em] text-right">
-              <span className="block text-pretty" style={{ fontFamily: TYPE.hand, fontSize: '1.15em', lineHeight: 1.1, color: 'var(--wp-red)' }}>{one.aside.length > 70 ? `${one.aside.slice(0, 69).replace(/\s+\S*$/, '')}…` : one.aside}</span>
-              <svg aria-hidden viewBox="0 0 60 40" className="mt-[0.2em] ml-auto block w-[3.4em] overflow-visible" style={{ color: 'var(--wp-red)' }}>
-                <path d="M8 4 C 2 22, 22 36, 54 30" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray="4 4" />
-                <path d="M46 24 L55 30 L45 35" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
-          )}
-        </motion.li>
-      ))}
-    </ol>
+    <figure data-wrap-drawing="painting" className={`m-0 block ${className}`}>
+      <span className="block overflow-hidden rounded-[4px]" style={{ boxShadow: '0 12px 26px -16px rgb(20 12 4 / 0.6)' }}>
+        <img src={one.src} alt={one.title} draggable={false} decoding="async" className="block aspect-[4/3] w-full object-cover" />
+      </span>
+      <figcaption className="mt-[0.5em] truncate italic" style={{ fontFamily: TYPE.serif, fontSize: '0.8em', color: 'var(--wp-quiet)' }}>{one.credit ?? one.title}</figcaption>
+    </figure>
   )
-}
-
-/** A still's picture, cropped round its faces; a painting the app ships has none to find and fills it from its middle. */
-function StillPicture({ src, title, painted }: { src: string; title: string; painted: boolean }): React.JSX.Element {
-  const focus = useFaceFocus(src, 0.8)
-  const framed = useFramed(src)
-  const own = !painted
-  return <img src={src} alt={title} draggable={false} decoding="async" className="absolute inset-0 block size-full object-cover transition-opacity duration-300" style={{ objectPosition: own ? focus : '50% 50%', opacity: own && !framed ? 0 : 1 }} />
 }
 
 /**
@@ -792,49 +752,31 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
   const end = period === 'week' ? dayjs(to) : start.endOf('month')
   for (let d = start; !d.isAfter(end, 'day'); d = d.add(1, 'day')) cells.push(d.format('YYYY-MM-DD'))
   const said = [...(lines ?? [])].filter(([day]) => written.has(day)).slice(0, 2)
-  const most = Math.max(1, ...Object.values(perDay))
   const today = dayjs().format('YYYY-MM-DD')
+  // Redrawn after the paper wall calendars on the board (R023, R082, R130; the owner, 3 Dec: "that calendar is tacky,
+  // you have ui references"): one hairline grid, the date set in the corner of each square in the display face, a
+  // day you wrote on marked by its date in the accent and how many things you wrote set small in italic, a day with
+  // a picture of yours showing it under its date. Nothing tilted, lifted or tallied; days to come faint.
+  const rule = 'color-mix(in srgb, var(--wp-ink) 18%, transparent)'
   return (
     <div data-series-calendar className="my-auto">
-      <div className="grid grid-cols-7 gap-[0.3em]">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="text-center" style={caps('0.6em', { color: 'var(--wp-quiet)' })}>{one}</span>)}
+      <div className="grid grid-cols-7">
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="pb-[0.5em] pl-[0.4em]" style={caps('0.56em', { color: 'var(--wp-quiet)' })}>{one}</span>)}
+      </div>
+      <div className="grid grid-cols-7" style={{ borderTop: `1px solid ${rule}`, borderLeft: `1px solid ${rule}` }}>
         {cells.map((day, i) => {
-          if (!day) return <span key={i} />
+          const edge: CSSProperties = { borderRight: `1px solid ${rule}`, borderBottom: `1px solid ${rule}` }
+          if (!day) return <span key={i} style={edge} />
           const on = written.has(day)
           const n = perDay[day] ?? 0
-          const picture = pictures.get(day)
-          const tilt = ((i * 37) % 7) - 3
-          // Each day drawn as it was (the owner, 3 Dec: "for tackiness sometimes the solution is extreme detail and
-          // realism"): a day you kept a picture on is that picture, tipped in with its date written over it; a written
-          // day is a torn leaf whose ink marks count what you wrote (a tally, five to a gate); a day with nothing is the
-          // bare printed date, faint; a day still to come is fainter still.
+          const picture = on ? pictures.get(day) : undefined
           return (
-            <span key={day} data-day={day} data-torn={on ? '' : undefined} data-day-n={n || undefined} className="relative grid aspect-square place-items-center text-[0.82em] tabular-nums" style={{ color: 'var(--wp-quiet)', opacity: day > today ? 0.35 : 1 }}>
-              {on ? (
-                <motion.span className="absolute inset-[4%] grid place-items-center" style={LIFT}
-                  initial={at === undefined ? false : { y: 0, rotate: 0 }} animate={{ y: at === undefined ? -1.5 : -2, rotate: tilt }} transition={{ duration: 0.35, ease: EASE, delay: (at ?? 0) + (i % 7) * 0.02 }}>
-                  {picture ? (
-                    <span className="relative block size-full overflow-hidden" style={{ background: PRINT.paper, padding: '7%' }}>
-                      <img src={picture} alt="" draggable={false} decoding="async" className="block size-full object-cover" />
-                      <span className="absolute top-[8%] left-[10%]" style={{ fontFamily: TYPE.display, fontSize: '1.05em', color: '#fff', textShadow: '0 1px 3px rgb(0 0 0 / 0.6)' }}>{dayjs(day).date()}</span>
-                    </span>
-                  ) : (
-                    <span className="relative flex size-full flex-col items-center justify-center" style={{ background: `linear-gradient(170deg, #fbf7ec, ${PRINT.paper} 60%, #ece3cf)`, color: cloth, clipPath: 'polygon(0 6%, 18% 0, 40% 5%, 62% 0, 84% 4%, 100% 0, 97% 30%, 100% 58%, 96% 82%, 100% 100%, 70% 96%, 44% 100%, 20% 95%, 0 100%, 4% 70%, 0 40%)' }}>
-                      <span style={{ fontFamily: TYPE.display, fontSize: '1.2em', lineHeight: 1 }}>{dayjs(day).date()}</span>
-                      {n > 0 && <svg aria-label={`${n} written`} viewBox="0 0 40 10" className="mt-[8%] h-[0.55em] w-[70%]" style={{ opacity: 0.35 + 0.65 * (n / most) }}>
-                        {Array.from({ length: Math.min(10, n) }, (_, k) => {
-                          const gate = Math.floor(k / 5)
-                          const x = gate * 20 + (k % 5) * 3.6 + 1
-                          return k % 5 === 4
-                            ? <path key={k} d={`M${gate * 20} 8 L${gate * 20 + 16} 2`} stroke={PRINT.ink} strokeWidth="1" strokeLinecap="round" />
-                            : <path key={k} d={`M${x} 1.5 L${x + 0.4} 8.5`} stroke={PRINT.ink} strokeWidth="1" strokeLinecap="round" />
-                        })}
-                      </svg>}
-                    </span>
-                  )}
-                </motion.span>
-              ) : <span style={{ opacity: 0.55 }}>{dayjs(day).date()}</span>}
-            </span>
+            <motion.span key={day} data-day={day} data-written={on ? '' : undefined} data-day-n={n || undefined} className="relative block aspect-[1/0.86] overflow-hidden" style={{ ...edge, opacity: day > today ? 0.4 : 1 }}
+              initial={at === undefined || still() || !on ? false : { opacity: 0 }} animate={{ opacity: day > today ? 0.4 : 1 }} transition={{ duration: 0.4, ease: EASE, delay: (at ?? 0) + (i % 7) * 0.03 }}>
+              {picture && <img src={picture} alt="" draggable={false} decoding="async" className="absolute inset-[0.3em] top-[1.55em] block h-auto w-auto object-cover" style={{ width: 'calc(100% - 0.6em)', height: 'calc(100% - 1.85em)' }} />}
+              <span className="absolute top-[0.25em] left-[0.4em] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '0.95em', lineHeight: 1.1, color: on ? cloth : 'var(--wp-quiet)', opacity: on ? 1 : 0.6 }}>{dayjs(day).date()}</span>
+              {on && !picture && n > 0 && <span className="absolute right-[0.45em] bottom-[0.3em] italic tabular-nums" style={{ fontFamily: TYPE.serif, fontSize: '0.74em', color: 'var(--wp-quiet)' }}>{n}</span>}
+            </motion.span>
           )
         })}
       </div>
@@ -842,7 +784,7 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
         {said.map(([day, line]) => (
           <p key={day} className="m-0 flex items-baseline gap-[0.6em]">
             <span className="shrink-0 tabular-nums" style={caps('0.62em', { color: cloth })}>{dayjs(day).format('D MMM')}</span>
-            <span className="min-w-0 text-[1.05em] leading-[1.25]" style={{ fontFamily: TYPE.hand }}>{line.length > 90 ? `${line.slice(0, 89).replace(/\s+\S*$/, '')}…` : line}</span>
+            <span className="min-w-0 text-[1.05em] leading-[1.25] italic" style={{ fontFamily: TYPE.serif }}>{line.length > 90 ? `${line.slice(0, 89).replace(/\s+\S*$/, '')}…` : line}</span>
           </p>
         ))}
       </div>}
@@ -958,12 +900,12 @@ export function WordBars({ words, at }: { words: { word: string; n: number }[]; 
   const size = Math.min(34, 150 / Math.max(3, top?.word.length ?? 3))
   return (
     <div data-series-word-bars className="[container-type:inline-size]">
-      {/* Room under the hero for its descenders in its own size, so its count never touches a "p" or "g" (the owner, 3 Dec: "too close"). */}
-      {top && <motion.p className="m-0 leading-[0.85] tracking-[-0.02em]" style={{ fontFamily: TYPE.display, fontSize: `${size}cqw`, color: 'var(--wp-ink)', paddingBottom: '0.2em' }}
+      {/* The hero set loose enough that its descenders sit inside its own box, and the count a clear line under them: the gap is most of the count's own line (the owner, 3 Dec: "i told you these things are too close"). */}
+      {top && <motion.p data-series-word className="m-0 leading-[1.18] tracking-[-0.02em]" style={{ fontFamily: TYPE.display, fontSize: `${size}cqw`, color: 'var(--wp-ink)' }}
         initial={at === undefined || still() ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: at ?? 0 }}>
         {top.word}
       </motion.p>}
-      {top && <p data-series-word-count className="m-0 mt-[1.1em] tabular-nums" style={caps('0.7em', { color: 'var(--wp-red)' })}><RollText text={`${num(top.n)} times`} at={at} /></p>}
+      {top && <p data-series-word-count className="m-0 mt-[0.9em] tabular-nums" style={caps('0.7em', { color: 'var(--wp-red)' })}><RollText text={`${num(top.n)} times`} at={at} /></p>}
       <ol className="m-0 mt-[1.2em] list-none space-y-[0.55em] border-t p-0 pt-[0.7em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 30%, transparent)' }}>
         {rest.map((one, i) => (
           <li key={one.word} className="grid items-center gap-x-[0.8em]" style={{ gridTemplateColumns: 'minmax(5em, auto) minmax(0, 1fr) auto' }}>
@@ -1061,46 +1003,6 @@ export function StampSheet({ figures, period, at, from }: { figures: { label: st
           </motion.div>
         ]
       })}
-    </div>
-  )
-}
-
-/**
- * The digest's one pattern (R149, Spotify's Wrapped: one bold op-art pattern and one accent across every page, a huge
- * numeral laid over it): rings in the page's ink, a band down the middle where they flip, so it reads as printed in
- * two inks in light and dark alike. Every chapter opener and every figure reveal wears this same one, never another.
- */
-export function Pattern({ className = '' }: { className?: string }): React.JSX.Element {
-  const id = useId().replace(/[^a-z0-9]/gi, '')
-  const rings = (shift: number): React.JSX.Element[] => Array.from({ length: 22 }, (_, k) => <circle key={k} cx="50" cy="64" r={3 + shift + k * 9} />)
-  return (
-    <svg aria-hidden data-series-pattern viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className={`absolute inset-0 size-full ${className}`}>
-      <defs><clipPath id={`${id}band`}><rect x="41" y="-10" width="18" height="120" /></clipPath></defs>
-      <rect width="100" height="100" style={{ fill: 'var(--wp-page)' }} />
-      <g fill="none" strokeWidth="4.5" style={{ stroke: 'var(--wp-ink)' }}>{rings(0)}</g>
-      <g clipPath={`url(#${id}band)`}>
-        <rect x="41" y="-10" width="18" height="120" style={{ fill: 'var(--wp-page)' }} />
-        <g fill="none" strokeWidth="4.5" style={{ stroke: 'var(--wp-ink)' }}>{rings(4.5)}</g>
-      </g>
-    </svg>
-  )
-}
-
-/**
- * A figure revealed over the pattern (R149's red "2"): the numeral huge in the one accent, with a rim of the page's
- * paper so it stands off the rings; the pattern fades up, then the numeral rises into place. Motion off: both there.
- */
-export function PatternFigure({ children, at, className = '', size = '7em', label }: { children: ReactNode; at?: number; className?: string; size?: string; /** What the figure counts, set small on a paper tab over the pattern. */ label?: string }): React.JSX.Element {
-  const calm = at === undefined || still()
-  return (
-    <div data-series-pattern-figure className={`relative overflow-hidden rounded-[4px] ${className}`}>
-      <motion.div className="absolute inset-0" initial={calm ? false : { opacity: 0 }} animate={{ opacity: 0.92 }} transition={{ duration: 0.5, ease: EASE, delay: at ?? 0 }}><Pattern /></motion.div>
-      <motion.p data-wrap-hero className="relative m-0 grid size-full place-items-center tabular-nums whitespace-nowrap"
-        style={{ fontFamily: HEAVY, fontSize: size, lineHeight: 0.9, letterSpacing: '-0.03em', color: 'var(--wp-red)', WebkitTextStroke: '0.06em var(--wp-page)', paintOrder: 'stroke fill' }}
-        initial={calm ? false : { opacity: 0, y: '18%' }} animate={{ opacity: 1, y: '0%' }} transition={{ duration: 0.6, ease: EASE, delay: (at ?? 0) + 0.25 }}>
-        {children}
-      </motion.p>
-      {label && <span className="absolute bottom-[6%] left-[5%] px-[0.5em] py-[0.25em]" style={{ ...caps('0.62em', { letterSpacing: '0.12em' }), background: 'var(--wp-page)', color: 'var(--wp-ink)' }}>{label}</span>}
     </div>
   )
 }
