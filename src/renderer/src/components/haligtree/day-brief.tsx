@@ -267,12 +267,14 @@ export function DayBrief({ day, onOpen, onListed, between }: {
   const named = sceneCredit(scene)
   const picture = !!scene || !!grain || looking
   const time = clock(now)
-  // Where today sits in the year, as a log is numbered: "Day 302". In December, the count runs down to the new year instead: "T-minus 3".
+  // Where today sits in the year, said in words that need no tip: "Day 302 of 365". In December the count runs down to
+  // the new year instead: "29 days left in 2026" (it said "T-minus 29", which nobody could place, 3 Dec pass).
   const year = dayjs(now).startOf('year')
   const left = year.add(1, 'year').diff(dayjs(now).startOf('day'), 'day')
+  const nth = dayjs(now).startOf('day').diff(year, 'day') + 1
   const count = dayjs(now).month() === 11
-    ? { text: `T-minus ${left}`, tip: `${left === 1 ? 'The last day' : `${left} days left`} of ${year.year()}` }
-    : { text: `Day ${dayjs(now).startOf('day').diff(year, 'day') + 1}`, tip: `Day ${dayjs(now).startOf('day').diff(year, 'day') + 1} of ${year.add(1, 'year').diff(year, 'day')} in ${year.year()}` }
+    ? { text: left === 1 ? `The last day of ${year.year()}` : `${left} days left in ${year.year()}`, tip: `Day ${nth} of ${year.add(1, 'year').diff(year, 'day')}` }
+    : { text: `Day ${nth} of ${year.add(1, 'year').diff(year, 'day')}`, tip: `${left} days left in ${year.year()}` }
 
   return (
     <div className="pt-5 @min-[66rem]/page:pt-8">

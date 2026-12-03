@@ -251,11 +251,13 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <Tip label="Only the words, over the whole window  ⇧⌘↵">
             <Button data-room-open data-day-keep variant="ghost" size="sm" disabled={!writer} onClick={room.toggle}><Maximize2 className="size-3.5" /> Writing room</Button>
           </Tip>
-          <Tip label="Paste it into any note to link to this day">
-            <Button data-copy-day-link variant="ghost" size="sm" onClick={() => copyLink(`day:${day}`, named(day))}><Link2 className="size-3.5" /> Copy link</Button>
+          {/* The two small acts as icons with their tips, so the bar reads as three words, not five (3 Dec pass: "Name"
+              alone said nothing of what it names). */}
+          <Tip label="Copy a link to this day, to paste into any note">
+            <Button data-copy-day-link variant="ghost" size="icon-sm" aria-label="Copy link to this day" onClick={() => copyLink(`day:${day}`, named(day))}><Link2 className="size-3.5" /></Button>
           </Tip>
-          <Tip label="Name what this day is for, like Exam or Launch">
-            <Button variant="ghost" size="sm" onClick={() => void markDay(day)}><FlagTriangleRight className="size-3.5" /> Name</Button>
+          <Tip label="Name this day: what it is for, like Exam or Launch">
+            <Button data-name-day variant="ghost" size="icon-sm" aria-label="Name this day" onClick={() => void markDay(day)}><FlagTriangleRight className="size-3.5" /></Button>
           </Tip>
           {/* Always here and one width, whichever it says; greyed on a day still to come. */}
           <Tip label={ahead ? 'A day still to come: look back once it has been' : data?.reviewed ? 'You looked back over this day. Click to take the tick off' : 'Tick once you have looked back over this day'}>
@@ -271,7 +273,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
             <FoldItem icon={Mic} label="Speak" disabled={!writer || ahead} onSelect={speak} />
             <FoldItem icon={Maximize2} label="Writing room" keys="⇧⌘↵" disabled={!writer} onSelect={room.toggle} />
             <FoldItem icon={Link2} label="Copy link" onSelect={() => copyLink(`day:${day}`, named(day))} />
-            <FoldItem icon={FlagTriangleRight} label="Name" onSelect={() => void markDay(day)} />
+            <FoldItem icon={FlagTriangleRight} label="Name this day" onSelect={() => void markDay(day)} />
           </MenuRows>
           <MenuRows group="done"><FoldItem icon={CheckCircle2} label="Looked back" on={!!data?.reviewed} disabled={ahead} onSelect={tick} /></MenuRows>
         </span>
