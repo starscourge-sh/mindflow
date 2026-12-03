@@ -10,8 +10,6 @@ import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/ha
 import { onToday, todayInOrder } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { dayKey, num } from '../../../../main/dates'
-import { BookOpen, ListTodo } from '@/components/ui/icons'
-import { CalendarDays as Calendar } from 'lucide-react'
 
 /**
  * The top of Home: the day's one thing to do, as a single sticker in the accent. All from what is already in the
@@ -135,12 +133,11 @@ export function MadeFrom({ things }: { things: number }): React.JSX.Element | nu
   const settings = useLive(haligtree.settings, null as Settings | null)
   if (!things) return null
   const calendar = !!settings?.macCalendar
-  const Source = ({ icon: Icon, children }: { icon: typeof BookOpen; children: ReactNode }): React.JSX.Element => (
-    <span className="whitespace-nowrap text-foreground"><Icon aria-hidden className="mr-1 inline size-[0.85em] -translate-y-px" />{children}</span>
-  )
+  // An exact count (home-view.tsx counts each thing once, by id), so no "about"; words alone, no icons mid-sentence
+  // (3 Dec pass: a book, a calendar and a tick inside one sentence read busy).
   return (
     <p data-home-made className="mx-auto max-w-[34rem] px-5 pt-20 pb-12 text-center text-[1.1875rem] leading-snug text-balance text-muted-foreground" style={{ fontFamily: 'var(--mf-display)' }}>
-      Made for you from {things > 20 ? 'about ' : ''}{num(things)} {things === 1 ? 'thing' : 'things'} in <em>your</em> <Source icon={BookOpen}>book</Source>{calendar ? ', ' : ' and '}{calendar && <><Source icon={Calendar}>calendar</Source> and </>}<Source icon={ListTodo}>tasks</Source>.
+      Made for you from <span className="tabular-nums text-foreground">{num(things)}</span> {things === 1 ? 'thing' : 'things'} in <em>your</em> book{calendar ? ', calendar and tasks' : ' and tasks'}.
     </p>
   )
 }

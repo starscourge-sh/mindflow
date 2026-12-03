@@ -36,6 +36,7 @@ import { SessionDot, SpentTip, useTaskTime, type TaskTime } from './task-time'
 import { sideMenu, useFullMenu } from './side-menu'
 import { byPriority, tickRing, tickSaid } from './task-input'
 import { SectionHead, Tags, Tip, pin, sayNow, useScrollEnds } from './ui'
+import { SiteIcon } from './site-block-field'
 import { NowSlot } from './now-slot'
 import { Example } from './example'
 import { exampleIdeas, exampleInbox, exampleQuestions, exampleTasks } from '@/lib/examples'
@@ -545,7 +546,7 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
 /** Home's own shelves, filled from lib/examples.ts, for a first start with nothing in it. */
 /**
  * The Inbox, said plainly on Home: what came in this week, what older still waits, and what rests in Older captures
- * (put away on its own, in Archived), each counted apart: "12 new this week · 129 resting in Older captures", never
+ * (put away on its own, in Archived), each counted apart: "12 new this week · 129 put away in Older captures", never
  * one "141 wait" that grows for ever.
  */
 function InboxLine({ onOpen, onResting }: { onOpen: () => void; onResting: () => void }): React.JSX.Element {
@@ -561,7 +562,7 @@ function InboxLine({ onOpen, onResting }: { onOpen: () => void; onResting: () =>
   const parts = [
     fresh > 0 && <><strong className="font-semibold tabular-nums">{num(fresh)}</strong> {span}</>,
     older > 0 && <>{fresh > 0 ? <span className="tabular-nums">{num(older)}</span> : <strong className="font-semibold tabular-nums">{num(older)}</strong>} {fresh > 0 ? 'older' : older === 1 ? 'older note' : 'older notes'} {older === 1 ? 'waits' : 'wait'}</>,
-    resting > 0 && <><span className="tabular-nums">{num(resting)}</span> resting in <button type="button" data-home-resting className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60" onClick={() => (chime('open'), onResting())}>{OLDER_CAPTURES}</button></>
+    resting > 0 && <><span className="tabular-nums">{num(resting)}</span> put away in <button type="button" data-home-resting className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60" onClick={() => (chime('open'), onResting())}>{OLDER_CAPTURES}</button></>
   ].filter(Boolean)
   if (unloaded(every) || !parts.length) return <></>
   return (
