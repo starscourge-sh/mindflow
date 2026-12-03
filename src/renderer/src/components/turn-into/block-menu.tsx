@@ -753,7 +753,7 @@ export function BlockMenu({
             </button>
           </DropdownMenuItem>
         ) : null}
-        {imageSrc && editor.isEditable && matches("Across the margin") ? (
+        {imageSrc && editor.isEditable && !thing?.attrs.sticker && matches("Across the margin") ? (
           <DropdownMenuItem asChild>
             <button type="button" data-bleed-line aria-checked={!!thing?.attrs.bleed} role="menuitemcheckbox"
               onClick={() => { const pos = resolve()?.pos; if (pos != null) bleedAt(editor, pos) }}>

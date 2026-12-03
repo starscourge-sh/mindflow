@@ -40,7 +40,7 @@
     background-position: calc(4.75rem + var(--mf-margin-col) - 1.25rem) 0;
   }
   /* The title spans the page above the margin, as a form's head does, covering the rule behind it. */
-  [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > h1:first-child {
+  [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > :first-child:is(p, h1, h2, h3) {
     margin-left: calc(-1 * var(--mf-margin-col));
     background: var(--background);
   }
@@ -159,14 +159,14 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 /* --- Across the margin (item 258): one picture a note runs the full width of the page, over the gutters and, with
    “Source in the margin” on, over the margin column and its rule, as the bat sticker crosses the reference's rule. */
 @container note (min-width: 40rem) {
-  .tiptap.ProseMirror.haligtree-editor img[data-bleed] {
+  .tiptap.ProseMirror.haligtree-editor img[data-bleed]:not([data-sticker]) {
     width: calc(100% + 7rem) !important;
     max-width: none !important;
     margin-left: -3.5rem;
   }
 }
 @container note (min-width: 46rem) {
-  [data-look-margin] .tiptap.ProseMirror.haligtree-editor img[data-bleed] {
+  [data-look-margin] .tiptap.ProseMirror.haligtree-editor img[data-bleed]:not([data-sticker]) {
     width: calc(100% + var(--mf-margin-col) + 4.5rem) !important;
     margin-left: calc(-1 * var(--mf-margin-col) - 1rem);
     position: relative;
@@ -176,13 +176,29 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 /* --- Stickers and ornaments (item 251, extensions/ornaments.ts): an ornament cut out with a thin white die-cut edge
    and a soft shadow, as a sticker sits on the page; no box round it. A caption banner: a line in a bold display hand. */
 .tiptap.ProseMirror.haligtree-editor img[data-sticker] {
+  /* A few lines tall, on one side, the words running beside it, as the reference's crystals and seal sit. */
+  float: right;
+  width: 5.5rem !important;
+  max-width: 30% !important;
+  margin: 0.25rem 0 0.5rem 1.25rem;
+  /* No print's frame round it (Postcards, the scrapbook look): the die-cut edge is its only edge. */
+  padding: 0 !important;
+  border: 0 !important;
+  outline: none;
   background: transparent !important;
   box-shadow: none !important;
   border-radius: 0 !important;
   filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(2px 4px 4px rgb(0 0 0 / 0.22));
   rotate: -2deg;
 }
+.tiptap.ProseMirror.haligtree-editor img[data-sticker][data-align='left'] { float: left; margin: 0.25rem 1.25rem 0.5rem 0; }
+.tiptap.ProseMirror.haligtree-editor img[data-sticker][data-align='center'] { float: none; display: block; margin-inline: auto; }
 .tiptap.ProseMirror.haligtree-editor > :nth-child(even) img[data-sticker] { rotate: 1.5deg; }
+/* Picked, it glows on its own shape, never a square ring round it (no outlines on shaped things). */
+.tiptap.ProseMirror.haligtree-editor img[data-sticker].ProseMirror-selectednode {
+  outline: none !important;
+  filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 0 5px color-mix(in oklab, var(--tt-brand-color-500) 60%, transparent));
+}
 .tiptap.ProseMirror.haligtree-editor p[data-banner] {
   font-family: var(--mf-hand);
   font-weight: 700;

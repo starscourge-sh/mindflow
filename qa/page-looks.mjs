@@ -80,7 +80,7 @@ try {
   await h.locator('[data-fore-tab]', { hasText: 'The ice' }).first().click()
   await wait(1200)
   const reached = await h.evaluate(() => {
-    const head = [...document.querySelectorAll('[data-open].note-pane h2')].find((one) => one.textContent === 'The ice')?.getBoundingClientRect()
+    const head = [...document.querySelectorAll('[data-open].note-pane h2')].find((one) => one.textContent.trim().endsWith('The ice'))?.getBoundingClientRect()
     return head ? Math.round(head.top) : null
   })
   check('a tab opens its section', reached !== null && reached >= 0 && reached < 400, String(reached))
@@ -90,7 +90,7 @@ try {
   await c.v('settings:set', { paper: 'grid', paperRule: true, filmPictures: true })
   await c.send('capture', quote.id)
   await wait(1500)
-  const paper = await h.evaluate(() => ({ grid: document.documentElement.dataset.paper, rule: getComputedStyle(document.querySelector('[data-open].note-pane .tiptap.ProseMirror > h1') ?? document.body).borderBottomWidth }))
+  const paper = await h.evaluate(() => ({ grid: document.documentElement.dataset.paper, rule: getComputedStyle(document.querySelector('[data-open].note-pane .tiptap.ProseMirror > :first-child') ?? document.body).borderBottomWidth }))
   check('Grid paper with a rule under the title', paper.grid === 'grid' && paper.rule === '1px', JSON.stringify(paper))
   await shot('paper-grid-rule')
   await c.v('settings:set', { paper: 'plain', paperRule: false, filmPictures: false })
@@ -130,12 +130,35 @@ try {
   await wait(800)
   const sticker = pane().locator('img[data-sticker]').first()
   check('“/crystal” puts a sticker in', (await sticker.count()) === 1)
-  await sticker.click({ button: 'right' })
-  await wait(500)
-  await h.locator('[data-bleed-line]').first().click()
-  await wait(800)
-  check('“Across the margin” runs it across', (await pane().locator('img[data-bleed]').count()) === 1)
-  await shot('sticker-across')
+  // Small and to one side, the words beside it: never a picture across the page.
+  const small = await sticker.evaluate((img) => ({ width: Math.round(img.getBoundingClientRect().width), float: getComputedStyle(img).float }))
+  check('the sticker is small and set to one side', small.width <= 100 && small.float === 'right', JSON.stringify(small))
+  await shot('sticker')
+  // A note's own picture (not a sticker) run across the margin by its right-click menu; the margin's words stay whole.
+  // The list carries no words: each note is read until one holds a picture (at most the sandbox's 200).
+  const pictured = await h.evaluate(async (skip) => {
+    for (const one of (await window.api.captures.list()).slice(0, 200)) {
+      if (one.id === skip) continue
+      const full = await window.api.captures.get(one.id)
+      if (JSON.stringify(full?.body ?? '').includes('"type":"image"')) return one
+    }
+    return null
+  }, quote.id)
+  if (pictured) {
+    await field(pictured.id, '_margin', true)
+    await c.send('capture', pictured.id)
+    await wait(1500)
+    const picture = pane().locator('.tiptap.ProseMirror img:not([data-sticker])').first()
+    await picture.scrollIntoViewIfNeeded()
+    await picture.click({ button: 'right' })
+    await wait(500)
+    await h.locator('[data-bleed-line]').first().click()
+    await wait(800)
+    check('“Across the margin” runs it across', (await pane().locator('img[data-bleed]').count()) === 1)
+    const scrolled = await h.evaluate(() => document.querySelector('[data-open].note-pane .haligtree-editor-content')?.scrollLeft ?? -1)
+    check('nothing is pushed out of sight sideways', scrolled === 0, String(scrolled))
+    await shot('picture-across')
+  } else check('the sandbox has a note with a picture in its words', false)
   check('no page errors', c.errors.length === 0, c.errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('the walk ran to its end', false, String(error).slice(0, 300))

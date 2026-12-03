@@ -413,7 +413,7 @@ export const slashItems: SlashItem[] = [
     hint: 'a sticker',
     icon: <img src={one.src} alt="" className="size-5" />,
     when: (editor: Editor) => !!editor.schema.nodes.image,
-    run: (editor: Editor) => void editor.chain().focus().insertContent({ type: 'image', attrs: { src: one.src, alt: one.name, sticker: true, width: '35%' } }).run()
+    run: (editor: Editor) => void editor.chain().focus().insertContent({ type: 'image', attrs: { src: one.src, alt: one.name, sticker: true, align: 'right' } }).run()
   })),
   {
     title: 'Caption banner',
