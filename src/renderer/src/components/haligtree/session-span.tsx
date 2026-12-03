@@ -4,6 +4,7 @@ import { useLive, haligtree, type SpanSession } from '@/lib/haligtree'
 import { TIME_COLUMN, clock } from '@/lib/clock'
 import { RowMenu, type RowItem } from './row-menu'
 import { Tip, toast } from './ui'
+import { OverDraft } from './over-draft'
 
 /**
  * A focus session in time: when it began and when it ends. A running one
@@ -70,14 +71,18 @@ export function SessionRow({ one, now }: { one: SpanSession; now: number }): Rea
     <RowMenu items={() => sessionMenu(one)}>
       <li data-line-session={one.id} data-running={running || undefined} className="flex items-start gap-3 py-1">
         <span className={`${TIME_COLUMN} shrink-0 pt-1.5 text-right text-sm text-muted-foreground tabular-nums`}>{clock(one.startedAt)}</span>
+        <div className="min-w-0 flex-1">
         <button type="button" onClick={() => (chime('open'), window.api.openInHome('task', one.taskId))}
           data-session-block style={running ? STRIPES : FAINT}
-          className={`min-w-0 flex-1 rounded-md px-2.5 py-1.5 text-left ring-1 ring-inset transition-[filter] hover:brightness-[0.98] ${running ? 'ring-[color-mix(in_oklab,var(--tt-brand-color-400)_45%,transparent)]' : 'ring-[color-mix(in_oklab,var(--tt-brand-color-400)_18%,transparent)]'}`}>
+          className={`block w-full min-w-0 rounded-md px-2.5 py-1.5 text-left ring-1 ring-inset transition-[filter] hover:brightness-[0.98] ${running ? 'ring-[color-mix(in_oklab,var(--tt-brand-color-400)_45%,transparent)]' : 'ring-[color-mix(in_oklab,var(--tt-brand-color-400)_18%,transparent)]'}`}>
           {/* Full ink over the stripes: anything fainter falls under 4.5:1 on Paper's. A soft halo of the page's own
               colour lifts the words off the stripes without a box behind them. */}
           <span data-session-name className={`block truncate text-[0.9375rem] font-semibold ${running ? 'text-foreground [text-shadow:0_0_2px_var(--background),0_0_8px_var(--background)]' : 'text-(--mf-muted-strong)'}`}>{one.title || 'Focus'}</span>
           <span data-session-when className={`mt-0.5 block truncate text-sm text-foreground tabular-nums ${running ? '[text-shadow:0_0_2px_var(--background),0_0_8px_var(--background)]' : ''}`}>Focus session · {standing(one, end, now)}</span>
         </button>
+        {/* Kept going past its time: the minutes after, dashed, until counted or left out. */}
+        <OverDraft session={one} className="mt-1" />
+        </div>
       </li>
     </RowMenu>
   )

@@ -12,7 +12,8 @@ import { dayjs } from './dates'
  * - a page and a question: made in the span, not in the Bin or put away;
  * - a card reviewed: one review in the span; review days: days with at least one;
  * - a task done: done in the span and not dropped since;
- * - focus: sessions begun in the span, ended and not abandoned, their minutes less their pauses;
+ * - focus: sessions begun in the span, ended and not abandoned, their minutes less their pauses, plus the minutes past
+ *   their end once counted (`sessionMs`);
  * - people and sources: who a capture of the span quotes (`attribution`) and where it is from (`medium`), private ones
  *   never named: new (first named in the span), returning (named before it too), and the most quoted.
  */
@@ -63,6 +64,16 @@ const named = (rows: { name: string | null }[], shape: (name: string) => string 
 const sorted = (map: Map<string, number>, keep: (name: string) => boolean, limit = Infinity): Named[] =>
   [...map].filter(([name]) => keep(name)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(([name, n]) => ({ name, n }))
 
+/**
+ * A kept session's time, in milliseconds, as SQL on the sessions table (`s` its alias with the dot, or nothing): from
+ * its start to its end less its pauses, plus the minutes past its end once you counted them (overrun.ts). A draft
+ * counts for nothing until it is counted. The one way a session's time is added up: Stats, the digest, a task's time.
+ */
+export const sessionMs = (s = ''): string =>
+  `(max(0, cast(round((julianday(${s}ended_at) - julianday(${s}started_at)) * 86400000) as integer) - coalesce(${s}paused_ms, 0)) + ${overCounted(s)})`
+/** The part of `sessionMs` past a session's end: its overrun once counted, else 0. */
+export const overCounted = (s = ''): string => `(case when ${s}over_state = 'counted' then coalesce(${s}over_ms, 0) else 0 end)`
+
 export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
   const one = (sql: string, ...args: (string | number)[]): number => Number((db.prepare(sql).get(...args) as { n: number | null } | undefined)?.n ?? 0)
   const all = <T>(sql: string, ...args: (string | number)[]): T[] => db.prepare(sql).all(...args) as T[]
@@ -80,7 +91,7 @@ export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
     one(`select count(*) n from nuggets where tier = ? ${extra} and created_at >= ? and created_at <= ? and binned_at is null and archived_at is null`, tier, from, to)
   const review = db.prepare(`select count(*) n, coalesce(sum(grade > 1), 0) recalled, count(distinct date(reviewed_at, 'localtime')) days
     from review_log where reviewed_at >= ? and reviewed_at <= ?`).get(from, to) as { n: number; recalled: number; days: number }
-  const focus = db.prepare(`select count(*) n, coalesce(sum((julianday(ended_at) - julianday(started_at)) * 1440 - paused_ms / 60000.0), 0) minutes
+  const focus = db.prepare(`select count(*) n, coalesce(sum(${sessionMs()}), 0) / 60000.0 minutes
     from sessions where ended_at is not null and abandoned_at is null and started_at >= ? and started_at <= ?`).get(from, to) as { n: number; minutes: number }
   // People and sources: in the span, and before it, so new and returning can be told apart. Private ones never named.
   const rows = (column: 'attribution' | 'medium', when: string): { name: string | null; at: string }[] =>

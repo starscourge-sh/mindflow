@@ -840,6 +840,8 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
   const main = useRef<HTMLDivElement>(null)
   const [menuPage, setMenuPage] = useState(1)
   const told = useRef(start)
+  // The page last gone to on purpose (a thumbnail, the page field, a link): kept as read though no hand scrolled.
+  const jumped = useRef<number | undefined>(undefined)
   const placed = useRef(false)
   /** Opened at the ribbon: the page kept as you read stays as it was until a hand moves the pages. */
   const holdPlace = useRef(false)
@@ -853,6 +855,7 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
     // Kept as the pane's page, so Back from anywhere comes back to it.
     if (n !== start) onPage?.(n)
     told.current = n
+    jumped.current = n
   }
   // Opened at a page (a gem's link back, or Back to it): the sheets land there as they are laid out. Back and Forward
   // bring a page back too. A page this reader handed up itself is where it already is: going there again would undo
@@ -899,6 +902,11 @@ export function PdfReader({ src, name, page: start, onPage }: { src: string; nam
   useEffect(() => {
     // Not before the opening has gone to its place: the first page drawn is no reading, and kept it would overwrite it.
     if (!doc || !placed.current || (holdPlace.current && !byHandScroll.current)) return
+    // Only a page you moved to (a scroll, a key, a thumbnail, the page field), in a reader still on show: leaving, its
+    // box shrank away and the scroll it gave read as the last page, so a book opened at p. 61 was kept at 171 of 171,
+    // "100% read", and fell out of Continue reading (the owner, 3 Dec).
+    const box = scroller.current
+    if (!box?.isConnected || box.clientHeight < 50 || (!byHandScroll.current && jumped.current !== page)) return
     holdPlace.current = false
     void call("pdf:read", src, page, doc.numPages)
   }, [doc, src, page])

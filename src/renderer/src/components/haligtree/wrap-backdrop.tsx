@@ -3,33 +3,29 @@ import Grainient from '@/components/ui/grainient-rb'
 import Silk from '@/components/ui/silk'
 import NeonGlyphs from '@/components/ui/neon-glyphs-rb'
 import Ferrofluid from '@/components/ui/ferrofluid-rb'
-import Particles from '@/components/ui/particles-rb'
 import Beams from '@/components/ui/beams-rb'
 import Galaxy from '@/components/ui/galaxy-rb'
 import LineWaves from '@/components/ui/line-waves-rb'
 import { useStill } from '@/lib/motion'
 import { SPAN_INK } from '@/lib/share-card'
-import { WASH } from './wrap-look'
 
 /**
  * The light behind Wrapped's card, one React Bits background per span (components/ui, each copied as published, with
  * its licence notice), so a week, a month and a year each have their own and keep it from page to page and opening to
  * opening (the owner, 26 Nov):
  * - a week: Gradient Blinds, a soft light through blinds that follows the pointer, in warm paper colours from the
- *   page's own wash, laid faintly over the dimmed window.
- * - a month: Grainient, as React Bits shows it: its own palette and its own settings, at full strength. Each page moves
- *   only its hue (the same lightness and saturation ramp) so its key orange lands on the page's wash; the first page,
- *   and any page whose wash is already orange, wear the published palette as it is,
- *   edge to edge.
- * - a year: Silk, slow folds of silk with a sheen, in the wash, laid faintly over the dimmed window.
+ *   book's cloth, laid faintly over the dimmed window.
+ * - a month: Grainient, as React Bits shows it: its own settings, at full strength, its palette turned to the book's
+ *   hue (the same lightness and saturation ramp), edge to edge.
+ * - a year: Silk, slow folds of silk with a sheen, in the book's cloth, laid faintly over the dimmed window.
  * The title page and the last page wear the span's own; every other page its own kind's, from eight more React Bits
  * backgrounds (work list 151, each copied as published with its licence notice), so the run stays interesting and the
  * light says what the page is about: the lines you kept as glyphs drifting in the dark, where they came from as beams
  * of a reading lamp, your themes and words as iron filings answering the pointer, your pictures as a mosaic of prints,
  * the days and hours as a slow galaxy, the journal as dust in the light, what went well as lines of light that swell
- * and settle (Line Waves, the twelfth the owner linked), focus and plans as ferrofluid. Each is tinted
- * by the page's wash and laid at three quarters, so the frosted window still shows through. The title page's light is
- * the book's own cloth (SPAN_INK: the series object's ink and the book on the last page; work list 131's eighth point).
+ * and settle (Line Waves, the twelfth the owner linked), focus and plans as ferrofluid. Every one is tinted in the
+ * book's own cloth (SPAN_INK: the series object's ink and the book on the last page; work list 131's eighth point) and
+ * laid at three quarters, so the frosted window still shows through.
  * Only one is drawn at a time; the page's colour changes (a fade) only once a turned page has come to rest
  * (wrap-story.tsx), and each draws nothing while the window is hidden. With Reduce motion or the app's Motion off they
  * hold still.
@@ -45,13 +41,13 @@ const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] 
 const BROWN: Rgb = [58, 40, 28]
 const CREAM: Rgb = [247, 236, 214]
 
-type Look = 'grain' | 'silk' | 'glyphs' | 'beams' | 'galaxy' | 'particles' | 'ferro' | 'waves'
+type Look = 'grain' | 'silk' | 'glyphs' | 'beams' | 'galaxy' | 'ferro' | 'waves'
 /**
  * The one background each span is lit by. No blinds, hatching or tiles any more (the 3 Dec critique: the week's blinds
  * and the magnet lines' hatching "read as a building site or a window blind", the mosaic's tiles "as a bathroom
  * wall"): the week is dust turning in lamplight (Particles), the month the published Grainient, the year Silk.
  */
-export const LOOK_OF = { week: 'particles', month: 'grain', year: 'silk' } as const satisfies Record<string, Look>
+export const LOOK_OF = { week: 'grain', month: 'grain', year: 'silk' } as const satisfies Record<string, Look>
 /**
  * Each chapter's own light, so it changes only where the story does and a reader can see why (the 3 Dec critique:
  * "the backdrops change per page ... with no reason a reader can see"): four chapters, not eleven lights.
@@ -62,12 +58,10 @@ export const LOOK_OF = { week: 'particles', month: 'grain', year: 'silk' } as co
  * - Your time (hours, focus, sites kept off, plans): Galaxy, a slow night sky.
  * The title page and the last page wear the span's own.
  */
-/** Each chapter's one colour. */
-const CHAPTER_WASH = { glyphs: WASH.indigo, beams: WASH.madder, particles: WASH.ochre, galaxy: WASH.indigo } as const
 export const KIND_LOOK: Record<string, Look> = {
   lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs',
   reading: 'beams', met: 'beams',
-  journal: 'particles', learned: 'particles', well: 'particles', habits: 'particles', days: 'particles',
+  journal: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk',
   hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy'
 }
 
@@ -89,25 +83,26 @@ const rgbOfHsl = ([h, s, l]: [number, number, number]): Rgb => {
   const a = s * Math.min(l, 1 - l)
   return [0, 8, 4].map((n) => 255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))) as Rgb
 }
-/** The published palette turned round the colour wheel so its key colour takes the wash's hue; an orange wash keeps it as is. */
-const grainFor = (wash: string | null): string[] => {
-  if (!wash) return GRAIN
-  const turn = hslOf(rgbOf(wash))[0] - hslOf(rgbOf(GRAIN[3]))[0]
-  if (Math.abs(((turn + 540) % 360) - 180) < 20) return GRAIN
+/**
+ * The published palette turned round the colour wheel so its key colour takes the book's hue, its lightness ramp kept.
+ * Always turned, even a little: the month's red book was "near enough" to the orange and kept it (the owner, 3 Dec).
+ */
+const grainFor = (cloth: string): string[] => {
+  const turn = hslOf(rgbOf(cloth))[0] - hslOf(rgbOf(GRAIN[3]))[0]
   return GRAIN.map((one) => {
     const [h, s, l] = hslOf(rgbOf(one))
     return hexOf(rgbOfHsl([(h + turn + 360) % 360, s, l]))
   })
 }
 
-export function WrapBackdrop({ period, wash, first, kind, last }: { period: keyof typeof LOOK_OF; wash: string; /** The title page: it wears the book's cloth (Grainient its published palette). */ first: boolean; /** The page at rest, for its own light. */ kind?: string; /** The last page: the span's own light comes back. */ last?: boolean }): React.JSX.Element {
+export function WrapBackdrop({ period, first, kind, last }: { period: keyof typeof LOOK_OF; /** The title page: the span's own light. */ first: boolean; /** The page at rest, for its own light. */ kind?: string; /** The last page: the span's own light comes back. */ last?: boolean }): React.JSX.Element {
   const calm = useStill()
   // With Reduce motion or Motion off, only the span's own, held still: one light that never changes under still pages.
   const look: Look = calm || first || last || !kind ? LOOK_OF[period] : KIND_LOOK[kind] ?? LOOK_OF[period]
-  // One colour per chapter, so turning within a chapter changes nothing behind the card; the span's own pages keep
-  // the page's wash (the month's Grainient turns to it) or the book's cloth on the title page.
-  const chapter = (CHAPTER_WASH as Record<string, string | undefined>)[look]
-  const tint = first && look !== 'grain' ? SPAN_INK[period] : chapter && !last ? chapter : wash
+  // Every light is in the colour of the book the digest is bound in (the book on its last page: SPAN_INK, the week's
+  // blue, the month's red, the year's purple), never a fixed orange or a chapter's own (the owner, 3 Dec: "the color
+  // of the background animation should match the book color for that occasion or digest cadence").
+  const tint: string = SPAN_INK[period]
   const w = rgbOf(tint)
   const deep = hexOf(mix(BROWN, w, 0.35))
   const bright = hexOf(mix(w, CREAM, 0.45))
@@ -115,14 +110,14 @@ export function WrapBackdrop({ period, wash, first, kind, last }: { period: keyo
   return (
     <div aria-hidden data-wrap-backdrop={look} className="pointer-events-none absolute inset-0">
       <AnimatePresence initial={false}>
-        {/* Edge to edge, as React Bits draws them; the seven page lights on a dark ground in the wash, at three quarters,
+        {/* Edge to edge, as React Bits draws them; the seven page lights on a dark ground in the book's cloth, at three quarters,
             so the frosted window still shows through. */}
-        <motion.div key={`${look}:${tint}:${first}`} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: own ? 1 : 0.78 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}
+        <motion.div key={`${look}:${tint}`} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: own ? 1 : 0.78 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}
           style={own ? undefined : { background: hexOf(mix([14, 11, 9], w, 0.14)) }}>
           {look === 'grain'
             // React Bits' own settings; only the click's swirl is off (a click on the dim closes Wrapped) and its
             // opening flourish, which would play again at every page.
-            ? <Grainient colors={grainFor(first ? null : wash)} speed={calm ? 0 : 1} clickSwirl={false} intro={false} />
+            ? <Grainient colors={grainFor(tint)} speed={calm ? 0 : 1} clickSwirl={false} intro={false} />
             : look === 'silk'
               ? <Silk color={hexOf(mix(BROWN, w, 0.55))} sheenColor={hexOf(CREAM)} speed={calm ? 0 : 3} noiseIntensity={1.4} sheen={0.4} glow={0.25} clickRipple={false} intro={false} paused={calm} dpr={1} />
                 : look === 'glyphs'
@@ -131,8 +126,6 @@ export function WrapBackdrop({ period, wash, first, kind, last }: { period: keyo
                     ? <Beams color={bright} speed={0.6} brightness={1.1} glow={0.4} grain={0.3} mouseInteraction={false} intro={false} dpr={1} />
                     : look === 'galaxy'
                           ? <Galaxy starColors={[bright, hexOf(w), hexOf(CREAM)]} starSpeed={0.25} speed={0.6} density={0.9} glowIntensity={0.25} twinkleIntensity={0.25} rotationSpeed={0.04} mouseRepulsion={false} clickWarp={false} intro={false} dpr={1} />
-                          : look === 'particles'
-                            ? <Particles particleColors={[bright, hexOf(w), hexOf(CREAM)]} particleCount={160} speed={0.06} glow={0.4} twinkle={0.25} moveParticlesOnHover={false} clickBurst={false} intro={false} pixelRatio={1} />
                             : look === 'waves'
                               ? <LineWaves color1={bright} color2={hexOf(w)} color3={hexOf(CREAM)} speed={0.18} lineCount={56} glow={0.45} brightness={0.8} enableMouseInteraction={false} clickRipple={false} intro={false} maxDevicePixelRatio={1} />
                               : <Ferrofluid colors={[deep, hexOf(w), bright]} speed={0.3} brightness={0.85} clickPulse={false} intro={false} dpr={1} />}

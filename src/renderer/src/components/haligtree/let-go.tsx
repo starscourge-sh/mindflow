@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { chime, tear } from '@/lib/sound'
+import { chime, binSound } from '@/lib/sound'
 import { haligtree, useLive, type PeriodPage } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { Island, toast } from './ui'
@@ -46,7 +46,7 @@ export function LetGo({ period, page }: { period: string; page: PeriodPage }): R
     if (kept.length) await haligtree.letGoKeep(kept)
     if (ids.length) await haligtree.toBinMany(ids)
     await haligtree.savePeriod(period, { fields: { letGo: JSON.stringify({ kept: kept.length, binned: ids.length }) } })
-    if (ids.length) tear()
+    if (ids.length) binSound()
     else chime('settled')
     setKeep(new Set())
     toast(ids.length ? `${plural(ids.length, 'gem')} moved to the Bin${kept.length ? `, ${num(kept.length)} kept` : ''}` : `${plural(kept.length, 'gem')} kept`, async () => {

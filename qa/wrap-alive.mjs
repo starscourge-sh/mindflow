@@ -1,6 +1,6 @@
 // The month's digest at rest (“Your month’s digest” in ⌘K), as an everyday reader leaves it open on a page and
-// looks: the little gull on the foot's line keeps flying (its wings' turn changes over two seconds of rest), and a page's drawing goes on living once drawn (a layer of
-// it moves). The same reader with the Mac's Reduce motion on opens it again: after the entrance nothing moves at all,
+// looks: the little gull on the foot's line keeps flying (its wings' turn changes over two seconds of rest), and a page's
+// art is a real painting the app ships, never a drawn quill or lamp (the owner, 3 Dec: "tacky artwork"). The same reader with the Mac's Reduce motion on opens it again: after the entrance nothing moves at all,
 // the gull and every drawing hold, and no leaf drifts. Under test the music is never made: no audio context, no nodes
 // (window.haligtreeWrapMusic), whatever the speaker in the foot says.
 //   qa/run-one.sh out-x wrap-alive [QA_SHOTS=/some/folder]
@@ -51,10 +51,10 @@ const watch = () => h.evaluate(async () => {
   const sheet = [...document.querySelectorAll('[data-wrap-sheet]')].at(-1)
   return { gull: seen.gull.size, still: still * 100, drawing: seen.drawing.size, living: sheet?.querySelector('[data-wrap-drawing]')?.getAttribute('data-wrap-drawing') ?? null, leaves: document.querySelectorAll('[data-wrap-leaf]').length }
 })
-/** Turned on with › until a page with a living drawing shows (lamp, sprig, horizon, hourglass); a click on the page turns nothing. */
-const toLiving = async () => {
+/** Turned on with › until a page with its own art shows; what kind of art it is. */
+const toArt = async () => {
   for (let i = 0; i < 16; i++) {
-    const kind = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-sheet]')].at(-1)?.querySelector('[data-wrap-live-base]')?.closest('[data-wrap-drawing]')?.getAttribute('data-wrap-drawing') ?? null)
+    const kind = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-sheet]')].at(-1)?.querySelector('[data-wrap-drawing]')?.getAttribute('data-wrap-drawing') ?? null)
     if (kind) return kind
     await h.locator('button[aria-label="Next page"]').click({ force: true })
     await wait(1200)
@@ -74,14 +74,9 @@ try {
   await h.locator('button[aria-label="Next page"]').click({ force: true })
   const turning = await watch()
   check('through a page turn the gull never stops flying (still for no more than 0.4 s)', turning.still <= 400 && turning.gull >= 8, JSON.stringify(turning))
-  const kind = await toLiving()
-  check('a page with a living drawing is reached', !!kind, String(kind))
-  if (kind) {
-    await wait(3000)
-    if (SHOTS) await h.screenshot({ path: join(SHOTS, `alive-${kind}.png`) })
-    const page = await watch()
-    check(`the ${kind} drawing goes on living at rest`, page.drawing >= 5, JSON.stringify(page))
-  }
+  const kind = await toArt()
+  check('a page\'s art is a painting the app ships, never a drawn quill or lamp', kind === 'painting', String(kind))
+  if (SHOTS) await h.screenshot({ path: join(SHOTS, `art-${kind}.png`) })
   await h.keyboard.press('Escape')
   await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 })
 
@@ -91,12 +86,6 @@ try {
   await wait(1500)
   const calmTitle = await watch()
   check('with Reduce motion, the gull holds still', calmTitle.gull === 1, JSON.stringify(calmTitle))
-  const calmKind = await toLiving()
-  if (calmKind) {
-    await wait(1500)
-    const calm = await watch()
-    check(`with Reduce motion, the ${calmKind} drawing holds still and no leaf drifts`, calm.drawing === 1 && calm.leaves === 0, JSON.stringify(calm))
-  }
   await h.keyboard.press('Escape')
   await h.emulateMedia({ reducedMotion: null })
   const after = await h.evaluate(() => window.haligtreeWrapMusic?.())

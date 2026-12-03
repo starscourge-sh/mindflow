@@ -90,7 +90,7 @@ export function canvasesAsPictures(element: HTMLElement, copy: HTMLElement): voi
 }
 
 /** An element on the page, drawn off screen as it is now, at its own size: a copy of it in its place, square, nothing round it; `leaveOut` names its own controls, left out of the picture. */
-export async function pictureOfElement(element: HTMLElement, leaveOut?: string): Promise<Uint8Array> {
+export async function pictureOfElement(element: HTMLElement, leaveOut?: string, mat?: { pad: number; ground: string; radius: number }): Promise<Uint8Array> {
   const copy = element.cloneNode(true) as HTMLElement
   if (leaveOut) for (const one of copy.querySelectorAll(leaveOut)) one.remove()
   // Where it stands now, not mid-way through an entrance: no move, no scale, at its own size.
@@ -100,5 +100,13 @@ export async function pictureOfElement(element: HTMLElement, leaveOut?: string):
   copy.style.width = `${element.offsetWidth}px`
   copy.style.height = `${element.offsetHeight}px`
   canvasesAsPictures(element, copy)
-  return drawOffscreen(inItsPlace(element, copy).outerHTML, element.offsetWidth, element.offsetHeight)
+  const html = inItsPlace(element, copy).outerHTML
+  const [w, h] = [element.offsetWidth, element.offsetHeight]
+  if (!mat) return drawOffscreen(html, w, h)
+  // Set on a mat, as a page is shown on its own (the owner, 3 Dec: a saved digest page cut flush at its edges "does not
+  // feel premium ... apple would not approve"): rounded, lifted by a soft shadow, a generous margin all round.
+  const { pad, ground, radius } = mat
+  const matted = `<div style="box-sizing:border-box;width:${w + pad * 2}px;height:${h + pad * 2}px;padding:${pad}px;background:${ground}">` +
+    `<div style="width:${w}px;height:${h}px;border-radius:${radius}px;overflow:hidden;box-shadow:0 1px 2px rgb(0 0 0 / 0.18),0 ${Math.round(pad / 3)}px ${Math.round(pad * 0.9)}px -${Math.round(pad / 4)}px rgb(0 0 0 / 0.5)">${html}</div></div>`
+  return drawOffscreen(matted, w + pad * 2, h + pad * 2)
 }

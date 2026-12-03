@@ -19,6 +19,8 @@ export type FocusRow = {
   pausedMs: number
   plannedMs: number | null
   abandonedAt: string | null
+  /** The minutes past its end you counted (counts.ts sessionMs); a draft is 0. */
+  overMs?: number
 }
 /** A break taken between sessions: a "Break" timer, or a pomodoro set's break. */
 export type BreakRow = { at: string; ms: number }
@@ -74,8 +76,8 @@ export type FocusStats = {
 const GRACE = 60_000
 const WINDOW = 84
 
-const focusedMs = (row: Pick<FocusRow, 'startedAt' | 'endedAt' | 'pausedMs'>): number =>
-  Math.max(0, new Date(row.endedAt).getTime() - new Date(row.startedAt).getTime() - (row.pausedMs || 0))
+const focusedMs = (row: Pick<FocusRow, 'startedAt' | 'endedAt' | 'pausedMs' | 'overMs'>): number =>
+  Math.max(0, new Date(row.endedAt).getTime() - new Date(row.startedAt).getTime() - (row.pausedMs || 0)) + (row.overMs || 0)
 
 export const outcomeOf = (row: FocusRow): Outcome =>
   row.abandonedAt ? 'abandoned' : row.plannedMs && focusedMs(row) < row.plannedMs - GRACE ? 'early' : 'finished'

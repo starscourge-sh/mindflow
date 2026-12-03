@@ -3,7 +3,7 @@
 /*
  * The stacks (files-shelves.tsx, Pile): each kind as the thing it is, in the book's own paper look (Wrapped's pages, the
  * owner's still1): cream card with the paper's grain, a hairline edge and a soft shadow, a single muted wash at most,
- * standing in a frosted glass tray with a screw at each corner. The same paper in a dark room, a little dimmed.
+ * standing in a clear frosted glass pocket. The same paper in a dark room, a little dimmed.
  */
 .files-pile {
   --stack-paper: #fbf3e2;
@@ -48,71 +48,71 @@
 }
 
 /*
- * The glass tray: a pane across the stack's foot that the things stand down into. Painted frost, never a backdrop
- * blur: copies of the things themselves blurred and greyed (so a bright picture never shows as a coloured blob), under
- * the glass's own pale paint, a light along its top edge, a hairline round it, a soft shadow, a screw at each corner.
+ * The glass pocket (R142, "PHOTOSTYLE 2026"): clear glass with a soft frost across the stack's foot, the things standing
+ * down into it. Never a backdrop blur (it breaks inside the page's fades): the part of the things behind the glass is
+ * drawn again inside it and blurred (.files-glass-behind), so they show through soft and stay sharp above its edge.
+ * Over that, a milk that thickens toward its foot, a fine sand-blasted grain (the owner, earlier: "missing texture?"),
+ * the shade its rim casts on what stands in it, a bright top edge with a faint inner highlight, a hairline of light
+ * round it and a soft shadow under it. No plate, no screws (the owner, 3 Dec: "tacky").
  */
 .files-glass {
+  --glass-milk: var(--card);
   position: absolute;
   inset: auto 0 0;
   z-index: 10;
   display: block;
   height: 36%;
   overflow: hidden;
-  border-radius: 8px;
-  /* The light along its top edge is painted, not a one-sided shadow. */
-  background:
-    linear-gradient(color-mix(in srgb, white 55%, transparent), color-mix(in srgb, white 55%, transparent)) top / 100% 1px no-repeat,
-    color-mix(in oklab, var(--card) 90%, var(--foreground) 4%);
+  border-radius: 7px 7px 11px 11px;
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
-    0 10px 24px -14px rgb(40 30 20 / 0.45);
+    inset 0 0 0 1px color-mix(in srgb, white 55%, transparent),
+    inset 0 2px 3px -1px color-mix(in srgb, white 45%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, white 45%, transparent),
+    0 0 0 0.5px color-mix(in srgb, var(--foreground) 10%, transparent),
+    0 12px 22px -12px rgb(40 30 20 / 0.42);
 }
 .dark .files-glass {
-  background:
-    linear-gradient(color-mix(in srgb, white 14%, transparent), color-mix(in srgb, white 14%, transparent)) top / 100% 1px no-repeat,
-    color-mix(in oklab, var(--card) 90%, var(--foreground) 4%);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent),
-    0 10px 24px -14px rgb(0 0 0 / 0.7);
+    inset 0 0 0 1px color-mix(in srgb, white 22%, transparent),
+    inset 0 2px 3px -1px color-mix(in srgb, white 10%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, white 12%, transparent),
+    0 0 0 0.5px color-mix(in srgb, black 40%, transparent),
+    0 12px 22px -12px rgb(0 0 0 / 0.75);
+}
+/* The things behind the glass, seen through it: the stack's whole box laid again from the glass's foot, so each thing
+   sits where it stands, blurred as frost blurs, and moving with it when the pile is pointed at. */
+.files-glass-behind {
+  position: absolute;
+  inset: auto 0 0;
+  display: block;
+  height: calc(100% * 100 / 36);
+  filter: blur(5px) saturate(0.95);
+  pointer-events: none;
 }
 .files-glass-frost {
-  /* Sand-blasted acrylic: a fine grain of its own, and the shade of what stands in it falling down from the top edge,
-     darkest where the things go in. Blurred copies of the things read as a grey smear, a missing texture (the owner,
-     3 Dec critique, "missing texture?"); real frosted glass shows its grain and the shadow inside it, not a blur. */
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 16%, transparent), color-mix(in srgb, var(--foreground) 5%, transparent) 38%, transparent 70%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 140px;
-  mix-blend-mode: normal;
-  opacity: 0.9;
+    /* The shade of the rim on what goes in under it. */
+    linear-gradient(to bottom, color-mix(in srgb, black 16%, transparent), transparent 22%),
+    /* Fine grain: sand-blasted glass, felt more than seen. */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 140px,
+    /* The milk: thin at the top, the things clear through it; thick at the foot, as R142's glass pales downward. */
+    linear-gradient(to bottom, color-mix(in srgb, var(--glass-milk) 22%, transparent), color-mix(in srgb, var(--glass-milk) 58%, transparent) 55%, color-mix(in srgb, var(--glass-milk) 90%, transparent));
 }
-.dark .files-glass-frost { opacity: 0.6; }
-/* The glass's sheen: lighter at the top edge, a little more milk toward its foot. */
+.dark .files-glass-frost {
+  background:
+    linear-gradient(to bottom, color-mix(in srgb, black 30%, transparent), transparent 24%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .14 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 140px,
+    linear-gradient(to bottom, color-mix(in srgb, var(--glass-milk) 14%, transparent), color-mix(in srgb, var(--glass-milk) 40%, transparent) 55%, color-mix(in srgb, var(--glass-milk) 66%, transparent));
+}
+/* A sheen across the pane: light catching it from the upper left. */
 .files-glass::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(172deg, color-mix(in srgb, white 10%, transparent) 0%, transparent 45%, color-mix(in srgb, var(--card) 20%, transparent) 100%);
-}
-.files-glass-screw {
-  z-index: 1;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, white 75%, var(--card)) 0%, color-mix(in srgb, var(--foreground) 30%, var(--card)) 75%);
-  box-shadow: 0 0.5px 0 color-mix(in srgb, white 40%, transparent), inset 0 0 0 0.5px color-mix(in srgb, var(--foreground) 35%, transparent);
-}
-.files-glass-screw::after {
-  content: '';
-  position: absolute;
-  left: 1.5px;
-  right: 1.5px;
-  top: 3px;
-  height: 1px;
-  transform: rotate(-35deg);
-  background: color-mix(in srgb, var(--foreground) 45%, transparent);
+  background: linear-gradient(115deg, color-mix(in srgb, white 16%, transparent) 0%, transparent 38%);
+  pointer-events: none;
 }
 
 /* Pictures: a loose pile of mounted prints, each in a margin of paper, lying its own way; pointed at, they spread. */

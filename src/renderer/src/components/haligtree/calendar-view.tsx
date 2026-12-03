@@ -932,7 +932,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
           {[...levels].sort((a, b) => DEPTH[a.mode] - DEPTH[b.mode]).map((one) => {
             const top = one === showing
             return (
-              <div key={one.mode} ref={top ? level : undefined} data-cal-level={top ? '' : undefined} data-cal-depth={one.mode} data-cal-at={dayKey(one.anchor)} data-cal-role={top ? 'here' : (one as Shadow).role}
+              <div key={one.mode} ref={top ? level : undefined} data-place-key={one.mode} data-cal-level={top ? '' : undefined} data-cal-depth={one.mode} data-cal-at={dayKey(one.anchor)} data-cal-role={top ? 'here' : (one as Shadow).role}
                 inert={!top} className={`absolute inset-0 flex min-h-0 flex-col ${top ? '' : 'opacity-0 [will-change:opacity] [&_[data-cal-body]]:[will-change:transform] [&_[data-cal-names]]:[will-change:opacity]'}`}>
                 <Kept still={!top} of={`${one.mode} ${dayKey(one.anchor)}`}>
                 {one.mode === 'month' ? (
@@ -1602,10 +1602,12 @@ function Grid({ days, wide, startTop, tasks, marks, study, onHead, onPoint, cale
               )
             })}
           </div>
+          {/* Each row as tall as a chip (h-6, which grows with the app's text size): rows fixed at 24px held 26px chips
+              once the text was larger, each one spilling into the next and the last cut off at the lane's foot (3 Dec). */}
           {/* Never more than a share of the window's height: at 560 by 400 a full lane left the hours one strip under
               it, with no empty hour in sight to add on (26 Nov). What does not fit scrolls under its fading foot. */}
-          <div ref={lane} onScroll={laneFade} className={`pointer-events-none relative grid min-h-8 gap-x-1 gap-y-[3px] overflow-y-auto py-[3px] pl-[3px] ${days.length === 1 ? 'pr-10' : 'pr-[3px]'} ${folded ? 'max-h-8 overflow-hidden' : days.length === 1 ? 'max-h-[min(276px,30vh)]' : 'max-h-[min(138px,22vh)]'} ${below && !folded ? '[mask-image:linear-gradient(to_bottom,#000_calc(100%-16px),transparent)]' : ''}`}
-            style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`, gridAutoFlow: 'row dense', gridAutoRows: '24px' }}>
+          <div ref={lane} onScroll={laneFade} className={`pointer-events-none relative grid min-h-8 gap-x-1 gap-y-[3px] overflow-y-auto py-[3px] pl-[3px] ${days.length === 1 ? 'pr-10' : 'pr-[3px]'} ${folded ? 'max-h-8 overflow-hidden' : days.length === 1 ? 'max-h-[min(calc(var(--spacing)*60+33px),30vh)]' : 'max-h-[min(calc(var(--spacing)*30+18px),22vh)]'} ${below && !folded ? '[mask-image:linear-gradient(to_bottom,#000_calc(100%-16px),transparent)]' : ''}`}
+            style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`, gridAutoFlow: 'row dense', gridAutoRows: 'calc(var(--spacing) * 6)' }}>
             {/* Bars over more than one day first, so they keep the top rows; a one-day event joins its day's list below. */}
             {events.filter((one) => one.allDay && manyDays(one) && dayKey(one.start) <= keys[keys.length - 1] && dayKey(dayjs(one.end).subtract(1, 'minute')) >= keys[0]).map((one) => {
               const from = Math.max(0, keys.indexOf(dayKey(one.start)) < 0 ? 0 : keys.indexOf(dayKey(one.start)))

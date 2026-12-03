@@ -1,5 +1,5 @@
 // Every bar at a view's foot floats over its scroller, the words blurring out under it (main.css .mf-blur-bar): a
-// note's "Add a thought…" (wide, and narrow where the whole pane scrolls), read mode's foot, the writing room's foot
+// note's "Add a thought…" (wide, and narrow where the whole pane scrolls), read mode's foot, the quiet room's foot
 // and the Journal's writer line. For each: no parent of the blur fades, masks or filters (there a backdrop blur sees
 // nothing), its layers do blur, the words do pass under the bar, the last line still scrolls clear of it, and
 // scrolling stays inside the frame budget. Light and dark pictures of each with a folder: node qa/foot-blur.mjs <dir>
@@ -164,7 +164,7 @@ try {
     report('read mode', seen, end, passing, fr, flat)
     await h.keyboard.press('Escape'); await wait(1200)
   }
-  // --- The writing room, from today's page.
+  // --- The quiet room, from today's page.
   {
     const today = new Date().toLocaleDateString('en-CA')
     await v('notes:day:save', today, { body: { type: 'doc', content } })
@@ -178,11 +178,11 @@ try {
     await shot('room')
     const fr = await frames(650, 400)
     const end = await toEnd('[data-room]', '[data-room] .ProseMirror p', '[data-room-foot]')
-    report('the writing room', seen, end, passing, fr, flat)
+    report('the quiet room', seen, end, passing, fr, flat)
     // Typing, the bar and its blur step away: the foot itself never fades.
     await h.keyboard.type('x'); await wait(700)
     const typing = await h.evaluate(() => { const foot = document.querySelector('[data-room-foot]'); return { foot: getComputedStyle(foot).opacity, layer: getComputedStyle(foot.querySelector('.mf-blur-bar > span')).opacity } })
-    check('the writing room: typing, the blur fades by its layers, the foot holding the blur never fades', typing.foot === '1' && typing.layer === '0', JSON.stringify(typing))
+    check('the quiet room: typing, the blur fades by its layers, the foot holding the blur never fades', typing.foot === '1' && typing.layer === '0', JSON.stringify(typing))
     await h.keyboard.press('Backspace')
     await h.keyboard.press('Escape'); await wait(1200)
   }

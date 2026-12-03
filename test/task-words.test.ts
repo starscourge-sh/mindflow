@@ -1,7 +1,7 @@
 // Run with: node --test test/task-words.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { advance, leadingTag, quadrantOf, readTask } from '../src/main/task-words.ts'
+import { advance, datesIn, leadingTag, quadrantOf, readTask } from '../src/main/task-words.ts'
 
 // A Monday morning, so "tomorrow" and "friday" land on known days.
 const at = new Date(2026, 9, 5, 10, 0)
@@ -279,4 +279,11 @@ test('a place in a recording is never a time, a day or a task', () => {
     assert.equal(readTask(line, now).due, null, line)
   assert.equal(readTask('[0:03] call mom about it', now).title.startsWith('[0:03]'), true)
   assert.notEqual(readTask('Meeting at 10:30 today', now).due, null)
+})
+
+test('a day and month said on that very day, in the afternoon, is today, not next year', () => {
+  // "!milestone Exam on 3 Dec" typed at 4 pm on 3 Dec marked 3 Dec of the year after.
+  const at = new Date(2026, 11, 3, 16, 0)
+  assert.equal(datesIn('Exam on 3 Dec', at)[0].date.toDateString(), new Date(2026, 11, 3).toDateString())
+  assert.equal(datesIn('Exam on 2 Dec', at)[0].date.getFullYear(), 2027)
 })

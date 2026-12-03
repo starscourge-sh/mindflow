@@ -4,7 +4,7 @@ import { useReading } from '@/lib/reads-in'
 import { HabitTicks } from './habits'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
-import { chime, tear } from '@/lib/sound'
+import { chime, binSound } from '@/lib/sound'
 import { realMove } from '@/lib/real-move'
 import { EASING, glideWay, motionNow, useByKeys } from '@/lib/motion'
 import { notes, type Day } from '@/lib/notes'
@@ -269,7 +269,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     if (was) await haligtree.saveTask(task.id, { status: 'open', due: task.dueAt, plan: task.planFor })
     if (choice === 'bin') await haligtree.saveTask(task.id, { status: 'dropped' })
     else await haligtree.saveTask(task.id, { due: shiftTo(choice === 'tomorrow' ? ahead : ahead + 6, task.dueAt) })
-    choice === 'bin' ? tear() : chime(choice === 'tomorrow' ? 'later' : 'move')
+    choice === 'bin' ? binSound() : chime(choice === 'tomorrow' ? 'later' : 'move')
     setChosen((all) => ({ ...all, [task.id]: choice }))
     // A frog moved to the Bin or past tomorrow is no longer tomorrow's.
     if (frog === task.id && choice !== 'tomorrow') void haligtree.setSettings({ frog: null })

@@ -1,4 +1,3 @@
-paper-rip.m4a: "Paper Ripping", supplied by the project owner (the shredder's discard).
 paper-fold.m4a: one fold cut from "Paper Folding", supplied by the project owner (a review card turning over).
 clock-tick.m4a: four tick-tocks cut as a loop from "Old Clock Ticking" by universfield (Pixabay, sound 352288), supplied by the project owner (the tick while a session runs).
 clock-wall.m4a: twelve ticks cut as a loop from "The Mechanical Wall Clock Ticks One Minute" by spinopel (Pixabay, sound 253101), supplied by the project owner (Wall clock, a choice of tick in Settings).
@@ -11,7 +10,6 @@ saber-on.m4a: "Swing3" (Pixabay, sound 94210) into a moment of "Saber Humming.wa
 saber-off.m4a: a moment of "Saber Humming.wav" played backwards, from the same file (out of the sandbox).
 The eight above came with no licence text in the files. Their file names follow Pixabay's download naming, whose Content License allows use in an app without credit; the sources are named here anyway.
 page-turn.m4a: the first 0.3s of paper-fold.m4a, faded and brought up to a level you can hear (a piece of writing opened, a note opened in a new pane; played faster and softer when stepping with the arrow keys). The first cut was so quiet it could not be heard.
-paper-slide.m4a: 0.28s from the middle of paper-rip.m4a, made mono, its rasp filtered off and faded in and out (read mode opening, the reading queue moving on). A pane closing plays paper-fold.m4a faster and softer.
 paper-crumple.m4a: "Crumpling Paper" by freesound_community (Pixabay, sound 106666), supplied by the project owner, made mono (a sheet crumpled on its way to the Bin, a picture taken out of a note). Pixabay's Content License allows use in an app without credit.
 
 The session sounds (Settings, "Session sound"), sent by the project owner on 17 Nov 2026 from Pixabay. Each is the

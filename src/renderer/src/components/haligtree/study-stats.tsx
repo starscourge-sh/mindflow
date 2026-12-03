@@ -247,9 +247,9 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
   }, [])
   // The weekday names' column (about 28px and its gap) comes off the room first.
   const weeks = room ? Math.max(8, Math.min(53, Math.floor((room - 8 - 34 + GAP) / (SQUARE + GAP)))) : 53
-  // A whole year with room to spare: its squares grow to fill the card's width (up to half again), where the grid
-  // stopped a fifth short of the card's right edge (3 Dec). Narrower, they keep their size and the oldest weeks go.
-  const cell = room && weeks === 53 ? Math.max(SQUARE, Math.min(Math.round(SQUARE * 1.5), Math.floor(((room - 8 - 34 + GAP) / 53 - GAP) * 2) / 2)) : SQUARE
+  // Kept small and tight at any width (the owner's rule: dots 7 to 9px, squares 10, 2 to 3px apart; spread or grown
+  // to fill a card, they read as filler): the grid ends where its weeks end.
+  const cell = SQUARE
   // Whole weeks, Monday at the top, ending on this week: today sits in the last column.
   const start = dayjs().startOf('day').subtract((dayjs().day() + 6) % 7, 'day').subtract(weeks - 1, 'week')
   const todayKey = dayjs().format('YYYY-MM-DD')

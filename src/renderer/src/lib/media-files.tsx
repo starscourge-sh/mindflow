@@ -5,7 +5,7 @@ import { readBytes } from '@/extensions/image-drop'
 import { refuse, toast, waiting } from '@/components/haligtree/ui'
 import { call, haligtree } from './haligtree'
 import { notes, smallPicture } from './notes'
-import { chime, tear } from './sound'
+import { chime, binSound } from './sound'
 import { seeTheBin } from './to-bin'
 import { clock, dated, dayName, num, plural } from '../../../main/dates'
 import { quoted } from '../../../main/clip'
@@ -77,7 +77,7 @@ export async function binFiles(srcs: string[], onDone?: () => void): Promise<voi
     ? `${quoted(stayed[0].name || 'It', 41)} stays: ${plural(stayed[0].notes, 'note')} ${stayed[0].notes === 1 ? 'holds' : 'hold'} it. Take it out of ${stayed[0].notes === 1 ? 'that note' : 'them'} first.`
     : stayed.length ? `${num(stayed.length)} stay: notes hold them.` : ''
   if (!binned.length) return void (stay && refuse(stay))
-  tear()
+  binSound()
   onDone?.()
   toast(`${binned.length === 1 ? 'Moved to the Bin' : `Moved ${num(binned.length)} to the Bin`}${stay ? `. ${stay}` : ''}`, () => void call('media:unbin', binned).then(() => chime('undo')), 'success', seeTheBin)
 }
@@ -239,7 +239,7 @@ export async function binLetGo(src: string, what: 'Picture' | 'File', stillHere:
     const others = said?.others ?? 0
     return toast(stillHere ? `${what} removed here. The note holds it again further on, so it stays` : `${what} removed from the note. It stays in Files: ${plural(others, 'other note')} ${others === 1 ? 'holds' : 'hold'} it`, () => (undoNote(), chime('undo')))
   }
-  tear()
+  binSound()
   toast(`${what} removed and moved to the Bin`, () => void call('media:unbin', [src]).then(() => (undoNote(), chime('undo'))), 'success', seeTheBin)
 }
 
@@ -247,6 +247,6 @@ export async function binLetGo(src: string, what: 'Picture' | 'File', stillHere:
 export async function binUnlinked(): Promise<void> {
   const binned = await call<string[]>('media:bin-unlinked')
   if (!binned.length) return
-  tear()
+  binSound()
   toast(binned.length === 1 ? 'Moved 1 unlinked file to the Bin' : `Moved ${num(binned.length)} unlinked files to the Bin`, () => void call('media:unbin', binned).then(() => chime('undo')), 'success', seeTheBin)
 }

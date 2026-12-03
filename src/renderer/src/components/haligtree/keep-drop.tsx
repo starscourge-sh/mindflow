@@ -1,4 +1,4 @@
-import { chime, tear } from '@/lib/sound'
+import { chime, binSound } from '@/lib/sound'
 import { useLive, haligtree, type Item, type PeriodPage, type Settings, type Task } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
 import { Island, toast } from './ui'
@@ -41,7 +41,7 @@ export function KeepOrDrop({ scale, period, page }: { scale: 'week' | 'month'; p
   const drop = async (row: Row): Promise<void> => {
     if (row.type === 'routine') {
       await haligtree.saveTask(row.id, { status: 'dropped' })
-      tear()
+      binSound()
       toast(`${quoted(row.name, 80)} is in the Bin`, () => void haligtree.saveTask(row.id, { status: 'open' }))
     } else {
       await haligtree.closeGoal(row.id, 'let go')

@@ -4,8 +4,8 @@
 // back once with ‹, and closes with Esc.
 // There is no close button and no run of dashes at the head: the first time, the foot says "Esc or click outside to
 // close", the dim round the page shows the hand; opened again, the foot no longer says it.
-// Checked on the way, against the sandbox's own database: the title page names the month and says the month's
-// "things caught"; every line copied out is a gem the book holds; the journal page says its days; the figures say
+// Checked on the way, against the sandbox's own database: the title page names the month and lists what is in the
+// issue, holding its "things caught" back for the last page; every line copied out is a gem the book holds; the journal page says its days; the figures say
 // "Things caught" and "Gems kept" as the book counts them, each a stamp on the closing sheet (its figure, then its word); every page has words, none past the page or under its
 // controls; the counter says where you are; "Copy as picture" and "Save as picture…" are on every page.
 //   qa/run-one.sh out-x wrap-first [QA_SHOTS=/some/folder]
@@ -75,7 +75,10 @@ try {
   check('it opens on the title page, the counter at 1', now?.kind === 'intro' && now.count.startsWith('1 /'), JSON.stringify(now))
   const title = await showing()
   check(`the title page names the month (${month.name})`, (title?.words ?? '').includes(month.name), title?.words.slice(0, 120))
-  check(`the title page says the month's ${recap.captures} things caught`, recap.captures > 0 && (title?.words ?? '').includes(`${recap.captures.toLocaleString('en')} things caught`), title?.words.slice(0, 200))
+  // The title page holds the haul back (the owner, 3 Dec: "do you not know what suspense is?"): it lists what is in the
+  // issue, and the month's figure waits for the last page, checked there.
+  const contents = await h.locator('[data-wrap-contents]').isVisible().catch(() => false)
+  check(`the title page lists what is in the issue and keeps the month's ${recap.captures} things caught for the last page`, recap.captures > 0 && contents && !(title?.words ?? '').includes(`${recap.captures.toLocaleString('en')} things caught`), title?.words.slice(0, 200))
 
   // The first time: no close button and no dashes at the head; the foot says how to close; the dim shows the hand.
   const first = await h.evaluate(() => ({
@@ -115,7 +118,7 @@ try {
     check(`${now.kind}: words on the page, none past it or under its controls`, (page?.words.length ?? 0) > 30 && !page.spill.length, JSON.stringify({ words: page?.words.slice(0, 80), spill: page?.spill }))
     check(`${now.kind}: the counter says ${i + 2}`, now.count.startsWith(`${i + 2} /`), now.count)
     if (now.kind === 'lines') {
-      const said = await h.evaluate(() => [...[...document.querySelectorAll('[data-wrap-sheet]')].at(-1).querySelectorAll('[data-wrap-hand]')].map((one) => one.getAttribute('aria-label') ?? one.textContent))
+      const said = await h.evaluate(() => [...[...document.querySelectorAll('[data-wrap-sheet]')].at(-1).querySelectorAll('[data-wrap-line] > p:first-child')].map((one) => (one.textContent ?? '').replace(/^“|”$/g, '').replace(/…$/, '').trim()))
       const kept = new Set(gems.map((one) => (one.title ?? '').replace(/\s+/g, ' ').trim()))
       // A kept line is a gem's own words: the name lists give it, or its own words as stored (a line kept from a note is
       // listed under a name made for it, so its words are read from the gem itself).
@@ -124,11 +127,12 @@ try {
       check('every line copied out is a gem the book holds', said.length > 0 && known.length === said.length, JSON.stringify(said))
     }
     // Gems as the one count says them (main/counts.ts, Stats' own figure), not wrap:book's `kept`.
-    // The stamps wait sealed in their envelope a moment (a click opens it at once): read once they are out.
+    // The figures simply arrive, no envelope first (the owner, 3 Dec: "tacky envelope").
     if (now.kind === 'figures') {
-      await h.locator('[data-series-sealed="sealed"]').last().click().catch(() => {})
-      for (let n = 0; n < 30 && (await h.locator('[data-series-sealed="sealed"]').count()); n++) await h.waitForTimeout(100)
-      await h.waitForTimeout(1500)
+      check('the figures come with no envelope round them and no postmark over them', !(await h.locator('[data-series-sealed]').count()) && !(await h.locator('[data-series-figures] [data-series-postmark]').count()))
+      // The stamps fade up one at a time (about 0.55 s apart), each label typing in after it: read once all are out.
+      for (let n = 0; n < 40 && !/things caught/i.test((await showing())?.words ?? ''); n++) await h.waitForTimeout(250)
+      await h.waitForTimeout(800)
       Object.assign(page, await showing())
     }
     if (now.kind === 'figures') check(`the figures say ${recap.captures} things caught and ${counted.gems} gems kept`, page.words.toLowerCase().includes(`${recap.captures.toLocaleString('en')} things caught`) && page.words.toLowerCase().includes(`${counted.gems.toLocaleString('en')} gems kept`), page.words.slice(0, 300))

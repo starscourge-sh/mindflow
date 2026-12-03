@@ -38,7 +38,7 @@ The bar: the owner's UI references board (~/Documents/haligtree/Studio/ui refere
 - [ ] Writing (all pages), a folder page with its cover, folder covers grid, a folder that opens
 - [ ] A note: title, properties, body with every block (headings, lists, tasks, quotes, code + JSON tree, maths, table, diagram, graph, pictures, gallery wall, files, voice note, embeds, links, footnotes, citations), linked mentions, "More from this source"
 - [ ] The note's ⋯ menu, right-click menu, Look submenu (page looks: ruled, dictionary, form, furniture, ornaments, stickers)
-- [ ] Writing room; read aloud player; version history; export and share cards (Square, Story, Spread)
+- [ ] Quiet room; read aloud player; version history; export and share cards (Square, Story, Spread)
 - [ ] Gems, Questions (open, answered), Lookups / Words, a term's page, Sources and a source page, People
 - [ ] Files, the PDF reader (pages, outline, highlights), the web reader, Media, YouTube
 

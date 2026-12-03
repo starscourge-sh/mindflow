@@ -67,10 +67,10 @@ const walk = async () => {
 }
 /**
  * The rule since work list 151: the title page and the last page wear the span's own light (the week Gradient Blinds,
- * the month Grainient, the year Silk, the week Particles); every page between wears its own kind's (wrap-backdrop.tsx KIND_LOOK), so two
+ * the month Grainient, the year Silk, the week Grainient); every page between wears its own kind's (wrap-backdrop.tsx KIND_LOOK), so two
  * pages of different kinds may differ and one kind always looks the same. Reads the walk and says what breaks it.
  */
-const KIND_LOOK = { lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs', reading: 'beams', met: 'beams', journal: 'particles', learned: 'particles', well: 'particles', habits: 'particles', days: 'particles', hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy' }
+const KIND_LOOK = { lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs', reading: 'beams', met: 'beams', journal: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy' }
 const litWrong = (pages, own) => pages.filter((one, i) => {
   const [kind, look] = one.split(':')
   const want = i === 0 || i === pages.length - 1 || !KIND_LOOK[kind] ? own : KIND_LOOK[kind]
@@ -250,7 +250,7 @@ try {
   const year = await room()
   await shot('05-year-last')
   await closeIt()
-  check('the week opens and closes in Particles, the year in Silk, each page between in its own kind\'s light', weekLooks.length > 1 && yearLooks.length > 1 && !litWrong(weekLooks, 'particles').length && !litWrong(yearLooks, 'silk').length, `${weekLooks.join(' ')} / ${yearLooks.join(' ')}`)
+  check('the week opens and closes in Grainient, the year in Silk, each page between in its own kind\'s light', weekLooks.length > 1 && yearLooks.length > 1 && !litWrong(weekLooks, 'grain').length && !litWrong(yearLooks, 'silk').length, `${weekLooks.join(' ')} / ${yearLooks.join(' ')}`)
   check('the week, the month and the year are bound in three different cloths', week.cloth && year.cloth && new Set([week.cloth, month1.cloth, year.cloth]).size === 3, JSON.stringify({ week: week.cloth, month: month1.cloth, year: year.cloth }))
 
   // The month again: the same cloth and the same lights in the same order, never dealt afresh.

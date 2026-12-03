@@ -1962,6 +1962,18 @@ await both('lookups-terms')
 const plain = await h.evaluate(async () => window.api.captures.create({ kind: 'note', title: 'A plain kept note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A plain kept note' }] }] } }))
 await v('notes:archive', 'captures', [term, plain], true)
 await c.go('archived'); await wait(900)
+// Archive's groups start shut (29 Nov): “Open all” beside the count shows the two, as a person opens them.
+const openAll = h.locator('[data-archive-fold-all="open"]')
+if (await openAll.count()) { await openAll.first().click(); await wait(700) }
+// The list draws only what is near the screen: scrolled down, a step at a time, until the term's row is drawn.
+await h.evaluate(async () => {
+  const has = () => [...document.querySelectorAll('[data-row]')].some((el) => el.textContent.includes('collector'))
+  let sc = document.querySelector('[data-archive]')
+  while (sc && !(sc.scrollHeight > sc.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement
+  for (let at = 0; sc && !has() && at <= sc.scrollHeight && at < 40000; at += 300) { sc.scrollTop = at; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))) }
+  ;[...document.querySelectorAll('[data-row]')].find((el) => el.textContent.includes('collector'))?.scrollIntoView({ block: 'center' })
+})
+await wait(400)
 const rowOf = (title) => h.evaluate((title) => {
   const one = [...document.querySelectorAll('[data-row]')].find((el) => el.textContent.includes(title))
   if (!one) return null

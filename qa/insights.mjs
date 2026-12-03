@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync
 import { join } from 'path'
 import { DatabaseSync } from 'node:sqlite'
 import { checks } from './harness.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { pastArrival, sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const dir = process.env.SHOTS ?? `${process.env.QA_DATA}/shots`
@@ -232,10 +232,13 @@ try {
   await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: `month:${new Date().toISOString().slice(0, 7)}` })))
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 }).catch(() => null)
   check('G. the sandbox month is a whole story, not the one thin page', (await h.locator('[data-wrap-foot]').count()) === 1)
-  // Once the page has landed (it rises into place as it opens), never while it is still arriving.
-  await h.waitForTimeout(1200)
-  // The keep row sits in the page's foot: turning the pages never moves it, nor the page.
-  const rowAt = () => h.evaluate(() => JSON.stringify([document.querySelector('[data-wrap-keep]')?.getBoundingClientRect(), document.querySelector('[data-wrap-page-card]')?.getBoundingClientRect()]))
+  // Once the page has landed (it arrives like the welcome since 2 Dec, the window's light rolling first), never while
+  // it is still arriving: measured mid-arrival, the page was still growing into its place.
+  await pastArrival(h)
+  await h.waitForTimeout(900)
+  // The keep row sits in the page's foot: turning the pages never moves its marks (Copy, Save), nor the page. The last
+  // page adds “Finish” to the row's left (wrap-story.tsx, 2 Dec), so the row's own box grows there; its marks stay put.
+  const rowAt = () => h.evaluate(() => JSON.stringify(['[data-wrap-copy]', '[data-wrap-save]', '[data-wrap-page-card]'].map((sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r && [r.left, r.top, r.width, r.height].map(Math.round) })))
   const keptAt = await rowAt()
   const seen = []
   for (let i = 0; i < 4; i++) {
@@ -243,7 +246,8 @@ try {
     await h.keyboard.press('ArrowRight')
   }
   check('G. "Copy as picture" and "Save as picture…" on every page', seen.every(Boolean), JSON.stringify(seen))
-  check('G. the keep row and the page never move as pages turn', keptAt === (await rowAt()))
+  const turnedAt = await rowAt()
+  check('G. the keep row and the page never move as pages turn', keptAt === turnedAt, `${keptAt} -> ${turnedAt}`)
   // Return on a keep button presses it, never turns or closes the book.
   const turned = await h.evaluate(() => { const was = document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-at'); document.querySelector('[data-wrap-copy]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return was === document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-at') })
   check('G. Return on a keep button is the button\'s own', turned)

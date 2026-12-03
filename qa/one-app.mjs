@@ -64,7 +64,7 @@ const dots = (scope, dot) => h.evaluate(([s, d]) => {
 // Squares: 10px, 3px apart, soft corners (not round), with their line.
 const okSquares = (seen) => !!seen && seen.n > 0 && seen.sizes.every((one) => one >= 9.5 && one <= 10.5) && seen.gap !== null && seen.gap >= 2.5 && seen.gap <= 3.5 && !seen.round && seen.corner >= 1.5 && seen.corner <= 3 && /Each square is/.test(seen.rule)
 // Strokes: hairlines 1 to 2px wide, far taller than wide, with their line.
-const okStrokes = (seen) => !!seen && seen.n > 0 && seen.sizes.every((one) => one >= 1 && one <= 2) && seen.low >= 8 && /Each stroke is/.test(seen.rule)
+const okStrokes = (seen) => !!seen && seen.n > 0 && seen.sizes.every((one) => one >= 1 && one <= 2) && seen.low >= 8 && /Each (stroke|bar) is/.test(seen.rule)
 const okDots = (seen) => !!seen && seen.n > 0 && seen.sizes.every((one) => one >= 6.5 && one <= 9) && seen.gap !== null && seen.gap >= 2 && seen.gap <= 3.5 && seen.round && /Each dot is/.test(seen.rule)
 // The face page titles wear (the heading face, --font-heading).
 const headFace = () => h.evaluate(() => { const el = document.createElement('h1'); el.className = 'text-title font-heading'; document.body.append(el); const face = getComputedStyle(el).fontFamily; el.remove(); return face })
@@ -151,7 +151,9 @@ try {
   await send('goal', goalId); await wait(1300)
   if (await waitFor(() => has('[data-road-card]'), 5000)) {
     const road = await dots('[data-road-card]', '[data-road-day] [data-dot]')
-    check('Goals: the road is round dots, 7 to 9px, 2 to 3px apart, with its line', okDots(road), JSON.stringify(road))
+    // Squares since 9 Nov (7c713b321: "drawn in small squares, as every day chart is"): small, tight, with its line.
+    const okRoad = !!road && road.n > 0 && road.sizes.every((one) => one >= 6.5 && one <= 9) && road.gap !== null && road.gap >= 2 && road.gap <= 3.5 && /Each (square|dot) is/.test(road.rule)
+    check('Goals: the road is small squares, 7 to 9px, 2 to 3px apart, with its line', okRoad, JSON.stringify(road))
     const roadCard = await material('[data-road-card]')
     const chartCard = await h.evaluate(() => { const el = document.createElement('div'); el.className = 'mf-chart'; document.body.append(el); const st = getComputedStyle(el); const said = `${st.borderTopLeftRadius} ${st.borderTopWidth} ${st.backgroundColor}`; el.remove(); return said })
     check('...its card is the charts\' card (mf-chart)', roadCard[0] === chartCard, `${roadCard[0]} vs ${chartCard}`)
@@ -165,7 +167,7 @@ try {
   // --- the Journal's year
   await go('yearpage'); await waitFor(() => has('[data-year-marks] svg'))
   const marks = await dots('[data-year-marks]', 'svg [data-stroke]')
-  check('the Journal\'s year is a hairline a day, with its line', okStrokes(marks), JSON.stringify(marks))
+  check('the Journal\'s year is a stroke a day under its twelve month bars, with its line', okStrokes(marks), JSON.stringify(marks))
   check('...today and the marked days taller strokes', marks.tall > marks.low, JSON.stringify(marks))
   check('...no ruler of ticks', !(await has('[data-year-marks] path')))
   check('...the months named under it', (await h.evaluate(() => document.querySelector('[data-year-marks] [data-year-months]')?.textContent ?? '')).includes('Jan'))

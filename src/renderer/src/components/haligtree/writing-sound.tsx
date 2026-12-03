@@ -7,14 +7,14 @@ import { SCAPES, chime, scapeSample, scapeStart, scapeStop, type Scape } from '@
 import { useEditorDom } from '@/lib/editor-dom'
 
 /**
- * Sound while you write on today's page or in the writing room: the chosen
+ * Sound while you write on today's page or in the quiet room: the chosen
  * soundscape builds over about a minute and a half once you start, and goes when
  * you leave, close the window, or stop for two minutes.
  */
 export function useWritingSound(editor: Editor | null, on: boolean, room = false): void {
   const settings = useLive(haligtree.settings, null as Settings | null)
   const kind = (settings?.writingSound ?? 'off') as Scape
-  // Leaving the writing room hushes it by any way out, even back on today's page, where it comes again only with
+  // Leaving the quiet room hushes it by any way out, even back on today's page, where it comes again only with
   // the next words written (the user, 20 Nov 2026: "pressed escape, it's still playing").
   const inRoom = useRef(room)
   useEffect(() => {
@@ -63,7 +63,7 @@ export function useWritingSound(editor: Editor | null, on: boolean, room = false
 const soundWords = (kind: Scape): string => (kind === 'off' ? 'No sound while writing' : `${SCAPES.find((one) => one.id === kind)?.label ?? 'A sound'} while writing`)
 
 /**
- * The quiet "No sound while writing" control, in the writing room's foot and the day's
+ * The quiet "No sound while writing" control, in the quiet room's foot and the day's
  * writer's line: one small menu of soundscapes, each heard as
  * the pointer rests on it.
  */

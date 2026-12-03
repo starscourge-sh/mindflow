@@ -29,7 +29,7 @@ const make = async (title, target, from) => {
 }
 const openGoal = async (id) => { await send('goal', id); await h.waitForTimeout(1300) }
 const tab = async (name) => {
-  await h.evaluate((name) => [...document.querySelectorAll('[data-list-tabs] button')].find((one) => (one.getAttribute('aria-label') ?? '').startsWith(name))?.click(), name)
+  await h.evaluate((name) => [...document.querySelectorAll('[data-list-tabs] button, [data-float-switch] button')].find((one) => (one.getAttribute('aria-label') ?? '').startsWith(name))?.click(), name)
   await h.waitForTimeout(700)
 }
 // Every name in the open "…" or right-click menu, with a signature of its drawing.
@@ -159,7 +159,7 @@ try {
   for (const width of [760, 900, 1260, 1440, 1700, 2000]) {
     await size(width, 800)
     await openGoal(g421)
-    const seen = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button')].map((b) => {
+    const seen = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button, [data-float-switch] button')].map((b) => {
       const r = b.getBoundingClientRect(); const head = b.closest('header').getBoundingClientRect()
       return r.width && (r.right > head.right + 0.5 || r.left < head.left - 0.5) ? b.innerText.replace(/\s+/g, ' ') : null
     }).filter(Boolean))
@@ -173,7 +173,7 @@ try {
     await size(1440, 900)
     await send('task', task.id)
     await h.waitForTimeout(1500)
-    const cutTasks = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button, [data-list-count]')].map((b) => {
+    const cutTasks = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button, [data-float-switch] button, [data-list-count]')].map((b) => {
       const r = b.getBoundingClientRect(); const head = b.closest('header').getBoundingClientRect()
       return r.width && (r.right > head.right + 0.5 || b.scrollWidth > b.clientWidth + 1) ? b.innerText.replace(/\s+/g, ' ') : null
     }).filter(Boolean))
@@ -214,7 +214,7 @@ try {
   check('Goals lists every dated goal, the far-off ones too (the count stays true)', [near, g56, g364, g365, g421, g611].every((id) => ids.includes(id)) && !ids.includes(life), JSON.stringify(ids))
   check('the far-off ones sit under "More than a year away", at the foot', (await headOver(g421)) === 'More than a year away' && (await headOver(g611)) === 'More than a year away' && ids.indexOf(g421) > ids.indexOf(g365), `${await headOver(g421)} / ${await headOver(g611)}`)
   check('a goal 365 days away is within a year, above the heading', (await headOver(g365)) !== 'More than a year away', await headOver(g365))
-  const count = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button')].find((one) => (one.getAttribute('aria-label') ?? '').startsWith('Goals'))?.getAttribute('aria-label'))
+  const count = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button, [data-float-switch] button')].find((one) => (one.getAttribute('aria-label') ?? '').startsWith('Goals'))?.getAttribute('aria-label'))
   check('the Goals count counts them all', /\b6$/.test(count ?? ''), count)
   if (SHOTS) await shot('list')
   // A year on: its day comes within a year, and it moves up by itself.

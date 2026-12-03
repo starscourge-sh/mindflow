@@ -18,7 +18,7 @@ import { minutesToRead, sizeOf } from '@/lib/note-size'
  * Writer's tools, as iA Writer and Scrivener have them: a focus band that
  * dims all but the sentence or paragraph you are on, an aim for the words
  * (word-aim.tsx: a thin line that fills, a soft chime at the aim), and a
- * short report on the prose in plain sentences. In the writing room's foot,
+ * short report on the prose in plain sentences. In the quiet room's foot,
  * and in a piece of Writing's own menu.
  */
 
@@ -104,7 +104,7 @@ const focusPlugin = (focus: Exclude<Focus, 'off'>): Plugin => new Plugin({
   }
 })
 
-/** The focus band on this editor, as chosen, and only in the writing room (`on`): chosen there, it never dims a page read or written outside it. */
+/** The focus band on this editor, as chosen, and only in the quiet room (`on`): chosen there, it never dims a page read or written outside it. */
 export function useFocusBand(editor: Editor | null, on: boolean): void {
   const focus = useFocus()
   useEffect(() => {
@@ -145,7 +145,7 @@ const askAim = (): void => void window.dispatchEvent(new CustomEvent('haligtree:
 /** The tools as rows for a page's own menu. */
 export function writerMenu(editor: Editor | null, report: (text: string) => void): { label: string; run: () => void }[] {
   return [
-    // Focusing on a sentence or paragraph is the writing room's own: it is chosen there, where it shows.
+    // Focusing on a sentence or paragraph is the quiet room's own: it is chosen there, where it shows.
     { label: 'Set a word aim', run: askAim },
     ...(editor ? [
       { label: 'How it reads', run: () => void fullReport(editor).then(report) },
@@ -158,7 +158,7 @@ export function writerMenu(editor: Editor | null, report: (text: string) => void
 /** The Prose report with what the grammar checker found folded in (it loads on first use). */
 const fullReport = (editor: Editor): Promise<string> => grammarSentence(editor.state.doc).then((line) => `${proseReport(editor)} ${line}`, () => proseReport(editor))
 
-/** The tools in the writing room's foot: Focus (off, sentence, paragraph), Aim, and the report over the foot. */
+/** The tools in the quiet room's foot: Focus (off, sentence, paragraph), Aim, and the report over the foot. */
 export function WriterTools({ editor, proof = false, live = proof }: { editor: Editor | null; /** Proofread and the grammar line in the report: Writing and the Journal. */ proof?: boolean; /** "Check as I write" too: Writing only, so a day's pages are never marked up as they are written. */ live?: boolean }): React.JSX.Element {
   const focus = useFocus()
   const [report, setReport] = useState<string | null>(null)

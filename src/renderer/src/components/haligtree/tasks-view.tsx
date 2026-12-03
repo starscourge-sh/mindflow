@@ -41,6 +41,7 @@ import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './pass'
 import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
+import { OverDraft } from './over-draft'
 import { Display, arrange, useView, type Facet } from './display'
 import { startGoal } from './goals-view'
 import { ThreeMark, saveThree } from './day-list'
@@ -2192,6 +2193,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           <VirtualList
             items={inOrder(order)}
             keyOf={(row) => ('writer' in row ? 'writer' : 'slot' in row ? `slot-${row.slot}` : 'id' in row ? row.id : `heading-${row.key}`)}
+            // A task row stands about 80px (its name and its line of chips), a heading about 44px: guessed at the list's
+            // default 48, rows coming into view as many subtasks fold shut measured larger at once, and the page jumped.
+            sizeOf={(row) => ('key' in row && !('id' in row) ? 44 : 80)}
             // While a line is written in the list, the list keeps it in view: one started at the end of a long Today
             // stood below the rows drawn, so starting it looked like nothing happened (the user, 25 Nov).
             cursor={writing && !writing.step ? rows.findIndex((row) => 'writer' in row) : shown[cursor] ? rows.indexOf(shown[cursor]) : undefined}
@@ -3013,6 +3017,8 @@ function Sessions({ taskId, title }: { taskId: string; title: string }): React.J
       ) : (
         <StartFocus taskId={taskId} title={title} />
       )}
+      {/* Kept going past time: each overrun not yet counted, dashed, with its two answers. */}
+      {sessions.filter((one) => one.overState === 'draft').map((one) => <OverDraft key={one.id} session={one} className="mx-1 mb-1" />)}
       {/* The ended ones, recaps and all, are in the Log just below. */}
     </Island>
     </div>

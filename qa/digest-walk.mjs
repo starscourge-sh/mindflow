@@ -3,7 +3,7 @@
 // window, the line written on, the name rising, the scene drawing in to the card, the page coming up), framed every
 // 50 ms for its first two seconds (40 frames), then every half second to the page; left alone on the title page, one
 // turn by itself (Stories-style), framed every 50 ms round the turn (40 frames); every page in light and dark; the
-// share sheet's three shapes; "Finish" on the last page. Then a silent check that the score is wired: it is written
+// share sheet's three shapes; "Finish" on the last page; the music's own switch, with the app's sounds off. Then a silent check that the score is wired: it is written
 // into an OfflineAudioContext (memory, never a speaker), and the live music is never made under test.
 // Frames go to QA_SHOTS (default qa/local.noindex/digest-all). Lay them beside the owner's 2 Dec shots
 // (~/Documents/haligtree/Studio/research/digest-review-2dec/4777-4805.png): pages-<kind>-<look>.png.
@@ -65,13 +65,22 @@ try {
   // The onboarding's staging runs about 9 s before the page comes up (by the app's own clock, from the ask); never the
   // loader in its place, never a race.
   const { up } = await record()
-  check('the arrival holds the light and the name for about 9 s before the page comes up', up !== null && up >= 7000 && up <= 15000, String(up))
+  check('the arrival holds the light, the name and the build-up for about 14 s before the page comes up', up !== null && up >= 11000 && up <= 20000, String(up))
   check('the pages wait for the arrival: still the title page when it ends', (await record()).turns.every((one) => one.at === 0 || one.t > up), JSON.stringify(await record()))
   // One turn by itself: the title page's clock starts once the arrival has ended; frames every 50 ms from just before it ends.
+  // The foot is the gull's horizon now (the owner, 3 Dec: "i liked the seagul better"): no row of segments, the
+  // gull on its line, and the page's clock said on the line itself.
+  const foot0 = await h.evaluate(() => {
+    const thread = document.querySelector('[data-wrap-thread]')
+    const gull = thread?.querySelector('[data-wrap-gull]')
+    const box = gull?.getBoundingClientRect()
+    return { thread: thread?.getAttribute('data-wrap-thread') ?? null, gull: box ? Math.round(box.left) : null, segments: document.querySelectorAll('[data-wrap-progress], [data-wrap-progress-now]').length, slab: getComputedStyle(document.querySelector('[data-wrap-foot]')).backgroundColor }
+  })
+  check('the foot is the gull on its horizon, with no segmented bars and no slab behind it', foot0.thread === `1/${(await state()).count.split('/')[1]?.trim()}` && foot0.gull !== null && !foot0.segments && /rgba\(0, 0, 0, 0\)|transparent/.test(foot0.slab), JSON.stringify(foot0))
   const clock = await h.evaluate(async () => {
     for (let i = 0; i < 60; i++) {
-      const now = document.querySelector('[data-wrap-progress-now="running"]')
-      if (now) return parseFloat(getComputedStyle(now).animationDuration)
+      const now = document.querySelector('[data-wrap-clock="running"]')
+      if (now) return Number(now.getAttribute('data-wrap-clock-s'))
       await new Promise((done) => setTimeout(done, 100))
     }
     return null
@@ -88,6 +97,10 @@ try {
     const after = turns.filter((one) => one.t > up)
     const apart = after.slice(1).every((one, i) => one.t - after[i].t >= 5500)
     check('it turned to the second page by itself, then one page at a time, each when its clock ran out', after[0]?.at === 1 && after[0].t - up >= 6000 && after.every((one, i) => one.at === i + 1) && apart, JSON.stringify({ up, turns }))
+    // The gull flew on along its line with the turn.
+    await wait(1200)
+    const flown = await h.evaluate(() => Math.round(document.querySelector('[data-wrap-thread] [data-wrap-gull]')?.getBoundingClientRect().left ?? -1))
+    check('with the turn, the gull flew on along its horizon', foot0.gull !== null && flown > foot0.gull + 4, JSON.stringify({ before: foot0.gull, after: flown }))
   }
   // Every page, light and dark: held on the foot so nothing turns while it is looked at.
   const foot = await h.locator('[data-wrap-controls]').boundingBox()
@@ -100,6 +113,12 @@ try {
     if (!now || seen.includes(now.at)) break
     seen.push(now.at)
     await wait(1400)
+    // The journal's "Day by day": every day one small dot (7 to 9 px), its meaning in fill and colour, never in size.
+    if (now.kind === 'journal') {
+      const dots = await h.evaluate(() => [...[...document.querySelectorAll('[data-wrap-sheet]')].at(-1).querySelectorAll('[data-mood-day]')].map((one) => { const box = one.getBoundingClientRect(); return [Math.round(box.width * 10) / 10, Math.round(box.height * 10) / 10] }))
+      const sizes = new Set(dots.map(([w, hh]) => `${w}x${hh}`))
+      check('"Day by day": every dot the same small size', !dots.length || (sizes.size === 1 && dots[0][0] >= 7 && dots[0][0] <= 9), JSON.stringify([...sizes]))
+    }
     await c.both(join(SHOTS, `pages-${String(now.at + 1).padStart(2, '0')}-${now.kind}`))
     await h.keyboard.press('ArrowRight')
     await wait(600)
@@ -117,7 +136,7 @@ try {
   await wait(400)
   // Esc on the share sheet closes the sheet, never the digest under it (the 2 Dec run closed both).
   check('Esc on the share sheet closes only the sheet', (await h.locator('[data-share-card]').count()) === 0 && !!(await state()), JSON.stringify(await state()))
-  // Finish on the last page: the "Kept" postmark, then the card goes.
+  // Finish on the last page: a beat on the page as it is (no "Kept" postmark over it), then the card goes.
   await h.keyboard.press('End')
   await wait(1200)
   const finish = h.locator('[data-wrap-finish]')
@@ -125,20 +144,34 @@ try {
   if (await finish.count()) {
     await finish.click()
     for (let i = 0; i < 12; i++) { await shot(`finish-${String(i).padStart(2, '0')}`); await wait(150) }
+    check('"Finish" lays no postmark or envelope over the page', !(await h.locator('[data-wrap-kept], [data-series-sealed], [data-series-figures] [data-series-postmark]').count()))
     await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 }).then(() => check('"Finish" closes it after its moment', true), () => check('"Finish" closes it after its moment', false, 'still open'))
   }
   // Opened again: the short arrival, skipped by one click.
   await open()
   await h.waitForSelector('[data-wrap-card="intro"]', { timeout: 15000 })
-  check('opened again, the short arrival', (await state())?.arrival === 'short')
+  check('opened again, the full arrival again (every opening takes its time)', (await state())?.arrival === 'full')
   await pastArrival(h)
+  // A reader who turned the app's sounds off still has the digest's music: its own switch, the speaker in the foot.
+  // Turned off there, it stays off (the setting), and on again the same way.
+  const api = (channel, patch) => h.evaluate(([c, p]) => window.api.haligtree(c, ...(p ? [p] : [])), [channel, patch])
+  await api('settings:set', { sounds: false })
+  await wait(400)
+  const speaker = h.locator('[data-wrap-music]')
+  check('with the app\'s Sounds off, the digest\'s speaker still works and reads on', await speaker.getAttribute('data-wrap-music') === 'on' && await speaker.isEnabled())
+  await speaker.click()
+  await wait(400)
+  check('its speaker turns the music off, kept as its own setting', await speaker.getAttribute('data-wrap-music') === 'off' && (await api('settings')).wrapMusic === false)
+  await speaker.click()
+  await wait(400)
+  check('and on again', (await api('settings')).wrapMusic === true && (await api('settings')).sounds === false)
+  const track = await speaker.getAttribute('data-wrap-track')
   await h.keyboard.press('Escape')
   await wait(500)
 
-  // The score, silently: written into memory, never played; and the live music never made under test.
-  const score = await h.evaluate(() => window.haligtreeWrapScore?.())
-  check('the score is wired: the organ holds its chord, the clock ticks the arrival, the figure plays from page two, and it makes sound in memory',
-    !!score && score.opening.organ >= 1 && score.opening.clock >= 5 && score.figureBars >= 1 && score.peak > 0.001 && score.peak < 1, JSON.stringify(score))
+  // Which piece this digest plays is read off its speaker (lib/digest-track.ts, test/digest-track.test.ts); under
+  // test it is named but never fetched or played.
+  check('the digest names its piece of music', /^[a-z-]+$/.test(track ?? ''), String(track))
   const live = await h.evaluate(() => window.haligtreeWrapMusic?.())
   check('under test the live music is never made', live?.made === false, JSON.stringify(live))
   check('no errors in the window', !c.errors.length, c.errors.slice(0, 3).join(' | '))

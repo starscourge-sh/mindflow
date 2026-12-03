@@ -3,6 +3,7 @@ import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { num } from '../../../../main/dates'
 import { awakeFrames, still, useStill } from '@/lib/motion'
 import { PAPER, TYPE } from './wrap-look'
+import { PRESS } from './ink'
 
 /**
  * The drawn and set pieces of Wrapped's pages: ink drawings with one watercolour wash (drawn here, never borrowed art),
@@ -743,25 +744,16 @@ const ART: Record<DrawingKind, Art> = {
   }
 }
 
-/** A small fixed tilt from a word, so a stamp lands the same way every time it is drawn. */
-const lean = (word: string, spread: number): number => {
-  let h = 7
-  for (const one of word) h = (h * 31 + one.charCodeAt(0)) >>> 0
-  return ((h % 1000) / 1000 - 0.5) * spread
-}
-
-/** A rubber date stamp (NOV 26): an inked box, a little crooked, its ink a little thin in one corner. */
-export function DateStamp({ label, color, className = '', thump }: { label: string; color: string; className?: string; /** Pressed onto the page this many seconds in: it comes down from a little above, larger, and lands hard. */ thump?: number }): React.JSX.Element {
-  const tilt = lean(label, 9)
+/**
+ * The page's date (NOV 26), set quietly in small capitals in the corner as a printed page dates itself: no inked box,
+ * no tilt, no thump (the owner, 3 Dec: "tacky stamp"). It fades in with the page's accent.
+ */
+export function DateStamp({ label, color, className = '', thump }: { label: string; color: string; className?: string; /** Seconds in before it fades in. */ thump?: number }): React.JSX.Element {
   return (
-    <motion.span aria-hidden data-wrap-date className={`inline-grid place-items-center px-[0.5em] py-[0.15em] text-[0.72em] font-bold tracking-[0.18em] uppercase ${className}`}
-      style={{
-        color, border: `1.5px solid color-mix(in srgb, ${color} 78%, transparent)`, borderRadius: '3px 4px 2px 5px',
-        background: `radial-gradient(ellipse at 35% 45%, color-mix(in srgb, ${color} 12%, transparent), transparent 70%)`,
-        textShadow: `0.35px 0.25px 0.5px color-mix(in srgb, ${color} 50%, transparent)`
-      }}
-      initial={thump === undefined ? false : { opacity: 0, scale: 1.5, rotate: tilt - 4 }} animate={{ opacity: 0.88, scale: 1, rotate: tilt }}
-      transition={{ type: 'spring', stiffness: 760, damping: 30, mass: 0.8, delay: thump ?? 0, opacity: { duration: 0.08, delay: thump ?? 0 } }}>{label}</motion.span>
+    <motion.span aria-hidden data-wrap-date className={`inline-block pt-[0.3em] text-[0.72em] font-semibold tracking-[0.16em] uppercase tabular-nums ${className}`}
+      style={{ color: `color-mix(in srgb, ${color} 70%, var(--wp-quiet))`, fontFamily: TYPE.label, ...PRESS }}
+      initial={thump === undefined ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+      transition={{ duration: 0.5, ease: 'easeOut', delay: thump ?? 0 }}>{label}</motion.span>
   )
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { chime, tear } from '@/lib/sound'
+import { chime, binSound } from '@/lib/sound'
 import { realMove } from '@/lib/real-move'
 import { EASE, still as calm, useByKeys } from '@/lib/motion'
 import { unloaded, useLive, haligtree, type PeriodPage, type Task } from '@/lib/haligtree'
@@ -102,7 +102,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     else if (choice === 'someday') await haligtree.saveTask(task.id, { due: null, plan: 'someday' })
     // Next Monday, at the time it had.
     else await haligtree.saveTask(task.id, { due: shiftTo(8 - gone, task.dueAt) })
-    choice === 'bin' ? tear() : chime(choice === 'someday' ? 'later' : 'move')
+    choice === 'bin' ? binSound() : chime(choice === 'someday' ? 'later' : 'move')
     setChosen((all) => ({ ...all, [task.id]: choice }))
     const next = open.findIndex((other, at) => at > open.indexOf(task) && !chosen[other.id] && other.id !== task.id)
     if (next >= 0) setCursor(next)

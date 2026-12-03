@@ -68,7 +68,10 @@ const measure = (w, scope) => w.evaluate((scope) => {
   const inPage = (el) => seen(el.getBoundingClientRect()) && !el.closest('[data-task-detail], .note-pane, [data-radix-popper-content-wrapper]')
   const all = (sel) => [...root.querySelectorAll(sel)].filter(inPage)
   const out = {}
-  const add = (role, value) => { if (value === null || value === undefined) return; (out[role] ??= new Set()).add(value) }
+  // Which thing stood at each edge, said when the edges differ: the first one found for each role and value.
+  const who = {}
+  let at = null
+  const add = (role, value) => { if (value === null || value === undefined) return; (out[role] ??= new Set()).add(value); who[`${role} ${value}`] ??= (at?.textContent ?? '').trim().slice(0, 24) }
   const header = root.querySelector(':scope > section > header, section > header')
   // A bar that leads with tabs (Tasks): the first tab's pill on the box edge, its word on the ink edge; else the count.
   // (its tabs are measured with every row of tabs, below)
@@ -84,7 +87,13 @@ const measure = (w, scope) => w.evaluate((scope) => {
     if (mark) add('add +', x(markLeft(mark)))
   }
   for (const one of all('[data-day-progress], [data-day-budget], [data-today-cap], [data-banner]')) add('banner words', ink(one))
-  for (const one of all('[data-kind-chips], [data-everything-filter]')) add('chips', ink(one))
+  // Filter chips drawn as boxes (a border each) stand on the box edge, as cards do (captures-view.tsx, bin-view.tsx); the
+  // words of a chip row with no box (the Inbox's "said" line) stand on the ink edge.
+  for (const one of all('[data-kind-chips], [data-everything-filter]')) {
+    const first = ink(one)
+    const boxed = first !== null && [...one.querySelectorAll('*')].some((el) => { const st = getComputedStyle(el); const r = el.getBoundingClientRect(); return seen(r) && x(r.left) === first && parseFloat(st.borderLeftWidth) > 0 && !/rgba\(.*, 0\)|transparent/.test(st.borderLeftColor) })
+    add(boxed ? 'chip box' : 'chips', first)
+  }
   for (const one of all('[data-example-frame] > [role=note]')) { add('example card', x(one.getBoundingClientRect().left)); add('example words', ink(one)) }
   const rows = [...new Set(all('[data-task-row], [data-row][data-id], [data-tag-stream] article').filter((one) => !one.parentElement.closest('[data-task-row]'))
     .map((one) => (!one.matches('[data-task-row]') && one.parentElement.querySelector('[data-task-tick]') && one.parentElement.querySelectorAll('[data-row]').length === 1 ? one.parentElement : one)))]
@@ -104,6 +113,7 @@ const measure = (w, scope) => w.evaluate((scope) => {
   const tops = rows.map((one) => Math.round(one.getBoundingClientRect().top))
   const grid = tops.some((top, at) => tops.indexOf(top) !== at)
   for (const row of rows) {
+    at = row
     const tick = row.querySelector('[data-task-tick]')
     const r = row.getBoundingClientRect()
     if (row.closest('[data-week-day], [data-quadrant]')) continue
@@ -122,11 +132,11 @@ const measure = (w, scope) => w.evaluate((scope) => {
     if (title) add('task words', x(title.getBoundingClientRect().left))
     for (const under of row.querySelectorAll('[data-task-meta], [data-task-ask]')) if (seen(under.getBoundingClientRect())) add('under the words', x(under.getBoundingClientRect().left))
   }
-  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v].sort((a, b) => a - b)]))
+  return { ...Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v].sort((a, b) => a - b)])), who }
 }, scope)
 
 // The rule: boxes on one edge, ink on one edge, text and what hangs under it on one.
-const BOX = ['card box', 'tab pill', 'add box', 'example card', 'heading rule', 'row box']
+const BOX = ['card box', 'chip box', 'tab pill', 'add box', 'example card', 'heading rule', 'row box']
 const INK = ['chips', 'header words', 'tab words', 'add +', 'banner words', 'heading words', 'row first ink', 'example words']
 function judge(name, got, { box = BOX, ink = INK } = {}) {
   const boxes = [...new Set(box.flatMap((role) => got[role] ?? []))]
@@ -134,7 +144,8 @@ function judge(name, got, { box = BOX, ink = INK } = {}) {
   const words = [...new Set([...(got['task words'] ?? []), ...(got['under the words'] ?? [])])]
   const spread = (list) => (list.length ? Math.max(...list) - Math.min(...list) : 0)
   check(`${name}: boxes share one edge`, spread(boxes) <= 1, boxes.join(' / '))
-  check(`${name}: words and marks start on one edge`, spread(inks) <= 1, inks.join(' / '))
+  const said = (roles) => Object.entries(got.who ?? {}).filter(([k]) => roles.some((role) => k.startsWith(`${role} `))).map(([k, v]) => `${k}${v ? ` "${v}"` : ''}`).join('; ')
+  check(`${name}: words and marks start on one edge`, spread(inks) <= 1, `${inks.join(' / ')}${spread(inks) > 1 ? ` (${said(ink)})` : ''}`)
   if (words.length) check(`${name}: a task's words and what hangs under them share one edge`, spread(words) <= 1, words.join(' / '))
   if (boxes.length && inks.length) check(`${name}: the ink edge sits inside the box edge`, Math.min(...inks) > Math.max(...boxes), `${Math.max(...boxes)} < ${Math.min(...inks)}`)
 }

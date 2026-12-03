@@ -1,5 +1,5 @@
 import { askFolder } from './folders'
-import { chime, tear, type Cue } from './sound'
+import { chime, binSound, type Cue } from './sound'
 import { unquoted } from '../../../main/clip'
 import { binned, seeTheBin } from './to-bin'
 import { binFlight } from './fly-home'
@@ -575,7 +575,7 @@ export function closeTask(id: string, then?: () => void): void {
     land?.()
     // A page that had it open moves on to the next itself; otherwise, as asked.
     if (binned([id])) then?.()
-    tear()
+    binSound()
     // Said where it went: the Bin, one key away, as every move there says it.
     toast('Closed without doing: it is in the Bin', () => void (expectBack([id]), haligtree.saveTask(id, { status: 'open' })).then(() => window.dispatchEvent(new CustomEvent('haligtree:came-back', { detail: [id] }))), 'success', seeTheBin)
   })

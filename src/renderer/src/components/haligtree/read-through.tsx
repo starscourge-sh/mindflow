@@ -3,7 +3,7 @@ import { ProgressBar } from './progress-bar'
 import { fieldOf } from '../capture-list'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { chime, paper } from '@/lib/sound'
+import { chime, pageTurn } from '@/lib/sound'
 import { FLOAT } from '@/lib/float'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { toMarkdown } from '@/lib/export'
@@ -390,7 +390,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
         return
       }
       // On to the next: a sheet slid across, the last one put aside.
-      paper('slide')
+      pageTurn(true)
       setAt(at + 1)
     },
     open: (): void => {
@@ -412,7 +412,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
     const back = (): void => (setSortedHere((all) => all.filter((one) => one !== id)), setAt(here))
     if (said && undo) toast(said, () => void undo().then(() => (chime('undo'), back())))
     const to = stepFrom(here, 1, skip) >= 0 ? stepFrom(here, 1, skip) : stepFrom(here, -1, skip)
-    if (to >= 0) return void (paper('slide'), setAt(to))
+    if (to >= 0) return void (pageTurn(true), setAt(to))
     // None left: the reading ends, and the group's count rolls to nothing behind it.
     setTimeout(() => chime('wrapped'), 200)
     onClose()

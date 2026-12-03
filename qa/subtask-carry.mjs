@@ -42,7 +42,9 @@ const sample = (ids) => h.evaluate((ids) => {
       cards: document.querySelectorAll('.mf-drag-picture [data-carried-card]').length,
       words: card?.querySelector('[data-drag-label]')?.textContent ?? '',
       marks: card?.querySelector('[data-card-marks]')?.textContent ?? '',
-      a: top(ids.a), b: top(ids.b), next: ids.next ? top(ids.next) : null
+      a: top(ids.a), b: top(ids.b), next: ids.next ? top(ids.next) : null,
+      // The scroller's place and height: a list near its foot is pulled down by the browser as it gets shorter.
+      s: (() => { let sc = rowOf(ids.a)?.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement; return sc ? [Math.round(sc.scrollTop), sc.scrollHeight] : null })()
     }
   }
   window.__sampler = setInterval(() => (window.__samples.push(read()), window.__samples.length >= 120 && clearInterval(window.__sampler)), 50)
@@ -102,7 +104,7 @@ try {
   let list = await samples()
   const shut = await h.evaluate(() => ({ open: [...document.querySelectorAll('[data-kids-fold]')].filter((one) => one.getAttribute('aria-expanded') === 'true').length, subtasks: document.querySelectorAll('[data-subtask-of]').length }))
   check('⌥-click folds every task\'s subtasks: none open, none drawn', shut.open === 0 && shut.subtasks === 0, JSON.stringify(shut))
-  check('folding, the rows under them glide up (no 50 ms step covers most of the way)', glided(list, 'a').ok, JSON.stringify(glided(list, 'a')))
+  check('folding, the rows under them glide up (no 50 ms step covers most of the way)', glided(list, 'a').ok, `${JSON.stringify(glided(list, 'a'))} ${list.slice(0, 12).map((one) => `${one.t - list[0].t}:${one.a}/${one.kidsSeen}/${one.s}`).join(' ')}`)
 
   // 2 ⌥-click again unfolds them all, gliding open.
   await sample({ parent: parent.id, a: a.id, b: b.id })

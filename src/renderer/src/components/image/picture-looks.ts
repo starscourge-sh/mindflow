@@ -19,7 +19,7 @@ export function labelAt(editor: Editor, at: number): void {
   const node = editor.state.doc.nodeAt(at)
   if (node?.type.name !== "image") return
   const on = !node.attrs.label
-  editor.chain().focus().setNodeSelection(at).updateAttributes("image", { label: on }).run()
+  editor.chain().focus(null, { scrollIntoView: false }).setNodeSelection(at).updateAttributes("image", { label: on }).run()
   chime(on ? "on" : "off")
   // A label needs words: with none yet, the caret goes where they are written.
   if (on && !node.attrs.caption) startCaption(editor, at)
@@ -31,7 +31,7 @@ export function bleedAt(editor: Editor, at: number): void {
   if (node?.type.name !== "image") return
   const on = !node.attrs.bleed
   let others = 0
-  editor.chain().focus().command(({ tr }) => {
+  editor.chain().focus(null, { scrollIntoView: false }).command(({ tr }) => {
     if (on) tr.doc.descendants((one, pos) => {
       if (one.type.name === "image" && one.attrs.bleed && pos !== at) (tr.setNodeAttribute(pos, "bleed", false), others++)
     })
@@ -52,7 +52,7 @@ export function bleedAt(editor: Editor, at: number): void {
 export async function cutoutAt(editor: Editor, at: number): Promise<void> {
   const node = editor.state.doc.nodeAt(at)
   if (node?.type.name !== "image") return
-  const set = (next: Record<string, unknown>): void => void editor.chain().focus().setNodeSelection(at).updateAttributes("image", next).run()
+  const set = (next: Record<string, unknown>): void => void editor.chain().focus(null, { scrollIntoView: false }).setNodeSelection(at).updateAttributes("image", next).run()
   if (node.attrs.cutoutOn) return void (set({ cutoutOn: false, sticker: false }), chime("off"), toast("The whole picture is back", () => (editor.chain().focus().undo().run(), chime("undo"))))
   const src = String(node.attrs.src ?? "")
   if (node.attrs.cutout) return void (set({ cutoutOn: true, sticker: true }), chime("reveal"))

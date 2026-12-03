@@ -4,6 +4,7 @@ import { awayDays } from './away'
 import { database } from './captures'
 import { focusStats, streaks, taskFocus, type BreakRow, type FocusRow } from './focus-numbers'
 import { noteTags } from './book-tags'
+import { overCounted } from './counts'
 
 /**
  * The numbers behind how sessions went: one task's (its panel) and all of
@@ -14,7 +15,8 @@ import { noteTags } from './book-tags'
  */
 
 const ROW = `s.id, s.task_id as taskId, coalesce(s.goal, t.title, '') as title, s.started_at as startedAt, s.ended_at as endedAt,
-  coalesce(s.paused_ms, 0) as pausedMs, s.planned_ms as plannedMs, s.abandoned_at as abandonedAt`
+  coalesce(s.paused_ms, 0) as pausedMs, s.planned_ms as plannedMs, s.abandoned_at as abandonedAt,
+  ${overCounted('s.')} as overMs`
 
 export function registerFocusStats(): void {
   const db = database()

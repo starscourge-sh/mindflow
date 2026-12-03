@@ -672,8 +672,8 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const all = (fits([...(show ? [show, 'separator' as const] : []), ...menu, ...dating]) as typeof menu).filter((item) => item && (item === 'separator' || !OWN.includes(item.label))) as Exclude<MenuItem | { label: string; items: RowItem[] }, false | null | undefined>[]
   // The ways to look at this note, together at the top of "…", each saying how it differs from the others.
   const VIEW_SAYS: Record<string, string> = {
-    'Writing room': 'The page alone, full screen, to write',
-    'Leave the writing room': 'Back to the page as it was',
+    'Quiet room': 'The page alone, full screen, to write',
+    'Leave the quiet room': 'Back to the page as it was',
     'Open to the side': 'Beside what is open now',
     'Open in a new window': 'A window of its own',
     'Open in a small window': 'Keeps writing there while quick capture stays free'
@@ -687,7 +687,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const given = all.filter((item): item is Line | Nest => item !== 'separator')
   const named = (test: (label: string) => boolean): (Line | Nest)[] => given.filter((item) => test(item.label))
   const OPEN_IN = ['Open in a new tab', 'Open to the side', 'Open in a new window', 'Open in a small window', 'Stick on the desktop']
-  const LOOK = /^(Writing room|Leave the writing room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details|Scrapbook look|Plain look)/
+  const LOOK = /^(Quiet room|Leave the quiet room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details|Scrapbook look|Plain look)/
   // The same islands, in the same order, as a row's right-click menu (capture-list.tsx `captureMenu`, item 183): dealing
   // with it (a capture's ways out of the Inbox, filing and hiding it among them; a question's answer), keeping it in
   // order, opening it, its words, sharing it, the Bin. A line has one home in both: “Make it private” and “Change kind…”

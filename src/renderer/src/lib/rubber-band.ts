@@ -29,6 +29,16 @@ function scrollerAt(from: Element | null, axis: 'x' | 'y', delta: number): HTMLE
   return null
 }
 
+/*
+ * What slides is the scroller itself, as one body, with its edges clipped back to where they stood (main.css
+ * `[data-band]`). Sliding each part laid out inside it, as before, let three kinds of part come apart from the rest
+ * (the owner, 3 Dec: "why does not everything move with the rubber banding"): a part placed from another one
+ * (a note's line numbers are set beside its words by anchor(), which counted the words' slide on top of their own, so
+ * "1" went twice as far and stood there after the spring back), a part that stays put on the screen as the box
+ * scrolls (the Feed's side column, sticky), and the box's own end moving with what it holds (slid up past its foot,
+ * the content no longer reached the old end, so the box's scroll range shrank under it). Moved whole, nothing inside
+ * moves against anything else and the box's scroll range never changes.
+ */
 export function rubberBand(): () => void {
   let held: HTMLElement | null = null
   let axis: 'x' | 'y' = 'y'
@@ -49,7 +59,10 @@ export function rubberBand(): () => void {
     show(0)
     held = null
     push = 0
-    window.setTimeout(() => el.getAttribute('data-band')?.startsWith('back') && el.removeAttribute('data-band'), 300)
+    // Unmarked once back, so the box keeps no layer of its own and nothing fixed inside it is placed against it.
+    window.setTimeout(() => {
+      if (el.getAttribute('data-band')?.startsWith('back')) el.removeAttribute('data-band')
+    }, 300)
   }
   const wheel = (event: WheelEvent): void => {
     if (event.ctrlKey || event.defaultPrevented || still()) return

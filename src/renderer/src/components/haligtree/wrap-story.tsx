@@ -13,13 +13,13 @@ import type { WrapBook } from '../../../../main/wrap-book'
 import { taskName } from '@/lib/tasks'
 import markLeaves from '@/assets/mark-gold-leaves.png'
 import { usePicturesFrom } from './recap-view'
-import { DateStamp, DropCap, Drawing, Hand, Roll, RollText, WrapRest, type DrawingKind } from './wrap-art'
+import { DateStamp, DropCap, Gull, Hand, Roll, RollText, WrapRest } from './wrap-art'
 import { WrapBackdrop } from './wrap-backdrop'
 import { Float } from './memory-postcard'
 import { framePictures, useFaceFocus, useFramed } from '@/lib/face-focus'
 import { ReaderCard } from './reader-card'
 import { Orb } from './orb'
-import { barLeft, finale, WrapMusic } from './wrap-music'
+import { finale, WrapMusic } from './wrap-music'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { refuse, Tip, toast } from './ui'
 import { Copy, Download, X } from 'lucide-react'
@@ -27,7 +27,7 @@ import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, siteSaid, timesSaid } from './site-block-field'
 import { dayjs, dayKey, hourWords, howLong, num, plural } from '../../../../main/dates'
 import { nonZero, quietLine, said as figureSaid } from '@/lib/nonzero'
-import { issueOf, shareAsCard, SPAN_INK } from '@/lib/share-card'
+import { issueOf, shareAsCard } from '@/lib/share-card'
 import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
@@ -35,7 +35,8 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
-import { FilmStrip, HabitDots, Held, HourDots, MonoCard, paintingFor, Receipt, Sealed, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, Stills, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
+import { PRESS, PressInk } from './ink'
+import { FilmStrip, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, SeriesTicket, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -67,7 +68,7 @@ import { FilmStrip, HabitDots, Held, HourDots, MonoCard, paintingFor, Receipt, S
  *                                                from the first frame (never resized)
  *   +0.30       the page                         the paper page and the foot come up inside  as the card is settling: one motion
  *                                                it: 8 px rise (0.35 ENTER), an even fade (0.4 MOVE)
- *   +0.60       one accent                       the date stamp thumps on (the title page)    the music resolves on it
+ *   +0.60       one accent                       the date stamp thumps on (the title page)    the light breathes with it
  *   +1.20       rest                             the page's living drawing and the gull's     idle life, after the page has arrived
  *                                                own flight (it keeps flying, page to page)
  *   a turn      the page                         crossfades, old out and new in, 0.22, with   the slider stays put; nothing
@@ -82,14 +83,7 @@ import { FilmStrip, HabitDots, Held, HourDots, MonoCard, paintingFor, Receipt, S
  * (wrap-music.ts). Reduce motion or Motion off: nothing grows or rises; the room, then the card with its page, fade in
  * place; pages are simply replaced, nothing is alive.
  */
-const OPEN = { room: 0.4, lead: 0.2, wait: 0.6, page: 0.3, land: 0.2, accent: 0.6, rest: 1.2 } as const
-/**
- * The arrival (work list 131, third point: "a real arrive, a buildup, like onboarding"): once the card has landed, it
- * lingers on its moving light alone, and the span's name builds over it a word at a time (a first-run moment, so
- * 120 ms steps), the music's opening question rising under it; then the page comes up over the words and the stamp
- * thumps on as the music lands. Seconds the page waits for it. Reduce motion: none.
- */
-const PRELUDE = 2.2
+const OPEN = { room: 1.1, lead: 0.5, wait: 0.6, page: 0.3, land: 0.2, accent: 0.6, rest: 1.2 } as const
 /**
  * The full arrival, the first time a digest is opened: the onboarding's old staging (a veil first, then the thing), its
  * moments kept in the same order and the same proportions at 0.6 of its pace (seconds from the card setting off):
@@ -103,36 +97,41 @@ const PRELUDE = 2.2
  *   shrinkFrom 11300, To 12800    6.3-7.2      the whole scene, words and all, draws in to the card's place
  *   titleOutFrom 15200, To 16200  8.4-9.0      the words go back into the light
  *   sweepFrom 16000               8.9          the page comes up over them (`page`), the stamp thumps on with the music
- * The music builds under all of it: the organ swelling from the start and a clock quickening to the stamp.
+ * The digest's music fades in under all of it (wrap-music.ts).
  */
-const ARRIVAL = { cover: [0.45, 1.9], light: [1.4, 2.4], hand: [2.8, 4.0], mark: [5.0, 6.0], name: [5.4, 6.3], shrink: [6.3, 7.2], titleOut: [8.4, 9.0], page: 8.9 } as const
+const ARRIVAL = { cover: [0.45, 1.9], light: [1.4, 2.4], hand: [2.8, 4.0], mark: [5.0, 6.0], name: [5.4, 6.3], shrink: [6.3, 7.2], titleOut: [8.0, 8.4], tease: 8.7, teaseOut: [13.3, 13.8], page: 13.7 } as const
 /** A digest opened again: the short arrival, the name over the card's light, then the page. */
-const SHORT = { hand: null, mark: [0.55, 1.2], name: [0.75, 1.5], titleOut: [OPEN.page + PRELUDE + 0.1, OPEN.page + PRELUDE + 0.55], page: OPEN.page + PRELUDE } as const
-/** The digests whose full arrival has been seen. */
-const ARRIVED = 'haligtree:digest-arrived'
-const arrivedBefore = (id: string): boolean => { try { return (JSON.parse(localStorage.getItem(ARRIVED) ?? '[]') as string[]).includes(id) } catch { return false } }
-const markArrived = (id: string): void => { try { localStorage.setItem(ARRIVED, JSON.stringify([...(JSON.parse(localStorage.getItem(ARRIVED) ?? '[]') as string[]).filter((one) => one !== id), id].slice(-40))) } catch { /* not kept: the full arrival plays again */ } }
+const SHORT = { hand: null, mark: [0.55, 1.2], name: [0.75, 1.5], titleOut: [2.7, 3.1], tease: 3.4, teaseOut: [8.0, 8.5], page: 8.4 } as const
+/**
+ * The tease (the owner, 3 Dec: "add suspense between the digest opening and the first stat screen ... right now you
+ * just slap it on"), Wrapped's "5,010 songs kept you company. But one rose above them all. Cue the countdown.": once
+ * the name has gone, the span's strongest figures come up over the light one at a time, each a beat after the last,
+ * then the promise of what waits at the end, held, and only then the first page. Seconds from `tease`.
+ */
+const TEASE = { step: 0.95, promise: 0.35, rise: 0.7 } as const
 /**
  * Plays itself (work list 147), as Spotify Wrapped does: each page held long enough to read it at 200 words a minute
- * plus a beat, never under `least` or over `most`, and the turn put off to the score's next bar line, so the music's
- * change lands with the page. The last page waits for “Finish”.
+ * plus a beat, never under `least` or over `most`. The music plays on under the turns. The last page waits for “Finish”.
  */
 const AUTO = { wpm: 200, beat: 2.5, least: 6, most: 12 } as const
 /**
- * “Finish”, the end as a moment (131): the postmark “Kept” thumps onto the page with the score's last hit (0.15), the
- * card holds it a beat, then goes down as it came (the close, CLOSE) at `hold`.
+ * “Finish”, the end as a moment (131): the score's last hit lands, the card holds a beat on the page as it is (no
+ * postmark over it: the owner, 3 Dec, "tacky stamp"), then goes down as it came (the close, CLOSE) at `hold`.
  */
-const FINISH = { mark: 0.15, hold: 1.7 } as const
+const FINISH = { hold: 1.7 } as const
 /** Closing, the opening in reverse and quicker: the slider (its page in it) goes, and the room a beat behind it. */
 const CLOSE = {
-  slider: { duration: 0.16, ease: ENTER },
-  room: { duration: 0.2, delay: 0.04, ease: ENTER }
+  // Longer both ways (the owner, 3 Dec: "make the fade in and out longer before and after digest").
+  slider: { duration: 0.5, ease: MOVE },
+  room: { duration: 0.9, delay: 0.2, ease: MOVE }
 } as const
 /** The page coming up inside the slider: from 8 px low, never scaled; its fade even (MOVE), so paper over the light never flashes on. */
 const ARRIVE = { duration: 0.35, ease: ENTER, opacity: { duration: 0.4, ease: MOVE } } as const
 const TURN = { fade: 0.22, drift: 5, accent: 0.25, rest: 0.25, resolve: 0.45 } as const
 /** How long an accent takes. */
 const ACCENT = 0.6
+/** Seconds after the figures page's accent until the first figure comes in (no envelope first: the owner, 3 Dec). */
+const FIGURES_IN = 0.3
 /**
  * The one accent each page may have, after it has landed (work list 244, the digest as printed things): the title's
  * object set down and postmarked, stubs slid in, spines risen, the timeline drawn, tags hung, the film slid a frame,
@@ -151,10 +150,11 @@ const ACCENT_OF: Partial<Record<Kind, 'stamp' | 'roll' | 'set'>> = { tag: 'set',
  * - hand (La Belle Aurore): the person's own words and the lines they copied out; never anything the app says.
  */
 const ROLE = {
-  hero: { fontFamily: TYPE.display, fontSize: '4.4em', lineHeight: 0.92, fontWeight: 400 },
-  big: { fontFamily: TYPE.display, fontSize: '3.8em', lineHeight: 0.95, fontWeight: 400 },
-  headLead: { fontFamily: TYPE.display, fontSize: '2.7em', lineHeight: 1.02, fontWeight: 400, letterSpacing: '-0.005em' },
-  head: { fontFamily: TYPE.display, fontSize: '2.2em', lineHeight: 1.05, fontWeight: 400, letterSpacing: '-0.005em' },
+  // The key type is printed, not shown: letterpress ink through the paper's grain (ink.tsx PRESS), on every page's title and hero.
+  hero: { fontFamily: TYPE.display, fontSize: '4.4em', lineHeight: 0.92, fontWeight: 400, ...PRESS },
+  big: { fontFamily: TYPE.display, fontSize: '3.8em', lineHeight: 0.95, fontWeight: 400, ...PRESS },
+  headLead: { fontFamily: TYPE.display, fontSize: '2.7em', lineHeight: 1.02, fontWeight: 400, letterSpacing: '-0.005em', ...PRESS },
+  head: { fontFamily: TYPE.display, fontSize: '2.2em', lineHeight: 1.05, fontWeight: 400, letterSpacing: '-0.005em', ...PRESS },
   figure: { fontFamily: TYPE.display, fontSize: '1.5em', lineHeight: 1, fontWeight: 400 },
   lead: { fontFamily: TYPE.serif, fontSize: '1.2em', lineHeight: 1.4, fontWeight: 400 },
   body: { fontFamily: TYPE.serif, fontSize: '1em', lineHeight: 1.45, fontWeight: 400 },
@@ -496,7 +496,9 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const [late, setLate] = useState(false)
   // The full arrival on a digest's first opening, opened from anywhere but its own postcard (that one grows from the
   // card it was asked from); the short one after.
-  const [full] = useState(() => !still() && !origin && !arrivedBefore(id))
+  // Every opening is the full arrival, the page dissolving into the light before the card draws in (the owner, 3 Dec:
+  // "i want all digests to start the way week used to, full page first then small window, all taking its time").
+  const [full] = useState(() => !still())
   // When the card set off.
   const cardAt = useRef(0)
   // The full arrival over and the pages still not read: only then the loader (a time the person sees: the arrival's length).
@@ -527,8 +529,6 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // Where the slider sets off from: the postcard it was opened from, else the middle of where it rests, a little
   // smaller and lower. Measured once, as it opens; a uniform scale, so its light and its corners keep their shape.
   const [from] = useState(() => launchFrom(origin))
-  // Once played, a digest's later openings get the short arrival.
-  useEffect(() => void (full && markArrived(id)), []) // eslint-disable-line react-hooks/exhaustive-deps
   const tl = full ? ARRIVAL : SHORT
   // The whole window, as a uniform scale of the card's rest box, for the full arrival to start from.
   const [cover] = useState(() => {
@@ -564,8 +564,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     return () => clearTimeout(lit)
   }, [shownKind]) // eslint-disable-line react-hooks/exhaustive-deps
   const close = onClose
-  // It plays itself (AUTO, work list 147): how long this page holds, read from the words on it once it is laid down,
-  // then put off to the score's next bar line. Held while the pointer is pressed on the page or rests on the foot's
+  // It plays itself (AUTO, work list 147): how long this page holds, read from the words on it once it is laid down.
+  // Held while the pointer is pressed on the page or rests on the foot's
   // controls, or by P; ← → and the side arrows still step and start the clock again. Reduce motion: no turning by itself.
   const auto = !still()
   const [held, setHeld] = useState({ press: false, foot: false, key: false })
@@ -579,7 +579,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     const measure = setTimeout(() => {
       const words = (card.current?.querySelector('[data-wrap-page-area]')?.textContent ?? '').split(/\s+/).filter(Boolean).length
       const read = Math.min(AUTO.most, Math.max(AUTO.least, (words / AUTO.wpm) * 60 + AUTO.beat))
-      setClock({ at, total: read + barLeft(read) })
+      setClock({ at, total: read })
     // The opening page's rest is counted from the start of the arrival; this effect runs once it has ended, so a beat is enough.
     }, (openingNow ? 1 : restAt) * 1000)
     return () => clearTimeout(measure)
@@ -593,8 +593,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     const next = setTimeout(() => go(at + 1), left.current.ms)
     return () => (clearTimeout(next), void (left.current.ms = Math.max(0, left.current.ms - (performance.now() - began))))
   }) // eslint-disable-line react-hooks/exhaustive-deps
-  // “Finish” on the last page (work list 131): the score's last hit lands, the page is postmarked as kept, and the
-  // whole card goes down as it came; the close is the moment's end, not a cut.
+  // “Finish” on the last page (work list 131): the score's last hit lands, and the whole card goes down as it came;
+  // the close is the moment's end, not a cut.
   const [finishing, setFinishing] = useState(false)
   const finish = (): void => {
     if (finishing) return
@@ -639,7 +639,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const keep = async (save: boolean): Promise<void> => {
     if (!card.current || !facts || keeping) return
     setKeeping(true)
-    const png = await pictureOfElement(card.current, '[data-wrap-controls]').catch(() => null)
+    const png = await pictureOfElement(card.current, '[data-wrap-controls]', { pad: Math.round(card.current.offsetWidth * 0.07), ground: '#17130f', radius: 18 }).catch(() => null)
     setKeeping(false)
     if (!png) return refuse('Could not make the picture', 'error')
     const name = pictureName(`${APP_NAME} Digest`, spanSaid(facts), LABEL[kind])
@@ -679,8 +679,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const grain = settings?.frameGrain !== false
   // A page that has just come into view sets its pieces down one at a time; with Reduce motion it is simply there.
   const play = !still()
-  const button = 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25'
-  const keepButton = 'h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-opacity hover:opacity-80 active:scale-[0.97] disabled:cursor-default disabled:opacity-50'
+  const button = 'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25'
+  const keepButton = 'h-7 cursor-pointer rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap transition-opacity hover:opacity-80 active:scale-[0.97] disabled:cursor-default disabled:opacity-50'
   // On the body, both: the frost under the dialog, each in the page's own stacking order (inside the app's tree, a
   // parent's own layer put the frost over the pages).
   return createPortal(
@@ -695,6 +695,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
       // Closed by a click that began and ended on the dim, never by a drag let go over it. While the arrival plays, a
       // click there skips it instead, a click on the light as well (the slider's own onClick).
       onPointerDown={(event) => void (downOnDim.current = event.target === event.currentTarget)} onClick={(event) => event.target === event.currentTarget && downOnDim.current && (arriving.current ? go(at) : close())}>
+      <PressInk />
       {/* The dim, the room's other half: a layer of its own, so the slider's fade is never multiplied by it. */}
       <motion.div aria-hidden data-wrap-dim className="pointer-events-none absolute inset-0" style={{ background: STAGE.dim }}
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: OPEN.room, ease: ENTER }} />
@@ -716,8 +717,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         {/* The light comes as the page dissolves into it: dim to full. */}
         <motion.div className="absolute inset-0" initial={full && !still() ? { filter: 'brightness(0.32)' } : false} animate={stage === 'room' ? undefined : { filter: `brightness(${1 - hair})` }}
           transition={skipped ? { duration: 0.3 } : { delay: ARRIVAL.light[0], duration: ARRIVAL.light[1] - ARRIVAL.light[0], ease: 'easeInOut' }}>
-          <WrapBackdrop period={spanOf(id).period} wash={WASH_OF[litKind]} first={litKind === 'intro'} kind={litKind} last={kinds.length > 1 && kinds[last] === litKind} />
+          <WrapBackdrop period={spanOf(id).period} first={litKind === 'intro'} kind={litKind} last={kinds.length > 1 && kinds[last] === litKind} />
         </motion.div>
+        {/* A soft dusk along the light's foot, edge to edge under the card, so the foot's cream row reads on the brightest part of any light; never a box. */}
+        {facts && !facts.thin && rise && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px]" style={{ background: 'linear-gradient(to top, rgb(0 0 0 / 0.3), transparent)' }} />}
         {/* The arrival's words over the light (work list 131: "a real arrive, a buildup, like onboarding"): on a digest's
             first opening the onboarding's own staging (ARRIVAL), the book's line written on in its hand, then the name
             rising out of the light a word at a time as the card draws in; on later openings a short one (SHORT). The
@@ -760,6 +763,38 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             </div>
           </motion.div>
         )}
+        {facts && rise && prelude > 0 && openingNow && !skipped && (() => {
+          const figures = nonZero([
+            { n: facts.captures, one: 'thing caught', many: 'things caught' },
+            { n: facts.gems, one: 'gem kept', many: 'gems kept' },
+            { n: facts.book.journal.days, one: 'day in your journal', many: 'days in your journal' },
+            { n: facts.counts.reviews, one: 'card reviewed', many: 'cards reviewed' },
+            { n: facts.counts.tasksDone, one: 'task done', many: 'tasks done' }
+          ]).slice(0, 3)
+          const promiseAt = gap + tl.tease + figures.length * TEASE.step + TEASE.promise
+          return (
+            <motion.div aria-hidden data-wrap-tease className="pointer-events-none absolute inset-0 grid place-items-center text-center text-white [text-shadow:0_2px_18px_rgb(0_0_0/0.45)]"
+              initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: tl.teaseOut[1] - tl.teaseOut[0], ease: MOVE, delay: gap + tl.teaseOut[0] }}>
+              <div>
+                {figures.map((one, i) => (
+                  // One figure a beat: the number first, out of a soft blur, its words settling under it.
+                  <motion.p key={one.one} className="m-0 mb-[0.35em] flex items-baseline justify-center gap-[0.35em]" style={{ fontFamily: TYPE.serif, fontSize: 'clamp(20px, 2.4vw, 30px)', color: 'rgb(255 255 255 / 0.9)' }}
+                    initial={{ opacity: 0, y: 14, filter: 'blur(8px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    transition={{ duration: TEASE.rise, ease: ENTER, delay: gap + tl.tease + i * TEASE.step }}>
+                    <span style={{ fontFamily: TYPE.display, fontSize: '1.9em', lineHeight: 1 }}>{num(one.n)}</span>
+                    <span>{one.n === 1 ? one.one : one.many}</span>
+                  </motion.p>
+                ))}
+                {/* The promise, as Wrapped's "But one rose above them all": what waits at the end, so the pages are a way there. */}
+                <motion.p className="m-0 mt-[1.1em]" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(22px, 2.6vw, 34px)', color: 'rgb(255 255 255 / 0.92)' }}
+                  initial={{ clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
+                  transition={{ delay: promiseAt, duration: 1.1, ease: [0.45, 0, 0.55, 1] }}>
+                  {facts.book.lines.length ? 'But one line rose above the rest. It waits at the end.' : `Here is what ${facts.name} kept.`}
+                </motion.p>
+              </div>
+            </motion.div>
+          )
+        })()}
       <AnimatePresence>
         {late && !rise && (!full || overdue) && <motion.div key="orb" className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.45)]"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2, ease: ENTER } }} transition={{ duration: 0.2, ease: ENTER }}><Orb label="Gathering your pages…" /></motion.div>}
@@ -795,59 +830,39 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         </div>
         {/* Drawn only into a picture of the page (main.css shows it under [data-picture-shell]): the page carries the
             mark in its corner, so a page pasted anywhere says where it came from. */}
-        {/* “Finish”: the page postmarked as kept, thumped on with the score's last hit. */}
-        {finishing && facts && (
-          <motion.div aria-hidden data-wrap-kept className="pointer-events-none absolute inset-0 z-[4] grid place-items-center"
-            initial={still() ? { opacity: 0 } : { opacity: 0, scale: 1.35, rotate: -14 }} animate={{ opacity: 1, scale: 1, rotate: -8 }}
-            transition={still() ? { duration: 0.2 } : { duration: 0.32, ease: ENTER, delay: FINISH.mark }}>
-            <div className="grid size-[min(15em,34cqi)] place-items-center rounded-full border-[3px] border-double text-center" style={{ borderColor: SPAN_INK[facts.period], color: SPAN_INK[facts.period], background: `color-mix(in srgb, ${ink.page} 72%, transparent)` }}>
-              <div>
-                <p className="m-0" style={{ ...ROLE.label, color: 'inherit' }}>{shelf?.name ?? APP_NAME}</p>
-                <p className="m-0 mt-[0.1em]" style={{ fontFamily: TYPE.display, fontSize: '3.4em', lineHeight: 1 }}>Kept</p>
-                <p className="m-0 mt-[0.2em]" style={{ ...ROLE.label, color: 'inherit' }}>{spanSaid(facts)}</p>
-              </div>
-            </div>
-          </motion.div>
-        )}
         <div data-wrap-mark aria-hidden className="absolute right-[3%] bottom-[2.5%] z-[3] items-center gap-[7px]" style={{ color: ink.quiet }}>
           <img src={markLeaves} alt="" className="size-[15px] opacity-90" />
           <span className="text-[10.5px] font-semibold tracking-[0.2em] uppercase" style={{ fontFamily: TYPE.label }}>{APP_NAME}</span>
         </div>
       </motion.div>
-        {/* The foot under the page, the slider's own: a tray floating on the moving light, as Dia's ask card sits on its painting. */}
+        {/* The foot under the page, the slider's own: one light row laid straight on the moving light, no tray or slab
+            under it (the owner, 3 Dec: "amateur looking nav, and i liked the seagul better"). Back, the gull's horizon as
+            the run's progress, on; then the sound, the page kept as a picture, Share, and on the last page Finish, all
+            small and evenly spaced, in the light's own cream. */}
         {facts && !facts.thin && rise && (
-          <motion.div data-wrap-foot className="wrap-foot flex items-center px-[2.5%]" style={{ color: ink.ink, background: ink.tray, boxShadow: STAGE.shadow }}
+          <motion.div data-wrap-foot className="wrap-foot flex items-center px-[1.5%]" style={{ color: FOOT.ink, textShadow: FOOT.shadow }}
             initial={still() ? { opacity: 0 } : { opacity: 0, transform: 'translateY(8px)' }} animate={up ? { opacity: 1, transform: `translateY(${hair}px)` } : undefined} transition={pageIn}>
-            {/* How long each page has left, as a story shows it: one thin segment per page along the tray's top. */}
-            {auto && kinds.length > 1 && (
-              <div aria-hidden data-wrap-progress className="pointer-events-none absolute top-[5px] right-[14px] left-[14px] flex h-[2px] gap-[3px]">
-                {kinds.map((one, i) => (
-                  <span key={one + i} className="relative h-full flex-1 overflow-hidden rounded-full" style={{ background: `color-mix(in srgb, ${ink.ink} 14%, transparent)` }}>
-                    <span key={i === at ? `${at}:${clock?.total ?? 0}` : 'x'} data-wrap-progress-now={i === at ? (holding ? 'held' : clock ? 'running' : 'reading') : undefined}
-                      className={`absolute inset-0 origin-left ${i === at && clock && i !== last ? 'mf-next-fill' : ''}`}
-                      style={{ background: `color-mix(in srgb, ${ink.ink} 55%, transparent)`, transform: i < at || (i === last && at === last) ? 'scaleX(1)' : i === at && clock ? undefined : 'scaleX(0)', animationDuration: clock ? `${clock.total}s` : undefined, animationPlayState: holding || finishing ? 'paused' : 'running' }} />
-                  </span>
-                ))}
-              </div>
-            )}
-            <div data-wrap-controls className="flex min-w-0 flex-1 items-center gap-2" onPointerEnter={() => setHeld((was) => ({ ...was, foot: true }))} onPointerLeave={() => setHeld((was) => ({ ...was, foot: false }))}>
-            {/* One quiet row (the owner, 3 Dec, on the foot: "getting busy here, given the addition of the pagination"): the
-                pager, the sound, and keeping the page. No wordmark, no second progress line with a bird: the segments along
-                the tray's top already say where you are. The first time only, how to close, in the pager's place on the right. */}
-            <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[18px]`}>‹</button>
-            <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="min-w-[3.6em] text-center text-[13px] tabular-nums" style={{ color: ink.quiet }}>{num(at + 1)} / {num(kinds.length)}</span>
-            <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[18px]`}>›</button>
-            {hint && <span data-wrap-close-hint className="ml-2 text-[12px] whitespace-nowrap" style={{ color: ink.quiet, fontFamily: TYPE.label }}>Esc or click outside to close</span>}
-            {held.key && at !== last && <span data-wrap-held className="text-[12px] whitespace-nowrap" style={{ color: ink.quiet, fontFamily: TYPE.label }}>Held · P to play</span>}
-            <span className="min-w-0 flex-1" />
-            <WrapMusic page={kind} at={at} of={kinds.length} cue={openingNow ? { opening: true, start: prelude ? Math.max(0, gap + 0.5) : Math.max(0, OPEN.land - shift), resolve: Math.max(0.1, accentAt) } : { opening: false, start: 0.06, resolve: TURN.resolve }} />
-            <span data-wrap-keep className="flex shrink-0 gap-2">
-              {/* Soft fills, never a ring round a pill (no outlines). */}
-              {at === last && kinds.length > 1 && <button type="button" data-wrap-finish disabled={finishing} onClick={finish} className={keepButton} style={{ background: ink.ink, color: ink.page }}>Finish</button>}
-              {/* The page kept as a picture: two small marks with their tips, never two more pills. */}
-              <Tip label="Copy this page as a picture"><button type="button" data-wrap-copy aria-label="Copy page" disabled={keeping} onClick={() => void keep(false)} className={button}><Copy className="size-[15px]" strokeWidth={1.8} /></button></Tip>
-              <Tip label="Save this page as a picture"><button type="button" data-wrap-save aria-label="Save page…" disabled={keeping} onClick={() => void keep(true)} className={button}><Download className="size-[15px]" strokeWidth={1.8} /></button></Tip>
-              <button type="button" data-wrap-share onClick={share} className={keepButton} style={{ background: `color-mix(in srgb, ${ink.ink} 10%, transparent)` }}>Share…</button>
+            <div data-wrap-controls className="flex min-w-0 flex-1 items-center gap-3" onPointerEnter={() => setHeld((was) => ({ ...was, foot: true }))} onPointerLeave={() => setHeld((was) => ({ ...was, foot: false }))}>
+            <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[17px]`}>‹</button>
+            {/* Where you are, said to a screen reader; to the eye the gull says it. */}
+            <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="sr-only">{num(at + 1)} / {num(kinds.length)}</span>
+            {/* The gull reads its wait once, as it mounts: laid down again the moment the arrival ends (full, short or
+                skipped), so it flies a beat after the page is up, never after the arrival's whole planned length. */}
+            <Thread key={arrived ? 'up' : 'arriving'} at={at} of={kinds.length} play={play} ink={FOOT.ink} rest={arrived ? 0.3 : restAt}
+              clock={auto && kinds.length > 1 && at !== last ? (holding || finishing ? 'held' : clock ? 'running' : 'reading') : undefined} seconds={clock?.total} />
+            <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[17px]`}>›</button>
+            {hint && <span data-wrap-close-hint className="text-[12px] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Esc or click outside to close</span>}
+            {held.key && at !== last && <span data-wrap-held className="text-[12px] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Held · P to play</span>}
+            <span className="contents [&>button]:size-7 [&>button:hover]:text-inherit [&>button:hover]:opacity-70">
+              <WrapMusic span={id} at={at} cue={{ resolve: openingNow ? Math.max(0.1, accentAt) : TURN.resolve }} />
+            </span>
+            <span data-wrap-keep className="flex shrink-0 items-center gap-3">
+              {/* The page kept as a picture: two small marks with their tips. */}
+              <Tip label="Copy this page as a picture"><button type="button" data-wrap-copy aria-label="Copy page" disabled={keeping} onClick={() => void keep(false)} className={button}><Copy className="size-[14px]" strokeWidth={1.8} /></button></Tip>
+              <Tip label="Save this page as a picture"><button type="button" data-wrap-save aria-label="Save page…" disabled={keeping} onClick={() => void keep(true)} className={button}><Download className="size-[14px]" strokeWidth={1.8} /></button></Tip>
+              {/* Soft fills, never a ring round a pill (no outlines), and never a solid cream slab. */}
+              <button type="button" data-wrap-share onClick={share} className={keepButton} style={{ background: FOOT.fill }}>Share…</button>
+              {at === last && kinds.length > 1 && <button type="button" data-wrap-finish disabled={finishing} onClick={finish} className={`${keepButton} font-semibold`} style={{ background: FOOT.lit }}>Finish</button>}
             </span>
             </div>
           </motion.div>
@@ -898,13 +913,6 @@ const launchFrom = (from?: WrapFrom): { x: number; y: number; scale: number; far
 
 /** Set once the pages have been closed the first time: the foot's "Esc or click outside to close" is not said again. */
 const CLOSE_HINT = 'haligtree:wrap-close-hint'
-
-/** Each page's one wash, as its drawing wears it: the light behind the card takes it as the page turns. */
-const WASH_OF: Record<Kind, string> = {
-  quiet: WASH.ochre, intro: WASH.ochre, lines: WASH.indigo, thought: WASH.ochre, own: WASH.indigo, reading: WASH.madder, met: WASH.rose, themes: WASH.sap, tag: WASH.sap, words: WASH.sap,
-  pictures: WASH.rose, journal: WASH.ochre, learned: WASH.indigo, habits: WASH.sap, days: WASH.sienna, hours: WASH.indigo, well: WASH.sap, focus: WASH.sienna, sites: WASH.madder,
-  plan: WASH.sienna, figures: WASH.sienna
-}
 
 /** The page's inks as CSS names, so the drawn pieces (wrap-art.tsx) take the page's own. */
 const vars = (ink: PageInk): CSSProperties => ({ '--wp-page': ink.page, '--wp-ink': ink.ink, '--wp-quiet': ink.quiet, '--wp-rule': ink.rule, '--wp-red': ink.red, '--wp-blend': ink.blend, '--wp-grain': ink.grain, '--wp-grain-blend': ink.grainBlend, '--wp-grain-opacity': ink.grainOpacity } as CSSProperties)
@@ -1030,7 +1038,7 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
               {drawing && b && <div className="mt-auto hidden pt-[1em] @2xl:block">{drawing}</div>}
             </div>
             {/* With nothing for the second column, the page's drawing has it, larger, so no half of the page stands empty. */}
-            {b ? <div className="flex min-h-0 min-w-0 flex-col pt-[1em]">{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&>[data-wrap-drawing]]:!w-[62%]">{drawing}</div>}
+            {b ? <div className="flex min-h-0 min-w-0 flex-col pt-[1em]">{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&>[data-wrap-drawing]]:!w-[86%]">{drawing}</div>}
           </div>
         </div>
       </div>
@@ -1039,13 +1047,43 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
 }
 
 
+/**
+ * The one thing that goes through every page: a small ink bird on a fine horizon in the foot, flying to where this
+ * page sits in the run as the page turns, wings beating once as it goes (back from before 3 Dec: the owner, "i liked
+ * the seagul better" than a row of segments). By key or with Reduce motion it is simply there. `clock` says whether
+ * the page is running down to its turn by itself, held, or being read, for checks only; nothing is drawn for it.
+ */
+function Thread({ at, of, play, ink: color, rest, clock, seconds }: { at: number; of: number; play: boolean; ink: string; /** When the page has come to rest: the gull waits till then. */ rest: number; clock?: 'running' | 'held' | 'reading'; seconds?: number }): React.JSX.Element {
+  const to = of > 1 ? at / (of - 1) : 0
+  return (
+    <span aria-hidden data-wrap-thread={`${at + 1}/${of}`} data-wrap-clock={clock} data-wrap-clock-s={clock === 'running' ? seconds : undefined} className="relative mx-2 h-6 min-w-0 flex-1">
+      <svg viewBox="0 0 200 6" preserveAspectRatio="none" className="absolute inset-x-0 top-1/2 h-[6px] w-full overflow-visible">
+        <path d="M0 3 C 40 2.2, 90 3.8, 140 2.8 S 190 3.2, 200 3" fill="none" style={{ stroke: color }} strokeWidth="0.9" vectorEffect="non-scaling-stroke" opacity={0.35} />
+      </svg>
+      <motion.span className="absolute top-0 block h-full w-0" initial={false} animate={{ left: `${to * 100}%` }} transition={play ? { type: 'spring', stiffness: 170, damping: 24 } : { duration: 0 }}>
+        <Gull beat={at} play={play} color={color} rest={rest} />
+      </motion.span>
+    </span>
+  )
+}
+
+/** The foot's inks: it lies on the moving light (always dark, in the book's cloth), so the light's own cream, never the page's. */
+const FOOT = {
+  ink: 'rgb(250 244 232 / 0.92)',
+  quiet: 'rgb(250 244 232 / 0.62)',
+  fill: 'rgb(250 244 232 / 0.1)',
+  lit: 'rgb(250 244 232 / 0.2)',
+  shadow: '0 1px 2px rgb(0 0 0 / 0.35)'
+} as const
+
 /** A drawing for a page's foot, in the page's own ink. */
 /** A tag's stamp held in the hand: printed with a picture from the tag's own notes when one fits (picturesOf), else a painting the app ships. */
 const tagStamp = (f: Facts, tag: { name: string; n: number; ids?: string[] }, at: number | undefined): React.JSX.Element => {
   const own = f.pictures.find((one) => tag.ids?.includes(one.id))
   return <Held by={7} className="mx-auto w-[min(100%,16em)]"><SeriesStamp period={f.period} from={f.from} words="" at={at} tag={{ name: tag.name, count: tag.n, unit: tag.n === 1 ? 'note' : 'notes', picture: own ? { src: own.stored ?? own.src, title: own.title } : null }} /></Held>
 }
-const ink = (kind: DrawingKind, wash: string, className: string): React.JSX.Element => <Drawing kind={kind} wash={wash} play={false} ink="currentColor" className={className} live />
+/** A public-domain painting the app ships, in place of a drawing (the owner, 3 Dec: "tacky artwork ... just using the art pieces you already have access to"). */
+const ink = (seed: string, className: string): React.JSX.Element => <Painting seed={seed} className={className} />
 
 /** One page of the story. */
 function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind: Kind; /** Every page of this digest, in order: the title page lists what is coming. */ contents?: Kind[]; f: Facts; lead: string | null; bookName: string; /** The reader card's drawing (Settings › Your book), for the book on the last page. */ seed: number | undefined; /** When this page's one accent plays (ACCENT_OF), in seconds after it shows; none, and it is simply there. */ accent?: number }): React.JSX.Element {
@@ -1180,11 +1218,31 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         const painted = own ? null : paintingFor(`line:${one.id}`, one.who)
         return { id: one.id, src: own ? own.stored ?? own.src : painted!.src, title: own ? own.title : painted!.title, text: one.text, who: one.who, credit: painted ? painted.credit ?? painted.title : null, aside: i === 0 ? one.thought : null }
       })
+      // The lines themselves fill the page at reading size, beside one painting set large (the owner, 3 Dec, of the
+      // stills, the list of names and the slips stuck over the words: "waste of space"). After R102 and R049: a picture
+      // beside the words, never over them. The picture is the first line's own (its note's picture, else a painting by
+      // the painter quoted, else one the app ships), credited quietly under it.
+      const art = stills[0]
       return sheet({
-        grid: 'quad',
-        ratio: '0.8fr 1.2fr',
-        a: <Heading title="Lines you will want again" note={`You kept ${plural(b.quotes, 'line')} ${spanWord(f)}${b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}. ${stills.length > 1 ? `The ${num(stills.length)} most worth carrying` : 'The one most worth carrying'}, each over the picture of the note it came from, or a painting.`} wash={WASH.indigo} />,
-        b: <div data-wrap-stills className={`my-auto ${stills[0].aside ? 'pl-[7.8em]' : ''}`}><Stills stills={stills} at={accent} /></div>
+        ratio: '0.85fr 1.15fr',
+        a: <>
+          <Heading title="Lines you will want again" note={`You kept ${plural(b.quotes, 'line')} ${spanWord(f)}${b.hands > 1 ? `, in ${num(b.hands)} voices besides your own` : ''}.`} wash={WASH.indigo} />
+          <figure data-wrap-lines-art className="m-0 mt-[1.2em] flex min-h-0 flex-1 flex-col">
+            <span className="relative block min-h-[8em] flex-1 overflow-hidden rounded-[4px]" style={{ boxShadow: '0 12px 26px -16px rgb(20 12 4 / 0.6)' }}>
+              <img src={art.src} alt={art.title} draggable={false} decoding="async" className="absolute inset-0 block size-full object-cover" />
+            </span>
+            <figcaption className="mt-[0.5em] truncate italic" style={ROLE.small}>{art.credit ?? art.title}</figcaption>
+          </figure>
+        </>,
+        b: <ol data-wrap-lines className="m-0 my-auto list-none space-y-[1.1em] p-0">
+          {shown.map((one, i) => (
+            <li key={one.id} data-wrap-line={i + 1} className={i ? 'border-t pt-[1.1em]' : ''} style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 14%, transparent)' }}>
+              <p className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: i === 0 ? '1.45em' : shown.length > 3 ? '1.08em' : '1.2em', lineHeight: 1.35 }}>“{cut(one.text, i === 0 ? 200 : 160)}”</p>
+              <p className="m-0 mt-[0.35em]" style={ROLE.label}>{one.who ? cut(one.who, 40) : 'Kept without a name'}{one.from ? <span className="normal-case tracking-normal italic" style={{ fontFamily: TYPE.serif, fontSize: '1.25em', fontWeight: 400 }}>{`, ${cut(one.from, 56)}`}</span> : null}</p>
+              {i === 0 && one.thought && <p data-wrap-line-aside className="m-0 mt-[0.4em] text-pretty" style={{ fontFamily: TYPE.hand, fontSize: '1.2em', lineHeight: 1.15, color: 'var(--wp-red)' }}>{cut(one.thought, 90)}</p>}
+            </li>
+          ))}
+        </ol>
       })
     }
     case 'thought': {
@@ -1255,7 +1313,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           })()}
           {shelf ? more : null}
         </>,
-        drawing: shelf ? undefined : ink('books', WASH.madder, 'w-[34%]'),
+        drawing: shelf ? undefined : ink(`sources:${f.from}`, 'w-[60%]'),
         b: shelf ? <div data-wrap-sources className="my-auto"><Shelf books={b.sources.slice(0, 7)} period={f.period} at={accent} /></div> : more || undefined
       })
     }
@@ -1340,11 +1398,11 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               torn calendar one page from the first. */}
           {f.period === 'year' ? <JournalDays f={f} wash={WASH.ochre} /> : <MoodDays f={f} wash={WASH.ochre} at={accent} />}
         </>,
-        drawing: f.period === 'year' ? ink('horizon', WASH.ochre, 'w-[70%]') : undefined,
+        drawing: f.period === 'year' ? ink(`journal:${f.from}`, 'w-[80%]') : undefined,
         b: insights && read ? <div data-wrap-journal-insight className="my-auto space-y-[1.3em]">
           {/* The horizon over the insights: its water flows and its sun glows (the owner, 26 Nov: "the water is not flowing
               neither is the sun glowing"), a living drawing on the journal page as it is on the year's. */}
-          <div data-wrap-journal-horizon className="w-[62%]">{ink('horizon', WASH.ochre, 'w-full')}</div>
+          <div data-wrap-journal-horizon className="w-[62%]">{ink(`journal:${f.from}`, 'w-full')}</div>
           {read.feelings.slice(0, read.yearAgo ? 2 : 3).map((one) => (
             <div key={one.word}>
               <Label>“{one.word}”, {times(one.n)}</Label>
@@ -1391,7 +1449,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             <Hand text={cut(top.text, 220)} className={`mt-[0.4em] ${top.text.length > 120 ? 'text-[1.5em]' : 'text-[1.95em]'} leading-[1.25] text-pretty`} />
           </figure>
         </>,
-        drawing: rest.length ? undefined : ink('quill', WASH.indigo, 'w-[40%]'),
+        drawing: rest.length ? undefined : ink(`learned:${f.from}`, 'w-[60%]'),
         b: rest.length ? <Ruled at={accent} lines={rest} /> : undefined
       })
     }
@@ -1477,7 +1535,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         // The sprig beside your lines, swaying in its wind and answering a click (the owner, 26 Nov: "swaying gently with the
         // wind with 'click' interaction"): the page's living drawing, kept.
         ratio: '1.35fr 0.65fr',
-        drawing: ink('sprig', WASH.sap, 'w-[70%]'),
+        drawing: ink(`well:${f.from}`, 'w-full'),
         a: <>
           <Heading title="What went well" note={from} wash={WASH.sap} />
           <Ruled at={accent} lines={lines} />
@@ -1524,9 +1582,10 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const share = f.did ? `${num(Math.round((f.did / Math.max(1, f.planned)) * 100))}%` : null
       return sheet({
         a: <>
-          <Heading lead title={<>You planned {howLong(f.planned)}{f.did ? <> and did {howLong(f.did)}</> : null}</>} wash={WASH.sienna} />
+          {/* The plan struck and rewritten with what happened (R155): "You planned 6 h 30" swept red, then "you did 55 min". */}
+          <Heading lead title={<Struck lead="You planned " struck={howLong(f.planned)} then={f.did ? <>you did {howLong(f.did)}.</> : <>none of it done yet.</>} at={accent} />} wash={WASH.sienna} />
           <div className="my-auto">
-            {share && <p data-wrap-hero className="m-0 tabular-nums" style={ROLE.hero}><RollText text={share} at={accent} /></p>}
+            {share && <p data-wrap-plan-share className="m-0 mb-[0.15em] tabular-nums" style={{ ...ROLE.hero, fontSize: `${Math.min(7, 20 / share.length)}em`, color: 'var(--wp-red)' }}><RollText text={share} at={accent === undefined ? undefined : accent + 1.6} /></p>}
             <p className="m-0 text-pretty" style={ROLE.lead}>{share ? 'of the time you planned, done' : 'planned, none of it done yet'}, on {plural(f.planRows.length, 'task')} with a time and a date {spanWord(f)}.</p>
           </div>
         </>,
@@ -1547,7 +1606,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           </div>
         </>,
         // Your line alone: a picture beside it was never the line's own (the 3 Dec run set a site's logo, "Claud", there).
-        drawing: ink('quill', WASH.indigo, 'w-[46%]')
+        drawing: ink(`own:${f.from}`, 'w-full')
       })
     case 'met': {
       // People and sources you met in the span (work list 310), from the one count: new, back again, quoted most.
@@ -1611,7 +1670,11 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         ratio: '1fr 0.8fr',
         a: <>
           <Heading lead title="The tag you kept reaching for" note={`#${f.tag!.name}, on ${plural(f.tag!.n, 'note')} ${spanWord(f)}, more than any other: the figure below.`} wash={WASH.sap} />
-          <p data-wrap-hero className="m-0 my-auto tabular-nums" style={ROLE.hero}><RollText text={num(f.tag!.n)} at={accent} /></p>
+          {/* The count set large in the one accent, plain: no striped panel behind it (the owner, 3 Dec: "too spotify"). */}
+          <div data-wrap-tag-figure className="my-auto">
+            <p className="m-0 tabular-nums" style={{ ...ROLE.hero, fontSize: `${Math.min(8, 22 / num(f.tag!.n).length)}em`, color: 'var(--wp-red)' }}><RollText text={num(f.tag!.n)} at={accent === undefined ? undefined : accent + 0.25} /></p>
+            <p className="m-0 mt-[0.6em]" style={ROLE.label}>{f.tag!.n === 1 ? 'note' : 'notes'}</p>
+          </div>
         </>,
         b: <div data-wrap-tag-tile className="my-auto">{tagStamp(f, f.tag!, accent)}</div>
       })
@@ -1622,7 +1685,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const shown = new Set(contents)
       const rows: [string, ReactNode, string | undefined, string][] = []
       const add = (label: string, value: ReactNode, said: string, note?: string): void => void rows.push([label, value, note, said])
-      if (b.words) add('Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} />, num(b.words), 'in your own notes')
+      if (b.words) add('Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={(accent ?? 0) + FIGURES_IN + 0.4} takes={ACCENT * 1.4} />, num(b.words), 'in your own notes')
       if (b.wroteOn.length && !shown.has('days')) add('Days you wrote on', num(b.wroteOn.length), num(b.wroteOn.length), b.wroteOn.length >= f.days ? 'every day, no gap' : `of ${plural(f.days, 'day')}`)
       if (b.streak.n >= 2 && b.streak.n < b.wroteOn.length && !shown.has('days')) add('Longest run', `${num(b.streak.n)} days`, `${num(b.streak.n)} days`, `${dayjs(b.streak.from).format('D MMM')} to ${dayjs(b.streak.to).format('D MMM')}`)
       if (b.hour && !shown.has('hours')) add('Busiest hour', hourSaid(b.hour.hour), hourSaid(b.hour.hour), `${num(b.hour.n)} notes and gems`)
@@ -1636,18 +1699,16 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // A whole sentence or nothing, never one cut mid-word (work list 303).
       // Never a line from a website (the 3 Dec run closed the month on a joke from youtube.com), nor the Lines page's own first.
       const site = /\b[a-z0-9-]+\.(?:com|org|net|io|co|dev|app|tv|me|ai)\b|^[\w.-]+\.[a-z]{2,}$/i
-      const first = b.lines.find((one, i) => !(one.from && site.test(one.from)) && !(one.who && site.test(one.who)) && !(i === 0 && shown.has('lines'))) ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
+      const first = b.lines.find((one, i) => !one.site && !(one.from && site.test(one.from)) && !(one.who && site.test(one.who)) && !(i === 0 && shown.has('lines'))) ?? (b.journal.last ? { text: b.journal.last.line, who: null, from: `your journal, ${dayFull(b.journal.last.day)}` } : null)
       const whole = first ? wholeSentence(first.text, 150) : null
       const line = first && whole ? { ...first, text: whole } : null
       return sheet({
         grid: 'quad',
         a: <>
           <Heading title={`The ${f.period} in figures`} wash={WASH.sienna} />
-          {/* A sheet of stamps, one a figure (GK.DSN's nine): laid one after another, the last postmarked. */}
-          {/* Sealed, then dealt out (R115, Spotify's sealed pack): the figures wait in an envelope with its clue typed on the tag. */}
-          <Sealed clue={`${plural(Math.min(6, rows.length), 'figure')} from ${f.period === 'week' ? 'your week' : f.name}. Sealed until now.`} at={accent}>
-            <StampSheet period={f.period} from={f.from} at={accent === undefined ? undefined : accent + 1.9} figures={rows.slice(0, 6).map(([label, value, note, said]) => ({ label, value, note, long: said.length }))} />
-          </Sealed>
+          {/* A sheet of stamps, one a figure (GK.DSN's nine), each fading up into its place after the one before: no
+              envelope round them and no postmark over them (the owner, 3 Dec: "tacky envelope", "tacky stamp"). */}
+          <StampSheet period={f.period} from={f.from} at={accent === undefined ? undefined : accent + FIGURES_IN} figures={rows.slice(0, 6).map(([label, value, note, said]) => ({ label, value, note, long: said.length }))} />
         </>,
         // The right half closes the span on your book, Settings' own (reader-card.tsx), bound in the span's cloth, with
         // the line of the span and the last word under it.
@@ -1823,10 +1884,11 @@ function Ruled({ lines, at }: { lines: { text: string; said?: string }[]; at?: n
 }
 
 /**
- * The journal's weather, day by day (moods over time): each day of the span a small dot, filled in the wash on a day
- * whose words lifted ("glad", "calm"), in the quiet ink on one whose words weighed ("tired", "anxious"), split on a
- * day that held both, ringed on a day written with neither, and only a point on a day not written. Plain words
- * found in the entries, counted; nothing guessed. A key under it says each mark.
+ * The journal's weather, day by day (moods over time): each day of the span one small dot, every dot the same size
+ * (8 px, 3 px apart: compact dot charts; the owner, 3 Dec: "large circles are tacky"), its meaning in fill and colour
+ * only: filled in the wash on a day whose words lifted ("glad", "calm"), in the quiet ink on one whose words weighed
+ * ("tired", "anxious"), split on a day that held both, ringed on a day written with neither, and faint on a day not
+ * written. Plain words found in the entries, counted; nothing guessed. A key under it says each mark.
  */
 function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): React.JSX.Element {
   const moods = new Map(f.book.journal.insight.moods.map((one) => [one.day, one]))
@@ -1836,9 +1898,8 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
   const heavy = 'color-mix(in srgb, var(--wp-ink) 62%, transparent)'
   const markOf = (day: string): CSSProperties => {
     const one = moods.get(day)
-    // A day not written: a small quiet dot. Its size is the animation's own end (below): a transform here was overwritten
-    // by Motion's scale, so every unwritten day stood full size, as loud as a written one.
-    if (!one) return { background: 'color-mix(in srgb, var(--wp-rule) 70%, transparent)' }
+    // A day not written: the same dot, faint.
+    if (!one) return { background: 'color-mix(in srgb, var(--wp-rule) 55%, transparent)' }
     if (one.lifts && one.weighs) return { background: `linear-gradient(135deg, ${wash} 50%, ${heavy} 50%)` }
     if (one.lifts) return { background: wash }
     if (one.weighs) return { background: heavy }
@@ -1848,21 +1909,21 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
   return (
     <div data-wrap-moods className="mt-[1.2em]">
       <Label className="mb-[0.6em]">Day by day</Label>
-      <div className="grid w-[min(100%,18em)] grid-cols-7 gap-[0.35em]">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="text-center text-[0.6em]" style={{ color: 'var(--wp-quiet)' }}>{one}</span>)}
+      <div className="grid w-max grid-cols-[repeat(7,8px)] justify-items-center gap-[3px]">
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="pb-[2px] text-center text-[8px] leading-none" style={{ color: 'var(--wp-quiet)', fontFamily: TYPE.label }}>{one}</span>)}
         {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
         {days.map((day, i) => (
-          <motion.span key={day} title={dayFull(day)} data-mood-day={day} className="aspect-square rounded-full" style={markOf(day)}
-            initial={at === undefined || still() ? false : { opacity: 0, scale: 0.6 * (moods.has(day) ? 1 : 0.35) }} animate={{ opacity: 1, scale: moods.has(day) ? 1 : 0.35 }}
+          <motion.span key={day} title={dayFull(day)} data-mood-day={day} className="size-[8px] rounded-full" style={markOf(day)}
+            initial={at === undefined || still() ? false : { opacity: 0 }} animate={{ opacity: 1 }}
             transition={{ duration: 0.3, ease: EASE, delay: (at ?? 0) + 0.02 * i }} />
         ))}
       </div>
       <div className="mt-[0.8em] flex flex-wrap gap-x-[1.1em] gap-y-[0.2em] text-[0.74em]" style={{ color: 'var(--wp-quiet)' }}>
-        {has.lifts && <span><span aria-hidden className="mr-[0.4em] inline-block size-[0.75em] rounded-full align-[-0.08em]" style={{ background: wash }} />words like “glad”</span>}
-        {has.weighs && <span><span aria-hidden className="mr-[0.4em] inline-block size-[0.75em] rounded-full align-[-0.08em]" style={{ background: heavy }} />words like “tired”</span>}
-        <span><span aria-hidden className="mr-[0.4em] inline-block size-[0.75em] rounded-full align-[-0.08em]" style={{ boxShadow: `inset 0 0 0 1.5px ${wash}` }} />written, neither</span>
+        {has.lifts && <span><span aria-hidden className="mr-[0.45em] inline-block size-[8px] rounded-full align-[0.02em]" style={{ background: wash }} />words like “glad”</span>}
+        {has.weighs && <span><span aria-hidden className="mr-[0.45em] inline-block size-[8px] rounded-full align-[0.02em]" style={{ background: heavy }} />words like “tired”</span>}
+        <span><span aria-hidden className="mr-[0.45em] inline-block size-[8px] rounded-full align-[0.02em]" style={{ boxShadow: `inset 0 0 0 1.5px ${wash}` }} />written, neither</span>
         {/* Every mark on the grid is in the key: the small dots too. */}
-        {days.some((day) => !moods.has(day)) && <span><span aria-hidden className="ml-[0.175em] mr-[0.575em] inline-block size-[0.4em] rounded-full align-[0.05em]" style={{ background: 'color-mix(in srgb, var(--wp-rule) 70%, transparent)' }} />not written</span>}
+        {days.some((day) => !moods.has(day)) && <span><span aria-hidden className="mr-[0.45em] inline-block size-[8px] rounded-full align-[0.02em]" style={{ background: 'color-mix(in srgb, var(--wp-rule) 55%, transparent)' }} />not written</span>}
       </div>
     </div>
   )

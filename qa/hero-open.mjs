@@ -179,7 +179,8 @@ await settle(1500)
 // 1. A book on Files' shelf: a double click opens it; Back shrinks the reader into its cover.
 if (runs(1)) {
 await go('media')
-await h.locator('[data-media-kinds] button', { hasText: /^Books$/ }).first().click().catch(() => {})
+// Files' shelves are Reading, Pictures and Audio since 2 Dec (files-shelves.tsx): books are on Reading.
+await h.locator('[data-media-kinds] button', { hasText: /^Reading$/ }).first().click().catch(() => {})
 await settle(1200)
 {
   const sel = '[data-library] [data-book]'
@@ -263,7 +264,7 @@ await settle(1200)
 
 // 3. A picture in Files' grid: it lifts out of its square into the viewer (its own lift, image-look.tsx).
 {
-  await h.locator('[data-media-kinds] button', { hasText: /^Images$/ }).first().click().catch(() => {})
+  await h.locator('[data-media-kinds] button', { hasText: /^Pictures$/ }).first().click().catch(() => {})
   await settle(1000)
   const at = await rectOf('.files-square')
   await install()
@@ -423,8 +424,8 @@ if (runs(4)) {
     { name: 'Sources, a face', view: 'sources', sel: '[data-pane-card] [data-face]' },
     { name: 'Files All, Recent', view: 'media', kind: 'All', sel: '[data-pane-card] [data-recent-file="pdf"]' },
     { name: 'Files All, a shelf', view: 'media', kind: 'All', sel: '[data-pane-card] [data-pile]' },
-    { name: 'Files Books, a cover', view: 'media', kind: 'Books', sel: '[data-pane-card] [data-library] [data-book]' },
-    { name: 'Files Books, Continue reading', view: 'media', kind: 'Books', sel: '[data-pane-card] [data-shelf-continue] [data-reading-row]', canvas: true, optional: true },
+    { name: 'Files Reading, a cover', view: 'media', kind: 'Reading', sel: '[data-pane-card] [data-library] [data-book]' },
+    { name: 'Files Reading, Continue reading', view: 'media', kind: 'Reading', sel: '[data-pane-card] [data-shelf-continue] [data-reading-row]', canvas: true, optional: true },
     { name: 'Writing, a note row', view: 'articles', sel: '[data-pane-card] [data-list-space] [data-row]', beside: true },
     { name: 'Review, a deck row', view: 'review', list: true, sel: '[data-pane-card] [data-deck-row]' }
   ]

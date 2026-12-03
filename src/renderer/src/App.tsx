@@ -2728,6 +2728,16 @@ export default function App(): React.JSX.Element {
               animate={sending ? { opacity: 0, transform: shift('translate(0px, -10px) scale(0.985)'), filter: 'blur(2px)' } : { opacity: 1, transform: shift('translate(0px, 0px) scale(1)'), filter: 'blur(0px)' }}
               transition={{ duration: sending ? 0.18 : 0.1, ease: EASE }}
             >
+            {/* The box reads as a page to write on, as a note in the main window does: the day at its head, in the quiet
+                ink of the app's own words (the owner, 3 Dec: the empty writing side "looks empty and unfinished"). In the
+                flow and kept while writing, so the first word typed never moves the line it is typed on. */}
+            {/* The full box only: grown from the one-line pill, a head arriving would push the words down as they grow. */}
+            {!oneLine && !SMALL && !editing && !lesson && (
+              <p data-box-dateline aria-hidden className="pointer-events-none m-0 flex items-baseline gap-2 px-[4.75rem] pt-1 text-meta whitespace-nowrap text-(--mf-muted-strong)">
+                <span className="font-medium text-(--mf-muted-strong)">{dayjs().format('dddd')}</span>
+                <span>{dayjs().format('D MMMM')}</span>
+              </p>
+            )}
             <CapturePrompt
               key={editing?.id ?? round}
               initial={editing?.body ?? readDraft()}

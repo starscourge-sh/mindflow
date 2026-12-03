@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Square } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
 
 import { useCounts } from '@/components/count/word-count'
@@ -8,12 +9,21 @@ import { num, plural } from '../../../../main/dates'
 import { WriterTools, useFocus, useFocusBand, type Focus } from './writer-tools'
 import { domOf } from '@/lib/editor-dom'
 import { BlurEdge } from './blur-edge'
+import { talkLevel, talkStop, useTalkReady, useTalkingInRoom } from './talk'
+import { still } from '@/lib/motion'
+
+/** How the room was come into: to write, or to speak (the words said are written in it as they come). */
+export type RoomWay = 'write' | 'speak'
+/** How long the room takes to fade back into the page (main.css, mf-room-out). */
+const LEAVE = 160
 
 /**
- * The writing room: the page you are writing on, over the whole window, with
+ * The quiet room: the page you are writing on, over the whole window, with
  * only its words and their caption or title, and a quiet foot saying what it
- * is, how many words and how long you have been at it. ⇧⌘↵ or the "Writing
- * room" button goes in, Esc or ⇧⌘↵ comes out. Nothing is remounted: the page's
+ * is, how many words and how long you have been at it. ⇧⌘↵ or the "Quiet
+ * room" button goes in, Esc or ⇧⌘↵ comes out. "Speak" comes into the same room
+ * to speak instead: the words said are written at the caret as they come, the foot
+ * shows the voice's level and one Done, and ending it leaves the room. Nothing is remounted: the page's
  * own editor is laid over the window (main.css, `[data-room]`), so the caret,
  * the undo history and the words stay as they are. Read through reads a list;
  * this writes one page.
@@ -27,12 +37,39 @@ const overPage = (): boolean =>
   [...document.querySelectorAll<HTMLElement>('[role="menu"], [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper], [data-proofing]')]
     .some((one) => one.getClientRects().length > 0 && one.getAttribute('data-state') !== 'closed' && getComputedStyle(one).visibility !== 'hidden' && !one.closest('[aria-hidden="true"], [hidden], [inert]'))
 
-export function useWritingRoom(editor: Editor | null): { on: boolean; toggle: () => void; room: { 'data-room'?: '' }; focus: Focus } {
+export function useWritingRoom(editor: Editor | null): { on: boolean; way: RoomWay; toggle: () => void; open: (way: RoomWay) => void; room: { 'data-room'?: ''; 'data-room-leaving'?: '' }; focus: Focus } {
   const [on, setOn] = useState(false)
+  const [way, setWay] = useState<RoomWay>('write')
+  // Going: the room fades back into the page before it is gone, never a jump.
+  const [leaving, setLeaving] = useState(false)
+  const going = useRef(0)
+  useEffect(() => () => clearTimeout(going.current), [])
   // The focus band, if chosen: in the room only.
   const focus = useFocus()
-  useFocusBand(editor, on)
-  const toggle = (): void => setOn((was) => (chime(was ? 'fold' : 'open'), !was))
+  useFocusBand(editor, on && !leaving)
+  const open = (how: RoomWay): void => {
+    if (on && !leaving) return
+    clearTimeout(going.current)
+    setLeaving(false)
+    setWay(how)
+    setOn(true)
+    chime('open')
+  }
+  const close = (): void => {
+    if (!on || leaving) return
+    chime('fold')
+    if (still()) return setOn(false)
+    setLeaving(true)
+    going.current = window.setTimeout(() => (setOn(false), setLeaving(false)), LEAVE)
+  }
+  const toggle = (): void => (on && !leaving ? close() : open('write'))
+  // Spoken words ended (Done, Esc, or the Mac stopped listening): the room goes, the words in place on the page.
+  const speaking = useTalkingInRoom()
+  const spoke = useRef(false)
+  useEffect(() => {
+    if (spoke.current && !speaking && on && way === 'speak') close()
+    spoke.current = speaking
+  }) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const mine = editor && !editor.isDestroyed && (editor.isFocused || on)
@@ -41,6 +78,7 @@ export function useWritingRoom(editor: Editor | null): { on: boolean; toggle: ()
       // Esc leaves, unless something over the page (a menu, the format bar's popover) is the one it closes, or Vim
       // is in insert or visual mode: then Esc goes back to normal mode first, as in the read-through.
       const vim = domOf(editor)?.getAttribute('data-vim-mode')
+      // Speaking, Esc is talk.tsx's: it ends the speaking, and the room goes with it.
       if (on && event.key === 'Escape' && !overPage() && !(vim && !/normal/i.test(vim))) {
         event.preventDefault()
         event.stopPropagation()
@@ -63,7 +101,82 @@ export function useWritingRoom(editor: Editor | null): { on: boolean; toggle: ()
     document.documentElement.setAttribute('data-in-room', '')
     return () => (cancelAnimationFrame(frame), way.forEach((one) => one.removeAttribute('data-room-way')), document.documentElement.removeAttribute('data-in-room'))
   }, [on, editor])
-  return { on, toggle, room: on ? { 'data-room': '' } : {}, focus }
+  return { on, way, toggle, open, room: on ? { 'data-room': '', ...(leaving ? { 'data-room-leaving': '' as const } : {}) } : {}, focus }
+}
+
+/** Said once, the first time anyone comes into the room: what it is for, and the way out. */
+const TOLD = 'haligtree:quiet-room-told'
+export function RoomFirst({ way }: { way: RoomWay }): React.JSX.Element | null {
+  const [shown] = useState(() => {
+    try {
+      if (localStorage.getItem(TOLD)) return false
+      localStorage.setItem(TOLD, '1')
+      return true
+    } catch {
+      return false
+    }
+  })
+  if (!shown) return null
+  return (
+    <p data-room-first className="mb-6 text-sm text-muted-foreground animate-in fade-in-0 duration-500">
+      {way === 'speak' ? 'The quiet room: speak, and your words are written here as you go. ' : 'The quiet room: only your words, nothing else on screen. '}
+      <span className="whitespace-nowrap"><Kbd>Esc</Kbd> takes you back to the page.</span>
+    </p>
+  )
+}
+
+/**
+ * The voice's level while you speak in the room: one line in the page's ink, still when you are quiet, moving with
+ * your voice. Drawn by its own frames, never by React: the foot is not drawn again 60 times a second.
+ */
+function LevelLine(): React.JSX.Element {
+  const path = useRef<SVGPathElement>(null)
+  useEffect(() => {
+    let frame = 0
+    let level = 0
+    const begun = performance.now()
+    const draw = (): void => {
+      frame = requestAnimationFrame(draw)
+      // Eased toward the voice, so the line breathes rather than flickers.
+      level += (talkLevel() - level) * 0.2
+      const t = (performance.now() - begun) / 1000
+      const points: string[] = []
+      for (let x = 0; x <= 96; x += 3) {
+        const fade = Math.sin((Math.PI * x) / 96)
+        const y = 8 + Math.sin(x / 7 + t * 5) * Math.sin(x / 13 - t * 3) * 6.5 * level * fade
+        points.push(`${x ? 'L' : 'M'}${x} ${y.toFixed(2)}`)
+      }
+      path.current?.setAttribute('d', points.join(' '))
+    }
+    draw()
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return (
+    <svg data-room-level aria-hidden viewBox="0 0 96 16" className="h-4 w-24 shrink-0 text-foreground/70">
+      <path ref={path} d="M0 8 L96 8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** The room's foot while you speak: the level line and what it is doing on the left, Done and the way out on the right. */
+export function SpeakFoot(): React.JSX.Element {
+  const speaking = useTalkingInRoom()
+  const ready = useTalkReady()
+  return (
+    <div data-room-foot data-speaking className="text-sm text-muted-foreground tabular-nums">
+      <BlurEdge bar />
+      <div className="relative mx-auto flex max-w-[46rem] items-center gap-3">
+        <LevelLine />
+        {ready ? <span data-room-listening>Listening</span> : <span role="status" className="mf-shimmer" data-text="Getting ready…">Getting ready…</span>}
+        <span className="flex-1" />
+        <button type="button" data-room-done disabled={!speaking} onClick={talkStop} onMouseDown={(event) => event.preventDefault()}
+          className="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-foreground transition-[background-color,scale] duration-150 hover:bg-accent active:scale-[0.97] disabled:cursor-default">
+          <Square className="size-2.5 fill-current" /> Done
+        </button>
+        <span className="flex shrink-0 items-center gap-1.5 pl-1"><Kbd>Esc</Kbd> to finish</span>
+      </div>
+    </div>
+  )
 }
 
 /** The room's foot: the writer's tools, then what it is, its words, and the time spent writing, in a quiet line. */
