@@ -51,7 +51,7 @@ try {
     await focus.scrollIntoViewIfNeeded()
     await h.waitForTimeout(400)
     const text = await h.evaluate(() => document.body.innerText)
-    const want = [/of focus in the last 7 days/, /in a row/, /ran their full length/, /where your focus went/i, /you focus best/].filter((one) => !one.test(text))
+    const want = [/of focus in the last four weeks/, /in a row/, /ran their full length/, /where your focus went/i, /you focus best/].filter((one) => !one.test(text))
     check(`${style}/${theme}: Stats shows focus`, !want.length, want.join(' '))
     await h.screenshot({ path: `${dir}/stats-${style}-${theme}.png` })
     await h.evaluate(() => document.querySelector('[data-focus-ends]')?.scrollIntoView({ block: 'start' }))

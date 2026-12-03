@@ -206,7 +206,8 @@ export function FocusSections(): React.JSX.Element | null {
 
   return (
     <>
-      <Section title="Focus" big={{ value: timeSaid(focus.week), label: 'of focus in the last 7 days' }}>
+      {/* On "Your month": the four weeks its chart draws, never a week's figure over a month's page. */}
+      <Section title="Focus" big={{ value: timeSaid(focus.days.reduce((sum, one) => sum + one.minutes, 0)), label: 'of focus in the last four weeks' }}>
         <div data-focus-chart>
           <div className="mb-2 flex items-center justify-between gap-3">
             <span className="text-sm text-foreground">{days ? 'Each day, the last four weeks' : 'Each week, the last twelve'}</span>
@@ -228,7 +229,7 @@ export function FocusSections(): React.JSX.Element | null {
             <><strong className="font-semibold text-foreground">Your first session is in.</strong> From the next one, this compares each day and week with the one before.</>
           ) : (
             <>
-              {focus.today ? <>Today so far, <N>{timeSaid(focus.today)}</N>. </> : ''}The seven days before these came to <N>{timeSaid(focus.weekBefore)}</N>
+              {focus.today ? <>Today so far, <N>{timeSaid(focus.today)}</N>. </> : ''}The last seven days came to <N>{timeSaid(focus.week)}</N>, the seven before them to <N>{timeSaid(focus.weekBefore)}</N>
               {change === null || change === 0 ? '.' : <>, so this week is {change > 0 ? 'up' : 'down'} <N>{`${Math.abs(change)}%`}</N>.</>}{' '}
               <N>{timeSaid(focus.total.minutes)}</N> in <N>{plural(focus.total.sessions, 'session', 'sessions')}</N> since {dayjs(focus.total.since).format('D MMMM YYYY')}.
             </>
@@ -262,7 +263,7 @@ export function FocusSections(): React.JSX.Element | null {
         <Section title="When you focus" big={{ value: `Around ${hourSaid(focus.best.hour)}`, label: 'when most of your focus falls, the last 12 weeks' }}>
           <div>
             <Bars className="h-14" values={focus.hours} tips={focus.hours.map((n, hour) => `${hour}:00 · ${n ? timeSaid(n) : 'none'}`)} highlight={focus.hours.indexOf(peak)} peak={timeSaid} />
-            <div className="mt-1.5 flex justify-between text-xs tabular-nums"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+            <div className="mt-1.5 flex justify-between text-xs">{/* The hours as "When you capture" names them, never a clock's 00 and 23. */}<span>midnight</span><span>6 am</span><span>noon</span><span>6 pm</span><span>11 pm</span></div>
           </div>
         </Section>
       )}
@@ -448,7 +449,7 @@ export function HabitSections(): React.JSX.Element | null {
           </>
         ) : ''}
         {reviewRun >= 2 ? <>You have reviewed <N>{plural(reviewRun, 'day', 'days')}</N> in a row. </> : ''}
-        {habits.readAll ? <>From your reading queue you read <N>{num(habits.read30)}</N> in the last 30 days, <N>{num(habits.readAll)}</N> in all.</> : ''}
+        {habits.readAll ? <>From your reading queue you read <N>{plural(habits.read30, 'thing')}</N> in the last 30 days, <N>{num(habits.readAll)}</N> in all.</> : ''}
       </p>
     </Section>
   )

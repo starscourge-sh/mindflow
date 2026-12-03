@@ -25,7 +25,7 @@ try {
   await h.waitForTimeout(1500)
   await go('stats')
   await h.waitForTimeout(1200)
-  check('a fresh install shows the example, focus and all', /of focus in the last 7 days/.test(await text()) && (await h.locator('[data-example-frame]').count()) > 0)
+  check('a fresh install shows the example, focus and all', /of focus in the last four weeks/.test(await text()) && (await h.locator('[data-example-frame]').count()) > 0)
 
   await h.evaluate(() => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'one of mine' }] }] } }))
   await go('home'); await go('stats')

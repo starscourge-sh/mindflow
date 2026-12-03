@@ -319,7 +319,8 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
         {yearLead && (
           <Section title={`${dayjs().year()} so far`} big={{ value: yearLead.n, label: yearLead.n === 1 ? yearLead.one : yearLead.many }}>
             <p>
-              {sentence(yearParts.map((one) => <N key={one.one}>{plural(one.n, one.one, one.many)}</N>))}.
+              {/* The lead's figure stands above; the sentence names only the rest ("139 captures" was said twice). */}
+              {yearParts.some((one) => one.one !== yearLead.one) && <>Besides those, {sentence(yearParts.filter((one) => one.one !== yearLead.one).map((one) => <N key={one.one}>{plural(one.n, one.one, one.many)}</N>))}.</>}
               {stats.busiestMonth && <> Your busiest month was <span className="whitespace-nowrap"><N>{monthName(Number(stats.busiestMonth) - 1)}</N>.</span></>}
             </p>
           </Section>

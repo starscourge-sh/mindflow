@@ -20,13 +20,14 @@ export function TaskTimingSection(): React.JSX.Element | null {
   // Nothing done this month and nothing moved: left out, never a card of zeros (work list 311).
   if (!stats || (!stats.done && !stats.moved.length)) return null
   return (
-    <Section title="Tasks, on time or late" big={stats.dated ? { value: `${num(stats.onTime)} of ${num(stats.dated)}`, label: 'done on their day or before' } : undefined}>
-      {stats.done ? (
+    // The month's tasks done lead; how many were on time is said in the sentence, never a large "1 of 1" over seven done.
+    <Section title="Tasks, on time or late" big={stats.done ? { value: num(stats.done), label: stats.done === 1 ? 'task done this month' : 'tasks done this month' } : undefined}>
+      {stats.dated || (stats.waitedDays !== null && stats.done >= 4) ? (
         <p data-tasks-timing>
-          This month you did <N>{plural(stats.done, 'task')}</N>.{' '}
           {stats.dated ? <>Of the <N>{num(stats.dated)}</N> with a day, <N>{num(stats.onTime)}</N> {stats.onTime === 1 ? 'was' : 'were'} done on it or before{stats.late ? <> and <N>{num(stats.late)}</N> after</> : ''}.</> : null}{' '}
           {/* One plain claim, never "under a day or less" (work list 303). */}
-          {stats.waitedDays !== null && (stats.waitedDays < 1 ? <>Half were done the same day they were written down.</> : <>Half were done within <N>{daysSaid(stats.waitedDays)}</N> of being written down.</>)}
+          {/* "Half" only of four or more: of three it named one task's wait as if it were a pattern. */}
+          {stats.waitedDays !== null && stats.done >= 4 && (stats.waitedDays < 1 ? <>Half were done the same day they were written down.</> : <>Half were done within <N>{daysSaid(stats.waitedDays)}</N> of being written down.</>)}
         </p>
       ) : null}
       {stats.moved.length > 0 && (
@@ -60,7 +61,9 @@ export function UnsortedSection(): React.JSX.Element | null {
     // what the audience page warns of ("a special anxiety reserved for unread lists of unread things", 2 Dec).
     <Section title="Sorting the Inbox" big={stats.sorted ? { value: num(stats.sorted), label: stats.sorted === 1 ? 'capture dealt with this month' : 'captures dealt with this month' } : undefined}>
       <p data-unsorted>
-        {stats.sorted ? <>Half of them left the Inbox {(stats.waitedDays ?? 0) < 1 ? <>the day they were caught</> : <>within <N>{daysSaid(stats.waitedDays ?? 0)}</N> of being caught</>}.{' '}</> : null}
+        {/* "Half" only of four or more ("half of 3 within 134 days" read as nonsense); one is said as itself. */}
+        {stats.sorted >= 4 ? <>Half of them left the Inbox {(stats.waitedDays ?? 0) < 1 ? <>the day they were caught</> : <>within <N>{daysSaid(stats.waitedDays ?? 0)}</N> of being caught</>}.{' '}</>
+          : stats.sorted === 1 && stats.waitedDays !== null ? <>It left the Inbox {stats.waitedDays < 1 ? 'the day it was caught' : <><N>{daysSaid(stats.waitedDays)}</N> after it was caught</>}.{' '}</> : null}
         {stats.waiting ? <><N>{num(stats.waiting)}</N> {stats.waiting === 1 ? 'is' : 'are'} in the Inbox for when you want them.</> : null}
       </p>
       <p className="text-meta text-(--mf-muted-strong)">Dealt with: made a gem, a page, a task or a question, resolved, or moved to the Bin. Archived ones are not counted as waiting.</p>
