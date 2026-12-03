@@ -173,7 +173,8 @@ const rowOf = (item: Item): Entry => {
     icon: article ? FileText : kind.id === 'note' ? Gem : kind.icon,
     tint: article ? undefined : kind.tint,
     age: age(item.createdAt),
-    sub: article ? item.attribution ?? undefined : (
+    // Nothing to say (no card, not pushed, no source): no line, so the row never ends "4d ·" on a dot with nothing after it.
+    sub: article ? item.attribution ?? undefined : !recall && item.mode !== 'pushed' && !line ? undefined : (
       <span data-gem-meta className="flex min-w-0 items-center gap-1.5">
         {recall && !item.dueAt ? (
           <Tip label="A new card: it joins Review soon">
