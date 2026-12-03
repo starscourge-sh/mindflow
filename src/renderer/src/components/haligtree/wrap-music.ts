@@ -1,31 +1,39 @@
-import { createElement, useEffect, useRef } from 'react'
+import { createElement, useEffect, useRef, useState } from 'react'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 import { chime, recordingBytes } from '@/lib/sound'
-import { trackOf, type Track } from '@/lib/digest-track'
+import { nextOf, ORDER, startOf, type Track } from '@/lib/digest-track'
 import { Volume2, VolumeX } from '@/components/ui/icons'
 import { Tip } from './ui'
 
 /**
- * Wrapped's music: one recorded piece per digest (assets/score, LICENCES.txt), chosen from the digest's span
- * (lib/digest-track.ts) so the next digest along plays another. It is backdrop music: every file is made to one
- * loudness (-20 LUFS) and played 10 dB under it, about -30 LUFS, below the pages' own sounds. It fades in over 2 s as
- * the digest opens, plays on through every page turn, runs into its own start with a 3 s crossfade if the digest
- * outlasts it, and fades out over 1.5 s on close or “Finish”. Only the chosen piece is fetched, the first time it is
- * wanted. Every reveal also tells the light behind the card to breathe (`haligtree:wrap-swell`, wrap-backdrop.tsx),
- * music on or off.
+ * Wrapped's music: one playlist of recorded pieces (assets/score, LICENCES.txt) in a fixed order where each leads into
+ * the next (lib/digest-track.ts). Where a digest starts in it comes from its span: weeks in the calm stretch, months
+ * in the middle, years in the grand stretch, each issue one place on from the last. It is backdrop music: every file
+ * is made to one loudness (-20 LUFS) and played 10 dB under it, about -30 LUFS, below the pages' own sounds. It fades
+ * in over 2 s as the digest opens and plays on through every page turn; when a piece ends, the next comes in over 4 s
+ * as the old one goes (an equal-power crossfade, so the level never dips), never a gap and never a restart. It fades
+ * out over 1.5 s on close or “Finish”. Only the playing piece and the next are fetched and kept: the next one 20 s
+ * before it is needed. Every reveal also tells the light behind the card to breathe (`haligtree:wrap-swell`,
+ * wrap-backdrop.tsx), music on or off.
  *
  * It has its own switch (3 Dec, the owner: the app's sound control should not also control the digest's music): the
- * card's speaker, which is the `wrapMusic` setting, also in Settings › Sound as “Music in your digest”. The app's
- * Sounds switch and Volume leave it alone. Under test (HALIGTREE_QA_AWAY) nothing is ever made: no context, no nodes,
- * no files fetched (`haligtreeWrapMusic` says so for a probe).
+ * card's speaker, which is the `wrapMusic` setting, also in Settings › Sound as “Music in your digest”. The speaker's
+ * `data-wrap-track` names the piece playing now. The app's Sounds switch and Volume leave it alone. Under test
+ * (HALIGTREE_QA_AWAY) nothing is ever made: no context, no nodes, no files fetched (`haligtreeWrapMusic` says so for a
+ * probe).
  */
 
 /** The digest's level: the files sit at -20 LUFS, so this puts the music near -30. */
 const LEVEL = 10 ** (-10 / 20)
-/** Fades, in seconds: in on open, out on close or “Finish”, and the crossfade where a piece runs into its start. */
+/** Fades, in seconds: in on open, out on close or “Finish”, the crossfade from one piece into the next, and how long
+ * before that crossfade the next piece is fetched. */
 const IN = 2
 const OUT = 1.5
-const SEAM = 3
+const CROSS = 4
+const AHEAD = 20
+/** Equal-power curves for the crossfade: the two gains' squares always sum to one. */
+const RISE = Float32Array.from({ length: 65 }, (_, i) => Math.sin(((i / 64) * Math.PI) / 2))
+const FALL = RISE.slice().reverse()
 
 const FILES = import.meta.glob('../../assets/score/*.ogg', { eager: true, import: 'default' }) as Record<string, string>
 const urlOf = (track: Track): string => FILES[`../../assets/score/${track}.ogg`]
@@ -38,11 +46,15 @@ const bufferOf = (context: BaseAudioContext, track: Track): Promise<AudioBuffer>
 }
 
 type Voice = { source: AudioBufferSourceNode; gain: GainNode }
-type Rig = { context: AudioContext; master: GainNode; track: Track | null; voices: Voice[]; seam: number; sleep: number }
+/** `from`: where in the order this run started (null: nothing playing); `at`: the piece heard now; `run` changes
+ * whenever a run is stopped, so a late fetch from an old run lays nothing down. */
+type Rig = { context: AudioContext; master: GainNode; from: number | null; at: number; run: number; voices: Voice[]; timers: number[]; sleep: number }
 let rig: Rig | null = null
 /** Whether a context was ever made, for a probe: under test it must stay false. */
 let made = false
-;(window as unknown as { haligtreeWrapMusic?: () => unknown }).haligtreeWrapMusic = () => ({ made, playing: !!rig?.track && rig.context.state === 'running', track: rig?.track ?? null })
+;(window as unknown as { haligtreeWrapMusic?: () => unknown }).haligtreeWrapMusic = () => ({
+  made, playing: rig?.from != null && rig.context.state === 'running', track: rig?.from != null ? ORDER[rig.at] : null
+})
 
 /** The one context and its master fader, made the first time music is wanted. */
 function rigged(): Rig {
@@ -52,7 +64,7 @@ function rigged(): Rig {
     const master = context.createGain()
     master.gain.value = 0
     master.connect(context.destination)
-    rig = { context, master, track: null, voices: [], seam: 0, sleep: 0 }
+    rig = { context, master, from: null, at: 0, run: 0, voices: [], timers: [], sleep: 0 }
   }
   return rig
 }
@@ -64,59 +76,83 @@ function glide(param: AudioParam, now: number, to: number, over: number): void {
   param.linearRampToValueAtTime(to, now + over)
 }
 
+/** Run `fn` at `time` on the context's clock (now if that has passed); stopped with the run. */
+function later(one: Rig, time: number, fn: () => void): void {
+  one.timers.push(window.setTimeout(fn, Math.max(0, (time - one.context.currentTime) * 1000)))
+}
+
+/** The piece at `at` is the one heard now: the speaker names it, and every file but it and the next is let go. */
+function heard(one: Rig, at: number): void {
+  one.at = at
+  for (const track of buffers.keys()) if (track !== ORDER[at] && track !== ORDER[nextOf(at)]) buffers.delete(track)
+  window.dispatchEvent(new CustomEvent<Track>('haligtree:wrap-track', { detail: ORDER[at] }))
+}
+
 /**
- * One pass of the piece from `offset`, starting at `when`; `blend` fades it in (the seam). Just before it ends the
- * next pass is laid down to start under its tail, so the piece runs into its own start.
+ * The piece at `at` from `offset`, starting at `when`; `blend` brings it in on the rising curve (a crossfade). Its
+ * last 4 s fall on the falling curve, and 20 s before that the next piece is fetched and laid down to rise under them.
  */
-function voice(one: Rig, buffer: AudioBuffer, when: number, offset: number, blend: boolean): void {
+function voice(one: Rig, run: number, at: number, buffer: AudioBuffer, when: number, offset: number, blend: boolean): void {
   const { context } = one
   const source = context.createBufferSource()
   source.buffer = buffer
   const gain = context.createGain()
-  gain.gain.setValueAtTime(blend ? 0 : 1, when)
-  if (blend) gain.gain.linearRampToValueAtTime(1, when + SEAM)
+  if (blend) {
+    gain.gain.value = 0
+    gain.gain.setValueCurveAtTime(RISE, when, CROSS)
+  }
   source.connect(gain).connect(one.master)
-  const length = buffer.duration - offset
-  const seamAt = when + Math.max(SEAM, length - SEAM)
-  gain.gain.setValueAtTime(1, seamAt)
-  gain.gain.linearRampToValueAtTime(0, seamAt + SEAM)
+  const seamAt = when + Math.max(CROSS + 0.05, buffer.duration - offset - CROSS)
+  gain.gain.setValueCurveAtTime(FALL, seamAt, CROSS)
   source.start(when, offset)
-  source.stop(seamAt + SEAM + 0.05)
+  source.stop(seamAt + CROSS + 0.05)
   const self = { source, gain }
   source.onended = () => (one.voices = one.voices.filter((v) => v !== self))
   one.voices.push(self)
-  clearTimeout(one.seam)
-  one.seam = window.setTimeout(() => one.track && voice(one, buffer, seamAt, 0, true), Math.max(0, (seamAt - context.currentTime - 1) * 1000))
+  later(one, when, () => heard(one, at))
+  const next = nextOf(at)
+  later(one, seamAt - AHEAD, () => {
+    void bufferOf(context, ORDER[next]).then((after) => {
+      if (one.run === run) voice(one, run, next, after, Math.max(seamAt, context.currentTime + 0.05), 0, true)
+    }, () => undefined)
+  })
 }
 
-/** Every pass stopped at once and the piece forgotten, so the next opening starts from its beginning. */
+/** Every piece stopped at once and the run forgotten, so the next opening starts from its own first piece. */
 function silence(one: Rig): void {
-  clearTimeout(one.seam)
+  for (const timer of one.timers) clearTimeout(timer)
+  one.timers = []
   for (const { source } of one.voices) source.stop()
   one.voices = []
-  one.track = null
+  one.from = null
+  one.run++
 }
 
 /** Whether music is wanted now: a hush while the piece still loads keeps it from starting. */
 let wanted = false
 
-/** Play `track` from `offset` seconds, fading in over `fade`; the same piece already playing only comes back up. */
-async function play(track: Track, fade = IN, offset = 0): Promise<void> {
+/**
+ * Play the order from `from`, its first piece from `offset` seconds, fading in over `fade`; a run already playing
+ * from the same place only comes back up.
+ */
+async function play(from: number, fade = IN, offset = 0): Promise<void> {
   wanted = true
   const one = rigged()
   clearTimeout(one.sleep)
   if (one.context.state === 'suspended') void one.context.resume()
-  if (one.track !== track) {
+  if (one.from !== from) {
     silence(one)
-    one.track = track
-    const buffer = await bufferOf(one.context, track).catch(() => null)
-    if (!buffer || !wanted || one.track !== track) return
-    voice(one, buffer, one.context.currentTime + 0.05, Math.min(offset, buffer.duration / 2), false)
+    one.from = from
+    const run = one.run
+    heard(one, from)
+    const buffer = await bufferOf(one.context, ORDER[from]).catch(() => null)
+    if (!buffer || !wanted || one.run !== run) return
+    voice(one, run, from, buffer, one.context.currentTime + 0.05, Math.min(offset, buffer.duration / 2), false)
   }
   glide(one.master.gain, one.context.currentTime, LEVEL, fade)
 }
 
-/** Faded out, then every pass stopped and the context put to sleep once silent. */
+/** Faded out, then every piece stopped and the context put to sleep once silent. */
 function hush(fall = OUT): void {
   wanted = false
   const one = rig
@@ -136,17 +172,16 @@ export function finale(): void {
 
 let tasted = 0
 /**
- * A taste of the music for Settings' switch: this month's piece comes in from a little way in, is held 4.5 s and
- * fades; `on` false stops a taste still playing. Never while a digest is open, never under test.
+ * A taste of the music for Settings' switch: this month's opening piece comes in from a little way in, is held 4.5 s
+ * and fades; `on` false stops a taste still playing. Never while a digest is open, never under test.
  */
 export function musicSample(on = true): void {
-  if (window.api.quiet || (rig?.track && wanted && !tasted)) return
+  if (window.api.quiet || (rig?.from != null && wanted && !tasted)) return
   clearTimeout(tasted)
   tasted = 0
   if (!on) return void hush(0.5)
   const now = new Date()
-  const track = trackOf(`month:${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
-  void play(track, 0.6, 20).then(() => {
+  void play(startOf(`month:${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`), 0.6, 20).then(() => {
     if (!wanted) return
     tasted = window.setTimeout(() => ((tasted = 0), hush(0.8)), 4500)
   })
@@ -161,15 +196,21 @@ export function WrapMusic({ span, at, cue }: { span: string; at: number; cue: { 
   const settings = useLive(haligtree.settings, null as Settings | null)
   const on = settings?.wrapMusic !== false
   const allowed = !window.api.quiet && !!settings
-  const track = trackOf(span)
+  const from = startOf(span)
+  const [playing, setPlaying] = useState<Track | null>(null)
   const cued = useRef(cue)
   cued.current = cue
+  useEffect(() => {
+    const now = (event: Event): void => setPlaying((event as CustomEvent<Track>).detail)
+    window.addEventListener('haligtree:wrap-track', now)
+    return () => window.removeEventListener('haligtree:wrap-track', now)
+  }, [])
   useEffect(() => {
     if (!allowed || !on) return void hush()
     clearTimeout(tasted)
     tasted = 0
-    void play(track)
-  }, [allowed, on, track])
+    void play(from)
+  }, [allowed, on, from])
   // Each reveal: the light behind the card breathes, whether the music is heard or not.
   useEffect(() => {
     const swell = setTimeout(() => window.dispatchEvent(new Event('haligtree:wrap-swell')), cued.current.resolve * 1000)
@@ -178,7 +219,8 @@ export function WrapMusic({ span, at, cue }: { span: string; at: number; cue: { 
   // Closed: the music fades with the card.
   useEffect(() => () => hush(OUT), [])
   const label = on ? 'Music off' : 'Music on'
-  // Shown as the setting says even under test, where nothing plays, so a probe can read the switch and the piece.
+  // The piece heard now; under test, where nothing plays, the one the digest opens on, so a probe can read it.
+  const track = (allowed && on && playing) || ORDER[from]
   const button = createElement('button', {
     type: 'button', 'data-wrap-music': on ? 'on' : 'off', 'data-wrap-track': track, 'aria-pressed': on, 'aria-label': label, disabled: !settings,
     onClick: () => {

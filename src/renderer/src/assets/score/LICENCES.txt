@@ -1,4 +1,4 @@
-The music under the digest (wrap-music.ts; which digest plays which piece: lib/digest-track.ts).
+The music under the digest (wrap-music.ts; the playlist order and where each digest starts in it: lib/digest-track.ts).
 
 Each file was cut from the owner's download (3 Dec 2026): silence trimmed from both ends, bright pieces low-passed
 (Figaro and Rondo alla Turca at 4.5 kHz, the Bach concerto and When Johnny Comes Marching Home at 7 kHz), anything

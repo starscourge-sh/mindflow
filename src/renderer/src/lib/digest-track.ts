@@ -1,18 +1,43 @@
 /**
- * Which piece of music a digest plays (assets/score, LICENCES.txt), chosen from its span alone so a digest always
- * plays the same piece and the next one along plays another. Each cadence draws from its own pool: calm pieces for a
- * week, a wider mix for a month, the grandest for a year. Every piece is in at least one pool.
+ * The digest's music (assets/score, LICENCES.txt) is one playlist of all fourteen pieces in a fixed order, each
+ * running into the next with a crossfade (wrap-music.ts), so a long digest never hears a piece repeat. Where a digest
+ * starts in the list comes from its span alone: a week starts in the calm stretch, a month in the lighter middle, a
+ * year in the grand stretch, and each issue of a cadence starts one place further on than the issue before it, so two
+ * digests in a row never open on the same piece.
  */
 export type Track = 'domine-jesu' | 'confutatis' | 'rex-tremendae' | 'figaro' | 'rondo-alla-turca' | 'bach-a-minor' | 'fur-elise'
   | 'moonlight' | 'fifth-symphony' | 'morning-mood' | 'esthers-waltz' | 'johnny' | 'darkness' | 'cinematic-journey'
 
-export const POOLS: Record<'week' | 'month' | 'year', Track[]> = {
-  week: ['fur-elise', 'morning-mood', 'domine-jesu', 'esthers-waltz', 'moonlight'],
-  month: ['rondo-alla-turca', 'moonlight', 'bach-a-minor', 'esthers-waltz', 'figaro', 'morning-mood', 'johnny', 'confutatis'],
-  year: ['fifth-symphony', 'cinematic-journey', 'rex-tremendae', 'darkness', 'confutatis']
-}
+/**
+ * The order. Keys and tempos were measured from the files themselves (chroma against the Krumhansl key profiles over
+ * each file's first 25 s and last 30 s; tempo from onset autocorrelation, so slow pieces read at their note rate).
+ * Each join puts one piece's closing key next to the next one's opening key: the same key, its parallel major or
+ * minor, its relative, or a fifth away. Energy climbs from quiet piano through strings to the grand pieces, and the
+ * list wraps from the last grand piece back to the first calm one.
+ */
+export const ORDER: Track[] = [
+  // Calm (weeks start here).
+  'moonlight', //         C# minor, ends on G# (its dominant, where the cut falls). After Cinematic Journey's F# minor: a fifth up, and the climb begins again from quiet.
+  'morning-mood', //      opens on G# minor colour (E major), ends B major. G# major into G# minor: same keynote, the softest piece follows the softest.
+  'esthers-waltz', //     B minor, ends G major. Morning Mood's B major into B minor: same keynote, flute into violin.
+  'domine-jesu', //       G minor throughout. Esther's G major into G minor: same keynote, still quiet, now piano.
+  // Lighter (months start here).
+  'figaro', //            G major throughout. Domine Jesu's G minor brightens into G major: same keynote, the energy lifts into strings.
+  'bach-a-minor', //      A minor (much G major colour inside). Figaro's G major into A minor, a step up, carried by the concerto's own G major colour; strings into strings.
+  'fur-elise', //         A minor, opens and ends on its E (the dominant). Bach's A minor into A minor: the same key, strings hand over to piano.
+  'rondo-alla-turca', //  opens E minor, ends A minor. Für Elise's closing E into E minor: same keynote, a quicker piano piece.
+  // Grand (years start here).
+  'confutatis', //        A minor, ends on C major. The Rondo's A minor into A minor: the same key, and the Requiem begins.
+  'fifth-symphony', //    C minor throughout. Confutatis' C major into C minor: same keynote, the orchestra enters.
+  'darkness', //          C minor throughout. The Fifth's C minor into C minor: the same key, darker and shorter.
+  'rex-tremendae', //     opens G minor, ends A minor (D minor overall). Darkness' C minor into G minor: a fifth apart, back to the Requiem.
+  'johnny', //            B minor throughout. Rex's closing A minor into B minor, a step up, under a march that fades out at its end.
+  'cinematic-journey' //  F# minor throughout. Johnny's B minor into F# minor: a fifth apart, the loudest piece last; it wraps to Moonlight a fifth higher.
+]
 
-const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
+/** Where each cadence may start: a stretch of the order, as [first, last + 1). */
+export const STRETCHES: Record<'week' | 'month' | 'year', [number, number]> = { week: [0, 4], month: [4, 8], year: [8, 14] }
+
 const mod = (a: number, n: number): number => ((a % n) + n) % n
 
 /**
@@ -28,14 +53,17 @@ export function ordinalOf(span: string): number {
 }
 
 /**
- * The span's piece ("month:2026-11", "week:2026-11-16", "year:2026"). The run steps through its pool by a stride that
- * shares no factor with the pool's size, so it reaches every piece in the pool and never lands on the same one twice
- * in a row.
+ * Where in the order the span's digest starts ("month:2026-11", "week:2026-11-16", "year:2026"): its cadence's
+ * stretch, one place further on for each issue, wrapping inside the stretch.
  */
-export function trackOf(span: string): Track {
+export function startOf(span: string): number {
   const period = span.split(':')[0]
-  const pool = POOLS[period === 'year' || period === 'month' ? period : 'week']
-  let stride = 3
-  while (gcd(stride, pool.length) !== 1) stride++
-  return pool[mod(ordinalOf(span) * stride, pool.length)]
+  const [first, end] = STRETCHES[period === 'year' || period === 'month' ? period : 'week']
+  return first + mod(ordinalOf(span), end - first)
 }
+
+/** The piece after the one at `at`, wrapping from the last back to the first. */
+export const nextOf = (at: number): number => mod(at + 1, ORDER.length)
+
+/** The piece a digest opens on. */
+export const trackOf = (span: string): Track => ORDER[startOf(span)]
