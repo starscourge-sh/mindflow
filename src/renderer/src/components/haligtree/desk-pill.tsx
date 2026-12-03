@@ -29,14 +29,14 @@ export function usePillWords(words: PillWords | null): void {
 }
 
 /** A tab's slide in from the edge, and out of its strip and back. */
-const SPRING = { type: 'spring', stiffness: 420, damping: 34, mass: 0.8 } as const
+const SPRING = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /**
  * A tab's card sliding out: the session pill's island spring in feel (a little give past the end, focus-pill.tsx),
  * about 480ms, so a card's whole width travels as one glide rather than one burst.
  */
-const OPEN = { type: 'spring', visualDuration: 0.48, bounce: 0.18 } as const
+const OPEN = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /** Sliding back: quicker and plain, no give, still spread enough that it never jumps. */
-const CLOSE = { type: 'spring', visualDuration: 0.38, bounce: 0 } as const
+const CLOSE = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 type Box = { x: number; y: number; width: number; height: number }
 /** The card a tab opens, in its own room's points, measured once per opening. */
 type Shape = { paper: Box; edge: 'left' | 'right'; room: { width: number; height: number } }

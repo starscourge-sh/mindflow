@@ -728,12 +728,12 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         animate={stage === 'room' ? undefined : full ? { opacity: 1, transform: `translate(0px, ${hair}px) scale(1)` } : { opacity: 1, transform: 'translate(0px, 0px) scale(1)' }}
         exit={still() ? { opacity: 0, transition: CLOSE.slider } : { opacity: 0, transform: 'translate(0px, 0px) scale(0.96)', transition: CLOSE.slider }}
         transition={still() ? { duration: 0.25, ease: ENTER } : full && skipped ? { duration: 0.45, ease: ENTER } : full
-          ? { opacity: { delay: ARRIVAL.cover[0], duration: ARRIVAL.cover[1] - ARRIVAL.cover[0], ease: [0.42, 0, 0.58, 1] }, transform: { delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.42, 0, 0.58, 1] } }
+          ? { opacity: { delay: ARRIVAL.cover[0], duration: ARRIVAL.cover[1] - ARRIVAL.cover[0], ease: [0.42, 0, 0.58, 1] as const }, transform: { delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.42, 0, 0.58, 1] as const } }
           : { default: from.far ? MORPH : CAM, opacity: { duration: from.far ? 0.2 : 0.3, ease: MOVE } }}
         onAnimationComplete={() => setStage((was) => (was === 'card' ? 'set' : was))}>
         {/* The light comes as the page dissolves into it: dim to full. */}
         <motion.div className="absolute inset-0" initial={full && !still() ? { filter: 'brightness(0.32)' } : false} animate={stage === 'room' ? undefined : { filter: `brightness(${1 - hair})` }}
-          transition={skipped ? { duration: 0.3 } : { delay: ARRIVAL.light[0], duration: ARRIVAL.light[1] - ARRIVAL.light[0], ease: 'easeInOut' }}>
+          transition={skipped ? { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const } : { delay: ARRIVAL.light[0], duration: ARRIVAL.light[1] - ARRIVAL.light[0], ease: 'easeInOut' }}>
           <WrapBackdrop period={spanOf(id).period} first={litKind === 'intro'} kind={litKind} last={kinds.length > 1 && kinds[last] === litKind} />
         </motion.div>
         {/* A soft dusk along the light's foot, edge to edge under the card, so the foot's cream row reads on the brightest part of any light; never a box. */}
@@ -750,7 +750,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 // Written on left to right, as the welcome's "A commonplace book kept by …" is.
                 <motion.p className="m-0 mb-5" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(22px, 2.6vw, 34px)', color: 'rgb(255 255 255 / 0.9)' }}
                   initial={{ clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-                  transition={{ delay: gap + tl.hand[0], duration: tl.hand[1] - tl.hand[0], ease: [0.42, 0, 0.58, 1] }}>
+                  transition={{ delay: gap + tl.hand[0], duration: tl.hand[1] - tl.hand[0], ease: [0.42, 0, 0.58, 1] as const }}>
                   A digest kept by {shelf?.name ?? APP_NAME}
                 </motion.p>
               )}
@@ -799,7 +799,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 {/* The promise, as Wrapped's "But one rose above them all": what waits at the end, so the pages are a way there. */}
                 <motion.p className="m-0 mt-[1.1em]" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(22px, 2.6vw, 34px)', color: 'rgb(255 255 255 / 0.92)' }}
                   initial={{ clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-                  transition={{ delay: promiseAt, duration: 1.1, ease: [0.42, 0, 0.58, 1] }}>
+                  transition={{ delay: promiseAt, duration: 1.1, ease: [0.42, 0, 0.58, 1] as const }}>
                   {facts.book.lines.length ? 'But one line rose above the rest. It waits at the end.' : `Here is what ${facts.name} kept.`}
                 </motion.p>
               </div>
@@ -900,7 +900,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             className="absolute top-1/2 z-[2] grid size-12 shrink-0 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-[rgb(52_50_48)] text-white transition-[background-color,opacity] duration-200 hover:bg-[rgb(74_72_70)] active:scale-[0.96] disabled:cursor-default disabled:opacity-0 max-[1150px]:hidden"
             style={{ [dir < 0 ? 'left' : 'right']: 'calc(50vw - min(520px, 46vw) - 66px)', boxShadow: '0 6px 24px -8px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.18)' }}
             // They go first when the digest closes, never left hanging over the window as it clears (the owner, 3 Dec).
-            initial={{ opacity: 0 }} animate={up ? { opacity: off ? 0 : 1 } : undefined} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={pageIn}>
+            initial={{ opacity: 0 }} animate={up ? { opacity: off ? 0 : 1 } : undefined} exit={{ opacity: 0, transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } }} transition={pageIn}>
             {dir < 0 ? <ChevronLeft className="size-5" strokeWidth={2} /> : <ChevronRight className="size-5" strokeWidth={2} />}
           </motion.button>
         )
@@ -1080,7 +1080,7 @@ function Thread({ at, of, play, ink: color, rest, clock, seconds }: { at: number
       <svg viewBox="0 0 200 6" preserveAspectRatio="none" className="absolute inset-x-0 top-1/2 h-[6px] w-full overflow-visible">
         <path d="M0 3 C 40 2.2, 90 3.8, 140 2.8 S 190 3.2, 200 3" fill="none" style={{ stroke: color }} strokeWidth="0.9" vectorEffect="non-scaling-stroke" opacity={0.35} />
       </svg>
-      <motion.span className="absolute top-0 block h-full w-0" initial={false} animate={{ left: `${to * 100}%` }} transition={play ? { type: 'spring', stiffness: 170, damping: 24 } : { duration: 0 }}>
+      <motion.span className="absolute top-0 block h-full w-0" initial={false} animate={{ left: `${to * 100}%` }} transition={play ? { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0 }}>
         <Gull beat={at} play={play} color={color} rest={rest} />
       </motion.span>
     </span>
@@ -1896,7 +1896,7 @@ function Ruled({ lines, at }: { lines: { text: string; said?: string }[]; at?: n
     <ol data-wrap-ruled className="m-0 my-auto list-none p-0" style={{ fontFamily: TYPE.hand, fontSize: `${size}em`, lineHeight: '1.75em', backgroundImage: 'linear-gradient(to bottom, transparent calc(1.75em - 1px), color-mix(in srgb, var(--wp-ink) 22%, transparent) calc(1.75em - 1px))', backgroundSize: '100% 1.75em' }}>
       {lines.map((line, i) => (
         <motion.li key={`${line.text}${i}`} className="relative text-pretty" initial={at === undefined ? false : { opacity: 0, clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }}
-          transition={{ duration: 0.7, ease: [0.42, 0, 0.58, 1], delay: (at ?? 0) + 0.5 * Math.pow(i, 0.8) }}>
+          transition={{ duration: 0.7, ease: [0.42, 0, 0.58, 1] as const, delay: (at ?? 0) + 0.5 * Math.pow(i, 0.8) }}>
           <span aria-hidden className="absolute right-full mr-[0.5em] text-[0.6em]" style={{ fontFamily: TYPE.display, color: 'var(--wp-red)' }}>{i + 1}</span>
           {quoted(line.text, 140).replace(/^“|”$/g, '')}
           {line.said && <span className="ml-[0.6em] whitespace-nowrap align-[0.15em]" style={{ ...ROLE.label, fontSize: `${0.62 / size * 1.45}em`, color: 'var(--wp-quiet)' }}>{line.said}</span>}
@@ -2151,13 +2151,13 @@ export function WrapCorner({ hidden = false }: { hidden?: boolean }): React.JSX.
     <AnimatePresence initial={false}>
       {shows && (
         <motion.div key={ready.id} className="overflow-visible"
-          initial={{ height: 0, marginTop: -9, opacity: 0 }} animate={{ height: 'auto', marginTop: 4, opacity: 1, transition: { ...room, opacity: { duration: 0.18 * quick } } }}
-          exit={{ height: 0, marginTop: -9, opacity: 0, transition: { ...room, opacity: { duration: 0.14 * quick } } }}>
+          initial={{ height: 0, marginTop: -9, opacity: 0 }} animate={{ height: 'auto', marginTop: 4, opacity: 1, transition: { ...room, opacity: { duration: 0.18 * quick, ease: [0.42, 0, 0.58, 1] as const } } }}
+          exit={{ height: 0, marginTop: -9, opacity: 0, transition: { ...room, opacity: { duration: 0.14 * quick, ease: [0.42, 0, 0.58, 1] as const } } }}>
         <motion.div data-wrap-corner={ready.id} className="group/corner relative mx-auto mb-3"
           style={{ width }}
           initial={quick ? (first ? { y: 44, rotate: -7, scale: 0.94 } : { y: 6, scale: 0.98 }) : false} animate={{ y: 0, rotate: 0, scale: 1 }}
           exit={{ y: 8, scale: 0.97, transition: { duration: 0.2 * quick, ease: EASE } }}
-          transition={first ? { type: 'spring', stiffness: 220, damping: 24, delay: 0.08 * quick } : { duration: 0.26 * quick, ease: EASE }}>
+          transition={first ? { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const, delay: 0.08 * quick } : { duration: 0.26 * quick, ease: EASE }}>
           <button type="button" aria-label={`Open ${ready.title}`} onClick={(event) => openReady(ready, event.currentTarget)} className="block cursor-pointer outline-none transition-transform duration-200 ease-(--mf-ease) focus-visible:scale-[1.04]">
             <WrapTicket id={ready.id} title={ready.title} figure={ready.headline} width={width} />
           </button>

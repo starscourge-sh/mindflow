@@ -76,7 +76,7 @@ export function WelcomeTitle({ name, hurry = false, ready = true, onWritten }: {
   const under = name ? `A commonplace book kept by ${name}` : 'A commonplace book'
   return (
     <motion.div aria-hidden data-title-card="" data-ready={ready ? '' : undefined} className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center gap-[clamp(0.6rem,1.6vmin,1rem)] text-foreground [text-shadow:0_0_24px_color-mix(in_oklab,var(--background)_55%,transparent),0_1px_2px_color-mix(in_oklab,var(--background)_40%,transparent)]"
-      initial={{ opacity: 1 }} animate={hurry ? { opacity: 0, transition: { duration: 0.4 } } : undefined}>
+      initial={{ opacity: 1 }} animate={hurry ? { opacity: 0, transition: { duration: 0.4, ease: [0.42, 0, 0.58, 1] as const } } : undefined}>
       <Leave order={0}>
       {/* The logo over the wordmark, rising with it a beat ahead: the book's mark, then its name. Each rises out of a soft focus (Rise). */}
       <Rise ready={ready} delay={0.2} soft={<img src={markGold} alt="" draggable={false} className={MARK} />}>
@@ -93,7 +93,7 @@ export function WelcomeTitle({ name, hurry = false, ready = true, onWritten }: {
         // Its clip runs past the box on every side once written: a hand's loops (the y of "by", the d's tail) go past it.
         <motion.p key="kept" data-title-kept="" className="mt-2 -rotate-3 text-[clamp(1.6rem,3.6vmin,2.4rem)] leading-none text-(--mf-wl-body) [font-family:'Haligtree_Signature',cursive]"
           initial={{ clipPath: 'inset(-50% 100% -50% -15%)', opacity: 0 }} animate={ready ? { clipPath: 'inset(-50% -15% -50% -15%)', opacity: 1 } : undefined}
-          transition={{ delay: 1.8, duration: 1.8, ease: [0.42, 0, 0.58, 1] }} onAnimationComplete={() => ready && onWritten?.()}>{under}</motion.p>
+          transition={{ delay: 1.8, duration: 1.8, ease: [0.42, 0, 0.58, 1] as const }} onAnimationComplete={() => ready && onWritten?.()}>{under}</motion.p>
       ) : (
         <Rise key="year" ready={ready} delay={1.6} onDone={onWritten} soft={<div className={YEAR}>{under}</div>}>
           {(line) => <p ref={line} style={UNSEEN} className={`${IN_CELL} ${YEAR}`}>{under}</p>}

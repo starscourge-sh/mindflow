@@ -16,7 +16,7 @@ const LibraryIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".book-2",
         { y: -3, rotate: -8 },
-        { duration: 0.3, ease: [0.42, 0, 0.58, 1] }, // BackOut feel
+        { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }, // BackOut feel
       );
 
       // Book 3 (Neighbor): Leans Left

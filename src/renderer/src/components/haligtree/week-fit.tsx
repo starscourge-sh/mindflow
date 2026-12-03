@@ -44,7 +44,7 @@ function LoadBar({ load, scale }: { load: DayLoad; scale: number }): React.JSX.E
   const part = (minutes: number): string => `${(minutes / scale) * 100}%`
   // Each part spans the bar and is scaled to its share from its own start, so
   // a day's load grows by scaling (on the compositor), never by its width.
-  const grow = { type: 'spring', stiffness: 260, damping: 32 } as const
+  const grow = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
   const piece = (from: number, minutes: number): { x: string; scaleX: number } => ({ x: part(from), scaleX: Math.min(1, minutes / scale) })
   return (
     <span aria-hidden className="relative block h-1.5 w-full overflow-hidden rounded-full bg-foreground/[0.07]">

@@ -112,7 +112,7 @@ export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline'
     stop()
     if (early) nudge()
   }
-  const swap = still() ? {} : { initial: { opacity: 0, filter: 'blur(3px)' }, animate: { opacity: 1, filter: 'blur(0px)' }, exit: { opacity: 0, filter: 'blur(3px)', transition: { duration: 0.1 } }, transition: { duration: 0.18, ease: EASE } }
+  const swap = still() ? {} : { initial: { opacity: 0, filter: 'blur(3px)' }, animate: { opacity: 1, filter: 'blur(0px)' }, exit: { opacity: 0, filter: 'blur(3px)', transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }, transition: { duration: 0.18, ease: EASE } }
   return (
     <>
     <Tip label={hint}>
@@ -156,8 +156,8 @@ export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline'
             style={{ left: note.x, top: note.y }}
             initial={still() ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.15 } }}
-            transition={still() ? { duration: 0.12 } : { type: 'spring', stiffness: 520, damping: 26 }}>
+            exit={{ opacity: 0, transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } }}
+            transition={still() ? { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }}>
             Keep holding until it fills
           </motion.span>
         )}

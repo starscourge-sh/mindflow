@@ -24,7 +24,7 @@ const SimpleCheckedIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     }, [animate]);
 
     const stop = useCallback(() => {
-      animate(".check-path", { pathLength: 1 }, { duration: 0.2 });
+      animate(".check-path", { pathLength: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
     }, [animate]);
 
     useImperativeHandle(ref, () => ({

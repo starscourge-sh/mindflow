@@ -2104,7 +2104,7 @@ export function Toaster(): React.JSX.Element | null {
       aria-live="polite"
       initial={{ opacity: 0, transform: shift('translateY(8px)') }}
       animate={{ opacity: 1, transform: shift('translateY(0px)') }}
-      exit={{ opacity: 0, transform: shift('translateY(8px)'), transition: { duration: 0.15 } }}
+      exit={{ opacity: 0, transform: shift('translateY(8px)'), transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } }}
       onPointerEnter={() => hold('pointer')}
       onPointerLeave={() => release('pointer')}
       // An edge and a mark, with the buttons' corners: it has to be seen

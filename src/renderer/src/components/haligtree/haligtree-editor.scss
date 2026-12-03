@@ -2251,7 +2251,7 @@ html[data-menu-up] .tiptap-word-count {
     color: white;
     background: rgb(0 0 0 / 0.62);
     cursor: pointer;
-    transition: scale 160ms var(--mf-ease, ease-in-out), background-color 160ms;
+    transition: scale 160ms var(--mf-ease, ease-in-out), background-color 160ms var(--mf-ease);
 
     &:hover { background: rgb(220 0 0 / 0.9); scale: 1.06; }
     &:active { scale: 0.96; }

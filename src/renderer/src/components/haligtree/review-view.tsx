@@ -721,7 +721,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
             : { opacity: 1, transform: shift('translateX(0px) translateY(0px) scale(1)'), zIndex: 1, transition: { duration: 0.22, ease: EASE } },
           gone: (keyed: boolean) => keyed
             ? { opacity: 0, pointerEvents: 'none', transition: { duration: 0 } }
-            : { opacity: 0, transform: shift('translateX(0px) translateY(14px) scale(0.96)'), zIndex: 0, pointerEvents: 'none', transition: { opacity: { duration: 0.18 }, transform: { duration: 0.2, ease: EASE }, zIndex: { duration: 0 } } }
+            : { opacity: 0, transform: shift('translateX(0px) translateY(14px) scale(0.96)'), zIndex: 0, pointerEvents: 'none', transition: { opacity: { duration: 0.18, ease: [0.42, 0, 0.58, 1] as const }, transform: { duration: 0.2, ease: EASE }, zIndex: { duration: 0 } } }
         }}
         // Reached or graded by a key, the card is simply there; by a click it arrives as a card.
         initial={byKeys() ? false : 'from'}
@@ -1248,7 +1248,7 @@ function Finished({ count, total, later = 0, compact, onPick, onLearn, ids = [] 
         <div data-review-finished={done ? 'done' : 'none'} className={`flex max-w-md flex-col items-start gap-3 ${compact ? 'px-2 py-10' : 'px-5 py-[12vh]'}`}>
           {/* The book rises into its place, shut when the round is done: the one moment of the sitting. */}
           <motion.div initial={flat ? false : { opacity: 0, transform: 'translateY(8px) scale(0.95)' }} animate={{ opacity: 1, transform: 'translateY(0px) scale(1)' }}
-            transition={{ type: 'spring', visualDuration: 0.6, bounce: 0.25, delay: done ? 0.35 : 0 }} className="mb-3">
+            transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const, delay: done ? 0.35 : 0 }} className="mb-3">
             <Book size={compact ? 44 : 56} seed={done ? 'review-done' : 'review-none'} done={done} className="" />
           </motion.div>
           {/* The one section head (ui.tsx SectionHead): the chip says where you are, the italic serif what came of it. */}
@@ -1688,12 +1688,12 @@ export function Flip({ over, onTurn, onLater, front, back }: { over: boolean; on
     delete el.dataset.sized
     el.style.removeProperty('--flip-h')
   }
-  const settle = (to: number, velocity = 0, keyed = false): void => {
+  const settle = (to: number, _velocity = 0, keyed = false): void => {
     aim.current = to
     spin.current?.stop()
     begin()
     // Turned by Space, every card of a sitting, it turns over quickly and flat; by the hand it carries its swing.
-    const going = animate(turn, to, flat ? { duration: 0 } : keyed ? spring.moderate : { type: 'spring', visualDuration: 0.34, bounce: 0.15, velocity })
+    const going = animate(turn, to, flat ? { duration: 0 } : keyed ? spring.moderate : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const })
     spin.current = going
     void going.then(() => { if (spin.current === going && !grip.current?.moved) land() })
   }
@@ -1786,7 +1786,7 @@ export function Flip({ over, onTurn, onLater, front, back }: { over: boolean; on
         if (held.down) {
           // Far enough, or let go moving down quickly: put off. Otherwise it springs back up.
           if (drop.get() > 90 || velocity > 500) return onLater?.()
-          animate(drop, 0, { type: 'spring', visualDuration: 0.25, bounce: 0.1, velocity })
+          animate(drop, 0, { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const })
           return
         }
         const here = turn.get()
@@ -1796,7 +1796,7 @@ export function Flip({ over, onTurn, onLater, front, back }: { over: boolean; on
         if (backOf(to) !== over) onTurn(backOf(to))
       }}
       onPointerCancel={() => {
-        if (grip.current?.down) animate(drop, 0, { duration: 0.15 })
+        if (grip.current?.down) animate(drop, 0, { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const })
         else if (grip.current?.moved) settle(snap(grip.current.base))
         grip.current = null
       }}

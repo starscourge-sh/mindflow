@@ -480,7 +480,7 @@ function Waiting({ draft }: { draft: Draft }): React.JSX.Element {
       layout={quick ? false : 'position'}
       initial={{ opacity: 0, transform: shift('translateY(6px) scale(0.96)') }}
       animate={{ opacity: 1, transform: 'translateY(0px) scale(1)' }}
-      exit={{ opacity: 0, transform: shift('scale(0.96)'), transition: { duration: quick ? 0 : 0.12 } }}
+      exit={{ opacity: 0, transform: shift('scale(0.96)'), transition: { duration: quick ? 0 : 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
       transition={{ duration: quick ? 0 : 0.16, ease: EASE }}
       data-reword-draft={draft.key}
       className="group flex h-8 max-w-[min(280px,calc(100vw-32px))] items-center rounded-float border bg-popover text-control shadow-(--mf-panel-shadow)"

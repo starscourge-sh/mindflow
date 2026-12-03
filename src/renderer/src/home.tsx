@@ -2595,7 +2595,7 @@ export function Home(): React.JSX.Element {
       <AnimatePresence>
         {!sidebar && (
           <motion.div key="side-handle" className={`absolute top-1/2 z-[45] -translate-y-1/2 ${right ? 'right-2' : 'left-2'}`}
-            {...keyedMotion({ opacity: 0 }, { opacity: 1 }, { duration: 0.2, ease: EASE, delay: 0.12 }, { opacity: 0, transition: { duration: 0.1 } })}>
+            {...keyedMotion({ opacity: 0 }, { opacity: 1 }, { duration: 0.2, ease: EASE, delay: 0.12 }, { opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } })}>
             <Tip label={keyed('Show the sidebar', '⌘B')} side={right ? 'left' : 'right'}>
               <button type="button" data-side-handle data-home-away aria-label="Show the sidebar" onClick={() => (chime('slide'), setSidebar(true))}
                 className={`group/handle flex h-16 w-4 cursor-pointer items-center ${right ? 'justify-end pr-1.5' : 'justify-start pl-1.5'}`}>
@@ -2747,7 +2747,7 @@ export function Home(): React.JSX.Element {
               <RowMenu items={() => placeMenu(section, among)}>
               {/* A row that has just joined the sidebar rises in, once. */}
               <motion.div className="flex flex-col" initial={risen.has(section.id) ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }}
-                transition={{ type: 'spring', duration: 0.42, bounce: 0 }} onAnimationComplete={() => risen.delete(section.id)}>
+                transition={{ duration: 0.42, ease: [0.42, 0, 0.58, 1] as const }} onAnimationComplete={() => risen.delete(section.id)}>
               {/* Its preview: a picture of the page, a line on what it is for, and its keys. */}
               <div className="group/fold relative flex flex-col">
               <SidePeek id={section.id} keys={`G ${section.key.toUpperCase()}`}>

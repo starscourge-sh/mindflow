@@ -163,8 +163,8 @@ export function useFollowLabel({ wrap = false, most = 12 }: { wrap?: boolean; /*
               <motion.span aria-hidden key="caption"
                 className={className}
                 style={{ x: at.x, y: at.y, rotate: swing }}
-                initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.08 } }}
-                transition={{ duration: 0.16, ease: [0.42, 0, 0.58, 1] }}>
+                initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }}
+                transition={{ duration: 0.16, ease: [0.42, 0, 0.58, 1] as const }}>
                 {wrap ? <span className={CLAMP}>{text}</span> : text}
               </motion.span>
             )}

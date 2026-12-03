@@ -654,7 +654,7 @@ function TagBand({ wash, children }: { wash: string | null; children: React.Reac
  */
 function Waiting({ tag, color }: { tag: string; color: string | null }): React.JSX.Element {
   return (
-    <motion.div aria-busy className="flex w-full flex-col pb-16" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.12, duration: 0.25 }}>
+    <motion.div aria-busy className="flex w-full flex-col pb-16" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.12, duration: 0.25, ease: [0.42, 0, 0.58, 1] as const }}>
       <TagHead tag={tag} color={color}meta={' '} actions={<span className="h-8" />} />
       <div className="list-words">
         {/* The app's one way to say "a real wait": the orb and its shimmering words, never grey bars. */}

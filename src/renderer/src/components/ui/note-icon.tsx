@@ -19,8 +19,8 @@ const NoteIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     }, [animate]);
 
     const stop = useCallback(async () => {
-      animate(".note-fold", { pathLength: 1 }, { duration: 0.2 });
-      animate(".note-slip", { y: 0, rotate: 0 }, { duration: 0.2 });
+      animate(".note-fold", { pathLength: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".note-slip", { y: 0, rotate: 0 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
     }, [animate]);
 
     useImperativeHandle(ref, () => ({

@@ -56,7 +56,7 @@ export function SaveTroubleLine(): React.JSX.Element {
               layout="position"
               initial={{ opacity: 0, filter: 'blur(2px)' }}
               animate={{ opacity: 1, filter: 'blur(0px)' }}
-              exit={{ opacity: 0, filter: 'blur(2px)', transition: { duration: 0.1 } }}
+              exit={{ opacity: 0, filter: 'blur(2px)', transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}
               transition={{ duration: 0.2, ease: EASE }}
               className="min-w-0 text-pretty"
             >

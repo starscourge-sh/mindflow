@@ -72,7 +72,7 @@ export function CoveredPicture({ occlusion, shown, all = false, fit = 'max-h-[mi
               <motion.g key={index} data-cover={asked ? 'asked' : 'other'} data-cover-off={off || undefined}
                 initial={false}
                 animate={off ? { opacity: 0, y: flat ? 0 : -size.h * 0.012, scale: flat ? 1 : 1.03 } : { opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: flat ? 0.12 : 0.24, ease: [0.42, 0, 0.58, 1] }}
+                transition={{ duration: flat ? 0.12 : 0.24, ease: [0.42, 0, 0.58, 1] as const }}
                 style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
                 <Shape cover={cover} w={size.w} h={size.h} fill={asked ? ASKED : INK} filter={asked ? `url(#${glow})` : undefined} />
               </motion.g>
@@ -752,8 +752,8 @@ export function PictureCards({ deck: aimed, onClose, onShow }: { deck?: string |
                             // A cover lands with a small settle, and lifts away when removed.
                             initial={still() ? { opacity: 0 } : { opacity: 0, scale: 1.08 }}
                             animate={{ opacity: 1, scale: 1 }}
-                            exit={still() ? { opacity: 0, transition: { duration: 0.08 } } : { opacity: 0, scale: 1.04, y: -size.h * 0.01, transition: { duration: 0.16, ease: [0.42, 0, 0.58, 1] } }}
-                            transition={{ type: 'spring', duration: 0.28, bounce: 0.25 }}
+                            exit={still() ? { opacity: 0, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } } : { opacity: 0, scale: 1.04, y: -size.h * 0.01, transition: { duration: 0.16, ease: [0.42, 0, 0.58, 1] as const } }}
+                            transition={{ duration: 0.28, ease: [0.42, 0, 0.58, 1] as const }}
                             style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
                             className="cursor-pointer">
                             <Shape cover={cover} w={size.w} h={size.h} round={round} fill={hover === index && !picked.has(index) ? INK_HOVER : INK} {...(cover.kind === 'brush' ? {} : { stroke: 'var(--background)', strokeOpacity: 0.85, strokeWidth: 1.5, vectorEffect: 'non-scaling-stroke' })} filter="drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.25))" />

@@ -80,7 +80,7 @@ export function SandboxPill(): React.JSX.Element | null {
   }
   // The words swap in place, the old ones blurring out as the new ones arrive,
   // so the pill reads as one thing changing its mind rather than two swapping.
-  const swap = { initial: { opacity: 0, filter: 'blur(3px)' }, animate: { opacity: 1, filter: 'blur(0px)' }, exit: { opacity: 0, filter: 'blur(3px)', transition: { duration: 0.1 } }, transition: { duration: 0.18, ease: EASE } }
+  const swap = { initial: { opacity: 0, filter: 'blur(3px)' }, animate: { opacity: 1, filter: 'blur(0px)' }, exit: { opacity: 0, filter: 'blur(3px)', transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }, transition: { duration: 0.18, ease: EASE } }
   // At rest only the flask: the rest opens out while pointed at or focused, and stays open while Reset asks.
   const open = (inner: React.ReactNode): React.JSX.Element => (
     <span className={`grid transition-[grid-template-columns] duration-200 ease-(--mf-ease) delay-150 group-hover/sb:delay-0 group-focus-within/sb:delay-0 motion-reduce:transition-none ${asking ? 'grid-cols-[1fr]' : 'grid-cols-[0fr] group-hover/sb:grid-cols-[1fr] group-focus-within/sb:grid-cols-[1fr]'}`}>
@@ -372,7 +372,7 @@ export function SandboxHost(): React.JSX.Element | null {
       <AnimatePresence>
         {stale && !seeding && (
           <motion.div key="stale" role="status"
-            initial={{ opacity: 0, transform: shift('translateY(-4px)') }} animate={{ opacity: 1, transform: shift('translateY(0px)') }} exit={{ opacity: 0, transition: { duration: 0.14 } }}
+            initial={{ opacity: 0, transform: shift('translateY(-4px)') }} animate={{ opacity: 1, transform: shift('translateY(0px)') }} exit={{ opacity: 0, transition: { duration: 0.14, ease: [0.42, 0, 0.58, 1] as const } }}
             transition={{ duration: 0.2, ease: EASE }}
             // The tape's tint on the page's own colour: it floats over rows, so nothing shows through it.
             style={{ ...TAPE, backgroundColor: 'color-mix(in srgb, var(--tt-color-text-yellow) 11%, var(--background))' }}

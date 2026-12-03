@@ -42,16 +42,16 @@ const SparklesIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     }, [animate]);
 
     const stop = useCallback(() => {
-      animate(".sparkle-main", { rotate: 0, scale: 1 }, { duration: 0.25 });
+      animate(".sparkle-main", { rotate: 0, scale: 1 }, { duration: 0.25, ease: [0.42, 0, 0.58, 1] as const });
       animate(
         ".sparkle-top",
         { rotate: 0, scale: 1, opacity: 1 },
-        { duration: 0.25 },
+        { duration: 0.25, ease: [0.42, 0, 0.58, 1] as const },
       );
       animate(
         ".sparkle-bottom",
         { rotate: 0, scale: 1, opacity: 1 },
-        { duration: 0.25 },
+        { duration: 0.25, ease: [0.42, 0, 0.58, 1] as const },
       );
     }, [animate]);
 

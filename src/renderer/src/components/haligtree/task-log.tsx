@@ -156,7 +156,7 @@ export function TaskLog({ taskId }: { taskId: string }): React.JSX.Element {
             initial={{ opacity: 0, transform: shift('translateY(-4px)') }}
             // An abandoned session is set aside: there, readable, but not counted (its words in Faded Ink, main.css).
             animate={{ opacity: 1, transform: shift('translateY(0px)') }}
-            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+            exit={{ opacity: 0, transition: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
             transition={{ duration: 0.18, ease: EASE }}
             data-abandoned={one.session?.abandonedAt ? '' : undefined}
             data-set-aside={one.session?.abandonedAt ? '' : undefined}

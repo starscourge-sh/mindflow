@@ -3756,7 +3756,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
           // The old tab gets out of the way fast, so the two barely overlap.
           gone: (by: number) => byKeys()
             ? { opacity: 0, pointerEvents: 'none', transition: { duration: 0 } }
-            : { opacity: 0, transform: shift(`translateX(${-12 * by}px)`), pointerEvents: 'none', transition: { opacity: { duration: 0.07 }, transform: { duration: 0.14, ease: EASE } } }
+            : { opacity: 0, transform: shift(`translateX(${-12 * by}px)`), pointerEvents: 'none', transition: { opacity: { duration: 0.07, ease: [0.42, 0, 0.58, 1] as const }, transform: { duration: 0.14, ease: EASE } } }
         }}
         initial={byKeys() ? false : 'from'}
         animate="here"

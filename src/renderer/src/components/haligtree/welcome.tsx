@@ -1259,7 +1259,7 @@ function MarginNote({ on, quick }: { on: boolean; quick: boolean }): React.JSX.E
             {/* Each word written on left to right as a pen goes, the next begun once this one is down. */}
             <motion.span className="inline-block" initial={false}
               animate={{ clipPath: shown ? 'inset(-40% -10% -40% -10%)' : 'inset(-40% 110% -40% -10%)', opacity: shown ? 1 : 0 }}
-              transition={{ clipPath: { duration: quick || !shown ? 0 : pace.lengths[i], delay: now(pace.starts[i]), ease: 'easeInOut' }, opacity: { duration: quick || !shown ? 0 : 0.05, delay: now(pace.starts[i]) } }}>{word}</motion.span>{i < words.length - 1 && ' '}
+              transition={{ clipPath: { duration: quick || !shown ? 0 : pace.lengths[i], delay: now(pace.starts[i]), ease: 'easeInOut' }, opacity: { duration: quick || !shown ? 0 : 0.05, delay: now(pace.starts[i]), ease: [0.42, 0, 0.58, 1] as const } }}>{word}</motion.span>{i < words.length - 1 && ' '}
           </Fragment>
         ))}
       </span>
@@ -1390,7 +1390,7 @@ function KindList({ still }: { still: boolean }): React.JSX.Element {
               const i = c * half + j
               return (
                 <motion.li key={type.id} data-kind-row={type.id} className="flex min-w-0 items-start gap-2 rounded-md px-2 py-1"
-                  initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25, delay: still ? 0 : 0.15 + i * 0.06 }}>
+                  initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25, delay: still ? 0 : 0.15 + i * 0.06, ease: [0.42, 0, 0.58, 1] as const }}>
                   <Icon className="mt-0.5 size-3.5 shrink-0" style={{ color: type.tint }} />
                   <span className="min-w-0 leading-tight">
                     <span className="block text-[0.9375rem] font-medium text-foreground">{type.label}</span>
@@ -1928,7 +1928,7 @@ function Keycap({ label, down, size = 64 }: { label: string; down: boolean; size
         transition: down ? 'box-shadow 60ms ease-in-out' : 'box-shadow 140ms cubic-bezier(0.42, 0, 0.58, 1)'
       }}
       animate={{ transform: `translateY(${down ? lip : 0}px)` }}
-      transition={down ? { duration: 0.06, ease: 'easeInOut' } : { type: 'spring', duration: 0.22, bounce: 0.35 }}
+      transition={down ? { duration: 0.06, ease: 'easeInOut' } : { duration: 0.22, ease: [0.42, 0, 0.58, 1] as const }}
     >
       {label}
     </motion.span>
@@ -2160,7 +2160,7 @@ function IntroSpark({ onDone, inMist = false }: { onDone?: () => void; inMist?: 
   const done = useRef(onDone)
   done.current = onDone
   useLayoutEffect(() => {
-    const timing: KeyframeAnimationOptions = { delay: INTRO_DELAY * 1000, duration: INTRO_SECONDS * 1000, fill: 'both' }
+    const timing: KeyframeAnimationOptions = { delay: INTRO_DELAY * 1000, duration: INTRO_SECONDS * 1000, fill: 'both', easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }
     const glow = halo.current?.animate(HALO, timing)
     const point = core.current?.animate(CORE, timing)
     void glow?.finished.then(() => done.current?.(), () => undefined)
@@ -2309,7 +2309,7 @@ function KeyPicker({ taken, onState }: { taken: boolean; onState: (now: Onboardi
       }), 250)
   }
   return (
-    <motion.div className="flex flex-col items-start gap-3" initial={false} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
+    <motion.div className="flex flex-col items-start gap-3" initial={false} exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}>
       <p className={`${BODY} max-w-[34ch]`}>
         {taken ? <><InlineKeys keys={keyFor('⌘.') || '⌘.'} /> is already taken by another app on this Mac. Press the keys you would like instead.</> : <>Press the keys you would like for quick capture instead.</>}
       </p>

@@ -224,7 +224,7 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
             const left = sites.filter((site) => list.includes(`-${site}`)).length
             return (
               <RowMenu key={entry} items={menuFor(entry)}>
-              <motion.span layout={calm ? false : 'position'} {...pop} transition={calm ? { duration: 0.12 } : { type: 'spring', stiffness: 520, damping: 34 }}
+              <motion.span layout={calm ? false : 'position'} {...pop} transition={calm ? { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }}
                 data-site-chip={entry} data-picked={picked.includes(entry) ? '' : undefined}
                 // Pressed on the chip itself, not its buttons: picked, and the line keeps the keys.
                 onMouseDown={(event) => !(event.target as HTMLElement).closest('button') && (event.preventDefault(), event.button === 0 && pickChip(entry, event.metaKey || event.shiftKey))}
@@ -280,7 +280,7 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
       <AnimatePresence initial={false}>
         {!chips.length && !shown && (
           <motion.div data-site-starters initial={calm ? { opacity: 0 } : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={calm ? { opacity: 0 } : { opacity: 0, height: 0 }}
-            transition={calm ? { duration: 0.12 } : { type: 'spring', stiffness: 520, damping: 40 }} className="overflow-hidden">
+            transition={calm ? { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} className="overflow-hidden">
             <div className={`flex flex-wrap gap-1.5 ${compact ? 'px-2 pb-2' : 'pt-2'}`}>
               {/* Not blocked yet, an offer: a dashed edge and a plus, where a blocked one is a solid chip. */}
               {Object.entries(COLLECTIONS).map(([name, one]) => (
@@ -303,8 +303,8 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
               role="listbox"
               initial={calm ? { opacity: 0 } : { opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
-              exit={calm ? { opacity: 0, transition: { duration: 0.1 } } : { opacity: 0, height: 0, transition: { duration: 0.14 } }}
-              transition={calm ? { duration: 0.12 } : { type: 'spring', stiffness: 520, damping: 40 }}
+              exit={calm ? { opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } } : { opacity: 0, height: 0, transition: { duration: 0.14, ease: [0.42, 0, 0.58, 1] as const } }}
+              transition={calm ? { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }}
               className="overflow-hidden"
             >
               <div className={`rounded-lg border bg-popover p-1 ${compact ? 'mx-1.5 mb-1.5' : 'mt-1'}`}>
@@ -333,7 +333,7 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
         {opening && (
           <motion.div key={opening} data-site-collection={opening}
             initial={calm ? { opacity: 0 } : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={calm ? { opacity: 0 } : { opacity: 0, height: 0 }}
-            transition={calm ? { duration: 0.12 } : { type: 'spring', stiffness: 420, damping: 38 }} className="overflow-hidden">
+            transition={calm ? { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} className="overflow-hidden">
             <div className={`rounded-lg border bg-background p-1.5 ${compact ? 'mx-1.5 mb-1.5' : 'mt-1.5'}`}>
               <p className="px-1.5 pt-0.5 pb-1.5 text-control text-foreground"><span className="font-medium">{COLLECTIONS[opening].name}</span> blocks these. Click one to let it through.</p>
               {/* An even grid, as many columns as fit: one in the narrow session panel, more in Settings. */}

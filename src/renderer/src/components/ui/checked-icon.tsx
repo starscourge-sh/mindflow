@@ -55,8 +55,8 @@ const CheckedIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     };
 
     const stop = () => {
-      animate("svg", { scale: 1 }, { duration: 0.2 });
-      animate(".check-icon", { pathLength: 1 }, { duration: 0.2 });
+      animate("svg", { scale: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".check-icon", { pathLength: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
     };
 
     useImperativeHandle(ref, () => {

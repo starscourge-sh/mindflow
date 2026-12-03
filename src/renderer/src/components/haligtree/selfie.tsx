@@ -142,7 +142,7 @@ export function Selfie({ onKeep, onClose, primary, plain }: {
   const calm = still()
   const blocked = stage === 'denied' || stage === 'none'
   return (
-    <motion.div data-selfie={stage} className="mt-2" initial={calm ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
+    <motion.div data-selfie={stage} className="mt-2" initial={calm ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18, ease: [0.42, 0, 0.58, 1] as const }}>
       {blocked ? (
         <div role="status" className="relative rounded-[10px] border px-3 py-2.5">
           <button type="button" aria-label="Not now" title="Not now  (Esc)" onClick={close} className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full shrink-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
@@ -171,14 +171,14 @@ export function Selfie({ onKeep, onClose, primary, plain }: {
                 className="absolute inset-0 flex items-center justify-center text-[56px] font-semibold text-white tabular-nums [text-shadow:0_1px_12px_rgb(0_0_0/0.45)]"
                 initial={calm ? false : { opacity: 0, scale: 1.15 }}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.25, ease: [0.42, 0, 0.58, 1] }}
+                transition={{ duration: 0.25, ease: [0.42, 0, 0.58, 1] as const }}
               >
                 {count}
               </motion.span>
             )}
             {/* The shutter: the picture dims for a blink and comes back. No flash of white. */}
             {flash > 0 && !calm && (
-              <motion.span key={flash} aria-hidden className="pointer-events-none absolute inset-0 bg-black" initial={{ opacity: 0.35 }} animate={{ opacity: 0 }} transition={{ duration: 0.3 }} />
+              <motion.span key={flash} aria-hidden className="pointer-events-none absolute inset-0 bg-black" initial={{ opacity: 0.35 }} animate={{ opacity: 0 }} transition={{ duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }} />
             )}
           </div>
           <div className="mt-2 flex items-center gap-1">

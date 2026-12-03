@@ -559,7 +559,7 @@ function Chosen({ spot, snap, travel = spring.fast, className }: { spot: Spot | 
           initial={{ opacity: 0, ...at(spot) }}
           animate={{ opacity: 1, ...at(spot) }}
           exit={{ opacity: 0, transition: spring.fast.exit }}
-          transition={{ ...(now || resizing || far ? { duration: 0 } : travel), opacity: { duration: spring.fast.duration } }}
+          transition={{ ...(now || resizing || far ? { duration: 0 } : travel), opacity: { duration: spring.fast.duration, ease: [0.42, 0, 0.58, 1] as const } }}
           onAnimationComplete={rest}
         />
       )}

@@ -290,7 +290,7 @@ export function binFlightFrom(from: HTMLElement | null, to: () => Landing | null
   cover.append(shot.picture)
   document.body.append(cover)
   // Held out of sight until the paper has landed (`land`'s end) or the move is dropped, however long the crumple runs.
-  const hidden = from.animate({ visibility: ['hidden', 'hidden'] }, { duration: 60000 })
+  const hidden = from.animate({ visibility: ['hidden', 'hidden'] }, { duration: 60000, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' })
   // Gone at once once the paper is drawn; faded where it was when the paper is busy with another row.
   const lay = (fade = false): void =>
     void (fade ? cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => cover.remove(), () => cover.remove()) : cover.remove())

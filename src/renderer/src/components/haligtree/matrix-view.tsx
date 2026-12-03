@@ -334,7 +334,7 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
                     <motion.div key={task.id} className="relative"
                       // Just dropped here: it settles in from the chip's tilt. Sent by a key (1 to 4) it is simply there: the ring and the chime answer.
                       initial={!byKeys() && (landing?.id === task.id || pushing?.task.id === task.id) ? { opacity: 0.4, scale: 0.97, rotate: -1.5 } : false}
-                      animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 520, damping: 34 }}>
+                      animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }}>
                       {/* Where a card carried in its own box will go: a line above or below this one. */}
                       {between?.id === task.id && <DropLine how={between.after ? 'after' : 'before'} style={{ left: 12, zIndex: 10, top: between.after ? 'calc(100% + 2px)' : -2 }} />}
                       <Carried id={task.id}>

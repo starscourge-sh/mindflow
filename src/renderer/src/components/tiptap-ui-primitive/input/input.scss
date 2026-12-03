@@ -24,7 +24,7 @@
   transition:
     color,
     background-color,
-    border-color 150ms;
+    border-color 150ms var(--mf-ease);
 
   &::placeholder {
     color: var(--tt-input-placeholder);

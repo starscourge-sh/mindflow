@@ -510,7 +510,7 @@ export function Viewer({ pictures, start, onClose, awayRef }: {
     await Promise.all([
       home ? animate(frame.current, from(home, fit), { duration: 0.24 * pace, ease: EASE }) : animate(frame.current, { transform: "translate(0px, 0px) scale(0.96)", opacity: 0 }, { duration: 0.18 * pace, ease: EASE }),
       backdrop.current && animate(backdrop.current, { opacity: 0 }, { duration: 0.18 * pace, ease: EASE }),
-      foot.current && animate(foot.current, { opacity: 0 }, { duration: 0.12 * pace }),
+      foot.current && animate(foot.current, { opacity: 0 }, { duration: 0.12 * pace, ease: [0.42, 0, 0.58, 1] as const }),
     ])
     onClose()
   }, [fit, img, onClose, picture.rect])

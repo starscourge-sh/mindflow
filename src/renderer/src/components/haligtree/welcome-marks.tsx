@@ -8,7 +8,7 @@ import { APP_NAME } from '../../../../main/name'
 /** When the seal comes down on the last page: once its headline has risen and the choices are in. */
 const PRESS_MS = 1500
 /** How long the press takes, and how far into it the stamp meets the paper (the thud). */
-const PRESS = { duration: 0.34, contact: 0.62 }
+const PRESS = { duration: 0.34, contact: 0.62, ease: [0.42, 0, 0.58, 1] as const }
 
 /** A year as a book's title page sets it: MMXXVI. */
 function roman(year: number): string {

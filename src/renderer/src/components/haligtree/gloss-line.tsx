@@ -202,7 +202,7 @@ export function GlossLine({ id, className, placeholder = 'A thought on it, in yo
             key="writing"
             initial={byKeys() ? false : { opacity: 0, transform: shift('translateY(-2px)') }}
             animate={{ opacity: 1, transform: shift('translateY(0px)') }}
-            exit={{ opacity: 0, transition: { duration: byKeys() ? 0 : 0.08 } }}
+            exit={{ opacity: 0, transition: { duration: byKeys() ? 0 : 0.08, ease: [0.42, 0, 0.58, 1] as const } }}
             transition={{ duration: 0.16, ease: EASE }}
             className="flex items-start gap-2 rounded-lg border bg-accent/30 px-2.5 py-1.5 focus-within:border-foreground/25"
           >
@@ -240,7 +240,7 @@ export function GlossLine({ id, className, placeholder = 'A thought on it, in yo
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0 } }}
-            transition={{ duration: 0.12 }}
+            transition={{ duration: 0.12, ease: [0.42, 0, 0.58, 1] as const }}
             onClick={() => (onRead && last ? onRead() : (chime('tap'), setWriting(true)))}
             data-gloss-read={onRead && last ? '' : undefined}
             className="group/gloss flex w-full min-w-0 items-center gap-1.5 rounded-md py-0.5 text-left text-muted-foreground transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none"
@@ -323,7 +323,7 @@ export function GlossTimeline({ id }: { id: string }): React.JSX.Element {
             layout="position"
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+            exit={{ opacity: 0, transition: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
             transition={{ duration: 0.18, ease: EASE }}
             className="px-2 py-1.5 text-foreground"
           >
@@ -385,7 +385,7 @@ export function GlossComposer({ id, keys = ';', className, field: withField = tr
                 layout="position"
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                exit={{ opacity: 0, transition: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
                 transition={{ duration: 0.18, ease: EASE }}
                 className="flex gap-3"
               >

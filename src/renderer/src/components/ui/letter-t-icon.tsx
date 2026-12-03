@@ -20,7 +20,7 @@ const LetterTIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     };
 
     const stop = () => {
-      animate(".t-shape", { rotate: 0, y: 0 }, { duration: 0.2 });
+      animate(".t-shape", { rotate: 0, y: 0 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
     };
 
     useImperativeHandle(ref, () => ({

@@ -1604,7 +1604,7 @@ function Logs({ item, picked, onClear }: { item: ItemFull; picked: Dot | null; o
                     layout="position"
                     initial={{ opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                    exit={{ opacity: 0, transition: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
                     transition={{ duration: 0.18, ease: EASE }}
                     data-line-id={log.id}
                     data-picked={lines.picked(log.id) || undefined}

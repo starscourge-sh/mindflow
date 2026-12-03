@@ -162,8 +162,8 @@ export function ImportDoneCard(): React.JSX.Element {
           className="fixed inset-0 z-[80] flex items-start justify-center bg-black/40 pt-[16vh]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.14 } }}
-          transition={{ duration: 0.16 }}
+          exit={{ opacity: 0, transition: { duration: 0.14, ease: [0.42, 0, 0.58, 1] as const } }}
+          transition={{ duration: 0.16, ease: [0.42, 0, 0.58, 1] as const }}
           onMouseDown={close}
         >
           <motion.div
@@ -199,7 +199,7 @@ export function ImportDoneCard(): React.JSX.Element {
                       <motion.ul
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0, transition: { duration: 0.14 } }}
+                        exit={{ height: 0, opacity: 0, transition: { duration: 0.14, ease: [0.42, 0, 0.58, 1] as const } }}
                         transition={spring.moderate}
                         className="overflow-hidden"
                       >

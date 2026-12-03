@@ -27,8 +27,8 @@ const SaveIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     }, [animate, scope]);
 
     const stop = useCallback(() => {
-      animate(scope.current, { y: 0 }, { duration: 0.3 });
-      animate(".save-label", { opacity: 1 }, { duration: 0.3 });
+      animate(scope.current, { y: 0 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".save-label", { opacity: 1 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
     }, [animate, scope]);
 
     useImperativeHandle(ref, () => ({

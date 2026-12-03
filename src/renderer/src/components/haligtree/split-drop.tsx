@@ -999,7 +999,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
           ))}
           {/* Put away while the tab itself is in the hand, over its row (liftUp). */}
           <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, translateX: '-50%', translateY: '-50%', maxWidth: strip ? strip.width - 16 : '14rem', opacity: inRow ? 0 : 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.1 } }}>
+            exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}>
             <CarriedCard attrs={{ 'data-split-card': '', ...(binAt ? { 'data-bin-aim': '' } : {}) }} words={said} tint={binAt ? 'var(--tt-color-text-red)' : 'var(--tt-color-text-brown)'} className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
           </motion.div>
         </motion.div>
@@ -1017,8 +1017,8 @@ function PlaceBox({ box, label, icon, attrs }: { box: { left: number; top: numbe
   return (
     <motion.div {...attrs} aria-label={label} className="absolute flex items-start justify-center pt-10"
       style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
-      initial={{ opacity: 0, scale: 0.985 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.08 } }}
-      transition={{ type: 'spring', duration: 0.22, bounce: 0 }}>
+      initial={{ opacity: 0, scale: 0.985 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }}
+      transition={{ duration: 0.22, ease: [0.42, 0, 0.58, 1] as const }}>
       <span aria-hidden className="absolute inset-2 rounded-[15px] border-2 border-dashed border-[var(--tt-brand-color-400)] bg-[color-mix(in_oklab,var(--tt-brand-color-400)_6%,transparent)]" />
       <span className="relative flex shrink-0 items-center gap-2 rounded-full border bg-popover px-3.5 py-2 font-medium text-control text-foreground shadow-(--mf-panel-shadow) [&_svg]:size-4 [&_svg]:text-[var(--tt-brand-color-400)]">
         {icon}{label}
@@ -1044,8 +1044,8 @@ function ZoneBox({ zone, hot, lean, grow }: { zone: Zone; hot: boolean; lean?: M
       style={{ '--mf-frost-fill': '52%', '--mf-frost-blur': '22px', '--mf-frost-saturate': '1.5', left: zone.left, top: zone.top, width: zone.width, height: zone.height, x: lean, scale: grow, transformOrigin: zone.side === 'left' ? 'left center' : zone.side === 'right' ? 'right center' : 'center' } as unknown as MotionStyle}
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.1 } }}
-      transition={{ type: 'spring', duration: 0.24, bounce: 0 }}
+      exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}
+      transition={{ duration: 0.24, ease: [0.42, 0, 0.58, 1] as const }}
     >
       <span aria-hidden className={`pointer-events-none absolute inset-2 rounded-[15px] border-2 border-dashed transition-colors duration-150 ${hot ? 'border-[var(--tt-brand-color-400)]' : 'border-foreground/20'}`} />
       <span className={`relative flex items-center justify-center transition-colors duration-150 [&_svg]:size-5 ${hot ? 'text-[var(--tt-brand-color-400)]' : 'text-muted-foreground'}`}><SplitMark side={zone.side} /></span>

@@ -642,7 +642,7 @@ export function Timeline({ rows, at }: { rows: { name: string; first?: string; n
       <ol className="relative m-0 list-none space-y-[0.95em] p-0">
         {rows.map((one, i) => (
           <motion.li key={one.name} data-series-met={one.name} className="flex items-center gap-[0.9em]"
-            initial={at === undefined ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: (at ?? 0) + draw * (rows.length > 1 ? i / (rows.length - 1) : 0) }}>
+            initial={at === undefined ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: (at ?? 0) + draw * (rows.length > 1 ? i / (rows.length - 1) : 0), ease: [0.42, 0, 0.58, 1] as const }}>
             <span className="grid size-[3.4em] shrink-0 place-items-center overflow-hidden rounded-full" style={{ background: 'var(--wp-page)' }}>
               {one.face ? <Avatar name={one.name} size={52} /> : <span aria-hidden className="size-[0.7em] rounded-full" style={{ background: 'var(--wp-ink)' }} />}
             </span>
@@ -1085,7 +1085,7 @@ export function Struck({ lead, struck, then, at }: { lead: ReactNode; struck: st
       <span className="block">{lead}<span className="relative inline-block whitespace-nowrap">
         <motion.span aria-hidden className="absolute -inset-x-[0.12em] top-[0.2em] bottom-[0.02em] origin-left rounded-[0.18em_0.4em_0.22em_0.35em]"
           style={{ background: 'color-mix(in srgb, var(--wp-red) 62%, transparent)', mixBlendMode: 'var(--wp-blend)' as 'multiply', rotate: '-1.2deg' }}
-          initial={calm ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, ease: [0.42, 0, 0.58, 1], delay: (at ?? 0) + 0.35 }} />
+          initial={calm ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, ease: [0.42, 0, 0.58, 1] as const, delay: (at ?? 0) + 0.35 }} />
         <span className="relative">{struck}</span>
         <motion.span aria-hidden className="absolute inset-x-[-0.06em] top-[56%] h-[0.07em] origin-left rounded-full" style={{ background: 'var(--wp-ink)' }}
           initial={calm ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.3, ease: EASE, delay: (at ?? 0) + 0.8 }} />

@@ -47,11 +47,11 @@ const EASE = ENTER
 export const leadMs = (text: string): number => Math.max(1200, (text.trim().split(/\s+/).filter(Boolean).length * 60000) / 400)
 
 /** The camera: every shared-element morph. */
-export const CAM = { type: 'spring' as const, duration: 0.55, bounce: 0 }
+export const CAM = { duration: 0.55, ease: [0.42, 0, 0.58, 1] as const }
 /** The caught words shrinking into their slot: slow enough to follow with the eye. */
-export const MORPH = { type: 'spring' as const, duration: 0.75, bounce: 0 }
+export const MORPH = { duration: 0.75, ease: [0.42, 0, 0.58, 1] as const }
 /** An object set down: the postcard, the radar. The only bounce in the reel. */
-export const LAND = { type: 'spring' as const, duration: 0.45, bounce: 0.18 }
+export const LAND = { duration: 0.45, ease: [0.42, 0, 0.58, 1] as const }
 
 export type Kind = Starter['kind']
 export const starterOf = (kind: Kind): Starter => starters().find((one) => one.kind === kind) as Starter
@@ -242,7 +242,7 @@ export function Stage({ box }: { box: Box }): React.JSX.Element {
       <div className="flex items-center gap-1 bg-linear-to-t from-[var(--accent)]/40 px-7 pt-2 pb-3">
         <KindChip kind={box.kind} />
         <span className="flex-1" />
-        <motion.span data-ghost="create" className="inline-flex rounded-md" animate={{ scale: box.press ? 0.97 : 1 }} transition={box.press ? { duration: 0.06 } : spring.fast}>
+        <motion.span data-ghost="create" className="inline-flex rounded-md" animate={{ scale: box.press ? 0.97 : 1 }} transition={box.press ? { duration: 0.06, ease: [0.42, 0, 0.58, 1] as const } : spring.fast}>
           <Button variant="secondary" tabIndex={-1} className={`text-control transition-shadow duration-150 ${box.press ? 'shadow-[0_0_0_3px_color-mix(in_oklab,var(--primary)_35%,transparent)]' : ''}`}>
             Create <kbd className="font-sans text-key text-(--mf-muted-strong)">⌘↵</kbd>
           </Button>
@@ -312,7 +312,7 @@ export function Chip({ kind, fly = false }: { kind: Kind; /** Just caught: it fl
     scale.jump(k)
     opacity.jump(0.4)
     el.style.willChange = 'transform'
-    const flight = { type: 'spring' as const, duration: 0.7, bounce: 0.12 }
+    const flight = { duration: 0.7, ease: [0.42, 0, 0.58, 1] as const }
     const runs = [animate(x, 0, flight), animate(y, 0, flight), animate(scale, 1, flight), animate(opacity, 1, { duration: 0.25, ease: EASE })]
     void Promise.all(runs).then(() => void (el.style.willChange = ''))
     return () => runs.forEach((run) => run.stop())
@@ -397,7 +397,7 @@ export function PostcardResult({ words, who, where, signed, id = 'reel-item-quot
                 coming only when signed it made the card a line taller, the forgetting curve under it dropping 19px
                 (Remember, 19 Nov film, 69.5s). */}
             <motion.span aria-hidden={!signed || undefined} className="inline-flex shrink-0" initial={false}
-              animate={{ clipPath: signed ? 'inset(-40% -20% -40% -20%)' : 'inset(-40% 100% -40% -20%)' }} transition={{ duration: 0.9, ease: [0.42, 0, 0.58, 1], delay: signed ? inked : 0 }}>
+              animate={{ clipPath: signed ? 'inset(-40% -20% -40% -20%)' : 'inset(-40% 100% -40% -20%)' }} transition={{ duration: 0.9, ease: [0.42, 0, 0.58, 1] as const, delay: signed ? inked : 0 }}>
               <Signed who={who} />
             </motion.span>
             {/* Where it is from comes last, once the name is signed: one thing at a time, the words, the name, the book. */}

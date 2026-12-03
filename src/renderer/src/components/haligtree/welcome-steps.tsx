@@ -89,7 +89,7 @@ export function Tiles({ still, wait }: { still: boolean; /** How long the step's
             <AnimatePresence>
               {live && (
                 <motion.span key={round} aria-hidden data-tile-progress className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-primary"
-                  initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: tile.ms / 1000, ease: 'easeInOut' }} />
+                  initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} exit={{ opacity: 0, transition: { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const } }} transition={{ duration: tile.ms / 1000, ease: 'easeInOut' }} />
               )}
             </AnimatePresence>
           </button>

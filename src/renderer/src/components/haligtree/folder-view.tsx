@@ -158,7 +158,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
       <AnimatePresence initial={false}>
         {folder && (!!folder.front || writing) && (
           <motion.div key={`${folder.id}:words`} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.42, 0, 0.58, 1] }} className="overflow-hidden">
+            transition={{ duration: 0.22, ease: [0.42, 0, 0.58, 1] as const }} className="overflow-hidden">
             <FolderFront folder={folder} part="words" onLeave={() => setWriting(false)} />
           </motion.div>
         )}

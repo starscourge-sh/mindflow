@@ -269,9 +269,9 @@ export const TURN: Variants = {
  * backwards. Take one of these rather than writing a duration.
  */
 export const spring = {
-  fast: { type: 'spring' as const, duration: 0.08, bounce: 0, exit: { duration: 0.06 } },
-  moderate: { type: 'spring' as const, duration: 0.16, bounce: 0, exit: { duration: 0.12 } },
-  slow: { type: 'spring' as const, duration: 0.24, bounce: 0.12, exit: { duration: 0.16 } }
+  fast: { type: 'spring' as const, duration: 0.08, bounce: 0, exit: { duration: 0.06, ease: [0.42, 0, 0.58, 1] as const } },
+  moderate: { type: 'spring' as const, duration: 0.16, bounce: 0, exit: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } },
+  slow: { type: 'spring' as const, duration: 0.24, bounce: 0.12, exit: { duration: 0.16, ease: [0.42, 0, 0.58, 1] as const } }
 } as const
 
 /**
@@ -338,7 +338,7 @@ export function sheetMotion(keyed: boolean, rise = 0.12): { scrim: MotionProps; 
     },
     panel: {
       initial: keyed ? false : { opacity: 0, transform: shift('translateY(6px) scale(0.98)') },
-      animate: { opacity: 1, transform: shift('translateY(0px) scale(1)'), transition: { type: 'spring', duration: rise, bounce: 0 } },
+      animate: { opacity: 1, transform: shift('translateY(0px) scale(1)'), transition: { duration: rise, ease: [0.42, 0, 0.58, 1] as const } },
       variants: { gone: away({ opacity: 0, transform: shift('translateY(3px) scale(0.99)') }) },
       exit: 'gone'
     }

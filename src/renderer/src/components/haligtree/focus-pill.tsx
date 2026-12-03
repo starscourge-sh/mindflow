@@ -312,9 +312,9 @@ const BELOW = 12
  * The island's spring: about 4% past where it is going, settled in about
  * 450ms (a damping ratio of 0.72 at 12.3 rad/s).
  */
-const SPRING = { type: 'spring', stiffness: 152, damping: 17.8, mass: 1 } as const
+const SPRING = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /** The drop from under the menu bar: quicker, with the same little give. */
-const DROP = { type: 'spring', stiffness: 420, damping: 30, mass: 1 } as const
+const DROP = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /** How long the new session's card stays open before it settles into the pill. */
 const SHOWN = 1900
 /** The lift under the bubble (lib/float.ts): none in Paper, which prints everything flat. */
@@ -1354,7 +1354,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
         style={{ width: shape.box.w, height: shape.box.h, filter: lift() }}
         initial={calm ? { opacity: 0 } : morph ? { opacity: 1, y: 0 } : tucked ? false : { y: -(CAPSULE.height + TOP + 4) }}
         animate={{ opacity: 1, y: 0 }}
-        transition={calm ? { opacity: { duration: 0.2 }, default: { duration: 0 } } : { y: DROP, opacity: { duration: 0.12 } }}
+        transition={calm ? { opacity: { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const }, default: { duration: 0 } } : { y: DROP, opacity: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
       >
       {/* The one place that moves the window: quick capture's grabber over its top edge, as on every floating card.
           Hung from the notch, it stays where it is. */}
@@ -1416,12 +1416,12 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
         )}
 
         {/* The capsule it drops in as: black, the island's own colour, fading to the theme's as it opens. */}
-        {!calm && !morph && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black" initial={{ opacity: 1 }} animate={{ opacity: shown ? 1 : 0 }} transition={{ duration: 0.32, delay: shown ? 0 : 0.08 }} />}
+        {!calm && !morph && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black" initial={{ opacity: 1 }} animate={{ opacity: shown ? 1 : 0 }} transition={{ duration: 0.32, delay: shown ? 0 : 0.08, ease: [0.42, 0, 0.58, 1] as const }} />}
         {/* A break: its own opaque material, faded over the work one (and back) so the pill morphs rather than swaps. */}
         <AnimatePresence>
           {onBreak && !tucked && (
             <motion.span key="break" aria-hidden className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit' }}
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: calm ? 0.15 : 0.6, ease: [0.42, 0, 0.58, 1] }}>
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: calm ? 0.15 : 0.6, ease: [0.42, 0, 0.58, 1] as const }}>
               <BreakSurface light={light} style={style} moving={alive && !paused} />
               {over && <span className="absolute inset-0" style={{ backgroundImage: TIMEUP_WASH }} />}
             </motion.span>
@@ -1436,7 +1436,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           ref={setInner}
           className="absolute top-0 left-1/2 w-[322px] -translate-x-1/2"
           animate={{ opacity: shown ? 0 : 1 }}
-          transition={{ duration: calm ? 0 : 0.18, delay: shown || calm ? 0 : 0.1 }}
+          transition={{ duration: calm ? 0 : 0.18, delay: shown || calm ? 0 : 0.1, ease: [0.42, 0, 0.58, 1] as const }}
         >
           {/* Under the notch: the ring and rounds in the left wing, the time in the right, the notch clear between. */}
           {tucked && (
@@ -1566,7 +1566,7 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
         style={{ width: shape.box.w, height: shape.box.h, filter: lift() }}
         initial={calm ? { opacity: 0 } : { opacity: 1 }}
         animate={leaving ? (calm ? { opacity: 0 } : { y: tucked ? 0 : -(CAPSULE.height + TOP + 4), opacity: tucked ? 0 : 1 }) : { opacity: 1, y: 0 }}
-        transition={calm ? { duration: 0.18 } : leaving ? { y: DROP, opacity: { duration: 0.3, delay: 0.1 } } : { y: SPRING, opacity: { duration: 0.12 } }}
+        transition={calm ? { duration: 0.18, ease: [0.42, 0, 0.58, 1] as const } : leaving ? { y: DROP, opacity: { duration: 0.3, delay: 0.1, ease: [0.42, 0, 0.58, 1] as const } } : { y: SPRING, opacity: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
       >
       <motion.span aria-hidden className="pointer-events-none absolute -inset-px" style={{ clipPath: shape.edge, backgroundImage: `linear-gradient(var(--border), var(--border)), ${SOLID}`, backgroundColor: 'Canvas' }} />
       <motion.div
@@ -1576,9 +1576,9 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
         className={`absolute inset-0 overflow-hidden ${tucked ? 'rounded-t-none rounded-b-[18px]' : 'rounded-[22px]'} font-sans text-[13px] text-foreground`}
       >
         {/* Time's up was an accent wash: it fades off rather than snapping. */}
-        {from.over && <motion.span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: TIMEUP_WASH }} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: calm ? 0 : 0.5 }} />}
+        {from.over && <motion.span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: TIMEUP_WASH }} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: calm ? 0 : 0.5, ease: [0.42, 0, 0.58, 1] as const }} />}
         {/* Folding up, it goes back to the capsule's black, as it dropped in. */}
-        {!calm && !tucked && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black" initial={{ opacity: 0 }} animate={{ opacity: leaving ? 1 : 0 }} transition={{ duration: 0.26 }} />}
+        {!calm && !tucked && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black" initial={{ opacity: 0 }} animate={{ opacity: leaving ? 1 : 0 }} transition={{ duration: 0.26, ease: [0.42, 0, 0.58, 1] as const }} />}
         <AnimatePresence initial={!calm}>
           {!leaving && (
             <motion.div
@@ -1586,8 +1586,8 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
               className="absolute inset-x-0 flex items-center gap-2.5 pr-1.5 pl-2"
               style={{ top: tucked ? notch : 0, height: line }}
               initial={{ opacity: 0, y: calm ? 0 : 4 }}
-              animate={{ opacity: 1, y: 0, transition: { duration: calm ? 0.15 : 0.22, delay: calm ? 0 : 0.09, ease: [0.42, 0, 0.58, 1] } }}
-              exit={{ opacity: 0, y: calm ? 0 : -4, transition: { duration: calm ? 0.1 : 0.14 } }}
+              animate={{ opacity: 1, y: 0, transition: { duration: calm ? 0.15 : 0.22, delay: calm ? 0 : 0.09, ease: [0.42, 0, 0.58, 1] as const } }}
+              exit={{ opacity: 0, y: calm ? 0 : -4, transition: { duration: calm ? 0.1 : 0.14, ease: [0.42, 0, 0.58, 1] as const } }}
             >
               {stage === 'ask' && practice !== undefined ? <WhatStuck id={id} ended={practice} onDone={next} /> : stage === 'over' ? <OverAsk id={id} ms={overMs} onDone={next} /> : stage === 'ask' ? <HowDidItGo id={id} onDone={next} early={early} bare={bare} onBack={onBack} onFold={onFold ? () => (chime('fold'), onFold()) : undefined} /> : stage === 'pickup' ? <PickUp id={id} onDone={next} /> : stage === 'abandoned' ? <Abandoned id={id} onDone={next} /> : stage === 'away' && away ? <AwayBand away={away} onDone={next} /> : null}
             </motion.div>

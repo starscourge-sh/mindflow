@@ -66,14 +66,14 @@ const EDGE_ZONE = 64
 const EDGE_SPEED = 22
 
 /** The give when it settles: the app's quick drop (focus-pill.tsx DROP), a touch softer, so it overshoots a little. */
-const SETTLE = { type: 'spring', stiffness: 420, damping: 26, mass: 1 } as const
+const SETTLE = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /** Its length, as the focus pill grows (focus-pill.tsx SPRING). */
-const GROW = { type: 'spring', stiffness: 152, damping: 17.8, mass: 1 } as const
+const GROW = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /** The sway, held and let go: a loose pendulum that comes to rest in a swing or two. */
-const SWAY = { type: 'spring', stiffness: 260, damping: 11, mass: 1 } as const
+const SWAY = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /** Gone to: it stretches down from its top, then springs back with a wobble or two (about 500 ms in all). */
 const STRETCH = { duration: 0.11, ease: EASE } as const
-const BOUNCE = { type: 'spring', stiffness: 520, damping: 13, mass: 1 } as const
+const BOUNCE = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /** Reduce motion: a plain glide, no sway and no give. */
 const GLIDE = { duration: 0.2, ease: EASE } as const
 

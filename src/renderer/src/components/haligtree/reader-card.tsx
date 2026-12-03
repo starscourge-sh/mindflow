@@ -405,9 +405,9 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
   // 12°), then settles back into it on a spring with no bounce, once. A held book tipped toward you, then set right.
   useEffect(() => {
     if (arrive !== 'go' || rise.get() <= 0) return
-    const forward = animate(rise, ARRIVE_PAST, { duration: 0.7, ease: [0.42, 0, 0.58, 1] })
+    const forward = animate(rise, ARRIVE_PAST, { duration: 0.7, ease: [0.42, 0, 0.58, 1] as const })
     let back: ReturnType<typeof animate> | undefined
-    void forward.then(() => void (back = animate(rise, 0, { type: 'spring', stiffness: 70, damping: 17, restDelta: 0.001 })))
+    void forward.then(() => void (back = animate(rise, 0, { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const })))
     return () => (forward.stop(), back?.stop())
   }, [arrive]) // eslint-disable-line react-hooks/exhaustive-deps
   // On the welcome it keeps an eye on the pointer: it turns and leans toward it wherever it goes on the page, by how far
@@ -456,10 +456,10 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
     const y = spinY.get()
     const throwY = spinY.getVelocity()
     const home = 360 * Math.round((y + throwY * 0.35) / 360)
-    void animate(spinY, home, { type: 'spring', velocity: throwY, stiffness: 60, damping: 13, restDelta: 0.01 }).then(() => {
+    void animate(spinY, home, { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }).then(() => {
       if (!grab.current) spinY.jump(spinY.get() - home)
     })
-    void animate(spinX, 0, { type: 'spring', velocity: spinX.getVelocity(), stiffness: 90, damping: 15 })
+    void animate(spinX, 0, { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const })
   }
   // Its picture is the book as it stands here at rest: pointed at, grabbed or thrown, it is let come home on its own
   // springs first (a few frames at most), and the pointer leaves it be until the picture is taken.

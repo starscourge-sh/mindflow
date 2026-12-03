@@ -37,7 +37,7 @@ export const LAND_MS = 180
 export const OUT = EASING
 export const INDENT = 0
 /** The rows' slide, for a panel to keep pace with them. */
-const SLIDE = { duration: 0.22, ease: [0.42, 0, 0.58, 1] as [number, number, number, number] }
+const SLIDE = { duration: 0.22, ease: [0.42, 0, 0.58, 1] as const as [number, number, number, number] }
 
 /**
  * What letting go now would do, and the words for it: read off the layout the
@@ -674,7 +674,7 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, grip = 
             style={{ height: `calc(100% + ${Math.max(height, span) + 6}px)` }}
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.1 } }}
+            exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}
             transition={still() ? { duration: 0 } : springs.moderate}
           >
             {/* Where the carried row would land: a quiet dashed place under the row it joins. */}
@@ -1159,7 +1159,7 @@ export function CarriedCard({ icon, title, marks, strong = false, words, tint, r
             {words && (
               <motion.span key={words} data-drag-label="" data-refused={refused ? '' : undefined} // A refusal says why and what would do it instead: a sentence, which takes a second line inside the card before it runs out of it.
                 className={cn('col-start-1 row-start-1 flex max-w-full min-w-0 gap-1.5', refused ? 'items-start text-foreground' : 'items-center whitespace-nowrap')}
-                initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3, transition: { duration: 0.08 } }} transition={still() ? { duration: 0 } : springs.fast}>
+                initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }} transition={still() ? { duration: 0 } : springs.fast}>
                 <span className={cn('size-1.5 rounded-full shrink-0', refused && 'mt-[0.45em]')} style={{ background: tint ?? 'var(--muted-foreground)' }} />
                 <span className={cn(!refused && 'min-w-0 truncate')}>{words}</span>
               </motion.span>

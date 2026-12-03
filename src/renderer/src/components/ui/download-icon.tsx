@@ -35,7 +35,7 @@ const DownloadIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".arrow-head, .arrow-stem, .tray",
         { y: 0, opacity: 1, scale: 1 },
-        { duration: 0.3 },
+        { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const },
       );
     }, [animate]);
 

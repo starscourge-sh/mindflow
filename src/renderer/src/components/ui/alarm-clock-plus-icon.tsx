@@ -90,8 +90,8 @@ const AlarmClockPlusIcon = forwardRef<
       animationControls.current.forEach((control) => control.stop());
       animationControls.current = [];
 
-      animate(".clock", { y: 0, x: 0 }, { duration: durationY * 2 });
-      animate(".bells", { y: 0, x: 0 }, { duration: durationY * 2 });
+      animate(".clock", { y: 0, x: 0 }, { duration: durationY * 2, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".bells", { y: 0, x: 0 }, { duration: durationY * 2, ease: [0.42, 0, 0.58, 1] as const });
     };
 
     useImperativeHandle(ref, () => {

@@ -92,7 +92,7 @@ export function NameChips({ names, onKeep }: { names: Named[]; /** Keep this nam
       <AnimatePresence initial={false}>
         {shown.map((one) => one.known ? (
           <motion.span key={`k:${one.name}`} data-name-chip={one.field === 'attribution' ? 'person' : 'source'} data-name={one.name}
-            layout="position" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ duration: 0.14 }}
+            layout="position" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ duration: 0.14, ease: [0.42, 0, 0.58, 1] as const }}
             className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs whitespace-nowrap"
             style={{ background: 'var(--mf-chip-bg-pink)', color: 'var(--mf-chip-ink-pink)' }}>
             {one.field === 'attribution' ? <Avatar name={one.name} size={14} /> : <BookOpen className="size-3" />}
@@ -108,7 +108,7 @@ export function NameChips({ names, onKeep }: { names: Named[]; /** Keep this nam
         ) : (
           // Offered, never pressed for you: faint until pointed at, gone with the field if left alone.
           <motion.span key={`n:${one.name}`} data-name-offer={one.name}
-            layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
+            layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: [0.42, 0, 0.58, 1] as const }}
             className="group flex items-center rounded-md text-xs whitespace-nowrap text-muted-foreground/70 hover:text-foreground">
             <button type="button" tabIndex={-1} data-name-add={one.name} aria-label={`Add ${one.name} to People`}
               onMouseDown={(event) => (event.preventDefault(), void addPerson(one.name))}

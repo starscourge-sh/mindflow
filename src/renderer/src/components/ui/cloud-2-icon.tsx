@@ -34,8 +34,8 @@ const Cloud2Icon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     }, [animate]);
 
     const stop = useCallback(() => {
-      animate("path.cloud-path", { y: 0, x: 0 }, { duration: 0.3 });
-      animate(".rain-drop", { opacity: 0, y: 0, x: 0 }, { duration: 0.3 });
+      animate("path.cloud-path", { y: 0, x: 0 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".rain-drop", { opacity: 0, y: 0, x: 0 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
     }, [animate]);
 
     useImperativeHandle(ref, () => ({

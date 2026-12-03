@@ -164,7 +164,7 @@ export function ComeBack({ shot, quiet, said }: { shot: BackShot; quiet: boolean
                 {one.kind === 'quote' && (
                   // The postcard a year on, floating in once, as it does on Home; nothing in its place until it comes. A little smaller on a short window, so the curve under it has room.
                   <motion.div className="w-full max-w-[21rem] [@media(max-height:760px)]:[zoom:0.82] [@media(max-height:660px)]:[zoom:0.66]!" initial={false}
-                    animate={{ opacity: on ? 1 : 0, y: on ? 0 : 12, rotate: on ? -2 : 0 }} transition={quiet ? { duration: 0 } : { type: 'spring', duration: 0.7, bounce: 0.15 }}>
+                    animate={{ opacity: on ? 1 : 0, y: on ? 0 : 12, rotate: on ? -2 : 0 }} transition={quiet ? { duration: 0 } : { duration: 0.7, ease: [0.42, 0, 0.58, 1] as const }}>
                     {/* Its room kept from the start by an unseen copy in the same place: coming only with the card, it made the
                         moments taller for a frame before they were fitted again, the curve under them squashed and dropped
                         22px for that frame (Remember, 20 Nov film, 67.3s). */}
@@ -289,7 +289,7 @@ function ForgettingCurve({ on, quiet }: { on: boolean; quiet: boolean }): React.
   const [box, { w, h }] = useSize<HTMLDivElement>()
   const { x, y, saw, area, falls, along } = useMemo(() => plot(Math.max(w, 1), Math.max(h, COUNTS + 2)), [w, h])
   const fill = `curve-${useId().replace(/[^\w-]/g, '')}`
-  const LINE = { delay: 0.3, duration: 2.8 }
+  const LINE = { delay: 0.3, duration: 2.8, ease: [0.42, 0, 0.58, 1] as const }
   const draw = (delay: number, duration: number): object => (quiet ? { duration: 0 } : { duration, delay, ease: EASE })
   const ring = along.map((share) => LINE.delay + LINE.duration * whenAt(share))
   const ink = HUE.gem.ink

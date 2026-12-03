@@ -1007,7 +1007,7 @@ function QueueDone({ ended, onBack, onPutBack }: { ended: { titles: { id: string
         {count > 0 && (
           <ol className="mt-8 flex flex-col gap-1.5 border-l-2 border-foreground/10 pl-4">
             {ended.titles.map((one, n) => (
-              <motion.li key={one.id} initial={flat ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: flat ? 0 : 0.15 + Math.min(n, 8) * 0.04 }}
+              <motion.li key={one.id} initial={flat ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: flat ? 0 : 0.15 + Math.min(n, 8) * 0.04, ease: [0.42, 0, 0.58, 1] as const }}
                 data-private={one.private ? '' : undefined} className="private-text flex items-baseline gap-2 text-body text-foreground/85">
                 <span className="text-[var(--tt-color-text-green)]">✓</span>
                 <span className="min-w-0 truncate">{one.title}</span>

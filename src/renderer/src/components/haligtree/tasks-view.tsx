@@ -3422,7 +3422,7 @@ function MakeItATask({ read, run }: { read: ReadTask | null; run: () => void }):
   const said = dueSaid(read)
   if (!said) return null
   return (
-    <motion.button type="button" data-subtask-offer initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}
+    <motion.button type="button" data-subtask-offer initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15, ease: [0.42, 0, 0.58, 1] as const }}
       // The words keep the caret: a click here is not a click away from them.
       onMouseDown={(event) => event.preventDefault()}
       onClick={run}

@@ -28,7 +28,7 @@ function glide(from: Spot, to: Spot, ms: number, place: (x: number, y: number) =
   const cy = (from.y + to.y) / 2 + ny * bow
   return animate(0, 1, {
     duration: ms / 1000,
-    ease: [0.42, 0, 0.58, 1],
+    ease: [0.42, 0, 0.58, 1] as const,
     onUpdate: (p) => {
       const q = 1 - p
       place(q * q * from.x + 2 * q * p * cx + p * p * to.x, q * q * from.y + 2 * q * p * cy + p * p * to.y)
@@ -77,7 +77,7 @@ export function WelcomePointer({ root, phrases, marks, line, move }: { root: Ref
       // Dragged as a hand drags: a slow start, steady across, easing off at the last letter, a hair off level.
       run.current = animate(0, 1, {
         duration: DRAG_MS / 1000,
-        ease: [0.42, 0, 0.58, 1],
+        ease: [0.42, 0, 0.58, 1] as const,
         onUpdate: (p) => {
           const x = from.x + (b.x - from.x) * p
           place(x, from.y + (b.y - from.y) * p - Math.sin(p * Math.PI) * 1.5)

@@ -303,7 +303,7 @@ const ComingBackDemo: Demo = ({ live }) => {
             : { transform: `translateY(${30 - i * 38}px) scale(${at === 2 ? 0.94 : 0.97})`, opacity: at === 2 ? 0 : 0.55, filter: at === 2 ? 'blur(3px)' : 'blur(1.5px)' }}
           transition={{ duration: at === 0 ? 0.45 : 0.4, ease: EASE, delay: at === 1 ? (2 - i) * 0.05 : 0 }}>
           <Row>
-            <motion.span className="flex min-w-0 flex-1 items-center" initial={false} animate={{ opacity: at === 0 ? 1 : 0 }} transition={{ duration: 0.18 }}>
+            <motion.span className="flex min-w-0 flex-1 items-center" initial={false} animate={{ opacity: at === 0 ? 1 : 0 }} transition={{ duration: 0.18, ease: [0.42, 0, 0.58, 1] as const }}>
               <span className="truncate text-muted-foreground">{text}</span><span className="ml-auto pl-2 text-meta whitespace-nowrap text-muted-foreground">{['3 weeks ago', 'last week', 'today'][i]}</span>
             </motion.span>
           </Row>
@@ -416,7 +416,7 @@ const VersionsDemo: Demo = ({ live }) => {
     <Col>
       <div className="relative h-12 rounded-lg border bg-background px-3 py-2">
         <AnimatePresence mode="popLayout" initial={false}>
-          <motion.p key={v} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="text-meta leading-snug text-foreground">{VERSIONS[v].text}</motion.p>
+          <motion.p key={v} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: [0.42, 0, 0.58, 1] as const }} className="text-meta leading-snug text-foreground">{VERSIONS[v].text}</motion.p>
         </AnimatePresence>
       </div>
       <div className="flex items-center gap-3 px-1">
@@ -891,7 +891,7 @@ const YearDemo: Demo = ({ live }) => {
       {SEASONS.map((season, i) => (
         <div key={season.name} className="relative h-8">
           <motion.span className="absolute top-0 text-meta whitespace-nowrap" style={{ left: `${(season.from / 12) * 100}%`, color: `var(--tt-color-text-${season.tint})`, transform: season.from > 6 ? 'translateX(-30%)' : undefined }}
-            initial={false} animate={{ opacity: at > i ? 1 : 0 }} transition={{ duration: 0.4, delay: at > i ? 0.25 : 0 }}>{season.name}</motion.span>
+            initial={false} animate={{ opacity: at > i ? 1 : 0 }} transition={{ duration: 0.4, delay: at > i ? 0.25 : 0, ease: [0.42, 0, 0.58, 1] as const }}>{season.name}</motion.span>
           <motion.span className="absolute bottom-1 h-1.5 origin-left rounded-[2px]" style={{ left: `${(season.from / 12) * 100}%`, width: `calc(${((season.to - season.from) / 12) * 100}% - 3px)`, background: `var(--tt-color-text-${season.tint})` }}
             initial={false} animate={{ transform: at > i ? 'scaleX(1)' : 'scaleX(0)' }} transition={{ duration: 0.6, ease: EASE }} />
         </div>
@@ -1436,7 +1436,7 @@ const LengthsDemo: Demo = ({ live }) => {
       <AnimatePresence initial={false}>
         {at === 1 && (
           // Gone the moment its row lands in the list: the row is where it went, and the list growing would push it past the edge.
-          <motion.div key="typing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={{ duration: 0.3 }}
+          <motion.div key="typing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={{ duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }}
             className="absolute inset-x-0 top-full mt-2 flex h-7 items-center gap-2 rounded-md border px-2 text-control">
             <span className="text-muted-foreground">+</span><span className="min-w-0 flex-1 truncate text-foreground"><Said text={text} /><Caret key={text.length} /></span>
           </motion.div>
@@ -1745,7 +1745,7 @@ const NotchDemo: Demo = ({ live }) => {
           <motion.span className="flex items-center gap-1" initial={false} animate={{ transform: `translateX(${tucked ? (open ? 10 : 30) : 26}px)` }} transition={spring.moderate}><span className="size-2.5 rounded-full shrink-0 border-[1.5px] border-white/30 border-t-[var(--tt-brand-color-400)] border-r-[var(--tt-brand-color-400)]" />{!tucked && <span className="ml-1 font-medium">Dune, chapter 9</span>}</motion.span>
           <motion.span className="font-semibold tabular-nums" initial={false} animate={{ transform: `translateX(${tucked ? (open ? -10 : -30) : -26}px)` }} transition={spring.moderate}>18:24</motion.span>
         </motion.div>
-        <motion.div initial={false} animate={{ opacity: open ? 1 : 0 }} transition={{ duration: 0.2, delay: open ? 0.12 : 0 }} className="px-2.5 pt-1.5">
+        <motion.div initial={false} animate={{ opacity: open ? 1 : 0 }} transition={{ duration: 0.2, delay: open ? 0.12 : 0, ease: [0.42, 0, 0.58, 1] as const }} className="px-2.5 pt-1.5">
           <div className="font-medium">Dune, chapter 9</div>
           <div className="mt-1 h-1 rounded-[2px] bg-white/20"><div className="h-1 w-1/3 rounded-[2px]" style={{ background: 'var(--tt-brand-color-400)' }} /></div>
         </motion.div>
@@ -2108,7 +2108,7 @@ const RemindersDemo: Demo = ({ live }) => {
       </div>
       <AnimatePresence>
         {at === 1 && (
-          <motion.div key="menu" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.06 } }} transition={{ duration: 0.15, ease: EASE }}
+          <motion.div key="menu" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.06, ease: [0.42, 0, 0.58, 1] as const } }} transition={{ duration: 0.15, ease: EASE }}
             className={`absolute top-8 left-16 z-10 rounded-[10px] border bg-popover p-1 text-control ${POP}`}>
             <div className="flex h-6 items-center rounded-md px-2 text-muted-foreground">Copy the task</div>
             <div className="flex h-6 items-center rounded-md bg-accent px-2 text-foreground">Add to Reminders</div>
@@ -2306,7 +2306,7 @@ const FinderDemo: Demo = ({ live }) => {
       </div>
       <AnimatePresence>
         {at === 1 && (
-          <motion.div key="menu" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.06 } }} transition={{ duration: 0.15, ease: EASE }}
+          <motion.div key="menu" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.06, ease: [0.42, 0, 0.58, 1] as const } }} transition={{ duration: 0.15, ease: EASE }}
             className={`absolute top-4 left-24 z-10 rounded-[10px] border bg-popover p-1 text-control ${POP}`}>
             <div className="flex h-6 items-center gap-3 rounded-md px-2 text-muted-foreground">Quick Actions<ChevronRight className="ml-auto size-3" /></div>
             <div className="flex h-6 items-center rounded-md bg-accent px-2 whitespace-nowrap text-foreground">Send to {APP_NAME}</div>
@@ -2374,7 +2374,7 @@ const PdfCardDemo: Demo = ({ live }) => {
       </div>
       <AnimatePresence>
         {at === 2 && (
-          <motion.div key="menu" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={{ duration: 0.15, ease: EASE }}
+          <motion.div key="menu" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }} transition={{ duration: 0.15, ease: EASE }}
             className={`absolute top-12 left-[30%] z-10 rounded-[10px] border bg-popover p-1 text-control ${POP}`}>
             <div className="flex h-6 items-center gap-3 rounded-md px-2 whitespace-nowrap text-muted-foreground">Keep as a gem<Kbd className="ml-auto h-4 min-w-4 text-[0.5625rem]">K</Kbd></div>
             <div className="flex h-6 items-center gap-3 rounded-md bg-accent px-2 whitespace-nowrap text-foreground">Make a card<Kbd className="ml-auto h-4 min-w-4 text-[0.5625rem]">C</Kbd></div>
@@ -2620,7 +2620,7 @@ const RibbonDemo: Demo = ({ live }) => {
         </AnimatePresence>
         {/* Out of the page's top edge, 6px above it as a ribbon comes out of the top of a book, and down over the page. */}
         <motion.span aria-hidden className="pw-ribbon absolute -top-1.5 right-[12%] w-3.5" initial={false}
-          animate={{ height: laid ? 56 : 0, opacity: laid ? 1 : 0 }} transition={laid ? { type: 'spring', stiffness: 420, damping: 26 } : { duration: 0.2, ease: EASE }} />
+          animate={{ height: laid ? 56 : 0, opacity: laid ? 1 : 0 }} transition={laid ? { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.2, ease: EASE }} />
       </div>
       <div className="mt-2 flex h-6 items-center gap-2 px-0.5 text-meta text-foreground">
         {at === 3 && <motion.span key="back" {...rise} className="flex items-center gap-1.5 text-muted-foreground"><Kbd>⇧⌘D</Kbd> back to the ribbon</motion.span>}
