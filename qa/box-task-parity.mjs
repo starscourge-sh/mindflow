@@ -66,6 +66,11 @@ try {
   // 1. The Tasks page's own numbers.
   await go('alltasks'); await wait(1200)
   const all = await toGo()
+  // All is a long list drawn as it scrolls: walk it down (at most 30 steps) until the "No date" heading is drawn.
+  for (let i = 0; i < 30 && !(await h.evaluate(() => !!document.querySelector('[data-row-part="No date"]'))); i++) {
+    await h.evaluate(() => { const s = [...document.querySelectorAll('[role="main"] *')].find((e) => e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)); s?.scrollBy(0, 600) })
+    await wait(150)
+  }
   const allNoDate = await heading('No date')
   if (shots) await both(join(shots, 'tasks-all'))
   await go('today'); await wait(1200)
@@ -75,6 +80,9 @@ try {
   check('Tasks says how many are to go on All, Today and Upcoming', all > 0 && today >= 0 && upcoming >= 0, JSON.stringify({ all, today, upcoming, allNoDate }))
 
   // The box, its Tasks tab, by a click on the tab.
+  // The side panel starts closed for a new person; open it as a returning one has it (as box-panel-start does).
+  await page.evaluate(() => localStorage.setItem('boxPanel', 'open'))
+  await page.reload(); await page.waitForTimeout(1500)
   await h.evaluate(() => window.api.showPrompt())
   await page.waitForSelector('[data-box-tab-id="today"]', { state: 'visible' })
   await page.click('[data-box-tab-id="today"]')
