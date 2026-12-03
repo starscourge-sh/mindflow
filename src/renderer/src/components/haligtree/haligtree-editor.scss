@@ -5617,7 +5617,6 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   display: flex;
   flex-direction: column;
   padding: 0.375rem 0.5rem;
-  border-bottom: 1px solid var(--tt-border-color);
 }
 
 .mf-graph-line {
@@ -5752,6 +5751,9 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
 
 .mf-graph-plot {
   position: relative;
+  // The rule between the formulas and the plot, on the plot: the formulas round into an island at full screen, and a
+  // rounded thing never wears a line on one side.
+  border-top: 1px solid var(--tt-border-color);
 
   canvas {
     display: block;
@@ -5783,7 +5785,6 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
     margin: 1rem;
     padding: 0;
     overflow-y: auto;
-    border-bottom: 0;
     border-radius: 0.75rem;
     box-shadow: var(--mf-panel-shadow, 0 8px 24px rgba(0, 0, 0, 0.28));
   }
@@ -5791,6 +5792,7 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   .mf-graph-plot {
     grid-area: 2 / 1;
     min-height: 0;
+    border-top: 0;
   }
 
   .mf-graph-island {

@@ -848,7 +848,7 @@ function Desk({ level }: { level: DeskLevel }): React.JSX.Element {
   return (
     <span className="absolute inset-0" style={{ background: desk }}>
       {/* The app, where you work. */}
-      <span className="absolute top-2 left-2 block h-10 w-14 rounded-[4px] bg-background/90 shadow-[0_4px_10px_-3px_rgb(0_0_0/0.4)]">{NOTE_LINES('color-mix(in oklab, var(--foreground) 45%, transparent)')}</span>
+      <span className="absolute top-2 left-2 block h-10 w-14 rounded-[4px] bg-background shadow-[0_4px_10px_-3px_rgb(0_0_0/0.4)]">{NOTE_LINES('color-mix(in oklab, var(--foreground) 45%, transparent)')}</span>
       {level !== 'calm' && (
         <span className="absolute top-2 right-1.5 flex flex-col items-end gap-[3px]">
           <span className={pill} />

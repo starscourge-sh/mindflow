@@ -985,11 +985,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         <motion.div
           key="split-drop"
           data-split-drop=""
+          // Never faded itself: each part in it fades on its own (the cards, the places, the carried card), so the
+          // places' frost has nothing fading round it and blurs from the first frame (lib/frost-guard.ts).
           className="pointer-events-none fixed inset-0 z-[80]"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.1 } }}
-          transition={{ duration: 0.12 }}
         >
           <AnimatePresence>
             {takeBox && <PlaceBox key="take" attrs={{ 'data-pane-take-box': '' }} box={takeBox} label="Open here" icon={<AppWindow />} />}
@@ -1000,7 +998,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
             <ZoneBox key={zone.key} zone={zone} hot={hot === zone.key} lean={zone.side === 'between' ? undefined : leanS[zone.side]} grow={zone.side === 'between' ? undefined : growS[zone.side]} />
           ))}
           {/* Put away while the tab itself is in the hand, over its row (liftUp). */}
-          <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, translateX: '-50%', translateY: '-50%', maxWidth: strip ? strip.width - 16 : '14rem', opacity: inRow ? 0 : 1 }}>
+          <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, translateX: '-50%', translateY: '-50%', maxWidth: strip ? strip.width - 16 : '14rem', opacity: inRow ? 0 : 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.1 } }}>
             <CarriedCard attrs={{ 'data-split-card': '', ...(binAt ? { 'data-bin-aim': '' } : {}) }} words={said} tint={binAt ? 'var(--tt-color-text-red)' : 'var(--tt-color-text-brown)'} className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
           </motion.div>
         </motion.div>
@@ -1039,11 +1038,13 @@ function ZoneBox({ zone, hot, lean, grow }: { zone: Zone; hot: boolean; lean?: M
       data-hot={hot ? '' : undefined}
       aria-label={label}
       // Dia's card: frosted glass over the page, a dashed edge just inside it, its words shimmering as the loader's do until
-      // it is the place (the owner, 30 Nov); the edge takes the accent then and the words stand still.
-      className="mf-zone-glass absolute flex flex-col items-center justify-center gap-2.5 rounded-[22px] border text-foreground shadow-[0_24px_60px_-24px_color-mix(in_oklab,var(--mf-shadow-ink)_50%,transparent)]"
-      style={{ left: zone.left, top: zone.top, width: zone.width, height: zone.height, x: lean, scale: grow, transformOrigin: zone.side === 'left' ? 'left center' : zone.side === 'right' ? 'right center' : 'center' }}
+      // it is the place (the owner, 30 Nov); the edge takes the accent then and the words stand still. The glass is the
+      // app's one frost (main.css .mf-frost), thinner here so the rows read through it.
+      className="mf-zone-glass mf-frost absolute flex flex-col items-center justify-center gap-2.5 rounded-[22px] border text-foreground shadow-[0_24px_60px_-24px_color-mix(in_oklab,var(--mf-shadow-ink)_50%,transparent)]"
+      style={{ '--mf-frost-fill': '52%', '--mf-frost-blur': '22px', '--mf-frost-saturate': '1.5', left: zone.left, top: zone.top, width: zone.width, height: zone.height, x: lean, scale: grow, transformOrigin: zone.side === 'left' ? 'left center' : zone.side === 'right' ? 'right center' : 'center' }}
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.1 } }}
       transition={{ type: 'spring', duration: 0.24, bounce: 0 }}
     >
       <span aria-hidden className={`pointer-events-none absolute inset-2 rounded-[15px] border-2 border-dashed transition-colors duration-150 ${hot ? 'border-[var(--tt-brand-color-400)]' : 'border-foreground/20'}`} />

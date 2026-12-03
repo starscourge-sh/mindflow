@@ -685,7 +685,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     {/* The window behind, frosted: the app's own frost (main.css .mf-frost, its fill taken to nothing), so the room
         still reads as Haligtree, soft. A layer of its own beside the dialog, never inside it: the dialog fades in and
         out, and a blur inside a fading parent sees nothing and shows the window sharp until the fade ends. */}
-    <motion.div aria-hidden data-wrap-frost className="mf-frost pointer-events-none fixed inset-0 z-[49]" style={{ '--mf-frost-fill': '0%', backdropFilter: 'blur(1.5px) saturate(1.1)', WebkitBackdropFilter: 'blur(1.5px) saturate(1.1)' } as CSSProperties}
+    <motion.div aria-hidden data-wrap-frost className="mf-frost pointer-events-none fixed inset-0 z-[49]" style={{ '--mf-frost-fill': '0%', '--mf-frost-blur': '1.5px', '--mf-frost-saturate': '1.1' } as CSSProperties}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: CLOSE.room }} transition={{ duration: OPEN.room, ease: ENTER }} />
     <div role="dialog" aria-modal aria-label={facts ? titleOf(facts) : 'Digest'} data-wrap-story={id} data-wrap-card={rise ? (kind ?? 'loading') : 'loading'} data-wrap-at={at} data-wrap-stage={stage}
       className="fixed inset-0 z-50 cursor-pointer overflow-hidden [-webkit-app-region:no-drag]"
@@ -859,8 +859,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         return (
           <motion.button key={dir} type="button" data-wrap-side={dir < 0 ? 'back' : at === last ? 'finish' : 'next'} aria-hidden tabIndex={-1}
             disabled={off} onClick={() => (dir < 0 ? go(at - 1) : at === last ? finish() : go(at + 1))}
-            className="absolute top-1/2 z-[2] grid size-12 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-white transition-[background-color,opacity] duration-200 hover:bg-white/25 active:scale-[0.96] disabled:cursor-default disabled:opacity-0 max-[1150px]:hidden"
-            style={{ [dir < 0 ? 'left' : 'right']: 'calc(50vw - min(520px, 46vw) - 66px)', background: 'rgb(255 255 255 / 0.14)', backdropFilter: 'blur(12px) saturate(1.3)', WebkitBackdropFilter: 'blur(12px) saturate(1.3)', boxShadow: '0 6px 24px -8px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.18)' }}
+            className="absolute top-1/2 z-[2] grid size-12 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-[rgb(52_50_48)] text-white transition-[background-color,opacity] duration-200 hover:bg-[rgb(74_72_70)] active:scale-[0.96] disabled:cursor-default disabled:opacity-0 max-[1150px]:hidden"
+            style={{ [dir < 0 ? 'left' : 'right']: 'calc(50vw - min(520px, 46vw) - 66px)', boxShadow: '0 6px 24px -8px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.18)' }}
             initial={{ opacity: 0 }} animate={up ? { opacity: off ? 0 : 1 } : undefined} transition={pageIn}>
             {dir < 0 ? <ChevronLeft className="size-5" strokeWidth={2} /> : <ChevronRight className="size-5" strokeWidth={2} />}
           </motion.button>
@@ -1502,9 +1502,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               { n: f.gems, one: 'gem kept', many: 'gems kept' }
             ]).slice(0, 4)
             return cells.length > 1 ? (
-              <div data-wrap-well-strip className="mb-[1em] grid border-y" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))`, borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
-                {cells.map((one, i) => (
-                  <div key={one.many} className="px-[0.8em] py-[0.55em]" style={i ? { borderLeft: '1px solid color-mix(in srgb, var(--wp-ink) 18%, transparent)' } : undefined}>
+              <div data-wrap-well-strip className="mb-[1em] grid divide-x divide-[color-mix(in_srgb,var(--wp-ink)_18%,transparent)] border-y" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))`, borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
+                {cells.map((one) => (
+                  <div key={one.many} className="px-[0.8em] py-[0.55em]">
                     <p className="m-0 tabular-nums" style={{ ...ROLE.figure, fontSize: '1.7em' }}><RollText text={num(one.n)} at={accent} /></p>
                     <p className="m-0 mt-[0.2em]" style={ROLE.label}>{one.n === 1 ? one.one : one.many}</p>
                   </div>

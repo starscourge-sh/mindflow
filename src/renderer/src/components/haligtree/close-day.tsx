@@ -379,7 +379,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     <div role="dialog" aria-label="Close the day" data-close-day style={NIGHT}
       className={`dark fixed inset-0 z-50 overflow-y-auto bg-background text-foreground [scrollbar-gutter:stable] ${keyed ? '' : 'animate-in fade-in-0 duration-300'}`}>
       {/* The window's own top: dragged by, with the way out at its right. */}
-      <div className="sticky top-0 z-[5] flex h-12 items-center justify-end gap-2 bg-background/90 px-4 [-webkit-app-region:drag]">
+      <div className="sticky top-0 z-[5] flex h-12 items-center justify-end gap-2 bg-background px-4 [-webkit-app-region:drag]">
         <span className="text-meta text-muted-foreground">Close the day</span>
         <Kbd>Esc</Kbd>
         <button type="button" aria-label="Leave, the day still open" onClick={close}

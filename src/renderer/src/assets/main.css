@@ -4645,8 +4645,9 @@ textarea[data-talking]::selection {
 @media (prefers-reduced-transparency: no-preference) {
   :root[data-dim='veil']:not([data-solid]):not([data-style='brutal']) :is(.mf-frost, .tiptap-slash-menu, .tiptap-block-menu, .tiptap-emoji-list, .tiptap-table-menu, .tiptap-image-panel, .tiptap-icon-picker):not([data-frost-off]) {
     background-color: color-mix(in oklab, var(--popover) var(--mf-frost-fill), transparent);
-    -webkit-backdrop-filter: blur(24px) saturate(1.6);
-    backdrop-filter: blur(24px) saturate(1.6);
+    /* How strong, the one frost's own: a surface may ask for less (the room behind the digest, 1.5px), never its own blur. */
+    -webkit-backdrop-filter: blur(var(--mf-frost-blur, 24px)) saturate(var(--mf-frost-saturate, 1.6));
+    backdrop-filter: blur(var(--mf-frost-blur, 24px)) saturate(var(--mf-frost-saturate, 1.6));
     --muted-foreground: var(--mf-frost-quiet);
     --mf-muted: var(--muted-foreground);
     --mf-muted-strong: color-mix(in srgb, var(--muted-foreground), var(--foreground));
@@ -4988,14 +4989,9 @@ aside[data-side-on='window'][data-book-tint] {
 [data-split-card][data-bin-aim] { box-shadow: 0 0 0 1px color-mix(in oklab, var(--tt-color-text-red) 55%, transparent), 0 8px 28px -6px color-mix(in oklab, var(--tt-color-text-red) 55%, transparent); }
 
 
-/* The split's places while something is carried (split-drop.tsx ZoneBox): frosted glass over the page, the theme's own
-   card colour thinned, the rows blurred under it. With Reduce transparency, the solid card. */
+/* The split's places while something is carried (split-drop.tsx ZoneBox): the app's frost over the page (.mf-frost,
+   its fill thinned to 52%), the rows blurred under it. With Reduce transparency, the solid card. */
 .mf-zone-glass { background-color: var(--popover); border-color: color-mix(in oklab, var(--foreground) 12%, transparent); }
-/* Written once, unprefixed: the build adds the -webkit- copy; written both ways, it kept only that one, which this
-   Chromium ignores, and the glass was clear. */
-@media (prefers-reduced-transparency: no-preference) {
-  .mf-zone-glass { background-color: color-mix(in oklab, var(--popover) 52%, transparent); backdrop-filter: blur(22px) saturate(1.5); }
-}
 
 /* The split cards' words: the loader's shimmer, a wider and brighter sweep, so it reads on frosted glass in any theme. */
 .mf-shimmer.mf-shimmer-strong { color: color-mix(in oklab, var(--foreground) 45%, transparent); }
@@ -5015,7 +5011,8 @@ aside[data-side-on='window'][data-book-tint] {
 [data-tab-look='faded'] [data-tab-ghost] {
   display: block;
   background: linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 7%, transparent), transparent 92%);
-  box-shadow: inset 0 1px 0 0 var(--mf-tab-edge), inset 1px 0 0 0 var(--mf-tab-edge), inset -1px 0 0 0 var(--mf-tab-edge);
+  /* A ring all the way round: its foot is under the mask's fade, so it reads as the tab's top and sides. */
+  box-shadow: inset 0 0 0 1px var(--mf-tab-edge);
   -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 95%);
   mask-image: linear-gradient(to bottom, #000 30%, transparent 95%);
   transition: background-color 120ms var(--mf-ease), opacity 120ms var(--mf-ease);
