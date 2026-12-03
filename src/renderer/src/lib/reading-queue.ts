@@ -1,3 +1,4 @@
+import type { ComponentType, CSSProperties } from 'react'
 import { chime } from './sound'
 import { call, useLive } from './haligtree'
 import { toast, refuse } from '@/components/haligtree/ui'
@@ -6,6 +7,7 @@ import { num } from '../../../main/dates'
 import { clip } from '../../../main/clip'
 import type { QueueRow } from '../../../main/reading-queue'
 import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
+import { FileText, Gem, Orbit } from '@/components/ui/icons'
 export type { QueueRow }
 
 /**
@@ -117,8 +119,18 @@ export function openLink(row: QueueRow, then?: () => void): void {
 
 const TIER: Record<string, string> = { nugget: 'Gem', article: 'Page', question: 'Question' }
 /** What it is, in a word: its kind for a capture, its tier for a kept thing. */
-export const kindOf = (row: QueueRow): (typeof CAPTURE_TYPES)[number] | undefined => CAPTURE_TYPES.find((one) => one.id === row.kind)
-export const saidOf = (row: QueueRow): string => (row.bare && row.url ? hostOf(row.url) : row.type === 'capture' ? kindOf(row)?.label ?? 'Note' : TIER[row.type] ?? 'Note')
+/**
+ * Its drawing: a capture's kind, or its tier's own (a gem's gem, a page's page, a question's orbit), as the sidebar,
+ * Recent and the history draw them. A gem used to borrow its kind's note drawing, so a gem and a note in the queue looked alike.
+ */
+const TIER_MARK: Record<string, { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint: string }> = {
+  nugget: { icon: Gem, tint: 'var(--tt-color-text-pink)' },
+  article: { icon: FileText, tint: 'var(--tt-color-text-brown)' },
+  question: { icon: Orbit, tint: 'var(--tt-color-text-gray)' }
+}
+export const kindOf = (row: QueueRow): { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint: string } | undefined =>
+  row.type === 'capture' ? CAPTURE_TYPES.find((one) => one.id === row.kind) : TIER_MARK[row.type]
+export const saidOf = (row: QueueRow): string => (row.bare && row.url ? hostOf(row.url) : row.type === 'capture' ? CAPTURE_TYPES.find((one) => one.id === row.kind)?.label ?? 'Note' : TIER[row.type] ?? 'Note')
 const hostOf = (url: string): string => {
   try {
     return new URL(url).hostname.replace(/^www\./, '')

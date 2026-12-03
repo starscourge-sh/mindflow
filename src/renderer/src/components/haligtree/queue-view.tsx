@@ -280,9 +280,13 @@ export function QueueView(): React.JSX.Element {
       <div className={!loading && !all.queue.length && !all.read.length ? 'w-full pb-16' : 'w-full px-5 pt-6 pb-16'}>
         {!loading && !all.queue.length && !all.read.length ? (
           <Example tryIt="right-click any note, gem or page and choose “Reading queue”, then “Add to queue”. Then read them one after the other.">
-            <IslandBox name="Up next" island={{ ...nextFold, total: exampleQueue().length, folded: false }} shown={exampleQueue().length} icon={UP_NEXT}>
-              {exampleQueue().map((row, at, rows) => <QueueLine key={row.id} row={row} at={at} rows={rows} pick={{ picked: false, cursor: false, onPickClick: () => true, menu: null, rowItems: [] }} />)}
-            </IslandBox>
+            {/* The example's rows reach out to the list's ink edge, as a bare list's do; an island has its own frame, so it
+                keeps the page's margin it has with rows in it (it stood 20px wider than the picture above it). */}
+            <div className="px-[var(--list-ink)]">
+              <IslandBox name="Up next" island={{ ...nextFold, total: exampleQueue().length, folded: false }} shown={exampleQueue().length} icon={UP_NEXT}>
+                {exampleQueue().map((row, at, rows) => <QueueLine key={row.id} row={row} at={at} rows={rows} pick={{ picked: false, cursor: false, onPickClick: () => true, menu: null, rowItems: [] }} />)}
+              </IslandBox>
+            </div>
           </Example>
         ) : (
           <>
