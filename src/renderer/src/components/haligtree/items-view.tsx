@@ -1382,7 +1382,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
             editor.current = instance
             readNames(instance)
             // The editor can tidy a document as it opens (a list first, say);
-            // that is not an edit, and saving it once wiped a nugget's title.
+            // that is not an edit, and saving it once wiped a gem's title.
             // Its first line as kept: an open "/" search on it is not yet words of the note (keptDoc).
             const now = { body: JSON.stringify(body), line: firstLineOf(keptDoc(instance.state))?.text ?? '' }
             if (now.body === seen.current?.body) return

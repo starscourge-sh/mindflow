@@ -107,8 +107,8 @@ try {
   await run('Inbox: the title focused', async () => { await side('Inbox'); await row(0); await h.locator('.note-pane [data-page-title] [contenteditable="true"], .note-pane input.font-heading').first().focus().catch(() => {}) }, { presses: 2 })
   await run('Inbox: find in the note, Escape closes the find bar', async () => { await side('Inbox'); await row(0); await editNote() },
     { open: () => press('Meta+f'), before: () => is(() => !!document.querySelector('.tiptap-find-bar:not([inert])')), check: () => is(() => !document.querySelector('.tiptap-find-bar:not([inert])')) })
-  await run('Nuggets: one open', async () => { await go('nuggets'); await row(0); await blur() }, { presses: 2 })
-  await run('Nuggets: writing in one', async () => { await go('nuggets'); await row(0); await editNote() }, { presses: 2 })
+  await run('Gems: one open', async () => { await go('nuggets'); await row(0); await blur() }, { presses: 2 })
+  await run('Gems: writing in one', async () => { await go('nuggets'); await row(0); await editNote() }, { presses: 2 })
   await run('Questions: one open', async () => { await go('questions'); await row(0); await blur() }, { presses: 2 })
   await run('Goals: one open', async () => { await go('goals'); await row(0); await blur() }, { presses: 2 })
   // Tasks' row is the sidebar's one task list (70f7229cb, 8 Nov: "Today" became "Tasks", Today a tab of it), and the week is

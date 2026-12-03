@@ -355,9 +355,9 @@ export function registerPractices(): void {
       const tag = row.load.toLowerCase()
       out.tag = tag
       const on = (r: { title: string | null; body: string | null; prompt?: string | null }): boolean => tagged(`${r.title ?? ''} ${r.prompt ?? ''} ${r.body ?? ''}`, tag) || tagged(plain(safe(r.body)), tag)
-      const nuggets = db.prepare("select id, tier, title, body, prompt, due_at, updated_at, created_at from nuggets where binned_at is null and archived_at is null and private = 0 and body like ? escape '\\' order by coalesce(updated_at, created_at) desc").all(`%#${tag.replace(/[\\%_]/g, '\\$&')}%`) as
+      const gems = db.prepare("select id, tier, title, body, prompt, due_at, updated_at, created_at from nuggets where binned_at is null and archived_at is null and private = 0 and body like ? escape '\\' order by coalesce(updated_at, created_at) desc").all(`%#${tag.replace(/[\\%_]/g, '\\$&')}%`) as
         { id: string; tier: string; title: string | null; body: string | null; prompt: string | null; due_at: string | null }[]
-      const mine = nuggets.filter(on)
+      const mine = gems.filter(on)
       out.gems = mine.filter((one) => one.tier === 'nugget' && !one.prompt).slice(0, 5).map((one) => ({ id: one.id, title: one.title || cut(plain(safe(one.body)), 80) }))
       out.cards = mine.filter((one) => !!one.prompt && (!one.due_at || Date.parse(one.due_at) <= Date.now())).slice(0, 5).map((one) => ({ id: one.id, title: one.title || '', prompt: one.prompt! }))
       const draft = mine.find((one) => one.tier === 'article')

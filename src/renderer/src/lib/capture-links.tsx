@@ -109,7 +109,7 @@ export async function exit(id: string, status: string, onUndo?: () => void): Pro
   // Let go: paper tearing, as it goes through the shredder.
   if (status === 'discarded') tear()
   else chime(status === 'promoted' ? 'promote' : 'resolve')
-  // Kept as a nugget: the question review will test it with is one key away.
+  // Kept as a gem: the question review will test it with is one key away.
   // Kept, and it can be taken back like the other exits: the gem goes, the capture is open again.
   const fresh = status === 'promoted' && recallOffered((await window.api.captures.get(id))?.capturedAt)
   if (status === 'promoted') toast(one.done, typeof result === 'string' ? () => void (expectBack([id]), unpromote(id, result)).then(() => onUndo?.()) : undefined, 'success', typeof result === 'string' && fresh ? { label: 'Add a question', key: 'Q', run: () => void askQuestion(result) } : undefined)
@@ -218,9 +218,9 @@ export const NOT_OPEN = 'That capture was already dealt with. Put it back in the
 const askedWho = new Set<string>()
 
 /** A promotion taken back: the gem goes, and a source asked for while promoting goes with it. */
-export const unpromote = (id: string, nugget: string): Promise<boolean> => {
+export const unpromote = (id: string, gem: string): Promise<boolean> => {
   const forget = askedWho.delete(id)
-  return haligtree.unpromote(id, nugget, forget)
+  return haligtree.unpromote(id, gem, forget)
 }
 
 /**
@@ -456,7 +456,7 @@ export async function findCaptures(query: string, { exact = false }: { exact?: b
   const rows = [
     // A quiet word to choose by: when it was last written in.
     ...captures.map((capture) => row(capture.kind in linkKinds() ? capture.kind : 'note', { id: capture.id, ...byName(capture.label, capture.aliases, words), key: captureKey(capture.number), hint: edited(capture.editedAt ?? capture.capturedAt) })),
-    // A nugget's or article's link carries its tier, so a click knows where to go.
+    // A gem's or article's link carries its tier, so a click knows where to go.
     ...items.map((item) => goalMarked(item, row(item.tier === 'nugget' ? 'idea' : item.tier, { id: `${item.tier}:${item.id}`, ...byName(item.title, item.aliases, words), hint: edited(item.updatedAt) }))),
     // Open ones first, as the list already has them.
     ...tasks.filter((task) => task.title.toLowerCase().includes(words)).slice(0, 4)

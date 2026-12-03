@@ -1392,7 +1392,6 @@ export function Home(): React.JSX.Element {
   }, [follow, view.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [tagsOpen, setTagsOpen] = [tagsKept, keepTags]
   const [articleFolders, setArticleFolders] = [articleKept, keepArticle]
-  const [nuggetFolders, setGemFolders] = [gemKept, keepGem]
   const shownAll = useShown('sidebarShown')
   // Back after a long time away: only the Inbox, Journal and Tasks, until the next start or "Show everything".
   const away = useLive(() => call<{ days: number; quiet: boolean }>('return:quiet'), { days: 0, quiet: false })
@@ -1458,7 +1457,7 @@ export function Home(): React.JSX.Element {
   const tasks = useLive(haligtree.tasks, [] as Task[])
   // What ⌘K offers for the Calendar, read once as it opens: the task picked on it, the day it shows.
   const palette = useMemo(() => (searching ? calendarPalette((day) => setView({ id: 'calendar', focus: day })) : null), [searching]) // eslint-disable-line react-hooks/exhaustive-deps
-  const nuggets = useLive(() => haligtree.items('nugget'), [] as Item[], [], ['item'])
+  const gems = useLive(() => haligtree.items('nugget'), [] as Item[], [], ['item'])
   const articles = useLive(() => haligtree.items('article'), [] as Item[], [], ['item'])
   const questions = useLive(() => haligtree.items('question'), [] as Item[], [], ['item'])
   // A folder in the sidebar counts what its list shows: notes not archived, and in Writing the open questions too.
@@ -1645,7 +1644,7 @@ export function Home(): React.JSX.Element {
     review: due,
     // The one rule the Today list, the desktop Today sticky and Today's brief count by.
     today: tasks.filter(onToday).length,
-    nuggets: nuggets.filter((one) => !one.archivedAt).length,
+    nuggets: gems.filter((one) => !one.archivedAt).length,
     articles: articles.filter((one) => !one.archivedAt).length,
     // Held, not owed: counted in the same quiet grey, never as behind.
     questions: questions.filter((one) => !one.archivedAt && !one.closedAt).length,
@@ -1656,9 +1655,9 @@ export function Home(): React.JSX.Element {
     // Every person and work with a page, as the Sources page counts them.
     sources: sourceList.length
   // Counted again only when a list or the day changes, not on every step.
-  }), [due, tasks, nuggets, articles, questions, goals, queued.queue.length, captures, sourceList, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [due, tasks, gems, articles, questions, goals, queued.queue.length, captures, sourceList, today]) // eslint-disable-line react-hooks/exhaustive-deps
   // The counts come in together, once every one is read: never one number, then the next, down the sidebar.
-  const countsIn = dueRead !== null && ![tasks, nuggets, articles, questions, goals, queued, captures, sourceList].some(unloaded)
+  const countsIn = dueRead !== null && ![tasks, gems, articles, questions, goals, queued, captures, sourceList].some(unloaded)
   // Counts can be turned off, all at once or page by page (Customize sidebar); folders and tags follow the first.
   const countsOn = settings?.sidebarCounts !== false
   const countOf = (id: string): number => (countsOn && !(settings?.sidebarCountsOff ?? []).includes(id) && counts[id]) || 0
@@ -2014,12 +2013,12 @@ export function Home(): React.JSX.Element {
   /** The note a step has open: where it lives, its name and kind; null for a page with none. */
   // Every note and task by its id, made once a list changes rather than searched on every render: Back and Forward redraw this page.
   const known = useMemo(() => {
-    const all = new Map<string, { capture?: (typeof captures)[number]; item?: (typeof nuggets)[number]; task?: (typeof tasks)[number] }>()
+    const all = new Map<string, { capture?: (typeof captures)[number]; item?: (typeof gems)[number]; task?: (typeof tasks)[number] }>()
     for (const task of tasks) all.set(task.id, { task })
-    for (const list of [goals, questions, articles, nuggets]) for (const item of list) all.set(item.id, { item })
+    for (const list of [goals, questions, articles, gems]) for (const item of list) all.set(item.id, { item })
     for (const capture of captures) all.set(capture.id, { capture })
     return all
-  }, [captures, nuggets, articles, questions, goals, tasks])
+  }, [captures, gems, articles, questions, goals, tasks])
   const noteIn = (view: View): { type: string; id: string; name: PaneName } | null => {
     if (!view.focus || !holdsNotes(view.id)) return null
     const found = known.get(view.focus) ?? {}
@@ -2683,8 +2682,8 @@ export function Home(): React.JSX.Element {
               // Journal's other scales hang under it as Writing's folders do: Day is Journal itself, so it is not one;
               // a scale with a row of its own in the sidebar is not listed twice.
               const scales = section.id === 'day' && !narrow ? JOURNAL_SCALES.filter((one) => !shown.includes(one.id)) : []
-              const folders = list && !narrow && settings?.sidebarFolders?.[list] !== false ? (list === 'article' ? articles : nuggets) : null
-              const [unfolded, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [nuggetFolders, setGemFolders] : section.id === 'today' ? [tasksOpen, setTasksOpen] : [journalOpen, setJournalOpen]
+              const folders = list && !narrow && settings?.sidebarFolders?.[list] !== false ? (list === 'article' ? articles : gems) : null
+              const [unfolded, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [gemKept, keepGem] : section.id === 'today' ? [tasksOpen, setTasksOpen] : [journalOpen, setJournalOpen]
               // Writing's pages, under its row as a folder's are under it (side-writing.tsx), archived ones aside.
               // Only the loose ones: a page in a folder shows under its folder (folders isolate).
               const pages = list === 'article' && folders ? folders.filter((one) => !one.archivedAt && !keptGems[one.id]) : []

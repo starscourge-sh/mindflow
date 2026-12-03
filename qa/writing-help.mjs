@@ -187,14 +187,14 @@ for (const level of (process.env.LEVELS ?? 'macos26,ai').split(',')) {
       }
       // The three that keep something: shown first, made only with ↵, with a notice; ⌘Z takes it back.
       // A card for Review is a study card (kept apart from gems, as main's items list keeps each tier): looked for in both.
-      const nuggets = async () => [...(await v('items', 'card')), ...(await v('items', 'nugget'))].map((one) => `${one.prompt ?? ''}|${one.title ?? ''}`)
+      const gems = async () => [...(await v('items', 'card')), ...(await v('items', 'nugget'))].map((one) => `${one.prompt ?? ''}|${one.title ?? ''}`)
       const questions = async () => (await v('items', 'question')).map((one) => one.title)
       // What each notice says, in the app's own words (writing-help.tsx use(), reword.tsx keep()).
       const SAYS = { card: /Card made, in Review/, ask: /A question you hold now, with these words as its first clue/, quote: /Kept as a gem/ }
       const keeps = [
-        ['card', 'What do these words say?', nuggets, (all) => all.some((one) => one.startsWith('What do these words say?'))],
+        ['card', 'What do these words say?', gems, (all) => all.some((one) => one.startsWith('What do these words say?'))],
         ['ask', 'What follows from', questions, (all) => all.some((one) => one.startsWith('What follows from'))],
-        ['quote', LONGEST, nuggets, (all) => all.some((one) => one.includes('Judgement is ours'))]
+        ['quote', LONGEST, gems, (all) => all.some((one) => one.includes('Judgement is ours'))]
       ]
       for (const [help, says, list, made] of keeps) {
         const { shown } = await ask('Virtue alone', help, help)

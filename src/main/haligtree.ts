@@ -2036,20 +2036,20 @@ export function registerHaligtree(): void {
       }
       prompt = `What does “${term.trim()}” mean?`
     }
-    const nugget = randomUUID()
+    const gem = randomUUID()
     db.prepare(
       `insert into nuggets (id, capture_id, kind, title, body, prompt, private, attribution, mode, created_at, updated_at)
        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(nugget, id, capture.kind, capture.title, body, prompt,
+    ).run(gem, id, capture.kind, capture.title, body, prompt,
       capture.private, capture.attribution || null, 'encounter', now(), now())
     // A kind's own fields (a book's rating, a word's language) travel with it, and where it came from.
-    db.prepare('update nuggets set fields = (select fields from captures where id = ?), medium = ? where id = ?').run(id, capture.medium || null, nugget)
+    db.prepare('update nuggets set fields = (select fields from captures where id = ?), medium = ? where id = ?').run(id, capture.medium || null, gem)
     // A word's line was its meaning, written into it above; anything else's is a gloss.
-    if (line?.trim() && capture.kind !== 'word') db.prepare('insert into glosses (id, item_id, body, created_at) values (?, ?, ?, ?)').run(randomUUID(), nugget, line.trim(), now())
+    if (line?.trim() && capture.kind !== 'word') db.prepare('insert into glosses (id, item_id, body, created_at) values (?, ?, ?, ?)').run(randomUUID(), gem, line.trim(), now())
     // The capture is kept as it was, only marked: the gem is a copy, edited
     // on its own, and each points at the other.
     db.prepare("update captures set status = 'promoted' where id = ?").run(id)
-    return write(nugget)
+    return write(gem)
   }
   handle('promote', promote)
   // Promotion taken back: the gem it made goes (with its glosses), and the
@@ -2772,7 +2772,7 @@ export function registerHaligtree(): void {
     // Said to be this item, so lists of captures do not read every body again.
     return write(moved ? { conflict: true, body: moved.body } : true, { kind: 'item', id })
   })
-  // An article from nuggets: their bodies in order, the first one's title, and
+  // An article from gems: their bodies in order, the first one's title, and
   // the derivation edge kept so the article knows what it was made from.
   handle('article', (ids: string[]) => {
     const parts = ids.map((id) => db.prepare('select title, body, fields, attribution from nuggets where id = ?').get(id) as { title: string; body: string; fields: string | null; attribution: string | null })
@@ -3568,8 +3568,8 @@ export function registerHaligtree(): void {
     const capture = db.prepare(`select 'capture' as type, c.id, label(c.title, c.body) as title, c.body from captures c join nuggets n on n.capture_id = c.id where n.id = ?`).get(id) as Record<string, unknown> | undefined
     if (capture) return body(capture)
     const origin = (JSON.parse((db.prepare('select origins from nuggets where id = ?').get(id) as { origins: string | null } | undefined)?.origins ?? '[]') as string[])[0]
-    const nugget = origin && (db.prepare('select tier as type, id, title, body from nuggets where id = ?').get(origin) as Record<string, unknown> | undefined)
-    return nugget ? body(nugget) : null
+    const gem = origin && (db.prepare('select tier as type, id, title, body from nuggets where id = ?').get(origin) as Record<string, unknown> | undefined)
+    return gem ? body(gem) : null
   })
 
   // --- a tag's priority in Review: the strongest rule among a card's tags, paused over maintaining
@@ -5338,7 +5338,7 @@ export function registerHaligtree(): void {
     const at = now()
     return write(db.prepare('update sessions set paused_ms = paused_ms + max(0, round((julianday(?) - julianday(ended_at)) * 86400000)), ended_at = null where id = ? and ended_at is not null and abandoned_at is null').run(at, id).changes > 0)
   })
-  // Ending asks for the recap, and the recap can become a nugget: the loop that
+  // Ending asks for the recap, and the recap can become a gem: the loop that
   // turns doing the work into something worth keeping.
   handle('session:end', (id: string, recap: string, keep: boolean, close = false) => {
     // Ended while paused: the pause up to now does not count either.
@@ -5682,9 +5682,9 @@ export function registerHaligtree(): void {
       create temp trigger note_tag_capture_in after insert on main.captures begin ${fill("'capture'", 'new')}; end;
       create temp trigger note_tag_capture_edit after update of title, body, fields on main.captures begin ${due("'capture'")}; end;
       create temp trigger note_tag_capture_out after delete on main.captures begin ${out}; end;
-      create temp trigger note_tag_nugget_in after insert on main.nuggets begin ${fill('new.tier', 'new')}; end;
-      create temp trigger note_tag_nugget_edit after update of title, body, tier, fields on main.nuggets begin ${due('new.tier')}; end;
-      create temp trigger note_tag_nugget_out after delete on main.nuggets begin ${out}; end;`)
+      create temp trigger note_tag_gem_in after insert on main.nuggets begin ${fill('new.tier', 'new')}; end;
+      create temp trigger note_tag_gem_edit after update of title, body, tier, fields on main.nuggets begin ${due('new.tier')}; end;
+      create temp trigger note_tag_gem_out after delete on main.nuggets begin ${out}; end;`)
     let since = performance.now()
     for (const [table, type] of [['captures', "'capture'"], ['nuggets', 't.tier']]) {
       const next = db.prepare(`select max(rowid) as upTo from (select rowid from ${table} where rowid > ? order by rowid limit 40)`)
@@ -5923,7 +5923,7 @@ export function registerHome(): void {
   ipcMain.handle('haligtree:home:recent-opened', (_event, limit: number) => {
     const want = Math.max(1, Math.min(40, Number(limit) || 6))
     const capture = db.prepare(`select id, 'capture' as type, ${LABEL} as title, kind, private from captures where id = ? and status != 'discarded' and archived_at is null`)
-    const nugget = db.prepare(`select id, tier as type, gem_name(title, body) as title, kind, private from nuggets where id = ? and archived_at is null and superseded_by is null and tier not in ('card')`)
+    const gem = db.prepare(`select id, tier as type, gem_name(title, body) as title, kind, private from nuggets where id = ? and archived_at is null and superseded_by is null and tier not in ('card')`)
     const found: { id: string; type: string; title: string; kind: string | null; private: number; at?: string }[] = []
     // A PDF opened in the reader, kept as its pane's `src|name`: named by the title it carries once read, else its file name.
     const pdf = (focus: string): (typeof found)[number] => {
@@ -5940,7 +5940,7 @@ export function registerHome(): void {
       return { id: href, type: 'web', title: title || site, kind: null, private: 0 }
     }
     for (const open of db.prepare('select id, type, at from note_opens order by at desc limit 80').all() as { id: string; type: string; at: string }[]) {
-      const row = open.type === 'pdf' ? pdf(open.id) : open.type === 'web' ? web(open.id) : ((open.type === 'capture' ? capture : nugget).get(open.id) as (typeof found)[number] | undefined)
+      const row = open.type === 'pdf' ? pdf(open.id) : open.type === 'web' ? web(open.id) : ((open.type === 'capture' ? capture : gem).get(open.id) as (typeof found)[number] | undefined)
       if (row) found.push({ ...row, at: open.at })
       if (found.length >= want) break
     }

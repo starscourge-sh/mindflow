@@ -140,7 +140,7 @@ const paragraphs = (markdown: string): JSONContent => ({
 /** A link to another example by its id, the form the editor reads back as a link; with a heading, it lands on that heading. */
 const link = (id: string, name: string, type = '', heading = ''): string => `[[@${type ? `${type}:` : ''}${id}${heading ? `#${heading}` : ''}|${name}]]`
 
-type SeedCounts = { captures: number; nuggets: number; tasks: number }
+type SeedCounts = { captures: number; gems: number; tasks: number }
 
 /** Set the sandbox out. `read` turns Markdown into a document, as an open editor would. */
 export async function seedSandbox(read: Read): Promise<SeedCounts> {
@@ -149,7 +149,7 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     node.type === 'image' && node.attrs?.width ? { ...node, attrs: { ...node.attrs, align: 'center' } } : node.content ? { ...node, content: node.content.map(centred) } : node
   const doc = (markdown: string): JSONContent => centred(read(markdown.trim()) ?? paragraphs(markdown))
   let captures = 0
-  let nuggets = 0
+  let gems = 0
   let tasks = 0
 
   /** A capture, its body written in afterwards so it can link to the ones made after it. */
@@ -217,43 +217,43 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   await write(petrichorCapture, 'Petrichor: the smell of rain on dry earth.')
   await field(petrichorCapture, 'definition', 'The smell of rain on dry earth, from the Greek for stone and the fluid in the veins of the gods.')
   const petrichor = await call<string>('promote', petrichorCapture)
-  nuggets++
+  gems++
 
   // A quote kept with words of your own beside it.
   const aureliusCapture = await capture({ kind: 'quote', attribution: 'Marcus Aurelius', medium: 'Meditations, tr. George Long (1862)' }, at(-5, '06:55'))
   await write(aureliusCapture, 'Remember this, that very little is needed for living a happy life.')
   const aurelius = await call<string>('promote', aureliusCapture, 'Mine: the list of what I need keeps getting shorter, and that is the point.')
-  nuggets++
+  gems++
 
   // A line kept from a novel: the character who says it, inside the book it is from.
   const wildeCapture = await capture({ kind: 'quote', attribution: 'Lord Henry', medium: 'The Picture of Dorian Gray, chapter 2 (1890)' }, at(-10, '23:02'))
   await write(wildeCapture, 'The only way to get rid of a temptation is to yield to it.')
   const wilde = await call<string>('promote', wildeCapture, 'He says it to be clever. The rest of the book is the bill.')
-  nuggets++
+  gems++
 
   // And one on time, from the emperor's notebook (public domain, Long's 1862 translation); Middle-earth's wizard says
   // the same thing in the essay below, in our own words, since that book is still in copyright.
   const gandalfCapture = await capture({ kind: 'quote', attribution: 'Marcus Aurelius', medium: 'Meditations, Book 4, tr. George Long (1862)' }, at(-7, '22:15'))
   await write(gandalfCapture, 'Do not act as if thou wert going to live ten thousand years. Death hangs over thee. While thou livest, while it is in thy power, be good.')
   const gandalf = await call<string>('promote', gandalfCapture, 'Written in a tent on campaign, to himself. Not a sermon: a reminder for an ordinary Tuesday.')
-  nuggets++
+  gems++
 
   // A card with a history: reviewed three times over three weeks, due again today.
   const schwarzschild = await call<string>('gem:from', 'How small a mass must be squeezed to become a black hole. For Earth, about 9 mm: a marble. #astrophysics', {})
   await call('item:save', schwarzschild, { title: 'What is a Schwarzschild radius?', prompt: 'What is a Schwarzschild radius?' })
   for (const grade of [3, 3, 4]) await call('review:grade', schwarzschild, grade, 6000)
-  nuggets++
+  gems++
 
   // A film card, new this week, waiting in Review today.
   const redPill = await call<string>('gem:from', 'The red. He wakes up in a pod, and the comfortable lie is gone for good. Cypher later wants it back: ignorance is bliss. #film', {})
   await call('item:save', redPill, { title: 'Red pill or blue pill?', prompt: 'Red pill or blue pill: which one does Neo take, and what does it cost him?' })
-  nuggets++
+  gems++
 
   // Missed four times: Review offered to rewrite it, split it or pause it, and it waits on the Struggling shelf.
   const lagrange = await call<string>('gem:from', 'Five points where a small body can sit still between two large ones, held there by both pulls and its orbit. The Webb telescope sits at L2, a million miles beyond the Earth. #astrophysics', {})
   await call('item:save', lagrange, { title: 'Lagrange points', prompt: 'What are the Lagrange points, how many are there, and which one does Webb use?' })
   for (const grade of [3, 1, 1, 1, 1, 2]) await call('review:grade', lagrange, grade, 9000)
-  nuggets++
+  gems++
 
   // Cards written inside a note: every line with a question, two colons and an answer is a card of its own.
   const kepler = await capture({}, at(-3, '20:10'))
@@ -271,12 +271,12 @@ Kepler's three laws, for the #astrophysics exam. A line written as a question, t
   const pluto = await call<string>('gem:from', 'Pluto is the ninth planet.', {})
   const plutoFixed = await call<string>('supersede', pluto, 'Pluto is a dwarf planet, since the vote in Prague in 2006.')
   await call('gloss', plutoFixed, `Unlike the Ministry of Truth, ${APP_NAME} keeps what you used to believe, marked as replaced.`)
-  nuggets += 2
+  gems += 2
 
   // Kept months ago: it comes back as a hint now and then.
   const overfitting = await call<string>('gem:from', 'Overfitting: a model that learns its training set by heart and fails on anything new. People do it too: the exam passed, the subject never learnt.', {})
   await call('item:save', overfitting, { title: 'Overfitting' })
-  nuggets++
+  gems++
 
   // An article: a page of your own, written from what you kept.
   const article = await call<string>('article:new')
@@ -300,7 +300,7 @@ The fix is old and dull and works. Meet the thing again as it starts to fade, an
 What you keep, rather than what you read, is what returns: ${link(petrichor, 'Petrichor', 'nugget')}, ${link(overfitting, 'Overfitting', 'nugget')}.
 `)
   })
-  nuggets++
+  gems++
 
   // --- questions held open ---------------------------------------------------------------
   const top = await call<string>('question:new', 'Is the top still spinning?')
@@ -324,7 +324,7 @@ What you keep, rather than what you read, is what returns: ${link(petrichor, 'Pe
     [await call<string>('clue', paul, 'He sees the holy war coming, in every future, and walks toward it anyway.'), at(-8, '22:40')],
     [await call<string>('clue', paul, 'Herbert said he wrote him as a warning about following a leader like that, not as a model.'), at(-1, '22:55')]
   ] as const
-  nuggets += 4
+  gems += 4
 
   // --- goals ---------------------------------------------------------------------------
   const mars = await call<string>('goal:new', 'Get to Mars before the dust storm', day(68), day(-30), "The Hab won't hold forever.")
@@ -357,7 +357,7 @@ What you keep, rather than what you read, is what returns: ${link(petrichor, 'Pe
   ]
   // The best-known of them, and the only goal with a card on the desktop: Dune.
   await call('goal:beacon:set', duneGoal, 'always')
-  nuggets += 4
+  gems += 4
 
   // --- tasks, typed as a person would ------------------------------------------------
   const task = async (text: string): Promise<string> => {
@@ -464,7 +464,7 @@ A focus session is a timer on one task: a goal, how long, and a small clock that
   await call('gloss', breadGoal, 'Starter fed twice today. It smells like apples, which the internet says is good.')
   await call('task:save', sourdough, { status: 'dropped' })
   tasks--
-  nuggets++
+  gems++
 
   // --- the notes themselves ------------------------------------------------------------
   await write(start, `
@@ -988,11 +988,11 @@ This week: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, and the L
     const [back, when] = on(n, weekday, time)
     const id = await capture({ kind: 'quote', attribution: who, medium: where }, when)
     await write(id, line)
-    const nugget = await call<string>('promote', id, mine)
-    nuggets++
+    const gem = await call<string>('promote', id, mine)
+    gems++
     const book = books.find(([title]) => where.startsWith(title))![0]
-    kept.push({ id: nugget, n: back, book, line })
-    yearAges.push({ createdAt: at(-back, time), gemId: nugget }, { exitedAt: at(-back, time), captureId: id })
+    kept.push({ id: gem, n: back, book, line })
+    yearAges.push({ createdAt: at(-back, time), gemId: gem }, { exitedAt: at(-back, time), captureId: id })
   }
   // Read again later, and a word added each time.
   for (const [index, n, text] of [[1, 60, 'Read chapter 1 aloud. Funnier aloud.'], [7, 40, 'Came back in Review on a hard week, and still lands.'], [12, 8, 'Came back in Review on a bad day. It helped, a little.']] as const)
@@ -1071,7 +1071,7 @@ This week: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, and the L
       const gem = await call<string>('promote', id)
       passedGem.set(words, gem)
       yearAges.push({ createdAt: at(-back, '21:45'), gemId: gem }, { exitedAt: at(-back, '21:45'), captureId: id })
-      nuggets++
+      gems++
     } else if (became === 'gone') {
       await window.api.captures.save(id, { status: 'discarded' })
       yearAges.push({ exitedAt: at(-back + 4, '20:00'), captureId: id })
@@ -1134,7 +1134,7 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
   yearAges.push({ createdAt: at(-118, '22:00'), gemId: mad })
   for (const [text, n] of [['He tells Horatio he will put on an antic disposition: acting, so far.', 115], ['Talking to the skull, there is nobody left to act for.', 101], ['Read the graveyard scene again. Still both.', 20]] as const)
     yearAges.push({ glossAt: at(-n, '21:40'), id: await call<string>('clue', mad, text) })
-  nuggets += 3
+  gems += 3
 
   const monsterLink = link(monster, 'Who is the monster in Frankenstein?', 'question')
   const madLink = link(mad, 'Is Hamlet mad, or acting?', 'question')
@@ -1203,13 +1203,13 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
     [await call<string>('clue', frodo, 'The Ring is only destroyed because Gollum is there, and Gollum is only there because Bilbo and then Frodo spared him.'), at(-3, '21:50')],
     [await call<string>('clue', frodo, 'Tolkien wrote in a letter that by then no one could have given the Ring up of their own will. He failed a test nobody could pass.'), at(-1, '22:05')]
   ] as const
-  nuggets++
+  gems++
 
   // --- writing of your own: short pieces, each built from things kept ------------------
   const essay = async (title: string, markdown: string): Promise<string> => {
     const id = await call<string>('article:new')
     await call('item:save', id, { title, body: doc(markdown) })
-    nuggets++
+    gems++
     return id
   }
   const matrix = await essay('What The Matrix gets right about choosing', `
@@ -1446,7 +1446,7 @@ The same move works on anything hard. Put what you know beside what you do not. 
   for (const [url, name, line, by, back] of paintings) {
     const gem = await call<string>('gem:from', `${name}\n\n![${name}, ${by}](${await picture(url)})\n\n${line}`, {})
     paintingAges.push({ createdAt: at(-back, '21:10'), gemId: gem })
-    nuggets++
+    gems++
   }
   await call('sandbox:age', paintingAges)
   const vasari = (life: string): string => `Lives of the Painters, Life of ${life}, tr. Gaston du C. de Vere (1912)`
@@ -1460,7 +1460,7 @@ The same move works on anything hard. Put what you know beside what you do not. 
   const pierced = await call<string>('promote', vasariMasaccio, 'A flat wall painted to look like a room you could walk into. That is the trick the whole century learnt.')
   await call('item:save', pierced, { title: 'The wall appears to be pierced', prompt: "What did Vasari say Masaccio's painted vault does to the wall of Santa Maria Novella?" })
   await call('review:grade', pierced, 3, 6000)
-  nuggets++
+  gems++
   const vasariBrunelleschi = await capture({ kind: 'quote', attribution: 'Giorgio Vasari', medium: vasari('Filippo Brunelleschi') }, at(-17, '22:05'))
   await write(vasariBrunelleschi, 'He gave much attention to perspective, which was then in a very evil plight by reason of many errors that were made therein; and in this he spent much time, until he found by himself a method whereby it might become true and perfect.')
   const vasariMichelangelo = await capture({ kind: 'quote', attribution: 'Giorgio Vasari', medium: vasari('Michelagnolo Buonarroti') }, at(-3, '21:35'))
@@ -1473,13 +1473,13 @@ Michelangelo's answer to Pope Julius II, who kept asking when the Sistine ceilin
   await write(leonardoTheory, 'Practice must always be founded on sound theory, and to this Perspective is the guide and the gateway; and without this nothing can be done well in the matter of drawing.')
   const gateway = await call<string>('promote', leonardoTheory, 'He puts theory first, then fills thousands of pages with practice. Both, then.')
   await call('item:save', gateway, { title: 'Perspective is the guide and the gateway', prompt: 'In his notebooks, what does Leonardo call "the guide and the gateway" of drawing?' })
-  nuggets++
+  gems++
   const leonardoOrder = await capture({ kind: 'quote', attribution: 'Leonardo da Vinci', medium: richter(4) }, at(-13, '22:15'))
   await write(leonardoOrder, "And this is to be a collection without order, taken from many papers which I have copied here, hoping to arrange them later each in its place, according to the subjects of which they may treat. But I believe that before I am at the end of this [task] I shall have to repeat the same things several times; for which, O reader! do not blame me, for the subjects are many and memory cannot retain them [all].")
   await field(leonardoOrder, 'location', 'Begun at Florence, 22 March 1508')
   const memoryLine = await call<string>('gem:from', 'The subjects are many and memory cannot retain them all.', { captureId: leonardoOrder })
   await call('item:save', memoryLine, { title: 'Memory cannot retain them all', prompt: 'Why did Leonardo warn readers of his notebooks that he would repeat himself?' })
-  nuggets++
+  gems++
 
   // Three words, two kept as cards and one left in the Inbox to try P on.
   const word = async (text: string, definition: string, example: string, when: string, keep: boolean): Promise<string | null> => {
@@ -1488,10 +1488,10 @@ Michelangelo's answer to Pope Julius II, who kept asking when the Sistine ceilin
     await field(id, 'definition', definition)
     await field(id, 'example', example)
     if (!keep) return null
-    nuggets++
-    const nugget = await call<string>('promote', id)
-    renAges.push({ createdAt: when, gemId: nugget }, { exitedAt: when, captureId: id })
-    return nugget
+    gems++
+    const gem = await call<string>('promote', id)
+    renAges.push({ createdAt: when, gemId: gem }, { exitedAt: when, captureId: id })
+    return gem
   }
   const sfumato = (await word('Sfumato: soft blending of tones with no hard outlines, like smoke.', 'Soft blending of light into shadow with no hard edges, from the Italian fumo, smoke.', "The corners of the Mona Lisa's mouth and eyes, left in shadow so her expression never quite settles.", at(-14, '08:10'), true))!
   const contrapposto = (await word('Contrapposto: a figure standing with its weight on one leg, hips and shoulders tilted opposite ways.', 'A standing pose with the weight on one leg, so the hips tilt one way and the shoulders the other, from the Italian for set against.', "Michelangelo's David; the twisting nude youths around the edges of the Sistine ceiling.", at(-4, '07:55'), true))!
@@ -1522,7 +1522,7 @@ Hundreds of thousands of public-domain artworks are free to download from museum
     ['Florence was rich from wool and banking, and its guilds paid for public art in competition with one another. New ideas had buyers.', -12],
     ['Alberti wrote On Painting in Latin in 1435, then put it into Italian and dedicated it to Brunelleschi: the method was written down in the city that tried it first.', -8]
   ] as const) renAges.push({ glossAt: at(n, '22:20'), id: await call<string>('clue', perspectiveQ, text) })
-  nuggets++
+  gems++
 
   // A note for a seminar, and the task made from it.
   const brancacci = await capture({}, at(-5, '19:30'))
@@ -1553,13 +1553,13 @@ For the seminar. What to look at:
     ['Leonardo done. Vasari says he worked on the Mona Lisa for four years and left it unfinished.', -7],
     ['Into Michelangelo. The ceiling chapter alone is longer than most of the Lives.', -2]
   ] as const) renAges.push({ glossAt: at(n, '22:40'), id: await call<string>('gloss', vasariGoal, text) })
-  nuggets++
+  gems++
 
   // The three articles, made first so each can link to the others.
   const florence = await call<string>('article:new')
   const notebooks = await call<string>('article:new')
   const ceiling = await call<string>('article:new')
-  nuggets += 3
+  gems += 3
   await call('item:save', florence, {
     title: 'How Florence learned perspective',
     body: doc(`
@@ -1788,10 +1788,10 @@ host: en.wikipedia.org
   await call<string>('gem:from', told.kept, {})
   const storyGem = await call<string>('gem:from', told.gem, {})
   await call('item:save', storyGem, { title: told.gem, prompt: told.question })
-  nuggets += 2
+  gems += 2
 
   // The deck that teaches Haligtree itself, tagged with LEARN_TAG: a few new cards a day in Review.
-  nuggets += await call<number>('learn:add')
+  gems += await call<number>('learn:add')
 
   // --- three years of replying to yourself --------------------------------------------
   // A few gems kept long before this year, each with the thoughts added since:
@@ -1870,7 +1870,7 @@ host: en.wikipedia.org
 A whole town painted with nobody in it. I stood in front of it for twenty minutes while it rained outside, and it was the calmest room I have been in.
 `)
   })
-  nuggets++
+  gems++
   threadAges.push({ createdAt: yearsBack(2, 6, 18, '16:40'), gemId: urbino })
 
   // A page whose lists are a board: each heading a column, each line a card to carry across.
@@ -1922,7 +1922,7 @@ A whole town painted with nobody in it. I stood in front of it for twenty minute
   const akkadianGoal = await call<string>('goal:new', 'Read Gilgamesh in the Akkadian', day(120), day(-60), 'To read the oldest story in the words it was pressed into.')
   await call('gloss', akkadianGoal, 'Too much at once with the Odyssey going. Back to it in the spring.')
   await call('goal:close', akkadianGoal, 'on ice')
-  nuggets++
+  gems++
   await call('sandbox:age', threadAges)
 
   // --- a gallery: paintings kept for their own sake ----------------------------------------
@@ -1938,7 +1938,7 @@ A whole town painted with nobody in it. I stood in front of it for twenty minute
   for (const [url, name, line, by, back] of portraits) {
     const gem = await call<string>('gem:from', `${name}\n\n![${name}, ${by}](${await picture(url)})\n\n${line}`, {})
     portraitAges.push({ createdAt: at(-back, '21:40'), gemId: gem })
-    nuggets++
+    gems++
   }
   await call('sandbox:age', portraitAges)
 
@@ -1988,7 +1988,7 @@ A whole town painted with nobody in it. I stood in front of it for twenty minute
     const id = await call<string>('gem:from', `${answer}\n\n#${tag}`, {})
     cardId[prompt] = id
     await call('item:save', id, { title: prompt.includes('_____') ? answer : prompt, prompt })
-    nuggets++
+    gems++
     laterAges.push({ createdAt: at(-made, '21:00'), gemId: id })
     const gaps = reviewed ? DECK_GAPS.filter((gap) => gap < made) : []
     for (const [nth, gap] of gaps.entries()) {
@@ -2151,7 +2151,7 @@ view: 0, 10, 0, 14
 \`\`\`
 *Orange: the long side $c$ for a short side $b$ along the bottom. Purple: $a + b$. The gap between them is why a shortcut across a field saves you walking.*
 `, pythagoras) })
-  nuggets++
+  gems++
   const euler = await essay('Euler: five numbers in one line', `
 Leonhard Euler (1707 to 1783) wrote more mathematics than anyone before him, much of it after he went blind. His most quoted line ties together the five numbers every course meets: #maths #history
 
@@ -2232,7 +2232,7 @@ From ${link(keplerDrawn, "Kepler's orbits")}: a planet sweeps equal areas in equ
   const wildePreface = await capture({ kind: 'quote', attribution: 'Oscar Wilde', medium: 'The Picture of Dorian Gray, the preface (1891)' }, at(-16, '22:40'))
   await write(wildePreface, 'There is no such thing as a moral or an immoral book. Books are well written, or badly written. That is all.')
   const wellWritten = await call<string>('promote', wildePreface, 'Then he wrote a novel where a man pays for every sin. The preface is a dare, not a creed.')
-  nuggets++
+  gems++
   laterAges.push({ createdAt: at(-16, '22:41'), gemId: wellWritten }, { exitedAt: at(-16, '22:41'), captureId: wildePreface })
 
   // --- a question answered in a week: Greek myth meets Frankenstein ---------------------
@@ -2246,7 +2246,7 @@ From ${link(keplerDrawn, "Kepler's orbits")}: a planet sweeps equal areas in equ
   const prometheusAnswer = await call<{ article: string | null }>('question:close', prometheusQ, 'answered')
   laterAges.push({ createdAt: at(-14, '21:30'), gemId: prometheusQ }, { closedAt: at(-6, '22:00'), gemId: prometheusQ })
   if (prometheusAnswer?.article) laterAges.push({ createdAt: at(-6, '22:00'), gemId: prometheusAnswer.article })
-  nuggets++
+  gems++
 
   // --- a page read closely: highlights, footnotes, citations, and the people it
   // names, whose kept lines gather in its margin. It links to the book, the
@@ -2291,7 +2291,7 @@ From ${link(bookId['Frankenstein'], 'Frankenstein')}.
     })
   })
   laterAges.push({ createdAt: at(-5, '21:45'), gemId: creatureReads })
-  nuggets++
+  gems++
 
   // --- a reading goal tied to the books on the shelf, logged as each is finished ------
   const booksGoal = await call<string>('goal:new', 'Read twelve books this year', day(52), day(-310), 'One a month, and write a page on each.')
@@ -2304,7 +2304,7 @@ From ${link(bookId['Frankenstein'], 'Frankenstein')}.
     ['Dune next, before film night. Seven to go and two months left: shorter books from here.', 2]
   ] as const) laterAges.push({ glossAt: at(-n, '21:50'), id: await call<string>('gloss', booksGoal, text) })
   laterAges.push({ createdAt: at(-310, '10:00'), gemId: booksGoal })
-  nuggets++
+  gems++
 
   // --- the calendar: a lecture, a museum and a book club behind, more of each ahead --------
   const event = async (n: number, from: string, to: string, title: string, place: string, calendarId: string, notes = ''): Promise<string> =>
@@ -2430,7 +2430,7 @@ My notes for it: ${link(creatureReads, "The creature's three books", 'article')}
     const id = await call<string>('article:new')
     const body = doc(markdown)
     await call('item:save', id, { title, body: { ...body, content: [...(body.content ?? []), ...extra] } })
-    nuggets++
+    gems++
     return id
   }
   // A code block names its file in its header and numbers its lines.
@@ -2510,7 +2510,7 @@ The idea is old and simple. You copy out what is worth keeping, under a heading,
   await call('home:opened', 'nugget', redPill)
   await call('home:opened', 'article', matrix)
 
-  return { captures, nuggets, tasks }
+  return { captures, gems, tasks }
 }
 
 

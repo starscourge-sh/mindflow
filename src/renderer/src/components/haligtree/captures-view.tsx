@@ -1255,7 +1255,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack }: { cap
             onChange={saveWhere} onBlur={() => setEditWhere(false)} />
         </SourceRow>
       </Island>
-      {/* What it means to you, dated: a capture takes glosses as a nugget does. */}
+      {/* What it means to you, dated: a capture takes glosses as a gem does. */}
       <GlossTimeline id={capture.id} />
       {later && <Lineage id={capture.id} onOpen={onOpen} />}
       {later && <LocalGraph id={capture.id} title={capture.label} onOpen={onOpen} />}

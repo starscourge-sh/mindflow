@@ -1394,7 +1394,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         // Renumber the list as shown, with the two swapped.
         const order = [...shown]
         ;[order[cursor], order[to]] = [order[to], order[cursor]]
-        // Moving a row is choosing your own order, as in captures and nuggets:
+        // Moving a row is choosing your own order, as in captures and gems:
         // the list switches to it, numbered as you saw it.
         const was = view
         if (view.sort !== 'manual') setView({ ...view, sort: 'manual' })

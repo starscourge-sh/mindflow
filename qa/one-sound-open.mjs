@@ -44,7 +44,7 @@ try {
     await row.click({ delay: 70 })
     await h.waitForTimeout(6000)
     const heard = await h.evaluate(() => [...window.haligtreeHeard])
-    check(`slowed, nuggets row ${n}: one sound on open`, heard.length === 1, JSON.stringify(heard))
+    check(`slowed, Gems row ${n}: one sound on open`, heard.length === 1, JSON.stringify(heard))
   }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
 } catch (error) {

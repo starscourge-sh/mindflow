@@ -420,7 +420,7 @@ export function registerCaptures(): void {
   }
   // Put away on their own before they had a folder: into the one such runs fill now (a run by hand always named its own).
   db.prepare('update put_away set folder = ? where folder is null').run(OLDER_CAPTURES)
-  // A nugget: a capture worth keeping, copied out of it. The capture stays as
+  // A gem (a row of `nuggets`): a capture worth keeping, copied out of it. The capture stays as
   // it was; promotion never moves or consumes it. The weight is how often hints
   // pick it, raised and lowered by the hint's up and down.
   db.exec(`
