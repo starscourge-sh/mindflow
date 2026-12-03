@@ -456,6 +456,8 @@ const DEFAULTS = {
   // Blurring: private words blurred in lists, the window dimmed when you leave
   // it, words arriving from a soft blur. One switch turns all of it off.
   blur: true,
+  // The window dims when you click into another app. Off to start (the owner, 3 Dec: off by default).
+  dimAway: false,
   // How big the whole app is, in percent (⌘+ and ⌘−). Small, medium or large
   // were the old sizes; they are read as 95, 100 and 110.
   interfaceSize: 100 as number | 'small' | 'medium' | 'large',

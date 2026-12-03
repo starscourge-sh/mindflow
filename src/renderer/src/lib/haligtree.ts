@@ -1018,7 +1018,7 @@ export const windowRootSize = (percent: number): string => rootSizeAt(SIZED ? pe
 const WORN = 'worn-settings'
 ;(function wornBefore(): void {
   try {
-    const worn = JSON.parse(localStorage.getItem(WORN) ?? 'null') as { size?: number; data?: Record<string, string>; postcards?: boolean; noblur?: boolean; still?: boolean } | null
+    const worn = JSON.parse(localStorage.getItem(WORN) ?? 'null') as { size?: number; data?: Record<string, string>; postcards?: boolean; noblur?: boolean; nodim?: boolean; still?: boolean } | null
     if (!worn) return
     const root = document.documentElement
     if (typeof worn.size === 'number') root.style.fontSize = windowRootSize(worn.size)
@@ -1026,6 +1026,7 @@ const WORN = 'worn-settings'
     for (const key of ['width', 'linkPictures', 'motion', 'postcardBorder', 'highlights', 'tagLook', 'menuIcons', 'iconColour', 'barWords', 'marks', 'bars', 'avatars', 'hand']) if (worn.data?.[key] && !root.dataset[key]) root.dataset[key] = worn.data[key]
     root.toggleAttribute('data-postcards', !!worn.postcards)
     root.toggleAttribute('data-noblur', !!worn.noblur)
+    root.toggleAttribute('data-nodim', worn.nodim !== false)
     if (worn.still) MotionGlobalConfig.skipAnimations = true
   } catch {
     // Nothing worn yet: the first window wears the settings once they are read.
@@ -1079,6 +1080,8 @@ export function useAppearance(): void {
     document.documentElement.dataset.marks = settings.marks === false ? 'off' : 'on'
     document.documentElement.dataset.bars = settings.progressBars ?? 'line'
     document.documentElement.toggleAttribute('data-noblur', settings.blur === false)
+    // Dimming a window you leave is its own choice, off to start; off, nothing dims, the quick capture box included.
+    document.documentElement.toggleAttribute('data-nodim', settings.blur === false || settings.dimAway !== true)
     // Quick capture (the window with no view of its own) keeps its full strength when you leave it, if you say so.
     document.documentElement.toggleAttribute('data-box-nodim', settings.boxDim === false && !new URLSearchParams(window.location.search).get('view'))
     // Inherited by every editor and field below; on, each keeps its own say.
@@ -1092,7 +1095,7 @@ export function useAppearance(): void {
     // Kept for the next window, or this one reloaded, to wear from its first frame (wornBefore).
     try {
       const root = document.documentElement
-      localStorage.setItem(WORN, JSON.stringify({ size: appSizeOf(settings), data: { ...root.dataset }, postcards: root.hasAttribute('data-postcards'), noblur: root.hasAttribute('data-noblur'), still: !settings.motion }))
+      localStorage.setItem(WORN, JSON.stringify({ size: appSizeOf(settings), data: { ...root.dataset }, postcards: root.hasAttribute('data-postcards'), noblur: root.hasAttribute('data-noblur'), nodim: root.hasAttribute('data-nodim'), still: !settings.motion }))
     } catch {
       // Not kept: the window wears the settings once they are read, as before.
     }

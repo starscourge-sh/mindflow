@@ -876,6 +876,7 @@ html[data-overhang][data-blurred='on'] .app-container::after {
   opacity: 0.45;
 }
 :root[data-noblur][data-overhang][data-blurred='on'] .app-container::after,
+:root[data-nodim][data-overhang][data-blurred='on'] .app-container::after,
 :root[data-box-nodim][data-overhang][data-blurred='on'] .app-container::after {
   opacity: 0;
 }
@@ -1987,7 +1988,8 @@ body {
 [data-dim='veil'][data-blurred='on'] body::after {
   opacity: 0.45;
 }
-:root[data-noblur][data-dim='veil'][data-blurred='on'] body::after { opacity: 0; }
+:root[data-noblur][data-dim='veil'][data-blurred='on'] body::after,
+:root[data-nodim][data-dim='veil'][data-blurred='on'] body::after { opacity: 0; }
 /* The window that draws stickies' menus is clear around its menu and never dims (windows/menu.tsx). */
 :root[data-menu-window] body { opacity: 1 !important; }
 :root[data-menu-window] body::after { content: none !important; }
@@ -2522,7 +2524,8 @@ input[type='number']::-webkit-outer-spin-button {
    you have left keeps its full strength, and hint words arrive by fading
    alone. */
 :root[data-noblur] [data-private] .private-text { filter: none; }
-:root[data-noblur][data-blurred='on'] body { opacity: 1; }
+:root[data-noblur][data-blurred='on'] body,
+:root[data-nodim][data-blurred='on'] body { opacity: 1; }
 :root[data-box-nodim][data-blurred='on'] body { opacity: 1; }
 :root[data-noblur] .mf-typed { animation-name: mf-typed-plain; }
 @keyframes mf-typed-plain {

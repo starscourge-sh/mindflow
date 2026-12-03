@@ -781,9 +781,12 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <MotionSample on={settings.motion} />
             <Switch checked={settings.motion} onCheckedChange={(motion) => set({ motion })} />
           </Setting>
-          <Setting title="Blurring" note="Private notes stay blurred in lists until you point at them." more="A window you leave dims, and new words fade in from a blur. Off, all is sharp." keywords="blur private dim focus soft">
+          <Setting title="Blurring" note="Private notes stay blurred in lists until you point at them." more="New words fade in from a blur. Off, all is sharp." keywords="blur private soft">
             <BlurSample />
             <Switch checked={settings.blur !== false} onCheckedChange={(blur) => set({ blur })} />
+          </Setting>
+          <Setting title="Dim when you leave" note="Haligtree fades a little when you click into another app." more="So the window you are in stands out. Off to start: Haligtree stays as bright as when you use it." keywords="dim fade unfocused focus away leave another app" off>
+            <Switch disabled={settings.blur === false} checked={settings.dimAway === true} onCheckedChange={(dimAway) => set({ dimAway })} />
           </Setting>
           <Setting title="Highlights" note="The colours you mark words with: “Soft” pastels, or “Rich”, deeper and fuller." keywords="highlight colour color marker pastel rich pale saturated vivid mark"
             below={<Choices label="Highlights" options={highlightChoices(!document.documentElement.hasAttribute('data-light'))} on={(id) => id === (settings.highlights ?? 'soft')} pick={(highlights) => set({ highlights: highlights as Settings['highlights'] })} />} />
@@ -879,7 +882,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
           <Setting title="Dim quick capture" note="Quick capture fades to half strength when you click into another app." more="So the window you are in is clear. Off, it stays as bright as when you write in it." off={settings.blur === false && <Needs what="Blurring" turnOn={() => set({ blur: true })} />} keywords="dim when you click away box window dim fade faded transparent opacity blur focus click away lose">
             <BoxDimPreview on={settings.boxDim !== false} blur={settings.blur !== false} />
-            <Switch disabled={settings.blur === false} checked={settings.boxDim !== false} onCheckedChange={(boxDim) => set({ boxDim })} />
+            <Switch disabled={settings.blur === false || settings.dimAway !== true} checked={settings.boxDim !== false} onCheckedChange={(boxDim) => set({ boxDim })} />
           </Setting>
           <Setting title="Hide capture buttons" note="Quick capture's buttons stay hidden until you point at them." more="⌥⌘, switches it from quick capture. Either way, they fade while you type." keywords="hide buttons in quick capture box window hide buttons zen quiet minimal clean distraction free chrome toolbar footer format raycast">
             <HideButtonsPreview on={settings.boxHideButtons === true} />
